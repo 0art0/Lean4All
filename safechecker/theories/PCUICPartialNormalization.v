@@ -1,48 +1,18 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Normalization as a partial function
 
-    [PCUICNormalization] computes normalization certificates with a fuel: the
-    worker [run_normalization] takes a bound, every recursive call spends one,
-    and an exhausted bound is [None].  The bound then has to come from
-    somewhere, and [normalization_termination] supplies it as
-    [{fuel : nat & normalize_with_fuel fuel … <> None}].  That is a Σ-type in
-    [Type], and [normalization_from_termination] DESTRUCTS it to obtain the
-    number it then computes with, so the running code depends on a Type-level
-    assumption: the normalizer cannot be run, and extraction cannot erase what
-    drives it.
-
-    The [Partial] library (rocq-partial) is built for exactly this situation.
-    A [partial A] is a mere proposition [defined] together with a value
-    depending on it, and [PFix] defines a partial function from a body written
-    in the recursion monad [orec]: the function's [domain] is a PROPOSITION,
-    [def] computes the value by recursion on the call tree, and [graph] and
-    [funind] are what one reasons with.  Since definedness is propositional it
-    is erased, so the function extracts.
-
-    The search body doubles its fuel until the existing evaluator succeeds.
-    [PartialFixpoint.computational_pfix] uses the library's call tree and graph
-    with a transparent accessibility prefix. This lets feasible searches
-    reduce inside Rocq even when the definedness proof is opaque; extraction
-    erases accessibility and definedness entirely. *)
-
-(** This file needs the [rocq-partial] library (logical path [Partial],
-    opam package [rocq-partial], https://github.com/TheoWinterhalter/rocq-partial).
-    It is published in the Rocq archive, which a fresh switch has to be told
-    about:
-
-      opam repo add rocq-released https://rocq-prover.org/opam/released
-      opam install rocq-partial
-
-    In a switch whose [rocq-equations] is pinned to [~dev], as this one's is,
-    the install needs [--ignore-constraints-on=rocq-equations]: the package
-    asks for [>= 1.3.1] and [~dev] sorts below every release. *)
+    The fuel-bounded evaluator computes certificates from syntax. [FuelSearch]
+    retries it with fuel [0, 1, 3, 7, ...], using [computational_pfix] from
+    [rocq-partial]. Termination is needed only to prove definedness, in [Prop].
+    It is erased on extraction, and the transparent accessibility prefix lets
+    feasible searches compute in Rocq with opaque definedness proofs. *)
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate.
-From MetaRocq.SafeChecker Require Import PartialFixpoint PCUICSafeConversion PCUICNormalization
+From MetaRocq.SafeChecker Require Import FuelSearch PCUICSafeConversion PCUICNormalization
   PCUICNormalizationProperties.
 From Stdlib Require Import ssreflect ssrbool Lia.
 
@@ -77,92 +47,25 @@ Proof.
   congruence.
 Qed.
 
-(** ** The search, as a body in the recursion monad
-
-    The recursive argument is the fuel and the result is the evaluator's
-    output.  There is one recursive call and it is a tail call.  The next
-    fuel DOUBLES, so reaching a bound [F] re-runs the evaluator a logarithmic
-    number of times and the work is linear in the work at [F]; incrementing
-    would make it quadratic. *)
-Definition fuel_step (q : normalization_task (cf := cf) (Σ := Σ)) (n : nat) :
-    orec nat (fun _ => normalization_output (Σ := Σ) q)
-      (normalization_output (Σ := Σ) q) :=
-  match run n q with
-  | Some r => o_ret r
-  | None => o_rec (S (n + n)) o_ret
-  end.
-
-(** The fuel the search has reached after [k] failures, and the fact that it
-    outruns [k]: so every bound is reached. *)
-Fixpoint fuel_reach (n k : nat) : nat :=
-  match k with
-  | 0 => n
-  | S k => fuel_reach (S (n + n)) k
-  end.
-
-Lemma fuel_reach_ge (k : nat) : forall n, n + k <= fuel_reach n k.
-Proof.
-  induction k as [|k ih]; intro n; cbn; [lia|].
-  specialize (ih (S (n + n))). lia.
-Qed.
-
-(** A fuel the search reaches puts the search below it in the graph. *)
-Lemma search_graph_reach (q : normalization_task (cf := cf) (Σ := Σ)) (k : nat) :
-  forall (n : nat) (r : normalization_output (Σ := Σ) q),
-  run (fuel_reach n k) q = Some r -> graph (fuel_step q) n r.
-Proof.
-  induction k as [|k ih]; intros n r h.
-  - cbn in h. unfold graph, fuel_step. rw h. constructor.
-  - cbn in h. unfold graph, fuel_step. destruct (run n q) as [r'|] eqn:e.
-    + rw (run_functional e h). constructor.
-    + refine (rec_graph (fuel_step q) (S (n + n)) o_ret r r _ _);
-        [|constructor].
-      exact (ih (S (n + n)) r h).
-Qed.
-
-Lemma search_domain (q : normalization_task (cf := cf) (Σ := Σ)) (n : nat)
-    (r : normalization_output (Σ := Σ) q) :
-  run n q = Some r -> domain (fuel_step q) 0.
-Proof.
-  intro h. exists r. refine (search_graph_reach q n 0 r _).
-  destruct wfΣ as [wfΣ'].
-  refine (run_normalization_extends wfΣ' guards n (fuel_reach 0 n) _ _ _ h).
-  pose proof (fuel_reach_ge n 0). lia.
-Qed.
-
-(** ** The partial normalizer
-
-    [computational_pfix] needs no fuel argument or termination proof to be defined; a
-    proof is needed only to read a value off it, and that proof is a
-    proposition. *)
+(** Doubling skips intermediate bounds, so definedness uses monotonicity
+    to obtain eventual success, rather than an isolated successful run. *)
 Definition normalize_search (q : normalization_task (cf := cf) (Σ := Σ)) :
     partial (normalization_output (Σ := Σ) q) :=
-  computational_pfix (fuel_step q) 0.
+  search_fuel_with (fun n => S (n + n)) (fun fuel => run fuel q).
 
 Lemma normalize_search_defined (q : normalization_task (cf := cf) (Σ := Σ))
     (n : nat) (r : normalization_output (Σ := Σ) q) :
   run n q = Some r -> defined (normalize_search q).
-Proof. intro h. exact (search_domain q n r h). Qed.
-
-(** Whatever the search returns, the evaluator returned it at some fuel.  This
-    is proved by the library's functional induction on the fixed point, not by
-    unfolding the search. *)
-Lemma fuel_step_funind (q : normalization_task (cf := cf) (Σ := Σ)) :
-  funind (fuel_step q) (fun _ => True)
-    (fun _ r => exists n, run n q = Some r).
 Proof.
-  intros n _. unfold fuel_step. destruct (run n q) as [r|] eqn:e.
-  - exists n. exact e.
-  - split; [exact Logic.I|]. intros v hv. exact hv.
+  intro found. apply search_fuel_with_defined; [intro fuel; lia|].
+  exists n. intros fuel ge. exists r. destruct wfΣ as [wellformed].
+  exact (run_normalization_extends wellformed guards n fuel ge q r found).
 Qed.
 
 Lemma normalize_search_run (q : normalization_task (cf := cf) (Σ := Σ))
     (h : defined (normalize_search q)) :
   exists n, run n q = Some (value (normalize_search q) h).
-Proof.
-  refine (funind_graph (fuel_step q) _ _ 0 _ (fuel_step_funind q) Logic.I _).
-  exact (computational_pfix_graph (fuel_step q) 0 h).
-Qed.
+Proof. apply search_fuel_with_run. Qed.
 
 (** So the partial normalizer agrees with the fuel evaluator wherever the
     latter succeeds: this is its specification, and it holds for EVERY
@@ -213,7 +116,7 @@ Proof.
     + exact Logic.I.
 Qed.
 
-(** ** The old interface, recovered
+(** ** The total normalization interface
 
     [normalization_function] is total, so it needs definedness everywhere, and
     that is the only thing it needs: no fuel is threaded through it. *)
@@ -245,10 +148,5 @@ Proof.
   pose proof (bound := terminates Γ t A s ht' hA').
   exact (normalize_partial_defined Γ t A s bound.π1 bound.π2).
 Defined.
-
-Definition normalization_function_partial
-    (terminates : normalization_termination wfΣ guards) :
-    normalization_function (Σ := Σ) :=
-  normalization_function_of_defined (defined_of_termination terminates).
 
 End PartialNormalization.

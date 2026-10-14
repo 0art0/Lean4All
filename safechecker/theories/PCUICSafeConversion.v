@@ -124,6 +124,10 @@ Arguments ConvError {P} _ _.
 Definition conversion_answer {P} (r : conversion_result P) : bool :=
   match r with ConvSuccess _ => true | ConvError _ _ => false end.
 
+(** Keep successful evidence for callers whose fallback handles rejection. *)
+Definition conversion_success {P} (r : conversion_result P) : option P :=
+  match r with ConvSuccess proof => Some proof | ConvError _ _ => None end.
+
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥).
 
 (** Acceptance only needs well-formedness and constructor injectivity, and
@@ -229,30 +233,45 @@ Theorem conversion_result_rejects {P} (r : conversion_result P) :
   conversion_answer r = false -> P -> False.
 Proof. destruct r; cbn; [discriminate|intros _; assumption]. Qed.
 
+Theorem conversion_result_iff {P} (r : conversion_result P) :
+  (conversion_answer r = true) <~> P.
+Proof.
+  split; [apply conversion_result_sound|].
+  intro p. destruct r as [yes|e no]; cbn; [reflexivity|].
+  exfalso. exact (no p).
+Qed.
+
+Theorem conversion_result_rejection_iff {P} (r : conversion_result P) :
+  (conversion_answer r = false) <~> (P -> False).
+Proof.
+  split; [apply conversion_result_rejects|].
+  intro no. destruct r as [yes|e rejected]; cbn.
+  - exfalso. exact (no yes).
+  - reflexivity.
+Qed.
+
+Theorem conversion_result_answer_agrees {P} (left right : conversion_result P) :
+  conversion_answer left = conversion_answer right.
+Proof.
+  destruct left as [yes|e no]; destruct right as [yes'|e' no']; cbn.
+  - reflexivity.
+  - exfalso. exact (no' yes).
+  - exfalso. exact (no yes').
+  - reflexivity.
+Qed.
+
 Theorem isconv_template_iff (normalize : normalization_function) {Γ A v w}
     (left : typed_translation Γ A v) (right : typed_translation Γ A w) :
   (conversion_answer (isconv_template normalize left right) = true) <~>
   ∥ translated_conversion left right ∥.
-Proof.
-  split.
-  - apply conversion_result_sound.
-  - intro hc. destruct (isconv_template normalize left right) as [yes|err no]; cbn.
-    + reflexivity.
-    + exfalso. exact (no hc).
-Qed.
+Proof. apply conversion_result_iff. Qed.
 
 Theorem isconv_term_iff (normalize : normalization_function) {Γ t u A s}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hA : ∥ typing Σ Γ A (tSort s) ∥) :
   (conversion_answer (isconv_term normalize ht hu hA) = true) <~>
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Proof.
-  split.
-  - apply conversion_result_sound.
-  - intro hc. destruct (isconv_term normalize ht hu hA) as [yes|err no]; cbn.
-    + reflexivity.
-    + exfalso. exact (no hc).
-Qed.
+Proof. apply conversion_result_iff. Qed.
 
 (** Neither a different valid normalization nor different typing certificates
     can change the answer: both procedures decide the same conversion. *)
@@ -262,14 +281,7 @@ Theorem isconv_term_answer_independent
     (hA : ∥ typing Σ Γ A (tSort s) ∥) (hA' : ∥ typing Σ Γ A (tSort s') ∥) :
   conversion_answer (isconv_term normalize ht hu hA) =
   conversion_answer (isconv_term normalize' ht' hu' hA').
-Proof.
-  destruct (isconv_term normalize ht hu hA) as [yes|err no];
-    destruct (isconv_term normalize' ht' hu' hA') as [yes'|err' no']; cbn.
-  - reflexivity.
-  - exfalso. exact (no' yes).
-  - exfalso. exact (no yes').
-  - reflexivity.
-Qed.
+Proof. apply conversion_result_answer_agrees. Qed.
 End SafeConversion.
 
 Arguments translation_source {cf Σ Γ A v} _.

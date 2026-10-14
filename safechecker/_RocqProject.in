@@ -13,11 +13,13 @@ theories/PCUICSafeConversion.v
 theories/PCUICSafeConversionTests.v
 theories/PCUICCaseParameters.v
 theories/PCUICConversionCongruence.v
-theories/PCUICComparisonOrder.v
+theories/PCUICConstructorComparison.v
 theories/PCUICCertifiedComparisonOrder.v
 theories/PCUICCertifiedComparisonOrderTests.v
 theories/PCUICSafeConversionView.v
 theories/PCUICSafeConversionViewTests.v
+theories/PCUICConstructorComparisonTests.v
+theories/PCUICComponentRefutationTests.v
 theories/PCUICGlobalTelescopeClosure.v
 theories/TemplateBidirectional.v
 theories/TemplateBidirectionalTests.v
@@ -31,7 +33,7 @@ theories/PCUICNormalizationProperties.v
 theories/PCUICNormalizationHeadProperties.v
 theories/PCUICNormalizationCompleteness.v
 theories/PCUICNormalizationCertificateTypes.v
-theories/PCUICNormalizationConvergence.v
+theories/PCUICNormalizationMeasureTests.v
 theories/PCUICNormalizationFuel.v
 theories/PCUICNormalizationHeadFuel.v
 theories/PCUICNormalizationTypeFuel.v
@@ -98,6 +100,7 @@ theories/TemplateConstructorReadback.v
 theories/PCUICIndProjCheck.v
 theories/PartialFixpoint.v
 theories/FuelSearch.v
+theories/FuelSearchTests.v
 theories/PCUICPartialNormalization.v
 theories/PCUICPartialNormalizationTests.v
 theories/TemplateConstructorCertification.v

@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
-(** * Measures for the certified-to-computational normalization bridge *)
+(** * Tests of normalization certificate measures *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv

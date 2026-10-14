@@ -30,14 +30,11 @@ specification.
 ## View-based comparison
 
 [`PCUICSafeConversionView.v`](PCUICSafeConversionView.v) provides
-`isconv_term_view_normalized normalize ht hu`, the entry point used by annotation
-checking. It also provides `isconv_term_view budget normalize ht hu` and
-`isconv_template_view` as compatibility interfaces; their numeric argument is
-ignored.
-`isconv_view_at` additionally accepts the known sort of the common type. The
-elaboration layer carries no conversion allowance at all: annotation checking,
-the validation settings and the elaboration resources have no budget field or
-parameter, and `head_fuel` is the only reduction limit they still supply.
+`isconv_term_view normalize ht hu hAs`, the entry point used by annotation
+checking, and `isconv_template_view` for typed translations. Both take the
+known sort of the common type from the caller's certificate. Recursive
+comparison and head reduction have no numeric limit; `head_fuel` bounds only
+the elaboration layer's shallow head inspection.
 
 The dependent `conversion_view` selects:
 
@@ -51,14 +48,23 @@ The implemented head steps are beta, zeta, local-definition unfolding and
 transparent-constant unfolding and projection iota, including steps in
 application heads and projection scrutinees. They construct certified
 reduction evidence.
-Function eta expands lambdas and terms with case, fixpoint or cofixpoint heads, following the assigned
-product type. Neutral head comparisons keep their neutral mode and do not
-restart eta. Record comparison also exposes the fields of constructors and
-case results at record types.
+The retained driver expands function values at their assigned product type
+and record values at their declared record type, including pairs of neutral
+values. Neutral head comparisons keep their neutral mode and do not restart
+eta. The same retained certificate supplies the smaller applications or fields,
+so expanding a pair of neutral values does not create a recursive cycle.
 
 Every recursive comparison reduces heads without a numeric limit, using
 accessibility derived from `DeepNormalizationIn`, and checks reflexivity after
-each contraction. The annotation checker uses `isconv_term_view_normalized`.
+each contraction. The annotation checker uses `isconv_term_view`.
+Both drivers share the head-reduction loop and the typed component comparison
+code for applications and products. Their callbacks supply the recursion
+evidence and decide which component refutations can be propagated. Fixpoint
+and cofixpoint blocks also share the declared-type and body traversals;
+the structural driver projects successful evidence from their results.
+Shared component helpers take fallback computations as thunks. Passing an
+already computed fallback would make `vm_compute` evaluate deep normalization
+even when the fast comparison succeeds.
 The public driver now uses the retained-certificate order in
 `PCUICCertifiedComparisonOrder.v` for application and projection congruence,
 product components, inductive and nonrecord constructor arguments, case
@@ -90,22 +96,147 @@ domains, codomains, arguments, declared types and bodies invoke the retained
 driver on smaller certificate premises. No fresh normalization certificate is
 required for a function prefix. The block's types are compared first, then the
 right bodies are moved to the left block's context and lifted types. Guard
-hypotheses remain those already supplied by typing. Unsupported type heads and
-unrecognized reduction states retain the complete fallback. Failure of a component comparison
-also invokes the complete comparator.
+hypotheses remain those already supplied by typing. A type head the driver does not dispatch on, a variable headed
+application for instance, keeps the retained congruence as well: the retained
+order measures the left term's certificate and not the type, so only eta and
+record eta need that head. The certificate inversions ask instead that the
+type be in weak-head normal form, which `whnf_of_value_former` supplies for a
+value former and `retained_whnf_head` decides for a neutral one. A type that
+is neither weak-head normal nor a visible redex, and unrecognized reduction
+states, retain the complete fallback. Component failures whose refutations
+cannot be lifted to the original pair still invoke the complete comparator.
 
-`isconv_term_view_iff`, `isconv_term_view_normalized_iff`, and
-`isconv_template_view_iff` prove
-correctness, `isconv_term_view_normalized_agrees` and `isconv_term_view_agrees`
-prove agreement with the deep checker, and
-`isconv_term_view_budget_independent` proves that changing the compatibility
-argument cannot change the boolean verdict. Errors retain the original
-translated input terms.
+A pair can also be refuted without a normal form. Two constructors of the same
+nonrecord inductive at different indices normalize to `nfConstruct` at their
+own index, so `certified_normal_comparison_iff_from_injectivity` turns a
+conversion between them into a contradiction:
+`reject_distinct_constructors` decides that syntactically and
+`isconv_term_or_refute` reports it instead of calling the complete comparator.
+The decision reads the two heads and the environment; the normalization and
+injectivity assumptions appear only in the refutation, which is a proof, so
+nothing is normalized. Two neutrals are refuted outright when they cannot agree: at a positive type
+the same assumption fixes a neutral head's shape, a variable's index and a
+constant's name, so `reject_distinct_neutral_shapes`,
+`reject_distinct_variables` and `reject_distinct_constants` reject a variable
+against an application, against another variable, and a constant against
+another constant. `isconv_term_or_refute` tries those after the constructor
+pair.
+
+Type formers are refuted the same way, from the other assumption. `Property1`
+says two weak-head normal sorted types that are convertible have agreeing
+constructors, which relates two sorts only when their universes compare, two
+products, and two inductives only at the same inductive; its remaining case is
+a pair of neutrals. So `type_formers_disagree` and
+`disagreeing_type_formers_refuted` refute distinct inductives, an inductive
+against a product and two incomparable sorts, and claim nothing when either
+side is neutral. `reject_incompatible_heads` is the two halves together, and
+both the deep gate and the retained driver try it.
+
+Argument walks report their refutations as well. For two saturated
+inductive nodes the inverse of the walk is the type former agreement, through
+`ind_node_conv_walk_at` and `ind_node_arguments_moved`; for two matches it is
+the predicate relation's first component, through `neutral_case_parameters`,
+which all three case routes consume. A projection's parameters are the third,
+through `neutral_proj_parameters`, tested against `view_par_ind`, a record
+with one parameter. For two constructors at a nonrecord inductive,
+[`PCUICConstructorComparison.v`](PCUICConstructorComparison.v) proves
+`construct_arguments_conversion_inverse`: conversion of the constructors
+implies conversion of their argument telescopes. Finite families use case
+observers, including the Prop observer for restricted elimination; nonrecord
+coinductive families use the coinductive component of the existing injectivity
+hypothesis. Retyping each argument conversion at the left telescope's type
+handles dependent fields and let declarations. The inverse accepts an arbitrary
+assigned type: principal constructor typing and relevance uniqueness recover
+the declaration's relevance. Both the retained and structural constructor
+walks therefore return a field refutation directly for nonrecord families
+outside SProp.
+[`PCUICConstructorComparisonTests.v`](PCUICConstructorComparisonTests.v)
+checks rejection for finite, coinductive and restricted Prop families,
+dependent fields and let declarations, comparison at a let-bound type alias,
+preservation of error inputs, and acceptance after zeta reduction, with an
+abstract normalization backend.
+
+Both drivers propagate refutations through inductive arguments, neutral
+application domains, codomains, heads and arguments, case parameters, scrutinees,
+returns and branches, and projection parameters and scrutinees. Inductive
+argument injectivity accepts arbitrary assigned types by retyping at the node's principal sort. Neutral refutations
+require the existing neutrality and positive-type checks; otherwise the driver
+uses its complete fallback. Structural tests cover both parameter-changing case
+routes and comparison of inductive nodes at a let-bound type alias.
+Product domain and codomain failures propagate through `Property1`, including
+dependent codomains in the left binder context and arbitrary assigned types.
+Both recursive block walks preserve failures in declared types and bodies,
+including failures after a successful prefix. Recursive application prefixes
+carry refutations of declarative head agreement; at a positive result type,
+opaque-head injectivity turns these into conversion refutations. Both drivers
+use this path for stuck fixpoint and cofixpoint spines. Both drivers also
+handle bare function-typed blocks by eta expansion. The structural driver
+traverses visible product codomains and compares the expanded spine directly;
+its recursive callbacks still receive block components rather than the larger
+eta applications. Unexposed result types retain fallback. Reducing fixpoint
+applications and eta records keep
+their reduction and eta paths. Metadata incompatibilities that prevent a
+congruence view retain fallback.
+
+Case return comparison preserves its error and refutation. Both branch walks
+preserve failures through successful prefixes and retype declarative branch
+comparisons at the left branch's checked type. This covers parameter changes
+that move branch contexts. Type exposure also carries a refutation back to the
+original assigned type, so a branch failure is retained when its motive
+application first needs beta or zeta reduction.
+[`PCUICComponentRefutationTests.v`](PCUICComponentRefutationTests.v) checks
+application annotations, product domains and dependent codomains, dependent
+returns, later branch failures, parameter changes, error inputs and VM
+computation with an abstract normalizer. Recursive tests cover first and later
+bodies, unused declaration type changes, multiple application prefixes, spine
+arguments, dependent and nested function eta, acceptance after zeta reduction,
+and preservation of error inputs through eta. A reducing application with different domain
+annotations remains accepted. The concrete backend tests also check that a
+differing unused case branch does not cause rejection. A concrete head-reduction
+test shows that reducing fixpoint applications with different unused definitions
+reach the same constructor; the opaque-head recognizer declines those redexes.
+
+The complete comparator answers declined pairs and component failures for
+which the view has no applicable inverse rule. Function eta uses
+`eta_fun_conversion_inverse`:
+weakening and application congruence carry conversion to the fresh-variable
+applications. Record eta uses `record_eta_conversion_walk_inverse`: projection
+congruence carries conversion to the constructor telescope, including dependent
+fields. The structural and retained drivers share one telescope walk, which
+keeps refutations through successful prefixes and let declarations. It recurses
+on the declared telescope without fuel; a propositional support predicate
+supplies the retained driver's decrease proofs to its comparison callback.
+A refuted body or field therefore
+refutes the original functions or records in both drivers.
+A neutral application, match or projection: `neutral_app_components`,
+`neutral_case_scrutinee` and `neutral_proj_scrutinee` read the component
+conversions out of the declarative agreement that
+`DeclarativeNeutralInjectivity` gives at a positive type, which
+`decide_positive_type` recognizes for a sort and for a nonrecord inductive
+with a relevant sort. So a refuted head or argument refutes the application,
+and a refuted scrutinee refutes the match or the projection. A recursive block: the agreement hands
+back the whole `cumul_mfixpoint` relation, so a refuted declared type or body
+refutes the pair. The shared block walk reports a refutation of the block
+relation, and `compare_recursive_spine` carries the head-agreement refutation
+through its application prefixes before the positive-type check. A cofixpoint reaches the assumption through `doh_cofix`, the
+opaque head, since a cofixpoint is a value rather than a neutral.
+
+`neutral_heads_eqb` follows application heads and projection scrutinees;
+`declarative_neutral_heads_agree` proves that agreement preserves this test.
+At a positive result type this rejects incompatible heads anywhere along that
+spine. In particular it rejects projections of distinct neutral record values,
+and fresh-variable applications of distinct neutral functions whose result is
+positive. The positive-type check is essential: distinct neutral values of an
+empty record are convertible, as are functions returning that record. Tests
+cover both acceptance cases as well as refutation through record fields.
+
+`isconv_term_view_iff` and `isconv_template_view_iff` prove correctness;
+`isconv_term_view_agrees` proves agreement with the deep checker. Errors retain
+the original translated input terms.
 
 `isconv_translated_terms_view_iff` states the translated-term specification
 explicitly: checking `translate_typed ht` against `translate_typed hu` succeeds
-exactly when `cumulSpec0 typing Σ Γ Conv t u A` holds. `isconv_view_at_iff`
-gives the same result with a supplied type sort, and
+exactly when `cumulSpec0 typing Σ Γ Conv t u A` holds.
 `isconv_term_view_rejection_iff` characterizes rejection as a refutation of
 `cumulSpec0`. These use `<~>` (maps in both directions), since declarative
 conversion contains evidence in `Type`.
@@ -119,7 +250,10 @@ and empty SProp elimination. Recursive-block tests cover growing fixpoint bodies
 blocked application arguments, cofixpoint bodies and nonrecord constructor
 fields. They also exercise the second definition in mutual fix/cofix blocks,
 nonzero selected indices, two-argument cofixpoint spines, right-side reduction,
-and simultaneous changes to declared types, bodies and arguments. These are
+and simultaneous changes to declared types, bodies and arguments. Two tests
+compare at a variable headed type, one whose children shrink and one whose
+argument grows under reduction, which is the pair that separates the
+structural measure from the retained order. These are
 computation tests parameterized by typing certificates and the existing
 metatheoretic hypotheses; they do not construct those certificates. An arbitrary
 backend stays unevaluated in the fast acceptance tests.
@@ -167,6 +301,10 @@ type, term, neutral and recursive-block fuel lemmas.
 
 [`PCUICPartialNormalization.v`](PCUICPartialNormalization.v) uses `rocq-partial`
 to search for successful fuel, doubling the budget after each failed run.
+It shares the search body, graph proofs and definedness interface in
+[`FuelSearch.v`](FuelSearch.v) with the environment and positivity checkers.
+Those checkers use linear search, which can find an isolated successful run;
+the normalizer uses doubling and proves eventual success by monotonicity.
 Install `rocq-partial` in the same opam switch used to build SafeChecker.
 The current `rocq-partial` package requires Rocq 9.2 or newer; switching Rocq
 versions also changes which installed libraries are visible to `rocq`.
@@ -178,12 +316,44 @@ inside Rocq; extraction erases accessibility and definedness proofs.
 
 [`PCUICNormalizationTests.v`](PCUICNormalizationTests.v) exercises the evaluator
 using concrete syntax and metadata.
+[`PCUICNormalizationMeasureTests.v`](PCUICNormalizationMeasureTests.v) keeps
+the separate results about which form and certificate sizes can bound a cache
+comparison; these are not premises of the normalizer.
 
 The verdict concerns the retained, checked PCUIC sources. Template currently has
 syntax and translation support, with no independent declarative typing or
 conversion theory. This API therefore operates on certified translations;
 conversion of arbitrary unannotated Template terms, or independence from distinct
 PCUIC sources with the same erasure, is not asserted.
+
+### Which parts are meant to be evaluated
+
+The view's own decisions are built to compute inside Rocq, and the tests say
+so: the examples in
+[`PCUICSafeConversionViewTests.v`](PCUICSafeConversionViewTests.v) and the
+refutation examples in
+[`PCUICPartialNormalizationTests.v`](PCUICPartialNormalizationTests.v) hold by
+`reflexivity` against an ARBITRARY normalization backend, which is only
+possible for a decision that never consults it.
+
+The deep path is not in that class, and the reason is structural rather than a
+question of speed. Its four recursions are guarded by accessibility proofs
+built with `Acc_intro_generator 1000`: `isconv_with_heads`,
+`solve_view_problem`, `retained_view_problem_body` and
+`solve_retained_view_problem`. Reduction unfolds such a proof for a thousand
+levels and then blocks on the opaque well-foundedness argument underneath, so
+in-kernel evaluation does not slow down past that depth in any one of those
+four dimensions, it stops. Extraction is unaffected, since extracted code
+drops the proof arguments altogether, and that is the mode the deep checker is
+intended for.
+
+The backend computation tests do evaluate the deep comparator, with
+`vm_compute` on small concrete terms, and that works today. It is close to the
+edge rather than comfortable: in the measurement recorded in section 5 of
+`CONVERSION_PLAN.md`, making the deep comparator unreachable left those same
+tests exhausting a 16 GB cap instead of failing cleanly. Treat in-kernel
+evaluation of the deep path as something the small fixtures support, not as a
+mode a larger term can rely on.
 
 [`PCUICSafeConversionTests.v`](PCUICSafeConversionTests.v) checks sort
 normalization, acceptance and rejection through the proof-producing checker,

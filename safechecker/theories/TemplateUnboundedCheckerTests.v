@@ -4,21 +4,10 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.Template Require Ast.
-From MetaRocq.SafeChecker Require Import FuelSearch TemplateQuoteCheck
+From MetaRocq.SafeChecker Require Import TemplateQuoteCheck
   TemplateUnboundedChecker.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
-
-(** The definedness proof is opaque; evaluation still finds the first
-    success. Later successful runs deliberately return different values. *)
-Definition delayed_answer fuel : option nat := if Nat.ltb fuel 3 then None else Some fuel.
-
-Lemma delayed_answer_defined : defined (search_fuel delayed_answer).
-Proof. exact (search_fuel_defined_at delayed_answer 5 5 eq_refl). Qed.
-
-Example unbounded_search_uses_first_success :
-  value (search_fuel delayed_answer) delayed_answer_defined = 3.
-Proof. vm_compute. reflexivity. Qed.
 
 #[local] Existing Instance sprop_checker_flags.
 Definition unbounded_quoted_resources := resources_without_fuel quoted_resources.

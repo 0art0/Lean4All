@@ -11,12 +11,12 @@ primary source for what upstream does, not recollection.
 
 ## 1. Where the cost is today
 
-`isconv_term` is three layers.
+The annotation checker's conversion path has three layers.
 
 - `isconv_term_view` tries `eq_dec t u`
   (`PCUICSafeConversionView.v`, `isconv_term_view`).
-- `isconv_view_at budget` delegates to a well-founded view loop over
-  `conversion_viewc`; the numeric argument is ignored.
+- `isconv_view_retained` delegates to a well-founded view loop over
+  `conversion_viewc`.
 - Whatever the view cannot place falls to `isconv_term`, and that one is
   `isconv_normalized left right (normalize …) (normalize …)` with
   `compare_normalizations = normal_form_eqb` on the two results
@@ -115,7 +115,6 @@ and they need the type threaded through the machine.
 The view driver no longer consumes a recursive budget. `PCUICPosition.v`
 gives positions for this fork's
 annotated nodes and proves accessibility of valid subterm positions.
-`PCUICComparisonOrder.v` supplies the positional lexicographic order.
 `PCUICCertifiedComparisonOrder.v` proves an unconditional order on retained
 normalization certificates: every recursive premise is smaller, and descent
 through several wrappers remains smaller. Contracting a head step and
@@ -546,7 +545,7 @@ induction on the LENGTH, since a substituted telescope is the same length but
 not a subterm.
 
 The initial one-sided walk declined when two substitutions left different
-tails. The current `isconv_prefix` carries both substitutions and handles
+tails. The current `isconv_prefix_result` carries both substitutions and handles
 that dependent case, including record fields. Inductive and constructor
 views accept instances equal under constraints when their instantiated
 telescopes are syntactically equal. If the telescopes differ, the view still
@@ -583,15 +582,14 @@ a spine would have to go through the step record.
 Then `ViewRecord`, keyed on the type's inductive being a declared record, so a
 record with no fields is covered. Both eta expansions are `tConstruct` nodes.
 `record_eta_instantiation` supplies each expansion's typing along the full
-constructor telescope. `isconv_telescope` compares the two argument lists,
-carrying the conversion of earlier fields into later field types. The resulting
-walk is passed directly to `cumul_Construct` and then `cumul_η_record`.
+constructor telescope. The telescope result walk compares the two argument
+lists, carrying conversion of earlier fields into later field types. The
+resulting walk is passed to `cumul_Construct` and then `cumul_η_record`.
 
-The view expands against a constructor: the other side's projections then meet
-the constructor's fields by iota. It also expands two stuck values of a record
-with no fields, where eta settles the pair without recursive field checks.
-For records with fields, two stuck values still go to the deep checker so a
-failed comparison does not spend one deep check per field.
+The retained driver expands both neutral and constructor record values.
+Projections of constructors reduce by iota, and an empty record settles the
+pair without recursive field checks. Failed field comparisons propagate
+through the inverse record-eta rule described below.
 
 The dependent two-field record test checks that this path answers without
 evaluating its arbitrary deep normalizer.
@@ -613,18 +611,261 @@ at every recursive comparison. Its accessibility comes from
 reduction to a weak-head normal term with a deep-normal certificate. Step
 determinism makes every shallow step follow that terminating path. The
 transparent accessibility prefix preserves in-kernel computation without
-making its depth an algorithmic bound. A budget-zero test contracts twelve
+making its depth an algorithmic bound. A computation test contracts twelve
 nested lets without calling the deep normalizer.
 
+### A type head the driver does not dispatch on
+
+The retained driver reads the comparison's type to pick a view: eta needs a
+product, record eta needs an inductive, and two types meet at a sort. The
+exposure step before it contracts a type that is a visible redex. Everything
+else, a variable headed application, a constant that does not unfold, a
+neutral match or projection, fell to the structural driver, which descends
+only when the exposed pair's maximum syntax size decreases.
+
+That gap was measured rather than guessed. Replacing every deep-comparator
+call inside the driver with an unconditional rejection leaves the whole
+safechecker compiling, so no successful check in the repository needs the
+fallback; making the same stand-in opaque breaks exactly one example, a
+rejection. The shapes the driver still declines therefore had to be probed
+directly, and one pair settled it: the growing argument behind nested neutral
+applications is answered at `tSort`, and the identical pair at
+`tApp _ _ _ _ _ (tRel 0) (tRel 1)` was not, while two stuck applications that
+differ in a stored binder name are answered at that same type. So the residue
+was not congruence at all, it was a child whose head reduction makes it larger
+than the node it sits in, at a type head the retained order was not allowed to
+govern.
+
+The retained congruence never reads the type's head: the order it decreases is
+the LEFT term's own certificate. Only eta and record eta need the type. So the
+two retained steps now run at any undispatched head, with the obligations that
+the type is not a product and not a record inductive discharged from the head
+itself. What the certificate inversion did need was that the type does not
+reduce, so that a premise taken at the certificate's type is a premise at the
+requested type. That condition was stated as "the type is a value former",
+which is exactly the three dispatched heads plus lambdas and constructors; it
+is now stated as "the type is in weak-head normal form", which a neutral type
+also satisfies. `whnf_of_value_former` keeps the old callers, and
+`red_from_whnf_type` replaces `red_from_value_former` in the one inversion that
+consumed the fact.
+
+Deciding that a variable headed type is stuck reads the context, which a
+comparison at a dispatched head never had to do. Two fixtures that compared
+two blocks at a type reducing to `tRel 0` under an abstract context are now
+stated at a fixed context for that reason. A type that is neither dispatched,
+nor a visible redex, nor weak-head normal, a constant with a body for
+instance, still goes to the structural driver.
+
+### Refutation without a normal form
+
+Replacing the deep comparator inside the driver with an opaque stand-in, so
+that any evaluation reaching it stalls, broke exactly one example in the
+repository: a rejection, `norm_true` against `norm_false`. Every successful
+check was already answered by the views, so refutation was the only path the
+normalizer was still on, and that is what a checker does most often, since
+elaboration discards far more conversions than it keeps.
+
+A rejection's second field is a proof, and the assumed normalization and
+injectivity supply it without computing anything. Two constructors of the same
+nonrecord inductive at different indices normalize to `nfConstruct` at their
+own index, which `construct_normal_form_shape` reads off the certificate's
+only case for that head, and `normal_form_eqb` compares those forms on the
+index. So `certified_normal_comparison_iff_from_injectivity` turns a
+conversion between them into a contradiction.
+`reject_distinct_constructors` decides the shape syntactically, with `eqb`
+rather than the derived `eq_dec`, which does not reduce, and
+`isconv_term_or_refute` reports the refutation in place of the complete
+comparator. The structural driver takes its complete comparator as a
+parameter now, so both drivers route through it. A test with an arbitrary
+backend answers `false` by `reflexivity`, which is the proof that no normal
+form was built.
+
+A congruence whose component comparison FAILS still declines to the complete
+comparator, because a failed component does not in general refute the pair it
+came from. For eta it does, and that branch now propagates:
+`eta_fun_conversion_inverse` carries a conversion of two functions to a
+conversion of their expansions, by weakening it under the binder and applying
+the application congruence to the same variable, so no eta rule is used in
+that direction. Both the structural and the retained eta branches report the
+body's refutation instead of calling the comparator, and a test with an
+arbitrary backend rejects two constant functions whose bodies are distinct
+constructors.
+
+A neutral application propagates too. `DeclarativeNeutralInjectivity`, which
+`hComparison` already carries, says that two opaque heads convertible at a
+POSITIVE type agree declaratively, and the application case of that agreement
+hands back the head conversion at the left product and the argument
+conversion at the left domain. So `neutral_app_components` turns a refuted
+head or argument into a refutation of the application, once
+`decide_positive_type` has placed the type (a sort, or a nonrecord inductive
+whose sort is relevant) and the right side has been recognized as neutral as
+the left one already was. Both arms of the retained application congruence
+report that refutation in place of declining.
+
+A neutral match and a neutral projection carry the same argument. The
+agreement's case for a match hands back the scrutinee conversion at the left
+predicate's parameters with SOME indices, which `conv_retarget` reads at the
+type the view compares at; for a projection it hands it back at the node's own
+stored instance and parameters, with no retargeting. So
+`neutral_case_scrutinee` and `neutral_proj_scrutinee` refute the node from a
+refuted scrutinee, and all four scrutinee arms, the three case routes and the
+projection, report that instead of declining. A test rejects two neutral
+matches whose scrutinees are `f true` and `f false`, which is the previous
+propagation feeding this one.
+
+The same assumption also refutes a pair outright, which is the cheapest
+rejection of all. At a positive type two convertible neutrals AGREE
+declaratively, and that agreement fixes the head's shape, a variable's index
+and a constant's name: `declarative_neutral_head` for the shape,
+`declarative_neutral_rel_left` for the index and
+`declarative_neutral_const_left` for the name. So
+`reject_distinct_neutral_shapes`, `reject_distinct_variables` and
+`reject_distinct_constants` refute a variable against an application, a
+variable against another variable, and a constant against another constant,
+and `isconv_term_or_refute` tries them after the constructor pair. Two tests
+with an arbitrary backend cover the first two. A variable against a variable
+is what a checker refutes most often, and it now costs a context lookup and
+two comparisons rather than two deep normal forms.
+
+A recursive block propagates through its definitions. The agreement hands back
+the whole `cumul_mfixpoint` relation, whose element carries each definition's
+declared type conversion and its body conversion, so a refuted type or body
+refutes the pair. Both retained walks now report a refutation of the relation
+over the definitions they have left, `all2_head_squash` projecting the head
+for the current step and the tail for the recursive one, and
+`compare_recursive_spine` carries the bare head's refutation out rather than
+turning it into a decline; its application prefix still declines on a failed
+component. A test rejects two cofixpoint blocks whose bodies are different
+variables, which the variable rejection settles inside the bodies walk.
+
+A cofixpoint is not neutral, it is a value former, so `neutral_cofix_block`
+reaches the assumption through `doh_cofix`, the other opaque head, which needs
+no recognition at all. The fixpoint half goes through the neutral head as
+usual, but it is as unreachable as the projection half and for the same
+reason: a fixpoint's type is a product, and a product is not positive. So only
+the cofixpoint arm has a test.
+
+The direct projection-scrutinee propagation still compares that scrutinee
+in neutral mode, at a record type where positivity does not hold. Projection
+rejection is now also checked at the whole positive observation, using the
+recursive head agreement described below. It does not require refuting the
+scrutinee as a separate record-valued conversion.
+
+Each of the three propagations was named by the same measurement, and each one
+closed the example the previous step exposed: the bare constructor pair, then
+the two constant functions, then `f true` against `f false`. Three tests with
+an arbitrary backend pin them, which is a sharper statement than the
+corpus-wide instrument, since they name the path rather than the file. The
+corpus is also now small enough that reaching zero says more about the corpus
+than about the checker; a larger one is what the next measurement needs.
+
+### Argument walks that report a refuted component
+
+The telescope walks report refutations, but only record eta consumed them.
+Two more consumers are connected now, each needing the inverse of its own
+walk.
+
+For two saturated inductive NODES the inverse is the type former agreement
+itself: `ind_node_conv_walk_at` is `ind_node_conv_walk` with the two
+instances left free, and `ind_node_arguments_moved` reads its plain relation
+at the typed one the walk reports, through `cumul_typing` for the two
+endpoints' typings. The retained driver's inductive branch sits in the sort
+branch, so the conversion is already at a sort and no retargeting is needed.
+A test rejects two nodes of one inductive whose arguments are distinct
+inductive types: the argument walk refutes them by the type former agreement
+of the previous section, and this inverse carries that back to the nodes.
+
+For two matches the inverse is the predicate relation, whose FIRST component
+is exactly the walk over parameters and indices:
+`declarative_neutral_case_left` hands it over with the declaration, and
+`neutral_case_parameters` identifies that declaration with the view's by
+injectivity. All three case routes consume it. A test rejects two matches
+whose predicates' parameters are distinct inductive types.
+
+A projection's parameters are the third consumer.
+`declarative_neutral_proj_left` hands back the walk at the left node's
+instance, which is the telescope the view compares along, and
+`neutral_proj_parameters` identifies the declaration with the view's; the
+projection in that agreement is a declared_projection, so the inductive is
+read through two projections of it. Testing it needed a record WITH a
+parameter, which no fixture declared: `view_par_ind` is one, with a single
+parameter, one constructor taking a field at that parameter and one
+projection, so eta holds of it. A test rejects two projections of its field
+whose nodes carry distinct parameters, and it sits at a nonrecord inductive,
+which is positive, since the record the projections observe is not; that is
+why the refutation is read at the whole observation rather than at its
+scrutinee.
+
+Two families are still on the success-only adapters. Two constructors at a
+nonrecord inductive would need constructor injectivity, which is not among the
+proved inversions. The structural driver's own sites need a sorting of the
+node that its branches do not carry, and they are reached only when the
+retained driver declines.
+
+### No-confusion for type formers
+
+The other half of no-confusion was the one assumption the view already carried
+and had never used for refutation. `Property1`, which it assumes as `hInj`,
+says that two weak-head normal SORTED types that are convertible have agreeing
+constructors: `deep_type_ctor_agree` relates two sorts only when their
+universes compare, two products, and two inductives only at the SAME
+inductive. Its remaining case is a pair of neutrals, and that case is the whole
+boundary of the rule, so `type_formers_disagree` claims nothing unless a type
+former stands on both sides.
+
+`disagreeing_type_formers_refuted` needs no decision beyond that syntactic
+test: a sort, a product and an inductive are value formers, so their weak-head
+normality comes from their shape through `whnf_of_value_former`, and the four
+cases of the agreement are discharged by the test, by `normal_sort_eqb_spec`
+for the sorts, by `eqb_refl` for the inductives, and by
+`whne_not_value_former` for the neutral case. `reject_disagreeing_types`
+applies it where the comparison type is a sort, and `reject_incompatible_heads`
+is the pair of halves, neutral heads and type formers, that both the deep gate
+and the retained driver now try.
+
+So distinct inductives, an inductive against a product, and two incomparable
+sorts are refuted without a normal form, where before each cost two deep
+normalizations. A test pins each, and a fourth pins the boundary: a neutral
+type against an inductive is NOT refuted, the decision declines.
+
+### Eta refutations and neutral values
+
+Record eta now has the inverse of its telescope certificate:
+`record_eta_conversion_walk_inverse` uses projection congruence to build
+pointwise conversion, then reads it at each left telescope type. The
+shared `isconv_prefix_result` walk preserves a refuted field through substituted
+tails and let declarations. It recurses structurally on the declared telescope;
+the retained driver supplies its decrease evidence through a support predicate
+and comparison callback. Its success-only adapters serve other congruences;
+record eta consumes the full
+result and lifts its refutation to the original record pair. Function eta
+already carries the analogous refutation through fresh-variable application.
+
+The retained value driver now expands pairs of neutral functions and records
+too. Its neutral mode still does not restart eta at an application head or a
+projection scrutinee. `neutral_heads_eqb` reads precisely the recursive head
+agreement carried by declarative injectivity, following applications and
+projections; a failed test refutes the entire neutral pair at a positive
+result type before comparing its heads again. This covers projections of
+distinct neutral records and applications of distinct neutral functions.
+It does not assert no-confusion at function or record types: distinct
+functions returning an empty record still compare successfully by eta.
+
+Tests with an abstract deep backend cover both record drivers, function/record
+eta composition, direct projection rejection, neutral function and record
+pairs, dependent telescope prefixes, let declarations, and original error
+inputs. Empty record and empty-record-valued function acceptance guard the
+boundary of the refutation rule.
+
 **M4, shrink the fallback.** The annotation checker now uses
-`isconv_term_view_normalized`. It reduces both heads through accessibility,
+`isconv_term_view`. It reduces both heads through accessibility,
 accepts reflexivity and proof irrelevance immediately, then walks congruence
 through retained normalization premises for the connected views, with the
 structural driver for the remaining ones. This settles nested conversions
-without computing deep normal forms when the view succeeds. The optional
-`isconv_view_at` retains an ignored numeric argument for compatibility.
-In the structural fallback, complete deep comparison handles children whose
-exposed size does not decrease. Deep comparison remains part of the total
+without computing deep normal forms when the view succeeds.
+Congruence at an undispatched type head is retained too, once the type is
+known to be weak-head normal. In the structural fallback, complete deep
+comparison handles children whose exposed size does not decrease. Deep comparison remains part of the total
 decision procedure, including
 when a component comparison fails and conversion might still succeed by reduction.
 Inductive and constructor congruence now also accepts distinct universe
@@ -635,8 +876,8 @@ are syntactically equal; tests exercise both paths.
 
 Both views answer, with an ARBITRARY normalizer, pairs that previously reached
 the deep checker; the two examples in `PCUICSafeConversionViewTests.v`
-(`application_congruence_skips_normalization`, budget 1, and
-`function_eta_skips_normalization`, budget 2) hold by `reflexivity`, which is
+(`application_congruence_skips_normalization` and
+`function_eta_skips_normalization`) hold by `reflexivity`, which is
 the proof that no normal form was built.
 
 Three things decided themselves while writing it:
@@ -693,13 +934,12 @@ I have not inspected Lean's kernel, so I am not claiming what it does here.
 
 ## 5. Measure before writing code
 
-The measurements below record the earlier budgeted driver. In the current
-driver the compatibility argument is ignored; zero no longer forces deep
-comparison. Backend computation tests call the deep comparator directly. The
-annotation checker no longer carries a conversion allowance at all: the
-`conversion_budget` parameter and the `res_budget` field named below have been
-removed from the elaboration layer, so the table reads as a record of the
-budgeted driver rather than of a setting that still exists.
+This section has two halves. The first records the BUDGETED driver, which no
+longer exists: the `conversion_budget` parameter and the `res_budget` field
+named below were removed from the elaboration layer, and the current driver
+has no numeric argument to force deep comparison, so those numbers read as
+history and as the record of how `cumul_Ind` was chosen. The second half is
+the measurement on the driver as it stands.
 
 Numbers 1 and 2 are now taken, on the build with the three views
 (`res_budget` is the budget `isconv_term_view` is called with, so 0 makes
@@ -788,6 +1028,66 @@ is M4's goal reached for the examples the repository has, and it says nothing
 about a check whose heads genuinely differ and need a delta or iota step: the
 fallback stays, and the next measurement worth taking is one on a corpus large
 enough to reach it.
+
+### The measurement on the current driver
+
+Two runs, both on the tree at `dcf78b1c`, both reverted afterwards with a
+clean full build to confirm the tree came back unchanged.
+
+The instrument is cheaper than it was. Every deep call now funnels through
+`isconv_term_or_refute`, so making the deep comparator unreachable is ONE
+edit rather than the forty-six it took before: wrap its single call to
+`isconv_term` in a definition closed by `Qed`, which type-checks everywhere
+and stalls anything that tries to evaluate it.
+
+**Run B, the deep comparator opaque.** `PCUICSafeConversionViewTests.v`
+compiles in full, so all 95 of its examples are answered without the deep
+comparator. `PCUICPartialNormalizationTests.v` aborts, and its failure mode is
+itself a finding: not a clean mismatch but `Fatal error: out of memory`
+against a 16 GB cap, because ten of its thirty-three examples drive a
+CONCRETE backend under `vm_compute` by design and the stuck term blows up. A
+copy with those ten removed compiles clean, so its remaining 23 examples are
+answered without the deep comparator too. Of 118 abstract-backend examples,
+118 are settled by the view alone, and the deep comparator is reached only by
+the ten tests whose purpose is to exercise it.
+
+**Run D, the middle layer opaque.** `isconv_view_well_founded` wrapped the
+same way at all six places it is used. Here the per-example verdict matters,
+so the probe rewrites each `Proof. reflexivity. Qed.` in the view tests into
+`tryif (assert_succeeds reflexivity) then idtac "OK" else idtac "FAILS"`
+followed by `Admitted`, which reports every example in one compile. Ninety
+of the ninety-two examples with that proof shape pass. Exactly two fail:
+`constant_congruence_skips_normalization`, two `tConst` nodes at one constant
+with different universe instances, and
+`retained_empty_sprop_case_skips_normalization`.
+
+So the structural driver is on the computational path for two examples out of
+ninety-two, and in both cases because it OWNS a congruence the retained
+driver does not implement: the constant instance comparison, and the empty
+`SProp` case. That is the reason to keep it. Moving those two congruences up
+would make the layer dead on this corpus, but it would trade a deletion for
+two new retained-order obligations, and the layer is already proved and costs
+nothing when it is not reached.
+
+What the two runs do NOT say: the corpus is this repository's own examples,
+and each was written to demonstrate a path, which biases the result toward
+the view. The honest reading is that on 118 handcrafted pairs the view never
+needs the deep comparator, not a ratio for real code. Three view examples
+have proofs the probe cannot rewrite and were only covered by Run B. The
+rejection tests in `PCUICPartialNormalizationTests.v` were not re-measured
+against the middle-opaque view, which would have cost a dependency rebuild
+for little extra information. Both runs went through the shell under the build
+lock, because the Rocq MCP server in this environment currently fails to load
+its Ltac plugin.
+
+Two consequences for what to build next. The deep comparator's remaining job
+is refutation on real code, since the cheap rejections now cover everything
+in the corpus, which strengthens the case for constructor injectivity, the
+last telescope family without an inverse, and weakens the case for any work
+whose only payoff is saving deep calls on paths the view already covers. And
+the out-of-memory abort is a concrete instance of the evaluation fragility the
+five `Acc_intro_generator 1000` sites describe abstractly: in-kernel
+evaluation of the deep path is not a supported mode, extraction is.
 
 ## 6. Risks
 

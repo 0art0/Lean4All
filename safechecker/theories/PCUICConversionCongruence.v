@@ -1,29 +1,11 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Congruence and eta for the conversion view
 
-    The view loop of [PCUICSafeConversionView] could do three things with a
-    pair: conclude it, take a head step, or hand it to the deep checker, which
-    normalizes both sides completely. It could not DESCEND. So two stuck terms
-    with the same head, [P x] against [P y], went to full normalization even
-    when every component was reflexive or irrelevant.
-
-    This file supplies what a descending loop needs, for applications and for
-    eta of functions. Two directions per node:
-
-    - PREPARE: the component typings the recursive calls take. Both endpoints
-      of a call must be typed at ONE type, so the right-hand side's annotation
-      is retyped at the left's sort ([typing_sort_move]) and its codomain is
-      carried into the left binder's context ([alpha_vass_typ]).
-    - ASSEMBLE: the node's certificate from the components' conversions. These
-      mirror [PCUICAlphaAdmissible.alpha_App], which proves the same
-      congruences with the premises coming from an induction on alpha
-      equivalence rather than from a checker's answers.
-
-    Nothing here can report NON-conversion. A component that fails to convert
-    does not refute the node's conversion, since the two sides may still meet
-    after a reduction, so the caller falls back to the deep checker. Congruence
-    is an optimization of the success path, which is the path a checker takes
-    almost always. *)
+    Component typings put both endpoints of a recursive comparison at one
+    assigned type. Assembly rules build the node's conversion from successful
+    component comparisons. The inverse rules for function and record eta
+    carry conversion back to applications and dependent field telescopes, so
+    refuting one of those components refutes the original pair. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
@@ -47,7 +29,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICInstConv
   PCUICAlphaCase PCUICComputationalNormalComparison
   PCUICComputationalNormalCertification PCUICComputationalNormalSound
   PCUICDeepNormal PCUICNormalForms PCUICNormalInjectivity PCUICNormalSound
-  PCUICConstructorObserver.
+  PCUICConstructorObserver PCUICNormalComparisonSteps.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect Lia.
 
@@ -335,6 +317,30 @@ Proof.
   apply sq. eapply (conv_retarget (wfΣ := w)); [|exact h].
   eapply cumul_Prod; try eassumption.
   exact inv.1.
+Qed.
+
+(** Product injectivity also applies when the caller assigns a type convertible
+    to the product's principal sort. *)
+Definition prod_components_conversion_inverse {Γ na na' sA sA' sB sB' A A' B B' T}
+    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
+    (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
+    (converted : ∥ cumulSpec0 typing Σ Γ Conv
+      (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥) :
+    (∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ∥) *
+    (∥ cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ∥).
+Proof.
+  assert (components : ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ×
+    cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ∥).
+  { destruct wfΣ as [w], hInj as [injective], ht as [ht], hu as [hu], converted as [converted].
+    pose proof (left := inversion_tProd (wfΣ := w) ht).
+    pose proof (right := inversion_tProd (wfΣ := w) hu).
+    pose proof (principal := type_Prod Σ Γ na A B sA sB left.1 left.2).
+    pose proof (principal' := type_Prod Σ Γ na' A' B' sA' sB' right.1 right.2).
+    pose proof (parts := property1_product_injective injective Γ na na' sA sA' sB sB'
+      A A' B B' _ _ _ principal principal' (conversion_retype w converted principal)).
+    exact (sq parts.2.2.2.2.2).
+  }
+  split; destruct components as [parts]; apply sq; exact parts.1 || exact parts.2.
 Qed.
 
 (** ** Projection of a constructor
@@ -630,6 +636,43 @@ Proof.
   pose proof (e := subst_app_telescope [a] s 0 tel). cbn in e.
   rw -e. exact h.
 Qed.
+
+(** Inverses for inspecting a converted telescope. Refutations use the same
+    substituted tail as the successful walk. *)
+Definition cumul_ctx_inst_cons_unmove {R} {Γ s decl tel args args'}
+    (h : ∥ cumul_ctx_inst R Γ args args' (subst_telescope s 0 (decl :: tel)) ∥) :
+    ∥ cumul_ctx_inst R Γ args args'
+      (map_decl (subst s 0) decl :: subst_telescope s 1 tel) ∥.
+Proof. rw subst_telescope_cons in h. exact h. Qed.
+
+Definition cumul_ctx_inst_prefix_unmove {R} {Γ a s tel args args'}
+    (h : ∥ cumul_ctx_inst R Γ args args'
+      (subst_telescope [a] 0 (subst_telescope s 1 tel)) ∥) :
+    ∥ cumul_ctx_inst R Γ args args' (subst_telescope (a :: s) 0 tel) ∥.
+Proof.
+  pose proof (e := subst_app_telescope [a] s 0 tel). cbn in e.
+  rw -e in h. exact h.
+Qed.
+
+Definition cumul_ctx_inst_empty_unmove {R} {Γ tel args args'}
+    (h : ∥ cumul_ctx_inst R Γ args args' tel ∥) :
+    ∥ cumul_ctx_inst R Γ args args' (subst_telescope [] 0 tel) ∥.
+Proof. rw subst_telescope_empty. exact h. Qed.
+
+Definition cumul_ctx_inst_ass_component {R} {Γ na sd T tel a b args args'}
+    (h : ∥ cumul_ctx_inst R Γ (a :: args) (b :: args') (vass na sd T :: tel) ∥) :
+    ∥ R Γ a b T ∥.
+Proof. destruct h as [h]. depelim h. now apply sq. Qed.
+
+Definition cumul_ctx_inst_ass_rest {R} {Γ na sd T tel a b args args'}
+    (h : ∥ cumul_ctx_inst R Γ (a :: args) (b :: args') (vass na sd T :: tel) ∥) :
+    ∥ cumul_ctx_inst R Γ args args' (subst_telescope [a] 0 tel) ∥.
+Proof. destruct h as [h]. depelim h. now apply sq. Qed.
+
+Definition cumul_ctx_inst_def_rest {R} {Γ na sd body T tel args args'}
+    (h : ∥ cumul_ctx_inst R Γ args args' (vdef na sd body T :: tel) ∥) :
+    ∥ cumul_ctx_inst R Γ args args' (subst_telescope [body] 0 tel) ∥.
+Proof. destruct h as [h]. depelim h. now apply sq. Qed.
 
 (** ** Fixpoints and cofixpoints
 
@@ -1703,6 +1746,55 @@ Qed.
     an inductive node: a conversion of two weak head normal types that are
     both sorted agrees on the type constructor, and for an inductive node that
     agreement IS the walk over the arguments. *)
+(** The same walk when the two nodes carry different instances, which is what
+    the view's congruence allows, and read at the TYPED relation its argument
+    walk reports. This is the inverse of that walk: a refuted argument refutes
+    the pair of nodes. *)
+Definition ind_node_conv_walk_at (w : wf Σ) {Γ ind u u' args args' md id s s'}
+    (hd : declared_inductive Σ ind md id)
+    (hL : typing Σ Γ (tInd ind u args) (tSort s))
+    (hR : typing Σ Γ (tInd ind u' args') (tSort s'))
+    (hconv : cumulSpec0 typing Σ Γ Conv
+      (tInd ind u args) (tInd ind u' args') (tSort s)) :
+    ∥ cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) Γ
+        args args' (List.rev (ind_telescope md id u)) ∥.
+Proof.
+  destruct hInj as [inj].
+  pose proof (agreement := inj Γ Conv (tInd ind u args) (tInd ind u' args')
+    s s' s (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u args)
+    (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u' args') hL hR hconv).
+  apply sq. depelim agreement.
+  - assert (he : mdecl = md /\ idecl = id).
+    { pose proof hd as h1. pose proof d as h2.
+      unshelve eapply declared_inductive_to_gen in h1; tea.
+      unshelve eapply declared_inductive_to_gen in h2; tea.
+      destruct (declared_inductive_inj h2 h1) as [-> ->]. now split. }
+    destruct he as [-> ->]. exact c2.
+  - exfalso. now eapply deep_whne_not_ind.
+Qed.
+
+Definition ind_node_arguments_moved {Γ ind ind' u u' args args' md id A}
+    (family : ind' = ind)
+    (hd : declared_inductive Σ ind md id)
+    (hL : ∥ typing Σ Γ (tInd ind u args) A ∥)
+    (hR : ∥ typing Σ Γ (tInd ind' u' args') A ∥)
+    (hconv : ∥ cumulSpec0 typing Σ Γ Conv
+      (tInd ind u args) (tInd ind' u' args') A ∥) :
+    ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+        (List.rev (ind_telescope md id u)) ∥.
+Proof.
+  subst ind'.
+  pose proof wfΣ as wellformed. destruct wellformed as [w].
+  destruct hL as [hL0]. destruct hR as [hR0]. destruct hconv as [conv].
+  pose proof (ComputationalSoundness.annotated_ind_node_sort w hd hL0) as principalL.
+  pose proof (ComputationalSoundness.annotated_ind_node_sort w hd hR0) as principalR.
+  destruct (ind_node_conv_walk_at w hd principalL principalR
+    (conversion_retype w conv principalL)) as [plain].
+  apply sq.
+  exact (cumul_ctx_inst_impl (cumul' := typed_cumul (Σ := Σ)) plain
+    (fun a a' A0 cc => (cc, cumul_typing w _ Conv a a' A0 cc))).
+Qed.
+
 Definition ind_node_conv_walk (w : wf Σ) {Γ ind u args args' md id s s'}
     (hd : declared_inductive Σ ind md id)
     (hL : typing Σ Γ (tInd ind u args) (tSort s))
@@ -1957,6 +2049,39 @@ Proof.
   apply sq. split.
   - rw econtext. exact (eq_context_upto_names_refl _).
   - rw -(case_branch_context_eq ec). exact c.
+Qed.
+
+(** Read a declarative branch comparison at the type used by its typing
+    certificate. The comparison's existential type need not be canonical. *)
+Definition branch_body_conversion_inverse
+    {Γ ci md id p ps ptm i cdecl br br' ty}
+    (judge : ∥ branch_judgement Γ ci md id p ps ptm i cdecl br ∥)
+    (converted : ∥ cumul_branch
+      (fun Ξ x y B => cumulSpec0 typing Σ Ξ Conv x y B) Γ p br br' ty ∥) :
+    ∥ cumulSpec0 typing Σ
+      (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1) Conv
+      br.(bbody) br'.(bbody)
+      (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥.
+Proof.
+  destruct wfΣ as [w].
+  destruct (branch_body_typing judge).1 as [typed].
+  destruct (branch_body_typing judge).2.2 as [alpha].
+  destruct converted as [[_ converted]]. apply sq.
+  rw -(case_branch_context_eq alpha) in converted.
+  exact (conversion_retype w converted typed).
+Qed.
+
+Definition branch_comparisons_cons_inverse {Γ p br br' brs brs'}
+    (converted : ∥ ∑ typs, cumul_branches
+      (fun Ξ x y B => cumulSpec0 typing Σ Ξ Conv x y B)
+      Γ p (br :: brs) (br' :: brs') typs ∥) :
+    (∥ ∑ ty, cumul_branch
+      (fun Ξ x y B => cumulSpec0 typing Σ Ξ Conv x y B) Γ p br br' ty ∥) ×
+    (∥ ∑ typs, cumul_branches
+      (fun Ξ x y B => cumulSpec0 typing Σ Ξ Conv x y B) Γ p brs brs' typs ∥).
+Proof.
+  destruct converted as [[typs converted]]. depelim converted.
+  split; apply sq; eexists; eassumption.
 Qed.
 
 (** ** Matches, where only the scrutinee differs
@@ -3326,6 +3451,37 @@ Proof.
     |reflexivity|exact (cumul_ctx_inst_impl cw (fun _ _ _ d => d.1))].
 Qed.
 
+(** Conversion of record values converts every projection. The resulting
+    argument relation is at the left telescope, including dependent fields. *)
+Definition record_eta_conversion_walk_inverse {Γ ind md id cd inst args t u}
+    (hd : declared_constructor Σ (ind, 0) md id cd)
+    (heta : eta_record id = true)
+    (ht : ∥ typing Σ Γ t (tInd ind inst args) ∥)
+    (hu : ∥ typing Σ Γ u (tInd ind inst args) ∥)
+    (converted : ∥ cumulSpec0 typing Σ Γ Conv t u (tInd ind inst args) ∥) :
+    ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
+      (args ++ PCUICCumulativitySpec.record_projections ind md id inst args t)
+      (args ++ PCUICCumulativitySpec.record_projections ind md id inst args u)
+      (List.rev (cstr_telescope ind md cd inst)) ∥.
+Proof.
+  pose proof (record_eta_walk hd heta ht) as left_walk.
+  destruct wfΣ as [w]. destruct ht as [h]. destruct hu as [h'].
+  destruct converted as [conv]. destruct left_walk as [left_walk].
+  pose proof (declared_observer_inductive_walk (proj1 hd) h) as params.
+  destruct (eta_record_inv heta) as [_ [_ [noindices _]]].
+  rw /ind_telescope noindices /app_context /= in params.
+  pose proof (record_eta_projections_convert w hd heta h h'
+    ltac:(reflexivity)
+    (cumul_ctx_inst_refl params) conv) as fields.
+  apply sq. eapply cumul_ctx_inst_of_conv_pairs; [exact w | exact left_walk |].
+  apply All2_app.
+  - apply All2_refl. intros a T typed.
+    exact (cumul_Refl typing Σ Γ Conv a T typed).
+  - eapply All2_impl; [exact fields |].
+    intros a b [T ab] B typed.
+    exact (conv_retarget ab typed).
+Qed.
+
 (** ** Eta for functions
 
     No syntactic condition on the two sides: at a product type a pair is
@@ -3353,6 +3509,51 @@ Definition eta_expansion_typing {Γ na sA sB A B t s}
 Proof.
   destruct wfΣ as [w]. destruct hT as [hT0]. destruct ht as [ht0].
   exact (sq (ComputationalComparison.comp_eta_expansion_typing w hT0 ht0)).
+Qed.
+
+(** The converse direction, which is what lets a REFUTED pair of bodies refute
+    the pair itself. It uses no eta rule: the two expansions are the two
+    functions weakened under the binder and applied to the same variable, so
+    weakening carries the functions' conversion and the application
+    congruence closes it. *)
+Definition eta_fun_conversion_inverse {Γ na sA sB A B t u s}
+    (hT : ∥ typing Σ Γ (tProd na sA sB A B) (tSort s) ∥)
+    (ht : ∥ typing Σ Γ t (tProd na sA sB A B) ∥)
+    (hu : ∥ typing Σ Γ u (tProd na sA sB A B) ∥)
+    (converted : ∥ cumulSpec0 typing Σ Γ Conv t u (tProd na sA sB A B) ∥) :
+    ∥ cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv
+        (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
+        (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ∥.
+Proof.
+  pose proof (hA := prod_domain hT).
+  pose proof (hB := eta_codomain (sB := sB) hT).
+  pose proof (hbody := eta_expansion_typing hT ht).
+  pose proof wfΣ as wellformed. destruct wellformed as [w].
+  pose proof hT as sorted. destruct sorted as [hT0].
+  pose proof hA as domain. destruct domain as [hA0].
+  pose proof hB as codomain. destruct codomain as [hB0].
+  pose proof converted as moved. destruct moved as [conv].
+  pose proof (hwext := typing_wf_local hB0).
+  pose proof (hwΓ := typing_wf_local hT0).
+  (* the two functions, weakened under the binder *)
+  pose proof (heads := weakening_cumulSpec0_0 (wfΣ := w) (Γ := Γ)
+    (Γ' := [vass na sA A]) hwext (wf_local_closed_context hwΓ) conv).
+  cbn in heads.
+  (* the domain and the codomain, weakened, and the variable *)
+  pose proof (hAlift := weakening_typing (wfΣ := w) (Γ := Γ) (Γ' := [])
+    (Γ'' := [vass na sA A]) hwext hA0).
+  cbn in hAlift.
+  pose proof (hBlift := weakening_typing (wfΣ := w) (Γ := Γ)
+    (Γ' := [vass na sA A]) (Γ'' := [vass na sA A]) hwext hB0).
+  cbn in hBlift.
+  pose proof (hRel := type_Rel Σ (Γ ,, vass na sA A) 0 (vass na sA A) hwext eq_refl).
+  cbn in hRel.
+  exact (app_conversion hbody eq_refl ltac:(reflexivity) (typing_wf_sort w hA0)
+    ltac:(reflexivity) (typing_wf_sort w hB0)
+    (sq (cumul_Refl typing Σ _ Conv _ _ hAlift))
+    (sq (cumul_Refl typing Σ _ Conv _ _ hBlift))
+    (sq heads)
+    (sq (cumul_Refl typing Σ _ Conv _ _ hRel))).
 Qed.
 
 Definition eta_fun_conversion {Γ na sA sB A B t u s}

@@ -186,92 +186,8 @@ Definition dcase_preturn ci pr c brs (p : pos pr.(preturn)) : pos (tCase ci pr c
 Definition dcase_c ci pr c brs (p : pos c) : pos (tCase ci pr c brs) :=
   exist (case_c :: proj1_sig p) (proj2_sig p).
 
-(** The conversion view walks indexed children of matches, saturated heads,
-    projections and recursive blocks.  These lifts retain the lookup that
-    identifies each child, so a recursive comparison can carry its position
-    in the original annotated term. *)
-Definition dcase_par ci pr c brs n par
-    (selected : nth_error pr.(pparams) n = Some par) (p : pos par) :
-    pos (tCase ci pr c brs).
-Proof.
-  refine (exist (case_par n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
-Definition dcase_pind ci pr c brs n ind
-    (selected : nth_error pr.(pindices) n = Some ind) (p : pos ind) :
-    pos (tCase ci pr c brs).
-Proof.
-  refine (exist (case_pind n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
-Definition dcase_brsbody ci pr c brs n br
-    (selected : nth_error brs n = Some br) (p : pos br.(bbody)) :
-    pos (tCase ci pr c brs).
-Proof.
-  refine (exist (case_brsbody n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
-Definition dind_arg ind ui args n arg
-    (selected : nth_error args n = Some arg) (p : pos arg) :
-    pos (tInd ind ui args).
-Proof.
-  refine (exist (ind_arg n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
-Definition dconstruct_arg ind k ui args n arg
-    (selected : nth_error args n = Some arg) (p : pos arg) :
-    pos (tConstruct ind k ui args).
-Proof.
-  refine (exist (construct_arg n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
 Definition dproj_c pr ui pars s c (p : pos c) : pos (tProj pr ui pars s c) :=
   exist (proj_c :: proj1_sig p) (proj2_sig p).
-
-Definition dproj_par pr ui pars s c n par
-    (selected : nth_error pars n = Some par) (p : pos par) :
-    pos (tProj pr ui pars s c).
-Proof.
-  refine (exist (proj_par n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
-Definition dfix_ty mfix idx n d
-    (selected : nth_error mfix n = Some d) (p : pos d.(dtype)) :
-    pos (tFix mfix idx).
-Proof.
-  refine (exist (fix_mfix_ty n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
-Definition dfix_bd mfix idx n d
-    (selected : nth_error mfix n = Some d) (p : pos d.(dbody)) :
-    pos (tFix mfix idx).
-Proof.
-  refine (exist (fix_mfix_bd n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
-Definition dcofix_ty mfix idx n d
-    (selected : nth_error mfix n = Some d) (p : pos d.(dtype)) :
-    pos (tCoFix mfix idx).
-Proof.
-  refine (exist (cofix_mfix_ty n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
-
-Definition dcofix_bd mfix idx n d
-    (selected : nth_error mfix n = Some d) (p : pos d.(dbody)) :
-    pos (tCoFix mfix idx).
-Proof.
-  refine (exist (cofix_mfix_bd n :: proj1_sig p) _).
-  cbn. rewrite selected. exact (proj2_sig p).
-Defined.
 
 Definition dlam_ty na sA sB A B t (p : pos A) : pos (tLambda na sA sB A B t) :=
   exist (lam_ty :: proj1_sig p) (proj2_sig p).
@@ -414,14 +330,6 @@ Derive Signature for positionR.
 Definition posR {t} (p q : pos t) : Prop :=
   positionR (proj1_sig p) (proj1_sig q).
 
-Definition root_pos (t : term) : pos t := exist [] eq_refl.
-
-(** Every selected immediate child precedes the root, including children
-    selected from the annotated nodes' argument and definition lists. *)
-Lemma immediate_child_posR t c
-    (selected : validpos t [c] = true) :
-    posR (exist [c] selected) (root_pos t).
-Proof. constructor. Qed.
 
 (** Only [app_l] has another choice below it, namely [app_r]; below every
     other choice a position can only go DEEPER. *)
@@ -694,66 +602,6 @@ Fixpoint atpos t (p : position) {struct p} : term :=
     | _, _ => tRel 0
     end
   end.
-
-Lemma atpos_dcase_par ci pr c brs n par selected (p : pos par) :
-  atpos (tCase ci pr c brs)
-    (proj1_sig (dcase_par ci pr c brs n par selected p)) =
-  atpos par (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dcase_pind ci pr c brs n ind selected (p : pos ind) :
-  atpos (tCase ci pr c brs)
-    (proj1_sig (dcase_pind ci pr c brs n ind selected p)) =
-  atpos ind (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dcase_brsbody ci pr c brs n br selected (p : pos br.(bbody)) :
-  atpos (tCase ci pr c brs)
-    (proj1_sig (dcase_brsbody ci pr c brs n br selected p)) =
-  atpos br.(bbody) (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dind_arg ind ui args n arg selected (p : pos arg) :
-  atpos (tInd ind ui args)
-    (proj1_sig (dind_arg ind ui args n arg selected p)) =
-  atpos arg (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dconstruct_arg ind k ui args n arg selected (p : pos arg) :
-  atpos (tConstruct ind k ui args)
-    (proj1_sig (dconstruct_arg ind k ui args n arg selected p)) =
-  atpos arg (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dproj_par pr ui pars s c n par selected (p : pos par) :
-  atpos (tProj pr ui pars s c)
-    (proj1_sig (dproj_par pr ui pars s c n par selected p)) =
-  atpos par (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dfix_ty mfix idx n d selected (p : pos d.(dtype)) :
-  atpos (tFix mfix idx)
-    (proj1_sig (dfix_ty mfix idx n d selected p)) =
-  atpos d.(dtype) (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dfix_bd mfix idx n d selected (p : pos d.(dbody)) :
-  atpos (tFix mfix idx)
-    (proj1_sig (dfix_bd mfix idx n d selected p)) =
-  atpos d.(dbody) (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dcofix_ty mfix idx n d selected (p : pos d.(dtype)) :
-  atpos (tCoFix mfix idx)
-    (proj1_sig (dcofix_ty mfix idx n d selected p)) =
-  atpos d.(dtype) (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
-
-Lemma atpos_dcofix_bd mfix idx n d selected (p : pos d.(dbody)) :
-  atpos (tCoFix mfix idx)
-    (proj1_sig (dcofix_bd mfix idx n d selected p)) =
-  atpos d.(dbody) (proj1_sig p).
-Proof. cbn. now rewrite selected. Qed.
 
 Lemma poscat_atpos :
   forall t p q, atpos t (p ++ q) = atpos (atpos t p) q.
