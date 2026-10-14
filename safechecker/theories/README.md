@@ -287,6 +287,13 @@ erasure, telescopes, branches and recursive blocks. The abstract kernel guard
 requires an explicit decision procedure; normalization itself uses no typing
 certificate or normalization oracle.
 
+The evaluator inspects reduction certificates to recognize a source term that
+was already neutral. List-splitting equalities and reduction composition on
+this path remain transparent: `computational_nth_split` and
+`append_computational_reduction` reduce with concrete argument lists and
+certificates. This also lets nested stuck fixpoint applications normalize
+inside Rocq.
+
 Exhausted fuel or failed annotation constraints return `None`, which is
 inconclusive. `isconv_term_with_fuel` compares successfully computed forms and
 returns certified acceptance or rejection under the same comparison hypotheses
@@ -315,7 +322,11 @@ the deep normalizer and a head evaluator for types with an unknown sort.
 inside Rocq; extraction erases accessibility and definedness proofs.
 
 [`PCUICNormalizationTests.v`](PCUICNormalizationTests.v) exercises the evaluator
-using concrete syntax and metadata.
+using concrete syntax and metadata, including source neutrality before and
+after recursive-argument reduction. `PCUICPartialNormalizationTests.v` also
+runs the full conversion checker on reducing fixpoints and the total deep
+normalizer on bare function-typed fixpoints, including a later recursive
+argument. These deep tests use the executable unchecked guard backend.
 [`PCUICNormalizationMeasureTests.v`](PCUICNormalizationMeasureTests.v) keeps
 the separate results about which form and certificate sizes can bound a cache
 comparison; these are not premises of the normalizer.

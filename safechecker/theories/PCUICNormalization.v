@@ -107,6 +107,22 @@ Definition mapped_reduction Γ t u (h : whred Σ Γ t u) f
     (step : forall a b, whred1 Σ Γ a b -> whred1 Σ Γ (f a) (f b)) :
     whred Σ Γ (f t) (f u) := map_computational_reduction _ h f step.
 
+(** Reduction certificates are inspected when another application is added to
+    a computed head, so their composition must remain transparent too. *)
+Definition append_reduction_statement j : Type :=
+  match j with
+  | nj_red Γ t u => forall v, whred Σ Γ u v -> whred Σ Γ t v
+  | _ => unit
+  end.
+
+Lemma append_computational_reduction j (h : normal_derivation Σ j) :
+    append_reduction_statement j.
+Proof.
+  induction h; cbn [append_reduction_statement] in *; try exact tt.
+  - intros target suffix_red. exact suffix_red.
+  - intros target suffix_red. eapply dn_red_step; [exact h1|exact (IHh2 target suffix_red)].
+Defined.
+
 Definition neutral_head_statement j : Type :=
   match j with nj_whnf Γ t => option (whne Σ Γ t) | _ => unit end.
 
@@ -255,7 +271,7 @@ Definition reduction_source_neutral j (h : normal_derivation Σ j) : source_neut
 Definition prepend_reduction Γ t u (red : whred Σ Γ t u) (out : computed_head Γ u) :
     computed_head Γ t :=
   {| head_term := out.(head_term);
-     head_reduction := whred_trans red out.(head_reduction);
+     head_reduction := append_computational_reduction _ red _ out.(head_reduction);
      head_normal := out.(head_normal);
      head_source_neutral := reduction_source_neutral _ red out.(head_source_neutral) |}.
 
@@ -285,6 +301,20 @@ Proof.
         unfolding selectedTerm neutral)))).
 Defined.
 
+(** This equality transports reduction certificates that are inspected by
+    [reduction_source_neutral]. It must compute to reflexivity for a concrete
+    argument list, including when the recursive argument is already neutral. *)
+Fixpoint computational_nth_split {A : Type} (args : list A) (n : nat) (a : A)
+    (selected : nth_error args n = Some a) {struct n} :
+    args = firstn n args ++ a :: skipn (S n) args.
+Proof.
+  destruct n as [|n], args as [|x args]; cbn in selected |- *;
+    try discriminate selected.
+  - injection selected as same. subst x. reflexivity.
+  - exact (match computational_nth_split A args n a selected in (_ = xs)
+      return x :: args = x :: xs with eq_refl => eq_refl end).
+Defined.
+
 Definition normalize_fix_head (rec : normalization_worker) Γ ds idx args :
     option (computed_head Γ (mkApps (tFix ds idx) args)).
 Proof.
@@ -299,8 +329,7 @@ Proof.
         assert (prelength : #|pre| = narg).
         { unfold pre. rw length_firstn. apply Nat.min_l. pose proof (nth_error_Some_length selected). lia. }
         assert (splitargs : args = pre ++ a :: suffix).
-        { pose proof (skipn_nth_error args narg) as split. rw selected in split.
-          unfold pre, suffix. rw -split. symmetry. apply firstn_skipn. }
+        { exact (computational_nth_split args narg a selected). }
         pose (a' := mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod)
           a.(aa_dom) a.(aa_cod) arg.(head_term)).
         pose (args' := pre ++ a' :: suffix).

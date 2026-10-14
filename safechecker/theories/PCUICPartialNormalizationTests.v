@@ -161,6 +161,20 @@ Example reducing_fixpoints_with_different_unused_definitions_have_same_head :
   (Some norm_false, Some norm_false).
 Proof. vm_compute. reflexivity. Qed.
 
+Example reducing_fixpoints_ignore_unused_definition_difference
+    (ht : ∥ typing norm_environment [] (backend_reducing_fix norm_false) norm_B ∥)
+    (hu : ∥ typing norm_environment [] (backend_reducing_fix norm_true) norm_B ∥)
+    (hs : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example structural_reducing_fixpoints_ignore_unused_definition_difference
+    (ht : ∥ typing norm_environment [] (backend_reducing_fix norm_false) norm_B ∥)
+    (hu : ∥ typing norm_environment [] (backend_reducing_fix norm_true) norm_B ∥)
+    (hs : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = true.
+Proof. vm_compute. reflexivity. Qed.
+
 End ConversionBackend.
 
 Section UncheckedGuards.
@@ -192,6 +206,38 @@ Example unchecked_cofix_normalization_computes :
   | _ => False
   end.
 Proof. vm_compute. reflexivity. Qed.
+(** Normalizing a function eta-expands it and then records its stuck
+    fixpoint head, so the source-neutrality certificate is computational data. *)
+Local Definition unchecked_normalize := normalization_from_deep_normalization wfΣ hNorm hInj
+  hComparison (unchecked_guard_checker assume_guarded norm_environment).
+
+Example unchecked_function_fix_normalization_computes
+    (ht : ∥ typing norm_environment [] (tFix (backend_mutual_fix norm_false) 0) backend_function_type ∥)
+    (hs : ∥ typing norm_environment [] backend_function_type (tSort Sort.type0) ∥) :
+  match normalized_term (unchecked_normalize [] (tFix (backend_mutual_fix norm_false) 0)
+    backend_function_type Sort.type0 ht hs) with
+  | nfLambda _ _ _ _ _ (nfFix 0 _ _) => true
+  | _ => false
+  end = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example unchecked_binary_function_fix_normalization_computes
+    (ht : ∥ typing norm_environment [] (tFix (norm_binary_fix 1) 0) norm_binary_type ∥)
+    (hs : ∥ typing norm_environment [] norm_binary_type (tSort Sort.type0) ∥) :
+  match normalized_term (unchecked_normalize [] (tFix (norm_binary_fix 1) 0)
+    norm_binary_type Sort.type0 ht hs) with
+  | nfLambda _ _ _ _ _ (nfLambda _ _ _ _ _ (nfFix 0 _ _)) => true
+  | _ => false
+  end = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example unchecked_deep_function_fix_comparison_computes
+    (ht : ∥ typing norm_environment [] (tFix (backend_mutual_fix norm_false) 0) backend_function_type ∥)
+    (hu : ∥ typing norm_environment [] (tFix (backend_mutual_fix norm_true) 0) backend_function_type ∥)
+    (hs : ∥ typing norm_environment [] backend_function_type (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term wfΣ hInj hNorm hComparison unchecked_normalize ht hu hs) = false.
+Proof. vm_compute. reflexivity. Qed.
+
 End UncheckedGuards.
 
 (** * Rejection by the heads alone

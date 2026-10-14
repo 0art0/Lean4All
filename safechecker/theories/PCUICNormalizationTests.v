@@ -130,6 +130,45 @@ Example head_fixpoint : computed_head_view 20 []
     (mkApps (tFix norm_fix 0) [mk_app_annot norm_name Sort.type0 Sort.type0 norm_B norm_B norm_true]) = Some norm_true.
 Proof. vm_compute. reflexivity. Qed.
 
+(** A stuck recursive argument preserves neutrality of the source, rather
+    than merely producing a neutral endpoint after reduction. *)
+Definition computed_source_neutral fuel Γ t :=
+  match run fuel (task_head Γ t) with
+  | Some head => option_map (fun _ => true) head.(head_source_neutral)
+  | None => None
+  end.
+
+Example stuck_fixpoint_source_neutral :
+  computed_source_neutral 8 [vass norm_name Sort.type0 norm_B]
+    (mkApps (tFix norm_fix 0)
+      [mk_app_annot norm_name Sort.type0 Sort.type0 norm_B norm_B (tRel 0)]) = Some true.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition norm_binary_type := tProd norm_name Sort.type0 Sort.type0 norm_B norm_identity_type.
+Definition norm_binary_fix recarg : mfixpoint :=
+  [{| dname := norm_name; dtype := norm_binary_type; dsort := Sort.type0; rarg := recarg;
+      dbody := tLambda norm_name Sort.type0 Sort.type0 norm_B norm_identity_type norm_identity |}].
+Definition norm_binary_apply recarg a b := mkApps (tFix (norm_binary_fix recarg) 0)
+  [mk_app_annot norm_name Sort.type0 Sort.type0 norm_B norm_identity_type a;
+   mk_app_annot norm_name Sort.type0 Sort.type0 norm_B norm_B b].
+
+Example stuck_fixpoint_source_neutral_with_prefix :
+  computed_source_neutral 8 [vass norm_name Sort.type0 norm_B]
+    (norm_binary_apply 1 norm_true (tRel 0)) = Some true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example stuck_fixpoint_source_neutral_with_suffix :
+  computed_source_neutral 8 [vass norm_name Sort.type0 norm_B]
+    (norm_binary_apply 0 (tRel 0) norm_true) = Some true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example reducing_fixpoint_argument_has_no_source_neutrality :
+  computed_source_neutral 8 [vass norm_name Sort.type0 norm_B]
+    (mkApps (tFix norm_fix 0)
+      [mk_app_annot norm_name Sort.type0 Sort.type0 norm_B norm_B
+        (tApp norm_name Sort.type0 Sort.type0 norm_B norm_B norm_identity (tRel 0))]) = None.
+Proof. vm_compute. reflexivity. Qed.
+
 Example record_eta :
   match computed_form 45 [vass norm_name Sort.type0 norm_P] (tRel 0) norm_P Sort.type0 with
   | Some n => normal_form_eqb norm_environment n
