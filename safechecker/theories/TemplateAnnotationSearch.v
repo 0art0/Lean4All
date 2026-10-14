@@ -595,23 +595,22 @@ Proof.
     as [B' cache].
   refine (existT _ f (existT _ na (existT _ sA (existT _ sB
     (existT _ A' (existT _ B' _)))))).
-  destruct hp as [[[[hf hA0] hB0] readback]].
-  destruct domain as [[[hA' domains] normalA]].
-  destruct cache as [[[hB' codomains] normal]].
-  destruct wfΣ as [w]. destruct hInj as [inj].
-  assert (products : cumulSpec0 typing Σ Γ Conv (tProd na sA sB A B)
-    (tProd na sA sB A' B') (tSort (Sort.sort_of_product sA sB))).
-  { eapply cumul_Prod; try reflexivity.
-    - exact (typing_wf_sort w hA').
-    - exact (typing_wf_sort w hB0).
-    - exact hA0.
-    - exact domains.
-    - exact codomains. }
-  pose proof (new_product := (cumul_typing w Γ Conv _ _ _ products).2).
-  assert (hf' : typing Σ Γ f (tProd na sA sB A' B')).
-  { eapply type_Cumul; [exact hf|exact new_product|exact products]. }
-  exact (sq (((hf', annotated_prod_decl new_product),
-    recovered_product_codom new_product), readback)).
+  (* Keep conversion evidence opaque when clients inspect the returned caches. *)
+  abstract (
+    destruct hp as [[[[hf hA0] hB0] readback]];
+    destruct domain as [[[hA' domains] normalA]];
+    destruct cache as [[[hB' codomains] normal]];
+    destruct wfΣ as [w]; destruct hInj as [inj];
+    assert (products : cumulSpec0 typing Σ Γ Conv (tProd na sA sB A B)
+      (tProd na sA sB A' B') (tSort (Sort.sort_of_product sA sB))) by
+      (eapply cumul_Prod; try reflexivity;
+       [exact (typing_wf_sort w hA') | exact (typing_wf_sort w hB0)
+       | exact hA0 | exact domains | exact codomains]);
+    pose proof (new_product := (cumul_typing w Γ Conv _ _ _ products).2);
+    assert (hf' : typing Σ Γ f (tProd na sA sB A' B')) by
+      (eapply type_Cumul; [exact hf | exact new_product | exact products]);
+    exact (sq (((hf', annotated_prod_decl new_product),
+      recovered_product_codom new_product), readback))).
 Defined.
 
 Definition expose_product (head_fuel : nat) {Γ raw} (inferred : inferred_term Γ raw) :
