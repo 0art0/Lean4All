@@ -695,7 +695,11 @@ I have not inspected Lean's kernel, so I am not claiming what it does here.
 
 The measurements below record the earlier budgeted driver. In the current
 driver the compatibility argument is ignored; zero no longer forces deep
-comparison. Backend computation tests call the deep comparator directly.
+comparison. Backend computation tests call the deep comparator directly. The
+annotation checker no longer carries a conversion allowance at all: the
+`conversion_budget` parameter and the `res_budget` field named below have been
+removed from the elaboration layer, so the table reads as a record of the
+budgeted driver rather than of a setting that still exists.
 
 Numbers 1 and 2 are now taken, on the build with the three views
 (`res_budget` is the budget `isconv_term_view` is called with, so 0 makes

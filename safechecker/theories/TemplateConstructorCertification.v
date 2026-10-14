@@ -212,7 +212,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
   (norm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (comparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotation_normalization_function (Σ := Σ)) (budget head : nat)
+  (normalize : annotation_normalization_function (Σ := Σ)) (head : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Definition certify_rebuilt_type (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw candidate
@@ -226,7 +226,7 @@ Proof.
   - destruct (computable_eq_dec (trans T) (trans candidate)) as [erased|different_erasure];
       [|exact None].
     destruct (sort_metadata wfΣ inj normalize head
-      (validate_annotations wfΣ inj norm comparison normalize budget head guards fuel)
+      (validate_annotations wfΣ inj norm comparison normalize head guards fuel)
       Γ hwΓ candidate) as [[s sorted]|]; [|exact None].
     refine (Some (existT _ s _)).
     destruct hT as [[typed read]]. destruct sorted as [sorted0]. apply sq.
@@ -296,7 +296,7 @@ Theorem certify_rebuilt_type_complete {Γ candidate s}
     {result & certify_rebuilt_type (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       settings.(validation_guard) fuel Γ hwΓ raw candidate original = Some result}).
 Proof.
   destruct (validate_annotations_complete settings typed) as [bound complete].
@@ -321,7 +321,7 @@ Corollary certify_rebuilt_type_relevant_complete {Γ candidate s r}
     {result & (certify_rebuilt_type (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       settings.(validation_guard) fuel Γ hwΓ raw candidate original = Some result) *
       (relevance_of_sort result.π1 = r)}).
 Proof.

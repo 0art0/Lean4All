@@ -25,7 +25,7 @@ Local Abbreviation Ψ := (arities_env Σ kn block).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_conversion_budget) settings.(validation_head_fuel) settings.(validation_guard)).
+  settings.(validation_head_fuel) settings.(validation_guard)).
 
 (** Erasure equality with the result is unnecessary, including when recovery
     removes casts or eta-expands a nonrecursive global head. *)
@@ -36,7 +36,7 @@ Proof.
   apply (inferred_nonrecursive_argument_positive Σ kn block target prefix_wf fresh
     (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
     (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
-    settings.(validation_normalizer) settings.(validation_conversion_budget)
+    settings.(validation_normalizer)
     settings.(validation_head_fuel) settings.(validation_guard) fuel Γ' hw (trans t) result found).
   rw no_ind_occ_trans. unfold no_block_occ in absent. now move/andP: absent=> [_ occurrence].
 Qed.
@@ -48,7 +48,7 @@ Theorem checked_nonrecursive_recovery_positive Γ hw raw A s
     (found : check_template (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       settings.(validation_guard) fuel hw raw expected = Some result)
     (absent : template_no_ind_occ kn raw) target :
   positive_cstr_arg kn target Γ result.π1.
@@ -59,13 +59,13 @@ Proof.
   pose proof (same := check_inferred_retains_subject settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_conversion_budget) settings.(validation_head_fuel)
+    settings.(validation_head_fuel)
     expected inferred result found).
   rw same.
   exact (inferred_nonrecursive_argument_positive Σ kn block target prefix_wf fresh
     (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
     (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
-    settings.(validation_normalizer) settings.(validation_conversion_budget)
+    settings.(validation_normalizer)
     settings.(validation_head_fuel) settings.(validation_guard)
     fuel Γ hw raw inferred inferred_found absent).
 Qed.
@@ -99,7 +99,7 @@ Lemma saturated_inductive_arguments_nonrecursive fuel Γ hw ind u declared_block
     (found : infer_saturated_application (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       (search fuel) Γ hw (Ast.tInd ind u) (map trans args) = Some result) :
   {recovered : list term & (result.π1 = tInd ind u recovered) *
     ((#|recovered| = #|args|) * All (no_block_occ kn Γ) recovered)}.
@@ -107,7 +107,7 @@ Proof.
   destruct (saturated_inductive_application_shape settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_conversion_budget) settings.(validation_head_fuel)
+    settings.(validation_head_fuel)
     (search fuel) hw declared result found) as [recovered [[shape inputs] subjects]].
   exists recovered. split; [exact shape|]. split.
   - now rw -(All2_length subjects) length_map.
@@ -120,7 +120,7 @@ Proof.
       exact (inference_preserves_absence settings.(validation_environment)
         settings.(validation_injectivity) settings.(validation_normalization)
         settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-        settings.(validation_conversion_budget) settings.(validation_head_fuel) settings.(validation_guard)
+        settings.(validation_head_fuel) settings.(validation_guard)
         kn (arities_recovery_telescopes_absent Σ kn block prefix_wf fresh) fuel). }
     assert (recovered_closed : forallb (closedn #|Γ|) recovered).
     { pose proof (typed := map_squash fst result.π2.π2).
@@ -144,7 +144,7 @@ Theorem saturated_recovery_value_replacement fuel Γ hw ind declared_block decla
     (found : infer_saturated_application (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       (search fuel) Γ hw (Ast.tInd ind (abstract_ind_instance target))
       (map trans args) = Some result) :
   positive_value_replacement kn target i
@@ -172,7 +172,7 @@ Theorem saturated_recovery_substitution_constructor fuel Γ hw ind declared_bloc
     (found : infer_saturated_application (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       (search fuel) Γ hw (Ast.tInd ind (abstract_ind_instance target))
       (map trans args) = Some result)
     (positive : positive_cstr kn target i Γ
@@ -196,7 +196,7 @@ Theorem saturated_recovery_substitution_argument fuel Γ hw ind declared_block d
     (found : infer_saturated_application (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       (search fuel) Γ hw (Ast.tInd ind (abstract_ind_instance target))
       (map trans args) = Some result)
     (positive : positive_cstr_arg kn target Γ
@@ -220,7 +220,7 @@ Theorem saturated_constructor_conclusion_positive fuel Γ hw i declared_block de
     (found : infer_saturated_application (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       (search fuel) Γ hw (Ast.tInd (mkInd kn i) (abstract_ind_instance target))
       (map trans args) = Some result) :
   positive_cstr kn target i Γ result.π1.
@@ -240,7 +240,7 @@ Theorem saturated_recursive_argument_positive fuel Γ hw ind declared_block decl
     (found : infer_saturated_application (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      settings.(validation_head_fuel)
       (search fuel) Γ hw (Ast.tInd ind (abstract_ind_instance target)) (map trans args) = Some result) :
   positive_cstr_arg kn target Γ result.π1.
 Proof.
@@ -279,7 +279,7 @@ Proof.
   destruct (saturated_inductive_complete settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_conversion_budget) settings.(validation_head_fuel)
+    settings.(validation_head_fuel)
     (search fuel) hw declared instance typed ready) as [result [found compared]].
   pose proof (positive := saturated_recursive_argument_positive fuel Γ hw ind
     declared_block declared_body target body args result declared member count arguments found).
@@ -350,7 +350,7 @@ Proof.
   destruct (saturated_inductive_complete settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_conversion_budget) settings.(validation_head_fuel)
+    settings.(validation_head_fuel)
     (search fuel) hw declared instance typed ready) as [result [found compared]].
   pose proof (positive := saturated_constructor_conclusion_positive fuel Γ hw i
     declared_block declared_body target args result declared arguments found).

@@ -31,7 +31,7 @@ Qed.
 Section Completeness.
 Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
-  (comparison : DeclarativeComparisonInjectivity Σ) (budget head : nat)
+  (comparison : DeclarativeComparisonInjectivity Σ) (head : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (rec_compat : annotation_recursive_compatibility (Σ := Σ)).
 
@@ -48,7 +48,7 @@ Theorem check_arities_typed_complete_with_transport kn m body kelim raw
     (valid_universes : on_udecl Σ.1.(universes) m.(ind_universes)) :
   eventually (fun fuel =>
     {ar : checked_arities (Σ := Σ) kn raw &
-      (check_arities (sq w) (sq inj) (sq norm) (sq comparison) guards budget head
+      (check_arities (sq w) (sq inj) (sq norm) (sq comparison) guards head
         fuel kn raw = Some ar) *
       (∥ conv_ctx Σ ar.(ar_params) m.(ind_params) ∥ *
        (∥ conv_ctx Σ (ar.(ar_params) ,,, ar.(ar_shape).(cb_indices))
@@ -67,7 +67,7 @@ Proof.
   destruct (it_mkProd_or_LetIn_body (wfΣ := w) _ _ _ _ _ sorted) as [T inner].
   rw app_context_nil_l in inner.
   pose proof (context_typed := it_mkProd_or_LetIn_wf_local (wfΣ := w) _ _ _ _ _ inner).
-  destruct (check_arities_typed_complete_with_agreement w inj norm comparison budget head
+  destruct (check_arities_typed_complete_with_agreement w inj norm comparison head
     guards rec_compat kn m body kelim raw typed one_body completed translated same_universes
     fresh valid_universes) as [bound complete].
   exists bound. intros fuel enough.

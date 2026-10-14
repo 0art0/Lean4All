@@ -276,7 +276,7 @@ Section SearchAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat).
+  (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** The exposure keeps the subject it was given.  This one is a computation
@@ -338,12 +338,12 @@ Theorem check_reconstructed_term {Γ raw t A s}
     (inferred : inferred_term (Σ := Σ) Γ raw)
     (subjects : ∥ cumulSpec0 typing Σ Γ Conv t inferred.π1 A ∥) :
   exists result, (check_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel hA inferred = Some result) /\
+      head_fuel hA inferred = Some result) /\
     ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥.
 Proof.
   destruct inferred as [t0 [I hpf]]. cbn in subjects |- *.
   pose proof (conv := subjects). destruct conv as [conv0].
-  destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize conversion_budget
+  destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
     head_fuel hA hpf (sq (cumul_typing wfΣ Γ Conv t t0 A conv0).2))
     as [result [success same]].
   exists result. split; [exact success|]. apply sq. now rw same.
@@ -357,7 +357,7 @@ Theorem check_reconstructed_cast {Γ raw t A A' s s'}
     (inferred : inferred_term (Σ := Σ) Γ raw)
     (subjects : ∥ cumulSpec0 typing Σ Γ Conv t inferred.π1 A ∥) :
   exists result, (check_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel hA' inferred = Some result) /\
+      head_fuel hA' inferred = Some result) /\
     ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥.
 Proof.
   destruct inferred as [t0 [I hpf]]. cbn in subjects |- *.
@@ -367,7 +367,7 @@ Proof.
   assert (assigned' : typing Σ Γ t0 A').
   { eapply type_Cumul; [exact assigned| |exact types0].
     exact (cumul_typing wfΣ Γ Conv A A' (tSort s) types0).2. }
-  destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize conversion_budget
+  destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
     head_fuel hA' hpf (sq assigned')) as [result [success same]].
   exists result. split; [exact success|]. apply sq. now rw same.
 Qed.
@@ -377,7 +377,7 @@ Section SingleApplication.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
+  (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -392,7 +392,7 @@ Theorem apply_single_argument_complete
     (arguments : ∥ cumulSpec0 typing Σ Γ Conv a argument.π1 A ∥)
     (argument_success : infer Γ hwΓ rawa = Some argument) :
   exists result, (apply_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel infer Γ hwΓ rawf head [rawa] = Some result) /\
+      head_fuel infer Γ hwΓ rawf head [rawa] = Some result) /\
     ∥ cumulSpec0 typing Σ Γ Conv (tApp na sA sB A B f a) result.π1
       (subst0 [a] B) ∥.
 Proof.
@@ -422,8 +422,8 @@ Proof.
      exposure's own certificate gives, so it is taken from the goal *)
   cbn [apply_arguments]. rw exposed argument_success.
   match goal with
-  | |- context [check_inferred ?a ?b ?c ?d ?e ?g ?h ?cert argument] =>
-    destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize conversion_budget
+  | |- context [check_inferred ?a ?b ?c ?d ?e ?g ?cert argument] =>
+    destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize
       head_fuel cert (sq domain_types) argument arguments))
       as [checked [checked_success checked_agreement]]
   end.
@@ -440,12 +440,12 @@ Theorem apply_append_argument_complete
     (prefix : inferred_term (Σ := Σ) Γ (Ast.mkApps rawf prefixargs))
     (argument : inferred_term (Σ := Σ) Γ rawa)
     (prefix_success : apply_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel infer Γ hwΓ rawf initial prefixargs = Some prefix)
+      head_fuel infer Γ hwΓ rawf initial prefixargs = Some prefix)
     (heads : ∥ cumulSpec0 typing Σ Γ Conv f prefix.π1 (tProd na sA sB A B) ∥)
     (arguments : ∥ cumulSpec0 typing Σ Γ Conv a argument.π1 A ∥)
     (argument_success : infer Γ hwΓ rawa = Some argument) :
   exists result, (apply_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel infer Γ hwΓ rawf initial (prefixargs ++ [rawa])
+      head_fuel infer Γ hwΓ rawf initial (prefixargs ++ [rawa])
       = Some result) /\
     ∥ cumulSpec0 typing Σ Γ Conv (tApp na sA sB A B f a) result.π1
       (subst0 [a] B) ∥.
@@ -462,14 +462,14 @@ Proof.
     destruct (infer Γ hwΓ first) as [first_inferred|] eqn:first_success;
       [|discriminate prefix_success].
     match type of prefix_success with
-    | context [check_inferred ?a ?b ?c ?d ?e ?g ?h ?cert first_inferred] =>
-      destruct (check_inferred a b c d e g h cert first_inferred)
+    | context [check_inferred ?a ?b ?c ?d ?e ?g ?cert first_inferred] =>
+      destruct (check_inferred a b c d e g cert first_inferred)
         as [[a0 ha0]|] eqn:first_checked; [|discriminate prefix_success]
     end.
     match type of prefix_success with
-    | context [apply_arguments _ _ _ _ _ _ _ _ _ _ ?newraw ?newhead rest] =>
+    | context [apply_arguments _ _ _ _ _ _ _ _ _ ?newraw ?newhead rest] =>
       destruct (apply_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        conversion_budget head_fuel infer Γ hwΓ newraw newhead rest)
+        head_fuel infer Γ hwΓ newraw newhead rest)
         as [inner_prefix|] eqn:inner_success;
         [|discriminate prefix_success]
     end.
@@ -477,7 +477,7 @@ Proof.
     injection prefix_success as same. subst prefix.
     cbn [List.app apply_arguments]. rw exposed first_success first_checked.
     match goal with
-    | |- context [apply_arguments _ _ _ _ _ _ _ _ _ _ ?newraw ?newhead (rest ++ [rawa])] =>
+    | |- context [apply_arguments _ _ _ _ _ _ _ _ _ ?newraw ?newhead (rest ++ [rawa])] =>
       destruct (ih newraw newhead (existT _ t (existT _ T hpf)) inner_success heads)
         as [result [success agreement]]
     end.
@@ -501,7 +501,7 @@ Section EmptyArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
+  (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -510,7 +510,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Lemma walk_empty_arguments_complete fuel Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ
     (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥)
     (typed : ctx_inst (typing Σ) Γ [] Δ) (enough : #|Δ| <= fuel) :
-  {result & (walk_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  {result & (walk_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
       infer fuel Γ hwΓ Δ hwΔ [] = Some result) * (result.π1 = [])}.
 Proof.
   induction fuel as [|fuel ih] in Δ, hwΔ, typed, enough |- *;
@@ -532,7 +532,7 @@ Lemma saturated_empty_inductive_complete {Γ ind u md id} (hwΓ : ∥ wf_local �
     (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
     (typed : ctx_inst (typing Σ) Γ [] (List.rev (ind_telescope md id u))) :
-  {result & (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  {result & (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
       infer Γ hwΓ (Ast.tInd ind u) [] = Some result) * (result.π1 = tInd ind u [])}.
 Proof.
   pose proof (lookup := declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared).
@@ -545,7 +545,7 @@ Proof.
   cbn [fst snd].
   rw decision.
   match goal with
-  | |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ _ _ ?hwΔ []] =>
+  | |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ _ ?hwΔ []] =>
     destruct (walk_empty_arguments_complete #|ind_telescope md id u| Γ hwΓ
       (List.rev (ind_telescope md id u)) hwΔ typed ltac:(rw List.length_rev; reflexivity))
       as [arguments [success empty]]
@@ -559,7 +559,7 @@ Lemma saturated_empty_constructor_complete {Γ ind k u md id cd} (hwΓ : ∥ wf_
     (declared : declared_constructor Σ (ind, k) md id cd)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
     (typed : ctx_inst (typing Σ) Γ [] (List.rev (cstr_telescope ind md cd u))) :
-  {result & (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  {result & (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
       infer Γ hwΓ (Ast.tConstruct ind k u) [] = Some result) * (result.π1 = tConstruct ind k u [])}.
 Proof.
   pose proof (lookup := declared_constructor_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared).
@@ -572,7 +572,7 @@ Proof.
   cbn [fst snd].
   rw decision.
   match goal with
-  | |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ _ _ ?hwΔ []] =>
+  | |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ _ ?hwΔ []] =>
     destruct (walk_empty_arguments_complete #|cstr_telescope ind md cd u| Γ hwΓ
       (List.rev (cstr_telescope ind md cd u)) hwΔ typed ltac:(rw List.length_rev; reflexivity))
       as [arguments [success empty]]
@@ -591,11 +591,11 @@ Section ExecutableCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
+  (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation search :=
-  (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel guards).
+  (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel guards).
 
 (** The agreement is a proposition: it is read from the squashed certificates
     the search returns. *)
@@ -663,7 +663,7 @@ Lemma search_empty_inductive_complete fuel {Γ ind u md id} (hwΓ : ∥ wf_local
     (typed : ctx_inst (typing Σ) Γ [] (List.rev (ind_telescope md id u))) :
   inference_agreement Γ (Ast.tInd ind u) (tInd ind u []) (tSort id.(ind_sort)@[u]) (S fuel) hwΓ.
 Proof.
-  destruct (saturated_empty_inductive_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
+  destruct (saturated_empty_inductive_complete wfΣ hInj hNorm hComparison normalize head_fuel
     (search fuel) hwΓ declared instance typed) as [result [found same]].
   unfold inference_agreement. cbn [infer_template]. rw found.
   exists result. split; [reflexivity|].
@@ -678,7 +678,7 @@ Lemma search_empty_constructor_complete fuel {Γ ind k u md id cd} (hwΓ : ∥ w
   inference_agreement Γ (Ast.tConstruct ind k u) (tConstruct ind k u [])
     (cstr_node_type ind md cd u []) (S fuel) hwΓ.
 Proof.
-  destruct (saturated_empty_constructor_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
+  destruct (saturated_empty_constructor_complete wfΣ hInj hNorm hComparison normalize head_fuel
     (search fuel) hwΓ declared instance typed) as [result [found same]].
   unfold inference_agreement. cbn [infer_template]. rw found.
   exists result. split; [reflexivity|].
@@ -775,7 +775,7 @@ Proof.
   destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel inferredA type_agreement))
     as [sorted [sort_success [sorted_agreement sorts]]].
   destruct sorted as [A' [s' hA']].
-  destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize conversion_budget
+  destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize
     head_fuel (map_squash fst hA') sorted_agreement inferredt term_agreement))
     as [checked [check_success checked_agreement]].
   unfold inference_agreement. cbn [infer_template].
@@ -800,7 +800,7 @@ Definition application_shape_statement (j : elaboration_judgment) : Type :=
   end.
 
 Lemma annotation_application_shape {j}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize conversion_budget j) :
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize j) :
   application_shape_statement j.
 Proof.
   induction derivation; cbn [application_shape_statement application_shape] in *;
@@ -842,7 +842,7 @@ Proof. destruct test; [now exists eq_refl|discriminate found]. Qed.
 
 Lemma saturated_core_application_none infer Γ (hwΓ : ∥ wf_local Σ Γ ∥) rawf rawargs
     (supported : core_fragment rawf = true) :
-  infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
     infer Γ hwΓ rawf rawargs = None.
 Proof. destruct rawf; try reflexivity; discriminate supported. Qed.
 
@@ -860,7 +860,7 @@ Lemma search_single_core_application_complete fuel
 Proof.
   assert (same : Ast.mkApps rawf [rawa] = Ast.tApp rawf [rawa]).
   { destruct rawf; cbn in canonical; try discriminate; reflexivity. }
-  destruct (answered (apply_single_argument_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel (search fuel) hwΓ head argument heads arguments argument_success)) as [result [success agreement]].
+  destruct (answered (apply_single_argument_complete wfΣ hInj hNorm hComparison normalize head_fuel (search fuel) hwΓ head argument heads arguments argument_success)) as [result [success agreement]].
   unfold inference_agreement. rw same. cbn [infer_template]. unfold infer_application.
   apply when_verified_complete; [now rw canonical|]. intro certificate.
   cbn [fst snd].
@@ -887,11 +887,11 @@ Proof.
   cbn [fst snd] in prefix_found.
   rw (saturated_core_application_none (search fuel) Γ hwΓ rawhead (first :: rest) supported) in prefix_found.
   destruct (search fuel Γ hwΓ rawhead) as [head|] eqn:head_success; [|discriminate prefix_found].
-  destruct (apply_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  destruct (apply_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
     (search fuel) Γ hwΓ rawhead head (first :: rest)) as [[t [T hpf]]|] eqn:walked;
     [|discriminate prefix_found].
   injection prefix_found as same. subst prefix.
-  destruct (answered (apply_append_argument_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel (search fuel) hwΓ head (first :: rest) (existT _ t (existT _ T hpf))
+  destruct (answered (apply_append_argument_complete wfΣ hInj hNorm hComparison normalize head_fuel (search fuel) hwΓ head (first :: rest) (existT _ t (existT _ T hpf))
     argument walked heads arguments argument_success)) as [result [success agreement]].
   unfold inference_agreement. cbn [infer_template]. unfold infer_application.
   apply when_verified_complete; [now rw canonical|]. intro certificate'.
@@ -974,7 +974,7 @@ Proof.
   destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel inferredA type_agreement))
     as [sorted [sort_success [sorted_agreement sorts]]].
   destruct sorted as [A' [s' hA']].
-  destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize conversion_budget
+  destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize
     head_fuel (map_squash fst hA') sorted_agreement inferredt term_agreement))
     as [checked [check_success checked_agreement]].
   unfold inference_agreement. cbn [infer_template].
@@ -1123,7 +1123,7 @@ Proof.
   destruct (Classes.eq_dec (relevance_of_sort sA') na.(binder_relevance)) as [rel|rejected];
     [|exfalso; exact (rejected new_relevance)].
   destruct (values fuel ltac:(lia) Γ' contexts hwΓ') as [inferred_value [value_success value_agreement]].
-  destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize conversion_budget
+  destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize
     head_fuel (map_squash fst hA') sorted_agreement inferred_value value_agreement))
     as [[value' hvalue'] [check_success checked_agreement]].
   rw value_success check_success.
@@ -1214,7 +1214,7 @@ Definition cast_fragment_reconstruction (j : elaboration_judgment) : Type :=
 (** Completeness is proved by induction on the existing annotation derivation;
     the checking and sorting cases reuse its PCUIC recovery theorem. *)
 Theorem annotation_cast_fragment_complete {j}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize conversion_budget j) :
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize j) :
   cast_fragment_reconstruction j.
 Proof.
   induction derivation; cbn [cast_fragment_reconstruction cast_fragment] in *;
@@ -1230,10 +1230,10 @@ Proof.
   - intros fragment hw. eapply reconstruction_retype; [now apply IHderivation|].
     exact (transport_reduced_type (sq wfΣ) (sq hInj)
       (annotation_recovery wfΣ hInj hNorm hComparison normalize
-        conversion_budget derivation hw) (sq w)).
+        derivation hw) (sq w)).
   - intros fragment hw. eapply reconstruction_retype; [now apply IHderivation|].
     pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison
-      normalize conversion_budget derivation hw).
+      normalize derivation hw).
     destruct rec as [rec0].
     pose proof (conv := (isconv_term_view_normalized_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
       normalize (sq hinferred) (sq hexpected)
@@ -1245,12 +1245,12 @@ Qed.
 (** The public checking function recovers a convertible PCUIC term from any
     checking derivation in the fragment, at every sufficiently large fuel. *)
 Theorem check_cast_fragment_complete {Γ raw t A s}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize conversion_budget
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize
       (ej_check Γ raw t A)) (supported : cast_fragment raw = true)
     (hwΓ : ∥ wf_local Σ Γ ∥) (expected : ∥ typing Σ Γ A (tSort s) ∥) :
   eventually (fun fuel =>
     {result & (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        conversion_budget head_fuel guards fuel hwΓ raw expected = Some result) *
+        head_fuel guards fuel hwΓ raw expected = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
   destruct (annotation_cast_fragment_complete derivation supported hwΓ
@@ -1258,7 +1258,7 @@ Proof.
   exists bound. intros fuel enough.
   destruct (complete fuel enough hwΓ) as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel expected inferred agreement))
+    head_fuel expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects].
   unfold check_template. now rw found.
@@ -1276,7 +1276,7 @@ Definition core_fragment_reconstruction (j : elaboration_judgment) : Type :=
   end.
 
 Theorem annotation_core_fragment_complete {j}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize conversion_budget j) :
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize j) :
   core_fragment_reconstruction j.
 Proof.
   induction derivation; cbn [core_fragment_reconstruction core_fragment] in *;
@@ -1284,22 +1284,22 @@ Proof.
   - intros fragment hw. now apply uniform_reconstruction_Rel.
   - intros fragment hw. now apply uniform_reconstruction_Sort.
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment codomain_fragment].
-    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
+    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
     eapply uniform_reconstruction_Prod; [exact e|now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment body_fragment].
-    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
+    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
     eapply uniform_reconstruction_Lambda; [exact e| |now apply IHderivation1|now apply IHderivation2].
-    exact (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation3 hw_body).
+    exact (annotation_recovery wfΣ hInj hNorm hComparison normalize derivation3 hw_body).
   - intros fragment hw. apply andb_true_iff in fragment as [head_fragment body_fragment].
     apply andb_true_iff in head_fragment as [value_fragment domain_fragment].
-    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
-    pose proof (hvalue := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation2 hw).
+    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
+    pose proof (hvalue := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation2 hw).
     pose proof (hw_body := cons_def_sq (sq wfΣ) hw hA e hvalue).
     eapply uniform_reconstruction_LetIn;
       [exact e| |now apply IHderivation1|now apply IHderivation2|now apply IHderivation3].
-    exact (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation4 hw_body).
+    exact (annotation_recovery wfΣ hInj hNorm hComparison normalize derivation4 hw_body).
   - intros fragment hw. destruct (core_application_inputs rawf rawa fragment) as [head_fragment argument_fragment].
     eapply uniform_reconstruction_App; [|exact head_fragment|now apply IHderivation1|now apply IHderivation2].
     exact (annotation_application_shape derivation1).
@@ -1310,15 +1310,15 @@ Proof.
   - intros fragment hw. destruct rawargs; discriminate fragment.
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
     exact (transport_reduced_type (sq wfΣ) (sq hInj)
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
+      (annotation_recovery wfΣ hInj hNorm hComparison normalize
         derivation hw) (sq w)).
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
     exact (transport_reduced_type (sq wfΣ) (sq hInj)
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
+      (annotation_recovery wfΣ hInj hNorm hComparison normalize
         derivation hw) (sq w)).
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
     pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison normalize
-      conversion_budget derivation hw).
+      derivation hw).
     destruct rec as [rec0].
     pose proof (conv := (isconv_term_view_normalized_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
       normalize (sq hinferred) (sq hexpected)
@@ -1328,12 +1328,12 @@ Proof.
 Qed.
 
 Theorem check_core_fragment_complete {Γ raw t A s}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize conversion_budget
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize
       (ej_check Γ raw t A)) (supported : core_fragment raw = true)
     (hwΓ : ∥ wf_local Σ Γ ∥) (expected : ∥ typing Σ Γ A (tSort s) ∥) :
   eventually (fun fuel =>
     {result & (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        conversion_budget head_fuel guards fuel hwΓ raw expected = Some result) *
+        head_fuel guards fuel hwΓ raw expected = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
   destruct (annotation_core_fragment_complete derivation supported hwΓ) as [bound complete].
@@ -1341,7 +1341,7 @@ Proof.
   destruct (complete fuel enough Γ (map_squash (fun h => cumul_ctx_pb_refl h) hwΓ) hwΓ)
     as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel expected inferred agreement))
+    head_fuel expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects].
   unfold check_template. now rw found.

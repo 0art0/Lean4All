@@ -203,7 +203,7 @@ Theorem rebuilt_constructor_recovery_uniform_positive
   let search := infer_template (sq settings.(validation_environment))
     (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
     (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-    settings.(validation_conversion_budget) settings.(validation_head_fuel) settings.(validation_guard) in
+    settings.(validation_head_fuel) settings.(validation_guard) in
   eventually (fun fuel => forall Γ', ∥ conv_ctx (arities_env Σ kn source) Γ' Γ ∥ -> forall hw,
     {result : inferred_term (Σ := arities_env Σ kn source) Γ' (trans t) &
       (search fuel Γ' hw (trans t) = Some result) *

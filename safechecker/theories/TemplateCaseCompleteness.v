@@ -88,7 +88,7 @@ Section KnownArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat).
+  (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** An argument's original inferred type may differ from the target domain.
@@ -98,7 +98,7 @@ Lemma check_argument_certificates_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ
     (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥)
     (certificates : All (metadata_result (Σ := Σ) Γ) args) :
   exists result, check_argument_certificates (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-    normalize conversion_budget head_fuel fuel Γ hwΓ Δ hwΔ args certificates
+    normalize head_fuel fuel Γ hwΓ Δ hwΔ args certificates
     = Some result.
 Proof.
   destruct typed as [typed].
@@ -109,7 +109,7 @@ Proof.
     cbn [check_argument_certificates split_argument_certificates vass vdef].
     match goal with h : metadata_result _ _ |- _ => destruct h as [I hI] end.
     destruct (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel (telescope_head_univ (sq wfΣ) hwΔ) I hI
+      head_fuel (telescope_head_univ (sq wfΣ) hwΔ) I hI
       (sq ha)) as [argument success].
     rw success. destruct (ih fuel ltac:(cbn in enough; rw subst_telescope_length; lia)
       (telescope_argument_context_sq (sq wfΣ) hwΔ argument) certificates) as [result accepted].
@@ -224,7 +224,7 @@ Section PredicateCertificateChecking.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat).
+  (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Lemma certify_predicate_context_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id u params cache
@@ -238,7 +238,7 @@ Lemma certify_predicate_context_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind 
       (tInd ind u (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) params ++
         to_extended_list (expand_lets_ctx md.(ind_params) id.(ind_indices))))
       (tSort id.(ind_sort)@[u]) ∥) :
-    {result & certify_predicate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+    {result & certify_predicate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
       Γ hwΓ ind md id u params cache declared instance parameters cached = Some result}.
 Proof.
   unfold certify_predicate_context.
@@ -257,9 +257,9 @@ Proof.
     typed_inductive_arguments wfΣ declared h) head).
   rw -size in arguments.
   match goal with
-  | |- context [check_argument_certificates _ _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs'] =>
+  | |- context [check_argument_certificates _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs'] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel Γ' hw tel args arguments fuel
+      head_fuel Γ' hw tel args arguments fuel
       ltac:(now rw List.length_rev) hwTel certs')) as [checked success]
   end.
   rw success. eexists; reflexivity.
@@ -278,7 +278,7 @@ Theorem certify_reconstructed_predicate_context Γ (hwΓ : ∥ wf_local Σ Γ �
     (cached : eq_context_upto_names cache (ind_predicate_context ind md id))
     (reference : ∥ wf_local Σ
       (Γ ,,, inst_case_context reference_params u (ind_predicate_context ind md id)) ∥) :
-    {result & certify_predicate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+    {result & certify_predicate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
       Γ hwΓ ind md id u params cache declared instance parameters cached = Some result}.
 Proof.
   apply certify_predicate_context_complete.
@@ -597,7 +597,7 @@ Section BranchCertificateChecking.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat).
+  (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Lemma reconstructed_branch_constructor {Γ ind k md id cd u params params' cache}
@@ -803,7 +803,7 @@ Lemma certify_case_branch_type_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind m
     (tInd ind p.(puinst) (map (lift0 nargs) p.(pparams) ++ indices)) ∥ ->
   ∥ ctx_inst (typing Σ) (Γ ,,, Δ) (indices ++ [constructor])
     (List.rev (lift_context nargs 0 (case_predicate_context ind md id p))) ∥ ->
-  {result & certify_case_branch_type (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  {result & certify_case_branch_type (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
     Γ hwΓ ind md id p parameters instance returns i cd declared br cached hwBranch = Some result}.
 Proof.
   intros Δ nargs indices constructor typedConstructor typedSpine.
@@ -831,24 +831,24 @@ Proof.
   pose proof (ctorArguments := map_squash (fun h =>
     typed_constructor_arguments wfΣ declared h) typedConstructor).
   match goal with
-  | |- context [check_argument_certificates _ _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs] =>
+  | |- context [check_argument_certificates _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel Γ' hw tel args ctorArguments fuel
+      head_fuel Γ' hw tel args ctorArguments fuel
       ltac:(now rw List.length_rev) hwTel certs)) as [checked success]
   end.
   rw success.
   match goal with
-  | |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected ?inferred] =>
+  | |- context [check_metadata_inferred _ _ _ _ _ _ ?expected ?inferred] =>
     destruct inferred as [I hI];
     destruct (answers (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel expected I hI typedConstructor))
+      head_fuel expected I hI typedConstructor))
       as [typed accepted]
   end.
   rw accepted.
   match goal with
-  | |- context [check_argument_certificates _ _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs] =>
+  | |- context [check_argument_certificates _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel Γ' hw tel args typedSpine fuel
+      head_fuel Γ' hw tel args typedSpine fuel
       ltac:(now rw List.length_rev) hwTel certs)) as [checkedSpine spineAccepted]
   end.
   rw spineAccepted. eexists; reflexivity.
@@ -877,7 +877,7 @@ Theorem certify_reconstructed_case_branch_type Γ (hwΓ : ∥ wf_local Σ Γ ∥
   ∥ wf_local Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id reference) ∥ ->
   ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id reference br ptm i cd).1)
     (case_branch_type ci.(ci_ind) md id reference br ptm i cd).2 U ∥ ->
-  {result & certify_case_branch_type (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  {result & certify_case_branch_type (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
     Γ hwΓ ci.(ci_ind) md id p parameters instance returns i cd declared br cached hwBranch = Some result}.
 Proof.
   intros reference ptm U hwReference sorted.
@@ -948,9 +948,9 @@ Lemma declared_branch_type_checker_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) i
     i cd (declared : declared_constructor Σ (ind, i) md id cd)
     br cached hwBranch
     (complete : forall declaration, {result &
-      certify_case_branch_type (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+      certify_case_branch_type (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
         Γ hwΓ ind md id p parameters instance returns i cd declaration br cached hwBranch = Some result}) :
-  {result & declared_branch_type_checker (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  {result & declared_branch_type_checker (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
     Γ hwΓ ind md id p parameters instance returns i cd br cached hwBranch = Some result}.
 Proof.
   pose proof declared as lookup.
@@ -1174,7 +1174,7 @@ Section Branches.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
+  (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw))
   (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
@@ -1182,7 +1182,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Definition context_recovery_available Γ Δ : Type :=
-  forall hwΓ, {hwΔ & validate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  forall hwΓ, {hwΔ & validate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
     validate Γ hwΓ Δ = Some hwΔ}.
 
 Definition branch_inference_ready Γ ci md id p ptm i (input : case_branch_input) : Type :=
@@ -1209,7 +1209,7 @@ Definition branch_reconstruction_agreement Γ ci md id p ptm i input (out : bran
 Lemma recover_branches_complete Γ ci md id p ptm inputs i
     (ready : Alli (branch_inference_ready Γ ci md id p ptm) i inputs)
     (hwΓ : ∥ wf_local Σ Γ ∥) :
-  {result & (recover_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
+  {result & (recover_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
       infer validate Γ hwΓ ci md p (map input_constructor inputs) (map input_raw_branch inputs) = Some result) *
     All2i (branch_reconstruction_agreement Γ ci md id p ptm) i inputs result.π1}.
 Proof.
@@ -1228,7 +1228,7 @@ Proof.
     2: { exfalso. apply invalid. now rw restored. }
     cbn [branch_inference_ready] in bodies.
     rw case_branch_type_fst in bodies.
-    match goal with |- context [validate_context _ _ _ _ _ _ _ _ _ _ ?Δ] =>
+    match goal with |- context [validate_context _ _ _ _ _ _ _ _ _ ?Δ] =>
       assert (same_context : Δ = case_branch_context ci md p (map decl_name br.(bcontext)) cd)
         by now rw restored
     end.
@@ -1277,8 +1277,7 @@ Lemma recover_certified_branches_complete Γ ci md id p ptm inputs i
       (map input_constructor inputs))
     (hwΓ : ∥ wf_local Σ Γ ∥) :
   {result & (recover_typed_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel
-      infer Γ hwΓ ci md id p ptm i (map input_constructor inputs)
+      head_fuel infer Γ hwΓ ci md id p ptm i (map input_constructor inputs)
       (map input_raw_branch inputs) context_certificates sort_branches = Some result) *
     All2i (branch_reconstruction_agreement Γ ci.(ci_ind) md id p ptm) i inputs result.π1}.
 Proof.
@@ -1313,7 +1312,7 @@ Proof.
       Some (existT _ body (existT _ A hpf))) in found.
     unfold hwΔ in found. rw found.
     destruct (answers (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel sorted A (map_squash fst hpf)
+      head_fuel sorted A (map_squash fst hpf)
       (map_squash (fun h => (cumul_typing wfΣ _ Conv _ _ _ h).2) compared)))
       as [hb checkedbody]. rw checkedbody.
     destruct (ih (S i) ready rest_rules) as [[brs tail] [success comparisons]]. rw success.
@@ -1330,8 +1329,7 @@ Lemma recover_typed_branches_complete Γ ci md id p ptm inputs i
       (map input_constructor inputs))
     (hwΓ : ∥ wf_local Σ Γ ∥) :
   {result & (recover_typed_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel
-      infer Γ hwΓ ci md id p ptm i (map input_constructor inputs)
+      head_fuel infer Γ hwΓ ci md id p ptm i (map input_constructor inputs)
       (map input_raw_branch inputs) context_certificates
       (metadata_branch_type_checker (sq wfΣ) (sq hInj) normalize head_fuel validate
         Γ ci.(ci_ind) md id p ptm) = Some result) *
@@ -1369,7 +1367,6 @@ Local Abbreviation hInj := settings.(validation_injectivity).
 Local Abbreviation hNorm := settings.(validation_normalization).
 Local Abbreviation hComparison := settings.(validation_comparison_injectivity).
 Local Abbreviation normalize := settings.(validation_normalizer).
-Local Abbreviation conversion_budget := settings.(validation_conversion_budget).
 Local Abbreviation head_fuel := settings.(validation_head_fuel).
 
 Definition eventual_branch_input Γ (ci : case_info) md id p ptm i input : Type :=
@@ -1404,8 +1401,7 @@ Theorem recover_typed_branches_eventual Γ ci md id p ptm inputs i
     (source : Alli (eventual_branch_input Γ ci md id p ptm) i inputs) :
   eventually (fun fuel => forall context_certificates hwΓ,
     {result & (recover_typed_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel
-        (infer fuel) Γ hwΓ ci md id p ptm i
+        head_fuel (infer fuel) Γ hwΓ ci md id p ptm i
         (map input_constructor inputs) (map input_raw_branch inputs) context_certificates
         (metadata_branch_type_checker (sq wfΣ) (sq hInj) normalize head_fuel
           (configured_validation settings fuel) Γ ci.(ci_ind) md id p ptm) = Some result) *
@@ -1419,7 +1415,7 @@ Proof.
     exact (eventual_branch_input_ready _ _ _ _ _ _ _ _ complete). }
   destruct (eventually_alli _ _ _ ready) as [bound complete].
   exists bound. intros fuel enough context_certificates hwΓ.
-  exact (recover_typed_branches_complete wfΣ hInj hNorm hComparison normalize conversion_budget
+  exact (recover_typed_branches_complete wfΣ hInj hNorm hComparison normalize
     head_fuel (infer fuel)
     (configured_validation settings fuel) Γ ci md id p ptm inputs i
     (complete fuel enough) context_certificates hwΓ).

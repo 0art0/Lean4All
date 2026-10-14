@@ -78,7 +78,7 @@ Section Bidirectional.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hInj : Property1 Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
-Context (normalize : normalization_function (Σ := Σ)) (conversion_budget : nat).
+Context (normalize : normalization_function (Σ := Σ)).
 
 (** Structural case constraints carry no typing evidence. *)
 Record case_annotation_constraints ci (p : predicate term) ps md id indices := {
@@ -250,10 +250,9 @@ Inductive annotation_derivation : elaboration_judgment -> Type :=
     (hinferred : typing Σ Γ inferred (tSort s))
     (hexpected : typing Σ Γ expected (tSort s)) :
     annotation_derivation (ej_infer Γ rawt t inferred) ->
-    (let _ := conversion_budget in
-      conversion_answer (isconv_term_view_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-        normalize (sq hinferred) (sq hexpected)
-        (sort_sorting hinferred)) = true) ->
+    conversion_answer (isconv_term_view_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+      normalize (sq hinferred) (sq hexpected)
+      (sort_sorting hinferred)) = true ->
     annotation_derivation (ej_check Γ rawt t expected)
 | annotate_arguments_nil Γ :
     annotation_derivation (ej_arguments Γ [] [] [])
@@ -326,7 +325,7 @@ Defined.
 Lemma recovered_product_codom {Γ na sA sB A B U}
     (ht : typing Σ Γ (tProd na sA sB A B) U) :
   typing Σ (Γ ,, vass na sA A) B (tSort sB).
-Proof using Type. clear wfΣ hInj hNorm hComparison normalize conversion_budget. depind ht; eauto. Qed.
+Proof using Type. clear wfΣ hInj hNorm hComparison normalize. depind ht; eauto. Qed.
 
 (** Recovery is PROPOSITIONAL: a derivation's conversion steps are the
     decision procedure's answers, which justify a squashed conversion, so what

@@ -256,7 +256,7 @@ Section CheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat).
+  (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** A check cannot reject an inferred term that also inhabits the expected
@@ -269,7 +269,7 @@ Theorem check_inferred_complete {Γ raw t I A s}
     (hpf : ∥ typing Σ Γ t I * template_adaptation raw (trans t) ∥)
     (assigned : ∥ typing Σ Γ t A ∥) :
     exists result, (check_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        conversion_budget head_fuel hA
+        head_fuel hA
         (existT _ t (existT _ I hpf)) = Some result) /\
       (result.π1 = t).
 Proof.
@@ -307,17 +307,17 @@ Section MetadataCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat).
+  (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Lemma check_metadata_inferred_complete {Γ t A s}
     (hA : ∥ typing Σ Γ A (tSort s) ∥) I (hI : ∥ typing Σ Γ t I ∥)
     (assigned : ∥ typing Σ Γ t A ∥) :
     exists result, check_metadata_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize conversion_budget head_fuel hA (existT _ I hI) = Some result.
+      normalize head_fuel hA (existT _ I hI) = Some result.
 Proof.
   destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel hA
+    head_fuel hA
     (map_squash (fun h => (h, TemplateBidirectional.adapt_refl (trans t))) hI)
     assigned) as [[t' hpf] [success same]]. cbn in same.
   unfold check_metadata_inferred. rw success.
@@ -382,7 +382,7 @@ Lemma check_metadata_complete {Γ t A s} (hw : ∥ wf_local Σ Γ ∥)
     (type_answered : exists result, validate Γ hw A = Some result)
     (answered : exists result, validate Γ hw t = Some result) :
     exists result, check_metadata (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel validate Γ hw t A = Some result.
+      head_fuel validate Γ hw t A = Some result.
 Proof.
   destruct (sort_metadata_complete hw expected type_answered)
     as [[s' hA] [success equal]].
@@ -401,7 +401,7 @@ Lemma validate_context_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ
     (hw : wf_local Σ (Γ ,,, Δ))
     (ready : All_local_rel judgment_validation_ready Γ Δ) :
     exists result, validate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel validate Γ hwΓ Δ = Some result.
+      head_fuel validate Γ hwΓ Δ = Some result.
 Proof.
   induction Δ as [|[na [b|] A sd] Δ ih] in hw, ready |- *.
   - eexists. reflexivity.
@@ -435,7 +435,7 @@ Lemma validate_arguments_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ args
     (enough : #|Δ| <= fuel) (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥)
     (ready : All (validation_available Γ) args) :
     exists result, validate_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel validate fuel Γ hwΓ Δ hwΔ args = Some result.
+      head_fuel validate fuel Γ hwΓ Δ hwΔ args = Some result.
 Proof.
   induction typed as [|na sd A a args Δ ha tail ih|na sd b A args Δ tail ih]
     in fuel, enough, hwΔ, ready |- *.
@@ -473,7 +473,7 @@ Lemma validate_definitions_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Ξ
     (bodies : All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) ds)
     (ready : All (definition_validation_ready Γ Ξ) ds) :
     exists result, validate_definitions (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel validate Γ hwΓ Ξ hwΞ ds = Some result.
+      head_fuel validate Γ hwΓ Ξ hwΞ ds = Some result.
 Proof.
   induction ds as [|d ds ih].
   - eexists. reflexivity.
@@ -512,7 +512,7 @@ Lemma validate_branches_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) ci p ps md i
     (typed : All2i (metadata_branch_condition (Σ := Σ) Γ ci p ps md id ptm) i cds brs)
     (ready : All2i (branch_validation_ready Γ ci p md id ptm) i cds brs) :
     exists result, validate_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel validate Γ hwΓ ci p ps md id ptm i cds brs
+      head_fuel validate Γ hwΓ ci p ps md id ptm i cds brs
       = Some result.
 Proof.
   induction typed as [i|i cd br cds brs condition typed ih] in ready |- *.
@@ -541,7 +541,7 @@ Section SearchCheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
+  (head_fuel : nat)
   (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
@@ -550,15 +550,15 @@ Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Theorem checking_after_inference_complete fuel {Γ raw A s t I} (hw : ∥ wf_local Σ Γ ∥)
     (hA : ∥ typing Σ Γ A (tSort s) ∥) hpf
     (inference : infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel guard_decision fuel Γ hw raw
+      head_fuel guard_decision fuel Γ hw raw
       = Some (existT _ t (existT _ I hpf)))
     (assigned : ∥ typing Σ Γ t A ∥) :
     exists result, (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      conversion_budget head_fuel guard_decision fuel hw raw hA = Some result) /\
+      head_fuel guard_decision fuel hw raw hA = Some result) /\
       (result.π1 = t).
 Proof.
   destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel hA hpf assigned) as [result [success same]].
+    head_fuel hA hpf assigned) as [result [success same]].
   unfold check_template. rw inference. exists result. now split.
 Qed.
 End SearchCheckingCompleteness.

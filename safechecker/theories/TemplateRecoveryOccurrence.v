@@ -96,7 +96,7 @@ Section SearchOccurrences.
 Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
-  (normalize : annotation_normalization_function (Σ := Σ)) (budget head : nat).
+  (normalize : annotation_normalization_function (Σ := Σ)) (head : nat).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -118,12 +118,12 @@ Qed.
 Lemma walk_arguments_absent kn fuel Γ hw tel hwt raws result
     (preserves : recovery_preserves_absence kn)
     (absent : forallb (template_no_ind_occ kn) raws)
-    (success : walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize budget head
+    (success : walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize head
       infer fuel Γ hw tel hwt raws = Some result) :
   forallb (no_ind_occ kn) result.π1.
 Proof.
   exact (argument_subjects_absent kn Γ hw _ _ preserves
-    (walk_arguments_subjects w inj norm comparison normalize budget head
+    (walk_arguments_subjects w inj norm comparison normalize head
       infer fuel Γ hw tel hwt raws result success) absent).
 Qed.
 
@@ -131,11 +131,11 @@ Lemma apply_arguments_absent kn Γ hw rawf initial raws result
     (preserves : recovery_preserves_absence kn)
     (head_absent : no_ind_occ kn initial.π1)
     (args_absent : forallb (template_no_ind_occ kn) raws)
-    (success : apply_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize budget head
+    (success : apply_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize head
       infer Γ hw rawf initial raws = Some result) :
   no_ind_occ kn result.π1.
 Proof.
-  destruct (apply_arguments_subjects w inj norm comparison normalize budget head infer
+  destruct (apply_arguments_subjects w inj norm comparison normalize head infer
     Γ hw rawf initial raws result success) as [apps [shape subjects]].
   rw shape no_ind_occ_annotated_apps head_absent. cbn.
   rw -forallb_map. exact (argument_subjects_absent kn Γ hw _ _ preserves subjects args_absent).
@@ -157,7 +157,7 @@ Lemma saturated_application_absent kn Γ hw rawf raws result
     (preserves : recovery_preserves_absence kn)
     (absent : template_no_ind_occ kn (Ast.mkApps rawf raws))
     (success : infer_saturated_application (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw rawf raws = Some result) :
+      normalize head infer Γ hw rawf raws = Some result) :
   no_ind_occ kn result.π1.
 Proof.
   rw template_no_ind_occ_mkApps in absent. move/andP: absent=> [hf ha].
@@ -167,8 +167,8 @@ Proof.
     cbn [fst snd] in accepted.
     destruct (instance_dec (Σ := Σ) md.(ind_universes) u); [|discriminate accepted].
     match type of accepted with
-    | context [walk_arguments _ _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
-      destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize budget head
+    | context [walk_arguments _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
+      destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize head
         infer fuel Γ hw tel hwt raws) as [[args hargs]|] eqn:walk;
       [pose proof (noargs := walk_arguments_absent kn fuel Γ hw tel hwt raws
         (existT _ args hargs) preserves ha walk)|]
@@ -179,8 +179,8 @@ Proof.
     cbn [fst snd] in accepted.
     destruct (instance_dec (Σ := Σ) md.(ind_universes) u); [|discriminate accepted].
     match type of accepted with
-    | context [walk_arguments _ _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
-      destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize budget head
+    | context [walk_arguments _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
+      destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize head
         infer fuel Γ hw tel hwt raws) as [[args hargs]|] eqn:walk;
       [pose proof (noargs := walk_arguments_absent kn fuel Γ hw tel hwt raws
         (existT _ args hargs) preserves ha walk)|]
@@ -193,7 +193,7 @@ Lemma inductive_eta_absent kn Γ hw ind u result
       test_context (no_ind_occ kn) (ind_telescope md id u))
     (different : negb (kn == ind.(inductive_mind)))
     (success : infer_inductive_head (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw ind u = Some result) :
+      normalize head infer Γ hw ind u = Some result) :
   no_ind_occ kn result.π1.
 Proof.
   unfold infer_inductive_head in success.
@@ -203,8 +203,8 @@ Proof.
   { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u); [|discriminate accepted].
   match type of accepted with
-  | context [walk_arguments _ _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
-    destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize budget head
+  | context [walk_arguments _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
+    destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize head
       infer fuel Γ hw tel hwt raws) as [[args hargs]|]; [|discriminate accepted]
   end.
   destruct (computable_eq_dec args (to_extended_list (ind_telescope md id u)));
@@ -219,7 +219,7 @@ Lemma constructor_eta_absent kn Γ hw ind k u result
       test_context (no_ind_occ kn) (cstr_telescope ind md cd u))
     (different : negb (kn == ind.(inductive_mind)))
     (success : infer_constructor_head (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw ind k u = Some result) :
+      normalize head infer Γ hw ind k u = Some result) :
   no_ind_occ kn result.π1.
 Proof.
   unfold infer_constructor_head in success.
@@ -229,8 +229,8 @@ Proof.
   { apply declared_constructor_from_gen. now apply lookup_constructor_declared_gen. }
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u); [|discriminate accepted].
   match type of accepted with
-  | context [walk_arguments _ _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
-    destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize budget head
+  | context [walk_arguments _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
+    destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize head
       infer fuel Γ hw tel hwt raws) as [[args hargs]|]; [|discriminate accepted]
   end.
   destruct (computable_eq_dec args (to_extended_list (cstr_telescope ind md cd u)));
@@ -244,7 +244,7 @@ Lemma application_search_absent kn Γ hw rawf raws result
     (preserves : recovery_preserves_absence kn)
     (absent : template_no_ind_occ kn (Ast.tApp rawf raws))
     (success : infer_application (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw rawf raws = Some result) :
+      normalize head infer Γ hw rawf raws = Some result) :
   no_ind_occ kn result.π1.
 Proof.
   cbn in absent. move/andP: absent=> [hf ha].
@@ -252,14 +252,14 @@ Proof.
   destruct (when_verified_result _ _ _ success) as [canonical accepted].
   destruct raws as [|raw raws]; [discriminate accepted|].
   destruct (infer_saturated_application (sq w) (sq inj) (sq norm) (sq comparison)
-    normalize budget head infer Γ hw rawf (raw :: raws)) as [[t [A hpf]]|] eqn:saturated.
+    normalize head infer Γ hw rawf (raw :: raws)) as [[t [A hpf]]|] eqn:saturated.
   - injection accepted as same. subst result. cbn.
     apply (saturated_application_absent kn Γ hw rawf (raw :: raws)
       (existT _ t (existT _ A hpf)) preserves); [|exact saturated].
     rw template_no_ind_occ_mkApps. now rw hf ha.
   - destruct (infer Γ hw rawf) as [initial|] eqn:found; [|discriminate accepted].
     destruct (apply_arguments (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw rawf initial (raw :: raws))
+      normalize head infer Γ hw rawf initial (raw :: raws))
       as [[t [A hpf]]|] eqn:applied; [|discriminate accepted].
     injection accepted as same. subst result. cbn.
     exact (apply_arguments_absent kn Γ hw rawf initial (raw :: raws)
@@ -270,7 +270,7 @@ Lemma projection_search_absent kn Γ hw p rawc result
     (preserves : recovery_preserves_absence kn)
     (absent : template_no_ind_occ kn (Ast.tProj p rawc))
     (success : infer_projection (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw p rawc = Some result) :
+      normalize head infer Γ hw p rawc = Some result) :
   no_ind_occ kn result.π1.
 Proof.
   cbn in absent. move/andP: absent=> [hp hc].
@@ -289,9 +289,9 @@ Proof.
     destruct (argument_certificates w hargs) as [certificates|]; [|discriminate accepted]
   end.
   match type of accepted with
-  | context [check_argument_certificates _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?args ?certs] =>
+  | context [check_argument_certificates _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?args ?certs] =>
     destruct (check_argument_certificates (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head fuel Γ hw tel hwt args certs); [|discriminate accepted]
+      normalize head fuel Γ hw tel hwt args certs); [|discriminate accepted]
   end.
   injection accepted as same. subst result. cbn. rw hp. cbn.
   exact (preserves _ _ _ _ found hc).
@@ -301,7 +301,7 @@ Lemma typed_branches_absent kn Γ hw ci md id p ptm i cds raws certs sorter resu
     (preserves : recovery_preserves_absence kn)
     (absent : forallb (fun br => template_no_ind_occ kn br.(Ast.bbody)) raws)
     (success : recover_typed_branches (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw ci md id p ptm i cds raws certs sorter = Some result) :
+      normalize head infer Γ hw ci md id p ptm i cds raws certs sorter = Some result) :
   forallb (fun br => no_ind_occ kn br.(bbody)) result.π1.
 Proof.
   induction cds as [|cd cds ih] in i, raws, certs, result, absent, success |- *.
@@ -321,12 +321,12 @@ Proof.
     match type of success with context [infer ?Γ ?hw ?raw] =>
       destruct (infer Γ hw raw) as [[body [A hpf]]|] eqn:found; [|discriminate success]
     end.
-    match type of success with context [check_metadata_inferred _ _ _ _ _ _ _ ?typed ?term] =>
+    match type of success with context [check_metadata_inferred _ _ _ _ _ _ ?typed ?term] =>
       destruct (check_metadata_inferred (sq w) (sq inj) (sq norm) (sq comparison)
-        normalize budget head typed term); [|discriminate success]
+        normalize head typed term); [|discriminate success]
     end.
     destruct (recover_typed_branches (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw ci md id p ptm (S i) cds raws rest sorter)
+      normalize head infer Γ hw ci md id p ptm (S i) cds raws rest sorter)
       as [[brs hbrs]|] eqn:tail; [|discriminate success].
     injection success as same. subst result. cbn in absent |- *.
     move/andP: absent=> [first rest_absent]. apply/andP. split.
@@ -338,7 +338,7 @@ Lemma case_search_absent kn Γ hw ci rawp rawc rawbrs result
     (preserves : recovery_preserves_absence kn)
     (absent : template_no_ind_occ kn (Ast.tCase ci rawp rawc rawbrs))
     (success : infer_case (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw ci rawp rawc rawbrs = Some result) :
+      normalize head infer Γ hw ci rawp rawc rawbrs = Some result) :
   no_ind_occ kn result.π1.
 Proof.
   cbn in absent.
@@ -356,8 +356,8 @@ Proof.
   end.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) rawp.(Ast.puinst)); [|discriminate accepted].
   match type of accepted with
-  | context [walk_arguments _ _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
-    destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize budget head
+  | context [walk_arguments _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?raws] =>
+    destruct (walk_arguments (sq w) (sq inj) (sq norm) (sq comparison) normalize head
       infer fuel Γ hw tel hwt raws) as [[params hparams]|] eqn:walk;
     [pose proof (parameters_absent := walk_arguments_absent kn fuel Γ hw tel hwt raws
       (existT _ params hparams) preserves hp walk)|]
@@ -369,9 +369,9 @@ Proof.
     destruct (context_names_dec a b); [|discriminate accepted]
   end.
   match type of accepted with
-  | context [certify_predicate_context _ _ _ _ _ _ _ ?Γ ?hw ?ind ?md ?id ?u ?params ?cache ?hd ?hu ?hp ?names] =>
+  | context [certify_predicate_context _ _ _ _ _ _ ?Γ ?hw ?ind ?md ?id ?u ?params ?cache ?hd ?hu ?hp ?names] =>
     destruct (certify_predicate_context (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head Γ hw ind md id u params cache hd hu hp names);
+      normalize head Γ hw ind md id u params cache hd hu hp names);
       [|discriminate accepted]
   end.
   match type of accepted with context [infer ?Γ ?hw ?raw] =>
@@ -388,18 +388,18 @@ Proof.
     destruct (argument_certificates w args); [|discriminate accepted]
   end.
   match type of accepted with
-  | context [check_argument_certificates _ _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?args ?certs] =>
+  | context [check_argument_certificates _ _ _ _ _ _ ?fuel ?Γ ?hw ?tel ?hwt ?args ?certs] =>
     destruct (check_argument_certificates (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head fuel Γ hw tel hwt args certs); [|discriminate accepted]
+      normalize head fuel Γ hw tel hwt args certs); [|discriminate accepted]
   end.
-  match type of accepted with context [check_metadata_inferred _ _ _ _ _ _ _ ?typed ?term] =>
+  match type of accepted with context [check_metadata_inferred _ _ _ _ _ _ ?typed ?term] =>
     destruct (check_metadata_inferred (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head typed term); [|discriminate accepted]
+      normalize head typed term); [|discriminate accepted]
   end.
   match type of accepted with
-  | context [recover_typed_branches _ _ _ _ _ _ _ _ ?Γ ?hw ?ci ?md ?id ?p ?ptm ?i ?cds ?raws ?certs ?sorter] =>
+  | context [recover_typed_branches _ _ _ _ _ _ _ ?Γ ?hw ?ci ?md ?id ?p ?ptm ?i ?cds ?raws ?certs ?sorter] =>
     destruct (recover_typed_branches (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw ci md id p ptm i cds raws certs sorter)
+      normalize head infer Γ hw ci md id p ptm i cds raws certs sorter)
       as [[brs hbrs]|] eqn:branches;
     [pose proof (branches_absent := typed_branches_absent kn Γ hw ci md id p ptm i cds raws
       certs sorter (existT _ brs hbrs) preserves hb branches)|]
@@ -444,7 +444,7 @@ Lemma recovered_definition_bodies_absent kn Γ hw Ξ hwΞ raws ds types typed re
     (types_absent : forallb (fun d => no_ind_occ kn d.(dtype)) ds)
     (bodies_absent : forallb (fun d => template_no_ind_occ kn d.(TemplateBasicAst.dbody)) raws)
     (success : recover_definition_bodies (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw Ξ hwΞ raws ds types typed = Some result) :
+      normalize head infer Γ hw Ξ hwΞ raws ds types typed = Some result) :
   forallb (test_def (no_ind_occ kn) (no_ind_occ kn)) result.π1.
 Proof.
   induction ds as [|d ds ih] in raws, types, typed, result, types_absent, bodies_absent, success |- *.
@@ -453,14 +453,14 @@ Proof.
     cbn [recover_definition_bodies] in success.
     destruct (infer (Γ ,,, Ξ) hwΞ raw.(TemplateBasicAst.dbody))
       as [[body [A hpf]]|] eqn:found; [|discriminate success].
-    match type of success with context [check_metadata_inferred _ _ _ _ _ _ _ ?typed ?term] =>
+    match type of success with context [check_metadata_inferred _ _ _ _ _ _ ?typed ?term] =>
       destruct (check_metadata_inferred (sq w) (sq inj) (sq norm) (sq comparison)
-        normalize budget head typed term); [|discriminate success]
+        normalize head typed term); [|discriminate success]
     end.
     match type of success with
-    | context [recover_definition_bodies _ _ _ _ _ _ _ _ ?Γ ?hw ?Ξ ?hwΞ ?raws ?ds ?types ?typed] =>
+    | context [recover_definition_bodies _ _ _ _ _ _ _ ?Γ ?hw ?Ξ ?hwΞ ?raws ?ds ?types ?typed] =>
       destruct (recover_definition_bodies (sq w) (sq inj) (sq norm) (sq comparison)
-        normalize budget head infer Γ hw Ξ hwΞ raws ds types typed)
+        normalize head infer Γ hw Ξ hwΞ raws ds types typed)
         as [[out hout]|] eqn:tail; [|discriminate success]
     end.
     injection success as same. subst result. cbn in types_absent, bodies_absent |- *.
@@ -474,7 +474,7 @@ Lemma recursive_search_absent kn guard Γ hw kind raws n result
     (preserves : recovery_preserves_absence kn)
     (absent : forallb (TemplateBasicAst.test_def (template_no_ind_occ kn) (template_no_ind_occ kn)) raws)
     (success : infer_recursive (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer guard Γ hw kind raws n = Some result) :
+      normalize head infer guard Γ hw kind raws n = Some result) :
   no_ind_occ kn result.π1.
 Proof.
   assert (types_absent : forallb (fun d => template_no_ind_occ kn d.(TemplateBasicAst.dtype)) raws).
@@ -487,9 +487,9 @@ Proof.
   pose proof (no_types := recovered_definition_types_absent kn Γ hw raws
     (existT _ ds hds) preserves types_absent types).
   match type of success with
-  | context [recover_definition_bodies _ _ _ _ _ _ _ _ ?Γ ?hw ?Ξ ?hwΞ ?raws ?ds ?types ?typed] =>
+  | context [recover_definition_bodies _ _ _ _ _ _ _ ?Γ ?hw ?Ξ ?hwΞ ?raws ?ds ?types ?typed] =>
     destruct (recover_definition_bodies (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head infer Γ hw Ξ hwΞ raws ds types typed)
+      normalize head infer Γ hw Ξ hwΞ raws ds types typed)
       as [[out hout]|] eqn:bodies;
     [pose proof (no_defs := recovered_definition_bodies_absent kn Γ hw Ξ hwΞ raws ds types typed
       (existT _ out hout) preserves no_types bodies_absent bodies)|]
@@ -528,10 +528,10 @@ Section InferenceOccurrences.
 Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
-  (normalize : annotation_normalization_function (Σ := Σ)) (budget head : nat)
+  (normalize : annotation_normalization_function (Σ := Σ)) (head : nat)
   (guard : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Abbreviation search :=
-  (infer_template (sq w) (sq inj) (sq norm) (sq comparison) normalize budget head guard).
+  (infer_template (sq w) (sq inj) (sq norm) (sq comparison) normalize head guard).
 
 Theorem inference_preserves_absence kn (metadata : recovery_telescopes_absent Σ kn) fuel :
   recovery_preserves_absence (search fuel) kn.
@@ -555,10 +555,10 @@ Proof.
     destruct (expose_sort (sq w) (sq inj) normalize head inferredA) as [[A [sA hpA]]|];
       [|discriminate success].
     destruct (search fuel Γ hw rawt) as [inferredt|] eqn:found; [|discriminate success].
-    match type of success with context [check_inferred _ _ _ _ _ _ _ ?sorted ?inferred] =>
+    match type of success with context [check_inferred _ _ _ _ _ _ ?sorted ?inferred] =>
       destruct (check_inferred (sq w) (sq inj) (sq norm) (sq comparison)
-        normalize budget head sorted inferred) as [[t hpt]|] eqn:checked;
-      [pose proof (retained := check_inferred_retains_subject w inj norm comparison normalize budget head
+        normalize head sorted inferred) as [[t hpt]|] eqn:checked;
+      [pose proof (retained := check_inferred_retains_subject w inj norm comparison normalize head
         sorted inferred (existT _ t hpt) checked)|]
     end; [|discriminate success].
     injection success as same. subst result. cbn in retained |- *. rw retained. exact (ih _ _ _ _ found ht).
@@ -602,10 +602,10 @@ Proof.
       [|discriminate success].
     destruct (Classes.eq_dec (relevance_of_sort sA) na.(binder_relevance)); [|discriminate success].
     destruct (search fuel Γ hw rawb) as [inferredb|] eqn:foundb; [|discriminate success].
-    match type of success with context [check_inferred _ _ _ _ _ _ _ ?sorted ?inferred] =>
+    match type of success with context [check_inferred _ _ _ _ _ _ ?sorted ?inferred] =>
       destruct (check_inferred (sq w) (sq inj) (sq norm) (sq comparison)
-        normalize budget head sorted inferred) as [[b hpb]|] eqn:checked;
-      [pose proof (sameb := check_inferred_retains_subject w inj norm comparison normalize budget head
+        normalize head sorted inferred) as [[b hpb]|] eqn:checked;
+      [pose proof (sameb := check_inferred_retains_subject w inj norm comparison normalize head
         sorted inferred (existT _ b hpb) checked)|]
     end; [|discriminate success].
     match type of success with context [search fuel ?Γ ?hw rawbody] =>
@@ -622,32 +622,32 @@ Proof.
       (existT _ A (existT _ sA hpA)) sortedA).
     injection success as same. subst result. cbn in sameA, sameb |- *.
     now rw sameA sameb (ih _ _ _ _ foundA hA) (ih _ _ _ _ foundb hb) (ih _ _ _ _ foundBody hbody).
-  - exact (application_search_absent w inj norm comparison normalize budget head (search fuel)
+  - exact (application_search_absent w inj norm comparison normalize head (search fuel)
       kn Γ hw rawf rawargs result ih absent success).
   - destruct (from_some_result _ _ result success) as [d [lookup accepted]].
     destruct (instance_dec (Σ := Σ) d.(cst_universes) u); [|discriminate accepted].
     injection accepted as same. subst result. reflexivity.
   - destruct (infer_saturated_application (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head (search fuel) Γ hw (Ast.tInd ind u) []) as [saturated|] eqn:found.
+      normalize head (search fuel) Γ hw (Ast.tInd ind u) []) as [saturated|] eqn:found.
     + injection success as same. subst result.
-      exact (saturated_application_absent w inj norm comparison normalize budget head (search fuel)
+      exact (saturated_application_absent w inj norm comparison normalize head (search fuel)
         kn Γ hw (Ast.tInd ind u) [] saturated ih absent found).
     + eapply inductive_eta_absent; [|exact absent|exact success].
       intros md id declared. exact (ind_fields ind md id u declared absent).
   - destruct (infer_saturated_application (sq w) (sq inj) (sq norm) (sq comparison)
-      normalize budget head (search fuel) Γ hw (Ast.tConstruct ind k u) []) as [saturated|] eqn:found.
+      normalize head (search fuel) Γ hw (Ast.tConstruct ind k u) []) as [saturated|] eqn:found.
     + injection success as same. subst result.
-      exact (saturated_application_absent w inj norm comparison normalize budget head (search fuel)
+      exact (saturated_application_absent w inj norm comparison normalize head (search fuel)
         kn Γ hw (Ast.tConstruct ind k u) [] saturated ih absent found).
     + eapply constructor_eta_absent; [|exact absent|exact success].
       intros md id cd declared. exact (cstr_fields ind k md id cd u declared absent).
-  - exact (case_search_absent w inj norm comparison normalize budget head (search fuel)
+  - exact (case_search_absent w inj norm comparison normalize head (search fuel)
       kn Γ hw ci rawp rawc rawbrs result ih absent success).
-  - exact (projection_search_absent w inj norm comparison normalize budget head (search fuel)
+  - exact (projection_search_absent w inj norm comparison normalize head (search fuel)
       kn Γ hw p rawc result ih absent success).
-  - exact (recursive_search_absent w inj norm comparison normalize budget head (search fuel)
+  - exact (recursive_search_absent w inj norm comparison normalize head (search fuel)
       kn guard Γ hw Fix ds n result ih absent success).
-  - exact (recursive_search_absent w inj norm comparison normalize budget head (search fuel)
+  - exact (recursive_search_absent w inj norm comparison normalize head (search fuel)
       kn guard Γ hw CoFix ds n result ih absent success).
 Qed.
 End InferenceOccurrences.
@@ -660,17 +660,17 @@ Theorem inferred_arity_extension_absent {cf : checker_flags} (Σ : global_env_ex
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)
     (norm : ∥ TypingCertificates.DeepNormalizationIn (arities_env Σ kn block) ∥)
     (comparison : ∥ DeclarativeComparisonInjectivity (arities_env Σ kn block) ∥)
-    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) budget head
+    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) head
     (guards : forall kind Γ ds, {guard kind (arities_env Σ kn block) Γ ds} +
       {~ guard kind (arities_env Σ kn block) Γ ds})
     fuel Γ hw raw result
-    (success : infer_template world inj norm comparison normalize budget head guards
+    (success : infer_template world inj norm comparison normalize head guards
       fuel Γ hw raw = Some result)
     (absent : template_no_ind_occ kn raw) : no_ind_occ kn result.π1.
 Proof.
   destruct world as [w]. destruct inj as [inj]. destruct norm as [norm].
   destruct comparison as [comparison].
-  exact (inference_preserves_absence w inj norm comparison normalize budget head guards
+  exact (inference_preserves_absence w inj norm comparison normalize head guards
     kn (arities_recovery_telescopes_absent Σ kn block prefix_wf fresh) fuel
     Γ hw raw result success absent).
 Qed.
@@ -681,11 +681,11 @@ Theorem inferred_arity_extension_no_block_occ {cf : checker_flags} (Σ : global_
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)
     (norm : ∥ TypingCertificates.DeepNormalizationIn (arities_env Σ kn block) ∥)
     (comparison : ∥ DeclarativeComparisonInjectivity (arities_env Σ kn block) ∥)
-    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) budget head
+    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) head
     (guards : forall kind Γ ds, {guard kind (arities_env Σ kn block) Γ ds} +
       {~ guard kind (arities_env Σ kn block) Γ ds})
     fuel Γ hw raw result
-    (success : infer_template world inj norm comparison normalize budget head guards
+    (success : infer_template world inj norm comparison normalize head guards
       fuel Γ hw raw = Some result)
     (absent : template_no_ind_occ kn raw) : no_block_occ kn Γ result.π1.
 Proof.
@@ -694,7 +694,7 @@ Proof.
     destruct typed as [typed]. destruct world as [world].
     exact (subject_closed (wfΣ := world) typed).
   - exact (inferred_arity_extension_absent Σ kn block prefix_wf fresh world inj norm comparison
-      normalize budget head guards fuel Γ hw raw result success absent).
+      normalize head guards fuel Γ hw raw result success absent).
 Qed.
 
 (** This positivity certificate follows the executable inference result;
@@ -705,15 +705,15 @@ Corollary inferred_nonrecursive_argument_positive {cf : checker_flags} (Σ : glo
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)
     (norm : ∥ TypingCertificates.DeepNormalizationIn (arities_env Σ kn block) ∥)
     (comparison : ∥ DeclarativeComparisonInjectivity (arities_env Σ kn block) ∥)
-    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) budget head
+    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) head
     (guards : forall kind Γ ds, {guard kind (arities_env Σ kn block) Γ ds} +
       {~ guard kind (arities_env Σ kn block) Γ ds})
     fuel Γ hw raw result
-    (success : infer_template world inj norm comparison normalize budget head guards
+    (success : infer_template world inj norm comparison normalize head guards
       fuel Γ hw raw = Some result)
     (absent : template_no_ind_occ kn raw) : positive_cstr_arg kn target Γ result.π1.
 Proof.
   apply pos_arg_closed.
   exact (inferred_arity_extension_no_block_occ Σ kn block prefix_wf fresh world inj norm comparison
-    normalize budget head guards fuel Γ hw raw result success absent).
+    normalize head guards fuel Γ hw raw result success absent).
 Qed.

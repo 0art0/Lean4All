@@ -251,7 +251,6 @@ Definition positivity_zero_head_resources : elaboration_resources sprop_checker_
      res_norm := res_norm quoted_resources;
      res_comparison_injectivity := res_comparison_injectivity quoted_resources;
      res_guard := res_guard quoted_resources;
-     res_budget := res_budget quoted_resources;
      res_head := 0;
      res_fuel := res_fuel quoted_resources |}.
 

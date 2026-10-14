@@ -33,7 +33,7 @@ Qed.
 Section Completeness.
 Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
-  (comparison : DeclarativeComparisonInjectivity Σ) (budget head : nat)
+  (comparison : DeclarativeComparisonInjectivity Σ) (head : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (rec_compat : annotation_recursive_compatibility (Σ := Σ)).
 Local Definition normalize := normalization_from_deep_normalization (sq w) (sq norm)
@@ -41,10 +41,9 @@ Local Definition normalize := normalization_from_deep_normalization (sq w) (sq n
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := w; validation_injectivity := inj;
      validation_normalization := norm; validation_comparison_injectivity := comparison;
-     validation_normalizer := normalize; validation_conversion_budget := budget;
-     validation_head_fuel := head; validation_guard := guards |}.
+     validation_normalizer := normalize; validation_head_fuel := head; validation_guard := guards |}.
 Local Abbreviation check := (check_context_rel (sq w) (sq inj) (sq norm)
-  (sq comparison) guards budget head).
+  (sq comparison) guards head).
 
 Definition uniform_context_reconstruction Γ Δ : Type :=
   eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hwΓ',
@@ -99,7 +98,7 @@ Proof.
       exact (reconstructed_domain_relevance w inj norm domains0 sorted' relevance). }
     destruct (bodies fuel ltac:(lia) (Γ' ,,, Δ') new_contexts (map_squash fst hΔ'))
       as [inferred_body [found_body values]].
-    destruct (answered (check_reconstructed_cast w inj norm comparison normalize budget head
+    destruct (answered (check_reconstructed_cast w inj norm comparison normalize head
       (map_squash fst hA') domains inferred_body values))
       as [[b' hb'] [checked agreement]].
     cbn [check_context_rel trans_local trans_decl snoc List.map vass vdef]. rw found_tail found_type exposed.
@@ -116,7 +115,7 @@ Theorem check_context_complete {Δ} (typed : wf_local Σ Δ) :
   eventually (fun fuel =>
     {result : ∑ Δ', ∥ on_context (lift_typing typing) Σ Δ' *
       context_adaptation template_adaptation (trans_local Δ) (trans_local Δ') ∥ &
-      (check_context (sq w) (sq inj) (sq norm) (sq comparison) guards budget head
+      (check_context (sq w) (sq inj) (sq norm) (sq comparison) guards head
         fuel (trans_local Δ) = Some result) * ∥ conv_ctx Σ result.π1 Δ ∥}).
 Proof.
   destruct (check_context_rel_complete (All_local_rel_local _ _ typed)) as [bound complete].

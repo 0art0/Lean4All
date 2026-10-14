@@ -64,7 +64,7 @@ Definition typed_erasure_reconstruction {cf : checker_flags} Σ Γ t A : Type :=
     annotation_recursive_compatibility (Σ := Σ) ->
     uniform_reconstruction settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_comparison_injectivity)
-      settings.(validation_normalizer) settings.(validation_conversion_budget)
+      settings.(validation_normalizer)
       settings.(validation_head_fuel) settings.(validation_guard) Γ (trans t) t A.
 
 Definition typed_erasure_judgment {cf : checker_flags} Σ Γ (j : judgment) : Type :=
@@ -88,7 +88,7 @@ Lemma erased_arguments_complete {cf : checker_flags} {Σ Γ args Δ}
     (rec_compat : annotation_recursive_compatibility (Σ := Σ)) :
   uniform_argument_reconstruction settings.(validation_environment) settings.(validation_injectivity)
     settings.(validation_normalization) settings.(validation_comparison_injectivity)
-    settings.(validation_normalizer) settings.(validation_conversion_budget)
+    settings.(validation_normalizer)
     settings.(validation_head_fuel) settings.(validation_guard) Γ (map trans args) args.
 Proof.
   apply uniform_arguments_from_inference.
@@ -119,7 +119,7 @@ Lemma erased_branches_complete {cf : checker_flags} {Σ Γ ci p md id i cds brs}
     (map input_raw_branch inputs = map trans_branch brs) *
     Alli (uniform_case_branch_input settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_comparison_injectivity)
-      settings.(validation_normalizer) settings.(validation_conversion_budget)
+      settings.(validation_normalizer)
       settings.(validation_head_fuel) settings.(validation_guard) Γ ci md id p) i inputs *
     All2i (metadata_branch_condition (Σ := Σ) Γ ci p p.(psort) md id
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) i cds brs}.
@@ -145,7 +145,7 @@ Lemma erased_recursive_inputs {cf : checker_flags} {Σ Γ Ξ ds}
     (rec_compat : annotation_recursive_compatibility (Σ := Σ)) :
   All2 (uniform_recursive_input settings.(validation_environment) settings.(validation_injectivity)
     settings.(validation_normalization) settings.(validation_comparison_injectivity)
-    settings.(validation_normalizer) settings.(validation_conversion_budget)
+    settings.(validation_normalizer)
     settings.(validation_head_fuel) settings.(validation_guard) Γ Ξ)
     (map trans_definition ds) ds.
 Proof.
@@ -191,9 +191,9 @@ Qed.
 Ltac erasure_settings :=
   intros settings rec_compat;
   pose (config := settings);
-  destruct settings as [wfΣ' hInj hNorm hComparison normalize conversion_budget head_fuel guards];
+  destruct settings as [wfΣ' hInj hNorm hComparison normalize head_fuel guards];
   cbn [validation_environment validation_injectivity validation_normalization
-    validation_comparison_injectivity validation_normalizer validation_conversion_budget
+    validation_comparison_injectivity validation_normalizer
     validation_head_fuel validation_guard] in *.
 
 Lemma typed_erasure_complete_env {cf : checker_flags} :
@@ -204,10 +204,10 @@ Proof.
   - intros. exact tt.
   - intros Σ wfΣ Γ hw n decl lookup ready. erasure_settings.
     exact (uniform_reconstruction_Rel wfΣ' hInj hNorm hComparison normalize
-      conversion_budget head_fuel guards (sq hw) lookup).
+      head_fuel guards (sq hw) lookup).
   - intros Σ wfΣ Γ hw s ready valid. erasure_settings.
     exact (uniform_reconstruction_Sort wfΣ' hInj hNorm hComparison normalize
-      conversion_budget head_fuel guards Γ s valid).
+      head_fuel guards Γ s valid).
   - intros Σ wfΣ Γ hw na A B sA sB ready hdecl [[u [hu domain]] unused] hB codomain.
     destruct hdecl as [unused' [sd [hA [equal rel]]]]. cbn in equal, rel. subst sd.
     erasure_settings.
@@ -229,7 +229,7 @@ Proof.
     exact (erased_function_head wfΣ' hInj hf na sA sB A B hf).
   - intros Σ wfΣ Γ hw c u decl global ready declared instance. erasure_settings.
     exact (uniform_reconstruction_Const wfΣ' hInj hNorm hComparison normalize
-      conversion_budget head_fuel guards Γ c u decl declared instance).
+      head_fuel guards Γ c u decl declared instance).
   - intros Σ wfΣ Γ hw ind u args md id declared global ready instance typed. erasure_settings.
     eapply uniform_reconstruction_Ind; [exact declared|exact instance| |].
     + apply sq. eapply ctx_inst_impl; [exact typed|]. intros t A pair. exact pair.1.
@@ -251,14 +251,14 @@ Proof.
     destruct (erased_branches_complete typed_brs constructors config rec_compat)
       as [inputs [[[[ctors branches] raws] complete_branches] branch_typings]].
     cbn [trans].
-    change (uniform_reconstruction wfΣ' hInj hNorm hComparison normalize conversion_budget head_fuel guards
+    change (uniform_reconstruction wfΣ' hInj hNorm hComparison normalize head_fuel guards
       Γ (Ast.tCase ci {| Ast.puinst := p.(puinst); Ast.pparams := map trans p.(pparams);
         Ast.pcontext := map decl_name p.(pcontext); Ast.preturn := trans p.(preturn) |}
         (trans c) (map trans_branch brs)) (tCase ci p c brs)
       (case_type predctx p p.(pindices) c)).
     rw -raws -branches.
     eapply (uniform_reconstruction_Case wfΣ' hInj hNorm hComparison normalize
-      conversion_budget head_fuel guards Γ (sq hw)); try reflexivity; try eassumption.
+      head_fuel guards Γ (sq hw)); try reflexivity; try eassumption.
     + constructor; assumption || reflexivity.
     + exact (sq (erased_case_parameters wfΣ' declared predicate typedArgs)).
     + exact (sq hret).
@@ -280,7 +280,7 @@ Proof.
     pose proof (selected_body := All_nth_error _ _ ds n decl bodies lookup).
     pose proof (hwΞ := typing_wf_local (unlift_TermTyp selected_body)).
     eapply (@uniform_reconstruction_Recursive cf Σ wfΣ' hInj hNorm hComparison normalize
-      conversion_budget head_fuel guards rec_compat Fix Γ (sq hw) (map trans_definition ds) ds n decl).
+      head_fuel guards rec_compat Fix Γ (sq hw) (map trans_definition ds) ds n decl).
     + exact (sq hwΞ).
     + apply sq. eapply type_Fix; eassumption.
     + exact lookup.
@@ -291,7 +291,7 @@ Proof.
     pose proof (selected_body := All_nth_error _ _ ds n decl bodies lookup).
     pose proof (hwΞ := typing_wf_local (unlift_TermTyp selected_body)).
     eapply (@uniform_reconstruction_Recursive cf Σ wfΣ' hInj hNorm hComparison normalize
-      conversion_budget head_fuel guards rec_compat CoFix Γ (sq hw) (map trans_definition ds) ds n decl).
+      head_fuel guards rec_compat CoFix Γ (sq hw) (map trans_definition ds) ds n decl).
     + exact (sq hwΞ).
     + apply sq. eapply type_CoFix; eassumption.
     + exact lookup.
@@ -308,7 +308,7 @@ Theorem typed_erasure_inference_complete {cf : checker_flags} {Σ Γ t A}
     (typed : typing Σ Γ t A) :
   uniform_reconstruction settings.(validation_environment) settings.(validation_injectivity)
     settings.(validation_normalization) settings.(validation_comparison_injectivity)
-    settings.(validation_normalizer) settings.(validation_conversion_budget)
+    settings.(validation_normalizer)
     settings.(validation_head_fuel) settings.(validation_guard) Γ (trans t) t A.
 Proof.
   exact (env_prop_typing typed_erasure_complete_env Σ settings.(validation_environment)

@@ -38,7 +38,7 @@ Definition rebuilt_type_test (candidate : term) : bool * bool * bool :=
     let guards := res_guard quoted_resources Σ in
     let normalize := normalization_from_deep_normalization (Σ := Σ) w norm inj comparison guards in
     let raw := trans candidate in
-    match infer_template (Σ := Σ) w inj norm comparison normalize 100 10 guards
+    match infer_template (Σ := Σ) w inj norm comparison normalize 10 guards
       1000 [] (sq localenv_nil) raw with
     | None => (false, false, false)
     | Some inferred =>
@@ -47,7 +47,7 @@ Definition rebuilt_type_test (candidate : term) : bool * bool * bool :=
       | Some original =>
         (if computable_eq_dec original.π1 candidate then false else true,
          if computable_eq_dec (trans original.π1) (trans candidate) then true else false,
-         accepted (certify_rebuilt_type (Σ := Σ) w inj norm comparison normalize 100 10 guards
+         accepted (certify_rebuilt_type (Σ := Σ) w inj norm comparison normalize 10 guards
            1000 [] (sq localenv_nil) raw candidate original))
       end
     end
@@ -69,7 +69,7 @@ Definition constructor_fields_test : bool * bool :=
     let comparison := assumed_comparison_injectivity Σ w in
     let guards := res_guard quoted_resources Σ in
     let normalize := normalization_from_deep_normalization (Σ := Σ) w norm inj comparison guards in
-    match infer_template (Σ := Σ) w inj norm comparison normalize 100 10 guards
+    match infer_template (Σ := Σ) w inj norm comparison normalize 10 guards
       1000 [] (sq localenv_nil) (Ast.tInd ind u) with
     | None => (false, false)
     | Some inferred =>

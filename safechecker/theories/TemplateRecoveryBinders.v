@@ -20,7 +20,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_conversion_budget) settings.(validation_head_fuel) settings.(validation_guard)).
+  settings.(validation_head_fuel) settings.(validation_guard)).
 
 Lemma recovered_subject_closed Γ raw (result : inferred_term (Σ := Σ) Γ raw) :
   closedn #|Γ| result.π1.
@@ -83,12 +83,12 @@ Proof.
   destruct (search fuel Γ hw rawvalue) as [value|] eqn:value_found; [|discriminate found].
   destruct (check_inferred (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
     (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
-    settings.(validation_normalizer) settings.(validation_conversion_budget) settings.(validation_head_fuel)
+    settings.(validation_normalizer) settings.(validation_head_fuel)
     (map_squash fst hpA) value) as [[b hpb]|] eqn:value_checked; [|discriminate found].
   pose proof (retained := check_inferred_retains_subject settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_conversion_budget) settings.(validation_head_fuel)
+    settings.(validation_head_fuel)
     (map_squash fst hpA) value (existT _ b hpb) value_checked).
   cbn in retained. subst b.
   match type of found with
@@ -115,7 +115,7 @@ Local Abbreviation Ψ := (arities_env Σ kn block).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_conversion_budget) settings.(validation_head_fuel) settings.(validation_guard)).
+  settings.(validation_head_fuel) settings.(validation_guard)).
 
 (** The domain may change computational structure. Its actual recovery call
     and occurrence support, rather than annotation equality, justify positivity. *)

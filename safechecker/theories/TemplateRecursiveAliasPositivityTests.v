@@ -29,7 +29,7 @@ Definition recursive_alias_test (cast_value nested negative : bool) : bool * boo
                 else Ast.tRel 0 in
     let raw := Ast.tLetIn alias_name value (Ast.tSort Sort.type0) body in
     match lookup_inductive Σ ind,
-      infer_template (Σ := Σ) w inj norm comparison normalize 100 10 guards
+      infer_template (Σ := Σ) w inj norm comparison normalize 10 guards
         1000 [] (sq localenv_nil) raw with
     | Some (md, _), Some inferred =>
       (accepted (check_positive_cstr ind.(inductive_mind) md 50 ind.(inductive_ind) [] inferred.π1),
@@ -73,7 +73,7 @@ Definition recursive_binder_test (negative unused : bool) : bool * bool :=
     let body := Ast.tProd alias_name domain conclusion in
     let raw := Ast.tLetIn alias_name (Ast.tInd ind u) (Ast.tSort Sort.type0) body in
     match lookup_inductive Σ ind,
-      infer_template (Σ := Σ) w inj norm comparison normalize 100 10 guards
+      infer_template (Σ := Σ) w inj norm comparison normalize 10 guards
         1000 [] (sq localenv_nil) raw with
     | Some (md, _), Some inferred =>
       (accepted (check_positive_cstr ind.(inductive_mind) md 50 ind.(inductive_ind) [] inferred.π1),

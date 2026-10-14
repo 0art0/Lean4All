@@ -34,7 +34,10 @@ specification.
 checking. It also provides `isconv_term_view budget normalize ht hu` and
 `isconv_template_view` as compatibility interfaces; their numeric argument is
 ignored.
-`isconv_view_at` additionally accepts the known sort of the common type.
+`isconv_view_at` additionally accepts the known sort of the common type. The
+elaboration layer carries no conversion allowance at all: annotation checking,
+the validation settings and the elaboration resources have no budget field or
+parameter, and `head_fuel` is the only reduction limit they still supply.
 
 The dependent `conversion_view` selects:
 
