@@ -594,25 +594,29 @@ through the inverse record-eta rule described below.
 The dependent two-field record test checks that this path answers without
 evaluating its arbitrary deep normalizer.
 
-**M3, a spine machine. IN PROGRESS.** `shallow_head_step_at` now searches with
-an explicit zipper of application, projection and case frames, and
-`lift_frames_step` lifts a certified redex through those frames.
-`shallow_head_steps_at` keeps the same frames across consecutive syntactic
-head contractions and packages their certificates as one `whred` derivation.
-The conversion view uses this batch and its soundness follows from
-`comp_whred_comparison_sound`. The small computation tests cover two steps
-at the root and under a projection frame. A contraction that exposes a redex
-in a surrounding frame starts another search; the full term is still rebuilt
-for each contraction's certificate. Deriving application annotations from
-the telescope and a persistent ascent through frames remain to be done.
-`isconv_term_view` now performs unbounded shallow head reduction on both inputs
+**M3, a spine machine.** `shallow_head_step_at` searches with an explicit
+zipper of application, projection and case frames, and `lift_frames_step`
+lifts a certified redex through those frames. `recursive_computational_head_step`
+searches the same frames by recursion on the term's size, so it finds a head
+step without a fuel bound, and it runs in front of both drivers.
+
+The fuel-driven batch that used to sit in the view dispatcher is gone. It was
+measured first: replacing it with a batch that never reports a step left the
+whole development compiling with every computational example intact, because a
+pair reaching the dispatcher has already been head normalized by the certified
+step. With the batch deleted, nothing produced the view's two reduction
+constructors, so they went too, along with the dispatcher branches that
+spliced a syntactic reduction into a comparison. The full term is still
+rebuilt for each contraction's certificate, and deriving application
+annotations from the telescope remains to be done.
+
+`isconv_term_view` performs unbounded shallow head reduction on both inputs
 at every recursive comparison. Its accessibility comes from
 `DeepNormalizationIn`: a nonproof deep normalization contains a weak-head
 reduction to a weak-head normal term with a deep-normal certificate. Step
 determinism makes every shallow step follow that terminating path. The
 transparent accessibility prefix preserves in-kernel computation without
-making its depth an algorithmic bound. A computation test contracts twelve
-nested lets without calling the deep normalizer.
+making its depth an algorithmic bound.
 
 ### A type head the driver does not dispatch on
 
@@ -1088,6 +1092,47 @@ whose only payoff is saving deep calls on paths the view already covers. And
 the out-of-memory abort is a concrete instance of the evaluation fragility the
 five `Acc_intro_generator 1000` sites describe abstractly: in-kernel
 evaluation of the deep path is not a supported mode, extraction is.
+
+### The measurement again, after the structural propagation
+
+Re-taken on 2026-10-15, on a corpus that had grown to 276 examples in the four
+conversion test files, and after the refutation work reached the structural
+driver. Three runs, each reverted with a clean full build afterwards.
+
+**The syntactic batch is unnecessary.** With `shallow_head_steps` replaced by
+a batch that never reports a step, the whole development compiles and every
+example holds. That licensed the deletion recorded under M3: the certified
+head step finds any head step without a bound and runs first, so the
+dispatcher only ever sees head normal pairs.
+
+**The deep comparator is still off the path.** With it behind an opaque proof,
+`PCUICSafeConversionViewTests.v` (105 examples), `PCUICComponentRefutationTests.v`
+(113, including the thirteen that evaluate the view under `vm_compute`) and
+`PCUICConstructorComparisonTests.v` (12) all compile, and a probe over the
+abstract examples of `PCUICPartialNormalizationTests.v` reports 28 of 28. So
+258 of 276 are settled without it, and the eighteen that need it are the
+backend computation tests that exist to exercise it. The thirteen concrete
+`vm_compute` examples passing is stronger than the previous pass: the view
+answers them on concrete terms, not only against an abstract backend.
+
+**The middle layer is no longer marginal.** Making the structural driver
+opaque at its five FALLBACK positions, and leaving the two singleton-guard
+positions real, breaks 4 examples in `PCUICSafeConversionViewTests.v`
+(`sprop_proofs_skip_normalization`, `sort_comparison_uses_universe_constraints`,
+`constant_congruence_skips_normalization`,
+`retained_empty_sprop_case_skips_normalization`) and 21 in
+`PCUICComponentRefutationTests.v`, of which only 6 are named for the
+structural path; the other 15 are retained-driver tests whose COMPONENT is
+compared by the structural driver, chiefly case branches, fixpoint and
+cofixpoint bodies and the type aliases. It also times out
+`TemplateEtaSPropTests.v` at line 245, which is the quoted-Rocq-term corpus
+rather than a handcrafted pair.
+
+This supersedes the previous pass's conclusion. The middle layer was then
+needed by two examples, and the argument for keeping it was that it owned two
+congruences. It is now load-bearing twice over: the structural refutation
+families live in it, and since the guarded singleton landed it also decides
+the guard of a singleton iota. Folding it away is no longer a question.
 
 ## 6. Risks
 

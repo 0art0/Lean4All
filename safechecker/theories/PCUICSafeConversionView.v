@@ -37,7 +37,6 @@ Module C := TypingCertificates.
 Section Views.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
-
 (** The same accessibility can be obtained from the assumed certified
     normalization, without calling the computational normalizer. *)
 Definition certified_weak_head_accessibility_statement (j : C.normalization_judgment) :
@@ -276,33 +275,9 @@ Fixpoint shallow_direct_steps_at (fuel : nat) Γ (frames : list shallow_frame)
       end
   end.
 
-Fixpoint shallow_head_steps_at (fuel : nat) Γ (frames : list shallow_frame)
-    (t : term) {struct t} :
-    option ({ u : term & whred Σ Γ (plug_frames frames t) u }) :=
-  match shallow_direct_steps_at fuel Γ frames t with
-  | Some result => Some result
-  | None =>
-      match t as t0 return
-          option ({ u : term & whred Σ Γ (plug_frames frames t0) u }) with
-      | tApp na sA sB A B f a =>
-          shallow_head_steps_at fuel Γ (ShallowApp na sA sB A B a :: frames) f
-      | tProj p inst pars s c =>
-          shallow_head_steps_at fuel Γ (ShallowProj p inst pars s :: frames) c
-      | tCase ci p c brs =>
-          shallow_head_steps_at fuel Γ (ShallowCase ci p brs :: frames) c
-      | _ => None
-      end
-  end.
-
-Definition shallow_head_steps fuel Γ (t : term) :
-    option ({ u : term & whred Σ Γ t u }) :=
-  shallow_head_steps_at fuel Γ [] t.
-
 Inductive conversion_view (Γ : context) (A t u : term) : Type :=
 | ViewReflexive : t = u -> conversion_view Γ A t u
 | ViewProof : ∥ is_irrelevant typing Σ Γ A ∥ -> conversion_view Γ A t u
-| ViewReduceLeft : forall t', whred Σ Γ t t' -> conversion_view Γ A t u
-| ViewReduceRight : forall u', whred Σ Γ u u' -> conversion_view Γ A t u
 (** Projection of a constructor, which the shallow step relation cannot carry:
     its specification premise is the projected argument's typing, a [Type] that
     the squashed [wf Σ] cannot yield and that the step record would have to
@@ -454,8 +429,6 @@ Inductive conversion_view (Γ : context) (A t u : term) : Type :=
 | ViewDeep : conversion_view Γ A t u.
 Arguments ViewReflexive {Γ A t u} _.
 Arguments ViewProof {Γ A t u} _.
-Arguments ViewReduceLeft {Γ A t u} _ _.
-Arguments ViewReduceRight {Γ A t u} _ _.
 Arguments ViewProjLeft {Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
 Arguments ViewProjRight {Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
 Arguments ViewSort {Γ A t u} _ _ _ _.
@@ -781,16 +754,6 @@ Definition iota_view Γ A t u : conversion_view Γ A t u :=
     | None => eta_view Γ A t u end
   end.
 
-(** Head steps first, as a kernel does: congruence is for terms that are
-    stuck, and a redex is cheaper to reduce than to decompose. *)
-Definition reduction_steps_view Γ A t u : conversion_view Γ A t u :=
-  match shallow_head_steps 8 Γ t with
-  | Some (existT t' h) => ViewReduceLeft t' h
-  | None => match shallow_head_steps 8 Γ u with
-    | Some (existT u' h) => ViewReduceRight u' h
-    | None => iota_view Γ A t u end
-  end.
-
 (** The one redex a step is NOT cheaper than a congruence for: a let copies
     its definition into every occurrence of the bound variable, so when there
     is an occurrence and the two nodes agree on everything the copy would
@@ -801,15 +764,15 @@ Definition congruence_letin Γ A na sB b B x T na' sB' b' B' x' T' :
     conversion_view Γ A (tLetIn na sB b B x T) (tLetIn na' sB' b' B' x' T').
 Proof.
   destruct (noccur_between 0 1 x) eqn:unused;
-    [exact (reduction_steps_view Γ A _ _)|].
+    [exact (iota_view Γ A _ _)|].
   destruct (eqb na'.(binder_relevance) na.(binder_relevance)) eqn:erel;
-    [|exact (reduction_steps_view Γ A _ _)].
+    [|exact (iota_view Γ A _ _)].
   destruct (eqb sB' sB) eqn:esort;
-    [|exact (reduction_steps_view Γ A _ _)].
+    [|exact (iota_view Γ A _ _)].
   destruct (eqb x' x) eqn:ebody;
-    [|exact (reduction_steps_view Γ A _ _)].
+    [|exact (iota_view Γ A _ _)].
   destruct (eqb T' T) eqn:ecodom;
-    [|exact (reduction_steps_view Γ A _ _)].
+    [|exact (iota_view Γ A _ _)].
   exact (ViewLetIn na sB b B x T na' sB' b' B' x' T' eq_refl eq_refl
     (eq_sym (eqb_eq _ _ erel)) (eqb_eq _ _ esort) (eqb_eq _ _ ebody)
     (eqb_eq _ _ ecodom)).
@@ -819,7 +782,7 @@ Definition reduction_view Γ A t u : conversion_view Γ A t u :=
   match t as t0, u as u0 return conversion_view Γ A t0 u0 with
   | tLetIn na sB b B x T, tLetIn na' sB' b' B' x' T' =>
       congruence_letin Γ A na sB b B x T na' sB' b' B' x' T'
-  | t0, u0 => reduction_steps_view Γ A t0 u0
+  | t0, u0 => iota_view Γ A t0 u0
   end.
 
 (** Equality is checked before inspecting the type or looking for reductions.
@@ -884,13 +847,6 @@ Proof.
   - exists t. split; [split|]; [apply dn_red_refl|exact typed|exact computed].
 Defined.
 
-Definition shallow_steps_sound {Γ t u A} (h : whred Σ Γ t u)
-    (ht : ∥ typing Σ Γ t A ∥) :
-    ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥.
-Proof.
-  sq. exact (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj h ht).
-Defined.
-
 (** Sorts compare directly under the universe constraints at the canonical
     right-hand type. A type transported by conversion uses the fallback. *)
 Definition sort_conversion {Γ sl sr A}
@@ -945,7 +901,6 @@ Proof.
   exact (typed_head_accessible_from_cert Γ A u
     (certified_weak_head_accessible_sq (sq typed) sorted nonproof)).
 Qed.
-
 
 (** Retain the caller's translated terms in error reports after head reduction. *)
 Definition original_error t u (e : conversion_error) : conversion_error :=
@@ -1298,9 +1253,6 @@ Proof.
       (fun r => All2_impl r (fun d d' c => c.2.1)) block)))).
   - exact None.
 Defined.
-
-
-
 
 (** ** The return of a match's predicate
 
@@ -3403,7 +3355,6 @@ Proof.
     discriminate invalid.
 Qed.
 
-
 (** ** Refutation without a normal form
 
     The view never rejected: a comparison it declined went to the deep
@@ -3581,7 +3532,6 @@ Definition shape_rejection_error (t u : term) : conversion_error :=
   {| error_left := trans t; error_right := trans u;
      error_left_normal := nfNil; error_right_normal := nfNil |}.
 
-
 (** Agreement follows application heads and projection scrutinees. This
     rejects incompatible neutral spines at a positive result type, even when
     an inner head itself has a function or record type. *)
@@ -3633,7 +3583,6 @@ Proof.
   exact (Some (shape_rejection_error t u,
     incompatible_neutral_heads_refuted positive neutral neutral' classes)).
 Defined.
-
 
 (** *** Two type formers that cannot agree
 
@@ -4457,7 +4406,7 @@ Definition isconv_view_step (compare : typed_view_comparator)
 Proof.
   destruct (isconv_structural_recursive_step compare ht hu hAs) as [answer|]; [exact answer|].
   destruct (conversion_viewc hAs t u) as
-    [same|irrel|t' step|u' step
+    [same|irrel
     |p inst pars ps ind inst' args arg left_eq family selected instances
     |p inst pars ps ind inst' args arg right_eq family selected instances
     |sl sr left_eq right_eq
@@ -4486,28 +4435,6 @@ Proof.
     |mfix idx mfix' idx' left_eq right_eq eidx frames|].
   - exact (ConvSuccess (reflexivity_conversion ht same)).
   - apply ConvSuccess. sq. apply cumul_PI; assumption.
-  - pose proof (hstep := shallow_steps_sound step ht).
-      destruct (compare _ _ _ _ _
-        (map_squash fst hstep) hu hAs) as [yes|e no].
-      * apply ConvSuccess. sq.
-        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
-          |exact hstep.2|exact yes].
-      * refine (ConvError (original_error t u e) _).
-        intro conv. apply no. sq.
-        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) hstep.1)
-          | |exact conv].
-        now apply cumul_Sym.
-  - pose proof (hstep := shallow_steps_sound step hu).
-      destruct (compare _ _ _ _ _
-        ht (map_squash fst hstep) hAs) as [yes|e no].
-      * apply ConvSuccess. sq.
-        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
-          |exact yes|].
-        now apply cumul_Sym.
-      * refine (ConvError (original_error t u e) _).
-        intro conv. apply no. sq.
-        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
-          |exact conv|exact hstep.2].
   - (* the projected field, on the left *)
     subst t.
       pose proof (hstep := proj_iota_reduct wfΣ hInj family selected instances ht).
@@ -5413,7 +5340,7 @@ Proof.
   intros t u A s ht hu hAs.
   pose (fallback := @None (recursive_comparison_result Γ t u A)).
   destruct (congruence_view Γ A t u) as
-    [v_same|v_irrel|v_t' v_step|v_u' v_step
+    [v_same|v_irrel
     |v_p v_inst v_pars v_ps v_ind v_inst' v_args v_arg v_left_eq v_family v_selected v_instances
     |v_p v_inst v_pars v_ps v_ind v_inst' v_args v_arg v_right_eq v_family v_selected v_instances
     |v_sl v_sr v_left_eq v_right_eq
@@ -5612,7 +5539,7 @@ Proof.
   destruct p as [Γ t u A s kind ht hu hAs]. cbn in *.
   pose (fallback := fun _ : unit => isconv_view_well_founded normalize Γ left right A s hl hr hAs).
   destruct (congruence_view Γ A left right) as
-    [v_same|v_irrel|v_t' v_step|v_u' v_step
+    [v_same|v_irrel
     |v_p v_inst v_pars v_ps v_ind v_inst' v_args v_arg v_left_eq v_family v_selected v_instances
     |v_p v_inst v_pars v_ps v_ind v_inst' v_args v_arg v_right_eq v_family v_selected v_instances
     |v_sl v_sr v_left_eq v_right_eq
@@ -5974,7 +5901,7 @@ Proof.
   pose (fallback := isconv_view_well_founded normalize Γ left right
     (tInd ind result_inst params) s hl hr hAs).
   destruct (congruence_view Γ (tInd ind result_inst params) left right) as
-    [v_same|v_irrel|v_t' v_step|v_u' v_step
+    [v_same|v_irrel
     |v_p v_inst v_pars v_ps v_ind v_inst' v_args v_arg v_left_eq v_family v_selected v_instances
     |v_p v_inst v_pars v_ps v_ind v_inst' v_args v_arg v_right_eq v_family v_selected v_instances
     |v_sl v_sr v_left_eq v_right_eq
@@ -6289,7 +6216,7 @@ Proof.
         ltac:(intros _ ni nu np md id impossible declared; discriminate impossible)
         ht' hu' trace) as [answer|]; [exact answer|].
       destruct (congruence_view Γ (tSort s0) t' u') as
-    [same|irrel|next_left step|next_right step
+    [same|irrel
     |p inst pars ps ind inst' args arg left_eq family selected instances
     |p inst pars ps ind inst' args arg right_eq family selected instances
     |sl sr left_eq right_eq
@@ -6585,8 +6512,6 @@ Arguments shallow_derivation {cf Σ Γ t u} _.
 Arguments shallow_elementary {cf Σ Γ t u} _.
 Arguments ViewReflexive {cf Σ Γ A t u} _.
 Arguments ViewProof {cf Σ Γ A t u} _.
-Arguments ViewReduceLeft {cf Σ Γ A t u} _ _.
-Arguments ViewReduceRight {cf Σ Γ A t u} _ _.
 Arguments ViewProjLeft {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
 Arguments ViewProjRight {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
 Arguments ViewSort {cf Σ Γ A t u} _ _ _ _.

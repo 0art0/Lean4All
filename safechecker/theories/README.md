@@ -404,13 +404,16 @@ refutation examples in
 possible for a decision that never consults it.
 
 The deep path is not in that class, and the reason is structural rather than a
-question of speed. Its four recursions are guarded by accessibility proofs
-built with `Acc_intro_generator 1000`: `isconv_with_heads`,
-`solve_view_problem`, `retained_view_problem_body` and
-`solve_retained_view_problem`. Reduction unfolds such a proof for a thousand
-levels and then blocks on the opaque well-foundedness argument underneath, so
-in-kernel evaluation does not slow down past that depth in any one of those
-four dimensions, it stops. Extraction is unaffected, since extracted code
+question of speed. Every recursion in the checker whose termination comes
+from a well-founded order is guarded by an accessibility proof built with
+`Acc_intro_generator 1000`, and `grep Acc_intro_generator` lists them: the
+certified head step and the head reducer in front of the drivers, the type
+walk eta descends along, the guarded head search, the two problem drivers,
+and outside the view the partial-fixpoint wrapper and the certified
+comparison order. Reduction unfolds such a proof for a thousand levels and
+then blocks on the opaque well-foundedness argument underneath, so in-kernel
+evaluation does not slow down past that depth in any one of those dimensions,
+it stops. Extraction is unaffected, since extracted code
 drops the proof arguments altogether, and that is the mode the deep checker is
 intended for.
 
