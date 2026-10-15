@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UnivConstraintType.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICSize.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView.
@@ -135,6 +135,25 @@ Definition component_product_codomain :=
   tProd component_name Sort.type0 Sort.type0 component_B component_function_type.
 Definition component_product_dependent b :=
   tProd component_name Sort.type0 Sort.type0 component_B (component_I b).
+
+Definition component_param_iota :=
+  tCase {| ci_ind := component_param; ci_npar := 1; ci_relevance := Relevant |}
+    {| pparams := [component_B]; pindices := []; puinst := []; psort := Sort.type0;
+       pcontext := [vass component_name Sort.type1 (component_P (tRel 0))]; preturn := component_B |}
+    (tConstruct component_param 0 [] [component_B; component_true])
+    [{| bcontext := [vass component_name Sort.type0 (tRel 0)]; bbody := tRel 0 |};
+     {| bcontext := [vass component_name Sort.type0 (tRel 0)]; bbody := tRel 0 |}].
+
+Definition component_iota_function :=
+  tApp component_name Sort.type0 Sort.type0 component_B component_B
+    (component_case component_function_type Sort.type0 component_true
+      component_identity component_identity) component_true.
+
+Fixpoint component_nested_iota n :=
+  match n with
+  | 0 => component_true
+  | S n => component_value_case (component_nested_iota n) component_true
+  end.
 
 Section Refutations.
 #[local] Existing Instance sprop_checker_flags.
@@ -333,6 +352,62 @@ Example structural_product_refutation_at_sort_alias
   conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
+Example relevant_iota_left_skips_normalization
+    (ht : ∥ typing component_env []
+      (component_value_case component_true component_true) component_B ∥)
+    (hu : ∥ typing component_env [] component_true component_B ∥)
+    (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example relevant_iota_right_skips_normalization
+    (ht : ∥ typing component_env [] component_false component_B ∥)
+    (hu : ∥ typing component_env []
+      (component_value_case component_false component_true) component_B ∥)
+    (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example parameterized_iota_substitutes_field
+    (ht : ∥ typing component_env [] component_param_iota component_B ∥)
+    (hu : ∥ typing component_env [] component_true component_B ∥)
+    (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example iota_in_application_head_skips_normalization
+    (ht : ∥ typing component_env [] component_iota_function component_B ∥)
+    (hu : ∥ typing component_env [] component_true component_B ∥)
+    (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example nested_scrutinee_iota_skips_normalization
+    (ht : ∥ typing component_env [] (component_nested_iota 24) component_B ∥)
+    (hu : ∥ typing component_env [] component_true component_B ∥)
+    (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example structural_iota_skips_normalization
+    (ht : ∥ typing component_env [] component_param_iota component_B ∥)
+    (hu : ∥ typing component_env [] component_true component_B ∥)
+    (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
+    normalize _ _ _ _ _ ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example relevant_iota_refutation_preserves_inputs
+    (ht : ∥ typing component_env []
+      (component_value_case component_true component_false) component_B ∥)
+    (hu : ∥ typing component_env [] component_true component_B ∥)
+    (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
+  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+   | ConvSuccess _ => None
+   | ConvError e _ => Some (e.(error_left), e.(error_right))
+   end) = Some (PCUICToTemplate.trans (component_value_case component_true component_false),
+               PCUICToTemplate.trans component_true).
+Proof. vm_compute. reflexivity. Qed.
 End Refutations.
 
 (** Recursive blocks use Bool fields so failed body comparisons have a concrete
@@ -397,6 +472,39 @@ Definition component_dependent_fix_block index :=
     (tLambda component_name Sort.type0 Sort.type0 component_B (component_I (tRel 0))
       (tApp component_name Sort.type0 Sort.type0 component_B (component_I (tRel 0))
         (tRel index) (tRel 0)))].
+
+Definition component_eta_alias A := tLetIn component_name Sort.type1 A (tSort Sort.type0)
+  (tRel 0) (tSort Sort.type0).
+Fixpoint component_eta_alias_chain n :=
+  match n with
+  | 0 => component_B
+  | S n => tLetIn component_name Sort.type1 component_B (tSort Sort.type0)
+      (lift0 1 (component_eta_alias_chain n)) (tSort Sort.type0)
+  end.
+Definition component_eta_nested_alias := tProd component_name Sort.type0 Sort.type0 component_B
+  (component_eta_alias component_function_type).
+Definition component_eta_dependent_alias := tProd component_name Sort.type0 Sort.type0 component_B
+  (component_eta_alias (component_I (tRel 0))).
+Definition component_eta_local_alias_context :=
+  [vdef component_name Sort.type1 component_function_type (tSort Sort.type0)].
+Definition component_eta_local_codomain := tProd component_name Sort.type0 Sort.type0 component_B (tRel 1).
+Definition component_eta_beta_alias := tApp component_name Sort.type1 Sort.type1
+  (tSort Sort.type0) (tSort Sort.type0)
+  (tLambda component_name Sort.type1 Sort.type1 (tSort Sort.type0) (tSort Sort.type0)
+    (tProd component_name Sort.type0 Sort.type0 (tRel 0) (tRel 1)))
+  (component_eta_alias_chain 24).
+Definition component_eta_beta_reduct := tProd component_name Sort.type0 Sort.type0
+  (component_eta_alias_chain 24) (component_eta_alias_chain 24).
+
+Definition component_fix_later_block :=
+  [{| dname := component_name; dtype := component_fix_two_type; dsort := Sort.type0; rarg := 1;
+      dbody := tLambda component_name Sort.type0 Sort.type0 component_B component_function_type
+        (tLambda component_name Sort.type0 Sort.type0 component_B component_B (tRel 0)) |}].
+Definition component_fix_binary_apply ds first last :=
+  tApp component_name Sort.type0 Sort.type0 component_B component_B
+    (tApp component_name Sort.type0 Sort.type0 component_B component_function_type (tFix ds 0) first) last.
+Definition component_fix_argument_beta :=
+  tApp component_name Sort.type0 Sort.type0 component_B component_B component_identity component_true.
 
 Section RecursiveRefutations.
 #[local] Existing Instance sprop_checker_flags.
@@ -704,4 +812,551 @@ Example structural_function_fix_refutation_computes_in_vm
     (hs : ∥ typing component_recursive_env [] component_function_type (tSort Sort.type0) ∥) :
   conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
+
+Example structural_function_fix_type_alias
+    (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0) (component_eta_alias component_function_type) ∥)
+    (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0) (component_eta_alias component_function_type) ∥)
+    (hs : ∥ typing component_recursive_env [] (component_eta_alias component_function_type) (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+Proof. reflexivity. Qed.
+
+Example structural_nested_function_codomain_alias
+    (ht : ∥ typing component_recursive_env [] (tFix (component_fix_two_block component_false) 0) component_eta_nested_alias ∥)
+    (hu : ∥ typing component_recursive_env [] (tFix (component_fix_two_block component_true) 0) component_eta_nested_alias ∥)
+    (hs : ∥ typing component_recursive_env [] component_eta_nested_alias (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+Proof. reflexivity. Qed.
+
+Example structural_dependent_function_codomain_alias
+    (ht : ∥ typing component_recursive_env component_dependent_fix_context (tFix (component_dependent_fix_block 2) 0) component_eta_dependent_alias ∥)
+    (hu : ∥ typing component_recursive_env component_dependent_fix_context (tFix (component_dependent_fix_block 3) 0) component_eta_dependent_alias ∥)
+    (hs : ∥ typing component_recursive_env component_dependent_fix_context component_eta_dependent_alias (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+Proof. reflexivity. Qed.
+
+Example structural_function_fix_local_type_alias
+    (ht : ∥ typing component_recursive_env component_eta_local_alias_context (tFix (component_fix_block component_false) 0) (tRel 0) ∥)
+    (hu : ∥ typing component_recursive_env component_eta_local_alias_context (tFix (component_fix_block component_true) 0) (tRel 0) ∥)
+    (hs : ∥ typing component_recursive_env component_eta_local_alias_context (tRel 0) (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+Proof. reflexivity. Qed.
+
+Example structural_function_fix_local_codomain_alias
+    (ht : ∥ typing component_recursive_env component_eta_local_alias_context (tFix (component_fix_two_block component_false) 0) component_eta_local_codomain ∥)
+    (hu : ∥ typing component_recursive_env component_eta_local_alias_context (tFix (component_fix_two_block component_true) 0) component_eta_local_codomain ∥)
+    (hs : ∥ typing component_recursive_env component_eta_local_alias_context component_eta_local_codomain (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+Proof. reflexivity. Qed.
+
+Example structural_function_cofix_type_alias
+    (ht : ∥ typing component_recursive_env [] (tCoFix (component_cofix_function_block component_false) 0) (component_eta_alias component_cofix_function_type) ∥)
+    (hu : ∥ typing component_recursive_env [] (tCoFix (component_cofix_function_block component_true) 0) (component_eta_alias component_cofix_function_type) ∥)
+    (hs : ∥ typing component_recursive_env [] (component_eta_alias component_cofix_function_type) (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+Proof. reflexivity. Qed.
+
+Example structural_growing_beta_type_alias
+    (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0) component_eta_beta_alias ∥)
+    (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0) component_eta_beta_alias ∥)
+    (hs : ∥ typing component_recursive_env [] component_eta_beta_alias (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+Proof. reflexivity. Qed.
+
+Example structural_function_alias_zeta_acceptance
+    (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0) (component_eta_alias component_function_type) ∥)
+    (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_zeta_false) 0) (component_eta_alias component_function_type) ∥)
+    (hs : ∥ typing component_recursive_env [] (component_eta_alias component_function_type) (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example beta_type_alias_increases_size :
+  Nat.ltb (size component_eta_beta_alias) (size component_eta_beta_reduct) = true.
+Proof. reflexivity. Qed.
+
+Example structural_alias_refutation_preserves_inputs
+    (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0)
+      (component_eta_alias component_function_type) ∥)
+    (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0)
+      (component_eta_alias component_function_type) ∥)
+    (hs : ∥ typing component_recursive_env [] (component_eta_alias component_function_type) (tSort Sort.type0) ∥) :
+  (match isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs with
+   | ConvSuccess _ => None
+   | ConvError e _ => Some (e.(error_left), e.(error_right))
+   end) = Some (PCUICToTemplate.trans (tFix (component_fix_block component_false) 0),
+               PCUICToTemplate.trans (tFix (component_fix_block component_true) 0)).
+Proof. reflexivity. Qed.
+
+Example structural_growing_beta_alias_computes_in_vm
+    (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0) component_eta_beta_alias ∥)
+    (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0) component_eta_beta_alias ∥)
+    (hs : ∥ typing component_recursive_env [] component_eta_beta_alias (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+Proof. vm_compute. reflexivity. Qed.
+Example retained_local_type_alias_preserves_refutation_inputs
+    (ht : ∥ typing component_recursive_env component_eta_local_alias_context
+      (tFix (component_fix_block component_false) 0) (tRel 0) ∥)
+    (hu : ∥ typing component_recursive_env component_eta_local_alias_context
+      (tFix (component_fix_block component_true) 0) (tRel 0) ∥)
+    (hs : ∥ typing component_recursive_env component_eta_local_alias_context
+      (tRel 0) (tSort Sort.type0) ∥) :
+  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+   | ConvSuccess _ => None
+   | ConvError e _ => Some (e.(error_left), e.(error_right))
+   end) = Some (PCUICToTemplate.trans (tFix (component_fix_block component_false) 0),
+               PCUICToTemplate.trans (tFix (component_fix_block component_true) 0)).
+Proof. reflexivity. Qed.
+
+Example retained_local_codomain_alias_refutation
+    (ht : ∥ typing component_recursive_env component_eta_local_alias_context
+      (tFix (component_fix_two_block component_false) 0) component_eta_local_codomain ∥)
+    (hu : ∥ typing component_recursive_env component_eta_local_alias_context
+      (tFix (component_fix_two_block component_true) 0) component_eta_local_codomain ∥)
+    (hs : ∥ typing component_recursive_env component_eta_local_alias_context
+      component_eta_local_codomain (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example retained_case_type_alias_refutation
+    (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0)
+      (component_type_case true component_false) ∥)
+    (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0)
+      (component_type_case true component_false) ∥)
+    (hs : ∥ typing component_recursive_env [] (component_type_case true component_false)
+      (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+Proof. reflexivity. Qed.
+Example fast_fix_constructor_argument
+    (ht : ∥ typing component_recursive_env []
+      (component_fix_apply (component_fix_block component_false) component_true) component_B ∥)
+    (hu : ∥ typing component_recursive_env [] component_false component_B ∥)
+    (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example fast_fix_beta_recursive_argument
+    (ht : ∥ typing component_recursive_env []
+      (component_fix_apply (component_fix_block component_false) component_fix_argument_beta) component_B ∥)
+    (hu : ∥ typing component_recursive_env [] component_false component_B ∥)
+    (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example fast_fix_nested_recursive_argument
+    (ht : ∥ typing component_recursive_env []
+      (component_fix_apply (component_fix_block component_true)
+        (component_fix_apply (component_fix_block component_false) component_fix_argument_beta)) component_B ∥)
+    (hu : ∥ typing component_recursive_env [] component_true component_B ∥)
+    (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example fast_fix_later_recursive_argument
+    (ht : ∥ typing component_recursive_env component_value_context
+      (component_fix_binary_apply component_fix_later_block (tRel 0) component_fix_argument_beta) component_B ∥)
+    (hu : ∥ typing component_recursive_env component_value_context component_true component_B ∥)
+    (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example fast_fix_preserves_suffix
+    (ht : ∥ typing component_recursive_env []
+      (component_fix_binary_apply (component_fix_two_block component_false)
+        component_fix_argument_beta component_true) component_B ∥)
+    (hu : ∥ typing component_recursive_env [] component_false component_B ∥)
+    (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example fast_fix_ignores_unused_definition
+    (ht : ∥ typing component_recursive_env []
+      (component_fix_apply (component_mutual_fix_block component_false) component_true) component_B ∥)
+    (hu : ∥ typing component_recursive_env []
+      (component_fix_apply (component_mutual_fix_block component_true) component_true) component_B ∥)
+    (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example structural_fast_fix_recursive_argument
+    (ht : ∥ typing component_recursive_env []
+      (component_fix_apply (component_fix_block component_false) component_fix_argument_beta) component_B ∥)
+    (hu : ∥ typing component_recursive_env [] component_false component_B ∥)
+    (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
+    normalize _ _ _ _ _ ht hu hs) = true.
+Proof. vm_compute. reflexivity. Qed.
 End RecursiveRefutations.
+
+(** A coinductive record is observed through projections. Its tail keeps the
+    recursion guarded while its head makes unfolding computationally visible. *)
+Definition component_observed : inductive :=
+  {| inductive_mind := (MPfile [], "ComponentObserved"); inductive_ind := 0 |}.
+Definition component_O := tInd component_observed [] [].
+Definition component_observed_block : mutual_inductive_body :=
+  {| ind_finite := CoFinite; ind_npars := 0; ind_params := [];
+     ind_bodies := [{| ind_name := "ComponentObserved"; ind_indices := []; ind_sort := Sort.type0;
+       ind_type := tSort Sort.type0; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
+       ind_ctors := [{| cstr_name := "next";
+         cstr_args := [vass component_name Sort.type0 component_O; vass component_name Sort.type0 component_B];
+         cstr_indices := []; cstr_arity := 2;
+         cstr_type := tProd component_name Sort.type0 Sort.type0 component_B
+           (tProd component_name Sort.type0 Sort.type0 component_O component_O) |}];
+       ind_projs := [{| proj_name := "head"; proj_relevance := Relevant;
+                       proj_type := component_B; proj_sort := Sort.type0 |};
+                     {| proj_name := "tail"; proj_relevance := Relevant;
+                       proj_type := component_O; proj_sort := Sort.type0 |}];
+       ind_relevance := Relevant |}];
+     ind_universes := Monomorphic_ctx; ind_variance := None |}.
+Definition component_observed_env : global_env_ext := empty_ext
+  {| universes := ContextSet.empty;
+     declarations := (component_observed.(inductive_mind), InductiveDecl component_observed_block) ::
+       component_env.(declarations); retroknowledge := Retroknowledge.empty |}.
+Definition component_observed_cofix b :=
+  [component_recursive_def component_O (tConstruct component_observed 0 [] [b; tRel 0])].
+Definition component_observe c := tProj (mkProjection component_observed 0 0) [] [] Sort.type0 c.
+Definition component_observed_function_type :=
+  tProd component_name Sort.type0 Sort.type0 component_B component_O.
+Definition component_observed_function :=
+  [component_recursive_def component_observed_function_type
+    (tLambda component_name Sort.type0 Sort.type0 component_B component_O
+      (tConstruct component_observed 0 [] [tRel 0; tCoFix (component_observed_cofix component_false) 0]))].
+Definition component_observed_apply :=
+  tApp component_name Sort.type0 Sort.type0 component_B component_O
+    (tCoFix component_observed_function 0) component_true.
+
+Fixpoint component_projection_chain n :=
+  match n with
+  | 0 => tRel 0
+  | S n => tProj (mkProjection component_observed 0 1) [] [] Sort.type0
+      (component_projection_chain n)
+  end.
+Definition component_projection_context := [vass component_name Sort.type0 component_O].
+
+Section ObservedCoFix.
+#[local] Existing Instance sprop_checker_flags.
+Context (wfΣ : ∥ wf component_observed_env ∥) (hInj : ∥ Property1 component_observed_env ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_observed_env ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity component_observed_env ∥)
+  (normalize : normalization_function (Σ := component_observed_env)).
+
+Example fast_cofix_projection_left
+    (ht : ∥ typing component_observed_env []
+      (component_observe (tCoFix (component_observed_cofix component_true) 0)) component_B ∥)
+    (hu : ∥ typing component_observed_env [] component_true component_B ∥)
+    (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example fast_cofix_projection_right
+    (ht : ∥ typing component_observed_env [] component_true component_B ∥)
+    (hu : ∥ typing component_observed_env []
+      (component_observe (tCoFix (component_observed_cofix component_true) 0)) component_B ∥)
+    (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example fast_cofix_projection_preserves_arguments
+    (ht : ∥ typing component_observed_env [] (component_observe component_observed_apply) component_B ∥)
+    (hu : ∥ typing component_observed_env [] component_true component_B ∥)
+    (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example fast_cofix_projection_in_case_scrutinee
+    (ht : ∥ typing component_observed_env []
+      (component_value_case (component_observe component_observed_apply) component_true) component_B ∥)
+    (hu : ∥ typing component_observed_env [] component_true component_B ∥)
+    (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example fast_cofix_projection_refutation_preserves_inputs
+    (ht : ∥ typing component_observed_env []
+      (component_observe (tCoFix (component_observed_cofix component_false) 0)) component_B ∥)
+    (hu : ∥ typing component_observed_env [] component_true component_B ∥)
+    (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
+  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+   | ConvSuccess _ => None
+   | ConvError e _ => Some (e.(error_left), e.(error_right))
+   end) = Some (PCUICToTemplate.trans (component_observe (tCoFix (component_observed_cofix component_false) 0)),
+               PCUICToTemplate.trans component_true).
+Proof. reflexivity. Qed.
+
+Example bare_cofix_has_no_head_step :
+  option_map (fun _ => true) (recursive_computational_head_step (Σ := component_observed_env) []
+    (tCoFix (component_observed_cofix component_true) 0)) = None.
+Proof. reflexivity. Qed.
+
+Example case_does_not_unfold_cofix :
+  option_map (fun _ => true) (recursive_computational_head_step (Σ := component_observed_env) []
+    (tCase {| ci_ind := component_observed; ci_npar := 0; ci_relevance := Relevant |}
+      {| pparams := []; pindices := []; puinst := []; psort := Sort.type0;
+         pcontext := [vass component_name Sort.type0 component_O]; preturn := component_B |}
+      (tCoFix (component_observed_cofix component_true) 0)
+      [{| bcontext := [vass component_name Sort.type0 component_O; vass component_name Sort.type0 component_B];
+          bbody := tRel 1 |}])) = None.
+Proof. reflexivity. Qed.
+(** A long stuck spine must decline quickly, with the abstract normalization
+    backend left unevaluated. The timeout catches repeated prefix searches. *)
+Example long_neutral_projection_head_search
+    (typed : ∥ typing component_observed_env component_projection_context
+      (component_projection_chain 512) component_O ∥) :
+  option_map (fun _ => true) (guarded_head_step wfΣ hInj hNorm hComparison normalize
+    _ _ _ typed) = None.
+Proof. Timeout 5 vm_compute. reflexivity. Qed.
+
+End ObservedCoFix.
+
+(** Singleton SProp elimination can observe a stuck proof when the branch
+    result type agrees with the motive at that proof. *)
+Definition component_irrelevant_name : aname := {| binder_name := nAnon; binder_relevance := Irrelevant |}.
+Definition component_sunit : inductive :=
+  {| inductive_mind := (MPfile [], "ComponentSUnit"); inductive_ind := 0 |}.
+Definition component_U := tInd component_sunit [] [].
+Definition component_unit := tConstruct component_sunit 0 [] [].
+Definition component_byproof : inductive :=
+  {| inductive_mind := (MPfile [], "ComponentByProof"); inductive_ind := 0 |}.
+Definition component_ByProof c := tInd component_byproof [] [c].
+Definition component_singleton_env : global_env_ext := empty_ext
+  {| universes := ContextSet.empty;
+     declarations :=
+       [(component_byproof.(inductive_mind), InductiveDecl (component_block
+          {| ind_name := "ComponentByProof"; ind_indices := [vass component_irrelevant_name sSProp component_U];
+             ind_sort := Sort.type0;
+             ind_type := tProd component_irrelevant_name sSProp Sort.type1 component_U (tSort Sort.type0);
+             ind_type_sort := Sort.type1; ind_kelim := Some IntoAny; ind_ctors := [];
+             ind_projs := []; ind_relevance := Relevant |}));
+        (component_sunit.(inductive_mind), InductiveDecl (component_block
+          {| ind_name := "ComponentSUnit"; ind_indices := []; ind_sort := sSProp;
+             ind_type := tSort sSProp; ind_type_sort := Sort.super sSProp; ind_kelim := Some IntoAny;
+             ind_ctors := [{| cstr_name := "unit"; cstr_args := []; cstr_indices := [];
+               cstr_type := component_U; cstr_arity := 0 |}]; ind_projs := []; ind_relevance := Irrelevant |}))]
+       ++ component_env.(declarations); retroknowledge := Retroknowledge.empty |}.
+Definition component_singleton_case result body :=
+  tCase {| ci_ind := component_sunit; ci_npar := 0; ci_relevance := Relevant |}
+    {| pparams := []; pindices := []; puinst := []; psort := Sort.type0;
+       pcontext := [vass component_irrelevant_name sSProp component_U]; preturn := result |}
+    (tRel 0) [component_branch body].
+Definition component_singleton_context := [vass component_irrelevant_name sSProp component_U].
+Definition component_singleton_dependent_context :=
+  [vass component_irrelevant_name sSProp component_U;
+   vass component_name Sort.type0 (component_ByProof component_unit)].
+
+Definition component_singleton_function_application :=
+  tApp component_name Sort.type0 Sort.type0 component_B component_B
+    (component_singleton_case component_function_type component_identity) component_true.
+Definition component_singleton_type_case :=
+  tCase {| ci_ind := component_sunit; ci_npar := 0; ci_relevance := Relevant |}
+    {| pparams := []; pindices := []; puinst := []; psort := Sort.type1;
+       pcontext := [vass component_irrelevant_name sSProp component_U]; preturn := tSort Sort.type0 |}
+    (tRel 0) [component_branch component_function_type].
+Definition component_zeta_identity :=
+  tLambda component_name Sort.type0 Sort.type0 component_B component_B
+    (tLetIn component_name Sort.type0 (tRel 0) component_B (tRel 0) component_B).
+
+Section SingletonGuardComparison.
+#[local] Existing Instance sprop_checker_flags.
+Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity component_singleton_env ∥)
+  (normalize : normalization_function (Σ := component_singleton_env)).
+
+Example singleton_reflexive_guard_skips_normalization
+    (ht : ∥ typing component_singleton_env component_singleton_context
+      (component_singleton_case component_B component_false) component_B ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context component_false component_B ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example singleton_right_guard_skips_normalization
+    (ht : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context
+      (component_singleton_case component_B component_true) component_B ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example singleton_dependent_guard_uses_proof_irrelevance
+    (ht : ∥ typing component_singleton_env component_singleton_dependent_context
+      (component_singleton_case (component_ByProof (tRel 0)) (tRel 1)) (component_ByProof (tRel 0)) ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_dependent_context
+      (tRel 1) (component_ByProof (tRel 0)) ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_dependent_context
+      (component_ByProof (tRel 0)) (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example singleton_refutation_preserves_inputs
+    (ht : ∥ typing component_singleton_env component_singleton_context
+      (component_singleton_case component_B component_false) component_B ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+   | ConvSuccess _ => None
+   | ConvError e _ => Some (e.(error_left), e.(error_right))
+   end) = Some (PCUICToTemplate.trans (component_singleton_case component_B component_false),
+               PCUICToTemplate.trans component_true).
+Proof. vm_compute. reflexivity. Qed.
+Example singleton_guard_in_application_head
+    (ht : ∥ typing component_singleton_env component_singleton_context
+      component_singleton_function_application component_B ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example singleton_guard_in_relevant_case_scrutinee
+    (ht : ∥ typing component_singleton_env component_singleton_context
+      (component_value_case (component_singleton_case component_B component_true) component_true) component_B ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example singleton_assigned_type_exposes_eta
+    (ht : ∥ typing component_singleton_env component_singleton_context
+      component_identity component_singleton_type_case ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context
+      component_zeta_identity component_singleton_type_case ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context
+      component_singleton_type_case (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example guarded_fix_recursive_argument
+    (ht : ∥ typing component_singleton_env component_singleton_context
+      (component_fix_apply (component_fix_block component_false)
+        (component_singleton_case component_B component_true)) component_B ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context component_false component_B ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example guarded_fix_later_recursive_argument
+    (ht : ∥ typing component_singleton_env
+      [vass component_irrelevant_name sSProp component_U; vass component_name Sort.type0 component_B]
+      (component_fix_binary_apply component_fix_later_block (tRel 1)
+        (component_singleton_case component_B component_true)) component_B ∥)
+    (hu : ∥ typing component_singleton_env
+      [vass component_irrelevant_name sSProp component_U; vass component_name Sort.type0 component_B]
+      component_true component_B ∥)
+    (hs : ∥ typing component_singleton_env
+      [vass component_irrelevant_name sSProp component_U; vass component_name Sort.type0 component_B]
+      component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example guarded_fix_recursive_argument_preserves_suffix
+    (ht : ∥ typing component_singleton_env component_singleton_context
+      (component_fix_binary_apply (component_fix_two_block component_false)
+        (component_singleton_case component_B component_true) component_true) component_B ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context component_false component_B ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example nested_guarded_fix_recursive_argument
+    (ht : ∥ typing component_singleton_env component_singleton_context
+      (component_fix_apply (component_fix_block component_true)
+        (component_fix_apply (component_fix_block component_false)
+          (component_singleton_case component_B component_true))) component_B ∥)
+    (hu : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
+    (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+End SingletonGuardComparison.
+
+Definition component_eqfalse : inductive :=
+  {| inductive_mind := (MPfile [], "ComponentEqFalse"); inductive_ind := 0 |}.
+Definition component_EqFalse b := tInd component_eqfalse [] [b].
+Definition component_singleton_extra_env : global_env_ext := empty_ext
+  {| universes := ContextSet.empty;
+     declarations :=
+       [(component_eqfalse.(inductive_mind), InductiveDecl (component_block
+         {| ind_name := "ComponentEqFalse"; ind_indices := [vass component_name Sort.type0 component_B];
+            ind_sort := sSProp;
+            ind_type := tProd component_name Sort.type0 (Sort.super sSProp) component_B (tSort sSProp);
+            ind_type_sort := Sort.sort_of_product Sort.type0 (Sort.super sSProp);
+            ind_kelim := Some IntoAny;
+            ind_ctors := [{| cstr_name := "refl"; cstr_args := []; cstr_indices := [component_false];
+              cstr_type := component_EqFalse component_false; cstr_arity := 0 |}];
+            ind_projs := []; ind_relevance := Irrelevant |}));
+        (component_observed.(inductive_mind), InductiveDecl component_observed_block)]
+       ++ component_singleton_env.(declarations); retroknowledge := Retroknowledge.empty |}.
+Definition component_failed_guard_context :=
+  [vass component_irrelevant_name sSProp (component_EqFalse component_true);
+   vass component_name Sort.type0 (component_I component_false)].
+Definition component_failed_guard_case :=
+  tCase {| ci_ind := component_eqfalse; ci_npar := 0; ci_relevance := Relevant |}
+    {| pparams := []; pindices := [component_true]; puinst := []; psort := Sort.type0;
+       pcontext := [vass component_irrelevant_name sSProp (component_EqFalse (tRel 0));
+                    vass component_name Sort.type0 component_B];
+       preturn := component_I (tRel 1) |}
+    (tRel 0) [component_branch (tRel 1)].
+
+Definition component_stuck_case body :=
+  tCase {| ci_ind := component_eqfalse; ci_npar := 0; ci_relevance := Relevant |}
+    {| pparams := []; pindices := [component_true]; puinst := []; psort := Sort.type0;
+       pcontext := [vass component_irrelevant_name sSProp (component_EqFalse (tRel 0));
+                    vass component_name Sort.type0 component_B];
+       preturn := component_I (tRel 1) |}
+    (tRel 0) [component_branch body].
+Definition component_stuck_case_zeta :=
+  component_stuck_case (tLetIn component_name Sort.type0 (tRel 1) (component_I component_false)
+    (tRel 0) (component_I component_false)).
+Definition component_failed_guard_two_values :=
+  [vass component_irrelevant_name sSProp (component_EqFalse component_true);
+   vass component_name Sort.type0 (component_I component_false);
+   vass component_name Sort.type0 (component_I component_false)].
+
+Section SingletonGuardEdges.
+#[local] Existing Instance sprop_checker_flags.
+Context (wfΣ : ∥ wf component_singleton_extra_env ∥) (hInj : ∥ Property1 component_singleton_extra_env ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_extra_env ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity component_singleton_extra_env ∥)
+  (normalize : normalization_function (Σ := component_singleton_extra_env)).
+
+Example failed_singleton_guard_declines_reduction
+    (ht : ∥ typing component_singleton_extra_env component_failed_guard_context
+      component_failed_guard_case (component_I component_true) ∥) :
+  option_map (fun _ => true) (guarded_case_head_step wfΣ hInj hNorm hComparison normalize
+    _ _ _ ht) = None.
+Proof. reflexivity. Qed.
+
+Example singleton_guard_in_projection_scrutinee
+    (ht : ∥ typing component_singleton_extra_env component_singleton_context
+      (component_observe (component_singleton_case component_O
+        (tCoFix (component_observed_cofix component_true) 0))) component_B ∥)
+    (hu : ∥ typing component_singleton_extra_env component_singleton_context component_true component_B ∥)
+    (hs : ∥ typing component_singleton_extra_env component_singleton_context component_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+Example failed_guard_has_certified_neutral_head
+    (ht : ∥ typing component_singleton_extra_env component_failed_guard_context
+      component_failed_guard_case (component_I component_true) ∥) :
+  option_map (fun _ => true) (guarded_neutral_head_typed wfΣ hInj hNorm hComparison normalize
+    component_failed_guard_case ht) = Some true.
+Proof. reflexivity. Qed.
+
+Example stuck_singleton_branch_congruence
+    (ht : ∥ typing component_singleton_extra_env component_failed_guard_context
+      component_failed_guard_case (component_I component_true) ∥)
+    (hu : ∥ typing component_singleton_extra_env component_failed_guard_context
+      component_stuck_case_zeta (component_I component_true) ∥)
+    (hs : ∥ typing component_singleton_extra_env component_failed_guard_context
+      (component_I component_true) (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+Proof. reflexivity. Qed.
+
+Example stuck_singleton_branch_refutation
+    (ht : ∥ typing component_singleton_extra_env component_failed_guard_two_values
+      (component_stuck_case (tRel 1)) (component_I component_true) ∥)
+    (hu : ∥ typing component_singleton_extra_env component_failed_guard_two_values
+      (component_stuck_case (tRel 2)) (component_I component_true) ∥)
+    (hs : ∥ typing component_singleton_extra_env component_failed_guard_two_values
+      (component_I component_true) (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+End SingletonGuardEdges.

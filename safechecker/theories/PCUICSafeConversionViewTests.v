@@ -260,6 +260,12 @@ Definition view_duplicating_function_type :=
   tProd view_name Sort.type1 (Sort.super Sort.type1)
     (tSort Sort.type0) (tSort Sort.type1).
 
+Definition view_duplicating_function_sort :=
+  Sort.sort_of_product Sort.type1 (Sort.super Sort.type1).
+Definition view_function_alias_context :=
+  [vdef view_name (Sort.super view_duplicating_function_sort)
+    view_duplicating_function_type (tSort view_duplicating_function_sort)].
+
 (** A context in which both are stuck: the head is a variable without a body,
     so no shallow step applies and the pair reaches the congruence. *)
 Definition view_app_context : context :=
@@ -322,6 +328,20 @@ Example projection_iota_skips_normalization {A}
     (ht : ∥ typing Σ view_app_context view_proj_redex A ∥)
     (hu : ∥ typing Σ view_app_context (tRel 1) A ∥)
     (hAs : ∥ typing Σ view_app_context A (tSort Sort.type1) ∥) :
+  conversion_answer
+    (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+Example projection_iota_in_application_head_skips_normalization
+    (ht : ∥ typing Σ [vass view_name Sort.type1 (tSort Sort.type0)]
+      (tApp view_name Sort.type1 Sort.type1 (tSort Sort.type0) (tSort Sort.type0)
+        (tProj view_projection [] [view_eta_type] Sort.type1
+          (tConstruct view_record_ind 0 [] [view_eta_type; view_identity]))
+        (tRel 0)) (tSort Sort.type0) ∥)
+    (hu : ∥ typing Σ [vass view_name Sort.type1 (tSort Sort.type0)]
+      (tRel 0) (tSort Sort.type0) ∥)
+    (hAs : ∥ typing Σ [vass view_name Sort.type1 (tSort Sort.type0)]
+      (tSort Sort.type0) (tSort Sort.type1) ∥) :
   conversion_answer
     (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
@@ -1528,6 +1548,19 @@ Example retained_eta_handles_growing_bodies
     normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 
+(** Type aliases must keep the retained eta route: its growing bodies need
+    certificate descent after the alias has been exposed. *)
+Example retained_eta_at_local_type_alias
+    (ht : ∥ typing view_env view_function_alias_context
+      (view_duplicating_function view_name) (tRel 0) ∥)
+    (hu : ∥ typing view_env view_function_alias_context
+      (view_duplicating_function view_other_name) (tRel 0) ∥)
+    (hAs : ∥ typing view_env view_function_alias_context
+      (tRel 0) (tSort view_duplicating_function_sort) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
 Example retained_product_domain_handles_growth
     (ht : ∥ typing view_env [vass view_name Sort.type1 (tSort Sort.type0)]
       (tProd view_name Sort.type0 Sort.type0
@@ -1900,3 +1933,78 @@ Example stuck_type_head_growing_argument
     normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 End StuckTypeHead.
+
+(** A transparent type alias and a record storing that type. These aliases
+    lead to eta bodies whose reductions grow, exercising retained descent. *)
+Definition view_function_alias_kn : kername := (MPfile [], "ViewFunctionAlias").
+Definition view_type_record_ind : inductive :=
+  {| inductive_mind := (MPfile [], "ViewTypeRecord"); inductive_ind := 0 |}.
+Definition view_type_record_sort := Sort.super view_duplicating_function_sort.
+Definition view_type_record_body : one_inductive_body :=
+  {| ind_name := "ViewTypeRecord"; ind_indices := []; ind_sort := view_type_record_sort;
+     ind_type := tSort view_type_record_sort;
+     ind_type_sort := Sort.super view_type_record_sort; ind_kelim := Some IntoAny;
+     ind_ctors := [{| cstr_name := "mk";
+       cstr_args := [vass view_name view_type_record_sort (tSort view_duplicating_function_sort)];
+       cstr_indices := []; cstr_arity := 1;
+       cstr_type := tProd view_name view_type_record_sort view_type_record_sort
+         (tSort view_duplicating_function_sort) (tInd view_type_record_ind [] []) |}];
+     ind_projs := [{| proj_name := "type"; proj_relevance := Relevant;
+       proj_type := tSort view_duplicating_function_sort; proj_sort := view_type_record_sort |}];
+     ind_relevance := Relevant |}.
+Definition view_type_alias_env : global_env_ext := empty_ext
+  {| universes := ContextSet.empty;
+     declarations :=
+       [(view_function_alias_kn, ConstantDecl
+         {| cst_type := tSort view_duplicating_function_sort;
+            cst_body := Some view_duplicating_function_type;
+            cst_universes := Monomorphic_ctx; cst_relevance := Relevant |});
+        (view_type_record_ind.(inductive_mind), InductiveDecl
+         {| ind_finite := Finite; ind_npars := 0; ind_params := [];
+            ind_bodies := [view_type_record_body]; ind_universes := Monomorphic_ctx;
+            ind_variance := None |})];
+     retroknowledge := Retroknowledge.empty |}.
+Definition view_projected_function_type :=
+  tProj (mkProjection view_type_record_ind 0 0) [] [] view_type_record_sort
+    (tConstruct view_type_record_ind 0 [] [view_duplicating_function_type]).
+Definition view_function_alias_chain_context :=
+  [vdef view_name view_type_record_sort (tConst view_function_alias_kn [])
+    (tSort view_duplicating_function_sort)].
+
+Section RetainedTypeAliases.
+Context {cf : checker_flags}
+  (wfΣ : ∥ wf view_type_alias_env ∥) (hInj : ∥ Property1 view_type_alias_env ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_type_alias_env ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity view_type_alias_env ∥)
+  (normalize : normalization_function (Σ := view_type_alias_env)).
+
+Example retained_eta_at_constant_type_alias
+    (ht : ∥ typing view_type_alias_env [] (view_duplicating_function view_name)
+      (tConst view_function_alias_kn []) ∥)
+    (hu : ∥ typing view_type_alias_env [] (view_duplicating_function view_other_name)
+      (tConst view_function_alias_kn []) ∥)
+    (hAs : ∥ typing view_type_alias_env [] (tConst view_function_alias_kn [])
+      (tSort view_duplicating_function_sort) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+Example retained_eta_at_projected_type_alias
+    (ht : ∥ typing view_type_alias_env [] (view_duplicating_function view_name)
+      view_projected_function_type ∥)
+    (hu : ∥ typing view_type_alias_env [] (view_duplicating_function view_other_name)
+      view_projected_function_type ∥)
+    (hAs : ∥ typing view_type_alias_env [] view_projected_function_type
+      (tSort view_duplicating_function_sort) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+Example retained_eta_at_local_then_constant_type_alias
+    (ht : ∥ typing view_type_alias_env view_function_alias_chain_context
+      (view_duplicating_function view_name) (tRel 0) ∥)
+    (hu : ∥ typing view_type_alias_env view_function_alias_chain_context
+      (view_duplicating_function view_other_name) (tRel 0) ∥)
+    (hAs : ∥ typing view_type_alias_env view_function_alias_chain_context
+      (tRel 0) (tSort view_duplicating_function_sort) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+End RetainedTypeAliases.

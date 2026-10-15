@@ -44,10 +44,32 @@ The dependent `conversion_view` selects:
 4. Sort comparison under the universe constraints, at the canonical right type.
 5. Certified deep comparison as fallback.
 
-The implemented head steps are beta, zeta, local-definition unfolding and
-transparent-constant unfolding and projection iota, including steps in
-application heads and projection scrutinees. They construct certified
-reduction evidence.
+The implemented head steps are beta, zeta, local-definition unfolding,
+transparent-constant unfolding, relevant case iota and projection iota.
+Steps lift through application heads, projection scrutinees and relevant
+case scrutinees. Case iota checks the constructor family, branch selection,
+argument count and universe-instance comparison, skips constructor parameters
+and substitutes the fields into the selected branch. Eliminator steps carry
+computational evidence through the head frames; the original input typing
+then certifies the reduct at the outer node. This also exposes case-defined
+assigned types without invoking deep normalization.
+Fixpoint spines inspect their declared recursive argument. Relevant arguments
+take head steps until they expose a constructor, then the fixpoint unfolds;
+the surrounding argument annotations, prefix and suffix are preserved.
+Blocked, unsaturated and irrelevant recursive arguments do not unfold.
+Guarded singleton steps are also found inside the selected recursive argument,
+including later positions and nested fixpoint arguments, without changing
+the argument annotations or the surrounding application spine.
+Cofixpoints unfold when observed through a projection, including applied
+cofixpoints; bare cofixpoints and case scrutinees do not unfold this way.
+The search for one step descends through proper syntax subterms using size
+accessibility. Repeated contractions use the certified weak-head order, so
+neither search imposes a numeric reduction limit.
+Computational head search tests the current node before descending, rather
+than rescanning the whole remaining spine at every prefix. Guarded inspection
+runs ordinary reduction once, then searches the spine for singleton guards
+without repeating the ordinary search. A timed regression inspects a stuck
+chain of 512 projections with an abstract normalization backend.
 The retained driver expands function values at their assigned product type
 and record values at their declared record type, including pairs of neutral
 values. Neutral head comparisons keep their neutral mode and do not restart
@@ -84,11 +106,34 @@ index and the left predicate, including when the right parameters move the
 branch context. Motive beta and zeta reductions expose assigned types through
 a decreasing residual certificate. A certificate may record a different
 universe sort from the requested one; typing uniqueness proves that their
-relevance agrees.
+relevance agrees. Assigned type exposure tries every available certified head
+step, including local-definition and transparent-constant unfolding and
+projection iota. These aliases therefore preserve retained descent into eta
+bodies whose reductions increase their size.
 
 Relevant stuck cases and empty SProp eliminations have a computational head
-view. Irrelevant singleton cases whose head status requires comparing type
-forms use complete deep comparison.
+view. For unrestricted irrelevant singleton elimination, the retained driver
+compares the motive's result type at the actual proof with the selected
+branch's type, in the branch context. It uses the structural comparator for
+this guard, so reflexivity, congruence and SProp proof irrelevance can conclude
+without normalizing the match. That comparator's head steps do not call the
+guarded stepper, keeping the definitions acyclic. Its complete fallback can
+normalize the guard itself when needed.
+An accepted guard certifies singleton iota. A failed guard certifies a neutral
+head, so retained congruence can compare the stuck match's components and
+propagate their refutations. Both sides use that recognition, including when
+the match occurs in another neutral head or a blocked recursive argument.
+Case fallbacks remain delayed computations, so VM evaluation does not run
+deep comparison before selecting a fast acceptance or refutation.
+Guarded steps lift through
+application heads, projection scrutinees and relevant case scrutinees, and
+assigned-type exposure also uses them. The certified normal forms used to
+justify the operational step stay under squash and are not evaluated.
+
+The optional [conversion benchmarks](../benchmarks/README.md) time complete
+acceptance and refutation calls, including guarded recursive arguments,
+cofixpoint observations and comparison using the concrete normalization backend.
+Their timing output is separate from the default build.
 
 Blocked fixpoints and opaque cofixpoints retain their recursive-definition and
 application-spine walks. Application prefixes are traversed structurally, while
@@ -102,7 +147,7 @@ order measures the left term's certificate and not the type, so only eta and
 record eta need that head. The certificate inversions ask instead that the
 type be in weak-head normal form, which `whnf_of_value_former` supplies for a
 value former and `retained_whnf_head` decides for a neutral one. A type that
-is neither weak-head normal nor a visible redex, and unrecognized reduction
+is neither weak-head normal nor reducible by the available head steps, and unrecognized reduction
 states, retain the complete fallback. Component failures whose refutations
 cannot be lifted to the original pair still invoke the complete comparator.
 
@@ -171,11 +216,14 @@ carry refutations of declarative head agreement; at a positive result type,
 opaque-head injectivity turns these into conversion refutations. Both drivers
 use this path for stuck fixpoint and cofixpoint spines. Both drivers also
 handle bare function-typed blocks by eta expansion. The structural driver
-traverses visible product codomains and compares the expanded spine directly;
-its recursive callbacks still receive block components rather than the larger
-eta applications. Unexposed result types retain fallback. Reducing fixpoint
-applications and eta records keep
-their reduction and eta paths. Metadata incompatibilities that prevent a
+exposes type heads and descends through product codomains, then compares the
+expanded spine directly. Its recursive callbacks receive block components
+rather than the larger eta applications.
+[`PCUICRecursiveEtaOrder.v`](PCUICRecursiveEtaOrder.v) proves accessibility for
+both type reduction and codomain descent from certified deep normalization.
+The type walk has no fuel limit or requirement that a reduction shrink syntax.
+Unsupported type heads retain fallback. Fixpoint applications, cofix projections
+and eta records keep their reduction and eta paths. Metadata incompatibilities that prevent a
 congruence view retain fallback.
 
 Case return comparison preserves its error and refutation. Both branch walks
@@ -187,14 +235,22 @@ application first needs beta or zeta reduction.
 [`PCUICComponentRefutationTests.v`](PCUICComponentRefutationTests.v) checks
 application annotations, product domains and dependent codomains, dependent
 returns, later branch failures, parameter changes, error inputs and VM
-computation with an abstract normalizer. Recursive tests cover first and later
+computation with an abstract normalizer. Relevant iota tests cover both sides,
+parameter and field substitution, nested scrutinees, application heads, both
+comparison drivers and preservation of error inputs. A case-defined assigned
+type also exposes function eta without running that normalizer.
+Recursive tests cover first and later
 bodies, unused declaration type changes, multiple application prefixes, spine
-arguments, dependent and nested function eta, acceptance after zeta reduction,
-and preservation of error inputs through eta. A reducing application with different domain
+arguments, dependent and nested function eta, type aliases under binders,
+long type-reduction chains, a beta step that increases type size, acceptance
+after zeta reduction, and preservation of error inputs through eta. A reducing application with different domain
 annotations remains accepted. The concrete backend tests also check that a
 differing unused case branch does not cause rejection. A concrete head-reduction
 test shows that reducing fixpoint applications with different unused definitions
 reach the same constructor; the opaque-head recognizer declines those redexes.
+Fast recursive-reduction tests use an abstract backend and cover nested and
+later recursive arguments, application suffixes, unused mutual definitions,
+applied cofix projections, projections in case scrutinees and error inputs.
 
 The complete comparator answers declined pairs and component failures for
 which the view has no applicable inverse rule. Function eta uses

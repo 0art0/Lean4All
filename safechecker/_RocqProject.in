@@ -16,6 +16,7 @@ theories/PCUICConversionCongruence.v
 theories/PCUICConstructorComparison.v
 theories/PCUICCertifiedComparisonOrder.v
 theories/PCUICCertifiedComparisonOrderTests.v
+theories/PCUICRecursiveEtaOrder.v
 theories/PCUICSafeConversionView.v
 theories/PCUICSafeConversionViewTests.v
 theories/PCUICConstructorComparisonTests.v

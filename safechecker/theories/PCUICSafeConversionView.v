@@ -16,6 +16,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICSize PCUICPositio
   PCUICCtxInst PCUICContextSubst PCUICGlobalEnv PCUICConversionBoundary
   PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICClosedTyp
   PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICOnFreeVars PCUICAlphaAdmissible.
+From MetaRocq.PCUIC Require PCUICAnnotatedProjection.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr
   PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalSound
@@ -24,7 +25,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertifi
   PCUICNormalComparisonEquivalence.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Export PCUICSafeConversion.
-From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICConstructorComparison.
+From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICConstructorComparison PCUICRecursiveEtaOrder.
 From MetaRocq.SafeChecker Require Export PCUICCertifiedComparisonOrder.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
 From Stdlib Require Import Init.Wf Arith.Wf_nat Logic.Eqdep_dec.
@@ -305,9 +306,9 @@ Inductive conversion_view (Γ : context) (A t u : term) : Type :=
 (** Projection of a constructor, which the shallow step relation cannot carry:
     its specification premise is the projected argument's typing, a [Type] that
     the squashed [wf Σ] cannot yield and that the step record would have to
-    store. The view stores the decidable syntax instead, and the loop builds
-    the certificate under the squash. Only a redex at the TOP of a side is
-    recognized, since a redex under a spine would need the step record. *)
+    store. This view stores the decidable syntax instead. The shared head
+    loop also lifts computational eliminator steps through spine frames and
+    certifies them under squash at the outer node. *)
 | ViewProjLeft : forall p inst pars s ind inst' args arg,
     t = tProj p inst pars s (tConstruct ind 0 inst' args) ->
     ind = p.(proj_ind) ->
@@ -1613,43 +1614,168 @@ Proof.
   exact (ConvSuccess (prod_conversion wfΣ hl annots sortsA wsA' sortsB wsB' domains codomains)).
 Defined.
 
-(** Head reduction carries its operational evidence propositionally. This
-    also permits projection iota, whose typing evidence comes from [wfΣ]. *)
-Definition projection_head_certificate {Γ p inst pars s ind inst' args arg A}
-    (family : ind = p.(proj_ind))
-    (selected : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg)
-    (instances : normal_form_eqb Σ (normal_instance inst) (normal_instance inst') = true)
-    (typed : ∥ typing Σ Γ (tProj p inst pars s (tConstruct ind 0 inst' args)) A ∥) :
-    ∥ C.whred1 Σ Γ (tProj p inst pars s (tConstruct ind 0 inst' args)) arg ∥.
+(** Eliminator steps carry computational evidence until the full head spine
+    has been rebuilt. Typing of the reduct is recovered at that outer node. *)
+Definition direct_eliminator_step Γ (t : term) :
+    option ({ u : term & normal_derivation Σ (nj_step Γ t u) }).
 Proof.
-  sq. subst ind.
-  exact (ComputationalCertification.computational_derivation_certification
-    wfΣ hInj (dn_proj Σ Γ p inst pars s args inst' arg selected instances) A typed).
-Qed.
-
-Definition view_head_step {Γ A} (t : term) (typed : ∥ typing Σ Γ t A ∥) :
-    option ({ u : term & ∥ C.whred1 Σ Γ t u ∥ *
-      ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥ }).
-Proof.
-  destruct (shallow_head_step Γ t) as [[u step]|].
-  - refine (Some (existT _ u (_, shallow_step_sound step typed))).
-    sq. exact (ComputationalCertification.computational_derivation_certification
-      wfΣ hInj step.(shallow_derivation) A typed).
-  - refine (match t as t0 return ∥ typing Σ Γ t0 A ∥ ->
-      option ({ u : term & ∥ C.whred1 Σ Γ t0 u ∥ *
-        ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t0 u A ∥ }) with
-    | tProj p inst pars s (tConstruct ind k inst' args) => fun typed => _
-    | _ => fun _ => None
-    end typed).
-    destruct (eq_dec ind p.(proj_ind)) as [family|]; [|exact None].
+  refine (match t as t0 return
+      option ({ u : term & normal_derivation Σ (nj_step Γ t0 u) }) with
+    | tCase ci p (tConstruct ind k inst args) brs => _
+    | tProj p inst pars s (tConstruct ind k inst' args) => _
+    | _ => None
+    end).
+  - destruct (eq_dec ind ci.(ci_ind)) as [family|]; [|exact None].
+    destruct (lookup_inductive Σ ci.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
+    destruct id.(ind_relevance) eqn:relevance; [|exact None].
+    destruct (nth_error brs k) as [br|] eqn:selected; [|exact None].
+    destruct (Nat.eq_dec #|args| (ci.(ci_npar) + context_assumptions br.(bcontext)))
+      as [length|]; [|exact None].
+    destruct (normal_form_eqb Σ (normal_instance inst) (normal_instance p.(puinst)))
+      eqn:instances; [|exact None].
+    refine (Some (existT _ (iota_red ci.(ci_npar) p args br) _)).
+    subst ind. eapply dn_iota; try eassumption.
+    apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen.
+  - destruct (eq_dec ind p.(proj_ind)) as [family|]; [|exact None].
     destruct k as [|k]; [|exact None].
     destruct (nth_error args (p.(proj_npars) + p.(proj_arg))) as [arg|]
       eqn:selected; [|exact None].
     destruct (normal_form_eqb Σ (normal_instance inst) (normal_instance inst'))
       eqn:instances; [|exact None].
-    exact (Some (existT _ arg
-      (projection_head_certificate family selected instances typed,
-       proj_iota_reduct wfΣ hInj family selected instances typed))).
+    refine (Some (existT _ arg _)).
+    subst ind. exact (dn_proj Σ Γ p inst pars s args inst' arg selected instances).
+Defined.
+
+Definition lift_eliminator_frame_step Γ (frame : shallow_frame) {t u}
+    (step : normal_derivation Σ (nj_step Γ t u)) :
+    option (normal_derivation Σ (nj_step Γ (plug_frame frame t) (plug_frame frame u))).
+Proof.
+  destruct frame as [na sa sb A B a|p inst pars s|ci p brs]; cbn.
+  - exact (Some (dn_step_app Σ Γ na sa sb A B t u a step)).
+  - exact (Some (dn_step_proj Σ Γ p inst pars s t u step)).
+  - destruct (lookup_inductive Σ ci.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
+    destruct id.(ind_relevance) eqn:relevance; [|exact None].
+    refine (Some (dn_step_case Σ Γ ci p t u brs md id _ relevance step)).
+    apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen.
+Defined.
+
+(** A single recursive search visits only proper syntax subterms. Repeated
+    contractions remain controlled by the certified weak-head order. *)
+Definition computational_head_step_result Γ t :=
+  option ({ u : term & normal_derivation Σ (nj_step Γ t u) }).
+
+Lemma head_argument_split {A : Type} (args : list A) n a :
+  nth_error args n = Some a -> args = firstn n args ++ a :: skipn (S n) args.
+Proof.
+  induction n in args |- *; destruct args; cbn; intro selected; try discriminate selected.
+  - injection selected as same. now subst.
+  - f_equal. now apply IHn.
+Qed.
+
+Definition fix_computational_step Γ t
+    (later : forall u, size u < size t -> computational_head_step_result Γ u) :
+    computational_head_step_result Γ t.
+Proof.
+  destruct (decompose_app t) as [h args] eqn:spine.
+  destruct h.
+  all: tryif lazymatch goal with
+    | [ spine : decompose_app ?source = (tFix _ _, _) |- _ ] => idtac
+    | _ => fail end then idtac else exact None.
+  destruct (unfold_fix mfix idx) as [[narg fn]|] eqn:unfolding; [|exact None].
+  destruct (nth_error args narg) as [a|] eqn:selected; [|exact None].
+  destruct (Classes.eq_dec (relevance_of_sort a.(aa_sdom)) Relevant) as [rel|]; [|exact None].
+  assert (shape : t = mkApps (tFix mfix idx) args).
+  { pose proof (mkApps_decompose_app t) as shape. now rewrite spine in shape. }
+  destruct (is_constructor narg (map aa_arg args)) eqn:constructor.
+  - refine (Some (existT _ (mkApps fn args) _)). rewrite shape.
+    exact (dn_fix Σ Γ mfix idx args narg fn a unfolding constructor selected rel).
+  - assert (smaller : size a.(aa_arg) < size t).
+    { rewrite shape, size_mkApps.
+      pose proof (nth_error_size (annot_size size) selected) as bound.
+      unfold annot_size in bound |- *. lia. }
+    destruct (later a.(aa_arg) smaller) as [[a' step]|]; [|exact None].
+    pose (pre := firstn narg args). pose (suffix := skipn (S narg) args).
+    refine (Some (existT _ (mkApps (tFix mfix idx)
+      (pre ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) a' :: suffix)) _)).
+    rewrite shape, (head_argument_split args narg a selected).
+    refine (dn_fix_arg Σ Γ mfix idx pre a suffix a' narg fn unfolding _ rel step).
+    unfold pre. rewrite length_firstn.
+    apply Nat.min_l. pose proof (nth_error_Some_length selected). lia.
+Defined.
+
+Definition cofix_projection_step Γ p inst pars s c :
+    computational_head_step_result Γ (tProj p inst pars s c).
+Proof.
+  destruct (decompose_app c) as [h args] eqn:spine. destruct h.
+  all: tryif lazymatch goal with
+    | [ spine : decompose_app ?source = (tCoFix _ _, _) |- _ ] => idtac
+    | _ => fail end then idtac else exact None.
+  destruct (unfold_cofix mfix idx) as [[narg fn]|] eqn:unfolding; [|exact None].
+  refine (Some (existT _ (tProj p inst pars s (mkApps fn args)) _)).
+  pose proof (mkApps_decompose_app c) as shape. rewrite spine in shape. cbn in shape.
+  rewrite shape. exact (dn_cofix_proj Σ Γ p inst pars s mfix idx args narg fn unfolding).
+Defined.
+
+Definition recursive_computational_head_body Γ t
+    (later : forall u, size u < size t -> computational_head_step_result Γ u) :
+    computational_head_step_result Γ t.
+Proof.
+  destruct (direct_head_step Γ t) as [[u step]|].
+  - exact (Some (existT _ u step.(shallow_derivation))).
+  - destruct (direct_eliminator_step Γ t) as [[u step]|].
+    + exact (Some (existT _ u step)).
+    + destruct (fix_computational_step Γ t later) as [step|]; [exact (Some step)|].
+      destruct t.
+      all: tryif lazymatch goal with
+        | |- computational_head_step_result _ (tApp _ _ _ _ _ _ _) => idtac
+        | |- computational_head_step_result _ (tProj _ _ _ _ _) => idtac
+        | |- computational_head_step_result _ (tCase _ _ _ _) => idtac
+        | _ => fail end then idtac else exact None.
+      * destruct (later t3 ltac:(cbn; lia)) as [[u step]|]; [|exact None].
+        exact (Some (existT _ _ (dn_step_app Σ Γ na sA sB t1 t2 t3 u t4 step))).
+      * match goal with
+        | |- computational_head_step_result _ (tCase ?info ?pred ?scrutinee ?branches) =>
+            pose (frame := ShallowCase info pred branches)
+        end.
+        destruct (later t ltac:(cbn; lia)) as [[u step]|]; [|exact None].
+        exact (option_map (fun lifted => existT _ _ lifted)
+          (lift_eliminator_frame_step Γ frame step)).
+      * match goal with
+        | |- computational_head_step_result _ (tProj ?pr ?inst ?pars ?sort ?scrutinee) =>
+            pose (frame := ShallowProj pr inst pars sort);
+            pose (observed := cofix_projection_step Γ pr inst pars sort scrutinee)
+        end.
+        destruct observed as [step|]; [exact (Some step)|].
+        destruct (later t ltac:(cbn; lia)) as [[c' step]|]; [|exact None].
+        exact (option_map (fun lifted => existT _ _ lifted)
+          (lift_eliminator_frame_step Γ frame step)).
+Defined.
+
+Definition recursive_computational_head_step Γ : forall t, computational_head_step_result Γ t :=
+  @Fix term (ltof term size)
+    (Acc_intro_generator 1000 (well_founded_ltof term size))
+    (computational_head_step_result Γ) (recursive_computational_head_body Γ).
+
+(** The operational and typing certificates stay under squash, including
+    equality transports needed to align constructor families. *)
+Definition computational_head_certificate {Γ t u A}
+    (step : normal_derivation Σ (nj_step Γ t u))
+    (typed : ∥ typing Σ Γ t A ∥) :
+    ∥ C.whred1 Σ Γ t u ∥ *
+    ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+  split.
+  - sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj step A typed).
+  - destruct wfΣ as [w], hInj as [inj], typed as [typed]. apply sq.
+    exact (ComputationalCertification.computation_step_sound w inj step typed).
+Defined.
+
+Definition view_head_step {Γ A} (t : term) (typed : ∥ typing Σ Γ t A ∥) :
+    option ({ u : term & ∥ C.whred1 Σ Γ t u ∥ *
+      ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥ }).
+Proof.
+  destruct (recursive_computational_head_step Γ t) as [[u step]|]; [|exact None].
+  exact (Some (existT _ u (computational_head_certificate step typed))).
 Defined.
 
 Definition view_head_pair_rel Γ A (x y : term * term) : Prop :=
@@ -1685,7 +1811,13 @@ Definition projection_pair_right_step {Γ A} (t u : term)
 (** Both drivers reduce heads through this loop. The retained driver gives
     projection pairs priority on the right and keeps the left reduction trace
     for certificate descent. The structural fallback ignores that trace. *)
-Fixpoint compare_head_pair (right_first : bool) Γ source A s
+Definition typed_head_stepper := forall Γ t A, ∥ typing Σ Γ t A ∥ ->
+  option ({ u : term & ∥ C.whred1 Σ Γ t u ∥ *
+    ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥ }).
+
+Definition ordinary_head_step : typed_head_stepper := fun Γ t A ht => @view_head_step Γ A t ht.
+
+Fixpoint compare_head_pair (head_step : typed_head_stepper) (right_first : bool) Γ source A s
     (compare : forall t u, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
       ∥ C.whred Σ Γ source t ∥ ->
       conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥))
@@ -1704,7 +1836,7 @@ Proof.
       { right. split; [reflexivity|].
         split; [destruct step as [h]|destruct hu' as [h]];
           constructor; exact h. }
-      destruct (@compare_head_pair right_first Γ source A s compare t u' ht hu' hAs trace
+      destruct (@compare_head_pair head_step right_first Γ source A s compare t u' ht hu' hAs trace
         (later (t, u') lower)) as [yes|e no].
       * apply ConvSuccess. sq.
         eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
@@ -1713,7 +1845,7 @@ Proof.
         intro converted. apply no. sq.
         eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
           |exact converted|exact judgement.2].
-    + destruct (view_head_step t ht) as [[t' [step judgement]]|].
+    + destruct (head_step Γ t A ht) as [[t' [step judgement]]|].
       * pose (ht' := map_squash fst judgement).
         assert (lower : view_head_pair_rel Γ A (t', u) (t, u)).
         { left. split; [destruct step as [h]|destruct ht' as [h]];
@@ -1721,7 +1853,7 @@ Proof.
         assert (trace' : ∥ C.whred Σ Γ source t' ∥).
         { sq. exact (PCUICNormalComplete.whred_trans trace
             (C.dn_red_step Σ Γ t t' t' step (C.dn_red_refl Σ Γ t'))). }
-        destruct (@compare_head_pair right_first Γ source A s compare t' u ht' hu hAs trace'
+        destruct (@compare_head_pair head_step right_first Γ source A s compare t' u ht' hu hAs trace'
           (later (t', u) lower)) as [yes|e no].
         -- apply ConvSuccess. sq.
           eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
@@ -1730,13 +1862,13 @@ Proof.
           intro converted. apply no. sq.
           eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) judgement.1)
             | |exact converted]. now apply cumul_Sym.
-      * destruct (view_head_step u hu) as [[u' [step judgement]]|].
+      * destruct (head_step Γ u A hu) as [[u' [step judgement]]|].
         -- pose (hu' := map_squash fst judgement).
           assert (lower : view_head_pair_rel Γ A (t, u') (t, u)).
           { right. split; [reflexivity|].
             split; [destruct step as [h]|destruct hu' as [h]];
               constructor; exact h. }
-          destruct (@compare_head_pair right_first Γ source A s compare t u' ht hu' hAs trace
+          destruct (@compare_head_pair head_step right_first Γ source A s compare t u' ht hu' hAs trace
             (later (t, u') lower)) as [yes|e no].
           ++ apply ConvSuccess. sq.
              eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
@@ -1759,7 +1891,7 @@ Proof.
     + apply ConvSuccess. sq. apply cumul_PI; try assumption.
       exists s. split; [exact hAs|].
       destruct s; cbn in proof_sort |- *; try discriminate; reflexivity.
-    + exact (@compare_head_pair false Γ t A s
+    + exact (@compare_head_pair ordinary_head_step false Γ t A s
         (fun t' u' ht' hu' _ => compare Γ t' u' A s ht' hu' hAs)
         t u ht hu hAs (sq (C.dn_red_refl Σ Γ t))
         (Acc_intro_generator 1000
@@ -3628,7 +3760,12 @@ Proof.
   depelim agreement. refine ((sq _, sq _), (sq _, sq _)); assumption.
 Qed.
 
-Definition refute_neutral_app {Γ na na' sa sa' sb sb' A A' B B' f g a b T}
+Definition typed_neutral_head_reader := forall Γ t T,
+  ∥ typing Σ Γ t T ∥ -> option (∥ C.whne Σ Γ t ∥).
+Definition ordinary_neutral_reader : typed_neutral_head_reader :=
+  fun Γ t T typed => retained_neutral_head_typed t typed.
+
+Definition refute_neutral_app (recognize : typed_neutral_head_reader) {Γ na na' sa sa' sb sb' A A' B B' f g a b T}
     (hl : ∥ typing Σ Γ (tApp na sa sb A B f a) T ∥)
     (hr : ∥ typing Σ Γ (tApp na' sa' sb' A' B' g b) T ∥)
     (neutral : ∥ C.whne Σ Γ (tApp na sa sb A B f a) ∥)
@@ -3640,7 +3777,7 @@ Definition refute_neutral_app {Γ na na' sa sa' sb sb' A A' B B' f g a b T}
       (tApp na' sa' sb' A' B' g b) T ∥ -> False).
 Proof.
   destruct (decide_positive_type Γ T) as [positive|]; [|exact None].
-  destruct (retained_neutral_head_typed (tApp na' sa' sb' A' B' g b) hr)
+  destruct (recognize Γ (tApp na' sa' sb' A' B' g b) T hr)
     as [neutral'|]; [|exact None].
   exact (Some (fun converted =>
     component (neutral_app_components positive neutral neutral' converted))).
@@ -3732,7 +3869,7 @@ Proof.
     (fun a a' A0 cc => (cc, cumul_typing w _ Conv a a' A0 cc))).
 Qed.
 
-Definition refute_neutral_case_parameters {Γ ci ci' p p' c c' brs brs' md id T}
+Definition refute_neutral_case_parameters (recognize : typed_neutral_head_reader) {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (hr : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
@@ -3744,13 +3881,13 @@ Definition refute_neutral_case_parameters {Γ ci ci' p p' c c' brs brs' md id T}
       (tCase ci p c brs) (tCase ci' p' c' brs') T ∥ -> False).
 Proof.
   destruct (decide_positive_type Γ T) as [positive|]; [|exact None].
-  destruct (retained_neutral_head_typed (tCase ci' p' c' brs') hr)
+  destruct (recognize Γ (tCase ci' p' c' brs') T hr)
     as [neutral'|]; [|exact None].
   exact (Some (fun converted =>
     no (neutral_case_parameters einfo declared positive neutral neutral' converted))).
 Defined.
 
-Definition refute_neutral_case {Γ ci ci' p p' c c' brs brs' T}
+Definition refute_neutral_case (recognize : typed_neutral_head_reader) {Γ ci ci' p p' c c' brs brs' T}
     (einfo : ci' = ci)
     (hr : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
@@ -3762,7 +3899,7 @@ Definition refute_neutral_case {Γ ci ci' p p' c c' brs brs' T}
       (tCase ci p c brs) (tCase ci' p' c' brs') T ∥ -> False).
 Proof.
   destruct (decide_positive_type Γ T) as [positive|]; [|exact None].
-  destruct (retained_neutral_head_typed (tCase ci' p' c' brs') hr)
+  destruct (recognize Γ (tCase ci' p' c' brs') T hr)
     as [neutral'|]; [|exact None].
   exact (Some (fun converted =>
     no (neutral_case_scrutinee einfo positive neutral neutral' hc converted))).
@@ -3818,7 +3955,7 @@ Proof.
   depelim agreement. apply sq. eexists. eassumption.
 Qed.
 
-Definition refute_neutral_case_returns {Γ ci ci' p p' c c' brs brs' md id T}
+Definition refute_neutral_case_returns (recognize : typed_neutral_head_reader) {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (hl : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
@@ -3830,13 +3967,13 @@ Definition refute_neutral_case_returns {Γ ci ci' p p' c c' brs brs' md id T}
       (tCase ci p c brs) (tCase ci' p' c' brs') T ∥ -> False).
 Proof.
   destruct (decide_positive_type Γ T) as [positive|]; [|exact None].
-  destruct (retained_neutral_head_typed (tCase ci' p' c' brs') hr)
+  destruct (recognize Γ (tCase ci' p' c' brs') T hr)
     as [neutral'|]; [|exact None].
   exact (Some (fun converted =>
     no (neutral_case_returns einfo declared hl positive neutral neutral' converted))).
 Defined.
 
-Definition refute_neutral_case_branches {Γ ci ci' p p' c c' brs brs' T}
+Definition refute_neutral_case_branches (recognize : typed_neutral_head_reader) {Γ ci ci' p p' c c' brs brs' T}
     (einfo : ci' = ci)
     (hr : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
@@ -3846,7 +3983,7 @@ Definition refute_neutral_case_branches {Γ ci ci' p p' c c' brs brs' T}
       (tCase ci p c brs) (tCase ci' p' c' brs') T ∥ -> False).
 Proof.
   destruct (decide_positive_type Γ T) as [positive|]; [|exact None].
-  destruct (retained_neutral_head_typed (tCase ci' p' c' brs') hr)
+  destruct (recognize Γ (tCase ci' p' c' brs') T hr)
     as [neutral'|]; [|exact None].
   exact (Some (fun converted =>
     no (neutral_case_branches einfo positive neutral neutral' converted))).
@@ -3888,7 +4025,7 @@ Proof.
     (fun a a' A0 cc => (cc, cumul_typing w _ Conv a a' A0 cc))).
 Qed.
 
-Definition refute_neutral_proj_parameters
+Definition refute_neutral_proj_parameters (recognize : typed_neutral_head_reader)
     {Γ pj pj' inst inst' pars pars' ps ps' c c' md id T}
     (family : pj' = pj)
     (declared : declared_inductive Σ pj.(proj_ind) md id)
@@ -3900,13 +4037,13 @@ Definition refute_neutral_proj_parameters
       (tProj pj' inst' pars' ps' c') T ∥ -> False).
 Proof.
   destruct (decide_positive_type Γ T) as [positive|]; [|exact None].
-  destruct (retained_neutral_head_typed (tProj pj' inst' pars' ps' c') hr)
+  destruct (recognize Γ (tProj pj' inst' pars' ps' c') T hr)
     as [neutral'|]; [|exact None].
   exact (Some (fun converted =>
     no (neutral_proj_parameters family declared positive neutral neutral' converted))).
 Defined.
 
-Definition refute_neutral_proj {Γ pj pj' inst inst' pars pars' ps ps' c c' T}
+Definition refute_neutral_proj (recognize : typed_neutral_head_reader) {Γ pj pj' inst inst' pars pars' ps ps' c c' T}
     (family : pj' = pj)
     (hr : ∥ typing Σ Γ (tProj pj' inst' pars' ps' c') T ∥)
     (neutral : ∥ C.whne Σ Γ (tProj pj inst pars ps c) ∥)
@@ -3915,7 +4052,7 @@ Definition refute_neutral_proj {Γ pj pj' inst inst' pars pars' ps ps' c c' T}
       (tProj pj' inst' pars' ps' c') T ∥ -> False).
 Proof.
   destruct (decide_positive_type Γ T) as [positive|]; [|exact None].
-  destruct (retained_neutral_head_typed (tProj pj' inst' pars' ps' c') hr)
+  destruct (recognize Γ (tProj pj' inst' pars' ps' c') T hr)
     as [neutral'|]; [|exact None].
   exact (Some (fun converted =>
     no (neutral_proj_scrutinee family positive neutral neutral' converted))).
@@ -4232,28 +4369,71 @@ Proof.
   exact (finish_recursive_comparison ht hu answer).
 Defined.
 
-(** Follow visible product codomains before comparing a recursive spine.
-    The spine walk handles the expanded applications directly. Its component
-    callbacks still use the existing structural size checks. *)
-Fixpoint compare_structural_recursive_eta (compare : typed_view_comparator) (A : term)
-    Γ t u s (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) {struct A} :
-    option (conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥)).
+Definition recursive_eta_problem_result (p : recursive_eta_type_problem Σ) : Type :=
+  forall t u, ∥ typing Σ p.(eta_context) t p.(eta_type) ∥ ->
+    ∥ typing Σ p.(eta_context) u p.(eta_type) ∥ ->
+    option (conversion_result (∥ cumulSpec0 typing Σ p.(eta_context) Conv t u p.(eta_type) ∥)).
+
+(** Expose one type step, carrying the same terms to its reduct. Accessibility
+    permits further reduction even when substitution increases the type size. *)
+Definition compare_recursive_eta_type_step (compare : typed_view_comparator)
+    (p : recursive_eta_type_problem Σ)
+    (later : forall q, recursive_eta_problem_step q p -> recursive_eta_problem_result q) :
+    recursive_eta_problem_result p.
 Proof.
+  destruct p as [Γ A s hAs]. intros t u ht hu. cbn in *.
+  destruct (view_head_step A hAs) as [[A' [step judgement]]|].
+  - pose (sorted := map_squash fst judgement).
+    pose (converted := map_squash snd judgement).
+    assert (ht' : ∥ typing Σ Γ t A' ∥).
+    { destruct ht as [typed], sorted as [sorted], converted as [converted].
+      apply sq. eapply type_Cumul; eassumption. }
+    assert (hu' : ∥ typing Σ Γ u A' ∥).
+    { destruct hu as [typed], sorted as [sorted], converted as [converted].
+      apply sq. eapply type_Cumul; eassumption. }
+    pose (q := {| eta_context := Γ; eta_type := A'; eta_sort := s; eta_sorted := sorted |}).
+    destruct (later q ltac:(unfold recursive_eta_problem_step; exact (eta_type_reduction _ _ _ step))
+      t u ht' hu') as [[yes|e no]|].
+    + refine (Some (ConvSuccess _)).
+      destruct wfΣ as [w], ht as [typed], yes as [yes].
+      exact (sq (conversion_retype w yes typed)).
+    + refine (Some (ConvError (original_error t u e) _)). intro conversion. apply no.
+      destruct wfΣ as [w], ht' as [typed], conversion as [conversion].
+      exact (sq (conversion_retype w conversion typed)).
+    + exact None.
+  - exact (compare_structural_recursive_spine compare ht hu hAs).
+Defined.
+
+Definition compare_structural_recursive_eta_body (compare : typed_view_comparator)
+    (p : recursive_eta_type_problem Σ)
+    (later : forall q, recursive_eta_problem_step q p -> recursive_eta_problem_result q) :
+    recursive_eta_problem_result p.
+Proof.
+  destruct p as [Γ A s hAs]. intros t u ht hu. cbn in *.
   destruct A.
   all: tryif lazymatch type of hAs with
     | ∥ typing _ _ (tProd _ _ _ _ _) _ ∥ => idtac
-    | _ => fail end then idtac else exact (compare_structural_recursive_spine compare ht hu hAs).
-  destruct (compare_structural_recursive_eta compare A2 (Γ ,, vass na sA A1)
+    | _ => fail end then idtac else exact (compare_recursive_eta_type_step compare _ later t u ht hu).
+  pose (q := {| eta_context := Γ ,, vass na sA A1; eta_type := A2; eta_sort := sB;
+    eta_sorted := eta_codomain wfΣ hAs |}).
+  destruct (later q ltac:(unfold recursive_eta_problem_step; apply eta_type_codomain)
     (tApp na sA sB (lift0 1 A1) (lift 1 1 A2) (lift0 1 t) (tRel 0))
-    (tApp na sA sB (lift0 1 A1) (lift 1 1 A2) (lift0 1 u) (tRel 0)) sB
-    (eta_expansion_typing wfΣ hAs ht) (eta_expansion_typing wfΣ hAs hu)
-    (eta_codomain wfΣ hAs)) as [[bodies|e no]|].
+    (tApp na sA sB (lift0 1 A1) (lift 1 1 A2) (lift0 1 u) (tRel 0))
+    (eta_expansion_typing wfΣ hAs ht) (eta_expansion_typing wfΣ hAs hu)) as [[bodies|e no]|].
   - exact (Some (ConvSuccess (eta_fun_conversion wfΣ hAs ht hu bodies))).
   - refine (Some (ConvError (original_error t u e) _)). intro converted.
     exact (no (eta_fun_conversion_inverse wfΣ hAs ht hu converted)).
   - exact None.
 Defined.
+
+Definition compare_structural_recursive_eta (compare : typed_view_comparator) (A : term)
+    Γ t u s (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+    option (conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥)) :=
+  @Fix (recursive_eta_type_problem Σ) recursive_eta_problem_step
+    (Acc_intro_generator 1000 (recursive_eta_problem_well_founded wfΣ hNorm hInj))
+    recursive_eta_problem_result (compare_structural_recursive_eta_body compare)
+    {| eta_context := Γ; eta_type := A; eta_sort := s; eta_sorted := hAs |} t u ht hu.
 
 Definition isconv_structural_recursive_step (compare : typed_view_comparator)
     {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
@@ -4379,28 +4559,28 @@ Proof.
       (fun q _ => compare _ _ _ _ _ q.(problem_left_typed)
         q.(problem_right_typed) q.(problem_type_sorted))
       (fun e no => (match retained_neutral_head_typed (tApp na sA sB dom cod f a) ht with
-          | Some neutral => match refute_neutral_app ht hu neutral (fun parts => no (fst (fst parts))) with
+          | Some neutral => match refute_neutral_app ordinary_neutral_reader ht hu neutral (fun parts => no (fst (fst parts))) with
             | Some refutation => ConvError (original_error (tApp na sA sB dom cod f a) (tApp na' sA' sB' dom' cod' f' a') e) refutation
             | None => fallback tt
             end
           | None => fallback tt
           end))
       (fun e no => (match retained_neutral_head_typed (tApp na sA sB dom cod f a) ht with
-          | Some neutral => match refute_neutral_app ht hu neutral (fun parts => no (snd (fst parts))) with
+          | Some neutral => match refute_neutral_app ordinary_neutral_reader ht hu neutral (fun parts => no (snd (fst parts))) with
             | Some refutation => ConvError (original_error (tApp na sA sB dom cod f a) (tApp na' sA' sB' dom' cod' f' a') e) refutation
             | None => fallback tt
             end
           | None => fallback tt
           end))
       (fun e no => (match retained_neutral_head_typed (tApp na sA sB dom cod f a) ht with
-          | Some neutral => match refute_neutral_app ht hu neutral (fun parts => no (fst (snd parts))) with
+          | Some neutral => match refute_neutral_app ordinary_neutral_reader ht hu neutral (fun parts => no (fst (snd parts))) with
             | Some refutation => ConvError (original_error (tApp na sA sB dom cod f a) (tApp na' sA' sB' dom' cod' f' a') e) refutation
             | None => fallback tt
             end
           | None => fallback tt
           end))
       (fun e no => (match retained_neutral_head_typed (tApp na sA sB dom cod f a) ht with
-          | Some neutral => match refute_neutral_app ht hu neutral (fun parts => no (snd (snd parts))) with
+          | Some neutral => match refute_neutral_app ordinary_neutral_reader ht hu neutral (fun parts => no (snd (snd parts))) with
             | Some refutation => ConvError (original_error (tApp na sA sB dom cod f a) (tApp na' sA' sB' dom' cod' f' a') e) refutation
             | None => fallback tt
             end
@@ -4492,7 +4672,7 @@ Proof.
         (case_right_parameters wfΣ einfo (pred_frame_inst eframe) declared hu))
         as [[indices|e no]|];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_parameters einfo declared hu neutral no with
+          | Some neutral => match refute_neutral_case_parameters ordinary_neutral_reader einfo declared hu neutral no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4506,7 +4686,7 @@ Proof.
             indices))
         (case_scrutinee_sorting wfΣ declared ht)) as [scrutinees|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case einfo hu neutral (case_scrutinee wfΣ declared ht) no with
+          | Some neutral => match refute_neutral_case ordinary_neutral_reader einfo hu neutral (case_scrutinee wfΣ declared ht) no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4521,7 +4701,7 @@ Proof.
         (case_right_return wfΣ einfo eframe declared hu)
         (case_return_sorting wfΣ declared ht)) as [returns|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_returns einfo declared ht hu neutral no with
+          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader einfo declared ht hu neutral no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4540,7 +4720,7 @@ Proof.
             (case_node_data wfΣ declared ht))))
         (case_right_branches wfΣ einfo declared hu)) as [[branches|e no]|];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_branches einfo hu neutral no with
+          | Some neutral => match refute_neutral_case_branches ordinary_neutral_reader einfo hu neutral no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4561,7 +4741,7 @@ Proof.
         (case_parameters wfΣ declared ht)
         (case_right_parameters wfΣ einfo einst declared hu)) as [[indices|e no]|];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_parameters einfo declared hu neutral no with
+          | Some neutral => match refute_neutral_case_parameters ordinary_neutral_reader einfo declared hu neutral no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4574,7 +4754,7 @@ Proof.
             indices))
         (case_scrutinee_sorting wfΣ declared ht)) as [scrutinees|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case einfo hu neutral (case_scrutinee wfΣ declared ht) no with
+          | Some neutral => match refute_neutral_case ordinary_neutral_reader einfo hu neutral (case_scrutinee wfΣ declared ht) no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4589,7 +4769,7 @@ Proof.
         (case_right_return_frame wfΣ einfo einst esorts declared ht hu indices)
         (case_return_sorting wfΣ declared ht)) as [returns|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_returns einfo declared ht hu neutral no with
+          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader einfo declared ht hu neutral no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4611,7 +4791,7 @@ Proof.
         (case_parameters wfΣ declared ht)
         (case_right_parameters wfΣ einfo einst declared hu)) as [[indices|e no]|];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_parameters einfo declared hu neutral no with
+          | Some neutral => match refute_neutral_case_parameters ordinary_neutral_reader einfo declared hu neutral no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4624,7 +4804,7 @@ Proof.
             indices))
         (case_scrutinee_sorting wfΣ declared ht)) as [scrutinees|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case einfo hu neutral (case_scrutinee wfΣ declared ht) no with
+          | Some neutral => match refute_neutral_case ordinary_neutral_reader einfo hu neutral (case_scrutinee wfΣ declared ht) no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4639,7 +4819,7 @@ Proof.
         (case_right_return_frame wfΣ einfo einst esorts declared ht hu indices)
         (case_return_sorting wfΣ declared ht)) as [returns|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_returns einfo declared ht hu neutral no with
+          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader einfo declared ht hu neutral no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4655,7 +4835,7 @@ Proof.
             (case_node_data wfΣ declared ht))))
         (case_right_branches wfΣ einfo declared hu)) as [[branches|e no]|];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_branches einfo hu neutral no with
+          | Some neutral => match refute_neutral_case_branches ordinary_neutral_reader einfo hu neutral no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -4677,7 +4857,7 @@ Proof.
         (map_squash (fun d => d.2.2)
           (proj_right_data wfΣ family einst declared hu))) as [[walk|e no]|];
         [|exact (match retained_neutral_head_typed (tProj pj inst pars ps c) ht with
-          | Some neutral => match refute_neutral_proj_parameters family (proj1 (proj1 declared)) hu neutral no with
+          | Some neutral => match refute_neutral_proj_parameters ordinary_neutral_reader family (proj1 (proj1 declared)) hu neutral no with
             | Some refutation => ConvError (original_error (tProj pj inst pars ps c) (tProj pj' inst' pars' ps' c') e) refutation
             | None => fallback tt
             end
@@ -4689,7 +4869,7 @@ Proof.
           (map_squash (fun w => cumul_ctx_inst_impl w (fun _ _ _ d => d.1)) walk))
         (proj_scrutinee_sorting wfΣ declared ht)) as [scrutinees|e no];
         [|exact (match retained_neutral_head_typed (tProj pj inst pars ps c) ht with
-          | Some neutral => match refute_neutral_proj family hu neutral no with
+          | Some neutral => match refute_neutral_proj ordinary_neutral_reader family hu neutral no with
             | Some refutation => ConvError (original_error (tProj pj inst pars ps c) (tProj pj' inst' pars' ps' c') e) refutation
             | None => fallback tt
             end
@@ -4748,6 +4928,431 @@ Definition isconv_view_well_founded (normalize : normalization_function (Σ := �
           {| problem_context := Γ'; problem_left := t'; problem_right := u';
             problem_type := A'; problem_kind := CompareValue; problem_sort := s'; problem_left_typed := ht';
             problem_right_typed := hu'; problem_type_sorted := hAs' |}) ht hu hAs.
+
+(** A singleton's executable view keeps declaration data separate from typing.
+    Input typing supplies the remaining case constraints under squash. *)
+Record singleton_case_view (ci : case_info) (p : predicate term) (brs : list (branch term)) := {
+  sc_mdecl : mutual_inductive_body;
+  sc_idecl : one_inductive_body;
+  sc_cdecl : constructor_body;
+  sc_branch : branch term;
+  sc_declared : declared_inductive Σ ci.(ci_ind) sc_mdecl sc_idecl;
+  sc_relevance : sc_idecl.(ind_relevance) = Irrelevant;
+  sc_elimination : forall s, is_allowed_ind_elimination sc_idecl.(ind_kelim) s;
+  sc_one_constructor : sc_idecl.(ind_ctors) = [sc_cdecl];
+  sc_one_branch : brs = [sc_branch]
+}.
+Arguments sc_mdecl {ci p brs} _.
+Arguments sc_idecl {ci p brs} _.
+Arguments sc_cdecl {ci p brs} _.
+Arguments sc_branch {ci p brs} _.
+Arguments sc_declared {ci p brs} _.
+Arguments sc_relevance {ci p brs} _.
+Arguments sc_elimination {ci p brs} _.
+Arguments sc_one_constructor {ci p brs} _.
+Arguments sc_one_branch {ci p brs} _.
+
+Definition singleton_case_dec ci p brs : option (singleton_case_view ci p brs).
+Proof.
+  destruct (lookup_inductive Σ ci.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
+  destruct id.(ind_relevance) eqn:relevance; [exact None|].
+  destruct id.(ind_ctors) as [|cd cds] eqn:constructors; [exact None|].
+  destruct cds; [|exact None].
+  destruct brs as [|br brs]; [exact None|]. destruct brs; [|exact None].
+  destruct id.(ind_kelim) as [[| |]|] eqn:elimination;
+    [exact None|exact None| |exact None].
+  refine (Some {| sc_mdecl := md; sc_idecl := id; sc_cdecl := cd; sc_branch := br;
+    sc_declared := _; sc_relevance := relevance; sc_elimination := _;
+    sc_one_constructor := constructors; sc_one_branch := eq_refl |}).
+  - apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen.
+  - intro s. rewrite elimination. reflexivity.
+Defined.
+
+Definition singleton_guard_context Γ {ci p brs} (d : singleton_case_view ci p brs) :=
+  Γ ,,, (case_branch_result ci d.(sc_mdecl) d.(sc_idecl) p d.(sc_branch) d.(sc_cdecl)).1.
+Definition singleton_guard_left {ci p brs} (d : singleton_case_view ci p brs) c :=
+  case_comparison_left ci d.(sc_mdecl) d.(sc_idecl) p d.(sc_branch) d.(sc_cdecl) p.(pindices) c.
+Definition singleton_guard_right {ci p brs} (d : singleton_case_view ci p brs) :=
+  (case_branch_result ci d.(sc_mdecl) d.(sc_idecl) p d.(sc_branch) d.(sc_cdecl)).2.
+Definition singleton_reduct {ci p brs} (d : singleton_case_view ci p brs) c :=
+  let cbty := case_branch_result ci d.(sc_mdecl) d.(sc_idecl) p d.(sc_branch) d.(sc_cdecl) in
+  let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+  let args := List.rev (make_projections ci_br c p.(pparams) p.(pindices) p.(puinst) p.(pcontext)
+    (cstr_branch_context ci.(ci_ind) d.(sc_mdecl) d.(sc_cdecl)) cbty.1 cbty.1) in
+  iota_red 0 p args d.(sc_branch).
+
+Lemma singleton_source_constraints (w : wf Σ) {Γ ci p c brs T} (d : singleton_case_view ci p brs)
+    (typed : typing Σ Γ (tCase ci p c brs) T) :
+    normal_case_constraints Σ ci p p.(psort) d.(sc_mdecl) d.(sc_idecl) *
+    eq_context_upto_names d.(sc_branch).(bcontext)
+      (cstr_branch_context ci.(ci_ind) d.(sc_mdecl) d.(sc_cdecl)).
+Proof.
+  destruct (ComputationalSoundness.annotated_case_parts typed) as [ps [md [id [declared [hp [hc [side branches]]]]]]].
+  assert (md = d.(sc_mdecl) /\ id = d.(sc_idecl)) as [-> ->].
+  { pose proof declared as hg. pose proof d.(sc_declared) as hg'.
+    unshelve eapply declared_inductive_to_gen in hg; tea.
+    unshelve eapply declared_inductive_to_gen in hg'; tea.
+    pose proof (declared_inductive_inj hg hg'). intuition congruence. }
+  split.
+  - destruct side. subst ps. constructor; assumption || reflexivity.
+  - destruct branches as [_ hall].
+    assert (ctor : nth_error d.(sc_idecl).(ind_ctors) 0 = Some d.(sc_cdecl)).
+    { rewrite d.(sc_one_constructor). reflexivity. }
+    assert (branch : nth_error brs 0 = Some d.(sc_branch)).
+    { exact (f_equal (fun bs => nth_error bs 0) d.(sc_one_branch)). }
+    exact (All2i_nth_error hall ctor branch).1.
+Qed.
+
+Definition singleton_computational_data (w : wf Σ) {Γ ci p c brs T} (d : singleton_case_view ci p brs)
+    (typed : typing Σ Γ (tCase ci p c brs) T) : irrelevant_case_data Σ Γ ci p c brs :=
+  {| ic_mdecl := d.(sc_mdecl); ic_idecl := d.(sc_idecl); ic_cdecl := d.(sc_cdecl);
+     ic_branch := d.(sc_branch); ic_declared := d.(sc_declared); ic_relevance := d.(sc_relevance);
+     ic_elimination := d.(sc_elimination); ic_one_constructor := d.(sc_one_constructor);
+     ic_one_branch := d.(sc_one_branch); ic_constraints := (singleton_source_constraints w d typed).1;
+     ic_branch_context := (singleton_source_constraints w d typed).2 |}.
+
+Lemma singleton_guard_typing {Γ ci p c brs T} (d : singleton_case_view ci p brs)
+    (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    ∥ typing Σ (singleton_guard_context Γ d) (singleton_guard_left d c) (tSort p.(psort)) ∥ *
+    ∥ typing Σ (singleton_guard_context Γ d) (singleton_guard_right d) (tSort p.(psort)) ∥ *
+    ∥ typing Σ (singleton_guard_context Γ d) (tSort p.(psort)) (tSort (Sort.super p.(psort))) ∥.
+Proof.
+  assert (parts : ∥ typing Σ (singleton_guard_context Γ d) (singleton_guard_left d c) (tSort p.(psort)) *
+    typing Σ (singleton_guard_context Γ d) (singleton_guard_right d) (tSort p.(psort)) ∥).
+  { destruct wfΣ as [w], typed as [typed]. apply sq.
+    pose proof (ComputationalCertification.certification_case_data_typing_from_source w
+      (singleton_computational_data w d typed) typed) as data.
+    exact data.2.2.2.2. }
+  split; [split|].
+  - exact (map_squash fst parts).
+  - exact (map_squash snd parts).
+  - destruct wfΣ as [w], parts as [[left right]]. apply sq.
+    exact (type_Sort Σ _ _ (typing_wf_local left) (typing_wf_sort w left)).
+Defined.
+
+Lemma singleton_contraction_certificate {Γ ci p c brs T} (d : singleton_case_view ci p brs)
+    (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (guard : ∥ cumulSpec0 typing Σ (singleton_guard_context Γ d) Conv
+      (singleton_guard_left d c) (singleton_guard_right d) (tSort p.(psort)) ∥) :
+    ∥ C.whred1 Σ Γ (tCase ci p c brs) (singleton_reduct d c) ∥ *
+    ∥ typing Σ Γ (singleton_reduct d c) T *
+      cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (singleton_reduct d c) T ∥.
+Proof.
+  split.
+  - destruct wfΣ as [w], hInj as [inj], hNorm as [normalizes], hComparison as [comparison], typed as [typed], guard as [guard].
+    apply sq.
+    pose (raw := singleton_computational_data w d typed).
+    pose (parts := ComputationalCertification.certification_case_data_typing_from_source w raw typed).
+    pose (certified := ComputationalCertification.certified_case_data raw parts).
+    pose (left := C.ic_left_typing certified). pose (right := C.ic_right_typing certified).
+    pose (sorted := type_Sort Σ _ _ (typing_wf_local left) (typing_wf_sort w left)).
+    destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ left sorted) as [nS [nl normal_left]].
+    destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ right sorted) as [mS [nr normal_right]].
+    pose (hl := PCUICNormalComplete.deep_normal_sort_type w normal_left).
+    pose (hr := PCUICNormalComplete.deep_normal_sort_type w normal_right).
+    exact (C.dn_iota_irrel Σ Γ ci p c brs certified nl nr hl hr
+      (PCUICNormalComplete.type_comparison_complete_of_conversion w normalizes inj
+        (joint_steps_certified_neutral_app w normalizes inj comparison) guard _ _ _ _ hl hr)).
+  - destruct wfΣ as [w], typed as [typed], guard as [guard]. apply sq.
+    pose (raw := singleton_computational_data w d typed).
+    pose proof (ComputationalSoundness.irrelevant_iota_step_comparison_sound w raw guard typed) as converted.
+    exact ((cumul_typing w _ _ _ _ _ converted).2, converted).
+Defined.
+
+(** The guard uses the structural driver, whose head steps do not invoke this
+    function. Thus guarded reduction introduces no recursive checker cycle. *)
+Definition guarded_case_head_step (normalize : normalization_function (Σ := Σ)) : typed_head_stepper.
+Proof.
+  intros Γ t T typed.
+  refine (match t as t0 return ∥ typing Σ Γ t0 T ∥ ->
+      option ({ u : term & ∥ C.whred1 Σ Γ t0 u ∥ *
+        ∥ typing Σ Γ u T * cumulSpec0 typing Σ Γ Conv t0 u T ∥ }) with
+    | tCase ci p c brs => fun typed => _
+    | _ => fun _ => None
+    end typed).
+  destruct (singleton_case_dec ci p brs) as [data|]; [|exact None].
+  destruct (singleton_guard_typing data typed) as [[left right] sorted].
+  destruct (isconv_view_well_founded normalize _ _ _ _ _ left right sorted) as [guard|e no];
+    [|exact None].
+  exact (Some (existT _ (singleton_reduct data c)
+    (singleton_contraction_certificate data typed guard))).
+Defined.
+
+Definition head_frame_type (frame : shallow_frame) : term :=
+  match frame with
+  | ShallowApp na sa sb A B _ => tProd na sa sb A B
+  | ShallowProj pr inst pars _ => tInd pr.(proj_ind) inst pars
+  | ShallowCase ci p _ => tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))
+  end.
+
+Lemma head_frame_focus_typing {Γ frame c T}
+    (typed : ∥ typing Σ Γ (plug_frame frame c) T ∥) :
+    ∥ typing Σ Γ c (head_frame_type frame) ∥.
+Proof.
+  destruct frame; cbn in *.
+  - exact (app_head wfΣ typed).
+  - destruct wfΣ as [w], typed as [typed]. apply sq.
+    destruct (PCUICAnnotatedProjection.annotated_projection_inversion typed)
+      as [md [id [cd [pd [hd [cu [hc rest]]]]]]]. exact hc.
+  - destruct typed as [typed]. apply sq.
+    destruct (ComputationalSoundness.annotated_case_parts typed)
+      as [ps [md [id [hd [hp [hc rest]]]]]]. exact hc.
+Qed.
+
+Lemma head_frame_judgement {Γ frame c c' T}
+    (typed : ∥ typing Σ Γ (plug_frame frame c) T ∥)
+    (converted : ∥ cumulSpec0 typing Σ Γ Conv c c' (head_frame_type frame) ∥) :
+    ∥ typing Σ Γ (plug_frame frame c') T *
+      cumulSpec0 typing Σ Γ Conv (plug_frame frame c) (plug_frame frame c') T ∥.
+Proof.
+  destruct wfΣ as [w], typed as [typed], converted as [converted]. apply sq.
+  assert (conv : cumulSpec0 typing Σ Γ Conv (plug_frame frame c) (plug_frame frame c') T).
+  { destruct frame; cbn in *.
+    - exact (ComputationalSoundness.app_head_comparison_sound w typed converted).
+    - apply (ComputationalSoundness.projection_scrutinee_comparison_sound w typed).
+      intros A hc. exact (conversion_retype w converted hc).
+    - apply (ComputationalSoundness.case_scrutinee_comparison_sound w typed).
+      intros A hc. exact (conversion_retype w converted hc). }
+  exact ((cumul_typing w _ _ _ _ _ conv).2, conv).
+Qed.
+
+Definition lift_guarded_head_step {Γ frame c c' T}
+    (typed : ∥ typing Σ Γ (plug_frame frame c) T ∥)
+    (step : ∥ C.whred1 Σ Γ c c' ∥)
+    (converted : ∥ cumulSpec0 typing Σ Γ Conv c c' (head_frame_type frame) ∥) :
+    option (∥ C.whred1 Σ Γ (plug_frame frame c) (plug_frame frame c') ∥ *
+      ∥ typing Σ Γ (plug_frame frame c') T *
+        cumulSpec0 typing Σ Γ Conv (plug_frame frame c) (plug_frame frame c') T ∥).
+Proof.
+  refine (match frame as f return ∥ typing Σ Γ (plug_frame f c) T ∥ ->
+      ∥ cumulSpec0 typing Σ Γ Conv c c' (head_frame_type f) ∥ ->
+      option (∥ C.whred1 Σ Γ (plug_frame f c) (plug_frame f c') ∥ *
+        ∥ typing Σ Γ (plug_frame f c') T *
+          cumulSpec0 typing Σ Γ Conv (plug_frame f c) (plug_frame f c') T ∥) with
+    | ShallowApp na sa sb A B a => fun typed converted => Some (_, head_frame_judgement typed converted)
+    | ShallowProj pr inst pars s => fun typed converted => Some (_, head_frame_judgement typed converted)
+    | ShallowCase ci p brs => fun typed converted => _
+    end typed converted).
+  - destruct step as [step]. exact (sq (C.dn_step_app Σ Γ na sa sb A B c c' a step)).
+  - destruct step as [step]. exact (sq (C.dn_step_proj Σ Γ pr inst pars s c c' step)).
+  - destruct (lookup_inductive Σ ci.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
+    destruct id.(ind_relevance) eqn:relevance; [|exact None].
+    refine (Some (_, head_frame_judgement typed converted)).
+    pose proof (head_frame_focus_typing (frame := ShallowCase ci p brs) typed) as focus.
+    destruct focus as [focus], step as [step]. apply sq.
+    refine (C.dn_step_case Σ Γ ci p c c' brs _ md id _ relevance focus step).
+    apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen.
+Defined.
+
+Definition guarded_search_result Γ t := forall T, ∥ typing Σ Γ t T ∥ ->
+  option ({ u : term & ∥ C.whred1 Σ Γ t u ∥ *
+    ∥ typing Σ Γ u T * cumulSpec0 typing Σ Γ Conv t u T ∥ }).
+
+Definition guarded_fix_argument_step Γ t
+    (later : forall u, size u < size t -> guarded_search_result Γ u) : guarded_search_result Γ t.
+Proof.
+  intros T typed.
+  destruct (decompose_app t) as [h args] eqn:spine. destruct h.
+  all: tryif lazymatch goal with
+    | [ spine : decompose_app ?source = (tFix _ _, _) |- _ ] => idtac
+    | _ => fail end then idtac else exact None.
+  destruct (unfold_fix mfix idx) as [[narg fn]|] eqn:unfolding; [|exact None].
+  destruct (nth_error args narg) as [a|] eqn:selected; [|exact None].
+  destruct (Classes.eq_dec (relevance_of_sort a.(aa_sdom)) Relevant) as [rel|]; [|exact None].
+  assert (shape : t = mkApps (tFix mfix idx) args).
+  { pose proof (mkApps_decompose_app t) as shape. now rewrite spine in shape. }
+  assert (argument : ∥ typing Σ Γ a.(aa_arg) a.(aa_dom) * typing Σ Γ a.(aa_dom) (tSort a.(aa_sdom)) ∥).
+  { destruct typed as [typed]. apply sq. rewrite shape in typed.
+    exact (ComputationalSoundness.annotated_mkApps_argument typed selected). }
+  assert (smaller : size a.(aa_arg) < size t).
+  { rewrite shape, size_mkApps.
+    pose proof (nth_error_size (annot_size size) selected) as bound.
+    unfold annot_size in bound |- *. lia. }
+  destruct (later a.(aa_arg) smaller a.(aa_dom) (map_squash fst argument)) as [[a' [step judgement]]|];
+    [|exact None].
+  pose (pre := firstn narg args). pose (suffix := skipn (S narg) args).
+  pose (target := mkApps (tFix mfix idx)
+    (pre ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) a' :: suffix)).
+  refine (Some (existT _ target (_, _))).
+  - destruct step as [step], argument as [[ha hA]]. apply sq.
+    rewrite shape, (head_argument_split args narg a selected). unfold target.
+    refine (C.dn_fix_arg Σ Γ mfix idx pre a suffix a' narg fn a.(aa_dom) unfolding _ ha _ step).
+    + unfold pre. rewrite length_firstn. apply Nat.min_l.
+      pose proof (nth_error_Some_length selected). lia.
+    + exists a.(aa_sdom). exact (hA, rel).
+  - destruct wfΣ as [w], typed as [typed], judgement as [[ha' converted]]. apply sq.
+    rewrite shape, (head_argument_split args narg a selected) in typed |- *.
+    assert (conv : cumulSpec0 typing Σ Γ Conv
+      (mkApps (tFix mfix idx) (pre ++ a :: suffix)) target T).
+    { apply (ComputationalSoundness.mkApps_argument_comparison_sound w typed).
+      intros A ha. exact (conversion_retype w converted ha). }
+    exact ((cumul_typing w _ _ _ _ _ conv).2, conv).
+Defined.
+
+Definition guarded_head_search_body (normalize : normalization_function (Σ := Σ)) Γ t
+    (later : forall u, size u < size t -> guarded_search_result Γ u) : guarded_search_result Γ t.
+Proof.
+  intros T typed.
+  destruct (guarded_case_head_step normalize Γ t T typed) as [step|]; [exact (Some step)|].
+  destruct (guarded_fix_argument_step Γ t later T typed) as [step|]; [exact (Some step)|].
+  destruct t.
+  all: tryif lazymatch type of typed with
+    | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
+    | ∥ typing _ _ (tProj _ _ _ _ _) _ ∥ => idtac
+    | ∥ typing _ _ (tCase _ _ _ _) _ ∥ => idtac
+    | _ => fail end then idtac else exact None.
+  all: match type of typed with
+    | ∥ typing _ _ (tApp ?na ?sa ?sb ?A ?B ?f ?a) _ ∥ =>
+        pose (frame := ShallowApp na sa sb A B a); pose (focus := f)
+    | ∥ typing _ _ (tProj ?pr ?inst ?pars ?s ?c) _ ∥ =>
+        pose (frame := ShallowProj pr inst pars s); pose (focus := c)
+    | ∥ typing _ _ (tCase ?ci ?p ?c ?brs) _ ∥ =>
+        pose (frame := ShallowCase ci p brs); pose (focus := c)
+    end.
+  all: destruct (later focus ltac:(unfold focus; cbn; lia) (head_frame_type frame)
+    (head_frame_focus_typing (frame := frame) typed)) as [[u [step judgement]]|]; [|exact None].
+  all: exact (option_map (fun lifted => existT _ (plug_frame frame u) lifted)
+    (lift_guarded_head_step (frame := frame) (c := focus) typed step (map_squash snd judgement))).
+Defined.
+
+Definition guarded_head_search (normalize : normalization_function (Σ := Σ)) Γ :=
+  @Fix term (ltof term size) (Acc_intro_generator 1000 (well_founded_ltof term size))
+    (guarded_search_result Γ) (guarded_head_search_body normalize Γ).
+
+(** Ordinary reduction searches the spine once. If it finds no step, the
+    guard search walks the same spine without restarting ordinary reduction
+    at each prefix. *)
+Definition guarded_head_step (normalize : normalization_function (Σ := Σ)) : typed_head_stepper :=
+  fun Γ t T typed =>
+    match view_head_step t typed with
+    | Some step => Some step
+    | None => guarded_head_search normalize Γ t T typed
+    end.
+
+Lemma singleton_stuck_certificate {Γ ci p c brs T} (d : singleton_case_view ci p brs)
+    (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (different : ∥ cumulSpec0 typing Σ (singleton_guard_context Γ d) Conv
+      (singleton_guard_left d c) (singleton_guard_right d) (tSort p.(psort)) ∥ -> False) :
+    ∥ C.whne Σ Γ (tCase ci p c brs) ∥.
+Proof.
+  destruct wfΣ as [w], hInj as [inj], hNorm as [normalizes], hComparison as [comparison], typed as [typed].
+  apply sq.
+  pose (raw := singleton_computational_data w d typed).
+  pose (parts := ComputationalCertification.certification_case_data_typing_from_source w raw typed).
+  pose (certified := ComputationalCertification.certified_case_data raw parts).
+  pose (left := C.ic_left_typing certified). pose (right := C.ic_right_typing certified).
+  pose (sorted := type_Sort Σ _ _ (typing_wf_local left) (typing_wf_sort w left)).
+  destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ left sorted) as [nS [nl normal_left]].
+  destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ right sorted) as [mS [nr normal_right]].
+  assert (unequal : normal_form_eqb Σ nl nr = false).
+  { destruct (normal_form_eqb Σ nl nr) eqn:equal; [|reflexivity]. exfalso. apply different. apply sq.
+    exact ((certified_normal_comparison_iff_from_injectivity w normalizes inj comparison
+      normal_left normal_right).1 equal). }
+  exact (C.dn_whne_case_irrel Σ Γ ci p c brs certified nl nr
+    (PCUICNormalComplete.deep_normal_sort_type w normal_left)
+    (PCUICNormalComplete.deep_normal_sort_type w normal_right) unequal).
+Qed.
+
+Definition guarded_singleton_neutral (normalize : normalization_function (Σ := Σ)) Γ t T
+    (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whne Σ Γ t ∥).
+Proof.
+  refine (match t as t0 return ∥ typing Σ Γ t0 T ∥ -> option (∥ C.whne Σ Γ t0 ∥) with
+    | tCase ci p c brs => fun typed => _
+    | _ => fun _ => None
+    end typed).
+  destruct (singleton_case_dec ci p brs) as [data|]; [|exact None].
+  destruct (singleton_guard_typing data typed) as [[left right] sorted].
+  destruct (isconv_view_well_founded normalize _ _ _ _ _ left right sorted) as [guard|e no];
+    [exact None|].
+  exact (Some (singleton_stuck_certificate data typed no)).
+Defined.
+
+Definition guarded_neutral_result Γ t := forall T, ∥ typing Σ Γ t T ∥ -> option (∥ C.whne Σ Γ t ∥).
+
+Definition guarded_fix_neutral Γ t
+    (later : forall u, size u < size t -> guarded_neutral_result Γ u) : guarded_neutral_result Γ t.
+Proof.
+  intros T typed.
+  destruct (decompose_app t) as [h args] eqn:spine. destruct h.
+  all: tryif lazymatch goal with
+    | [ spine : decompose_app ?source = (tFix _ _, _) |- _ ] => idtac
+    | _ => fail end then idtac else exact None.
+  destruct (unfold_fix mfix idx) as [[narg fn]|] eqn:unfolding; [|exact None].
+  destruct (nth_error args narg) as [a|] eqn:selected; [|exact None].
+  assert (shape : t = mkApps (tFix mfix idx) args).
+  { pose proof (mkApps_decompose_app t) as shape. now rewrite spine in shape. }
+  assert (argument : ∥ typing Σ Γ a.(aa_arg) a.(aa_dom) ∥).
+  { destruct typed as [typed]. apply sq. rewrite shape in typed.
+    exact (ComputationalSoundness.annotated_mkApps_argument typed selected).1. }
+  assert (smaller : size a.(aa_arg) < size t).
+  { rewrite shape, size_mkApps. pose proof (nth_error_size (annot_size size) selected) as bound.
+    unfold annot_size in bound |- *. lia. }
+  destruct (later a.(aa_arg) smaller a.(aa_dom) argument) as [head|]; [|exact None].
+  refine (Some _). destruct head as [head]. apply sq. rewrite shape.
+  refine (C.dn_whne_fix_stuck Σ Γ mfix idx args narg fn a.(aa_arg) unfolding _ head).
+  rewrite nth_error_map, selected. reflexivity.
+Defined.
+
+Definition guarded_neutral_body (normalize : normalization_function (Σ := Σ)) Γ t
+    (later : forall u, size u < size t -> guarded_neutral_result Γ u) : guarded_neutral_result Γ t.
+Proof.
+  intros T typed.
+  destruct (guarded_singleton_neutral normalize Γ t T typed) as [head|]; [exact (Some head)|].
+  destruct (guarded_fix_neutral Γ t later T typed) as [head|]; [exact (Some head)|].
+  destruct t.
+  all: tryif lazymatch type of typed with
+    | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
+    | ∥ typing _ _ (tProj _ _ _ _ _) _ ∥ => idtac
+    | ∥ typing _ _ (tCase _ _ _ _) _ ∥ => idtac
+    | _ => fail end then idtac else
+      first [exact (retained_neutral_head_typed _ typed)|exact None].
+  - destruct (C.isFixApp t3) eqn:nonfix; [exact None|].
+    destruct (later t3 ltac:(cbn; lia) _ (app_head wfΣ typed)) as [head|]; [|exact None].
+    refine (Some _). destruct head as [head]. apply sq.
+    exact (C.dn_whne_app Σ Γ na sA sB t1 t2 t3 t4 head nonfix).
+  - match type of typed with
+    | ∥ typing _ _ (tCase ?ci ?p ?c ?brs) _ ∥ =>
+      pose (info := ci); pose (pred := p); pose (branches := brs);
+      pose (frame := ShallowCase ci p brs)
+    end.
+    destruct (lookup_inductive Σ info.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
+    destruct id.(ind_relevance) eqn:relevance; [|exact None].
+    pose (focus := head_frame_focus_typing (frame := frame) typed).
+    destruct (later t ltac:(cbn; lia) _ focus) as [head|]; [|exact None].
+    refine (Some _). destruct head as [head], focus as [focus]. apply sq.
+    refine (C.dn_whne_case Σ Γ info pred t branches _ md id _ relevance focus head).
+    apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen.
+  - match type of typed with
+    | ∥ typing _ _ (tProj ?pr ?inst ?pars ?s ?c) _ ∥ =>
+      pose (frame := ShallowProj pr inst pars s)
+    end.
+    destruct (later t ltac:(cbn; lia) _ (head_frame_focus_typing (frame := frame) typed))
+      as [head|]; [|exact None].
+    refine (Some _). destruct head as [head]. apply sq.
+    match type of typed with
+    | ∥ typing _ _ (tProj ?pr ?inst ?pars ?s _) _ ∥ =>
+      exact (C.dn_whne_proj Σ Γ pr inst pars s t head)
+    end.
+Defined.
+
+Definition guarded_neutral_head_typed (normalize : normalization_function (Σ := Σ))
+    {Γ T} t (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whne Σ Γ t ∥) :=
+  match retained_neutral_head_typed t typed with
+  | Some head => Some head
+  | None => @Fix term (ltof term size) (Acc_intro_generator 1000 (well_founded_ltof term size))
+      (guarded_neutral_result Γ) (guarded_neutral_body normalize Γ) t T typed
+  end.
+
+Definition guarded_neutral_reader (normalize : normalization_function (Σ := Σ)) : typed_neutral_head_reader :=
+  fun Γ t T typed => guarded_neutral_head_typed normalize t typed.
+
+Definition guarded_whnf_head (normalize : normalization_function (Σ := Σ))
+    {T} Γ t (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whnf Σ Γ t ∥) :=
+  match retained_whnf_head Γ t typed with
+  | Some head => Some head
+  | None => option_map (map_squash (fun head => C.dn_whnf_ne Σ Γ t head))
+      (guarded_neutral_head_typed normalize t typed)
+  end.
 
 Definition retained_mfix_covered parent Γ Ξ ds : Prop :=
   forall certificate, view_problem_represents parent certificate ->
@@ -5042,7 +5647,7 @@ Proof.
     end then idtac else exact (fallback tt).
   - subst left right.
   destruct (C.isFixApp v_f) eqn:nonfix; [exact (fallback tt)|].
-  destruct (retained_neutral_head_typed (tApp v_na v_sA v_sB v_dom v_cod v_f v_a) hl)
+  destruct (guarded_neutral_head_typed normalize (tApp v_na v_sA v_sB v_dom v_cod v_f v_a) hl)
     as [neutral|]; [|exact (fallback tt)].
   pose (parent := {| problem_context := Γ; problem_left := t; problem_right := u;
     problem_type := A; problem_sort := s; problem_kind := kind;
@@ -5051,34 +5656,34 @@ Proof.
     nonproof trace neutral nonfix type_value nonfunction nonrecord supported).
   exact (compare_application_components hl hr v_annots v_sortsA v_wsA v_wsA' v_sortsB v_wsB v_wsB'
     (fun q component => later q (select q component))
-    (fun e no => match refute_neutral_app hl hr neutral (fun parts => no (fst (fst parts))) with
+    (fun e no => match refute_neutral_app (guarded_neutral_reader normalize) hl hr neutral (fun parts => no (fst (fst parts))) with
       | Some refutation => ConvError (original_error
           (tApp v_na v_sA v_sB v_dom v_cod v_f v_a)
           (tApp v_na' v_sA' v_sB' v_dom' v_cod' v_f' v_a') e) refutation
       | None => (fallback tt)
       end)
-    (fun e no => match refute_neutral_app hl hr neutral (fun parts => no (snd (fst parts))) with
+    (fun e no => match refute_neutral_app (guarded_neutral_reader normalize) hl hr neutral (fun parts => no (snd (fst parts))) with
       | Some refutation => ConvError (original_error
           (tApp v_na v_sA v_sB v_dom v_cod v_f v_a)
           (tApp v_na' v_sA' v_sB' v_dom' v_cod' v_f' v_a') e) refutation
       | None => (fallback tt)
       end)
-    (fun e no => match refute_neutral_app hl hr neutral (fun parts => no (fst (snd parts))) with
+    (fun e no => match refute_neutral_app (guarded_neutral_reader normalize) hl hr neutral (fun parts => no (fst (snd parts))) with
       | Some refutation => ConvError (original_error
           (tApp v_na v_sA v_sB v_dom v_cod v_f v_a)
           (tApp v_na' v_sA' v_sB' v_dom' v_cod' v_f' v_a') e) refutation
       | None => (fallback tt)
       end)
-    (fun e no => match refute_neutral_app hl hr neutral (fun parts => no (snd (snd parts))) with
+    (fun e no => match refute_neutral_app (guarded_neutral_reader normalize) hl hr neutral (fun parts => no (snd (snd parts))) with
       | Some refutation => ConvError (original_error
           (tApp v_na v_sA v_sB v_dom v_cod v_f v_a)
           (tApp v_na' v_sA' v_sB' v_dom' v_cod' v_f' v_a') e) refutation
       | None => (fallback tt)
       end)).
   - subst left right.
-      pose (case_fallback := isconv_term_or_refute normalize hl hr hAs).
-      destruct (retained_neutral_head_typed (tCase v_ci v_p v_c v_brs) hl)
-        as [neutral|]; [|exact case_fallback].
+      pose (case_fallback := fun _ : unit => isconv_term_or_refute normalize hl hr hAs).
+      destruct (guarded_neutral_head_typed normalize (tCase v_ci v_p v_c v_brs) hl)
+        as [neutral|]; [|exact (case_fallback tt)].
       pose (parent := {| problem_context := Γ; problem_left := t; problem_right := u;
         problem_type := A; problem_sort := s; problem_kind := kind;
         problem_left_typed := ht; problem_right_typed := hu; problem_type_sorted := hAs |}).
@@ -5105,12 +5710,12 @@ Proof.
         (case_parameters wfΣ v_declared hl)
         (case_right_parameters wfΣ v_einfo (pred_frame_inst v_eframe) v_declared hr)
         parameters) as [[indices|e no]|];
-        [| exact (match refute_neutral_case_parameters v_einfo v_declared hr neutral no with
+        [| exact (match refute_neutral_case_parameters (guarded_neutral_reader normalize) v_einfo v_declared hr neutral no with
            | Some refutation => ConvError (original_error
                (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-           | None => case_fallback
+           | None => case_fallback tt
            end)
-         |exact case_fallback].
+         |exact (case_fallback tt)].
       pose (qS := {| problem_context := Γ; problem_left := v_c; problem_right := v_c';
         problem_type := tInd v_ci.(ci_ind) v_p.(puinst) (v_p.(pparams) ++ v_p.(pindices));
         problem_sort := subst_instance_sort v_p.(puinst) v_id.(ind_sort);
@@ -5124,11 +5729,11 @@ Proof.
       destruct (later qS (scrutinee qS ltac:(unfold case_scrutinee_component;
         destruct v_id.(ind_relevance) eqn:rel; [left|right]; split; reflexivity)))
         as [scrutinees|e no];
-        [|exact (match refute_neutral_case v_einfo hr neutral
+        [|exact (match refute_neutral_case (guarded_neutral_reader normalize) v_einfo hr neutral
             (case_scrutinee wfΣ v_declared hl) no with
           | Some refutation => ConvError (original_error
               (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-          | None => case_fallback
+          | None => case_fallback tt
           end)].
       pose (qR := {| problem_context := Γ ,,, case_predicate_context v_ci.(ci_ind) v_md v_id v_p;
         problem_left := v_p.(preturn); problem_right := v_p'.(preturn);
@@ -5138,9 +5743,9 @@ Proof.
         problem_right_typed := (case_right_return wfΣ v_einfo v_eframe v_declared hr);
         problem_type_sorted := (case_return_sorting wfΣ v_declared hl) |}).
       destruct (later qR (returns_lower qR eq_refl)) as [returns|e no];
-        [|exact (match refute_neutral_case_returns v_einfo v_declared hl hr neutral no with
+        [|exact (match refute_neutral_case_returns (guarded_neutral_reader normalize) v_einfo v_declared hl hr neutral no with
           | Some refutation => ConvError (original_error (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-          | None => case_fallback
+          | None => case_fallback tt
           end)].
       destruct (isconv_branches Γ v_ci v_md v_id v_p v_p' v_eframe
         (case_predicate_cache wfΣ v_declared hl)
@@ -5153,16 +5758,16 @@ Proof.
           (case_branches_judgements (map_squash (fun d => d.2.2.2)
             (case_node_data wfΣ v_declared hl))))
         (case_right_branches wfΣ v_einfo v_declared hr)) as [[branches|e no]|];
-        [|exact (match refute_neutral_case_branches v_einfo hr neutral no with
+        [|exact (match refute_neutral_case_branches (guarded_neutral_reader normalize) v_einfo hr neutral no with
           | Some refutation => ConvError (original_error (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-          | None => case_fallback
-          end)|exact case_fallback].
+          | None => case_fallback tt
+          end)|exact (case_fallback tt)].
       exact (ConvSuccess (case_node_conversion wfΣ v_einfo v_eframe
         v_declared hl hr indices scrutinees returns branches)).
   - subst left right.
-      pose (case_fallback := isconv_term_or_refute normalize hl hr hAs).
-      destruct (retained_neutral_head_typed (tCase v_ci v_p v_c v_brs) hl)
-        as [neutral|]; [|exact case_fallback].
+      pose (case_fallback := fun _ : unit => isconv_term_or_refute normalize hl hr hAs).
+      destruct (guarded_neutral_head_typed normalize (tCase v_ci v_p v_c v_brs) hl)
+        as [neutral|]; [|exact (case_fallback tt)].
       pose (parent := {| problem_context := Γ; problem_left := t; problem_right := u;
         problem_type := A; problem_sort := s; problem_kind := kind;
         problem_left_typed := ht; problem_right_typed := hu; problem_type_sorted := hAs |}).
@@ -5189,12 +5794,12 @@ Proof.
         (case_parameters wfΣ v_declared hl)
         (case_right_parameters wfΣ v_einfo v_einst v_declared hr) parameters)
 as [[indices|e no]|];
-        [| exact (match refute_neutral_case_parameters v_einfo v_declared hr neutral no with
+        [| exact (match refute_neutral_case_parameters (guarded_neutral_reader normalize) v_einfo v_declared hr neutral no with
            | Some refutation => ConvError (original_error
                (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-           | None => case_fallback
+           | None => case_fallback tt
            end)
-         |exact case_fallback].
+         |exact (case_fallback tt)].
       pose (qS := {| problem_context := Γ; problem_left := v_c; problem_right := v_c';
         problem_type := tInd v_ci.(ci_ind) v_p.(puinst) (v_p.(pparams) ++ v_p.(pindices));
         problem_sort := subst_instance_sort v_p.(puinst) v_id.(ind_sort);
@@ -5207,11 +5812,11 @@ as [[indices|e no]|];
       destruct (later qS (scrutinee qS ltac:(unfold case_scrutinee_component;
         destruct v_id.(ind_relevance) eqn:rel; [left|right]; split; reflexivity)))
         as [scrutinees|e no];
-        [|exact (match refute_neutral_case v_einfo hr neutral
+        [|exact (match refute_neutral_case (guarded_neutral_reader normalize) v_einfo hr neutral
             (case_scrutinee wfΣ v_declared hl) no with
           | Some refutation => ConvError (original_error
               (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-          | None => case_fallback
+          | None => case_fallback tt
           end)].
       pose (qR := {| problem_context := Γ ,,, case_predicate_context v_ci.(ci_ind) v_md v_id v_p;
         problem_left := v_p.(preturn); problem_right := v_p'.(preturn);
@@ -5221,17 +5826,17 @@ as [[indices|e no]|];
         problem_right_typed := (case_right_return_frame wfΣ v_einfo v_einst v_esorts v_declared hl hr indices);
         problem_type_sorted := (case_return_sorting wfΣ v_declared hl) |}).
       destruct (later qR (returns_lower qR eq_refl)) as [returns|e no];
-        [|exact (match refute_neutral_case_returns v_einfo v_declared hl hr neutral no with
+        [|exact (match refute_neutral_case_returns (guarded_neutral_reader normalize) v_einfo v_declared hl hr neutral no with
           | Some refutation => ConvError (original_error (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-          | None => case_fallback
+          | None => case_fallback tt
           end)].
       exact (ConvSuccess (case_frame_node_conversion wfΣ v_einfo v_einst v_esorts
         v_declared hl hr indices scrutinees returns
         (case_branches_same wfΣ v_ebrs v_declared hl))).
   - subst left right.
-      pose (case_fallback := isconv_term_or_refute normalize hl hr hAs).
-      destruct (retained_neutral_head_typed (tCase v_ci v_p v_c v_brs) hl)
-        as [neutral|]; [|exact case_fallback].
+      pose (case_fallback := fun _ : unit => isconv_term_or_refute normalize hl hr hAs).
+      destruct (guarded_neutral_head_typed normalize (tCase v_ci v_p v_c v_brs) hl)
+        as [neutral|]; [|exact (case_fallback tt)].
       pose (parent := {| problem_context := Γ; problem_left := t; problem_right := u;
         problem_type := A; problem_sort := s; problem_kind := kind;
         problem_left_typed := ht; problem_right_typed := hu; problem_type_sorted := hAs |}).
@@ -5258,12 +5863,12 @@ as [[indices|e no]|];
         (case_parameters wfΣ v_declared hl)
         (case_right_parameters wfΣ v_einfo v_einst v_declared hr) parameters)
 as [[indices|e no]|];
-        [| exact (match refute_neutral_case_parameters v_einfo v_declared hr neutral no with
+        [| exact (match refute_neutral_case_parameters (guarded_neutral_reader normalize) v_einfo v_declared hr neutral no with
            | Some refutation => ConvError (original_error
                (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-           | None => case_fallback
+           | None => case_fallback tt
            end)
-         |exact case_fallback].
+         |exact (case_fallback tt)].
       pose (qS := {| problem_context := Γ; problem_left := v_c; problem_right := v_c';
         problem_type := tInd v_ci.(ci_ind) v_p.(puinst) (v_p.(pparams) ++ v_p.(pindices));
         problem_sort := subst_instance_sort v_p.(puinst) v_id.(ind_sort);
@@ -5276,11 +5881,11 @@ as [[indices|e no]|];
       destruct (later qS (scrutinee qS ltac:(unfold case_scrutinee_component;
         destruct v_id.(ind_relevance) eqn:rel; [left|right]; split; reflexivity)))
         as [scrutinees|e no];
-        [|exact (match refute_neutral_case v_einfo hr neutral
+        [|exact (match refute_neutral_case (guarded_neutral_reader normalize) v_einfo hr neutral
             (case_scrutinee wfΣ v_declared hl) no with
           | Some refutation => ConvError (original_error
               (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-          | None => case_fallback
+          | None => case_fallback tt
           end)].
       pose (qR := {| problem_context := Γ ,,, case_predicate_context v_ci.(ci_ind) v_md v_id v_p;
         problem_left := v_p.(preturn); problem_right := v_p'.(preturn);
@@ -5290,9 +5895,9 @@ as [[indices|e no]|];
         problem_right_typed := (case_right_return_frame wfΣ v_einfo v_einst v_esorts v_declared hl hr indices);
         problem_type_sorted := (case_return_sorting wfΣ v_declared hl) |}).
       destruct (later qR (returns_lower qR eq_refl)) as [returns|e no];
-        [|exact (match refute_neutral_case_returns v_einfo v_declared hl hr neutral no with
+        [|exact (match refute_neutral_case_returns (guarded_neutral_reader normalize) v_einfo v_declared hl hr neutral no with
           | Some refutation => ConvError (original_error (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-          | None => case_fallback
+          | None => case_fallback tt
           end)].
       destruct (isconv_branches_params Γ v_ci v_md v_id v_p v_p' v_c v_c' v_brs v_brs' A
         v_einst v_esorts hl (case_node_moved v_einfo hr) indices returns
@@ -5302,14 +5907,14 @@ as [[indices|e no]|];
           (case_branches_judgements (map_squash (fun d => d.2.2.2)
             (case_node_data wfΣ v_declared hl))))
         (case_right_branches wfΣ v_einfo v_declared hr)) as [[branches|e no]|];
-        [|exact (match refute_neutral_case_branches v_einfo hr neutral no with
+        [|exact (match refute_neutral_case_branches (guarded_neutral_reader normalize) v_einfo hr neutral no with
           | Some refutation => ConvError (original_error (tCase v_ci v_p v_c v_brs) (tCase v_ci' v_p' v_c' v_brs') e) refutation
-          | None => case_fallback
-          end)|exact case_fallback].
+          | None => case_fallback tt
+          end)|exact (case_fallback tt)].
       exact (ConvSuccess (case_frame_node_conversion wfΣ v_einfo v_einst v_esorts
         v_declared hl hr indices scrutinees returns branches)).
   - subst left right.
-    destruct (retained_neutral_head_typed (tProj v_pj v_inst v_pars v_ps v_c) hl)
+    destruct (guarded_neutral_head_typed normalize (tProj v_pj v_inst v_pars v_ps v_c) hl)
       as [neutral|]; [|exact (fallback tt)].
     pose (parent := {| problem_context := Γ; problem_left := t; problem_right := u;
       problem_type := A; problem_sort := s; problem_kind := kind;
@@ -5324,7 +5929,7 @@ as [[indices|e no]|];
       (map_squash (fun d => d.2.2.2.1) (proj_node_data wfΣ v_declared hl))
       (map_squash (fun d => d.2.2) (proj_right_data wfΣ v_family v_einst v_declared hr))
       covered) as [[walk|e no]|];
-      [| exact (match refute_neutral_proj_parameters v_family
+      [| exact (match refute_neutral_proj_parameters (guarded_neutral_reader normalize) v_family
            (proj1 (proj1 v_declared)) hr neutral no with
          | Some refutation => ConvError (original_error
              (tProj v_pj v_inst v_pars v_ps v_c)
@@ -5340,7 +5945,7 @@ as [[indices|e no]|];
         (map_squash (fun w => cumul_ctx_inst_impl w (fun _ _ _ d => d.1)) walk);
       problem_type_sorted := proj_scrutinee_sorting wfΣ v_declared hl |}).
     destruct (later q (select q eq_refl)) as [scrutinees|e no];
-      [|exact (match refute_neutral_proj v_family hr neutral no with
+      [|exact (match refute_neutral_proj (guarded_neutral_reader normalize) v_family hr neutral no with
         | Some refutation => ConvError (original_error
             (tProj v_pj v_inst v_pars v_ps v_c)
             (tProj v_pj' v_inst' v_pars' v_ps' v_c') e) refutation
@@ -5431,17 +6036,6 @@ Proof.
       v_family v_index v_declared nonrecord nonproof hl hr hAs converted).
 Defined.
 
-(** Motive applications expose beta and zeta redexes in the assigned type.
-    Detect them from syntax without unfolding a neutral type head. *)
-Fixpoint visible_type_redex (A : term) : bool :=
-  match A with
-  | tLetIn _ _ _ _ _ _ => true
-  | tApp _ _ _ _ _ (tLambda _ _ _ _ _ _) _ => true
-  | tApp _ _ _ _ _ f _ => visible_type_redex f
-  | tProj _ _ _ _ c => visible_type_redex c
-  | _ => false
-  end.
-
 Lemma retained_normal_endpoint Γ t t' A ns n nA
     (normal : C.deep_normal Σ Γ t n A nA ns)
     (nonproof : Sort.is_sprop ns = false)
@@ -5512,7 +6106,7 @@ Proof.
 Qed.
 
 Definition expose_retained_problem_type
-    (p : view_problem)
+    (normalize : normalization_function (Σ := Σ)) (p : view_problem)
     (later : forall q, view_problem_retained_lt q p -> view_problem_result q)
     (supported : view_problem_supported p)
     (nonproof : Sort.is_sprop p.(problem_sort) = false)
@@ -5525,9 +6119,8 @@ Definition expose_retained_problem_type
 Proof.
   destruct p as [Γ t u A s kind ht hu hAs]. cbn in *.
   destruct kind; [|exact None].
-  destruct (retained_whnf_head Γ left hl) as [head|]; [|exact None].
-  destruct (visible_type_redex A); [|exact None].
-  destruct (view_head_step A hAs) as [[A1 [step judgement]]|]; [|exact None].
+  destruct (guarded_whnf_head normalize Γ left hl) as [head|]; [|exact None].
+  destruct (guarded_head_step normalize Γ A (tSort s) hAs) as [[A1 [step judgement]]|]; [|exact None].
   pose (sorted := map_squash fst judgement).
   pose (converted := map_squash snd judgement).
   assert (ht1 : ∥ typing Σ Γ left A1 ∥).
@@ -5583,7 +6176,7 @@ Defined.
     normalization premises, even when substitution grows the exposed child. *)
 (** The type heads the retained driver dispatches on: eta needs a product and
     record eta needs an inductive, and a sort is where two types meet. Every
-    other head is either a visible type redex, which the exposure above steps,
+    other head is either a type redex, which the exposure above steps,
     or stuck. *)
 Definition dispatched_type_head (A : term) : bool :=
   match A with
@@ -5626,7 +6219,7 @@ Definition isconv_retained_stuck_step
 Proof.
   pose (fallback := isconv_view_well_founded normalize p.(problem_context)
     left right p.(problem_type) p.(problem_sort) hl hr p.(problem_type_sorted)).
-  destruct (retained_whnf_head p.(problem_context) p.(problem_type)
+  destruct (guarded_whnf_head normalize p.(problem_context) p.(problem_type)
     p.(problem_type_sorted)) as [stable|]; [|exact fallback].
   destruct (isconv_retained_recursive_step normalize p later supported nonproof
     (fun _ => stable) (fun _ => undispatched_not_product undispatched)
@@ -5649,11 +6242,11 @@ Proof.
     [exact (ConvSuccess (reflexivity_conversion ht same))|].
   destruct (Sort.is_sprop s) eqn:nonproof.
   - exact (isconv_view_well_founded normalize Γ t u A s ht hu hAs).
-  - refine (@compare_head_pair true Γ t A s _ t u ht hu hAs
+  - refine (@compare_head_pair (guarded_head_step normalize) true Γ t A s _ t u ht hu hAs
       (sq (C.dn_red_refl Σ Γ t))
       (Acc_intro_generator 1000 (view_head_pair_well_founded Γ A s hAs nonproof) (t, u))).
     intros t' u' ht' hu' trace.
-    destruct (expose_retained_problem_type
+    destruct (expose_retained_problem_type normalize
       {| problem_context := Γ; problem_left := t; problem_right := u;
         problem_type := A; problem_sort := s; problem_kind := kind;
         problem_left_typed := ht; problem_right_typed := hu; problem_type_sorted := hAs |}
@@ -5805,7 +6398,7 @@ Proof.
         -- exact ltac:(intros _; apply whnf_of_value_former; reflexivity).
         -- exact (fun _ => I).
         -- intros _ ni nu npars nmd nid impossible nd. discriminate impossible.
-    + destruct (retained_whnf_head Γ t' ht') as [head|]; [|exact (exposed_fallback tt)].
+    + destruct (guarded_whnf_head normalize Γ t' ht') as [head|]; [|exact (exposed_fallback tt)].
     pose (q := {| problem_context := Γ ,, vass na sa dom;
       problem_left := tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 t') (tRel 0);
       problem_right := tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 u') (tRel 0);
@@ -5870,7 +6463,7 @@ Proof.
       assert (declared : declared_constructor Σ (ind, 0) md id cd).
       { split; [|exact ctor]. apply declared_inductive_from_gen.
         now apply lookup_inductive_declared_gen. }
-      destruct (retained_whnf_head Γ t' ht') as [head|]; [|exact (exposed_fallback tt)].
+      destruct (guarded_whnf_head normalize Γ t' ht') as [head|]; [|exact (exposed_fallback tt)].
       pose (parent := {| problem_context := Γ; problem_left := t; problem_right := u;
         problem_type := tInd ind inst args; problem_kind := CompareValue; problem_sort := s;
         problem_left_typed := ht; problem_right_typed := hu; problem_type_sorted := hAs |}).
