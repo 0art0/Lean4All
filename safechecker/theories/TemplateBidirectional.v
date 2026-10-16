@@ -19,7 +19,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalComparison.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionView PCUICGlobalTelescopeClosure.
+From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionComplete PCUICGlobalTelescopeClosure.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -429,7 +429,8 @@ Proof.
     eapply type_Cumul; [exact ht|exact hi|exact hc].
   - intro hw. pose proof (ih := IHh hw).
     pose proof (hc := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize (sq hinferred) (sq hexpected)
+      normalize
+      (sq hinferred) (sq hexpected)
       (sort_sorting hinferred)).1 e).
     sq. eapply type_Cumul; [exact ih|exact hexpected|exact hc].
   - intro hw. sq. constructor.

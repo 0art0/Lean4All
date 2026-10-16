@@ -11,7 +11,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp PCUICContextConversionTyp PCUICWeakeningTyp PCUICSubstCongr PCUICClosedTyp.
 From MetaRocq.PCUIC Require Import PCUICCaseInstantiation PCUICSubslet PCUICSubstitution.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateBidirectional TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete TemplateBidirectional TemplateAnnotationSearch
   TemplateCaseTyping TemplateAnnotationCompleteness TemplateMetadataCompleteness TemplateElaborationCompleteness
   TemplateGlobalHeadCompleteness TemplateGlobalApplicationCompleteness TemplateCaseCompleteness
   TemplateProjectionCompleteness TemplateFixpointCompleteness TemplateCaseIntegration.
@@ -243,7 +243,8 @@ Proof.
       derivation hw).
     destruct rec as [rec0].
     pose proof (conv := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize (sq hinferred) (sq hexpected)
+      normalize
+      (sq hinferred) (sq hexpected)
       (TemplateBidirectional.sort_sorting wfΣ hinferred)).1 e).
     destruct conv as [conv0]. apply sq.
     eapply type_Cumul; [exact rec0|exact hexpected|exact conv0].

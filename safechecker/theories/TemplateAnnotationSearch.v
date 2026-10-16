@@ -16,7 +16,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICContextConversi
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalInjectivity PCUICNormalCertificate PCUICComputationalNormalComparison.
 From MetaRocq.PCUIC.Conversion Require Import PCUICAlphaCase.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionView
+From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionComplete
   PCUICGlobalTelescopeClosure TemplateBidirectional TemplateCaseTyping TemplateRecursiveTyping PCUICCacheArguments.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
@@ -721,7 +721,7 @@ Proof.
        computing. *)
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [hs|invalid]; [|exact None].
     pose proof (hIA := align_type_sort hI' hs equal).
-    destruct (isconv_term_view wfΣ hInj hNorm hComparison normalize
+    destruct (isconv_term_view_complete wfΣ hInj hNorm hComparison
       hIA expected (sort_of_sort expected)) as [conv|error no]; [|exact None].
     refine (Some (existT _ t _)).
     destruct hpf as [hpf]. destruct conv as [conv]. destruct expected as [expected'].

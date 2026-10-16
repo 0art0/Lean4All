@@ -19,6 +19,11 @@ theories/PCUICCertifiedComparisonOrderTests.v
 theories/PCUICRecursiveEtaOrder.v
 theories/PCUICSafeConversionView.v
 theories/PCUICSafeConversionAttemptProperties.v
+theories/PCUICSafeConversionHeadProgress.v
+theories/PCUICSafeConversionCaseProgress.v
+theories/PCUICSafeConversionHeadComparison.v
+theories/PCUICSafeConversionAttemptTotal.v
+theories/PCUICSafeConversionComplete.v
 theories/PCUICSafeConversionViewTests.v
 theories/PCUICConstructorComparisonTests.v
 theories/PCUICComponentRefutationTests.v

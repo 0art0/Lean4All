@@ -17,7 +17,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
   PCUICNormalComplete.
 From MetaRocq.SafeChecker Require Import TemplateBidirectional
   TemplateAnnotationSearch TemplateAnnotationCompleteness TemplateMetadataCompleteness
-  PCUICSafeConversionView.
+  PCUICSafeConversionComplete.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -1236,7 +1236,8 @@ Proof.
       normalize derivation hw).
     destruct rec as [rec0].
     pose proof (conv := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize (sq hinferred) (sq hexpected)
+      normalize
+      (sq hinferred) (sq hexpected)
       (TemplateBidirectional.sort_sorting wfΣ hinferred)).1 e).
     destruct conv as [conv0]. apply sq.
     eapply type_Cumul; [exact rec0|exact hexpected|exact conv0].
@@ -1321,7 +1322,8 @@ Proof.
       derivation hw).
     destruct rec as [rec0].
     pose proof (conv := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize (sq hinferred) (sq hexpected)
+      normalize
+      (sq hinferred) (sq hexpected)
       (TemplateBidirectional.sort_sorting wfΣ hinferred)).1 e).
     destruct conv as [conv0]. apply sq.
     eapply type_Cumul; [exact rec0|exact hexpected|exact conv0].

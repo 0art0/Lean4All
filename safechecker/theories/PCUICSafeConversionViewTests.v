@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config Universes BasicAst
   UnivConstraintType uGraph.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICReflect PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView.
+From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete.
 Set Default Goal Selector "!".
 
 Definition view_name := {| binder_name := nAnon; binder_relevance := Relevant |}.

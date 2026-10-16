@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst Universes UnivConstraintType
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICReflect.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICComponentRefutationTests PCUICSafeConversionViewTests.
+From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
 
@@ -19,6 +19,17 @@ Definition family_attempt_answer {Σ : global_env_ext} {Γ t u A s}
     (try_isconv_term_view_congruence wfΣ hInj hNorm hComparison Γ t u A s ht hu hs).
 
 
+(** The production comparator has no executable normalizer argument. Its
+    totality proof remains unevaluated in these computation tests. *)
+Definition family_complete_answer {Σ : global_env_ext} {Γ t u A s}
+    (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+    (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+    (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hs : ∥ typing Σ Γ A (tSort s) ∥) :=
+  Some (conversion_answer (certified_view_comparison wfΣ hInj hNorm hComparison Γ t u A s ht hu hs)).
+
+
 Section FamilyTests0.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
@@ -29,6 +40,13 @@ Example attempt_case_return_refutation
     (hu : ∥ typing component_env component_return_context component_return_right (component_I (tRel 0)) ∥)
     (hs : ∥ typing component_env component_return_context (component_I (tRel 0)) (tSort Sort.type0) ∥) :
   family_attempt_answer wfΣ hInj hNorm hComparison ht hu hs = Some false.
+Proof. reflexivity. Qed.
+
+Example total_case_return_refutation
+    (ht : ∥ typing component_env component_return_context component_return_left (component_I (tRel 0)) ∥)
+    (hu : ∥ typing component_env component_return_context component_return_right (component_I (tRel 0)) ∥)
+    (hs : ∥ typing component_env component_return_context (component_I (tRel 0)) (tSort Sort.type0) ∥) :
+  family_complete_answer wfΣ hInj hNorm hComparison ht hu hs = Some false.
 Proof. reflexivity. Qed.
 
 Example attempt_later_case_branch_refutation
@@ -70,6 +88,27 @@ Example attempt_parameterized_iota_substitutes_field
   family_attempt_answer wfΣ hInj hNorm hComparison ht hu hs = Some true.
 Proof. reflexivity. Qed.
 
+Example attempt_constructor_against_neutral
+    (ht : ∥ typing component_env component_value_context component_true component_B ∥)
+    (hu : ∥ typing component_env component_value_context (tRel 0) component_B ∥)
+    (hs : ∥ typing component_env component_value_context component_B (tSort Sort.type0) ∥) :
+  family_attempt_answer wfΣ hInj hNorm hComparison ht hu hs = Some false.
+Proof. reflexivity. Qed.
+
+Example total_constructor_against_neutral
+    (ht : ∥ typing component_env component_value_context component_true component_B ∥)
+    (hu : ∥ typing component_env component_value_context (tRel 0) component_B ∥)
+    (hs : ∥ typing component_env component_value_context component_B (tSort Sort.type0) ∥) :
+  family_complete_answer wfΣ hInj hNorm hComparison ht hu hs = Some false.
+Proof. reflexivity. Qed.
+
+Example attempt_neutral_against_constructor
+    (ht : ∥ typing component_env component_value_context (tRel 0) component_B ∥)
+    (hu : ∥ typing component_env component_value_context component_true component_B ∥)
+    (hs : ∥ typing component_env component_value_context component_B (tSort Sort.type0) ∥) :
+  family_attempt_answer wfΣ hInj hNorm hComparison ht hu hs = Some false.
+Proof. reflexivity. Qed.
+
 End FamilyTests0.
 
 
@@ -90,6 +129,13 @@ Example attempt_retained_cofix_later_body_refutation
     (hu : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_true) 0) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
   family_attempt_answer wfΣ hInj hNorm hComparison ht hu hs = Some false.
+Proof. reflexivity. Qed.
+
+Example total_retained_cofix_later_body_refutation
+    (ht : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_false) 0) component_C ∥)
+    (hu : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_true) 0) component_C ∥)
+    (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
+  family_complete_answer wfΣ hInj hNorm hComparison ht hu hs = Some false.
 Proof. reflexivity. Qed.
 
 Example attempt_retained_cofix_later_type_refutation
@@ -1428,6 +1474,15 @@ Example attempt_distinct_guards_in_cofix_arguments
     (hs : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context component_C (tSort Sort.type0) ∥) :
   family_attempt_answer wfΣ hInj hNorm hComparison ht hu hs = Some true.
 Proof. reflexivity. Qed.
+
+Example total_distinct_guards_in_cofix_arguments
+    (ht : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context
+      (attempt_guard_cofix_application false (tRel 1)) component_C ∥)
+    (hu : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context
+      (attempt_guard_cofix_application true (tRel 1)) component_C ∥)
+    (hs : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context component_C (tSort Sort.type0) ∥) :
+  family_complete_answer wfΣ hInj hNorm hComparison ht hu hs = Some true.
+Proof. reflexivity. Qed.
 Example attempt_distinct_guards_in_cofix_bodies
     (ht : ∥ typing attempt_guard_cofix_env attempt_guard_nested_case_context
       (tCoFix (attempt_guard_cofix_body_block false) 0) component_C ∥)
@@ -1476,6 +1531,16 @@ Example attempt_function_eta_with_convertible_assigned_products
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
   family_attempt_answer wfΣ hInj hNorm hComparison ht hu hs = Some true.
 Proof. reflexivity. Qed.
+
+Example total_function_eta_with_convertible_assigned_products
+    (ht : ∥ typing component_singleton_env attempt_guard_function_observer_context
+      (attempt_guard_observe_function (component_ByProof component_unit) false) (tSort Sort.type0) ∥)
+    (hu : ∥ typing component_singleton_env attempt_guard_function_observer_context
+      (attempt_guard_observe_function (component_ByProof (tRel 0)) true) (tSort Sort.type0) ∥)
+    (hs : ∥ typing component_singleton_env attempt_guard_function_observer_context
+      (tSort Sort.type0) (tSort Sort.type1) ∥) :
+  family_complete_answer wfΣ hInj hNorm hComparison ht hu hs = Some true.
+Proof. reflexivity. Qed.
 Example attempt_function_eta_with_convertible_products_refutes_bodies
     (ht : ∥ typing component_singleton_env (attempt_guard_function_observer_context ++
         [vass component_name Sort.type0 (component_ByProof component_unit)])
@@ -1523,6 +1588,16 @@ Example attempt_record_eta_with_convertible_assigned_parameters
     (hs : ∥ typing attempt_guard_record_env attempt_guard_record_observer_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
   family_attempt_answer wfΣ hInj hNorm hComparison ht hu hs = Some true.
+Proof. reflexivity. Qed.
+
+Example total_record_eta_with_convertible_assigned_parameters
+    (ht : ∥ typing attempt_guard_record_env attempt_guard_record_observer_context
+      (attempt_guard_observe_record false false) (tSort Sort.type0) ∥)
+    (hu : ∥ typing attempt_guard_record_env attempt_guard_record_observer_context
+      (attempt_guard_observe_record true true) (tSort Sort.type0) ∥)
+    (hs : ∥ typing attempt_guard_record_env attempt_guard_record_observer_context
+      (tSort Sort.type0) (tSort Sort.type1) ∥) :
+  family_complete_answer wfΣ hInj hNorm hComparison ht hu hs = Some true.
 Proof. reflexivity. Qed.
 Example attempt_record_eta_with_convertible_parameters_refutes_fields
     (ht : ∥ typing attempt_guard_record_env (attempt_guard_record_observer_context ++

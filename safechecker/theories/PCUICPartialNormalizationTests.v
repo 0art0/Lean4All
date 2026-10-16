@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalForms.
-From MetaRocq.SafeChecker Require Import PartialFixpoint PCUICSafeConversionView
+From MetaRocq.SafeChecker Require Import PartialFixpoint PCUICSafeConversionComplete
   PCUICSafeConversion PCUICNormalization PCUICNormalizationTests PCUICCertifiedNormalizationFuel
   PCUICUncheckedGuard.
 Arguments existT [A]%_type_scope P%_function_scope x _.

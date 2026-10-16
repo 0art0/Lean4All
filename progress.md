@@ -87,21 +87,23 @@ holds with four precisions:
 
 ## 5. Conversion by weak-head reduction and congruence
 
-Algorithmic conversion (`isconv_term_view`, in `PCUICSafeConversionView.v`)
-no longer normalizes deeply.
+Algorithmic conversion (`isconv_term_view_complete`, in
+`PCUICSafeConversionComplete.v`) no longer normalizes deeply, and no longer
+uses a computational normalizer at all.
 
 - **Reflexivity and weak-head reduction.** It first checks reflexivity, then
   reduces both sides to weak-head normal form. This reduction is certified and
   unbounded; its termination comes from `DeepNormalizationIn`, through
   accessibility.
 - **Congruence.** It then compares the two sides by congruence on their
-  structure:
+  structure, with universe instances and sorts compared up to the universe
+  constraints:
   - application spines and products;
   - inductive and constructor arguments;
   - cases and projections;
   - `let`;
   - fixpoint and cofixpoint blocks;
-  - function and record eta;
+  - function and record eta, including eta between two stuck functions;
   - case elimination on singleton inductives, guarded by a type comparison.
 - **Refutation.** It rejects without normalizing:
   - by distinct constructors, distinct neutral heads, and distinct type
@@ -109,21 +111,32 @@ no longer normalizes deeply.
   - by propagating a refuted component back to the whole pair, through
     inversion lemmas.
 
-Deep normalization survives only as a fallback, `deep_comparison`. As
-measured on 2026-10-15 (`CONVERSION_PLAN.md`, section 5): with the deep
-comparator made unreachable, 258 of 276 examples in the conversion tests still
-answer. The other 18 are tests written to exercise the fallback.
+The comparison is `try_isconv_term_view_congruence`. It has no fuel and no
+size cutoff. Its recursion is well-founded on the normalization certificates
+that `DeepNormalizationIn` provides: first on the left term's certificate,
+retried with the two sides swapped, then on both sides' certificates
+together.
 
-Removing the fallback entirely is in progress:
+**Totality is proved.** `try_isconv_term_view_congruence_total` shows that the
+comparison always returns a certified answer on well-typed inputs, under the
+same three assumptions as section 2. From it, `certified_view_comparison`
+builds the complete comparator, and `isconv_term_view_complete_iff` states
+that the checker accepts exactly the convertible pairs. `Print Assumptions`
+on the totality theorem lists, beyond Rocq's primitive types, only the
+abstract guard checker, its correctness, and `proof_irrelevance`: exactly the
+axioms of the completeness theorem of section 2.
 
-- `try_isconv_term_view_congruence` is a comparison with no normalizer at all.
-  It returns `None` when it cannot decide.
-- It currently covers weak-head reduction, the no-confusion refutations,
-  products, applications, and function and record eta.
-- `attempt_total` states what is still needed: a comparison of that kind that
-  never returns `None`. `total_comparator_of_attempt` turns such a proof into a
-  drop-in replacement for `deep_comparison`.
-- `attempt_total` is not proved yet.
+`DeepNormalizationIn` is therefore used only logically: for termination and
+to classify weak-head normal forms. Nothing in the conversion checker
+computes a deep normal form.
+
+Two dependencies on the normalizer remain outside the comparison itself:
+
+- the older entry points (`isconv_term_view normalize`,
+  `isconv_template_view normalize`) still take a normalizer argument, kept
+  for compatibility and never evaluated;
+- annotation recovery (section 4) still calls the normalizer to expose sorts,
+  products and type heads during inference, with a `head_fuel` bound.
 
 ## 6. Use of rocq-partial
 
@@ -149,16 +162,21 @@ kernel reduction stops. Extracted code is unaffected.
 
 ## 7. What next
 
-- **Finish removing the computational normalizer.**
-  - Carry the remaining families into the normalizer-free comparison:
-    inductive and constructor arguments, cases, projections, `let`, fixpoint
-    and cofixpoint blocks, and eta between two stuck functions (which needs an
-    order on the type).
-  - Then either prove `attempt_total`, or make "undecided" part of the public
-    interface.
+- **Remove the normalizer from annotation recovery.**
+  - Expose sorts, products and type heads in `TemplateAnnotationSearch.v`
+    with the certified head reduction the conversion checker already uses.
+    It is unbounded, so `head_fuel` disappears too.
+  - Restate the `Template*Completeness.v` theorems, which take the normalizer
+    as a parameter.
+  - Then drop the unused normalizer argument from the public entry points.
+    `normalize_with_fuel`, the deep comparator `isconv_term` and its tests
+    become a reference implementation rather than part of the checker.
 - **Performance.**
-  - Application-spine congruence scales badly (`safechecker/benchmarks`: 0.036,
-    0.431 and 6.931 seconds at 8, 16 and 32 arguments; 64 exceeds 20 seconds).
+  - Re-run `safechecker/benchmarks` against `isconv_term_view_complete`: the
+    recorded timings predate the totality proof, and an undecided pair can
+    now cost up to three traversals (one-sided, swapped, paired).
+  - Application-spine congruence scaled badly in those timings (0.036, 0.431
+    and 6.931 seconds at 8, 16 and 32 arguments; 64 exceeded 20 seconds).
   - Each contraction rebuilds the whole term for its certificate.
   - Application annotations could be derived from telescopes instead of being
     rebuilt.

@@ -7,6 +7,12 @@ as the public views. Its proof-producing success/error interface follows
 
 ## Entry points
 
+The normalizer-free entry point is `isconv_term_view_complete` from
+[`PCUICSafeConversionComplete.v`](PCUICSafeConversionComplete.v). It uses iterated
+weak-head reduction and congruence, with termination proved from logical deep
+normalization. The following interfaces also support explicit computational
+normalization witnesses:
+
 - `isconv_normalized` compares supplied computational normalization witnesses.
 - `isconv_template` takes two Template terms with checked PCUIC annotation sources
   and a constructive normalization procedure.
@@ -29,9 +35,10 @@ specification.
 
 ## View-based comparison
 
-[`PCUICSafeConversionView.v`](PCUICSafeConversionView.v) provides
-`isconv_term_view normalize ht hu hAs`, the entry point used by annotation
-checking, and `isconv_template_view` for typed translations. Both take the
+[`PCUICSafeConversionView.v`](PCUICSafeConversionView.v) defines the reduction
+and congruence drivers. [`PCUICSafeConversionComplete.v`](PCUICSafeConversionComplete.v)
+provides `isconv_term_view_complete ht hu hAs`, used by annotation checking,
+and compatibility entry points for typed translations. These take the
 known sort of the common type from the caller's certificate. Recursive
 comparison and head reduction have no numeric limit; `head_fuel` bounds only
 the elaboration layer's shallow head inspection.
@@ -41,7 +48,7 @@ The dependent `conversion_view` selects:
 1. Reflexivity of the annotated sources, before sorting or reduction.
 2. Proof irrelevance when the common type is sorted at `SProp`.
 3. Sort comparison under the universe constraints, at the canonical right type.
-4. Certified deep comparison as fallback.
+4. Certified conversion by the total retained-congruence comparator.
 
 The drivers run certified head reduction before selecting congruence and eta
 comparisons.
@@ -139,20 +146,18 @@ Assigned-type guard queries also select smaller certificates from either
 origin. Their cached verdicts are used for both reduction and recognition of
 neutral assigned types.
 
-The remaining obligation is a universal proof that the executable attempt
-never returns `None` on well-typed inputs (`attempt_total`).
-`PCUICSafeConversionAttemptProperties.v` proves progress for recursive block
-types and bodies, application spines, retained argument lookup, paired telescope
-walks, dependent case branches, products, projections, function and record eta,
-and inductive/constructor argument comparison. Component lemmas assume progress
-of smaller requests. The fix/cofix driver lemmas also expose their
-head-recognition obligations. Neutral, weak-head, opaque-head and positivity
-readers now have progress proofs from their certified head evidence. These
-proofs need verdicts only for singleton guard queries reachable along the
-current head-search spine; they require no total guard comparator. The global
-certificate induction must establish smaller-request progress and assemble
-the component lemmas. Caching a guard preserves existing local progress, and
-both source guard inspections progress when their smaller comparison does.
+`PCUICSafeConversionAttemptTotal.v` proves
+`try_isconv_term_view_congruence_total`: the attempt never returns `None` on
+well-typed inputs. Accessibility induction on the retained certificate forest
+closes the smaller-request premises of the component progress lemmas.
+`PCUICSafeConversionAttemptProperties.v` supplies those component lemmas;
+`PCUICSafeConversionHeadProgress.v` proves reduction and stopped-head progress;
+`PCUICSafeConversionCaseProgress.v` covers the case comparison walk; and
+`PCUICSafeConversionHeadComparison.v` proves head-reader and dispatch progress.
+The proof uses deep normalization to establish accessibility and classify
+well-typed stopped heads. It requires no executable deep normalizer and no
+totality hypothesis for a completion callback. Cached guard verdicts provide
+local coverage and preserve earlier coverage.
 Guard discovery is complete for the retained head-search positions. A spine
 has at most one singleton query, so its cached verdict covers every guard
 needed by the neutral reader. Source inspections and assigned-type caches
@@ -169,24 +174,20 @@ congruence family without a computational normalization function in scope,
 including dependent walks, growing arguments, later branch/definition
 refutations, guarded reduction, function eta and record eta.
 
-The total `isconv_term_view` interface still supplies a deep comparison
-fallback. Its implementation, `isconv_term_view_using`, takes a certified
-conversion callback, and the computational normalizer is confined to the
-`deep_comparison` adapter. That adapter first runs the normalizer-free
-attempt and evaluates the normalizer only if the attempt is undecided. The
-total checker still requires that fallback. What would remove it is stated as
-`attempt_total`: an attempt that decides every typed comparison. From such a
-proof, `total_comparator_of_attempt` builds the complete comparator to pass
-where `deep_comparison normalize` is passed today, and it computes from the
-attempt alone, since the proof is only consulted in the branch it excludes.
-No attempt is proved total yet.
+`PCUICSafeConversionComplete.v` exports the complete interface.
+`certified_view_comparison` applies `total_comparator_of_attempt` to the proved
+total attempt. It computes from the attempt's answer; its proof is consulted
+only in the impossible `None` branch. `isconv_term_view_complete` exposes the
+view driver with this comparator and takes no normalization function.
+The existing `isconv_term_view` and `deep_comparison` signatures remain available
+for compatibility, but their normalization arguments are ignored. They have no
+deep-normalization fallback. Clients of these entry points should import
+`PCUICSafeConversionComplete`.
 
-Two theorems about the callback should not be read as progress toward that.
-`isconv_term_view_using_iff` and `isconv_term_view_using_answer_independent`
-are both corollaries of the result type: a success carries a conversion and a
-failure carries a refutation, so any two callbacks that are themselves correct
-must produce the same verdict. They hold whether or not the callback is ever
-reached, and say nothing about how often it is.
+`isconv_term_view_complete_iff` states equivalence with declarative conversion.
+As with the other result-type corollaries, this equivalence follows from the
+certified success/error interface. The separate attempt totality theorem proves
+that the executable algorithm always reaches such an answer.
 
 `PCUICCertifiedComparisonOrder.v` also provides a well-founded order on lists
 of retained certificates. Both successful and failed singleton guards split
@@ -241,11 +242,10 @@ Guard caches are preserved when comparison delegates to the existing head
 and structural drivers. Annotation equalities and context-conversion evidence
 remain inside proof fields and do not block computation of verdicts.
 
-The remaining structural paths retain the complete fallback. Telescope walks,
-case and recursive-block components, and record eta still need to preserve
-right-hand provenance through their recursive callbacks. Function eta in the
-new origin-based driver also delegates to the existing head driver. The total
-interface therefore still requires the computational deep-comparison backend.
+The paired origin driver preserves right-hand provenance through telescope
+walks, cases, recursive blocks, function eta and record eta. Older structural
+drivers can delegate to this complete comparator; none of the public view
+entry points requires computational deep normalization.
 
 Regression tests leave the entire continuation abstract when checking product
 components under distinct dependent binders, differing application annotations
@@ -333,9 +333,8 @@ code for applications and products. Their callbacks supply the recursion
 evidence and decide which component refutations can be propagated. Fixpoint
 and cofixpoint blocks also share the declared-type and body traversals;
 the structural driver projects successful evidence from their results.
-Shared component helpers take fallback computations as thunks. Passing an
-already computed fallback would make `vm_compute` evaluate deep normalization
-even when the fast comparison succeeds.
+Shared component helpers take alternative comparisons as thunks, so only the
+selected branch is evaluated.
 The public driver now uses the retained-certificate order in
 `PCUICCertifiedComparisonOrder.v` for application and projection congruence,
 product components, inductive and nonrecord constructor arguments, case
@@ -368,14 +367,14 @@ compares the motive's result type at the actual proof with the selected
 branch's type, in the branch context. It uses the structural comparator for
 this guard, so reflexivity, congruence and SProp proof irrelevance can conclude
 without normalizing the match. That comparator's head steps do not call the
-guarded stepper, keeping the definitions acyclic. Its complete fallback can
-normalize the guard itself when needed.
+guarded stepper, keeping the definitions acyclic. The paired origin comparator
+settles remaining guard comparisons through smaller retained certificates.
 An accepted guard certifies singleton iota. A failed guard certifies a neutral
 head, so retained congruence can compare the stuck match's components and
 propagate their refutations. Both sides use that recognition, including when
 the match occurs in another neutral head or a blocked recursive argument.
-Case fallbacks remain delayed computations, so VM evaluation does not run
-deep comparison before selecting a fast acceptance or refutation.
+Alternative case comparisons remain delayed computations, so only the selected
+comparison is evaluated.
 Guarded steps lift through
 application heads, projection scrutinees and relevant case scrutinees, and
 assigned-type exposure also uses them. The certified normal forms used to
@@ -397,10 +396,9 @@ application for instance, keeps the retained congruence as well: the retained
 order measures the left term's certificate and not the type, so only eta and
 record eta need that head. The certificate inversions ask instead that the
 type be in weak-head normal form, which `whnf_of_value_former` supplies for a
-value former and `retained_whnf_head` decides for a neutral one. A type that
-is neither weak-head normal nor reducible by the available head steps, and unrecognized reduction
-states, retain the complete fallback. Component failures whose refutations
-cannot be lifted to the original pair still invoke the complete comparator.
+value former and `retained_whnf_head` decides for a neutral one. Structural-driver requests that need further type exposure or cannot lift a
+component refutation delegate to the total paired origin comparator. Its
+progress theorem covers well-typed source and assigned-type heads.
 
 A pair can also be refuted without a normal form. Two constructors of the same
 nonrecord inductive at different indices normalize to `nfConstruct` at their
@@ -473,9 +471,9 @@ rather than the larger eta applications.
 [`PCUICRecursiveEtaOrder.v`](PCUICRecursiveEtaOrder.v) proves accessibility for
 both type reduction and codomain descent from certified deep normalization.
 The type walk has no fuel limit or requirement that a reduction shrink syntax.
-Unsupported type heads retain fallback. Fixpoint applications, cofix projections
-and eta records keep their reduction and eta paths. Metadata incompatibilities that prevent a
-congruence view retain fallback.
+The paired origin comparator covers remaining well-typed type heads and
+rejects incompatible metadata. Fixpoint applications, cofix projections and
+eta records keep their reduction and eta paths.
 
 Case return comparison preserves its error and refutation. Both branch walks
 preserve failures through successful prefixes and retype declarative branch
@@ -573,10 +571,11 @@ shallow reduction targets, preservation of binder bodies and arguments, the
 distinction between `Prop` and `SProp`, and sort comparison under universe
 constraints.
 
-[`PCUICPartialNormalizationTests.v`](PCUICPartialNormalizationTests.v) runs the
-concrete backend with opaque proof arguments. Rejection tests cover distinct
-constructors, function bodies, neutral application arguments and product domains,
-including comparisons that reach the complete fallback.
+[`PCUICPartialNormalizationTests.v`](PCUICPartialNormalizationTests.v) tests
+partial fixed points and the concrete normalization interface with opaque proof
+arguments. Conversion tests also exercise compatibility entry points, whose
+normalization arguments are now ignored. Rejection tests cover constructors,
+function bodies, neutral application arguments and product domains.
 
 ## Requirements and scope
 

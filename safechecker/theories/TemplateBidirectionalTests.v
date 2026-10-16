@@ -7,7 +7,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateBidirectional.
+From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete TemplateBidirectional.
 Set Default Goal Selector "!".
 
 Definition recovery_name := {| binder_name := nAnon; binder_relevance := Relevant |}.

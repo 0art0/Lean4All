@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UnivConstraintType.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView.
+From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 Set Default Goal Selector "!".
 Local Open Scope string_scope.

@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCtxInst PCUICContex
   PCUICConversionBoundary PCUICGlobalEnv PCUICCases PCUICEquality PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalComplete.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateBidirectional
+From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete TemplateBidirectional
   TemplateAnnotationSearch TemplateAnnotationCompleteness TemplateMetadataCompleteness
   TemplateElaborationCompleteness TemplateGlobalHeadCompleteness.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
@@ -80,8 +80,7 @@ Proof.
     destruct (when_verified_result _ _ _ success) as [equal found].
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [hs|invalid];
       [|discriminate found].
-    destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize (align_type_sort (sq wfΣ) hI hs equal) sorted
+    destruct (isconv_term_view_complete (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) (align_type_sort (sq wfΣ) hI hs equal) sorted
       (sort_of_sort (sq wfΣ) sorted)); [|discriminate found].
     injection found as same. subst checked. reflexivity.
 Qed.
@@ -797,7 +796,8 @@ Proof.
       derivation hw).
     destruct rec as [rec0].
     pose proof (conv := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize (sq hinferred) (sq hexpected)
+      normalize
+      (sq hinferred) (sq hexpected)
       (TemplateBidirectional.sort_sorting wfΣ hinferred)).1 e).
     destruct conv as [conv0]. apply sq.
     eapply type_Cumul; [exact rec0|exact hexpected|exact conv0].
