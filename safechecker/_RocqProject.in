@@ -18,6 +18,7 @@ theories/PCUICCertifiedComparisonOrder.v
 theories/PCUICCertifiedComparisonOrderTests.v
 theories/PCUICRecursiveEtaOrder.v
 theories/PCUICSafeConversionView.v
+theories/PCUICSafeConversionAttemptProperties.v
 theories/PCUICSafeConversionViewTests.v
 theories/PCUICConstructorComparisonTests.v
 theories/PCUICComponentRefutationTests.v
@@ -126,3 +127,5 @@ theories/TemplateRecursiveAliasPositivityTests.v
 theories/TemplateEtaSPropTests.v
 theories/TemplateSortReaderTests.v
 theories/TemplateUnboundedCheckerTests.v
+
+theories/PCUICSafeConversionAttemptTests.v

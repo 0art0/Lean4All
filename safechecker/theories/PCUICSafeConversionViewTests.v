@@ -800,7 +800,7 @@ Definition view_instance_env : global_env_ext := empty_ext
 Example inductive_instance_constraints_keep_congruence :
   match congruence_ind (Σ := view_instance_env) [] (tSort Sort.type1)
     view_box_ind [view_univ_a] [] view_box_ind [view_univ_b] [] with
-  | ViewInd _ _ _ _ _ _ _ _ _ _ _ _ _ _ => true
+  | ViewInd _ _ _ _ _ _ _ _ _ _ _ _ _ => true
   | _ => false
   end = true.
 Proof. reflexivity. Qed.
@@ -809,7 +809,7 @@ Example constructor_instance_constraints_keep_congruence :
   match congruence_construct (Σ := view_instance_env) [] view_record_type
     view_record_ind 0 [view_univ_a] []
     view_record_ind 0 [view_univ_b] [] with
-  | ViewConstruct _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => true
+  | ViewConstruct _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => true
   | _ => false
   end = true.
 Proof. reflexivity. Qed.

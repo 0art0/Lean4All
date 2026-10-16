@@ -402,9 +402,7 @@ Qed.
 (** The declared telescope is a well formed context, so the walk over it has
     every declaration's type sorted at the sort the declaration stores. *)
 
-(** Two syntactically equal instances compare, which is what the view decides:
-    deciding the comparison MODULO the constraints would not give the equality
-    of the two telescopes that the walk needs. *)
+(** Literal instance equality provides a cheap universe comparison. *)
 Definition instance_comparison_refl {inst inst'} (e : inst' = inst) :
     cmp_universe_instance (compare_universe Σ Conv) inst inst'.
 Proof. subst inst'. reflexivity. Qed.
@@ -439,6 +437,27 @@ Proof.
   apply sq. eapply (conv_retarget (wfΣ := w)); [|exact h].
   eapply cumul_Ind;
     [exact (typing_wf_local h)|exact hd|exact cu|exact cu'|exact instances|exact cw].
+Qed.
+
+(** Equal universe instances need not produce literally equal telescopes.
+    Carry the right argument typing to the left instantiation using the
+    declaration's universe substitution theorem. *)
+Definition ind_right_arguments {Γ ind ind' inst inst' args args' md id T T'}
+    (family : ind' = ind) (hd : declared_inductive Σ ind md id)
+    (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
+    (ht : ∥ typing Σ Γ (tInd ind inst args) T ∥)
+    (hu : ∥ typing Σ Γ (tInd ind' inst' args') T' ∥) :
+    ∥ ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope md id inst)) ∥.
+Proof.
+  subst ind'. destruct (ind_node_data hd ht) as [[cu _]].
+  destruct (ind_node_data hd hu) as [[cu' walk]].
+  destruct wfΣ as [w], ht as [ht]. apply sq.
+  assert (reverse : cmp_universe_instance (compare_universe Σ Conv) inst' inst)
+    by now symmetry.
+  unfold ind_telescope in walk |- *.
+  exact (ctx_inst_instances (wfΣ := w) (conv_boundary_ind_lookup hd) cu' cu
+    reverse (typing_wf_local ht)
+    (conv_boundary_ind_telescope_decl (wfΣ := w) hd) walk).
 Qed.
 
 (** ** Two sided telescope walks, where the arguments differ
@@ -815,34 +834,79 @@ Qed.
     So the walk over the definitions runs TWICE: once over the types, whose
     comparisons build the contexts' relation, and then over the bodies, each
     read in the LEFT block's context and at the LEFT type. *)
-Definition def_frame (d : def Sort.t term) :=
-  (d.(dname).(binder_relevance), d.(dsort), d.(rarg)).
+(** Recursive metadata agrees modulo universe constraints. Binder names are
+    irrelevant; recursive argument indices and binder relevances are exact. *)
+Definition definition_metadata (d d' : def Sort.t term) : Type :=
+  d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
+    × compare_sort Σ Conv d.(dsort) d'.(dsort).
 
-Definition def_frame_relevance {d d'} (e : def_frame d' = def_frame d) :
-    eq_binder_annot d.(dname) d'.(dname) :=
-  eq_sym (f_equal (fun x => x.1.1) e).
-Definition def_frame_sort {d d'} (e : def_frame d' = def_frame d) :
-    d'.(dsort) = d.(dsort) := f_equal (fun x => x.1.2) e.
-Definition def_frame_rarg {d d'} (e : def_frame d' = def_frame d) :
-    d'.(rarg) = d.(rarg) := f_equal (fun x => x.2) e.
-
-(** What one definition's types' comparison contributes, in the shape
-    [alpha_fix_context_cc] consumes. *)
+(** A definition's type comparison determines its binder's context relation. *)
 Definition def_type_relation {Γ d d'}
-    (e : def_frame d' = def_frame d)
+    (e : ∥ definition_metadata d d' ∥)
     (types : ∥ cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype)
         (tSort d.(dsort)) ∥)
-    (htype' : ∥ typing Σ Γ d'.(dtype) (tSort d'.(dsort)) ∥) :
+    (htype' : ∥ typing Σ Γ d'.(dtype) (tSort d.(dsort)) ∥) :
     ∥ (cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)))
       × (typing Σ Γ d'.(dtype) (tSort d.(dsort)))
       × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σ Conv d.(dsort) d'.(dsort) ∥.
 Proof.
+  destruct e as [[rarg [annots sorts]]].
   destruct types as [c]. destruct htype' as [h']. apply sq.
-  refine (c, (_, (def_frame_relevance e, _))).
-  - rw -(def_frame_sort e). exact h'.
-  - rw (def_frame_sort e). reflexivity.
+  refine (c, (h', (annots, sorts))).
 Qed.
+
+Lemma recursive_contexts_conv_gen (w : wf Σ) Γ :
+  forall mfix mfix' Θ Θ',
+  conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ->
+  wf_local Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix) ->
+  All2 (fun d d' =>
+    (cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)))
+    × (Σ ;;; Γ |- d'.(dtype) : tSort d.(dsort))
+    × eq_binder_annot d.(dname) d'.(dname)
+    × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
+  conv_ctx Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
+              (Γ ,,, Θ' ,,, fix_context_gen #|Θ| mfix').
+Proof.
+  induction mfix as [|d ds ih]; intros mfix' Θ Θ' hcc hwL hall.
+  - depelim hall. exact hcc.
+  - depelim hall. destruct p as (cty & hty' & ename & esort).
+    rw alpha_app_context_fix_context_gen_cons in hwL.
+    pose proof (hwdL := wf_local_app_l _ _ _ hwL).
+    pose proof (hwΓΘ := (All_local_env_tip hwdL).1).
+    pose proof (hwΓ := wf_local_app_l _ _ _ hwΓΘ).
+    assert (hclΓ : is_closed_context Γ) by exact (wf_local_closed_context hwΓ).
+    (* the two declared types are compared in the ambient context, so the
+       comparison and the right type's sorting are lifted past [Θ] *)
+    assert (cty' : cumulSpec0 typing Σ (Γ ,,, Θ) Conv
+      (lift0 #|Θ| d.(dtype)) (lift0 #|Θ| y.(dtype)) (tSort d.(dsort)))
+      by exact (weakening_cumulSpec0_0 (Γ' := Θ) hwΓΘ hclΓ cty).
+    assert (hty'' : Σ ;;; Γ ,,, Θ |- lift0 #|Θ| y.(dtype) : tSort d.(dsort))
+      by exact (weakening Σ Γ Θ _ _ w hwΓΘ hty').
+    rw !alpha_app_context_fix_context_gen_cons.
+    refine (ih l' (Θ ,, vass d.(dname) d.(dsort) (lift0 #|Θ| d.(dtype)))
+              (Θ' ,, vass y.(dname) y.(dsort) (lift0 #|Θ| y.(dtype)))
+              _ hwL hall).
+    constructor; [exact hcc|].
+    eapply all_decls_alpha_vass;
+      [exact ename|exact esort|exact (cty', hty'')].
+Qed.
+
+Definition recursive_contexts_conv {Γ mfix mfix'}
+    (hwL : ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥)
+    (relation : ∥ All2 (fun d d' =>
+        (cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)))
+        × (typing Σ Γ d'.(dtype) (tSort d.(dsort)))
+        × eq_binder_annot d.(dname) d'.(dname)
+        × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ∥) :
+    ∥ conv_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix') ∥.
+Proof.
+  destruct wfΣ as [w]. destruct hwL as [wL]. destruct relation as [rel].
+  pose proof (hwΓ := wf_local_app_l _ _ _ wL).
+  exact (sq (recursive_contexts_conv_gen w Γ mfix mfix' [] []
+    (cumul_ctx_pb_refl hwΓ) wL rel)).
+Qed.
+
 
 (** The two blocks' contexts, related by those comparisons. *)
 Definition fix_contexts_conv {Γ mfix mfix'}
@@ -854,15 +918,15 @@ Definition fix_contexts_conv {Γ mfix mfix'}
         × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ∥) :
     ∥ cumul_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix') ∥.
 Proof.
-  destruct wfΣ as [w]. destruct hwL as [wL]. destruct relation as [rel].
-  exact (sq (alpha_fix_context_cc (wfΣ := w) wL rel)).
+  destruct (recursive_contexts_conv hwL relation) as [contexts].
+  exact (sq (conv_ctx_cumul_ctx contexts)).
 Qed.
 
 (** The right definition's body, read in the LEFT block's context and at the
     LEFT definition's type: the contexts are convertible, which carries the
     typing, and the two types are convertible, which retypes it. *)
 Definition def_body_moved {Γ mfix mfix' d d'}
-    (e : def_frame d' = def_frame d)
+    (e : ∥ definition_metadata d d' ∥)
     (ccfix : ∥ cumul_ctx Σ (Γ ,,, fix_context mfix)
       (Γ ,,, fix_context mfix') ∥)
     (hwL : ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥)
@@ -897,7 +961,7 @@ Qed.
 
 (** A definition's comparison, with the TYPE compared rather than equal. *)
 Definition def_comparison_types {Γ Δ d d'}
-    (e : def_frame d' = def_frame d)
+    (e : ∥ definition_metadata d d' ∥)
     (types : ∥ cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype)
         (tSort d.(dsort)) ∥)
     (bodies : ∥ cumulSpec0 typing Σ (Γ ,,, Δ) Conv
@@ -909,18 +973,25 @@ Definition def_comparison_types {Γ Δ d d'}
       × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σ Conv d.(dsort) d'.(dsort) ∥.
 Proof.
+  destruct e as [[rarg [annots sorts]]].
   destruct types as [ct]. destruct bodies as [cb]. apply sq.
-  refine (ct, (cb, (eq_sym (def_frame_rarg e), (def_frame_relevance e, _)))).
-  rw (def_frame_sort e). reflexivity.
+  exact (ct, (cb, (rarg, (annots, sorts)))).
 Qed.
 
 (** The right definition's declared type, read at the LEFT definition's sort,
     and the sort's own typing, which the recursive call on the two types
     takes. *)
-Definition def_type_moved {Γ d d'} (e : def_frame d' = def_frame d)
+Definition def_type_moved {Γ d d'} (e : ∥ definition_metadata d d' ∥)
+    (htype : ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥)
     (htype' : ∥ typing Σ Γ d'.(dtype) (tSort d'.(dsort)) ∥) :
     ∥ typing Σ Γ d'.(dtype) (tSort d.(dsort)) ∥.
-Proof. rw -(def_frame_sort e). exact htype'. Qed.
+Proof.
+  destruct e as [[rarg [annots sorts]]].
+  destruct wfΣ as [w], htype as [h], htype' as [h'].
+  apply sq. eapply typing_sort_move;
+    [exact (typing_wf_sort w h')|exact (typing_wf_sort w h)
+    |now apply compare_sort_sym'|exact (typing_wf_local h')|exact h'].
+Qed.
 
 Definition def_sort_typing {Γ d}
     (htype : ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥) :
@@ -957,14 +1028,6 @@ Proof.
   destruct (inversion_tCoFix (wfΣ := w) h)
     as [_ [wfΓ [_ [_ [_ [bodies _]]]]]].
   exact (sq (alpha_wf_local_fix_context wfΓ bodies)).
-Qed.
-
-Lemma frames_fix_context_length {ds ds' : mfixpoint} :
-  map def_frame ds' = map def_frame ds ->
-  #|fix_context ds'| = #|fix_context ds|.
-Proof.
-  intro e. rw !fix_context_length.
-  pose proof (l := f_equal (@length _) e). rw !length_map in l. exact l.
 Qed.
 
 (** The two certificates. Each node's own typing supplies its guard and the
@@ -1142,18 +1205,22 @@ Definition proj_scrutinee {Γ p inst pars s c md id cd pd T}
     ∥ typing Σ Γ c (tInd p.(proj_ind) inst pars) ∥ :=
   map_squash (fun d => d.2.1) (proj_node_data hd ht).
 
-Definition proj_right_data {Γ p p' inst inst' pars s' c' md id cd pd T}
-    (family : p' = p) (einst : inst' = inst)
+Definition proj_right_parameters {Γ p p' inst inst' pars pars' s s' c c' md id cd pd T}
+    (family : p' = p)
+    (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
     (hd : declared_projection Σ p md id cd pd)
-    (hu : ∥ typing Σ Γ (tProj p' inst' pars s' c') T ∥) :
-    ∥ consistent_instance_ext Σ md.(ind_universes) inst
-      × (typing Σ Γ c' (tInd p.(proj_ind) inst pars))
-      × ctx_inst (typing Σ) Γ pars
-          (List.rev (subst_instance inst md.(ind_params))) ∥.
+    (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥)
+    (hu : ∥ typing Σ Γ (tProj p' inst' pars' s' c') T ∥) :
+    ∥ ctx_inst (typing Σ) Γ pars' (List.rev (subst_instance inst md.(ind_params))) ∥.
 Proof.
-  subst p' inst'.
-  destruct (proj_node_data hd hu) as [[cu [hc [_ [hip _]]]]].
-  exact (sq (cu, (hc, hip))).
+  subst p'.
+  destruct wfΣ as [w].
+  destruct (on_declared_projection (wfΣ := w) hd) as [[_ _] [[[_ hps] _] _]].
+  assert (eindices : id.(ind_indices) = []).
+  { apply length_zero_iff_nil. exact (on_projs_noidx _ _ _ _ _ _ hps). }
+  pose proof (ind_right_arguments eq_refl (proj1 (proj1 hd)) instances
+    (proj_scrutinee_sorting hd ht) (proj_scrutinee_sorting hd hu)) as moved.
+  unfold ind_telescope in moved. now rw eindices /app_context /= in moved.
 Qed.
 
 (** The right scrutinee is typed at the RIGHT node's parameters, and the
@@ -1162,7 +1229,8 @@ Qed.
     inductive congruence, and a record has no indices, so the walk's telescope
     is the inductive's. *)
 Definition proj_right_scrutinee {Γ p p' inst inst' pars pars' s s' c c' md id cd pd T}
-    (family : p' = p) (einst : inst' = inst)
+    (family : p' = p)
+    (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
     (hd : declared_projection Σ p md id cd pd)
     (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥)
     (hu : ∥ typing Σ Γ (tProj p' inst' pars' s' c') T ∥)
@@ -1170,8 +1238,9 @@ Definition proj_right_scrutinee {Γ p p' inst inst' pars pars' s s' c c' md id c
         Γ pars pars' (List.rev (subst_instance inst md.(ind_params))) ∥) :
     ∥ typing Σ Γ c' (tInd p.(proj_ind) inst pars) ∥.
 Proof.
+  subst p'.
   destruct (proj_node_data hd ht) as [[cu [hc _]]].
-  destruct (proj_right_data family einst hd hu) as [[_ [hc' _]]].
+  destruct (proj_node_data hd hu) as [[cu' [hc' _]]].
   destruct (proj_scrutinee_sorting hd ht) as [hsort].
   destruct wfΣ as [w]. destruct walk as [cw].
   destruct (on_declared_projection (wfΣ := w) hd) as [[_ _] [[[_ hps] _] _]].
@@ -1182,12 +1251,13 @@ Proof.
   { now rw /ind_telescope eindices /app_context /=. }
   apply sq. eapply type_Cumul; [exact hc'|exact hsort|].
   eapply cumul_Sym. eapply cumul_Ind;
-    [exact (typing_wf_local hc)|exact (proj1 (proj1 hd))|exact cu|exact cu
-    |exact (instance_comparison_refl eq_refl)|rw etel; exact cw].
+    [exact (typing_wf_local hc)|exact (proj1 (proj1 hd))|exact cu|exact cu'
+    |exact instances|rw etel; exact cw].
 Qed.
 
 Definition proj_conversion {Γ p p' inst inst' pars pars' s s' c c' md id cd pd T}
-    (family : p' = p) (einst : inst' = inst)
+    (family : p' = p)
+    (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
     (hd : declared_projection Σ p md id cd pd)
     (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥)
     (hu : ∥ typing Σ Γ (tProj p' inst' pars' s' c') T ∥)
@@ -1198,14 +1268,14 @@ Definition proj_conversion {Γ p p' inst inst' pars pars' s s' c c' md id cd pd 
     ∥ cumulSpec0 typing Σ Γ Conv
         (tProj p inst pars s c) (tProj p' inst' pars' s' c') T ∥.
 Proof.
-  subst p' inst'.
+  subst p'.
   destruct (proj_node_data hd ht) as [[cu [hc [hlen [hip [hsf [hcompat hr]]]]]]].
-  destruct (proj_right_data eq_refl eq_refl hd hu) as [[cu' _]].
+  destruct (proj_node_data hd hu) as [[cu' _]].
   destruct wfΣ as [w]. destruct ht as [h].
   destruct walk as [cw]. destruct scrutinees as [cscrut].
   apply sq. eapply (conv_retarget (wfΣ := w)); [|exact h].
   eapply cumul_Proj;
-    [exact hd|exact sorts|exact ws'|exact (instance_comparison_refl eq_refl)
+    [exact hd|exact sorts|exact ws'|exact instances
     |exact cu|exact cu'|exact hlen|exact hsf|exact cw|exact cscrut|exact hcompat].
 Qed.
 
@@ -1569,7 +1639,7 @@ Definition case_branch_spine_tel (ind : inductive) md id (p : predicate term)
 
 Lemma case_branch_type_params_conv (w : wf Σ) {Γ} {ci : case_info}
     {md id p p' br br' k cd}
-    (esort : p'.(psort) = p.(psort))
+    (esort : compare_sort Σ Conv p.(psort) p'.(psort))
     (elen : #|case_predicate_context ci.(ci_ind) md id p'|
       = #|case_predicate_context ci.(ci_ind) md id p|)
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
@@ -1669,10 +1739,10 @@ Proof.
     rw lengthBranch in h. exact h. }
   assert (hliftR : typing Σ (Γ ,,, brctxL
       ,,, case_branch_spine_tel ci.(ci_ind) md id p' cd)
-    (lift n #|predctxL| p'.(preturn)) (tSort p.(psort))).
+    (lift n #|predctxL| p'.(preturn)) (tSort p'.(psort))).
   { pose proof (h := weakening_typing (wfΣ := w) (Γ := Γ) (Γ' := predctxR)
       (Γ'' := brctxL) hwfbL hretR).
-    rw lengthBranch esort elen in h. exact h. }
+    rw lengthBranch elen in h. exact h. }
   assert (hsortL : typing Σ (Γ ,,, brctxL
       ,,, case_branch_spine_tel ci.(ci_ind) md id p cd)
     (tSort p.(psort)) (tSort (Sort.super p.(psort)))).
@@ -1680,7 +1750,7 @@ Proof.
                      |exact (typing_wf_sort w hliftL)]. }
   assert (hsortR : typing Σ (Γ ,,, brctxL
       ,,, case_branch_spine_tel ci.(ci_ind) md id p' cd)
-    (tSort p.(psort)) (tSort (Sort.super p.(psort)))).
+    (tSort p'.(psort)) (tSort (Sort.super p'.(psort)))).
   { apply type_Sort; [exact (typing_wf_local hliftR)
                      |exact (typing_wf_sort w hliftR)]. }
   (* beta on each side *)
@@ -1708,8 +1778,11 @@ Proof.
   assert (hmid : typing Σ (Γ ,,, brctxL
       ,,, case_branch_spine_tel ci.(ci_ind) md id p cd)
     (lift n #|predctxL| p'.(preturn)) (tSort p.(psort))).
-  { exact (context_cumulativity_typing (wfΣ := w) (conv_ctx_cumul_ctx ccp)
-      (typing_wf_local hliftL) hliftR). }
+  { apply (context_cumulativity_typing (wfΣ := w) (conv_ctx_cumul_ctx ccp)
+      (typing_wf_local hliftL)).
+    eapply typing_sort_move;
+      [exact (typing_wf_sort w hliftR)|exact (typing_wf_sort w hliftL)
+      |now apply compare_sort_sym'|exact (typing_wf_local hliftR)|exact hliftR]. }
   assert (csubst2 : cumulSpec0 typing Σ (Γ ,,, brctxL) Conv
     (subst0 τL (lift n #|predctxL| p'.(preturn)))
     (subst0 τR (lift n #|predctxL| p'.(preturn))) (tSort p.(psort))).
@@ -1727,17 +1800,21 @@ Proof.
       Nat.add_0_r. reflexivity. }
   assert (eheadR : lift0 n (case_motive predctxR p')
     = it_mkLambda_or_LetIn (case_branch_spine_tel ci.(ci_ind) md id p' cd)
-        (tSort p.(psort)) (Sort.super p.(psort))
+        (tSort p'.(psort)) (Sort.super p'.(psort))
         (lift n #|predctxL| p'.(preturn))).
   { rw /case_motive /case_branch_spine_tel lift_it_mkLambda_or_LetIn
-      Nat.add_0_r esort elen. reflexivity. }
+      Nat.add_0_r elen. reflexivity. }
   (* and now the chain *)
   pose proof (hcl := wf_local_closed_context (wfΣ := w) hwfbL).
-  rw !case_branch_type_snd esort eheadL eheadR.
+  rw !case_branch_type_snd eheadL eheadR.
   eapply cumul_Trans; [exact hcl|exact cbetaL|].
   eapply cumul_Trans; [exact hcl|exact csubst1|].
   eapply cumul_Trans; [exact hcl|exact csubst2|].
-  apply cumul_Sym. exact cbetaR.
+  apply cumul_Sym. eapply conv_retarget; [exact cbetaR|].
+  pose proof (cumul_typing w _ Conv _ _ _ cbetaR).1 as hbetaR.
+  eapply typing_sort_move;
+    [exact (typing_wf_sort w hbetaR)|exact (typing_wf_sort w hretL)
+    |now apply compare_sort_sym'|exact (typing_wf_local hbetaR)|exact hbetaR].
 Qed.
 
 
@@ -2051,6 +2128,26 @@ Proof.
   - rw -(case_branch_context_eq ec). exact c.
 Qed.
 
+(** Branch caches may choose different binder names. Their own typing
+    certificates identify both caches with the declared constructor context. *)
+Definition branch_comparison_alpha {Γ} {ci : case_info} {md id p ptm i cdecl br br'}
+    (bodies : ∥ cumulSpec0 typing Σ
+        (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1) Conv
+        br.(bbody) br'.(bbody)
+        (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥)
+    (left_cache : ∥ eq_context_upto_names br.(bcontext)
+        (cstr_branch_context ci md cdecl) ∥)
+    (right_cache : ∥ eq_context_upto_names br'.(bcontext)
+        (cstr_branch_context ci md cdecl) ∥) :
+    ∥ cumul_branch (fun Ξ x y B => cumulSpec0 typing Σ Ξ Conv x y B) Γ p br br'
+        (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥.
+Proof.
+  destruct bodies as [c], left_cache as [ecL], right_cache as [ecR].
+  apply sq. split.
+  - eapply alpha_eq_trans; [exact ecL|]. now apply alpha_eq_symmmetric.
+  - rw -(case_branch_context_eq ecL). exact c.
+Qed.
+
 (** Read a declarative branch comparison at the type used by its typing
     certificate. The comparison's existential type need not be canonical. *)
 Definition branch_body_conversion_inverse
@@ -2247,14 +2344,29 @@ Proof.
 Qed.
 
 Definition case_right_parameters {Γ ci ci'} {p p' : predicate term}
-    {c' brs' md id T}
-    (einfo : ci' = ci) (einst : p'.(puinst) = p.(puinst))
+    {c brs c' brs' md id T}
+    (einfo : ci' = ci) (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
+    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥) :
     ∥ ctx_inst (typing Σ) Γ (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥.
 Proof.
-  subst ci'. rw -einst. exact (case_parameters hd hu).
+  subst ci'.
+  destruct (case_node_data hd ht) as [[_ [_ [hside _]]]].
+  destruct (case_node_data hd hu) as [[_ [_ [hside' _]]]].
+  pose proof (cu := match hside with
+    case_side_info _ _ c0 _ _ _ _ _ _ _ _ _ => c0 end).
+  pose proof (cu' := match hside' with
+    case_side_info _ _ c0 _ _ _ _ _ _ _ _ _ => c0 end).
+  destruct (case_parameters hd hu) as [walk].
+  destruct wfΣ as [w], ht as [ht]. apply sq.
+  assert (reverse : cmp_universe_instance (compare_universe Σ Conv)
+    p'.(puinst) p.(puinst)) by now symmetry.
+  unfold ind_telescope in walk |- *.
+  exact (ctx_inst_instances (wfΣ := w) (conv_boundary_ind_lookup hd) cu' cu
+    reverse (typing_wf_local ht)
+    (conv_boundary_ind_telescope_decl (wfΣ := w) hd) walk).
 Qed.
 
 Definition case_telescope_wf {Γ ci p c brs md id T}
@@ -2290,7 +2402,7 @@ Qed.
     predicate's indices, and the walk over the parameters and indices is what
     relates them, by the inductive congruence. *)
 Definition case_right_scrutinee_moved {Γ ci ci' p p' c c' brs brs' md id T}
-    (einfo : ci' = ci) (einst : p'.(puinst) = p.(puinst))
+    (einfo : ci' = ci) (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
@@ -2311,7 +2423,7 @@ Proof.
   apply sq. eapply type_Cumul; [exact hc'|exact hsort|].
   eapply cumul_Sym. eapply cumul_Ind;
     [exact (typing_wf_local hc)|exact hd|exact cu
-    |exact cu'|exact (instance_comparison_refl einst)|exact cw].
+    |exact cu'|exact einst|exact cw].
 Qed.
 
 (** The predicate's return, its sorting, and the alpha equality its context
@@ -2452,11 +2564,11 @@ Proof.
   exact dom.
 Qed.
 
-(** The two predicate contexts, related. The right node's instance is the
-    left's, so the two contexts instantiate ONE declared context with two
-    parameter blocks, and the relation is the one the walk gives. *)
+(** The predicate contexts instantiate the same declaration at convertible
+    instances and parameter blocks. The argument walk supplies the parameter
+    conversions needed to relate them. *)
 Definition case_predicate_ctx_conv {Γ ci p p' c c' brs brs' md id T}
-    (einst : p'.(puinst) = p.(puinst))
+    (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
@@ -2477,7 +2589,7 @@ Proof.
   destruct indices as [hargs].
   pose proof (wfΓ := typing_wf_local hc).
   assert (euinst : cmp_universe_instance (compare_universe Σ Conv)
-    p.(puinst) p'.(puinst)) by exact (instance_comparison_refl einst).
+    p.(puinst) p'.(puinst)) by exact einst.
   (* the parameters' own relation, read off the walk *)
   destruct (alpha_case_params_conv_subslet (wfΣ := w) wfΓ hd cu cu' euinst
     hnp hnp' hargs) as [sp [sp' [hsp [hsp' hsub]]]].
@@ -2524,7 +2636,7 @@ Qed.
     instantiated with the two parameter blocks. The walk's parameter half is
     what relates them, as it does the predicate's own context. *)
 Definition case_branch_ctx_conv {Γ ci p p' c c' brs brs' md id T k cd br br'}
-    (einst : p'.(puinst) = p.(puinst))
+    (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
     (alphaL : ∥ eq_context_upto_names br.(bcontext)
       (cstr_branch_context ci.(ci_ind) md cd) ∥)
@@ -2555,7 +2667,7 @@ Proof.
   destruct hwfL as [wL]. destruct hwfR as [wR].
   pose proof (wfΓ := typing_wf_local hc).
   assert (euinst : cmp_universe_instance (compare_universe Σ Conv)
-    p.(puinst) p'.(puinst)) by exact (instance_comparison_refl einst).
+    p.(puinst) p'.(puinst)) by exact einst.
   destruct (alpha_case_params_conv_subslet (wfΣ := w) wfΓ (proj1 hd) cu cu'
     euinst hnp hnp' hargs) as [sp [sp' [hsp [hsp' hsub]]]].
   apply sq.
@@ -2781,7 +2893,7 @@ Qed.
     it. *)
 Definition branch_node_conv (w : wf Σ) {Γ} {ci : case_info}
     {md id p p' c c' brs brs' T k cd br}
-    (einst : p'.(puinst) = p.(puinst))
+    (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
@@ -2838,7 +2950,7 @@ Proof.
   eapply cumul_Cumul.
   - eapply cumul_Construct;
       [exact wL|exact hd|exact cu|exact cu'
-      |exact (instance_comparison_refl einst)|].
+      |exact einst|].
     eapply cumul_ctx_inst_impl; [exact walk2|]. intros a a' A0 cc. exact cc.1.
   - exact hIndL.
   - apply cumul_Sym.
@@ -2855,7 +2967,7 @@ Qed.
     the two conclusions' conversion, and the two nodes' own conversion. *)
 Definition case_branch_spine_params (w : wf Σ) {Γ} {ci : case_info}
     {md id p p' c c' brs brs' T k cd br br'}
-    (einst : p'.(puinst) = p.(puinst))
+    (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
@@ -2927,7 +3039,7 @@ Proof.
   pose proof (wfΓ := typing_wf_local hcL).
   pose proof (elenb := case_branch_length (p := p) (md := md) aL).
   assert (euinst : cmp_universe_instance (compare_universe Σ Conv)
-    p.(puinst) p'.(puinst)) by exact (instance_comparison_refl einst).
+    p.(puinst) p'.(puinst)) by exact einst.
   (* the right side's data, read in the LEFT branch context *)
   pose proof (hIndR' := context_cumulativity_typing (wfΣ := w)
     (conv_ctx_cumul_ctx ccb) wL hIndR).
@@ -2945,30 +3057,12 @@ Proof.
     unshelve eapply declared_inductive_to_gen in h2; tea.
     destruct (declared_inductive_inj h2 h1) as [-> ->]. now split. }
   destruct heR as [-> ->].
-  (* the two conclusions' conversion, from the parameters' substitutions *)
-  destruct (alpha_case_params_conv_subslet (wfΣ := w) wfΓ (proj1 hd) cu cu'
-    euinst hnpL hnpR hargs) as [sp [sp' [hsp [hsp' hsubp]]]].
-  rw einst in hsp'. rw einst in hsubp.
-  pose proof (hconvCanon := reconstructed_branch_conclusion_conversion_sub w
-    wfΓ hd cu hnpL hsp hsp' hsubp).
-  assert (hconv : cumulSpec0 typing Σ
-    (Γ ,,, case_branch_context ci.(ci_ind) md p
-      (forget_types br.(bcontext)) cd) Conv
-    (tInd ci.(ci_ind) p.(puinst)
-      (map (lift0 #|cd.(cstr_args)|) p.(pparams)
-        ++ branch_indices ci.(ci_ind) md p cd))
-    (tInd ci.(ci_ind) p.(puinst)
-      (map (lift0 #|cd.(cstr_args)|) p'.(pparams)
-        ++ branch_indices ci.(ci_ind) md p' cd))
-    (tSort id.(ind_sort)@[p.(puinst)])).
-  { rw /branch_indices einst.
-    eapply context_cumulativity_cumulSpec0; [|exact wL|exact hconvCanon].
-    apply conv_ctx_cumul_ctx. rw (case_branch_context_eq aL).
-    apply alpha_names_cc; [apply inst_case_context_alpha; exact aL|].
-    rw -(case_branch_context_eq aL). exact wL. }
-  (* which injectivity turns into the walk comparing the two spines *)
-  pose proof (hIndR'' := hIndR'). rw einst in hIndR''.
-  destruct (ind_node_conv_walk w (proj1 hd) hIndL hIndR'' hconv) as [hplain].
+  (* Constructor congruence types the right node at the left conclusion.
+     Type uniqueness relates that conclusion to its own declared conclusion. *)
+  pose proof (leftConclusion := (cumul_typing w _ Conv _ _ _ nodeConv).2).
+  pose proof (hconv := ComputationalSoundness.chain_comparison_at_sort w
+    (typing_unique w _ _ _ _ leftConclusion nodeR') hIndL).
+  destruct (ind_node_conv_walk_at w (proj1 hd) hIndL hIndR' hconv) as [hplain].
   pose proof (hargs2 := cumul_ctx_inst_impl
     (cumul' := typed_cumul (Σ := Σ)) hplain
     (fun a a' A0 cc => (cc, cumul_typing w _ Conv a a' A0 cc))).
@@ -3081,8 +3175,8 @@ Qed.
 (** The right node's return, read in the LEFT node's predicate context: the
     two contexts are convertible, which is all a typing needs to move. *)
 Definition case_right_return_frame {Γ ci ci' p p' c c' brs brs' md id T}
-    (einfo : ci' = ci) (einst : p'.(puinst) = p.(puinst))
-    (esorts : p'.(psort) = p.(psort))
+    (einfo : ci' = ci) (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
+    (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
@@ -3096,9 +3190,11 @@ Proof.
   destruct (case_predicate_ctx_conv einst hd ht hu indices) as [ccp].
   destruct (case_return hd ht) as [hret].
   destruct (case_return hd hu) as [hret'].
-  apply sq. rw -esorts.
-  exact (context_cumulativity_typing (wfΣ := w) (conv_ctx_cumul_ctx ccp)
-    (typing_wf_local hret) hret').
+  pose proof (context_cumulativity_typing (wfΣ := w) (conv_ctx_cumul_ctx ccp)
+    (typing_wf_local hret) hret') as moved.
+  apply sq. eapply typing_sort_move;
+    [exact (typing_wf_sort w moved)|exact (typing_wf_sort w hret)
+    |now apply compare_sort_sym'|exact (typing_wf_local moved)|exact moved].
 Qed.
 
 (** Branches that are the same list: each body is compared with itself, at the
@@ -3125,7 +3221,7 @@ Proof. subst ci'. exact hu. Qed.
     injectivity gives, so nothing is asked of the motive. *)
 Definition branch_body_moved_dep {Γ} {ci : case_info}
     {md id p p' c c' brs brs' T i cdecl br br'}
-    (einst : p'.(puinst) = p.(puinst)) (esorts : p'.(psort) = p.(psort))
+    (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : ∥ declared_constructor Σ (ci.(ci_ind), i) md id cdecl ∥)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
@@ -3196,7 +3292,7 @@ Proof.
 Qed.
 
 Definition case_frame_conversion {Γ ci p p' c c' brs brs' md id T}
-    (einst : p'.(puinst) = p.(puinst)) (esorts : p'.(psort) = p.(psort))
+    (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
@@ -3220,11 +3316,11 @@ Proof.
   destruct scrutinees as [cscrut]. destruct returns as [cret].
   pose proof (wfΓ := typing_wf_local h).
   assert (euinst : cmp_universe_instance (compare_universe Σ Conv)
-    p.(puinst) p'.(puinst)) by exact (instance_comparison_refl einst).
+    p.(puinst) p'.(puinst)) by exact einst.
   assert (esort : compare_sort Σ Conv p.(psort) p'.(psort))
-    by (rw esorts; reflexivity).
+    by exact esorts.
   assert (esort' : compare_sort Σ Conv p'.(psort) p.(psort))
-    by (rw esorts; reflexivity).
+    by (symmetry; exact esorts).
   pose proof (cpred := case_cumul_predicate hside hside' hargs euinst cret).
   destruct (case_predicate_conv_subslet w wfΓ hd hside hside' hc hc' euinst
     hargs cscrut) as [sind [sind' [hτ [hτ' hsubp]]]].
@@ -3240,8 +3336,8 @@ Proof.
 Qed.
 
 Definition case_frame_node_conversion {Γ ci ci' p p' c c' brs brs' md id T}
-    (einfo : ci' = ci) (einst : p'.(puinst) = p.(puinst))
-    (esorts : p'.(psort) = p.(psort))
+    (einfo : ci' = ci) (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
+    (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
@@ -3482,6 +3578,85 @@ Proof.
     exact (conv_retarget ab typed).
 Qed.
 
+(** Telescope walks can change the presentation of their right arguments
+    along pointwise conversion, without changing the left telescope. *)
+Definition conversion_pair Γ a b := ∑ T, cumulSpec0 typing Σ Γ Conv a b T.
+
+Lemma telescope_conversion_pairs Γ args args' tel
+    (walk : cumul_ctx_inst (fun Δ a b T => cumulSpec0 typing Σ Δ Conv a b T) Γ args args' tel) :
+    All2 (conversion_pair Γ) args args'.
+Proof.
+ induction walk as [|na sd T a b rest rest' tel converted walk IH|na sd body T rest rest' tel walk IH].
+ - constructor.
+ - constructor; [exact (T; converted)|exact IH].
+ - exact IH.
+Qed.
+
+Lemma conversion_pair_trans (w : wf Σ) Γ : CRelationClasses.Transitive (conversion_pair Γ).
+Proof.
+ intros a b c [T ab] [U bc]. exists T.
+ eapply cumul_Trans; [exact (typing_closed_context (wfΣ := w) (cumul_typing w _ Conv _ _ _ ab).1)|exact ab|].
+ exact (conversion_retype w bc (cumul_typing w _ Conv _ _ _ ab).2).
+Qed.
+
+Definition conversion_pairs_sym Γ args args'
+    (pairs : ∥ All2 (conversion_pair Γ) args args' ∥) :
+    ∥ All2 (conversion_pair Γ) args' args ∥.
+Proof.
+ destruct pairs as [pairs]. apply sq.
+ apply All2_symP; [|exact pairs]. intros a b [T converted]. exists T. now apply cumul_Sym.
+Qed.
+
+Definition telescope_change_right Γ args middle args' tel
+    (walk : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args middle tel ∥)
+    (pairs : ∥ All2 (conversion_pair Γ) middle args' ∥) :
+    ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args' tel ∥.
+Proof.
+ destruct walk as [walk], pairs as [pairs], wfΣ as [w].
+ pose proof (cumul_ctx_inst_left walk) as typed.
+ pose proof (telescope_conversion_pairs _ _ _ _
+   (cumul_ctx_inst_impl walk (fun _ _ _ c => c.1))) as initial.
+ pose proof (All2_trans (conversion_pair Γ) (conversion_pair_trans w Γ) _ _ _ initial pairs) as composed.
+ apply sq. apply (cumul_ctx_inst_of_conv_pairs w Γ _ _ _ typed).
+ eapply All2_impl; [exact composed|]. intros a b [T converted] U typedA.
+ exact (conversion_retype w converted typedA).
+Qed.
+
+Definition telescope_right_typing Γ args args' tel
+    (local : ∥ wf_local Σ (Γ ,,, List.rev tel) ∥)
+    (walk : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args' tel ∥) :
+    ∥ ctx_inst (typing Σ) Γ args' tel ∥.
+Proof.
+ destruct local as [local], walk as [walk], wfΣ as [w].
+ assert (reversed : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args' (List.rev (List.rev tel))).
+ { now rw List.rev_involutive. }
+ pose proof (cumul_ctx_inst_subslet (wfΣ := w) local reversed).1 as typed.
+ rw List.rev_involutive in typed. exact (sq typed).
+Qed.
+
+Definition record_eta_annotations {Γ ind md id cd inst inst' args args' t}
+    (declared : declared_constructor Σ (ind,0) md id cd)
+    (record : eta_record id = true)
+    (typed : ∥ typing Σ Γ t (tInd ind inst args) ∥)
+    (ownTyped : ∥ typing Σ Γ t (tInd ind inst' args') ∥)
+    (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
+    (parameters : ∥ cumul_ctx_inst (fun Δ a b T => cumulSpec0 typing Σ Δ Conv a b T) Γ args args'
+      (List.rev (ind_telescope md id inst)) ∥) :
+    ∥ All2 (conversion_pair Γ)
+      (args ++ PCUICCumulativitySpec.record_projections ind md id inst args t)
+      (args' ++ PCUICCumulativitySpec.record_projections ind md id inst' args' t) ∥.
+Proof.
+ destruct parameters as [parameters], typed as [typed], ownTyped as [ownTyped], wfΣ as [w].
+ destruct (eta_record_inv record) as [_ [_ [noIndices _]]].
+ assert (telescope : ind_telescope md id inst = subst_instance inst md.(ind_params)).
+ { now rw /ind_telescope noIndices /app_context /=. }
+ apply sq. apply All2_app.
+ - exact (telescope_conversion_pairs _ _ _ _ parameters).
+ - apply (record_eta_projections_convert w (T := tInd ind inst args) declared record typed ownTyped instances).
+   + now rw -telescope.
+   + exact (cumul_Refl typing Σ Γ Conv _ _ typed).
+Qed.
+
 (** ** Eta for functions
 
     No syntactic condition on the two sides: at a product type a pair is
@@ -3509,6 +3684,38 @@ Definition eta_expansion_typing {Γ na sA sB A B t s}
 Proof.
   destruct wfΣ as [w]. destruct hT as [hT0]. destruct ht as [ht0].
   exact (sq (ComputationalComparison.comp_eta_expansion_typing w hT0 ht0)).
+Qed.
+
+(** Changing the product annotations used for eta expansion preserves its
+    conversion class. The expanded function and argument stay the same. *)
+Definition eta_expansion_annotations {Γ na sa sb A B na' sa' sb' A' B' u s}
+    (sorted : ∥ typing Σ Γ (tProd na sa sb A B) (tSort s) ∥)
+    (typed : ∥ typing Σ Γ u (tProd na sa sb A B) ∥)
+    (annots : eq_binder_annot na na')
+    (sortsA : compare_sort Σ Conv sa sa') (wsA' : wf_sort Σ sa')
+    (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
+    (domains : ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥)
+    (codomains : ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥) :
+    ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv
+      (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0))
+      (tApp na' sa' sb' (lift0 1 A') (lift 1 1 B') (lift0 1 u) (tRel 0)) B ∥.
+Proof.
+ pose (body := eta_expansion_typing sorted typed).
+ pose (head := app_head body). pose (arg := app_argument body).
+ destruct wfΣ as [w], domains as [domains], codomains as [codomains].
+ pose proof (prod_codomain sorted) as [codomain].
+ pose proof (typing_wf_local codomain) as hwext.
+ pose proof sorted as [sorted0].
+ pose proof (typing_wf_local sorted0) as hwΓ.
+ pose proof (weakening_cumulSpec0_0 (wfΣ := w) (Γ' := [vass na sa A]) hwext
+   (wf_local_closed_context hwΓ) domains) as domainLift.
+ pose proof (weakening_cumulSpec0 (wfΣ := w) (Γ' := [vass na sa A])
+   (Γ'' := [vass na sa A]) hwext (wf_local_closed_context hwext) codomains) as codomainLift.
+ cbn in domainLift, codomainLift.
+ apply (app_conversion body annots sortsA wsA' sortsB wsB'
+   (sq domainLift) (sq codomainLift)).
+ - destruct head as [head]. exact (sq (cumul_Refl typing Σ _ Conv _ _ head)).
+ - destruct arg as [arg]. exact (sq (cumul_Refl typing Σ _ Conv _ _ arg)).
 Qed.
 
 (** The converse direction, which is what lets a REFUTED pair of bodies refute
@@ -3569,6 +3776,64 @@ Proof.
   destruct hu as [hu0]. destruct bodies as [c].
   pose proof (inv := inversion_tProd (wfΣ := w) hT0).
   apply sq. eapply cumul_η_fun; [exact inv.1|exact inv.2|exact ht0|exact hu0|exact c].
+Qed.
+
+Definition construct_right_arguments {Γ ind ind' k k' inst inst' args args' md id cd T}
+    (family : ind' = ind) (index : k' = k)
+    (hd : declared_constructor Σ (ind, k) md id cd)
+    (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
+    (ht : ∥ typing Σ Γ (tConstruct ind k inst args) T ∥)
+    (hu : ∥ typing Σ Γ (tConstruct ind' k' inst' args') T ∥) :
+    ∥ ctx_inst (typing Σ) Γ args' (List.rev (cstr_telescope ind md cd inst)) ∥.
+Proof.
+  subst ind' k'. destruct (construct_node_data hd ht) as [[cu _]].
+  destruct (construct_node_data hd hu) as [[cu' walk]].
+  destruct wfΣ as [w], ht as [ht]. apply sq.
+  assert (reverse : cmp_universe_instance (compare_universe Σ Conv) inst' inst)
+    by now symmetry.
+  unfold cstr_telescope in walk |- *. rw -!subst_instance_app_ctx in walk |- *.
+  exact (ctx_inst_instances (wfΣ := w) (conv_boundary_ind_lookup (proj1 hd)) cu' cu
+    reverse (typing_wf_local ht)
+    (conv_boundary_cstr_telescope_decl (wfΣ := w) hd) walk).
+Qed.
+
+Lemma case_annotation_conversion {Γ ci p p' c c' brs brs' md id T}
+    (hd : declared_inductive Σ ci.(ci_ind) md id)
+    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (pars : p'.(pparams) = p.(pparams)) (indices : p'.(pindices) = p.(pindices))
+    (returns : p'.(preturn) = p.(preturn)) (scrutinee : c' = c) (branches : brs' = brs)
+    (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
+    (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) :
+    ∥ cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p' c' brs') T ∥.
+Proof.
+  destruct (case_predicate_cache hd ht) as [cacheL].
+  destruct (case_predicate_cache hd hu) as [cacheR].
+  destruct wfΣ as [w], ht as [ht], hu as [hu]. apply sq.
+  apply (alpha_cumulSpec0_closed (wfΣ := w) ht hu).
+  apply eq_Case.
+  - unfold eq_predicate. repeat split.
+    + rw pars. apply All2_refl. intro x. reflexivity.
+    + rw indices. apply All2_refl. intro x. reflexivity.
+    + exact sorts.
+    + exact instances.
+    + eapply alpha_eq_trans; [exact cacheL|]. now apply alpha_eq_symmmetric.
+    + rw returns. reflexivity.
+  - rw scrutinee. reflexivity.
+  - rw branches. apply All2_refl. intro br. split; reflexivity.
+Qed.
+
+Definition case_annotation_node_conversion {Γ ci ci' p p' c c' brs brs' md id T}
+    (family : ci' = ci) (hd : declared_inductive Σ ci.(ci_ind) md id)
+    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (pars : p'.(pparams) = p.(pparams)) (indices : p'.(pindices) = p.(pindices))
+    (returns : p'.(preturn) = p.(preturn)) (scrutinee : c' = c) (branches : brs' = brs)
+    (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
+    (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) :
+    ∥ cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci' p' c' brs') T ∥.
+Proof.
+  subst ci'. exact (case_annotation_conversion hd ht hu pars indices returns scrutinee branches sorts instances).
 Qed.
 
 End Congruence.

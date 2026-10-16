@@ -43,8 +43,8 @@ The dependent `conversion_view` selects:
 3. Sort comparison under the universe constraints, at the canonical right type.
 4. Certified deep comparison as fallback.
 
-Head reduction is not a view: the certified head step runs in front of the
-drivers, so the view only sees head normal pairs.
+The drivers run certified head reduction before selecting congruence and eta
+comparisons.
 
 ### Comparison without a normalization backend
 
@@ -58,41 +58,123 @@ These attempts cover head reduction, reflexivity, SProp irrelevance, sort
 comparison and established head no-confusion, which now includes two products
 whose binder relevance or stored sorts disagree.
 
-`try_isconv_term_view_congruence` adds the structural driver's descent in
-attempt shape: `try_view_problem_body` is the size-ordered body of the total
-structural driver with every completion call replaced by `None`, and
-`try_view_step` decides the families carried over so far: products,
-applications, function eta and record eta. Every other view is still
-undecided there. The tests sit in sections with no normalization function in
-scope.
+`try_isconv_term_view_congruence` compares products, applications,
+inductive and constructor arguments, projections, case parameters, returns and
+branches, fixpoint/cofixpoint blocks and application spines, and function and
+record eta. Its initial retained pass uses `view_problem_retained_lt`: every
+recursive request selects a strictly smaller premise of the left term's
+normalization certificate. Weak-head
+reduction has its own accessibility proof and retains the left reduction
+trace needed to select those premises. There is no syntax-size cutoff:
+beta and zeta may duplicate terms and enlarge a component.
 
-Both kinds of eta follow the total structural driver. Function eta compares
-the two sides applied to a fresh variable when one side is a lambda, and a
-refuted pair of bodies refutes the pair through `eta_fun_conversion_inverse`.
-Record eta walks parameters and fields with `try_telescope_result`, the
-option-valued counterpart of the telescope walk, which later argument
-families can reuse, and carries a refuted field back through
-`record_eta_conversion_walk_inverse`. Two neutral functions are not expanded:
-the dispatcher only offers eta when a lambda is present, and the size order
-that ties the attempt's recursion would not admit the larger expansions
-anyway. Expanding them needs an order on the type, such as the one the
-recursive-block eta uses, and remains to be done.
+Function eta applies both terms to a fresh variable. It also handles two
+neutral functions: their application heads are compared in neutral mode,
+which preserves head disagreement without recursively expanding those
+heads again. Only at a positive result type does head disagreement refute
+conversion. A refuted eta body refutes the original function comparison
+through `eta_fun_conversion_inverse`.
 
-Applications are compared in neutral mode along the spine by
-`try_neutral_spine`, the attempt-shaped counterpart of the total driver's
-retained head mismatch. The agreement of two neutral applications contains
-their domain, codomain and argument conversions and the heads' agreement, so
-a refutation of any of them refutes the agreement at any depth of the spine,
-including through a partially applied head whose type is a product. Only at
-the outer positive type does `try_finish_neutral_comparison_using` turn it
-into a refuted conversion. At a type that is not positive the attempt has no
-eta to fall back on, so such a refutation leaves the pair undecided.
+Record eta in that pass walks parameters and fields with `try_supported_telescope_result`.
+Its proof-only support tracks smaller field certificates through dependent
+substitution. Refuted fields propagate through
+`record_eta_conversion_walk_inverse`. Right-hand component typing is
+transported through preceding domain and field conversions; the recursion
+order measures only the left certificates, and right-hand head reduction
+uses its own accessibility proof.
+
+Singleton guards on the source and assigned type issue smaller retained
+comparison requests. Their verdicts are cached across subsequent head steps.
+When the first orientation is undecided, the other source is tried as the
+retained side. An undecided retained comparison then uses a paired traversal:
+each side keeps its original context and assigned type. Source guard requests
+and head contractions decrease the pair's retained certificate forest. Product
+and application components preserve both origins through binder extension and
+annotation conversion. Inductive and constructor argument walks retain each
+right argument's original type and certificate through dependent substitution.
+Function eta preserves both origins for convertible assigned products, extending
+each source's own context before comparing its body. Product injectivity and
+application congruence relate the different eta annotations. Record eta retains
+each source's own instance and parameters; projection congruence transports its
+argument walk to the common telescope. This handles distinct dependent guards on
+both sides, including nested eliminations, constructor arguments and guards
+inside product codomains, function bodies and record fields. Each traversal
+has no syntax-size cutoff or fuel parameter.
+
+Inductive, constructor and projection instances are compared modulo universe
+constraints. The right argument typing is transported between the two
+instantiated telescopes; those telescopes need not be syntactically equal.
+Fixpoint and cofixpoint frames also compare stored sorts modulo constraints,
+while recursive indices, recursive argument positions and relevances remain
+exact. Case branch walks accept different cached binder names, using each
+branch's typing certificate to relate its cache to the declaration.
+
+Case congruence compares predicate sorts and universe instances semantically,
+including when the parameters, return or branch bodies differ. Right-hand
+argument typing is transported between instantiated telescopes. Constructor
+congruence and type uniqueness relate the branch conclusions, allowing the
+branch walk to use each predicate's own annotations. An alpha-conversion fast
+path handles identical computational components. Predicate cache names are
+related through the declaration's typing certificates.
+
+Case comparison preserves both original predicate and branch contexts through
+parameter substitution. The branch walker carries each side's own typing and
+normalization premises, including after earlier branches. Projection comparison
+preserves both parameter telescopes and the original scrutinee types. These
+walks handle nested singleton guards on both sides, including beneath converted
+branch binders. Assigned types are reduced independently on either side;
+each step decreases that side's retained certificate and preserves the other.
+This exposes the motive applications that occur in branch types. Neutral-mode
+head evidence stays in proof fields, so computing the verdict does not unpack
+an opaque normalization proof.
+
+Recursive blocks compare declared types before their bodies. The resulting
+conversion between the two fixpoint contexts connects the common body context
+to the right body's original context. Application prefixes are traversed
+structurally, retaining both blocks' and spines' certificate premises; component
+comparisons decrease the original certificate forest. This includes guards in
+nonrecursive fixpoint arguments and in opaque cofixpoint spines.
+
+Assigned-type guard queries also select smaller certificates from either
+origin. Their cached verdicts are used for both reduction and recognition of
+neutral assigned types.
+
+The remaining obligation is a universal proof that the executable attempt
+never returns `None` on well-typed inputs (`attempt_total`).
+`PCUICSafeConversionAttemptProperties.v` proves progress for recursive block
+types and bodies, application spines, retained argument lookup, paired telescope
+walks, dependent case branches, products, projections, function and record eta,
+and inductive/constructor argument comparison. Component lemmas assume progress
+of smaller requests. The fix/cofix driver lemmas also expose their
+head-recognition obligations. Neutral, weak-head, opaque-head and positivity
+readers now have progress proofs from their certified head evidence. These
+proofs need verdicts only for singleton guard queries reachable along the
+current head-search spine; they require no total guard comparator. The global
+certificate induction must establish smaller-request progress and assemble
+the component lemmas. Caching a guard preserves existing local progress, and
+both source guard inspections progress when their smaller comparison does.
+Guard discovery is complete for the retained head-search positions. A spine
+has at most one singleton query, so its cached verdict covers every guard
+needed by the neutral reader. Source inspections and assigned-type caches
+provide this coverage from smaller comparisons and preserve earlier coverage.
+The right neutral head is transported from its original context into the
+common context by a proof; recognizing it again would require a different
+context key in the executable guard cache.
+Recursive reader calls recognize empty irrelevant cases,
+unsaturated fixpoints and fixpoints blocked by irrelevant arguments.
+Incompatible recursive metadata is rejected before walking a
+block, including after paired comparisons of dependent application annotations.
+`PCUICSafeConversionAttemptTests.v` exercises every
+congruence family without a computational normalization function in scope,
+including dependent walks, growing arguments, later branch/definition
+refutations, guarded reduction, function eta and record eta.
 
 The total `isconv_term_view` interface still supplies a deep comparison
 fallback. Its implementation, `isconv_term_view_using`, takes a certified
 conversion callback, and the computational normalizer is confined to the
-`deep_comparison` adapter. This separation does **not** remove the total
-checker's dependency on that adapter. What would remove it is stated as
+`deep_comparison` adapter. That adapter first runs the normalizer-free
+attempt and evaluates the normalizer only if the attempt is undecided. The
+total checker still requires that fallback. What would remove it is stated as
 `attempt_total`: an attempt that decides every typed comparison. From such a
 proof, `total_comparator_of_attempt` builds the complete comparator to pass
 where `deep_comparison normalize` is passed today, and it computes from the

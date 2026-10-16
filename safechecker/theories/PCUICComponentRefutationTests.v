@@ -2416,6 +2416,8 @@ Definition attempt_arrow (A B : term) :=
   tProd component_name Sort.type0 Sort.type0 A B.
 Definition attempt_zeta (b : term) :=
   tLetIn component_name Sort.type1 b (tSort Sort.type0) (tRel 0) (tSort Sort.type0).
+Definition attempt_zeta_value (b : term) :=
+  tLetIn component_name Sort.type0 b component_B (tRel 0) component_B.
 
 Definition attempt_answer {Γ t u} (ht : ∥ typing component_env Γ t (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env Γ u (tSort Sort.type0) ∥)
@@ -2546,7 +2548,7 @@ Definition attempt_answer_at {Γ t u A s} (ht : ∥ typing component_env Γ t A 
 Example attempt_without_congruence_leaves_applications_undecided
     (ht : ∥ typing component_env attempt_unary_context (attempt_app (tRel 0) component_true) component_B ∥)
     (hu : ∥ typing component_env attempt_unary_context
-      (attempt_app (tRel 0) (attempt_zeta component_true)) component_B ∥)
+      (attempt_app (tRel 0) (attempt_zeta_value component_true)) component_B ∥)
     (hs : ∥ typing component_env attempt_unary_context component_B (tSort Sort.type0) ∥) :
   option_map conversion_answer
     (try_isconv_term_view wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = None.
@@ -2555,7 +2557,7 @@ Proof. reflexivity. Qed.
 Example attempt_application_accepts_after_zeta
     (ht : ∥ typing component_env attempt_unary_context (attempt_app (tRel 0) component_true) component_B ∥)
     (hu : ∥ typing component_env attempt_unary_context
-      (attempt_app (tRel 0) (attempt_zeta component_true)) component_B ∥)
+      (attempt_app (tRel 0) (attempt_zeta_value component_true)) component_B ∥)
     (hs : ∥ typing component_env attempt_unary_context component_B (tSort Sort.type0) ∥) :
   attempt_answer_at ht hu hs = Some true.
 Proof. reflexivity. Qed.
@@ -2573,31 +2575,30 @@ Example attempt_spine_inner_argument_refutation
     (ht : ∥ typing component_env attempt_binary_context
       (attempt_app (attempt_partial (tRel 0) component_true) component_false) component_B ∥)
     (hu : ∥ typing component_env attempt_binary_context
-      (attempt_app (attempt_partial (tRel 0) component_false) (attempt_zeta component_false)) component_B ∥)
+      (attempt_app (attempt_partial (tRel 0) component_false) (attempt_zeta_value component_false)) component_B ∥)
     (hs : ∥ typing component_env attempt_binary_context component_B (tSort Sort.type0) ∥) :
   attempt_answer_at ht hu hs = Some false.
 Proof. reflexivity. Qed.
 
 Example attempt_spine_accepts
     (ht : ∥ typing component_env attempt_binary_context
-      (attempt_app (attempt_partial (tRel 0) (attempt_zeta component_true)) component_false) component_B ∥)
+      (attempt_app (attempt_partial (tRel 0) (attempt_zeta_value component_true)) component_false) component_B ∥)
     (hu : ∥ typing component_env attempt_binary_context
-      (attempt_app (attempt_partial (tRel 0) component_true) (attempt_zeta component_false)) component_B ∥)
+      (attempt_app (attempt_partial (tRel 0) component_true) (attempt_zeta_value component_false)) component_B ∥)
     (hs : ∥ typing component_env attempt_binary_context component_B (tSort Sort.type0) ∥) :
   attempt_answer_at ht hu hs = Some true.
 Proof. reflexivity. Qed.
 
-(** The boundary. At a product type the agreement does not apply and the
-    attempt has no eta, so a refuted argument leaves the pair undecided rather
-    than refuting it. *)
-Example attempt_partial_application_refutation_is_undecided
+(** At a product type, eta reaches a positive result type before using the
+    refuted argument agreement. Certificate descent permits the expansion. *)
+Example attempt_partial_application_refutation_via_eta
     (ht : ∥ typing component_env attempt_binary_context
       (attempt_partial (tRel 0) component_true) (attempt_arrow component_B component_B) ∥)
     (hu : ∥ typing component_env attempt_binary_context
       (attempt_partial (tRel 0) component_false) (attempt_arrow component_B component_B) ∥)
     (hs : ∥ typing component_env attempt_binary_context
       (attempt_arrow component_B component_B) (tSort Sort.type0) ∥) :
-  attempt_answer_at ht hu hs = None.
+  attempt_answer_at ht hu hs = Some false.
 Proof. reflexivity. Qed.
 
 (** And acceptance at a product type does not need eta. *)
@@ -2605,7 +2606,7 @@ Example attempt_partial_application_accepts
     (ht : ∥ typing component_env attempt_binary_context
       (attempt_partial (tRel 0) component_true) (attempt_arrow component_B component_B) ∥)
     (hu : ∥ typing component_env attempt_binary_context
-      (attempt_partial (tRel 0) (attempt_zeta component_true)) (attempt_arrow component_B component_B) ∥)
+      (attempt_partial (tRel 0) (attempt_zeta_value component_true)) (attempt_arrow component_B component_B) ∥)
     (hs : ∥ typing component_env attempt_binary_context
       (attempt_arrow component_B component_B) (tSort Sort.type0) ∥) :
   attempt_answer_at ht hu hs = Some true.
@@ -2639,16 +2640,16 @@ Example attempt_three_argument_spine_refutation
     (ht : ∥ typing component_env attempt_ternary_context
       (attempt_apply3 component_true component_false component_false) component_B ∥)
     (hu : ∥ typing component_env attempt_ternary_context
-      (attempt_apply3 component_false (attempt_zeta component_false) component_false) component_B ∥)
+      (attempt_apply3 component_false (attempt_zeta_value component_false) component_false) component_B ∥)
     (hs : ∥ typing component_env attempt_ternary_context component_B (tSort Sort.type0) ∥) :
   attempt_answer_at ht hu hs = Some false.
 Proof. reflexivity. Qed.
 
 Example attempt_three_argument_spine_accepts
     (ht : ∥ typing component_env attempt_ternary_context
-      (attempt_apply3 component_true component_false (attempt_zeta component_false)) component_B ∥)
+      (attempt_apply3 component_true component_false (attempt_zeta_value component_false)) component_B ∥)
     (hu : ∥ typing component_env attempt_ternary_context
-      (attempt_apply3 (attempt_zeta component_true) component_false component_false) component_B ∥)
+      (attempt_apply3 (attempt_zeta_value component_true) component_false component_false) component_B ∥)
     (hs : ∥ typing component_env attempt_ternary_context component_B (tSort Sort.type0) ∥) :
   attempt_answer_at ht hu hs = Some true.
 Proof. reflexivity. Qed.
@@ -2672,7 +2673,7 @@ Proof. reflexivity. Qed.
 
 Example attempt_eta_accepts_after_zeta
     (ht : ∥ typing component_env attempt_unary_context
-      (attempt_lambda (attempt_app (tRel 1) (attempt_zeta (tRel 0)))) (attempt_arrow component_B component_B) ∥)
+      (attempt_lambda (attempt_app (tRel 1) (attempt_zeta_value (tRel 0)))) (attempt_arrow component_B component_B) ∥)
     (hu : ∥ typing component_env attempt_unary_context (tRel 0) (attempt_arrow component_B component_B) ∥)
     (hs : ∥ typing component_env attempt_unary_context
       (attempt_arrow component_B component_B) (tSort Sort.type0) ∥) :
@@ -2712,4 +2713,72 @@ Example attempt_eta_curried_refuted
       (attempt_arrow component_B (attempt_arrow component_B component_B)) (tSort Sort.type0) ∥) :
   attempt_answer_at ht hu hs = Some false.
 Proof. reflexivity. Qed.
+
+Example attempt_application_at_type_alias
+    (ht : ∥ typing component_env attempt_unary_context
+      (attempt_app (tRel 0) component_true) (attempt_zeta component_B) ∥)
+    (hu : ∥ typing component_env attempt_unary_context
+      (attempt_app (tRel 0) (attempt_zeta_value component_true)) (attempt_zeta component_B) ∥)
+    (hs : ∥ typing component_env attempt_unary_context
+      (attempt_zeta component_B) (tSort Sort.type0) ∥) :
+  attempt_answer_at ht hu hs = Some true.
+Proof. reflexivity. Qed.
+
+(** Eta may grow both sources. Comparing application heads in neutral mode
+    prevents repeating the same function expansion. *)
+Example attempt_eta_distinct_neutral_functions_refuted
+    (ht : ∥ typing component_env attempt_two_functions (tRel 0)
+      (attempt_arrow component_B component_B) ∥)
+    (hu : ∥ typing component_env attempt_two_functions (tRel 1)
+      (attempt_arrow component_B component_B) ∥)
+    (hs : ∥ typing component_env attempt_two_functions
+      (attempt_arrow component_B component_B) (tSort Sort.type0) ∥) :
+  attempt_answer_at ht hu hs = Some false.
+Proof. reflexivity. Qed.
+
+(** Zeta can duplicate a type larger than the whole unreduced comparison.
+    Component recursion must follow certificates, rather than syntax size. *)
+Fixpoint attempt_large_type n : term :=
+  match n with
+  | 0 => component_B
+  | S n => attempt_arrow component_B (attempt_large_type n)
+  end.
+Definition attempt_duplicate_body := attempt_arrow (tRel 0) (tRel 1).
+Definition attempt_duplicate_body_zeta := attempt_arrow (tRel 0) (attempt_zeta (tRel 1)).
+Definition attempt_duplicate body :=
+  tLetIn component_name Sort.type1 (attempt_large_type 20) (tSort Sort.type0)
+    body (tSort Sort.type0).
+Definition attempt_growing_product body := attempt_arrow component_B (attempt_duplicate body).
+
+Example attempt_accepts_after_component_size_growth
+    (ht : ∥ typing component_env [] (attempt_growing_product attempt_duplicate_body) (tSort Sort.type0) ∥)
+    (hu : ∥ typing component_env [] (attempt_growing_product attempt_duplicate_body_zeta) (tSort Sort.type0) ∥)
+    (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
+  attempt_answer ht hu hs = Some true.
+Proof. reflexivity. Qed.
+
+Example attempt_accepts_after_component_size_growth_reversed
+    (ht : ∥ typing component_env [] (attempt_growing_product attempt_duplicate_body_zeta) (tSort Sort.type0) ∥)
+    (hu : ∥ typing component_env [] (attempt_growing_product attempt_duplicate_body) (tSort Sort.type0) ∥)
+    (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
+  attempt_answer ht hu hs = Some true.
+Proof. reflexivity. Qed.
+
+Example attempt_refutes_after_component_size_growth
+    (ht : ∥ typing component_env [] (attempt_growing_product attempt_duplicate_body) (tSort Sort.type0) ∥)
+    (hu : ∥ typing component_env []
+      (attempt_growing_product (attempt_arrow (tRel 0) attempt_I)) (tSort Sort.type0) ∥)
+    (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
+  attempt_answer ht hu hs = Some false.
+Proof. reflexivity. Qed.
+
+Example attempt_nested_component_size_growth
+    (ht : ∥ typing component_env []
+      (attempt_arrow component_B (attempt_growing_product attempt_duplicate_body)) (tSort Sort.type0) ∥)
+    (hu : ∥ typing component_env []
+      (attempt_arrow component_B (attempt_growing_product attempt_duplicate_body_zeta)) (tSort Sort.type0) ∥)
+    (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
+  attempt_answer ht hu hs = Some true.
+Proof. reflexivity. Qed.
+
 End AttemptCongruence.
