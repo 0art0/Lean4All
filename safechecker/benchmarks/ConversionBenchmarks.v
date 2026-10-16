@@ -39,7 +39,7 @@ Example applications_8
       (benchmark_applications 8 benchmark_other_name (tRel 0)) component_B ∥)
     (hs : ∥ typing component_env [vass component_name Sort.type0 (benchmark_function_type 8)]
       component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "applications 8". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example applications_16
@@ -49,7 +49,7 @@ Example applications_16
       (benchmark_applications 16 benchmark_other_name (tRel 0)) component_B ∥)
     (hs : ∥ typing component_env [vass component_name Sort.type0 (benchmark_function_type 16)]
       component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "applications 16". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example applications_32
@@ -59,28 +59,28 @@ Example applications_32
       (benchmark_applications 32 benchmark_other_name (tRel 0)) component_B ∥)
     (hs : ∥ typing component_env [vass component_name Sort.type0 (benchmark_function_type 32)]
       component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "applications 32". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example product_refutation_16
     (hl : ∥ typing component_env [] (benchmark_products 16 component_B) (tSort Sort.type0) ∥)
     (hr : ∥ typing component_env [] (benchmark_products 16 component_function_type) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = false.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = false.
 Proof. idtac "product refutation 16". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example product_refutation_32
     (hl : ∥ typing component_env [] (benchmark_products 32 component_B) (tSort Sort.type0) ∥)
     (hr : ∥ typing component_env [] (benchmark_products 32 component_function_type) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = false.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = false.
 Proof. idtac "product refutation 32". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example product_refutation_64
     (hl : ∥ typing component_env [] (benchmark_products 64 component_B) (tSort Sort.type0) ∥)
     (hr : ∥ typing component_env [] (benchmark_products 64 component_function_type) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = false.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = false.
 Proof. idtac "product refutation 64". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 End Structural.
@@ -99,21 +99,21 @@ Example guarded_fix_8
     (hl : ∥ typing component_singleton_env component_singleton_context (benchmark_guarded_fix 8) component_B ∥)
     (hr : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "guarded fix 8". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example guarded_fix_16
     (hl : ∥ typing component_singleton_env component_singleton_context (benchmark_guarded_fix 16) component_B ∥)
     (hr : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "guarded fix 16". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example guarded_fix_32
     (hl : ∥ typing component_singleton_env component_singleton_context (benchmark_guarded_fix 32) component_B ∥)
     (hr : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "guarded fix 32". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 End GuardedFix.
@@ -133,7 +133,7 @@ Example cofix_observations_8
       (component_observe (benchmark_tail 8 (tCoFix (component_observed_cofix component_true) 0))) component_B ∥)
     (hr : ∥ typing component_observed_env [] component_true component_B ∥)
     (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "cofix observations 8". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example cofix_observations_16
@@ -141,7 +141,7 @@ Example cofix_observations_16
       (component_observe (benchmark_tail 16 (tCoFix (component_observed_cofix component_true) 0))) component_B ∥)
     (hr : ∥ typing component_observed_env [] component_true component_B ∥)
     (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "cofix observations 16". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example cofix_observations_32
@@ -149,7 +149,7 @@ Example cofix_observations_32
       (component_observe (benchmark_tail 32 (tCoFix (component_observed_cofix component_true) 0))) component_B ∥)
     (hr : ∥ typing component_observed_env [] component_true component_B ∥)
     (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "cofix observations 32". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 End CoFix.
@@ -176,7 +176,7 @@ Example concrete_view_beta_8
     (hl : ∥ typing norm_environment [] (benchmark_beta 8) norm_B ∥)
     (hr : ∥ typing norm_environment [] norm_true norm_B ∥)
     (hs : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "concrete view beta 8". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example concrete_deep_beta_16
@@ -190,7 +190,7 @@ Example concrete_view_beta_16
     (hl : ∥ typing norm_environment [] (benchmark_beta 16) norm_B ∥)
     (hr : ∥ typing norm_environment [] norm_true norm_B ∥)
     (hs : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "concrete view beta 16". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 Example concrete_deep_beta_32
@@ -204,7 +204,7 @@ Example concrete_view_beta_32
     (hl : ∥ typing norm_environment [] (benchmark_beta 32) norm_B ∥)
     (hr : ∥ typing norm_environment [] norm_true norm_B ∥)
     (hs : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view w i n c normalize hl hr hs) = true.
+  conversion_answer (isconv_term_view w i n c hl hr hs) = true.
 Proof. idtac "concrete view beta 32". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 End ConcreteBackend.

@@ -50,7 +50,7 @@ Record validation_settings {cf : checker_flags} (Σ : global_env_ext) := {
   validation_injectivity : Property1 Σ;
   validation_normalization : TypingCertificates.DeepNormalizationIn Σ;
   validation_comparison_injectivity : DeclarativeComparisonInjectivity Σ;
-  validation_normalizer : annotation_normalization_function (Σ := Σ);
+  validation_normalizer : annotated_head_exposure (Σ);
   validation_head_fuel : nat;
   validation_guard : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}
 }.

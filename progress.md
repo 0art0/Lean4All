@@ -60,7 +60,10 @@ and constructors that need not be fully applied. A bidirectional typing
 algorithm (`TemplateBidirectional.v`, `TemplateAnnotationSearch.v`, following
 MetaRocq's bidirectional typing) recovers the missing annotations and
 produces a PCUIC term. Initially its conversion was "deep normalize both sides
-and compare"; it now uses the checker of section 5.
+and compare", and it exposed sorts and products by normalizing. It now uses the
+checker of section 5 for conversion, and exposes a type's weak-head form with
+the same certified head reduction (`principal_head_exposure`, in
+`PCUICCertifiedHeadExposure.v`), so recovery uses no normalization function.
 
 - **Soundness** (`annotation_recovery`, `inference_search_sound`,
   `checking_search_sound`): a successful run returns a PCUIC term with a
@@ -87,7 +90,7 @@ holds with four precisions:
 
 ## 5. Conversion by weak-head reduction and congruence
 
-Algorithmic conversion (`isconv_term_view_complete`, in
+Algorithmic conversion (`isconv_term_view`, in
 `PCUICSafeConversionComplete.v`) no longer normalizes deeply, and no longer
 uses a computational normalizer at all.
 
@@ -120,7 +123,7 @@ together.
 **Totality is proved.** `try_isconv_term_view_congruence_total` shows that the
 comparison always returns a certified answer on well-typed inputs, under the
 same three assumptions as section 2. From it, `certified_view_comparison`
-builds the complete comparator, and `isconv_term_view_complete_iff` states
+builds the complete comparator, and `isconv_term_view_iff` states
 that the checker accepts exactly the convertible pairs. `Print Assumptions`
 on the totality theorem lists, beyond Rocq's primitive types, only the
 abstract guard checker, its correctness, and `proof_irrelevance`: exactly the
@@ -130,13 +133,13 @@ axioms of the completeness theorem of section 2.
 to classify weak-head normal forms. Nothing in the conversion checker
 computes a deep normal form.
 
-Two dependencies on the normalizer remain outside the comparison itself:
-
-- the older entry points (`isconv_term_view normalize`,
-  `isconv_template_view normalize`) still take a normalizer argument, kept
-  for compatibility and never evaluated;
-- annotation recovery (section 4) still calls the normalizer to expose sorts,
-  products and type heads during inference, with a `head_fuel` bound.
+Annotation recovery (section 4) no longer depends on a normalizer either: its
+head exposure uses this reduction, and neither recovery nor environment
+checking depends on the normalizer modules, and no conversion entry point takes
+a normalization function. `normalize_with_fuel` and the deep comparator
+`isconv_term` remain as a reference implementation, related to the checker by
+`isconv_term_view_agrees`. One remnant remains: recovery still has a
+`head_fuel` bound on a syntactic shortcut taken before the certified exposure.
 
 ## 6. Use of rocq-partial
 
@@ -162,17 +165,10 @@ kernel reduction stops. Extracted code is unaffected.
 
 ## 7. What next
 
-- **Remove the normalizer from annotation recovery.**
-  - Expose sorts, products and type heads in `TemplateAnnotationSearch.v`
-    with the certified head reduction the conversion checker already uses.
-    It is unbounded, so `head_fuel` disappears too.
-  - Restate the `Template*Completeness.v` theorems, which take the normalizer
-    as a parameter.
-  - Then drop the unused normalizer argument from the public entry points.
-    `normalize_with_fuel`, the deep comparator `isconv_term` and its tests
-    become a reference implementation rather than part of the checker.
+- **Remove the `head_fuel` shortcut in recovery**, now that the certified
+  exposure behind it is unbounded.
 - **Performance.**
-  - Re-run `safechecker/benchmarks` against `isconv_term_view_complete`: the
+  - Re-run `safechecker/benchmarks` against the current `isconv_term_view`: the
     recorded timings predate the totality proof, and an undecided pair can
     now cost up to three traversals (one-sided, swapped, paired).
   - Application-spine congruence scaled badly in those timings (0.036, 0.431

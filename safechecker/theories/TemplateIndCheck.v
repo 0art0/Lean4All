@@ -23,8 +23,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICNormalization
-  PCUICCertifiedNormalizationFuel TemplateBidirectional TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import PCUICSafeConversion TemplateBidirectional TemplateAnnotationSearch
   TemplateEnvUniverses TemplateEnvWalk TemplateEnvCheck PCUICTelescopeType
   PCUICPositivityCheck PCUICIndProjCheck PCUICConstructorType TemplateConstructorCertification.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -425,9 +424,9 @@ Section Constructors.
 Context {cf : checker_flags} (res : elaboration_resources cf).
 Context {Σ' : global_env_ext} (wfΣ' : ∥ wf Σ' ∥).
 
-Local Definition normalize' : annotation_normalization_function (Σ := Σ') :=
-  normalization_from_deep_normalization wfΣ' (res_norm res Σ' wfΣ')
-    (res_inj res Σ' wfΣ') (res_comparison_injectivity res Σ' wfΣ') (res_guard res Σ').
+Local Definition normalize' : annotated_head_exposure Σ' :=
+  principal_head_exposure wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
+    (res_comparison_injectivity res Σ' wfΣ').
 
 Record checked_constructor (kn : kername) (ninds i : nat) (u : Instance.t)
     (params indices : context) (s : Sort.t) (r : relevance)

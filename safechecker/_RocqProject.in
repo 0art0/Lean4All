@@ -24,6 +24,7 @@ theories/PCUICSafeConversionCaseProgress.v
 theories/PCUICSafeConversionHeadComparison.v
 theories/PCUICSafeConversionAttemptTotal.v
 theories/PCUICSafeConversionComplete.v
+theories/PCUICCertifiedHeadExposure.v
 theories/PCUICSafeConversionViewTests.v
 theories/PCUICConstructorComparisonTests.v
 theories/PCUICComponentRefutationTests.v

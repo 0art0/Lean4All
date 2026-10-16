@@ -78,7 +78,6 @@ Section Bidirectional.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hInj : Property1 Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
-Context (normalize : normalization_function (Σ := Σ)).
 
 (** Structural case constraints carry no typing evidence. *)
 Record case_annotation_constraints ci (p : predicate term) ps md id indices := {
@@ -251,7 +250,7 @@ Inductive annotation_derivation : elaboration_judgment -> Type :=
     (hexpected : typing Σ Γ expected (tSort s)) :
     annotation_derivation (ej_infer Γ rawt t inferred) ->
     conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize (sq hinferred) (sq hexpected)
+      (sq hinferred) (sq hexpected)
       (sort_sorting hinferred)) = true ->
     annotation_derivation (ej_check Γ rawt t expected)
 | annotate_arguments_nil Γ :
@@ -325,7 +324,7 @@ Defined.
 Lemma recovered_product_codom {Γ na sA sB A B U}
     (ht : typing Σ Γ (tProd na sA sB A B) U) :
   typing Σ (Γ ,, vass na sA A) B (tSort sB).
-Proof using Type. clear wfΣ hInj hNorm hComparison normalize. depind ht; eauto. Qed.
+Proof using Type. clear wfΣ hInj hNorm hComparison. depind ht; eauto. Qed.
 
 (** Recovery is PROPOSITIONAL: a derivation's conversion steps are the
     decision procedure's answers, which justify a squashed conversion, so what
@@ -429,7 +428,6 @@ Proof.
     eapply type_Cumul; [exact ht|exact hi|exact hc].
   - intro hw. pose proof (ih := IHh hw).
     pose proof (hc := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize
       (sq hinferred) (sq hexpected)
       (sort_sorting hinferred)).1 e).
     sq. eapply type_Cumul; [exact ih|exact hexpected|exact hc].

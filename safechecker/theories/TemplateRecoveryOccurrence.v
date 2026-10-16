@@ -96,7 +96,7 @@ Section SearchOccurrences.
 Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
-  (normalize : annotation_normalization_function (Σ := Σ)) (head : nat).
+  (normalize : annotated_head_exposure (Σ)) (head : nat).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -528,7 +528,7 @@ Section InferenceOccurrences.
 Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
-  (normalize : annotation_normalization_function (Σ := Σ)) (head : nat)
+  (normalize : annotated_head_exposure (Σ)) (head : nat)
   (guard : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Abbreviation search :=
   (infer_template (sq w) (sq inj) (sq norm) (sq comparison) normalize head guard).
@@ -660,7 +660,7 @@ Theorem inferred_arity_extension_absent {cf : checker_flags} (Σ : global_env_ex
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)
     (norm : ∥ TypingCertificates.DeepNormalizationIn (arities_env Σ kn block) ∥)
     (comparison : ∥ DeclarativeComparisonInjectivity (arities_env Σ kn block) ∥)
-    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) head
+    (normalize : annotated_head_exposure (arities_env Σ kn block)) head
     (guards : forall kind Γ ds, {guard kind (arities_env Σ kn block) Γ ds} +
       {~ guard kind (arities_env Σ kn block) Γ ds})
     fuel Γ hw raw result
@@ -681,7 +681,7 @@ Theorem inferred_arity_extension_no_block_occ {cf : checker_flags} (Σ : global_
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)
     (norm : ∥ TypingCertificates.DeepNormalizationIn (arities_env Σ kn block) ∥)
     (comparison : ∥ DeclarativeComparisonInjectivity (arities_env Σ kn block) ∥)
-    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) head
+    (normalize : annotated_head_exposure (arities_env Σ kn block)) head
     (guards : forall kind Γ ds, {guard kind (arities_env Σ kn block) Γ ds} +
       {~ guard kind (arities_env Σ kn block) Γ ds})
     fuel Γ hw raw result
@@ -705,7 +705,7 @@ Corollary inferred_nonrecursive_argument_positive {cf : checker_flags} (Σ : glo
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)
     (norm : ∥ TypingCertificates.DeepNormalizationIn (arities_env Σ kn block) ∥)
     (comparison : ∥ DeclarativeComparisonInjectivity (arities_env Σ kn block) ∥)
-    (normalize : annotation_normalization_function (Σ := arities_env Σ kn block)) head
+    (normalize : annotated_head_exposure (arities_env Σ kn block)) head
     (guards : forall kind Γ ds, {guard kind (arities_env Σ kn block) Γ ds} +
       {~ guard kind (arities_env Σ kn block) Γ ds})
     fuel Γ hw raw result

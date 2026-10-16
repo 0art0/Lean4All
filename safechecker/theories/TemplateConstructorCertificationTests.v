@@ -6,8 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import PCUICEqualityDec
-  PCUICCertifiedNormalizationFuel TemplateAnnotationSearch TemplateEnvCheck
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec TemplateAnnotationSearch TemplateEnvCheck
   TemplateConstructorCertification PCUICConstructorType TemplateConstructorReadback
   TemplateEnvWalk TemplateQuoteCheck.
 From MetaRocq.Template Require Ast.
@@ -36,7 +35,7 @@ Definition rebuilt_type_test (candidate : term) : bool * bool * bool :=
     let norm := assumed_normalization Σ w in
     let comparison := assumed_comparison_injectivity Σ w in
     let guards := res_guard quoted_resources Σ in
-    let normalize := normalization_from_deep_normalization (Σ := Σ) w norm inj comparison guards in
+    let normalize := principal_head_exposure (Σ := Σ) w inj norm comparison in
     let raw := trans candidate in
     match infer_template (Σ := Σ) w inj norm comparison normalize 10 guards
       1000 [] (sq localenv_nil) raw with
@@ -68,7 +67,7 @@ Definition constructor_fields_test : bool * bool :=
     let norm := assumed_normalization Σ w in
     let comparison := assumed_comparison_injectivity Σ w in
     let guards := res_guard quoted_resources Σ in
-    let normalize := normalization_from_deep_normalization (Σ := Σ) w norm inj comparison guards in
+    let normalize := principal_head_exposure (Σ := Σ) w inj norm comparison in
     match infer_template (Σ := Σ) w inj norm comparison normalize 10 guards
       1000 [] (sq localenv_nil) (Ast.tInd ind u) with
     | None => (false, false)

@@ -212,7 +212,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
   (norm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (comparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotation_normalization_function (Σ := Σ)) (head : nat)
+  (normalize : annotated_head_exposure (Σ)) (head : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Definition certify_rebuilt_type (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw candidate

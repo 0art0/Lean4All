@@ -22,14 +22,14 @@ Local Open Scope type_scope.
 
 Section HeadCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (normalize : annotation_normalization_function (Σ := Σ)).
+  (hInj : Property1 Σ) (normalize : annotated_head_exposure (Σ)).
 
 (** Exposure now carries its own weak-head certificate: the result is the
     form together with the proof that it is one, so there is nothing left to
     prove about its shape. *)
 Lemma expose_type_head_whnf fuel Γ A hA u e :
   expose_type_head (sq wfΣ) (sq hInj) normalize fuel Γ A hA
-    = Some (existT _ u e) -> ∥ whnf Σ Γ u ∥.
+    = Some (existT _ u e) -> ∥ TypingCertificates.whnf Σ Γ u ∥.
 Proof. intros _. exact (map_squash snd e). Qed.
 End HeadCompleteness.
 
@@ -53,16 +53,35 @@ End ConversionChains.
 Section SortCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (normalize : annotation_normalization_function (Σ := Σ)).
+  (normalize : annotated_head_exposure (Σ)).
+
+(** The exposure certificate of a type that is already weak-head normal. *)
+Lemma exposure_refl Γ A :
+  forall s, typing Σ Γ A (tSort s) ->
+    typing Σ Γ A (tSort s) * cumulSpec0 typing Σ Γ Conv A A (tSort s).
+Proof. intros s hA. exact (hA, cumul_Refl typing Σ Γ Conv A (tSort s) hA). Qed.
+
+(** Retype a term along an exposure of its type. *)
+Lemma exposed_transport_cert {Γ t A X} (ht : typing Σ Γ t A)
+    (convs : forall s, typing Σ Γ A (tSort s) ->
+      typing Σ Γ X (tSort s) * cumulSpec0 typing Σ Γ Conv A X (tSort s)) :
+    typing Σ Γ t X.
+Proof.
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
+  destruct (convs s hA) as [hX conv].
+  eapply type_Cumul; [exact ht|exact hX|exact conv].
+Qed.
 
 (** Every weak-head type inferred for a term known to inhabit a universe is
     itself a universe. Conversion chains can pass through different sorts. *)
 Lemma inferred_sort_head {Γ t A s X}
     (ht : typing Σ Γ t A) (hs : typing Σ Γ t (tSort s))
-    (red : whred Σ Γ A X) (normal : whnf Σ Γ X) :
+    (convs : forall s, typing Σ Γ A (tSort s) ->
+      typing Σ Γ X (tSort s) * cumulSpec0 typing Σ Γ Conv A X (tSort s))
+    (normal : TypingCertificates.whnf Σ Γ X) :
     {sx : sort & (X = tSort sx) * compare_sort Σ Conv s sx}.
 Proof.
-  pose proof (hX := transport_reduced_type_cert wfΣ hInj ht red).
+  pose proof (hX := exposed_transport_cert ht convs).
   pose proof (hS := type_Sort Σ Γ s (typing_wf_local hs) (typing_wf_sort wfΣ hs)).
   assert (start : sort_reach (Σ := Σ) Γ s (tSort s)).
   { exists s, (Sort.super s). split; [split|reflexivity].
@@ -71,8 +90,7 @@ Proof.
   destruct (chain_sort_reach wfΣ hNorm hInj start (typing_unique wfΣ Γ t _ _ hs hX))
     as [mid [r [[hXs conv] equal]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hX) as [rX hXX].
-  pose proof (cnormal := ComputationalCertification.computational_derivation_certification wfΣ hInj normal _ hXX).
-  destruct (whnf_conv_sort wfΣ hInj cnormal (cumul_Sym typing Σ Γ Conv X (tSort mid) (tSort r) conv))
+  destruct (whnf_conv_sort wfΣ hInj normal (cumul_Sym typing Σ Γ Conv X (tSort mid) (tSort r) conv))
     as [sx [head equal']].
   exists sx. split; [exact head|]. etransitivity; eassumption.
 Qed.
@@ -110,11 +128,11 @@ Proof.
   destruct (reduce_head (Σ := Σ) fuel Γ T) as [u red].
   destruct u; cbn; try (eexists; reflexivity).
   all: match goal with
-  | |- context [normalize_annotated_head _ _ _ ?h] =>
-    destruct (normalize_annotated_head normalize Γ T h) as [head exposed]
+  | |- context [normalize ?ctx ?ty ?h] =>
+    destruct (normalize ctx ty h) as [head exposed]
   end.
-  all: destruct exposed as [[steps normal]].
-  all: destruct (inferred_sort_head typed sorted steps normal) as [sx [equal comparison]].
+  all: destruct exposed as [[convs normal]].
+  all: destruct (inferred_sort_head typed sorted convs normal) as [sx [equal comparison]].
   all: subst head; cbn; eexists; reflexivity.
 Qed.
 
@@ -172,24 +190,23 @@ Proof. destruct test; [exact (complete eq_refl)|discriminate enabled]. Qed.
 
 Section HeadAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (normalize : annotation_normalization_function (Σ := Σ)).
+  (hInj : Property1 Σ) (normalize : annotated_head_exposure (Σ)).
 
 (** Uniqueness aligns the two assigned types at the declared type's sort.
     Property 1 then identifies their weak-head constructors. *)
 Lemma inferred_type_head_agreement {Γ t I E X}
     (inferred : typing Σ Γ t I) (assigned : typing Σ Γ t E)
-    (red : whred Σ Γ I X) (normal : whnf Σ Γ X)
-    (expected_normal : whnf Σ Γ E) : deep_type_ctor_agree Σ Γ Conv E X.
+    (convs : forall s, typing Σ Γ I (tSort s) ->
+      typing Σ Γ X (tSort s) * cumulSpec0 typing Σ Γ Conv I X (tSort s))
+    (normal : TypingCertificates.whnf Σ Γ X)
+    (expected_normal : TypingCertificates.whnf Σ Γ E) : deep_type_ctor_agree Σ Γ Conv E X.
 Proof.
-  pose proof (hX := transport_reduced_type_cert wfΣ hInj inferred red).
+  pose proof (hX := exposed_transport_cert wfΣ inferred convs).
   destruct (annotated_typing_boundary (wfΣ := wfΣ) assigned) as [s hE].
   pose proof (conv := chain_conversion_at_sort wfΣ
     (typing_unique wfΣ Γ t E X assigned hX) hE).
   pose proof (hXs := (cumul_typing wfΣ Γ Conv E X (tSort s) conv).2).
-  exact (hInj Γ Conv E X s s s
-    (ComputationalCertification.computational_derivation_certification wfΣ hInj expected_normal _ hE)
-    (ComputationalCertification.computational_derivation_certification wfΣ hInj normal _ hXs)
-    hE hXs conv).
+  exact (hInj Γ Conv E X s s s expected_normal normal hE hXs conv).
 Qed.
 
 (** A function's inferred head is a product even if its initially inferred
@@ -197,11 +214,13 @@ Qed.
 Lemma inferred_product_head {Γ t I na sA sB A B X}
     (inferred : typing Σ Γ t I)
     (assigned : typing Σ Γ t (tProd na sA sB A B))
-    (red : whred Σ Γ I X) (normal : whnf Σ Γ X) :
+    (convs : forall s, typing Σ Γ I (tSort s) ->
+      typing Σ Γ X (tSort s) * cumulSpec0 typing Σ Γ Conv I X (tSort s))
+    (normal : TypingCertificates.whnf Σ Γ X) :
     {na' & {sA' & {sB' & {A' & {B' & X = tProd na' sA' sB' A' B'}}}}}.
 Proof.
-  pose proof (agreement := inferred_type_head_agreement inferred assigned red normal
-    (PCUICDeepNormal.dn_whnf_prod Σ Γ na sA sB A B)).
+  pose proof (agreement := inferred_type_head_agreement inferred assigned convs normal
+    (TypingCertificates.dn_whnf_prod Σ Γ na sA sB A B)).
   destruct (deep_product_agreement_left agreement) as [na' [sA' [sB' [A' [B' [shape rest]]]]]].
   now exists na', sA', sB', A', B'.
 Qed.
@@ -222,10 +241,10 @@ Proof.
   (* the certificates are copied before they are opened: the originals occur
      in the statement, and casing them there would change it *)
   pose proof (parts := hpf). destruct parts as [[ht readback]].
-  pose proof (exposure := e). destruct exposure as [[red normal]].
+  pose proof (exposure := e). destruct exposure as [[convs normal]].
   pose proof (inhabits := assigned). destruct inhabits as [hpr].
   unfold expose_product, expose_product_head. rw runs.
-  destruct (inferred_product_head ht hpr red normal)
+  destruct (inferred_product_head ht hpr convs normal)
     as [na' [sA' [sB' [A' [B' shape]]]]].
   subst u. cbn. eexists. reflexivity.
 Qed.
@@ -241,11 +260,11 @@ Theorem expose_sort_complete fuel {Γ raw t I s}
       (result.π1 = t).
 Proof.
   pose proof (parts := hpf). destruct parts as [[ht readback]].
-  pose proof (exposure := e). destruct exposure as [[red normal]].
+  pose proof (exposure := e). destruct exposure as [[convs normal]].
   pose proof (inhabits := assigned). destruct inhabits as [hs].
   unfold expose_sort. rw runs.
-  pose proof (agreement := inferred_type_head_agreement ht hs red normal
-    (PCUICDeepNormal.dn_whnf_sort Σ Γ s)).
+  pose proof (agreement := inferred_type_head_agreement ht hs convs normal
+    (TypingCertificates.dn_whnf_sort Σ Γ s)).
   depelim agreement.
   - eexists. split; reflexivity.
   - exfalso. now eapply deep_whne_not_sort.
@@ -255,7 +274,7 @@ End HeadAgreement.
 Section CheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
@@ -294,7 +313,7 @@ Proof.
     apply when_verified_prop; [exact equal|]. intro sorts.
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [hs|invalid];
       [|exfalso; exact (invalid (typing_wf_sort wfΣ expected))].
-    destruct (isconv_term_view_complete (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+    destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
       (align_type_sort (sq wfΣ) hI' hs sorts)
       hA (sort_of_sort (sq wfΣ) hA)) as [conv|error no].
     + eexists. split; reflexivity.
@@ -305,7 +324,7 @@ End CheckingCompleteness.
 Section MetadataCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
@@ -349,10 +368,10 @@ Proof.
   destruct (exposure_of_reader (sq wfΣ) (sq hInj) normalize reads Γ I
     (is_type_of_typing (sq wfΣ) hI)) as [[u e] runs].
   pose proof (parts := hI). destruct parts as [ht].
-  pose proof (exposure := e). destruct exposure as [[red normal]].
+  pose proof (exposure := e). destruct exposure as [[convs normal]].
   pose proof (inhabits := assigned). destruct inhabits as [hs].
   unfold sort_metadata. rw answer runs.
-  destruct (inferred_sort_head wfΣ hInj hNorm ht hs red normal)
+  destruct (inferred_sort_head wfΣ hInj hNorm ht hs convs normal)
     as [sx [shape equal]].
   subst u. cbn. eexists. split; [reflexivity|exact equal].
 Qed.
@@ -539,7 +558,7 @@ End MetadataCompleteness.
 Section SearchCheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.

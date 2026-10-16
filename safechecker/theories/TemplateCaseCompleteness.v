@@ -87,7 +87,7 @@ End Parameters.
 Section KnownArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
@@ -223,7 +223,7 @@ End PredicateCertificates.
 Section PredicateCertificateChecking.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
@@ -596,7 +596,7 @@ Qed.
 Section BranchCertificateChecking.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
@@ -1132,7 +1132,7 @@ Qed.
 
 Section Scrutinee.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (normalize : annotation_normalization_function (Σ := Σ)).
+  (hInj : Property1 Σ) (normalize : annotated_head_exposure (Σ)).
 
 (** Conversion fixes the inductive head of a reconstructed scrutinee. Its
     instance and dependent arguments need only agree by conversion. *)
@@ -1160,7 +1160,7 @@ Proof.
   apply sq.
   pose proof (assigned := (cumul_typing wfΣ Γ Conv _ _ _ subjects0).2).
   exact (deep_ind_agreement_left (inferred_type_head_agreement wfΣ hInj
-    ht assigned red normal (PCUICDeepNormal.dn_whnf_ind Σ Γ ind u args))).
+    ht assigned red normal (TypingCertificates.dn_whnf_ind Σ Γ ind u args))).
 Qed.
 End Scrutinee.
 
@@ -1173,7 +1173,7 @@ Record case_branch_input := {
 Section Branches.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw))

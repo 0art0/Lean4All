@@ -45,7 +45,7 @@ Qed.
 Section UniformBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -153,7 +153,7 @@ End UniformBranchRecovery.
 Section DeclarationBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (infer : forall (fuel : nat) Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -232,7 +232,7 @@ End DeclarationBranchRecovery.
 Section UniformDeclarationBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -343,7 +343,7 @@ End UniformDeclarationBranchRecovery.
 Section UniformCaseRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -705,7 +705,7 @@ Qed.
 Section CaseFragment.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -742,7 +742,7 @@ Definition case_fragment_reconstruction (j : elaboration_judgment) : Type :=
 (** Mutual induction on annotation recovery supplies the uniform hypotheses
     for both the outer case step and its branch walk. *)
 Theorem annotation_case_fragment_complete {j}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize j) :
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison j) :
   case_fragment_reconstruction j.
 Proof.
   induction derivation; cbn [case_fragment_reconstruction case_fragment] in *;
@@ -750,36 +750,36 @@ Proof.
   - intros fragment hw. now apply uniform_reconstruction_Rel.
   - intros fragment hw. now apply uniform_reconstruction_Sort.
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment codomain_fragment].
-    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
+    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
     refine (uniform_reconstruction_Prod wfΣ hInj hNorm hComparison normalize head_fuel guards e _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment body_fragment].
-    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
+    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
     refine (uniform_reconstruction_Lambda wfΣ hInj hNorm hComparison normalize head_fuel guards e
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize
+      (annotation_recovery wfΣ hInj hNorm hComparison
         derivation3 hw_body) _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [head_fragment body_fragment].
     apply andb_true_iff in head_fragment as [value_fragment domain_fragment].
-    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
-    pose proof (hvalue := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation2 hw).
+    pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
+    pose proof (hvalue := annotation_recovery wfΣ hInj hNorm hComparison derivation2 hw).
     pose proof (hw_body := cons_def_sq (sq wfΣ) hw hA e hvalue).
     refine (uniform_reconstruction_LetIn wfΣ hInj hNorm hComparison normalize head_fuel guards e
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize
+      (annotation_recovery wfΣ hInj hNorm hComparison
         derivation4 hw_body) _ _ _);
       [now apply IHderivation1|now apply IHderivation2|now apply IHderivation3].
   - intros fragment hw. destruct (case_application_inputs rawf rawa fragment)
       as [head_fragment argument_fragment].
     pose proof (typed_head := map_squash (fun q => q.1.1)
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize
+      (annotation_recovery wfΣ hInj hNorm hComparison
         derivation1 hw)).
     refine (uniform_reconstruction_general_App wfΣ hInj hNorm hComparison normalize
       head_fuel guards hw
-      (annotation_application_shape wfΣ hInj hNorm hComparison normalize
+      (annotation_application_shape wfΣ hInj hNorm hComparison
         derivation1)
-      (annotation_function_head wfΣ hInj hNorm hComparison normalize
+      (annotation_function_head wfΣ hInj hNorm hComparison
         derivation1 na sA sB A B typed_head hw) _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [term_fragment type_fragment].
@@ -789,18 +789,18 @@ Proof.
   - intros fragment hw.
     refine (uniform_reconstruction_Ind wfΣ hInj hNorm hComparison normalize
       head_fuel guards d c
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize derivation hw)
+      (annotation_recovery wfΣ hInj hNorm hComparison derivation hw)
       _).
     apply IHderivation; [|exact hw]. destruct rawargs; cbn in fragment |- *; exact fragment.
   - intros fragment hw.
     refine (uniform_reconstruction_Construct wfΣ hInj hNorm hComparison normalize
       head_fuel guards d c
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize derivation hw)
+      (annotation_recovery wfΣ hInj hNorm hComparison derivation hw)
       _).
     apply IHderivation; [|exact hw]. destruct rawargs; cbn in fragment |- *; exact fragment.
   - intros fragment hw.
-    pose proof (scrutineeTyping := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
-    pose proof (projectionType := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation3 hw).
+    pose proof (scrutineeTyping := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
+    pose proof (projectionType := annotation_recovery wfΣ hInj hNorm hComparison derivation3 hw).
     eapply (uniform_reconstruction_Proj wfΣ hInj hNorm hComparison normalize
       head_fuel guards); try eassumption.
     now apply IHderivation1.
@@ -814,12 +814,12 @@ Proof.
     apply andb_true_iff in fragment as [predicate_scrutinee_fragment branch_fragment].
     apply andb_true_iff in predicate_scrutinee_fragment as [predicate_fragment scrutinee_fragment].
     apply andb_true_iff in predicate_fragment as [parameter_fragment return_fragment].
-    pose proof (parameterTyping := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
-    pose proof (predicateWf := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation2 hw).
-    pose proof (returnTyping := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation3 predicateWf).
-    pose proof (scrutineeTyping := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation4 hw).
-    pose proof (argumentTyping := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation5 hw).
-    pose proof (branchTyping := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation6 hw).
+    pose proof (parameterTyping := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
+    pose proof (predicateWf := annotation_recovery wfΣ hInj hNorm hComparison derivation2 hw).
+    pose proof (returnTyping := annotation_recovery wfΣ hInj hNorm hComparison derivation3 predicateWf).
+    pose proof (scrutineeTyping := annotation_recovery wfΣ hInj hNorm hComparison derivation4 hw).
+    pose proof (argumentTyping := annotation_recovery wfΣ hInj hNorm hComparison derivation5 hw).
+    pose proof (branchTyping := annotation_recovery wfΣ hInj hNorm hComparison derivation6 hw).
     match goal with constraints : case_annotation_constraints _ _ _ _ _ _ |- _ =>
       pose proof (indices_equal := recovery_case_indices _ _ _ _ _ _ constraints);
       pose proof (sort_equal := recovery_case_sort _ _ _ _ _ _ constraints)
@@ -848,22 +848,21 @@ Proof.
     + now apply IHderivation4.
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
     exact (transport_reduced_type (sq wfΣ) (sq hInj)
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize
+      (annotation_recovery wfΣ hInj hNorm hComparison
         derivation hw) (sq w)).
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
     exact (transport_reduced_type (sq wfΣ) (sq hInj)
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize
+      (annotation_recovery wfΣ hInj hNorm hComparison
         derivation hw) (sq w)).
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
     exact (transport_reduced_type (sq wfΣ) (sq hInj)
-      (annotation_recovery wfΣ hInj hNorm hComparison normalize
+      (annotation_recovery wfΣ hInj hNorm hComparison
         derivation hw) (sq w)).
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
-    pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison normalize
+    pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison
       derivation hw).
     destruct rec as [rec0].
     pose proof (conv := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize
       (sq hinferred) (sq hexpected)
       (TemplateBidirectional.sort_sorting wfΣ hinferred)).1 e).
     destruct conv as [conv0]. apply sq.
@@ -891,14 +890,14 @@ Proof.
     constructor; [|exact branch_complete].
     split.
     + split; [assumption|]. split; assumption.
-    + pose proof (branchWf := annotation_recovery wfΣ hInj hNorm hComparison normalize derivation1 hw).
+    + pose proof (branchWf := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
       split.
-      * subst ps ptm. exact (annotation_recovery wfΣ hInj hNorm hComparison normalize derivation3 branchWf).
+      * subst ps ptm. exact (annotation_recovery wfΣ hInj hNorm hComparison derivation3 branchWf).
       * subst ptm. now apply IHderivation2.
 Qed.
 
 Theorem infer_case_fragment_complete {Γ raw t A}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_infer Γ raw t A)) (supported : case_fragment raw = true) (hwΓ : ∥ wf_local Σ Γ ∥) :
   eventually (fun fuel =>
     {result & (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
@@ -911,7 +910,7 @@ Proof.
 Qed.
 
 Theorem check_case_fragment_complete {Γ raw t A s}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_check Γ raw t A)) (supported : case_fragment raw = true)
     (hwΓ : ∥ wf_local Σ Γ ∥) (expected : ∥ typing Σ Γ A (tSort s) ∥) :
   eventually (fun fuel =>

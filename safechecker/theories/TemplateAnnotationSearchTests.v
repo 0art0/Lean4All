@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.Template Require Ast.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICNormalization PCUICCertifiedNormalizationFuel TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateAnnotationSearch
   TemplateAnnotationRecovery.
 Set Default Goal Selector "!".
 
@@ -23,7 +23,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hw : ∥ wf_local Σ search_context ∥).
 Local Abbreviation normalize :=
-  (normalization_from_deep_normalization (sq wfΣ) (sq hNorm) (sq hInj) (sq hComparison) guards).
+  (principal_head_exposure (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)).
 Local Abbreviation search :=
   (infer_template_annotations wfΣ hInj hNorm hComparison 1 guards).
 
@@ -94,6 +94,31 @@ Example search_prop_flag :
   | Some result => use_sprop = false /\ inferred_annotations result = tSort sProp
   | None => use_sprop = true end.
 Proof. destruct cf as [[]]; cbn; try reflexivity; split; reflexivity. Qed.
+(** The exposure recovery uses computes a type's weak-head form with no
+    normalization function: these reduce a let and a beta redex standing for a
+    type to the sort and the product they denote. *)
+Definition exposure_let_type :=
+  tLetIn search_name (Sort.super Sort.type0) (tSort Sort.type0) (tSort (Sort.super Sort.type0))
+    (tRel 0) (tSort (Sort.super Sort.type0)).
+Definition exposure_beta_type :=
+  tApp search_name (Sort.super Sort.type0) (Sort.super Sort.type0)
+    (tSort Sort.type0) (tSort (Sort.super Sort.type0))
+    (tLambda search_name (Sort.super Sort.type0) (Sort.super Sort.type0)
+      (tSort Sort.type0) (tSort (Sort.super Sort.type0))
+      (tProd search_name Sort.type0 Sort.type0 (tRel 0) (tRel 1)))
+    (tRel 0).
+
+Example exposure_reduces_let
+    (hA : ∥ ∑ s, typing Σ search_context exposure_let_type (tSort s) ∥) :
+  projT1 (normalize search_context exposure_let_type hA) = tSort Sort.type0.
+Proof. reflexivity. Qed.
+
+Example exposure_reduces_beta_to_product
+    (hA : ∥ ∑ s, typing Σ search_context exposure_beta_type (tSort s) ∥) :
+  projT1 (normalize search_context exposure_beta_type hA) =
+    tProd search_name Sort.type0 Sort.type0 (tRel 0) (tRel 1).
+Proof. reflexivity. Qed.
+
 End ExecutableSearch.
 
 Example empty_constraints_decide_computationally :

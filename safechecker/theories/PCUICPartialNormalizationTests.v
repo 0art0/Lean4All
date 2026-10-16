@@ -64,12 +64,12 @@ Example conversion_backend_computes_rejection :
 Proof. vm_compute. reflexivity. Qed.
 
 Example view_computes_beta :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
     typed_beta typed_true sorted) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Example view_computes_rejection :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
     typed_true typed_false sorted) = false.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -87,8 +87,7 @@ Example view_rejects_distinct_function_bodies
     (hu : ∥ typing norm_environment [] (backend_constant_function norm_false)
       backend_function_type ∥)
     (hAs : ∥ typing norm_environment [] backend_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition backend_neutral_context :=
@@ -102,8 +101,7 @@ Example view_rejects_distinct_neutral_arguments
     (hu : ∥ typing norm_environment backend_neutral_context
       (backend_neutral_application norm_false) norm_B ∥)
     (hAs : ∥ typing norm_environment backend_neutral_context norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example view_rejects_distinct_product_domains
@@ -112,8 +110,7 @@ Example view_rejects_distinct_product_domains
       (tProd norm_name Sort.type0 Sort.type0 backend_function_type norm_B)
       (tSort Sort.type0) ∥)
     (hAs : ∥ typing norm_environment [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 (** The second branch differs, but the scrutinee selects the shared first branch. *)
@@ -124,8 +121,7 @@ Example unused_case_branch_does_not_refute
     (ht : ∥ typing norm_environment [] (unused_branch_case norm_true) norm_B ∥)
     (hu : ∥ typing norm_environment [] (unused_branch_case norm_false) norm_B ∥)
     (hAs : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Example structural_later_case_branch_refutation_with_backend
@@ -136,8 +132,7 @@ Example structural_later_case_branch_refutation_with_backend
       (tCase norm_case_info norm_predicate (tRel 0)
         [{| bcontext := []; bbody := norm_false |}; {| bcontext := []; bbody := norm_false |}]) norm_B ∥)
     (hAs : ∥ typing norm_environment [vass norm_name Sort.type0 norm_B] norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize _ _ _ _ _ ht hu hAs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hAs) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 (** Reduction selects the shared first definition; differences in the unused
@@ -165,14 +160,14 @@ Example reducing_fixpoints_ignore_unused_definition_difference
     (ht : ∥ typing norm_environment [] (backend_reducing_fix norm_false) norm_B ∥)
     (hu : ∥ typing norm_environment [] (backend_reducing_fix norm_true) norm_B ∥)
     (hs : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Example structural_reducing_fixpoints_ignore_unused_definition_difference
     (ht : ∥ typing norm_environment [] (backend_reducing_fix norm_false) norm_B ∥)
     (hu : ∥ typing norm_environment [] (backend_reducing_fix norm_true) norm_B ∥)
     (hs : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = true.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 End ConversionBackend.
@@ -259,14 +254,12 @@ Context (typed_true : ∥ typing norm_environment [] norm_true norm_B ∥)
   (sorted : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥).
 
 Example distinct_constructors_rejected_without_normalization :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize typed_true typed_false sorted) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison typed_true typed_false sorted) = false.
 Proof. reflexivity. Qed.
 
 (** The same pair in the other order. *)
 Example distinct_constructors_rejected_either_way :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize typed_false typed_true sorted) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison typed_false typed_true sorted) = false.
 Proof. reflexivity. Qed.
 
 (** Two constant functions whose bodies are distinct constructors. The view
@@ -281,8 +274,7 @@ Example distinct_function_bodies_rejected_without_normalization
       backend_function_type ∥)
     (hAs : ∥ typing norm_environment [] backend_function_type
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 (** Two applications of the same variable to distinct constructors. The
@@ -296,8 +288,7 @@ Example distinct_neutral_arguments_rejected_without_normalization
       (backend_neutral_application norm_false) norm_B ∥)
     (hAs : ∥ typing norm_environment backend_neutral_context norm_B
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_distinct_neutral_arguments_rejected_without_normalization
@@ -307,8 +298,7 @@ Example structural_distinct_neutral_arguments_rejected_without_normalization
       (backend_neutral_application norm_false) norm_B ∥)
     (hAs : ∥ typing norm_environment backend_neutral_context norm_B
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize _ _ _ _ _ ht hu hAs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_application_error_retains_inputs
@@ -318,8 +308,7 @@ Example structural_application_error_retains_inputs
       (backend_neutral_application norm_false) norm_B ∥)
     (hAs : ∥ typing norm_environment backend_neutral_context norm_B
       (tSort Sort.type0) ∥) :
-  (match isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize _ _ _ _ _ ht hu hAs with
+  (match isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hAs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some
@@ -341,8 +330,7 @@ Example distinct_case_scrutinees_rejected_without_normalization
       (reject_case_on (backend_neutral_application norm_false)) norm_B ∥)
     (hAs : ∥ typing norm_environment backend_neutral_context norm_B
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_distinct_case_scrutinees_rejected_without_normalization
@@ -352,8 +340,7 @@ Example structural_distinct_case_scrutinees_rejected_without_normalization
       (reject_case_on (backend_neutral_application norm_false)) norm_B ∥)
     (hAs : ∥ typing norm_environment backend_neutral_context norm_B
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize _ _ _ _ _ ht hu hAs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 (** Two different variables at a positive type. The agreement that
@@ -367,8 +354,7 @@ Example distinct_variables_rejected_without_normalization
     (hu : ∥ typing norm_environment reject_two_variable_context (tRel 1) norm_B ∥)
     (hAs : ∥ typing norm_environment reject_two_variable_context norm_B
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 (** A variable against an application: the two heads are not even of the same
@@ -384,8 +370,7 @@ Example variable_against_application_rejected_without_normalization
       norm_B ∥)
     (hAs : ∥ typing norm_environment reject_mixed_context norm_B
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 (** Two cofixpoint blocks whose bodies are different variables. The block
@@ -404,8 +389,7 @@ Example distinct_cofix_bodies_rejected_without_normalization
       (tCoFix (reject_cofix_block (tRel 1)) 0) norm_S ∥)
     (hAs : ∥ typing norm_environment reject_stream_context norm_S
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 (** Two distinct inductive types at a sort. The agreement a convertible pair
@@ -416,8 +400,7 @@ Example distinct_inductives_rejected_without_normalization
     (hu : ∥ typing norm_environment [] norm_P (tSort Sort.type0) ∥)
     (hAs : ∥ typing norm_environment [] (tSort Sort.type0)
       (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 (** An inductive against a product, where no constructor of the agreement
@@ -428,8 +411,7 @@ Example inductive_against_product_rejected_without_normalization
       (tSort Sort.type0) ∥)
     (hAs : ∥ typing norm_environment [] (tSort Sort.type0)
       (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 (** Two sorts whose universes do not compare. The agreement relates two sorts
@@ -441,8 +423,7 @@ Example incomparable_sorts_rejected_without_normalization
       (tSort (Sort.super Sort.type0)) ∥)
     (hAs : ∥ typing norm_environment [] (tSort (Sort.super Sort.type0))
       (tSort (Sort.super (Sort.super Sort.type0))) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 (** The boundary: the agreement's remaining case is a pair of NEUTRAL types,
@@ -459,8 +440,7 @@ Proof. reflexivity. Qed.
 (** A constructor against itself is still accepted by reflexivity, so the
     rejection does not fire on an equal pair. *)
 Example equal_constructors_still_accepted :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize typed_true typed_true sorted) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison typed_true typed_true sorted) = true.
 Proof. reflexivity. Qed.
 
 (** Eta compares both neutral values, not only a value against a constructor
@@ -475,8 +455,7 @@ Example neutral_records_rejected_by_eta_without_normalization
     (ht : ∥ typing norm_environment eta_record_context (tRel 0) norm_P ∥)
     (hu : ∥ typing norm_environment eta_record_context (tRel 1) norm_P ∥)
     (hAs : ∥ typing norm_environment eta_record_context norm_P (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_application_heads_rejected_without_normalization
@@ -485,8 +464,7 @@ Example structural_application_heads_rejected_without_normalization
     (hu : ∥ typing norm_environment eta_function_context
       (tApp norm_name Sort.type0 Sort.type0 norm_B norm_B (tRel 1) norm_true) norm_B ∥)
     (hAs : ∥ typing norm_environment eta_function_context norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize _ _ _ _ _ ht hu hAs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example neutral_functions_rejected_by_eta_without_normalization
@@ -494,8 +472,7 @@ Example neutral_functions_rejected_by_eta_without_normalization
     (hu : ∥ typing norm_environment eta_function_context (tRel 1) backend_function_type ∥)
     (hAs : ∥ typing norm_environment eta_function_context
       backend_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example projections_of_distinct_records_rejected_without_normalization
@@ -504,8 +481,7 @@ Example projections_of_distinct_records_rejected_without_normalization
     (hu : ∥ typing norm_environment eta_record_context
       (tProj norm_projection [] [] Sort.type0 (tRel 1)) norm_B ∥)
     (hAs : ∥ typing norm_environment eta_record_context norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_projections_of_distinct_records_rejected_without_normalization
@@ -514,8 +490,7 @@ Example structural_projections_of_distinct_records_rejected_without_normalizatio
     (hu : ∥ typing norm_environment eta_record_context
       (tProj norm_projection [] [] Sort.type0 (tRel 1)) norm_B ∥)
     (hAs : ∥ typing norm_environment eta_record_context norm_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize _ _ _ _ _ ht hu hAs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Definition eta_record_value field := tConstruct norm_pair 0 [] [field].
@@ -524,16 +499,14 @@ Example record_fields_rejected_without_normalization
     (ht : ∥ typing norm_environment [] (eta_record_value norm_true) norm_P ∥)
     (hu : ∥ typing norm_environment [] (eta_record_value norm_false) norm_P ∥)
     (hAs : ∥ typing norm_environment [] norm_P (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_record_fields_rejected_without_normalization
     (ht : ∥ typing norm_environment [] (eta_record_value norm_true) norm_P ∥)
     (hu : ∥ typing norm_environment [] (eta_record_value norm_false) norm_P ∥)
     (hAs : ∥ typing norm_environment [] norm_P (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize [] _ _ _ _ ht hu hAs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison [] _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Definition eta_record_function_type :=
@@ -545,15 +518,14 @@ Example function_and_record_eta_refutations_compose
     (ht : ∥ typing norm_environment [] (eta_record_function norm_true) eta_record_function_type ∥)
     (hu : ∥ typing norm_environment [] (eta_record_function norm_false) eta_record_function_type ∥)
     (hAs : ∥ typing norm_environment [] eta_record_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison
-    normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example record_field_error_reports_record_inputs
     (ht : ∥ typing norm_environment [] (eta_record_value norm_true) norm_P ∥)
     (hu : ∥ typing norm_environment [] (eta_record_value norm_false) norm_P ∥)
     (hAs : ∥ typing norm_environment [] norm_P (tSort Sort.type0) ∥) :
-  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs with
+  (match isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some
@@ -578,7 +550,7 @@ Example dependent_field_refutation_survives_prefix
       eta_dependent_telescope ∥) :
   conversion_answer (isconv_telescope_result wfΣ []
     (fun a b A s ha hb hAs =>
-      isconv_term_view wfΣ hInj hNorm hComparison normalize ha hb hAs)
+      isconv_term_view wfΣ hInj hNorm hComparison ha hb hAs)
     eta_dependent_telescope [norm_B; norm_true] [norm_B; norm_false] hwf hl hr) = false.
 Proof. reflexivity. Qed.
 
@@ -588,7 +560,7 @@ Example field_refutation_survives_let_declaration
     (hr : ∥ ctx_inst (typing norm_environment) [] [norm_false] eta_let_telescope ∥) :
   conversion_answer (isconv_telescope_result wfΣ []
     (fun a b A s ha hb hAs =>
-      isconv_term_view wfΣ hInj hNorm hComparison normalize ha hb hAs)
+      isconv_term_view wfΣ hInj hNorm hComparison ha hb hAs)
     eta_let_telescope [norm_true] [norm_false] hwf hl hr) = false.
 Proof. reflexivity. Qed.
 

@@ -169,7 +169,7 @@ End NeutralCacheReduction.
 Section ProductExposure.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (w : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
-  (normalize : annotation_normalization_function (Σ := Σ)).
+  (normalize : annotated_head_exposure (Σ)).
 
 Definition exposed_codomain {Γ raw} (result : product_term (Σ := Σ) Γ raw) : term :=
   result.π2.π2.π2.π2.π2.π1.
@@ -273,7 +273,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (w : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
   (normalization : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (comparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotation_normalization_function (Σ := Σ))
+  (normalize : annotated_head_exposure (Σ))
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
 

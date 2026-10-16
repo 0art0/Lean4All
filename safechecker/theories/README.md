@@ -7,7 +7,7 @@ as the public views. Its proof-producing success/error interface follows
 
 ## Entry points
 
-The normalizer-free entry point is `isconv_term_view_complete` from
+The entry point is `isconv_term_view` from
 [`PCUICSafeConversionComplete.v`](PCUICSafeConversionComplete.v). It uses iterated
 weak-head reduction and congruence, with termination proved from logical deep
 normalization. The following interfaces also support explicit computational
@@ -37,7 +37,7 @@ specification.
 
 [`PCUICSafeConversionView.v`](PCUICSafeConversionView.v) defines the reduction
 and congruence drivers. [`PCUICSafeConversionComplete.v`](PCUICSafeConversionComplete.v)
-provides `isconv_term_view_complete ht hu hAs`, used by annotation checking,
+provides `isconv_term_view ht hu hAs`, used by annotation checking,
 and compatibility entry points for typed translations. These take the
 known sort of the common type from the caller's certificate. Recursive
 comparison and head reduction have no numeric limit; `head_fuel` bounds only
@@ -177,14 +177,15 @@ refutations, guarded reduction, function eta and record eta.
 `PCUICSafeConversionComplete.v` exports the complete interface.
 `certified_view_comparison` applies `total_comparator_of_attempt` to the proved
 total attempt. It computes from the attempt's answer; its proof is consulted
-only in the impossible `None` branch. `isconv_term_view_complete` exposes the
-view driver with this comparator and takes no normalization function.
-The existing `isconv_term_view` and `deep_comparison` signatures remain available
-for compatibility, but their normalization arguments are ignored. They have no
-deep-normalization fallback. Clients of these entry points should import
-`PCUICSafeConversionComplete`.
+only in the impossible `None` branch. `isconv_term_view` and
+`isconv_template_view` run the view driver with this comparator; none of the
+entry points takes a normalization function, and there is no
+deep-normalization fallback. Clients should import
+`PCUICSafeConversionComplete`. The deep comparator `isconv_term` remains as a
+reference implementation, and `isconv_term_view_agrees` states that the two
+give the same verdict.
 
-`isconv_term_view_complete_iff` states equivalence with declarative conversion.
+`isconv_term_view_iff` states equivalence with declarative conversion.
 As with the other result-type corollaries, this equivalence follows from the
 certified success/error interface. The separate attempt totality theorem proves
 that the executable algorithm always reaches such an answer.
@@ -573,8 +574,7 @@ constraints.
 
 [`PCUICPartialNormalizationTests.v`](PCUICPartialNormalizationTests.v) tests
 partial fixed points and the concrete normalization interface with opaque proof
-arguments. Conversion tests also exercise compatibility entry points, whose
-normalization arguments are now ignored. Rejection tests cover constructors,
+arguments, and the deep comparator directly. Rejection tests cover constructors,
 function bodies, neutral application arguments and product domains.
 
 ## Requirements and scope
@@ -699,9 +699,9 @@ checking. Saturated heads can be recovered directly.
 PCUIC term in a well-formed annotated context. The recovered term's typing is a
 conclusion, not an input certificate. Relevance is checked against the recovered
 sort. The checking rule takes sorting certificates for the inferred and expected
-types and uses the existing safe conversion checker. Sort and head exposure use
-computational reduction certificates whose typing preservation is proved under
-`wf Σ` and `Property1 Σ`.
+types and uses the complete conversion checker, `isconv_term_view`.
+Sort and head exposure use reduction certificates whose typing preservation is
+proved under `wf Σ` and `Property1 Σ`.
 
 `annotation_readback` records the input changes in `template_adaptation`: erasing
 the recovered term preserves the input syntax up to recursively checked cast
@@ -720,8 +720,16 @@ are read from the inferred type's annotations; typing-boundary proofs justify
 these readings without supplying the computed fields. `validate_annotations`
 checks cached metadata, contexts, branches, fixpoints and cofixpoints.
 
-Inference exposes visible type heads before reducing and uses the certified
-normalizer for other heads. Checking tests syntactic equality before conversion.
+Inference exposes visible type heads before reducing, and otherwise exposes a
+type's weak-head form through the `annotated_head_exposure` parameter. Its
+instance, `principal_head_exposure`, runs the certified head reduction of the
+conversion checker typed at the principal type, with singleton guards decided
+by the complete comparison (`PCUICCertifiedHeadExposure.v`). It terminates by
+accessibility from `DeepNormalizationIn` and stops only at a weak-head normal
+form, because the guarded step makes progress on every term with a step. No
+normalization function is involved: neither recovery nor environment checking
+depends on the normalizer modules. Checking tests syntactic equality before
+conversion.
 Arguments are checked along dependent telescopes, substituting both arguments
 and let-bound declarations. Saturated inductive and constructor applications
 are recovered directly. Casts are checked and removed, and bare global heads
@@ -735,8 +743,7 @@ The checker uses this fork's rules: the checker flag selects Prop or SProp,
 relevance follows the selected sort, and type changes use conversion. Primitive
 values have no active PCUIC typing rules and cannot be recovered. Global
 environments and local contexts must already be annotated and well formed.
-The normalization and comparison dependencies remain explicit parameters. The
-kernel guard predicate is abstract, so checking recursive definitions also
+The head exposure is an explicit parameter. The kernel guard predicate is abstract, so checking recursive definitions also
 requires a decision procedure for that predicate. Search fuel bounds recursive
 inference and metadata validation. An unsuccessful search is not a proof of
 untypability; increasing the fuel can change its outcome.

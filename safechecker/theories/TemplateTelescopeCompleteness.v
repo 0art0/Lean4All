@@ -10,7 +10,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICSubstCo
   PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import PCUICCertifiedNormalizationFuel
+From MetaRocq.SafeChecker Require Import
   TemplateBidirectional TemplateAnnotationSearch TemplateAnnotationCompleteness
   TemplateMetadataCompleteness TemplateElaborationCompleteness TemplateGlobalHeadCompleteness
   TemplateTypingCompleteness TemplateFixpointCompleteness TemplateEnvCheck PCUICTelescopeType.
@@ -321,8 +321,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ) (head : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Local Definition normalize := normalization_from_deep_normalization (sq w) (sq norm)
-  (sq inj) (sq comparison) guards.
+Local Definition normalize := principal_head_exposure (sq w) (sq inj) (sq norm) (sq comparison).
 Local Abbreviation search :=
   (infer_template (sq w) (sq inj) (sq norm) (sq comparison) normalize head guards).
 Local Abbreviation check :=

@@ -163,7 +163,7 @@ Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env �
   (normalize : normalization_function (Σ := component_env)).
 
 Local Definition component_compare : typed_view_comparator (Σ := component_env) :=
-  fun Γ t u A s ht hu hs => isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs.
+  fun Γ t u A s ht hu hs => isconv_term_view wfΣ hInj hNorm hComparison ht hu hs.
 Local Definition component_deep : typed_view_comparator (Σ := component_env) :=
   fun Γ t u A s ht hu hs => isconv_term wfΣ hInj hNorm hComparison normalize ht hu hs.
 
@@ -171,35 +171,35 @@ Example application_domain_refutation
     (ht : ∥ typing component_env component_domain_context component_domain_left component_B ∥)
     (hu : ∥ typing component_env component_domain_context component_domain_right component_B ∥)
     (hs : ∥ typing component_env component_domain_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_application_domain_refutation
     (ht : ∥ typing component_env component_domain_context component_domain_left component_B ∥)
     (hu : ∥ typing component_env component_domain_context component_domain_right component_B ∥)
     (hs : ∥ typing component_env component_domain_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example case_return_refutation
     (ht : ∥ typing component_env component_return_context component_return_left (component_I (tRel 0)) ∥)
     (hu : ∥ typing component_env component_return_context component_return_right (component_I (tRel 0)) ∥)
     (hs : ∥ typing component_env component_return_context (component_I (tRel 0)) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_case_return_refutation
     (ht : ∥ typing component_env component_return_context component_return_left (component_I (tRel 0)) ∥)
     (hu : ∥ typing component_env component_return_context component_return_right (component_I (tRel 0)) ∥)
     (hs : ∥ typing component_env component_return_context (component_I (tRel 0)) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example later_case_branch_refutation
     (ht : ∥ typing component_env component_value_context (component_value_case (tRel 0) component_true) component_B ∥)
     (hu : ∥ typing component_env component_value_context (component_value_case (tRel 0) component_false) component_B ∥)
     (hs : ∥ typing component_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_step_later_case_branch_refutation
@@ -213,7 +213,7 @@ Example application_codomain_refutation
     (ht : ∥ typing component_env component_codomain_context (component_codomain_application false) component_B ∥)
     (hu : ∥ typing component_env component_codomain_context (component_codomain_application true) component_B ∥)
     (hs : ∥ typing component_env component_codomain_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_step_application_codomain_refutation
@@ -229,7 +229,7 @@ Example parameterized_later_branch_refutation
     (hu : ∥ typing component_env component_param_context
       (component_param_case component_zeta_B component_false) component_B ∥)
     (hs : ∥ typing component_env component_param_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_step_parameterized_later_branch_refutation
@@ -245,7 +245,7 @@ Example branch_refutation_preserves_case_inputs
     (ht : ∥ typing component_env component_value_context (component_value_case (tRel 0) component_true) component_B ∥)
     (hu : ∥ typing component_env component_value_context (component_value_case (tRel 0) component_false) component_B ∥)
     (hs : ∥ typing component_env component_value_context component_B (tSort Sort.type0) ∥) :
-  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+  (match isconv_term_view wfΣ hInj hNorm hComparison ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some
@@ -257,7 +257,7 @@ Example branch_refutation_computes_in_vm
     (ht : ∥ typing component_env component_value_context (component_value_case (tRel 0) component_true) component_B ∥)
     (hu : ∥ typing component_env component_value_context (component_value_case (tRel 0) component_false) component_B ∥)
     (hs : ∥ typing component_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 (** Beta reduction must run before annotation disagreement can refute an application. *)
@@ -271,7 +271,7 @@ Example reducing_applications_with_different_domains_convert
     (ht : ∥ typing component_env [] component_reducible_left component_B ∥)
     (hu : ∥ typing component_env [] component_reducible_right component_B ∥)
     (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example constructor_case_is_not_neutral :
@@ -283,49 +283,49 @@ Example product_domain_refutation
     (ht : ∥ typing component_env [] component_function_type (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env [] component_product_domain (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_product_domain_refutation
     (ht : ∥ typing component_env [] component_function_type (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env [] component_product_domain (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example product_codomain_refutation
     (ht : ∥ typing component_env [] component_function_type (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env [] component_product_codomain (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_product_codomain_refutation
     (ht : ∥ typing component_env [] component_function_type (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env [] component_product_codomain (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example product_dependent_codomain_refutation
     (ht : ∥ typing component_env component_value_context (component_product_dependent (tRel 0)) (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env component_value_context (component_product_dependent (tRel 1)) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env component_value_context (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_product_dependent_codomain_refutation
     (ht : ∥ typing component_env component_value_context (component_product_dependent (tRel 0)) (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env component_value_context (component_product_dependent (tRel 1)) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env component_value_context (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example product_refutation_preserves_inputs
     (ht : ∥ typing component_env [] component_function_type (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env [] component_product_codomain (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+  (match isconv_term_view wfΣ hInj hNorm hComparison ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some (PCUICToTemplate.trans component_function_type,
@@ -336,20 +336,20 @@ Example product_refutation_computes_in_vm
     (ht : ∥ typing component_env [] component_function_type (tSort Sort.type0) ∥)
     (hu : ∥ typing component_env [] component_product_domain (tSort Sort.type0) ∥)
     (hs : ∥ typing component_env [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 Example product_refutation_at_sort_alias
     (ht : ∥ typing component_env [] component_function_type component_product_sort_alias ∥)
     (hu : ∥ typing component_env [] component_product_codomain component_product_sort_alias ∥)
     (hs : ∥ typing component_env [] component_product_sort_alias (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_product_refutation_at_sort_alias
     (ht : ∥ typing component_env [] component_function_type component_product_sort_alias ∥)
     (hu : ∥ typing component_env [] component_product_codomain component_product_sort_alias ∥)
     (hs : ∥ typing component_env [] component_product_sort_alias (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example relevant_iota_left_skips_normalization
@@ -357,7 +357,7 @@ Example relevant_iota_left_skips_normalization
       (component_value_case component_true component_true) component_B ∥)
     (hu : ∥ typing component_env [] component_true component_B ∥)
     (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example relevant_iota_right_skips_normalization
@@ -365,36 +365,35 @@ Example relevant_iota_right_skips_normalization
     (hu : ∥ typing component_env []
       (component_value_case component_false component_true) component_B ∥)
     (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example parameterized_iota_substitutes_field
     (ht : ∥ typing component_env [] component_param_iota component_B ∥)
     (hu : ∥ typing component_env [] component_true component_B ∥)
     (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example iota_in_application_head_skips_normalization
     (ht : ∥ typing component_env [] component_iota_function component_B ∥)
     (hu : ∥ typing component_env [] component_true component_B ∥)
     (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example nested_scrutinee_iota_skips_normalization
     (ht : ∥ typing component_env [] (component_nested_iota 24) component_B ∥)
     (hu : ∥ typing component_env [] component_true component_B ∥)
     (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example structural_iota_skips_normalization
     (ht : ∥ typing component_env [] component_param_iota component_B ∥)
     (hu : ∥ typing component_env [] component_true component_B ∥)
     (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize _ _ _ _ _ ht hu hs) = true.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example relevant_iota_refutation_preserves_inputs
@@ -402,7 +401,7 @@ Example relevant_iota_refutation_preserves_inputs
       (component_value_case component_true component_false) component_B ∥)
     (hu : ∥ typing component_env [] component_true component_B ∥)
     (hs : ∥ typing component_env [] component_B (tSort Sort.type0) ∥) :
-  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+  (match isconv_term_view wfΣ hInj hNorm hComparison ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some (PCUICToTemplate.trans (component_value_case component_true component_false),
@@ -513,7 +512,7 @@ Context (wfΣ : ∥ wf component_recursive_env ∥) (hInj : ∥ Property1 compon
   (hComparison : ∥ DeclarativeComparisonInjectivity component_recursive_env ∥)
   (normalize : normalization_function (Σ := component_recursive_env)).
 Local Definition recursive_compare : typed_view_comparator (Σ := component_recursive_env) :=
-  fun Γ t u A s ht hu hs => isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs.
+  fun Γ t u A s ht hu hs => isconv_term_view wfΣ hInj hNorm hComparison ht hu hs.
 Local Definition recursive_deep : typed_view_comparator (Σ := component_recursive_env) :=
   fun Γ t u A s ht hu hs => isconv_term wfΣ hInj hNorm hComparison normalize ht hu hs.
 
@@ -521,14 +520,14 @@ Example retained_cofix_first_body_refutation
     (ht : ∥ typing component_recursive_env [] (tCoFix [component_cofix_def component_false] 0) component_C ∥)
     (hu : ∥ typing component_recursive_env [] (tCoFix [component_cofix_def component_true] 0) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_cofix_first_body_refutation
     (ht : ∥ typing component_recursive_env [] (tCoFix [component_cofix_def component_false] 0) component_C ∥)
     (hu : ∥ typing component_recursive_env [] (tCoFix [component_cofix_def component_true] 0) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_step_cofix_first_body_refutation
@@ -542,14 +541,14 @@ Example retained_cofix_later_body_refutation
     (ht : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_false) 0) component_C ∥)
     (hu : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_true) 0) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_cofix_later_body_refutation
     (ht : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_false) 0) component_C ∥)
     (hu : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_true) 0) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_step_cofix_later_body_refutation
@@ -563,14 +562,14 @@ Example retained_cofix_later_type_refutation
     (ht : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_false) 0) component_C ∥)
     (hu : ∥ typing component_recursive_env [] (tCoFix component_cofix_changed_type 0) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_cofix_later_type_refutation
     (ht : ∥ typing component_recursive_env [] (tCoFix (component_mutual_cofix_block component_false) 0) component_C ∥)
     (hu : ∥ typing component_recursive_env [] (tCoFix component_cofix_changed_type 0) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_step_cofix_later_type_refutation
@@ -586,7 +585,7 @@ Example retained_fix_first_body_refutation
     (hu : ∥ typing component_recursive_env component_value_context
       (component_fix_apply (component_fix_block component_true) (tRel 0)) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example retained_fix_later_body_refutation
@@ -595,7 +594,7 @@ Example retained_fix_later_body_refutation
     (hu : ∥ typing component_recursive_env component_value_context
       (component_fix_apply (component_mutual_fix_block component_true) (tRel 0)) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example retained_fix_later_type_refutation
@@ -604,7 +603,7 @@ Example retained_fix_later_type_refutation
     (hu : ∥ typing component_recursive_env component_value_context
       (component_fix_apply component_fix_changed_type (tRel 0)) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 Example structural_fix_first_body_refutation
     (ht : ∥ typing component_recursive_env component_value_context
@@ -612,7 +611,7 @@ Example structural_fix_first_body_refutation
     (hu : ∥ typing component_recursive_env component_value_context
       (component_fix_apply (component_fix_block component_true) (tRel 0)) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_fix_later_body_refutation
@@ -621,7 +620,7 @@ Example structural_fix_later_body_refutation
     (hu : ∥ typing component_recursive_env component_value_context
       (component_fix_apply (component_mutual_fix_block component_true) (tRel 0)) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_fix_later_type_refutation
@@ -630,7 +629,7 @@ Example structural_fix_later_type_refutation
     (hu : ∥ typing component_recursive_env component_value_context
       (component_fix_apply component_fix_changed_type (tRel 0)) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 Example structural_step_fix_first_body_refutation
     (ht : ∥ typing component_recursive_env component_value_context
@@ -671,7 +670,7 @@ Example fix_refutation_preserves_spine_inputs
     (hu : ∥ typing component_recursive_env component_value_context
       (component_fix_apply (component_mutual_fix_block component_true) (tRel 0)) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+  (match isconv_term_view wfΣ hInj hNorm hComparison ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some
@@ -685,48 +684,48 @@ Example fix_refutation_computes_in_vm
     (hu : ∥ typing component_recursive_env component_value_context
       (component_fix_apply (component_fix_block component_true) (tRel 0)) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 Example retained_cofix_spine_body_refutation
     (ht : ∥ typing component_recursive_env [] (component_cofix_apply component_false) component_C ∥)
     (hu : ∥ typing component_recursive_env [] (component_cofix_apply component_true) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_cofix_spine_body_refutation
     (ht : ∥ typing component_recursive_env [] (component_cofix_apply component_false) component_C ∥)
     (hu : ∥ typing component_recursive_env [] (component_cofix_apply component_true) component_C ∥)
     (hs : ∥ typing component_recursive_env [] component_C (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example retained_fix_two_prefix_body_refutation
     (ht : ∥ typing component_recursive_env component_value_context (component_fix_two_apply component_false component_false) component_B ∥)
     (hu : ∥ typing component_recursive_env component_value_context (component_fix_two_apply component_true component_false) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_fix_two_prefix_body_refutation
     (ht : ∥ typing component_recursive_env component_value_context (component_fix_two_apply component_false component_false) component_B ∥)
     (hu : ∥ typing component_recursive_env component_value_context (component_fix_two_apply component_true component_false) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example retained_fix_spine_argument_refutation
     (ht : ∥ typing component_recursive_env component_value_context (component_fix_two_apply component_false component_false) component_B ∥)
     (hu : ∥ typing component_recursive_env component_value_context (component_fix_two_apply component_false component_true) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_fix_spine_argument_refutation
     (ht : ∥ typing component_recursive_env component_value_context (component_fix_two_apply component_false component_false) component_B ∥)
     (hu : ∥ typing component_recursive_env component_value_context (component_fix_two_apply component_false component_true) component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example retained_function_fix_body_refutation
@@ -735,7 +734,7 @@ Example retained_function_fix_body_refutation
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0)
       component_function_type ∥)
     (hs : ∥ typing component_recursive_env [] component_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_fix_body_refutation
@@ -744,42 +743,42 @@ Example structural_function_fix_body_refutation
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0)
       component_function_type ∥)
     (hs : ∥ typing component_recursive_env [] component_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_nested_function_fix_body_refutation
     (ht : ∥ typing component_recursive_env [] (tFix (component_fix_two_block component_false) 0) component_fix_two_type ∥)
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_two_block component_true) 0) component_fix_two_type ∥)
     (hs : ∥ typing component_recursive_env [] component_fix_two_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_cofix_body_refutation
     (ht : ∥ typing component_recursive_env [] (tCoFix (component_cofix_function_block component_false) 0) component_cofix_function_type ∥)
     (hu : ∥ typing component_recursive_env [] (tCoFix (component_cofix_function_block component_true) 0) component_cofix_function_type ∥)
     (hs : ∥ typing component_recursive_env [] component_cofix_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_dependent_function_fix_body_refutation
     (ht : ∥ typing component_recursive_env component_dependent_fix_context (tFix (component_dependent_fix_block 2) 0) component_dependent_function ∥)
     (hu : ∥ typing component_recursive_env component_dependent_fix_context (tFix (component_dependent_fix_block 3) 0) component_dependent_function ∥)
     (hs : ∥ typing component_recursive_env component_dependent_fix_context component_dependent_function (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_fix_later_body_refutation
     (ht : ∥ typing component_recursive_env [] (tFix (component_mutual_fix_block component_false) 0) component_function_type ∥)
     (hu : ∥ typing component_recursive_env [] (tFix (component_mutual_fix_block component_true) 0) component_function_type ∥)
     (hs : ∥ typing component_recursive_env [] component_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_fix_later_type_refutation
     (ht : ∥ typing component_recursive_env [] (tFix (component_mutual_fix_block component_false) 0) component_function_type ∥)
     (hu : ∥ typing component_recursive_env [] (tFix component_fix_changed_type 0) component_function_type ∥)
     (hs : ∥ typing component_recursive_env [] component_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_fix_accepts_zeta
@@ -788,7 +787,7 @@ Example structural_function_fix_accepts_zeta
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_zeta_false) 0)
       component_function_type ∥)
     (hs : ∥ typing component_recursive_env [] component_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = true.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example structural_function_fix_refutation_preserves_inputs
@@ -797,7 +796,7 @@ Example structural_function_fix_refutation_preserves_inputs
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0)
       component_function_type ∥)
     (hs : ∥ typing component_recursive_env [] component_function_type (tSort Sort.type0) ∥) :
-  (match isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs with
+  (match isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some (PCUICToTemplate.trans (tFix (component_fix_block component_false) 0),
@@ -810,63 +809,63 @@ Example structural_function_fix_refutation_computes_in_vm
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0)
       component_function_type ∥)
     (hs : ∥ typing component_recursive_env [] component_function_type (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example structural_function_fix_type_alias
     (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0) (component_eta_alias component_function_type) ∥)
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0) (component_eta_alias component_function_type) ∥)
     (hs : ∥ typing component_recursive_env [] (component_eta_alias component_function_type) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_nested_function_codomain_alias
     (ht : ∥ typing component_recursive_env [] (tFix (component_fix_two_block component_false) 0) component_eta_nested_alias ∥)
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_two_block component_true) 0) component_eta_nested_alias ∥)
     (hs : ∥ typing component_recursive_env [] component_eta_nested_alias (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_dependent_function_codomain_alias
     (ht : ∥ typing component_recursive_env component_dependent_fix_context (tFix (component_dependent_fix_block 2) 0) component_eta_dependent_alias ∥)
     (hu : ∥ typing component_recursive_env component_dependent_fix_context (tFix (component_dependent_fix_block 3) 0) component_eta_dependent_alias ∥)
     (hs : ∥ typing component_recursive_env component_dependent_fix_context component_eta_dependent_alias (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_fix_local_type_alias
     (ht : ∥ typing component_recursive_env component_eta_local_alias_context (tFix (component_fix_block component_false) 0) (tRel 0) ∥)
     (hu : ∥ typing component_recursive_env component_eta_local_alias_context (tFix (component_fix_block component_true) 0) (tRel 0) ∥)
     (hs : ∥ typing component_recursive_env component_eta_local_alias_context (tRel 0) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_fix_local_codomain_alias
     (ht : ∥ typing component_recursive_env component_eta_local_alias_context (tFix (component_fix_two_block component_false) 0) component_eta_local_codomain ∥)
     (hu : ∥ typing component_recursive_env component_eta_local_alias_context (tFix (component_fix_two_block component_true) 0) component_eta_local_codomain ∥)
     (hs : ∥ typing component_recursive_env component_eta_local_alias_context component_eta_local_codomain (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_cofix_type_alias
     (ht : ∥ typing component_recursive_env [] (tCoFix (component_cofix_function_block component_false) 0) (component_eta_alias component_cofix_function_type) ∥)
     (hu : ∥ typing component_recursive_env [] (tCoFix (component_cofix_function_block component_true) 0) (component_eta_alias component_cofix_function_type) ∥)
     (hs : ∥ typing component_recursive_env [] (component_eta_alias component_cofix_function_type) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_growing_beta_type_alias
     (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0) component_eta_beta_alias ∥)
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0) component_eta_beta_alias ∥)
     (hs : ∥ typing component_recursive_env [] component_eta_beta_alias (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_function_alias_zeta_acceptance
     (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0) (component_eta_alias component_function_type) ∥)
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_zeta_false) 0) (component_eta_alias component_function_type) ∥)
     (hs : ∥ typing component_recursive_env [] (component_eta_alias component_function_type) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = true.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example beta_type_alias_increases_size :
@@ -879,7 +878,7 @@ Example structural_alias_refutation_preserves_inputs
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0)
       (component_eta_alias component_function_type) ∥)
     (hs : ∥ typing component_recursive_env [] (component_eta_alias component_function_type) (tSort Sort.type0) ∥) :
-  (match isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs with
+  (match isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some (PCUICToTemplate.trans (tFix (component_fix_block component_false) 0),
@@ -890,7 +889,7 @@ Example structural_growing_beta_alias_computes_in_vm
     (ht : ∥ typing component_recursive_env [] (tFix (component_fix_block component_false) 0) component_eta_beta_alias ∥)
     (hu : ∥ typing component_recursive_env [] (tFix (component_fix_block component_true) 0) component_eta_beta_alias ∥)
     (hs : ∥ typing component_recursive_env [] component_eta_beta_alias (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize _ _ _ _ _ ht hu hs) = false.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 Example retained_local_type_alias_preserves_refutation_inputs
     (ht : ∥ typing component_recursive_env component_eta_local_alias_context
@@ -899,7 +898,7 @@ Example retained_local_type_alias_preserves_refutation_inputs
       (tFix (component_fix_block component_true) 0) (tRel 0) ∥)
     (hs : ∥ typing component_recursive_env component_eta_local_alias_context
       (tRel 0) (tSort Sort.type0) ∥) :
-  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+  (match isconv_term_view wfΣ hInj hNorm hComparison ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some (PCUICToTemplate.trans (tFix (component_fix_block component_false) 0),
@@ -913,7 +912,7 @@ Example retained_local_codomain_alias_refutation
       (tFix (component_fix_two_block component_true) 0) component_eta_local_codomain ∥)
     (hs : ∥ typing component_recursive_env component_eta_local_alias_context
       component_eta_local_codomain (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example retained_case_type_alias_refutation
@@ -923,14 +922,14 @@ Example retained_case_type_alias_refutation
       (component_type_case true component_false) ∥)
     (hs : ∥ typing component_recursive_env [] (component_type_case true component_false)
       (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 Example fast_fix_constructor_argument
     (ht : ∥ typing component_recursive_env []
       (component_fix_apply (component_fix_block component_false) component_true) component_B ∥)
     (hu : ∥ typing component_recursive_env [] component_false component_B ∥)
     (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example fast_fix_beta_recursive_argument
@@ -938,7 +937,7 @@ Example fast_fix_beta_recursive_argument
       (component_fix_apply (component_fix_block component_false) component_fix_argument_beta) component_B ∥)
     (hu : ∥ typing component_recursive_env [] component_false component_B ∥)
     (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example fast_fix_nested_recursive_argument
@@ -947,7 +946,7 @@ Example fast_fix_nested_recursive_argument
         (component_fix_apply (component_fix_block component_false) component_fix_argument_beta)) component_B ∥)
     (hu : ∥ typing component_recursive_env [] component_true component_B ∥)
     (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example fast_fix_later_recursive_argument
@@ -955,7 +954,7 @@ Example fast_fix_later_recursive_argument
       (component_fix_binary_apply component_fix_later_block (tRel 0) component_fix_argument_beta) component_B ∥)
     (hu : ∥ typing component_recursive_env component_value_context component_true component_B ∥)
     (hs : ∥ typing component_recursive_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example fast_fix_preserves_suffix
@@ -964,7 +963,7 @@ Example fast_fix_preserves_suffix
         component_fix_argument_beta component_true) component_B ∥)
     (hu : ∥ typing component_recursive_env [] component_false component_B ∥)
     (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example fast_fix_ignores_unused_definition
@@ -973,7 +972,7 @@ Example fast_fix_ignores_unused_definition
     (hu : ∥ typing component_recursive_env []
       (component_fix_apply (component_mutual_fix_block component_true) component_true) component_B ∥)
     (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example structural_fast_fix_recursive_argument
@@ -981,8 +980,7 @@ Example structural_fast_fix_recursive_argument
       (component_fix_apply (component_fix_block component_false) component_fix_argument_beta) component_B ∥)
     (hu : ∥ typing component_recursive_env [] component_false component_B ∥)
     (hs : ∥ typing component_recursive_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
-    normalize _ _ _ _ _ ht hu hs) = true.
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison _ _ _ _ _ ht hu hs) = true.
 Proof. vm_compute. reflexivity. Qed.
 End RecursiveRefutations.
 
@@ -1043,7 +1041,7 @@ Example fast_cofix_projection_left
       (component_observe (tCoFix (component_observed_cofix component_true) 0)) component_B ∥)
     (hu : ∥ typing component_observed_env [] component_true component_B ∥)
     (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example fast_cofix_projection_right
@@ -1051,14 +1049,14 @@ Example fast_cofix_projection_right
     (hu : ∥ typing component_observed_env []
       (component_observe (tCoFix (component_observed_cofix component_true) 0)) component_B ∥)
     (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example fast_cofix_projection_preserves_arguments
     (ht : ∥ typing component_observed_env [] (component_observe component_observed_apply) component_B ∥)
     (hu : ∥ typing component_observed_env [] component_true component_B ∥)
     (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Example fast_cofix_projection_in_case_scrutinee
@@ -1066,7 +1064,7 @@ Example fast_cofix_projection_in_case_scrutinee
       (component_value_case (component_observe component_observed_apply) component_true) component_B ∥)
     (hu : ∥ typing component_observed_env [] component_true component_B ∥)
     (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example fast_cofix_projection_refutation_preserves_inputs
@@ -1074,7 +1072,7 @@ Example fast_cofix_projection_refutation_preserves_inputs
       (component_observe (tCoFix (component_observed_cofix component_false) 0)) component_B ∥)
     (hu : ∥ typing component_observed_env [] component_true component_B ∥)
     (hs : ∥ typing component_observed_env [] component_B (tSort Sort.type0) ∥) :
-  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+  (match isconv_term_view wfΣ hInj hNorm hComparison ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some (PCUICToTemplate.trans (component_observe (tCoFix (component_observed_cofix component_false) 0)),
@@ -1100,7 +1098,7 @@ Proof. reflexivity. Qed.
 Example long_neutral_projection_head_search
     (typed : ∥ typing component_observed_env component_projection_context
       (component_projection_chain 512) component_O ∥) :
-  option_map (fun _ => true) (guarded_head_step wfΣ hInj hNorm hComparison normalize
+  option_map (fun _ => true) (guarded_head_step wfΣ hInj hNorm hComparison
     _ _ _ typed) = None.
 Proof. Timeout 5 vm_compute. reflexivity. Qed.
 
@@ -1165,7 +1163,7 @@ Example singleton_reflexive_guard_skips_normalization
       (component_singleton_case component_B component_false) component_B ∥)
     (hu : ∥ typing component_singleton_env component_singleton_context component_false component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 (** The singleton step uses only the supplied recursive requests here. The
@@ -1630,7 +1628,7 @@ Example singleton_right_guard_skips_normalization
     (hu : ∥ typing component_singleton_env component_singleton_context
       (component_singleton_case component_B component_true) component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example singleton_dependent_guard_uses_proof_irrelevance
@@ -1640,7 +1638,7 @@ Example singleton_dependent_guard_uses_proof_irrelevance
       (tRel 1) (component_ByProof (tRel 0)) ∥)
     (hs : ∥ typing component_singleton_env component_singleton_dependent_context
       (component_ByProof (tRel 0)) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example singleton_refutation_preserves_inputs
@@ -1648,7 +1646,7 @@ Example singleton_refutation_preserves_inputs
       (component_singleton_case component_B component_false) component_B ∥)
     (hu : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  (match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs with
+  (match isconv_term_view wfΣ hInj hNorm hComparison ht hu hs with
    | ConvSuccess _ => None
    | ConvError e _ => Some (e.(error_left), e.(error_right))
    end) = Some (PCUICToTemplate.trans (component_singleton_case component_B component_false),
@@ -1659,7 +1657,7 @@ Example singleton_guard_in_application_head
       component_singleton_function_application component_B ∥)
     (hu : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example singleton_guard_in_relevant_case_scrutinee
@@ -1667,7 +1665,7 @@ Example singleton_guard_in_relevant_case_scrutinee
       (component_value_case (component_singleton_case component_B component_true) component_true) component_B ∥)
     (hu : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Context (comparison : typed_view_comparator (Σ := component_singleton_env)).
@@ -1700,7 +1698,7 @@ Example singleton_assigned_type_exposes_eta
       component_zeta_identity component_singleton_type_case ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context
       component_singleton_type_case (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example guarded_fix_recursive_argument
@@ -1709,7 +1707,7 @@ Example guarded_fix_recursive_argument
         (component_singleton_case component_B component_true)) component_B ∥)
     (hu : ∥ typing component_singleton_env component_singleton_context component_false component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example guarded_fix_later_recursive_argument
@@ -1723,7 +1721,7 @@ Example guarded_fix_later_recursive_argument
     (hs : ∥ typing component_singleton_env
       [vass component_irrelevant_name sSProp component_U; vass component_name Sort.type0 component_B]
       component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Example guarded_fix_recursive_argument_preserves_suffix
@@ -1732,7 +1730,7 @@ Example guarded_fix_recursive_argument_preserves_suffix
         (component_singleton_case component_B component_true) component_true) component_B ∥)
     (hu : ∥ typing component_singleton_env component_singleton_context component_false component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example nested_guarded_fix_recursive_argument
@@ -1742,7 +1740,7 @@ Example nested_guarded_fix_recursive_argument
           (component_singleton_case component_B component_true))) component_B ∥)
     (hu : ∥ typing component_singleton_env component_singleton_context component_true component_B ∥)
     (hs : ∥ typing component_singleton_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 End SingletonGuardComparison.
@@ -1800,7 +1798,7 @@ Context (wfΣ : ∥ wf component_singleton_extra_env ∥) (hInj : ∥ Property1 
 Example failed_singleton_guard_declines_reduction
     (ht : ∥ typing component_singleton_extra_env component_failed_guard_context
       component_failed_guard_case (component_I component_true) ∥) :
-  option_map (fun _ => true) (guarded_case_head_step wfΣ hInj hNorm hComparison normalize
+  option_map (fun _ => true) (guarded_case_head_step wfΣ hInj hNorm hComparison
     _ _ _ ht) = None.
 Proof. reflexivity. Qed.
 
@@ -1810,12 +1808,12 @@ Example singleton_guard_in_projection_scrutinee
         (tCoFix (component_observed_cofix component_true) 0))) component_B ∥)
     (hu : ∥ typing component_singleton_extra_env component_singleton_context component_true component_B ∥)
     (hs : ∥ typing component_singleton_extra_env component_singleton_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 Example failed_guard_has_certified_neutral_head
     (ht : ∥ typing component_singleton_extra_env component_failed_guard_context
       component_failed_guard_case (component_I component_true) ∥) :
-  option_map (fun _ => true) (guarded_neutral_head_typed wfΣ hInj hNorm hComparison normalize
+  option_map (fun _ => true) (guarded_neutral_head_typed wfΣ hInj hNorm hComparison
     component_failed_guard_case ht) = Some true.
 Proof. reflexivity. Qed.
 
@@ -1826,7 +1824,7 @@ Example stuck_singleton_branch_congruence
       component_stuck_case_zeta (component_I component_true) ∥)
     (hs : ∥ typing component_singleton_extra_env component_failed_guard_context
       (component_I component_true) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 
 Example stuck_singleton_branch_refutation
@@ -1836,7 +1834,7 @@ Example stuck_singleton_branch_refutation
       (component_stuck_case (tRel 2)) (component_I component_true) ∥)
     (hs : ∥ typing component_singleton_extra_env component_failed_guard_two_values
       (component_I component_true) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 End SingletonGuardEdges.
@@ -2036,7 +2034,7 @@ Example neutral_assigned_type_app_refutation_skips_normalizer
     (hu : ∥ typing component_env component_abstract_type_context
       (component_abstract_type_app (tRel 0)) (tRel 3) ∥)
     (hs : ∥ typing component_env component_abstract_type_context (tRel 3) (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 End NeutralAssignedTypeComparison.
 
@@ -2063,7 +2061,7 @@ Example function_typed_head_mismatch_skips_normalizer
     (hu : ∥ typing component_env component_nested_head_context
       (component_nested_apply component_true) component_B ∥)
     (hs : ∥ typing component_env component_nested_head_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. vm_compute. reflexivity. Qed.
 End NestedHeadRefutation.
 
@@ -2084,7 +2082,7 @@ Example record_typed_head_mismatch_skips_normalizer
     (hu : ∥ typing component_observed_env component_record_head_context
       (component_observe (component_record_head component_true)) component_B ∥)
     (hs : ∥ typing component_observed_env component_record_head_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 End RecordHeadRefutation.
 
@@ -2130,7 +2128,7 @@ Example function_typed_case_branch_mismatch_skips_normalizer
     (hu : ∥ typing component_env component_value_context
       (component_case_function_apply component_true) component_B ∥)
     (hs : ∥ typing component_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 End CaseFunctionHeadRefutation.
 
@@ -2156,7 +2154,7 @@ Example function_typed_case_scrutinee_mismatch_skips_normalizer
     (hs : ∥ typing component_env
       [vass component_name Sort.type0 component_B; vass component_name Sort.type0 component_B]
       component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 
 Example function_typed_case_branches_reduce_without_normalizer
@@ -2166,7 +2164,7 @@ Example function_typed_case_branches_reduce_without_normalizer
     (hu : ∥ typing component_env component_value_context
       (component_case_function_apply component_zeta_false) component_B ∥)
     (hs : ∥ typing component_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = true.
 Proof. reflexivity. Qed.
 End CaseFunctionHeadComparison.
 
@@ -2189,7 +2187,7 @@ Example record_typed_case_branch_mismatch_skips_normalizer
     (hu : ∥ typing component_observed_env component_value_context
       (component_observe (component_case_record component_true)) component_B ∥)
     (hs : ∥ typing component_observed_env component_value_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 End CaseRecordHeadRefutation.
 
@@ -2220,7 +2218,7 @@ Example blocked_fix_annotation_mismatch_skips_normalizer
     (hu : ∥ typing component_env component_mixed_fix_context
       component_large_fix_apply component_B ∥)
     (hs : ∥ typing component_env component_mixed_fix_context component_B (tSort Sort.type0) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hs) = false.
 Proof. reflexivity. Qed.
 End ApplicationAnnotationRefutation.
 

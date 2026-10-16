@@ -38,7 +38,7 @@ Proof. destruct h as [h]. depelim h. apply sq. split; assumption. Defined.
 Section ExactArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -164,7 +164,7 @@ Definition is_variable (t : term) : bool :=
 Section CanonicalVariables.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Abbreviation search :=
@@ -211,7 +211,7 @@ End CanonicalVariables.
 Section EtaHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -284,7 +284,7 @@ End EtaHeads.
 Section ConvertedArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -439,7 +439,7 @@ End ConvertedArguments.
 Section SaturatedHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -512,7 +512,7 @@ End SaturatedHeads.
 Section GlobalSearch.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -617,7 +617,7 @@ End GlobalSearch.
 Section DeclaredHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -636,7 +636,7 @@ Definition core_arguments_statement (j : elaboration_judgment) : Type :=
 (** The argument premises use the existing annotation derivation. Their
     completeness bounds combine independently of the declared telescope. *)
 Theorem annotation_core_arguments_complete {j}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize j) :
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison j) :
   core_arguments_statement j.
 Proof.
   induction derivation; cbn [core_arguments_statement] in *; try exact tt.
@@ -661,14 +661,14 @@ Qed.
 Theorem annotation_inductive_head_complete {Γ ind u md id rawargs args}
     (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (arguments : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (arguments : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_arguments Γ rawargs args (List.rev (ind_telescope md id u))))
     (supported : List.forallb core_fragment rawargs = true) (hwΓ : ∥ wf_local Σ Γ ∥) :
   uniform Γ (Ast.mkApps (Ast.tInd ind u) rawargs) (tInd ind u args) (tSort id.(ind_sort)@[u]).
 Proof.
   refine (uniform_reconstruction_Ind wfΣ hInj hNorm hComparison normalize
     head_fuel guards declared instance _ _).
-  - exact (annotation_recovery wfΣ hInj hNorm hComparison normalize
+  - exact (annotation_recovery wfΣ hInj hNorm hComparison
       arguments hwΓ).
   - exact (annotation_core_arguments_complete arguments supported hwΓ).
 Qed.
@@ -676,7 +676,7 @@ Qed.
 Theorem annotation_constructor_head_complete {Γ ind k u md id cd rawargs args}
     (declared : declared_constructor Σ (ind, k) md id cd)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (arguments : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (arguments : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_arguments Γ rawargs args (List.rev (cstr_telescope ind md cd u))))
     (supported : List.forallb core_fragment rawargs = true) (hwΓ : ∥ wf_local Σ Γ ∥) :
   uniform Γ (Ast.mkApps (Ast.tConstruct ind k u) rawargs) (tConstruct ind k u args)
@@ -684,7 +684,7 @@ Theorem annotation_constructor_head_complete {Γ ind k u md id cd rawargs args}
 Proof.
   refine (uniform_reconstruction_Construct wfΣ hInj hNorm hComparison normalize
     head_fuel guards declared instance _ _).
-  - exact (annotation_recovery wfΣ hInj hNorm hComparison normalize
+  - exact (annotation_recovery wfΣ hInj hNorm hComparison
       arguments hwΓ).
   - exact (annotation_core_arguments_complete arguments supported hwΓ).
 Qed.
@@ -752,7 +752,7 @@ End EmptyEta.
 Section EmptySaturation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -810,7 +810,7 @@ End EmptySaturation.
 Section BareHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -977,14 +977,14 @@ End BareHeads.
 Section DeclaredEtaHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation uniform :=
   (uniform_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
 Local Abbreviation derivation :=
-  (annotation_derivation wfΣ hInj hNorm hComparison normalize).
+  (annotation_derivation wfΣ hInj hNorm hComparison).
 
 (** These are precisely the premises of the eta rules in the existing
     annotation derivation. No completeness premise is needed for canonical
@@ -1004,11 +1004,11 @@ Theorem annotation_inductive_eta_complete {Γ ind u md id s}
       (tInd ind u (to_extended_list (ind_telescope md id u))))
     (it_type_of_lambda_or_LetIn (ind_telescope md id u) (tSort id.(ind_sort)@[u], s)).1.
 Proof.
-  pose proof (hwΔ := annotation_recovery wfΣ hInj hNorm hComparison normalize context hwΓ).
+  pose proof (hwΔ := annotation_recovery wfΣ hInj hNorm hComparison context hwΓ).
   refine (uniform_reconstruction_Ind_eta wfΣ hInj hNorm hComparison normalize head_fuel guards declared instance
-    (annotation_recovery wfΣ hInj hNorm hComparison normalize
+    (annotation_recovery wfΣ hInj hNorm hComparison
       arguments hwΔ)
-    (annotation_recovery wfΣ hInj hNorm hComparison normalize
+    (annotation_recovery wfΣ hInj hNorm hComparison
       sorting hwΔ)).
 Qed.
 
@@ -1030,11 +1030,11 @@ Theorem annotation_constructor_eta_complete {Γ ind k u md id cd s}
     (it_type_of_lambda_or_LetIn (cstr_telescope ind md cd u)
       (cstr_node_type ind md cd u (to_extended_list (cstr_telescope ind md cd u)), s)).1.
 Proof.
-  pose proof (hwΔ := annotation_recovery wfΣ hInj hNorm hComparison normalize context hwΓ).
+  pose proof (hwΔ := annotation_recovery wfΣ hInj hNorm hComparison context hwΓ).
   refine (uniform_reconstruction_Construct_eta wfΣ hInj hNorm hComparison normalize head_fuel guards declared instance
-    (annotation_recovery wfΣ hInj hNorm hComparison normalize
+    (annotation_recovery wfΣ hInj hNorm hComparison
       arguments hwΔ)
-    (annotation_recovery wfΣ hInj hNorm hComparison normalize
+    (annotation_recovery wfΣ hInj hNorm hComparison
       sorting hwΔ)).
 Qed.
 End DeclaredEtaHeads.

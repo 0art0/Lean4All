@@ -26,8 +26,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
     would shadow the constructor of the same name. *)
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICNormalization
-  PCUICCertifiedNormalizationFuel TemplateBidirectional TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import PCUICSafeConversion TemplateBidirectional TemplateAnnotationSearch
   TemplateEnvUniverses TemplateEnvWalk PCUICTelescopeType.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
@@ -47,8 +46,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (head_fuel : nat).
 
-Local Definition normalize : annotation_normalization_function (Σ := Σ) :=
-  normalization_from_deep_normalization wfΣ hNorm hInj hComparison guards.
+Local Definition normalize : annotated_head_exposure Σ :=
+  principal_head_exposure wfΣ hInj hNorm hComparison.
 
 (** *** Contexts
 

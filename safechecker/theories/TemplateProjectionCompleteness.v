@@ -22,7 +22,7 @@ Local Open Scope type_scope.
 Section ProjectionCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
   (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -126,7 +126,7 @@ Proof.
     (List.rev (subst_instance u' md.(ind_params))) ∥).
   { pose proof (ht := hpf). destruct ht as [[hc'0 readc]].
     pose proof (ex := exposed). destruct ex as [[red normal]].
-    pose proof (newScrutinee := transport_reduced_type_cert wfΣ hInj hc'0 red).
+    pose proof (newScrutinee := exposed_transport_cert wfΣ hc'0 red).
     destruct (annotated_typing_boundary (wfΣ := wfΣ) newScrutinee) as [hs hTyped].
     pose proof (walk := TemplateAnnotationSearch.typed_inductive_arguments wfΣ
       (proj1 (proj1 declared)) hTyped).
@@ -149,7 +149,7 @@ Proof.
   pose proof (cmp := compared). destruct cmp as [compared0].
   apply sq.
   assert (newScrutinee : typing Σ Γ' c' (tInd p.(proj_ind) u' args'))
-    by exact (transport_reduced_type_cert wfΣ hInj hc'0 red).
+    by exact (exposed_transport_cert wfΣ hc'0 red).
   pose proof (newType := declared_projection_sorting (wfΣ := wfΣ) declared newScrutinee
     length' checkedArguments0).
   assert (annotationSorts : compare_sort Σ Conv s pd.(proj_sort)@[u']).

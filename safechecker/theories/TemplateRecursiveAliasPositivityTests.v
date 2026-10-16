@@ -4,7 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
-From MetaRocq.SafeChecker Require Import PCUICPositivityCheck PCUICCertifiedNormalizationFuel TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import PCUICPositivityCheck TemplateAnnotationSearch
   TemplateEnvCheck TemplateQuoteCheck.
 From MetaRocq.Template Require Ast.
 Set Default Goal Selector "!".
@@ -21,7 +21,7 @@ Definition recursive_alias_test (cast_value nested negative : bool) : bool * boo
     let norm := assumed_normalization Σ w in
     let comparison := assumed_comparison_injectivity Σ w in
     let guards := res_guard quoted_resources Σ in
-    let normalize := normalization_from_deep_normalization (Σ := Σ) w norm inj comparison guards in
+    let normalize := principal_head_exposure (Σ := Σ) w inj norm comparison in
     let value := if negative then Ast.tProd alias_name (Ast.tInd ind u) (Ast.tInd ind u)
                  else if cast_value then Ast.tCast (Ast.tInd ind u) Cast (Ast.tSort Sort.type0)
                  else Ast.tInd ind u in
@@ -66,7 +66,7 @@ Definition recursive_binder_test (negative unused : bool) : bool * bool :=
     let norm := assumed_normalization Σ w in
     let comparison := assumed_comparison_injectivity Σ w in
     let guards := res_guard quoted_resources Σ in
-    let normalize := normalization_from_deep_normalization (Σ := Σ) w norm inj comparison guards in
+    let normalize := principal_head_exposure (Σ := Σ) w inj norm comparison in
     let domain := if negative then Ast.tRel 0 else Ast.tSort Sort.type0 in
     let conclusion := if unused then Ast.tSort Sort.type0 else
       Ast.tLetIn alias_name (Ast.tRel 1) (Ast.tSort Sort.type0) (Ast.tRel 0) in

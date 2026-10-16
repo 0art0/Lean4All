@@ -15,8 +15,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComplete.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICNormalization
-  PCUICCertifiedNormalizationFuel
+From MetaRocq.SafeChecker Require Import PCUICSafeConversionView
   TemplateBidirectional TemplateAnnotationSearch TemplateAnnotationCompleteness
   TemplateMetadataCompleteness TemplateElaborationCompleteness
   TemplateFixpointCompleteness TemplateRecursiveIntegration TemplateTypingCompleteness.
@@ -33,8 +32,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
-Local Definition normalize : annotation_normalization_function (Σ := Σ) :=
-  normalization_from_deep_normalization (sq wfΣ) (sq hNorm) (sq hInj) (sq hComparison) guards.
+Local Definition normalize : annotated_head_exposure Σ :=
+  principal_head_exposure (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison).
 
 (** The head evaluator makes the sort reader complete at every shallow budget. *)
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
@@ -114,7 +113,7 @@ Qed.
 (** An inference derivation suffices to check the recovered term at its
     reference type, even if inference chooses a different convertible type. *)
 Theorem annotation_recovery_complete {Γ raw t A s}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_infer Γ raw t A)) (hwΓ : ∥ wf_local Σ Γ ∥)
     (expected : ∥ typing Σ Γ A (tSort s) ∥) :
   eventually (fun fuel =>
@@ -138,14 +137,14 @@ Qed.
     propositional, so the whole statement is: the search succeeds at some
     sufficient fuel.  What computes is the search, not this bound. *)
 Theorem recover_template_annotations {Γ raw t A}
-    (derivation : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (derivation : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_infer Γ raw t A)) (hwΓ : ∥ wf_local Σ Γ ∥) :
   ∥ {s & {expected : ∥ typing Σ Γ A (tSort s) ∥ &
     {fuel : nat & {result : checked_term (Σ := Σ) Γ raw A &
       (check_template_annotations fuel hwΓ raw expected = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}}}} ∥.
 Proof.
-  pose proof (typed := annotation_recovery wfΣ hInj hNorm hComparison normalize
+  pose proof (typed := annotation_recovery wfΣ hInj hNorm hComparison
     derivation hwΓ).
   destruct typed as [typed0]. apply sq.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typed0) as [s expected].
@@ -157,9 +156,9 @@ Qed.
 (** Two reference reconstructions of the same input agree up to conversion.
     Both searches use the same ambient context and a common sufficient fuel. *)
 Theorem annotation_reconstructions_convertible {Γ raw t u A B}
-    (left : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (left : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_infer Γ raw t A))
-    (right : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (right : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_infer Γ raw u B)) (hwΓ : ∥ wf_local Σ Γ ∥) :
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
@@ -174,7 +173,7 @@ Proof.
   rw foundL in foundR. inversion foundR; subst resultR.
   pose proof (cl := conversionL). destruct cl as [conversionL0].
   pose proof (cr := conversionR). destruct cr as [conversionR0].
-  pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison normalize
+  pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison
     left hwΓ).
   destruct rec as [rec0]. apply sq.
   eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) rec0)
@@ -187,15 +186,15 @@ Qed.
 (** Their assigned types agree as well, including when casts or recovered
     annotations lead the two derivations to choose different types. *)
 Theorem annotation_reconstruction_types_convertible {Γ raw t u A B}
-    (left : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (left : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_infer Γ raw t A))
-    (right : annotation_derivation wfΣ hInj hNorm hComparison normalize
+    (right : annotation_derivation wfΣ hInj hNorm hComparison
       (ej_infer Γ raw u B)) (hwΓ : ∥ wf_local Σ Γ ∥) :
   ∥ {s & cumulSpec0 typing Σ Γ Conv A B (tSort s)} ∥.
 Proof.
   pose proof (conv := annotation_reconstructions_convertible left right hwΓ).
   destruct conv as [conv0].
-  pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison normalize
+  pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison
     right hwΓ).
   destruct rec as [rec0]. apply sq.
   exact (reconstructed_type_conversion wfΣ conv0 rec0).

@@ -61,11 +61,11 @@ Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hAs : ∥ typing Σ ctor_test_context ctor_test_type (tSort Sort.type1) ∥).
 
 Example finite_or_coinductive_constructor_field_refutation :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_constructor_field_refutation :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
     _ _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
@@ -73,19 +73,19 @@ Example structural_constructor_at_type_alias
     (ht_alias : ∥ typing Σ ctor_test_context (ctor_test_node [tRel 0]) ctor_test_type_alias ∥)
     (hu_alias : ∥ typing Σ ctor_test_context (ctor_test_node [tRel 1]) ctor_test_type_alias ∥)
     (hAlias : ∥ typing Σ ctor_test_context ctor_test_type_alias (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
     _ _ _ _ _ ht_alias hu_alias hAlias) = false.
 Proof. reflexivity. Qed.
 
 Example constructor_error_retains_inputs :
-  match isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs with
+  match isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs with
   | ConvError e _ => (e.(error_left), e.(error_right))
   | _ => (trans (tRel 0), trans (tRel 0))
   end = (trans (ctor_test_node [tRel 0]), trans (ctor_test_node [tRel 1])).
 Proof. reflexivity. Qed.
 
 Example structural_constructor_error_retains_inputs :
-  match isconv_view_well_founded wfΣ hInj hNorm hComparison normalize
+  match isconv_view_well_founded wfΣ hInj hNorm hComparison
     _ _ _ _ _ ht hu hAs with
   | ConvError e _ => (e.(error_left), e.(error_right))
   | _ => (trans (tRel 0), trans (tRel 0))
@@ -96,7 +96,7 @@ Example constructor_zeta_field_accepts
     (hz : ∥ typing Σ ctor_test_context
       (ctor_test_node [tLetIn ctor_test_name Sort.type1 (tRel 0)
         (tSort Sort.type0) (tRel 0) (tSort Sort.type0)]) ctor_test_type ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize hz ht hAs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison hz ht hAs) = true.
 Proof. reflexivity. Qed.
 End SingleField.
 
@@ -123,11 +123,11 @@ Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hAs : ∥ typing Σ ctor_test_dependent_context ctor_test_type (tSort Sort.type1) ∥).
 
 Example dependent_constructor_later_field_refutation :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_dependent_constructor_later_field_refutation :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
     _ _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 End DependentFields.
@@ -151,11 +151,11 @@ Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hAs : ∥ typing Σ ctor_test_context ctor_test_type (tSort Sort.type1) ∥).
 
 Example constructor_let_binding_does_not_consume_argument :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_constructor_let_binding_does_not_consume_argument :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
     _ _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 End LetFields.
@@ -179,11 +179,11 @@ Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hAs : ∥ typing Σ ctor_test_prop_context ctor_test_type (tSort sProp) ∥).
 
 Example prop_constructor_field_refutation :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = false.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = false.
 Proof. reflexivity. Qed.
 
 Example structural_prop_constructor_field_refutation :
-  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison normalize
+  conversion_answer (isconv_view_well_founded wfΣ hInj hNorm hComparison
     _ _ _ _ _ ht hu hAs) = false.
 Proof. reflexivity. Qed.
 End RestrictedElimination.
