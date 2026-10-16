@@ -576,20 +576,20 @@ Example dependent_field_refutation_survives_prefix
       eta_dependent_telescope ∥)
     (hr : ∥ ctx_inst (typing norm_environment) [] [norm_B; norm_false]
       eta_dependent_telescope ∥) :
-  option_map conversion_answer (isconv_telescope_result wfΣ []
+  conversion_answer (isconv_telescope_result wfΣ []
     (fun a b A s ha hb hAs =>
       isconv_term_view wfΣ hInj hNorm hComparison normalize ha hb hAs)
-    eta_dependent_telescope [norm_B; norm_true] [norm_B; norm_false] hwf hl hr) = Some false.
+    eta_dependent_telescope [norm_B; norm_true] [norm_B; norm_false] hwf hl hr) = false.
 Proof. reflexivity. Qed.
 
 Example field_refutation_survives_let_declaration
     (hwf : ∥ wf_local norm_environment (List.rev eta_let_telescope) ∥)
     (hl : ∥ ctx_inst (typing norm_environment) [] [norm_true] eta_let_telescope ∥)
     (hr : ∥ ctx_inst (typing norm_environment) [] [norm_false] eta_let_telescope ∥) :
-  option_map conversion_answer (isconv_telescope_result wfΣ []
+  conversion_answer (isconv_telescope_result wfΣ []
     (fun a b A s ha hb hAs =>
       isconv_term_view wfΣ hInj hNorm hComparison normalize ha hb hAs)
-    eta_let_telescope [norm_true] [norm_false] hwf hl hr) = Some false.
+    eta_let_telescope [norm_true] [norm_false] hwf hl hr) = false.
 Proof. reflexivity. Qed.
 
 End CheapRejection.

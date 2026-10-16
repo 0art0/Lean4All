@@ -162,20 +162,48 @@ End FastBranches.
 Section SortComparison.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥).
-Example sort_comparison_uses_universe_constraints {Γ sl sr}
-    (ht : ∥ typing Σ Γ (tSort sl) (tSort (Sort.super sr)) ∥)
-    (hu : ∥ typing Σ Γ (tSort sr) (tSort (Sort.super sr)) ∥)
+Example sort_comparison_uses_universe_constraints {Γ sl sr A}
+    (ht : ∥ typing Σ Γ (tSort sl) A ∥)
+    (hu : ∥ typing Σ Γ (tSort sr) A ∥)
     (equal : normal_sort_eqb Σ sl sr = true) :
   option_map (fun _ => true) (check_sort_conversion wfΣ hInj ht hu) = Some true.
 Proof.
   revert equal. unfold check_sort_conversion.
-  destruct (eq_dec (tSort (Sort.super sr)) (tSort (Sort.super sr))) as [same|different].
-  - generalize (sort_conversion wfΣ hInj ht hu same).
-    generalize (normal_sort_eqb Σ sl sr).
-    intros b certify equal. destruct b; [reflexivity|discriminate].
-  - intro equal. exfalso. apply different. reflexivity.
+  generalize (sort_conversion wfΣ hInj ht hu).
+  generalize (normal_sort_eqb Σ sl sr).
+  intros b certify equal. destruct b; [reflexivity|discriminate].
+Qed.
+Example sort_comparison_returns_the_universe_decision {Γ sl sr A}
+    (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥) :
+  conversion_answer (compare_sort_conversion wfΣ hInj ht hu) = normal_sort_eqb Σ sl sr.
+Proof.
+  unfold compare_sort_conversion.
+  generalize (sort_conversion wfΣ hInj ht hu).
+  generalize (sort_conversion_universe_agreement wfΣ hInj ht hu).
+  generalize (normal_sort_eqb Σ sl sr).
+  intros b certify_no certify_yes. destruct b; reflexivity.
 Qed.
 End SortComparison.
+
+Section SortComparisonWithoutFallback.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
+  (normalize : normalization_function (Σ := Σ)).
+
+Example sort_heads_ignore_assigned_type_and_normalizer {Γ sl sr A s}
+    (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥)
+    (hs : ∥ typing Σ Γ A (tSort s) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hs) =
+  normal_sort_eqb Σ sl sr.
+Proof.
+  unfold isconv_term_view, isconv_term_view_using.
+  destruct (eq_dec (tSort sl) (tSort sr)) as [same|different].
+  - injection same as ->. cbn [conversion_answer]. symmetry. apply normal_sort_eqb_refl.
+  - apply sort_comparison_returns_the_universe_decision.
+Qed.
+End SortComparisonWithoutFallback.
 
 (** An environment whose only content is its universes. Two views read the
     environment: the congruence decides whether two equal sorts are equal
@@ -1991,3 +2019,59 @@ Example retained_eta_at_local_then_constant_type_alias
   conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 End RetainedTypeAliases.
+
+(** Record eta in the normalizer-free attempt. No normalization function is in
+    scope here. *)
+Section AttemptRecordEta.
+Context {cf : checker_flags}
+  (wfΣ : ∥ wf view_record_env ∥) (hInj : ∥ Property1 view_record_env ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_record_env ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity view_record_env ∥).
+
+Definition attempt_record_answer {Γ t u} (ht : ∥ typing view_record_env Γ t view_record_type ∥)
+    (hu : ∥ typing view_record_env Γ u view_record_type ∥)
+    (hs : ∥ typing view_record_env Γ view_record_type (tSort Sort.type1) ∥) :=
+  option_map conversion_answer
+    (try_isconv_term_view_congruence wfΣ hInj hNorm hComparison Γ t u
+      view_record_type Sort.type1 ht hu hs).
+
+Definition attempt_record_of (field : term) := tConstruct view_record_ind 0 [] [field].
+
+(** A record variable against its own eta expansion. *)
+Example attempt_record_eta_accepts
+    (ht : ∥ typing view_record_env view_record_context view_record_value view_record_type ∥)
+    (hu : ∥ typing view_record_env view_record_context (tRel 0) view_record_type ∥)
+    (hs : ∥ typing view_record_env view_record_context view_record_type (tSort Sort.type1) ∥) :
+  attempt_record_answer ht hu hs = Some true.
+Proof. reflexivity. Qed.
+
+Example attempt_record_eta_accepts_on_the_right
+    (ht : ∥ typing view_record_env view_record_context (tRel 0) view_record_type ∥)
+    (hu : ∥ typing view_record_env view_record_context view_record_value view_record_type ∥)
+    (hs : ∥ typing view_record_env view_record_context view_record_type (tSort Sort.type1) ∥) :
+  attempt_record_answer ht hu hs = Some true.
+Proof. reflexivity. Qed.
+
+(** Two records whose fields are distinct inductive types: the field is
+    refuted by type no-confusion, and the refutation is carried back through
+    record eta. *)
+Example attempt_record_field_refuted
+    (ht : ∥ typing view_record_env [] (attempt_record_of view_record_type) view_record_type ∥)
+    (hu : ∥ typing view_record_env []
+      (attempt_record_of (tInd view_box_ind [] [view_record_type])) view_record_type ∥)
+    (hs : ∥ typing view_record_env [] view_record_type (tSort Sort.type1) ∥) :
+  attempt_record_answer ht hu hs = Some false.
+Proof. reflexivity. Qed.
+
+(** A variable against a constructor whose field is a type former. The field
+    of the variable is a stuck projection, a neutral TYPE, and at a sort a
+    neutral type never converts to an inductive: the agreement Property1 gives
+    relates a neutral only to a neutral. So the attempt refutes the pair. *)
+Example attempt_record_field_against_projection_refuted
+    (ht : ∥ typing view_record_env view_record_context (tRel 0) view_record_type ∥)
+    (hu : ∥ typing view_record_env view_record_context
+      (attempt_record_of view_record_type) view_record_type ∥)
+    (hs : ∥ typing view_record_env view_record_context view_record_type (tSort Sort.type1) ∥) :
+  attempt_record_answer ht hu hs = Some false.
+Proof. reflexivity. Qed.
+End AttemptRecordEta.

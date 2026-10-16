@@ -1,0 +1,175 @@
+# Progress report
+
+## 1. The specification: annotated PCUIC
+
+PCUIC is used with a fully annotated syntax: every node stores what its
+typing rule needs (both sorts of a product, a lambda or an application, binder
+relevance, the predicate data of a case, the sort of each fixpoint
+definition). Inductive types and constructors (`tInd`, `tConstruct`) are
+always fully applied.
+
+The specification is "paranoid": typing rules carry premises that could in
+principle be derived, such as the sorting of the product in `type_App`, and
+the typed conversion judgment `cumulSpec0` (`Σ ;;; Γ ⊢ t ≤ u : A`) mirrors
+the typing rules one for one.
+
+## 2. Deep normal forms, soundness and completeness
+
+Deep normal forms are first defined as a typed judgment,
+`TypingCertificates.deep_normal`, in the style of the DecideConv artifact of
+*Consolidating Equality in a Proof Irrelevant Universe*. Comparing two normal
+forms is `normal_form_eqb`.
+
+- **Soundness** (`deep_normal_comparison_sound`): if the deep normal forms of
+  `t` and `u` are equal, then `t` and `u` are convertible. It assumes only
+  `wf Σ`.
+- **Completeness** (`certified_normal_comparison_iff_from_injectivity`): the
+  converse, under three assumptions:
+  - `DeepNormalizationIn`: every well-typed term and type has a deep normal
+    form;
+  - `Property1`, i.e. `DeepTypeCtorInjStatement`: convertible weak-head normal
+    types have agreeing type constructors;
+  - `DeclarativeComparisonInjectivity`, which says two things:
+    - convertible neutrals at a positive type agree structurally
+      (`DeclarativeNeutralInjectivity`);
+    - constructors of nonrecord coinductive families are injective
+      (`CoinductiveConstructorInjectivity`).
+
+For finite inductive families, constructor injectivity is *proved*, through
+the families' case eliminators. Coinductive families have no eliminator to
+observe a constructor, so for them it is part of the assumption.
+
+The checker takes exactly these three assumptions, all under squash (`∥ _ ∥`).
+
+## 3. A self-contained normal form
+
+`PCUICDeepNormal.normal_derivation` is a deep normal form judgment with no
+typing or conversion premises, which brings it close to an algorithm.
+`normalize_with_fuel` (in `PCUICNormalization.v`) computes it.
+
+The same equivalence holds for these computed forms
+(`normal_derivation_comparison_iff_from_injectivity`). One difference from the
+typed version: its soundness half uses `Property1`, to recover typed
+certificates from computed ones (`computational_normal_certification`). So
+soundness is assumption-free only for the typed form.
+
+## 4. Unannotated syntax and annotation recovery
+
+TemplateRocq is the unannotated syntax: n-ary applications, and inductives
+and constructors that need not be fully applied. A bidirectional typing
+algorithm (`TemplateBidirectional.v`, `TemplateAnnotationSearch.v`, following
+MetaRocq's bidirectional typing) recovers the missing annotations and
+produces a PCUIC term. Initially its conversion was "deep normalize both sides
+and compare"; it now uses the checker of section 5.
+
+- **Soundness** (`annotation_recovery`, `inference_search_sound`,
+  `checking_search_sound`): a successful run returns a PCUIC term with a
+  typing derivation, together with a readback (`annotation_readback`):
+  erasing the result gives back the input, up to removal of checked casts
+  and eta expansion of bare inductive and constructor heads.
+- **Completeness** (`typed_erasure_inference_complete`,
+  `annotation_recovery_complete`): if `typing Σ Γ t A`, then inference on the
+  erasure `trans t` eventually succeeds and returns a term convertible to `t`
+  at `A`.
+
+So "recovery succeeds iff the input is the erasure of a typable PCUIC term"
+holds with four precisions:
+
+- **Up to the adaptations:** casts are removed and bare heads are eta
+  expanded.
+- **Up to conversion:** the recovered annotations and inferred types may
+  differ from the original term's.
+- **Eventually:** the search is fuelled, so a failure at a given fuel does not
+  prove the input untypable.
+- **Recursive definitions:** they need a decision procedure for the abstract
+  guard predicate, and `annotation_recursive_compatibility` (the guard is
+  preserved by the adaptations).
+
+## 5. Conversion by weak-head reduction and congruence
+
+Algorithmic conversion (`isconv_term_view`, in `PCUICSafeConversionView.v`)
+no longer normalizes deeply.
+
+- **Reflexivity and weak-head reduction.** It first checks reflexivity, then
+  reduces both sides to weak-head normal form. This reduction is certified and
+  unbounded; its termination comes from `DeepNormalizationIn`, through
+  accessibility.
+- **Congruence.** It then compares the two sides by congruence on their
+  structure:
+  - application spines and products;
+  - inductive and constructor arguments;
+  - cases and projections;
+  - `let`;
+  - fixpoint and cofixpoint blocks;
+  - function and record eta;
+  - case elimination on singleton inductives, guarded by a type comparison.
+- **Refutation.** It rejects without normalizing:
+  - by distinct constructors, distinct neutral heads, and distinct type
+    formers;
+  - by propagating a refuted component back to the whole pair, through
+    inversion lemmas.
+
+Deep normalization survives only as a fallback, `deep_comparison`. As
+measured on 2026-10-15 (`CONVERSION_PLAN.md`, section 5): with the deep
+comparator made unreachable, 258 of 276 examples in the conversion tests still
+answer. The other 18 are tests written to exercise the fallback.
+
+Removing the fallback entirely is in progress:
+
+- `try_isconv_term_view_congruence` is a comparison with no normalizer at all.
+  It returns `None` when it cannot decide.
+- It currently covers weak-head reduction, the no-confusion refutations,
+  products, applications, and function and record eta.
+- `attempt_total` states what is still needed: a comparison of that kind that
+  never returns `None`. `total_comparator_of_attempt` turns such a proof into a
+  drop-in replacement for `deep_comparison`.
+- `attempt_total` is not proved yet.
+
+## 6. Use of rocq-partial
+
+The doubt is justified. The development uses exactly one `orec`:
+`search_step_with` in `FuelSearch.v`. It retries a fuelled function with more
+fuel: doubling for the normalizer (`normalize_search`), and adding one for the
+environment checker (`check_template_environment`). So rocq-partial serves as
+an unbounded search over the fuel of fuelled evaluators. It is not used to
+define the normalizer by its own recursion.
+
+Using it fully would mean defining the normalizer with `orec` over its
+recursive calls, so that its domain is its own call graph. The fuel argument
+would then disappear from the normalizer, and its definedness could be proved
+by induction on the derivations that `DeepNormalizationIn` provides.
+
+The conversion checker of section 5 does not use rocq-partial at all. Its
+recursions are well-founded fixpoints (`Fix` over `Acc`), whose accessibility
+comes from the assumptions.
+
+Every such accessibility proof, in both cases, is wrapped with
+`Acc_intro_generator 1000` so that it computes inside Rocq. Past that depth,
+kernel reduction stops. Extracted code is unaffected.
+
+## 7. What next
+
+- **Finish removing the computational normalizer.**
+  - Carry the remaining families into the normalizer-free comparison:
+    inductive and constructor arguments, cases, projections, `let`, fixpoint
+    and cofixpoint blocks, and eta between two stuck functions (which needs an
+    order on the type).
+  - Then either prove `attempt_total`, or make "undecided" part of the public
+    interface.
+- **Performance.**
+  - Application-spine congruence scales badly (`safechecker/benchmarks`: 0.036,
+    0.431 and 6.931 seconds at 8, 16 and 32 arguments; 64 exceeds 20 seconds).
+  - Each contraction rebuilds the whole term for its certificate.
+  - Application annotations could be derived from telescopes instead of being
+    rebuilt.
+- **Use rocq-partial at full power**, as described in section 6.
+- **Discharge the three assumptions with a logical relation in Prop.**
+  - The checker uses them only under squash, so a Prop-valued proof suffices.
+  - logrel-mltt proves the analogous properties (normalization, injectivity of
+    type constructors, decidability of conversion) for a simpler theory.
+  - Caveat: normalization of full PCUIC with the syntactic guard condition is
+    not established in general, and MetaRocq assumes it too. A realistic first
+    target is a fragment: without fixpoints and cofixpoints, or with a
+    restricted guard.
+  - Universes, general inductive types and records are the main extensions
+    beyond logrel-mltt.

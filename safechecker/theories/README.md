@@ -40,9 +40,176 @@ The dependent `conversion_view` selects:
 
 1. Reflexivity of the annotated sources, before sorting or reduction.
 2. Proof irrelevance when the common type is sorted at `SProp`.
-3. A shallow computational step on the left or right, followed by another view.
-4. Sort comparison under the universe constraints, at the canonical right type.
-5. Certified deep comparison as fallback.
+3. Sort comparison under the universe constraints, at the canonical right type.
+4. Certified deep comparison as fallback.
+
+Head reduction is not a view: the certified head step runs in front of the
+drivers, so the view only sees head normal pairs.
+
+### Comparison without a normalization backend
+
+`try_isconv_head` iterates ordinary head reduction; `try_isconv_term_view`
+adds singleton guard reduction, including inside fixpoint recursive arguments.
+Neither takes a computational normalizer. Their result is an optional
+certified verdict: `Some (ConvSuccess ...)` accepts, `Some (ConvError ...)`
+rejects, and `None` leaves the comparison undecided. In particular, an
+undecided singleton guard neither contracts the match nor certifies neutrality.
+These attempts cover head reduction, reflexivity, SProp irrelevance, sort
+comparison and established head no-confusion, which now includes two products
+whose binder relevance or stored sorts disagree.
+
+`try_isconv_term_view_congruence` adds the structural driver's descent in
+attempt shape: `try_view_problem_body` is the size-ordered body of the total
+structural driver with every completion call replaced by `None`, and
+`try_view_step` decides the families carried over so far: products,
+applications, function eta and record eta. Every other view is still
+undecided there. The tests sit in sections with no normalization function in
+scope.
+
+Both kinds of eta follow the total structural driver. Function eta compares
+the two sides applied to a fresh variable when one side is a lambda, and a
+refuted pair of bodies refutes the pair through `eta_fun_conversion_inverse`.
+Record eta walks parameters and fields with `try_telescope_result`, the
+option-valued counterpart of the telescope walk, which later argument
+families can reuse, and carries a refuted field back through
+`record_eta_conversion_walk_inverse`. Two neutral functions are not expanded:
+the dispatcher only offers eta when a lambda is present, and the size order
+that ties the attempt's recursion would not admit the larger expansions
+anyway. Expanding them needs an order on the type, such as the one the
+recursive-block eta uses, and remains to be done.
+
+Applications are compared in neutral mode along the spine by
+`try_neutral_spine`, the attempt-shaped counterpart of the total driver's
+retained head mismatch. The agreement of two neutral applications contains
+their domain, codomain and argument conversions and the heads' agreement, so
+a refutation of any of them refutes the agreement at any depth of the spine,
+including through a partially applied head whose type is a product. Only at
+the outer positive type does `try_finish_neutral_comparison_using` turn it
+into a refuted conversion. At a type that is not positive the attempt has no
+eta to fall back on, so such a refutation leaves the pair undecided.
+
+The total `isconv_term_view` interface still supplies a deep comparison
+fallback. Its implementation, `isconv_term_view_using`, takes a certified
+conversion callback, and the computational normalizer is confined to the
+`deep_comparison` adapter. This separation does **not** remove the total
+checker's dependency on that adapter. What would remove it is stated as
+`attempt_total`: an attempt that decides every typed comparison. From such a
+proof, `total_comparator_of_attempt` builds the complete comparator to pass
+where `deep_comparison normalize` is passed today, and it computes from the
+attempt alone, since the proof is only consulted in the branch it excludes.
+No attempt is proved total yet.
+
+Two theorems about the callback should not be read as progress toward that.
+`isconv_term_view_using_iff` and `isconv_term_view_using_answer_independent`
+are both corollaries of the result type: a success carries a conversion and a
+failure carries a refutation, so any two callbacks that are themselves correct
+must produce the same verdict. They hold whether or not the callback is ever
+reached, and say nothing about how often it is.
+
+`PCUICCertifiedComparisonOrder.v` also provides a well-founded order on lists
+of retained certificates. Both successful and failed singleton guards split
+one case certificate into two strictly smaller type certificates in this
+order. The retained driver compares guards along the left term's eliminator
+spine: function heads, projection scrutinees, relevant-case scrutinees, and
+selected relevant fixpoint arguments.
+Successful guards lift a contraction through that spine and recursively compare
+the smaller residual. Rejected guard verdicts are cached for subsequent head
+tests and neutral comparison. Transporting guard certificates to the runtime
+predicate sort preserves their size.
+
+Direct ordinary left-hand contractions use the same residual path, so guards
+exposed by beta or zeta reduction re-enter the recursive checker. Projection
+pairs keep the paired head loop's right-first priority. Guards in the assigned
+type also recurse through its retained type normalization, once both subject
+heads are stable; this preserves reflexivity before inspecting an abstract
+assigned type.
+
+The fixpoint argument bound follows the certified reduction: a reducible
+function prefix already contains its selected argument, constructor arguments
+have no guard position, and typing uniqueness excludes an irrelevant selected
+argument. The finder follows these positions, including nonzero argument
+indices, additional arguments and nested fixpoints. A structural check skips
+the measured search when the head spine contains neither a case nor a fixpoint.
+
+The public head driver now retains a pair of certificates, one for each
+source. A head contraction decreases the corresponding member. A guard on
+either side replaces that member with the two strictly smaller guard type
+certificates. Its recursive comparison therefore uses the paired order;
+SProp irrelevance, reflexivity and sort comparison return directly. Function
+eta also uses the paired order: both body certificates are selected under the
+same binder and codomain, so guards inside either function body recurse through
+the paired driver. Guard verdicts are cached
+and passed to the structural continuation, including failures that certify
+a stuck singleton case. Guards in the common assigned type use the same paired
+order; reducing that type gives smaller certificates for both subjects before
+comparison resumes at the exposed type.
+
+Product and application requests retain the right source's own type, sort and
+context, together with a proof converting that context to the common one.
+Their paired order selects each child's original certificate; it does not
+normalize transported typings to obtain a new measure. Domains, dependent
+codomains, neutral heads and arguments may have different annotations on the
+two sides. Right-hand head steps run in the original context, and their
+conversion certificates transport the verdict to the common context.
+
+Singleton guards on either side recurse through this order, including guards
+inside arguments with different assigned types and beneath converted binders.
+Each guard selects its two type certificates from the originating side.
+Guard caches are preserved when comparison delegates to the existing head
+and structural drivers. Annotation equalities and context-conversion evidence
+remain inside proof fields and do not block computation of verdicts.
+
+The remaining structural paths retain the complete fallback. Telescope walks,
+case and recursive-block components, and record eta still need to preserve
+right-hand provenance through their recursive callbacks. Function eta in the
+new origin-based driver also delegates to the existing head driver. The total
+interface therefore still requires the computational deep-comparison backend.
+
+Regression tests leave the entire continuation abstract when checking product
+components under distinct dependent binders, differing application annotations
+and neutral heads, acceptance and refutation, and guards at original assigned
+types and converted contexts. The public-entry regression also leaves its
+complete conversion callback abstract.
+
+Neutral requests now return `retained_view_result`, which can retain a
+refutation of declarative head agreement separately from a source conversion
+decision. Application, case and projection parents consume that refutation directly,
+including when their inner head has a function or record type. Recursive-block
+comparison also exposes its head-agreement refutation before converting it
+into a source verdict. Value requests
+use it to refute conversion only after checking positivity and opaque heads
+on both sides; function and record eta keep their existing comparison path.
+Legacy comparison paths still adapt this richer result through the supplied
+complete comparator when they cannot use head agreement directly.
+
+Head no-confusion and component refutation also recognize neutral assigned
+types, using their known relevant sort. This propagates failures through
+applications, cases, projections and recursive heads at polymorphic result
+types without normalizing those types. Case branch and telescope walks are
+total on their typed inputs;
+mismatched list shapes and missing assumption arguments are excluded by their
+certificates. The two recursive block passes are total under their frame
+agreement premise, which rules out mismatched block lengths. Telescope fields
+and recursive block components request value comparisons explicitly, so they
+extract a conversion decision directly from the retained recursive result. They do not adapt neutral head mismatches
+through the complete comparator. Case parameters, predicate returns and branch
+bodies also refute head agreement directly, using projections of the
+declarative case relation. Case scrutinees use a partial positive-type
+adapter; it returns undecided rather than calling a complete comparator when
+it cannot justify converting head disagreement into nonconversion. Original
+terms and reduced heads share the same retained neutral comparison walk.
+
+Sort heads have a total comparator that reads only the universe constraints.
+Its verdict is transported to the supplied common type, including type
+aliases; it does not normalize that type. The public entry point decides
+sort heads before inspecting the assigned type, and a generic computation
+theorem checks that its answer is exactly the universe decision while the
+normalization backend remains abstract. Application annotation disagreement
+also refutes declarative head agreement directly. This includes blocked
+fixpoint spines with incompatible binder or stored-sort annotations, which no
+longer leave those disagreements to the complete comparator.
+
+### Head reduction and recursive comparison
 
 The implemented head steps are beta, zeta, local-definition unfolding,
 transparent-constant unfolding, relevant case iota and projection iota.
@@ -101,10 +268,12 @@ neutral certificate and avoid restarting eta at the head's type.
 
 Certificates and decrease proofs stay in proof arguments: the evaluator does
 not normalize either side to obtain its recursion measure or inspect the
-assumed normalization witness. Case branch positions retain the constructor
-index and the left predicate, including when the right parameters move the
-branch context. Motive beta and zeta reductions expose assigned types through
-a decreasing residual certificate. A certificate may record a different
+assumed normalization witness. Case branch walks pass their current constructor
+index, left predicate and retained support directly to the comparison callback,
+including when the right
+parameters move the branch context. They do not search for branch positions or
+invoke a deep fallback to recover that support. Motive beta and zeta reductions
+expose assigned types through a decreasing residual certificate. A certificate may record a different
 universe sort from the requested one; typing uniqueness proves that their
 relevance agrees. Assigned type exposure tries every available certified head
 step, including local-definition and transparent-constant unfolding and
