@@ -66,7 +66,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settin
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_head_fuel) settings.(validation_guard)).
+ settings.(validation_guard)).
 
 Lemma recovered_instantiation_absence fuel Γ hw t result σ τ
     (found : search fuel Γ hw (trans t) = Some result)
@@ -79,7 +79,7 @@ Proof.
   { eapply (inference_preserves_absence settings.(validation_environment)
       settings.(validation_injectivity) settings.(validation_normalization)
       settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-      settings.(validation_head_fuel) settings.(validation_guard)
+ settings.(validation_guard)
       kn metadata fuel Γ hw (trans t) result found).
     now rw no_ind_occ_trans. }
   pose proof (support := instantiation_absence_support kn t σ source).
@@ -156,7 +156,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settin
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_head_fuel) settings.(validation_guard)).
+ settings.(validation_guard)).
 
 Lemma recovered_nonspine_transport fuel Γ hw t result
     (nonspine : positivity_spine t = false)
@@ -192,22 +192,21 @@ Lemma recovered_let_provenance fuel Γ hw na rawvalue rawA rawbody result
 Proof.
   cbn [infer_template] in found.
   destruct (search fuel Γ hw rawA) as [inferredA|] eqn:domain_found; [|discriminate found].
-  destruct (expose_sort (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
-    settings.(validation_normalizer) settings.(validation_head_fuel) inferredA)
+  destruct (expose_sort (sq settings.(validation_environment))
+    settings.(validation_normalizer) inferredA)
     as [[A [s hpA]]|] eqn:domain_sorted; [|discriminate found].
-  pose proof (sameA := expose_sort_retains_subject settings.(validation_environment)
-    settings.(validation_injectivity) settings.(validation_normalizer)
-    settings.(validation_head_fuel) inferredA (existT _ A (existT _ s hpA)) domain_sorted).
+  pose proof (sameA := expose_sort_retains_subject settings.(validation_environment) settings.(validation_normalizer)
+ inferredA (existT _ A (existT _ s hpA)) domain_sorted).
   destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance)); [|discriminate found].
   destruct (search fuel Γ hw rawvalue) as [value|] eqn:value_found; [|discriminate found].
   destruct (check_inferred (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
     (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
-    settings.(validation_normalizer) settings.(validation_head_fuel)
+    settings.(validation_normalizer)
     (map_squash fst hpA) value) as [[b hpb]|] eqn:value_checked; [|discriminate found].
   pose proof (retained := check_inferred_retains_subject settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_head_fuel)
+
     (map_squash fst hpA) value (existT _ b hpb) value_checked).
   cbn in retained. subst b.
   match type of found with
@@ -217,12 +216,11 @@ Proof.
         exists A, s; split; [exact sameA|]; exists extended_wf,
         (existT _ body (existT _ B hpbody))|]
   end; [|discriminate found].
-  destruct (computed_assigned_sort (sq settings.(validation_environment))
-    (sq settings.(validation_injectivity)) settings.(validation_normalizer)
-    settings.(validation_head_fuel) (map_squash fst hpbody)) as [[sB hB]|]; [|discriminate found].
+  destruct (computed_assigned_sort (sq settings.(validation_environment)) settings.(validation_normalizer)
+ (map_squash fst hpbody)) as [[sB hB]|]; [|discriminate found].
   destruct (normalize_cache_products (sq settings.(validation_environment))
     (sq settings.(validation_injectivity)) settings.(validation_normalizer) (size B)
-    settings.(validation_head_fuel) _ B sB hB) as [cache cert].
+ _ B sB hB) as [cache cert].
   injection found as same. subst result. split; [exact body_found|]. exists cache. reflexivity.
 Qed.
 
@@ -247,7 +245,7 @@ Proof.
   destruct (saturated_inductive_complete settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_head_fuel)
+
     (search fuel) hw declared instance typed_arguments (ready fuel ltac:(lia) Γ' contexts))
     as [saturated [saturated_found compared]].
   assert (public_found : search (S fuel) Γ' hw (trans (tInd ind u args)) = Some saturated).
@@ -260,7 +258,7 @@ Proof.
   destruct (saturated_inductive_application_shape settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_head_fuel)
+
     (search fuel) hw declared saturated saturated_found)
     as [recovered [[shape inputs] subjects]].
   assert (argument_transport : All2 (fun a a' => forall σ τ,

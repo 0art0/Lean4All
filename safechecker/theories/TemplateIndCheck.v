@@ -38,8 +38,7 @@ Section IndCheck.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (head_fuel : nat).
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** ** One body, before its constructors
 
@@ -69,7 +68,7 @@ Definition check_body_shape (fuel : nat) (params : context)
   option (checked_body_shape params raw).
 Proof.
   destruct (check_context_rel wfΣ hInj hNorm hComparison guards
-    head_fuel fuel params hp raw.(Ast.Env.ind_indices))
+    fuel params hp raw.(Ast.Env.ind_indices))
     as [[indices hΔ]|]; [|exact None].
   pose proof (hw := map_squash fst hΔ).
   pose proof (hread := map_squash snd hΔ).
@@ -184,7 +183,7 @@ Proof.
   destruct (fresh_global_dec kn Σ.1.(declarations)) as [fresh|_]; [|exact None].
   destruct (on_udecl_dec Σ.1.(universes) raw.(Ast.Env.ind_universes))
     as [hud|_]; [|exact None].
-  destruct (check_context wfΣ hInj hNorm hComparison guards head_fuel
+  destruct (check_context wfΣ hInj hNorm hComparison guards
     fuel raw.(Ast.Env.ind_params)) as [[params hΠ]|]; [|exact None].
   pose proof (hp := map_squash fst hΠ).
   pose proof (hpread := map_squash snd hΠ).
@@ -456,13 +455,13 @@ Definition infer_constructor_type (fuel : nat) (kn : kername) (i : nat) (u : Ins
       (cstr_canonical u kn i params args values s)).
 Proof.
   destruct (infer_template wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
-    (res_comparison_injectivity res Σ' wfΣ') normalize' (res_head res)
+    (res_comparison_injectivity res Σ' wfΣ') normalize'
     (res_guard res Σ') fuel [] (sq localenv_nil) raw)
     as [inferred|]; [|exact None].
-  destruct (expose_sort wfΣ' (res_inj res Σ' wfΣ') normalize' (res_head res)
+  destruct (expose_sort wfΣ' normalize'
     inferred) as [original|]; [|exact None].
   exact (certify_constructor_type wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
-    (res_comparison_injectivity res Σ' wfΣ') normalize' (res_head res)
+    (res_comparison_injectivity res Σ' wfΣ') normalize'
     (res_guard res Σ') fuel kn i u params args indices values s hargs hvalues raw original).
 Defined.
 
@@ -478,7 +477,7 @@ Proof.
   pose (fuel := res_fuel res).
   (* the arguments, under the parameters, with the block's references named *)
   destruct (check_context_rel wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
-    (res_comparison_injectivity res Σ' wfΣ') (res_guard res Σ') (res_head res)
+    (res_comparison_injectivity res Σ' wfΣ') (res_guard res Σ')
     fuel params hparams
     (name_block_context kn ninds #|params| u raw.(Ast.Env.cstr_args)))
     as [[args hΔ]|]; [|exact None].
@@ -491,7 +490,7 @@ Proof.
     wf_tele_rev (Σ := Σ') _ _ (weakening_wf_local (wfΣ := w) hi ha))
     wfΣ' hindices hargs).
   destruct (check_ctx_inst wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
-    (res_comparison_injectivity res Σ' wfΣ') (res_guard res Σ') (res_head res)
+    (res_comparison_injectivity res Σ' wfΣ') (res_guard res Σ')
     fuel (params ,,, args) hargs [] [] (sq (emptyslet Σ' (params ,,, args)))
     (List.rev (lift_context #|args| 0 indices)) htele
     (List.map (name_inductive_block kn ninds
@@ -887,7 +886,7 @@ Definition check_inductive_at (kn : kername)
     ∥ on_inductive (lift_typing typing) Σ kn m * block_readback kn raw m ∥).
 Proof.
   destruct (check_arities wfΣ (res_inj res Σ wfΣ) (res_norm res Σ wfΣ)
-    (res_comparison_injectivity res Σ wfΣ) (res_guard res Σ) (res_head res)
+    (res_comparison_injectivity res Σ wfΣ) (res_guard res Σ)
     (res_fuel res) kn raw) as [ar|]; [|exact None].
   exact (check_block_second kn raw ar.(ar_params) ar.(ar_params_wf)
     ar.(ar_params_read) ar.(ar_npars) ar.(ar_body) ar.(ar_bodies_eq)

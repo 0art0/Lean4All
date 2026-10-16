@@ -20,7 +20,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_head_fuel) settings.(validation_guard)).
+ settings.(validation_guard)).
 
 Lemma recovered_subject_closed Γ raw (result : inferred_term (Σ := Σ) Γ raw) :
   closedn #|Γ| result.π1.
@@ -42,24 +42,22 @@ Lemma recovered_product_shape fuel Γ hw na rawA rawB result
 Proof.
   cbn [infer_template] in found.
   destruct (search fuel Γ hw rawA) as [domain|] eqn:domain_found; [|discriminate found].
-  destruct (expose_sort (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
-    settings.(validation_normalizer) settings.(validation_head_fuel) domain)
+  destruct (expose_sort (sq settings.(validation_environment))
+    settings.(validation_normalizer) domain)
     as [[A [sA hpA]]|] eqn:domain_sorted; [|discriminate found].
-  pose proof (sameA := expose_sort_retains_subject settings.(validation_environment)
-    settings.(validation_injectivity) settings.(validation_normalizer)
-    settings.(validation_head_fuel) domain (existT _ A (existT _ sA hpA)) domain_sorted).
+  pose proof (sameA := expose_sort_retains_subject settings.(validation_environment) settings.(validation_normalizer)
+ domain (existT _ A (existT _ sA hpA)) domain_sorted).
   destruct (Classes.eq_dec (relevance_of_sort sA) na.(binder_relevance)); [|discriminate found].
   match type of found with
   | context [search fuel ?extended ?extended_wf rawB] =>
     destruct (search fuel extended extended_wf rawB) as [body|] eqn:body_found;
       [exists domain; split; [reflexivity|]; exists A, sA, extended_wf, body|]
   end; [|discriminate found].
-  destruct (expose_sort (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
-    settings.(validation_normalizer) settings.(validation_head_fuel) body)
+  destruct (expose_sort (sq settings.(validation_environment))
+    settings.(validation_normalizer) body)
     as [[B [sB hpB]]|] eqn:body_sorted; [|discriminate found].
-  pose proof (sameB := expose_sort_retains_subject settings.(validation_environment)
-    settings.(validation_injectivity) settings.(validation_normalizer)
-    settings.(validation_head_fuel) body (existT _ B (existT _ sB hpB)) body_sorted).
+  pose proof (sameB := expose_sort_retains_subject settings.(validation_environment) settings.(validation_normalizer)
+ body (existT _ B (existT _ sB hpB)) body_sorted).
   injection found as same. subst result. cbn in sameA, sameB |- *.
   split; [exact body_found|]. split; [exact sameA|]. exists sB. now rw sameB.
 Qed.
@@ -76,19 +74,19 @@ Lemma recovered_let_shape fuel Γ hw na rawvalue rawA rawbody result
 Proof.
   cbn [infer_template] in found.
   destruct (search fuel Γ hw rawA) as [inferredA|]; [|discriminate found].
-  destruct (expose_sort (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
-    settings.(validation_normalizer) settings.(validation_head_fuel) inferredA)
+  destruct (expose_sort (sq settings.(validation_environment))
+    settings.(validation_normalizer) inferredA)
     as [[A [s hpA]]|]; [|discriminate found].
   destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance)); [|discriminate found].
   destruct (search fuel Γ hw rawvalue) as [value|] eqn:value_found; [|discriminate found].
   destruct (check_inferred (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
     (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
-    settings.(validation_normalizer) settings.(validation_head_fuel)
+    settings.(validation_normalizer)
     (map_squash fst hpA) value) as [[b hpb]|] eqn:value_checked; [|discriminate found].
   pose proof (retained := check_inferred_retains_subject settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_head_fuel)
+
     (map_squash fst hpA) value (existT _ b hpb) value_checked).
   cbn in retained. subst b.
   match type of found with
@@ -97,12 +95,11 @@ Proof.
       [exists value; split; [reflexivity|]; exists A, s, extended_wf,
         (existT _ body (existT _ B hpbody))|]
   end; [|discriminate found].
-  destruct (computed_assigned_sort (sq settings.(validation_environment))
-    (sq settings.(validation_injectivity)) settings.(validation_normalizer)
-    settings.(validation_head_fuel) (map_squash fst hpbody)) as [[sB hB]|]; [|discriminate found].
+  destruct (computed_assigned_sort (sq settings.(validation_environment)) settings.(validation_normalizer)
+ (map_squash fst hpbody)) as [[sB hB]|]; [|discriminate found].
   destruct (normalize_cache_products (sq settings.(validation_environment))
     (sq settings.(validation_injectivity)) settings.(validation_normalizer) (size B)
-    settings.(validation_head_fuel) _ B sB hB) as [cache cert].
+ _ B sB hB) as [cache cert].
   injection found as same. subst result. split; [exact body_found|]. exists cache. reflexivity.
 Qed.
 End Shapes.
@@ -115,7 +112,7 @@ Local Abbreviation Ψ := (arities_env Σ kn block).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_head_fuel) settings.(validation_guard)).
+ settings.(validation_guard)).
 
 (** The domain may change computational structure. Its actual recovery call
     and occurrence support, rather than annotation equality, justify positivity. *)

@@ -25,7 +25,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
 Local Abbreviation normalize :=
   (principal_head_exposure (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)).
 Local Abbreviation search :=
-  (infer_template_annotations wfΣ hInj hNorm hComparison 1 guards).
+  (infer_template_annotations wfΣ hInj hNorm hComparison guards).
 
 (** Visible heads and reflexive checks evaluate through the concrete search
     interface without requesting a normalization bound or invoking guards. *)
@@ -42,7 +42,7 @@ Example search_identity_annotations :
 Proof. reflexivity. Qed.
 
 Example validate_inferred_identity :
-  match validate_annotations (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize 1 guards
+  match validate_annotations (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize guards
     3 search_context hw annotated_search_identity with
   | Some result => result.π1 = tProd search_name Sort.type0 Sort.type0 (tRel 0) (tRel 1)
   | None => False end.
@@ -69,7 +69,10 @@ Example search_application_annotations :
   | Some result => inferred_annotations result =
       tApp search_name Sort.type0 Sort.type0 (tRel 1) (tRel 2) annotated_value_identity (tRel 0)
   | None => False end.
-Proof. reflexivity. Qed.
+(* The product exposure reads the inferred type through several projections
+   of the search result, and lazy conversion recomputes the search for each;
+   the virtual machine shares it. *)
+Proof. vm_compute. reflexivity. Qed.
 
 Example search_let_annotations :
   match search 2 search_value_context hw_value

@@ -31,22 +31,22 @@ Definition constant_semantic_agreement {cf : checker_flags} (Σ : global_env_ext
 Section Completeness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (head_fuel : nat)
+  (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (rec_compat : annotation_recursive_compatibility (Σ := Σ)).
 Local Definition normalize := principal_head_exposure (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison).
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := wfΣ; validation_injectivity := hInj;
      validation_normalization := hNorm; validation_comparison_injectivity := hComparison;
-     validation_normalizer := normalize; validation_head_fuel := head_fuel; validation_guard := guards |}.
+     validation_normalizer := normalize; validation_guard := guards |}.
 Local Abbreviation check := (check_constant (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-  guards head_fuel).
+  guards).
 
 Lemma source_inference_complete {t A} (typed : typing Σ [] t A) :
   eventually (fun fuel =>
     {result : inferred_term (Σ := Σ) [] (trans t) &
       (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel guards fuel [] (sq localenv_nil) (trans t) = Some result) *
+        guards fuel [] (sq localenv_nil) (trans t) = Some result) *
       ∥ cumulSpec0 typing Σ [] Conv t result.π1 A ∥}).
 Proof.
   destruct (typed_erasure_inference_complete settings rec_compat typed) as [bound complete].
@@ -75,7 +75,7 @@ Proof.
       (source_inference_complete body)) as [bound complete].
     exists bound. intros fuel enough.
     destruct (complete fuel enough) as [[inferredT [foundT types]] [inferredb [foundb bodies]]].
-    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel inferredT types))
+    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize inferredT types))
       as [[A' [s' hA']] [exposed [comparison sorts]]].
     pose proof (relevance := reconstructed_constant_relevance comparison (map_squash fst hA') relevant).
     assert (body_at_new_type : ∥ cumulSpec0 typing Σ [] Conv b inferredb.π1 A' ∥).
@@ -83,7 +83,7 @@ Proof.
       eapply cumul_Cumul; [exact bodies0| |exact comparison0].
       exact (cumul_typing wfΣ [] Conv A A' (tSort s) comparison0).2. }
     destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-      head_fuel (map_squash fst hA') inferredb body_at_new_type))
+      (map_squash fst hA') inferredb body_at_new_type))
       as [checkedb [checkedb_run agreement]].
     unfold check_constant. cbn [trans_constant_body]. rw foundT exposed.
     cbn -[Classes.eq_dec check_template].
@@ -92,7 +92,7 @@ Proof.
     eexists. split; [reflexivity|]. exists s. split; [exact comparison|exact agreement].
   - destruct (source_inference_complete type_sorted) as [bound complete].
     exists bound. intros fuel enough. destruct (complete fuel enough) as [inferredT [foundT types]].
-    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel inferredT types))
+    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize inferredT types))
       as [[A' [s' hA']] [exposed [comparison sorts]]].
     pose proof (relevance := reconstructed_constant_relevance comparison (map_squash fst hA') relevant).
     unfold check_constant. cbn [trans_constant_body]. rw foundT exposed.

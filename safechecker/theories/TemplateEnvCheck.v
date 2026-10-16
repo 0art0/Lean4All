@@ -43,8 +43,7 @@ Section Elaborate.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (head_fuel : nat).
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Local Definition normalize : annotated_head_exposure Σ :=
   principal_head_exposure wfΣ hInj hNorm hComparison.
@@ -71,16 +70,16 @@ Proof.
   - destruct (check_context_rel fuel Γ hwΓ rest) as [[Δ hΔ]|];
       [|exact None].
     destruct (infer_template wfΣ hInj hNorm hComparison normalize
-      head_fuel guards fuel (Γ ,,, Δ) (map_squash fst hΔ)
+      guards fuel (Γ ,,, Δ) (map_squash fst hΔ)
       rd.(TemplateBasicAst.decl_type)) as [inferred|]; [|exact None].
-    destruct (expose_sort wfΣ hInj normalize head_fuel inferred)
+    destruct (expose_sort wfΣ normalize inferred)
       as [[A [s hA]]|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort s)
       rd.(TemplateBasicAst.decl_name).(binder_relevance)) as [erel|_];
       [|exact None].
     destruct rd.(TemplateBasicAst.decl_body) as [rawb|] eqn:ebody.
     + destruct (check_template wfΣ hInj hNorm hComparison normalize
-        head_fuel guards fuel (map_squash fst hΔ) rawb (map_squash fst hA))
+        guards fuel (map_squash fst hΔ) rawb (map_squash fst hA))
         as [[b hb]|]; [|exact None].
       refine (Some (existT _
         (vdef rd.(TemplateBasicAst.decl_name) s b A :: Δ) _)).
@@ -160,7 +159,7 @@ Proof.
   (* an assumption consumes the head of the list *)
   + destruct raws as [|r rest]; [exact None|].
     destruct (check_template wfΣ hInj hNorm hComparison normalize
-      head_fuel guards fuel hwΓ r (map_squash unlift_TypUniv hd'))
+      guards fuel hwΓ r (map_squash unlift_TypUniv hd'))
       as [[a ha]|]; [|exact None].
     destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vass na dsort A)
       (a :: ss)
@@ -190,16 +189,16 @@ Definition checked_constant (raw : Ast.Env.constant_body) : Type :=
 Definition check_constant (fuel : nat) (raw : Ast.Env.constant_body) :
   option (checked_constant raw).
 Proof.
-  destruct (infer_template wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (infer_template wfΣ hInj hNorm hComparison normalize
     guards fuel [] (sq localenv_nil) raw.(Ast.Env.cst_type)) as [inferredT|];
     [|exact None].
-  destruct (expose_sort wfΣ hInj normalize head_fuel inferredT)
+  destruct (expose_sort wfΣ normalize inferredT)
     as [[A [s hA]]|]; [|exact None].
   destruct (Classes.eq_dec (relevance_of_sort s) raw.(Ast.Env.cst_relevance))
     as [erel|_]; [|exact None].
   destruct raw.(Ast.Env.cst_body) as [rawb|] eqn:ebody.
   - destruct (check_template wfΣ hInj hNorm hComparison normalize
-      head_fuel guards fuel (sq localenv_nil) rawb (map_squash fst hA))
+      guards fuel (sq localenv_nil) rawb (map_squash fst hA))
       as [[b hb]|]; [|exact None].
     refine (Some (existT _ {| cst_type := A; cst_body := Some b;
       cst_universes := raw.(Ast.Env.cst_universes);
@@ -237,7 +236,6 @@ Record elaboration_resources {cf : checker_flags} := {
   res_comparison_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
   res_guard : forall (Σ : global_env_ext) kind Γ ds,
     {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds};
-  res_head : nat;
   res_fuel : nat;
 }.
 Arguments elaboration_resources : clear implicits.
@@ -247,7 +245,7 @@ Definition template_constant_checker {cf : checker_flags}
     (res : elaboration_resources cf) : constant_checker template_adaptation :=
   fun Σ wfΣ raw =>
     check_constant wfΣ (res_inj res Σ wfΣ) (res_norm res Σ wfΣ)
-      (res_comparison_injectivity res Σ wfΣ) (res_guard res Σ) (res_head res)
+      (res_comparison_injectivity res Σ wfΣ) (res_guard res Σ)
       (res_fuel res) raw.
 
 (** ** The checker

@@ -138,8 +138,10 @@ head exposure uses this reduction, and neither recovery nor environment
 checking depends on the normalizer modules, and no conversion entry point takes
 a normalization function. `normalize_with_fuel` and the deep comparator
 `isconv_term` remain as a reference implementation, related to the checker by
-`isconv_term_view_agrees`. One remnant remains: recovery still has a
-`head_fuel` bound on a syntactic shortcut taken before the certified exposure.
+`isconv_term_view_agrees`. Recovery has no head fuel either: types are exposed
+by certified head reduction, and the hidden caches it rebuilds are head-reduced
+by shallow steps run to the end, both terminating by accessibility from
+`DeepNormalizationIn`.
 
 ## 6. Use of rocq-partial
 
@@ -165,8 +167,6 @@ kernel reduction stops. Extracted code is unaffected.
 
 ## 7. What next
 
-- **Remove the `head_fuel` shortcut in recovery**, now that the certified
-  exposure behind it is unbounded.
 - **Performance.**
   - Re-run `safechecker/benchmarks` against the current `isconv_term_view`: the
     recorded timings predate the totality proof, and an undecided pair can

@@ -53,14 +53,14 @@ Section RecursiveFragment.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (compatible : annotation_recursive_compatibility (Σ := Σ)).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 Local Abbreviation uniform :=
-  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 Local Abbreviation uniform_args :=
-  (uniform_argument_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (uniform_argument_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 
 Definition recursive_fragment_reconstruction (j : elaboration_judgment) : Type :=
   match j with
@@ -79,7 +79,7 @@ Definition recursive_fragment_reconstruction (j : elaboration_judgment) : Type :
       List.forallb (fun d => recursive_fragment d.(TemplateBasicAst.dtype) &&
         recursive_fragment d.(TemplateBasicAst.dbody)) raws = true ->
       ∥ wf_local Σ Γ ∥ -> ∥ wf_local Σ (Γ ,,, Ξ) ∥ ->
-      All2 (uniform_recursive_input wfΣ hInj hNorm hComparison normalize head_fuel guards Γ Ξ) raws ds
+      All2 (uniform_recursive_input wfΣ hInj hNorm hComparison normalize guards Γ Ξ) raws ds
   | ej_branches Γ ci p ps md id ptm n cds raws brs =>
       List.forallb (fun br => recursive_fragment br.(Ast.bbody)) raws = true ->
       ∥ wf_local Σ Γ ∥ -> ps = p.(psort) ->
@@ -89,7 +89,7 @@ Definition recursive_fragment_reconstruction (j : elaboration_judgment) : Type :
         ((map input_raw_branch inputs = raws) *
          ((map input_reference_branch inputs = brs) *
           Alli (uniform_case_branch_input wfΣ hInj hNorm hComparison normalize
-            head_fuel guards Γ ci md id p) n inputs))}
+            guards Γ ci md id p) n inputs))}
   | _ => unit
   end.
 
@@ -106,12 +106,12 @@ Proof.
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment codomain_fragment].
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
-    refine (uniform_reconstruction_Prod wfΣ hInj hNorm hComparison normalize head_fuel guards e _ _);
+    refine (uniform_reconstruction_Prod wfΣ hInj hNorm hComparison normalize guards e _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment body_fragment].
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
-    refine (uniform_reconstruction_Lambda wfΣ hInj hNorm hComparison normalize head_fuel guards e
+    refine (uniform_reconstruction_Lambda wfΣ hInj hNorm hComparison normalize guards e
       (annotation_recovery wfΣ hInj hNorm hComparison
         derivation3 hw_body) _ _);
       [now apply IHderivation1|now apply IHderivation2].
@@ -120,7 +120,7 @@ Proof.
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
     pose proof (hvalue := annotation_recovery wfΣ hInj hNorm hComparison derivation2 hw).
     pose proof (hw_body := cons_def_sq (sq wfΣ) hw hA e hvalue).
-    refine (uniform_reconstruction_LetIn wfΣ hInj hNorm hComparison normalize head_fuel guards e
+    refine (uniform_reconstruction_LetIn wfΣ hInj hNorm hComparison normalize guards e
       (annotation_recovery wfΣ hInj hNorm hComparison
         derivation4 hw_body) _ _ _);
       [now apply IHderivation1|now apply IHderivation2|now apply IHderivation3].
@@ -130,25 +130,25 @@ Proof.
       (annotation_recovery wfΣ hInj hNorm hComparison
         derivation1 hw)).
     refine (uniform_reconstruction_general_App wfΣ hInj hNorm hComparison normalize
-      head_fuel guards hw
+      guards hw
       (annotation_application_shape wfΣ hInj hNorm hComparison
         derivation1)
       (annotation_function_head wfΣ hInj hNorm hComparison
         derivation1 na sA sB A B typed_head hw) _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [term_fragment type_fragment].
-    refine (uniform_reconstruction_Cast wfΣ hInj hNorm hComparison normalize head_fuel guards _ _);
+    refine (uniform_reconstruction_Cast wfΣ hInj hNorm hComparison normalize guards _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. now apply uniform_reconstruction_Const.
   - intros fragment hw.
     refine (uniform_reconstruction_Ind wfΣ hInj hNorm hComparison normalize
-      head_fuel guards d c
+      guards d c
       (annotation_recovery wfΣ hInj hNorm hComparison derivation hw)
       _).
     apply IHderivation; [|exact hw]. destruct rawargs; cbn in fragment |- *; exact fragment.
   - intros fragment hw.
     refine (uniform_reconstruction_Construct wfΣ hInj hNorm hComparison normalize
-      head_fuel guards d c
+      guards d c
       (annotation_recovery wfΣ hInj hNorm hComparison derivation hw)
       _).
     apply IHderivation; [|exact hw]. destruct rawargs; cbn in fragment |- *; exact fragment.
@@ -156,14 +156,14 @@ Proof.
     pose proof (scrutineeTyping := annotation_recovery wfΣ hInj hNorm hComparison derivation1 hw).
     pose proof (projectionType := annotation_recovery wfΣ hInj hNorm hComparison derivation3 hw).
     eapply (uniform_reconstruction_Proj wfΣ hInj hNorm hComparison normalize
-      head_fuel guards); try eassumption.
+      guards); try eassumption.
     now apply IHderivation1.
   - intros fragment hw.
     exact (annotation_inductive_eta_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel guards d c derivation1 derivation2 derivation3 hw).
+      guards d c derivation1 derivation2 derivation3 hw).
   - intros fragment hw.
     exact (annotation_constructor_eta_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel guards d c derivation1 derivation2 derivation3 hw).
+      guards d c derivation1 derivation2 derivation3 hw).
   - intros fragment hw.
     apply andb_true_iff in fragment as [predicate_scrutinee_fragment branch_fragment].
     apply andb_true_iff in predicate_scrutinee_fragment as [predicate_fragment scrutinee_fragment].
@@ -187,7 +187,7 @@ Proof.
     rw -reference_list in branchTyping.
     match goal with branchesWf : wf_branches id brs |- _ => rw -reference_list in branchesWf end.
     eapply (uniform_reconstruction_Case wfΣ hInj hNorm hComparison normalize
-      head_fuel guards); try eassumption.
+      guards); try eassumption.
     + (* the side conditions are recovered propositionally *)
       pose proof (pw := predicateWf). destruct pw as [predicateWf0].
       pose proof (at0 := argumentTyping). destruct at0 as [argumentTyping0].
@@ -210,7 +210,7 @@ Proof.
       pose proof (ctx := hw). destruct ctx as [hw0]. apply sq.
       eapply type_Fix; eassumption. }
     eapply (@uniform_reconstruction_Recursive cf Σ wfΣ hInj hNorm hComparison normalize
-      head_fuel guards compatible Fix Γ hw raw ds n d);
+      guards compatible Fix Γ hw raw ds n d);
       [exact hwRecursive|exact typed|eassumption| |now apply IHderivation2].
     exact (annotation_readback wfΣ hInj hNorm hComparison derivation2).
   - intros fragment hw.
@@ -223,7 +223,7 @@ Proof.
       pose proof (ctx := hw). destruct ctx as [hw0]. apply sq.
       eapply type_CoFix; eassumption. }
     eapply (@uniform_reconstruction_Recursive cf Σ wfΣ hInj hNorm hComparison normalize
-      head_fuel guards compatible CoFix Γ hw raw ds n d);
+      guards compatible CoFix Γ hw raw ds n d);
       [exact hwRecursive|exact typed|eassumption| |now apply IHderivation2].
     exact (annotation_readback wfΣ hInj hNorm hComparison derivation2).
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
@@ -289,7 +289,7 @@ Theorem infer_recursive_fragment_complete {Γ raw t A}
     (hwΓ : ∥ wf_local Σ Γ ∥) :
   eventually (fun fuel =>
     {result & (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel guards fuel Γ hwΓ raw = Some result) *
+        guards fuel Γ hwΓ raw = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
   destruct (annotation_recursive_fragment_complete derivation supported hwΓ) as [bound complete].
@@ -303,7 +303,7 @@ Theorem check_recursive_fragment_complete {Γ raw t A s}
     (hwΓ : ∥ wf_local Σ Γ ∥) (expected : ∥ typing Σ Γ A (tSort s) ∥) :
   eventually (fun fuel =>
     {result & (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel guards fuel hwΓ raw expected = Some result) *
+        guards fuel hwΓ raw expected = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
   destruct (annotation_recursive_fragment_complete derivation supported hwΓ) as [bound complete].
@@ -311,7 +311,7 @@ Proof.
   destruct (complete fuel enough Γ (map_squash (fun h => cumul_ctx_pb_refl h) hwΓ) hwΓ)
     as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    head_fuel expected inferred agreement))
+    expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects]. unfold check_template. now rw found.
 Qed.
@@ -361,7 +361,7 @@ Theorem infer_annotation_complete {Γ raw t A}
       (ej_infer Γ raw t A)) (hwΓ : ∥ wf_local Σ Γ ∥) :
   eventually (fun fuel =>
     {result & (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel guards fuel Γ hwΓ raw = Some result) *
+        guards fuel Γ hwΓ raw = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof. exact (infer_recursive_fragment_complete derivation (annotation_derivation_supported derivation) hwΓ). Qed.
 
@@ -371,7 +371,7 @@ Theorem check_annotation_complete {Γ raw t A s}
     (expected : ∥ typing Σ Γ A (tSort s) ∥) :
   eventually (fun fuel =>
     {result & (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel guards fuel hwΓ raw expected = Some result) *
+        guards fuel hwΓ raw expected = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof. exact (check_recursive_fragment_complete derivation (annotation_derivation_supported derivation) hwΓ expected). Qed.
 
@@ -386,7 +386,7 @@ Theorem infer_cofixpoint_complete {Γ raw ds n d}
     (wellformed : wf_cofixpoint Σ ds) (hwΓ : ∥ wf_local Σ Γ ∥) :
   eventually (fun fuel =>
     {result & (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel guards fuel Γ hwΓ (Ast.tCoFix raw n) = Some result) *
+        guards fuel Γ hwΓ (Ast.tCoFix raw n) = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv (tCoFix ds n) result.π1 d.(dtype) ∥}).
 Proof.
   apply infer_annotation_complete.
@@ -404,7 +404,7 @@ Theorem check_cofixpoint_complete {Γ raw ds n d s}
     (expected : ∥ typing Σ Γ d.(dtype) (tSort s) ∥) :
   eventually (fun fuel =>
     {result & (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel guards fuel hwΓ (Ast.tCoFix raw n) expected = Some result) *
+        guards fuel hwΓ (Ast.tCoFix raw n) expected = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv (tCoFix ds n) result.π1 d.(dtype) ∥}).
 Proof.
   destruct (infer_cofixpoint_complete context definitions productive selected wellformed hwΓ)
@@ -412,7 +412,7 @@ Proof.
   exists bound. intros fuel enough.
   destruct (complete fuel enough) as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    head_fuel expected inferred agreement))
+    expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects]. unfold check_template. now rw found.
 Qed.

@@ -27,8 +27,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 (** Exposure now carries its own weak-head certificate: the result is the
     form together with the proof that it is one, so there is nothing left to
     prove about its shape. *)
-Lemma expose_type_head_whnf fuel Γ A hA u e :
-  expose_type_head (sq wfΣ) (sq hInj) normalize fuel Γ A hA
+Lemma expose_type_head_whnf Γ A hA u e :
+  expose_type_head normalize Γ A hA
     = Some (existT _ u e) -> ∥ TypingCertificates.whnf Σ Γ u ∥.
 Proof. intros _. exact (map_squash snd e). Qed.
 End HeadCompleteness.
@@ -115,47 +115,23 @@ Proof.
   injection found as equal. subst present. exact (complete eq_refl).
 Qed.
 
-(** The principal type of a type reduces to a sort. The head evaluator
-    obtains this form without recursively reading a tower of assigned types. *)
-Theorem read_type_sort_total fuel :
-    SortReaderComplete (sq wfΣ) (sq hInj) normalize fuel.
+(** The principal type of a type exposes to a sort. The exposure obtains
+    this form without recursively reading a tower of assigned types. *)
+Theorem read_type_sort_total :
+    SortReaderComplete (sq wfΣ) normalize.
 Proof.
   intros Γ A hA. apply answers.
   destruct hA as [[s sorted]].
   destruct (principal_type_complete wfΣ sorted) as [T [reading typed]].
   unfold read_type_sort.
   eapply from_some_prop; [exact reading|]. intro proof. cbn.
-  destruct (reduce_head (Σ := Σ) fuel Γ T) as [u red].
-  destruct u; cbn; try (eexists; reflexivity).
-  all: match goal with
-  | |- context [normalize ?ctx ?ty ?h] =>
+  match goal with
+  | |- context [expose_annotated_head normalize ?ctx ?ty ?h] =>
     destruct (normalize ctx ty h) as [head exposed]
   end.
-  all: destruct exposed as [[convs normal]].
-  all: destruct (inferred_sort_head typed sorted convs normal) as [sx [equal comparison]].
-  all: subst head; cbn; eexists; reflexivity.
-Qed.
-
-Theorem read_type_sort_complete fuel {Γ A} (hA : is_type (Σ := Σ) Γ A) T s
-    (reads : principal_type Σ Γ A = Some T)
-    (shallow : (reduce_head (Σ := Σ) (S fuel) Γ T).π1 = tSort s) :
-    {result & read_type_sort (sq wfΣ) (sq hInj) normalize (S fuel) Γ A hA
-      = Some result}.
-Proof.
-  unfold read_type_sort.
-  eapply from_some_some; [exact reads|]. intro proof. cbn -[reduce_head].
-  destruct (reduce_head (Σ := Σ) (S fuel) Γ T) as [u red].
-  cbn in shallow. subst u. cbn. eexists. reflexivity.
-Qed.
-
-Theorem computed_assigned_sort_complete fuel {Γ t A} (ht : typing Σ Γ t A) T s
-    (reads : principal_type Σ Γ A = Some T)
-    (shallow : (reduce_head (Σ := Σ) (S fuel) Γ T).π1 = tSort s) :
-    {result & computed_assigned_sort (sq wfΣ) (sq hInj) normalize (S fuel)
-      (sq ht) = Some result}.
-Proof.
-  unfold computed_assigned_sort.
-  exact (read_type_sort_complete fuel _ T s reads shallow).
+  destruct exposed as [[convs normal]].
+  destruct (inferred_sort_head typed sorted convs normal) as [sx [equal comparison]].
+  subst head; cbn; eexists; reflexivity.
 Qed.
 End SortCompleteness.
 
@@ -229,13 +205,13 @@ Qed.
     propositions now, and so is this conclusion, which is what lets the proof
     open them.  The exposure is a hypothesis, for any certificate it runs on,
     since by proof irrelevance there is only one. *)
-Theorem expose_product_complete fuel {Γ raw t I na sA sB A B}
+Theorem expose_product_complete {Γ raw t I na sA sB A B}
     (hpf : ∥ typing Σ Γ t I * template_adaptation raw (trans t) ∥)
     (assigned : ∥ typing Σ Γ t (tProd na sA sB A B) ∥) u e
-    (runs : expose_type_head (sq wfΣ) (sq hInj) normalize fuel Γ I
+    (runs : expose_type_head normalize Γ I
       (is_type_of_typing (sq wfΣ) (map_squash fst hpf))
       = Some (existT _ u e)) :
-    exists result, expose_product (sq wfΣ) (sq hInj) normalize fuel
+    exists result, expose_product (sq wfΣ) (sq hInj) normalize
       (existT _ t (existT _ I hpf)) = Some result.
 Proof.
   (* the certificates are copied before they are opened: the originals occur
@@ -249,13 +225,13 @@ Proof.
   subst u. cbn. eexists. reflexivity.
 Qed.
 
-Theorem expose_sort_complete fuel {Γ raw t I s}
+Theorem expose_sort_complete {Γ raw t I s}
     (hpf : ∥ typing Σ Γ t I * template_adaptation raw (trans t) ∥)
     (assigned : ∥ typing Σ Γ t (tSort s) ∥) u e
-    (runs : expose_type_head (sq wfΣ) (sq hInj) normalize fuel Γ I
+    (runs : expose_type_head normalize Γ I
       (is_type_of_typing (sq wfΣ) (map_squash fst hpf))
       = Some (existT _ u e)) :
-    exists result, (expose_sort (sq wfΣ) (sq hInj) normalize fuel
+    exists result, (expose_sort (sq wfΣ) normalize
       (existT _ t (existT _ I hpf)) = Some result) /\
       (result.π1 = t).
 Proof.
@@ -274,9 +250,8 @@ End HeadAgreement.
 Section CheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 (** A check cannot reject an inferred term that also inhabits the expected
     type, and the annotations inference chose are retained through type
@@ -288,7 +263,7 @@ Theorem check_inferred_complete {Γ raw t I A s}
     (hpf : ∥ typing Σ Γ t I * template_adaptation raw (trans t) ∥)
     (assigned : ∥ typing Σ Γ t A ∥) :
     exists result, (check_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel hA
+        hA
         (existT _ t (existT _ I hpf)) = Some result) /\
       (result.π1 = t).
 Proof.
@@ -305,7 +280,7 @@ Proof.
   unfold check_inferred.
   destruct (Classes.eq_dec I A) as [same|different].
   - eexists. split; reflexivity.
-  - change (computed_assigned_sort (sq wfΣ) (sq hInj) normalize head_fuel
+  - change (computed_assigned_sort (sq wfΣ) normalize
       (map_squash fst hpf) = Some (existT _ sI hI')) in sorted.
     rw sorted.
     assert (equal : normal_sort_eqb Σ sI s = true).
@@ -324,18 +299,17 @@ End CheckingCompleteness.
 Section MetadataCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 Lemma check_metadata_inferred_complete {Γ t A s}
     (hA : ∥ typing Σ Γ A (tSort s) ∥) I (hI : ∥ typing Σ Γ t I ∥)
     (assigned : ∥ typing Σ Γ t A ∥) :
     exists result, check_metadata_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      normalize head_fuel hA (existT _ I hI) = Some result.
+      normalize hA (existT _ I hI) = Some result.
 Proof.
   destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
-    head_fuel hA
+    hA
     (map_squash (fun h => (h, TemplateBidirectional.adapt_refl (trans t))) hI)
     assigned) as [[t' hpf] [success same]]. cbn in same.
   unfold check_metadata_inferred. rw success.
@@ -360,12 +334,12 @@ Definition judgment_validation_ready Γ (j : judgment) : Type :=
 Lemma sort_metadata_complete {Γ t s} (hw : ∥ wf_local Σ Γ ∥)
     (assigned : ∥ typing Σ Γ t (tSort s) ∥)
     (answered : exists result, validate Γ hw t = Some result) :
-    exists result, (sort_metadata (sq wfΣ) (sq hInj) normalize head_fuel validate
+    exists result, (sort_metadata (sq wfΣ) normalize validate
         Γ hw t = Some result) /\
       compare_sort Σ Conv s result.π1.
 Proof.
   destruct answered as [[I hI] answer].
-  destruct (exposure_of_reader (sq wfΣ) (sq hInj) normalize reads Γ I
+  destruct (exposure_of_reader (sq wfΣ) normalize reads Γ I
     (is_type_of_typing (sq wfΣ) hI)) as [[u e] runs].
   pose proof (parts := hI). destruct parts as [ht].
   pose proof (exposure := e). destruct exposure as [[convs normal]].
@@ -379,7 +353,7 @@ Qed.
 Lemma sort_metadata_at_complete {Γ t s} (hw : ∥ wf_local Σ Γ ∥)
     (assigned : ∥ typing Σ Γ t (tSort s) ∥)
     (answered : exists result, validate Γ hw t = Some result) :
-    exists result, sort_metadata_at (sq wfΣ) (sq hInj) normalize head_fuel validate
+    exists result, sort_metadata_at (sq wfΣ) normalize validate
       Γ hw t s = Some result.
 Proof.
   destruct (sort_metadata_complete hw assigned answered)
@@ -400,7 +374,7 @@ Lemma check_metadata_complete {Γ t A s} (hw : ∥ wf_local Σ Γ ∥)
     (type_answered : exists result, validate Γ hw A = Some result)
     (answered : exists result, validate Γ hw t = Some result) :
     exists result, check_metadata (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      head_fuel validate Γ hw t A = Some result.
+      validate Γ hw t A = Some result.
 Proof.
   destruct (sort_metadata_complete hw expected type_answered)
     as [[s' hA] [success equal]].
@@ -419,7 +393,7 @@ Lemma validate_context_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ
     (hw : wf_local Σ (Γ ,,, Δ))
     (ready : All_local_rel judgment_validation_ready Γ Δ) :
     exists result, validate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      head_fuel validate Γ hwΓ Δ = Some result.
+      validate Γ hwΓ Δ = Some result.
 Proof.
   induction Δ as [|[na [b|] A sd] Δ ih] in hw, ready |- *.
   - eexists. reflexivity.
@@ -453,7 +427,7 @@ Lemma validate_arguments_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ args
     (enough : #|Δ| <= fuel) (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥)
     (ready : All (validation_available Γ) args) :
     exists result, validate_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      head_fuel validate fuel Γ hwΓ Δ hwΔ args = Some result.
+      validate fuel Γ hwΓ Δ hwΔ args = Some result.
 Proof.
   induction typed as [|na sd A a args Δ ha tail ih|na sd b A args Δ tail ih]
     in fuel, enough, hwΔ, ready |- *.
@@ -491,7 +465,7 @@ Lemma validate_definitions_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Ξ
     (bodies : All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) ds)
     (ready : All (definition_validation_ready Γ Ξ) ds) :
     exists result, validate_definitions (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      head_fuel validate Γ hwΓ Ξ hwΞ ds = Some result.
+      validate Γ hwΓ Ξ hwΞ ds = Some result.
 Proof.
   induction ds as [|d ds ih].
   - eexists. reflexivity.
@@ -530,7 +504,7 @@ Lemma validate_branches_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) ci p ps md i
     (typed : All2i (metadata_branch_condition (Σ := Σ) Γ ci p ps md id ptm) i cds brs)
     (ready : All2i (branch_validation_ready Γ ci p md id ptm) i cds brs) :
     exists result, validate_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      head_fuel validate Γ hwΓ ci p ps md id ptm i cds brs
+      validate Γ hwΓ ci p ps md id ptm i cds brs
       = Some result.
 Proof.
   induction typed as [i|i cd br cds brs condition typed ih] in ready |- *.
@@ -559,24 +533,24 @@ Section SearchCheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 (** Once inference has recovered a term at the expected type, checking
     succeeds and keeps exactly the annotations inference chose. *)
 Theorem checking_after_inference_complete fuel {Γ raw A s t I} (hw : ∥ wf_local Σ Γ ∥)
     (hA : ∥ typing Σ Γ A (tSort s) ∥) hpf
     (inference : infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      head_fuel guard_decision fuel Γ hw raw
+      guard_decision fuel Γ hw raw
       = Some (existT _ t (existT _ I hpf)))
     (assigned : ∥ typing Σ Γ t A ∥) :
     exists result, (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-      head_fuel guard_decision fuel hw raw hA = Some result) /\
+      guard_decision fuel hw raw hA = Some result) /\
       (result.π1 = t).
 Proof.
   destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
-    head_fuel hA hpf assigned) as [result [success same]].
+    hA hpf assigned) as [result [success same]].
   unfold check_template. rw inference. exists result. now split.
 Qed.
 End SearchCheckingCompleteness.

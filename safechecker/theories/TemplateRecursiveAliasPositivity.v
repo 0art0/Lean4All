@@ -23,7 +23,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_head_fuel) settings.(validation_guard)).
+ settings.(validation_guard)).
 
 Lemma inferred_reference_subject fuel Γ hw n result
     (found : search fuel Γ hw (Ast.tRel n) = Some result) :
@@ -89,7 +89,7 @@ Local Abbreviation Ψ := (arities_env Σ kn block).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_head_fuel) settings.(validation_guard)).
+ settings.(validation_guard)).
 
 (** A recursive alias is accepted with a uniform bound. Its value may contain
     the recursive block; no absence or annotation-agreement premise is imposed

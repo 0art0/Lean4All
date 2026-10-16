@@ -23,11 +23,11 @@ Section ProjectionCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 Local Abbreviation uniform :=
-  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 
 (** Records with projections have no indices: their saturated inductive
     telescope consists precisely of their parameters. *)
@@ -72,11 +72,11 @@ Proof.
     destruct test as [nparsChecked|invalid]; [|contradiction]
   end.
   rw found. destruct scrutinee as [c' [I hpf]]. cbn in compared |- *.
-  destruct (exposure_of_reader (sq wfΣ) (sq hInj) normalize reads Γ' I
+  destruct (exposure_of_reader (sq wfΣ) normalize reads Γ' I
     (is_type_of_typing (sq wfΣ) (map_squash fst hpf))) as [[head exposed] head_found].
-  pose proof (head_agreement := reconstructed_inductive_head wfΣ hInj normalize head_fuel
+  pose proof (head_agreement := reconstructed_inductive_head wfΣ hInj normalize
     (existT _ c' (existT _ I hpf)) compared head exposed head_found).
-  cbn in head_found. rw head_found.
+  unfold expose_type_head in head_found. injection head_found as head_found. rw head_found.
   (* the head is data: the certificates only say which inductive it is *)
   assert (shape : match head with tInd _ _ _ => true | _ => false end = true).
   { destruct head_agreement as [[u0 [args0 [md0 [id0 [same rest]]]]]].
@@ -132,9 +132,9 @@ Proof.
       (proj1 (proj1 declared)) hTyped).
     rw (projection_parameter_telescope declared u') in walk. exact (sq walk). }
   match goal with
-  | |- context [check_argument_certificates _ _ _ _ _ _ _ _ _ ?telescope ?hwTel _ ?known] =>
+  | |- context [check_argument_certificates _ _ _ _ _ _ _ _ ?telescope ?hwTel _ ?known] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel Γ' hwΓ' telescope args' walked
+      Γ' hwΓ' telescope args' walked
       #|telescope| ltac:(reflexivity) hwTel known)) as [checkedArguments accepted]
   end.
   rw List.length_rev in accepted. rw accepted.

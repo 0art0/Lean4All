@@ -15,7 +15,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICContextConversi
   PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalInjectivity PCUICNormalCertificate PCUICComputationalNormalComparison.
-From MetaRocq.PCUIC.Conversion Require Import PCUICAlphaCase.
+From MetaRocq.PCUIC.Conversion Require Import PCUICAlphaCase PCUICComputationalNormalCertification.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionComplete PCUICCertifiedHeadExposure
   PCUICGlobalTelescopeClosure TemplateBidirectional TemplateCaseTyping TemplateRecursiveTyping PCUICCacheArguments.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -153,31 +153,6 @@ Proof.
 Defined.
 End Principal.
 
-(** ** Exposing a type's weak-head form
-
-    Recovery reads sorts, products and inductive heads off the weak-head form
-    of a type. The exposure is a parameter of the search; the instance used by
-    the checker is [principal_head_exposure], which runs certified head
-    reduction typed at the principal type and needs no normalization
-    function. *)
-Definition annotated_head_exposure {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ A, ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥ ->
-    { u : term & ∥ exposed_head Σ Γ A u ∥ }.
-
-Definition principal_head_exposure {cf : checker_flags} {Σ : global_env_ext}
-    (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
-    (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-    (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥) : annotated_head_exposure Σ.
-Proof.
-  intros Γ A hA.
-  destruct (principal_type Σ Γ A) as [T|] eqn:found.
-  - refine (certified_head_exposure wfΣ hInj hNorm hComparison Γ A T _ hA).
-    destruct wfΣ as [w]. destruct hA as [[s hs]].
-    exact (sq (principal_type_typing w hs found)).
-  - exfalso. destruct wfΣ as [w]. destruct hA as [[s hs]].
-    destruct (principal_type_complete w hs) as [T [reading _]]. congruence.
-Defined.
-
 (** The same at squashed certificates, which is the form the elaborator
     carries: the type [T] is READ from syntax by [principal_type], and the
     certificate only says that the reading is correct. *)
@@ -203,6 +178,195 @@ Fixpoint reduce_head (fuel : nat) (Γ : context) (t : term) :
     end
   end.
 End HeadReduction.
+
+(** ** Exposing a type's weak-head form, and reducing cache heads
+
+    Recovery reads sorts, products and inductive heads off the weak-head form
+    of a type, and reduces the heads of the hidden caches it rebuilds. Both
+    are parameters of the search; the instance used by the checker is
+    [principal_head_exposure]. It exposes a type with the certified head
+    reduction of the conversion checker, typed at the principal type, and
+    reduces a cache term with the shallow head steps of [reduce_head], run to
+    the end. Neither is bounded: both terminate by accessibility from
+    [DeepNormalizationIn], and neither uses a normalization function. *)
+Record annotated_head_exposure {cf : checker_flags} (Σ : global_env_ext) : Type := {
+  expose_annotated_head : forall Γ A, ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥ ->
+    { u : term & ∥ exposed_head Σ Γ A u ∥ };
+  reduce_cache_head : forall Γ t, typed_term (Σ := Σ) Γ t -> { u : term & whred Σ Γ t u } }.
+Arguments expose_annotated_head {cf Σ} _ _ _ _.
+Arguments reduce_cache_head {cf Σ} _ _ _ _.
+Coercion expose_annotated_head : annotated_head_exposure >-> Funclass.
+
+Section PrincipalHeads.
+Context {cf : checker_flags} {Σ : global_env_ext}
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
+
+Lemma principal_type_found {Γ t} (typed : typed_term (Σ := Σ) Γ t) :
+  principal_type Σ Γ t <> None.
+Proof.
+  intro missing. destruct wfΣ as [w]. destruct typed as [[T h]].
+  destruct (principal_type_complete w h) as [T' [reading _]]. congruence.
+Qed.
+
+Lemma principal_typed {Γ t T} (typed : typed_term (Σ := Σ) Γ t)
+    (found : principal_type Σ Γ t = Some T) : ∥ typing Σ Γ t T ∥.
+Proof.
+  destruct wfΣ as [w]. destruct typed as [[A h]]. exact (sq (principal_type_typing w h found)).
+Qed.
+
+Lemma typed_is_type {Γ t T} (typed : ∥ typing Σ Γ t T ∥) :
+  ∥ ∑ s : sort, typing Σ Γ T (tSort s) ∥.
+Proof.
+  destruct wfΣ as [w]. destruct typed as [h]. exact (sq (annotated_typing_boundary (wfΣ := w) h)).
+Qed.
+
+Lemma exposed_head_refl {Γ A} (normal : ∥ TypingCertificates.whnf Σ Γ A ∥) :
+  ∥ exposed_head Σ Γ A A ∥.
+Proof.
+  destruct wfΣ as [w]. destruct hInj as [inj]. destruct normal as [normal].
+  apply sq. split; [|exact normal].
+  intros s hA.
+  exact (ComputationalComparison.comp_whred_comparison_sound w inj (dn_red_refl Σ Γ A) hA).
+Qed.
+
+(** A type already in head form, read off its syntax: a sort, a product, an
+    inductive, or a variable without a body. *)
+Definition visible_type_head Γ A : option (∥ TypingCertificates.whnf Σ Γ A ∥) :=
+  match A as A0 return option (∥ TypingCertificates.whnf Σ Γ A0 ∥) with
+  | tSort s => Some (sq (TypingCertificates.dn_whnf_sort Σ Γ s))
+  | tProd na sA sB A' B' => Some (sq (TypingCertificates.dn_whnf_prod Σ Γ na sA sB A' B'))
+  | tInd i u args => Some (sq (TypingCertificates.dn_whnf_ind Σ Γ i u args))
+  | tRel i =>
+      match option_map decl_body (nth_error Γ i) as b
+        return option_map decl_body (nth_error Γ i) = b -> _ with
+      | Some None => fun lookup => Some (sq (TypingCertificates.dn_whnf_ne Σ Γ _
+          (TypingCertificates.dn_whne_rel Σ Γ i lookup)))
+      | _ => fun _ => None
+      end eq_refl
+  | _ => None
+  end.
+
+(** Expose a type, typing the head steps at its principal type. A type
+    already in head form is returned as it is. *)
+Definition principal_exposure Γ A (hA : ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥) :
+    { u : term & ∥ exposed_head Σ Γ A u ∥ }.
+Proof.
+  destruct (visible_type_head Γ A) as [normal|].
+  { exact (existT _ A (exposed_head_refl normal)). }
+  destruct (principal_type Σ Γ A) as [T|] eqn:found.
+  - refine (certified_head_exposure wfΣ hInj hNorm hComparison Γ A T _ hA).
+    apply (principal_typed (Γ := Γ) (t := A)); [|exact found].
+    destruct hA as [[s h]]. exact (sq (existT _ (tSort s) h)).
+  - exfalso. destruct hA as [[s h]].
+    exact (principal_type_found (Γ := Γ) (t := A) (sq (existT _ (tSort s) h)) found).
+Defined.
+
+Lemma retype_along_exposure {Γ A T u} (typed : ∥ typing Σ Γ A T ∥)
+    (exposed : ∥ exposed_head Σ Γ T u ∥) : ∥ typing Σ Γ A u ∥.
+Proof.
+  destruct wfΣ as [w]. destruct typed as [h]. destruct exposed as [[convs _]].
+  destruct (annotated_typing_boundary (wfΣ := w) h) as [s hT].
+  destruct (convs s hT) as [hu conv].
+  exact (sq (type_Cumul _ _ _ _ _ _ h hu conv)).
+Qed.
+
+(** A typed term's principal type, and the sort that type lives in when the
+    exposure of its own principal type is a sort. *)
+Definition principal_type_sort Γ t (typed : typed_term (Σ := Σ) Γ t) :
+    { T : term & ∥ typing Σ Γ t T ∥ * option ({ s : sort & ∥ typing Σ Γ T (tSort s) ∥ }) }.
+Proof.
+  destruct (principal_type Σ Γ t) as [T|] eqn:found;
+    [|exfalso; exact (principal_type_found typed found)].
+  pose proof (principal_typed typed found) as ht.
+  exists T. split; [exact ht|].
+  pose proof (typed_is_type ht) as hT.
+  destruct (principal_type Σ Γ T) as [TT|] eqn:foundT.
+  2:{ exfalso. destruct hT as [[s h]].
+      exact (principal_type_found (Γ := Γ) (t := T) (sq (existT _ (tSort s) h)) foundT). }
+  assert (hTT : ∥ typing Σ Γ T TT ∥).
+  { apply (principal_typed (Γ := Γ) (t := T)); [|exact foundT].
+    destruct hT as [[s h]]. exact (sq (existT _ (tSort s) h)). }
+  destruct (principal_exposure Γ TT (typed_is_type hTT)) as [u exposed].
+  refine (match u as u0 return ∥ exposed_head Σ Γ TT u0 ∥ -> _ with
+    | tSort s => fun e => Some (existT _ s (retype_along_exposure hTT e))
+    | _ => fun _ => None end exposed).
+Defined.
+
+(** One shallow step from a typed term is a certified step to a typed term,
+    which is what the closure below descends along. *)
+Lemma shallow_step_certified {Γ t u A} (step : shallow_step (Σ := Σ) Γ t u)
+    (typed : ∥ typing Σ Γ t A ∥) : typed_head_step_rel (Σ := Σ) Γ A u t.
+Proof.
+  pose proof (shallow_step_sound wfΣ hInj step typed) as [[next _]].
+  destruct wfΣ as [w]. destruct hInj as [inj]. destruct typed as [h].
+  split; constructor; [|exact next].
+  exact (ComputationalCertification.computational_derivation_certification
+    w inj step.(shallow_derivation) A h).
+Qed.
+
+(** The shallow head steps of [reduce_head], run to the end. *)
+Fixpoint cache_closure Γ A t (typed : ∥ typing Σ Γ t A ∥)
+    (accessible : Acc (typed_head_step_rel (Σ := Σ) Γ A) t) {struct accessible} :
+    { u : term & whred Σ Γ t u } :=
+  match shallow_head_step (Σ := Σ) Γ t with
+  | Some (existT u step) =>
+      match accessible with
+      | Acc_intro later =>
+          let rest := cache_closure Γ A u (map_squash fst (shallow_step_sound wfΣ hInj step typed))
+            (later u (shallow_step_certified step typed)) in
+          existT _ rest.π1 (dn_red_step Σ Γ t u rest.π1 step.(shallow_derivation) rest.π2)
+      end
+  | None => existT _ t (dn_red_refl Σ Γ t)
+  end.
+
+(** The closure computes what [reduce_head] computes with enough fuel, so
+    every property proved of [reduce_head] at every fuel holds of it. *)
+Lemma cache_closure_fuel Γ A t (typed : ∥ typing Σ Γ t A ∥)
+    (accessible : Acc (typed_head_step_rel (Σ := Σ) Γ A) t) :
+  {k : nat & (cache_closure Γ A t typed accessible).π1 = (reduce_head (Σ := Σ) k Γ t).π1}.
+Proof.
+  revert t typed accessible. fix IH 3. intros t typed [later].
+  cbn [cache_closure].
+  destruct (shallow_head_step Γ t) as [[u step]|] eqn:computed; [|exists 0; reflexivity].
+  cbn zeta.
+  match goal with |- context [cache_closure Γ A u ?next ?acc] =>
+    destruct (IH u next acc) as [k same] end.
+  exists (S k). cbn [reduce_head]. rw computed.
+  destruct (reduce_head k Γ u) as [v steps]. cbn in same |- *. exact same.
+Qed.
+
+(** Reduce a cache term's head. Proofs inhabit a proof type and are left as
+    they are: their reduction need not terminate under the assumptions. *)
+Definition principal_cache_head Γ t (typed : typed_term (Σ := Σ) Γ t) :
+    { u : term & whred Σ Γ t u }.
+Proof.
+  (* A term without a head step is its own reduct; no type is computed. *)
+  destruct (shallow_head_step (Σ := Σ) Γ t) as [_|];
+    [|exact (existT _ t (dn_red_refl Σ Γ t))].
+  destruct (principal_type_sort Γ t typed) as [T [ht [[s hs]|]]];
+    [|exact (existT _ t (dn_red_refl Σ Γ t))].
+  destruct (Bool.bool_dec (Sort.is_sprop s) false) as [nonproof|_];
+    [|exact (existT _ t (dn_red_refl Σ Γ t))].
+  exact (cache_closure Γ T t ht
+    (Acc_intro_generator 1000 (typed_head_well_founded wfΣ hInj hNorm hComparison Γ T s hs nonproof) t)).
+Defined.
+
+Lemma principal_cache_head_fuel Γ t (typed : typed_term (Σ := Σ) Γ t) :
+  {k : nat & (principal_cache_head Γ t typed).π1 = (reduce_head (Σ := Σ) k Γ t).π1}.
+Proof.
+  unfold principal_cache_head.
+  destruct (shallow_head_step (Σ := Σ) Γ t) as [_|]; [|exists 0; reflexivity].
+  destruct (principal_type_sort Γ t typed) as [T [ht [[s hs]|]]]; [|exists 0; reflexivity].
+  destruct (Bool.bool_dec (Sort.is_sprop s) false) as [nonproof|_]; [|exists 0; reflexivity].
+  apply cache_closure_fuel.
+Qed.
+
+Definition principal_head_exposure : annotated_head_exposure Σ :=
+  {| expose_annotated_head := principal_exposure;
+     reduce_cache_head := principal_cache_head |}.
+End PrincipalHeads.
 
 (** Definition aliases point into the older part of the context. This pass
     follows only local references, without evaluating applications or proof
@@ -362,8 +526,7 @@ Definition sorted_is_type {Γ A s} (hA : ∥ typing Σ Γ A (tSort s) ∥) :
     is_type Γ A :=
   map_squash (fun h => existT _ s h) hA.
 
-Definition read_type_sort (fuel : nat) (Γ : context) (A : term)
-    (hA : is_type Γ A) :
+Definition read_type_sort (Γ : context) (A : term) (hA : is_type Γ A) :
     option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }).
 Proof.
   refine (from_some (principal_type Σ Γ A) _). intros T reading.
@@ -373,16 +536,10 @@ Proof.
   assert (hT : is_type Γ T).
   { destruct wfΣ as [w]. destruct hAT as [h].
     exact (sq (annotated_typing_boundary (wfΣ := w) h)). }
-  destruct (reduce_head (Σ := Σ) fuel Γ T) as [u red].
-  refine (match u as u0 return whred Σ Γ T u0 ->
-      option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }) with
-  | tSort s => fun red => Some (existT _ s (transport_reduced_type hAT (sq red)))
-  | _ => fun _ => _
-  end red).
-  (* The head evaluator takes the typing witness propositionally. It does
-     not need to read the sort of T before reducing it. *)
-  all: destruct (normalize Γ T hT) as [u' exposed].
-  all: refine (match u' as u0 return ∥ exposed_head Σ Γ T u0 ∥ ->
+  (* The exposure takes the typing witness propositionally. It does not need
+     to read the sort of T before reducing it. *)
+  destruct (normalize Γ T hT) as [u' exposed].
+  refine (match u' as u0 return ∥ exposed_head Σ Γ T u0 ∥ ->
       option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }) with
   | tSort s => fun e =>
       Some (existT _ s (transport_exposed_type hAT e))
@@ -390,54 +547,29 @@ Proof.
   end exposed).
 Defined.
 
-(** A type's weak-head normal form: shallow reduction when it exposes the
-    head, the normalizer otherwise. *)
-Definition expose_type_head (fuel : nat) (Γ : context) (A : term)
-    (hA : is_type Γ A) :
-    option ({ u : term & ∥ exposed_head Σ Γ A u ∥ }).
-Proof.
-  destruct (reduce_head (Σ := Σ) fuel Γ A) as [u red].
-  refine (match u as u0 return whred Σ Γ A u0 ->
-      option ({ v : term & ∥ exposed_head Σ Γ A v ∥ }) with
-  | tSort s => fun red =>
-      Some (existT _ (tSort s) (exposed_head_of_red red (TypingCertificates.dn_whnf_sort Σ Γ s)))
-  | tProd na sA sB A' B' => fun red =>
-      Some (existT _ (tProd na sA sB A' B')
-        (exposed_head_of_red red (TypingCertificates.dn_whnf_prod Σ Γ na sA sB A' B')))
-  | tInd i inst args => fun red =>
-      Some (existT _ (tInd i inst args)
-        (exposed_head_of_red red (TypingCertificates.dn_whnf_ind Σ Γ i inst args)))
-  | _ => fun _ => _
-  end red).
-  all: destruct (read_type_sort fuel Γ A hA) as [[s hAs]|]; [|exact None].
-  all: exact (Some (normalize_at_sort normalize hAs)).
-Defined.
+(** A type's weak-head normal form. *)
+Definition expose_type_head (Γ : context) (A : term) (hA : is_type Γ A) :
+    option ({ u : term & ∥ exposed_head Σ Γ A u ∥ }) :=
+  Some (normalize Γ A hA).
 
 (** Read the assigned type's sort from its annotations. Typing boundaries are
     used only to justify that reading, never to choose the returned sort. *)
-Definition computed_assigned_sort (head_fuel : nat) {Γ t A}
+Definition computed_assigned_sort {Γ t A}
     (ht : ∥ typing Σ Γ t A ∥) :
     option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }) :=
-  read_type_sort head_fuel Γ A (is_type_of_typing ht).
+  read_type_sort Γ A (is_type_of_typing ht).
 
 (** The completeness property of the sort reader, proved from normalization
-    in [TemplateAnnotationCompleteness]. Shallow fuel controls an optimization;
-    the total head evaluator supplies the fallback. *)
-Definition SortReaderComplete (head_fuel : nat) : Type :=
+    in [TemplateAnnotationCompleteness]. *)
+Definition SortReaderComplete : Type :=
   forall Γ A (hA : is_type Γ A),
-    {result & read_type_sort head_fuel Γ A hA = Some result}.
+    {result & read_type_sort Γ A hA = Some result}.
 
-(** Exposure is the reader with a shallow shortcut, so it answers whenever the
-    reader does. *)
-Lemma exposure_of_reader {head_fuel} (reads : SortReaderComplete head_fuel)
+(** Exposure always answers. *)
+Lemma exposure_of_reader (reads : SortReaderComplete)
     Γ A (hA : is_type Γ A) :
-    {result & expose_type_head head_fuel Γ A hA = Some result}.
-Proof.
-  destruct (reads Γ A hA) as [[s hAs] reading].
-  unfold expose_type_head.
-  destruct (reduce_head (Σ := Σ) head_fuel Γ A) as [u red].
-  destruct u; cbn; rw ?reading; eexists; reflexivity.
-Qed.
+    {result & expose_type_head Γ A hA = Some result}.
+Proof. eexists. reflexivity. Qed.
 
 Definition inferred_term (Γ : context) (raw : Ast.term) : Type :=
   { t : term & { A : term &
@@ -446,11 +578,11 @@ Definition sorted_term (Γ : context) (raw : Ast.term) : Type :=
   { t : term & { s : sort &
     ∥ typing Σ Γ t (tSort s) * template_adaptation raw (trans t) ∥ } }.
 
-Definition expose_sort (head_fuel : nat) {Γ raw} (inferred : inferred_term Γ raw) :
+Definition expose_sort {Γ raw} (inferred : inferred_term Γ raw) :
     option (sorted_term Γ raw).
 Proof.
   destruct inferred as [t [A hpf]].
-  destruct (expose_type_head head_fuel Γ A
+  destruct (expose_type_head Γ A
     (is_type_of_typing (map_squash fst hpf))) as [[u exposed]|]; [|exact None].
   refine (match u as u0 return ∥ exposed_head Σ Γ A u0 ∥ ->
       option (sorted_term Γ raw) with
@@ -469,11 +601,11 @@ Definition product_term (Γ : context) (raw : Ast.term) : Type :=
       typing Σ (Γ ,, vass na sA A) B (tSort sB)) *
       template_adaptation raw (trans f) ∥ } } } } } }.
 
-Definition expose_product_head (head_fuel : nat) {Γ raw} (inferred : inferred_term Γ raw) :
+Definition expose_product_head {Γ raw} (inferred : inferred_term Γ raw) :
     option (product_term Γ raw).
 Proof.
   destruct inferred as [t [A hpf]].
-  destruct (expose_type_head head_fuel Γ A
+  destruct (expose_type_head Γ A
     (is_type_of_typing (map_squash fst hpf))) as [[u exposed]|]; [|exact None].
   refine (match u as u0 return ∥ exposed_head Σ Γ A u0 ∥ ->
       option (product_term Γ raw) with
@@ -495,25 +627,9 @@ Defined.
     being declared even though its reduct does not. Reduce these hidden caches
     before copying them into an application. The subject and its erasure are
     unchanged; product congruence justifies the new assigned type. *)
-Definition normalize_cache_head (head_fuel : nat) Γ C
-    (hC : is_type Γ C) :
-    { C' : term & ∥ exposed_head Σ Γ C C' ∥ }.
-Proof.
-  destruct (reduce_head (Σ := Σ) head_fuel Γ C) as [u red].
-  refine (match u as u0 return whred Σ Γ C u0 ->
-      { C' : term & ∥ exposed_head Σ Γ C C' ∥ } with
-  | tSort s => fun r => existT _ (tSort s) (exposed_head_of_red r (TypingCertificates.dn_whnf_sort Σ Γ s))
-  | tProd na sA sB A B => fun r =>
-      existT _ (tProd na sA sB A B) (exposed_head_of_red r (TypingCertificates.dn_whnf_prod Σ Γ na sA sB A B))
-  | tInd i u args => fun r => existT _ (tInd i u args) (exposed_head_of_red r (TypingCertificates.dn_whnf_ind Σ Γ i u args))
-  | tRel i => fun r => _
-  | _ => fun _ => normalize Γ C hC
-  end red).
-  destruct (option_map decl_body (nth_error Γ i)) as [[body|]|] eqn:lookup.
-  - exact (normalize Γ C hC).
-  - exact (existT _ (tRel i) (exposed_head_of_red r (TypingCertificates.dn_whnf_ne Σ Γ _ (TypingCertificates.dn_whne_rel Σ Γ i lookup)))).
-  - exact (normalize Γ C hC).
-Defined.
+Definition normalize_cache_head Γ C (hC : is_type Γ C) :
+    { C' : term & ∥ exposed_head Σ Γ C C' ∥ } :=
+  normalize Γ C hC.
 
 Definition normalized_cache Γ C s : Type :=
   { C' : term & ∥ (typing Σ Γ C' (tSort s) *
@@ -522,16 +638,20 @@ Definition normalized_cache Γ C s : Type :=
 (** Rebuild neutral cache subterms, then expose the resulting type's head.
     Head normality is checked again because reducing a subterm may expose a
     redex in the rebuilt application. *)
-Definition normalize_cache_subterms (depth head_fuel : nat) Γ C U s
+Definition cache_typed {Γ U s} (hU : ∥ typing Σ Γ U (tSort s) ∥) : typed_term (Σ := Σ) Γ U :=
+  map_squash (fun h => existT _ (tSort s) h) hU.
+
+Definition normalize_cache_subterms (depth : nat) Γ C U s
     (hp : ∥ typing Σ Γ U (tSort s) *
       cumulSpec0 typing Σ Γ Conv C U (tSort s) ∥) : normalized_cache Γ C s.
 Proof.
-  pose (U' := reduce_cache_argument (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ U).
+  pose (U' := reduce_cache_argument wfΣ hInj (reduce_cache_head normalize) depth Γ U
+    (cache_typed (map_squash fst hp))).
   assert (rebuilt : ∥ typing Σ Γ U' (tSort s) *
     cumulSpec0 typing Σ Γ Conv U U' (tSort s) ∥).
-  { destruct wfΣ as [w]. destruct hInj as [inj]. destruct hp as [[typed converted]].
-    exact (sq (reduce_cache_argument_sound _ w inj depth Γ U _ typed)). }
-  destruct (normalize_cache_head head_fuel Γ U' (sorted_is_type (map_squash fst rebuilt)))
+  { pose proof wfΣ as [w]. pose proof hInj as [inj]. destruct hp as [[typed converted]].
+    exact (sq (reduce_cache_argument_sound wfΣ hInj _ w inj depth Γ U _ _ typed)). }
+  destruct (normalize_cache_head Γ U' (sorted_is_type (map_squash fst rebuilt)))
     as [U'' exposed'].
   exists U''. destruct wfΣ as [w]. destruct hInj as [inj].
   destruct hp as [[typed converted]]. destruct rebuilt as [[typed' rebuilt_conversion]].
@@ -546,10 +666,10 @@ Defined.
 
 (** Head reduction is repeated down a product's domain and codomain. Depth
     bounds this traversal; head evaluation itself has a total fallback. *)
-Fixpoint normalize_cache_products (depth head_fuel : nat) Γ C s
+Fixpoint normalize_cache_products (depth : nat) Γ C s
     (hC : ∥ typing Σ Γ C (tSort s) ∥) {struct depth} : normalized_cache Γ C s.
 Proof.
-  destruct (normalize_cache_head head_fuel Γ C (sorted_is_type hC)) as [C' exposed].
+  destruct (normalize_cache_head Γ C (sorted_is_type hC)) as [C' exposed].
   assert (head : ∥ typing Σ Γ C' (tSort s) *
     cumulSpec0 typing Σ Γ Conv C C' (tSort s) ∥).
   { destruct wfΣ as [w]. destruct hInj as [inj].
@@ -562,14 +682,14 @@ Proof.
       ∥ TypingCertificates.whnf Σ Γ U ∥ -> normalized_cache Γ C s with
     | tProd na sA sB A B => fun hp normal => _
     | tInd ind inst args => fun hp normal => _
-    | U => fun hp normal => normalize_cache_subterms depth head_fuel Γ C U s hp
+    | U => fun hp normal => normalize_cache_subterms depth Γ C U s hp
     end head (map_squash snd exposed)).
     + assert (hA : ∥ typing Σ Γ A (tSort sA) ∥).
       { destruct hp as [[typed conv]]. exact (sq (unlift_TypUniv (annotated_prod_decl typed))). }
       assert (hB : ∥ typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥).
       { destruct hp as [[typed conv]]. exact (sq (recovered_product_codom typed)). }
-      destruct (normalize_cache_products depth head_fuel Γ A sA hA) as [A' pA].
-      destruct (normalize_cache_products depth head_fuel (Γ ,, vass na sA A) B sB hB)
+      destruct (normalize_cache_products depth Γ A sA hA) as [A' pA].
+      destruct (normalize_cache_products depth (Γ ,, vass na sA A) B sB hB)
         as [B' pB].
       exists (tProd na sA sB A' B').
       destruct wfΣ as [w]. destruct hp as [[typed converted]].
@@ -593,21 +713,25 @@ Proof.
       * exact (cumul_typing w Γ Conv _ _ _ products').2.
       * eapply cumul_Trans; [|exact converted|exact products'].
         exact (wf_local_closed_context (wfΣ := w) (typing_wf_local typed)).
-    + exists (tInd ind inst (map
-        (reduce_cache_argument (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ) args)).
-      destruct wfΣ as [w]. destruct hInj as [inj].
+    + exists (tInd ind inst (map_typed Γ
+        (reduce_cache_argument wfΣ hInj (reduce_cache_head normalize) depth Γ) args
+        (typed_ind_members (cache_typed (map_squash fst hp))))).
+      pose proof wfΣ as [w]. pose proof hInj as [inj].
       destruct hp as [[typed converted]].
       destruct (typed_ind_arguments _ _ _ _ _ typed) as [md [id [declared [instance inputs]]]].
       pose proof (natural := type_Ind Σ Γ _ _ _ md id
         (typing_wf_local typed) declared instance inputs).
       assert (arguments : cumul_ctx_inst
         (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A) Γ args
-        (map (reduce_cache_argument (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ) args)
+        (map_typed Γ (reduce_cache_argument wfΣ hInj (reduce_cache_head normalize) depth Γ) args
+          (typed_ind_members (cache_typed (map_squash fst (sq (typed, converted))))))
         (List.rev (ind_telescope md id inst))).
-      { exact (reduce_cache_arguments_sound _ w inj depth Γ _ _ inputs). }
+      { apply (map_typed_spines wfΣ hInj _ depth Γ _ _ inputs).
+        intros t' typed' T' h'. exact (reduce_cache_argument_sound wfΣ hInj _ w inj depth Γ _ _ _ h').2. }
       assert (nodes : cumulSpec0 typing Σ Γ Conv (tInd ind inst args)
-        (tInd ind inst (map
-          (reduce_cache_argument (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ) args))
+        (tInd ind inst (map_typed Γ
+          (reduce_cache_argument wfΣ hInj (reduce_cache_head normalize) depth Γ) args
+          (typed_ind_members (cache_typed (map_squash fst (sq (typed, converted)))))))
         (tSort id.(ind_sort)@[inst])).
       { eapply cumul_Ind; try eassumption; try reflexivity. exact (typing_wf_local typed). }
       pose proof (nodes' := conversion_along_cumul_path Γ Conv _ _ _ _
@@ -619,17 +743,17 @@ Proof.
 
 Defined.
 
-Definition normalize_product_caches (head_fuel : nat) {Γ raw}
+Definition normalize_product_caches {Γ raw}
     (product : product_term Γ raw) : product_term Γ raw.
 Proof.
   destruct product as [f [na [sA [sB [A [B hp]]]]]].
   assert (hA : ∥ typing Σ Γ A (tSort sA) ∥).
   { destruct hp as [[[[hf hA] hB] readback]]. exact (sq (unlift_TypUniv hA)). }
-  destruct (normalize_cache_products (size A) head_fuel Γ A sA hA)
+  destruct (normalize_cache_products (size A) Γ A sA hA)
     as [A' domain].
   assert (hB : ∥ typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥).
   { destruct hp as [[[[hf hA0] hB0] readback]]. exact (sq hB0). }
-  destruct (normalize_cache_products (size B) head_fuel (Γ ,, vass na sA A) B sB hB)
+  destruct (normalize_cache_products (size B) (Γ ,, vass na sA A) B sB hB)
     as [B' cache].
   refine (existT _ f (existT _ na (existT _ sA (existT _ sB
     (existT _ A' (existT _ B' _)))))).
@@ -651,20 +775,20 @@ Proof.
       recovered_product_codom new_product), readback))).
 Defined.
 
-Definition expose_product (head_fuel : nat) {Γ raw} (inferred : inferred_term Γ raw) :
+Definition expose_product {Γ raw} (inferred : inferred_term Γ raw) :
     option (product_term Γ raw) :=
-  option_map (normalize_product_caches head_fuel)
-    (expose_product_head head_fuel inferred).
+  option_map (normalize_product_caches)
+    (expose_product_head inferred).
 
-Lemma normalize_product_caches_subject head_fuel Γ raw (product : product_term Γ raw) :
-  (normalize_product_caches head_fuel product).π1 = product.π1.
+Lemma normalize_product_caches_subject Γ raw (product : product_term Γ raw) :
+  (normalize_product_caches product).π1 = product.π1.
 Proof.
   destruct product as [f [na [sA [sB [A [B hp]]]]]].
   unfold normalize_product_caches. destruct normalize_cache_products. destruct normalize_cache_products. reflexivity.
 Qed.
 
-Lemma normalize_product_caches_codomain_normal head_fuel Γ raw (product : product_term Γ raw) :
-  let result := normalize_product_caches head_fuel product in
+Lemma normalize_product_caches_codomain_normal Γ raw (product : product_term Γ raw) :
+  let result := normalize_product_caches product in
   ∥ TypingCertificates.whnf Σ (Γ ,, vass product.π2.π1 product.π2.π2.π1 product.π2.π2.π2.π2.π1)
       result.π2.π2.π2.π2.π2.π1 ∥.
 Proof.
@@ -674,11 +798,11 @@ Proof.
   cbn. exact (map_squash snd cache).
 Qed.
 
-Lemma normalize_product_caches_codomain_conversion head_fuel Γ raw (product : product_term Γ raw) :
+Lemma normalize_product_caches_codomain_conversion Γ raw (product : product_term Γ raw) :
   ∥ cumulSpec0 typing Σ
       (Γ ,, vass product.π2.π1 product.π2.π2.π1 product.π2.π2.π2.π2.π1)
       Conv product.π2.π2.π2.π2.π2.π1
-      (normalize_product_caches head_fuel product).π2.π2.π2.π2.π2.π1
+      (normalize_product_caches product).π2.π2.π2.π2.π2.π1
       (tSort product.π2.π2.π2.π1) ∥.
 Proof.
   destruct product as [f [na [sA [sB [A [B hp]]]]]].
@@ -687,8 +811,8 @@ Proof.
   cbn. exact (map_squash (fun certificate => certificate.1.2) cache).
 Qed.
 
-Lemma normalize_product_caches_domain_normal head_fuel Γ raw (product : product_term Γ raw) :
-  ∥ TypingCertificates.whnf Σ Γ (normalize_product_caches head_fuel product).π2.π2.π2.π2.π1 ∥.
+Lemma normalize_product_caches_domain_normal Γ raw (product : product_term Γ raw) :
+  ∥ TypingCertificates.whnf Σ Γ (normalize_product_caches product).π2.π2.π2.π2.π1 ∥.
 Proof.
   destruct product as [f [na [sA [sB [A [B hp]]]]]].
   unfold normalize_product_caches. destruct normalize_cache_products as [A' domain].
@@ -696,9 +820,9 @@ Proof.
   cbn. exact (map_squash snd domain).
 Qed.
 
-Lemma normalize_product_caches_domain_conversion head_fuel Γ raw (product : product_term Γ raw) :
+Lemma normalize_product_caches_domain_conversion Γ raw (product : product_term Γ raw) :
   ∥ cumulSpec0 typing Σ Γ Conv product.π2.π2.π2.π2.π1
-      (normalize_product_caches head_fuel product).π2.π2.π2.π2.π1
+      (normalize_product_caches product).π2.π2.π2.π2.π1
       (tSort product.π2.π2.π1) ∥.
 Proof.
   destruct product as [f [na [sA [sB [A [B hp]]]]]].
@@ -713,7 +837,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 
 Definition checked_term (Γ : context) (raw : Ast.term) (A : term) : Type :=
   { t : term & ∥ typing Σ Γ t A * template_adaptation raw (trans t) ∥ }.
@@ -750,7 +874,7 @@ Proof.
   destruct inferred as [t [I hpf]].
   destruct (Classes.eq_dec I A) as [same|different].
   - refine (Some (existT _ t _)). rw -same. exact hpf.
-  - destruct (computed_assigned_sort wfΣ hInj normalize head_fuel
+  - destruct (computed_assigned_sort wfΣ normalize
       (map_squash fst hpf)) as [[sI hI']|]; [|exact None].
     refine (when_verified (normal_sort_eqb Σ sI s) _). intro equal.
     (* the expected sort's well-formedness is DECIDED on the syntax, not read
@@ -907,7 +1031,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -932,7 +1056,7 @@ Proof.
   - destruct fuel as [|fuel]; [exact None|]. destruct raw as [|arg raw]; [exact None|].
     destruct (infer Γ hwΓ arg) as [inferred|]; [|exact None].
     pose proof (hA := telescope_head_univ wfΣ hwΔ).
-    destruct (check_inferred wfΣ hInj hNorm hComparison normalize head_fuel hA inferred)
+    destruct (check_inferred wfΣ hInj hNorm hComparison normalize hA inferred)
       as [[a hpa]|]; [|exact None].
     destruct (walk_arguments fuel Γ hwΓ (subst_telescope [a] 0 Δ)
       (telescope_argument_context_sq wfΣ hwΔ (map_squash fst hpa)) raw)
@@ -948,7 +1072,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -958,12 +1082,12 @@ Fixpoint apply_arguments Γ (hwΓ : ∥ wf_local Σ Γ ∥) rawf
 Proof.
   destruct rawargs as [|arg rawargs].
   - exact (Some head).
-  - destruct (expose_product wfΣ hInj normalize head_fuel head)
+  - destruct (expose_product wfΣ hInj normalize head)
       as [[f [na [sA [sB [A [B hprod]]]]]]|]; [|exact None].
     destruct (infer Γ hwΓ arg) as [inferred|]; [|exact None].
     assert (hA : ∥ typing Σ Γ A (tSort sA) ∥).
     { destruct hprod as [[[[hf hA] hB] read_f]]. exact (sq (unlift_TypUniv hA)). }
-    destruct (check_inferred wfΣ hInj hNorm hComparison normalize head_fuel
+    destruct (check_inferred wfΣ hInj hNorm hComparison normalize
       hA inferred) as [[a hpa]|]; [|exact None].
     assert (happ : ∥ typing Σ Γ (tApp na sA sB A B f a) (subst0 [a] B) *
       template_adaptation (Ast.mkApps rawf [arg])
@@ -985,7 +1109,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -1003,7 +1127,7 @@ Proof.
   assert (hwΔ' : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev Δ)) ∥).
   { sq. rw List.rev_involutive.
     exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΔ hd hu).1. }
-  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize head_fuel infer
+  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize infer
     #|Δ| (Γ ,,, Δ) hwΔ (List.rev Δ) hwΔ' (List.map trans args))
     as [[args' hpf]|]; [|exact None].
   destruct (computable_eq_dec args' args) as [same|different]; [|exact None].
@@ -1039,7 +1163,7 @@ Proof.
   assert (hwΔ' : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev Δ)) ∥).
   { sq. rw List.rev_involutive.
     exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΔ hd hu). }
-  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize head_fuel infer
+  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize infer
     #|Δ| (Γ ,,, Δ) hwΔ (List.rev Δ) hwΔ' (List.map trans args))
     as [[args' hpf]|]; [|exact None].
   destruct (computable_eq_dec args' args) as [same|different]; [|exact None].
@@ -1071,7 +1195,7 @@ Proof.
     assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
     { sq. rw List.rev_involutive.
       exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd hu).1. }
-    destruct (walk_arguments wfΣ hInj hNorm hComparison normalize head_fuel infer
+    destruct (walk_arguments wfΣ hInj hNorm hComparison normalize infer
       #|Δ| Γ hwΓ (List.rev Δ) hwΔ rawargs) as [[args hpf]|]; [|exact None].
     refine (Some (existT _ (tInd ind inst args)
       (existT _ (tSort id.(ind_sort)@[inst]) _))).
@@ -1086,7 +1210,7 @@ Proof.
     assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
     { sq. rw List.rev_involutive.
       exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΓ hd hu). }
-    destruct (walk_arguments wfΣ hInj hNorm hComparison normalize head_fuel infer
+    destruct (walk_arguments wfΣ hInj hNorm hComparison normalize infer
       #|Δ| Γ hwΓ (List.rev Δ) hwΔ rawargs) as [[args hpf]|]; [|exact None].
     refine (Some (existT _ (tConstruct ind k inst args)
       (existT _ (cstr_node_type ind md cd inst args) _))).
@@ -1107,7 +1231,7 @@ Proof.
     as [[t [A hpf]]|].
   - refine (Some (existT _ t (existT _ A _))). now rw -same.
   - destruct (infer Γ hwΓ rawf) as [head|]; [|exact None].
-    destruct (apply_arguments wfΣ hInj hNorm hComparison normalize head_fuel infer
+    destruct (apply_arguments wfΣ hInj hNorm hComparison normalize infer
       Γ hwΓ rawf head (arg :: rawargs)) as [[t [A hpf]]|]; [|exact None].
     refine (Some (existT _ t (existT _ A _))). now rw -same.
 Defined.
@@ -1118,7 +1242,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 
 Definition metadata_result Γ t := { A : term & ∥ typing Σ Γ t A ∥ }.
 Definition metadata_sorted Γ t := { s : sort & ∥ typing Σ Γ t (tSort s) ∥ }.
@@ -1127,7 +1251,7 @@ Definition check_metadata_inferred {Γ t A s} (expected : ∥ typing Σ Γ A (tS
     (inferred : metadata_result Γ t) : option (∥ typing Σ Γ t A ∥).
 Proof.
   destruct inferred as [I ht].
-  destruct (check_inferred wfΣ hInj hNorm hComparison normalize head_fuel expected
+  destruct (check_inferred wfΣ hInj hNorm hComparison normalize expected
     (existT _ t (existT _ I (map_squash (fun h => (h, adapt_refl _)) ht))))
     as [[t' hpf]|]; [|exact None].
   destruct (Classes.eq_dec t' t) as [same|different]; [|exact None].
@@ -1140,7 +1264,7 @@ Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
 Definition sort_metadata Γ (hw : ∥ wf_local Σ Γ ∥) t : option (metadata_sorted Γ t).
 Proof.
   destruct (validate Γ hw t) as [[A ht]|]; [|exact None].
-  destruct (expose_type_head wfΣ hInj normalize head_fuel Γ A
+  destruct (expose_type_head normalize Γ A
     (is_type_of_typing wfΣ ht)) as [[u exposed]|]; [|exact None].
   exact (match u as u0 return ∥ exposed_head Σ Γ A u0 ∥ ->
       option (metadata_sorted Γ t) with
@@ -1308,8 +1432,7 @@ Section KnownArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ)
-  (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 
 Definition split_argument_certificates Γ arg args
     (certificates : All (metadata_result (Σ := Σ) Γ) (arg :: args)) :
@@ -1341,7 +1464,7 @@ Proof.
   - destruct fuel as [|fuel]; [exact None|]. destruct args as [|arg args]; [exact None|].
     destruct (split_argument_certificates Γ arg args certificates) as [inferred rest].
     pose proof (hA := telescope_head_univ wfΣ hwΔ).
-    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize head_fuel
+    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize
       hA inferred) as [ha|]; [|exact None].
     destruct (check_argument_certificates fuel Γ hwΓ (subst_telescope [arg] 0 Δ)
       (telescope_argument_context_sq wfΣ hwΔ ha) args rest) as [tail|]; [|exact None].
@@ -1393,8 +1516,7 @@ Section PredicateCertificates.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ)
-  (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 
 Definition certify_predicate_context Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id u params cache
     (declared : declared_inductive Σ ind md id)
@@ -1420,7 +1542,7 @@ Proof.
   { rw List.rev_involutive. destruct hwΔ as [hwΔ0].
     exact (map_squash (fun w =>
       (conv_boundary_ind_telescope (wfΣ := w) hwΔ0 declared instance).1) wfΣ). }
-  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize
     #|tel| (Γ ,,, Δ) hwΔ (List.rev tel) hwTel
     (map (lift0 #|Δ|) params ++ to_extended_list indices) certificates)
     as [arguments|]; [|exact None].
@@ -1441,8 +1563,7 @@ Section BranchCertificates.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ)
-  (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 
 (** Assemble a branch result type from the retained motive and declaration
     certificates. All checks walk declared telescopes; none traverses the
@@ -1499,7 +1620,7 @@ Proof.
   { rw List.rev_involutive. destruct hwBranch as [hwBranch0].
     exact (map_squash (fun w =>
       conv_boundary_cstr_telescope (wfΣ := w) hwBranch0 declared instance) wfΣ). }
-  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize
     #|tel| (Γ ,,, Δ) hwBranch (List.rev tel) hwTel
     (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args)) known)
     as [arguments|]; [|exact None].
@@ -1510,7 +1631,7 @@ Proof.
       (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args))) ∥).
   { exact (sq2 (fun w args => type_Construct Σ (Γ ,,, Δ) ind i p.(puinst) _ md id cd
       w declared instance args) hwBranch arguments). }
-  destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize
     conclusion (existT _ _ typed_constructor)) as [checked_constructor|]; [|exact None].
   pose (predctx := case_predicate_context ind md id p).
   pose (ptel := lift_context nargs 0 predctx).
@@ -1525,7 +1646,7 @@ Proof.
     exists (cstr_node_type ind md cd p.(puinst)
       (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args))).
     exact typed_constructor. }
-  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize
     #|ptel| (Γ ,,, Δ) hwBranch (List.rev ptel) hwPredicate
     (indices ++ [constructor]) known_spine) as [spine|]; [|exact None].
   refine (Some _).
@@ -1560,10 +1681,10 @@ Definition branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
 Definition metadata_branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (normalize : annotated_head_exposure Σ)
-    head_fuel (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
+    (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
       option (metadata_result (Σ := Σ) Γ t))
     Γ ind md id p ptm : branch_type_checker (Σ := Σ) Γ ind md id p ptm :=
-  fun i cd br _ hw => sort_metadata_at wfΣ hInj normalize head_fuel validate _ hw
+  fun i cd br _ hw => sort_metadata_at wfΣ normalize validate _ hw
     (case_branch_type ind md id p br ptm i cd).2 p.(psort).
 
 Definition declared_branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
@@ -1571,7 +1692,7 @@ Definition declared_branch_type_checker {cf : checker_flags} {Σ : global_env_ex
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
     (normalize : annotated_head_exposure Σ)
-    (head_fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id p
+ Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id p
     (parameters : ∥ ctx_inst (typing Σ) Γ p.(pparams)
       (List.rev (subst_instance p.(puinst) md.(ind_params))) ∥)
     (instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
@@ -1585,7 +1706,7 @@ Proof.
   assert (declared : declared_constructor Σ (ind, i) md id cd).
   { injection same as em ei ec. subst md' id' cd'.
     apply declared_constructor_from_gen. now apply lookup_constructor_declared_gen. }
-  exact (certify_case_branch_type wfΣ hInj hNorm hComparison normalize head_fuel
+  exact (certify_case_branch_type wfΣ hInj hNorm hComparison normalize
     Γ hwΓ ind md id p parameters instance returns i cd declared br cached hwBranch).
 Defined.
 
@@ -1646,15 +1767,15 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
   option (metadata_result (Σ := Σ) Γ t)).
 Local Abbreviation sorted_at :=
-  (sort_metadata_at wfΣ hInj normalize head_fuel validate).
+  (sort_metadata_at wfΣ normalize validate).
 Local Abbreviation context_check :=
-  (validate_context wfΣ hInj hNorm hComparison normalize head_fuel validate).
+  (validate_context wfΣ hInj hNorm hComparison normalize validate).
 Local Abbreviation checked :=
-  (check_metadata_inferred wfΣ hInj hNorm hComparison normalize head_fuel).
+  (check_metadata_inferred wfΣ hInj hNorm hComparison normalize).
 
 Fixpoint validate_definitions Γ (hwΓ : ∥ wf_local Σ Γ ∥) Ξ
     (hwΞ : ∥ wf_local Σ (Γ ,,, Ξ) ∥) ds {struct ds} :
@@ -1722,21 +1843,21 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 (** The kernel's guard predicate is abstract. A checker must receive a decision
     procedure for that predicate, as it receives a certified normalizer. *)
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
-Local Abbreviation C := (check_metadata_inferred wfΣ hInj hNorm hComparison normalize head_fuel).
+Local Abbreviation C := (check_metadata_inferred wfΣ hInj hNorm hComparison normalize).
 
 Fixpoint validate_annotations (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) t
     {struct fuel} : option (metadata_result (Σ := Σ) Γ t).
 Proof.
   destruct fuel as [|fuel]; [exact None|].
   pose (V := validate_annotations fuel).
-  pose (Sorted := sort_metadata_at wfΣ hInj normalize head_fuel V).
-  pose (W := validate_context wfΣ hInj hNorm hComparison normalize head_fuel V).
-  pose (Args := validate_arguments wfΣ hInj hNorm hComparison normalize head_fuel V).
+  pose (Sorted := sort_metadata_at wfΣ normalize V).
+  pose (W := validate_context wfΣ hInj hNorm hComparison normalize V).
+  pose (Args := validate_arguments wfΣ hInj hNorm hComparison normalize V).
   refine (match t as t0 return option (metadata_result (Σ := Σ) Γ t0) with
   | tRel n => _
   | tSort s => _
@@ -1775,7 +1896,7 @@ Proof.
     destruct (V Γ hwΓ b) as [inferred|]; [|exact None].
     destruct (C hA inferred) as [hb|]; [|exact None].
     pose proof (hw' := cons_def_sq wfΣ hwΓ hA rel hb).
-    destruct (sort_metadata wfΣ hInj normalize head_fuel V (Γ ,, vdef na sd b A) hw' B)
+    destruct (sort_metadata wfΣ normalize V (Γ ,, vdef na sd b A) hw' B)
       as [[sB hB]|]; [|exact None].
     destruct (V (Γ ,, vdef na sd b A) hw' body) as [inferred_body|]; [|exact None].
     destruct (C hB inferred_body) as [hbody|]; [|exact None].
@@ -1842,7 +1963,7 @@ Proof.
     destruct (V Γ hwΓ c) as [inferred|]; [|exact None].
     destruct (C hInd inferred) as [hc|]; [|exact None].
     destruct (decide_reflected (wf_branchesP id brs)) as [wfBrs|invalid]; [|exact None].
-    destruct (validate_branches wfΣ hInj hNorm hComparison normalize head_fuel V
+    destruct (validate_branches wfΣ hInj hNorm hComparison normalize V
       Γ hwΓ ci p p.(psort) md id (case_motive predctx p) 0 id.(ind_ctors) brs) as [typedBrs|]; [|exact None].
     refine (Some (existT _ (case_type predctx p p.(pindices) c) _)).
     destruct wfΣ as [wfΣ']. destruct hwΓ as [hwΓ0]. destruct hret as [hret0].
@@ -1892,7 +2013,7 @@ Proof.
       [exact hd|exact hu|exact hc|exact length|exact typedPars|exact hT'|].
     now apply normal_sort_eqb_spec.
   - destruct (W Γ hwΓ (fix_context ds)) as [hwΞ|]; [|exact None].
-    destruct (validate_definitions wfΣ hInj hNorm hComparison normalize head_fuel V
+    destruct (validate_definitions wfΣ hInj hNorm hComparison normalize V
       Γ hwΓ (fix_context ds) hwΞ ds) as [hdefs|]; [|exact None].
     destruct (guard_decision Fix Γ ds) as [guarded|invalid]; [|exact None].
     refine (from_some (nth_error ds n) _). intros d lookup.
@@ -1900,7 +2021,7 @@ Proof.
     refine (Some (existT _ d.(dtype) _)). sq. destruct hdefs as [types bodies].
     now eapply type_Fix.
   - destruct (W Γ hwΓ (fix_context ds)) as [hwΞ|]; [|exact None].
-    destruct (validate_definitions wfΣ hInj hNorm hComparison normalize head_fuel V
+    destruct (validate_definitions wfΣ hInj hNorm hComparison normalize V
       Γ hwΓ (fix_context ds) hwΞ ds) as [hdefs|]; [|exact None].
     destruct (guard_decision CoFix Γ ds) as [guarded|invalid]; [|exact None].
     refine (from_some (nth_error ds n) _). intros d lookup.
@@ -1915,7 +2036,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -1927,7 +2048,7 @@ Proof.
   assert (hd : declared_projection Σ p md id cd pd).
   { apply declared_projection_from_gen. eapply lookup_projection_declared_gen; eassumption. }
   destruct (infer Γ hwΓ rawc) as [[c [I hpf]]|]; [|exact None].
-  destruct (expose_type_head wfΣ hInj normalize head_fuel Γ I
+  destruct (expose_type_head normalize Γ I
     (is_type_of_typing wfΣ (map_squash fst hpf))) as [[head exposed]|];
     [|exact None].
   refine (match head as head0 return ∥ exposed_head Σ Γ I head0 ∥ ->
@@ -1949,7 +2070,7 @@ Proof.
   { sq. destruct (annotated_typing_boundary (wfΣ := wfΣ) hc') as [headSort headTyped].
     exact (typed_inductive_arguments wfΣ (proj1 (proj1 hd)) headTyped). }
   destruct (argument_certificates wfΣ hargs) as [certificates|]; [|exact None].
-  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize
     #|P| Γ hwΓ (List.rev P) hwP args certificates) as [typedPars|]; [|exact None].
   refine (Some (existT _ (tProj p u args pd.(proj_sort)@[u] c)
     (existT _ (subst0 (c :: List.rev args) pd.(proj_type)@[u]) _))).
@@ -1965,13 +2086,13 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
   option (metadata_result (Σ := Σ) Γ t)).
 Local Abbreviation contexts :=
-  (validate_context wfΣ hInj hNorm hComparison normalize head_fuel validate).
+  (validate_context wfΣ hInj hNorm hComparison normalize validate).
 
 Definition certify_adaptation Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw t
     (readback : template_adaptation raw (trans t)) :
@@ -2044,7 +2165,7 @@ Proof.
         c br cached) context_rule).
     destruct (sort_branches i cd br cached hwΔ) as [hT|]; [|exact None].
     destruct (infer (Γ ,,, cbty.1) hwΔ raw.(Ast.bbody)) as [[body [A hpf]]|]; [|exact None].
-    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize head_fuel
+    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize
       hT (existT _ A (map_squash fst hpf))) as [hb|]; [|exact None].
     destruct (recover_typed_branches Γ hwΓ ci md id p ptm (S i) cds raws rest_rules sort_branches)
       as [[brs tail]|]; [|exact None].
@@ -2063,7 +2184,7 @@ Proof.
   assert (hd : declared_inductive Σ ci.(ci_ind) md id).
   { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
   destruct (infer Γ hwΓ rawc) as [[c [I hpf]]|]; [|exact None].
-  destruct (expose_type_head wfΣ hInj normalize head_fuel Γ I
+  destruct (expose_type_head normalize Γ I
     (is_type_of_typing wfΣ (map_squash fst hpf))) as [[head exposed]|];
     [|exact None].
   refine (match head as head0 return ∥ exposed_head Σ Γ I head0 ∥ ->
@@ -2082,7 +2203,7 @@ Proof.
   pose (partel := subst_instance rawp.(Ast.puinst) md.(ind_params)).
   assert (hwPars : ∥ wf_local Σ (Γ ,,, List.rev (List.rev partel)) ∥).
   { sq. rw List.rev_involutive. exact (inductive_parameters_wf wfΣ hwΓ hd hu). }
-  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize head_fuel infer
+  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize infer
     #|partel| Γ hwΓ (List.rev partel) hwPars rawp.(Ast.pparams))
     as [[params hparams]|]; [|exact None].
   pose proof (typedParams := map_squash fst hparams).
@@ -2091,11 +2212,11 @@ Proof.
   destruct (computable_eq_dec rawp.(Ast.pcontext) (map decl_name cache)) as [names|invalid]; [|exact None].
   destruct (context_names_dec cache (ind_predicate_context ci.(ci_ind) md id)) as [cached|invalid]; [|exact None].
   pose (Δ := case_predicate_context_gen ci.(ci_ind) md id params rawp.(Ast.puinst) (map decl_name cache)).
-  destruct (certify_predicate_context wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (certify_predicate_context wfΣ hInj hNorm hComparison normalize
     Γ hwΓ ci.(ci_ind) md id rawp.(Ast.puinst) params cache hd hu typedParams cached)
     as [hwΔ|]; [|exact None].
   destruct (infer (Γ ,,, Δ) hwΔ rawp.(Ast.preturn)) as [inferredret|]; [|exact None].
-  destruct (expose_sort wfΣ hInj normalize head_fuel inferredret)
+  destruct (expose_sort wfΣ normalize inferredret)
     as [[ret [ps hpret]]|]; [|exact None].
   pose proof (hret := map_squash fst hpret).
   pose proof (readret := map_squash snd hpret).
@@ -2110,14 +2231,14 @@ Proof.
   destruct (argument_certificates wfΣ typedParams) as [params_cert|]; [|exact None].
   pose (certificates := All_app_inv (metadata_result (Σ := Σ) Γ) params
     (List.skipn ci.(ci_npar) args) params_cert (skip_argument_certificates ci.(ci_npar) args headarguments)).
-  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize
     #|tel| Γ hwΓ (List.rev tel) hwTel (p.(pparams) ++ p.(pindices)) certificates)
     as [typedArgs|]; [|exact None].
   assert (hInd : ∥ typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
     (tSort id.(ind_sort)@[p.(puinst)]) ∥).
   { sq. eapply type_Ind; [exact hwΓ|exact hd|exact
       (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)|exact typedArgs]. }
-  destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize head_fuel
+  destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize
     hInd (existT _ I (map_squash fst hpf))) as [checkedc|]; [|exact None].
   pose (predctx := case_predicate_context ci.(ci_ind) md id p).
   assert (context_certs : ∥ All (constructor_context_certificate (Σ := Σ) Γ
@@ -2125,7 +2246,7 @@ Proof.
   { sq. exact (recovered_constructor_context_certificates wfΣ (p := p) hwΓ hd hu typedParams). }
   destruct (recover_typed_branches Γ hwΓ ci md id p (case_motive predctx p) 0
     id.(ind_ctors) rawbrs (distribute_squash id.(ind_ctors) context_certs)
-    (declared_branch_type_checker wfΣ hInj hNorm hComparison normalize head_fuel
+    (declared_branch_type_checker wfΣ hInj hNorm hComparison normalize
       Γ hwΓ ci.(ci_ind) md id p typedParams hu hret))
     as [[brs hbrs]|]; [|exact None].
   destruct (decide_reflected (wf_branchesP id brs)) as [wfBrs|invalid]; [|exact None].
@@ -2170,7 +2291,7 @@ Proof.
   destruct raws as [|raw raws].
   - refine (Some (existT _ [] _)). apply sq. split; constructor.
   - destruct (infer Γ hwΓ raw.(TemplateBasicAst.dtype)) as [inferred|]; [|exact None].
-    destruct (expose_sort wfΣ hInj normalize head_fuel inferred)
+    destruct (expose_sort wfΣ normalize inferred)
       as [[A [s hpA]]|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort s) raw.(TemplateBasicAst.dname).(binder_relevance))
       as [rel|invalid]; [|exact None].
@@ -2207,7 +2328,7 @@ Proof.
     { sq. exact (recursive_lifted_type wfΣ hwΞ typedHead). }
     destruct (infer (Γ ,,, Ξ) hwΞ raw.(TemplateBasicAst.dbody))
       as [[body [A hpb]]|]; [|exact None].
-    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize head_fuel
+    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize
       hA (existT _ A (map_squash fst hpb))) as [hb|]; [|exact None].
     destruct (recover_definition_bodies Γ hwΓ Ξ hwΞ raws ds tailtypes typedTail)
       as [[out hout]|]; [|exact None].
@@ -2268,11 +2389,11 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
-Local Abbreviation E := (expose_sort wfΣ hInj normalize head_fuel).
-Local Abbreviation C := (check_inferred wfΣ hInj hNorm hComparison normalize head_fuel).
+Local Abbreviation E := (expose_sort wfΣ normalize).
+Local Abbreviation C := (check_inferred wfΣ hInj hNorm hComparison normalize).
 
 Fixpoint infer_template (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw {struct fuel} :
     option (inferred_term (Σ := Σ) Γ raw).
@@ -2328,9 +2449,9 @@ Proof.
     destruct (Classes.eq_dec (relevance_of_sort sA) na.(binder_relevance)) as [rel|invalid]; [|exact None].
     pose proof (hw' := cons_abs_sq wfΣ hwΓ (map_squash fst hpA) rel).
     destruct (I (Γ ,, vass na sA A) hw' rawb) as [[b [B hpb]]|]; [|exact None].
-    destruct (computed_assigned_sort wfΣ hInj normalize head_fuel (map_squash fst hpb))
+    destruct (computed_assigned_sort wfΣ normalize (map_squash fst hpb))
       as [[sB hB]|]; [|exact None].
-    destruct (normalize_cache_products wfΣ hInj normalize (size B) head_fuel
+    destruct (normalize_cache_products wfΣ hInj normalize (size B)
       (Γ ,, vass na sA A) B sB hB) as [B' cache].
     refine (Some (existT _ (tLambda na sA sB A B' b) (existT _ (tProd na sA sB A B') _))).
     destruct hpA as [[hA readA]]. destruct hpb as [[hb readb]].
@@ -2347,9 +2468,9 @@ Proof.
     destruct (C (map_squash fst hpA) inferredb) as [[b hpb]|]; [|exact None].
     pose proof (hw' := cons_def_sq wfΣ hwΓ (map_squash fst hpA) rel (map_squash fst hpb)).
     destruct (I (Γ ,, vdef na sd b A) hw' rawbody) as [[body [B hpbody]]|]; [|exact None].
-    destruct (computed_assigned_sort wfΣ hInj normalize head_fuel (map_squash fst hpbody))
+    destruct (computed_assigned_sort wfΣ normalize (map_squash fst hpbody))
       as [[sB hB]|]; [|exact None].
-    destruct (normalize_cache_products wfΣ hInj normalize (size B) head_fuel
+    destruct (normalize_cache_products wfΣ hInj normalize (size B)
       (Γ ,, vdef na sd b A) B sB hB) as [B' cache].
     refine (Some (existT _ (tLetIn na sd b A body B') (existT _ (subst0 [b] B') _))).
     destruct hpA as [[hA readA]]. destruct hpb as [[hb readb]].
@@ -2360,25 +2481,25 @@ Proof.
     apply sq. split.
     + pose proof (hdecl := recovered_definition hA rel hb). now eapply type_LetIn.
     + now apply adapt_let.
-  - exact (infer_application wfΣ hInj hNorm hComparison normalize head_fuel I Γ hwΓ rawf rawargs).
+  - exact (infer_application wfΣ hInj hNorm hComparison normalize I Γ hwΓ rawf rawargs).
   - refine (from_some (lookup_constant Σ c) _). intros decl lookup.
     assert (hd : declared_constant Σ c decl).
     { apply declared_constant_from_gen. now apply lookup_constant_declared_gen. }
     destruct (instance_dec (Σ := Σ) decl.(cst_universes) u) as [hu|invalid]; [|exact None].
     refine (Some (existT _ (tConst c u) (existT _ decl.(cst_type)@[u] _))).
     sq. split; [now eapply type_Const|apply adapt_refl].
-  - destruct (infer_saturated_application wfΣ hInj hNorm hComparison normalize head_fuel
+  - destruct (infer_saturated_application wfΣ hInj hNorm hComparison normalize
       I Γ hwΓ (Ast.tInd ind u) []) as [saturated|].
     + exact (Some saturated).
-    + exact (infer_inductive_head wfΣ hInj hNorm hComparison normalize head_fuel I Γ hwΓ ind u).
-  - destruct (infer_saturated_application wfΣ hInj hNorm hComparison normalize head_fuel
+    + exact (infer_inductive_head wfΣ hInj hNorm hComparison normalize I Γ hwΓ ind u).
+  - destruct (infer_saturated_application wfΣ hInj hNorm hComparison normalize
       I Γ hwΓ (Ast.tConstruct ind k u) []) as [saturated|].
     + exact (Some saturated).
-    + exact (infer_constructor_head wfΣ hInj hNorm hComparison normalize head_fuel I Γ hwΓ ind k u).
-  - exact (infer_case wfΣ hInj hNorm hComparison normalize head_fuel I Γ hwΓ ci p c brs).
-  - exact (infer_projection wfΣ hInj hNorm hComparison normalize head_fuel I Γ hwΓ p rawc).
-  - exact (infer_recursive wfΣ hInj hNorm hComparison normalize head_fuel I guard_decision Γ hwΓ Fix ds n).
-  - exact (infer_recursive wfΣ hInj hNorm hComparison normalize head_fuel I guard_decision Γ hwΓ CoFix ds n).
+    + exact (infer_constructor_head wfΣ hInj hNorm hComparison normalize I Γ hwΓ ind k u).
+  - exact (infer_case wfΣ hInj hNorm hComparison normalize I Γ hwΓ ci p c brs).
+  - exact (infer_projection wfΣ hInj hNorm hComparison normalize I Γ hwΓ p rawc).
+  - exact (infer_recursive wfΣ hInj hNorm hComparison normalize I guard_decision Γ hwΓ Fix ds n).
+  - exact (infer_recursive wfΣ hInj hNorm hComparison normalize I guard_decision Γ hwΓ CoFix ds n).
 Defined.
 End TemplateSearch.
 
@@ -2387,7 +2508,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure Σ) (head_fuel : nat).
+  (normalize : annotated_head_exposure Σ).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** Fuel bounds annotation search and metadata validation. [None] is an
@@ -2395,8 +2516,8 @@ Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard ki
 Definition check_template fuel {Γ} (hwΓ : ∥ wf_local Σ Γ ∥) raw {A s}
     (expected : ∥ typing Σ Γ A (tSort s) ∥) :
     option (checked_term (Σ := Σ) Γ raw A) :=
-  match infer_template wfΣ hInj hNorm hComparison normalize head_fuel guard_decision fuel Γ hwΓ raw with
-  | Some inferred => check_inferred wfΣ hInj hNorm hComparison normalize head_fuel expected inferred
+  match infer_template wfΣ hInj hNorm hComparison normalize guard_decision fuel Γ hwΓ raw with
+  | Some inferred => check_inferred wfΣ hInj hNorm hComparison normalize expected inferred
   | None => None
   end.
 
@@ -2404,7 +2525,7 @@ Definition inferred_annotations {Γ raw} (result : inferred_term (Σ := Σ) Γ r
 Definition inferred_annotations_type {Γ raw} (result : inferred_term (Σ := Σ) Γ raw) : term := result.π2.π1.
 
 Theorem inference_search_sound fuel Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw result :
-    infer_template wfΣ hInj hNorm hComparison normalize head_fuel guard_decision fuel Γ hwΓ raw = Some result ->
+    infer_template wfΣ hInj hNorm hComparison normalize guard_decision fuel Γ hwΓ raw = Some result ->
     ∥ typing Σ Γ (inferred_annotations result) (inferred_annotations_type result) *
     template_adaptation raw (trans (inferred_annotations result)) ∥.
 Proof. intros _. exact result.π2.π2. Qed.

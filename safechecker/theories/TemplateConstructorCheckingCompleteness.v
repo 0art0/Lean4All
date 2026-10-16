@@ -60,10 +60,10 @@ Proof.
     as hc_resource eqn:comparison_resource.
   destruct hi_resource as [inj]. destruct hn_resource as [norm]. destruct hc_resource as [comparison].
   destruct (named_constructor_arguments_typed_complete w inj norm comparison
-    (res_head res) (res_guard res Σ) rec_compat
+ (res_guard res Σ) rec_compat
     kn ninds u cd arguments) as [arguments_bound arguments_complete].
   destruct (named_constructor_indices_typed_complete w inj norm comparison
-    (res_head res) (res_guard res Σ) rec_compat
+ (res_guard res Σ) rec_compat
     (kn := kn) (ninds := ninds) (u := u) indices_typed arguments sourcearity) as [indices_bound indices_complete].
   exists (Nat.max arguments_bound indices_bound). intros fuel enough.
   destruct (arguments_complete fuel ltac:(lia) params parameter_agreement hp)
@@ -72,10 +72,10 @@ Proof.
   { destruct parameter_agreement as [related]. exact (All2_fold_length related). }
   unfold check_constructor.
   cbv beta iota zeta delta [resources_at_fuel resources_without_fuel
-    res_fuel res_inj res_norm res_comparison_injectivity res_guard res_head
-    env_inj env_norm env_comparison_injectivity env_guard env_head].
+    res_fuel res_inj res_norm res_comparison_injectivity res_guard
+    env_inj env_norm env_comparison_injectivity env_guard].
   fold (res_inj res) (res_norm res) (res_comparison_injectivity res)
-    (res_guard res) (res_head res).
+    (res_guard res).
   rw -inj_resource -norm_resource -comparison_resource found_arguments.
   assert (argument_count : context_assumptions args = cd.(cstr_arity)).
   { pose proof (read := map_squash snd arguments_read). destruct read as [read0].
@@ -85,7 +85,7 @@ Proof.
   destruct (Classes.eq_dec (context_assumptions args) cd.(cstr_arity)) as [count|bad_count];
     [|contradiction].
   match goal with
-  | |- context [check_ctx_inst _ _ _ _ _ _ _ _ ?hwΓ _ _ _ _ ?htele _] =>
+  | |- context [check_ctx_inst _ _ _ _ _ _ _ ?hwΓ _ _ _ _ ?htele _] =>
     destruct (indices_complete fuel ltac:(lia) params args indices
       parameter_agreement compared_arguments arity_agreement (sq arity) hwΓ htele)
       as [[values values_read] [found_indices compared_indices]]

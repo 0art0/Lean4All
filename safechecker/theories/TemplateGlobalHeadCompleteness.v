@@ -39,10 +39,10 @@ Section ExactArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 Definition exact_argument_inference Γ arg : Type :=
   forall hwΓ, {result & (infer Γ hwΓ (trans arg) = Some result) * (result.π1 = arg)}.
@@ -55,7 +55,7 @@ Lemma walk_exact_arguments_complete {Γ args Δ}
     (typed : ∥ ctx_inst (typing Σ) Γ args Δ ∥)
     (ready : All (exact_argument_inference Γ) args) fuel (enough : #|Δ| <= fuel)
     (hwΓ : ∥ wf_local Σ Γ ∥) (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥) :
-  {result & (walk_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  {result & (walk_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       infer fuel Γ hwΓ Δ hwΔ (map trans args) = Some result) * (result.π1 = args)}.
 Proof.
   induction fuel as [|fuel ih] in args, typed, ready, Δ, enough, hwΔ |- *.
@@ -82,7 +82,7 @@ Proof.
       destruct (e hwΓ) as [[inferred_a [I hpf]] [accepted same]].
       cbn in same. subst inferred_a. rw accepted.
       destruct (answered (check_inferred_complete wfΣ hInj hNorm hComparison normalize
-        head_fuel (telescope_head_univ (sq wfΣ) hwΔ)
+        (telescope_head_univ (sq wfΣ) hwΔ)
         hpf (map_squash fst parts))) as [[a' ha'] [checked retained]].
       cbn in retained. subst a'. rw checked.
       assert (bound : #|subst_telescope [a] 0 Δ| <= fuel).
@@ -165,10 +165,10 @@ Section CanonicalVariables.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Abbreviation search :=
-  (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel guards).
+  (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize guards).
 
 Lemma infer_variable_exact fuel {Γ n} (typed : ∥ ∑ A, typing Σ Γ (tRel n) A ∥)
     (hwΓ : ∥ wf_local Σ Γ ∥) :
@@ -212,10 +212,10 @@ Section EtaHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 Lemma infer_inductive_eta_complete {Γ ind u md id} (hwΓ : ∥ wf_local Σ Γ ∥)
     (declared : declared_inductive Σ ind md id)
@@ -224,7 +224,7 @@ Lemma infer_inductive_eta_complete {Γ ind u md id} (hwΓ : ∥ wf_local Σ Γ �
       (to_extended_list (ind_telescope md id u)) (List.rev (ind_telescope md id u)) ∥)
     (ready : All (exact_argument_inference infer (Γ ,,, ind_telescope md id u))
       (to_extended_list (ind_telescope md id u))) :
-  {result & (infer_inductive_head (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  {result & (infer_inductive_head (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       infer Γ hwΓ ind u = Some result) *
     (result.π1 = it_mkLambda_or_LetIn (ind_telescope md id u) (tSort id.(ind_sort)@[u])
       (Sort.super id.(ind_sort)@[u]) (tInd ind u (to_extended_list (ind_telescope md id u))))}.
@@ -237,9 +237,9 @@ Proof.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [accepted|rejected];
     [|exfalso; exact (rejected instance)].
   match goal with
-  | |- context [walk_arguments _ _ _ _ _ _ _ _ _ ?hwΓ' _ ?hwΔ _] =>
+  | |- context [walk_arguments _ _ _ _ _ _ _ _ ?hwΓ' _ ?hwΔ _] =>
     destruct (walk_exact_arguments_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel infer typed ready #|ind_telescope md id u| ltac:(rw List.length_rev; reflexivity) hwΓ' hwΔ)
+      infer typed ready #|ind_telescope md id u| ltac:(rw List.length_rev; reflexivity) hwΓ' hwΔ)
       as [arguments [success same]]
   end.
   rw success. destruct arguments as [args hargs]. cbn in same.
@@ -255,7 +255,7 @@ Lemma infer_constructor_eta_complete {Γ ind k u md id cd} (hwΓ : ∥ wf_local 
       (to_extended_list (cstr_telescope ind md cd u)) (List.rev (cstr_telescope ind md cd u)) ∥)
     (ready : All (exact_argument_inference infer (Γ ,,, cstr_telescope ind md cd u))
       (to_extended_list (cstr_telescope ind md cd u))) :
-  {result & (infer_constructor_head (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  {result & (infer_constructor_head (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       infer Γ hwΓ ind k u = Some result) *
     (result.π1 = it_mkLambda_or_LetIn (cstr_telescope ind md cd u)
       (cstr_node_type ind md cd u (to_extended_list (cstr_telescope ind md cd u)))
@@ -269,9 +269,9 @@ Proof.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [accepted|rejected];
     [|exfalso; exact (rejected instance)].
   match goal with
-  | |- context [walk_arguments _ _ _ _ _ _ _ _ _ ?hwΓ' _ ?hwΔ _] =>
+  | |- context [walk_arguments _ _ _ _ _ _ _ _ ?hwΓ' _ ?hwΔ _] =>
     destruct (walk_exact_arguments_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel infer typed ready #|cstr_telescope ind md cd u| ltac:(rw List.length_rev; reflexivity) hwΓ' hwΔ)
+      infer typed ready #|cstr_telescope ind md cd u| ltac:(rw List.length_rev; reflexivity) hwΓ' hwΔ)
       as [arguments [success same]]
   end.
   rw success. destruct arguments as [args hargs]. cbn in same.
@@ -285,10 +285,10 @@ Section ConvertedArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 (** The agreement is read from the search's certificates, so it is a
     proposition; the recovered argument itself is data. *)
@@ -309,7 +309,7 @@ Lemma walk_converted_arguments_aux Γ tel :
     ∥ ctx_inst (typing Σ) Γ args (subst_telescope σ 0 tel) ∥ ->
     All2 (argument_inference_agreement Γ) rawargs args ->
     forall fuel, #|tel| <= fuel -> forall hwΓ hwTel,
-    {result & (walk_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+    {result & (walk_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
         infer fuel Γ hwΓ (subst_telescope σ' 0 tel) hwTel rawargs = Some result) *
       ∥ cumul_ctx_inst (fun Γ a a' A => cumulSpec0 typing Σ Γ Conv a a' A)
         Γ args result.π1 (subst_telescope σ 0 tel) ∥}.
@@ -343,7 +343,7 @@ Proof.
     rw -(PCUICCtxInst.subst_app_telescope [subst0 σ b] σ 0 tel) in tail_typed.
     revert hwTel. rw !PCUICContextSubst.subst_telescope_cons. intro hwTel.
     cbn [walk_arguments map_decl decl_body decl_name decl_type decl_sort option_map].
-    match goal with |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ _ ?hwTail _] =>
+    match goal with |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ ?hwTail _] =>
       pose (tail_wf := hwTail)
     end.
     pose proof (tail_complete := ih (Δ ,, vdef na sd b T) _ _ _ _ hw extended
@@ -388,9 +388,9 @@ Proof.
     cbn [walk_arguments map_decl decl_body decl_name decl_type decl_sort option_map vass vdef].
     rw accepted.
     (* The expected sorting certificate is supplied by the telescope itself. *)
-    match goal with |- context [check_inferred _ _ _ _ _ _ ?sorting _] =>
+    match goal with |- context [check_inferred _ _ _ _ _ ?sorting _] =>
       destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize
-        head_fuel sorting types inferred subjects'))
+        sorting types inferred subjects'))
         as [[a'' ha''] [checked' compared']]
     end.
     rw checked'.
@@ -401,7 +401,7 @@ Proof.
       pose proof (c := compared'). destruct c as [c0].
       pose proof (ht := head_typed). destruct ht as [ht0]. apply sq.
       econstructor; [exact sub0|exact ht0|exact ha''0|exact c0]. }
-    match goal with |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ _ ?hwTail _] =>
+    match goal with |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ ?hwTail _] =>
       pose (tail_wf := hwTail)
     end.
     pose proof (tail_complete := ih (Δ ,, vass na sd T) _ _ _ _ hw extended'
@@ -424,7 +424,7 @@ Lemma walk_converted_arguments_complete {Γ tel rawargs args}
     (ready : All2 (argument_inference_agreement Γ) rawargs args)
     fuel (enough : #|tel| <= fuel) (hwΓ : ∥ wf_local Σ Γ ∥)
     (hwTel : ∥ wf_local Σ (Γ ,,, List.rev tel) ∥) :
-  {result & (walk_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  {result & (walk_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       infer fuel Γ hwΓ tel hwTel rawargs = Some result) *
     ∥ cumul_ctx_inst (fun Γ a a' A => cumulSpec0 typing Σ Γ Conv a a' A)
       Γ args result.π1 tel ∥}.
@@ -440,17 +440,17 @@ Section SaturatedHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 Theorem saturated_inductive_complete {Γ ind u md id rawargs args}
     (hwΓ : ∥ wf_local Σ Γ ∥) (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
     (typed : ∥ ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u)) ∥)
     (ready : All2 (argument_inference_agreement infer Γ) rawargs args) :
-  {result & (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  {result & (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       infer Γ hwΓ (Ast.tInd ind u) rawargs = Some result) *
     ∥ cumulSpec0 typing Σ Γ Conv (tInd ind u args) result.π1
       (tSort id.(ind_sort)@[u]) ∥}.
@@ -463,9 +463,9 @@ Proof.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [accepted|rejected];
     [|exfalso; exact (rejected instance)].
   match goal with
-  | |- context [walk_arguments _ _ _ _ _ _ _ _ _ ?hwΓ' _ ?hwΔ _] =>
+  | |- context [walk_arguments _ _ _ _ _ _ _ _ ?hwΓ' _ ?hwΔ _] =>
     destruct (walk_converted_arguments_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel infer typed ready #|ind_telescope md id u| ltac:(rw List.length_rev; reflexivity) hwΓ' hwΔ)
+      infer typed ready #|ind_telescope md id u| ltac:(rw List.length_rev; reflexivity) hwΓ' hwΔ)
       as [arguments [success compared]]
   end.
   rw success. destruct arguments as [args' hargs].
@@ -481,7 +481,7 @@ Theorem saturated_constructor_complete {Γ ind k u md id cd rawargs args}
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
     (typed : ∥ ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind md cd u)) ∥)
     (ready : All2 (argument_inference_agreement infer Γ) rawargs args) :
-  {result & (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  {result & (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       infer Γ hwΓ (Ast.tConstruct ind k u) rawargs = Some result) *
     ∥ cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) result.π1
       (cstr_node_type ind md cd u args) ∥}.
@@ -494,9 +494,9 @@ Proof.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [accepted|rejected];
     [|exfalso; exact (rejected instance)].
   match goal with
-  | |- context [walk_arguments _ _ _ _ _ _ _ _ _ ?hwΓ' _ ?hwΔ _] =>
+  | |- context [walk_arguments _ _ _ _ _ _ _ _ ?hwΓ' _ ?hwΔ _] =>
     destruct (walk_converted_arguments_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel infer typed ready #|cstr_telescope ind md cd u| ltac:(rw List.length_rev; reflexivity) hwΓ' hwΔ)
+      infer typed ready #|cstr_telescope ind md cd u| ltac:(rw List.length_rev; reflexivity) hwΓ' hwΔ)
       as [arguments [success compared]]
   end.
   rw success. destruct arguments as [args' hargs].
@@ -513,15 +513,15 @@ Section GlobalSearch.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 Local Abbreviation search :=
-  (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel guards).
+  (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize guards).
 Local Abbreviation agreement :=
-  (inference_agreement wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (inference_agreement wfΣ hInj hNorm hComparison normalize guards).
 Local Abbreviation uniform :=
-  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 
 Definition uniform_argument_reconstruction Γ rawargs args : Type :=
   eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ ->
@@ -554,7 +554,7 @@ Theorem search_saturated_inductive_complete fuel {Γ ind u md id rawargs args}
   agreement Γ (Ast.mkApps (Ast.tInd ind u) rawargs)
     (tInd ind u args) (tSort id.(ind_sort)@[u]) (S fuel) hwΓ.
 Proof.
-  destruct (saturated_inductive_complete wfΣ hInj hNorm hComparison normalize head_fuel (search fuel) hwΓ declared instance typed ready) as [result [found compared]].
+  destruct (saturated_inductive_complete wfΣ hInj hNorm hComparison normalize (search fuel) hwΓ declared instance typed ready) as [result [found compared]].
   destruct rawargs as [|rawarg rawargs].
   - unfold inference_agreement. cbn [Ast.mkApps infer_template]. rw found.
     exists result. split; [reflexivity|exact compared].
@@ -572,7 +572,7 @@ Theorem search_saturated_constructor_complete fuel {Γ ind k u md id cd rawargs 
   agreement Γ (Ast.mkApps (Ast.tConstruct ind k u) rawargs)
     (tConstruct ind k u args) (cstr_node_type ind md cd u args) (S fuel) hwΓ.
 Proof.
-  destruct (saturated_constructor_complete wfΣ hInj hNorm hComparison normalize head_fuel (search fuel) hwΓ declared instance typed ready) as [result [found compared]].
+  destruct (saturated_constructor_complete wfΣ hInj hNorm hComparison normalize (search fuel) hwΓ declared instance typed ready) as [result [found compared]].
   destruct rawargs as [|rawarg rawargs].
   - unfold inference_agreement. cbn [Ast.mkApps infer_template]. rw found.
     exists result. split; [reflexivity|exact compared].
@@ -618,13 +618,13 @@ Section DeclaredHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 Local Abbreviation uniform :=
-  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 Local Abbreviation uniform_args :=
-  (uniform_argument_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (uniform_argument_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 
 Definition core_arguments_statement (j : elaboration_judgment) : Type :=
   match j with
@@ -644,7 +644,7 @@ Proof.
   - intros supported hw. cbn in supported.
     apply andb_true_iff in supported as [head_supported tail_supported].
     destruct (annotation_core_fragment_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel guards derivation1 head_supported hw)
+      guards derivation1 head_supported hw)
       as [head_bound head_complete].
     destruct (IHderivation2 tail_supported hw) as [tail_bound tail_complete].
     exists (Nat.max head_bound tail_bound). intros fuel enough Γ' contexts.
@@ -667,7 +667,7 @@ Theorem annotation_inductive_head_complete {Γ ind u md id rawargs args}
   uniform Γ (Ast.mkApps (Ast.tInd ind u) rawargs) (tInd ind u args) (tSort id.(ind_sort)@[u]).
 Proof.
   refine (uniform_reconstruction_Ind wfΣ hInj hNorm hComparison normalize
-    head_fuel guards declared instance _ _).
+    guards declared instance _ _).
   - exact (annotation_recovery wfΣ hInj hNorm hComparison
       arguments hwΓ).
   - exact (annotation_core_arguments_complete arguments supported hwΓ).
@@ -683,7 +683,7 @@ Theorem annotation_constructor_head_complete {Γ ind k u md id cd rawargs args}
     (cstr_node_type ind md cd u args).
 Proof.
   refine (uniform_reconstruction_Construct wfΣ hInj hNorm hComparison normalize
-    head_fuel guards declared instance _ _).
+    guards declared instance _ _).
   - exact (annotation_recovery wfΣ hInj hNorm hComparison
       arguments hwΓ).
   - exact (annotation_core_arguments_complete arguments supported hwΓ).
@@ -753,15 +753,15 @@ Section EmptySaturation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 Lemma saturated_empty_inductive_shape {Γ ind u md id} (hwΓ : ∥ wf_local Σ Γ ∥)
     (declared : declared_inductive Σ ind md id)
     (result : inferred_term (Σ := Σ) Γ (Ast.tInd ind u))
-    (success : infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+    (success : infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       infer Γ hwΓ (Ast.tInd ind u) [] = Some result) :
   (result.π1 = tInd ind u []) * ∥ ctx_inst (typing Σ) Γ [] (List.rev (ind_telescope md id u)) ∥.
 Proof.
@@ -773,8 +773,8 @@ Proof.
   pose proof (equal := eq_trans (eq_sym lookup) found). injection equal as same. inversion same; subst md' id'.
   cbn [fst snd] in accepted.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u); [|discriminate accepted].
-  match type of accepted with context [walk_arguments ?a ?b ?c ?d ?e ?f ?g ?n ?Γ ?hw ?tel ?hwt ?raw] =>
-    destruct (walk_arguments a b c d e f g n Γ hw tel hwt raw)
+  match type of accepted with context [walk_arguments ?a ?b ?c ?d ?e ?g ?n ?Γ ?hw ?tel ?hwt ?raw] =>
+    destruct (walk_arguments a b c d e g n Γ hw tel hwt raw)
       as [[args hpf]|] eqn:walk
   end; [|discriminate accepted].
   pose proof (empty := empty_argument_result (existT _ args hpf)).
@@ -785,7 +785,7 @@ Qed.
 Lemma saturated_empty_constructor_shape {Γ ind k u md id cd} (hwΓ : ∥ wf_local Σ Γ ∥)
     (declared : declared_constructor Σ (ind, k) md id cd)
     (result : inferred_term (Σ := Σ) Γ (Ast.tConstruct ind k u))
-    (success : infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+    (success : infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       infer Γ hwΓ (Ast.tConstruct ind k u) [] = Some result) :
   (result.π1 = tConstruct ind k u []) * ∥ ctx_inst (typing Σ) Γ [] (List.rev (cstr_telescope ind md cd u)) ∥.
 Proof.
@@ -797,8 +797,8 @@ Proof.
   pose proof (equal := eq_trans (eq_sym lookup) found). injection equal as same. inversion same; subst md' id' cd'.
   cbn [fst snd] in accepted.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u); [|discriminate accepted].
-  match type of accepted with context [walk_arguments ?a ?b ?c ?d ?e ?f ?g ?n ?Γ ?hw ?tel ?hwt ?raw] =>
-    destruct (walk_arguments a b c d e f g n Γ hw tel hwt raw)
+  match type of accepted with context [walk_arguments ?a ?b ?c ?d ?e ?g ?n ?Γ ?hw ?tel ?hwt ?raw] =>
+    destruct (walk_arguments a b c d e g n Γ hw tel hwt raw)
       as [[args hpf]|] eqn:walk
   end; [|discriminate accepted].
   pose proof (empty := empty_argument_result (existT _ args hpf)).
@@ -811,15 +811,15 @@ Section BareHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 Local Abbreviation search :=
-  (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel guards).
+  (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize guards).
 Local Abbreviation agreement :=
-  (inference_agreement wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (inference_agreement wfΣ hInj hNorm hComparison normalize guards).
 Local Abbreviation uniform :=
-  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 
 Theorem search_inductive_eta_complete fuel {Γ ind u md id s}
     (hwΓ : ∥ wf_local Σ Γ ∥) (declared : declared_inductive Σ ind md id)
@@ -843,9 +843,9 @@ Proof.
     eapply type_Ind; eassumption. }
   remember (S fuel) as remaining eqn:remaining_spec.
   unfold inference_agreement. cbn [infer_template]. subst remaining.
-  destruct (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  destruct (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
     (search (S fuel)) Γ hwΓ (Ast.tInd ind u) []) as [saturated|] eqn:saturation.
-  - destruct (saturated_empty_inductive_shape wfΣ hInj hNorm hComparison normalize head_fuel
+  - destruct (saturated_empty_inductive_shape wfΣ hInj hNorm hComparison normalize
       (search (S fuel)) hwΓ declared saturated saturation) as [same empty].
     exists saturated. split; [reflexivity|].
     pose proof (e := empty). destruct e as [empty0].
@@ -853,9 +853,9 @@ Proof.
     pose proof (srt := sorted). destruct srt as [sorted0]. apply sq. rw same.
     eapply (empty_telescope_eta_conversion wfΣ empty0 body0 sorted0).
     intros σ context. exact (subst_extended_inductive ind u _ _ _ context).
-  - destruct (infer_inductive_eta_complete wfΣ hInj hNorm hComparison normalize head_fuel (search (S fuel)) hwΓ declared instance typed
+  - destruct (infer_inductive_eta_complete wfΣ hInj hNorm hComparison normalize (search (S fuel)) hwΓ declared instance typed
       (extended_variables_ready wfΣ hInj hNorm hComparison normalize
-        head_fuel guards fuel typed))
+        guards fuel typed))
       as [result [success same]].
     rw success. exists result. split; [reflexivity|].
     pose proof (ctx := hwΔ). destruct ctx as [hwΔ0].
@@ -894,9 +894,9 @@ Proof.
     eapply type_Construct; eassumption. }
   remember (S fuel) as remaining eqn:remaining_spec.
   unfold inference_agreement. cbn [infer_template]. subst remaining.
-  destruct (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  destruct (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
     (search (S fuel)) Γ hwΓ (Ast.tConstruct ind k u) []) as [saturated|] eqn:saturation.
-  - destruct (saturated_empty_constructor_shape wfΣ hInj hNorm hComparison normalize head_fuel
+  - destruct (saturated_empty_constructor_shape wfΣ hInj hNorm hComparison normalize
       (search (S fuel)) hwΓ declared saturated saturation) as [same empty].
     exists saturated. split; [reflexivity|].
     pose proof (e := empty). destruct e as [empty0].
@@ -904,9 +904,9 @@ Proof.
     pose proof (srt := sorted). destruct srt as [sorted0]. apply sq. rw same.
     eapply (empty_telescope_eta_conversion wfΣ empty0 body0 sorted0).
     intros σ context. exact (subst_extended_constructor ind k u _ _ _ context).
-  - destruct (infer_constructor_eta_complete wfΣ hInj hNorm hComparison normalize head_fuel (search (S fuel)) hwΓ declared instance typed
+  - destruct (infer_constructor_eta_complete wfΣ hInj hNorm hComparison normalize (search (S fuel)) hwΓ declared instance typed
       (extended_variables_ready wfΣ hInj hNorm hComparison normalize
-        head_fuel guards fuel typed))
+        guards fuel typed))
       as [result [success same]].
     rw success. exists result. split; [reflexivity|].
     pose proof (ctx := hwΔ). destruct ctx as [hwΔ0].
@@ -978,11 +978,11 @@ Section DeclaredEtaHeads.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 Local Abbreviation uniform :=
-  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 Local Abbreviation derivation :=
   (annotation_derivation wfΣ hInj hNorm hComparison).
 
@@ -1005,7 +1005,7 @@ Theorem annotation_inductive_eta_complete {Γ ind u md id s}
     (it_type_of_lambda_or_LetIn (ind_telescope md id u) (tSort id.(ind_sort)@[u], s)).1.
 Proof.
   pose proof (hwΔ := annotation_recovery wfΣ hInj hNorm hComparison context hwΓ).
-  refine (uniform_reconstruction_Ind_eta wfΣ hInj hNorm hComparison normalize head_fuel guards declared instance
+  refine (uniform_reconstruction_Ind_eta wfΣ hInj hNorm hComparison normalize guards declared instance
     (annotation_recovery wfΣ hInj hNorm hComparison
       arguments hwΔ)
     (annotation_recovery wfΣ hInj hNorm hComparison
@@ -1031,7 +1031,7 @@ Theorem annotation_constructor_eta_complete {Γ ind k u md id cd s}
       (cstr_node_type ind md cd u (to_extended_list (cstr_telescope ind md cd u)), s)).1.
 Proof.
   pose proof (hwΔ := annotation_recovery wfΣ hInj hNorm hComparison context hwΓ).
-  refine (uniform_reconstruction_Construct_eta wfΣ hInj hNorm hComparison normalize head_fuel guards declared instance
+  refine (uniform_reconstruction_Construct_eta wfΣ hInj hNorm hComparison normalize guards declared instance
     (annotation_recovery wfΣ hInj hNorm hComparison
       arguments hwΔ)
     (annotation_recovery wfΣ hInj hNorm hComparison

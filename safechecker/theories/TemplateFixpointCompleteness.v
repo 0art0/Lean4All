@@ -22,12 +22,12 @@ Section Completeness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
-  (head_fuel : nat)
+
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 Local Abbreviation search := (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-  normalize head_fuel guards).
-Local Abbreviation uniform := (uniform_reconstruction wfΣ hInj hNorm hComparison normalize head_fuel guards).
+  normalize guards).
+Local Abbreviation uniform := (uniform_reconstruction wfΣ hInj hNorm hComparison normalize guards).
 
 Definition recursive_type_agreement Γ (d d' : def sort term) : Type :=
   (d.(dname) = d'.(dname)) * ((d.(rarg) = d'.(rarg)) *
@@ -45,7 +45,7 @@ Theorem recover_recursive_types_complete Γ Ξ raws ds
     (inputs : All2 (uniform_recursive_input Γ Ξ) raws ds) :
   eventually (fun fuel => forall Γ' (contexts : ∥ conv_ctx Σ Γ' Γ ∥)
       (hwΓ' : ∥ wf_local Σ Γ' ∥),
-    {result & (recover_definition_types (sq wfΣ) (sq hInj) normalize head_fuel
+    {result & (recover_definition_types (sq wfΣ) normalize
         (search fuel) Γ' hwΓ' raws = Some result) *
       All2 (recursive_type_agreement Γ') ds result.π1}).
 Proof.
@@ -56,7 +56,7 @@ Proof.
     destruct ih as [tail_bound tail_ready]. exists (Nat.max bound tail_bound).
     intros fuel enough Γ' contexts hwΓ'.
     destruct (ready fuel ltac:(lia) Γ' contexts hwΓ') as [inferred [found compared]].
-    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
+    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize
       inferred compared)) as [[A [s hA]] [sorted [subjects sorts]]].
     assert (rel : relevance_of_sort s = d.(dname).(binder_relevance)).
     { pose proof (sub := subjects). destruct sub as [subjects0].
@@ -122,7 +122,7 @@ Lemma recovered_recursive_body Γ Ξ raw d
       ((forall expected : ∥ typing Σ (Γ' ,,, Ξ')
           (lift0 #|Ξ'| d'.(dtype)) (tSort d'.(dsort)) ∥,
         {certificate & check_metadata_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-          normalize head_fuel
+          normalize
           expected (existT _ inferred.π2.π1 (map_squash fst inferred.π2.π2))
           = Some certificate}) *
        ∥ cumulSpec0 typing Σ (Γ' ,,, Ξ) Conv d.(dbody) inferred.π1
@@ -157,7 +157,7 @@ Proof.
   exists inferred. split; [exact found|]. split.
   { intro expected.
     exact (answers (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
-      head_fuel expected inferred.π2.π1
+      expected inferred.π2.π1
       (map_squash fst inferred.π2.π2)
       (map_squash (fun h => (cumul_typing wfΣ _ Conv _ _ _ h).2) retyped))). }
   exact (sq3 (fun r o c =>
@@ -177,7 +177,7 @@ Theorem recover_recursive_bodies_complete Γ Ξ raws ds
     (typed : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ') ds' ∥)
     (compared : All2 (recursive_type_agreement Γ') ds ds'),
     {result & (recover_definition_bodies (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        head_fuel (search fuel) Γ' hwΓ' Ξ' hwΞ' raws ds' readTypes typed = Some result) *
+        (search fuel) Γ' hwΓ' Ξ' hwΞ' raws ds' readTypes typed = Some result) *
       All2 (recursive_definition_agreement Γ' Ξ) ds result.π1}).
 Proof.
   induction inputs as [|raw d raws ds [names [rargs [relevance [types bodies]]]] tail ih].
@@ -200,7 +200,7 @@ Proof.
     end.
     rw found. destruct inferred as [body [A hpf]]. cbn in subjects.
     match goal with
-    | |- context [check_metadata_inferred _ _ _ _ _ _ ?expected _] =>
+    | |- context [check_metadata_inferred _ _ _ _ _ ?expected _] =>
       destruct (checks expected) as [certificate accepted]
     end.
     rw accepted.
@@ -208,7 +208,7 @@ Proof.
     match goal with
     | comparisons : All2 (recursive_type_agreement _) _ ?ds0 |- _ =>
       match goal with
-      | |- context [recover_definition_bodies _ _ _ _ _ _ _ _ _ _ _ _ _ ?tr ?tt] =>
+      | |- context [recover_definition_bodies _ _ _ _ _ _ _ _ _ _ _ _ ?tr ?tt] =>
         destruct (tail_ready fuel ltac:(lia) Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size
           ds0 tr tt comparisons) as [result [restFound restCompared]]
       end
@@ -295,7 +295,7 @@ Proof.
   unfold inference_agreement.
   destruct kind; cbn [infer_template]; unfold infer_recursive; rw typesFound.
   all: match goal with
-       | |- context [recover_definition_bodies _ _ _ _ _ _ _ _ _ ?Ξ0 ?hwΞ0 _ ?ds0 ?tr ?tt] =>
+       | |- context [recover_definition_bodies _ _ _ _ _ _ _ _ ?Ξ0 ?hwΞ0 _ ?ds0 ?tr ?tt] =>
          destruct (body_ready fuel ltac:(lia) Γ' contexts hwΓ' Ξ0 hwΞ0 blockContexts size
            ds0 tr tt typesCompared) as [bodyResult [bodiesFound bodiesCompared]]
        end.

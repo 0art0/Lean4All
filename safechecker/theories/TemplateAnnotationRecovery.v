@@ -29,24 +29,24 @@ Local Open Scope type_scope.
 Section Recovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (head_fuel : nat)
+  (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Local Definition normalize : annotated_head_exposure Σ :=
   principal_head_exposure (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison).
 
 (** The head evaluator makes the sort reader complete at every shallow budget. *)
-Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
 
 (** The public search runs the syntax evaluator with certified fuel bounds. *)
 Definition infer_template_annotations fuel Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw :
     option (inferred_term (Σ := Σ) Γ raw) :=
-  infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
     guards fuel Γ hwΓ raw.
 
 Definition check_template_annotations fuel {Γ} (hwΓ : ∥ wf_local Σ Γ ∥) raw {A s}
     (expected : ∥ typing Σ Γ A (tSort s) ∥) : option (checked_term (Σ := Σ) Γ raw A) :=
-  check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize head_fuel
+  check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
     guards fuel hwΓ raw expected.
 
 Context (compatible : annotation_recursive_compatibility (Σ := Σ)).
@@ -57,7 +57,7 @@ Local Definition recovery_settings : validation_settings Σ :=
      validation_normalization := hNorm;
      validation_comparison_injectivity := hComparison;
      validation_normalizer := normalize;
-     validation_head_fuel := head_fuel;
+
      validation_guard := guards |}.
 
 (** Typing of the PCUIC source suffices for recovery of its erasure. The
@@ -88,7 +88,7 @@ Proof.
   exists bound. intros fuel enough.
   destruct (complete fuel enough) as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    head_fuel expected inferred agreement))
+    expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects].
   unfold check_template_annotations, check_template.
@@ -122,11 +122,11 @@ Theorem annotation_recovery_complete {Γ raw t A s}
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize
-    head_fuel guards compatible derivation hwΓ) as [bound complete].
+    guards compatible derivation hwΓ) as [bound complete].
   exists bound. intros fuel enough.
   destruct (complete fuel enough) as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    head_fuel expected inferred agreement))
+    expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects]. unfold check_template_annotations, check_template. now rw found.
 Qed.
@@ -163,9 +163,9 @@ Theorem annotation_reconstructions_convertible {Γ raw t u A B}
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize
-    head_fuel guards compatible left hwΓ) as [boundL completeL].
+    guards compatible left hwΓ) as [boundL completeL].
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize
-    head_fuel guards compatible right hwΓ) as [boundR completeR].
+    guards compatible right hwΓ) as [boundR completeR].
   destruct (completeL (Nat.max boundL boundR) (Nat.le_max_l _ _))
     as [resultL [foundL conversionL]].
   destruct (completeR (Nat.max boundL boundR) (Nat.le_max_r _ _))

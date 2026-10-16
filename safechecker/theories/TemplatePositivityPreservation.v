@@ -203,7 +203,7 @@ Theorem rebuilt_constructor_recovery_uniform_positive
   let search := infer_template (sq settings.(validation_environment))
     (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
     (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-    settings.(validation_head_fuel) settings.(validation_guard) in
+ settings.(validation_guard) in
   eventually (fun fuel => forall Γ', ∥ conv_ctx (arities_env Σ kn source) Γ' Γ ∥ -> forall hw,
     {result : inferred_term (Σ := arities_env Σ kn source) Γ' (trans t) &
       (search fuel Γ' hw (trans t) = Some result) *
@@ -222,39 +222,46 @@ Proof.
   exact (rebuilt_block_preserves_source_positivity i Γ' result.π1 ctors projs recovered_positive).
 Qed.
 
-(** The reduction pass can run in the completed source environment. The target
-    block uses the arity counts certified by recovery. *)
+(** The reduction pass can run in the completed source environment, with any
+    head reducer that computes what [reduce_head] computes at some fuel; the
+    checker's [principal_cache_head] is one. The target block uses the arity
+    counts certified by recovery. *)
 Theorem rebuilt_block_preserves_reduced_constructor {Σn : global_env_ext}
     (w : wf Σn) (inj : Property1 Σn)
     (constants : forall c d b, declared_constant Σn c d ->
       d.(cst_body) = Some b -> no_ind_occ kn b)
-    depth head_fuel i t T ctors projs
+    (reduce : forall Γ t, typed_term (Σ := Σn) Γ t -> {u : term & PCUICDeepNormal.whred Σn Γ t u})
+    (fuelled : forall Γ t typed,
+      {k : nat & (reduce Γ t typed).π1 = (reduce_head (Σ := Σn) k Γ t).π1})
+    depth i t T ctors projs
     (typed : typing Σn [] t T) (positive : positive_cstr kn source i [] t) :
   positive_cstr kn (arities_block raw ar.(ar_params)
     [full_body ar.(ar_params) ar.(ar_body) ar.(ar_shape).(cb_indices) ctors projs]) i []
-    (reduce_cache_argument
-      (fun Γ t => reduce_head (Σ := Σn) head_fuel Γ t) depth [] t).
+    (reduce_cache_argument (sq w) (sq inj) reduce depth [] t (sq (existT _ T typed))).
 Proof.
   apply rebuilt_block_preserves_source_positivity.
-  eapply reduce_cache_argument_positive_constructor;
-    [exact constants|exact w|exact inj|exact typed| |exact positive].
-  exact (context_bodies_absent_assumptions kn [] assumption_context_nil).
+  exact (reduce_cache_argument_positive_constructor kn constants w inj (sq w) (sq inj)
+    reduce fuelled depth source i [] t _ T typed
+    (context_bodies_absent_assumptions kn [] assumption_context_nil) positive).
 Qed.
 
 Corollary rebuilt_reduced_constructor_positivity_complete {Σn : global_env_ext}
     (w : wf Σn) (inj : Property1 Σn)
     (constants : forall c d b, declared_constant Σn c d ->
       d.(cst_body) = Some b -> no_ind_occ kn b)
-    depth head_fuel i t T ctors projs
+    (reduce : forall Γ t, typed_term (Σ := Σn) Γ t -> {u : term & PCUICDeepNormal.whred Σn Γ t u})
+    (fuelled : forall Γ t typed,
+      {k : nat & (reduce Γ t typed).π1 = (reduce_head (Σ := Σn) k Γ t).π1})
+    depth i t T ctors projs
     (typed : typing Σn [] t T) (positive : positive_cstr kn source i [] t) :
   TemplateMetadataCompleteness.eventually (fun fuel => {result & check_positive_cstr kn
     (arities_block raw ar.(ar_params)
       [full_body ar.(ar_params) ar.(ar_body) ar.(ar_shape).(cb_indices) ctors projs])
-    fuel i [] (reduce_cache_argument
-      (fun Γ t => reduce_head (Σ := Σn) head_fuel Γ t) depth [] t) = Some result}).
+    fuel i [] (reduce_cache_argument (sq w) (sq inj) reduce depth [] t
+      (sq (existT _ T typed))) = Some result}).
 Proof.
   apply positive_constructor_complete.
-  exact (rebuilt_block_preserves_reduced_constructor w inj constants depth head_fuel
+  exact (rebuilt_block_preserves_reduced_constructor w inj constants reduce fuelled depth
     i t T ctors projs typed positive).
 Qed.
 
@@ -264,36 +271,42 @@ Theorem rebuilt_block_preserves_reduced_constructor_from_prefix
     (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (source_wf : wf (arities_env Σ kn source))
     (inj : Property1 (arities_env Σ kn source))
-    depth head_fuel i t T ctors projs
+    (reduce : forall Γ t, typed_term (Σ := arities_env Σ kn source) Γ t ->
+      {u : term & PCUICDeepNormal.whred (arities_env Σ kn source) Γ t u})
+    (fuelled : forall Γ t typed,
+      {k : nat & (reduce Γ t typed).π1 = (reduce_head (Σ := arities_env Σ kn source) k Γ t).π1})
+    depth i t T ctors projs
     (typed : typing (arities_env Σ kn source) [] t T)
     (positive : positive_cstr kn source i [] t) :
   positive_cstr kn (arities_block raw ar.(ar_params)
     [full_body ar.(ar_params) ar.(ar_body) ar.(ar_shape).(cb_indices) ctors projs]) i []
-    (reduce_cache_argument
-      (fun Γ t => reduce_head (Σ := arities_env Σ kn source) head_fuel Γ t) depth [] t).
+    (reduce_cache_argument (sq source_wf) (sq inj) reduce depth [] t (sq (existT _ T typed))).
 Proof.
-  eapply rebuilt_block_preserves_reduced_constructor;
-    [exact source_wf|exact inj| |exact typed|exact positive].
-  exact (inductive_extension_constant_bodies_absent Σ.1 kn (arities_decl source) w fresh).
+  exact (rebuilt_block_preserves_reduced_constructor source_wf inj
+    (inductive_extension_constant_bodies_absent Σ.1 kn (arities_decl source) w fresh)
+    reduce fuelled depth i t T ctors projs typed positive).
 Qed.
 
 Corollary rebuilt_reduced_constructor_complete_from_prefix
     (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (source_wf : wf (arities_env Σ kn source))
     (inj : Property1 (arities_env Σ kn source))
-    depth head_fuel i t T ctors projs
+    (reduce : forall Γ t, typed_term (Σ := arities_env Σ kn source) Γ t ->
+      {u : term & PCUICDeepNormal.whred (arities_env Σ kn source) Γ t u})
+    (fuelled : forall Γ t typed,
+      {k : nat & (reduce Γ t typed).π1 = (reduce_head (Σ := arities_env Σ kn source) k Γ t).π1})
+    depth i t T ctors projs
     (typed : typing (arities_env Σ kn source) [] t T)
     (positive : positive_cstr kn source i [] t) :
   TemplateMetadataCompleteness.eventually (fun fuel => {result & check_positive_cstr kn
     (arities_block raw ar.(ar_params)
       [full_body ar.(ar_params) ar.(ar_body) ar.(ar_shape).(cb_indices) ctors projs])
-    fuel i [] (reduce_cache_argument
-      (fun Γ t => reduce_head (Σ := arities_env Σ kn source) head_fuel Γ t) depth [] t)
-      = Some result}).
+    fuel i [] (reduce_cache_argument (sq source_wf) (sq inj) reduce depth [] t
+      (sq (existT _ T typed))) = Some result}).
 Proof.
   apply positive_constructor_complete.
   exact (rebuilt_block_preserves_reduced_constructor_from_prefix w fresh source_wf inj
-    depth head_fuel i t T ctors projs typed positive).
+    reduce fuelled depth i t T ctors projs typed positive).
 Qed.
 
 (** Freshness handles the recovered parameters. Constructor arguments and

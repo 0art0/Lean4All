@@ -148,14 +148,18 @@ Proof. reflexivity. Qed.
 End LetDomain.
 
 Section NeutralCacheReduction.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥).
 
 Definition neutral_cache_context :=
   [vass LetCodomain.na LetCodomain.level1 LetCodomain.function_type;
    vass LetCodomain.na LetCodomain.level1 (tSort Sort.type0)].
+
+(** The traversal is exercised with two shallow head steps per node: the
+    typing evidence the pass threads is never inspected, so it stays abstract. *)
+Context (typed : typed_term (Σ := Σ) neutral_cache_context LetCodomain.copied_application).
 Definition reduced_neutral_cache :=
-  reduce_cache_argument (fun Γ t => reduce_head (Σ := Σ) 2 Γ t)
-    5 neutral_cache_context LetCodomain.copied_application.
+  reduce_cache_argument wfΣ hInj (fun Γ t _ => reduce_head (Σ := Σ) 2 Γ t)
+    5 neutral_cache_context LetCodomain.copied_application typed.
 
 Example neutral_application_cache_preserves_its_subjects :
   reduced_neutral_cache = LetCodomain.source_application.
@@ -169,18 +173,20 @@ End NeutralCacheReduction.
 Section ProductExposure.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (w : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
-  (normalize : annotated_head_exposure (Σ)).
+  (norm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (comparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
+Local Abbreviation normalize := (principal_head_exposure w inj norm comparison).
 
 Definition exposed_codomain {Γ raw} (result : product_term (Σ := Σ) Γ raw) : term :=
   result.π2.π2.π2.π2.π2.π1.
 
 (** The executable exposure removes the unused let before application
-    recovery copies its codomain. This uses only the shallow evaluator, so
-    it computes even with an abstract total-normalization backend. *)
+    recovery copies its codomain. It computes with the checker's certified
+    exposure, whose assumptions stay abstract. *)
 Example exposed_product_removes_unused_let Γ raw f
     (certificate : ∥ typing Σ Γ f LetCodomain.function_type *
       TemplateBidirectional.template_adaptation raw (trans f) ∥) result
-    (found : expose_product w inj normalize 2
+    (found : expose_product w inj normalize
       (existT _ f (existT _ LetCodomain.function_type certificate)) = Some result) :
   exposed_codomain result = tSort Sort.type0.
 Proof.
@@ -192,7 +198,7 @@ Qed.
 Example recovered_unused_let_constructor_is_positive Γ raw f
     (certificate : ∥ typing Σ Γ f LetCodomain.function_type *
       TemplateBidirectional.template_adaptation raw (trans f) ∥) result
-    (found : expose_product w inj normalize 2
+    (found : expose_product w inj normalize
       (existT _ f (existT _ LetCodomain.function_type certificate)) = Some result) :
   LetCodomain.accepted (LetCodomain.constructor_type
     (tApp LetCodomain.na LetCodomain.level1 LetCodomain.level1
@@ -205,7 +211,7 @@ Qed.
 Example exposed_product_removes_nested_unused_let Γ raw f
     (certificate : ∥ typing Σ Γ f NestedLetCodomain.function_type *
       TemplateBidirectional.template_adaptation raw (trans f) ∥) result
-    (found : expose_product w inj normalize 2
+    (found : expose_product w inj normalize
       (existT _ f (existT _ NestedLetCodomain.function_type certificate)) = Some result) :
   exposed_codomain result = NestedLetCodomain.normalized_codomain.
 Proof.
@@ -217,7 +223,7 @@ Qed.
 Example nested_recovered_cache_has_no_inductive_occurrence Γ raw f
     (certificate : ∥ typing Σ Γ f NestedLetCodomain.function_type *
       TemplateBidirectional.template_adaptation raw (trans f) ∥) result
-    (found : expose_product w inj normalize 2
+    (found : expose_product w inj normalize
       (existT _ f (existT _ NestedLetCodomain.function_type certificate)) = Some result) :
   no_ind_occ LetCodomain.kn (exposed_codomain result) = true.
 Proof.
@@ -230,7 +236,7 @@ Example shallow_fuel_does_not_limit_cache_product_depth Γ raw f
       (tProd LetCodomain.na LetCodomain.level1 LetCodomain.level1
         (tSort Sort.type0) (NestedLetCodomain.nested 12)) *
       TemplateBidirectional.template_adaptation raw (trans f) ∥) result
-    (found : expose_product w inj normalize 2
+    (found : expose_product w inj normalize
       (existT _ f (existT _
         (tProd LetCodomain.na LetCodomain.level1 LetCodomain.level1
           (tSort Sort.type0) (NestedLetCodomain.nested 12)) certificate)) = Some result) :
@@ -246,7 +252,7 @@ Definition exposed_domain {Γ raw} (result : product_term (Σ := Σ) Γ raw) : t
 Example exposed_product_removes_unused_domain_let Γ raw f
     (certificate : ∥ typing Σ Γ f LetDomain.function_type *
       template_adaptation raw (trans f) ∥) result
-    (found : expose_product w inj normalize 2
+    (found : expose_product w inj normalize
       (existT _ f (existT _ LetDomain.function_type certificate)) = Some result) :
   exposed_domain result = tSort Sort.type0.
 Proof.
@@ -258,7 +264,7 @@ Qed.
 Example recovered_unused_domain_let_constructor_is_positive Γ raw f
     (certificate : ∥ typing Σ Γ f LetDomain.function_type *
       template_adaptation raw (trans f) ∥) result
-    (found : expose_product w inj normalize 2
+    (found : expose_product w inj normalize
       (existT _ f (existT _ LetDomain.function_type certificate)) = Some result) :
   LetCodomain.accepted (LetDomain.constructor_type
     (LetDomain.application (exposed_domain result))) = true.
@@ -273,9 +279,9 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (w : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
   (normalization : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (comparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-  (normalize : annotated_head_exposure (Σ))
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
+Local Abbreviation normalize := (principal_head_exposure w inj normalization comparison).
 
 Example recovered_application_passes_positivity Γ (hw : ∥ wf_local Σ Γ ∥)
     (head_certificate : ∥ typing Σ Γ (tRel 0) LetCodomain.function_type *
@@ -284,7 +290,7 @@ Example recovered_application_passes_positivity Γ (hw : ∥ wf_local Σ Γ ∥)
       template_adaptation (Ast.tRel 1) (trans (tRel 1)) ∥)
     (argument_found : infer Γ hw (Ast.tRel 1) =
       Some (existT _ (tRel 1) (existT _ (tSort Sort.type0) argument_certificate))) :
-  match apply_arguments w inj normalization comparison normalize 2 infer Γ hw
+  match apply_arguments w inj normalization comparison normalize infer Γ hw
     (Ast.tRel 0) (existT _ (tRel 0) (existT _ LetCodomain.function_type head_certificate))
     [Ast.tRel 1] with
   | Some result => LetCodomain.accepted (LetCodomain.constructor_type result.π1) = true
@@ -300,7 +306,7 @@ Example recovered_application_domain_passes_positivity Γ (hw : ∥ wf_local Σ 
       template_adaptation (Ast.tRel 0) (trans (tRel 0)) ∥)
     (argument_found : infer Γ hw (Ast.tRel 0) =
       Some (existT _ (tRel 0) (existT _ (tSort Sort.type0) argument_certificate))) :
-  match apply_arguments w inj normalization comparison normalize 2 infer Γ hw
+  match apply_arguments w inj normalization comparison normalize infer Γ hw
     (Ast.tRel 1) (existT _ (tRel 1) (existT _ LetDomain.function_type head_certificate))
     [Ast.tRel 0] with
   | Some result => LetCodomain.accepted (LetDomain.constructor_type result.π1) = true

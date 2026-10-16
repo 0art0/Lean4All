@@ -35,25 +35,36 @@ Proof.
   rw empty_body in body. discriminate body.
 Qed.
 
-Lemma map_cache_children_absent kn transform
-    (preserves : forall Γ t, context_bodies_absent kn Γ -> no_ind_occ kn t ->
-      no_ind_occ kn (transform Γ t)) Γ u
+Lemma map_typed_absent {cf : checker_flags} {Σ : global_env_ext} kn Γ
+    (transform : forall t, typed_term (Σ := Σ) Γ t -> term)
+    (preserves : forall t typed, no_ind_occ kn t -> no_ind_occ kn (transform t typed)) :
+  forall args hargs, forallb (no_ind_occ kn) args ->
+    forallb (no_ind_occ kn) (map_typed Γ transform args hargs).
+Proof.
+  induction args as [|a args ih]; intros hargs absent; cbn in *; [reflexivity|].
+  move/andP: absent=> [head rest]. apply/andP. split; [now apply preserves|now apply ih].
+Qed.
+
+Lemma map_cache_children_absent {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : ∥ wf Σ ∥) kn (transform : forall Γ t, typed_term (Σ := Σ) Γ t -> term)
+    (preserves : forall Γ t typed, context_bodies_absent kn Γ -> no_ind_occ kn t ->
+      no_ind_occ kn (transform Γ t typed)) Γ u typed
     (bodies : context_bodies_absent kn Γ) (absent : no_ind_occ kn u) :
-  no_ind_occ kn (map_cache_children transform Γ u).
+  no_ind_occ kn (map_cache_children wfΣ transform Γ u typed).
 Proof.
   destruct u; cbn [map_cache_children] in *; try exact absent.
   - move/andP: absent=> [domain codomain]. apply/andP. split.
-    + exact (preserves Γ _ bodies domain).
-    + exact (preserves _ _ (context_bodies_absent_assumption kn Γ _ _ _ bodies) codomain).
+    + exact (preserves Γ _ _ bodies domain).
+    + exact (preserves _ _ _ (context_bodies_absent_assumption kn Γ _ _ _ bodies) codomain).
   - move/andP: absent=> [function argument]. apply/andP; split.
-    + exact (preserves Γ _ bodies function).
-    + exact (preserves Γ _ bodies argument).
+    + exact (preserves Γ _ _ bodies function).
+    + exact (preserves Γ _ _ bodies argument).
   - move/andP: absent=> [name arguments]. apply/andP. split; [exact name|].
-    rw forallb_map. eapply forallb_impl; [|exact arguments].
-    intros arg member absent_arg. exact (preserves Γ arg bodies absent_arg).
+    apply map_typed_absent; [|exact arguments].
+    intros t typed' absent'. exact (preserves Γ t typed' bodies absent').
   - move/andP: absent=> [name arguments]. apply/andP. split; [exact name|].
-    rw forallb_map. eapply forallb_impl; [|exact arguments].
-    intros arg member absent_arg. exact (preserves Γ arg bodies absent_arg).
+    apply map_typed_absent; [|exact arguments].
+    intros t typed' absent'. exact (preserves Γ t typed' bodies absent').
 Qed.
 
 Section Reduction.
@@ -178,35 +189,20 @@ Proof.
   specialize (ih u (shallow_head_step_absent Γ t u step bodies absent headed)).
   now rw reduced in ih.
 Qed.
-Theorem reduce_cache_argument_absent depth head_fuel :
-  forall Γ t, context_bodies_absent kn Γ -> no_ind_occ kn t ->
-    no_ind_occ kn (reduce_cache_argument
-      (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ t).
-Proof.
-  induction depth as [|depth ih]; intros Γ t bodies absent;
-    cbn [reduce_cache_argument];
-    destruct (reduce_head head_fuel Γ t) as [u steps] eqn:headed; cbn;
-    pose proof (reduce_head_absent head_fuel Γ t bodies absent) as absent_head;
-    rw headed in absent_head; cbn in absent_head.
-  - exact absent_head.
-  - exact (map_cache_children_absent kn _ ih Γ u bodies absent_head).
-Qed.
-
 Context (w : wf Σ) (inj : Property1 Σ).
 
-Theorem reduce_cache_argument_block_absent depth head_fuel Γ t T
-    (typed : typing Σ Γ t T)
+Lemma reduce_head_block_absent fuel Γ t T (typed : typing Σ Γ t T)
     (bodies : context_bodies_absent kn Γ) (absent : no_block_occ kn Γ t) :
-  no_block_occ kn Γ (reduce_cache_argument
-    (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ t).
+  no_block_occ kn Γ (reduce_head (Σ := Σ) fuel Γ t).π1.
 Proof.
   unfold no_block_occ in absent |- *. move/andP: absent=> [closed absent].
   apply/andP. split.
   - exact (subject_closed (wfΣ := w)
-      (reduce_cache_argument_sound
-        (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) w inj depth Γ t T typed).1).
-  - exact (reduce_cache_argument_absent depth head_fuel Γ t bodies absent).
+      (ComputationalComparison.comp_whred_comparison_sound w inj
+        (reduce_head (Σ := Σ) fuel Γ t).π2 typed).1).
+  - exact (reduce_head_absent fuel Γ t bodies absent).
 Qed.
+
 Theorem reduce_head_positive_argument fuel md Γ t T
     (typed : typing Σ Γ t T) (bodies : context_bodies_absent kn Γ)
     (positive : positive_cstr_arg kn md Γ t) :
@@ -216,7 +212,7 @@ Proof.
   - exact positive.
   - destruct positive.
     + apply pos_arg_closed.
-      exact (reduce_cache_argument_block_absent 0 (S fuel) Γ ty T typed bodies i).
+      exact (reduce_head_block_absent (S fuel) Γ ty T typed bodies i).
     + cbn [reduce_head shallow_head_step shallow_head_step_at direct_head_step].
       eapply pos_arg_concl; eassumption.
     + cbn [reduce_head shallow_head_step shallow_head_step_at
@@ -232,14 +228,47 @@ Proof.
       eapply pos_arg_ass; eassumption.
 Qed.
 
-Lemma reduce_cache_arguments_block_absent depth head_fuel Γ args Δ
+(** The typed cache pass, with any head reducer that computes what
+    [reduce_head] computes at SOME fuel. The checker's reducer,
+    [principal_cache_head], is one by [principal_cache_head_fuel]. *)
+Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (reduce : forall Γ t, typed_term (Σ := Σ) Γ t -> {u : term & PCUICDeepNormal.whred Σ Γ t u})
+  (fuelled : forall Γ t typed,
+    {k : nat & (reduce Γ t typed).π1 = (reduce_head (Σ := Σ) k Γ t).π1}).
+
+Theorem reduce_cache_argument_absent depth :
+  forall Γ t typed, context_bodies_absent kn Γ -> no_ind_occ kn t ->
+    no_ind_occ kn (reduce_cache_argument wfΣ hInj reduce depth Γ t typed).
+Proof.
+  induction depth as [|depth ih]; intros Γ t typed bodies absent;
+    cbn [reduce_cache_argument];
+    destruct (fuelled Γ t typed) as [k same];
+    pose proof (reduce_head_absent k Γ t bodies absent) as absent_head;
+    rw -same in absent_head;
+    destruct (reduce Γ t typed) as [u steps]; cbn in *.
+  - exact absent_head.
+  - exact (map_cache_children_absent wfΣ kn _ ih Γ u _ bodies absent_head).
+Qed.
+
+Theorem reduce_cache_argument_block_absent depth Γ t typed T
+    (ht : typing Σ Γ t T)
+    (bodies : context_bodies_absent kn Γ) (absent : no_block_occ kn Γ t) :
+  no_block_occ kn Γ (reduce_cache_argument wfΣ hInj reduce depth Γ t typed).
+Proof.
+  unfold no_block_occ in absent |- *. move/andP: absent=> [closed absent].
+  apply/andP. split.
+  - exact (subject_closed (wfΣ := w)
+      (reduce_cache_argument_sound wfΣ hInj reduce w inj depth Γ t typed T ht).1).
+  - exact (reduce_cache_argument_absent depth Γ t typed bodies absent).
+Qed.
+
+Lemma reduce_cache_arguments_block_absent depth Γ args Δ
     (inputs : ctx_inst (typing Σ) Γ args Δ)
     (bodies : context_bodies_absent kn Γ) (absent : All (no_block_occ kn Γ) args) :
-  All (no_block_occ kn Γ)
-    (map (reduce_cache_argument
-      (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ) args).
+  forall hargs, All (no_block_occ kn Γ)
+    (map_typed Γ (reduce_cache_argument wfΣ hInj reduce depth Γ) args hargs).
 Proof.
-  induction inputs in absent |- *.
+  induction inputs in absent |- *; intro hargs.
   - constructor.
   - depelim absent. cbn. constructor.
     + eapply reduce_cache_argument_block_absent; eassumption.
@@ -247,69 +276,71 @@ Proof.
   - now apply IHinputs.
 Qed.
 
-Theorem reduce_cache_argument_positive_argument depth head_fuel md :
-  forall Γ t T, typing Σ Γ t T -> context_bodies_absent kn Γ ->
+Theorem reduce_cache_argument_positive_argument depth md :
+  forall Γ t typed T, typing Σ Γ t T -> context_bodies_absent kn Γ ->
     positive_cstr_arg kn md Γ t ->
-    positive_cstr_arg kn md Γ (reduce_cache_argument
-      (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ t).
+    positive_cstr_arg kn md Γ (reduce_cache_argument wfΣ hInj reduce depth Γ t typed).
 Proof.
-  induction depth as [|depth ih]; intros Γ t T typed bodies positive.
-  - exact (reduce_head_positive_argument head_fuel md Γ t T typed bodies positive).
-  - pose proof (rebuilt_typed := (reduce_cache_argument_sound
-      (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) w inj (S depth) Γ t T typed).1).
-    pose proof (head_positive := reduce_head_positive_argument head_fuel md Γ t T typed bodies positive).
+  induction depth as [|depth ih]; intros Γ t typed T ht bodies positive.
+  - cbn [reduce_cache_argument]. destruct (fuelled Γ t typed) as [k same]. rw same.
+    exact (reduce_head_positive_argument k md Γ t T ht bodies positive).
+  - pose proof (rebuilt_typed := (reduce_cache_argument_sound wfΣ hInj reduce w inj
+      (S depth) Γ t typed T ht).1).
+    destruct (fuelled Γ t typed) as [k same].
+    pose proof (head_positive := reduce_head_positive_argument k md Γ t T ht bodies positive).
+    rw -same in head_positive.
     cbn [reduce_cache_argument] in rebuilt_typed |- *.
-    destruct (reduce_head head_fuel Γ t) as [u steps] eqn:headed; cbn in *.
-    cbn in head_positive.
-    pose proof (head_typed := (ComputationalComparison.comp_whred_comparison_sound w inj steps typed).1).
+    destruct (reduce Γ t typed) as [u steps]; cbn in *.
+    pose proof (head_typed := (ComputationalComparison.comp_whred_comparison_sound w inj steps ht).1).
+    revert rebuilt_typed. generalize (typed_reduct wfΣ hInj typed steps). intros hu rebuilt_typed.
     destruct head_positive.
     + apply pos_arg_closed. unfold no_block_occ in i |- *.
       move/andP: i=> [closed absent]. apply/andP. split.
       * exact (subject_closed (wfΣ := w) rebuilt_typed).
       * eapply map_cache_children_absent; [|exact bodies|exact absent].
-        exact (reduce_cache_argument_absent depth head_fuel).
+        exact (reduce_cache_argument_absent depth).
     + cbn [map_cache_children]. eapply pos_arg_concl with (idecl := idecl).
-      * now rw length_map.
+      * rw map_typed_length. eassumption.
       * destruct (typed_ind_arguments _ _ _ _ _ head_typed)
           as [decl [body [declared [instance inputs]]]].
-        exact (reduce_cache_arguments_block_absent depth head_fuel Γ l _ inputs bodies a).
+        exact (reduce_cache_arguments_block_absent depth Γ l _ inputs bodies a _).
       * exact m.
     + cbn [map_cache_children]. now apply pos_arg_let.
     + cbn [map_cache_children]. apply pos_arg_ass.
       * eapply reduce_cache_argument_block_absent;
           [exact (unlift_TypUniv (annotated_prod_decl head_typed))|exact bodies|exact i].
       * pose proof (codomain_typed := recovered_product_codom head_typed).
-        pose proof (codomain_positive := ih _ _ _ codomain_typed
+        pose proof (codomain_positive := ih _ _ (typed_prod_codomain hu) _ codomain_typed
           (context_bodies_absent_assumption kn Γ _ _ _ bodies) head_positive).
         eapply positive_argument_block_transport;
           [reflexivity| |exact codomain_positive|reflexivity].
         apply All2_refl. reflexivity.
 Qed.
 
-Theorem reduce_cache_argument_positive_constructor depth head_fuel md i :
-  forall Γ t T, typing Σ Γ t T -> context_bodies_absent kn Γ ->
+Theorem reduce_cache_argument_positive_constructor depth md i :
+  forall Γ t typed T, typing Σ Γ t T -> context_bodies_absent kn Γ ->
     positive_cstr kn md i Γ t ->
-    positive_cstr kn md i Γ (reduce_cache_argument
-      (fun Γ t => reduce_head (Σ := Σ) head_fuel Γ t) depth Γ t).
+    positive_cstr kn md i Γ (reduce_cache_argument wfΣ hInj reduce depth Γ t typed).
 Proof.
-  induction depth as [|depth ih]; intros Γ t T typed bodies positive;
+  induction depth as [|depth ih]; intros Γ t typed T ht bodies positive;
     cbn [reduce_cache_argument];
-    destruct (reduce_head head_fuel Γ t) as [u steps] eqn:headed; cbn.
+    destruct (reduce Γ t typed) as [u steps]; cbn.
   - eapply positive_constructor_head_reduction; eassumption.
   - assert (head_positive : positive_cstr kn md i Γ u).
     { eapply positive_constructor_head_reduction; eassumption. }
-    pose proof (head_typed := (ComputationalComparison.comp_whred_comparison_sound w inj steps typed).1).
+    pose proof (head_typed := (ComputationalComparison.comp_whred_comparison_sound w inj steps ht).1).
+    generalize (typed_reduct wfΣ hInj typed steps). intro hu.
     destruct head_positive.
     + cbn [map_cache_children]. apply pos_concl.
       destruct (typed_ind_arguments _ _ _ _ _ head_typed)
         as [decl [body [declared [instance inputs]]]].
-      exact (reduce_cache_arguments_block_absent depth head_fuel Γ l _ inputs bodies a).
+      exact (reduce_cache_arguments_block_absent depth Γ l _ inputs bodies a _).
     + cbn [map_cache_children]. now apply pos_let.
     + cbn [map_cache_children]. apply pos_ass.
-      * exact (reduce_cache_argument_positive_argument depth head_fuel md Γ _ _
+      * exact (reduce_cache_argument_positive_argument depth md Γ _ _ _
           (unlift_TypUniv (annotated_prod_decl head_typed)) bodies p).
       * pose proof (codomain_typed := recovered_product_codom head_typed).
-        pose proof (codomain_positive := ih _ _ _ codomain_typed
+        pose proof (codomain_positive := ih _ _ (typed_prod_codomain hu) _ codomain_typed
           (context_bodies_absent_assumption kn Γ _ _ _ bodies) head_positive).
         eapply positive_constructor_block_transport;
           [reflexivity| |exact codomain_positive|reflexivity].

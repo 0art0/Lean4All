@@ -40,8 +40,11 @@ and congruence drivers. [`PCUICSafeConversionComplete.v`](PCUICSafeConversionCom
 provides `isconv_term_view ht hu hAs`, used by annotation checking,
 and compatibility entry points for typed translations. These take the
 known sort of the common type from the caller's certificate. Recursive
-comparison and head reduction have no numeric limit; `head_fuel` bounds only
-the elaboration layer's shallow head inspection.
+comparison and head reduction have no numeric limit, and neither does the
+elaboration layer's head reduction: `principal_head_exposure` exposes types by
+certified head reduction and reduces cache heads by the shallow steps of
+`reduce_head` run to the end (`principal_cache_head`), both terminating by
+accessibility from `DeepNormalizationIn`.
 
 The dependent `conversion_view` selects:
 
@@ -659,8 +662,8 @@ from a well-founded order is guarded by an accessibility proof built with
 `Acc_intro_generator 1000`, and `grep Acc_intro_generator` lists them: the
 certified head step and the head reducer in front of the drivers, the type
 walk eta descends along, the guarded head search, the two problem drivers,
-and outside the view the partial-fixpoint wrapper and the certified
-comparison order. Reduction unfolds such a proof for a thousand levels and
+and outside the view the partial-fixpoint wrapper, the certified
+comparison order and recovery's cache-head reducer (`principal_cache_head`). Reduction unfolds such a proof for a thousand levels and
 then blocks on the opaque well-foundedness argument underneath, so in-kernel
 evaluation does not slow down past that depth in any one of those dimensions,
 it stops. Extraction is unaffected, since extracted code
@@ -1051,7 +1054,8 @@ not annotation-recovery completeness tests.
 Application recovery normalizes both hidden domain and codomain caches before
 constructing an application. `normalize_cache_products` reduces its head and traverses nested
 product domains and codomains with traversal depth taken from the source cache's
-syntax size. Shallow head fuel therefore does not limit the number of explicit
+syntax size. The pass runs on typed terms (`typed_term`), which is what lets
+its head reducer run without a bound, so no fuel limits the number of explicit
 product binders traversed. Every returned cache
 carries typing, conversion from its input at the same sort, and weak-head
 normality. Product congruence certifies the function at the rebuilt product;
@@ -1096,7 +1100,9 @@ the recursive block. Assumption-only contexts satisfy the local invariant
 without restrictions on their types. For typed inputs, reduction soundness
 also supplies closedness, so the full `no_block_occ` test is preserved.
 The pass preserves both `positive_cstr_arg` and `positive_cstr`, for every
-traversal depth and head fuel under these invariants. The proof includes
+traversal depth and every head reducer that computes what `reduce_head`
+computes at some fuel (`principal_cache_head_fuel` gives this for the
+checker's reducer) under these invariants. The proof includes
 products and recursive inductive heads with dependent argument telescopes.
 `rebuilt_block_preserves_reduced_constructor` transports that result to the
 block assembled from recovered arities. Its checker completeness corollary

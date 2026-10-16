@@ -19,7 +19,7 @@ Local Abbreviation Ψ := (arities_env Σ kn block).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-  settings.(validation_head_fuel) settings.(validation_guard)).
+ settings.(validation_guard)).
 
 (** Recovered bodies need not have the source's computational structure.
     Variable preservation prevents an unused recursive alias from being
@@ -36,7 +36,7 @@ Proof.
       (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
       (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
       settings.(validation_normalizer)
-      settings.(validation_head_fuel) settings.(validation_guard) fuel Γ hw (trans body)
+ settings.(validation_guard) fuel Γ hw (trans body)
       result found ltac:(now rw no_ind_occ_trans)). }
   pose proof (source_variables := substitution_absence_support kn σ body k source).
   assert (recovered_variables : on_free_vars (substitution_occurrence_mask kn σ k)
@@ -53,7 +53,7 @@ Theorem checked_body_substitution_absence fuel Γ hw body A s
     (found : check_template (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_head_fuel)
+
       settings.(validation_guard) fuel hw (trans body) expected = Some result)
     (values : All2 (fun b b' => no_ind_occ kn b = no_ind_occ kn b') σ τ)
     (source : no_ind_occ kn (subst σ k body)) :
@@ -65,7 +65,7 @@ Proof.
   pose proof (same := check_inferred_retains_subject settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
     settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-    settings.(validation_head_fuel)
+
     expected inferred result found).
   rw same. exact (recovered_body_substitution_absence fuel Γ hw body inferred σ τ k
     inferred_found values source).
@@ -91,7 +91,7 @@ Theorem checked_body_substitution_no_block_occ fuel Γ hw body A s
     (found : check_template (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_head_fuel)
+
       settings.(validation_guard) fuel hw (trans body) expected = Some result)
     (values : All2 (fun b b' => no_ind_occ kn b = no_ind_occ kn b') σ τ)
     (source : no_ind_occ kn (subst0 σ body))

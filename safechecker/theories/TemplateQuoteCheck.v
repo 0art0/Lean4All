@@ -45,7 +45,6 @@ Definition quoted_resources : elaboration_resources sprop_checker_flags :=
      res_norm := assumed_normalization;
      res_comparison_injectivity := assumed_comparison_injectivity;
      res_guard := unchecked_guard_checker assumed_guarded;
-     res_head := 10;
      res_fuel := 1000 |}.
 
 Definition accepted {A} (answer : option A) : bool :=
