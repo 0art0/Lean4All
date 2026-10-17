@@ -511,3 +511,17 @@ Example direct_singleton_field_projection_stays_neutral :
    (direct_singleton_field_case Irrelevant direct_P (R.tRel 1)) =
  Some (direct_singleton_field_case Irrelevant direct_P (R.tRel 1)).
 Proof. vm_compute. reflexivity. Qed.
+
+Definition direct_renamed_singleton_projection :=
+ R.tCase {| ci_ind := direct_singleton_field_ind; ci_npar := 0; ci_relevance := Irrelevant |}
+   {| R.puinst := []; R.pparams := []; R.pcontext := [direct_irrelevant_name]; R.preturn := direct_P |}
+   (R.tRel 0)
+   [{| R.bcontext := [{| binder_name := nNamed "alias"; binder_relevance := Irrelevant |};
+       {| binder_name := nNamed "field"; binder_relevance := Irrelevant |}]; R.bbody := R.tRel 1 |}].
+
+Example direct_singleton_projection_uses_canonical_constructor_names :
+ template_whnf direct_singleton_field_env template_exact_universes 96
+   [RE.vass direct_irrelevant_name direct_singleton_field_type]
+   direct_renamed_singleton_projection =
+ Some (direct_singleton_field_case Irrelevant direct_P (R.tRel 1)).
+Proof. vm_compute. reflexivity. Qed.

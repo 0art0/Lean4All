@@ -62,8 +62,9 @@ relevant case iota and case congruence, projections, fixpoint unfolding on
 relevant constructor arguments, cofixpoint projection, recursive block
 comparison, application spines, partial inductive/constructor heads, function
 eta, dependent parameterized record eta and SProp irrelevance. Singleton
-elimination from SProp compares the instantiated motive with the branch result
-type before reducing an opaque proof. A failed comparison leaves the case stuck
+elimination from SProp compares the instantiated motive with the inferred type
+of the branch body in its reconstructed context before reducing an opaque proof.
+A failed comparison leaves the case stuck
 so that congruence can compare it. Parameter, index and constructor contexts
 retain and expand local definitions. Record field types come from the constructor
 telescope with preceding fields replaced by projections. A positive syntactic
@@ -136,7 +137,7 @@ results are proved without admitting a general simulation theorem:
   is proved in `TemplateConversionGlobalSoundness.v`.
 - [`TemplateConversionBlock.v`](TemplateConversionBlock.v) proves that the
   mutual-inductive substitution in the bare constructor reader restores the
-  erased declared type at every consistent universe instance.
+  erased declared type and field context at every consistent universe instance.
 - [`TemplateConversionTelescope.v`](TemplateConversionTelescope.v) proves
   computation of the reader's telescope walk with fuel bounded by the
   telescope length. Its result may retain trailing lets; that result is
@@ -165,10 +166,25 @@ results are proved without admitting a general simulation theorem:
   reading use the chain result to discharge their exposure premises.
 - [`TemplateConversionCase.v`](TemplateConversionCase.v) proves that the
   direct index context and motive substitution agree with PCUIC, including
-  parameter and index lets. The computed motive is convertible to the
-  kernel's annotated case result. Case reader completeness is established
+  parameter and index lets. Constructor field reconstruction agrees with the
+  instantiated branch context, and materializing field lets computes exactly
+  the erasure of `iota_red`. Iota computation and fuel bounds are proved;
+  typing supplies the universe-instance test with the constraint-aware oracle.
+  The computed motive is convertible to the kernel's annotated case result.
+  Case reader completeness is established
   when the inferred scrutinee type exposes the expected instance and indices;
   transporting from convertible exposed indices remains to be proved.
+- [`TemplateConversionSingleton.v`](TemplateConversionSingleton.v) proves exact
+  erasure of synthesized proof projections and the singleton reduct. Typing
+  uniqueness relates the inferred branch-body type to the declared branch
+  type, so recursive comparison of the computed guard agrees with the kernel's
+  guard in both directions. Acceptance gives source conversion to the reduct.
+  The case-step equation and fuel bound include rejection and the syntactic
+  fixed point; neither needs a bound for reducing the reduct. These are local
+  simulation rules with recursive reader, exposure and comparison premises.
+  `template_singleton_simulation` combines the motive witness, guard verdict,
+  computation equation and source reduction; `template_typed_iota_eventually`
+  obtains iota's metadata and parameter certificates from source typing.
 - [`TemplateConversionCorrectness.v`](TemplateConversionCorrectness.v) proves
   agreement with the certified checker for reflexivity, SProp irrelevance,
   single beta/zeta contractions and sort comparisons. Beta permits differing
@@ -234,9 +250,9 @@ results are proved without admitting a general simulation theorem:
   have its claimed pair of typing certificates under those hypotheses.
 
 A general theorem relating **every** direct verdict to `cumulSpec0` is not yet
-proved. It needs simulation of the bare type reader, head reduction (including
-singleton guards) and the remaining comparison families. The eta, product and
-fix/cofix step rules are proved, but their recursive hypotheses are not yet established
+proved. It needs the full mutual simulation of the bare type reader, head
+reduction and the remaining comparison families. The iota, singleton, eta,
+product and fix/cofix step rules are proved, but their recursive hypotheses are not yet established
 for the whole algorithm. Eventual completeness must
 also give a sufficient budget from logical normalization. None of those open
 obligations is assumed as a new axiom or advertised as a proved contract.

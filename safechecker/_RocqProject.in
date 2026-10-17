@@ -158,3 +158,4 @@ theories/TemplateConversionHeadReduction.v
 theories/TemplateConversionCase.v
 theories/TemplateConversionComparison.v
 theories/TemplateConversionIndexedProofTests.v
+theories/TemplateConversionSingleton.v

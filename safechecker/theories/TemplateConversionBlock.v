@@ -7,7 +7,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion
-  TemplateConversionTranslation TemplateConversionEnvironment TemplateIndCheck TemplateBlockReadback.
+  TemplateConversionTranslation TemplateConversionContexts TemplateConversionEnvironment TemplateIndCheck TemplateBlockReadback.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
@@ -85,6 +85,61 @@ Proof.
   intro same. inversion same. cbn.
   pose proof (map_option_out_length _ _ translated) as lengths.
   rw length_map in lengths. symmetry. exact lengths.
+Qed.
+
+Lemma template_subst_context_alt values base ctx :
+  template_subst_context values base ctx =
+  mapi (fun i d => TemplateBasicAst.map_decl
+    (Ast.subst values (base + (Nat.pred #|ctx| - i))) d) ctx.
+Proof.
+  induction ctx as [|d ctx ih]; [reflexivity|].
+  rw mapi_cons. cbn [template_subst_context length Nat.pred Nat.sub].
+  f_equal.
+  - now rw Nat.add_comm.
+  - rw ih. apply mapi_ext. intros i decl. f_equal. f_equal. lia.
+Qed.
+
+Lemma template_subst_block_context {X} kn inst (bodies : list X) base ctx :
+  template_subst_context (template_block_values kn inst bodies) base ctx =
+  name_block_context kn #|bodies| base inst ctx.
+Proof.
+  rw template_subst_context_alt. unfold name_block_context.
+  apply mapi_ext. intros i [na [body|] A];
+    unfold TemplateBasicAst.map_decl; cbn; now rw !template_subst_block.
+Qed.
+
+Lemma template_name_block_context_instance kn count base u inst ctx :
+  TemplateBasicAst.map_context (subst_instance inst) (name_block_context kn count base u ctx) =
+  name_block_context kn count base (subst_instance inst u)
+    (TemplateBasicAst.map_context (subst_instance inst) ctx).
+Proof.
+  unfold name_block_context, TemplateBasicAst.map_context.
+  rw map_mapi length_map mapi_map. apply mapi_ext.
+  intros i [na [body|] A]; unfold TemplateBasicAst.map_decl; cbn;
+    now rw !template_name_block_instance.
+Qed.
+
+(** Constructor fields contain abstract references to the mutual block.
+    Restoring those references commutes with universe instantiation. *)
+Theorem template_constructor_fields_restored {cf : checker_flags} {Σ : global_env_ext}
+  ind inst md raw cd
+  (translated : trans_minductive_body ind.(inductive_mind) md = Some raw)
+  (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
+  template_subst_context (template_inductive_subst ind inst raw) #|md.(ind_params)|
+    (TemplateBasicAst.map_context (subst_instance inst)
+      (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+        (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd).(Ast.Env.cstr_args)) =
+  trans_local (subst_instance inst cd.(cstr_args)).
+Proof.
+  unfold template_inductive_subst.
+  fold (template_block_values ind.(inductive_mind) inst raw.(Ast.Env.ind_bodies)).
+  rw template_subst_block_context (template_translated_block_length _ _ _ translated).
+  pose proof (identity := subst_instance_id_mdecl Σ inst md consistent).
+  rw -{1}identity -template_name_block_context_instance.
+  destruct (translated_constructor_naming ind.(inductive_mind) #|md.(ind_bodies)|
+    #|md.(ind_params)| (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd) as [fields rest].
+  rw fields.
+  now rw trans_local_subst_instance.
 Qed.
 
 Theorem template_constructor_type_restored {cf : checker_flags} {Σ : global_env_ext}
