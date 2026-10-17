@@ -1,0 +1,92 @@
+(* Distributed under the terms of the MIT license. *)
+(** Sound and complete type reading for saturated global heads. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
+  PCUICCumulativitySpec PCUICAlphaAdmissible PCUICAnnotatedTypingUnique
+  PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICConversionBoundary PCUICCtxInst
+  PCUICUnivSubst PCUICWfUniverses PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionBlock
+  TemplateConversionTelescope TemplateConversionEnvironment TemplateConversionInferenceSoundness
+  TemplateMetadataCompleteness.
+From Stdlib Require Import ssreflect ssrbool Lia.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Section GlobalReaders.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+  {declarations : Ast.Env.global_declarations}
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+
+Lemma template_inductive_arity {ind md id inst}
+  (declared : declared_inductive Σ ind md id) :
+  subst_instance inst id.(ind_type) =
+    it_mkProd_or_LetIn (ind_telescope md id inst) (Sort.super (subst_instance inst id.(ind_sort)))
+      (tSort (subst_instance inst id.(ind_sort))).
+Proof.
+  destruct (on_declared_inductive (wfΣ := wfΣ) declared) as [block body].
+  rw (ind_arity_eq body) -(it_mkProd_or_LetIn_app id.(ind_indices) md.(ind_params)
+    (Sort.super id.(ind_sort)) (tSort id.(ind_sort))) subst_instance_it_mkProd_or_LetIn.
+  f_equal. apply subst_instance_univ_super.
+Qed.
+
+Lemma template_constructor_arity {ind k md id cd inst}
+  (declared : declared_constructor Σ (ind,k) md id cd) :
+  subst_instance inst cd.(cstr_type) =
+    it_mkProd_or_LetIn (cstr_telescope ind md cd inst) (subst_instance inst id.(ind_sort))
+      (subst_instance inst (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd)).
+Proof.
+  destruct (on_declared_constructor (wfΣ := wfΣ) declared) as [[block body] [sorts [shape constructor]]].
+  rw (cstr_eq constructor) -(it_mkProd_or_LetIn_app cd.(cstr_args) md.(ind_params)
+    id.(ind_sort) (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd))
+    subst_instance_it_mkProd_or_LetIn.
+  unfold cstr_telescope, app_context. f_equal. apply map_app.
+Qed.
+
+Theorem template_inductive_reader_complete universes {Γ ind inst args A}
+  (typed : typing Σ Γ (tInd ind inst args) A) :
+  template_reader_complete Σ declarations universes Γ (tInd ind inst args).
+Proof.
+  destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
+  destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) context declared consistent)
+    as [telescope_wf sort_wf].
+  pose proof (body_sorted := type_Sort Σ (Γ ,,, ind_telescope md id inst)
+    (subst_instance inst id.(ind_sort)) telescope_wf sort_wf).
+  pose proof (arity_sorted := type_annotated_prod (wfΣ := wfΣ) body_sorted).
+  destruct (template_apply_type_typed wfΣ declarations universes Γ _ _ _ args instances arity_sorted)
+    as [C [types [bound complete]]].
+  change (cumulSpec0 typing Σ Γ Conv C (tSort (subst_instance inst id.(ind_sort)))
+    (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
+  assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
+  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+  exists C. split.
+  - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|].
+    now apply cumul_Sym.
+  - exists (S (S bound)). intros [|[|fuel]] enough; try lia.
+    rw (template_infer_inductive_spine wfΣ translated universes fuel Γ ind inst args md id declared).
+    rw (template_inductive_arity declared). apply complete. lia.
+Qed.
+
+Theorem template_constructor_reader_complete universes {Γ ind k inst args A}
+  (typed : typing Σ Γ (tConstruct ind k inst args) A) :
+  template_reader_complete Σ declarations universes Γ (tConstruct ind k inst args).
+Proof.
+  destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
+  pose proof (body_sorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
+  pose proof (arity_sorted := type_annotated_prod (wfΣ := wfΣ) body_sorted).
+  destruct (template_apply_type_typed wfΣ declarations universes Γ _ _ _ args instances arity_sorted)
+    as [C [types [bound complete]]].
+  rw (cstr_concl_subst consistent (ctx_inst_context_subst instances)) in types.
+  assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
+  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+  exists C. split.
+  - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|].
+    now apply cumul_Sym.
+  - exists (S (S bound)). intros [|[|fuel]] enough; try lia.
+    rw (template_infer_constructor_arguments wfΣ translated universes fuel Γ ind k inst args md id cd
+      declared consistent).
+    rw (template_constructor_arity declared). apply complete. lia.
+Qed.
+End GlobalReaders.

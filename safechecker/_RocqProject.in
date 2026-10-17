@@ -8,6 +8,8 @@
 theories/PCUICErrors.v
 theories/PCUICEqualityDec.v
 theories/TemplateSyntaxEquality.v
+theories/TemplateConversion.v
+theories/TemplateConversionTests.v
 theories/PCUICUncheckedGuard.v
 theories/PCUICSafeConversion.v
 theories/PCUICSafeConversionTests.v
@@ -135,3 +137,24 @@ theories/TemplateSortReaderTests.v
 theories/TemplateUnboundedCheckerTests.v
 
 theories/PCUICSafeConversionAttemptTests.v
+theories/TemplateConversionParityTests.v
+
+theories/TemplateConversionTranslation.v
+theories/TemplateConversionContexts.v
+theories/TemplateConversionInference.v
+theories/TemplateConversionCorrectness.v
+theories/TemplateConversionVariables.v
+theories/TemplateConversionInferenceSoundness.v
+theories/TemplateConversionCoherence.v
+theories/TemplateConversionCoherenceTests.v
+theories/TemplateConversionTypedTests.v
+theories/TemplateConversionEnvironment.v
+theories/TemplateConversionTelescope.v
+theories/TemplateConversionBlock.v
+theories/TemplateConversionReduction.v
+theories/TemplateConversionGlobalSoundness.v
+
+theories/TemplateConversionHeadReduction.v
+theories/TemplateConversionCase.v
+theories/TemplateConversionComparison.v
+theories/TemplateConversionIndexedProofTests.v

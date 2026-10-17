@@ -33,6 +33,211 @@ proposition types, eta information, and universe comparison under the environmen
 constraints. Comparing raw Template syntax would lose information needed by this
 specification.
 
+## Direct Template comparison (executable prototype)
+
+[`TemplateConversion.v`](TemplateConversion.v) provides a separate algorithm
+that consumes Template terms, contexts and declarations directly:
+
+```coq
+isconv_template_direct declarations
+  (template_constraint_universes constraints)
+  budget context common_type common_sort left right
+```
+
+It never calls annotation recovery or constructs PCUIC terms. Its type reader
+returns bare Template types and reconstructs local binder contexts as needed.
+`infer_template_conversion` obtains the common type and its sort from the left
+input instead of requiring them as arguments. Both interfaces assume that the
+inputs are already well typed at that common type; they are not typecheckers.
+
+The result is `option bool`: `Some true` accepts, `Some false` rejects, and
+`None` is inconclusive. The budget bounds recursive depth. Exhaustion, missing
+metadata, unsupported states and an undecided universe oracle return `None`.
+`template_constraint_universes` reuses the certified checker's universe decisions.
+`template_exact_universes` is a conservative alternative that leaves unequal
+Type universes and unequal instances undecided.
+
+The prototype handles beta/zeta/delta and cast reduction, local definitions,
+relevant case iota and case congruence, projections, fixpoint unfolding on
+relevant constructor arguments, cofixpoint projection, recursive block
+comparison, application spines, partial inductive/constructor heads, function
+eta, dependent parameterized record eta and SProp irrelevance. Singleton
+elimination from SProp compares the instantiated motive with the branch result
+type before reducing an opaque proof. A failed comparison leaves the case stuck
+so that congruence can compare it. Parameter, index and constructor contexts
+retain and expand local definitions. Record field types come from the constructor
+telescope with preceding fields replaced by projections. A positive syntactic
+shortcut recognizes alpha/beta/zeta conversion without consulting the context.
+
+Metavariables, free named variables and primitive computation are outside this
+fork's typed syntax and remain undecided, except for reflexivity. Nonrecord
+cofixpoint case analysis is excluded by the fork's case typing conditions.
+
+**This algorithm is not yet certified equivalent to `cumulSpec0`.** Its boolean
+verdicts are not proof certificates, and it is not wired into the production
+safe checker. [`TemplateConversionTests.v`](TemplateConversionTests.v) exercises
+it using raw inputs without annotated sources or typing witnesses.
+[`TemplateConversionParityTests.v`](TemplateConversionParityTests.v) also runs
+all 115 end-to-end comparison fixtures from
+[`PCUICSafeConversionAttemptTests.v`](PCUICSafeConversionAttemptTests.v), asserting
+the certified verdict beside the direct verdict. All raw comparisons compute;
+114 verdicts agree. One synthetic rejection differs only in erased projection
+parameters: its raw inputs are provably identical, so the direct checker accepts
+by reflexivity. This incompatibility is tested explicitly. These fixtures assume
+typing witnesses rather than constructing them, and their parity is a regression
+check, not a correctness theorem. Six tests of certified internal readers and
+head recognition do not call the comparison entry point.
+
+Regenerate the shared-fixture suite with
+`python3 safechecker/tests/generate_template_conversion_parity.py`; use `--check`
+to detect drift. Both test files are included in `_RocqProject.in` and the normal
+SafeChecker build.
+
+### Proof status of the direct checker
+
+The direct comparator is still an executable prototype. The following bridge
+results are proved without admitting a general simulation theorem:
+
+- [`TemplateConversionTranslation.v`](TemplateConversionTranslation.v) proves
+  that erasure commutes with lifting, simultaneous substitution and universe
+  instantiation, including predicates, branches and recursive blocks. It also identifies the raw beta
+  and zeta contractions with their PCUIC counterparts.
+- [`TemplateConversionContexts.v`](TemplateConversionContexts.v) proves
+  compatibility with context substitution, universe instantiation, binder
+  naming, let expansion, recursive contexts and fix/cofix unfolding. The raw
+  telescope value substitution agrees with `make_context_subst`, including
+  local definitions, and with the substitution carried by a typed `ctx_inst`.
+- [`TemplateConversionInference.v`](TemplateConversionInference.v) exposes
+  type-reader equations and composes eventual bounds for products, lambdas and
+  lets from the bounds of their recursive calls. Its application-spine split
+  law handles the flattening introduced by erasure; an existing spine reads
+  its prefix at the same budget before processing the additional arguments.
+- [`TemplateConversionInferenceSoundness.v`](TemplateConversionInferenceSoundness.v)
+  proves typed reader cases for variables, sorts, fixpoints and cofixpoints,
+  and the product/lambda/let/application induction steps. Inferred types and sorts may
+  differ from the source's stored annotations. These are simulation cases;
+  they do not assert a complete type-reader theorem for all terms. The
+  `template_reader_success` invariant includes the computed type, source typing
+  and sorting. Eventual success is proved for the four leaf cases, and the
+  three binder cases compose this invariant from their recursive premises.
+  Application retyping uses product injectivity and permits an inferred
+  product different from the application cache. The stronger
+  `template_reader_complete` invariant fixes the inferred type outside the
+  eventual fuel bound. Its sort-reader composition combines inference with
+  normalization of that fixed type. The leaf and binder cases satisfy this
+  stronger invariant, and application composition derives its bound from
+  the reader and head-reduction bounds.
+- [`TemplateConversionEnvironment.v`](TemplateConversionEnvironment.v) proves
+  declaration lookup commutes with a successful environment translation,
+  including inductive and constructor lookup. Constant inference is sound
+  and eventually succeeds from source typing; constant delta reduction also
+  commutes with erasure. Bare inductive/constructor heads and their flattened
+  spines have explicit reader equations. Saturated global reader correctness
+  is proved in `TemplateConversionGlobalSoundness.v`.
+- [`TemplateConversionBlock.v`](TemplateConversionBlock.v) proves that the
+  mutual-inductive substitution in the bare constructor reader restores the
+  erased declared type at every consistent universe instance.
+- [`TemplateConversionTelescope.v`](TemplateConversionTelescope.v) proves
+  computation of the reader's telescope walk with fuel bounded by the
+  telescope length. Its result may retain trailing lets; that result is
+  proved convertible to the conclusion instantiated by the typed arguments.
+- [`TemplateConversionGlobalSoundness.v`](TemplateConversionGlobalSoundness.v)
+  proves fixed-type reader completeness for every well-typed saturated
+  inductive and constructor node. It derives the source's typing at the
+  computed type and a uniform bound from its declaration, without
+  normalization or injectivity hypotheses.
+- [`TemplateConversionReduction.v`](TemplateConversionReduction.v) proves
+  that raw surface reduction commutes with erasure, including beta/zeta
+  contractions inside flattened application spines. Every finite surface
+  trace from an erased well-typed source has a typed source witness
+  declaratively convertible to the input. The syntactic shortcut accepts
+  each such forward trace at a sufficient budget. This does not assert
+  soundness of every successful structural syntactic comparison. Two
+  surface traces reaching a common endpoint with no further surface step
+  are accepted at every sufficiently large budget.
+- [`TemplateConversionHeadReduction.v`](TemplateConversionHeadReduction.v)
+  proves preservation of typing and conversion for chains of local-definition,
+  constant, zeta and beta head contractions. A finite chain gives a uniform
+  budget for the direct head evaluator. Sort and application reading use both
+  parts of this result to discharge their exposure premises.
+- [`TemplateConversionCase.v`](TemplateConversionCase.v) proves that the
+  direct index context and motive substitution agree with PCUIC, including
+  parameter and index lets. The computed motive is convertible to the
+  kernel's annotated case result. Case reader completeness is established
+  when the inferred scrutinee type exposes the expected instance and indices;
+  transporting from convertible exposed indices remains to be proved.
+- [`TemplateConversionCorrectness.v`](TemplateConversionCorrectness.v) proves
+  agreement with the certified checker for reflexivity, SProp irrelevance,
+  single beta/zeta contractions and sort comparisons. Beta permits differing
+  annotations on the application and lambda, and both reductions permit any
+  well-typed assigned type. Sort comparison uses
+  `template_constraint_universes`, including for rejection.
+- [`TemplateConversionVariables.v`](TemplateConversionVariables.v) proves
+  agreement, including rejection, for local assumptions compared at a
+  universe. It also proves the direct reader's variable lookup and the head
+  evaluator's treatment of local assumptions commute with erasure.
+- [`TemplateConversionComparison.v`](TemplateConversionComparison.v) proves
+  acceptance and rejection rules for the worker's function-eta and product
+  branches. Product domains may initially inhabit different universe sorts;
+  a codomain comparison is justified after domain acceptance. The rules
+  transfer verdicts across assigned types and connect them to the certified
+  checker's answer. Inferred-type comparisons establish agreement of both
+  types before comparing their inhabitants, including proofs in SProp.
+  Recursive blocks compare all declaration types before their bodies. The
+  block proof transports right-hand bodies into the left recursive context
+  and derives agreement of erased sort annotations. The fix/cofix head rules
+  obtain block typings from the input typings and cover the syntactic shortcut
+  as well as the recursive worker. Recursive callback specifications are
+  induction premises; the general mutual simulation must still establish them.
+  Fuel bounds compose for eta, lists and recursive blocks. Rejected prefixes
+  need no bounds for skipped comparisons, and the recursive-head shortcut
+  preserves the eventual block verdict.
+- [`TemplateConversionTypedTests.v`](TemplateConversionTypedTests.v) constructs
+  source typing derivations for a beta-redex and distinct type variables,
+  then instantiates the agreement theorems. Their input typings are derived,
+  not assumed. A lambda cache-change example proves that the source is typed
+  at the different product type actually returned by the bare reader, with
+  eventual success at every sufficiently large budget. A beta-redex with
+  different application and lambda annotations also has constructed typings
+  and a proved agreement with the certified checker. The application reader
+  simulation is instantiated on that input with a computed product witness.
+  The cached lambda also satisfies the fixed-type completeness invariant.
+  A constructed source with two successive beta contractions exercises the
+  general surface-trace preservation theorem. A variable whose inferred
+  type is a let-expression exercises sort-reader completeness using an actual
+  source contraction trace. Constructed product and function inputs exercise
+  the recursive evaluator's rejection branches and instantiate the proved
+  comparison steps, including agreement with the certified checker.
+- [`TemplateConversionIndexedProofTests.v`](TemplateConversionIndexedProofTests.v)
+  checks a quoted environment and constructs typing certificates for indexed
+  SProp transports. Both checkers reject transports with different proof types
+  and accept distinct proofs of the same type. Comparing just the inhabitants
+  using the left proof type would incorrectly accept the different-index pair.
+- [`TemplateConversionCoherence.v`](TemplateConversionCoherence.v) proves that
+  well-typed sources with the same erasure are convertible at their common
+  type, and that replacing either source by another well-typed annotation of
+  the same raw term preserves the certified verdict. Its common-reconstruction
+  theorem also permits different assigned types; equal erasure gives
+  conversion at the left source's type even before retyping the right source.
+  Surface-joinable inputs
+  agree with the certified checker at every sufficiently large budget.
+  Retyping transfers an
+  assigned type from either source to the other. The proof uses existing
+  annotation-recovery completeness, so it inherits that theorem's guard
+  decision and recursive-check compatibility hypotheses. Recovery runs only
+  inside the proof and is absent from the direct algorithm.
+- [`TemplateConversionCoherenceTests.v`](TemplateConversionCoherenceTests.v)
+  proves that the synthetic projection-parameter rejection fixture cannot
+  have its claimed pair of typing certificates under those hypotheses.
+
+A general theorem relating **every** direct verdict to `cumulSpec0` is not yet
+proved. It needs simulation of the bare type reader, head reduction (including
+singleton guards) and the remaining comparison families. The eta, product and
+fix/cofix step rules are proved, but their recursive hypotheses are not yet established
+for the whole algorithm. Eventual completeness must
+also give a sufficient budget from logical normalization. None of those open
+obligations is assumed as a new axiom or advertised as a proved contract.
+
 ## View-based comparison
 
 [`PCUICSafeConversionView.v`](PCUICSafeConversionView.v) defines the reduction
