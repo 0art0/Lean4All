@@ -168,11 +168,15 @@ kernel reduction stops. Extracted code is unaffected.
 ## 7. What next
 
 - **Performance.**
-  - Re-run `safechecker/benchmarks` against the current `isconv_term_view`: the
-    recorded timings predate the totality proof, and an undecided pair can
-    now cost up to three traversals (one-sided, swapped, paired).
-  - Application-spine congruence scaled badly in those timings (0.036, 0.431
-    and 6.931 seconds at 8, 16 and 32 arguments; 64 exceeded 20 seconds).
+  - Application-spine congruence used to be the steepest curve in
+    `safechecker/benchmarks`. The cause was `eqb_term` joining its field
+    comparisons with `andb`, which `vm_compute` evaluates strictly, so every
+    equality test at every level walked the whole term. With each conjunction
+    written as an `if`, 128 arguments take 0.091 seconds instead of 6.34, and
+    512 take 1.28. Other boolean equalities written with `andb` may have the
+    same cost under `vm_compute`; they have not been checked.
+  - No benchmark yet exercises an undecided pair, which can cost up to three
+    traversals (one-sided, swapped, paired).
   - Each contraction rebuilds the whole term for its certificate.
   - Application annotations could be derived from telescopes instead of being
     rebuilt.

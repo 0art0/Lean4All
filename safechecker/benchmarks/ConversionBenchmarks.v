@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalComparisonInduction.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICComponentRefutationTests
-  PCUICNormalizationTests PCUICCertifiedNormalizationFuel.
+  PCUICNormalizationTests PCUICCertifiedNormalizationFuel PCUICSafeConversionComplete.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
 Local Open Scope string_scope.

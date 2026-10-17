@@ -48,13 +48,19 @@ Local Ltac term_dec_tac term_dec :=
 
 Derive NoConfusion NoConfusionHom for term.
 
+(** The conjunctions below are written as [if] rather than [andb]. Call-by-value
+    evaluation ([vm_compute], [cbv]) evaluates both arguments of [andb] before
+    the call, so a comparison would traverse both terms entirely even when
+    their first fields already differ. *)
+Local Notation "a &&& b" := (if a then b else false) (at level 40, left associativity).
+
 Fixpoint eqb_term (u v : term) : bool :=
   match u, v with
   | tRel n, tRel m =>
     eqb n m
 
   | tEvar e args, tEvar e' args' =>
-    eqb e e' && forallb2 eqb_term args args'
+    eqb e e' &&& forallb2 eqb_term args args'
 
   | tVar id, tVar id' =>
     eqb id id'
@@ -63,65 +69,65 @@ Fixpoint eqb_term (u v : term) : bool :=
     eqb u u'
 
   | tApp na sA sB A B u v, tApp na' sA' sB' A' B' u' v' =>
-    eqb na na' && eqb sA sA' && eqb sB sB' &&
-    eqb_term A A' && eqb_term B B' && eqb_term u u' && eqb_term v v'
+    eqb na na' &&& eqb sA sA' &&& eqb sB sB' &&&
+    eqb_term A A' &&& eqb_term B B' &&& eqb_term u u' &&& eqb_term v v'
 
   | tConst c u, tConst c' u' =>
-    eqb c c' && eqb u u'
+    eqb c c' &&& eqb u u'
 
   | tInd i u args, tInd i' u' args' =>
-    eqb i i' && eqb u u' && forallb2 eqb_term args args'
+    eqb i i' &&& eqb u u' &&& forallb2 eqb_term args args'
 
   | tConstruct i k u args, tConstruct i' k' u' args' =>
-    eqb i i' &&
-    eqb k k' &&
-    eqb u u' && forallb2 eqb_term args args'
+    eqb i i' &&&
+    eqb k k' &&&
+    eqb u u' &&& forallb2 eqb_term args args'
 
   | tLambda na sA sB A B t, tLambda na' sA' sB' A' B' t' =>
-    eqb na na' && eqb sA sA' && eqb sB sB' &&
-    eqb_term A A' && eqb_term B B' && eqb_term t t'
+    eqb na na' &&& eqb sA sA' &&& eqb sB sB' &&&
+    eqb_term A A' &&& eqb_term B B' &&& eqb_term t t'
 
   | tProd na sA sB A B, tProd na' sA' sB' A' B' =>
-    eqb na na' && eqb sA sA' && eqb sB sB' && eqb_term A A' && eqb_term B B'
+    eqb na na' &&& eqb sA sA' &&& eqb sB sB' &&& eqb_term A A' &&& eqb_term B B'
 
   | tLetIn na sB b B t T, tLetIn na' sB' b' B' t' T' =>
-    eqb na na' && eqb sB sB' &&
-    eqb_term b b' && eqb_term B B' && eqb_term t t' && eqb_term T T'
+    eqb na na' &&& eqb sB sB' &&&
+    eqb_term b b' &&& eqb_term B B' &&& eqb_term t t' &&& eqb_term T T'
 
   | tCase indp p c brs, tCase indp' p' c' brs' =>
-    eqb indp indp' &&
+    eqb indp indp' &&&
     eqb_predicate_gen
       eqb
       eqb
       (eqb_context_decl eqb eqb_term)
-      (eqb_term) p p' &&
-    eqb_term c c' &&
+      (eqb_term) p p' &&&
+    eqb_term c c' &&&
     forallb2 (fun x y =>
-      forallb2 (eqb_context_decl eqb eqb_term) x.(bcontext) y.(bcontext) &&
+      forallb2 (eqb_context_decl eqb eqb_term) x.(bcontext) y.(bcontext) &&&
       eqb_term (bbody x) (bbody y)
     ) brs brs'
 
   | tProj p u params s c, tProj p' u' params' s' c' =>
-    eqb p p' && eqb u u' &&
-    forallb2 eqb_term params params' &&
-    eqb s s' && eqb_term c c'
+    eqb p p' &&& eqb u u' &&&
+    forallb2 eqb_term params params' &&&
+    eqb s s' &&& eqb_term c c'
 
   | tFix mfix idx, tFix mfix' idx' =>
-    eqb idx idx' &&
+    eqb idx idx' &&&
     forallb2 (fun x y =>
-      eqb_term x.(dtype) y.(dtype) &&
-      eqb_term x.(dbody) y.(dbody) &&
-      eqb x.(rarg) y.(rarg) &&
-      eqb x.(dname) y.(dname) &&
+      eqb_term x.(dtype) y.(dtype) &&&
+      eqb_term x.(dbody) y.(dbody) &&&
+      eqb x.(rarg) y.(rarg) &&&
+      eqb x.(dname) y.(dname) &&&
       eqb x.(dsort) y.(dsort)) mfix mfix'
 
   | tCoFix mfix idx, tCoFix mfix' idx' =>
-    eqb idx idx' &&
+    eqb idx idx' &&&
     forallb2 (fun x y =>
-      eqb_term x.(dtype) y.(dtype) &&
-      eqb_term x.(dbody) y.(dbody) &&
-      eqb x.(rarg) y.(rarg) &&
-      eqb x.(dname) y.(dname) &&
+      eqb_term x.(dtype) y.(dtype) &&&
+      eqb_term x.(dbody) y.(dbody) &&&
+      eqb x.(rarg) y.(rarg) &&&
+      eqb x.(dname) y.(dname) &&&
       eqb x.(dsort) y.(dsort)) mfix mfix'
 
   | tPrim p, tPrim p' => @eqb_prim_val _ eqb eqb_term p p'
@@ -284,7 +290,7 @@ Proof.
       destruct (rr (preturn p0)); t'; destruct (IHx y); t').
   1: (assert (br' : All (fun b : branch term => forall b',
         reflectProp (b = b')
-          (forallb2 (eqb_context_decl eqb eqb_term) (bcontext b) (bcontext b') &&
+          (forallb2 (eqb_context_decl eqb eqb_term) (bcontext b) (bcontext b') &&&
            eqb_term (bbody b) (bbody b'))) l)).
   2: (destruct (reflect_prop_list (l' := brs) br'); t'; subst;
       destruct p, p0; cbn in *; congruence).
