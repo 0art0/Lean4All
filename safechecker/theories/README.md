@@ -157,9 +157,12 @@ results are proved without admitting a general simulation theorem:
   are accepted at every sufficiently large budget.
 - [`TemplateConversionHeadReduction.v`](TemplateConversionHeadReduction.v)
   proves preservation of typing and conversion for chains of local-definition,
-  constant, zeta and beta head contractions. A finite chain gives a uniform
-  budget for the direct head evaluator. Sort and application reading use both
-  parts of this result to discharge their exposure premises.
+  constant, zeta, beta and constructor/cofixpoint projection contractions.
+  Projection universe agreement follows from typing and `Property1`; selected
+  fields obtain their typing from the kernel's field-retyping theorem.
+  A finite chain gives a uniform budget for the direct head evaluator.
+  Projection bounds also compose after scrutinee exposure. Sort and application
+  reading use the chain result to discharge their exposure premises.
 - [`TemplateConversionCase.v`](TemplateConversionCase.v) proves that the
   direct index context and motive substitution agree with PCUIC, including
   parameter and index lets. The computed motive is convertible to the

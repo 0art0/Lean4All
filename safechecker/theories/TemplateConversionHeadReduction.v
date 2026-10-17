@@ -3,11 +3,13 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
-  PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICClosedTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalSound PCUICNormalInjectivity.
+  PCUICAstUtils PCUICCases PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICClosedTyp
+  PCUICAnnotatedProjection PCUICAnnotatedTypingUnique PCUICGlobalEnv.
+From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalSound PCUICNormalInjectivity
+  PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
-  TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionEnvironment
+  TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionEnvironment
   TemplateMetadataCompleteness.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -27,7 +29,16 @@ Inductive template_head_contraction {cf : checker_flags} (Σ : global_env_ext) (
     template_head_contraction Σ Γ (tLetIn na sA a A body B) (subst0 [a] body)
 | template_head_beta na sa sb A B na' sa' sb' A' B' body a :
     template_head_contraction Σ Γ
-      (tApp na sa sb A B (tLambda na' sa' sb' A' B' body) a) (subst0 [a] body).
+      (tApp na sa sb A B (tLambda na' sa' sb' A' B' body) a) (subst0 [a] body)
+| template_head_cofix_projection p u pars s ds idx args narg fn :
+    unfold_cofix ds idx = Some (narg, fn) ->
+    template_head_contraction Σ Γ
+      (tProj p u pars s (mkApps (tCoFix ds idx) args))
+      (tProj p u pars s (mkApps fn args))
+| template_head_constructor_projection p u pars s args inst arg :
+    nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
+    template_head_contraction Σ Γ
+      (tProj p u pars s (tConstruct p.(proj_ind) 0 inst args)) arg.
 
 Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
   term -> term -> Type :=
@@ -37,6 +48,30 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
 
 Section HeadSimulation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+
+(** Projection typing forces agreement of the two universe instances. This
+    check is not needed in the raw projection evaluator. *)
+Lemma template_projection_instance_agreement {Γ p u pars s args inst T}
+  (typed : typing Σ Γ (tProj p u pars s (tConstruct p.(proj_ind) 0 inst args)) T) :
+  normal_form_eqb Σ (normal_instance u) (normal_instance inst) = true.
+Proof.
+  destruct (annotated_projection_inversion typed)
+    as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
+  pose proof (constructor := declared_projection_constructor' declared).
+  destruct (ComputationalSoundness.typing_principal scrutinee) as [A [head [principal chain]]].
+  assert (shape : A = tInd p.(proj_ind) inst (List.firstn (context_assumptions md.(ind_params)) args)).
+  { rw (head_type_unique wfΣ head (head_Construct Σ Γ p.(proj_ind) 0 inst args md id cd constructor)).
+    rw /cstr_node_type /cstr_node_indices (ComputationalSoundness.record_cstr_indices_nil wfΣ declared) /= app_nil_r.
+    reflexivity. }
+  rw shape in principal, chain.
+  destruct (annotated_typing_boundary principal) as [sleft sorted_left].
+  destruct (annotated_typing_boundary scrutinee) as [sright sorted_right].
+  pose proof (converted := ComputationalSoundness.chain_comparison_at_sort wfΣ chain sorted_left).
+  destruct (property1_ind_injective hInj Γ p.(proj_ind) inst u
+    (List.firstn (context_assumptions md.(ind_params)) args) pars sleft sright sleft
+    sorted_left sorted_right converted) as [md' [id' [declared' [cu [cu' [instances arguments]]]]]].
+  apply normal_form_eqb_sym. apply (normal_instance_eqb_spec Σ). exact instances.
+Qed.
 
 Theorem template_head_contraction_sound {Γ t u A}
   (step : template_head_contraction Σ Γ t u) (typed : typing Σ Γ t A) :
@@ -48,6 +83,11 @@ Proof.
   - exact (ComputationalSoundness.constant_step_comparison_sound wfΣ d e typed).
   - exact (ComputationalSoundness.let_step_comparison_sound wfΣ typed).
   - exact (ComputationalSoundness.beta_step_comparison_injective wfΣ hInj typed).
+  - exact (ComputationalSoundness.cofix_projection_comparison_sound wfΣ typed e).
+  - pose proof (instances := template_projection_instance_agreement typed).
+    eapply (ComputationalSoundness.proj_step_comparison_injective wfΣ hInj);
+      [exact e|exact instances|exact typed|].
+    eapply (ComputationalSoundness.projected_field_retyping wfΣ hInj); eassumption.
 Qed.
 
 Theorem template_head_contractions_sound {Γ t u}
@@ -65,18 +105,123 @@ Context {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   (universes : template_universe_comparison).
 
-(** Exposing the lambda in a beta redex needs one additional unit of fuel;
-    every contraction then consumes exactly one unit. *)
+Lemma template_whnf_cofix_spine n Γ ds idx args :
+  template_whnf declarations universes (S (S n)) (trans_local Γ)
+    (trans (mkApps (tCoFix ds idx) args)) = Some (trans (mkApps (tCoFix ds idx) args)).
+Proof. rw trans_mkApps. destruct args; reflexivity. Qed.
+
+Lemma template_whnf_projection_next fuel Γ p c :
+  template_whnf declarations universes (S fuel) Γ (Ast.tProj p c) =
+  match template_whnf declarations universes fuel Γ c with
+  | Some c' => let '(head, args) := AstUtils.decompose_app c' in
+    match head with
+    | Ast.tConstruct ind _ _ =>
+      if eqb ind p.(proj_ind) then
+        match nth_error args (p.(proj_npars) + p.(proj_arg)) with
+        | Some field => template_whnf declarations universes fuel Γ field
+        | None => None end else None
+    | Ast.tCoFix defs k =>
+      match template_unfold true defs k with
+      | Some (_, body) => template_whnf declarations universes fuel Γ (Ast.tProj p (Ast.mkApps body args))
+      | None => None end
+    | _ => Some (Ast.tProj p c') end
+  | None => None end.
+Proof. reflexivity. Qed.
+
+Lemma template_constructor_projection_compute {Γ p u pars s args inst arg}
+  (selected : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg) n :
+  template_whnf declarations universes (S (S (S n))) (trans_local Γ)
+    (trans (tProj p u pars s (tConstruct p.(proj_ind) 0 inst args))) =
+  template_whnf declarations universes (S (S n)) (trans_local Γ) (trans arg).
+Proof.
+  change (template_whnf declarations universes (S (S (S n))) (trans_local Γ)
+    (Ast.tProj p (trans (tConstruct p.(proj_ind) 0 inst args))) =
+    template_whnf declarations universes (S (S n)) (trans_local Γ) (trans arg)).
+  rw template_whnf_projection_next.
+  assert (exposed : template_whnf declarations universes (S (S n)) (trans_local Γ)
+    (trans (tConstruct p.(proj_ind) 0 inst args)) = Some (trans (tConstruct p.(proj_ind) 0 inst args))).
+  { destruct args; reflexivity. }
+  rw exposed. cbn [trans].
+  rw (AstUtils.decompose_app_mkApps (Ast.tConstruct _ _ _) _ eq_refl).
+  rw ReflectEq.eqb_refl nth_error_map selected. reflexivity.
+Qed.
+
+Lemma template_cofix_projection_compute {Γ p u pars s ds idx args narg fn}
+  (unfolded : unfold_cofix ds idx = Some (narg, fn)) n :
+  template_whnf declarations universes (S (S (S n))) (trans_local Γ)
+    (trans (tProj p u pars s (mkApps (tCoFix ds idx) args))) =
+  template_whnf declarations universes (S (S n)) (trans_local Γ)
+    (trans (tProj p u pars s (mkApps fn args))).
+Proof.
+  change (template_whnf declarations universes (S (S (S n))) (trans_local Γ)
+    (Ast.tProj p (trans (mkApps (tCoFix ds idx) args))) =
+    template_whnf declarations universes (S (S n)) (trans_local Γ)
+      (Ast.tProj p (trans (mkApps fn args)))).
+  rw template_whnf_projection_next.
+  rw template_whnf_cofix_spine trans_mkApps.
+  cbn [trans]. rw (AstUtils.decompose_app_mkApps (Ast.tCoFix _ _) _ eq_refl).
+  rw trans_unfold_cofix unfolded /= trans_mkApps. reflexivity.
+Qed.
+
+(** Scrutinee exposure and reduction of the selected field may use different
+    bounds. The maximum suffices for the enclosing projection. *)
+Lemma template_projection_constructor_eventually {Γ p u pars s c args inst arg} result
+  (selected : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg) :
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+    (trans c) = Some (trans (tConstruct p.(proj_ind) 0 inst args))) ->
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+    (trans arg) = Some result) ->
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+    (trans (tProj p u pars s c)) = Some result).
+Proof.
+  intros exposed reduced.
+  destruct (eventually_pair _ _ exposed reduced) as [bound complete].
+  exists (S bound). intros [|fuel] enough; [lia|].
+  destruct (complete fuel ltac:(lia)) as [head field].
+  change (template_whnf declarations universes (S fuel) (trans_local Γ)
+    (Ast.tProj p (trans c)) = Some result).
+  rw template_whnf_projection_next head. cbn [trans].
+  rw (AstUtils.decompose_app_mkApps (Ast.tConstruct _ _ _) _ eq_refl).
+  rw ReflectEq.eqb_refl nth_error_map selected /=. exact field.
+Qed.
+
+Lemma template_projection_cofix_eventually {Γ p u pars s c ds idx args narg fn} result
+  (unfolded : unfold_cofix ds idx = Some (narg, fn)) :
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+    (trans c) = Some (trans (mkApps (tCoFix ds idx) args))) ->
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+    (trans (tProj p u pars s (mkApps fn args))) = Some result) ->
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+    (trans (tProj p u pars s c)) = Some result).
+Proof.
+  intros exposed reduced.
+  destruct (eventually_pair _ _ exposed reduced) as [bound complete].
+  exists (S bound). intros [|fuel] enough; [lia|].
+  destruct (complete fuel ltac:(lia)) as [head continuation].
+  change (template_whnf declarations universes (S fuel) (trans_local Γ)
+    (Ast.tProj p (trans c)) = Some result).
+  rw template_whnf_projection_next head trans_mkApps.
+  cbn [trans]. rw (AstUtils.decompose_app_mkApps (Ast.tCoFix _ _) _ eq_refl).
+  rw trans_unfold_cofix unfolded /=.
+  change (template_whnf declarations universes fuel (trans_local Γ)
+    (Ast.tProj p (Ast.mkApps (trans fn) (map (fun a => trans a.(aa_arg)) args))) = Some result).
+  now rw -trans_mkApps.
+Qed.
+
+(** Exposing a cofixpoint application needs two units of fuel. Every
+    contraction then consumes one unit before reducing its result. *)
 Lemma template_head_contraction_compute {Γ t u}
   (step : template_head_contraction Σ Γ t u) n :
-  template_whnf declarations universes (S (S n)) (trans_local Γ) (trans t) =
-  template_whnf declarations universes (S n) (trans_local Γ) (trans u).
+  template_whnf declarations universes (S (S (S n))) (trans_local Γ) (trans t) =
+  template_whnf declarations universes (S (S n)) (trans_local Γ) (trans u).
 Proof.
   destruct step.
-  - exact (template_whnf_trans_local_definition declarations universes (S n) Γ i d body e e0).
-  - exact (template_whnf_trans_constant wfΣ translated universes (S n) Γ kn inst cb body d e).
-  - exact (template_whnf_trans_let declarations universes (S n) Γ na sA a A body B).
+  - exact (template_whnf_trans_local_definition declarations universes (S (S n)) Γ i d body e e0).
+  - exact (template_whnf_trans_constant wfΣ translated universes (S (S n)) Γ kn inst cb body d e).
+  - exact (template_whnf_trans_let declarations universes (S (S n)) Γ na sA a A body B).
   - rw trans_subst. reflexivity.
+  - exact (template_cofix_projection_compute e n).
+  - exact (template_constructor_projection_compute e n).
 Qed.
 
 Theorem template_head_contractions_eventually {Γ t u}
@@ -88,7 +233,7 @@ Theorem template_head_contractions_eventually {Γ t u}
 Proof.
   induction steps as [t|t u v step steps ih]; intro complete; [exact complete|].
   destruct (ih complete) as [bound exposed].
-  exists (S (Nat.max 1 bound)). intros [|[|n]] enough; try lia.
+  exists (S (Nat.max 2 bound)). intros [|[|[|n]]] enough; try lia.
   rw (template_head_contraction_compute step n). apply exposed. lia.
 Qed.
 
