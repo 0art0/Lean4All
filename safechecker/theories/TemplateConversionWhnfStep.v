@@ -58,7 +58,7 @@ Proof.
  destruct t; try solve [eapply template_whnf_origin_simple_step;
    [exact wfΣ|exact translated|exact strong_heads|exact typed|exact sorted|exact nonproof|exact I|exact read]].
  - exact (template_application_whnf_origin_step wfΣ hInj hNorm hComparison declarations universes n
-     readers sorts strong_heads typed sorted nonproof read).
+     strong_heads typed sorted nonproof read).
  - exact (template_case_whnf_origin_step wfΣ hInj hNorm hComparison translated universes n
      heads readers sorts comparisons complete strong_heads typed sorted nonproof read).
  - exact (template_projection_whnf_origin_step wfΣ hInj hNorm hComparison universes n

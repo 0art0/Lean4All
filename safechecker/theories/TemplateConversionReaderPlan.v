@@ -19,6 +19,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTr
   TemplateConversionSpine TemplateConversionSyntactic TemplateMetadataCompleteness
   TemplateConversionVariables TemplateConversionBlock TemplateConversionHeadReduction
   TemplateConversionHeadProgress.
+From MetaRocq.SafeChecker Require Import TemplateConversionLiteralReader TemplateConversionTypeHeadShape.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations Require Import Equations.
 Set Default Goal Selector "!".
@@ -29,6 +30,148 @@ Module C := TypingCertificates.
 
 From MetaRocq.SafeChecker Require Import PCUICNormalizationCompleteness.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalStructuralComplete.
+
+(** A fixpoint blocked on a local assumption is a head normal form whatever
+    the declared relevance of its recursive binder. *)
+Section VariableFixEndpoints.
+Context {cf : checker_flags} {Σ : global_env_ext}
+ {declarations : Ast.Env.global_declarations} (universes : template_universe_comparison).
+Definition template_variable_fix_endpoint Γ ds idx args :
+ option (C.whne Σ Γ (mkApps (tFix ds idx) args) *
+   (wf_local Σ Γ -> eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+     (trans (mkApps (tFix ds idx) args)) = Some (trans (mkApps (tFix ds idx) args))))).
+Proof.
+ destruct (unfold_fix ds idx) as [[narg body]|] eqn:unfolded; [|exact None].
+ destruct (nth_error args narg) as [a|] eqn:selected; [|exact None].
+ destruct a.(aa_arg) as [i|ident|i es|r|na sa sb dom cod|na sa sb dom cod b|
+   na sa value dom b cod|na sa sb dom cod f value|kn inst|ind inst xs|
+   ind k inst xs|ci p c brs|p inst pars r c|defs j|defs j|prim] eqn:source.
+ all: try (lazymatch type of source with
+ | _ = tRel _ => fail
+ | _ => exact None
+ end).
+ destruct (nth_error Γ i) as [d|] eqn:context; [|exact None].
+ destruct d.(decl_body) eqn:assumption; [exact None|].
+ destruct (template_fix_relevance (map template_erased_definition ds) idx) as [r|] eqn:relevance;
+   [|exact None].
+ refine (Some (_, _)).
+ - eapply C.dn_whne_fix_stuck with (a := tRel i).
+   + exact unfolded.
+   + rw nth_error_map selected. change (Some a.(aa_arg) = Some (tRel i)). now rw source.
+   + apply C.dn_whne_rel. now rw context /= assumption.
+ - intros _. exact (template_variable_fix_progress (Σ := Σ) universes Γ ds idx args narg body a i d r
+     unfolded selected source context assumption relevance).
+Defined.
+End VariableFixEndpoints.
+
+(** Endpoint progress follows the retained neutral certificate, including
+    short recursive spines underneath projections and relevant cases. *)
+Section CertifiedNeutralEndpoints.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ {declarations : Ast.Env.global_declarations}
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+ (universes : template_universe_comparison).
+
+Definition template_neutral_endpoint_progress Γ t : Type :=
+ (eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+    (trans t) = Some (trans t))) *
+ (C.isFixApp t = false -> forall args,
+    eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+      (Ast.mkApps (trans t) args) = Some (Ast.mkApps (trans t) args))).
+
+Lemma template_neutral_endpoint_spine Γ t :
+ (forall args, eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+      (Ast.mkApps (trans t) args) = Some (Ast.mkApps (trans t) args))) ->
+ template_neutral_endpoint_progress Γ t.
+Proof. intro complete. split; [exact (complete [])|intros _; exact complete]. Qed.
+
+Lemma template_fix_endpoint_spine Γ ds idx args :
+ eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+   (trans (mkApps (tFix ds idx) args)) = Some (trans (mkApps (tFix ds idx) args))) ->
+ template_neutral_endpoint_progress Γ (mkApps (tFix ds idx) args).
+Proof.
+ intro complete. split; [exact complete|].
+ unfold C.isFixApp. rw head_mkApps. discriminate.
+Qed.
+
+Definition template_certified_neutral_endpoint_statement (j : C.normalization_judgment) : Type :=
+ match j with
+ | C.nj_whne Γ t => option (wf_local Σ Γ -> template_neutral_endpoint_progress Γ t)
+ | _ => unit
+ end.
+Definition template_certified_neutral_endpoint j (cert : C.certified_derivation Σ j) :
+ template_certified_neutral_endpoint_statement j.
+Proof.
+ induction cert; cbn [template_certified_neutral_endpoint_statement] in *; try exact tt.
+ - refine (Some _). intro wfΓ. apply template_neutral_endpoint_spine. intro args.
+   destruct (nth_error Γ i) as [d|] eqn:selected; [|discriminate e].
+   cbn in e. injection e as empty.
+   exact (template_assumption_spine_eventually (declarations := declarations) universes Γ i d args selected empty).
+ - refine (Some _). intro wfΓ. apply template_neutral_endpoint_spine. intro args.
+   exact (template_axiom_spine_eventually wfΣ translated universes Γ c u decl args d e).
+ - destruct IHcert as [prior|]; [|exact None].
+   refine (Some _). intro wfΓ. destruct (prior wfΓ) as [bare spine].
+   apply template_neutral_endpoint_spine. intro args.
+   cbn [trans]. rw AstUtils.mkApps_app. exact (spine e (trans a :: args)).
+ - destruct IHcert as [prior|]; [|exact None].
+   refine (Some _). intro wfΓ. destruct (prior wfΓ) as [bare spine].
+   apply template_neutral_endpoint_spine. intro args.
+   exact (template_relevant_case_spine_eventually wfΣ translated universes Γ ci p c brs mdecl idecl args
+     d e cert bare).
+ - exact None.
+ - refine (Some _). intro wfΓ. apply template_neutral_endpoint_spine. intro args. subst brs.
+   exact (template_empty_case_spine_eventually wfΣ translated universes Γ ci p c mdecl idecl args d e e0).
+ - destruct IHcert as [prior|]; [|exact None].
+   refine (Some _). intro wfΓ. destruct (prior wfΓ) as [bare spine].
+   apply template_neutral_endpoint_spine. intro args.
+   exact (template_projection_spine_eventually (Σ := Σ) (declarations := declarations)
+     universes Γ p u pars s c args cert bare).
+ - refine (Some _). intro wfΓ. change (template_neutral_endpoint_progress Γ (mkApps (tFix mfix idx) [])).
+   apply template_fix_endpoint_spine. exists 1. intros [|fuel] enough; [lia|reflexivity].
+ - refine (Some _). intro wfΓ. apply template_fix_endpoint_spine.
+   exact (template_short_fix_eventually (declarations := declarations) universes Γ mfix idx args narg fn e e0).
+ - destruct (nth_error args narg) as [annot|] eqn:selected.
+   2: { rw nth_error_map selected in e0. discriminate e0. }
+   rw nth_error_map selected in e0. injection e0 as <-.
+   assert (unfolded : template_unfold false (map template_erased_definition mfix) idx =
+     Some (narg, trans fn)) by (now rw trans_unfold_fix e).
+   assert (raw_selected : nth_error (map (fun a => trans a.(aa_arg)) args) narg =
+     Some (trans annot.(aa_arg))) by (now rw nth_error_map selected).
+   assert (blocked : template_nonconstructor_head (trans annot.(aa_arg)) = true).
+   { pose proof (supported := template_certified_neutral_type_head _ _ cert).
+     unfold template_nonconstructor_head, template_supported_type_head in *.
+     destruct (AstUtils.decompose_app (trans annot.(aa_arg))) as [h values] eqn:parts.
+     rw parts in supported.
+     destruct h; cbn in supported |- *; try reflexivity; contradiction. }
+   destruct (template_literal_stuck_fix_progress declarations universes (trans_local Γ)
+     (map template_erased_definition mfix) idx (map (fun a => trans a.(aa_arg)) args)
+     narg (trans fn) (trans annot.(aa_arg)) unfolded raw_selected blocked) as [run|].
+   1: destruct IHcert as [prior|].
+   1: { refine (Some _). intro wfΓ. apply template_fix_endpoint_spine.
+        rw trans_mkApps. exact (run (prior wfΓ).1). }
+   all: destruct (template_variable_fix_endpoint (Σ := Σ) (declarations := declarations) universes Γ mfix idx args)
+     as [[neutral complete]|]; [|exact None].
+   all: refine (Some _); intro wfΓ; apply template_fix_endpoint_spine; exact (complete wfΓ).
+ - destruct (template_literal_irrelevant_fix_progress declarations universes (trans_local Γ)
+     (map template_erased_definition mfix) idx (map (fun a => trans a.(aa_arg)) args))
+     as [complete|]; [|exact None].
+   refine (Some _). intro wfΓ. apply template_fix_endpoint_spine.
+   now rw trans_mkApps.
+Defined.
+Definition template_certified_type_endpoint {Γ A n s}
+ (wfΓ : wf_local Σ Γ) (normal : C.deep_type_whnf Σ Γ A n s) :
+ option (eventually (fun fuel => template_whnf declarations universes fuel
+   (trans_local Γ) (trans A) = Some (trans A))).
+Proof.
+ unfold C.deep_type_whnf in normal. depelim normal.
+ - refine (Some _). exists 1. intros [|fuel] enough; [lia|reflexivity].
+ - refine (Some _). exists 1. intros [|fuel] enough; [lia|reflexivity].
+ - refine (Some _). exists 2. intros [|[|fuel]] enough; try lia.
+   exact (template_whnf_inductive universes fuel Γ i u args).
+ - destruct (template_certified_neutral_endpoint _ normal1) as [prior|];
+     [exact (Some (prior wfΓ).1)|exact None].
+Defined.
+End CertifiedNeutralEndpoints.
 
 Section Plans.
 Context {cf : checker_flags} {Σ : global_env_ext}.
@@ -69,6 +212,10 @@ Definition template_query_certificate {Γ A s} (q : template_type_query Γ A s) 
  C.deep_type Σ Γ A q.(query_form) s :=
  C.dn_type_red Σ Γ A q.(query_head) q.(query_form) s q.(query_reduction) q.(query_normal).
 
+Lemma template_query_source_typing {Γ A s} (q : template_type_query Γ A s) :
+ typing Σ Γ A (tSort s).
+Proof. destruct q as [H n reduction normal]. unfold C.deep_red_type in reduction. depelim reduction. assumption. Qed.
+
 Lemma template_query_steps {Γ A s} (q : template_type_query Γ A s) :
  C.whred Σ Γ A q.(query_head).
 Proof. destruct q as [H n reduction normal]. unfold C.deep_red_type in reduction. depelim reduction. assumption. Qed.
@@ -86,7 +233,176 @@ Proof.
 Qed.
 
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
+Context (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation ready := (template_queries_complete declarations universes).
+(** Already exposed values do not generate a recursive query. The endpoint
+    chosen by logical normalization agrees with the value by determinism. *)
+Lemma template_query_stopped_complete {Γ A s} (query : template_type_query Γ A s)
+ (stopped : C.whnf Σ Γ A)
+ (computed : eventually (fun fuel => template_whnf declarations universes fuel
+   (trans_local Γ) (trans A) = Some (trans A))) :
+ template_query_complete declarations universes (template_pack_query query).
+Proof.
+ assert (same : query.(query_head) = A).
+ { exact (PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj
+     (template_query_steps query) (template_query_head_normal query)
+     (C.dn_red_refl Σ Γ A) stopped). }
+ unfold template_query_complete, template_pack_query. now rw same.
+Qed.
+
+Definition template_query_immediate_basic {Γ A s} (query : template_type_query Γ A s) :
+ option (template_query_complete declarations universes (template_pack_query query)).
+Proof.
+ destruct A as [i|ident|i es|r|na sa sb A B|na sa sb A B b|
+   na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
+   ind k inst args|ci p c brs|p inst pars r c|ds k|ds k|prim].
+ all: try (lazymatch type of query with
+ | template_type_query _ (tRel _) _ => fail
+ | template_type_query _ (tSort _) _ => fail
+ | template_type_query _ (tProd _ _ _ _ _) _ => fail
+ | template_type_query _ (tInd _ _ _) _ => fail
+ | _ => exact None
+ end).
+ - destruct (nth_error Γ i) as [d|] eqn:selected; [|exact None].
+   destruct d.(decl_body) eqn:body; [exact None|].
+   refine (Some (template_query_stopped_complete query
+     (C.dn_whnf_ne Σ Γ _ (C.dn_whne_rel Σ Γ i _)) _)).
+   + now rw selected /= body.
+   + exists 1. intros [|fuel] enough; [lia|].
+     exact (template_whnf_trans_assumption declarations universes fuel Γ i d selected body).
+ - refine (Some (template_query_stopped_complete query (C.dn_whnf_sort Σ Γ r) _)).
+   exists 1. intros [|fuel] enough; [lia|reflexivity].
+ - refine (Some (template_query_stopped_complete query (C.dn_whnf_prod Σ Γ na sa sb A B) _)).
+   exists 1. intros [|fuel] enough; [lia|reflexivity].
+ - refine (Some (template_query_stopped_complete query (C.dn_whnf_ind Σ Γ ind inst args) _)).
+   exists 2. intros [|[|fuel]] enough; try lia. apply template_whnf_inductive.
+Defined.
+
+(** A fixpoint blocked on a local assumption needs no query. The classifier
+    inspects syntax and metadata only. *)
+Definition template_query_variable_fix_immediate {Γ A s} (query : template_type_query Γ A s) :
+ option (template_query_complete declarations universes (template_pack_query query)).
+Proof.
+ destruct (decompose_app A) as [h args] eqn:spine.
+ destruct h as [i|ident|i es|r|na sa sb dom cod|na sa sb dom cod b|
+   na sa a dom b cod|na sa sb dom cod f a|kn inst|ind inst xs|
+   ind k inst xs|ci p c brs|p inst pars r c|ds idx|ds idx|prim].
+ all: try (lazymatch type of spine with
+ | _ = (tFix _ _, _) => fail
+ | _ => exact None
+ end).
+ destruct (template_variable_fix_endpoint (Σ := Σ) (declarations := declarations) universes Γ ds idx args)
+   as [[neutral complete]|]; [|exact None].
+ refine (Some _). revert query. rw (decompose_app_inv spine). intro query.
+ apply (template_query_stopped_complete query (C.dn_whnf_ne Σ Γ _ neutral)).
+ exact (complete (typing_wf_local (template_query_source_typing query))).
+Defined.
+
+Definition template_query_endpoint_immediate {Γ A s} (query : template_type_query Γ A s) :
+ option (template_query_complete declarations universes (template_pack_query query)) :=
+ match template_query_immediate_basic query with
+ | Some complete => Some complete
+ | None => template_query_variable_fix_immediate query
+ end.
+
+(** The head's normalization is retained when a finite reduction prefix
+    is removed. No fresh normalization witness is selected here. *)
+Definition template_query_at_endpoint {Γ A s} (query : template_type_query Γ A s) :
+ template_type_query Γ query.(query_head) s.
+Proof.
+ pose proof (sorted := (cumul_typing wfΣ _ Conv _ _ _ (template_query_conversion query)).2).
+ refine {| query_head := query.(query_head); query_form := query.(query_form);
+   query_normal := query.(query_normal) |}.
+ exact (C.dn_red_type Σ Γ _ _ s sorted (C.dn_red_refl Σ Γ _)
+   (template_query_head_normal query) (cumul_Refl typing Σ Γ Conv _ _ sorted)).
+Defined.
+
+(** Every successful result is a bound on an actual evaluator call.
+    Fixpoint unfolding reads the declared relevance of the recursive binder;
+    no global type-head progress premise is used by these reduction cases. *)
+Definition template_certified_step_progress {Γ t u} (step : C.whred1 Σ Γ t u) :
+ option (forall raw,
+   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ) (trans u) = Some raw) ->
+   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ) (trans t) = Some raw)).
+Proof.
+ destruct (template_spine_contraction_certificate wfΣ hInj _ step) as [spine|].
+ { refine (Some _). intro raw.
+   exact (template_spine_contraction_eventually (declarations := declarations) universes spine raw). }
+ destruct (template_primitive_step step) as [primitive_step|] eqn:primitive.
+ - refine (Some _). intros raw continued.
+   refine (template_head_contractions_eventually wfΣ translated universes _ raw continued).
+   econstructor; [exact primitive_step|constructor].
+ - unfold C.whred1 in step. depelim step; try discriminate primitive.
+   all: clear primitive.
+   + lazymatch goal with
+     | typed_case : typing Σ ?ctx (tCase ?ci ?p (tConstruct _ _ ?inst _) _) _ |- _ =>
+       destruct (universes.(template_instance_compare) inst p.(puinst)) as [same|] eqn:instances
+     end; [|exact None].
+     destruct same; [|exact None].
+     refine (Some _). intros raw continued.
+     eapply template_typed_iota_with_instances_eventually; eassumption.
+   + exact None.
+   + exact None.
+   + exact None.
+   + exact None.
+   + exact None.
+   + exact None.
+Defined.
+
+Definition template_certified_red_progress_statement (j : C.normalization_judgment) : Type :=
+ match j with
+ | C.nj_red Γ t u => option (forall raw,
+     eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ) (trans u) = Some raw) ->
+     eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ) (trans t) = Some raw))
+ | _ => unit
+ end.
+Definition template_certified_red_progress j (cert : C.certified_derivation Σ j) :
+ template_certified_red_progress_statement j.
+Proof.
+ induction cert; cbn [template_certified_red_progress_statement] in *; try exact tt.
+ - exact (Some (fun raw continued => continued)).
+ - destruct (template_certified_step_progress cert1) as [first|]; [|exact None].
+   destruct IHcert2 as [rest|]; [|exact None].
+   exact (Some (fun raw continued => first raw (rest raw continued))).
+Defined.
+
+Definition template_query_normal_head_complete {Γ A s} (query : template_type_query Γ A s) :
+ option (eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+   (trans query.(query_head)) = Some (trans query.(query_head)))).
+Proof.
+ destruct (template_certified_type_endpoint wfΣ translated universes
+   (typing_wf_local (template_query_source_typing query)) query.(query_normal))
+   as [complete|].
+ - exact (Some complete).
+ - exact (template_query_endpoint_immediate (template_query_at_endpoint query)).
+Defined.
+
+Definition template_query_immediate {Γ A s} (query : template_type_query Γ A s) :
+ option (template_query_complete declarations universes (template_pack_query query)).
+Proof.
+ destruct (template_query_endpoint_immediate query) as [complete|]; [exact (Some complete)|].
+ destruct (template_certified_red_progress _ (template_query_steps query)) as [prefix|]; [|exact None].
+ destruct (template_query_normal_head_complete query) as [endpoint|]; [|exact None].
+ refine (Some _).
+ exact (prefix _ endpoint).
+Defined.
+
+Definition template_query_requirements {Γ A s} (query : template_type_query Γ A s) :
+ list template_packed_query :=
+ match template_query_immediate query with
+ | Some _ => []
+ | None => [template_pack_query query]
+ end.
+
+Lemma template_query_requirements_complete {Γ A s} (query : template_type_query Γ A s) :
+ ready (template_query_requirements query) ->
+ template_query_complete declarations universes (template_pack_query query).
+Proof.
+ unfold template_query_requirements. destruct (template_query_immediate query) as [complete|].
+ - intros _. exact complete.
+ - intro complete. apply complete. now left.
+Qed.
+
 Record template_reader_plan Γ t : Type := {
  plan_type : term;
  plan_typing : typing Σ Γ t plan_type;
@@ -131,13 +447,14 @@ Proof.
    plan_subject_typed := inferred; plan_type_typed := sortedX;
    plan_head_converted := template_query_conversion query;
    plan_head_normal := template_query_head_normal query;
-   plan_head_queries := queries ++ [template_pack_query query] |}.
+   plan_head_queries := queries ++ template_query_requirements query |}.
  intro complete. split.
  - exact (read (template_queries_left _ _ _ _ complete)).
- - refine (complete (template_pack_query query) _). apply in_or_app. right. now left.
+ - apply template_query_requirements_complete.
+   exact (template_queries_right _ _ _ _ complete).
 Qed.
 
-Lemma template_plan_sort {Γ A s} (typed : typing Σ Γ A (tSort s)) :
+Lemma template_plan_sort_from_reader {Γ A s} (typed : typing Σ Γ A (tSort s)) :
  template_reader_plan Γ A -> template_sort_plan Γ A.
 Proof.
  intro plan. destruct (template_plan_expose plan) as [X H sx inferred sortedX converted normal queries complete].
@@ -197,7 +514,19 @@ Proof.
  - exists queries. exact complete.
 Qed.
 
-Context (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+
+(** Saturated inductive types read their sort directly from the declared
+    arity. Their trailing lets need no recursive normalization query. *)
+Lemma template_plan_sort {Γ A s} (typed : typing Σ Γ A (tSort s)) :
+ template_reader_plan Γ A -> template_sort_plan Γ A.
+Proof.
+ intro plan. destruct (template_type_head_shape true A) eqn:shape.
+ - destruct (template_inductive_let_sort_complete wfΣ hInj hNorm translated universes typed shape)
+     as [r [sorted complete]].
+   exact {| plan_sort := r; plan_sorting := sorted;
+     plan_sort_queries := []; plan_sorts := fun _ => complete |}.
+ - exact (template_plan_sort_from_reader typed plan).
+Qed.
 
 (** Construction of this finite dependency list uses logical normalization,
     and does not assume that any Template head evaluation succeeds. *)
@@ -312,73 +641,6 @@ Arguments query_form {cf Σ Γ A s} _.
 Arguments query_reduction {cf Σ Γ A s} _.
 Arguments query_normal {cf Σ Γ A s} _.
 
-
-(** These neutral endpoints do not consult the type reader or singleton
-    comparison. Their application arguments are left untouched. *)
-Fixpoint template_reader_free_neutral (t : term) : bool :=
- match t with
- | tRel _ | tConst _ _ => true
- | tApp _ _ _ _ _ f _ => template_reader_free_neutral f
- | tProj _ _ _ _ c => template_reader_free_neutral c
- | _ => false
- end.
-
-Lemma template_reader_free_neutral_spine h args :
- template_reader_free_neutral (mkApps h args) = template_reader_free_neutral h.
-Proof. revert h. induction args; intro h; [reflexivity|]. cbn [mkApps]. now rw IHargs. Qed.
-
-Definition template_reader_free_type_head (t : term) : bool :=
- match t with
- | tSort _ | tProd _ _ _ _ _ | tInd _ _ _ => true
- | _ => template_reader_free_neutral t
- end.
-
-Section ReaderFreeHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- (universes : template_universe_comparison).
-
-Lemma template_reader_free_neutral_progress Γ t (normal : C.whne Σ Γ t) :
- template_reader_free_neutral t = true -> forall args,
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (Ast.mkApps (trans t) args) = Some (Ast.mkApps (trans t) args)).
-Proof.
- change (match C.nj_whne Γ t return Type with
- | C.nj_whne Γ t => template_reader_free_neutral t = true -> forall args,
-   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-     (Ast.mkApps (trans t) args) = Some (Ast.mkApps (trans t) args))
- | _ => unit end).
- induction normal; cbn [template_reader_free_neutral]; try exact tt;
-   try (intros bad; discriminate bad).
- all: try (rw template_reader_free_neutral_spine; intros bad; discriminate bad).
- - intros _ args. destruct (nth_error Γ0 i) as [d|] eqn:selected; [|discriminate e].
-   cbn in e. injection e as empty.
-   exact (template_assumption_spine_eventually (declarations := declarations) universes Γ0 i d args selected empty).
- - intros _ args. exact (template_axiom_spine_eventually wfΣ translated universes Γ0 c u decl args d e).
- - intros free args. cbn [trans]. rw AstUtils.mkApps_app.
-   exact (IHnormal free (trans a :: args)).
- - intros free args.
-   exact (template_projection_spine_eventually (Σ := Σ) (declarations := declarations)
-     universes Γ0 p u pars s c args normal (IHnormal free [])).
-Qed.
-Lemma template_reader_free_type_progress Γ A n s
- (normal : C.deep_type_whnf Σ Γ A n s)
- (free : template_reader_free_type_head A = true) :
- eventually (fun fuel => template_whnf declarations universes fuel
-   (trans_local Γ) (trans A) = Some (trans A)).
-Proof.
- unfold C.deep_type_whnf in normal. depelim normal.
- - exists 1. intros [|fuel] enough; [lia|reflexivity].
- - exists 1. intros [|fuel] enough; [lia|reflexivity].
- - exists 2. intros [|[|fuel]] enough; try lia.
-   exact (template_whnf_inductive universes fuel Γ i u args).
- - refine (template_reader_free_neutral_progress Γ A normal1 _ []).
-   destruct A; cbn [template_reader_free_type_head] in free; try exact free.
-   all: exfalso; eauto using deep_whne_not_sort, deep_whne_not_product, deep_whne_not_ind.
-Qed.
-End ReaderFreeHeads.
-
 Section QueryProgress.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
@@ -466,15 +728,6 @@ Proof.
  - apply C.dn_whnf_ne. exact (C.dn_whne_const Σ Γ kn u cb declared axiom).
  - exists 1. intros [|fuel] enough; [lia|].
    exact (template_whnf_trans_axiom wfΣ translated universes fuel Γ kn u cb declared axiom).
-Qed.
-Lemma template_query_reader_free_progress {Γ A s}
- (query : template_type_query (Σ := Σ) Γ A s)
- (steps : template_head_contractions Σ Γ A query.(query_head))
- (free : template_reader_free_type_head query.(query_head) = true) :
- template_query_complete declarations universes (template_pack_query query).
-Proof.
- apply (template_head_contractions_eventually wfΣ translated universes steps).
- exact (template_reader_free_type_progress wfΣ translated universes Γ _ _ _ query.(query_normal) free).
 Qed.
 
 Lemma template_query_primitive_step_progress {Γ A B sa sb}

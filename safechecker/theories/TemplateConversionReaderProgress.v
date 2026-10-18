@@ -213,29 +213,4 @@ Qed.
 Theorem template_sort_progress {Γ A s} (typed : typing Σ Γ A (tSort s)) :
  template_sort_complete Σ declarations universes Γ A.
 Proof. exact (template_reader_sort_progress typed (template_reader_progress _ _ _ typed)). Qed.
-(** The selected type and its sort are shared by every sufficiently large
-    run. Fixpoint relevance inspection uses precisely these two readings. *)
-Theorem template_reader_with_sort_progress {Γ t A} (typed : typing Σ Γ t A) :
- ∑ X s, (typing Σ Γ t X * typing Σ Γ X (tSort s)) *
-   (eventually (fun fuel => template_infer declarations universes fuel (trans_local Γ)
-      (trans t) = Some (trans X)) *
-    eventually (fun fuel => template_sort declarations universes fuel (trans_local Γ)
-      (trans X) = Some s)).
-Proof.
- destruct (template_reader_progress t Γ A typed) as [X [inferred read]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
- destruct (template_sort_progress sortedX) as [s [sorted read_sort]].
- exists X, s. exact ((inferred, sorted), (read, read_sort)).
-Qed.
-
-Lemma template_assigned_sort_relevance {Γ t A X sa sx}
- (typed : typing Σ Γ t A) (inferred : typing Σ Γ t X)
- (sortedA : typing Σ Γ A (tSort sa)) (sortedX : typing Σ Γ X (tSort sx)) :
- Sort.is_sprop sa = Sort.is_sprop sx.
-Proof.
- exact (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ) Conv sa sx
-   (PCUICNormalComplete.chain_sort_indices wfΣ hNorm hInj
-     (typing_unique wfΣ Γ t A X typed inferred) sortedA sortedX)).
-Qed.
-
 End ReaderProgress.

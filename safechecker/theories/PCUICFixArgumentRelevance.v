@@ -1,0 +1,246 @@
+(* Distributed under the terms of the MIT license. *)
+(** The relevance of a fixpoint's recursive argument, read from the binder
+    that the declared type gives it.
+
+    [type_Prod] pins every product binder's relevance to the sort of its
+    domain, and substituting the preceding arguments or local definitions
+    keeps the binder. Product injectivity ([Property1]) transports that
+    binder along the application spine to the annotation of the argument's
+    own application node. A checker can therefore decide whether fixpoint
+    unfolding may inspect the argument without inferring its type. *)
+From Equations.Prop Require Import DepElim.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping
+  PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICClosedTyp PCUICSubstitution
+  PCUICAnnotatedSpine PCUICAlphaAdmissible PCUICWfUniverses PCUICSubslet.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalSound
+  PCUICNormalComplete.
+From Stdlib Require Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+(** The [k]-th product binder of a type, skipping local definitions. *)
+Fixpoint telescope_binder (k : nat) (t : term) : option aname :=
+  match t with
+  | tProd na _ _ _ B => match k with 0 => Some na | S k => telescope_binder k B end
+  | tLetIn _ _ _ _ t _ => telescope_binder k t
+  | _ => None
+  end.
+
+Fixpoint leading_lets (t : term) : nat :=
+  match t with
+  | tLetIn _ _ _ _ t _ => S (leading_lets t)
+  | _ => 0
+  end.
+
+Lemma telescope_binder_subst k t σ j na :
+  telescope_binder k t = Some na -> telescope_binder k (subst σ j t) = Some na.
+Proof.
+  induction t in k, j |- *; cbn; try discriminate.
+  - destruct k; [trivial|]. apply IHt2.
+  - apply IHt3.
+Qed.
+
+Lemma leading_lets_subst k t σ j na :
+  telescope_binder k t = Some na -> leading_lets (subst σ j t) = leading_lets t.
+Proof.
+  induction t in k, j |- *; cbn; try discriminate; [reflexivity|].
+  intro h. now rw (IHt3 _ _ h).
+Qed.
+
+Lemma telescope_binder_assumptions k t :
+  k < context_assumptions (decompose_prod_assum [] t).1 -> ∑ na, telescope_binder k t = Some na.
+Proof.
+  induction t in k |- *; cbn; try (intros; lia).
+  - rw decompose_prod_assum_ctx. set (r := decompose_prod_assum [] t2) in *.
+    destruct r as [ctx t']. cbn in IHt2 |- *.
+    rw /app_context context_assumptions_app /=. intro bound.
+    destruct k; [eexists; reflexivity|]. apply IHt2. lia.
+  - rw decompose_prod_assum_ctx. set (r := decompose_prod_assum [] t3) in *.
+    destruct r as [ctx t']. cbn in IHt3 |- *.
+    rw /app_context context_assumptions_app /=. intro bound.
+    apply IHt3. lia.
+Qed.
+
+Lemma check_one_fix_binder d m :
+  check_one_fix d = Some m -> ∑ na, telescope_binder d.(rarg) d.(dtype) = Some na.
+Proof.
+  destruct d; unfold check_one_fix; cbn.
+  destruct (decompose_prod_assum [] dtype) as [ctx ty] eqn:dec.
+  destruct (nth_error (List.rev (smash_context [] ctx)) rarg) as [decl|] eqn:nth; [|discriminate].
+  intros _. apply telescope_binder_assumptions. rw dec /=.
+  apply nth_error_Some_length in nth. rw List.length_rev smash_context_length /= in nth. lia.
+Qed.
+
+Lemma map_option_out_selected {A B} (f : A -> option B) l l' i x :
+  map_option_out (map f l) = Some l' -> nth_error l i = Some x -> ∑ y, f x = Some y.
+Proof.
+  induction l as [|a l ih] in l', i |- *; cbn; [destruct i; discriminate|].
+  destruct (f a) as [b|] eqn:fa; [|discriminate].
+  destruct (map_option_out (map f l)) as [rest|] eqn:out; [|discriminate].
+  intros _ selected. destruct i as [|i]; cbn in selected.
+  - injection selected as <-. now exists b.
+  - exact (ih _ _ eq_refl selected).
+Qed.
+
+Lemma wf_fixpoint_binder {Σ0 : global_env} {mfix idx d} :
+  wf_fixpoint Σ0 mfix -> nth_error mfix idx = Some d ->
+  ∑ na, telescope_binder d.(rarg) d.(dtype) = Some na.
+Proof.
+  unfold wf_fixpoint, wf_fixpoint_gen. cbv zeta. move/andP => [_ checks] selected.
+  destruct (map_option_out (map check_one_fix mfix)) as [l|] eqn:out; [|discriminate checks].
+  destruct (map_option_out_selected _ _ _ _ _ out selected) as [m checked].
+  exact (check_one_fix_binder d m checked).
+Qed.
+
+Section FixArgumentRelevance.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+
+Lemma annotated_let_inversion {Γ na s b B t A U} :
+  typing Σ Γ (tLetIn na s b B t A) U ->
+  lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ×
+  (∑ sA, typing Σ (Γ ,, vdef na s b B) A (tSort sA)) ×
+  typing Σ (Γ ,, vdef na s b B) t A.
+Proof using Type. clear wfΣ hInj. intro h. depind h; eauto. Qed.
+
+Lemma annotated_app_inversion {Γ na sA sB A B f a U} :
+  typing Σ Γ (tApp na sA sB A B f a) U ->
+  lift_typing typing Σ Γ (j_vass_s na A sA) ×
+  typing Σ (Γ ,, vass na sA A) B (tSort sB) ×
+  typing Σ Γ f (tProd na sA sB A B) × typing Σ Γ a A.
+Proof using Type. clear wfΣ hInj. intro h. depind h; eauto. Qed.
+
+Lemma annotated_fix_inversion {Γ mfix idx U} :
+  typing Σ Γ (tFix mfix idx) U ->
+  ∑ d s, (nth_error mfix idx = Some d) × typing Σ Γ (tFix mfix idx) d.(dtype) ×
+    typing Σ Γ d.(dtype) (tSort s) × wf_fixpoint Σ mfix.
+Proof using Type.
+  clear wfΣ hInj. intro h. depind h; try solve [eauto].
+  match goal with
+  | hn : nth_error mfix _ = Some ?decl, hall : All (on_def_type _ _) mfix |- _ =>
+    exists decl, decl.(dsort); split; [exact hn|]; split; [now eapply type_Fix|];
+    split; [|assumption];
+    destruct (nth_error_all hn hall) as [_ [s' [typed [equal _]]]]; cbn in equal; now subst s'
+  end.
+Qed.
+
+(** A well-sorted type whose telescope has a [k]-th binder converts, by
+    unfolding its leading local definitions, to a product exposing it. *)
+Lemma telescope_expose n : forall Γ t S k na,
+  leading_lets t = n -> typing Σ Γ t (tSort S) -> telescope_binder k t = Some na ->
+  ∑ na0 sA sB A B, typing Σ Γ (tProd na0 sA sB A B) (tSort S) ×
+    cumulSpec0 typing Σ Γ Conv t (tProd na0 sA sB A B) (tSort S) ×
+    match k with 0 => na0 = na | S k => telescope_binder k B = Some na end.
+Proof using wfΣ.
+  induction n as [|n ih]; intros Γ t S k na lets typed binder.
+  - destruct t; cbn in lets, binder; try discriminate.
+    do 5 eexists. split; [exact typed|]. split; [now apply cumul_Refl|].
+    destruct k; [now injection binder|exact binder].
+  - destruct t; cbn in lets, binder; try discriminate. injection lets as lets.
+    destruct (annotated_let_inversion typed) as [definition [[sA sorted] body]].
+    pose proof (zeta := cumul_zeta typing Σ Γ Conv _ _ _ _ _ _ _ definition body sorted).
+    pose proof (zeta' := conv_retarget (wfΣ := wfΣ) zeta typed).
+    pose proof (reduct := (cumul_typing wfΣ _ Conv _ _ _ zeta').2).
+    destruct (ih Γ (t3 {0 := t1}) S k na) as [pna [psA [psB [pA [pB [product [conv shape]]]]]]].
+    + now rw (leading_lets_subst _ _ _ _ _ binder).
+    + exact reduct.
+    + now apply telescope_binder_subst.
+    + exists pna, psA, psB, pA, pB. split; [exact product|]. split; [|exact shape].
+      eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local typed))|exact zeta'|exact conv].
+Qed.
+
+(** Walking an application spine, the argument at the [k]-th binder of a type
+    converted to the head's type has that binder's relevance. *)
+Lemma spine_binder_relevance args : forall Γ f U Q S k na a Targ T,
+  typing Σ Γ (mkApps f args) T ->
+  typing Σ Γ f U -> typing Σ Γ Q (tSort S) -> cumulSpec0 typing Σ Γ Conv U Q (tSort S) ->
+  telescope_binder k Q = Some na -> nth_error args k = Some a ->
+  typing Σ Γ a.(aa_arg) Targ ->
+  ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
+Proof using wfΣ hInj.
+  induction args as [|b args ih]; intros Γ f U Q S k na a Targ T typed head sorted conv binder selected argument;
+    [destruct k; discriminate|].
+  cbn in typed. destruct (annotated_mkApps_head typed) as [V node].
+  destruct (annotated_app_inversion node) as [domain_sorting [codomain [function value]]].
+  destruct (telescope_expose _ Γ Q S k na eq_refl sorted binder)
+    as [na0 [sA0 [sB0 [A0 [B0 [product [exposed shape]]]]]]].
+  assert (at_product : typing Σ Γ f (tProd na0 sA0 sB0 A0 B0)).
+  { eapply type_Cumul; [exact head|exact product|].
+    eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local head))|exact conv|exact exposed]. }
+  assert (annotation : typing Σ Γ (tProd b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
+    (tSort (Sort.sort_of_product b.(aa_sdom) b.(aa_scod))))
+    by (eapply type_Prod; [exact domain_sorting|exact codomain]).
+  pose proof (agree := ComputationalSoundness.typing_types_comparison wfΣ function at_product annotation).
+  pose proof (agreement := hInj Γ Conv _ _ _ _ _
+    ltac:(apply TypingCertificates.dn_whnf_prod) ltac:(apply TypingCertificates.dn_whnf_prod)
+    annotation product agree).
+  depelim agreement.
+  2: match goal with h : TypingCertificates.whne _ _ (tProd _ _ _ _ _) |- _ =>
+       discriminate (whne_not_value_former _ _ h) end.
+  destruct k as [|k]; cbn in selected.
+  - injection selected as <-. subst na0.
+    destruct domain_sorting as [_ [sd [dom_sorted [equal relevant]]]]. cbn in equal. subst sd.
+    pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ value argument dom_sorted).
+    exists b.(aa_sdom). split; [exact (cumul_typing wfΣ _ Conv _ _ _ types).2|].
+    match goal with h : eq_binder_annot _ _ |- _ => unfold eq_binder_annot in h; now rw -h end.
+  - match goal with h : sconv_pb _ _ _ b.(aa_cod) _ _ |- _ => destruct h as [codL [codR codC]] end.
+    pose proof (codU := substitution0 codomain value).
+    pose proof (codQ := substitution0 codR value).
+    pose proof (codConv := substitution_cumulSpec0_0 (subslet_ass_tip value)
+      (typing_wf_local codL) codC).
+    cbn in codQ, codConv.
+    eapply (ih Γ _ _ _ _ k na a Targ T typed);
+      [eapply type_App; [exact domain_sorting|exact codomain|exact function|exact value]
+      |exact codQ|exact codConv|now apply telescope_binder_subst|exact selected|exact argument].
+Qed.
+
+Theorem fix_argument_relevance {Γ mfix idx args T d a Targ na} :
+  typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
+  telescope_binder d.(rarg) d.(dtype) = Some na -> nth_error args d.(rarg) = Some a ->
+  typing Σ Γ a.(aa_arg) Targ ->
+  ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
+Proof using wfΣ hInj.
+  intros typed declared binder selected argument.
+  destruct (annotated_mkApps_head typed) as [V head].
+  destruct (annotated_fix_inversion head) as [d' [s [declared' [at_type [sorted _]]]]].
+  rw declared in declared'. injection declared' as <-.
+  exact (spine_binder_relevance args Γ _ _ _ s _ na a Targ T typed at_type sorted
+    (cumul_Refl typing Σ Γ Conv _ _ sorted) binder selected argument).
+Qed.
+
+Lemma sort_relevance_unique {Γ A s s'} :
+  typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> relevance_of_sort s = relevance_of_sort s'.
+Proof using wfΣ hInj.
+  intros h h'.
+  pose proof (hs := type_Sort Σ Γ s (typing_wf_local h) (typing_wf_sort wfΣ h)).
+  pose proof (hs' := type_Sort Σ Γ s' (typing_wf_local h') (typing_wf_sort wfΣ h')).
+  pose proof (c := ComputationalSoundness.typing_types_comparison wfΣ h h' hs).
+  pose proof (agreement := hInj Γ Conv _ _ _ _ _
+    ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_sort) hs hs' c).
+  depelim agreement.
+  - eapply compare_sort_relevance; eassumption.
+  - match goal with h : TypingCertificates.whne _ _ (tSort _) |- _ =>
+      discriminate (whne_not_value_former _ _ h) end.
+Qed.
+
+(** The form used by the direct checker: a typed fixpoint application always
+    has the recursive binder, and its relevance is that of any sort of the
+    recursive argument's type. *)
+Theorem fix_argument_binder {Γ mfix idx args T d a Targ s} :
+  typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
+  nth_error args d.(rarg) = Some a -> typing Σ Γ a.(aa_arg) Targ -> typing Σ Γ Targ (tSort s) ->
+  ∑ na, (telescope_binder d.(rarg) d.(dtype) = Some na) ×
+    (na.(binder_relevance) = relevance_of_sort s).
+Proof using wfΣ hInj.
+  intros typed declared selected argument sorted.
+  destruct (annotated_mkApps_head typed) as [V head].
+  destruct (annotated_fix_inversion head) as [d' [s' [declared' [_ [_ wf]]]]].
+  rw declared in declared'. injection declared' as <-.
+  destruct (wf_fixpoint_binder wf declared) as [na binder].
+  exists na. split; [exact binder|].
+  destruct (fix_argument_relevance typed declared binder selected argument) as [s'' [sorted' relevant]].
+  rw -relevant. exact (sort_relevance_unique sorted' sorted).
+Qed.
+
+End FixArgumentRelevance.

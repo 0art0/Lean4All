@@ -9,81 +9,15 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms
   PCUICNormalFormEquality PCUICNormalRenaming PCUICNormalCertificate.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICNormalizationCertificateTypes.
-From MetaRocq.SafeChecker Require Export PCUICCertifiedComparisonOrder.
+From MetaRocq.SafeChecker Require Export TemplateConversionReaderOrder.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
-
-(** Comparison preserves form size even when universe expressions differ. *)
-Lemma normal_form_eqb_size phi n m :
-  normal_form_eqb phi n m = true -> nf_size n = nf_size m.
-Proof.
-  induction n in m |- *; destruct m; cbn [normal_form_eqb nf_size];
-    try discriminate; intro equal.
-  all: repeat match goal with
-    | H : andb _ _ = true |- _ => apply andb_prop in H; destruct H
-    end.
-  all: repeat match goal with
-    | IH : forall m, normal_form_eqb ?phi ?n m = true -> nf_size ?n = nf_size m,
-      H : normal_form_eqb ?phi ?n ?m = true |- _ => specialize (IH m H)
-    end.
-  all: lia.
-Qed.
-
-Lemma application_inferred_cache_smaller phi r sa sb nf nA nB narg nT :
-  normal_form_eqb phi nT (nfProd r sa sb nA nB) = true ->
-  nf_size nT < nf_size (nfApp r sa sb nf nA nB narg).
-Proof.
-  intro agrees. rw (normal_form_eqb_size _ _ _ agrees).
-  pose proof (nf_size_pos nf). pose proof (nf_size_pos narg).
-  cbn [nf_size]. lia.
-Qed.
-
-Lemma spine_inferred_cache_smaller phi r sa sb nA nB narg nargs nT :
-  normal_form_eqb phi nT (nfProd r sa sb nA nB) = true ->
-  nf_size nT < nf_size (nfCons (nfArg r sa sb nA nB narg) nargs).
-Proof.
-  intro agrees. rw (normal_form_eqb_size _ _ _ agrees).
-  pose proof (nf_size_pos narg). pose proof (nf_size_pos nargs).
-  cbn [nf_size]. lia.
-Qed.
-
-Lemma projection_inferred_cache_smaller phi i p u params s nc nT :
-  normal_form_eqb phi nT (nfInd i u params) = true ->
-  nf_size nT < nf_size (nfProj p u params s nc).
-Proof.
-  intro agrees. rw (normal_form_eqb_size _ _ _ agrees).
-  pose proof (nf_size_pos nc). cbn [nf_size]. lia.
-Qed.
 
 (** A variable form has size one, while every inferred type form has
     positive size. Form size alone therefore cannot justify its cache call. *)
 Lemma variable_inferred_cache_not_smaller i nT :
   ~ (nf_size nT < nf_size (nfRel i)).
 Proof. pose proof (nf_size_pos nT). cbn [nf_size]. lia. Qed.
-
-Section CacheMeasures.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
-
-(** This is a decrease for the fresh certified cache itself, rather than an
-    assumption about which certificate the normalization oracle chooses. *)
-Lemma certified_application_cache_decreases Γ f T na sa sb A B nf nA nB narg
-    (domain : TypingCertificates.deep_type Σ Γ A nA sa)
-    (codomain : TypingCertificates.deep_type Σ (Γ ,, vass na sa A) B nB sb) :
-  typing Σ Γ f T -> typing Σ Γ f (tProd na sa sb A B) ->
-  {nT : normal_form &
-    (TypingCertificates.deep_type Σ Γ T nT (Sort.sort_of_product sa sb) *
-    (nf_size nT < nf_size (nfApp na.(binder_relevance) sa sb nf nA nB narg)))%type}.
-Proof.
-  intros inferred annotated.
-  destruct (certified_inferred_product_cache wfΣ hNorm hInj hComparison
-    Γ f T na sa sb A B nA nB domain codomain inferred annotated) as [nT [cache agrees]].
-  exists nT. split; [exact cache|].
-  exact (application_inferred_cache_smaller _ _ _ _ _ _ _ _ _ agrees).
-Defined.
-
-End CacheMeasures.
 
 Section CertificateSize.
 Context {cf : checker_flags} {Σ : global_env_ext}.

@@ -61,8 +61,10 @@ The algorithm handles beta/zeta/delta and cast reduction, local definitions,
 relevant case iota and case congruence, projections, fixpoint unfolding on
 relevant constructor arguments, cofixpoint projection, recursive block
 comparison, application spines, partial inductive/constructor heads, function
-eta, dependent parameterized record eta and SProp irrelevance. Comparison types
-may themselves be blocked fixpoint applications. Singleton
+eta, dependent parameterized record eta and SProp irrelevance. Fixpoint
+unfolding reads the recursive argument's relevance from the binder the
+declared type gives it, so head reduction never infers that argument's type.
+Comparison types may themselves be blocked fixpoint applications. Singleton
 elimination from SProp compares the instantiated motive with the inferred type
 of the branch body in its reconstructed context before reducing an opaque proof.
 A failed comparison leaves the case stuck
@@ -144,7 +146,8 @@ results are proved without admitting a general simulation theorem:
   telescope length. Its result may retain trailing lets; that result is
   proved convertible to the conclusion instantiated by the typed arguments.
   Every successful finite traversal has that prescribed result, even before
-  the budget guaranteeing existence.
+  the budget guaranteeing existence. For an arity ending in a sort, its
+  trailing lets expose that sort with a finite bound and no type queries.
 - [`TemplateConversionGlobalSoundness.v`](TemplateConversionGlobalSoundness.v)
   proves fixed-type reader completeness for every well-typed saturated
   inductive and constructor node. It derives the source's typing at the
@@ -288,9 +291,13 @@ results are proved without admitting a general simulation theorem:
 - [`TemplateConversionApplication.v`](TemplateConversionApplication.v) proves
   the complete application evaluator step. After reducing the function, it
   recovers the flattened annotated source spine. Beta reduction permits
-  different application and lambda caches. Fixpoint evaluation recovers the
-  recursive argument's inferred type and sort, retains the argument's caches
-  when replacing it, and uses its inferred relevance to justify unfolding.
+  different application and lambda caches. Fixpoint evaluation reads the
+  recursive binder's relevance from the declared type, retains the argument's
+  caches when replacing it, and justifies unfolding by that relevance.
+  [`PCUICFixArgumentRelevance.v`](PCUICFixArgumentRelevance.v) proves that
+  binder has the relevance of the argument's type in every typed application:
+  `type_Prod` pins a binder to its domain's sort, and product injectivity
+  transports it along the spine. `wf_fixpoint` guarantees the binder exists.
   The one-step raw equation is proved equal to the executable evaluator.
 - [`TemplateConversionCaseSimulation.v`](TemplateConversionCaseSimulation.v)
   proves the complete case evaluator step. Relevant iota obtains constructor
@@ -349,11 +356,127 @@ results are proved without admitting a general simulation theorem:
   progress. Each query retains its kernel normalization certificate. The
   inferred type, sort and exposed product or inductive head are fixed before
   query execution is assumed. Satisfying that finite list suffices for the
-  corresponding reader computations. Query progress is proved for sorts,
-  products, inductives, assumptions and opaque constants, and for reader-free
-  neutral spines and projections after finite head contractions. Removing a
-  certified head step decreases the retained-certificate order. Proving that
-  fresh inferred-type queries decrease remains necessary for termination.
+  corresponding reader computations. The planner discharges immediate
+  heads, primitive head-reduction traces, relevant iota steps with matching
+  instances, constructor fixpoint unfolding, and fixpoints blocked on local
+  assumptions. Sort reading of saturated inductive
+  nodes uses their declared arities directly, including trailing lets.
+  Endpoint progress follows retained neutral certificates through opaque
+  constants, ordinary applications, relevant and empty cases, projections,
+  and short fixpoint spines. Blocked variable fixpoints and fixpoints whose
+  recursive binder is declared irrelevant are also handled underneath these
+  neutral contexts.
+  Beta and constructor fixpoint contraction under outer application spines
+  reuse the same progress proofs, since erasure flattens the applications.
+  Removing a certified head step decreases the retained-certificate order.
+  Singleton guards, the remaining reduction congruences, and descent for fresh inferred-type queries remain
+  necessary for global termination.
+- [`TemplateConversionLiteralReader.v`](TemplateConversionLiteralReader.v)
+  recognizes type reads that expose only literal products, inductives and
+  sorts. Its adequacy theorem transfers every recognized result to the actual
+  reader at every sufficiently large fuel. Source height is proved sufficient
+  for every result the recognizer can obtain; this adds no fixed evaluation
+  limit. Reads requiring other type reductions remain outside this
+  recognizer. Its fixpoint endpoints read no types: they dispatch on the
+  declared relevance of the recursive binder, so an irrelevant one needs
+  nothing and a relevant blocked one needs only its argument's head.
+- [`TemplateConversionReaderOrder.v`](TemplateConversionReaderOrder.v)
+  proves that every normalization query for an inferred type has the same
+  normal-form size as a certified assigned type. Applications, projections,
+  and spine inputs consequently admit strict form-size decreases, independent
+  of certificate padding and of which normalization witness is selected.
+  A well-founded lexicographic order combines this form size with retained
+  certificate size for reduction prefixes whose form is unchanged. The
+  application and projection lemmas relate the actual packed reader queries.
+  Selecting any argument of a retained spine also bounds queries for its
+  inferred type, including erased proof arguments and fixpoint arguments.
+  This order does not yet cover every singleton call.
+- [`TemplateConversionNeutralReaderOrder.v`](TemplateConversionNeutralReaderOrder.v)
+  constructs reader plans for certified neutral applications, projections,
+  relevant cases and applied fixpoints. Every query in the resulting list
+  strictly decreases form size. Projection type caches reuse the retained
+  record parameter certificate; the absence of record indices follows from
+  declaration validity. Cases reuse the full parameter and index certificate.
+  `template_spine_type_reader_order` bounds every product-exposure query while
+  traversing a retained argument spine, even when its principal types differ
+  from the stored application annotations. Arguments may have arbitrary syntax
+  because these type-reading operations do not traverse them.
+  `template_spine_reader_progress` discharges these plans using the recursive
+  hypothesis of the query order. Readers for other source families still
+  need corresponding bounds.
+- [`TemplateConversionStructuralReaderOrder.v`](TemplateConversionStructuralReaderOrder.v)
+  preserves a body's query bound through lambdas, lets and lambda
+  applications. A lambda application adds no type-head query, and neither
+  its argument nor the let-bound value is traversed by inference. A family
+  with arbitrarily many ignored applications has an explicit source bound
+  of `2 * depth + 1`, independently of proof erasure.
+  [`TemplateConversionProofReaderTests.v`](TemplateConversionProofReaderTests.v)
+  checks this family, that a fixpoint whose recursive binder is declared
+  irrelevant is stuck without its argument being read at all, and a relevant
+  fixpoint blocked on a function application. Recognition of the
+  ignored-application family is also proved uniformly at every depth.
+- [`TemplateConversionCongruenceProgress.v`](TemplateConversionCongruenceProgress.v)
+  transfers eventual evaluation agreement through applications, projections,
+  and relevant cases. Application congruence uses agreement at every spine,
+  accounting for the flattening performed by erasure. A projection or relevant
+  case needs only bare head agreement at its hole; arbitrary outer frames may
+  then be added. Primitive head-reduction traces consequently transfer bounds
+  through these contexts once the reduct's head and enclosing evaluation have
+  bounds. This uses no fuel monotonicity assumption. The head and spine
+  agreement premises still have to be supplied by the termination induction.
+- [`TemplateConversionSortProgress.v`](TemplateConversionSortProgress.v)
+  proves definedness of comparison from weak-head bounds when the left input
+  reaches a sort and the right input has a supported type view. No recursive
+  comparison bound is needed. Sort injectivity connects an independently
+  chosen type-head query to this operational result. The final head query of
+  a sort reader has form size one, even when its inferred source type is not
+  syntactically a sort. It therefore decreases below every larger form;
+  parents whose form size is also one need another decrease argument.
+- [`TemplateConversionQueryResidual.v`](TemplateConversionQueryResidual.v)
+  removes the first retained reduction step from a type query. The residual
+  reuses the exact reduction tail, normal form and endpoint certificates, and
+  strictly decreases the reader order. Typing and conversion of the reduct
+  follow from certified reduction soundness. No fresh normalization witness
+  or certificate-size assumption is needed for this operation.
+- [`TemplateConversionSingletonProgress.v`](TemplateConversionSingletonProgress.v)
+  constructs a singleton elimination plan containing a finite list of reader
+  dependencies and one guard comparison. Its inputs and sort are fixed before
+  those computations are assumed to terminate. Any returned guard answer
+  equals the boolean obtained from the retained normalization certificates,
+  including when inference changes the branch type or its sort. Local progress
+  rules cover both certified singleton iota and rejected guards. Syntax
+  shortcuts discharge the guard comparison directly. The actual guard type
+  queries preserve the retained normal forms and decrease the reader order
+  for a stuck singleton whose form retains both guards. Successful singleton
+  steps and syntax shortcuts also transfer bounds through inspecting contexts,
+  using the reduct's head bound. Accepted guards can discard their forms, so
+  their general recursive comparison bound and the remaining reader bounds
+  still need a joint termination argument.
+  For a singleton that is itself a type, the actual left guard is convertible
+  to a sort. Its guard comparison therefore reduces to finite reader queries;
+  already solved queries are pruned by the existing reader planner. Both
+  singleton outcomes have reader-only query plans. Automatic expansion of an
+  accepted step also returns its retained reduct query and a proved decrease;
+  rejected singleton neutrality has a corresponding expansion. Availability
+  theorems prove that these singleton certificates are recognized. The other
+  generated reader dependencies do not yet have a general decrease proof.
+- [`TemplateConversionFixProgress.v`](TemplateConversionFixProgress.v)
+  gives blocked fixpoints and irrelevant recursive arguments plans with no
+  reader queries, since the evaluator reads the recursive binder's declared
+  relevance. Replacing a relevant recursive argument by one with the same
+  head evaluation gives the same fixpoint evaluation.
+- [`TemplateConversionNeutralPlans.v`](TemplateConversionNeutralPlans.v)
+  propagates finite reader dependencies through neutral applications,
+  projections, relevant cases and blocked fixpoints. Irrelevant recursive
+  arguments are handled without a constructor restriction; an availability
+  theorem checks that this case returns a plan. Type-valued rejected singleton
+  cases use the sort-headed guard plan. Primitive reduction prefixes preserve
+  these endpoint plans. `template_query_reader_expansion` combines immediate
+  progress, singleton-step expansion and these neutral frontiers. Term-valued
+  singleton guards and unsupported prefixes can still return no plan. The
+  resulting reader dependencies still need a general well-founded order;
+  in particular proof erasure does not retain normalization of the proof
+  syntax traversed by the type reader.
 - [`TemplateConversionReaderProgress.v`](TemplateConversionReaderProgress.v)
   proves eventual type inference and sort inference for every typed source
   constructor, assuming eventual head evaluation of types. Each inferred
@@ -363,12 +486,13 @@ results are proved without admitting a general simulation theorem:
 - [`TemplateConversionHeadProgress.v`](TemplateConversionHeadProgress.v)
   proves forward evaluation bounds for ordinary neutral spines, projections,
   relevant and empty cases, beta reduction under a spine, and fixpoint
-  dispatch. Short spines stop without type queries. Irrelevant recursive
-  arguments require type and sort readings, but no evaluation of the proof
-  argument. The typed fixpoint lemmas obtain those readings from reader
-  progress and prove that the inferred sort preserves relevance. These
-  component proofs still depend on the stated type-head progress premise;
-  the joint termination argument remains open.
+  dispatch. Short spines stop without type queries. Fixpoint dispatch reads
+  the recursive binder's declared relevance, so no fixpoint lemma reads a
+  type: an irrelevant recursive argument is never inspected, and the typed
+  lemmas derive the relevance from typing (`template_typed_fix_relevance`)
+  without a type-head progress premise. A fixpoint blocked on a local
+  assumption needs no typing at all. The joint termination argument remains
+  open.
 - [`TemplateConversionEntryProgress.v`](TemplateConversionEntryProgress.v)
   combines these reader bounds with direct-comparison progress to obtain
   sufficient fuel for both inferred-type wrappers. The eventual answer is

@@ -33,13 +33,12 @@ Proof. destruct args, t; exact opaque. Qed.
 
 Section OpaqueApplication.
 Context (declarations : Ast.Env.global_declarations)
- (reduce infer : Ast.Env.context -> Ast.term -> option Ast.term)
- (sort_of : Ast.Env.context -> Ast.term -> option sort).
+ (reduce : Ast.Env.context -> Ast.term -> option Ast.term).
 Hypothesis reductions : forall Γ t result, reduce Γ t = Some result -> template_head_opaque_leaves declarations Γ result.
 
 Lemma template_application_step_opaque Γ f args result
  (opaque : template_head_opaque_leaves declarations Γ f)
- (computed : template_application_step reduce infer sort_of Γ f args = Some result) :
+ (computed : template_application_step reduce Γ f args = Some result) :
  template_head_opaque_leaves declarations Γ result.
 Proof.
  destruct f;
@@ -52,14 +51,11 @@ Proof.
    destruct (template_unfold false mfix idx) as [[rarg body]|]; [|discriminate].
    destruct (nth_error args rarg) as [arg|].
    2:{ injection computed as <-. apply template_opaque_leaves_mkApps. exact I. }
-   destruct (infer Γ arg) as [A|]; [|discriminate].
-   destruct (sort_of Γ A) as [s|]; [|discriminate].
-   destruct (Sort.is_sprop s).
-   + injection computed as <-. apply template_opaque_leaves_mkApps. exact I.
-   + destruct (reduce Γ arg) as [arg'|]; [|discriminate].
-     destruct (AstUtils.decompose_app arg') as [h values].
-     destruct h; try (injection computed as <-; apply template_opaque_leaves_mkApps; exact I).
-     exact (reductions _ _ _ computed).
+   destruct (template_fix_relevance mfix idx) as [[]|]; [|injection computed as <-; (apply template_opaque_leaves_mkApps; exact I)|discriminate].
+   destruct (reduce Γ arg) as [arg'|]; [|discriminate].
+   destruct (AstUtils.decompose_app arg') as [h values].
+   destruct h; try (injection computed as <-; apply template_opaque_leaves_mkApps; exact I).
+   exact (reductions _ _ _ computed).
 Qed.
 End OpaqueApplication.
 
@@ -106,7 +102,7 @@ Proof.
    destruct (template_whnf declarations universes n Γ t) as [h|] eqn:exposed; [|discriminate].
    destruct (AstUtils.decompose_app h) as [f prefix] eqn:decomposed.
    pose proof (opaque := template_opaque_leaves_decompose declarations Γ h f prefix (ih _ _ _ exposed) decomposed).
-   exact (template_application_step_opaque declarations _ _ _ ih Γ f (prefix ++ args) result opaque computed).
+   exact (template_application_step_opaque declarations _ ih Γ f (prefix ++ args) result opaque computed).
  - change (match template_lookup declarations c with
      | Some (Ast.Env.ConstantDecl cb) => match cb.(Ast.Env.cst_body) with
        | Some body => template_whnf declarations universes n Γ (subst_instance u body)

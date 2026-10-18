@@ -5,7 +5,9 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCases PCUICContextSubst PCUICCtxInst PCUICTyping.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
+  PCUICFixArgumentRelevance.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
@@ -127,6 +129,29 @@ Proof.
   cbn [option_map template_erased_definition]. now rw trans_subst trans_fix_subst.
 Qed.
 
+Lemma trans_telescope_binder k t :
+  template_telescope_binder k (trans t) = telescope_binder k t.
+Proof.
+  induction t in k |- *; cbn; try reflexivity.
+  all: try solve [destruct k; [reflexivity|auto]].
+  all: try solve [auto].
+  all: try solve [match goal with |- context [match trans ?x with _ => _ end] =>
+    destruct (trans x); reflexivity end].
+  all: try solve [match goal with |- context [Ast.mkApps _ ?l] => destruct l; reflexivity end].
+  all: destruct prim as [? []]; reflexivity.
+Qed.
+
+Lemma trans_fix_relevance ds idx :
+  template_fix_relevance (map template_erased_definition ds) idx =
+  match nth_error ds idx with
+  | Some d => option_map binder_relevance (telescope_binder d.(rarg) d.(dtype))
+  | None => None end.
+Proof.
+  unfold template_fix_relevance. rw nth_error_map.
+  destruct (nth_error ds idx) as [d|]; [|reflexivity].
+  cbn. now rw trans_telescope_binder.
+Qed.
+
 Lemma trans_unfold_cofix ds idx :
   template_unfold true (map template_erased_definition ds) idx =
   option_map (fun result => (fst result, trans (snd result))) (unfold_cofix ds idx).
@@ -168,3 +193,21 @@ Lemma template_context_values_typed {cf : checker_flags} {Σ : global_env_ext} {
   (arguments : ctx_inst (typing Σ) Γ args (List.rev Δ)) :
   template_context_values (trans_local Δ) (map trans args) = Some (map trans (ctx_inst_sub arguments)).
 Proof. rw template_context_values_trans (ctx_inst_sub_spec arguments). reflexivity. Qed.
+
+Section TypedFixRelevance.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ).
+
+(** The direct evaluator's relevance read agrees with the sort of the
+    recursive argument's type, for every typed fixpoint application. *)
+Lemma template_fix_relevance_typed {Γ ds idx args T narg body a Targ s} :
+  typing Σ Γ (mkApps (tFix ds idx) args) T -> unfold_fix ds idx = Some (narg, body) ->
+  nth_error args narg = Some a -> typing Σ Γ a.(aa_arg) Targ -> typing Σ Γ Targ (tSort s) ->
+  template_fix_relevance (map template_erased_definition ds) idx = Some (relevance_of_sort s).
+Proof.
+  intros typed unfolded selected argument sorted.
+  unfold unfold_fix in unfolded. destruct (nth_error ds idx) as [d|] eqn:declared; [|discriminate].
+  injection unfolded as same _. subst narg.
+  destruct (fix_argument_binder wfΣ hInj typed declared selected argument sorted) as [na [binder relevance]].
+  rw trans_fix_relevance declared /= binder /=. now rw relevance.
+Qed.
+End TypedFixRelevance.

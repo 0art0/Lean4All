@@ -48,13 +48,12 @@ Proof.
 Qed.
 
 Section Application.
-Context (reduce infer : Ast.Env.context -> Ast.term -> option Ast.term)
- (sort_of : Ast.Env.context -> Ast.term -> option sort).
+Context (reduce : Ast.Env.context -> Ast.term -> option Ast.term).
 Hypothesis reductions : forall Γ t result, reduce Γ t = Some result -> template_head_ready result.
 
 Lemma template_application_step_ready Γ f args result
  (ready : template_head_ready f) (not_app : Ast.isApp f = false)
- (computed : template_application_step reduce infer sort_of Γ f args = Some result) :
+ (computed : template_application_step reduce Γ f args = Some result) :
  template_head_ready result.
 Proof.
  destruct f; try contradiction ready; try discriminate not_app;
@@ -67,14 +66,11 @@ Proof.
    destruct (template_unfold false mfix idx) as [[rarg body]|]; [|discriminate].
    destruct (nth_error args rarg) as [arg|].
    2: { injection computed as <-. apply template_head_ready_mkApps; reflexivity || exact I. }
-   destruct (infer Γ arg) as [A|]; [|discriminate].
-   destruct (sort_of Γ A) as [s|]; [|discriminate].
-   destruct (Sort.is_sprop s).
-   + injection computed as <-. apply template_head_ready_mkApps; reflexivity || exact I.
-   + destruct (reduce Γ arg) as [arg'|]; [|discriminate].
-     destruct (AstUtils.decompose_app arg') as [h values].
-     destruct h; try (injection computed as <-; apply template_head_ready_mkApps; reflexivity || exact I).
-     exact (reductions _ _ _ computed).
+   destruct (template_fix_relevance mfix idx) as [[]|]; [|injection computed as <-; (apply template_head_ready_mkApps; reflexivity || exact I)|discriminate].
+   destruct (reduce Γ arg) as [arg'|]; [|discriminate].
+   destruct (AstUtils.decompose_app arg') as [h values].
+   destruct h; try (injection computed as <-; apply template_head_ready_mkApps; reflexivity || exact I).
+   exact (reductions _ _ _ computed).
 Qed.
 End Application.
 
@@ -121,7 +117,7 @@ Proof.
    destruct (template_whnf declarations universes n Γ t) as [h|] eqn:exposed; [|discriminate].
    destruct (AstUtils.decompose_app h) as [f prefix] eqn:decomposed.
    destruct (template_head_ready_decompose h f prefix (ih _ _ _ exposed) decomposed) as [ready not_app].
-   exact (template_application_step_ready _ _ _ ih Γ f (prefix ++ args) result ready not_app computed).
+   exact (template_application_step_ready _ ih Γ f (prefix ++ args) result ready not_app computed).
  - change (match template_lookup declarations c with
      | Some (Ast.Env.ConstantDecl cb) => match cb.(Ast.Env.cst_body) with
        | Some body => template_whnf declarations universes n Γ (subst_instance u body)

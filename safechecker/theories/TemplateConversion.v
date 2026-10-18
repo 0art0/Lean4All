@@ -65,6 +65,19 @@ Definition template_recursive_subst is_cofix (ds : B.mfixpoint T.term) : list T.
 Definition template_unfold is_cofix ds idx : option (nat * T.term) :=
  option_map (fun d => (d.(B.rarg), T.subst0 (template_recursive_subst is_cofix ds) d.(B.dbody)))
    (nth_error ds idx).
+(** The [k]-th product binder of a declared type, skipping local definitions.
+    Typing pins a binder's relevance to the sort of its domain, so a
+    fixpoint's declared type tells whether its recursive argument is a proof
+    without inferring that argument's type. *)
+Fixpoint template_telescope_binder (k : nat) (t : T.term) : option aname :=
+ match t with
+ | T.tProd na _ B => match k with 0 => Some na | S k => template_telescope_binder k B end
+ | T.tLetIn _ _ _ t => template_telescope_binder k t
+ | _ => None
+ end.
+Definition template_fix_relevance (ds : B.mfixpoint T.term) idx : option relevance :=
+ let* d := nth_error ds idx in
+ option_map binder_relevance (template_telescope_binder d.(B.rarg) d.(B.dtype)).
 Definition template_inductive_subst ind inst md : list T.term :=
  List.rev (mapi (fun k _ => T.tInd (mkInd ind.(inductive_mind) k) inst) md.(E.ind_bodies)).
 Definition template_constructor_type ind inst md cd :=
@@ -498,15 +511,17 @@ Fixpoint template_whnf (fuel : nat) (Γ : E.context) (t : T.term) {struct fuel} 
      match nth_error args rarg with
      | None => Some (T.mkApps f' args)
      | Some arg =>
-       let* A := template_infer n Γ arg in
-       let* s := template_sort n Γ A in
-       if Sort.is_sprop s then Some (T.mkApps f' args) else
-       let* arg' := template_whnf n Γ arg in
-       let '(head,_) := AstUtils.decompose_app arg' in
-       let args' := firstn rarg args ++ arg' :: skipn (S rarg) args in
-       match head with
-       | T.tConstruct _ _ _ => template_whnf n Γ (T.mkApps body args')
-       | _ => Some (T.mkApps f' args') end
+       let* relevance := template_fix_relevance ds idx in
+       match relevance with
+       | Irrelevant => Some (T.mkApps f' args)
+       | Relevant =>
+         let* arg' := template_whnf n Γ arg in
+         let '(head,_) := AstUtils.decompose_app arg' in
+         let args' := firstn rarg args ++ arg' :: skipn (S rarg) args in
+         match head with
+         | T.tConstruct _ _ _ => template_whnf n Γ (T.mkApps body args')
+         | _ => Some (T.mkApps f' args') end
+       end
      end
    | _,_ => Some (T.mkApps f' args)
    end

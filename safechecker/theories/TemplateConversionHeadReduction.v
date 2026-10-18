@@ -6,11 +6,12 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAstUtils PCUICCases PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICClosedTyp
   PCUICAnnotatedProjection PCUICAnnotatedTypingUnique PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalSound PCUICNormalInjectivity
-  PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound.
+  PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICNormalCertificate.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
   TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionEnvironment
   TemplateMetadataCompleteness.
+From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -45,6 +46,96 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
 | template_head_done t : template_head_contractions Σ Γ t t
 | template_head_next t u v : template_head_contraction Σ Γ t u ->
     template_head_contractions Σ Γ u v -> template_head_contractions Σ Γ t v.
+
+(** Extract the primitive head contractions from a retained reduction.
+    Reductions needing argument inspection, congruence or singleton guards
+    are left for their corresponding progress proofs. *)
+Section ExtractTrace.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Definition template_primitive_step {Γ t u} (step : TypingCertificates.whred1 Σ Γ t u) :
+ option (template_head_contraction Σ Γ t u).
+Proof.
+ unfold TypingCertificates.whred1 in step. depelim step.
+ - refine (Some _). constructor.
+ - refine (Some _). constructor.
+ - refine (Some _). destruct (nth_error Γ i) as [d|] eqn:selected; [|discriminate e].
+   cbn in e. injection e as body_equal.
+   exact (template_head_local Σ Γ i d body selected body_equal).
+ - refine (Some _). econstructor; eassumption.
+ - exact None.
+ - exact None.
+ - refine (Some _). econstructor; eassumption.
+ - refine (Some _). econstructor; eassumption.
+ - exact None.
+ - exact None.
+ - exact None.
+ - exact None.
+ - exact None.
+Defined.
+
+(** Erasure flattens application spines. Beta and constructor fixpoint steps
+    retain their outer arguments when dispatching on the flattened head. *)
+Inductive template_spine_contraction (Γ : context) : term -> term -> Type :=
+| template_spine_contraction_intro na sa sb A B body a args :
+    template_spine_contraction Γ
+      (mkApps (tLambda na sa sb A B body) (a :: args))
+      (mkApps (subst0 [a.(aa_arg)] body) args)
+| template_spine_contraction_fix ds idx args narg body a Targ :
+    unfold_fix ds idx = Some (narg, body) ->
+    nth_error args narg = Some a ->
+    isConstruct_app a.(aa_arg) = true ->
+    typing Σ Γ a.(aa_arg) Targ ->
+    is_relevant typing Σ Γ Targ ->
+    template_fix_relevance (map template_erased_definition ds) idx = Some Relevant ->
+    template_spine_contraction Γ
+      (mkApps (tFix ds idx) args) (mkApps body args).
+
+Definition template_spine_contraction_statement (j : TypingCertificates.normalization_judgment) : Type :=
+ match j with
+ | TypingCertificates.nj_step Γ t u => option (template_spine_contraction Γ t u)
+ | _ => unit
+ end.
+Definition template_spine_contraction_certificate j (cert : TypingCertificates.certified_derivation Σ j) :
+ template_spine_contraction_statement j.
+Proof.
+ induction cert; cbn [template_spine_contraction_statement] in *; try exact tt.
+ - exact (Some (template_spine_contraction_intro Γ na' sA' sB' A' B' b
+     (mk_app_annot na sA sB A B a) [])).
+ - exact None.
+ - exact None.
+ - exact None.
+ - exact None.
+ - exact None.
+ - exact None.
+ - exact None.
+ - refine (Some (template_spine_contraction_fix Γ mfix idx args narg fn a Targ e e1 _ t0 i _)).
+   + unfold is_constructor in e0. now rw nth_error_map e1 in e0.
+   + destruct i as [s [sorted relevant]].
+     rw (template_fix_relevance_typed wfΣ hInj t e e1 t0 sorted). now rw relevant.
+ - exact None.
+ - destruct IHcert as [spine|]; [|exact None].
+   destruct spine as [lna lsa lsb LA LB body first args|ds idx args narg body selected Targ unfolded found constructor typed relevant fixrel].
+   + refine (Some _).
+     change (template_spine_contraction Γ
+       (mkApps (mkApps (tLambda lna lsa lsb LA LB body) (first :: args))
+         [mk_app_annot na sA sB A B a])
+       (mkApps (mkApps (subst0 [first.(aa_arg)] body) args)
+         [mk_app_annot na sA sB A B a])).
+     rw -!mkApps_app.
+     exact (template_spine_contraction_intro Γ lna lsa lsb LA LB body first
+       (args ++ [mk_app_annot na sA sB A B a])).
+   + refine (Some _).
+     change (template_spine_contraction Γ
+       (mkApps (mkApps (tFix ds idx) args) [mk_app_annot na sA sB A B a])
+       (mkApps (mkApps body args) [mk_app_annot na sA sB A B a])).
+     rw -!mkApps_app.
+     eapply template_spine_contraction_fix; try eassumption.
+     assert (inside : narg < #|args|) by (apply nth_error_Some; rw found; discriminate).
+     rw nth_error_app1; assumption.
+ - exact None.
+ - exact None.
+Defined.
+End ExtractTrace.
 
 Section HeadSimulation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).

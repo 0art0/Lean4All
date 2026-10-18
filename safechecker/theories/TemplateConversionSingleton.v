@@ -280,7 +280,7 @@ Qed.
 
 (** Rejection and the syntactic fixed point require no bound for reducing
     the reduct. All inferred types remain fixed outside the fuel bound. *)
-Theorem template_singleton_eventually {T rawmd rawid C R B read_sort guard inst args} result
+Theorem template_singleton_dispatch_eventually {T rawmd rawid C R B read_sort guard inst args} result
   (typed : typing Σ Γ (tCase ci p c brs) T)
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
   (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
@@ -340,6 +340,48 @@ Proof.
   rw (template_case_step_singleton_exposed_head _ _ _ _ typed block body lookup
     read_c' exposed' motive read_body' sorted' compared').
   exact after'.
+Qed.
+
+(** A successful guard transfers the reduct's bound even when the
+    erased reduct is syntactically identical to the source. *)
+Theorem template_singleton_eventually {T rawmd rawid C R B read_sort guard inst args} result
+  (typed : typing Σ Γ (tCase ci p c brs) T)
+  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
+  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
+    #|d.(D.ic_mdecl).(ind_params)|
+    (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid)
+  (lookup : template_inductive declarations ci.(ci_ind) = Some (rawmd, rawid))
+  (motive : template_motive_apply rawmd rawid (template_erased_predicate p)
+    (map trans (skipn ci.(ci_npar) args)) (trans c) = Some (trans R)) :
+  eventually (fun fuel => template_infer declarations universes fuel (trans_local Γ) (trans c) = Some (trans C)) ->
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ) (trans C) =
+    Some (trans (tInd ci.(ci_ind) inst args))) ->
+  eventually (fun fuel => template_infer declarations universes fuel (trans_local (D.ic_context d))
+    (trans d.(D.ic_branch).(bbody)) = Some (trans B)) ->
+  eventually (fun fuel => template_sort declarations universes fuel (trans_local (D.ic_context d))
+    (trans (lift0 #|Δ| R)) = Some read_sort) ->
+  eventually (fun fuel => template_compare_with fuel (template_compare_worker declarations universes fuel)
+    (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
+    (trans (lift0 #|Δ| R)) (trans B) = Some guard) ->
+  (guard = true ->
+    eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+      (trans (D.ic_reduct d)) = Some result)) ->
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
+    (trans (tCase ci p c brs)) =
+    if guard then Some result else Some (trans (tCase ci p c brs))).
+Proof.
+ intros read_c exposed read_body sorted compared continuation.
+ pose proof (dispatched := template_singleton_dispatch_eventually result typed block body lookup motive
+   read_c exposed read_body sorted compared (fun accepted _ => continuation accepted)).
+ destruct guard; [|exact dispatched].
+ destruct (eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))) eqn:fixed.
+ - assert (same : trans (D.ic_reduct d) = trans (tCase ci p c brs)).
+   { change (eqb (trans (D.ic_reduct d)) (trans (tCase ci p c brs)) = true) in fixed.
+     now apply ReflectEq.eqb_eq in fixed. }
+   change (eventually (fun fuel => template_whnf declarations universes fuel
+     (trans_local Γ) (trans (tCase ci p c brs)) = Some result)).
+   rw -same. exact (continuation eq_refl).
+ - exact dispatched.
 Qed.
 
 (** A single local simulation rule derives the computed motive witness and

@@ -425,18 +425,20 @@ End IotaSimulation.
 
 (** The case typing supplies the parameter substitution, constructor lookup
     and branch cache used above. Only normalization of the reduct remains. *)
-Theorem template_typed_iota_eventually {cf : checker_flags} {Σ : global_env_ext}
+Theorem template_typed_iota_with_instances_eventually {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ) {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  (universes : template_universe_comparison)
   {Γ ci p brs md id br k inst args T} result
   (declared : declared_inductive Σ ci.(ci_ind) md id)
   (relevant : id.(ind_relevance) = Relevant)
   (branch : nth_error brs k = Some br)
   (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
-  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
-  eventually (fun fuel => template_whnf declarations (template_constraint_universes Σ) fuel (trans_local Γ)
+  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T)
+  (instances : universes.(template_instance_compare) inst p.(puinst) = Some true) :
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
     (trans (iota_red ci.(ci_npar) p args br)) = Some result) ->
-  eventually (fun fuel => template_whnf declarations (template_constraint_universes Σ) fuel (trans_local Γ)
+  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
     (trans (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs)) = Some result).
 Proof.
   intro reduced.
@@ -460,7 +462,26 @@ Proof.
   { destruct side. assumption. }
   destruct branches as [size branches].
   pose proof (shape := (All2i_nth_error branches (proj2 constructor) branch).1).
-  refine (template_iota_eventually wfΣ translated (template_constraint_universes Σ) result declared relevant
-    (proj2 constructor) branch shape consistent parameters arity (template_iota_instance_agreement wfΣ hInj typed) _ reduced).
+  refine (template_iota_eventually wfΣ translated universes result declared relevant
+    (proj2 constructor) branch shape consistent parameters arity instances _ reduced).
   exists 2. intros [|[|fuel]] enough; try lia. apply template_whnf_constructor.
+Qed.
+
+Theorem template_typed_iota_eventually {cf : checker_flags} {Σ : global_env_ext}
+  (wfΣ : wf Σ) (hInj : Property1 Σ) {declarations : Ast.Env.global_declarations}
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  {Γ ci p brs md id br k inst args T} result
+  (declared : declared_inductive Σ ci.(ci_ind) md id)
+  (relevant : id.(ind_relevance) = Relevant)
+  (branch : nth_error brs k = Some br)
+  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
+  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
+  eventually (fun fuel => template_whnf declarations (template_constraint_universes Σ) fuel (trans_local Γ)
+    (trans (iota_red ci.(ci_npar) p args br)) = Some result) ->
+  eventually (fun fuel => template_whnf declarations (template_constraint_universes Σ) fuel (trans_local Γ)
+    (trans (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs)) = Some result).
+Proof.
+  exact (template_typed_iota_with_instances_eventually wfΣ hInj translated
+    (template_constraint_universes Σ) result declared relevant branch arity typed
+    (template_iota_instance_agreement wfΣ hInj typed)).
 Qed.

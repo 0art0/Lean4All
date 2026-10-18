@@ -546,3 +546,29 @@ Example direct_stuck_fix_type_acceptance :
  direct_compare 32 direct_blocked_type_alias_context (direct_blocked_type 2) Sort.type0
    (R.tRel 0) (R.tRel 1) = Some true.
 Proof. vm_compute. reflexivity. Qed.
+
+(** Sort reading must expose the trailing let retained by a saturated
+    inductive arity before deciding a recursive argument's relevance. *)
+Example direct_index_let_sort_reader :
+ template_sort direct_index_let_env template_exact_universes 8 []
+   (R.mkApps (R.tInd direct_index_let_ind []) [direct_B]) = Some (Sort.super Sort.type0).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition direct_index_let_type_fix : RB.mfixpoint R.term :=
+ let domain := R.mkApps (R.tInd direct_index_let_ind []) [direct_B] in
+ [{| RB.dname := direct_name; RB.dtype := direct_arrow domain (R.tSort Sort.type0);
+     RB.dbody := R.tLambda direct_name domain direct_B; RB.rarg := 0 |}].
+Example direct_blocked_fix_reads_index_let_sort :
+ let t := R.mkApps (R.tFix direct_index_let_type_fix 0) [R.tRel 0] in
+ template_whnf direct_index_let_env template_exact_universes 8 direct_index_let_context t = Some t.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition direct_let_constructor_fix : RB.mfixpoint R.term :=
+ let domain := R.mkApps (R.tInd direct_let_ind []) [direct_B] in
+ [{| RB.dname := direct_name; RB.dtype := direct_arrow domain direct_B;
+     RB.dbody := R.tLambda direct_name domain direct_true; RB.rarg := 0 |}].
+Example direct_fix_reads_constructor_type_with_trailing_let :
+ template_whnf direct_let_env template_exact_universes 12 []
+   (R.mkApps (R.tFix direct_let_constructor_fix 0)
+     [R.mkApps (R.tConstruct direct_let_ind 0 []) [direct_B;direct_true]]) = Some direct_true.
+Proof. vm_compute. reflexivity. Qed.

@@ -16,7 +16,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTr
   TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionEnvironment
   TemplateConversionCase TemplateConversionCaseTransport TemplateConversionProjection
   TemplateConversionSpine TemplateConversionSyntactic TemplateMetadataCompleteness
-  TemplateConversionVariables TemplateConversionBlock TemplateConversionHeadReduction.
+  TemplateConversionVariables TemplateConversionBlock TemplateConversionHeadReduction
+  PCUICFixArgumentRelevance.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations Require Import Equations.
 Set Default Goal Selector "!".
@@ -25,17 +26,15 @@ Local Open Scope type_scope.
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulation.
 
 Definition template_application_step
- (reduce infer : Ast.Env.context -> Ast.term -> option Ast.term)
- (sort_of : Ast.Env.context -> Ast.term -> option sort) Γ f args : option Ast.term :=
+ (reduce : Ast.Env.context -> Ast.term -> option Ast.term) Γ f args : option Ast.term :=
  match f, args with
  | Ast.tLambda _ _ body, a :: rest => reduce Γ (Ast.mkApps (Ast.subst0 [a] body) rest)
  | Ast.tFix ds idx, _ =>
    match template_unfold false ds idx with
    | Some (rarg, body) => match nth_error args rarg with
      | None => Some (Ast.mkApps f args)
-     | Some arg => match infer Γ arg with
-       | Some A => match sort_of Γ A with
-         | Some s => if Sort.is_sprop s then Some (Ast.mkApps f args) else
+     | Some arg => match template_fix_relevance ds idx with
+       | Some Relevant =>
            match reduce Γ arg with
            | Some arg' => let '(h, _) := AstUtils.decompose_app arg' in
              let args' := firstn rarg args ++ arg' :: skipn (S rarg) args in
@@ -43,7 +42,7 @@ Definition template_application_step
              | Ast.tConstruct _ _ _ => reduce Γ (Ast.mkApps body args')
              | _ => Some (Ast.mkApps f args') end
            | None => None end
-         | None => None end
+       | Some Irrelevant => Some (Ast.mkApps f args)
        | None => None end
      end
    | None => None end
@@ -54,9 +53,7 @@ Lemma template_whnf_application_next declarations universes n Γ f args :
  template_whnf declarations universes (S n) Γ (Ast.tApp f args) =
  match template_whnf declarations universes n Γ f with
  | Some h => let '(f', prefix) := AstUtils.decompose_app h in
-   template_application_step (template_whnf declarations universes n)
-     (template_infer declarations universes n) (template_sort declarations universes n)
-     Γ f' (prefix ++ args)
+   template_application_step (template_whnf declarations universes n) Γ f' (prefix ++ args)
  | None => None end.
 Proof. reflexivity. Qed.
 
@@ -123,55 +120,60 @@ Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
 
 Lemma template_application_fix_origin_step {Γ ds idx args T raw}
  (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
- (read : template_application_step head infer sort_of (trans_local Γ)
+ (read : template_application_step head (trans_local Γ)
    (trans (tFix ds idx)) (map (fun a => trans a.(aa_arg)) args) = Some raw) :
  ∥ template_head_origin Σ Γ (mkApps (tFix ds idx) args) T raw ∥.
 Proof.
- change (template_application_step head infer sort_of (trans_local Γ)
+ change (template_application_step head (trans_local Γ)
    (Ast.tFix (map template_erased_definition ds) idx)
    (map (fun a => trans a.(aa_arg)) args) = Some raw) in read.
  cbn [template_application_step] in read. rw trans_unfold_fix in read.
- destruct (unfold_fix ds idx) as [[rarg body]|] eqn:unfolded; [|discriminate].
+ destruct (unfold_fix ds idx) as [[narg body]|] eqn:unfolded; [|discriminate].
  cbn [option_map fst snd] in read. rw nth_error_map in read.
- destruct (nth_error args rarg) as [a|] eqn:selected.
+ destruct (nth_error args narg) as [a|] eqn:selected.
  2: { cbn [option_map fst snd] in read. rw -(trans_mkApps (tFix ds idx) args) in read. injection read as <-.
       now apply template_head_origin_self. }
  cbn [option_map fst snd] in read.
- destruct (infer (trans_local Γ) (trans a.(aa_arg))) as [rawtype|] eqn:read_type; [|discriminate].
+ assert (declared : ∑ d, nth_error ds idx = Some d × d.(rarg) = narg).
+ { unfold unfold_fix in unfolded. destruct (nth_error ds idx) as [d|]; [|discriminate].
+   injection unfolded as same _. exists d. split; [reflexivity|exact same]. }
+ destruct declared as [d [declared same_rarg]].
+ rw trans_fix_relevance declared in read. cbv beta iota in read.
+ destruct (telescope_binder d.(rarg) d.(dtype)) as [na|] eqn:binder; [|discriminate].
+ cbn [option_map] in read.
  destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [at_domain domain].
- destruct (readers _ _ _ _ at_domain read_type) as [[A [erased inferred]]].
- rw -erased in read.
- destruct (sort_of (trans_local Γ) (trans A)) as [s|] eqn:read_sort; [|discriminate].
- destruct (Sort.is_sprop s) eqn:irrelevant.
- - rw -(trans_mkApps (tFix ds idx) args) in read. injection read as <-. now apply template_head_origin_self.
+ rw -same_rarg in selected.
+ destruct (fix_argument_relevance wfΣ hInj typed declared binder selected at_domain)
+   as [sA [sortedA relevance]].
+ destruct (binder_relevance na) eqn:irrelevant.
+ 2: { rw -(trans_mkApps (tFix ds idx) args) in read. injection read as <-. now apply template_head_origin_self. }
  - destruct (head (trans_local Γ) (trans a.(aa_arg))) as [rawarg|] eqn:read_arg; [|discriminate].
-   destruct (heads _ _ _ _ inferred read_arg) as [[value [erased_value converted]]].
+   destruct (heads _ _ _ _ at_domain read_arg) as [[value [erased_value converted]]].
    pose proof (atA := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
+   rw same_rarg in selected.
    pose proof (replaced := template_replace_spine_conversion wfΣ typed selected converted).
    pose proof (typed' := (cumul_typing wfΣ _ Conv _ _ _ replaced).2).
-   pose proof (selected' := template_replace_spine_selected args rarg a value selected).
+   pose proof (selected' := template_replace_spine_selected args narg a value selected).
    rw -erased_value in read.
-   rw -(template_replace_spine_trans args rarg a value) in read.
+   rw -(template_replace_spine_trans args narg a value) in read.
    destruct (AstUtils.decompose_app (trans value)) as [h values] eqn:decomposed.
    destruct h; try (
      rw -(trans_mkApps (tFix ds idx) _) in read; injection read as <-;
      sq; eexists; split; [reflexivity|exact replaced]).
    destruct (template_trans_constructor_inv wfΣ hInj atA decomposed)
      as [fields [shape arguments]]. subst value.
-   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sA sortedA].
-   destruct (sorts _ _ _ _ sortedA read_sort) as [sorted].
-   assert (relevant : is_relevant typing Σ Γ A).
-   { exists s. split; [exact sorted|]. destruct s; cbn in irrelevant; try discriminate; reflexivity. }
-   assert (constructor : is_constructor rarg
-       (map aa_arg (template_replace_spine args rarg a (tConstruct ind idx0 u fields))) = true).
+   assert (relevant : is_relevant typing Σ Γ a.(aa_dom)).
+   { exists sA. split; [exact sortedA|exact relevance]. }
+   assert (constructor : is_constructor narg
+       (map aa_arg (template_replace_spine args narg a (tConstruct ind idx0 u fields))) = true).
    { unfold is_constructor. rw nth_error_map selected'. reflexivity. }
    pose proof (unfolding := cumul_fix typing Σ Γ Conv ds idx
-     (template_replace_spine args rarg a (tConstruct ind idx0 u fields)) rarg body
-     (template_replace_argument a (tConstruct ind idx0 u fields)) A T
+     (template_replace_spine args narg a (tConstruct ind idx0 u fields)) narg body
+     (template_replace_argument a (tConstruct ind idx0 u fields)) a.(aa_dom) T
      typed' unfolded constructor selected' atA relevant).
    rw -(trans_mkApps body _) in read.
    assert (to_body : cumulSpec0 typing Σ Γ Conv (mkApps (tFix ds idx) args)
-       (mkApps body (template_replace_spine args rarg a (tConstruct ind idx0 u fields))) T).
+       (mkApps body (template_replace_spine args narg a (tConstruct ind idx0 u fields))) T).
    { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact replaced|exact unfolding]. }
    exact (template_head_origin_continue wfΣ universes n heads typed to_body read).
 Qed.
@@ -179,7 +181,7 @@ Qed.
 Lemma template_application_spine_origin_step {Γ f args T raw}
  (typed : typing Σ Γ (mkApps f args) T) (nonempty : args <> [])
  (not_app : isApp f = false)
- (read : template_application_step head infer sort_of (trans_local Γ)
+ (read : template_application_step head (trans_local Γ)
    (trans f) (map (fun a => trans a.(aa_arg)) args) = Some raw) :
  ∥ template_head_origin Σ Γ (mkApps f args) T raw ∥.
 Proof.

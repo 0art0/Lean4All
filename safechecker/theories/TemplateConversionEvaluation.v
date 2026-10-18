@@ -42,7 +42,7 @@ Theorem template_head_origin_step {Γ t A raw}
 Proof.
  destruct t;
  try solve [exact (template_head_origin_simple_step wfΣ translated universes n heads typed I read)].
- - exact (template_application_head_origin_step wfΣ hInj declarations universes n heads readers sorts typed read).
+ - exact (template_application_head_origin_step wfΣ hInj declarations universes n heads typed read).
  - exact (template_case_head_origin_step wfΣ hInj hNorm translated universes n heads readers sorts comparisons typed read).
  - exact (template_projection_head_origin_step wfΣ hInj declarations universes n heads typed read).
 Qed.

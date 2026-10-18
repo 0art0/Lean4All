@@ -139,6 +139,7 @@ theories/TemplateUnboundedCheckerTests.v
 theories/PCUICSafeConversionAttemptTests.v
 theories/TemplateConversionParityTests.v
 
+theories/PCUICFixArgumentRelevance.v
 theories/TemplateConversionTranslation.v
 theories/TemplateConversionContexts.v
 theories/TemplateConversionInference.v
@@ -182,7 +183,12 @@ theories/TemplateConversionWhnfProjection.v
 theories/TemplateConversionWhnfApplication.v
 theories/TemplateConversionWhnfStep.v
 theories/TemplateConversionReaderProgress.v
+theories/TemplateConversionLiteralReader.v
 theories/TemplateConversionReaderPlan.v
+theories/TemplateConversionReaderOrder.v
+theories/TemplateConversionNeutralReaderOrder.v
+theories/TemplateConversionStructuralReaderOrder.v
+theories/TemplateConversionProofReaderTests.v
 theories/TemplateConversionPositive.v
 theories/TemplateConversionArgumentTypes.v
 theories/TemplateConversionGlobalPositive.v
@@ -211,3 +217,9 @@ theories/TemplateConversionTermAgreement.v
 theories/TemplateConversionSoundnessTests.v
 theories/TemplateConversionIndexedProofTests.v
 theories/TemplateConversionSingleton.v
+theories/TemplateConversionCongruenceProgress.v
+theories/TemplateConversionSortProgress.v
+theories/TemplateConversionQueryResidual.v
+theories/TemplateConversionSingletonProgress.v
+theories/TemplateConversionFixProgress.v
+theories/TemplateConversionNeutralPlans.v

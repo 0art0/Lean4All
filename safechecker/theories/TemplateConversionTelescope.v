@@ -165,6 +165,87 @@ Lemma template_telescope_product_cons d tel s T :
       (it_mkProd_or_LetIn (List.rev tel) s T).
 Proof. cbn [List.rev]. rw it_mkProd_or_LetIn_app. reflexivity. Qed.
 
+(** Saturation may retain trailing definitions. They reduce to the sort
+    without invoking type inference or comparison. *)
+Lemma template_telescope_empty_head declarations universes tel : forall r s σ τ Γ,
+ make_context_subst tel [] σ = Some τ ->
+ {bound : nat & forall fuel, bound <= fuel -> template_whnf declarations universes fuel (trans_local Γ)
+   (trans (subst0 σ (it_mkProd_or_LetIn (List.rev tel) r (tSort s)))) = Some (Ast.tSort s)}.
+Proof.
+ induction tel as [|[na [body|] A sd] tel ih]; intros r s σ τ Γ complete.
+ - exists 1. intros [|fuel] enough; [lia|reflexivity].
+ - destruct (ih r s (subst0 σ body :: σ) τ Γ complete) as [bound done].
+   exists (S bound). intros [|fuel] enough; [lia|].
+   rw template_telescope_product_cons.
+   cbn [mkProd_or_LetIn subst0 subst trans].
+   change (template_whnf declarations universes fuel (trans_local Γ)
+     (Ast.subst0 [trans (subst0 σ body)]
+       (trans (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) r (tSort s))))) = Some (Ast.tSort s)).
+   pose proof (result := done fuel ltac:(lia)).
+   rw (subst_app_simpl [subst0 σ body] σ 0) trans_subst in result.
+   exact result.
+ - discriminate complete.
+Qed.
+
+Lemma template_source_telescope_sort_head declarations universes tel :
+ forall r s σ args τ C Γ,
+ make_context_subst tel args σ = Some τ ->
+ template_source_telescope tel r (tSort s) σ args = Some C ->
+ {bound : nat & forall fuel, bound <= fuel -> template_whnf declarations universes fuel (trans_local Γ)
+   (trans C) = Some (Ast.tSort s)}.
+Proof.
+ induction tel as [|[na [body|] A sd] tel ih]; intros r s σ args τ C Γ complete computed;
+   destruct args as [|a args].
+ all: try solve [cbn [template_source_telescope] in computed; injection computed as <-;
+   exact (template_telescope_empty_head declarations universes _ r s σ τ Γ complete)].
+ - discriminate complete.
+ - exact (ih r s (subst0 σ body :: σ) (a :: args) τ C Γ complete computed).
+ - exact (ih r s (a :: σ) args τ C Γ complete computed).
+Qed.
+
+(** Sort or inductive conclusions, preceded only by local definitions. *)
+Fixpoint template_type_head_shape (inductive : bool) (t : term) : bool :=
+ match t with
+ | tSort _ => negb inductive
+ | tInd _ _ _ => inductive
+ | tLetIn _ _ _ _ body _ => template_type_head_shape inductive body
+ | _ => false
+ end.
+Lemma template_type_head_shape_subst kind t : forall σ offset,
+ template_type_head_shape kind t = true ->
+ template_type_head_shape kind (subst σ offset t) = true.
+Proof.
+ induction t; intros σ offset shape; cbn [template_type_head_shape subst] in *;
+   try discriminate shape; try exact shape.
+ exact (IHt3 σ (S offset) shape).
+Qed.
+Lemma template_empty_telescope_head_shape kind tel : forall s T σ τ,
+ template_type_head_shape kind T = true ->
+ make_context_subst tel [] σ = Some τ ->
+ template_type_head_shape kind (it_mkProd_or_LetIn (List.rev tel) s T) = true.
+Proof.
+ induction tel as [|[na [body|] A sd] tel ih]; intros s T σ τ shape complete.
+ - exact shape.
+ - rw template_telescope_product_cons. cbn [mkProd_or_LetIn template_type_head_shape].
+   exact (ih s T (subst0 σ body :: σ) τ shape complete).
+ - discriminate complete.
+Qed.
+Lemma template_source_telescope_head_shape kind tel : forall s T σ args τ C,
+ template_type_head_shape kind T = true ->
+ make_context_subst tel args σ = Some τ ->
+ template_source_telescope tel s T σ args = Some C ->
+ template_type_head_shape kind C = true.
+Proof.
+ induction tel as [|[na [body|] A sd] tel ih]; intros s T σ args τ C shape complete computed;
+   destruct args as [|a args].
+ all: try solve [cbn [template_source_telescope] in computed; injection computed as <-;
+   apply template_type_head_shape_subst;
+   exact (template_empty_telescope_head_shape kind _ s T σ τ shape complete)].
+ - discriminate complete.
+ - exact (ih s T (subst0 σ body :: σ) (a :: args) τ C shape complete computed).
+ - exact (ih s T (a :: σ) args τ C shape complete computed).
+Qed.
+
 Lemma template_telescope_empty_sort tel : forall s σ τ,
   make_context_subst tel [] σ = Some τ -> it_sort_of_prod (List.rev tel) s = s.
 Proof.
@@ -227,13 +308,14 @@ Proof.
 Qed.
 End TelescopeTyping.
 
-Theorem template_apply_type_typed {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Theorem template_apply_type_typed_with_result {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   declarations universes Γ tel s T args (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
   (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
   {C : term & cumulSpec0 typing Σ Γ Conv C (subst0 (ctx_inst_sub arguments) T) (tSort s) *
+    ((template_source_telescope (List.rev tel) s T [] args = Some C) *
     {bound : nat & forall fuel, bound <= fuel ->
       template_apply_type (template_whnf declarations universes fuel) (trans_local Γ)
-        (trans (it_mkProd_or_LetIn tel s T)) (map trans args) = Some (trans C)}}.
+        (trans (it_mkProd_or_LetIn tel s T)) (map trans args) = Some (trans C)})}.
 Proof.
   pose proof (made := ctx_inst_sub_spec arguments).
   destruct (template_source_telescope_total (List.rev tel) s T [] args _ made) as [C computed].
@@ -243,10 +325,23 @@ Proof.
     + exact made.
     + exact computed.
     + now rw rev_involutive subst_empty.
-  - exists (S #|tel|). intros fuel enough.
+  - split; [exact computed|]. exists (S #|tel|). intros fuel enough.
     pose proof (template_apply_type_telescope declarations universes (List.rev tel) s T [] args C fuel Γ
       computed ltac:(rw List.length_rev; lia)) as success.
     now rw rev_involutive subst_empty in success.
+Qed.
+
+Theorem template_apply_type_typed {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+  declarations universes Γ tel s T args (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
+  (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
+  {C : term & cumulSpec0 typing Σ Γ Conv C (subst0 (ctx_inst_sub arguments) T) (tSort s) *
+    {bound : nat & forall fuel, bound <= fuel ->
+      template_apply_type (template_whnf declarations universes fuel) (trans_local Γ)
+        (trans (it_mkProd_or_LetIn tel s T)) (map trans args) = Some (trans C)}}.
+Proof.
+  destruct (template_apply_type_typed_with_result wfΣ declarations universes Γ tel s T args arguments sorted)
+    as [C [converted [computed bound]]].
+  exists C. exact (converted, bound).
 Qed.
 
 (** Successful traversal at any budget has the same typed result as the
