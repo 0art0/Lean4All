@@ -45,6 +45,79 @@ Proof.
   unfold cstr_telescope, app_context. f_equal. apply map_app.
 Qed.
 
+(** Finite-budget soundness does not require the traversal to have enough
+    fuel for every declared argument: any successful result is a valid type. *)
+Theorem template_inductive_reader_sound universes n {Γ ind inst args A raw}
+  (typed : typing Σ Γ (tInd ind inst args) A)
+  (read : template_infer declarations universes (S (S n)) (trans_local Γ)
+    (trans (tInd ind inst args)) = Some raw) :
+  {C : term & (trans C = raw) * typing Σ Γ (tInd ind inst args) C}.
+Proof.
+  destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
+  destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) context declared consistent)
+    as [telescope_wf sort_wf].
+  pose proof (body_sorted := type_Sort Σ (Γ ,,, ind_telescope md id inst)
+    (subst_instance inst id.(ind_sort)) telescope_wf sort_wf).
+  pose proof (arity_sorted := type_annotated_prod (wfΣ := wfΣ) body_sorted).
+  rw (template_infer_inductive_spine wfΣ translated universes n Γ ind inst args md id declared)
+    (template_inductive_arity declared) in read.
+  destruct (template_apply_type_typed_result wfΣ declarations universes (S n)
+    Γ _ _ _ args instances arity_sorted raw read) as [C [erased types]].
+  change (cumulSpec0 typing Σ Γ Conv C (tSort (subst_instance inst id.(ind_sort)))
+    (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
+  assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
+  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+  exists C. split; [exact erased|].
+  eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|].
+  now apply cumul_Sym.
+Qed.
+
+Theorem template_constructor_reader_sound universes n {Γ ind k inst args A raw}
+  (typed : typing Σ Γ (tConstruct ind k inst args) A)
+  (read : template_infer declarations universes (S (S n)) (trans_local Γ)
+    (trans (tConstruct ind k inst args)) = Some raw) :
+  {C : term & (trans C = raw) * typing Σ Γ (tConstruct ind k inst args) C}.
+Proof.
+  destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
+  pose proof (body_sorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
+  pose proof (arity_sorted := type_annotated_prod (wfΣ := wfΣ) body_sorted).
+  rw (template_infer_constructor_arguments wfΣ translated universes n Γ ind k inst args md id cd
+    declared consistent) (template_constructor_arity declared) in read.
+  destruct (template_apply_type_typed_result wfΣ declarations universes (S n)
+    Γ _ _ _ args instances arity_sorted raw read) as [C [erased types]].
+  rw (cstr_concl_subst consistent (ctx_inst_context_subst instances)) in types.
+  assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
+  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+  exists C. split; [exact erased|].
+  eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|].
+  now apply cumul_Sym.
+Qed.
+(** A single reader step suffices for bare heads. A nonempty saturated
+    spine needs another step to read its declaration before consuming it. *)
+Theorem template_inductive_reader_result universes fuel {Γ ind inst args A raw}
+  (typed : typing Σ Γ (tInd ind inst args) A)
+  (read : template_infer declarations universes fuel (trans_local Γ)
+    (trans (tInd ind inst args)) = Some raw) :
+  {C : term & (trans C = raw) * typing Σ Γ (tInd ind inst args) C}.
+Proof.
+  destruct fuel as [|[|n]]; [discriminate read| |].
+  - destruct args as [|a args]; [|discriminate read].
+    exact (template_inductive_reader_sound universes 0 typed read).
+  - exact (template_inductive_reader_sound universes n typed read).
+Qed.
+
+Theorem template_constructor_reader_result universes fuel {Γ ind k inst args A raw}
+  (typed : typing Σ Γ (tConstruct ind k inst args) A)
+  (read : template_infer declarations universes fuel (trans_local Γ)
+    (trans (tConstruct ind k inst args)) = Some raw) :
+  {C : term & (trans C = raw) * typing Σ Γ (tConstruct ind k inst args) C}.
+Proof.
+  destruct fuel as [|[|n]]; [discriminate read| |].
+  - destruct args as [|a args]; [|discriminate read].
+    exact (template_constructor_reader_sound universes 0 typed read).
+  - exact (template_constructor_reader_sound universes n typed read).
+Qed.
+
 Theorem template_inductive_reader_complete universes {Γ ind inst args A}
   (typed : typing Σ Γ (tInd ind inst args) A) :
   template_reader_complete Σ declarations universes Γ (tInd ind inst args).

@@ -476,7 +476,7 @@ Definition view_par_ind : inductive :=
   {| inductive_mind := (MPfile [], "ViewParRecord"); inductive_ind := 0 |}.
 Definition view_par_field_body : projection_body :=
   {| proj_name := "parfield"; proj_relevance := Relevant;
-     proj_type := tRel 0; proj_sort := Sort.type0 |}.
+     proj_type := tRel 1; proj_sort := Sort.type0 |}.
 Definition view_par_constructor : constructor_body :=
   {| cstr_name := "parmk";
      cstr_args := [vass view_name Sort.type0 (tRel 0)];

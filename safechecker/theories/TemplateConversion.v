@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Direct conversion of unannotated Template terms
 
-    This is an executable prototype, not the certified PCUIC checker.
+    This algorithm operates directly on Template syntax.
     Inputs are assumed well typed at the supplied common type and sort.
     All runtime syntax, including inferred types, is Template syntax. No
     annotation recovery or PCUIC term construction occurs here.
@@ -9,7 +9,9 @@
     [Some true] and [Some false] are algorithmic verdicts. [None] means that
     the recursion budget, universe oracle or a supported typing view did not
     suffice. In particular, an undecided computation is never a rejection.
-    Equivalence with [cumulSpec0] remains a separate proof obligation. *)
+    [TemplateConversionCompleteness] proves equivalence of every returned
+    verdict with [cumulSpec0] on well-typed inputs. Eventual success with
+    sufficient fuel remains a separate termination obligation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
@@ -86,6 +88,13 @@ Definition template_compare_block
        eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance) then
      compare_type d.(B.dtype) e.(B.dtype) else Some false) ds es &&?
  template_compare_list (fun d e => compare_body d.(B.dbody) e.(B.dbody)) ds es.
+
+Fixpoint template_compare_fields {X : Type} (compare : nat -> option bool)
+  index (fields : list X) : option bool :=
+ match fields with
+ | [] => Some true
+ | _ :: fields => compare index &&? template_compare_fields compare (S index) fields
+ end.
 
 (** Declaration contexts keep let-bindings. Substitutions materialize them
     from the preceding arguments, so neither iota nor predicate application
@@ -251,26 +260,11 @@ Fixpoint template_syntax_equal (fuel : nat) (x y : T.term) {struct fuel} : bool 
 End TemplateSyntacticComparison.
 Import TemplateSyntacticComparison.
 
-(** A record field type can be read from the constructor telescope, using
-    projections for preceding fields and expanding local definitions. This
-    also handles dependency between fields without cached PCUIC annotations. *)
-Fixpoint template_record_field_type ind npars c (ctx : E.context)
- (values : list T.term) index target : option T.term :=
- match ctx with
- | [] => None
- | d::ctx => match d.(B.decl_body) with
-   | Some body => template_record_field_type ind npars c ctx
-       (T.subst0 values body :: values) index target
-   | None => if Nat.eqb index target then Some (T.subst0 values d.(B.decl_type)) else
-       template_record_field_type ind npars c ctx
-         (T.tProj (mkProjection ind npars index) c :: values) (S index) target
-   end end.
-Definition template_projection_type ind inst md id c params target :=
- match id.(E.ind_ctors) with
- | [cd] =>
-   let* fields := template_fields_context ind inst md cd params (List.map B.decl_name cd.(E.cstr_args)) in
-   template_record_field_type ind md.(E.ind_npars) c (List.rev fields) [] 0 target
- | _ => None end.
+(** A declared projection type already substitutes preceding fields by
+    projections and expands parameter lets. Instantiation needs only the
+    scrutinee and the parameters exposed by its inferred type. *)
+Definition template_projection_type inst pd c params :=
+ T.subst0 (c :: List.rev params) (subst_instance inst pd.(E.proj_type)).
 
 (** Keep the fast decisions outside the recursive worker so their proofs
     do not need to unfold the mutually recursive evaluator and type reader. *)
@@ -331,18 +325,16 @@ Definition template_compare_step
      | T.tInd ind inst =>
        let* (md,id) := template_inductive Σ ind in
        if template_eta_record id then
-         let fix fields k projs := match projs with
-           | [] => Some true
-           | _::projs =>
+         template_compare_fields (fun k =>
              let pr := mkProjection ind md.(E.ind_npars) k in
              let left := T.tProj pr t' in let right := T.tProj pr u' in
              let* fieldType := infer Γ left in
              let* fieldSort := sort_of Γ fieldType in
-             compare Γ fieldType fieldSort left right &&? fields (S k) projs
-           end in fields 0 id.(E.ind_projs)
+             compare Γ fieldType fieldSort left right) 0 id.(E.ind_projs)
        else compare_heads tt
      | T.tSort _ => compare_heads tt
-     | T.tRel _ | T.tConst _ _ | T.tApp _ _ | T.tCase _ _ _ _ | T.tProj _ _ => compare_heads tt
+     | T.tRel _ | T.tConst _ _ | T.tApp _ _ | T.tCase _ _ _ _ | T.tProj _ _
+     | T.tFix _ _ => compare_heads tt
      | _ => None
      end
    end.
@@ -406,8 +398,8 @@ Definition template_infer_step
    match head with T.tInd ind inst =>
      if eqb ind pr.(proj_ind) then
        let* (md,id) := template_inductive Σ ind in
-       let* _ := nth_error id.(E.ind_projs) pr.(proj_arg) in
-       template_projection_type ind inst md id c (firstn pr.(proj_npars) args) pr.(proj_arg)
+       let* pd := nth_error id.(E.ind_projs) pr.(proj_arg) in
+       Some (template_projection_type inst pd c (firstn pr.(proj_npars) args))
      else None
    | _ => None end
  | T.tFix ds idx | T.tCoFix ds idx => option_map B.dtype (nth_error ds idx)

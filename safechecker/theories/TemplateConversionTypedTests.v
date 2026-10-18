@@ -10,7 +10,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete
   TemplateConversion TemplateConversionCorrectness TemplateConversionVariables
-  TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionReduction TemplateConversionHeadReduction TemplateConversionComparison TemplateMetadataCompleteness.
+  TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionReduction TemplateConversionHeadReduction TemplateConversionComparison TemplateMetadataCompleteness
+  TemplateConversionSyntactic TemplateFixpointCompleteness TemplateBidirectional TemplateSyntaxEquality.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -470,6 +471,68 @@ Proof.
   pose proof ((proj1 (template_verdict_certified (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
     (sq left) (sq right) (sq sorted))) established_product_step_rejects_distinct_domains) as correct.
   rw -correct. reflexivity.
+Qed.
+
+(** A product whose domain reduces by beta exercises structural shortcut
+    recursion: the roots neither have equal erasures nor reduce themselves. *)
+Definition typed_test_shortcut_sort := Sort.sort_of_product Sort.type0 (Sort.super Sort.type0).
+Definition typed_test_shortcut_product domain :=
+  tProd typed_test_name Sort.type0 (Sort.super Sort.type0) domain (tSort Sort.type0).
+
+Lemma typed_test_shortcut_product_typed domain
+  (typed_domain : typing Σ typed_test_context domain (tSort Sort.type0)) :
+  typing Σ typed_test_context (typed_test_shortcut_product domain) (tSort typed_test_shortcut_sort).
+Proof.
+  assert (declaration : lift_typing typing Σ typed_test_context
+    (j_vass_s typed_test_name domain Sort.type0)).
+  { split; [exact tt|]. exists Sort.type0. split; [exact typed_domain|now split]. }
+  apply type_Prod; [exact declaration|].
+  apply type_Sort; [exact (localenv_cons_abs typed_test_context_wf declaration)|exact (wf_sort_type0 Σ)].
+Qed.
+
+Example established_structural_shortcut_computes :
+  eqb_template_term (trans (typed_test_shortcut_product typed_test_beta))
+    (trans (typed_test_shortcut_product (tRel 0))) = false /\
+  TemplateSyntacticComparison.template_syntax_equal 2
+    (trans (typed_test_shortcut_product typed_test_beta))
+    (trans (typed_test_shortcut_product (tRel 0))) = true.
+Proof. split; reflexivity. Qed.
+
+Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
+  (compatible : annotation_recursive_compatibility (Σ := Σ)).
+
+Example established_structural_shortcut_sound :
+  ∥ cumulSpec0 typing Σ typed_test_context Conv
+    (typed_test_shortcut_product typed_test_beta) (typed_test_shortcut_product (tRel 0))
+    (tSort typed_test_shortcut_sort) ∥.
+Proof.
+  exact (template_syntactic_sound wfΣ hInj hNorm hComparison guards compatible
+    2 typed_test_context (typed_test_shortcut_product typed_test_beta)
+    (typed_test_shortcut_product (tRel 0)) eq_refl _ _
+    (typed_test_shortcut_product_typed _ typed_test_beta_typed)
+    (typed_test_shortcut_product_typed _ typed_test_left)).
+Qed.
+
+Example established_structural_shortcut_agrees_with_certified budget (enough : 2 <= budget) :
+  let left := typed_test_shortcut_product_typed _ typed_test_beta_typed in
+  let right := typed_test_shortcut_product_typed _ typed_test_left in
+  let sorted := type_Sort Σ typed_test_context typed_test_shortcut_sort typed_test_context_wf
+    (typing_wf_sort wfΣ left) in
+  isconv_template_direct [] (template_constraint_universes Σ) budget (trans_local typed_test_context)
+    (trans (tSort typed_test_shortcut_sort)) (Sort.super typed_test_shortcut_sort)
+    (trans (typed_test_shortcut_product typed_test_beta))
+    (trans (typed_test_shortcut_product (tRel 0))) =
+  Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+    (sq left) (sq right) (sq sorted))).
+Proof.
+  intros left right sorted.
+  destruct (template_syntactic_certified_agreement wfΣ hInj hNorm hComparison guards compatible
+    [] (template_constraint_universes Σ) budget (sq left) (sq right) (sq sorted)
+    (template_syntax_equal_monotone 2 budget
+      (trans (typed_test_shortcut_product typed_test_beta))
+      (trans (typed_test_shortcut_product (tRel 0))) enough eq_refl))
+    as [direct certified].
+  now rw direct certified.
 Qed.
 
 End Typings.

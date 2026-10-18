@@ -40,6 +40,37 @@ Proof.
   - intros answer impossible. discriminate.
 Qed.
 
+(** Later field comparisons become valid after the preceding fields have
+    been accepted, as required by dependency between record fields. *)
+Lemma template_compare_fields_spec {X} (R : nat -> Prop) compare first (fields : list X)
+  (prefix : forall k, k < first -> R k)
+  (correct : forall k, first <= k < first + #|fields| ->
+    (forall j, j < k -> R j) ->
+    forall answer, compare k = Some answer -> (answer = true <-> R k)) :
+  forall answer, template_compare_fields compare first fields = Some answer ->
+    (answer = true <-> forall k, first <= k < first + #|fields| -> R k).
+Proof.
+  induction fields as [|field fields ih] in first, prefix, correct |- *.
+  - cbn [template_compare_fields]. intros answer computed. injection computed as <-.
+    split; [intros _ k bounds; cbn in bounds; lia|intros; reflexivity].
+  - cbn [template_compare_fields]. intros answer computed.
+    assert (tail_correct : R first -> forall b,
+      template_compare_fields compare (S first) fields = Some b ->
+      (b = true <-> forall k, S first <= k < S first + #|fields| -> R k)).
+    { intro accepted. apply ih.
+      - intros j smaller. destruct (Nat.eq_dec j first) as [->|other]; [exact accepted|apply prefix; lia].
+      - intros k bounds previous b found. apply (correct k); [cbn; lia|exact previous|exact found]. }
+    pose proof (components := template_and_spec (R first)
+      (forall k, S first <= k < S first + #|fields| -> R k)
+      _ _ (correct first ltac:(cbn; lia) prefix) tail_correct answer computed).
+    split.
+    + intro accepted. destruct ((proj1 components) accepted) as [head tail].
+      intros k bounds. destruct (Nat.eq_dec k first) as [->|other]; [exact head|apply tail; cbn in *; lia].
+    + intro all_fields. apply (proj2 components). split.
+      * apply all_fields. cbn. lia.
+      * intros k bounds. apply all_fields. cbn in *. lia.
+Qed.
+
 Lemma template_compare_list_map {X Y} (erase : X -> Y) compare xs ys :
   template_compare_list compare (map erase xs) (map erase ys) =
   template_compare_list (fun x y => compare (erase x) (erase y)) xs ys.

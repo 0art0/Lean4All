@@ -2567,11 +2567,11 @@ Qed.
 (** The predicate contexts instantiate the same declaration at convertible
     instances and parameter blocks. The argument walk supplies the parameter
     conversions needed to relate them. *)
-Definition case_predicate_ctx_conv {Γ ci p p' c c' brs brs' md id T}
+Definition case_predicate_ctx_conv {Γ ci p p' c c' brs brs' md id T U}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
     (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥) :
@@ -2635,7 +2635,7 @@ Qed.
 (** The two branch contexts, related: the declared constructor's context
     instantiated with the two parameter blocks. The walk's parameter half is
     what relates them, as it does the predicate's own context. *)
-Definition case_branch_ctx_conv {Γ ci p p' c c' brs brs' md id T k cd br br'}
+Definition case_branch_ctx_conv {Γ ci p p' c c' brs brs' md id T U k cd br br'}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
     (alphaL : ∥ eq_context_upto_names br.(bcontext)
@@ -2647,7 +2647,7 @@ Definition case_branch_ctx_conv {Γ ci p p' c c' brs brs' md id T k cd br br'}
     (hwfR : ∥ wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p'
       (forget_types br'.(bcontext)) cd) ∥)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
     (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥) :
@@ -3291,11 +3291,11 @@ Proof.
     sortL sortR hsub).
 Qed.
 
-Definition case_frame_conversion {Γ ci p p' c c' brs brs' md id T}
+Definition case_frame_conversion {Γ ci p p' c c' brs brs' md id T U}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
     (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)

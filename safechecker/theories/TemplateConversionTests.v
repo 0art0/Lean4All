@@ -525,3 +525,24 @@ Example direct_singleton_projection_uses_canonical_constructor_names :
    direct_renamed_singleton_projection =
  Some (direct_singleton_field_case Irrelevant direct_P (R.tRel 1)).
 Proof. vm_compute. reflexivity. Qed.
+
+(** A blocked recursive application can itself be the comparison type.
+    Exposing its fixpoint head must still permit comparison of inhabitants. *)
+Definition direct_type_fix : RB.mfixpoint R.term :=
+ [{| RB.dname := direct_name; RB.dtype := direct_arrow direct_B (R.tSort Sort.type0);
+     RB.dbody := R.tLambda direct_name direct_B direct_B; RB.rarg := 0 |}].
+Definition direct_blocked_type k := R.mkApps (R.tFix direct_type_fix 0) [R.tRel k].
+Definition direct_blocked_type_context : RE.context :=
+ [RE.vass direct_name (direct_blocked_type 1);
+  RE.vass direct_name (direct_blocked_type 0); RE.vass direct_name direct_B].
+Example direct_stuck_fix_type_refutation :
+ direct_compare 32 direct_blocked_type_context (direct_blocked_type 2) Sort.type0
+   (R.tRel 0) (R.tRel 1) = Some false.
+Proof. vm_compute. reflexivity. Qed.
+Definition direct_blocked_type_alias_context : RE.context :=
+ [RE.vdef direct_name (R.tRel 0) (direct_blocked_type 1);
+  RE.vass direct_name (direct_blocked_type 0); RE.vass direct_name direct_B].
+Example direct_stuck_fix_type_acceptance :
+ direct_compare 32 direct_blocked_type_alias_context (direct_blocked_type 2) Sort.type0
+   (R.tRel 0) (R.tRel 1) = Some true.
+Proof. vm_compute. reflexivity. Qed.

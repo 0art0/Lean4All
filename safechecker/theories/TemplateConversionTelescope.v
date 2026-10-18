@@ -95,6 +95,46 @@ Proof.
     exact (ih s T (a :: σ) args C next next Γ computed ltac:(lia) ltac:(lia)).
 Qed.
 
+(** A successful finite traversal already has the prescribed source result.
+    Fuel bounds are needed for existence, but not for this uniqueness result. *)
+Lemma template_source_telescope_result declarations universes tel :
+  forall s T σ args C first next Γ raw,
+  template_source_telescope tel s T σ args = Some C ->
+  template_apply_type_first (template_whnf declarations universes first)
+    (template_whnf declarations universes next) (trans_local Γ)
+    (trans (subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T))) (map trans args) = Some raw ->
+  trans C = raw.
+Proof.
+  induction tel as [|[na [body|] A sd] tel ih]; intros s T σ args C first next Γ raw computed read.
+  - destruct args; [injection computed as <-; now injection read|discriminate computed].
+  - destruct args as [|a args]; [injection computed as <-; now injection read|].
+    destruct first as [|first]; [discriminate read|].
+    cbn [List.rev] in read. rw it_mkProd_or_LetIn_app in read.
+    unfold it_mkProd_or_LetIn at 1 in read. cbn in read.
+    rw trans_subst in read. cbn [trans Ast.subst template_apply_type_first map] in read.
+    cbn [template_whnf] in read.
+    rw -(trans_subst body σ 0) template_trans_subst_single in read.
+    change (template_apply_type_first (template_whnf declarations universes first)
+      (template_whnf declarations universes next) (trans_local Γ)
+      (trans ((subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := subst0 σ body}))
+      (map trans (a :: args)) = Some raw) in read.
+    rw /subst1 -(subst_app_simpl [subst0 σ body] σ 0) in read.
+    exact (ih s T (subst0 σ body :: σ) (a :: args) C first next Γ raw computed read).
+  - destruct args as [|a args]; [injection computed as <-; now injection read|].
+    destruct first as [|first]; [discriminate read|].
+    cbn [List.rev] in read. rw it_mkProd_or_LetIn_app in read.
+    unfold it_mkProd_or_LetIn at 1 in read. cbn in read.
+    rw trans_subst in read. cbn [trans Ast.subst template_apply_type_first map] in read.
+    cbn [template_whnf] in read.
+    rw -(trans_subst (it_mkProd_or_LetIn (List.rev tel) s T) σ 1) template_trans_subst_single in read.
+    change (template_apply_type (template_whnf declarations universes next) (trans_local Γ)
+      (trans ((subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := a}))
+      (map trans args) = Some raw) in read.
+    rw -template_apply_type_first_same in read.
+    rw /subst1 -(subst_app_simpl [a] σ 0) in read.
+    exact (ih s T (a :: σ) args C next next Γ raw computed read).
+Qed.
+
 Theorem template_apply_type_telescope declarations universes tel s T σ args C fuel Γ :
   template_source_telescope tel s T σ args = Some C -> #|tel| < fuel ->
   template_apply_type (template_whnf declarations universes fuel) (trans_local Γ)
@@ -207,4 +247,27 @@ Proof.
     pose proof (template_apply_type_telescope declarations universes (List.rev tel) s T [] args C fuel Γ
       computed ltac:(rw List.length_rev; lia)) as success.
     now rw rev_involutive subst_empty in success.
+Qed.
+
+(** Successful traversal at any budget has the same typed result as the
+    complete telescope interpretation. *)
+Theorem template_apply_type_typed_result {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+  declarations universes fuel Γ tel s T args (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
+  (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) raw
+  (read : template_apply_type (template_whnf declarations universes fuel) (trans_local Γ)
+    (trans (it_mkProd_or_LetIn tel s T)) (map trans args) = Some raw) :
+  {C : term & (trans C = raw) *
+    cumulSpec0 typing Σ Γ Conv C (subst0 (ctx_inst_sub arguments) T) (tSort s)}.
+Proof.
+  pose proof (made := ctx_inst_sub_spec arguments).
+  destruct (template_source_telescope_total (List.rev tel) s T [] args _ made) as [C computed].
+  exists C. split.
+  - eapply (template_source_telescope_result declarations universes (List.rev tel)
+      s T [] args C fuel fuel Γ raw computed).
+    rw rev_involutive subst_empty template_apply_type_first_same. exact read.
+  - apply (template_source_telescope_conversion wfΣ (List.rev tel) s T [] args _ C Γ).
+    + now rw subst_telescope_empty.
+    + exact made.
+    + exact computed.
+    + now rw rev_involutive subst_empty.
 Qed.
