@@ -60,42 +60,62 @@ Defined.
 
 Derive NoConfusion NoConfusionHom for term.
 
+(** The equality is evaluated by [vm_compute] in the conversion tests, which
+    computes both arguments of [andb] before calling it. Branching instead stops
+    at the first differing field, and [lazy_forallb2] at the first differing
+    element. Both are definitionally the strict forms. *)
+Local Notation "a &&& b" := (if a then b else false) (at level 40, left associativity).
+
+Fixpoint lazy_forallb2 {A B} (f : A -> B -> bool) (l : list A) (l' : list B) : bool :=
+  match l, l' with
+  | hd :: tl, hd' :: tl' => if f hd hd' then lazy_forallb2 f tl tl' else false
+  | [], [] => true
+  | _, _ => false
+  end.
+
+Lemma lazy_forallb2_forallb2 {A B} (f : A -> B -> bool) l l' :
+  lazy_forallb2 f l l' = forallb2 f l l'.
+Proof.
+  induction l in l' |- *; destruct l'; cbn; try reflexivity.
+  now destruct (f a b).
+Qed.
+
 Fixpoint eqb_template_term (x y : term) : bool :=
   match x, y with
   | tRel n, tRel m => eqb n m
   | tVar n, tVar m => eqb n m
-  | tEvar n xs, tEvar m ys => eqb n m && forallb2 eqb_template_term xs ys
+  | tEvar n xs, tEvar m ys => eqb n m &&& lazy_forallb2 eqb_template_term xs ys
   | tSort s, tSort s' => eqb s s'
   | tCast t k A, tCast t' k' A' =>
-      eqb k k' && eqb_template_term t t' && eqb_template_term A A'
+      eqb k k' &&& eqb_template_term t t' &&& eqb_template_term A A'
   | tProd na A B, tProd na' A' B'
   | tLambda na A B, tLambda na' A' B' =>
-      eqb na na' && eqb_template_term A A' && eqb_template_term B B'
+      eqb na na' &&& eqb_template_term A A' &&& eqb_template_term B B'
   | tLetIn na b A t, tLetIn na' b' A' t' =>
-      eqb na na' && eqb_template_term b b' && eqb_template_term A A' && eqb_template_term t t'
+      eqb na na' &&& eqb_template_term b b' &&& eqb_template_term A A' &&& eqb_template_term t t'
   | tApp f args, tApp f' args' =>
-      eqb_template_term f f' && forallb2 eqb_template_term args args'
-  | tConst c u, tConst c' u' => eqb c c' && eqb u u'
-  | tInd i u, tInd i' u' => eqb i i' && eqb u u'
-  | tConstruct i k u, tConstruct i' k' u' => eqb i i' && eqb k k' && eqb u u'
+      eqb_template_term f f' &&& lazy_forallb2 eqb_template_term args args'
+  | tConst c u, tConst c' u' => eqb c c' &&& eqb u u'
+  | tInd i u, tInd i' u' => eqb i i' &&& eqb u u'
+  | tConstruct i k u, tConstruct i' k' u' => eqb i i' &&& eqb k k' &&& eqb u u'
   | tCase ci p c brs, tCase ci' p' c' brs' =>
-      eqb ci ci' && forallb2 eqb_template_term p.(pparams) p'.(pparams) &&
-      eqb p.(puinst) p'.(puinst) && eqb p.(pcontext) p'.(pcontext) &&
-      eqb_template_term p.(preturn) p'.(preturn) && eqb_template_term c c' &&
-      forallb2 (fun b b' => eqb b.(bcontext) b'.(bcontext) &&
+      eqb ci ci' &&& lazy_forallb2 eqb_template_term p.(pparams) p'.(pparams) &&
+      eqb p.(puinst) p'.(puinst) &&& eqb p.(pcontext) p'.(pcontext) &&
+      eqb_template_term p.(preturn) p'.(preturn) &&& eqb_template_term c c' &&
+      lazy_forallb2 (fun b b' => eqb b.(bcontext) b'.(bcontext) &&
         eqb_template_term b.(bbody) b'.(bbody)) brs brs'
-  | tProj pr c, tProj pr' c' => eqb pr pr' && eqb_template_term c c'
+  | tProj pr c, tProj pr' c' => eqb pr pr' &&& eqb_template_term c c'
   | tFix ds n, tFix ds' n'
   | tCoFix ds n, tCoFix ds' n' =>
-      eqb n n' && forallb2 (fun d d' =>
-        eqb_template_term d.(dtype) d'.(dtype) && eqb_template_term d.(dbody) d'.(dbody) &&
-        eqb d.(rarg) d'.(rarg) && eqb d.(dname) d'.(dname)) ds ds'
+      eqb n n' &&& lazy_forallb2 (fun d d' =>
+        eqb_template_term d.(dtype) d'.(dtype) &&& eqb_template_term d.(dbody) d'.(dbody) &&
+        eqb d.(rarg) d'.(rarg) &&& eqb d.(dname) d'.(dname)) ds ds'
   | tInt i, tInt i' => eqb i i'
   | tFloat f, tFloat f' => eqb f f'
   | tString s, tString s' => eqb s s'
   | tArray u xs d A, tArray u' xs' d' A' =>
-      eqb u u' && forallb2 eqb_template_term xs xs' &&
-      eqb_template_term d d' && eqb_template_term A A'
+      eqb u u' &&& lazy_forallb2 eqb_template_term xs xs' &&
+      eqb_template_term d d' &&& eqb_template_term A A'
   | _, _ => false
   end.
 
@@ -123,7 +143,7 @@ Local Ltac compare_lists :=
 Lemma eqb_template_term_spec x y : reflectProp (x = y) (eqb_template_term x y).
 Proof.
   induction x using term_forall_list_rect in y |- *; destruct y;
-    cbn [eqb_template_term]; try solve [constructor; discriminate].
+    cbn [eqb_template_term]; rw ?lazy_forallb2_forallb2; try solve [constructor; discriminate].
   - compare_field.
   - compare_field.
   - compare_field.
@@ -146,7 +166,7 @@ Proof.
     compare_field.
   - destruct X as [params return_ih].
     assert (branch_reflections : All (fun b => forall b', reflectProp (b = b')
-      (eqb b.(bcontext) b'.(bcontext) && eqb_template_term b.(bbody) b'.(bbody))) l).
+      (eqb b.(bcontext) b'.(bcontext) &&& eqb_template_term b.(bbody) b'.(bbody))) l).
     { eapply All_impl; [exact X0|]. intros [ctx body] body_ih [ctx' body']; cbn in *.
       compare_field.
       compare_terms. }
@@ -160,16 +180,16 @@ Proof.
   - compare_field.
     compare_terms.
   - assert (defs : All (fun d => forall d', reflectProp (d = d')
-      (eqb_template_term d.(dtype) d'.(dtype) && eqb_template_term d.(dbody) d'.(dbody) &&
-       eqb d.(rarg) d'.(rarg) && eqb d.(dname) d'.(dname))) m).
+      (eqb_template_term d.(dtype) d'.(dtype) &&& eqb_template_term d.(dbody) d'.(dbody) &&&
+       eqb d.(rarg) d'.(rarg) &&& eqb d.(dname) d'.(dname))) m).
     { eapply All_impl; [exact X|]. intros [na A b r] [hA hb] [na' A' b' r']; cbn in *.
       compare_terms. compare_terms.
       compare_field. compare_field. }
     compare_field.
     compare_lists.
   - assert (defs : All (fun d => forall d', reflectProp (d = d')
-      (eqb_template_term d.(dtype) d'.(dtype) && eqb_template_term d.(dbody) d'.(dbody) &&
-       eqb d.(rarg) d'.(rarg) && eqb d.(dname) d'.(dname))) m).
+      (eqb_template_term d.(dtype) d'.(dtype) &&& eqb_template_term d.(dbody) d'.(dbody) &&&
+       eqb d.(rarg) d'.(rarg) &&& eqb d.(dname) d'.(dname))) m).
     { eapply All_impl; [exact X|]. intros [na A b r] [hA hb] [na' A' b' r']; cbn in *.
       compare_terms. compare_terms.
       compare_field. compare_field. }
