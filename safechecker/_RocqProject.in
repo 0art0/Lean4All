@@ -241,7 +241,9 @@ theories/TemplateConversionPartialInference.v
 theories/TemplateConversionPartialSimulation.v
 theories/TemplateConversionPartialReader.v
 theories/TemplateConversionPartialProgress.v
+theories/TemplateConversionPartialOrder.v
 theories/TemplateConversionPartialTypes.v
+theories/TemplateConversionPartialSingleton.v
 theories/TemplateConversionPartialRelevance.v
 theories/TemplateConversionPartialEta.v
 theories/TemplateConversionPartialTests.v

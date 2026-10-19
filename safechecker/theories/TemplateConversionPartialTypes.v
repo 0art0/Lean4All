@@ -11,7 +11,8 @@ From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionContexts
- TemplateConversionTypeOrigins TemplateConversionOriginProgress TemplateConversionPartial
+ TemplateConversionTypeOrigins TemplateConversionOriginProgress TemplateConversionRank TemplateConversionPartialOrder
+ TemplateConversionSingletonProgress TemplateConversionPartial
  PartialFixpointGraph TemplateConversionPartialGraph TemplateConversionPartialProgress
  PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder.
 From Partial Require Import Partial PFix.
@@ -35,6 +36,47 @@ Definition template_partial_type_request (p : template_type_origin (Σ := Σ)) :
 Definition template_partial_type_agreement (p : template_type_origin (Σ := Σ)) : Prop :=
  graph body (template_partial_type_request p)
    (Some (conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison p))).
+
+(** The proof-side decision and the retained normal forms give exactly the
+    same guard answer. This connects comparison agreement to head evaluation,
+    where the singleton certificate records that answer. *)
+Lemma template_partial_guard_answer Γ A B n m s r
+ (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Γ B m r) :
+ conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison
+   (template_partial_guard_origin wfΣ Γ A B s r
+     (sq (C.deep_type_has_type Σ _ _ _ _ left))
+     (sq (C.deep_type_has_type Σ _ _ _ _ right)))) = normal_form_eqb Σ n m.
+Proof.
+ pose proof (template_type_forms_verdict wfΣ hInj hNorm hComparison
+   Γ A B n m s r left right) as verdict.
+ destruct (template_type_origin_decide wfΣ hInj hNorm hComparison
+   (template_partial_guard_origin wfΣ Γ A B s r
+     (sq (C.deep_type_has_type Σ _ _ _ _ left))
+     (sq (C.deep_type_has_type Σ _ _ _ _ right)))) as [yes|error no]; cbn.
+ - symmetry. apply verdict. exact yes.
+ - destruct (normal_form_eqb Σ n m) eqn:forms; [|reflexivity].
+   exfalso. apply no, verdict. reflexivity.
+Qed.
+
+Theorem template_partial_retained_guard_progress Γ A B n m s r
+ (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Γ B m r)
+ (parent : template_task (Σ := Σ))
+ (lower : certified_derivation_size _ left + certified_derivation_size _ right <
+   template_task_certificate parent)
+ (earlier : forall p, template_partial_obligation_lt
+   (partial_comparison (simulation_types p)) (partial_evaluation parent) ->
+   template_partial_type_agreement p) :
+ graph body (request_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+   (trans A) (trans B)) (Some (normal_form_eqb Σ n m)).
+Proof.
+ pose (p := template_partial_guard_origin wfΣ Γ A B s r
+   (sq (C.deep_type_has_type Σ _ _ _ _ left))
+   (sq (C.deep_type_has_type Σ _ _ _ _ right))).
+ pose proof (ready := earlier p (template_partial_guard_lower wfΣ Γ A B n m s r left right parent lower)).
+ unfold template_partial_type_agreement in ready.
+ rw (template_partial_guard_answer Γ A B n m s r left right) in ready.
+ exact ready.
+Qed.
 
 (** Domain agreement justifies extending the two source contexts. Their
     domains and their sorting judgments need not be syntactically equal.

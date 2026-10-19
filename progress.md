@@ -306,6 +306,17 @@ The partial graph proofs now include:
   smaller retained head task. `TemplateConversionPartialInference.v` proves
   the application-spine concatenation needed by Template's flattened syntax.
 
+- `TemplateConversionPartialOrder.v` gives a shared accessibility induction
+  for origin comparisons and head tasks. Its evidence is a retained
+  certificate forest with a syntax tie breaker. Both operand head queries
+  select their traces from that forest. Comparison recursion, head recursion,
+  and the guards of reducing and stuck singleton cases embed into this order.
+- `TemplateConversionPartialSingleton.v` connects those smaller guard calls
+  to actual partial-checker executions. The proof-side type decision agrees
+  with the retained forms' boolean, so the two singleton outcomes use the
+  same induction as head evaluation. Rejection needs no continuation, and
+  identical erased source/reduct syntax reuses the smaller continuation.
+
 These results do not yet close the global accessibility induction. Pending
 work includes the remaining recursive comparison families, establishing
 singleton-guard evidence from earlier calls throughout reduction prefixes,
