@@ -67,12 +67,12 @@ Proof.
        | typing _ _ _ (tSort _) => fail
        | _ => exact None
        end).
-   pose (plan := template_certified_singleton_plan wfΣ hInj hNorm translated d).
+   pose (plan := template_certified_singleton_plan wfΣ translated d).
    destruct (template_singleton_type_guard_finite_plan wfΣ hInj hNorm hComparison translated
      (computational_case_data wfΣ Γ ci p c brs d) typed plan) as [queries run].
-   refine (Some (queries; _)). intro ready. destruct (run ready) as [readers compared].
+   refine (Some (queries; _)). intro ready. pose proof (compared := run ready).
    pose proof (bare := template_certified_singleton_stuck_progress wfΣ hInj hNorm hComparison
-     guards compatible translated d plan cert1 cert2 e readers compared).
+     guards compatible translated d plan cert1 cert2 e compared).
    apply template_neutral_endpoint_spine. intro args.
    apply template_ordinary_spine_eventually; try reflexivity. exact bare.
  - intros T typed. refine (Some ([]; _)). intro ready.

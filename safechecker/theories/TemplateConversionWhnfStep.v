@@ -26,9 +26,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison) (n : nat).
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- template_sort declarations universes n (trans_local Γ) (trans t) = Some s ->
- ∥ typing Σ Γ t (tSort s) ∥.
 Hypothesis comparisons : forall Γ A s t u,
  typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
  template_compare_with n (template_compare_worker declarations universes n)
@@ -54,7 +51,7 @@ Proof.
  - exact (template_application_whnf_origin_step wfΣ hInj hNorm hComparison declarations universes n
      strong_heads typed sorted nonproof read).
  - exact (template_case_whnf_origin_step wfΣ hInj hNorm hComparison translated universes n
-     sorts comparisons complete strong_heads typed sorted nonproof read).
+     comparisons complete strong_heads typed sorted nonproof read).
  - exact (template_projection_whnf_origin_step wfΣ hInj hNorm hComparison universes n
      strong_heads typed sorted nonproof read).
 Qed.

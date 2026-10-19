@@ -31,7 +31,6 @@ Record template_singleton_plan {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ
  singleton_plan_left : term;
  singleton_plan_right : term;
  singleton_plan_sort : sort;
- singleton_plan_queries : list (template_packed_query (Σ := Σ));
  singleton_plan_left_conversion : cumulSpec0 typing Σ (D.ic_context d) Conv
    (D.ic_left d) singleton_plan_left (tSort p.(psort));
  singleton_plan_right_conversion : cumulSpec0 typing Σ (D.ic_context d) Conv
@@ -39,7 +38,6 @@ Record template_singleton_plan {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ
  singleton_plan_left_sorting : typing Σ (D.ic_context d) singleton_plan_left (tSort singleton_plan_sort);
  singleton_plan_right_sorting : typing Σ (D.ic_context d) singleton_plan_right (tSort singleton_plan_sort);
  singleton_plan_run : forall guard result,
-   template_queries_complete declarations universes singleton_plan_queries ->
    eventually (fun fuel => template_compare_with fuel (template_compare_worker declarations universes fuel)
      (trans_local (D.ic_context d)) (Ast.tSort singleton_plan_sort) (Sort.super singleton_plan_sort)
      (trans singleton_plan_left) (trans singleton_plan_right) = Some guard) ->
@@ -52,23 +50,20 @@ End Plans.
 Arguments singleton_plan_left {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_right {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_sort {cf Σ declarations universes Γ ci p c brs d} _.
-Arguments singleton_plan_queries {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_left_conversion {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_right_conversion {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_left_sorting {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_right_sorting {cf Σ declarations universes Γ ci p c brs d} _.
-Arguments singleton_plan_run {cf Σ declarations universes Γ ci p c brs d} _ guard result _ _ _.
+Arguments singleton_plan_run {cf Σ declarations universes Γ ci p c brs d} _ guard result _ _.
 
 Section Construction.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
 
-(** The sort and the comparison inputs are chosen before any of the finite
-    dependencies are assumed to succeed. The motive is instantiated at the
-    indices the match stores, so the scrutinee is never read. *)
+(** The motive and declared branch type determine the guard inputs without
+    a reader call. The source sort is used only to prove the plan correct. *)
 Theorem template_singleton_finite_plan {Γ ci p c brs T}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T) :
@@ -79,19 +74,12 @@ Proof.
  destruct (template_singleton_motive wfΣ d typed block body) as [R [motive left]].
  destruct (template_singleton_branch_type wfΣ d typed block body) as [B [branch right]].
  pose proof (left_typed := (cumul_typing wfΣ _ Conv _ _ _ left).2).
- destruct (template_sort_finite_plan wfΣ hInj hNorm declarations universes translated left_typed)
-   as [read_sort left_read queriesL sortsL].
  pose proof (right_typed := (cumul_typing wfΣ _ Conv _ _ _ right).2).
- pose proof (same_sort := PCUICNormalComplete.sort_of_type_unique wfΣ hNorm hInj left_typed left_read).
- pose proof (right_read := typing_sort_move (typing_wf_sort wfΣ left_typed)
-   (typing_wf_sort wfΣ left_read) same_sort (typing_wf_local right_typed) right_typed).
- refine {| singleton_plan_left := _; singleton_plan_right := B; singleton_plan_sort := read_sort;
-   singleton_plan_queries := queriesL;
+ refine {| singleton_plan_left := _; singleton_plan_right := B; singleton_plan_sort := p.(psort);
    singleton_plan_left_conversion := left; singleton_plan_right_conversion := right;
-   singleton_plan_left_sorting := left_read; singleton_plan_right_sorting := right_read |}.
- intros guard result ready compared continued.
- exact (template_singleton_eventually universes d result body lookup motive branch
-   (sortsL ready) compared continued).
+   singleton_plan_left_sorting := left_typed; singleton_plan_right_sorting := right_typed |}.
+ intros guard result compared continued.
+ exact (template_singleton_eventually universes d result body lookup motive branch compared continued).
 Qed.
 End Construction.
 
@@ -176,7 +164,6 @@ Theorem template_singleton_plan_progress {Γ ci p c brs T nl nr s}
  (plan : template_singleton_plan declarations universes d)
  (left : C.deep_type Σ (D.ic_context d) (D.ic_left d) nl s)
  (right : C.deep_type Σ (D.ic_context d) (D.ic_right d) nr s) result :
- template_queries_complete declarations universes (singleton_plan_queries plan) ->
  eventually (fun fuel => {answer : bool &
    template_compare_with fuel (template_compare_worker declarations universes fuel)
      (trans_local (D.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
@@ -188,8 +175,8 @@ Theorem template_singleton_plan_progress {Γ ci p c brs T nl nr s}
    (trans (tCase ci p c brs)) =
    if normal_form_eqb Σ nl nr then Some result else Some (trans (tCase ci p c brs))).
 Proof.
- intros ready [bound compared] continued.
- apply (singleton_plan_run plan (normal_form_eqb Σ nl nr) result ready); [|exact continued].
+ intros [bound compared] continued.
+ apply (singleton_plan_run plan (normal_form_eqb Σ nl nr) result); [|exact continued].
  exists bound. intros fuel enough. destruct (compared fuel enough) as [answer computed].
  rw -(template_singleton_plan_guard_answer d typed plan left right fuel answer computed).
  exact computed.
@@ -205,7 +192,6 @@ Theorem template_singleton_iota_context_progress {Γ ci p c brs T nl nr s}
  (right : C.deep_type Σ (D.ic_context d) (D.ic_right d) nr s)
  (equal : normal_form_eqb Σ nl nr = true) frame frames endpoint result :
  template_head_frame_inspects declarations frame ->
- template_queries_complete declarations universes (singleton_plan_queries plan) ->
  eventually (fun fuel => {answer : bool &
    template_compare_with fuel (template_compare_worker declarations universes fuel)
      (trans_local (D.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
@@ -218,13 +204,13 @@ Theorem template_singleton_iota_context_progress {Γ ci p c brs T nl nr s}
  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
    (template_head_context_apply declarations (frame :: frames) (trans (tCase ci p c brs))) = Some result).
 Proof.
- intros inspected ready compared continued.
+ intros inspected compared continued.
  apply (template_head_inspecting_context_progress declarations universes (trans_local Γ)
    frame frames (trans (tCase ci p c brs)) (trans (D.ic_reduct d)) result inspected).
  apply (template_head_eventually_equal_value declarations universes (trans_local Γ) _ _ endpoint);
    [|exact continued].
  pose proof (progress := template_singleton_plan_progress d typed plan left right endpoint
-   ready compared (fun _ => continued)).
+   compared (fun _ => continued)).
  now rw equal in progress.
 Qed.
 End GuardProgress.
@@ -235,7 +221,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations} {universes : template_universe_comparison}.
 
-(** Principal types can change the guard's syntax, but not its normal forms.
+(** Computing the guard inputs can change their syntax, but not their normal forms.
     These statements hold for every choice of normalization certificates. *)
 Lemma template_singleton_guard_query_forms {Γ ci p c brs T nl nr s rL rR}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
@@ -299,18 +285,17 @@ Local Abbreviation universes := (template_constraint_universes Σ).
 Definition template_certified_singleton_plan {Γ ci p c brs}
  (d : C.irrelevant_case_data Σ Γ ci p c brs) :
  template_singleton_plan declarations universes (computational_case_data wfΣ Γ ci p c brs d) :=
- template_singleton_finite_plan wfΣ hInj hNorm translated universes
+ template_singleton_finite_plan wfΣ translated universes
    (computational_case_data wfΣ Γ ci p c brs d) d.(C.ic_case_typing).
 
 (** These are local progress rules for the two certified singleton states.
-    Reader readiness and guard definedness are explicit recursive tasks. *)
+    Guard definedness is the remaining recursive task. *)
 Lemma template_certified_singleton_iota_progress {Γ ci p c brs nl nr}
  (d : C.irrelevant_case_data Σ Γ ci p c brs)
  (plan : template_singleton_plan declarations universes (computational_case_data wfΣ Γ ci p c brs d))
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
  (equal : normal_form_eqb Σ nl nr = true) result :
- template_queries_complete declarations universes (singleton_plan_queries plan) ->
  eventually (fun fuel => {answer : bool &
    template_compare_with fuel (template_compare_worker declarations universes fuel)
      (trans_local (C.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
@@ -321,10 +306,10 @@ Lemma template_certified_singleton_iota_progress {Γ ci p c brs nl nr}
  eventually (fun fuel => template_whnf declarations universes fuel
    (trans_local Γ) (trans (tCase ci p c brs)) = Some result).
 Proof.
- intros ready compared continued.
+ intros compared continued.
  pose proof (progress := template_singleton_plan_progress wfΣ hInj hNorm hComparison guards compatible
    translated (computational_case_data wfΣ Γ ci p c brs d) d.(C.ic_case_typing)
-   plan left right result ready compared (fun _ => continued)).
+   plan left right result compared (fun _ => continued)).
  now rw equal in progress.
 Qed.
 
@@ -334,7 +319,6 @@ Lemma template_certified_singleton_stuck_progress {Γ ci p c brs nl nr}
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
  (different : normal_form_eqb Σ nl nr = false) :
- template_queries_complete declarations universes (singleton_plan_queries plan) ->
  eventually (fun fuel => {answer : bool &
    template_compare_with fuel (template_compare_worker declarations universes fuel)
      (trans_local (C.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
@@ -343,10 +327,10 @@ Lemma template_certified_singleton_stuck_progress {Γ ci p c brs nl nr}
  eventually (fun fuel => template_whnf declarations universes fuel
    (trans_local Γ) (trans (tCase ci p c brs)) = Some (trans (tCase ci p c brs))).
 Proof.
- intros ready compared.
+ intros compared.
  pose proof (progress := template_singleton_plan_progress wfΣ hInj hNorm hComparison guards compatible
    translated (computational_case_data wfΣ Γ ci p c brs d) d.(C.ic_case_typing)
-   plan left right (trans (tCase ci p c brs)) ready compared
+   plan left right (trans (tCase ci p c brs)) compared
    ltac:(intro equal; congruence)).
  now rw different in progress.
 Qed.
@@ -357,11 +341,10 @@ Context {cf : checker_flags} {Σ : global_env_ext}
  {declarations : Ast.Env.global_declarations} {universes : template_universe_comparison}.
 
 (** A syntax shortcut needs no recursive comparison bound, even though the
-    reader dependencies and the reduct still need their own bounds. *)
+    reduct still needs its own bound. *)
 Lemma template_singleton_plan_shortcut_progress {Γ ci p c brs}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (plan : template_singleton_plan declarations universes d) result :
- template_queries_complete declarations universes (singleton_plan_queries plan) ->
  eventually (fun fuel => TemplateSyntacticComparison.template_syntax_equal fuel
    (trans (singleton_plan_left plan)) (trans (singleton_plan_right plan)) = true) ->
  eventually (fun fuel => template_whnf declarations universes fuel
@@ -369,8 +352,8 @@ Lemma template_singleton_plan_shortcut_progress {Γ ci p c brs}
  eventually (fun fuel => template_whnf declarations universes fuel
    (trans_local Γ) (trans (tCase ci p c brs)) = Some result).
 Proof.
- intros ready [bound shortcut] continued.
- apply (singleton_plan_run plan true result ready); [|exact (fun _ => continued)].
+ intros [bound shortcut] continued.
+ apply (singleton_plan_run plan true result); [|exact (fun _ => continued)].
  exists bound. intros fuel enough. unfold template_compare_with. now rw (shortcut fuel enough).
 Qed.
 
@@ -378,14 +361,13 @@ Corollary template_singleton_plan_reflexive_progress {Γ ci p c brs}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (plan : template_singleton_plan declarations universes d) result :
  trans (singleton_plan_left plan) = trans (singleton_plan_right plan) ->
- template_queries_complete declarations universes (singleton_plan_queries plan) ->
  eventually (fun fuel => template_whnf declarations universes fuel
    (trans_local Γ) (trans (D.ic_reduct d)) = Some result) ->
  eventually (fun fuel => template_whnf declarations universes fuel
    (trans_local Γ) (trans (tCase ci p c brs)) = Some result).
 Proof.
- intros same ready continued.
- apply (template_singleton_plan_shortcut_progress d plan result ready); [|exact continued].
+ intros same continued.
+ apply (template_singleton_plan_shortcut_progress d plan result); [|exact continued].
  exists 0. intros fuel _. rw same. apply template_syntax_equal_refl.
 Qed.
 
@@ -393,7 +375,6 @@ Corollary template_singleton_shortcut_context_progress {Γ ci p c brs}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (plan : template_singleton_plan declarations universes d) frame frames endpoint result :
  template_head_frame_inspects declarations frame ->
- template_queries_complete declarations universes (singleton_plan_queries plan) ->
  eventually (fun fuel => TemplateSyntacticComparison.template_syntax_equal fuel
    (trans (singleton_plan_left plan)) (trans (singleton_plan_right plan)) = true) ->
  eventually (fun fuel => template_whnf declarations universes fuel
@@ -403,12 +384,12 @@ Corollary template_singleton_shortcut_context_progress {Γ ci p c brs}
  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
    (template_head_context_apply declarations (frame :: frames) (trans (tCase ci p c brs))) = Some result).
 Proof.
- intros inspected ready shortcut continued.
+ intros inspected shortcut continued.
  apply (template_head_inspecting_context_progress declarations universes (trans_local Γ)
    frame frames (trans (tCase ci p c brs)) (trans (D.ic_reduct d)) result inspected).
  apply (template_head_eventually_equal_value declarations universes (trans_local Γ) _ _ endpoint);
    [|exact continued].
- exact (template_singleton_plan_shortcut_progress d plan endpoint ready shortcut continued).
+ exact (template_singleton_plan_shortcut_progress d plan endpoint shortcut continued).
 Qed.
 End ShortcutProgress.
 
@@ -456,7 +437,6 @@ Theorem template_singleton_type_guard_finite_plan {Γ ci p c brs s}
  (plan : template_singleton_plan declarations universes d) :
  {queries : list (template_packed_query (Σ := Σ)) &
    template_queries_complete declarations universes queries ->
-   template_queries_complete declarations universes (singleton_plan_queries plan) *
    eventually (fun fuel => {answer : bool &
      template_compare_with fuel (template_compare_worker declarations universes fuel)
        (trans_local (D.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
@@ -465,19 +445,17 @@ Theorem template_singleton_type_guard_finite_plan {Γ ci p c brs s}
 Proof.
  pose (queryL := template_query_of_typing wfΣ hNorm _ _ _ (singleton_plan_left_sorting plan)).
  pose (queryR := template_query_of_typing wfΣ hNorm _ _ _ (singleton_plan_right_sorting plan)).
- exists (singleton_plan_queries plan ++
-   template_query_requirements wfΣ hInj hNorm declarations universes translated queryL ++
+ exists (template_query_requirements wfΣ hInj hNorm declarations universes translated queryL ++
    template_query_requirements wfΣ hInj hNorm declarations universes translated queryR).
- intro ready. split.
- - exact (template_queries_left _ _ _ _ ready).
- - apply (template_sort_query_comparison_defined wfΣ hInj hNorm hComparison declarations
+ intro ready.
+ apply (template_sort_query_comparison_defined wfΣ hInj hNorm hComparison declarations
      (singleton_plan_sort plan) queryL queryR
      (conversion_retype wfΣ (template_singleton_type_left wfΣ d typed plan)
        (singleton_plan_left_sorting plan))).
    + apply (template_query_requirements_complete wfΣ hInj hNorm declarations universes translated queryL).
-     exact (template_queries_left _ _ _ _ (template_queries_right _ _ _ _ ready)).
+     exact (template_queries_left _ _ _ _ ready).
    + apply (template_query_requirements_complete wfΣ hInj hNorm declarations universes translated queryR).
-     exact (template_queries_right _ _ _ _ (template_queries_right _ _ _ _ ready)).
+     exact (template_queries_right _ _ _ _ ready).
 Qed.
 End GuardPlan.
 
@@ -491,7 +469,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 
-(** For a singleton used as a type, finite reader readiness suffices to
+(** For a singleton used as a type, finite head queries suffice to
     decide the guard. No recursive comparison-progress premise is needed. *)
 Theorem template_singleton_type_finite_progress_plan {Γ ci p c brs s nl nr r}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
@@ -510,9 +488,9 @@ Theorem template_singleton_type_finite_progress_plan {Γ ci p c brs s nl nr r}
 Proof.
  destruct (template_singleton_type_guard_finite_plan wfΣ hInj hNorm hComparison translated d typed plan)
    as [queries run].
- exists queries. intros result ready continued. destruct (run ready) as [readers compared].
+ exists queries. intros result ready continued. pose proof (compared := run ready).
  exact (template_singleton_plan_progress wfΣ hInj hNorm hComparison guards compatible translated
-   d typed plan left right result readers compared continued).
+   d typed plan left right result compared continued).
 Qed.
 End TypeSingletonProgress.
 
@@ -545,12 +523,12 @@ Proof.
    (computational_case_data wfΣ Γ ci p c brs d) (template_query_source_typing source) plan)
    as [queries run].
  exists (queries ++ template_query_requirements wfΣ hInj hNorm declarations universes translated target).
- intro ready. destruct (run (template_queries_left _ _ _ _ ready)) as [readers compared].
+ intro ready. pose proof (compared := run (template_queries_left _ _ _ _ ready)).
  apply (template_query_progress_prefix wfΣ hInj hNorm declarations universes source target
    (C.dn_red_step Σ Γ _ _ _ (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)
      (C.dn_red_refl Σ Γ (C.ic_reduct d)))).
  - intro raw. exact (template_certified_singleton_iota_progress wfΣ hInj hNorm hComparison
-     guards compatible translated d plan left right equal raw readers compared).
+     guards compatible translated d plan left right equal raw compared).
  - apply (template_query_requirements_complete wfΣ hInj hNorm declarations universes translated target).
    exact (template_queries_right _ _ _ _ ready).
 Qed.
@@ -571,11 +549,11 @@ Proof.
  destruct (template_singleton_type_guard_finite_plan wfΣ hInj hNorm hComparison translated
    (computational_case_data wfΣ Γ ci p c brs d) (template_query_source_typing source) plan)
    as [queries run].
- exists queries. intro ready. destruct (run ready) as [readers compared].
+ exists queries. intro ready. pose proof (compared := run ready).
  apply (template_query_progress_stable wfΣ hInj hNorm declarations universes source
    (C.dn_whnf_ne Σ Γ _ (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different))).
  exact (template_certified_singleton_stuck_progress wfΣ hInj hNorm hComparison
-   guards compatible translated d plan left right different readers compared).
+   guards compatible translated d plan left right different compared).
 Qed.
 End SingletonQueryPlans.
 
@@ -603,7 +581,7 @@ Proof.
      | d : C.irrelevant_case_data _ _ _ _ _ _ |- _ =>
        refine (Some _);
        eapply (template_singleton_iota_query_plan wfΣ hInj hNorm hComparison guards compatible translated
-         d (template_certified_singleton_plan wfΣ hInj hNorm translated d)); eassumption
+         d (template_certified_singleton_plan wfΣ translated d)); eassumption
      end
    | exact None ].
 Defined.
@@ -658,7 +636,7 @@ Proof.
      | d : C.irrelevant_case_data _ _ _ _ _ _ |- _ =>
        refine (Some _);
        eapply (template_singleton_stuck_query_plan wfΣ hInj hNorm hComparison guards compatible translated
-         d (template_certified_singleton_plan wfΣ hInj hNorm translated d)); eassumption
+         d (template_certified_singleton_plan wfΣ translated d)); eassumption
      end
    | exact None ].
 Defined.

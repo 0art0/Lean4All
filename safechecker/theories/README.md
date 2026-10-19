@@ -448,21 +448,21 @@ results are proved without admitting a general simulation theorem:
   follow from certified reduction soundness. No fresh normalization witness
   or certificate-size assumption is needed for this operation.
 - [`TemplateConversionSingletonProgress.v`](TemplateConversionSingletonProgress.v)
-  constructs a singleton elimination plan whose only reader dependency is the
-  sort of the instantiated motive, a type, and one guard comparison; the
-  scrutinee is never read. Its inputs and sort are fixed before
-  those computations are assumed to terminate. Any returned guard answer
+  constructs a singleton elimination plan with no reader dependencies.
+  The guard compares the instantiated motive with the declared branch type;
+  neither the scrutinee nor the motive's sort is inferred.
+  `template_compare_type_sort_irrelevant` proves that the assigned universe
+  sort has no effect on a type comparison's computation. Any returned guard answer
   equals the boolean obtained from the retained normalization certificates,
-  including when the computed branch type or the read sort differs
-  syntactically from the source's. Local progress
+  including when the computed branch type differs syntactically from the source's. Local progress
   rules cover both certified singleton iota and rejected guards. Syntax
   shortcuts discharge the guard comparison directly. The actual guard type
   queries preserve the retained normal forms and decrease the reader order
   for a stuck singleton whose form retains both guards. Successful singleton
   steps and syntax shortcuts also transfer bounds through inspecting contexts,
   using the reduct's head bound. Accepted guards can discard their forms, so
-  their general recursive comparison bound and the remaining reader bounds
-  still need a joint termination argument.
+  their general recursive comparison bound still needs a joint termination
+  argument with head evaluation and comparison's own type readers.
   For a singleton that is itself a type, the actual left guard is convertible
   to a sort. Its guard comparison therefore reduces to finite reader queries;
   already solved queries are pruned by the existing reader planner. Both
@@ -471,6 +471,21 @@ results are proved without admitting a general simulation theorem:
   rejected singleton neutrality has a corresponding expansion. Availability
   theorems prove that these singleton certificates are recognized. The other
   generated reader dependencies do not yet have a general decrease proof.
+- [`TemplateConversionEndpointProgress.v`](TemplateConversionEndpointProgress.v)
+  proves evaluation of every typed certified weak-head endpoint from bounds
+  on type comparisons for singleton guards. Rejected singleton endpoints may
+  have arbitrary result types. Blocked and irrelevant fixpoint endpoints need
+  no reader bounds. This theorem keeps guard-comparison progress explicit.
+- [`TemplateConversionHeadOrder.v`](TemplateConversionHeadOrder.v)
+  gives head evaluation a separate well-founded order: reduction height,
+  followed by source size. A certified normalization trace bounds the length
+  of every reduction path, independently of certificate padding. Forced
+  subterms inherit that bound because their steps lift through the surrounding
+  evaluation context. The file proves decreases for application heads,
+  projections, relevant cases and relevant fixpoint arguments, and constructs
+  ranked tasks from the existing type queries. Logical deep normalization
+  supplies the initial height. Guard comparisons and inferred-type queries
+  still need to be connected to the joint termination argument.
 - [`TemplateConversionFixProgress.v`](TemplateConversionFixProgress.v)
   gives blocked fixpoints and irrelevant recursive arguments plans with no
   reader queries, since the evaluator reads the recursive binder's declared

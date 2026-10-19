@@ -244,10 +244,9 @@ Qed.
 
 (** The equation includes both guard outcomes and the syntactic fixed point.
     The motive is instantiated at the indices the match stores, so the
-    scrutinee is never read: the sort and comparison equations are the only
-    recursive premises. *)
+    scrutinee is never read: only the type comparison is recursive. *)
 Theorem template_case_step_singleton reduce sort_of compare
-  {rawmd rawid R B read_sort guard}
+  {rawmd rawid R B guard}
   (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid)
@@ -259,8 +258,7 @@ Theorem template_case_step_singleton reduce sort_of compare
       #|d.(D.ic_mdecl).(ind_params)|
       (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))
     0 (map decl_name d.(D.ic_branch).(bcontext)) = Some (trans_local Δ, trans B))
-  (sorted : sort_of (trans_local (D.ic_context d)) (trans (lift0 #|Δ| R)) = Some read_sort)
-  (compared : compare (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
+  (compared : template_compare_types compare (trans_local (D.ic_context d))
     (trans (lift0 #|Δ| R)) (trans B) = Some guard) :
   template_case_step declarations universes reduce sort_of compare (trans_local Γ)
     ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) =
@@ -278,7 +276,7 @@ Proof.
   try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))).
   rw motive.
   cbn [template_erased_branch]. rw branch /=.
-  rw -(template_singleton_context_trans d) trans_local_length -trans_lift sorted compared /=.
+  rw -(template_singleton_context_trans d) trans_local_length -trans_lift compared /=.
   destruct (template_singleton_reduct_trans d) as [values [computed reduct]].
   rw trans_local_length in computed.
   rw computed /= reduct. reflexivity.
@@ -298,8 +296,6 @@ Theorem template_singleton_dispatch_eventually {rawmd rawid R B read_sort guard}
       #|d.(D.ic_mdecl).(ind_params)|
       (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))
     0 (map decl_name d.(D.ic_branch).(bcontext)) = Some (trans_local Δ, trans B)) :
-  eventually (fun fuel => template_sort declarations universes fuel (trans_local (D.ic_context d))
-    (trans (lift0 #|Δ| R)) = Some read_sort) ->
   eventually (fun fuel => template_compare_with fuel (template_compare_worker declarations universes fuel)
     (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
     (trans (lift0 #|Δ| R)) (trans B) = Some guard) ->
@@ -313,7 +309,7 @@ Theorem template_singleton_dispatch_eventually {rawmd rawid R B read_sort guard}
       then Some (trans (tCase ci p c brs)) else Some result
     else Some (trans (tCase ci p c brs))).
 Proof.
-  intros sorted compared continuation.
+  intros compared continuation.
   assert (after : eventually (fun fuel =>
     (if guard then
       if eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))
@@ -329,9 +325,10 @@ Proof.
       + exists 0. reflexivity.
       + exact (continuation eq_refl eq_refl).
     - exists 0. reflexivity. }
-  destruct (eventually_pair _ _ sorted (eventually_pair _ _ compared after)) as [bound complete].
+  destruct (eventually_pair _ _ compared after) as [bound complete].
   exists (S bound). intros [|fuel] enough; [lia|].
-  destruct (complete fuel ltac:(lia)) as [sorted' [compared' after']].
+  destruct (complete fuel ltac:(lia)) as [compared' after'].
+  rw -(template_compare_types_at_sort declarations universes fuel _ read_sort) in compared'.
   change (template_whnf declarations universes (S fuel) (trans_local Γ)
     (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)) =
     if guard then
@@ -339,7 +336,7 @@ Proof.
       then Some (trans (tCase ci p c brs)) else Some result
     else Some (trans (tCase ci p c brs))).
   rw template_whnf_case_next.
-  rw (template_case_step_singleton _ _ _ body lookup motive branch sorted' compared').
+  rw (template_case_step_singleton _ _ _ body lookup motive branch compared').
   exact after'.
 Qed.
 
@@ -357,8 +354,6 @@ Theorem template_singleton_eventually {rawmd rawid R B read_sort guard} result
       #|d.(D.ic_mdecl).(ind_params)|
       (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))
     0 (map decl_name d.(D.ic_branch).(bcontext)) = Some (trans_local Δ, trans B)) :
-  eventually (fun fuel => template_sort declarations universes fuel (trans_local (D.ic_context d))
-    (trans (lift0 #|Δ| R)) = Some read_sort) ->
   eventually (fun fuel => template_compare_with fuel (template_compare_worker declarations universes fuel)
     (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
     (trans (lift0 #|Δ| R)) (trans B) = Some guard) ->
@@ -369,9 +364,9 @@ Theorem template_singleton_eventually {rawmd rawid R B read_sort guard} result
     (trans (tCase ci p c brs)) =
     if guard then Some result else Some (trans (tCase ci p c brs))).
 Proof.
- intros sorted compared continuation.
+ intros compared continuation.
  pose proof (dispatched := template_singleton_dispatch_eventually result body lookup motive
-   branch sorted compared (fun accepted _ => continuation accepted)).
+   branch compared (fun accepted _ => continuation accepted)).
  destruct guard; [|exact dispatched].
  destruct (eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))) eqn:fixed.
  - assert (same : trans (D.ic_reduct d) = trans (tCase ci p c brs)).
@@ -385,7 +380,7 @@ Qed.
 
 (** A single local simulation rule derives the computed motive witness and
     combines the semantic guard, evaluator equation and accepted reduction.
-    The smaller sort and comparator calls are the induction hypotheses. *)
+    The smaller comparator call is the induction hypothesis. *)
 Theorem template_singleton_simulation {T rawmd rawid}
   (typed : typing Σ Γ (tCase ci p c brs) T)
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
@@ -393,9 +388,8 @@ Theorem template_singleton_simulation {T rawmd rawid}
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid)
   (lookup : template_inductive declarations ci.(ci_ind) = Some (rawmd, rawid)) :
-  {R : term & {B : term & forall reduce sort_of compare read_sort guard,
-    sort_of (trans_local (D.ic_context d)) (trans (lift0 #|Δ| R)) = Some read_sort ->
-    compare (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
+  {R : term & {B : term & forall reduce sort_of compare guard,
+    template_compare_types compare (trans_local (D.ic_context d))
       (trans (lift0 #|Δ| R)) (trans B) = Some guard ->
     template_verdict Σ (D.ic_context d) (tSort p.(psort)) (lift0 #|Δ| R) B guard ->
     template_verdict Σ (D.ic_context d) (tSort p.(psort)) (D.ic_left d) (D.ic_right d) guard /\
@@ -409,12 +403,12 @@ Theorem template_singleton_simulation {T rawmd rawid}
 Proof.
   destruct (template_singleton_motive wfΣ d typed block body) as [R [motive left]].
   destruct (template_singleton_branch_type wfΣ d typed block body) as [B [branch right]].
-  exists R, B. intros reduce sort_of compare read_sort guard sorted compared correct.
+  exists R, B. intros reduce sort_of compare guard compared correct.
   split.
   - exact (template_singleton_guard_correct wfΣ d typed left right correct).
   - split.
     + exact (template_case_step_singleton reduce sort_of compare body lookup
-        motive branch sorted compared).
+        motive branch compared).
     + intro accepted. subst guard.
       exact (template_singleton_accepted_sound wfΣ d typed left right correct).
 Qed.

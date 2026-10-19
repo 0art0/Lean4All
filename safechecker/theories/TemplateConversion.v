@@ -302,6 +302,13 @@ Definition template_compare_with fuel
  if template_syntax_equal fuel t u then Some true else
  if Sort.is_sprop s then Some true else later Γ A s t u.
 
+(** Comparing types uses the sort view. Its universe is never inspected by
+    the worker, so a fixed representative avoids inferring either type's sort. *)
+Definition template_compare_types
+ (compare : E.context -> T.term -> sort -> T.term -> T.term -> option bool)
+ Γ A B : option bool :=
+ compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B.
+
 (** Inferring the left type alone does not justify proof irrelevance for
     the right input: indexed scrutinees may inhabit different propositions.
     Type agreement is checked before comparing their inhabitants. *)
@@ -485,8 +492,7 @@ Definition template_case_step
        let* (fields,branchType) := template_branch_type ci md id p cd 0 br.(T.bcontext) in
        let branchΓ := fields ++ Γ in
        let result := T.lift (List.length fields) 0 result in
-       let* resultSort := sort_of branchΓ result in
-       let* guard := compare branchΓ (T.tSort resultSort) (Sort.super resultSort) result branchType in
+       let* guard := template_compare_types compare branchΓ result branchType in
        if guard then
          let projections := template_make_projections ci p c (List.map B.decl_name cd.(E.cstr_args)) (List.length fields) fields in
          let* values := template_context_values fields (List.rev projections) in
@@ -686,6 +692,22 @@ Lemma template_compare_worker_step n Γ A s t u :
  template_compare_step (template_whnf n) (template_sort n) (template_infer n)
    (template_compare_with n (template_compare_worker n)) (template_compare_neutral n) Γ A s t u.
 Proof. reflexivity. Qed.
+
+Lemma template_compare_type_sort_irrelevant fuel Γ s r A B :
+ template_compare_with fuel (template_compare_worker fuel) Γ (T.tSort s) (Sort.super s) A B =
+ template_compare_with fuel (template_compare_worker fuel) Γ (T.tSort r) (Sort.super r) A B.
+Proof.
+ unfold template_compare_with.
+ destruct (template_syntax_equal fuel A B); [reflexivity|].
+ assert (super_relevant : forall u, Sort.is_sprop (Sort.super u) = false) by (intros []; reflexivity).
+ rw !super_relevant. destruct fuel as [|[|fuel]]; [reflexivity|reflexivity|].
+ rw !template_compare_worker_step. reflexivity.
+Qed.
+
+Lemma template_compare_types_at_sort fuel Γ s A B :
+ template_compare_types (template_compare_with fuel (template_compare_worker fuel)) Γ A B =
+ template_compare_with fuel (template_compare_worker fuel) Γ (T.tSort s) (Sort.super s) A B.
+Proof. apply template_compare_type_sort_irrelevant. Qed.
 
 Definition template_compare fuel Γ A s t u : option bool :=
  template_compare_with fuel (template_compare_worker fuel) Γ A s t u.

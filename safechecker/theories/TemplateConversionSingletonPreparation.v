@@ -45,8 +45,7 @@ Definition template_singleton_prepare declarations
    let* (fields,branchType) := template_branch_type ci md id p cd 0 br.(Ast.bcontext) in
    let branchΓ := fields ++ Γ in
    let result := Ast.lift #|fields| 0 result in
-   let* resultSort := sort_of branchΓ result in
-   let* guard := compare branchΓ (Ast.tSort resultSort) (Sort.super resultSort) result branchType in
+   let* guard := template_compare_types compare branchΓ result branchType in
    if guard then
      let projections := template_make_projections ci p c
        (map TemplateBasicAst.decl_name cd.(Ast.Env.cstr_args)) #|fields| fields in
@@ -102,8 +101,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
 Local Abbreviation head := (template_whnf declarations universes n).
 Local Abbreviation sort_of := (template_sort declarations universes n).
 Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
 Hypothesis comparisons : forall Γ A s t u,
  typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
  compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some true ->
@@ -136,20 +133,15 @@ Proof.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read.
  fold trans in read.
  set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
- destruct (sort_of (trans_local (D.ic_context d)) (trans (lift0 #|Δ| R)))
-   as [read_sort|] eqn:read_sorting; [|discriminate].
- destruct (compare (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
+ rw (template_compare_types_at_sort declarations universes n _ p.(psort)) in read.
+ destruct (compare (trans_local (D.ic_context d)) (Ast.tSort p.(psort)) (Sort.super p.(psort))
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].
  destruct accepted; [|discriminate].
  pose proof (Ltyped := (cumul_typing wfΣ _ Conv _ _ _ left).2).
- destruct (sorts _ _ _ _ Ltyped read_sorting) as [Lread].
  pose proof (Btyped := (cumul_typing wfΣ _ Conv _ _ _ right).2).
- pose proof (same_sort := sort_of_type_unique wfΣ hNorm hInj Ltyped Lread).
- pose proof (Btyped_read := typing_sort_move (typing_wf_sort wfΣ Ltyped)
-   (typing_wf_sort wfΣ Lread) same_sort (typing_wf_local Btyped) Btyped).
- pose proof (assigned := type_Sort Σ (D.ic_context d) read_sort
-   (typing_wf_local Lread) (typing_wf_sort wfΣ Lread)).
- destruct (comparisons _ _ _ _ _ assigned Lread Btyped_read compared) as [guard].
+ pose proof (assigned := type_Sort Σ (D.ic_context d) p.(psort)
+   (typing_wf_local Ltyped) (typing_wf_sort wfΣ Ltyped)).
+ destruct (comparisons _ _ _ _ _ assigned Ltyped Btyped compared) as [guard].
  pose proof (guard_old := conv_retarget (wfΣ := wfΣ) guard Ltyped).
  assert (verdict : template_verdict Σ (D.ic_context d) (tSort p.(psort)) (lift0 #|Δ| R) B true).
  { split; [intros _; exact (sq guard_old)|intros _; reflexivity]. }

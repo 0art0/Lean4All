@@ -138,8 +138,6 @@ Local Abbreviation sort_of := (template_sort declarations universes n).
 Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
  head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
 Hypothesis comparisons : forall Γ A s t u,
  typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
  compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some true ->
@@ -173,24 +171,19 @@ Proof.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read.
  fold trans in read.
  set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
- destruct (sort_of (trans_local (D.ic_context d)) (trans (lift0 #|Δ| R)))
-   as [read_sort|] eqn:read_sorting; [|discriminate].
- destruct (compare (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
+ rw (template_compare_types_at_sort declarations universes n _ p.(psort)) in read.
+ destruct (compare (trans_local (D.ic_context d)) (Ast.tSort p.(psort)) (Sort.super p.(psort))
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].
  pose proof (raw_branches := f_equal (map template_erased_branch) d.(D.ic_one_branch)).
  cbn [map] in raw_branches. rw -raw_branches in read.
  destruct accepted.
  2: { injection read as <-. now apply template_head_origin_self. }
  pose proof (Ltyped := (cumul_typing wfΣ _ Conv _ _ _ left).2).
- destruct (sorts _ _ _ _ Ltyped read_sorting) as [Lread].
  pose proof (data := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
  pose proof (Btyped := (cumul_typing wfΣ _ Conv _ _ _ right).2).
- pose proof (same_sort := sort_of_type_unique wfΣ hNorm hInj Ltyped Lread).
- pose proof (Btyped_read := typing_sort_move (typing_wf_sort wfΣ Ltyped)
-   (typing_wf_sort wfΣ Lread) same_sort (typing_wf_local Btyped) Btyped).
- pose proof (assigned := type_Sort Σ (D.ic_context d) read_sort
-   (typing_wf_local Lread) (typing_wf_sort wfΣ Lread)).
- destruct (comparisons _ _ _ _ _ assigned Lread Btyped_read compared) as [guard].
+ pose proof (assigned := type_Sort Σ (D.ic_context d) p.(psort)
+   (typing_wf_local Ltyped) (typing_wf_sort wfΣ Ltyped)).
+ destruct (comparisons _ _ _ _ _ assigned Ltyped Btyped compared) as [guard].
  pose proof (guard_old := conv_retarget (wfΣ := wfΣ) guard Ltyped).
  assert (verdict : template_verdict Σ (D.ic_context d) (tSort p.(psort)) (lift0 #|Δ| R) B true).
  { split; [intros _; exact (sq guard_old)|intros _; reflexivity]. }

@@ -221,6 +221,20 @@ Example direct_singleton_guard_ignores_scrutinee :
    (R.tCase direct_proof_case_info direct_proof_predicate (R.tVar "unbound")
      [direct_branch direct_true]) direct_true = Some true.
 Proof. vm_compute. reflexivity. Qed.
+
+Example direct_singleton_guard_needs_no_sort_read :
+ direct_head 2 []
+   (R.tCase direct_proof_case_info direct_proof_predicate (R.tVar "unbound")
+     [direct_branch direct_true]) = Some direct_true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example direct_singleton_step_ignores_sort_callback :
+ template_case_step direct_env template_exact_universes (direct_head 16)
+   (fun _ _ => None)
+   (template_compare_with 16 (template_compare_worker direct_env template_exact_universes 16))
+   [] direct_proof_case_info direct_proof_predicate (R.tVar "unbound")
+   [direct_branch direct_true] = Some direct_true.
+Proof. vm_compute. reflexivity. Qed.
 Example direct_singleton_guard_needs_stored_indices :
  direct_compare 64 [RE.vass direct_name direct_P] direct_B Sort.type0
    (R.tCase direct_proof_case_info

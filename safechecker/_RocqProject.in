@@ -222,3 +222,5 @@ theories/TemplateConversionQueryResidual.v
 theories/TemplateConversionSingletonProgress.v
 theories/TemplateConversionFixProgress.v
 theories/TemplateConversionNeutralPlans.v
+theories/TemplateConversionEndpointProgress.v
+theories/TemplateConversionHeadOrder.v

@@ -176,6 +176,9 @@ annotation recovery before comparing.
     now stores them (`pinvert`); the quoting plugin fills the field from Rocq's
     `CaseInvert`, and translation from PCUIC always fills it. The guard compares
     the motive at those indices with the branch's declared type.
+    `template_compare_type_sort_irrelevant` proves that a type comparison
+    does not inspect its assigned universe sort, so the guard needs no sort
+    reader either. Singleton plans have no reader dependencies.
 - **Typing a match** also uses the stored indices, so the scrutinee's type is
   not read. Without them, the reader reduces the scrutinee to a weak head and
   reads the indices off a constructor; only a neutral scrutinee is typed.

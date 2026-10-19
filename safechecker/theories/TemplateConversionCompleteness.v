@@ -95,7 +95,7 @@ Proof.
      ∥ template_whnf_origin Σ Γ t A raw ∥).
    { intros Γ t A s raw left sorted nonproof read.
      exact (template_whnf_origin_step wfΣ hInj hNorm hComparison translated universes n
-       sorts terms complete strong_heads left sorted nonproof read). }
+       terms complete strong_heads left sorted nonproof read). }
    assert (new_neutrals : forall Γ t u A B answer,
      typing Σ Γ t A -> typing Σ Γ u B ->
      template_head_ready (trans t) -> template_head_ready (trans u) ->

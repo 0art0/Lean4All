@@ -57,8 +57,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
 Local Abbreviation head := (template_whnf declarations universes n).
 Local Abbreviation sort_of := (template_sort declarations universes n).
 Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
 Hypothesis comparisons : forall Γ A s t u,
  typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
  compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some true ->
@@ -82,11 +80,11 @@ Proof.
  destruct (template_singleton_prepare declarations head sort_of compare (trans_local Γ)
    ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)) as [reduct|] eqn:prepared.
  - pose proof (not_fixed := template_singleton_preparation_no_fixed_point wfΣ hInj hNorm hComparison
-     translated universes n sorts comparisons d typed sorted nonproof prepared).
+     translated universes n comparisons d typed sorted nonproof prepared).
    rw template_whnf_case_next in read.
    rw (template_singleton_prepared_evaluation _ _ _ _ _ _ _ _ _ _ _ prepared) not_fixed in read.
    destruct (template_singleton_preparation_progress wfΣ hInj hNorm hComparison translated universes n
-     sorts comparisons d typed prepared) as [[result [[step typed_result] erased]]].
+     comparisons d typed prepared) as [[result [[step typed_result] erased]]].
    rw -erased in read.
    pose proof (converted := template_certified_step_conversion wfΣ hNorm hInj hComparison step typed).
    exact (template_whnf_origin_continue wfΣ universes n strong_heads typed sorted nonproof converted read).
@@ -114,9 +112,8 @@ Proof.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in prepared.
  fold trans in read, prepared.
  set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
- destruct (sort_of (trans_local (D.ic_context d)) (trans (lift0 #|Δ| R)))
-   as [read_sort|] eqn:read_sorting; [|discriminate].
- destruct (compare (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
+ rw (template_compare_types_at_sort declarations universes n _ p.(psort)) in read, prepared.
+ destruct (compare (trans_local (D.ic_context d)) (Ast.tSort p.(psort)) (Sort.super p.(psort))
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].
 
    destruct accepted.
@@ -125,9 +122,8 @@ Proof.
    + pose proof (raw_branches := f_equal (map template_erased_branch) d.(D.ic_one_branch)).
      cbn [map] in raw_branches. rw -raw_branches in read. injection read as <-.
      pose proof (Ltyped := (cumul_typing wfΣ _ Conv _ _ _ left).2).
-     destruct (sorts _ _ _ _ Ltyped read_sorting) as [Lread].
      destruct (template_singleton_runtime_rejection_whnf wfΣ hNorm hInj hComparison compare complete
-       d typed left right Lread compared) as [normal].
+       d typed left right Ltyped compared) as [normal].
      exact (template_whnf_origin_self typed normal eq_refl).
 Qed.
 
