@@ -26,9 +26,11 @@ Module C := TypingCertificates.
 Section Sources.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
-(** Nonfix applications follow the inferred product, independently of their
-    cached annotations. Recursive application spines and projections require
-    their caches to agree with the exposed principal type.
+(** Nonfix applications and projections follow the inferred type,
+    independently of their cached annotations: a projection is typed at the
+    declared type read off its scrutinee's exposed inductive, as
+    [dn_neutral_proj] concludes. Recursive application spines require their
+    caches to agree with the exposed principal type.
     Exposure traces here identify the head; their size is never used as a
     termination assumption. The execution uses a trace selected from the
     parent normalization certificate instead. *)
@@ -44,12 +46,13 @@ Inductive template_principal_source (Γ : context) : term -> term -> Type :=
     template_principal_source Γ f T ->
     C.whred Σ Γ T (tProd nb sc sd D E) ->
     template_principal_source Γ (tApp na sa sb A B f a) (subst0 [a] E)
-| principal_projection p u pars s c T md id cd pd :
+| principal_projection p u pars s c T v args md id cd pd :
     template_principal_source Γ c T ->
-    C.whred Σ Γ T (tInd p.(proj_ind) u pars) ->
+    C.whred Σ Γ T (tInd p.(proj_ind) v args) ->
     declared_projection Σ p md id cd pd ->
+    #|args| = md.(ind_npars) ->
     template_principal_source Γ (tProj p u pars s c)
-      (subst0 (c :: List.rev pars) pd.(proj_type)@[u])
+      (subst0 (c :: List.rev args) pd.(proj_type)@[v])
 | principal_case ci p c brs md id :
     declared_inductive Σ ci.(ci_ind) md id ->
     template_principal_source Γ (tCase ci p c brs)
@@ -244,10 +247,10 @@ Proof.
    + destruct (annotated_projection_unique (wfΣ := wfΣ) d d0) as [-> [-> [-> ->]]].
      destruct (IHcert4 _ source) as [trace [[sorted smaller] read]].
      pose proof (same := whnf_reduct_unique wfΣ hNorm hInj trace
-       (C.dn_whnf_ind Σ Γ p.(proj_ind) u' args) w (C.dn_whnf_ind Σ Γ p.(proj_ind) u params)).
-     injection same as insts parameters. subst u' args.
+       (C.dn_whnf_ind Σ Γ p.(proj_ind) u' args) w (C.dn_whnf_ind Σ Γ p.(proj_ind) v args0)).
+     injection same as insts parameters. subst v args0.
      exists (C.dn_red_refl Σ Γ _). split; [split|].
-     * exact (C.deep_type_has_type Σ _ _ _ _ cert5).
+     * exact (C.deep_type_has_type Σ _ _ _ _ cert7).
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
          csize cert4 + csize cert5 + csize cert6 + csize cert7)).
        pose proof (certified_derivation_size_positive _ cert1). lia.
@@ -257,13 +260,13 @@ Proof.
          change (csize cert4 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
            csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia. }
        pose proof (read_c := read budget (Nat.lt_le_incl _ _ child_bound) earlier).
-       pose (query := ({| head_task_end := tInd p.(proj_ind) u params; head_task_red := trace;
-         head_task_stop := C.dn_whnf_ind Σ Γ p.(proj_ind) u params |} : template_head_task (Σ := Σ) Γ T0)).
+       pose (query := ({| head_task_end := tInd p.(proj_ind) u' args; head_task_red := trace;
+         head_task_stop := C.dn_whnf_ind Σ Γ p.(proj_ind) u' args |} : template_head_task (Σ := Σ) Γ T0)).
        assert (lower : template_head_task_size query < budget).
        { change (csize trace + 1 < budget). lia. }
        pose proof (exposed := earlier Γ T0 query lower _ sorted).
        exact (template_partial_infer_projection wfΣ translated universes _ _ _ _ _ _ _ _ _ _ _ _ _
-         d e read_c exposed).
+         d e1 read_c exposed).
  - depelim source.
    + match goal with d : template_declared_head_type _ _ _ |- _ => depelim d end.
    + pose proof (same := declared_inductive_inj

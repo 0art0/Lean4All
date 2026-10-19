@@ -63,11 +63,14 @@ Proof.
  - destruct (annotated_projection_inversion typed)
      as [md' [id' [cd' [pd' [declared [consistent [scrutinee [count rest]]]]]]]].
    destruct (annotated_projection_unique (wfΣ := wfΣ) d declared) as [<- [<- [<- <-]]].
-   rw (rename_proj_type g p md id cd pd c pars u d count). cbn [rename].
-   eapply principal_projection.
-   + exact (IHsource _ scrutinee _ _ renaming).
-   + exact (template_principal_red_rename _ _ _ _ _ renaming w).
-   + exact d.
+   match goal with read : #|args| = md.(ind_npars) |- _ =>
+     rw (rename_proj_type g p md id cd pd c args v d read); cbn [rename];
+     eapply principal_projection;
+     [ exact (IHsource _ scrutinee _ _ renaming)
+     | exact (template_principal_red_rename _ _ _ _ _ renaming w)
+     | exact d
+     | rw length_map; exact read ]
+   end.
  - destruct (ComputationalSoundness.annotated_case_parts typed)
      as [ps [md' [id' [declared [returned [scrutinee [side branches]]]]]]].
    pose proof (same := declared_inductive_inj
