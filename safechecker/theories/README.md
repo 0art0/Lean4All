@@ -72,8 +72,11 @@ proof itself is inferred, and a match that stores no indices is left undecided.
 Inferring the type of a match uses the same stored indices when present, so
 the reader instantiates the motive without reading the scrutinee's type; a
 match without them (Rocq stores them only for SProp singleton eliminations)
-falls back to exposing the scrutinee's type. Translated terms always store
-them, so the proofs only meet the first path.
+first reduces its scrutinee to a weak head: a constructor shows the indices,
+its declared indices at the parameters and fields it is applied to. Only a
+neutral scrutinee is typed and its type exposed. Translated terms always store
+the indices, so the proofs only meet the first path, and the literal reader
+declines matches without them, whose type it could not predict.
 A failed comparison leaves the case stuck
 so that congruence can compare it. Parameter, index and constructor contexts
 retain and expand local definitions. Record field types instantiate the declared

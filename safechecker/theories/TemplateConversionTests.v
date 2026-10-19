@@ -464,6 +464,40 @@ Example direct_case_inference_materializes_index_lets :
  template_infer direct_index_let_env template_exact_universes 64 direct_index_let_context
    (direct_index_let_case (R.tRel 0) direct_true) = Some direct_B.
 Proof. vm_compute. reflexivity. Qed.
+(** Without stored indices, a scrutinee whose head reduces to a constructor
+    shows them: here its declared type is unbound, so it cannot be typed. *)
+Example direct_case_inference_reads_constructor_indices :
+ template_infer direct_index_let_env template_exact_universes 64
+   [RE.vdef direct_name (R.tConstruct direct_index_let_ind 0 []) (R.tVar "unbound")]
+   (direct_index_let_case (R.tRel 0) direct_true) = Some direct_B.
+Proof. vm_compute. reflexivity. Qed.
+(** The indices are read through the parameter and the fields: [tag A a]
+    has index [a]. *)
+Definition direct_tag_ind := mkInd (MPfile [],"DirectTag") 0.
+Definition direct_tag_env : RE.global_declarations :=
+ (direct_tag_ind.(inductive_mind),RE.InductiveDecl
+  {| RE.ind_finite := Finite; RE.ind_npars := 1;
+     RE.ind_params := [RE.vass direct_name (R.tSort Sort.type0)];
+     RE.ind_bodies := [{| RE.ind_name := "Tag"; RE.ind_indices := [RE.vass direct_name (R.tRel 0)];
+       RE.ind_sort := Sort.type0;
+       RE.ind_type := R.tProd direct_name (R.tSort Sort.type0)
+         (R.tProd direct_name (R.tRel 0) (R.tSort Sort.type0));
+       RE.ind_kelim := IntoAny; RE.ind_relevance := Relevant;
+       RE.ind_ctors := [{| RE.cstr_name := "tag"; RE.cstr_args := [RE.vass direct_name (R.tRel 0)];
+         RE.cstr_indices := [R.tRel 0];
+         RE.cstr_type := R.tProd direct_name (R.tSort Sort.type0)
+           (R.tProd direct_name (R.tRel 0) (R.mkApps (R.tRel 2) [R.tRel 1; R.tRel 0]));
+         RE.cstr_arity := 1 |}]; RE.ind_projs := [] |}];
+     RE.ind_universes := Monomorphic_ctx; RE.ind_variance := None |}) :: direct_env.
+Example direct_case_inference_reads_field_indices :
+ template_infer direct_tag_env template_exact_universes 64
+   [RE.vdef direct_name (R.mkApps (R.tConstruct direct_tag_ind 0 []) [direct_B; direct_true])
+     (R.tVar "unbound")]
+   (R.tCase {| ci_ind := direct_tag_ind; ci_npar := 1; ci_relevance := Relevant |}
+     {| R.puinst := []; R.pparams := [direct_B]; R.pcontext := [direct_name;direct_name];
+        R.preturn := R.tRel 1; R.pinvert := None |} (R.tRel 0)
+     [{| R.bcontext := [direct_name]; R.bbody := R.tRel 0 |}]) = Some direct_true.
+Proof. vm_compute. reflexivity. Qed.
 Example direct_index_let_iota :
  isconv_template_direct direct_index_let_env template_exact_universes 64 [] direct_B Sort.type0
    (direct_index_let_case (R.tConstruct direct_index_let_ind 0 []) direct_true) direct_true = Some true.

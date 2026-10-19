@@ -187,6 +187,19 @@ Definition template_branch_type ci md id (p : T.predicate T.term) cd k names :=
    (List.map (T.lift count 0) p.(T.pparams) ++ template_context_arguments fields 0) in
  let* result := template_motive_apply md id (template_lift_predicate count p) indices constructor in
  Some (fields,result).
+(** The indices of a constructor application: its declared indices at the
+    given parameters and fields. *)
+Definition template_constructor_indices ind inst md cd params args :=
+ let* values := template_parameter_values md inst params in
+ let fields := B.map_context (subst_instance inst) cd.(E.cstr_args) in
+ let fields := template_subst_context (template_inductive_subst ind inst md)
+   (List.length md.(E.ind_params)) fields in
+ let fields := template_subst_context values 0 fields in
+ let count := List.length fields in
+ let* fieldValues := template_context_values fields args in
+ Some (List.map (fun t => T.subst fieldValues 0 (T.subst values count
+   (T.subst (template_inductive_subst ind inst md)
+     (List.length md.(E.ind_params) + count) (subst_instance inst t)))) cd.(E.cstr_indices)).
 Fixpoint template_extended_subst (ctx : E.context) n : list T.term :=
  match ctx with
  | [] => []
@@ -401,20 +414,38 @@ Definition template_infer_step
  | T.tCase ci p c _ =>
    (* A match that stores its indices is typed without reading the
       scrutinee's type. Rocq stores them only for SProp singleton
-      eliminations, so any other match reads them from that type. *)
+      eliminations. Otherwise a scrutinee whose head is a constructor shows
+      them, and any other scrutinee is typed and its type exposed. *)
    match p.(T.pinvert) with
    | Some indices =>
      let* (md,id) := template_inductive Σ ci.(ci_ind) in
      template_motive_apply md id p indices c
    | None =>
-     let* C := infer Γ c in let* C' := head Γ C in
-     let '(head,args) := AstUtils.decompose_app C' in
-     match head with T.tInd ind _ =>
-       if eqb ind ci.(ci_ind) then
-         let* (md,id) := template_inductive Σ ind in
-         template_motive_apply md id p (skipn ci.(ci_npar) args) c
-       else None
-     | _ => None end
+     let shown :=
+       let* c' := head Γ c in
+       let '(h,args) := AstUtils.decompose_app c' in
+       match h with T.tConstruct ind k inst =>
+         if eqb ind ci.(ci_ind) then
+           let* (md,id) := template_inductive Σ ind in
+           let* cd := nth_error id.(E.ind_ctors) k in
+           template_constructor_indices ind inst md cd
+             (firstn ci.(ci_npar) args) (skipn ci.(ci_npar) args)
+         else None
+       | _ => None end in
+     match shown with
+     | Some indices =>
+       let* (md,id) := template_inductive Σ ci.(ci_ind) in
+       template_motive_apply md id p indices c
+     | None =>
+       let* C := infer Γ c in let* C' := head Γ C in
+       let '(head,args) := AstUtils.decompose_app C' in
+       match head with T.tInd ind _ =>
+         if eqb ind ci.(ci_ind) then
+           let* (md,id) := template_inductive Σ ind in
+           template_motive_apply md id p (skipn ci.(ci_npar) args) c
+         else None
+       | _ => None end
+     end
    end
  | T.tProj pr c =>
    let* C := infer Γ c in let* C' := head Γ C in

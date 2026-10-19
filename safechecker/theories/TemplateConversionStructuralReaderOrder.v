@@ -166,10 +166,11 @@ Theorem template_ignored_reader_source_literal_bound depth : forall fuel Γ inde
 Proof.
  induction depth as [|depth ih]; intros fuel Γ index name selected enough.
  - destruct fuel as [|fuel]; [lia|].
-   cbn [template_ignored_reader_source template_literal_infer template_infer_step].
+   cbn [template_ignored_reader_source template_literal_infer template_infer_step template_stores_indices].
    now rw selected /= lift_type.
  - destruct fuel as [|[|fuel]]; try lia.
-   cbn [template_ignored_reader_source template_literal_infer template_infer_step template_apply_type].
+   cbn [template_ignored_reader_source template_literal_infer template_infer_step template_apply_type
+     template_stores_indices].
    rw (ih fuel (Ast.Env.vass na A :: Γ) (S index) name selected ltac:(lia)).
    cbn [template_literal_type_head template_apply_type]. exact (f_equal Some substitute_type).
 Qed.

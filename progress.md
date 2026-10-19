@@ -143,7 +143,44 @@ by certified head reduction, and the hidden caches it rebuilds are head-reduced
 by shallow steps run to the end, both terminating by accessibility from
 `DeepNormalizationIn`.
 
-## 6. Use of rocq-partial
+## 6. Direct conversion on Template syntax
+
+`TemplateConversion.v` defines a conversion checker that works directly on
+unannotated Template terms (`isconv_template_direct`, with
+`infer_template_conversion` for terms whose type is inferred). It does weak-head
+reduction, type inference and comparison in one fuelled mutual fixpoint, and
+answers `Some true`, `Some false` or `None` (out of fuel). It needs no
+annotation recovery before comparing.
+
+- **Verdicts are proved correct.** On the erasures of well-typed PCUIC terms,
+  any answer it returns is the right one: `template_direct_verdict` (an answer
+  `true` exactly when the terms are convertible), and
+  `template_direct_certified_agreement` (the answer equals that of
+  `isconv_term_view`). The typed and inferred entry points have the same
+  theorems, and answers do not depend on the fuel at which they are obtained
+  (`template_direct_fuel_consistent`).
+- **Termination is open.** That enough fuel always gives an answer is proved
+  only from two hypotheses in `TemplateConversionEntryProgress.v`: every typed
+  type eventually reaches its weak-head form (`type_heads`), and every
+  comparison of typed terms eventually answers (`comparisons`). Type inference
+  itself is proved to terminate from `type_heads`, through finite plans of
+  type-head queries ordered by the size of their normal forms.
+- **Reduction never infers a type.** Two places used to call type
+  inference inside head reduction, which no normalization certificate bounds:
+  - Fixpoint unfolding needs the relevance of the recursive argument. It now
+    reads it from the binder the declared type gives it
+    (`PCUICFixArgumentRelevance.v` proves that this binder carries the
+    argument's relevance).
+  - The SProp singleton guard needs the indices of the scrutinee's type.
+    Following Rocq's `CaseInvert` (rocq-prover/rocq#22150), a Template match
+    now stores them (`pinvert`); the quoting plugin fills the field from Rocq's
+    `CaseInvert`, and translation from PCUIC always fills it. The guard compares
+    the motive at those indices with the branch's declared type.
+- **Typing a match** also uses the stored indices, so the scrutinee's type is
+  not read. Without them, the reader reduces the scrutinee to a weak head and
+  reads the indices off a constructor; only a neutral scrutinee is typed.
+
+## 7. Use of rocq-partial
 
 The doubt is justified. The development uses exactly one `orec`:
 `search_step_with` in `FuelSearch.v`. It retries a fuelled function with more
@@ -165,7 +202,7 @@ Every such accessibility proof, in both cases, is wrapped with
 `Acc_intro_generator 1000` so that it computes inside Rocq. Past that depth,
 kernel reduction stops. Extracted code is unaffected.
 
-## 7. What next
+## 8. What next
 
 - **Performance.**
   - Application-spine congruence used to be the steepest curve in
@@ -180,7 +217,14 @@ kernel reduction stops. Extracted code is unaffected.
   - Each contraction rebuilds the whole term for its certificate.
   - Application annotations could be derived from telescopes instead of being
     rebuilt.
-- **Use rocq-partial at full power**, as described in section 6.
+- **Termination of the direct Template checker** (section 6): discharge
+  `type_heads` and `comparisons`. Comparison termination needs at least an
+  argument against eta regress like the one for `isconv_term_view`
+  (`PCUICRecursiveEtaOrder.v`). Once proved, the fuel can be hidden behind
+  `FuelSearch.v`, as for the PCUIC side.
+- **Benchmark the direct checker** against `isconv_term_view`; it has not
+  been measured.
+- **Use rocq-partial at full power**, as described in section 7.
 - **Discharge the three assumptions with a logical relation in Prop.**
   - The checker uses them only under squash, so a Prop-valued proof suffices.
   - logrel-mltt proves the analogous properties (normalization, injectivity of

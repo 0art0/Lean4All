@@ -20,12 +20,22 @@ Definition template_literal_sort
  (infer : Ast.Env.context -> Ast.term -> option Ast.term) Γ A : option sort :=
  match infer Γ A with Some (Ast.tSort s) => Some s | _ => None end.
 
+(** A match that stores no indices may be typed through its scrutinee's
+    head, which literal heads cannot predict, so it is not read literally. *)
+Definition template_stores_indices (t : Ast.term) : bool :=
+ match t with
+ | Ast.tCase _ p _ _ => match p.(Ast.pinvert) with Some _ => true | None => false end
+ | _ => true
+ end.
+
 Fixpoint template_literal_infer declarations fuel Γ t : option Ast.term :=
  match fuel with
  | 0 => None
- | S fuel => template_infer_step declarations template_literal_type_head
-     (template_literal_sort (template_literal_infer declarations fuel))
-     (template_literal_infer declarations fuel) Γ t
+ | S fuel => if template_stores_indices t then
+     template_infer_step declarations template_literal_type_head
+       (template_literal_sort (template_literal_infer declarations fuel))
+       (template_literal_infer declarations fuel) Γ t
+   else None
  end.
 
 (** Only the source nodes traversed by inference contribute to this bound.
@@ -59,10 +69,12 @@ Proof.
 Qed.
 
 Lemma template_infer_step_callback_simulation Γ t A :
+ template_stores_indices t ->
  template_infer_step declarations head sort_of infer Γ t = Some A ->
  template_infer_step declarations head' sort_of' infer' Γ t = Some A.
 Proof.
- destruct t; cbn [template_infer_step]; intro run; try exact run; try discriminate run.
+ destruct t; cbn [template_infer_step template_stores_indices]; intros stored run;
+   try exact run; try discriminate run.
  - destruct (sort_of Γ t1) as [sa|] eqn:domain; [|discriminate run].
    destruct (sort_of (Ast.Env.vass na t1 :: Γ) t2) as [sb|] eqn:codomain; [|discriminate run].
    now rw (sorts _ _ _ domain) (sorts _ _ _ codomain).
@@ -72,10 +84,7 @@ Proof.
    now rw (readers _ _ _ body).
  - destruct (infer Γ t) as [X|] eqn:function; [|discriminate run].
    rw (readers _ _ _ function). exact (template_apply_type_callback_simulation _ _ _ _ run).
- - destruct (Ast.pinvert type_info) as [indices|]; [exact run|].
-   destruct (infer Γ t) as [X|] eqn:scrutinee; [|discriminate run].
-   destruct (head Γ X) as [H|] eqn:exposed; [|discriminate run].
-   now rw (readers _ _ _ scrutinee) (heads _ _ _ exposed).
+ - destruct (Ast.pinvert type_info) as [indices|]; [exact run|discriminate stored].
  - destruct (infer Γ t) as [X|] eqn:scrutinee; [|discriminate run].
    destruct (head Γ X) as [H|] eqn:exposed; [|discriminate run].
    now rw (readers _ _ _ scrutinee) (heads _ _ _ exposed).
@@ -92,7 +101,8 @@ Proof.
  induction budget as [|budget ih]; intros [|larger] Γ t A enough run;
    try discriminate run; try lia.
  cbn [template_literal_infer] in run |- *.
- eapply template_infer_step_callback_simulation; [| | |exact run].
+ destruct (template_stores_indices t) eqn:stored; [|discriminate run].
+ eapply template_infer_step_callback_simulation; [| | |exact stored|exact run].
  - intros. assumption.
  - intros Δ X s sorted. unfold template_literal_sort in sorted |- *.
    destruct (template_literal_infer declarations budget Δ X) as [R|] eqn:read;
@@ -108,8 +118,8 @@ Theorem template_literal_infer_height_suffices t : forall budget Γ A,
  template_literal_infer declarations (template_reader_height t) Γ t = Some A.
 Proof.
  induction t; intros [|budget] Γ A run; try discriminate run;
-   cbn [template_literal_infer template_reader_height template_infer_step template_literal_sort]
-     in run |- *; try exact run; try discriminate run.
+   cbn [template_literal_infer template_reader_height template_infer_step template_literal_sort
+     template_stores_indices] in run |- *; try exact run; try discriminate run.
  - unfold template_literal_sort in run |- *.
    destruct (template_literal_infer declarations budget Γ t1) as [X|] eqn:domain;
      [|discriminate run].
@@ -132,10 +142,7 @@ Proof.
  - destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:function;
      [|discriminate run].
    now rw (IHt budget _ _ function).
- - destruct (Ast.pinvert type_info) as [indices|]; [exact run|].
-   destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:scrutinee;
-     [|discriminate run].
-   now rw (IHt budget _ _ scrutinee).
+ - destruct (Ast.pinvert type_info) as [indices|]; [exact run|discriminate run].
  - destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:scrutinee;
      [|discriminate run].
    now rw (IHt budget _ _ scrutinee).
@@ -162,8 +169,9 @@ Proof.
  induction budget as [|budget ih]; intros fuel Γ t A enough run; [discriminate run|].
  destruct fuel as [|[|[|[|fuel]]]]; try lia.
  cbn [template_literal_infer] in run.
+ destruct (template_stores_indices t) eqn:stored; [|discriminate run].
  rw template_infer_next.
- eapply template_infer_step_callback_simulation; [| | |exact run].
+ eapply template_infer_step_callback_simulation; [| | |exact stored|exact run].
  - intros Δ X H literal. exact (template_literal_head_compute (S fuel) Δ X H literal).
  - intros Δ X s literal. unfold template_literal_sort in literal.
    destruct (template_literal_infer declarations budget Δ X) as [R|] eqn:inferred;
