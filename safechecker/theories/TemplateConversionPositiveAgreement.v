@@ -25,7 +25,7 @@ Local Open Scope type_scope.
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulation TemplateConversionComparison TemplateConversionCorrectness TemplateElaborationCompleteness.
 
 From MetaRocq.SafeChecker Require Import PCUICConversionCongruence TemplateConversionBinders
- TemplateConversionReadiness TemplateConversionPositive TemplateConversionRecord.
+ TemplateConversionReadiness TemplateConversionPositive.
 
 
 From MetaRocq.SafeChecker Require Import TemplateConversionWorkerPositive TemplateConversionGlobalAgreement.
@@ -35,33 +35,29 @@ From MetaRocq.SafeChecker Require Import TemplateConversionWorkerAgreement Templ
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction PCUICComputationalNormalCertification.
 Module C := TypingCertificates.
 
-Lemma template_compare_ready_opaque_head universes sort_of compare neutral {cf : checker_flags}
+Lemma template_compare_ready_opaque_head universes compare neutral {cf : checker_flags}
  {Σ : global_env_ext} Γ t u (opaque : declarative_opaque_head Σ Γ t) :
- template_compare_ready_heads universes sort_of compare neutral (trans_local Γ) (trans t) (trans u) =
+ template_compare_ready_heads universes compare neutral (trans_local Γ) (trans t) (trans u) =
  neutral (trans_local Γ) (trans t) (trans u).
 Proof.
  destruct opaque.
- - exact (template_compare_ready_opaque _ _ _ _ _ _ _ w).
+ - exact (template_compare_ready_opaque _ _ _ _ _ _ w).
  - rw trans_mkApps. destruct args; reflexivity.
 Qed.
 
-Lemma template_compare_ready_constructor universes sort_of compare neutral Γ ind k inst args u :
- template_compare_ready_heads universes sort_of compare neutral Γ (trans (tConstruct ind k inst args)) u =
+Lemma template_compare_ready_constructor universes compare neutral Γ ind k inst args u :
+ template_compare_ready_heads universes compare neutral Γ (trans (tConstruct ind k inst args)) u =
  neutral Γ (trans (tConstruct ind k inst args)) u.
 Proof. destruct args; reflexivity. Qed.
 
 Section PositiveAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
-Variables (sort_of : Ast.Env.context -> Ast.term -> option sort)
- (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool)
+Variables (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool)
  (neutral : Ast.Env.context -> Ast.term -> Ast.term -> option bool).
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
-Hypothesis complete : forall Γ A s t u answer,
- typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
- cumulSpec0 typing Σ Γ Conv t u A ->
- compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some answer -> answer = true.
+Hypothesis complete_types : forall Γ A B s answer,
+ typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s) -> cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
+ template_compare_types compare (trans_local Γ) (trans A) (trans B) = Some answer -> answer = true.
 Hypothesis neutral_complete : forall Γ t u A B answer,
  typing Σ Γ t A -> typing Σ Γ u B ->
  template_head_ready (trans t) -> template_head_ready (trans u) ->
@@ -73,11 +69,11 @@ Lemma template_compare_ready_left_type_agrees {Γ t u A s answer}
  (normal_left : PCUICDeepNormal.whnf Σ Γ t) (normal_right : PCUICDeepNormal.whnf Σ Γ u)
  (ready_left : template_head_ready (trans t)) (ready_right : template_head_ready (trans u))
  (converted : cumulSpec0 typing Σ Γ Conv t u A) (source_type : typing Σ Γ t (tSort s))
- (computed : template_compare_ready_heads (template_constraint_universes Σ) sort_of compare neutral
+ (computed : template_compare_ready_heads (template_constraint_universes Σ) compare neutral
    (trans_local Γ) (trans t) (trans u) = Some answer) : answer = true.
 Proof.
  pose proof (at_sort := conv_retarget (wfΣ := wfΣ) converted source_type).
- exact (template_compare_ready_types_agree wfΣ hInj hNorm hComparison _ _ _ sorts complete neutral_complete
+ exact (template_compare_ready_types_agree wfΣ hInj hNorm hComparison _ _ complete_types neutral_complete
    source_type (cumul_typing wfΣ _ Conv _ _ _ at_sort).2 normal_left normal_right ready_left ready_right at_sort computed).
 Qed.
 
@@ -87,7 +83,7 @@ Theorem template_compare_ready_positive_agrees {Γ t u A s answer}
  (normal_left : PCUICDeepNormal.whnf Σ Γ t) (normal_right : PCUICDeepNormal.whnf Σ Γ u)
  (ready_left : template_head_ready (trans t)) (ready_right : template_head_ready (trans u))
  (converted : cumulSpec0 typing Σ Γ Conv t u A)
- (computed : template_compare_ready_heads (template_constraint_universes Σ) sort_of compare neutral
+ (computed : template_compare_ready_heads (template_constraint_universes Σ) compare neutral
    (trans_local Γ) (trans t) (trans u) = Some answer) : answer = true.
 Proof.
  pose proof (certified_left := ComputationalCertification.computational_derivation_certification wfΣ hInj normal_left _ left).
@@ -97,7 +93,7 @@ Proof.
  { intro opaque.
    destruct (template_positive_opaque_agreement wfΣ hInj hNorm hComparison left right sorted nonproof positive
      certified_left certified_right opaque converted) as [agreement].
-   rw (template_compare_ready_opaque_head _ _ _ _ _ _ _ opaque) in computed.
+   rw (template_compare_ready_opaque_head _ _ _ _ _ _ opaque) in computed.
    exact (neutral_complete _ _ _ _ _ _ left right ready_left ready_right agreement computed). }
  depelim certified_left.
  - apply opaque_case. now apply doh_neutral.

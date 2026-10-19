@@ -341,8 +341,6 @@ Proof.
   refine (template_compare_step_products_correct wfΣ hInj hNorm []
     (template_constraint_universes Σ)
     (template_whnf [] (template_constraint_universes Σ) 2)
-    (template_sort [] (template_constraint_universes Σ) 2)
-    (template_infer [] (template_constraint_universes Σ) 2)
     (template_compare_with 2 (template_compare_worker [] (template_constraint_universes Σ) 2))
     (template_compare_neutral [] (template_constraint_universes Σ) 2)
     (assigned := typed_test_product_sort) left right _ _ _ _ _
@@ -350,8 +348,7 @@ Proof.
   - reflexivity.
   - reflexivity.
   - reflexivity.
-  - intros read_sa read answer computed.
-    change (Some Sort.type0 = Some read_sa) in read. injection read as <-.
+  - intros answer computed.
     change (Some false = Some answer) in computed.
     injection computed as <-. split; [discriminate|].
     intro converted. exfalso. exact (established_variables_not_convertible converted).
@@ -424,15 +421,12 @@ Example established_eta_step_rejects_distinct_functions :
 Proof.
   refine (template_compare_step_eta_correct wfΣ [] (template_constraint_universes Σ)
     (template_whnf [] (template_constraint_universes Σ) 3)
-    (template_sort [] (template_constraint_universes Σ) 3)
-    (template_infer [] (template_constraint_universes Σ) 3)
     (template_compare_with 3 (template_compare_worker [] (template_constraint_universes Σ) 3))
     (template_compare_neutral [] (template_constraint_universes Σ) 3)
     typed_test_function_left (sq typed_test_function_sorted)
-    (sq typed_test_function_left) (sq typed_test_function_right) _ _ typed_test_arrow_sort _).
+    (sq typed_test_function_left) (sq typed_test_function_right) _ typed_test_arrow_sort _ _).
   - reflexivity.
-  - intros read_sb read answer computed.
-    change (Some (Sort.super Sort.type0) = Some read_sb) in read. injection read as <-.
+  - intros answer computed.
     change (Some false = Some answer) in computed.
     injection computed as <-. split; [discriminate|].
     intro converted. exfalso. exact (established_eta_bodies_not_convertible converted).

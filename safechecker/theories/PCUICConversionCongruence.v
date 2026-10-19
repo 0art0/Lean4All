@@ -2892,11 +2892,11 @@ Qed.
     at the lifted predicate's conclusion both, so unicity of typing retypes
     it. *)
 Definition branch_node_conv (w : wf Σ) {Γ} {ci : case_info}
-    {md id p p' c c' brs brs' T k cd br}
+    {md id p p' c c' brs brs' T U k cd br}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
     (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
@@ -2966,11 +2966,11 @@ Qed.
     the two spines along the declared telescope, which INJECTIVITY reads off
     the two conclusions' conversion, and the two nodes' own conversion. *)
 Definition case_branch_spine_params (w : wf Σ) {Γ} {ci : case_info}
-    {md id p p' c c' brs brs' T k cd br br'}
+    {md id p p' c c' brs brs' T U k cd br br'}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
     (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
@@ -3220,11 +3220,11 @@ Proof. subst ci'. exact hu. Qed.
     left free: the two branch types are related by the spine relation that
     injectivity gives, so nothing is asked of the motive. *)
 Definition branch_body_moved_dep {Γ} {ci : case_info}
-    {md id p p' c c' brs brs' T i cdecl br br'}
+    {md id p p' c c' brs brs' T U i cdecl br br'}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : ∥ declared_constructor Σ (ci.(ci_ind), i) md id cdecl ∥)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
     (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)

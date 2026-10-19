@@ -23,6 +23,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulation TemplateConversionComparison TemplateConversionCorrectness TemplateElaborationCompleteness.
+From MetaRocq.SafeChecker Require Import PCUICFixArgumentRelevance.
 
 Section PositiveWrappers.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
@@ -94,21 +95,53 @@ End PositiveWrappers.
 
 Definition template_compare_argument_spine
  (head : Ast.Env.context -> Ast.term -> option Ast.term)
- (sort_of : Ast.Env.context -> Ast.term -> option sort)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool)
  Γ := fix arguments A xs ys : option bool :=
  match xs,ys with
  | [],[] => Some true
  | x::xs,y::ys => match head Γ A with
    | Some ty => match ty with
-     | Ast.tProd _ dom cod => match sort_of Γ dom with
-       | Some sa => template_and (compare Γ dom sa x y) (fun _ =>
+     | Ast.tProd na dom cod => template_and
+         (compare Γ dom (template_relevance_sort na.(binder_relevance)) x y) (fun _ =>
            arguments (Ast.subst0 [x] cod) xs ys)
-       | None => None end
      | _ => None end
    | None => None end
  | _,_ => Some false
  end.
+
+(** A binder records the relevance of its domain's sort, so the sort the
+    comparison of an argument is given decides proof irrelevance as the
+    domain's own sort does. *)
+Lemma template_relevance_sort_of (s : sort) :
+ Sort.is_sprop (template_relevance_sort (relevance_of_sort s)) = Sort.is_sprop s.
+Proof. now destruct s. Qed.
+
+Lemma template_binder_relevance_sort {cf : checker_flags} {Σ : global_env_ext} {Γ} {na : aname} {A s}
+ (binder : lift_typing typing Σ Γ (j_vass_s na A s)) :
+ Sort.is_sprop (template_relevance_sort na.(binder_relevance)) = Sort.is_sprop s.
+Proof.
+ destruct binder as [_ (s0 & _ & e & relevant)]. cbn in e. subst s0.
+ rw -relevant. apply template_relevance_sort_of.
+Qed.
+
+Lemma template_is_sprop_relevance (s r : sort) :
+ relevance_of_sort s = relevance_of_sort r -> Sort.is_sprop s = Sort.is_sprop r.
+Proof. destruct s, r; cbn in *; first [reflexivity|discriminate|idtac]. all: intro same; discriminate same. Qed.
+
+Lemma template_product_sort_relevance (sa sb : sort) :
+ Sort.is_sprop (Sort.sort_of_product sa sb) = Sort.is_sprop sb.
+Proof. destruct sa, sb; reflexivity. Qed.
+
+(** A product is a proof exactly when its codomain is. *)
+Lemma template_product_relevance {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) {Γ na sa sb A B s}
+ (sorted : typing Σ Γ (tProd na sa sb A B) (tSort s)) : Sort.is_sprop s = Sort.is_sprop sb.
+Proof.
+ pose proof (parts := inversion_tProd (wfΣ := wfΣ) sorted).
+ pose proof (principal := type_Prod Σ Γ na A B sa sb parts.1 parts.2).
+ rw -(template_product_sort_relevance sa sb).
+ exact (template_is_sprop_relevance _ _ (sort_relevance_unique wfΣ hInj sorted principal)).
+Qed.
 
 Section ApplicationArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
@@ -126,21 +159,18 @@ Proof.
 Qed.
 
 Variables (head : Ast.Env.context -> Ast.term -> option Ast.term)
- (sort_of : Ast.Env.context -> Ast.term -> option sort)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
  head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
-Hypothesis terms : forall Γ A s t u,
- typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
- compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some true ->
+Hypothesis terms : forall Γ A s r t u,
+ typing Σ Γ A (tSort s) -> Sort.is_sprop r = Sort.is_sprop s -> typing Σ Γ t A -> typing Σ Γ u A ->
+ compare (trans_local Γ) (trans A) r (trans t) (trans u) = Some true ->
  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 
 Theorem template_compare_argument_spine_accepts args : forall Γ f g other T U C,
  typing Σ Γ (mkApps f args) T -> typing Σ Γ (mkApps g other) U ->
  typing Σ Γ f C -> cumulSpec0 typing Σ Γ Conv f g C ->
- template_compare_argument_spine head sort_of compare (trans_local Γ) (trans C)
+ template_compare_argument_spine head compare (trans_local Γ) (trans C)
    (map (fun a => trans a.(aa_arg)) args) (map (fun a => trans a.(aa_arg)) other) = Some true ->
  ∥ cumulSpec0 typing Σ Γ Conv (mkApps f args) (mkApps g other) T ∥.
 Proof.
@@ -168,13 +198,13 @@ Proof.
    pose proof (a_new := template_argument_retyping (annotated_app_head prefix_left) a_left new_left).
    pose proof (b_new := template_argument_retyping (annotated_app_head prefix_right) b_right new_right).
    rw -erasedA in computed.
-   destruct (sort_of (trans_local Γ) (trans A)) as [read_sa|] eqn:read_domain; [|discriminate].
-   pose proof (domain := conv_boundary_vass_typ (inversion_tProd sortedH).1).
-   destruct (sorts _ _ _ _ domain read_domain) as [domain_read].
-   destruct (compare (trans_local Γ) (trans A) read_sa (trans a.(aa_arg)) (trans b.(aa_arg)))
-     as [accepted|] eqn:compared; [|discriminate].
+   pose proof (binder := (inversion_tProd sortedH).1).
+   pose proof (domain := conv_boundary_vass_typ binder).
+   destruct (compare (trans_local Γ) (trans A) (template_relevance_sort na.(binder_relevance))
+     (trans a.(aa_arg)) (trans b.(aa_arg))) as [accepted|] eqn:compared; [|discriminate].
    destruct accepted; [|discriminate].
-   destruct (terms _ _ _ _ _ domain_read a_new b_new compared) as [arguments].
+   destruct (terms _ _ _ _ _ _ domain (template_binder_relevance_sort binder) a_new b_new compared)
+     as [arguments].
    destruct (template_application_heterogeneous_conversion wfΣ hInj
      (fun X Y atX atY => sq (conv_retarget (wfΣ := wfΣ) agreed atX))
      (fun X Y atX atY => sq (conv_retarget (wfΣ := wfΣ) arguments atX))
@@ -194,7 +224,7 @@ Lemma template_neutral_application_next declarations universes n Γ f xs g ys :
  template_and (template_compare_neutral declarations universes n Γ f g) (fun _ =>
    match template_infer declarations universes n Γ f with
    | Some A => template_compare_argument_spine
-       (template_whnf declarations universes n) (template_sort declarations universes n)
+       (template_whnf declarations universes n)
        (template_compare_with n (template_compare_worker declarations universes n)) Γ A xs ys
    | None => None end).
 Proof. reflexivity. Qed.
@@ -258,7 +288,9 @@ Proof.
      as [agreed].
    destruct (readers _ _ _ _ f_typed read_head) as [[C [erasedC inferredC]]].
    rw -erasedC in computed.
-   exact (template_compare_argument_spine_accepts wfΣ hInj head sort_of compare heads sorts terms args
+   exact (template_compare_argument_spine_accepts wfΣ hInj head compare heads
+     (fun Γ A s r t u sorted same lt ut c => terms Γ A s t u sorted lt ut
+       (eq_trans (template_compare_relevance_only declarations universes n _ _ _ _ _ _ (eq_sym same)) c)) args
      Γ f g other T U C left right inferredC (conv_retarget (wfΣ := wfΣ) agreed inferredC) computed).
 Qed.
 

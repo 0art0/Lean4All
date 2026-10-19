@@ -30,15 +30,18 @@ Section RecursiveAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison) (n : nat).
-Let compare_at := template_compare_typed n (template_infer declarations universes n)
- (template_sort declarations universes n)
- (template_compare_with n (template_compare_worker declarations universes n)).
-Hypothesis sound : forall Γ t u A B,
- typing Σ Γ t A -> typing Σ Γ u B ->
- compare_at (trans_local Γ) (trans t) (trans u) = Some true -> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Hypothesis complete : forall Γ t u A B answer,
- typing Σ Γ t A -> typing Σ Γ u B -> cumulSpec0 typing Σ Γ Conv t u A ->
- compare_at (trans_local Γ) (trans t) (trans u) = Some answer -> answer = true.
+Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
+Hypothesis sound : forall Γ A s t u,
+ typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
+ compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some true -> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Hypothesis types_sound : forall Γ A B sa sb,
+ typing Σ Γ A (tSort sa) -> typing Σ Γ B (tSort sb) ->
+ compare (trans_local Γ) (Ast.tSort sa) (Sort.super sa) (trans A) (trans B) = Some true ->
+ ∥ cumulSpec0 typing Σ Γ Conv A B (tSort sa) ∥.
+Hypothesis complete : forall Γ A s t u answer,
+ typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
+ cumulSpec0 typing Σ Γ Conv t u A ->
+ compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some answer -> answer = true.
 
 Theorem template_neutral_recursive_agree {Γ ds es k l T U answer} is_cofix
  (left : typing Σ Γ (template_recursive_source is_cofix ds k) T)
@@ -61,13 +64,22 @@ Proof.
  - intros index d e selected selected' b read.
    destruct (def_type_typing (sq (All_nth_error _ _ _ _ _ lt selected))) as [ld].
    destruct (def_type_typing (sq (All_nth_error _ _ _ _ _ rt selected'))) as [rd].
+   rw (template_compare_types_at_sort declarations universes n _ d.(dsort)) in read.
+   assert (sort_sort : typing Σ Γ (tSort d.(dsort)) (tSort (Sort.super d.(dsort))))
+     by (eapply type_Sort; [exact (typing_wf_local ld)|exact (typing_wf_sort wfΣ ld)]).
    split.
-   + intro yes. subst b. exact (sound _ _ _ _ _ ld rd read).
-   + intros [converted]. exact (complete _ _ _ _ _ _ ld rd converted read).
+   + intro yes. subst b. exact (types_sound _ _ _ _ _ ld rd read).
+   + intros [converted].
+     exact (complete _ _ _ _ _ _ sort_sort ld (cumul_typing wfΣ _ Conv _ _ _ converted).2 converted read).
  - intros index d e selected selected' [moved] b read.
+   pose proof (declared := All_nth_error _ _ _ _ _ lt selected).
+   destruct (def_type_typing (sq declared)) as [sorted].
    destruct (def_body_typing (sq (All_nth_error _ _ _ _ _ lb selected))) as [ld].
+   destruct (def_lifted_sorting (sq wfΣ) (sq ld) (sq sorted)) as [lifted].
+   rw -(template_compare_relevance_only declarations universes n _ _ d.(dsort) _ _ _
+     (eq_sym (template_binder_relevance_sort declared))) in read.
    split.
-   + intro yes. subst b. exact (sound _ _ _ _ _ ld moved read).
-   + intros [converted]. exact (complete _ _ _ _ _ _ ld moved converted read).
+   + intro yes. subst b. exact (sound _ _ _ _ _ lifted ld moved read).
+   + intros [converted]. exact (complete _ _ _ _ _ _ lifted ld moved converted read).
 Qed.
 End RecursiveAgreement.

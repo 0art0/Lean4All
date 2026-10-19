@@ -156,6 +156,25 @@ Proof. vm_compute. reflexivity. Qed.
 Example direct_neutral_case_congruence : direct_compare 64 direct_value_context direct_B Sort.type0
  (direct_case (R.tRel 0) (R.mkApps direct_id [direct_true])) (direct_case (R.tRel 0) direct_true) = Some true.
 Proof. vm_compute. reflexivity. Qed.
+(** A match that stores its indices is compared at declared types: each
+    branch body at its branch's motive application, read off the
+    declaration rather than inferred from the body. *)
+Definition direct_indexed_case c last := R.tCase direct_case_info
+ {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name]; R.preturn := direct_B; R.pinvert := Some [] |}
+ c [direct_branch direct_false; direct_branch last].
+Definition direct_beta_alias :=
+ R.mkApps (R.tLambda direct_name (R.tVar "unknown") (R.tConst direct_alias_kn [])) [direct_true].
+Example direct_neutral_case_at_declared_types : direct_compare 64 direct_value_context direct_B Sort.type0
+ (direct_indexed_case (R.tRel 0) direct_beta_alias) (direct_indexed_case (R.tRel 0) direct_true) = Some true.
+Proof. vm_compute. reflexivity. Qed.
+(** Record eta walks the constructor's telescope: the fields are compared
+    at their declared types, read off the constructor, not inferred. *)
+Example direct_record_fields_at_declared_types : direct_compare 64 [RE.vass direct_name direct_R] direct_R Sort.type0
+ (R.tRel 0) (direct_box (R.tProj direct_projection (R.tRel 0))) = Some true.
+Proof. vm_compute. reflexivity. Qed.
+Example direct_record_field_beta : direct_compare 64 [] direct_R Sort.type0
+ (direct_box direct_beta_alias) (direct_box direct_true) = Some true.
+Proof. vm_compute. reflexivity. Qed.
 Example direct_fix_iota : direct_compare 64 [] direct_B Sort.type0
  (R.mkApps (R.tFix (direct_fix (R.tRel 0)) 0) [direct_true]) direct_true = Some true.
 Proof. vm_compute. reflexivity. Qed.
@@ -165,6 +184,15 @@ Example direct_blocked_fix_body_refutation : direct_compare 96 direct_value_cont
 Proof. vm_compute. reflexivity. Qed.
 Example direct_cofix_body_refutation : direct_compare 64 [] direct_C Sort.type0
  (R.tCoFix (direct_cofix direct_true) 0) (R.tCoFix (direct_cofix direct_false) 0) = Some false.
+Proof. vm_compute. reflexivity. Qed.
+(** Recursive bodies are compared at their declared type, so a body whose
+    type cannot be inferred is still compared by reduction. *)
+Definition direct_uninferable_cofix : RB.mfixpoint R.term :=
+ [{| RB.dname := direct_name; RB.dtype := direct_C;
+     RB.dbody := R.mkApps (R.tLambda direct_name (R.tVar "unknown")
+       (R.mkApps (R.tConstruct direct_coind 0 []) [direct_true])) [direct_true]; RB.rarg := 0 |}].
+Example direct_cofix_body_at_declared_type : direct_compare 64 [] direct_C Sort.type0
+ (R.tCoFix direct_uninferable_cofix 0) (R.tCoFix (direct_cofix direct_true) 0) = Some true.
 Proof. vm_compute. reflexivity. Qed.
 Example direct_cofix_projection : direct_compare 64 [] direct_B Sort.type0
  (R.tProj (mkProjection direct_stream 0 0) (R.tCoFix (direct_stream_block direct_true) 0)) direct_true = Some true.
@@ -184,9 +212,12 @@ Proof. vm_compute. reflexivity. Qed.
 Example direct_constructor_type_reader : direct_type 32 [] (direct_box direct_true) = Some direct_R.
 Proof. vm_compute. reflexivity. Qed.
 
+(** The argument's relevance is read from the binder of the function's type,
+    which typing makes irrelevant for a proof. *)
 Example direct_proof_arguments_are_irrelevant :
  let Γ := [RE.vass direct_name direct_P; RE.vass direct_name direct_P;
-           RE.vass direct_name (direct_arrow direct_P direct_B)] in
+           RE.vass direct_name (R.tProd {| binder_name := nAnon; binder_relevance := Irrelevant |}
+             direct_P direct_B)] in
  direct_compare 64 Γ direct_B Sort.type0
    (R.mkApps (R.tRel 2) [R.tRel 0]) (R.mkApps (R.tRel 2) [R.tRel 1]) = Some true.
 Proof. vm_compute. reflexivity. Qed.

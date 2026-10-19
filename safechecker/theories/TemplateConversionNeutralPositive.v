@@ -37,7 +37,6 @@ Local Abbreviation head := (template_whnf declarations universes n).
 Local Abbreviation infer := (template_infer declarations universes n).
 Local Abbreviation sort_of := (template_sort declarations universes n).
 Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
-Let compare_at := template_compare_typed n infer sort_of compare.
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
  head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
 Hypothesis readers : forall Γ t A raw, typing Σ Γ t A ->
@@ -48,14 +47,14 @@ Hypothesis terms : forall Γ A s t u,
  typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
  compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some true ->
  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Hypothesis types : forall Γ A B sa sb,
+ typing Σ Γ A (tSort sa) -> typing Σ Γ B (tSort sb) ->
+ compare (trans_local Γ) (Ast.tSort sa) (Sort.super sa) (trans A) (trans B) = Some true ->
+ ∥ cumulSpec0 typing Σ Γ Conv A B (tSort sa) ∥.
 Hypothesis neutrals : forall Γ t u A B,
  typing Σ Γ t A -> typing Σ Γ u B ->
  template_head_ready (trans t) -> template_head_ready (trans u) ->
  template_compare_neutral declarations universes n (trans_local Γ) (trans t) (trans u) = Some true ->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Hypothesis typed_accepts : forall Γ t u A B,
- typing Σ Γ t A -> typing Σ Γ u B ->
- compare_at (trans_local Γ) (trans t) (trans u) = Some true ->
  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Hypothesis shortcuts : forall Γ t u A B,
  typing Σ Γ t A -> typing Σ Γ u B ->
@@ -76,7 +75,7 @@ Proof.
    destruct (isApp t) eqn:left_app.
    + assert (right_app : isApp u = true) by congruence.
      exact (template_neutral_source_applications_accepts wfΣ hInj declarations universes n
-       heads readers sorts terms neutrals shortcuts left right left_app right_app left_ready right_ready computed).
+       heads readers terms neutrals shortcuts left right left_app right_app left_ready right_ready computed).
    + assert (right_app : isApp u = false) by congruence.
      pose proof (supported_left := template_source_supported left).
      pose proof (supported_right := template_source_supported right).
@@ -87,9 +86,9 @@ Proof.
      all: try solve [eapply (template_neutral_inductives_accepts wfΣ hInj translated n heads sorts terms shortcuts); eassumption].
      all: try solve [eapply (template_neutral_constructors_accepts wfΣ hInj translated n heads sorts terms shortcuts); eassumption].
      all: try solve [eapply (template_neutral_constants_accepts wfΣ declarations n shortcuts); eassumption].
-     all: try solve [eapply (template_neutral_recursive_accepts wfΣ hInj hNorm declarations universes n typed_accepts shortcuts false); eassumption].
-     all: try solve [eapply (template_neutral_recursive_accepts wfΣ hInj hNorm declarations universes n typed_accepts shortcuts true); eassumption].
-     all: try solve [eapply (template_neutral_cases_accepts wfΣ hInj hNorm translated n typed_accepts shortcuts); eassumption].
+     all: try solve [eapply (template_neutral_recursive_accepts wfΣ hInj hNorm declarations universes n terms types shortcuts false); eassumption].
+     all: try solve [eapply (template_neutral_recursive_accepts wfΣ hInj hNorm declarations universes n terms types shortcuts true); eassumption].
+     all: try solve [eapply (template_neutral_cases_accepts wfΣ hInj hNorm translated n terms types shortcuts); eassumption].
      all: try discriminate left_ready; try discriminate right_ready.
      all: cbn [trans template_syntactic_tag Ast.mkApps] in tags; try discriminate tags.
      all: try solve [rw template_compare_neutral_rels in computed; injection computed as same;

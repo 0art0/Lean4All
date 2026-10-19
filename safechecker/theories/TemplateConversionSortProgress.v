@@ -46,8 +46,6 @@ Lemma template_worker_sort_head_defined fuel Γ read_sort t u sl h
 Proof.
  change ({answer : bool & template_compare_step declarations universes
    (template_whnf declarations universes (S fuel))
-   (template_sort declarations universes (S fuel))
-   (template_infer declarations universes (S fuel))
    (template_compare_with (S fuel) (template_compare_worker declarations universes (S fuel)))
    (template_compare_neutral declarations universes (S fuel)) Γ
    (Ast.tSort read_sort) (Sort.super read_sort) t u = Some answer}).

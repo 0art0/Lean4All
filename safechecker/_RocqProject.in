@@ -159,7 +159,6 @@ theories/TemplateConversionSpine.v
 theories/TemplateConversionHeadReduction.v
 theories/TemplateConversionCase.v
 theories/TemplateConversionProjection.v
-theories/TemplateConversionRecord.v
 theories/TemplateConversionComparison.v
 theories/TemplateConversionBinders.v
 theories/TemplateConversionSyntactic.v
@@ -189,13 +188,14 @@ theories/TemplateConversionNeutralReaderOrder.v
 theories/TemplateConversionStructuralReaderOrder.v
 theories/TemplateConversionProofReaderTests.v
 theories/TemplateConversionPositive.v
+theories/TemplateConversionCaseTelescope.v
+theories/TemplateConversionRecordTelescope.v
 theories/TemplateConversionArgumentTypes.v
 theories/TemplateConversionGlobalPositive.v
 theories/TemplateConversionRecursivePositive.v
 theories/TemplateConversionCasePositive.v
 theories/TemplateConversionNeutralPositive.v
 theories/TemplateConversionWorkerPositive.v
-theories/TemplateConversionRecordPositive.v
 theories/TemplateConversionTermPositive.v
 theories/TemplateConversionPositiveSoundness.v
 theories/TemplateConversionCompleteness.v
@@ -211,7 +211,6 @@ theories/TemplateConversionHeadAgreement.v
 theories/TemplateConversionWorkerAgreement.v
 theories/TemplateConversionPositiveHeadAgreement.v
 theories/TemplateConversionPositiveAgreement.v
-theories/TemplateConversionRecordAgreement.v
 theories/TemplateConversionTermAgreement.v
 theories/TemplateConversionSoundnessTests.v
 theories/TemplateConversionIndexedProofTests.v

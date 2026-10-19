@@ -96,7 +96,6 @@ Lemma template_neutral_global_spine_trace declarations n Γ h g xs ys
      template_infer declarations (template_constraint_universes Σ) n Γ h = Some C /\
      template_compare_argument_spine
        (template_whnf declarations (template_constraint_universes Σ) n)
-       (template_sort declarations (template_constraint_universes Σ) n)
        (template_compare_with n (template_compare_worker declarations (template_constraint_universes Σ) n))
        Γ C xs ys = Some true
  | _,_ => False
@@ -139,12 +138,18 @@ Hypothesis terms : forall Γ A s t u,
  typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
  compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some true ->
  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Let terms_at_relevance Γ A s r t u (sorted : typing Σ Γ A (tSort s))
+ (same : Sort.is_sprop r = Sort.is_sprop s) (left : typing Σ Γ t A) (right : typing Σ Γ u A)
+ (computed : compare (trans_local Γ) (trans A) r (trans t) (trans u) = Some true) :
+ ∥ cumulSpec0 typing Σ Γ Conv t u A ∥ :=
+ terms Γ A s t u sorted left right
+   (eq_trans (template_compare_relevance_only declarations universes n _ _ _ _ _ _ (eq_sym same)) computed).
 
 Theorem template_inductive_arguments_accepts {Γ ind u v args other A B md id}
  (left : typing Σ Γ (tInd ind u args) A) (right : typing Σ Γ (tInd ind v other) B)
  (declared : declared_inductive Σ ind md id)
  (instances : cmp_universe_instance (compare_universe Σ Conv) u v)
- (computed : template_compare_argument_spine head sort_of compare (trans_local Γ)
+ (computed : template_compare_argument_spine head compare (trans_local Γ)
    (trans (subst_instance u id.(ind_type))) (map trans args) (map trans other) = Some true) :
  ∥ cumulSpec0 typing Σ Γ Conv (tInd ind u args) (tInd ind v other) A ∥.
 Proof.
@@ -168,7 +173,7 @@ Proof.
  pose proof (walk_left := template_argument_types_of_telescope wfΣ Γ _ _ _ args left_args arity_sorted).
  pose proof (walk_right := template_argument_types_of_telescope wfΣ Γ _ _ _ other right_at_left arity_sorted).
  rw (template_inductive_arity wfΣ declared) in computed.
- destruct (template_compare_declared_arguments_accepts wfΣ hInj head sort_of compare heads sorts terms
+ destruct (template_compare_declared_arguments_accepts wfΣ hInj head compare heads terms_at_relevance
    args Γ _ other walk_left walk_right computed) as [pairs].
  sq. eapply (conv_retarget (wfΣ := wfΣ)); [|exact left].
  eapply cumul_Ind; try eassumption.
@@ -179,7 +184,7 @@ Theorem template_constructor_arguments_accepts {Γ ind k u v args other A B md i
  (left : typing Σ Γ (tConstruct ind k u args) A) (right : typing Σ Γ (tConstruct ind k v other) B)
  (declared : declared_constructor Σ (ind,k) md id cd)
  (instances : cmp_universe_instance (compare_universe Σ Conv) u v)
- (computed : template_compare_argument_spine head sort_of compare (trans_local Γ)
+ (computed : template_compare_argument_spine head compare (trans_local Γ)
    (trans (subst_instance u cd.(cstr_type))) (map trans args) (map trans other) = Some true) :
  ∥ cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k v other) A ∥.
 Proof.
@@ -199,7 +204,7 @@ Proof.
  pose proof (walk_left := template_argument_types_of_telescope wfΣ Γ _ _ _ args left_args arity_sorted).
  pose proof (walk_right := template_argument_types_of_telescope wfΣ Γ _ _ _ other right_at_left arity_sorted).
  rw (template_constructor_arity wfΣ declared) in computed.
- destruct (template_compare_declared_arguments_accepts wfΣ hInj head sort_of compare heads sorts terms
+ destruct (template_compare_declared_arguments_accepts wfΣ hInj head compare heads terms_at_relevance
    args Γ _ other walk_left walk_right computed) as [pairs].
  sq. eapply (conv_retarget (wfΣ := wfΣ)); [|exact left].
  eapply cumul_Construct; try eassumption.
@@ -244,13 +249,13 @@ Proof.
    subst ind'.
    destruct (inversion_tInd left) as [md [id [context [declared [cu arguments]]]]].
    destruct args as [|a args], other as [|b other]; try contradiction trace.
-   + exact (template_inductive_arguments_accepts wfΣ hInj declarations n heads sorts terms
+   + exact (template_inductive_arguments_accepts wfΣ hInj declarations n heads terms
        left right declared instances eq_refl).
    + destruct trace as [C [read checked]].
      destruct n as [|m]; [discriminate read|].
      rw (template_infer_bare_inductive wfΣ translated universes m Γ ind u md id declared) in read.
      injection read as <-.
-     exact (template_inductive_arguments_accepts wfΣ hInj declarations (S m) heads sorts terms
+     exact (template_inductive_arguments_accepts wfΣ hInj declarations (S m) heads terms
        left right declared instances checked).
 Qed.
 
@@ -269,13 +274,13 @@ Proof.
    subst ind' l.
    destruct (inversion_tConstruct left) as [md [id [cd [context [declared [cu arguments]]]]]].
    destruct args as [|a args], other as [|b other]; try contradiction trace.
-   + exact (template_constructor_arguments_accepts wfΣ hInj declarations n heads sorts terms
+   + exact (template_constructor_arguments_accepts wfΣ hInj declarations n heads terms
        left right declared instances eq_refl).
    + destruct trace as [C [read checked]].
      destruct n as [|m]; [discriminate read|].
      rw (template_infer_constructor_type wfΣ translated universes m Γ ind k u md id cd declared cu) in read.
      injection read as <-.
-     exact (template_constructor_arguments_accepts wfΣ hInj declarations (S m) heads sorts terms
+     exact (template_constructor_arguments_accepts wfΣ hInj declarations (S m) heads terms
        left right declared instances checked).
 Qed.
 End NeutralGlobals.

@@ -121,20 +121,17 @@ Proof.
 Qed.
 
 Variables (head : Ast.Env.context -> Ast.term -> option Ast.term)
- (sort_of : Ast.Env.context -> Ast.term -> option sort)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
  head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
-Hypothesis terms : forall Γ A s t u,
- typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
- compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some true ->
+Hypothesis terms : forall Γ A s r t u,
+ typing Σ Γ A (tSort s) -> Sort.is_sprop r = Sort.is_sprop s -> typing Σ Γ t A -> typing Σ Γ u A ->
+ compare (trans_local Γ) (trans A) r (trans t) (trans u) = Some true ->
  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 
 Theorem template_compare_declared_arguments_accepts args : forall Γ C other,
  template_argument_types Σ Γ C args -> template_argument_types Σ Γ C other ->
- template_compare_argument_spine head sort_of compare (trans_local Γ) (trans C)
+ template_compare_argument_spine head compare (trans_local Γ) (trans C)
    (map trans args) (map trans other) = Some true ->
  ∥ All2 (ComputationalSoundness.retypable_conv Σ Γ) args other ∥.
 Proof.
@@ -151,14 +148,14 @@ Proof.
    destruct (template_argument_types_expose left converted) as [typed_a tail_left].
    destruct (template_argument_types_expose right converted) as [typed_b tail_right].
    pose proof (sortedH := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
-   pose proof (domain := conv_boundary_vass_typ (inversion_tProd sortedH).1).
+   pose proof (binder := (inversion_tProd sortedH).1).
+   pose proof (domain := conv_boundary_vass_typ binder).
    rw -erasedA in computed.
-   destruct (sort_of (trans_local Γ) (trans A)) as [read_sa|] eqn:read_domain; [|discriminate].
-   destruct (sorts _ _ _ _ domain read_domain) as [domain_read].
-   destruct (compare (trans_local Γ) (trans A) read_sa (trans a) (trans b))
+   destruct (compare (trans_local Γ) (trans A) (template_relevance_sort na.(binder_relevance)) (trans a) (trans b))
      as [accepted|] eqn:compared; [|discriminate].
    destruct accepted; [|discriminate].
-   destruct (terms _ _ _ _ _ domain_read typed_a typed_b compared) as [arguments].
+   destruct (terms _ _ _ _ _ _ domain (template_binder_relevance_sort binder) typed_a typed_b compared)
+     as [arguments].
    pose proof (codomain := inversion_Prod_codom sortedH).
    pose proof (type_agreement := conv_subst0 (wfΣ := wfΣ) codomain typed_b typed_a
      (cumul_Sym typing Σ Γ Conv _ _ _ arguments)).

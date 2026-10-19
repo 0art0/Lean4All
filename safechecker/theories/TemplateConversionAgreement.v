@@ -29,22 +29,19 @@ From MetaRocq.SafeChecker Require Import TemplateConversionPositive.
 Section ApplicationAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 Variables (head : Ast.Env.context -> Ast.term -> option Ast.term)
- (sort_of : Ast.Env.context -> Ast.term -> option sort)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
  head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
-Hypothesis complete : forall Γ A s t u answer,
- typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
+Hypothesis complete : forall Γ A s r t u answer,
+ typing Σ Γ A (tSort s) -> Sort.is_sprop r = Sort.is_sprop s -> typing Σ Γ t A -> typing Σ Γ u A ->
  cumulSpec0 typing Σ Γ Conv t u A ->
- compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some answer -> answer = true.
+ compare (trans_local Γ) (trans A) r (trans t) (trans u) = Some answer -> answer = true.
 
 Theorem template_compare_argument_spine_agrees args : forall Γ f g other T U C answer,
  typing Σ Γ (mkApps f args) T -> typing Σ Γ (mkApps g other) U ->
  typing Σ Γ f C -> cumulSpec0 typing Σ Γ Conv f g C ->
  All2 (fun a b => ∑ X, cumulSpec0 typing Σ Γ Conv a.(aa_arg) b.(aa_arg) X) args other ->
- template_compare_argument_spine head sort_of compare (trans_local Γ) (trans C)
+ template_compare_argument_spine head compare (trans_local Γ) (trans C)
    (map (fun a => trans a.(aa_arg)) args) (map (fun a => trans a.(aa_arg)) other) = Some answer -> answer = true.
 Proof.
  induction args as [|a args ih]; intros Γ f g other T U C answer left right inferred agreed pairs computed;
@@ -71,14 +68,14 @@ Proof.
    pose proof (a_new := template_argument_retyping wfΣ hInj (annotated_app_head prefix_left) a_left new_left).
    pose proof (b_new := template_argument_retyping wfΣ hInj (annotated_app_head prefix_right) b_right new_right).
    rw -erasedA in computed.
-   destruct (sort_of (trans_local Γ) (trans A)) as [read_sa|] eqn:read_domain; [|discriminate].
-   pose proof (domain := conv_boundary_vass_typ (inversion_tProd sortedH).1).
-   destruct (sorts _ _ _ _ domain read_domain) as [domain_read].
-   destruct (compare (trans_local Γ) (trans A) read_sa (trans a.(aa_arg)) (trans y.(aa_arg)))
-     as [accepted|] eqn:compared; [|discriminate].
+   pose proof (binder := (inversion_tProd sortedH).1).
+   pose proof (domain := conv_boundary_vass_typ binder).
+   destruct (compare (trans_local Γ) (trans A) (template_relevance_sort na.(binder_relevance))
+     (trans a.(aa_arg)) (trans y.(aa_arg))) as [accepted|] eqn:compared; [|discriminate].
    destruct s as [X arguments].
    pose proof (arguments_at_A := conv_retarget (wfΣ := wfΣ) arguments a_new).
-   pose proof (yes := complete _ _ _ _ _ _ domain_read a_new b_new arguments_at_A compared).
+   pose proof (yes := complete _ _ _ _ _ _ _ domain (template_binder_relevance_sort binder)
+     a_new b_new arguments_at_A compared).
    subst accepted.
    destruct (template_application_heterogeneous_conversion wfΣ hInj
      (fun X Y atX atY => sq (conv_retarget (wfΣ := wfΣ) agreed atX))
@@ -164,7 +161,9 @@ Proof.
      (proj1 (proj2 (proj2 left_ready))) (proj1 (proj2 (proj2 right_ready))) compared_heads) as [agreed].
    destruct (readers _ _ _ _ f_typed read_head) as [[C [erasedC inferredC]]].
    rw -erasedC in computed.
-   exact (template_compare_argument_spine_agrees wfΣ hInj head sort_of compare heads sorts complete args
+   exact (template_compare_argument_spine_agrees wfΣ hInj head compare heads
+     (fun Γ A s r t u answer sorted same lt ut cv c => complete Γ A s t u answer sorted lt ut cv
+       (eq_trans (template_compare_relevance_only declarations universes n _ _ _ _ _ _ (eq_sym same)) c)) args
      Γ f g other T U C answer left right inferredC (conv_retarget (wfΣ := wfΣ) agreed inferredC)
      argument_agreements computed).
 Qed.

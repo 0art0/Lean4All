@@ -33,21 +33,18 @@ From MetaRocq.PCUIC Require Import PCUICSubstCongr.
 Section DeclaredArgumentAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 Variables (head : Ast.Env.context -> Ast.term -> option Ast.term)
- (sort_of : Ast.Env.context -> Ast.term -> option sort)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
  head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
-Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
- sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
-Hypothesis complete : forall Γ A s t u answer,
- typing Σ Γ A (tSort s) -> typing Σ Γ t A -> typing Σ Γ u A ->
+Hypothesis complete : forall Γ A s r t u answer,
+ typing Σ Γ A (tSort s) -> Sort.is_sprop r = Sort.is_sprop s -> typing Σ Γ t A -> typing Σ Γ u A ->
  cumulSpec0 typing Σ Γ Conv t u A ->
- compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some answer -> answer = true.
+ compare (trans_local Γ) (trans A) r (trans t) (trans u) = Some answer -> answer = true.
 
 Theorem template_compare_declared_arguments_agree args : forall Γ C other answer,
  template_argument_types Σ Γ C args -> template_argument_types Σ Γ C other ->
  All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T) args other ->
- template_compare_argument_spine head sort_of compare (trans_local Γ) (trans C)
+ template_compare_argument_spine head compare (trans_local Γ) (trans C)
    (map trans args) (map trans other) = Some answer -> answer = true.
 Proof.
  induction args as [|a args ih]; intros Γ C other answer left right pairs computed; depelim pairs.
@@ -62,15 +59,15 @@ Proof.
    destruct (template_argument_types_expose wfΣ hInj left converted) as [typed_a tail_left].
    destruct (template_argument_types_expose wfΣ hInj right converted) as [typed_b tail_right].
    pose proof (sortedH := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
-   pose proof (domain := conv_boundary_vass_typ (inversion_tProd sortedH).1).
+   pose proof (binder := (inversion_tProd sortedH).1).
+   pose proof (domain := conv_boundary_vass_typ binder).
    rw -erasedA in computed.
-   destruct (sort_of (trans_local Γ) (trans A)) as [read_sa|] eqn:read_domain; [|discriminate].
-   destruct (sorts _ _ _ _ domain read_domain) as [domain_read].
-   destruct (compare (trans_local Γ) (trans A) read_sa (trans a) (trans y))
+   destruct (compare (trans_local Γ) (trans A) (template_relevance_sort na.(binder_relevance)) (trans a) (trans y))
      as [accepted|] eqn:compared; [|discriminate].
    destruct s as [X arguments].
    pose proof (atA := conv_retarget (wfΣ := wfΣ) arguments typed_a).
-   pose proof (yes := complete _ _ _ _ _ _ domain_read typed_a typed_b atA compared). subst accepted.
+   pose proof (yes := complete _ _ _ _ _ _ _ domain (template_binder_relevance_sort binder)
+     typed_a typed_b atA compared). subst accepted.
    pose proof (codomain := inversion_Prod_codom sortedH).
    pose proof (type_agreement := conv_subst0 (wfΣ := wfΣ) codomain typed_b typed_a
      (cumul_Sym typing Σ Γ Conv _ _ _ atA)).
@@ -143,8 +140,11 @@ Proof.
    destruct (readers _ eq_refl) as [[C [erased [walk_left walk_right]]]].
    rw -erased in computed.
    eapply template_compare_declared_arguments_agree;
-     [exact wfΣ|exact hInj|exact heads|exact sorts|exact complete|exact walk_left|exact walk_right| |exact computed].
-   now constructor.
+     [exact wfΣ|exact hInj|exact heads| |exact walk_left|exact walk_right| |exact computed].
+   2: now constructor.
+   intros Δ X sx rx x1 x2 result sorted same left right converted compared.
+   apply (complete Δ X sx x1 x2 result sorted left right converted).
+   exact (eq_trans (template_compare_relevance_only declarations universes n _ _ _ _ _ _ (eq_sym same)) compared).
 Qed.
 End GlobalSpineAgreement.
 
@@ -192,7 +192,7 @@ Proof.
  pose proof (walk_left := template_argument_types_of_telescope wfΣ Γ _ _ _ args left_args arity_sorted).
  pose proof (walk_right := template_argument_types_of_telescope wfΣ Γ _ _ _ other right_at_left arity_sorted).
 
- eapply (template_neutral_declared_spines_agree wfΣ hInj declarations n heads sorts complete
+ eapply (template_neutral_declared_spines_agree wfΣ hInj declarations n heads complete
    (h := Ast.tInd ind u) (g := Ast.tInd ind v) eq_refl eq_refl (conj eq_refl instances) pairs); [|exact computed].
  intros raw read. destruct n as [|m]; [discriminate read|].
  rw (template_infer_bare_inductive wfΣ translated universes m Γ ind u md id declared) in read.
@@ -223,7 +223,7 @@ Proof.
  pose proof (walk_left := template_argument_types_of_telescope wfΣ Γ _ _ _ args left_args arity_sorted).
  pose proof (walk_right := template_argument_types_of_telescope wfΣ Γ _ _ _ other right_at_left arity_sorted).
 
- eapply (template_neutral_declared_spines_agree wfΣ hInj declarations n heads sorts complete
+ eapply (template_neutral_declared_spines_agree wfΣ hInj declarations n heads complete
    (h := Ast.tConstruct ind k u) (g := Ast.tConstruct ind k v) eq_refl eq_refl (conj eq_refl (conj eq_refl instances)) pairs); [|exact computed].
  intros raw read. destruct n as [|m]; [discriminate read|].
  rw (template_infer_constructor_type wfΣ translated universes m Γ ind k u md id cd declared cu) in read.

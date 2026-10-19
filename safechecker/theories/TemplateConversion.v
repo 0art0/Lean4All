@@ -94,20 +94,14 @@ Fixpoint template_compare_list {X : Type} (compare : X -> X -> option bool) (xs 
 (** The entire type pass precedes the body pass. Its acceptance justifies
     transporting the right bodies into the left recursive context. *)
 Definition template_compare_block
- (compare_type compare_body : T.term -> T.term -> option bool)
+ (compare_type : T.term -> T.term -> option bool)
+ (compare_body : B.def T.term -> T.term -> T.term -> option bool)
  (ds es : B.mfixpoint T.term) : option bool :=
  template_compare_list (fun d e =>
    if Nat.eqb d.(B.rarg) e.(B.rarg) &&
        eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance) then
      compare_type d.(B.dtype) e.(B.dtype) else Some false) ds es &&?
- template_compare_list (fun d e => compare_body d.(B.dbody) e.(B.dbody)) ds es.
-
-Fixpoint template_compare_fields {X : Type} (compare : nat -> option bool)
-  index (fields : list X) : option bool :=
- match fields with
- | [] => Some true
- | _ :: fields => compare index &&? template_compare_fields compare (S index) fields
- end.
+ template_compare_list (fun d e => compare_body d d.(B.dbody) e.(B.dbody)) ds es.
 
 (** Declaration contexts keep let-bindings. Substitutions materialize them
     from the preceding arguments, so neither iota nor predicate application
@@ -316,12 +310,63 @@ Definition template_compare_with fuel
  if template_syntax_equal fuel t u then Some true else
  if Sort.is_sprop s then Some true else later Γ A s t u.
 
+(** A comparison reads its sort only to decide proof irrelevance, so a
+    binder's relevance determines a sort to compare at. *)
+Definition template_relevance_sort (r : relevance) : sort :=
+ match r with Relevant => Sort.type0 | Irrelevant => sSProp end.
+
 (** Comparing types uses the sort view. Its universe is never inspected by
     the worker, so a fixed representative avoids inferring either type's sort. *)
 Definition template_compare_types
  (compare : E.context -> T.term -> sort -> T.term -> T.term -> option bool)
  Γ A B : option bool :=
  compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B.
+
+(** Two recursive blocks are compared at what they declare: the types as
+    types, and each body at its definition's type lifted over the block, at
+    the sort its binder's relevance determines. No type is inferred. *)
+Definition template_compare_recursive_block
+ (compare : E.context -> T.term -> sort -> T.term -> T.term -> option bool)
+ Γ (ds es : B.mfixpoint T.term) : option bool :=
+ let bodyΓ := template_fix_context ds ++ Γ in
+ template_compare_block (template_compare_types compare Γ)
+   (fun d => compare bodyΓ (T.lift (List.length ds) 0 d.(B.dtype))
+     (template_relevance_sort d.(B.dname).(binder_relevance))) ds es.
+
+(** The arguments of an inductive node, parameters then indices, walk the
+    declared telescope. Each argument is compared at its declaration's type
+    under the left values before it, at the sort its binder's relevance
+    determines; a let consumes no argument and contributes its body. *)
+Definition template_inductive_telescope inst md id : E.context :=
+ List.rev (B.map_context (subst_instance inst) (id.(E.ind_indices) ++ md.(E.ind_params))).
+
+Fixpoint template_compare_telescope
+ (compare : T.term -> sort -> T.term -> T.term -> option bool)
+ (values : list T.term) (tel : E.context) (xs ys : list T.term) : option bool :=
+ match tel with
+ | [] => match xs,ys with [],[] => Some true | _,_ => Some false end
+ | d :: tel =>
+   match d.(B.decl_body) with
+   | Some body => template_compare_telescope compare (T.subst0 values body :: values) tel xs ys
+   | None =>
+     match xs,ys with
+     | x :: xs,y :: ys =>
+       compare (T.subst values 0 d.(B.decl_type))
+         (template_relevance_sort d.(B.decl_name).(binder_relevance)) x y &&?
+       template_compare_telescope compare (x :: values) tel xs ys
+     | _,_ => Some false
+     end
+   end
+ end.
+
+(** A record's constructor takes the record's parameters, then its
+    fields, whose types are open over the block's inductives. *)
+Definition template_constructor_telescope ind inst md cd : E.context :=
+ List.rev (template_subst_context (template_inductive_subst ind inst md)
+     (List.length md.(E.ind_params)) (B.map_context (subst_instance inst) cd.(E.cstr_args))
+   ++ B.map_context (subst_instance inst) md.(E.ind_params)).
+Definition template_record_projections ind npars (projs : list E.projection_body) x : list T.term :=
+ mapi (fun k _ => T.tProj (mkProjection ind npars k) x) projs.
 
 (** Inferring the left type alone does not justify proof irrelevance for
     the right input: indexed scrutinees may inhabit different propositions.
@@ -343,17 +388,16 @@ Context (Σ : E.global_declarations) (universes : template_universe_comparison).
     without unfolding the entire mutual evaluator in the correctness proof. *)
 Definition template_compare_step
  (head : E.context -> T.term -> option T.term)
- (sort_of : E.context -> T.term -> option sort)
- (infer : E.context -> T.term -> option T.term)
  (compare : E.context -> T.term -> sort -> T.term -> T.term -> option bool)
  (neutral : E.context -> T.term -> T.term -> option bool)
  (Γ : E.context) (A : T.term) (s : sort) (t u : T.term) : option bool :=
    let* A' := head Γ A in
    match A' with
    | T.tProd na dom cod =>
+     (* The applications inhabit the codomain, which is a proof exactly when
+        the product is, so they are compared at the product's own sort. *)
      let Γ' := E.vass na dom :: Γ in
-     let* sb := sort_of Γ' cod in
-     compare Γ' cod sb
+     compare Γ' cod s
        (T.mkApps (T.lift 1 0 t) [T.tRel 0]) (T.mkApps (T.lift 1 0 u) [T.tRel 0])
    | _ =>
      let* t' := head Γ t in let* u' := head Γ u in
@@ -363,10 +407,8 @@ Definition template_compare_step
        | T.tSort x,T.tSort y => universes.(template_sort_compare) x y
        | T.tProd na dom cod,T.tProd na' dom' cod' =>
          if eqb na.(binder_relevance) na'.(binder_relevance) then
-           let* sa := sort_of Γ dom in
-           compare Γ (T.tSort sa) (Sort.super sa) dom dom' &&?
-           (let* sb := sort_of (E.vass na dom :: Γ) cod in
-            compare (E.vass na dom :: Γ) (T.tSort sb) (Sort.super sb) cod cod')
+           template_compare_types compare Γ dom dom' &&?
+           template_compare_types compare (E.vass na dom :: Γ) cod cod'
          else Some false
        | _,_ => neutral Γ t' u'
        end in
@@ -374,12 +416,13 @@ Definition template_compare_step
      | T.tInd ind inst =>
        let* (md,id) := template_inductive Σ ind in
        if template_eta_record id then
-         template_compare_fields (fun k =>
-             let pr := mkProjection ind md.(E.ind_npars) k in
-             let left := T.tProj pr t' in let right := T.tProj pr u' in
-             let* fieldType := infer Γ left in
-             let* fieldSort := sort_of Γ fieldType in
-             compare Γ fieldType fieldSort left right) 0 id.(E.ind_projs)
+         (* Eta expands both sides into the record's constructor, whose
+            arguments walk its declared telescope: the parameters of the
+            record type, then the projections of each side. *)
+         let* cd := nth_error id.(E.ind_ctors) 0 in
+         let projections := template_record_projections ind md.(E.ind_npars) id.(E.ind_projs) in
+         template_compare_telescope (compare Γ) [] (template_constructor_telescope ind inst md cd)
+           (args ++ projections t') (args ++ projections u')
        else compare_heads tt
      | T.tSort _ => compare_heads tt
      | T.tRel _ | T.tConst _ _ | T.tApp _ _ | T.tCase _ _ _ _ | T.tProj _ _
@@ -619,7 +662,7 @@ with template_compare_worker (fuel : nat) (Γ : E.context) (A : T.term) (s : sor
  (t u : T.term) {struct fuel} : option bool :=
  match fuel with
  | 0 => None
- | S n => template_compare_step (template_whnf n) (template_sort n) (template_infer n)
+ | S n => template_compare_step (template_whnf n)
      (template_compare_with n (template_compare_worker n)) (template_compare_neutral n) Γ A s t u
  end
 with template_compare_neutral (fuel : nat) (Γ : E.context) (t u : T.term) {struct fuel} : option bool :=
@@ -644,35 +687,60 @@ with template_compare_neutral (fuel : nat) (Γ : E.context) (t u : T.term) {stru
        | [],[] => Some true
        | x::xs,y::ys =>
          let* ty := template_whnf n Γ ftype in
-         match ty with T.tProd _ dom cod =>
-           let* sa := template_sort n Γ dom in
-           compare Γ dom sa x y &&? arguments (T.subst0 [x] cod) xs ys
+         match ty with T.tProd na dom cod =>
+           compare Γ dom (template_relevance_sort na.(binder_relevance)) x y &&?
+           arguments (T.subst0 [x] cod) xs ys
          | _ => None end
        | _,_ => Some false end in arguments ftype xs ys)
    | T.tProj pr c,T.tProj pr' c' =>
      if eqb pr pr' then template_compare_neutral n Γ c c' else Some false
    | T.tCase ci p c brs,T.tCase ci' p' c' brs' =>
      if eqb ci ci' then
-       let* (_,id) := template_inductive Σ ci.(ci_ind) in
-       universes.(template_instance_compare) p.(T.puinst) p'.(T.puinst) &&?
-       template_compare_list (compare_typed Γ) p.(T.pparams) p'.(T.pparams) &&?
-       compare_typed Γ c c' &&?
-       (let* (md,_) := template_inductive Σ ci.(ci_ind) in
-        let* predctx := template_predicate_context ci md id p in
-        compare_typed (predctx ++ Γ) p.(T.preturn) p'.(T.preturn) &&?
-        (let fix branches k xs ys := match xs,ys with
-         | [],[] => Some true
-         | x::xs,y::ys =>
-           let* cd := nth_error id.(E.ind_ctors) k in
-           let* (fields,_) := template_branch_application ci md id p cd k x.(T.bcontext) in
-           let* _ := template_context_names y.(T.bcontext) fields in
-           compare_typed (fields ++ Γ) x.(T.bbody) y.(T.bbody) &&? branches (S k) xs ys
-         | _,_ => Some false end in branches 0 brs brs'))
+       let* (md,id) := template_inductive Σ ci.(ci_ind) in
+       match p.(T.pinvert),p'.(T.pinvert) with
+       | Some indices,Some indices' =>
+         (* Stored indices give every component its declared type: the
+            arguments walk the inductive's telescope, the scrutinees inhabit
+            the left node, the return types are types and each branch body
+            inhabits its branch's motive application. Nothing is inferred. *)
+         universes.(template_instance_compare) p.(T.puinst) p'.(T.puinst) &&?
+         template_compare_telescope (compare Γ) []
+           (template_inductive_telescope p.(T.puinst) md id)
+           (p.(T.pparams) ++ indices) (p'.(T.pparams) ++ indices') &&?
+         compare Γ (T.mkApps (T.tInd ci.(ci_ind) p.(T.puinst)) (p.(T.pparams) ++ indices))
+           (subst_instance p.(T.puinst) id.(E.ind_sort)) c c' &&?
+         (let* predctx := template_predicate_context ci md id p in
+          template_compare_types compare (predctx ++ Γ) p.(T.preturn) p'.(T.preturn) &&?
+          (let fix branches k xs ys := match xs,ys with
+           | [],[] => Some true
+           | x::xs,y::ys =>
+             let* cd := nth_error id.(E.ind_ctors) k in
+             let* (fields,result) := template_branch_application ci md id p cd k x.(T.bcontext) in
+             let* _ := template_context_names y.(T.bcontext) fields in
+             compare (fields ++ Γ) result (template_relevance_sort ci.(ci_relevance))
+               x.(T.bbody) y.(T.bbody) &&? branches (S k) xs ys
+           | _,_ => Some false end in branches 0 brs brs'))
+       | _,_ =>
+       (* Rocq stores the indices only for an inverted match, so a quoted
+          ordinary match has none; its components are compared at inferred
+          types. A translated match always stores them. *)
+         universes.(template_instance_compare) p.(T.puinst) p'.(T.puinst) &&?
+         template_compare_list (compare_typed Γ) p.(T.pparams) p'.(T.pparams) &&?
+         compare_typed Γ c c' &&?
+         (let* predctx := template_predicate_context ci md id p in
+          compare_typed (predctx ++ Γ) p.(T.preturn) p'.(T.preturn) &&?
+          (let fix branches k xs ys := match xs,ys with
+           | [],[] => Some true
+           | x::xs,y::ys =>
+             let* cd := nth_error id.(E.ind_ctors) k in
+             let* (fields,_) := template_branch_application ci md id p cd k x.(T.bcontext) in
+             let* _ := template_context_names y.(T.bcontext) fields in
+             compare_typed (fields ++ Γ) x.(T.bbody) y.(T.bbody) &&? branches (S k) xs ys
+           | _,_ => Some false end in branches 0 brs brs'))
+       end
      else Some false
    | T.tFix ds k,T.tFix es l | T.tCoFix ds k,T.tCoFix es l =>
-     if Nat.eqb k l then
-       let bodyΓ := template_fix_context ds ++ Γ in
-       template_compare_block (compare_typed Γ) (compare_typed bodyΓ) ds es
+     if Nat.eqb k l then template_compare_recursive_block compare Γ ds es
      else Some false
    | T.tLambda _ _ _,_ | _,T.tLambda _ _ _
    | T.tCast _ _ _,_ | _,T.tCast _ _ _
@@ -705,7 +773,7 @@ Proof. reflexivity. Qed.
 
 Lemma template_compare_worker_step n Γ A s t u :
  template_compare_worker (S n) Γ A s t u =
- template_compare_step (template_whnf n) (template_sort n) (template_infer n)
+ template_compare_step (template_whnf n)
    (template_compare_with n (template_compare_worker n)) (template_compare_neutral n) Γ A s t u.
 Proof. reflexivity. Qed.
 
@@ -718,6 +786,23 @@ Proof.
  assert (super_relevant : forall u, Sort.is_sprop (Sort.super u) = false) by (intros []; reflexivity).
  rw !super_relevant. destruct fuel as [|[|fuel]]; [reflexivity|reflexivity|].
  rw !template_compare_worker_step. reflexivity.
+Qed.
+
+(** The comparison reads its sort only to decide proof irrelevance, and
+    passes it to the comparison of an eta expansion. Two sorts that agree on
+    that decision give the same comparison. *)
+Lemma template_compare_relevance_only fuel Γ A s r t u :
+ Sort.is_sprop s = Sort.is_sprop r ->
+ template_compare_with fuel (template_compare_worker fuel) Γ A s t u =
+ template_compare_with fuel (template_compare_worker fuel) Γ A r t u.
+Proof.
+ induction fuel as [|n ih] in Γ, A, s, r, t, u |- *; intro same; unfold template_compare_with; rw same.
+ all: destruct (template_syntax_equal _ t u); [reflexivity|].
+ all: destruct (Sort.is_sprop r) eqn:relevance; [reflexivity|].
+ - reflexivity.
+ - rw !template_compare_worker_step. unfold template_compare_step.
+   destruct (template_whnf n Γ A) as [A'|]; [|reflexivity].
+   destruct A'; try reflexivity. apply ih; congruence.
 Qed.
 
 Lemma template_compare_types_at_sort fuel Γ s A B :
