@@ -12,6 +12,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'theories/PCUICSafeConversionAttemptTests.v'
 TARGET = ROOT / 'theories/TemplateConversionParityTests.v'
+PARTIAL_TARGET = ROOT / 'theories/TemplateConversionPartialParityTests.v'
 COLLISION = 'attempt_projection_parameters_rejected_without_normalization'
 
 
@@ -77,14 +78,37 @@ Proof. reflexivity. Qed.
     return ''.join(output), count
 
 
+def generate_partial(reference):
+    """Exercise actual partial call graphs on every shared certified fixture."""
+    result = reference.replace('TemplateConversion PCUICSafeConversionAttemptTests.',
+        'TemplateConversion TemplateConversionPartial TemplateConversionPartialTests PCUICSafeConversionAttemptTests.\nFrom Partial Require Import Partial PFix.')
+    result = result.replace('direct_family_answer', 'partial_family_answer')
+    result = result.replace('isconv_template_direct', 'isconv_template_partial')
+    result = result.replace('(template_constraint_universes Σ) 256', '(template_constraint_universes Σ)')
+    result = result.replace('| None => None end.', '| None => p_ret None end.')
+    result = re.sub(r'Example direct_(\w+)', r'Example partial_\1', result)
+    result = re.sub(r'(partial_family_answer[^\n]+) = (Some (?:true|false))', r'\1 ↦ \2', result)
+    result = result.replace('Proof. split; [vm_compute; reflexivity | reflexivity]. Qed.',
+        'Proof. split; [apply template_partial_graph_value; unfold graph; template_graph | reflexivity]. Qed.')
+    result = result.replace('projection_parameter_annotations_have_identical_erasure',
+        'partial_projection_parameter_annotations_have_identical_erasure')
+    result = result.replace('The same inputs and expected verdicts as the certified comparison suite.',
+        'The partial checker on the same certified fixtures. Each proof constructs\n    its finite recursive call graph using the test observer.')
+    return result
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     result, count = generate()
+    partial_result = generate_partial(result)
     if args.check:
         if not TARGET.exists() or TARGET.read_text() != result:
             parser.exit(1, 'TemplateConversionParityTests.v is stale; regenerate it.\n')
+        if not PARTIAL_TARGET.exists() or PARTIAL_TARGET.read_text() != partial_result:
+            parser.exit(1, 'TemplateConversionPartialParityTests.v is stale; regenerate it.\n')
     else:
         TARGET.write_text(result)
+        PARTIAL_TARGET.write_text(partial_result)
     print(f'{count} shared comparison fixtures (one explicit erasure collision)')

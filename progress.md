@@ -208,6 +208,37 @@ annotation recovery before comparing.
   Comparing general dependent spines, heads with different but convertible
   inferred types, and inferred types of projection heads still need their
   progress proofs.
+- **Simulation through annotated requests.**
+  `TemplateConversionOriginProgress.v` relates the direct value and neutral
+  calls to the annotated checker's `origin_view_problem`. Its progress
+  property uses the existing `origin_forest_lt` rather than choosing a new
+  size for transported certificates. The compatible product branch is
+  proved: after the domain decision accepts, the codomain call retains the
+  right source's own binder context, including when the domains differ.
+  For variable- and constant-headed applications, the actual inferred-domain
+  argument certificate also decreases in this order; it need not be the
+  cached-domain certificate used by the annotated driver. The paired
+  selection permits different inferred domains and original contexts.
+  `TemplateConversionTypeOrigins.v` extends requests to type comparisons
+  whose operands have independent sorts. It reuses the annotated checker's
+  certificate-forest order and embeds the original origin order. The product
+  simulation then covers incompatible cached sorts too: domain acceptance
+  establishes sort agreement and transports the right binder; rejection
+  needs no common sorting judgment. Both returned outcomes agree with a
+  proof-side certified decision.
+  `TemplateConversionOriginPrefixes.v` carries logical subject reductions
+  between direct calls and annotated endpoints. These reductions lift under
+  eta expansion. The eta recursive step follows the annotated endpoint's
+  smaller request, even when the direct subjects have reduction prefixes.
+  These are branch proofs under the accessibility induction's recursive
+  hypothesis, not yet a complete simulation or a proof of global progress.
+  The remaining prefix invariant needs execution bounds for singleton guards:
+  a prefix can contain guard certificates larger than its annotated endpoint,
+  so endpoint accessibility alone cannot justify those guard calls. Their
+  previously established computation bounds must survive weakening under
+  eta. Evaluator/reader calls and application-spine scheduling also remain
+  to be connected. The existing rank proofs remain available during this
+  change.
 - **Reduction never infers a type.** Two places used to call type
   inference inside head reduction, which no normalization certificate bounds:
   - Fixpoint unfolding needs the relevance of the recursive argument. It now
@@ -228,17 +259,70 @@ annotation recovery before comparing.
 
 ## 7. Use of rocq-partial
 
-The doubt is justified. The development uses exactly one `orec`:
-`search_step_with` in `FuelSearch.v`. It retries a fuelled function with more
-fuel: doubling for the normalizer (`normalize_search`), and adding one for the
-environment checker (`check_template_environment`). So rocq-partial serves as
-an unbounded search over the fuel of fuelled evaluators. It is not used to
-define the normalizer by its own recursion.
+`TemplateConversionPartial.v` now defines the direct Template checker using
+`orec` for its own recursive calls, rather than searching for sufficient fuel.
+A dependent request type combines weak-head reduction, type inference, sort
+reading, typed comparison and neutral comparison in one `computational_pfix`.
+Both typed and inferred entry points use only Template syntax at runtime.
+Divergence is represented by the partial function's domain; a defined result
+of `None` instead reports unavailable syntax, metadata or universe decisions.
 
-Using it fully would mean defining the normalizer with `orec` over its
-recursive calls, so that its domain is its own call graph. The fuel argument
-would then disappear from the normalizer, and its definedness could be proved
-by induction on the derivations that `DeepNormalizationIn` provides.
+The positive shortcut compares structure and probes one surface step at each
+original syntax node. Making the previous untyped beta shortcut unbounded
+would be unsound as a termination strategy:
+it could loop on proof arguments which normalization ignores by irrelevance.
+Reduction and eta therefore follow typed recursive calls. Local call-graph
+proofs cover reflexivity, irrelevance, function eta and sort reading
+(`TemplateConversionPartialProgress.v`). The eta proof requires no subject
+normalization premise and no common budget for its recursive calls.
+
+The partial graph proofs now include:
+
+- `PartialFixpointGraph.v`: compositional execution of intermediate helpers,
+  proved equivalent to the library graph at recursive request boundaries.
+- `TemplateConversionPartialReduction.v`: beta/zeta/delta, opaque heads,
+  projection and cofix unfolding, blocked and reducing fixpoint arguments,
+  relevant iota, and accepted/rejected singleton guards. These are local
+  execution rules with precise metadata and recursive-call premises.
+- `TemplateConversionPartialPrefixes.v`: prefixes transfer definedness and
+  values of the actual partial function, and compose through applications,
+  projections and relevant matches. Beta also supports a pending argument
+  spine. `TemplateConversionPartialSimulation.v` connects these rules to
+  erased source reductions and declaration readers.
+- `TemplateConversionPartialTypes.v`: dependent product progress follows the
+  existing retained-certificate order, under agreement for earlier calls.
+  The two operands may have independently sorted domains and different
+  original contexts; domain acceptance justifies extending those contexts.
+- `TemplateConversionPartialRelevance.v`: induction on the partial library's
+  accessible call relation proves that changing a sort while preserving its
+  SProp status preserves the partial function, including its domain.
+- `TemplateConversionPartialEta.v`: executable prefixes and guard evidence
+  transport under admissible renaming, including branch contexts. Eta builds
+  the executable child prefix and follows the annotated endpoint's smaller
+  origin request. The two source contexts remain independent.
+- `TemplateConversionPartialReader.v`: arbitrarily long variable- or
+  constant-headed spines return their actual inferred type and a certified
+  reduction to the assigned type. Every product exposure is a strictly
+  smaller retained head task. `TemplateConversionPartialInference.v` proves
+  the application-spine concatenation needed by Template's flattened syntax.
+
+These results do not yet close the global accessibility induction. Pending
+work includes the remaining recursive comparison families, establishing
+singleton-guard evidence from earlier calls throughout reduction prefixes,
+and general declarative agreement for the new implementation.
+
+`TemplateConversionPartialParityTests.v` applies the same 115 shared fixtures
+to this partial checker, retaining the documented erased-annotation collision.
+Tests establish definedness and the verdict by proving the actual fixed-point
+graph. Their bounded observer is a test-only reflection tool, not the checker.
+`TemplateConversionPartialTests.v` also evaluates recursive beta reduction,
+proof irrelevance with a divergent raw operand, and oracle failure through
+opaque domain witnesses. General termination and declarative agreement of the
+new partial implementation remain to be proved; the fuelled implementation
+and its existing correctness theorems remain available as a reference.
+
+`FuelSearch.v` still retries fuelled functions for the legacy normalizer
+and environment checker. Those uses have not been changed.
 
 The conversion checker of section 5 does not use rocq-partial at all. Its
 recursions are well-founded fixpoints (`Fix` over `Acc`), whose accessibility
@@ -271,7 +355,8 @@ kernel reduction stops. Extracted code is unaffected.
   `FuelSearch.v`, as for the PCUIC side.
 - **Benchmark the direct checker** against `isconv_term_view`; it has not
   been measured.
-- **Use rocq-partial at full power**, as described in section 7.
+- **Prove the partial Template checker domain and declarative agreement**,
+  using its recursive call graph and the annotated checker simulation.
 - **Discharge the three assumptions with a logical relation in Prop.**
   - The checker uses them only under squash, so a Prop-valued proof suffices.
   - logrel-mltt proves the analogous properties (normalization, injectivity of
