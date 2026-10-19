@@ -1651,8 +1651,8 @@ Fixpoint comp_residuals {cf : checker_flags} {Σ : global_env_ext}
       comp_residuals h4 × comp_residuals h5 × comp_residuals h6 × comp_residuals h7
   | dn_neutral_red _ _ _ _ _ _ h1 h2 => comp_residuals h1 × comp_residuals h2
   | dn_spine_nil _ _ _ => unit
-  | dn_spine_cons _ _ _ _ _ _ _ _ _ _ _ _ _ h2 _ h4 h5 _ h7 h8 =>
-      comp_residuals h2 × comp_residuals h4 × comp_residuals h5 × comp_residuals h7 × comp_residuals h8
+  | dn_spine_cons _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h2 _ h4 h5 _ h7 h8 h9 h10 h11 =>
+      comp_residuals h2 × comp_residuals h4 × comp_residuals h5 × comp_residuals h7 × comp_residuals h8 × comp_residuals h9 × comp_residuals h10 × comp_residuals h11
   | dn_args_nil _ => unit
   | dn_args_ass _ _ _ _ _ _ _ _ _ _ _ h2 h3 h4 =>
       comp_residuals h2 × comp_residuals h3 × comp_residuals h4

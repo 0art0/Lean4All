@@ -2333,14 +2333,13 @@ Definition comp_spine_inv_property {j} (h : normal_derivation Σ j) : Type :=
       ((n = nfNil -> args = [] × A = T) ×
        (forall r sa sb nA nB narg rest,
         n = nfCons (nfArg r sa sb nA nB narg) rest -> comp_residuals h ->
-        ∑ a args0 (hA : deep_type Σ Γ a.(aa_dom) nA a.(aa_sdom))
+        ∑ a args0 C (hA : deep_type Σ Γ a.(aa_dom) nA a.(aa_sdom))
           (hB : deep_type Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
             a.(aa_cod) nB a.(aa_scod))
           (harg : deep_normal Σ Γ a.(aa_arg) narg a.(aa_dom) nA a.(aa_sdom))
           (hsp : deep_spine Σ Γ
             (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
-              hd a.(aa_arg))
-            (a.(aa_cod){0 := a.(aa_arg)}) args0 rest A),
+              hd a.(aa_arg)) C args0 rest A),
           (args = a :: args0) ×
           (r = a.(aa_name).(binder_relevance)) ×
           (sa = a.(aa_sdom)) × (sb = a.(aa_scod)) ×
@@ -2356,11 +2355,11 @@ Proof.
     try exact tt.
   - split; [intros _; exact (eq_refl, eq_refl)|intros; discriminate].
   - split; [intro eq0; discriminate eq0|].
-    intros r sa sb nA' nB' narg' rest eq0.
+    intros r sa sb nA0 nB0 narg0 rest eq0.
     injection eq0 as <- <- <- <- <- <-.
-    intros [r1 [r2 [r3 [r4 r5]]]]. subst rest.
-    exists a, args, h3, h4, h5, h6.
-    exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (r2, (r3, (r4, r5))))))).
+    intros [r1 [r2 [r3 [r4 [r5 [r6 [r7 r8]]]]]]]. subst rest.
+    exists a, args, _, h3, h4, h5, h9.
+    exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (r2, (r3, (r4, r8))))))).
 Qed.
 
 Theorem comp_spine_comparison Γ Δ :
@@ -2397,11 +2396,11 @@ Proof.
     apply andb_true_iff in e4 as [eRel eSA].
     apply eqb_eq in eRel.
     destruct ((normal_derivation_comp_spine_inv hL).2 _ _ _ _ _ _ _ eq_refl
-      hresL) as [a [args0 [hAL [hBL [hargL [hspL
-        [-> [erL [esaL [esbL [resAL [resBL [resargL resspL]]]]]]]]]]]]].
+      hresL) as [a [args0 [CL [hAL [hBL [hargL [hspL
+        [-> [erL [esaL [esbL [resAL [resBL [resargL resspL]]]]]]]]]]]]]].
     destruct ((normal_derivation_comp_spine_inv hR).2 _ _ _ _ _ _ _ eq_refl
-      hresR) as [b [args0' [hAR [hBR [hargR [hspR
-        [-> [erR [esaR [esbR [resAR [resBR [resargR resspR]]]]]]]]]]]]].
+      hresR) as [b [args0' [CR [hAR [hBR [hargR [hspR
+        [-> [erR [esaR [esbR [resAR [resBR [resargR resspR]]]]]]]]]]]]]].
     subst.
     cbn [mkApps] in htL0, htR0 |- *.
     (* each head is typed at the product its own node stores, which the

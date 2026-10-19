@@ -4416,7 +4416,7 @@ Definition normal_spine_inv_property {cf : checker_flags}
         (forall g, typing Σ Γ g T -> typing Σ Γ g A)) ×
       (forall r sa sb nA nB narg rest,
         n = nfCons (nfArg r sa sb nA nB narg) rest ->
-        ∑ a args0,
+        ∑ a args0 C,
           args = a :: args0 ×
           r = a.(aa_name).(binder_relevance) ×
           sa = a.(aa_sdom) × sb = a.(aa_scod) ×
@@ -4426,8 +4426,9 @@ Definition normal_spine_inv_property {cf : checker_flags}
           deep_normal Σ Γ a.(aa_arg) narg a.(aa_dom) nA a.(aa_sdom) ×
           deep_spine Σ Γ
             (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
-              h a.(aa_arg))
-            (a.(aa_cod){0 := a.(aa_arg)}) args0 rest A ×
+              h a.(aa_arg)) C args0 rest A ×
+          (Σ ;;; Γ |- tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
+              h a.(aa_arg) : C) ×
           (Σ ;;; Γ |- h : tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
               a.(aa_dom) a.(aa_cod)))
   | _ => unit
@@ -4442,9 +4443,9 @@ Proof.
     split; [intros _; exact (eq_refl, fun g hg => hg)|intros; discriminate].
   - (* one argument consumed *)
     split; [intro eq; discriminate eq|].
-    intros r sa sb nA' nB' narg' rest eq. injection eq as <- <- <- <- <- <-.
-    exists a, args. subst rest.
-    refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (_, (_, (_, (_, _))))))));
+    intros r sa sb nA0 nB0 narg0 rest eq. injection eq as <- <- <- <- <- <-.
+    exists a, args, (B'{0 := a.(aa_arg)}). subst rest.
+    refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (_, (_, (_, (_, (_, _)))))))));
       eassumption.
 Qed.
 
@@ -4500,9 +4501,9 @@ Proof.
     apply andb_true_iff in e4 as [eRel eSA].
     apply eqb_eq in eRel.
     destruct ((normal_derivation_spine_inv wfΣ _ hL).2 _ _ _ _ _ _ _ eq_refl)
-      as [a [args0 [-> [erL [esaL [esbL [hAL [hBL [hargL [hspL hretL]]]]]]]]]].
+      as [a [args0 [CL [-> [erL [esaL [esbL [hAL [hBL [hargL [hspL [hnextL hretL]]]]]]]]]]]].
     destruct ((normal_derivation_spine_inv wfΣ _ hR).2 _ _ _ _ _ _ _ eq_refl)
-      as [b [args0' [-> [erR [esaR [esbR [hAR [hBR [hargR [hspR hretR]]]]]]]]]].
+      as [b [args0' [CR [-> [erR [esaR [esbR [hAR [hBR [hargR [hspR [hnextR hretR]]]]]]]]]]]].
     subst.
     cbn [mkApps].
     (* each head is typed at the product its own node stores, which the step
@@ -4536,8 +4537,10 @@ Proof.
       ((aa_cod a){0 := aa_arg a})
       hjL (deep_type_has_type Σ _ _ _ _ hBL) cA cB cfgP cArg
       htfApp htgAppΓ erR eSA eSB).
+    (* each walk continues at the type its own step reads, at which the step's
+       application is typed *)
     exact (IHnargs2 _ _ _ _ _ _ _ _ _ hm hspL hspR eTail hrest
-      htfApp htgApp cStep).
+      hnextL hnextR (conversion_retype wfΣ cStep hnextL)).
 Qed.
 
 (** The half of a block comparison that needs only the ambient bridge: the

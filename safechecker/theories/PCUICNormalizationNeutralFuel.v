@@ -801,7 +801,7 @@ Proof.
   destruct (worker (task_mfix Γ (fix_context ds) ds)) as [[nds hds]|]; [|contradiction].
   destruct (worker (task_spine Γ (tFix ds idx) decl.(dtype) args hint))
     as [[margs [B hspine]]|]; [|contradiction].
-  pose proof (computational_spine_result_type Γ (tFix ds idx) decl.(dtype)
+  pose proof (computational_spine_result_type wfΣ Γ (tFix ds idx) decl.(dtype)
     args nargs A reference margs B hspine) as endpoint.
   subst B. destruct (worker (task_type Γ A hint)) as [[nA hA]|]; [discriminate|contradiction].
 Qed.

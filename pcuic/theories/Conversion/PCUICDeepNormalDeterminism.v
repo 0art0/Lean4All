@@ -2045,14 +2045,14 @@ Proof.
   1:{ intros m V hm. depelim hm.
       split; [apply normal_form_eqb_refl|apply whred_joinable_refl]. }
   (* [dn_spine_cons]: the two walks consume the same annotation, since they
-     consume the same list and nothing re-indexes a spine's incoming type. *)
-  (* the computational rule also normalizes the step's INCOMING type, so each
-     premise of the other walk is one further along *)
+     consume the same list, and continue at the same product, the weak-head
+     normal form the incoming type reduces to. *)
   1:{ intros m V hm. depelim hm.
       destruct (IHh2 _ _ hm2) as [ea _].
       destruct (IHh3 _ _ hm3) as [eb _].
       destruct (fst IHh4 _ _ _ hm4) as [earg _].
-      destruct (IHh5 _ _ hm5) as [es ej].
+      pose proof (IHh5 _ _ hm5) as same. noconf same.
+      destruct (IHh8 _ _ hm8) as [es ej].
       split; [|exact ej].
       cbn [normal_form_eqb].
       rw !eqb_refl !normal_sort_eqb_refl ea eb earg es.

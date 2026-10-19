@@ -340,24 +340,6 @@ Proof.
   exists n. exact (deep_normal_sort_type wfΣ normalized).
 Qed.
 
-(** The incoming type is not stored in a spine form. Reconstructing its
-    certificate at another assigned type therefore retains the same form. *)
-Lemma comparison_spine_retype {Γ h T U args n A} :
-  deep_spine Σ Γ h T args n A -> typing Σ Γ h U ->
-  { B : term & deep_spine Σ Γ h U args n B }.
-Proof.
-  intros spine typed. unfold deep_spine in spine. depelim spine.
-  - exists U. apply dn_spine_nil.
-  - destruct (annotated_typing_boundary typed) as [sU sorted].
-    pose proof (typing_unique wfΣ Γ h U T typed t) as types.
-    pose proof (chain_sort_indices wfΣ normalizes injective types sorted
-      (deep_type_has_type Σ _ _ _ _ spine5)) as sorts.
-    destruct (comparison_type_normalization sorted) as [nU normalized].
-    eexists. eapply dn_spine_cons with (sT := sU) (nT := nU); try eassumption.
-    apply normal_sort_eqb_spec.
-    etransitivity; [exact sorts|]. now apply normal_sort_eqb_spec.
-Qed.
-
 (** A spine's annotation domain agrees with an explicit product domain in
     its incoming type. Product injectivity recovers typing at that domain. *)
 Lemma comparison_spine_product_argument
@@ -371,7 +353,7 @@ Proof.
   intro spine. unfold deep_spine in spine. depelim spine.
   pose proof (typing_unique wfΣ Γ h (tProd na sa sb X Y)
     (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)) t t0) as types.
-  pose proof (deep_type_has_type Σ _ _ _ _ spine5) as sorted.
+  pose proof (deep_type_has_type Σ _ _ _ _ spine8) as sorted.
   pose proof (PCUICComputationalNormalSound.ComputationalSoundness.chain_comparison_at_sort
     wfΣ types sorted) as converted.
   destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [sortedLeft sortedRight].
@@ -407,7 +389,7 @@ Lemma comparison_spine_let_head
   typing Σ Γ h (Y{0 := b}).
 Proof.
   intro spine. unfold deep_spine in spine. depelim spine.
-  pose proof (deep_type_has_type Σ _ _ _ _ spine5) as sorted.
+  pose proof (deep_type_has_type Σ _ _ _ _ spine8) as sorted.
   destruct (annotated_let_body sorted) as [declaration body].
   destruct (annotated_typing_boundary body) as [sR resultSorted].
   assert (zeta : cumulSpec0 typing Σ Γ Conv (tLetIn na sd b X Y R)
@@ -416,6 +398,59 @@ Proof.
   pose proof (conversion_retype wfΣ zeta sorted) as converted.
   eapply type_Cumul; [exact t| |exact converted].
   exact (cumul_typing wfΣ _ _ _ _ _ converted).2.
+Qed.
+
+(** A let-headed incoming type reduces first by zeta, so its reduction to the
+    weak-head form a spine step reads continues from the zeta reduct. *)
+Lemma comparison_red_type_zeta {Γ na sd b X Y R W s} :
+  deep_red_type Σ Γ (tLetIn na sd b X Y R) W s ->
+  deep_red_type Σ Γ (Y{0 := b}) W s.
+Proof.
+  intro red. unfold deep_red_type in red. depelim red.
+  match goal with steps : certified_derivation _ (nj_red _ _ _) |- _ => depelim steps end.
+  - exfalso.
+    match goal with stop : certified_derivation _ (nj_whnf _ _) |- _ => depelim stop end.
+    all: try (match goal with ne : certified_derivation _ (nj_whne _ _) |- _ => depelim ne end).
+    all: match goal with shape : tLetIn _ _ _ _ _ _ = mkApps _ _ |- _ =>
+      pose proof (f_equal head shape) as heads; rw head_mkApps in heads; discriminate heads
+    end.
+  - match goal with step : certified_derivation _ (nj_step _ _ _) |- _ =>
+      pose proof (weak_head_step_unique wfΣ _ _ _ _ step (dn_zeta Σ Γ na sd b X Y R)) as same
+    end.
+    subst.
+    rename t into sorted.
+    destruct (annotated_let_body sorted) as [declaration body].
+    destruct (annotated_typing_boundary body) as [sR resultSorted].
+    assert (zeta : cumulSpec0 typing Σ Γ Conv (tLetIn na sd b X Y R)
+      (Y{0 := b}) (R{0 := b})).
+    { eapply cumul_zeta; eassumption. }
+    pose proof (converted := conversion_retype wfΣ zeta sorted).
+    eapply dn_red_type; [| eassumption | eassumption |].
+    + exact (cumul_typing wfΣ _ _ _ _ _ converted).2.
+    + eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) (cumul_typing wfΣ _ _ _ _ _ converted).1)
+        |apply cumul_Sym; exact converted|eassumption].
+Qed.
+
+Lemma comparison_type_zeta {Γ na sd b X Y R n s} :
+  deep_type Σ Γ (tLetIn na sd b X Y R) n s -> deep_type Σ Γ (Y{0 := b}) n s.
+Proof.
+  intro h. unfold deep_type in h. depelim h.
+  eapply dn_type_red; [eapply comparison_red_type_zeta; eassumption|eassumption].
+Qed.
+
+(** A spine over a let-headed incoming type is also a spine over the zeta
+    reduct: each step reads the weak-head form, which the two share. *)
+Lemma comparison_spine_zeta {Γ h na sd b X Y R a args n A} :
+  deep_spine Σ Γ h (tLetIn na sd b X Y R) (a :: args) n A ->
+  typing Σ Γ h (Y{0 := b}) ->
+  deep_spine Σ Γ h (Y{0 := b}) (a :: args) n A.
+Proof.
+  intros spine typed. unfold deep_spine in spine. depelim spine.
+  eapply dn_spine_cons with (na' := na') (sA' := sA') (sB' := sB') (A' := A') (B' := B')
+    (nA' := nA') (narg' := narg');
+    [exact typed|exact t0|exact spine1|exact spine2|exact spine3
+    |exact (comparison_red_type_zeta spine4)|exact spine5|exact spine6|exact t1
+    |exact spine7|eassumption|exact (comparison_type_zeta spine8)].
 Qed.
 
 (** Read a declared product/let telescope while substituting earlier
@@ -535,15 +570,20 @@ Theorem comparison_spine_declared_argument {T args k selected A} :
 Proof.
   intro path. induction path; intros Γ h n B spine.
   - exact (comparison_spine_product_argument spine).1.
-  - pose proof (comparison_spine_product_argument spine).2 as nextHead.
+  - (* a product is its own weak-head form, so the step continues at the
+       declared codomain *)
     unfold deep_spine in spine. depelim spine.
-    destruct (comparison_spine_retype spine4 nextHead) as [result nextSpine].
-    exact (IHpath _ _ _ _ nextSpine).
+    match goal with red : certified_derivation _ (nj_red_type _ (tProd _ _ _ _ _) _ _) |- _ =>
+      depelim red end.
+    match goal with steps : certified_derivation _ (nj_red ?G (tProd ?n ?x ?y ?P ?Q) _) |- _ =>
+      pose proof (red_from_value_former G (tProd n x y P Q) _ eq_refl steps) as same end.
+    noconf same.
+    match goal with tail : certified_derivation _ (nj_spine _ _ _ _ _ _) |- _ =>
+      exact (IHpath _ _ _ _ tail) end.
   - pose proof (instantiated_telescope_argument_lookup path) as lookup.
     destruct args as [|a args]; [destruct k; discriminate lookup|].
     pose proof (comparison_spine_let_head spine) as nextHead.
-    destruct (comparison_spine_retype spine nextHead) as [result nextSpine].
-    exact (IHpath _ _ _ _ nextSpine).
+    exact (IHpath _ _ _ _ (comparison_spine_zeta spine nextHead)).
 Qed.
 
 Definition spine_selected_normal_property (j : normalization_judgment) : Type :=
@@ -567,8 +607,8 @@ Proof.
   - intros k selected lookup. destruct k as [|k]; cbn in lookup.
     + injection lookup as <-. exists nA, narg.
       repeat split; try eassumption; cbn [nf_size]; lia.
-    + destruct (IHh4 _ _ lookup) as [nA' [narg' [domain [argument [domSize argSize]]]]].
-      exists nA', narg'. repeat split; try eassumption; cbn [nf_size]; lia.
+    + destruct (IHh7 _ _ lookup) as [nA0 [narg0 [domain [argument [domSize argSize]]]]].
+      exists nA0, narg0. repeat split; try eassumption; cbn [nf_size]; lia.
 Qed.
 
 Lemma comparison_map_option_out_member {D} (choices : list (option D)) values :
@@ -1084,7 +1124,7 @@ Proof.
     destruct k as [|k]; cbn in lookup.
     + injection lookup as <-.
       eapply IHh3; try eassumption. cbn [nf_size] in smaller. lia.
-    + eapply (IHh4 _ _ lookup); try eassumption. cbn [nf_size] in smaller. lia.
+    + eapply (IHh7 _ _ lookup); try eassumption. cbn [nf_size] in smaller. lia.
 Qed.
 
 (** All neutral heads compare across context bridges, including fixpoints

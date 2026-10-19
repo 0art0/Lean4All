@@ -537,14 +537,29 @@ Proof.
       (wf_sort_product (computed_type_sort_wf _ cert2) (computed_type_sort_wf _ cert3)) e)
       as [incomingFuel [[mT hmT] incoming]].
     destruct (normalize_with_fuel_bound wfΣ guards _ _ _ _
-      (IHcert4 _ ltac:(sort_valid) (normal_sort_eqb_refl Σ _)))
+      (IHcert4 a.(aa_sdom) (computed_type_sort_wf _ cert2) (normal_sort_eqb_refl Σ _)))
       as [argumentFuel [mA [hmA [marg [hmarg [domain argument]]]]]].
     destruct (IHcert3 _ (computed_type_sort_wf _ cert3) (normal_sort_eqb_refl Σ _))
       as [codomainFuel [[mB hmB] codomain]].
-    destruct (IHcert5 hint) as [tailFuel [[margs [U htail]] tail]].
-    pose (fuel := (incomingFuel + argumentFuel + codomainFuel + tailFuel)%nat).
+    (* the incoming type's weak-head form, at whose domain the argument is
+       normalized again and at whose codomain the spine continues *)
+    destruct IHcert5 as [headFuel [head headSuccess]].
+    pose proof cert5 as exposure. depelim exposure.
+    match goal with
+    | r : normal_derivation _ (nj_red _ T _), w : normal_derivation _ (nj_whnf _ _) |- _ =>
+      pose proof (PCUICDeepNormalDeterminism.deep_red_whnf_unique wfΣ
+        head.(head_reduction) head.(head_normal) r w) as headShape
+    end.
+    destruct (normalize_with_fuel_bound wfΣ guards _ _ _ _
+      (IHcert7 sA' (computed_type_sort_wf _ cert6) (normal_sort_eqb_refl Σ _)))
+      as [readFuel [mA' [hmA' [marg' [hmarg' [domain' argument']]]]]].
+    destruct (IHcert8 hint) as [tailFuel [[margs [U htail]] tail]].
+    pose (fuel := (incomingFuel + argumentFuel + codomainFuel + headFuel + readFuel
+      + tailFuel)%nat).
     promote_bound fuel incoming. promote_bound fuel domain.
-    promote_bound fuel argument. promote_bound fuel codomain. promote_bound fuel tail.
+    promote_bound fuel argument. promote_bound fuel codomain.
+    promote_bound fuel headSuccess. promote_bound fuel domain'.
+    promote_bound fuel argument'. promote_bound fuel tail.
     assert (equal : normal_form_eqb Σ mT
       (nfProd a.(aa_name).(binder_relevance) a.(aa_sdom) a.(aa_scod) mA mB) = true).
     { destruct (PCUICDeepNormalDeterminism.deep_type_unique wfΣ cert1 hmT)
@@ -564,7 +579,9 @@ Proof.
       as [valid|invalid]; [|contradiction].
     rw incoming domain codomain.
     apply verified_not_none; [exact equal|].
-    intro witness. rw argument tail. discriminate.
+    intro witness. rw argument headSuccess.
+    destruct head as [W reduction normal source]. cbn in headShape. subst W.
+    cbn beta iota. rw domain' argument' tail. discriminate.
   - exists 1, (existT _ nfNil (dn_args_nil Σ Γ)). reflexivity.
   - destruct (normalize_with_fuel_bound wfΣ guards _ _ _ _
       (IHcert2 _ ltac:(sort_valid) (normal_sort_eqb_refl Σ _)))

@@ -1380,7 +1380,7 @@ Lemma ren_neutral_red {t A A' s n} :
   certified_derivation Σ (nj_neutral Δ (rename g t) (rename_nf g n)
     (rename g A') s).
 Proof.
-  intros hn hred ht. eapply dn_neutral_red; [exact hn|exact hred|].
+  intros hn hwhred ht. eapply dn_neutral_red; [exact hn|exact hwhred|].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
 Qed.
 
@@ -1450,9 +1450,10 @@ Qed.
 
 (** One step of an application spine.  The step's own annotation carries the
     product the head is read at, whose codomain lives under the binder its
-    domain introduces, and the spine continues at the codomain instantiated by
-    the argument, which [rename_subst10] moves. *)
-Lemma ren_spine_cons {h a args nA nB narg nargs T' T nT sT} :
+    domain introduces, and the spine continues at the codomain of the product
+    the incoming type reduces to, instantiated by the argument, which
+    [rename_subst10] moves. *)
+Lemma ren_spine_cons {h a args nA nB narg nargs T' T nT sT na' sA' sB' A' B' nA' narg'} :
   typing Σ Γ h T ->
   typing Σ Γ h (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
                     a.(aa_dom) a.(aa_cod)) ->
@@ -1463,10 +1464,17 @@ Lemma ren_spine_cons {h a args nA nB narg nargs T' T nT sT} :
     (rename (shiftn 1 g) a.(aa_cod)) (rename_nf (shiftn 1 g) nB) a.(aa_scod)) ->
   certified_derivation Σ (nj_normal Δ (rename g a.(aa_arg))
     (rename_nf g narg) (rename g a.(aa_dom)) (rename_nf g nA) a.(aa_sdom)) ->
+  certified_derivation Σ (nj_red_type Δ (rename g T)
+    (rename g (tProd na' sA' sB' A' B')) sT) ->
+  certified_derivation Σ (nj_type Δ (rename g A') (rename_nf g nA') sA') ->
+  certified_derivation Σ (nj_normal Δ (rename g a.(aa_arg))
+    (rename_nf g narg') (rename g A') (rename_nf g nA') sA') ->
+  typing Σ Γ (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
+    h a.(aa_arg)) (B'{0 := a.(aa_arg)}) ->
   certified_derivation Σ (nj_spine Δ
     (rename g (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
                  h a.(aa_arg)))
-    (rename g (a.(aa_cod){0 := a.(aa_arg)}))
+    (rename g (B'{0 := a.(aa_arg)}))
     (map (map_annot_shift rename shiftn g) args) (rename_nf g nargs)
     (rename g T')) ->
   normal_sort_eqb Σ sT
@@ -1478,11 +1486,13 @@ Lemma ren_spine_cons {h a args nA nB narg nargs T' T nT sT} :
       a.(aa_sdom) a.(aa_scod) nA nB narg) nargs))
     (rename g T')).
 Proof.
-  intros ht hP hdom hcod harg hsp hs hcache.
-  cbn [rename rename_nf map] in hsp |- *.
-  rw rename_subst10 in hsp.
+  intros ht hP hdom hcod harg hwhred hA' harg' happ hsp hs hcache.
+  pose proof (happR := nren_typing hr happ).
+  cbn [rename rename_nf map] in hsp |- *. cbn [rename] in hwhred. cbn [rename] in happR.
+  rw rename_subst10 in hsp happR.
   eapply (dn_spine_cons _ _ _ (map_annot_shift rename shiftn g a));
-    [| |exact hdom|exact hcod|exact harg|exact hsp|exact hs|exact hcache].
+    [| |exact hdom|exact hcod|exact harg|exact hwhred|exact hA'|exact harg'|exact happR
+    |exact hsp|exact hs|exact hcache].
   - exact (nren_typing hr ht).
   - pose proof (hh := nren_typing hr hP). cbn in hh. exact hh.
 Qed.

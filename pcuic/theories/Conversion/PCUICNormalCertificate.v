@@ -648,9 +648,10 @@ Inductive certified_derivation : normalization_judgment -> Type :=
 
 | dn_spine_nil Γ h T : certified_derivation (nj_spine Γ h T [] nfNil T)
 (* The incoming head type and the stored product annotation have separate
-   typing premises. Each spine step computes its result type from the
-   annotated codomain and argument. *)
-| dn_spine_cons Γ h a args nA nB narg nargs T' T nT sT :
+   typing premises. Each spine step continues at the codomain of the product
+   the incoming type reduces to, as an algorithm that infers the head's type
+   computes it, so the argument is also certified at that product's domain. *)
+| dn_spine_cons Γ h a args nA nB narg nargs T' T nT sT na' sA' sB' A' B' nA' narg' :
     typing Σ Γ h T ->
     typing Σ Γ h (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
                     a.(aa_dom) a.(aa_cod)) ->
@@ -658,10 +659,15 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_type (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
       a.(aa_cod) nB a.(aa_scod)) ->
     certified_derivation (nj_normal Γ a.(aa_arg) narg a.(aa_dom) nA a.(aa_sdom)) ->
+    certified_derivation (nj_red_type Γ T (tProd na' sA' sB' A' B') sT) ->
+    certified_derivation (nj_type Γ A' nA' sA') ->
+    certified_derivation (nj_normal Γ a.(aa_arg) narg' A' nA' sA') ->
+    typing Σ Γ (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
+      h a.(aa_arg)) (B'{0 := a.(aa_arg)}) ->
     certified_derivation (nj_spine Γ
       (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
         h a.(aa_arg))
-      (a.(aa_cod){0 := a.(aa_arg)}) args nargs T') ->
+      (B'{0 := a.(aa_arg)}) args nargs T') ->
     normal_sort_eqb Σ sT
       (Sort.sort_of_product a.(aa_sdom) a.(aa_scod)) = true ->
     certified_derivation (nj_type Γ T nT sT) ->
@@ -669,7 +675,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (a :: args)
       (nfCons (nfArg a.(aa_name).(binder_relevance)
         a.(aa_sdom) a.(aa_scod) nA nB narg) nargs) T')
-(* A spine's result type is determined by its application annotations. *)
+(* A spine's result type is read off the products its incoming types reduce to. *)
 
 (* Saturated inductive and constructor nodes carry plain arguments, so their
    normal forms follow the declared telescope, including let entries. *)

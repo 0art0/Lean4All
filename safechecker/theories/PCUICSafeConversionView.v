@@ -3397,7 +3397,7 @@ Proof.
         -- apply comparison_certificate_child_smaller. unfold comparison_certificate_child.
            cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
            cbn [List.In]. auto 10.
-    + destruct (IHnormal4 q (ex_intro _ annot (conj member component)))
+    + destruct (IHnormal7 q (ex_intro _ annot (conj member component)))
         as [child [represented smaller]].
       exists child. split; [exact represented|].
       unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].

@@ -273,13 +273,13 @@ Proof.
      a.(aa_dom) a.(aa_cod) (query_head query) sp sx sp
      (C.dn_whnf_prod Σ Γ _ _ _ _ _) normal sortedP
      (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
-     as [na' [sa' [sb' [A' [B' [shape rest]]]]]].
-   assert (new_head : typing Σ Γ h (tProd na' sa' sb' A' B')).
+     as [na1 [sa1 [sb1 [A1 [B1 [shape rest]]]]]].
+   assert (new_head : typing Σ Γ h (tProd na1 sa1 sb1 A1 B1)).
    { rw -shape. eapply type_Cumul; [exact inferred| |exact converted].
      exact (cumul_typing wfΣ _ Conv _ _ _ converted).2. }
    pose proof (partial := template_application_retyping wfΣ hInj t0
      (C.normal_derivation_typing Σ _ cert3) new_head).
-   destruct (IHcert4 _ partial) as [R [typedR [queries [bounded run]]]].
+   destruct (IHcert7 _ partial) as [R [typedR [queries [bounded run]]]].
    exists R. split; [exact typedR|]. exists (template_pack_query query :: queries). split.
    + intros child [same|selected].
      * subst child.
@@ -302,7 +302,7 @@ Proof.
      change (template_whnf declarations universes fuel (trans_local Γ) (trans X) =
        Some (trans (query_head query))) in exposed.
      rw shape in exposed. cbn [map template_apply_type]. rw exposed.
-     cbn [trans]. rw -(trans_subst B' [a.(aa_arg)] 0). exact tail.
+     cbn [trans]. rw -(trans_subst B1 [a.(aa_arg)] 0). exact tail.
 Qed.
 
 Theorem template_fix_spine_reader_plan_below Γ ds idx (decl : def sort term) args nargs A nds

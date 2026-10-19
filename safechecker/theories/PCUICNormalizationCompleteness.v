@@ -275,61 +275,6 @@ Proof.
 Qed.
 End WorkerSuccess.
 
-
-Section SpineCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
-
-(** A spine may start at a let-headed declaration type. Typing uniqueness
-    compares that incoming type with the stored product without requiring
-    them to be syntactically identical. *)
-Lemma normalize_spine_typed_success (worker : normalization_worker (Σ := Σ))
-    Γ h T a args hint r
-    nT (hT : deep_type Σ Γ T nT (Sort.sort_of_product a.(aa_sdom) a.(aa_scod)))
-    nA (hA : deep_type Σ Γ a.(aa_dom) nA a.(aa_sdom))
-    nB (hB : deep_type Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
-      a.(aa_cod) nB a.(aa_scod))
-    narg (harg : deep_normal Σ Γ a.(aa_arg) narg a.(aa_dom) nA a.(aa_sdom))
-    nargs T' (tail : deep_spine Σ Γ
-      (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) h a.(aa_arg))
-      (subst0 [a.(aa_arg)] a.(aa_cod)) args nargs T') :
-  isSortRel a.(aa_sdom) a.(aa_name).(binder_relevance) ->
-  typing Σ Γ h T ->
-  typing Σ Γ h (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)) ->
-  typing Σ Γ T (tSort r) ->
-  typing Σ Γ (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod))
-    (tSort (Sort.sort_of_product a.(aa_sdom) a.(aa_scod))) ->
-  worker (task_type Γ T (Sort.sort_of_product a.(aa_sdom) a.(aa_scod))) =
-    Some (existT _ nT hT) ->
-  worker (task_type Γ a.(aa_dom) a.(aa_sdom)) = Some (existT _ nA hA) ->
-  worker (task_type (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
-    a.(aa_cod) a.(aa_scod)) = Some (existT _ nB hB) ->
-  worker (task_term Γ a.(aa_arg) a.(aa_dom) nA a.(aa_sdom) hA) =
-    Some (existT _ narg harg) ->
-  worker (task_spine Γ
-    (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) h a.(aa_arg))
-    (subst0 [a.(aa_arg)] a.(aa_cod)) args hint) =
-    Some (existT _ nargs (existT _ T' tail)) ->
-  normalize_spine worker Γ h T (a :: args) hint <> None.
-Proof.
-  intros relevant typed stored sorted sortedProduct incoming domain codomain argument rest.
-  pose (product := dn_type_prod Σ Γ a.(aa_name) a.(aa_sdom) a.(aa_scod)
-    a.(aa_dom) a.(aa_cod) (Sort.sort_of_product a.(aa_sdom) a.(aa_scod))
-    nA nB (typing_wf_sort wfΣ sortedProduct) relevant
-    (normal_sort_eqb_refl Σ (Sort.sort_of_product a.(aa_sdom) a.(aa_scod))) hA hB).
-  destruct (computed_type_cache_agreement wfΣ hNorm hInj hComparison
-    Γ h _ _ _ _ _ _ _ _ hT (lift_computed_type Γ _ _ _ product)
-    typed stored sorted sortedProduct) as [types sorts].
-  cbn [normalize_spine].
-  destruct (Classes.eq_dec (relevance_of_sort a.(aa_sdom)) a.(aa_name).(binder_relevance))
-    as [valid|invalid]; [|contradiction].
-  rw incoming domain codomain.
-  apply verified_not_none; [exact types|].
-  intro typeWitness. rw argument rest. discriminate.
-Qed.
-End SpineCompleteness.
-
 Section NeutralResultCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)

@@ -233,13 +233,13 @@ Proof.
      a.(aa_dom) a.(aa_cod) (query_head query) sp sx sp
      (C.dn_whnf_prod Σ Γ _ _ _ _ _) normal sortedP
      (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
-     as [na' [sa' [sb' [A' [B' [shape rest]]]]]].
-   assert (new_head : typing Σ Γ h (tProd na' sa' sb' A' B')).
+     as [na1 [sa1 [sb1 [A1 [B1 [shape rest]]]]]].
+   assert (new_head : typing Σ Γ h (tProd na1 sa1 sb1 A1 B1)).
    { rw -shape. eapply type_Cumul; [exact inferred| |exact converted].
      exact (cumul_typing wfΣ _ Conv _ _ _ converted).2. }
    pose proof (partial := template_application_retyping wfΣ hInj t0
      (C.normal_derivation_typing Σ _ cert3) new_head).
-   destruct (IHcert4 _ partial) as [R [typedR [queries [bounded run]]]].
+   destruct (IHcert7 _ partial) as [R [typedR [queries [bounded run]]]].
    exists R. split; [exact typedR|]. exists (template_pack_query query :: queries). split.
    + intros child [same|selected].
      * subst child.
@@ -260,9 +260,9 @@ Proof.
      change (graph (TemplatePartial.step declarations universes)
        (request_whnf (trans_local Γ) (trans X)) (Some (trans (query_head query)))) in head_X.
      rw shape in head_X.
-     apply template_partial_apply_type_cons with (na := na') (dom := trans A') (cod := trans B').
+     apply template_partial_apply_type_cons with (na := na1) (dom := trans A1) (cod := trans B1).
      * exact head_X.
-     * rw -(trans_subst B' [a.(aa_arg)] 0). exact (run tail_ready).
+     * rw -(trans_subst B1 [a.(aa_arg)] 0). exact (run tail_ready).
 Qed.
 
 Theorem template_partial_fix_spine_reader_plan_below Γ ds idx (decl : BasicAst.def sort term) args nargs A nds

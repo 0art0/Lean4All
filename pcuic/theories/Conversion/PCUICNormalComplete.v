@@ -1852,7 +1852,7 @@ Proof.
     intros U m Y hm. depelim hm.
     cbn [normal_form_eqb]. rw !eqb_refl !normal_sort_eqb_refl.
     rw (htype _ _ _ _ _ _ h2 hm1) (htype _ _ _ _ _ _ h3 hm2)
-       (hterm _ _ _ _ _ _ _ _ _ h4 hm3) (IHh4 _ _ _ hm4).
+       (hterm _ _ _ _ _ _ _ _ _ h4 hm3) (IHh7 _ _ _ hm7).
     reflexivity.
 Qed.
 
@@ -3297,12 +3297,14 @@ Proof.
   1:{ intros m V hm. depelim hm.
       split; [apply normal_form_eqb_refl|apply whred_joinable_refl]. }
   (* [dn_spine_cons]: the two walks consume the same annotation, since they
-     consume the same list and nothing re-indexes a spine's incoming type. *)
+     consume the same list, and continue at the same product, the weak-head
+     normal form the incoming type reduces to. *)
   1:{ intros m V hm. depelim hm.
       destruct (IHh1 _ _ hm1) as [ea _].
       destruct (IHh2 _ _ hm2) as [eb _].
       destruct (fst IHh3 _ _ _ hm3) as [earg _].
-      destruct (IHh4 _ _ hm4) as [es ej].
+      pose proof (IHh4 _ _ hm4) as same. noconf same.
+      destruct (IHh7 _ _ hm7) as [es ej].
       split; [|exact ej].
       cbn [normal_form_eqb].
       rw !eqb_refl !normal_sort_eqb_refl ea eb earg es.

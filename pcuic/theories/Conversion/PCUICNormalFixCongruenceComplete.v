@@ -60,7 +60,7 @@ Proof.
     pose proof (deep_type_alpha_unique wfΣ hNorm hInj alpha left2 right2).1 as ecod.
     pose proof (deep_normal_joinable_comparison wfΣ hNorm hInj
       arguments whred_joinable_refl left3 right3).1 as earg.
-    pose proof (IHagreement _ _ _ _ _ _ _ _ left4 right4) as erest.
+    pose proof (IHagreement _ _ _ _ _ _ _ _ left7 right7) as erest.
     cbn [normal_form_eqb]. unfold eq_binder_annot in names.
     now rw names eqb_refl !normal_sort_eqb_refl edom ecod earg erest.
 Qed.

@@ -302,10 +302,29 @@ Proof.
       as [argumentFuel [mA [hmA [marg [hmarg [domain argument]]]]]].
     destruct (type_bounds _ _ _ _ _ cert3 (normal_sort_eqb_refl Σ _))
       as [codomainFuel [[mB hmB] codomain]].
-    destruct (IHcert5 hint) as [tailFuel [[margs [U htail]] tail]].
-    pose (fuel := (incomingFuel + argumentFuel + codomainFuel + tailFuel)%nat).
+    (* the incoming type's weak-head form, at whose domain the argument is
+       normalized again and at whose codomain the spine continues *)
+    pose proof cert5 as exposure. depelim exposure.
+    match goal with
+    | r : normal_derivation _ (nj_red _ T _), w : normal_derivation _ (nj_whnf _ _) |- _ =>
+      destruct (computational_head_fuel_from_type_calls wfΣ guards
+        (fun Γ A n s h => type_bounds Γ A n s s h (normal_sort_eqb_refl Σ s)) _ r
+        (computational_head_fuel_from_type_calls wfΣ guards
+          (fun Γ A n s h => type_bounds Γ A n s s h (normal_sort_eqb_refl Σ s)) _ w))
+        as [headFuel [head headSuccess]];
+      pose proof (PCUICDeepNormalDeterminism.deep_red_whnf_unique wfΣ
+        head.(head_reduction) head.(head_normal) r w) as headShape
+    end.
+    destruct (normalize_with_fuel_bound wfΣ guards _ _ _ _
+      (IHcert7 _ (normal_sort_eqb_refl Σ _)))
+      as [readFuel [mA' [hmA' [marg' [hmarg' [domain' argument']]]]]].
+    destruct (IHcert8 hint) as [tailFuel [[margs [U htail]] tail]].
+    pose (fuel := (incomingFuel + argumentFuel + codomainFuel + headFuel + readFuel
+      + tailFuel)%nat).
     promote_bound fuel incoming. promote_bound fuel domain.
-    promote_bound fuel argument. promote_bound fuel codomain. promote_bound fuel tail.
+    promote_bound fuel argument. promote_bound fuel codomain.
+    promote_bound fuel headSuccess. promote_bound fuel domain'.
+    promote_bound fuel argument'. promote_bound fuel tail.
     assert (equal : normal_form_eqb Σ mT
       (nfProd a.(aa_name).(binder_relevance) a.(aa_sdom) a.(aa_scod) mA mB) = true).
     { destruct (PCUICDeepNormalDeterminism.deep_type_unique wfΣ cert1 hmT)
@@ -325,7 +344,9 @@ Proof.
       as [valid|invalid]; [|contradiction].
     rw incoming domain codomain.
     apply verified_not_none; [exact equal|].
-    intro witness. rw argument tail. discriminate.
+    intro witness. rw argument headSuccess.
+    destruct head as [W reduction normal source]. cbn in headShape. subst W.
+    cbn beta iota. rw domain' argument' tail. discriminate.
   - exists 1, (existT _ nfNil (dn_args_nil Σ Γ)). reflexivity.
   - destruct (normalize_with_fuel_bound wfΣ guards _ _ _ _
       (IHcert2 _ (normal_sort_eqb_refl Σ _)))

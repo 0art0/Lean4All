@@ -589,7 +589,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_red_type Γ A A' s) ->
     normal_derivation (nj_neutral Γ t n A' s)
 | dn_spine_nil Γ h T : normal_derivation (nj_spine Γ h T [] nfNil T)
-| dn_spine_cons Γ h a args nA nB narg nargs T' T nT sT :
+| dn_spine_cons Γ h a args nA nB narg nargs T' T nT sT na' sA' sB' A' B' nA' narg' :
     (* The incoming type's sort is the product sort this step's annotation
        builds.  Unlike [dn_neutral_app] the type itself is NOT required to be a
        product, because a spine starts at a definition's declared type, which
@@ -604,10 +604,16 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_form_eqb Σ nT
       (nfProd a.(aa_name).(binder_relevance) a.(aa_sdom) a.(aa_scod) nA nB) = true ->
     normal_derivation (nj_normal Γ a.(aa_arg) narg a.(aa_dom) nA a.(aa_sdom)) ->
+    (* The spine continues at the codomain of the product the incoming type
+       reduces to, as an algorithm that infers the head's type computes it;
+       the argument is also normalized at that product's domain. *)
+    normal_derivation (nj_red_type Γ T (tProd na' sA' sB' A' B') sT) ->
+    normal_derivation (nj_type Γ A' nA' sA') ->
+    normal_derivation (nj_normal Γ a.(aa_arg) narg' A' nA' sA') ->
     normal_derivation (nj_spine Γ
       (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
         h a.(aa_arg))
-      (a.(aa_cod){0 := a.(aa_arg)}) args nargs T') ->
+      (B'{0 := a.(aa_arg)}) args nargs T') ->
     normal_derivation (nj_spine Γ h T
       (a :: args)
       (nfCons (nfArg a.(aa_name).(binder_relevance)

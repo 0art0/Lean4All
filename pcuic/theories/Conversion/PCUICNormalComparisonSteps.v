@@ -437,7 +437,7 @@ Proof.
     assert (earg : normal_form_eqb Σ narg narg0 = true).
     { eapply termsComplete;
         [cbn [nf_size] in smaller; lia|exact bridge|exact left3|exact right3|exact arguments]. }
-    pose proof (IHagreement _ _ _ _ _ _ _ _ left4 right4
+    pose proof (IHagreement _ _ _ _ _ _ _ _ left7 right7
       ltac:(cbn [nf_size] in smaller; lia)) as erest.
     cbn [normal_form_eqb]. unfold eq_binder_annot in names.
     now rw names eqb_refl sortD sortC edom ecod earg erest.

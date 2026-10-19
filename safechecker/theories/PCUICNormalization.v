@@ -549,12 +549,24 @@ Proof.
       (nfProd a.(aa_name).(binder_relevance) a.(aa_sdom) a.(aa_scod) nA nB)) _).
     intro equal.
     destruct (rec (task_term Γ a.(aa_arg) a.(aa_dom) nA a.(aa_sdom) hA)) as [[narg harg]|]; [|exact None].
+    (* the spine continues at the codomain of the product the incoming type
+       reduces to, as an algorithm that infers the head's type computes it,
+       so the argument is also normalized at that product's domain *)
+    destruct (rec (task_head Γ T)) as [[W reduction normal _]|]; [|exact None].
+    refine (match W as W0 return whred Σ Γ T W0 -> whnf Σ Γ W0 ->
+        option (normalization_output (task_spine Γ h T (a :: args) hint)) with
+      | tProd na' sA' sB' A' B' => fun reduction normal => _
+      | _ => fun _ _ => None end reduction normal).
+    pose proof (dn_red_type Σ Γ T (tProd na' sA' sB' A' B') S reduction normal) as red.
+    destruct (rec (task_type Γ A' sA')) as [[nA' hA']|]; [|exact None].
+    destruct (rec (task_term Γ a.(aa_arg) A' nA' sA' hA')) as [[narg' harg']|]; [|exact None].
     destruct (rec (task_spine Γ
       (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) h a.(aa_arg))
-      (subst0 [a.(aa_arg)] a.(aa_cod)) args hint)) as [[nargs [T' tail]]|]; [|exact None].
+      (subst0 [a.(aa_arg)] B') args hint)) as [[nargs [T' tail]]|]; [|exact None].
     exact (Some (existT _ (nfCons (nfArg a.(aa_name).(binder_relevance) a.(aa_sdom) a.(aa_scod) nA nB narg) nargs)
       (existT _ T' (dn_spine_cons Σ Γ h a args nA nB narg nargs T' T nT S
-        (normal_sort_eqb_refl Σ S) hT rel hA hB equal harg tail)))).
+        na' sA' sB' A' B' nA' narg'
+        (normal_sort_eqb_refl Σ S) hT rel hA hB equal harg red hA' harg' tail)))).
 Defined.
 
 Definition normalize_branches (rec : normalization_worker) Γ ci md id p k ctors brs :

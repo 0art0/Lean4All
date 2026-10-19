@@ -142,14 +142,24 @@ Proof.
  induction cert; cbn [template_principal_spine_statement] in *; try exact tt.
  - intros R source. depelim source. split; [reflexivity|]. intros budget bounded earlier. constructor.
  - intros R source. depelim source.
-   destruct (IHcert4 _ source) as [same rest]. subst R. split; [reflexivity|].
+   (* the certificate reads the product the source's annotation names: both
+      are the weak-head form of the incoming type *)
+   pose proof cert4 as exposure. depelim exposure.
+   match goal with
+   | r : C.certified_derivation _ (C.nj_red _ T _), n : C.certified_derivation _ (C.nj_whnf _ _) |- _ =>
+     pose proof (read := whnf_reduct_unique wfΣ hNorm hInj r n
+       w (C.dn_whnf_prod Σ Γ a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)))
+   end.
+   injection read as names domsort codsort domains codomains. subst na' sA' sB' A' B'.
+   destruct (IHcert7 _ source) as [same rest]. subst R. split; [reflexivity|].
    intros budget bounded earlier.
-   destruct (template_retained_type_head _ cert5) as [query smaller].
+   destruct (template_retained_type_head _ cert8) as [query smaller].
    assert (lower : template_head_task_size query < budget).
    { eapply Nat.lt_le_trans; [|exact bounded].
      change (template_head_task_size query < Datatypes.S
-       (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5)). lia. }
-   pose proof (exposed := earlier Γ T query lower _ (C.deep_type_has_type Σ _ _ _ _ cert5)).
+       (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6
+        + csize cert7 + csize cert8)). lia. }
+   pose proof (exposed := earlier Γ T query lower _ (C.deep_type_has_type Σ _ _ _ _ cert8)).
    pose proof (same := whnf_reduct_unique wfΣ hNorm hInj query.(head_task_red) query.(head_task_stop)
      w (C.dn_whnf_prod Σ Γ a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod))).
    rw same in exposed.
@@ -158,8 +168,9 @@ Proof.
    + exact exposed.
    + rw -(trans_subst a.(aa_cod) [a.(aa_arg)] 0). apply (rest budget); [|exact earlier].
      eapply Nat.le_trans; [|exact bounded].
-     change (csize cert4 <= Datatypes.S
-       (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5)). lia.
+     change (csize cert7 <= Datatypes.S
+       (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6
+        + csize cert7 + csize cert8)). lia.
 Qed.
 
 Definition template_principal_reader_statement j (cert : C.certified_derivation Σ j) : Type :=

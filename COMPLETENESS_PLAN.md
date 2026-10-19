@@ -805,9 +805,10 @@ comparison using generated observers and the explicit coinductive hypothesis.
 
 The fixpoint argument preparation now includes the declared telescope replay:
 
-- `comparison_spine_retype` reconstructs a spine certificate at another
-  assigned head type while retaining its argument normal form. The incoming
-  type certificate is not a stored component of that form.
+- `comparison_spine_zeta` transports a spine certificate over a let-headed
+  incoming type to its zeta reduct: each spine step reads the weak-head form
+  of its incoming type, which the two share. A product incoming type is its
+  own weak-head form, so the step already continues at its codomain.
 - `comparison_spine_product_argument` recovers argument typing at the domain
   of the incoming product, and types the annotated next head at its declared
   substituted codomain, using `Property1`.

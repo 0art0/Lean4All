@@ -353,14 +353,10 @@ Proof.
         apply cumul_Refl. exact canonicalProduct.
       - eapply C.dn_type_prod; [exact canonicalProduct|apply normal_sort_eqb_refl|exact cert1|exact cert2]. }
     pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ T _
-      (typing_unique wfΣ Γ h _ _ t t0) _ _ _ _ cert5 productCache) as agrees.
+      (typing_unique wfΣ Γ h _ _ t t0) _ _ _ _ cert8 productCache) as agrees.
     eapply dn_spine_cons; try eassumption.
     + exact (computational_lift_relevance (prod_binder_judgement sortedProduct)).
-    + apply IHcert4. eapply type_App.
-      * exact (prod_binder_judgement sortedProduct).
-      * exact (C.deep_type_has_type Σ _ _ _ _ cert2).
-      * exact t0.
-      * exact (C.deep_normal_soundness Σ _ _ _ _ _ _ cert3).
+    + apply IHcert7. exact t1.
   - apply dn_args_nil.
   - depelim normal. eapply dn_args_ass; try eassumption.
     apply IHcert3. exact (computational_subst_telescope_relevances _ _ _ normal).

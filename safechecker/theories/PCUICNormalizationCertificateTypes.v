@@ -52,15 +52,7 @@ Lemma certified_derivation_spine_typing j
 Proof.
   induction cert; cbn [certified_spine_typing_statement] in *; try exact tt.
   - exact (fun typed => typed).
-  - intro typed.
-    destruct (annotated_typing_boundary t0) as [r sortedProduct].
-    destruct (inversion_tProd sortedProduct) as [binder body].
-    apply IHcert4.
-    eapply type_App.
-    + exact binder.
-    + exact body.
-    + exact t0.
-    + exact (TypingCertificates.deep_normal_soundness Σ _ _ _ _ _ _ cert3).
+  - intro typed. apply IHcert7. exact t1.
 Qed.
 
 Lemma certified_spine_typing Γ h T args n T'

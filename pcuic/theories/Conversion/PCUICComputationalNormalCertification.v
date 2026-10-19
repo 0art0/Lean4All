@@ -696,19 +696,49 @@ Proof.
       (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) h1 a.(aa_arg)) args) U) in ht.
     destruct (annotated_mkApps_head ht) as [V happ].
     destruct (inversion_App_parts happ) as [hj [hB [hf ha]]].
+    destruct (annotated_typing_boundary hh) as [s0 sortedT].
+    destruct (IHh1 _ sortedT) as [hTs hTcert].
+    (* the head is typed at the product its incoming type reduces to, whose
+       components are convertible to the stored annotation's, so the argument
+       has that product's domain as a type and the application its codomain *)
+    destruct (computation_type_red_sound h6 hTs) as [hP' hcP].
+    pose proof (hfP := type_Cumul Σ Γ _ _ _ _ hh hP' hcP).
+    pose proof (hProd := type_Prod Σ Γ a.(aa_name) a.(aa_dom) a.(aa_cod)
+      a.(aa_sdom) a.(aa_scod) hj hB).
+    assert (compatible : cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B')
+      (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod))
+      (tSort (Sort.sort_of_product a.(aa_sdom) a.(aa_scod)))).
+    { apply cumul_Sym. apply (chain_comparison_at_sort wfΣ);
+        [exact (typing_unique wfΣ Γ h1 _ _ hf hfP)|exact hProd]. }
+    destruct (property1_product_injective hInj Γ a.(aa_name) na' a.(aa_sdom) sA'
+      a.(aa_scod) sB' a.(aa_dom) A' a.(aa_cod) B'
+      _ _ _ hProd hP' (cumul_Sym typing Σ Γ Conv _ _ _ compatible))
+      as [_ [_ [_ [_ [_ [cA cB]]]]]].
+    destruct (inversion_tProd (wfΣ := wfΣ) hP') as [hj' hB'].
+    pose proof (hA' := unlift_TypUniv hj').
+    pose proof (ha' := type_Cumul Σ Γ _ _ _ _ ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
     pose proof (type_App Σ Γ h1 a.(aa_name) a.(aa_dom) a.(aa_cod)
       a.(aa_sdom) a.(aa_scod) a.(aa_arg) hj hB hf ha) as hc.
-    destruct (IHh5 _ ht hc) as [htT' hsp].
+    assert (cBa : cumulSpec0 typing Σ Γ Conv (a.(aa_cod){0 := a.(aa_arg)})
+      (B'{0 := a.(aa_arg)}) (tSort a.(aa_scod))).
+    { exact (substitution_cumulSpec0_0 (wfΣ := wfΣ)
+        (Γ' := [vass a.(aa_name) a.(aa_sdom) a.(aa_dom)])
+        (subslet_ass_tip ha) (typing_wf_local hB) cB). }
+    pose proof (hc' := type_Cumul Σ Γ _ _ _ _ hc (cumul_typing wfΣ _ Conv _ _ _ cBa).2 cBa).
+    destruct (IHh8 _ ht hc') as [htT' hsp].
     refine (htT', _). eapply C.dn_spine_cons.
     - exact hh.
     - exact hf.
     - exact (IHh2 _ (unlift_TypUniv hj)).2.
     - exact (IHh3 _ hB).2.
     - exact (IHh4 (unlift_TypUniv hj) ha).
+    - exact (IHh5 hTs).
+    - exact (IHh6 _ hA').2.
+    - exact (IHh7 hA' ha').
+    - exact hc'.
     - exact hsp.
     - eassumption.
-    - destruct (annotated_typing_boundary hh) as [s0 sortedT].
-      exact (IHh1 _ sortedT).2. }
+    - exact hTcert. }
   1:{ intro hc. depelim hc. eapply C.dn_args_ass.
     - exact (IHh1 _ t).2.
     - exact (IHh2 t t0).

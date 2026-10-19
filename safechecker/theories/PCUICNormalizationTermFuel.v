@@ -18,8 +18,8 @@ Section TermFuel.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
-(** The last application annotation determines a spine's result type.
-    Normalizing its arguments does not change that type. *)
+(** A spine's result type is read off the weak-head forms of its incoming
+    types, which are unique. Normalizing its arguments does not change it. *)
 Lemma computational_spine_result_type Γ h T args n A
     (reference : deep_spine Σ Γ h T args n A) :
   forall m B, deep_spine Σ Γ h T args m B -> B = A.
@@ -27,6 +27,14 @@ Proof.
   induction args in h, T, n, A, reference |- *.
   - intros m B other. depelim reference. depelim other. reflexivity.
   - intros m B other. depelim reference. depelim other.
+    match goal with
+    | r : normal_derivation _ (nj_red_type _ _ (tProd ?n1 ?a1 ?b1 ?A1 ?B1) _),
+      r' : normal_derivation _ (nj_red_type _ _ (tProd ?n2 ?a2 ?b2 ?A2 ?B2) _) |- _ =>
+      tryif unify B1 B2 then fail else
+      pose proof (PCUICDeepNormalDeterminism.normal_derivation_determinism wfΣ _ r _ _ r')
+        as same; noconf same
+    | _ => idtac
+    end.
     eapply IHargs; eassumption.
 Qed.
 
