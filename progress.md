@@ -53,6 +53,22 @@ typed version: its soundness half uses `Property1`, to recover typed
 certificates from computed ones (`computational_normal_certification`). So
 soundness is assumption-free only for the typed form.
 
+In both relations, the neutral rules type a term the way an algorithm that
+infers types does, rather than from the annotations it stores:
+
+- an application `f a` (`dn_neutral_app`) is typed at the codomain of the
+  product that the head's own type is, and its argument is also normalized
+  at that product's domain;
+- a projection (`dn_neutral_proj`) is typed at the field type instantiated
+  by the scrutinee's own inferred instance and parameters
+  (`PCUICProjectionRetyping.v` proves the node is typed there);
+- each step of a fixpoint or cofixpoint spine (`dn_spine_cons`) continues at
+  the codomain of the product its incoming type reduces to.
+
+The recorded normal forms are unchanged and no new assumption is needed. The
+cost is that the normalizer normalizes these arguments and field types a
+second time.
+
 ## 4. Unannotated syntax and annotation recovery
 
 TemplateRocq is the unannotated syntax: n-ary applications, and inductives
@@ -326,39 +342,40 @@ The partial graph proofs now include:
   smaller normal-form size than the parent neutral or spine. The graph proof
   follows the partial reader, including flattened applications; each spine
   step substitutes into the actual inferred codomain. These plans follow from
-  the existing normalization and injectivity assumptions, without changing
-  either normalization relation. They replace the blanket sorted-type-head
+  the existing normalization and injectivity assumptions. They replace the
+  blanket sorted-type-head
   progress premise with progress for the input's smaller queries. The
   resulting reader theorem returns an actual inferred type, its typing, and
   conversion to the assigned type. It is still conditional on those queries.
-- `TemplateConversionPrincipalReaderOrder.v` proves that aligned principal
-  readers use the existing certificate-forest order. It covers all neutral
-  constructors and aligned recursive spines, including cofixpoint spines.
+- `TemplateConversionPrincipalReaderOrder.v` proves that principal readers
+  use the existing certificate-forest order. It covers all neutral
+  constructors and recursive spines, including cofixpoint spines.
   The traces used for execution are selected from the parent certificate;
   the separate exposure witnesses only identify their endpoints.
-- `TemplateConversionPrincipalSources.v` constructs an aligned reannotation
-  for every certified neutral. It preserves exact Template erasure and the
-  original assigned type. Its application and projection caches come from
-  exposing the recursively inferred head type. This construction uses the
-  existing normalization, injectivity and annotation-recovery hypotheses.
+- `TemplateConversionPrincipalSources.v` proves that every certified neutral
+  is its own principal source (`template_principal_source_exists`): the
+  sources follow inferred types, so no cache is rewritten. The application
+  and projection types come from exposing the recursively inferred head
+  type. This uses only the existing normalization and injectivity
+  hypotheses.
 - `TemplateConversionPrincipalEta.v` proves preservation of principal-reader
-  evidence under renaming and lifting, and through function eta for nonfix
-  heads. Eta may use a product that differs syntactically from the inferred
-  one. The nonfix application clause follows the inferred product retained
-  by the existing neutral certificate; its execution trace is selected from
-  the eta-body certificate. Projections follow the scrutinee's exposed
-  inductive in the same way, since `dn_neutral_proj` now concludes at the
-  projection type read off the scrutinee's own type (proved in
-  `pcuic/theories/Conversion/PCUICProjectionRetyping.v`), so a projection's
-  stored instance and parameters need not agree with it. Fixpoint spines
-  still require agreement with their cached products.
+  evidence under renaming and lifting, and through function eta. Eta may use
+  a product that differs syntactically from the inferred one. Application
+  clauses, including recursive spines, follow the inferred product: a spine
+  step continues at the codomain of the product its incoming type reduces
+  to, as `dn_spine_cons` now does; the execution trace is selected from the
+  eta-body certificate. Projections follow the scrutinee's exposed inductive
+  in the same way, since `dn_neutral_proj` now concludes at the projection
+  type read off the scrutinee's own type (proved in
+  `pcuic/theories/Conversion/PCUICProjectionRetyping.v`). No principal
+  source requires a cached annotation to agree with the inferred type.
 - `TemplateConversionPrincipalOrder.v` extends the shared obligations with
   inference and spine-consumption requests. Its order is well-founded, embeds
   every existing comparison and singleton-guard edge, and selects an
   application's head reader from its retained neutral certificate. Its
   induction theorem discharges the reader and spine cases automatically;
   comparison and head-evaluation cases remain the caller's obligations.
-  Its eta selection lemma embeds the nonfix eta reader in that same order.
+  Its eta selection lemma embeds the eta reader in that same order.
 
 These results do not yet close the global accessibility induction. Pending
 work includes the remaining recursive comparison families, establishing
@@ -367,15 +384,14 @@ and general declarative agreement for the new implementation.
 
 For the general reader, conversion of an inferred type to an assigned type
 only identifies their normal forms; it does not bound a freshly chosen
-normalization certificate by the retained parent certificate. In particular,
-projection reading can instantiate a field at inferred parameters that differ
-from its caches. Aligned reannotations now provide the needed principal
-traces, but choosing a fresh reannotation does not prove that its certificate
-is smaller than an existing parent's evidence. The remaining integration
-must retain aligned evidence through recursive comparisons and generated eta
-components. The reannotation theorem alone does not establish that closure.
-A reduction from an arbitrary inferred type to its original cached type
-cannot be assumed.
+normalization certificate by the retained parent certificate. The neutral
+application, spine and projection rules of both normalization relations now
+read their types off the inferred ones (projection reading instantiates a
+field at the scrutinee's own parameters), so a term's own certificate
+already follows the reader and no fresh reannotation is chosen. The
+remaining integration must retain that evidence through recursive
+comparisons and generated eta components. A reduction from an arbitrary
+inferred type to its original cached type cannot be assumed.
 
 There is also a runtime context mismatch: origin certificates retain the right
 operand's context, but `p_compare_step` evaluates both operands in the left
@@ -404,11 +420,13 @@ projection heads. It proves two-sided argument descent when each side has a
 principal-reader trace. Declaration heads satisfy that contract. The file
 also proves the contract cannot hold for an already exposed principal product
 when a certificate assigns a syntactically different product, even if their
-domains are convertible. Two contexts therefore fix context drift without
-supplying the missing principal-type alignment. The principal-reader order
-now embeds aligned inference and singleton guards in the same certificate
-order, without combining the two numerical measures. General termination
-still needs the recursive comparison cases to retain this aligned evidence.
+domains are convertible. Two contexts therefore fix context drift but not
+principal-type alignment. That alignment now comes from the neutral rules of
+section 3, which give a term's own certificate the exposed product. The
+principal-reader order embeds inference and singleton guards in the same
+certificate order, without combining the two numerical measures. General
+termination still needs the recursive comparison cases to retain this
+evidence.
 
 `TemplateConversionTwoContextsTests.v` has ten execution tests, covering
 projected functions in different contexts, convertible domains retained under
@@ -453,10 +471,12 @@ kernel reduction stops. Extracted code is unaffected.
   - Each contraction rebuilds the whole term for its certificate.
   - Application annotations could be derived from telescopes instead of being
     rebuilt.
-- **Termination of the direct Template checker** (section 6): discharge
-  `comparisons`. The type-head bounds already follow from it. Comparison
-  termination needs at least an
-  argument against eta regress like the one for `isconv_term_view`
+- **Termination of the direct Template checker** (sections 6 and 7):
+  discharge `comparisons`. The type-head bounds already follow from it, and
+  every certified neutral is now its own principal source, with no cache
+  agreement required. What remains is to carry that evidence through the
+  recursive comparison families and the generated eta components, which also
+  needs an argument against eta regress like the one for `isconv_term_view`
   (`PCUICRecursiveEtaOrder.v`). Once proved, the fuel can be hidden behind
   `FuelSearch.v`, as for the PCUIC side.
 - **Benchmark the direct checker** against `isconv_term_view`; it has not

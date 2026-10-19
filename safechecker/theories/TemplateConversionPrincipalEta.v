@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Principal-reader evidence survives weakening and nonfix function eta.
+(** Principal-reader evidence survives weakening and function eta.
     Inferred product annotations may differ from the product used by eta. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -57,7 +57,6 @@ Proof.
    + exact (template_principal_red_rename _ _ _ _ _ renaming w).
  - destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
    rw rename_subst10. cbn [rename]. eapply principal_inferred_application.
-   + now rw isFixApp_rename.
    + exact (IHsource _ function _ _ renaming).
    + exact (template_principal_red_rename _ _ _ _ _ renaming w).
  - destruct (annotated_projection_inversion typed)
@@ -107,8 +106,7 @@ Qed.
 Lemma template_principal_function_eta Γ f T na sa sb A B
  (source : template_principal_source (Σ := Σ) Γ f T)
  (inferred : typing Σ Γ f T)
- (function : typing Σ Γ f (tProd na sa sb A B))
- (nonfix : C.isFixApp f = false) :
+ (function : typing Σ Γ f (tProd na sa sb A B)) :
  {R : term & template_principal_source (Σ := Σ) (Γ ,, vass na sa A)
      (template_eta_source na sa sb A B f) R *
    typing Σ (Γ ,, vass na sa A) (template_eta_source na sa sb A B f) R}.
@@ -124,7 +122,6 @@ Proof.
    as [nb [sc [sd [D [E [exposed actual_function]]]]]].
  exists (subst0 [tRel 0] E). split.
  - unfold template_eta_source. eapply principal_inferred_application.
-   + rw lift_rename isFixApp_rename. exact nonfix.
    + exact lifted_source.
    + exact exposed.
  - apply (TemplateConversionInferenceSoundness.template_application_retyping wfΣ hInj
@@ -139,14 +136,13 @@ Corollary template_principal_function_eta_trace
  (universes : template_universe_comparison) Γ f T na sa sb A B
  (source : template_principal_source (Σ := Σ) Γ f T)
  (inferred : typing Σ Γ f T)
- (function : typing Σ Γ f (tProd na sa sb A B))
- (nonfix : C.isFixApp f = false) :
+ (function : typing Σ Γ f (tProd na sa sb A B)) :
  {R : term & typing Σ (Γ ,, vass na sa A)
      (template_eta_source na sa sb A B f) R *
    template_principal_reader_trace (Σ := Σ) (Γ ,, vass na sa A)
      (template_eta_source na sa sb A B f) R}.
 Proof.
- destruct (template_principal_function_eta Γ f T na sa sb A B source inferred function nonfix)
+ destruct (template_principal_function_eta Γ f T na sa sb A B source inferred function)
    as [R [eta_source eta_typed]].
  exists R. split; [exact eta_typed|].
  exact (template_principal_source_trace wfΣ hNorm hInj (declarations := declarations) translated universes _ _ _ eta_source).

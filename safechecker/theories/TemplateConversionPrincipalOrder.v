@@ -141,8 +141,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Lemma template_principal_eta_reader_select Γ f T na sa sb A B
  (source : template_principal_source (Σ := Σ) Γ f T)
  (inferred : typing Σ Γ f T)
- (function : typing Σ Γ f (tProd na sa sb A B))
- (nonfix : C.isFixApp f = false) n U s
+ (function : typing Σ Γ f (tProd na sa sb A B)) n U s
  (cert : C.deep_neutral Σ (Γ ,, vass na sa A)
    (template_eta_source na sa sb A B f) n U s) evidence
  (lower : certified_derivation_size _ cert < comparison_forest_size evidence.1) :
@@ -154,7 +153,7 @@ Lemma template_principal_eta_reader_select Γ f T na sa sb A B
      template_partial_evidence_lt residual evidence)}}.
 Proof.
  destruct (template_principal_function_eta wfΣ hNorm hInj Γ f T na sa sb A B
-   source inferred function nonfix) as [R [eta_source eta_typed]].
+   source inferred function) as [R [eta_source eta_typed]].
  exists R, eta_source. split; [exact eta_typed|].
  exact (template_principal_read_select _ _ _ _ _ _ _ cert evidence lower).
 Qed.

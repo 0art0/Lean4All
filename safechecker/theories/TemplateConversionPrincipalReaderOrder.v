@@ -26,11 +26,11 @@ Module C := TypingCertificates.
 Section Sources.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
-(** Nonfix applications and projections follow the inferred type,
-    independently of their cached annotations: a projection is typed at the
-    declared type read off its scrutinee's exposed inductive, as
-    [dn_neutral_proj] concludes. Recursive application spines require their
-    caches to agree with the exposed principal type.
+(** Applications, including recursive spines, and projections follow the
+    inferred type, independently of their cached annotations: an application
+    continues at the codomain of the product its head's type exposes, as
+    [dn_spine_cons] does, and a projection is typed at the declared type read
+    off its scrutinee's exposed inductive, as [dn_neutral_proj] concludes.
     Exposure traces here identify the head; their size is never used as a
     termination assumption. The execution uses a trace selected from the
     parent normalization certificate instead. *)
@@ -42,7 +42,6 @@ Inductive template_principal_source (Γ : context) : term -> term -> Type :=
     C.whred Σ Γ T (tProd na sa sb A B) ->
     template_principal_source Γ (tApp na sa sb A B f a) (subst0 [a] B)
 | principal_inferred_application na sa sb A B f a T nb sc sd D E :
-    C.isFixApp f = false ->
     template_principal_source Γ f T ->
     C.whred Σ Γ T (tProd nb sc sd D E) ->
     template_principal_source Γ (tApp na sa sb A B f a) (subst0 [a] E)
@@ -66,9 +65,9 @@ Inductive template_principal_source (Γ : context) : term -> term -> Type :=
 
 Inductive template_principal_spine (Γ : context) : term -> list app_annot -> term -> Type :=
 | principal_spine_nil T : template_principal_spine Γ T [] T
-| principal_spine_cons T a args R :
-    C.whred Σ Γ T (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)) ->
-    template_principal_spine Γ (subst0 [a.(aa_arg)] a.(aa_cod)) args R ->
+| principal_spine_cons T a args R nb sc sd D E :
+    C.whred Σ Γ T (tProd nb sc sd D E) ->
+    template_principal_spine Γ (subst0 [a.(aa_arg)] E) args R ->
     template_principal_spine Γ T (a :: args) R.
 Derive Signature for template_principal_spine.
 
@@ -87,7 +86,7 @@ Proof.
    depelim head.
    + match goal with d : template_declared_head_type _ _ _ |- _ => depelim d end.
    + eexists. split; [exact head|]. econstructor; eassumption.
-   + exfalso. congruence.
+   + eexists. split; [exact head|]. econstructor; eassumption.
 Qed.
 
 End Sources.
@@ -142,13 +141,13 @@ Proof.
  induction cert; cbn [template_principal_spine_statement] in *; try exact tt.
  - intros R source. depelim source. split; [reflexivity|]. intros budget bounded earlier. constructor.
  - intros R source. depelim source.
-   (* the certificate reads the product the source's annotation names: both
-      are the weak-head form of the incoming type *)
+   (* the certificate and the source read the same product: both are the
+      weak-head form of the incoming type *)
    pose proof cert4 as exposure. depelim exposure.
    match goal with
    | r : C.certified_derivation _ (C.nj_red _ T _), n : C.certified_derivation _ (C.nj_whnf _ _) |- _ =>
      pose proof (read := whnf_reduct_unique wfΣ hNorm hInj r n
-       w (C.dn_whnf_prod Σ Γ a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)))
+       w (C.dn_whnf_prod Σ Γ nb sc sd D E))
    end.
    injection read as names domsort codsort domains codomains. subst na' sA' sB' A' B'.
    destruct (IHcert7 _ source) as [same rest]. subst R. split; [reflexivity|].
@@ -161,12 +160,11 @@ Proof.
         + csize cert7 + csize cert8)). lia. }
    pose proof (exposed := earlier Γ T query lower _ (C.deep_type_has_type Σ _ _ _ _ cert8)).
    pose proof (same := whnf_reduct_unique wfΣ hNorm hInj query.(head_task_red) query.(head_task_stop)
-     w (C.dn_whnf_prod Σ Γ a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod))).
+     w (C.dn_whnf_prod Σ Γ nb sc sd D E)).
    rw same in exposed.
-   apply template_partial_apply_type_cons with (na := a.(aa_name)) (dom := trans a.(aa_dom))
-     (cod := trans a.(aa_cod)).
+   apply template_partial_apply_type_cons with (na := nb) (dom := trans D) (cod := trans E).
    + exact exposed.
-   + rw -(trans_subst a.(aa_cod) [a.(aa_arg)] 0). apply (rest budget); [|exact earlier].
+   + rw -(trans_subst E [a.(aa_arg)] 0). apply (rest budget); [|exact earlier].
      eapply Nat.le_trans; [|exact bounded].
      change (csize cert7 <= Datatypes.S
        (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6
