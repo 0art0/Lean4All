@@ -492,6 +492,19 @@ results are proved without admitting a general simulation theorem:
   ranked tasks from the existing type queries. Logical deep normalization
   supplies the initial height. Guard comparisons and inferred-type queries
   still need to be connected to the joint termination argument.
+- [`TemplateConversionRank.v`](TemplateConversionRank.v) ranks calls by
+  the normalization certificates they follow, so that head evaluation and the
+  comparisons it makes share one well-founded order. A head task is a
+  certified reduction with a certified weak-head normal form, a type task the
+  two deep certificates of the compared types, and the rank is their size,
+  then the size of the syntax. The file proves the decreases of every call
+  head evaluation makes: the reduct, the singleton guard both when it steps
+  and when it is stuck (the certificates carry the two compared types), and
+  the forced subterms (the scrutinee of a relevant match, of a projection,
+  the head of a spine, and a relevant recursive argument of a fixpoint),
+  whose reductions are extracted from the caller's. The comparison side is
+  not yet ranked: comparing neutral matches and fixpoints infers principal
+  types, whose evaluation no caller certificate bounds.
 - [`TemplateConversionFixProgress.v`](TemplateConversionFixProgress.v)
   gives blocked fixpoints and irrelevant recursive arguments plans with no
   reader queries, since the evaluator reads the recursive binder's declared
