@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCases PCUICCtxInst
   PCUICContextSubst PCUICSigmaCalculus PCUICUnivSubst PCUICCumulativitySpec
   PCUICEquality PCUICCaseInstantiation PCUICAnnotatedBeta PCUICWeakeningEnvTyp PCUICAnnotatedCumulTyping
   PCUICGlobalEnv PCUICAnnotatedTypingUnique PCUICBranchInstantiation PCUICAnnotatedTypingBoundary.
-From MetaRocq.PCUIC Require Import PCUICClosed PCUICLiftSubst.
+From MetaRocq.PCUIC Require Import PCUICClosed PCUICLiftSubst PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv PCUICNormalForms
   PCUICNormalSound PCUICNormalInjectivity PCUICComputationalNormalSound
@@ -260,50 +260,27 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   (universes : template_universe_comparison).
 
-Theorem template_case_reader_complete_at_indices {Γ ci p c brs indices ps md id C}
-  (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (returned : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort ps))
-  (scrutinee : typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)))
-  (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices
-    (case_predicate_context ci.(ci_ind) md id p))
-  (branches : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
-    (case_motive (case_predicate_context ci.(ci_ind) md id p) p) brs)
-  (sorted : typing Σ Γ (case_type (case_predicate_context ci.(ci_ind) md id p) p indices c) (tSort ps)) :
-  eventually (fun fuel => template_infer declarations universes fuel
-    (trans_local Γ) (trans c) = Some (trans C)) ->
-  eventually (fun fuel => template_whnf declarations universes fuel
-    (trans_local Γ) (trans C) = Some (trans (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)))) ->
+(** The reader instantiates the motive at the indices the match stores, so a
+    typed match is read in one step with no recursive premise. *)
+Theorem template_case_reader_complete {Γ ci p c brs T}
+  (typed : typing Σ Γ (tCase ci p c brs) T) :
   template_reader_complete Σ declarations universes Γ (tCase ci p c brs).
 Proof.
-  intros read expose.
+  destruct (ComputationalSoundness.annotated_case_parts typed)
+    as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
   destruct (template_declared_inductive wfΣ translated declared) as [rawmd [rawid [[block body] lookup]]].
   destruct (template_case_motive_sound wfΣ declared returned scrutinee side block body)
     as [R [computed converted]].
+  pose proof (sorted := case_type_sorting (wfΣ := wfΣ) declared returned side scrutinee).
   exists R. split.
   - eapply type_Cumul.
-    + exact (type_Case Σ Γ ci p c brs indices ps md id declared returned scrutinee side branches sorted).
+    + exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id declared returned scrutinee side branches sorted).
     + exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
     + exact converted.
-  - destruct (eventually_pair _ _ read expose) as [bound complete].
-    exists (S bound). intros [|fuel] enough; [lia|].
-    destruct (complete fuel ltac:(lia)) as [read_c exposed].
-    rw template_infer_next /template_infer_step /= read_c exposed.
-    change ((let '(head,args) := AstUtils.decompose_app
-        (Ast.mkApps (Ast.tInd ci.(ci_ind) p.(puinst)) (map trans (p.(pparams) ++ indices))) in
-      match head with
-      | Ast.tInd ind _ => if eqb ind ci.(ci_ind) then
-          match template_inductive declarations ind with
-          | Some (md,id) => template_motive_apply md id (template_erased_predicate p)
-              (skipn ci.(ci_npar) args) (trans c)
-          | None => None end
-        else None
-      | _ => None end) = Some (trans R)).
-    rw (AstUtils.decompose_app_mkApps (Ast.tInd ci.(ci_ind) p.(puinst)) _ eq_refl).
-    rw ReflectEq.eqb_refl lookup.
-    assert (count : #|p.(pparams)| = ci.(ci_npar)).
-    { destruct side. exact (eq_trans (proj1 wf_pred) eq_npars). }
-    rw -count -map_skipn skipn_app skipn_all Nat.sub_diag /=.
-    exact computed.
+  - exists 1. intros [|fuel] enough; [lia|].
+    rw template_infer_next /template_infer_step /=.
+    try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))).
+    rw lookup. exact computed.
 Qed.
 End CaseReaders.
 

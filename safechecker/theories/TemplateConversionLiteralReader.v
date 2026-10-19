@@ -72,7 +72,8 @@ Proof.
    now rw (readers _ _ _ body).
  - destruct (infer Γ t) as [X|] eqn:function; [|discriminate run].
    rw (readers _ _ _ function). exact (template_apply_type_callback_simulation _ _ _ _ run).
- - destruct (infer Γ t) as [X|] eqn:scrutinee; [|discriminate run].
+ - destruct (Ast.pinvert type_info) as [indices|]; [exact run|].
+   destruct (infer Γ t) as [X|] eqn:scrutinee; [|discriminate run].
    destruct (head Γ X) as [H|] eqn:exposed; [|discriminate run].
    now rw (readers _ _ _ scrutinee) (heads _ _ _ exposed).
  - destruct (infer Γ t) as [X|] eqn:scrutinee; [|discriminate run].
@@ -131,7 +132,8 @@ Proof.
  - destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:function;
      [|discriminate run].
    now rw (IHt budget _ _ function).
- - destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:scrutinee;
+ - destruct (Ast.pinvert type_info) as [indices|]; [exact run|].
+   destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:scrutinee;
      [|discriminate run].
    now rw (IHt budget _ _ scrutinee).
  - destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:scrutinee;

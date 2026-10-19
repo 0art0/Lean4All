@@ -14,7 +14,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
   TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness
   TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionEnvironment
-  TemplateConversionCase TemplateConversionCaseTransport TemplateConversionProjection
+  TemplateConversionCase TemplateConversionProjection
   TemplateConversionSpine TemplateConversionSyntactic TemplateMetadataCompleteness
   TemplateConversionVariables TemplateConversionBlock TemplateConversionHeadReduction.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -213,28 +213,18 @@ Lemma template_case_reader_origin_step {Γ ci p c brs T raw}
  ∥ template_reader_origin Σ Γ (tCase ci p c brs) raw ∥.
 Proof.
  destruct (ComputationalSoundness.annotated_case_parts typed)
-   as [ps [md [id [declared [returned [old [side branches]]]]]]].
- rw template_infer_next /template_infer_step /= in read.
- destruct (infer (trans_local Γ) (trans c)) as [rawtype|] eqn:read_c; [|discriminate].
- destruct (head (trans_local Γ) rawtype) as [rawhead|] eqn:exposed; [|discriminate].
- destruct (AstUtils.decompose_app rawhead) as [h args] eqn:decomposed.
- destruct h; try discriminate.
- destruct (eqb ind ci.(ci_ind)) eqn:family; [|discriminate].
- apply ReflectEq.eqb_eq in family. subst ind.
- destruct (template_exposed_reader_origin old read_c exposed) as [[C [erased inferred]]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [s sorted].
- assert (source_head : AstUtils.decompose_app (trans C) = (Ast.tInd ci.(ci_ind) u, args)).
- { now rw erased. }
- destruct (template_trans_inductive_inv wfΣ hInj sorted source_head) as [values [shape values_erased]].
- subst C args.
+   as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
  destruct (template_declared_inductive wfΣ translated declared)
    as [rawmd [rawid [[block body] lookup]]].
- destruct (template_case_motive_from_exposed_head wfΣ hInj hNorm typed declared
-   inferred block body) as [R [computed converted]].
- rw lookup skipn_map computed in read. injection read as <-.
+ destruct (template_case_motive_sound wfΣ declared returned scrutinee side block body)
+   as [R [computed converted]].
+ rw template_infer_next /template_infer_step /= in read.
+ try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))) in read.
+ rw lookup computed in read. injection read as <-.
+ pose proof (sorted := case_type_sorting (wfΣ := wfΣ) declared returned side scrutinee).
  sq. exists R. split; [reflexivity|].
  eapply type_Cumul.
- - eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor.
+ - exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id declared returned scrutinee side branches sorted).
  - exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
  - exact converted.
 Qed.

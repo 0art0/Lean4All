@@ -20,7 +20,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
   TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness
   TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionEnvironment
-  TemplateConversionCase TemplateConversionCaseTransport TemplateConversionProjection
+  TemplateConversionCase TemplateConversionProjection
   TemplateConversionSpine TemplateConversionSyntactic TemplateMetadataCompleteness
   TemplateConversionVariables TemplateConversionBlock TemplateConversionHeadReduction.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -195,12 +195,7 @@ Proof.
  - exact (template_constant_reader_complete wfΣ translated universes typed).
  - exact (template_inductive_reader_complete wfΣ translated universes typed).
  - exact (template_constructor_reader_complete wfΣ translated universes typed).
- - destruct (ComputationalSoundness.annotated_case_parts typed)
-     as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
-   pose proof (read_c := ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee).
-   destruct (template_reader_inductive_progress scrutinee read_c) as [X [u [args [new_scrutinee [read exposed]]]]].
-   exact (template_case_reader_complete_from_exposed_head wfΣ hInj hNorm translated universes
-     typed declared new_scrutinee read exposed).
+ - exact (template_case_reader_complete wfΣ translated universes typed).
  - destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
    pose proof (read_c := ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee).
    destruct (template_reader_inductive_progress scrutinee read_c) as [X [v [args [new_scrutinee [read exposed]]]]].

@@ -399,14 +399,23 @@ Definition template_infer_step
  | T.tConstruct ind k inst =>
    let* (md,cd) := template_constructor Σ ind k in Some (template_constructor_type ind inst md cd)
  | T.tCase ci p c _ =>
-   let* C := infer Γ c in let* C' := head Γ C in
-   let '(head,args) := AstUtils.decompose_app C' in
-   match head with T.tInd ind _ =>
-     if eqb ind ci.(ci_ind) then
-       let* (md,id) := template_inductive Σ ind in
-       template_motive_apply md id p (skipn ci.(ci_npar) args) c
-     else None
-   | _ => None end
+   (* A match that stores its indices is typed without reading the
+      scrutinee's type. Rocq stores them only for SProp singleton
+      eliminations, so any other match reads them from that type. *)
+   match p.(T.pinvert) with
+   | Some indices =>
+     let* (md,id) := template_inductive Σ ci.(ci_ind) in
+     template_motive_apply md id p indices c
+   | None =>
+     let* C := infer Γ c in let* C' := head Γ C in
+     let '(head,args) := AstUtils.decompose_app C' in
+     match head with T.tInd ind _ =>
+       if eqb ind ci.(ci_ind) then
+         let* (md,id) := template_inductive Σ ind in
+         template_motive_apply md id p (skipn ci.(ci_npar) args) c
+       else None
+     | _ => None end
+   end
  | T.tProj pr c =>
    let* C := infer Γ c in let* C' := head Γ C in
    let '(head,args) := AstUtils.decompose_app C' in

@@ -12,7 +12,7 @@ From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
   TemplateConversionContexts TemplateConversionBlock TemplateConversionCase TemplateConversionEnvironment
-  TemplateConversionComparison TemplateConversionCaseTransport TemplateMetadataCompleteness TemplateSyntaxEquality
+  TemplateConversionComparison TemplateMetadataCompleteness TemplateSyntaxEquality
   PCUICConversionCongruence.
 From MetaRocq.PCUIC Require Import PCUICAnnotatedBeta PCUICAnnotatedSpine PCUICGlobalEnv PCUICCaseInstantiation PCUICClosed
   PCUICWfUniverses PCUICAnnotatedTypingBoundary PCUICContextSubst PCUICCtxInst PCUICCases.

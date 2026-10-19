@@ -69,6 +69,11 @@ elimination from SProp compares the motive, instantiated at the indices the
 match stores (`pinvert`, Rocq's `CaseInvert`), with the branch's declared type
 in its reconstructed context before reducing an opaque proof; nothing about the
 proof itself is inferred, and a match that stores no indices is left undecided.
+Inferring the type of a match uses the same stored indices when present, so
+the reader instantiates the motive without reading the scrutinee's type; a
+match without them (Rocq stores them only for SProp singleton eliminations)
+falls back to exposing the scrutinee's type. Translated terms always store
+them, so the proofs only meet the first path.
 A failed comparison leaves the case stuck
 so that congruence can compare it. Parameter, index and constructor contexts
 retain and expand local definitions. Record field types instantiate the declared
@@ -195,13 +200,9 @@ results are proved without admitting a general simulation theorem:
   the erasure of `iota_red`. Iota computation and fuel bounds are proved;
   typing supplies the universe-instance test with the constraint-aware oracle.
   The computed motive is convertible to the kernel's annotated case result.
-- [`TemplateConversionCaseTransport.v`](TemplateConversionCaseTransport.v)
-  proves case reader completeness after scrutinee type exposure, allowing the
-  exposed instance, parameters and indices to differ from the source caches.
-  Inductive injectivity transports the exposed indices into the source
-  parameter telescope, including lets. The reader computes a fixed result
-  type convertible to the original case result. The recursive reader and
-  head-exposure bounds remain components of the eventual-success proof.
+  `template_case_reader_complete` reads every typed match in one step: the
+  motive is instantiated at the stored indices, so no recursive reader or
+  head exposure is involved.
 - [`TemplateConversionProjection.v`](TemplateConversionProjection.v) proves
   projection reader completeness after scrutinee type exposure. The inferred
   instance and parameters may differ from the source annotations. Projection
@@ -400,7 +401,8 @@ results are proved without admitting a general simulation theorem:
   relevant cases and applied fixpoints. Every query in the resulting list
   strictly decreases form size. Projection type caches reuse the retained
   record parameter certificate; the absence of record indices follows from
-  declaration validity. Cases reuse the full parameter and index certificate.
+  declaration validity. Cases need no query, since their reader reads the
+  stored indices.
   `template_spine_type_reader_order` bounds every product-exposure query while
   traversing a retained argument spine, even when its principal types differ
   from the stored application annotations. Arguments may have arbitrary syntax

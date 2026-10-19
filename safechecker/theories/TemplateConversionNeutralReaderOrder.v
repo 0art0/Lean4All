@@ -16,7 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionCo
  TemplateConversionTranslation TemplateConversionReaderPlan TemplateConversionReaderOrder TemplateConversionSpine
  TemplateConversionInference TemplateConversionInferenceSoundness
  TemplateConversionVariables TemplateConversionGlobalSoundness TemplateConversionEnvironment
- TemplateConversionProjection TemplateConversionCase TemplateConversionCaseTransport
+ TemplateConversionProjection TemplateConversionCase
  TemplateMetadataCompleteness PCUICNormalizationCertificateTypes.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations.Prop Require Import DepElim.
@@ -228,102 +228,6 @@ Proof.
 Qed.
 End ProjectionPlans.
 
-Section CasePlans.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- (universes : template_universe_comparison).
-
-Theorem template_case_reader_plan_below Γ ci p c brs md id nI nparams nctx nret nbs nc nts sr T
- (declared : declared_inductive Σ ci.(ci_ind) md id)
- (cache : C.deep_type Σ Γ
-   (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sr)
- (parameters : C.deep_args Σ Γ (p.(pparams) ++ p.(pindices))
-   (List.rev (ind_telescope md id p.(puinst))) nparams)
- (scrutinee : typing Σ Γ c
-   (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))))
- (typed : typing Σ Γ (tCase ci p c brs) T)
- (prior : template_reader_plan_below (Σ := Σ) declarations universes (nf_size nc) Γ c) :
- template_reader_plan_below (Σ := Σ) declarations universes
-   (nf_size (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
-     (normal_instance p.(puinst)) nparams nctx nret nbs nc nts)) Γ (tCase ci p c brs).
-Proof.
- destruct prior as [[X inferred queries read] bounded].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
- pose (query := template_query_of_typing wfΣ hNorm Γ X sx sortedX).
- pose proof (converted := template_query_conversion query).
- pose proof (normal := template_query_head_normal query).
- pose proof (sortedI := C.deep_type_has_type Σ _ _ _ _ cache).
- pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ scrutinee inferred sortedI).
- pose proof (convertedI := conv_retarget (wfΣ := wfΣ) converted
-   (cumul_typing wfΣ _ Conv _ _ _ types).2).
- assert (ind_to_H : cumulSpec0 typing Σ Γ Conv
-   (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
-   (query_head query) (tSort sr)).
- { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) scrutinee)|exact types|exact convertedI]. }
- destruct (property1_ind_left hInj Γ Conv ci.(ci_ind) p.(puinst)
-   (p.(pparams) ++ p.(pindices)) (query_head query) sr sx sr
-   (C.dn_whnf_ind Σ Γ ci.(ci_ind) _ _) normal sortedI
-   (cumul_typing wfΣ _ Conv _ _ _ converted).2 ind_to_H)
-   as [v [args [md' [id' [shape rest]]]]].
- assert (new_scrutinee : typing Σ Γ c (tInd ci.(ci_ind) v args)).
- { rw -shape. eapply type_Cumul; [exact inferred| |exact converted].
-   exact (cumul_typing wfΣ _ Conv _ _ _ converted).2. }
- destruct (template_declared_inductive wfΣ translated declared)
-   as [rawmd [rawid [[block body] lookup]]].
- destruct (template_case_motive_from_exposed_head wfΣ hInj hNorm typed declared new_scrutinee block body)
-   as [R [computed result_conversion]].
- destruct (ComputationalSoundness.annotated_case_parts typed)
-   as [ps [md0 [id0 [declared0 [returned [old_scrutinee [side branches]]]]]]].
- pose proof declared as original. pose proof declared0 as duplicate.
- unshelve eapply declared_inductive_to_gen in original, duplicate; tea.
- destruct (declared_inductive_inj original duplicate) as [<- <-].
- assert (same_sort : p.(psort) = ps) by (destruct side; assumption). subst ps.
- pose proof (sorted := case_type_sorting (wfΣ := wfΣ) declared returned side old_scrutinee).
- assert (result_typing : typing Σ Γ (tCase ci p c brs) R).
- { eapply type_Cumul.
-   - exact (type_Case Σ Γ ci p c brs p.(pindices) p.(psort) _ _ declared
-       returned old_scrutinee side branches sorted).
-   - exact (cumul_typing wfΣ _ Conv _ _ _ result_conversion).2.
-   - exact result_conversion. }
- unshelve eexists.
- - refine {| plan_type := R; plan_typing := result_typing;
-     plan_queries := queries ++ [template_pack_query query] |}.
-   intro ready.
-   pose proof (read_c := read (template_queries_left _ _ _ _ ready)).
-   pose proof (head_X := (template_queries_right _ _ _ _ ready) _ (or_introl eq_refl)).
-   change (eventually (fun fuel => template_whnf declarations universes fuel
-     (trans_local Γ) (trans X) = Some (trans (query_head query)))) in head_X.
-   rw shape in head_X.
-   destruct (eventually_pair _ _ read_c head_X) as [bound done].
-   exists (S bound). intros [|fuel] enough; [lia|].
-   destruct (done fuel ltac:(lia)) as [read_c' exposed].
-   rw template_infer_next /template_infer_step /= read_c' exposed.
-   change ((let '(head, arguments) := AstUtils.decompose_app
-       (Ast.mkApps (Ast.tInd ci.(ci_ind) v) (map trans args)) in
-     match head with
-     | Ast.tInd ind _ => if eqb ind ci.(ci_ind) then
-         match template_inductive declarations ind with
-         | Some (md,id) => template_motive_apply md id (template_erased_predicate p)
-             (skipn ci.(ci_npar) arguments) (trans c)
-         | None => None end else None
-     | _ => None end) = Some (trans R)).
-   rw (AstUtils.decompose_app_mkApps (Ast.tInd ci.(ci_ind) v) _ eq_refl)
-     ReflectEq.eqb_refl lookup -map_skipn. exact computed.
- - intros child selected. cbn [plan_queries] in selected.
-   apply in_app_or in selected. destruct selected as [before|[same|absent]]; [|subst child|contradiction].
-   + specialize (bounded child before). cbn [nf_size]. lia.
-   + pose proof (normalI := template_inductive_argument_cache wfΣ _ _ _ _ _ _ _ _ _
-       declared cache parameters).
-     pose proof (same := template_inferred_query_form wfΣ hNorm hInj hComparison
-       Γ c X _ _ sr sx inferred scrutinee normalI query).
-     cbn [template_query_form_size template_pack_query].
-     rw same. pose proof (nf_size_pos nctx). cbn [nf_size]. lia.
-Qed.
-End CasePlans.
-
 Section SpinePlans.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
@@ -494,18 +398,8 @@ Proof.
    exact (template_projection_reader_plan_below wfΣ hInj hNorm hComparison translated universes
      Γ p u params s c mdecl idecl cdecl pdecl nI nparams nc sr _ d cert2 cert3
      scrutinee typed (IHcert4 source)).
- - intro source. depelim source.
-   assert (cache : C.deep_type Σ Γ
-     (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sI).
-   { eapply C.dn_type_red with
-       (A' := tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))).
-     - pose proof (sorted := C.normal_derivation_type_sorting Σ _ cert6).
-       eapply C.dn_red_type; [exact sorted|apply C.dn_red_refl|apply C.dn_whnf_ind|].
-       exact (cumul_Refl typing Σ Γ Conv _ _ sorted).
-     - exact cert6. }
-   exact (template_case_reader_plan_below wfΣ hInj hNorm hComparison translated universes
-     Γ ci p c brs mdecl idecl nI nparams nctx nret nbs nc nfNil sI _
-     d cache cert2 t0 t (IHcert7 source)).
+ - intro source. apply template_reader_plan_below_complete.
+   exact (template_case_reader_complete wfΣ translated universes t).
  - intro source. depelim source.
    exfalso.
    pose proof (template_reader_inductive_relevance wfΣ d.(C.ic_declared) d0) as same.

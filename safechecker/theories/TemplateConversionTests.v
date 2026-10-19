@@ -228,6 +228,18 @@ Example direct_singleton_guard_needs_stored_indices :
         R.preturn := direct_B; R.pinvert := None |}
      (R.tRel 0) [direct_branch direct_true]) direct_true = None.
 Proof. vm_compute. reflexivity. Qed.
+(** Inferring the type of a match that stores its indices does not read the
+    scrutinee either; without them it reads the scrutinee's type. *)
+Example direct_case_type_ignores_scrutinee :
+ direct_type 8 [] (R.tCase direct_proof_case_info direct_proof_predicate (R.tVar "unbound")
+   [direct_branch direct_true]) = Some direct_B.
+Proof. vm_compute. reflexivity. Qed.
+Example direct_case_type_without_indices_reads_scrutinee :
+ direct_type 8 [] (R.tCase direct_proof_case_info
+   {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name;direct_name];
+      R.preturn := direct_B; R.pinvert := None |}
+   (R.tVar "unbound") [direct_branch direct_true]) = None.
+Proof. vm_compute. reflexivity. Qed.
 Example direct_function_type_reader :
  direct_type 32 direct_function_context (R.tLambda direct_name direct_B
    (R.mkApps (R.tRel 1) [R.tRel 0])) = Some (direct_arrow direct_B direct_B).

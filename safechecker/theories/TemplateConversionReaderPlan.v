@@ -15,7 +15,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
   TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness
   TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionEnvironment
-  TemplateConversionCase TemplateConversionCaseTransport TemplateConversionProjection
+  TemplateConversionCase TemplateConversionProjection
   TemplateConversionSpine TemplateConversionSyntactic TemplateMetadataCompleteness
   TemplateConversionVariables TemplateConversionBlock TemplateConversionHeadReduction
   TemplateConversionHeadProgress.
@@ -587,37 +587,7 @@ Proof.
  - apply template_plan_from_complete. exact (template_constant_reader_complete wfΣ translated universes typed).
  - apply template_plan_from_complete. exact (template_inductive_reader_complete wfΣ translated universes typed).
  - apply template_plan_from_complete. exact (template_constructor_reader_complete wfΣ translated universes typed).
- - destruct (ComputationalSoundness.annotated_case_parts typed)
-     as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
-   destruct (template_plan_inductive scrutinee (ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee))
-     as [X [u [args [new_scrutinee [queries complete]]]]].
-   destruct (template_declared_inductive wfΣ translated declared) as [rawmd [rawid [[block body] lookup]]].
-   destruct (template_case_motive_from_exposed_head wfΣ hInj hNorm typed declared new_scrutinee block body)
-     as [R [computed converted]].
-   assert (same_sort : p.(psort) = ps) by (destruct side; assumption). subst ps.
-   pose proof (sorted := case_type_sorting (wfΣ := wfΣ) declared returned side scrutinee).
-   assert (inferred : typing Σ Γ (tCase ci p c brs) R).
-   { eapply type_Cumul.
-     - exact (type_Case Σ Γ ci p c brs p.(pindices) p.(psort) md id declared returned scrutinee side branches sorted).
-     - exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
-     - exact converted. }
-   refine {| plan_type := R; plan_typing := inferred; plan_queries := queries |}.
-   intro ready_queries. destruct (complete ready_queries) as [read exposed].
-   destruct (eventually_pair _ _ read exposed) as [bound done].
-   exists (S bound). intros [|fuel] enough; [lia|].
-   destruct (done fuel ltac:(lia)) as [read_c exposed_C].
-   rw template_infer_next /template_infer_step /= read_c exposed_C.
-   change ((let '(head, arguments) := AstUtils.decompose_app
-       (Ast.mkApps (Ast.tInd ci.(ci_ind) u) (map trans args)) in
-     match head with
-     | Ast.tInd ind _ => if eqb ind ci.(ci_ind) then
-         match template_inductive declarations ind with
-         | Some (md,id) => template_motive_apply md id (template_erased_predicate p)
-             (skipn ci.(ci_npar) arguments) (trans c)
-         | None => None end else None
-     | _ => None end) = Some (trans R)).
-   rw (AstUtils.decompose_app_mkApps (Ast.tInd ci.(ci_ind) u) _ eq_refl)
-     ReflectEq.eqb_refl lookup -map_skipn. exact computed.
+ - apply template_plan_from_complete. exact (template_case_reader_complete wfΣ translated universes typed).
  - destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
    destruct (template_plan_inductive scrutinee (ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee))
      as [X [v [args [new_scrutinee [queries complete]]]]].
