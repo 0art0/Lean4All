@@ -102,4 +102,20 @@ Proof.
  eapply template_partial_infer_application; [exact head|].
  eapply template_partial_apply_type_append; [exact prefix|exact last].
 Qed.
+
+(** Flattening a pending spine preserves its principal intermediate type. *)
+Lemma template_partial_infer_mkApps Γ f args A R :
+ graph body (request_infer Γ f) (Some A) ->
+ exec (apply_type Γ A args) (Some R) ->
+ graph body (request_infer Γ (T.mkApps f args)) (Some R).
+Proof.
+ intros inferred applied. destruct args as [|arg args].
+ - apply (orec_returns_ret_inv body) in applied. injection applied as <-.
+   now rw AstUtils.mkApps_nil.
+ - destruct f; try solve [eapply template_partial_infer_application; eassumption].
+   destruct (template_partial_infer_application_inv _ _ _ _ inferred)
+     as [initial [head prefix]].
+   eapply template_partial_infer_application; [exact head|].
+   eapply template_partial_apply_type_append; [exact prefix|exact applied].
+Qed.
 End Inference.

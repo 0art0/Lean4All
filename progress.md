@@ -317,10 +317,101 @@ The partial graph proofs now include:
   same induction as head evaluation. Rejection needs no continuation, and
   identical erased source/reduct syntax reuses the smaller continuation.
 
+- `TemplateConversionPartialReaderProgress.v` supplies primitive inference
+  graph rules, including projection reading at the scrutinee's actual
+  inferred instance and parameters.
+- `TemplateConversionPartialReaderPlan.v` constructs finite query plans for
+  every certified neutral and recursive application spine. Each query retains
+  a normalization certificate for an actual inferred type and has strictly
+  smaller normal-form size than the parent neutral or spine. The graph proof
+  follows the partial reader, including flattened applications; each spine
+  step substitutes into the actual inferred codomain. These plans follow from
+  the existing normalization and injectivity assumptions, without changing
+  either normalization relation. They replace the blanket sorted-type-head
+  progress premise with progress for the input's smaller queries. The
+  resulting reader theorem returns an actual inferred type, its typing, and
+  conversion to the assigned type. It is still conditional on those queries.
+- `TemplateConversionPrincipalReaderOrder.v` proves that aligned principal
+  readers use the existing certificate-forest order. It covers all neutral
+  constructors and aligned recursive spines, including cofixpoint spines.
+  The traces used for execution are selected from the parent certificate;
+  the separate exposure witnesses only identify their endpoints.
+- `TemplateConversionPrincipalSources.v` constructs an aligned reannotation
+  for every certified neutral. It preserves exact Template erasure and the
+  original assigned type. Its application and projection caches come from
+  exposing the recursively inferred head type. This construction uses the
+  existing normalization, injectivity and annotation-recovery hypotheses.
+- `TemplateConversionPrincipalEta.v` proves preservation of principal-reader
+  evidence under renaming and lifting, and through function eta for nonfix
+  heads. Eta may use a product that differs syntactically from the inferred
+  one. The nonfix application clause follows the inferred product retained
+  by the existing neutral certificate; its execution trace is selected from
+  the eta-body certificate. Fixpoint spines and projections still require
+  agreement with their cached products and inductive parameters.
+- `TemplateConversionPrincipalOrder.v` extends the shared obligations with
+  inference and spine-consumption requests. Its order is well-founded, embeds
+  every existing comparison and singleton-guard edge, and selects an
+  application's head reader from its retained neutral certificate. Its
+  induction theorem discharges the reader and spine cases automatically;
+  comparison and head-evaluation cases remain the caller's obligations.
+  Its eta selection lemma embeds the nonfix eta reader in that same order.
+
 These results do not yet close the global accessibility induction. Pending
 work includes the remaining recursive comparison families, establishing
 singleton-guard evidence from earlier calls throughout reduction prefixes,
 and general declarative agreement for the new implementation.
+
+For the general reader, conversion of an inferred type to an assigned type
+only identifies their normal forms; it does not bound a freshly chosen
+normalization certificate by the retained parent certificate. In particular,
+projection reading can instantiate a field at inferred parameters that differ
+from its caches. Aligned reannotations now provide the needed principal
+traces, but choosing a fresh reannotation does not prove that its certificate
+is smaller than an existing parent's evidence. The remaining integration
+must retain aligned evidence through recursive comparisons and generated eta
+components. The reannotation theorem alone does not establish that closure.
+A reduction from an arbitrary inferred type to its original cached type
+cannot be assumed.
+
+There is also a runtime context mismatch: origin certificates retain the right
+operand's context, but `p_compare_step` evaluates both operands in the left
+context. Singleton guards can read assumption types through neutral
+application inference, so context conversion does not supply a syntactic head
+execution in the original context. A two-context comparator would address
+this mismatch by evaluating and reading each operand in its own context and
+retaining both types through dependent calls. It would still need a bound for
+principal inferred-type queries; the two-context change alone does not prove
+that bound.
+
+### Two-context experiment
+
+`TemplateConversionTwoContexts.v` is an executable experiment for projections,
+application spines, products and function eta. It carries both contexts and
+both types. Each side's head evaluation and inference run in its own context;
+subsequent argument types substitute that side's own argument. Local
+reduction and inference reuse the partial checker's operations, with singleton
+guards embedded as diagonal comparisons in the local context. Record eta,
+cases and recursive-block comparison remain unsupported in this experiment;
+it does not replace the public checker.
+
+`TemplateConversionTwoContextsOrder.v` selects the retained inferred-domain
+argument certificates for general nonfix application heads, including
+projection heads. It proves two-sided argument descent when each side has a
+principal-reader trace. Declaration heads satisfy that contract. The file
+also proves the contract cannot hold for an already exposed principal product
+when a certificate assigns a syntactically different product, even if their
+domains are convertible. Two contexts therefore fix context drift without
+supplying the missing principal-type alignment. The principal-reader order
+now embeds aligned inference and singleton guards in the same certificate
+order, without combining the two numerical measures. General termination
+still needs the recursive comparison cases to retain this aligned evidence.
+
+`TemplateConversionTwoContextsTests.v` has ten execution tests, covering
+projected functions in different contexts, convertible domains retained under
+products, multiple arguments, acceptance, rejection, and dependent codomain
+substitution. Graphs are checked by the test observer; an additional test
+evaluates the partial fixed point using lazy reduction and an opaque graph
+witness. These are raw syntax fixtures, not well-typed completeness proofs.
 
 `TemplateConversionPartialParityTests.v` applies the same 115 shared fixtures
 to this partial checker, retaining the documented erased-annotation collision.

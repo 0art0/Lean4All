@@ -240,6 +240,8 @@ theories/TemplateConversionPartialPrefixes.v
 theories/TemplateConversionPartialInference.v
 theories/TemplateConversionPartialSimulation.v
 theories/TemplateConversionPartialReader.v
+theories/TemplateConversionPartialReaderProgress.v
+theories/TemplateConversionPartialReaderPlan.v
 theories/TemplateConversionPartialProgress.v
 theories/TemplateConversionPartialOrder.v
 theories/TemplateConversionPartialTypes.v
@@ -248,3 +250,10 @@ theories/TemplateConversionPartialRelevance.v
 theories/TemplateConversionPartialEta.v
 theories/TemplateConversionPartialTests.v
 theories/TemplateConversionPartialParityTests.v
+theories/TemplateConversionTwoContexts.v
+theories/TemplateConversionTwoContextsOrder.v
+theories/TemplateConversionPrincipalReaderOrder.v
+theories/TemplateConversionPrincipalSources.v
+theories/TemplateConversionPrincipalEta.v
+theories/TemplateConversionPrincipalOrder.v
+theories/TemplateConversionTwoContextsTests.v
