@@ -102,18 +102,16 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
 
 (** Replacing a relevant recursive argument by one with the same head result
     does not change the fixpoint's evaluation. *)
-Theorem template_fix_argument_finite_plan Γ ds idx pre a suffix a' body T Targ
+Lemma template_fix_argument_eventually_equal Γ ds idx pre a suffix a' body T Targ
  (typed : typing Σ Γ (mkApps (tFix ds idx) (pre ++ a :: suffix)) T)
  (unfolded : unfold_fix ds idx = Some (#|pre|, body))
  (left : typing Σ Γ a.(aa_arg) Targ) (relevant : is_relevant typing Σ Γ Targ) :
- {queries : list (template_packed_query (Σ := Σ)) &
-   template_queries_complete declarations universes queries ->
-   template_head_eventually_equal declarations universes (trans_local Γ) (trans a.(aa_arg)) (trans a') ->
-   template_head_eventually_equal declarations universes (trans_local Γ)
-     (trans (mkApps (tFix ds idx) (pre ++ a :: suffix)))
-     (trans (mkApps (tFix ds idx) (pre ++ template_replace_argument a a' :: suffix)))}.
+ template_head_eventually_equal declarations universes (trans_local Γ) (trans a.(aa_arg)) (trans a') ->
+ template_head_eventually_equal declarations universes (trans_local Γ)
+   (trans (mkApps (tFix ds idx) (pre ++ a :: suffix)))
+   (trans (mkApps (tFix ds idx) (pre ++ template_replace_argument a a' :: suffix))).
 Proof.
- exists []. intros _ [bound same].
+ intros [bound same].
  assert (selected : nth_error (pre ++ a :: suffix) #|pre| = Some a).
  { clear. induction pre; cbn; auto. }
  pose proof (relevance := template_typed_fix_relevance wfΣ hInj typed unfolded selected left relevant).
@@ -130,5 +128,21 @@ Proof.
  refine (template_recursive_argument_step_equal declarations universes (S fuel) (trans_local Γ)
    _ idx (trans body) _ _ _ _ _ relevance same').
  now rw trans_unfold_fix unfolded /= length_map.
+Qed.
+
+Theorem template_fix_argument_finite_plan Γ ds idx pre a suffix a' body T Targ
+ (typed : typing Σ Γ (mkApps (tFix ds idx) (pre ++ a :: suffix)) T)
+ (unfolded : unfold_fix ds idx = Some (#|pre|, body))
+ (left : typing Σ Γ a.(aa_arg) Targ) (relevant : is_relevant typing Σ Γ Targ) :
+ {queries : list (template_packed_query (Σ := Σ)) &
+   template_queries_complete declarations universes queries ->
+   template_head_eventually_equal declarations universes (trans_local Γ) (trans a.(aa_arg)) (trans a') ->
+   template_head_eventually_equal declarations universes (trans_local Γ)
+     (trans (mkApps (tFix ds idx) (pre ++ a :: suffix)))
+     (trans (mkApps (tFix ds idx) (pre ++ template_replace_argument a a' :: suffix)))}.
+Proof.
+ exists []. intros _.
+ exact (template_fix_argument_eventually_equal Γ ds idx pre a suffix a' body T Targ
+   typed unfolded left relevant).
 Qed.
 End ArgumentCongruence.

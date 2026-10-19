@@ -224,3 +224,7 @@ theories/TemplateConversionNeutralPlans.v
 theories/TemplateConversionEndpointProgress.v
 theories/TemplateConversionHeadOrder.v
 theories/TemplateConversionRank.v
+theories/TemplateConversionRankProgress.v
+theories/TemplateConversionNeutralProgress.v
+theories/TemplateConversionApplicationProgress.v
+theories/TemplateConversionComparisonProgress.v

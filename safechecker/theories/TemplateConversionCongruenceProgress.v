@@ -62,6 +62,37 @@ Proof.
  rw !template_whnf_application_next (same fuel ltac:(lia)). reflexivity.
 Qed.
 
+(** A normalized head may itself contain an application prefix. Exposing
+    its atom separately lets the enclosing flattened application use the
+    same dispatch as the normalized spine. All bounds are uniform; no fuel
+    monotonicity of the untyped evaluator is assumed. *)
+Lemma template_flat_application_progress Γ source h prefix args value
+ (source_atom : Ast.isApp source = false) (head_atom : Ast.isApp h = false)
+ (nonempty : args <> []) :
+ eventually (fun fuel => head fuel Γ source = Some (Ast.mkApps h prefix)) ->
+ eventually (fun fuel => head fuel Γ h = Some h) ->
+ eventually (fun fuel => head fuel Γ (Ast.mkApps h (prefix ++ args)) = Some value) ->
+ eventually (fun fuel => head fuel Γ (Ast.mkApps source args) = Some value).
+Proof.
+ intros source_ready atom_ready continued.
+ destruct (eventually_pair _ _ source_ready (eventually_pair _ _ atom_ready continued))
+   as [bound complete].
+ exists (S bound). intros [|fuel] enough; [lia|].
+ destruct (complete fuel ltac:(lia)) as [source_done [atom_done _]].
+ pose proof (next := (complete (S fuel) ltac:(lia)).2.2).
+ destruct args as [|a args]; [exfalso; apply nonempty; reflexivity|].
+ replace (Ast.mkApps source (a :: args)) with (Ast.tApp source (a :: args))
+   by (destruct source; reflexivity || discriminate source_atom).
+ assert (target_application : Ast.mkApps h (prefix ++ a :: args) =
+   Ast.tApp h (prefix ++ a :: args)).
+ { destruct prefix; destruct h; try reflexivity; discriminate head_atom. }
+ rw target_application template_whnf_application_next atom_done in next.
+ rw (AstUtils.atom_decompose_app h ltac:(now rw head_atom)) in next.
+ cbn [app] in next.
+ rw template_whnf_application_next source_done.
+ rw (AstUtils.decompose_app_mkApps h prefix ltac:(now rw head_atom)). exact next.
+Qed.
+
 Lemma template_atom_spine_eventually_equal Γ t u :
  Ast.isApp t = false -> Ast.isApp u = false ->
  template_head_eventually_equal Γ t u -> template_spine_eventually_equal Γ t u.

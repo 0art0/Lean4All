@@ -1,6 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
-(** Sufficient-fuel bounds for the inferred-type entry point, assembled from
-    type-head and direct-comparison progress. *)
+(** Sufficient-fuel bounds for the inferred-type entry points. The shared
+    head induction derives type-head progress from comparison progress and
+    logical deep normalization; no separate type-head premise is needed. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
@@ -11,7 +12,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionContexts
- TemplateConversionReaderProgress TemplateConversionInferenceSoundness TemplateMetadataCompleteness
+ TemplateConversionReaderProgress TemplateConversionComparisonProgress TemplateConversionInferenceSoundness TemplateMetadataCompleteness
  TemplateConversionCompleteness TemplateConversionCorrectness TemplateFixpointCompleteness
  PCUICSafeConversionComplete.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -28,8 +29,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
-Hypothesis type_heads : forall Γ A s, typing Σ Γ A (tSort s) ->
- template_type_head_complete Σ declarations universes Γ A s.
 
 (** The comparison premise concerns the direct entry point at fixed inputs.
     The inferred type and its sort are chosen before this premise is used. *)
@@ -45,6 +44,8 @@ Theorem template_inferred_progress_from_components {Γ A s t u}
    (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
      (sq left) (sq right) (sq sorted)))).
 Proof.
+ pose (type_heads := template_type_head_progress_from_comparisons wfΣ hInj hNorm hComparison
+   guards compatible translated comparisons).
  destruct (template_reader_progress wfΣ hInj hNorm translated universes type_heads t Γ A left)
    as [X [inferred read]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
@@ -81,6 +82,8 @@ Theorem template_typed_progress_from_components {Γ A s t u}
    (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
      (sq left) (sq right) (sq sorted)))).
 Proof.
+ pose (type_heads := template_type_head_progress_from_comparisons wfΣ hInj hNorm hComparison
+   guards compatible translated comparisons).
  destruct (template_reader_progress wfΣ hInj hNorm translated universes type_heads t Γ A left)
    as [X [inferredX readX]].
  destruct (template_reader_progress wfΣ hInj hNorm translated universes type_heads u Γ A right)

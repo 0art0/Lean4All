@@ -69,18 +69,20 @@ Theorem template_singleton_finite_plan {Γ ci p c brs T}
  (typed : typing Σ Γ (tCase ci p c brs) T) :
  template_singleton_plan declarations universes d.
 Proof.
+ pose proof (data := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
+ refine {| singleton_plan_left := D.ic_left d; singleton_plan_right := D.ic_right d;
+   singleton_plan_sort := p.(psort);
+   singleton_plan_left_conversion := cumul_Refl typing Σ _ Conv _ _ data.2.2.2.2.1;
+   singleton_plan_right_conversion := cumul_Refl typing Σ _ Conv _ _ data.2.2.2.2.2;
+   singleton_plan_left_sorting := data.2.2.2.2.1;
+   singleton_plan_right_sorting := data.2.2.2.2.2 |}.
  destruct (template_declared_inductive wfΣ translated d.(D.ic_declared))
    as [rawmd [rawid [[block body] lookup]]].
- destruct (template_singleton_motive wfΣ d typed block body) as [R [motive left]].
- destruct (template_singleton_branch_type wfΣ d typed block body) as [B [branch right]].
- pose proof (left_typed := (cumul_typing wfΣ _ Conv _ _ _ left).2).
- pose proof (right_typed := (cumul_typing wfΣ _ Conv _ _ _ right).2).
- refine {| singleton_plan_left := _; singleton_plan_right := B; singleton_plan_sort := p.(psort);
-   singleton_plan_left_conversion := left; singleton_plan_right_conversion := right;
-   singleton_plan_left_sorting := left_typed; singleton_plan_right_sorting := right_typed |}.
  intros guard result compared continued.
- exact (template_singleton_eventually universes d result body lookup motive branch compared continued).
-Qed.
+ exact (template_singleton_eventually universes d result body lookup
+   (template_singleton_motive_application wfΣ d typed block body)
+   (template_singleton_branch_application wfΣ d typed block body) compared continued).
+Defined.
 End Construction.
 
 From MetaRocq.SafeChecker Require Import TemplateConversionCompleteness
@@ -287,6 +289,18 @@ Definition template_certified_singleton_plan {Γ ci p c brs}
  template_singleton_plan declarations universes (computational_case_data wfΣ Γ ci p c brs d) :=
  template_singleton_finite_plan wfΣ translated universes
    (computational_case_data wfΣ Γ ci p c brs d) d.(C.ic_case_typing).
+
+(** The guard's runtime operands are exactly the operands retained in its
+    certified step, including their unreduced motive applications. *)
+Lemma template_certified_singleton_plan_left {Γ ci p c brs}
+ (d : C.irrelevant_case_data Σ Γ ci p c brs) :
+ singleton_plan_left (template_certified_singleton_plan d) = C.ic_left d.
+Proof. reflexivity. Qed.
+
+Lemma template_certified_singleton_plan_right {Γ ci p c brs}
+ (d : C.irrelevant_case_data Σ Γ ci p c brs) :
+ singleton_plan_right (template_certified_singleton_plan d) = C.ic_right d.
+Proof. reflexivity. Qed.
 
 (** These are local progress rules for the two certified singleton states.
     Guard definedness is the remaining recursive task. *)
