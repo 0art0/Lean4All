@@ -266,10 +266,10 @@ Proof.
   - intro outputCache.
     pose proof (C.neutral_proj_scrutinee_typing cert4 cert2 c1) as typedScrutinee.
     assert (storedToInferred : cumulSpec0 typing Σ Γ Conv
-      (tInd p.(proj_ind) u params) Tc (tSort sr)).
+      (tInd p.(proj_ind) u params) (tInd p.(proj_ind) u' args) (tSort sr)).
     { apply cumul_Sym. exact c1. }
     pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ _ _
-      (chain_cons (existT _ sr storedToInferred) (chain_nil Σ Γ Tc))
+      (chain_cons (existT _ sr storedToInferred) (chain_nil Σ Γ (tInd p.(proj_ind) u' args)))
       _ _ _ _ cert2 cert6) as agrees.
     pose proof (IHcert4 nTc IHcert6) as scrutinee.
     assert (typedProjection : typing Σ Γ (tProj p u params s c)

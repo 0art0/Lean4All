@@ -36,9 +36,9 @@ Proof.
     | cert1 : normal_derivation _ (nj_whne _ (tProj _ ?u _ _ _)),
       idecl : one_inductive_body,
       IHcert1 : Prop, IHcert2 : Prop, IHcert3 : Prop,
-      IHcert4 : Prop, IHcert5 : Prop, IHcert6 : Prop |- _ =>
+      IHcert4 : Prop, IHcert5 : Prop, IHcert6 : Prop, IHcert7 : Prop |- _ =>
       exact (wf_sort Σ (subst_instance_sort u idecl.(ind_sort)) /\ IHcert1 /\ IHcert2 /\ IHcert3 /\
-        IHcert4 /\ IHcert5 /\ IHcert6)
+        IHcert4 /\ IHcert5 /\ IHcert6 /\ IHcert7)
     end |
     match goal with
     | cert1 : normal_derivation _ (nj_whne _ (tCase _ ?p _ _)),
@@ -461,7 +461,7 @@ Proof.
     pose proof (computational_inductive_sort wfΣ Γ p.(proj_ind) u params
       mdecl idecl nI sr cert2 (proj1 d)) as storedSort.
     eapply (computational_neutral_projection_fuel wfΣ guards Γ p u params s c mdecl idecl cdecl pdecl
-      requested nI sr nc Tc src nTc cert1 cert2 cert4 cert5); try solve [lazymatch goal with
+      requested nI sr nc u' args src nTc cert1 cert2 cert4 cert5); try solve [lazymatch goal with
       | |- query_fuel_bound _ _ _ => fail
       | _ => eassumption end].
     + exact IHcert1.
@@ -469,6 +469,7 @@ Proof.
     + exact IHcert3.
     + apply (IHcert4.2 (IHcert5 _ (computed_type_sort_wf _ cert5) (normal_sort_eqb_refl Σ _)) (subst_instance_sort u idecl.(ind_sort)) ltac:(sort_valid)). eapply normal_sort_eqb_trans; eassumption.
     + exact (IHcert6 _ (computed_type_sort_wf _ cert6) (normal_sort_eqb_refl Σ _)).
+    + exact (IHcert7 _ (computed_type_sort_wf _ cert7) (normal_sort_eqb_refl Σ _)).
   - split; [exact IHcert1|]. intros resultBound requested requestedValid requestedSort.
     pose proof (ncc_sort _ _ _ _ _ _ n) as sortEq. subst ps.
     pose (stored := lift_computed_type Γ _ nI sI cert6).

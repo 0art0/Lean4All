@@ -108,6 +108,7 @@ theories/Conversion/PCUICNormalComparisonSteps.v
 theories/Conversion/PCUICNormalComparisonInduction.v
 theories/Conversion/PCUICNormalCongruenceComplete.v
 theories/Conversion/PCUICNormalCaseComplete.v
+theories/Conversion/PCUICProjectionRetyping.v
 theories/Conversion/PCUICComputationalNormalCertification.v
 theories/Conversion/PCUICNormalComparisonEquivalence.v
 theories/PCUICCaseInstantiation.v

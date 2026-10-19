@@ -220,20 +220,21 @@ Lemma normalize_projection_neutral_success (worker : normalization_worker (Σ :=
       (subst0 (c :: List.rev params) pd.(proj_type)@[u]) nfield s) :
   declared_projection Σ p md id cd pd ->
   consistent_instance_ext Σ md.(ind_universes) u -> #|params| = md.(ind_npars) ->
-  ({i : inductive & {u' : Instance.t & {args : list term &
-    head.(neutral_type) = tInd i u' args}}}) ->
+  forall u' args, head.(neutral_type) = tInd p.(proj_ind) u' args ->
   normal_sort_eqb Σ head.(neutral_sort) id.(ind_sort)@[u] = true ->
   normal_form_eqb Σ nI head.(neutral_type_form) = true ->
   compare_sort Σ Conv pd.(proj_sort)@[u] s ->
+  #|args| = md.(ind_npars) ->
   original_neutral worker Γ (tProj p u params s c) = Some original ->
   worker (task_type Γ (tInd p.(proj_ind) u params) id.(ind_sort)@[u]) = Some (existT _ nI hI) ->
   worker (task_args Γ params (List.rev (subst_instance u md.(ind_params)))) = Some (existT _ nparams hparams) ->
   worker (task_neutral Γ c id.(ind_sort)@[u]) = Some head ->
   worker (task_type Γ (subst0 (c :: List.rev params) pd.(proj_type)@[u]) s) = Some (existT _ nfield hfield) ->
+  worker (task_type Γ (subst0 (c :: List.rev args) pd.(proj_type)@[u']) s) <> None ->
   normalize_projection_neutral worker Γ p u params s c <> None.
 Proof.
-  intros declared instance length [i [u' [args shape]]] sorts forms fieldSort source
-    stored parameters scrutinee field.
+  intros declared instance length u' args shape sorts forms fieldSort count source
+    stored parameters scrutinee field read.
   assert (lookup : lookup_projection Σ p = Some (md, id, cd, pd)).
   { apply declared_projection_lookup_gen.
     exact (declared_projection_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared). }
@@ -256,7 +257,11 @@ Proof.
   apply verified_not_none; [exact sorts|intro sortWitness].
   apply verified_not_none; [exact forms|intro typeWitness].
   rw field.
-  apply verified_not_none; [now apply normal_sort_eqb_spec|intro fieldWitness]. discriminate.
+  apply verified_not_none; [now apply normal_sort_eqb_spec|intro fieldWitness].
+  apply verified_not_none; [apply eqb_refl|intro familyWitness].
+  destruct (Nat.eq_dec #|args| md.(ind_npars)); [|contradiction].
+  destruct (worker (task_type Γ (subst0 (c :: List.rev args) pd.(proj_type)@[u']) s))
+    as [[nread hread]|]; [discriminate|contradiction].
 Qed.
 
 Lemma normalize_case_components_success (worker : normalization_worker (Σ := Σ))
@@ -630,16 +635,16 @@ Defined.
 (** Projection fuel combines the recursive queries while checking the cached
     inductive type against the sort requested by the evaluator. *)
 Lemma computational_neutral_projection_fuel Γ p u params s c md id cd pd hint
-    nI sr nc Tc src nTc
+    nI sr nc u' args src nTc
     (original : whne Σ Γ (tProj p u params s c))
     (storedType : deep_type Σ Γ (tInd p.(proj_ind) u params) nI sr)
-    (reference : deep_neutral Σ Γ c nc Tc src)
-    (referenceType : deep_type Σ Γ Tc nTc src) :
+    (reference : deep_neutral Σ Γ c nc (tInd p.(proj_ind) u' args) src)
+    (referenceType : deep_type Σ Γ (tInd p.(proj_ind) u' args) nTc src) :
   declared_projection Σ p md id cd pd ->
   consistent_instance_ext Σ md.(ind_universes) u -> #|params| = md.(ind_npars) ->
-  (match Tc with tInd _ _ _ => True | _ => False end) ->
   normal_sort_eqb Σ src sr = true -> normal_form_eqb Σ nI nTc = true ->
   compare_sort Σ Conv pd.(proj_sort)@[u] s ->
+  #|args| = md.(ind_npars) ->
   query_fuel_bound wfΣ guards (task_head Γ (tProj p u params s c)) ->
   query_fuel_bound wfΣ guards
     (task_type Γ (tInd p.(proj_ind) u params) id.(ind_sort)@[u]) ->
@@ -648,19 +653,24 @@ Lemma computational_neutral_projection_fuel Γ p u params s c md id cd pd hint
   query_fuel_bound wfΣ guards (task_neutral Γ c id.(ind_sort)@[u]) ->
   query_fuel_bound wfΣ guards
     (task_type Γ (subst0 (c :: List.rev params) pd.(proj_type)@[u]) s) ->
+  query_fuel_bound wfΣ guards
+    (task_type Γ (subst0 (c :: List.rev args) pd.(proj_type)@[u']) s) ->
   query_fuel_bound wfΣ guards (task_neutral Γ (tProj p u params s c) hint).
 Proof.
-  intros declared instance length inductive sorts forms fieldSort
+  intros declared instance length sorts forms fieldSort count
     [sourceFuel [sourceHead sourceSuccess]] [storedFuel [[mI hI] storedSuccess]]
     [paramsFuel [[nparams hparams] paramsSuccess]]
-    [scrutineeFuel [head scrutineeSuccess]] [fieldFuel [[nfield hfield] fieldSuccess]].
+    [scrutineeFuel [head scrutineeSuccess]] [fieldFuel [[nfield hfield] fieldSuccess]]
+    [readFuel [[nread hread] readSuccess]].
   destruct (computational_inductive_cache_constraints Γ c
-    (tInd p.(proj_ind) u params) nI sr nc Tc src nTc storedType reference
-    referenceType mI id.(ind_sort)@[u] hI head inductive sorts forms)
-    as [shape [cacheSorts cacheForms]].
+    (tInd p.(proj_ind) u params) nI sr nc _ src nTc storedType reference
+    referenceType mI id.(ind_sort)@[u] hI head I sorts forms)
+    as [_ [cacheSorts cacheForms]].
+  pose proof (computed_neutral_type_endpoint Γ c nc _ src reference
+    (dn_whnf_ind _ _ _ _ _) head) as shape.
   destruct (run_original_neutral_complete wfΣ guards sourceFuel Γ
     (tProj p u params s c) sourceHead original sourceSuccess) as [sourceNeutral sourceCache].
-  pose (fuel := (sourceFuel + storedFuel + paramsFuel + scrutineeFuel + fieldFuel)%nat).
+  pose (fuel := (sourceFuel + storedFuel + paramsFuel + scrutineeFuel + fieldFuel + readFuel)%nat).
   assert (sourceLater : original_neutral (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c) = Some sourceNeutral).
   { eapply original_neutral_extends; [|exact sourceCache].
@@ -673,14 +683,16 @@ Proof.
     _ _ scrutineeSuccess) as scrutineeLater.
   pose proof (run_normalization_extends wfΣ guards fieldFuel fuel ltac:(unfold fuel; lia)
     _ _ fieldSuccess) as fieldLater.
+  pose proof (run_normalization_extends wfΣ guards readFuel fuel ltac:(unfold fuel; lia)
+    _ _ readSuccess) as readLater.
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
   change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c) hint <> None).
   cbn [normalize_neutral isFixApp PCUICAstUtils.head].
   exact (normalize_projection_neutral_success (run_normalization (sq wfΣ) guards fuel)
     Γ p u params s c md id cd pd sourceNeutral mI hI nparams hparams head
-    nfield hfield declared instance length shape cacheSorts cacheForms fieldSort
-    sourceLater storedLater paramsLater scrutineeLater fieldLater).
+    nfield hfield declared instance length u' args shape cacheSorts cacheForms fieldSort count
+    sourceLater storedLater paramsLater scrutineeLater fieldLater (ltac:(rw readLater; discriminate))).
 Defined.
 
 Lemma computational_neutral_relevant_case_fuel Γ ci p c brs md id hint

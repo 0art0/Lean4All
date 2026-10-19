@@ -934,7 +934,7 @@ Qed.
     parameters, which are closed, and its conclusion type is the declared
     projection type under the parameters and the scrutinee, which
     [rename_proj_type] moves. *)
-Lemma ren_neutral_proj {pr u params s c md id cd pd sr nI nparams nc nfield Tc src nTc} :
+Lemma ren_neutral_proj {pr u params s c md id cd pd sr nI nparams nc nfield u' args src nTc nfield'} :
   declared_projection Σ pr md id cd pd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   #|params| = md.(ind_npars) ->
@@ -944,33 +944,40 @@ Lemma ren_neutral_proj {pr u params s c md id cd pd sr nI nparams nc nfield Tc s
   certified_derivation Σ (nj_args Δ (map (rename g) params)
     (rename_telescope g (List.rev (subst_instance u (md.(ind_params) : context))))
     (rename_nf g nparams)) ->
-  cumulSpec0 typing Σ Γ Conv Tc (tInd pr.(proj_ind) u params) (tSort sr) ->
+  cumulSpec0 typing Σ Γ Conv (tInd pr.(proj_ind) u' args) (tInd pr.(proj_ind) u params) (tSort sr) ->
   certified_derivation Σ (nj_neutral Δ (rename g c) (rename_nf g nc)
-    (rename g Tc) src) ->
+    (rename g (tInd pr.(proj_ind) u' args)) src) ->
   certified_derivation Σ (nj_type Δ
     (rename g (subst0 (c :: List.rev params) pd.(proj_type)@[u]))
     (rename_nf g nfield) s) ->
   compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ->
-  (match Tc with tInd _ _ _ => True | _ => False end) ->
   normal_sort_eqb Σ src sr = true ->
-  certified_derivation Σ (nj_type Γ Tc nTc src) ->
-  certified_derivation Σ (nj_type Δ (rename g Tc) (rename_nf g nTc) src) ->
+  certified_derivation Σ (nj_type Γ (tInd pr.(proj_ind) u' args) nTc src) ->
+  certified_derivation Σ (nj_type Δ (rename g (tInd pr.(proj_ind) u' args)) (rename_nf g nTc) src) ->
+  #|args| = md.(ind_npars) ->
+  certified_derivation Σ (nj_type Δ
+    (rename g (subst0 (c :: List.rev args) pd.(proj_type)@[u']))
+    (rename_nf g nfield') s) ->
+  typing Σ Γ (tProj pr u params s c) (subst0 (c :: List.rev args) pd.(proj_type)@[u']) ->
   certified_derivation Σ (nj_neutral Δ (rename g (tProj pr u params s c))
     (rename_nf g (nfProj pr (normal_instance u) nparams s nc))
-    (rename g (subst0 (c :: List.rev params) pd.(proj_type)@[u])) s).
+    (rename g (subst0 (c :: List.rev args) pd.(proj_type)@[u'])) s).
 Proof.
-  intros hd hcu hlen hne hI hparams compatible hc hfield hcmp hTc hss sourceCache hcache.
-  rw (rename_proj_type g pr md id cd pd c params u hd hlen) in hfield |- *.
+  intros hd hcu hlen hne hI hparams compatible hc hfield hcmp hss sourceCache hcache
+    hargs hread typed.
+  pose proof (typed' := nren_typing hr typed).
+  rw (rename_proj_type g pr md id cd pd c params u hd hlen) in hfield.
+  rw (rename_proj_type g pr md id cd pd c args u' hd hargs) in hread typed' |- *.
   cbn [rename rename_nf] in *. rw rename_nf_normal_instance.
   rw (rename_ind_params_telescope (u := u) (proj1 (proj1 hd))) in hparams.
   eapply dn_neutral_proj;
     [exact hd|exact hcu| |exact hne|exact hI|exact hparams| |exact hc
-    |exact hfield|exact hcmp| |exact hss|exact hcache].
+    |exact hfield|exact hcmp|exact hss|exact hcache| |exact hread|exact typed'].
   - rw length_map //.
   - exact (cumulSpec0_rename (nren_renaming hr)
       (wf_local_closed_context (typing_wf_local
         (deep_type_has_type Σ _ _ _ _ sourceCache))) compatible).
-  - destruct Tc; try contradiction hTc. exact I.
+  - rw length_map //.
 Qed.
 
 (** A product, as a type and as a value.  Its codomain lives under the binder

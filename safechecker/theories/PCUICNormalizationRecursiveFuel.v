@@ -226,7 +226,7 @@ Proof.
     pose proof (computational_inductive_sort wfΣ Γ p.(proj_ind) u params
       mdecl idecl nI sr cert2 (proj1 d)) as storedSort.
     eapply (computational_neutral_projection_fuel wfΣ guards Γ p u params s c mdecl idecl cdecl pdecl
-      requested nI sr nc Tc src nTc cert1 cert2 cert4 cert5); try solve [lazymatch goal with
+      requested nI sr nc u' args src nTc cert1 cert2 cert4 cert5); try solve [lazymatch goal with
       | |- query_fuel_bound _ _ _ => fail
       | _ => eassumption end].
     + exact (computational_head_fuel_from_type_calls wfΣ guards
@@ -235,6 +235,7 @@ Proof.
     + exact IHcert3.
     + apply (IHcert4 nTc cert5). eapply normal_sort_eqb_trans; eassumption.
     + exact (type_bounds _ _ _ _ _ cert6 (normal_sort_eqb_refl Σ _)).
+    + exact (type_bounds _ _ _ _ _ cert7 (normal_sort_eqb_refl Σ _)).
   - intros resultForm resultType requested requestedSort.
     pose proof (ncc_sort _ _ _ _ _ _ n) as sortEq. subst ps.
     pose (stored := lift_computed_type Γ _ nI sI cert6).

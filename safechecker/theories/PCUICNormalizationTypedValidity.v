@@ -15,7 +15,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertifi
  PCUICComputationalNormalSound PCUICComputationalNormalComparison
  PCUICComputationalReductionTyping.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalCertification.
+From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalCertification
+  PCUICProjectionRetyping.
 From MetaRocq.SafeChecker Require Import PCUICNormalization PCUICNormalizationFuel
   PCUICNormalizationTotalFuel PCUICNormalizationTermFuel PCUICSafeConversion.
 Import ComputationalCertification ComputationalSoundness ComputationalComparison.
@@ -340,6 +341,7 @@ Proof.
     pose proof (conv_boundary_ind_telescope (typing_wf_local ht) (proj1 d) cu).2 as storedSortValid.
     pose proof (type_Proj Σ Γ p c u mdecl idecl cdecl pdecl params s
       d cu hc hlen hip hs heq) as hcanonical.
+    destruct (projection_retyping_sorted wfΣ hInj hcanonical hs d hcTc) as [hread hreadSorted].
     finish_validity.
   - (* dn_neutral_case *)
     intros T ht.

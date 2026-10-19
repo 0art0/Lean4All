@@ -2989,7 +2989,7 @@ Proof.
     + intros q shape. destruct q as [qΓ qleft qright qtype qsort qkind qht qhu qhType].
       cbn in shape. noconf shape.
       exists (pack_comparison_certificate normal4). split.
-      * exists nc, Tc, src, normal4. reflexivity.
+      * exists nc, _, src, normal4. reflexivity.
       * apply comparison_certificate_child_smaller.
         unfold comparison_certificate_child.
         cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].

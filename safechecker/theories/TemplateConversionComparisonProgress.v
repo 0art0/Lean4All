@@ -312,9 +312,9 @@ Lemma template_retained_projection j (cert : C.certified_derivation Σ j) :
 Proof.
   induction cert; cbn [template_retained_projection_statement] in *; try exact tt.
   all: intros pr inst pars field_sort0 scrutinee same; try discriminate same.
-  - noconf same. exists nc, Tc, src, cert4.
+  - noconf same. exists nc, _, src, cert4.
     change (csize cert4 < S (csize cert1 + csize cert2 + csize cert3 +
-      csize cert4 + csize cert5 + csize cert6)). lia.
+      csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia.
   - exfalso. destruct (mkApps_shape (tFix mfix idx) args) as [head|app].
     + rw head in same. discriminate same.
     + rw same in app. discriminate app.

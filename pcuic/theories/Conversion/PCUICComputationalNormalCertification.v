@@ -14,7 +14,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
  PCUICAnnotatedSpine PCUICWfUniverses PCUICClosedTyp PCUICCtxInst
  PCUICSubslet PCUICSubstitution PCUICContextSubst PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate
+From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate PCUICProjectionRetyping
  PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICNormalInjectivity
  PCUICComputationalNormalSound PCUICComputationalNormalComparison
  PCUICComputationalReductionTyping.
@@ -573,7 +573,8 @@ Proof.
     pose proof (All_local_env_app_inv hwpars).1 as hwP.
     pose proof (type_Proj Σ Γ p c u mdecl idecl cdecl pdecl params s
       d cu hc hlen hip hs heq) as hcanonical.
-    refine (hcanonical, (hs, _)). eapply C.dn_neutral_proj.
+    destruct (projection_retyping_sorted wfΣ hInj hcanonical hs d hcTc) as [hread hreadsorted].
+    refine (hread, (hreadsorted, _)). eapply C.dn_neutral_proj.
     - exact d.
     - exact cu.
     - exact hlen.
@@ -586,9 +587,11 @@ Proof.
     - exact hn.
     - exact (IHh6 _ hs).2.
     - exact heq.
-    - exact y.
-    - exact e0.
-    - exact (IHh5 _ hTc).2. }
+    - assumption.
+    - exact (IHh5 _ hTc).2.
+    - exact (projection_retyping wfΣ hInj hcanonical d hcTc).1.
+    - exact (IHh7 _ hreadsorted).2.
+    - exact hread. }
   1:{ intros T ht.
     destruct (certification_case_parts d n ht) as [hp [hc [hs [hb [hR hcanonical]]]]].
     destruct (annotated_typing_boundary hc) as [s0 hI].

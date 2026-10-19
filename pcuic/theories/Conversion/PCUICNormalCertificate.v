@@ -489,7 +489,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (nfApp na.(binder_relevance) sA sB nf nA nB narg)
       (B'{0 := a}) sB')
 | dn_neutral_proj Γ p u params s c mdecl idecl cdecl pdecl
-    sr nI nparams nc nfield Tc src nTc :
+    sr nI nparams nc nfield u' args src nTc nfield' :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     (* The normal form records the instance, as [nfProj]'s [normal_instance u],
        so this rule says what that instance is: a declared one.  [type_Proj]
@@ -501,21 +501,25 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_type Γ (tInd p.(proj_ind) u params) nI sr) ->
     certified_derivation (nj_args Γ params
       (List.rev (subst_instance u (ind_params mdecl : context))) nparams) ->
-    (* Connect the inferred scrutinee type to the stored inductive type. *)
-    cumulSpec0 typing Σ Γ Conv Tc (tInd p.(proj_ind) u params) (tSort sr) ->
-    certified_derivation (nj_neutral Γ c nc Tc src) ->
+    (* Connect the scrutinee's inferred type, an applied inductive, to the
+       stored inductive type. *)
+    cumulSpec0 typing Σ Γ Conv (tInd p.(proj_ind) u' args) (tInd p.(proj_ind) u params) (tSort sr) ->
+    certified_derivation (nj_neutral Γ c nc (tInd p.(proj_ind) u' args) src) ->
     certified_derivation (nj_type Γ
       (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) nfield s) ->
     compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
-    (* As at the application: the scrutinee is projected from, so the type its
-       own judgement stands at is an applied INDUCTIVE, at a sort comparable to
-       the one the stored instance and parameters build. *)
-    (match Tc with tInd _ _ _ => True | _ => False end) ->
     normal_sort_eqb Σ src sr = true ->
-    certified_derivation (nj_type Γ Tc nTc src) ->
+    certified_derivation (nj_type Γ (tInd p.(proj_ind) u' args) nTc src) ->
+    (* The result type is read off the scrutinee's inferred type, as an
+       algorithm that infers it computes it. The stored instance and
+       parameters still determine the recorded normal form. *)
+    #|args| = mdecl.(ind_npars) ->
+    certified_derivation (nj_type Γ
+      (subst0 (c :: List.rev args) pdecl.(proj_type)@[u']) nfield' s) ->
+    typing Σ Γ (tProj p u params s c) (subst0 (c :: List.rev args) pdecl.(proj_type)@[u']) ->
     certified_derivation (nj_neutral Γ (tProj p u params s c)
       (nfProj p (normal_instance u) nparams s nc)
-      (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) s)
+      (subst0 (c :: List.rev args) pdecl.(proj_type)@[u']) s)
 | dn_neutral_case Γ ci p c brs mdecl idecl ps si sI
     nparams nctx nret nbs nc nI Tc nTc :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -823,10 +827,6 @@ Proof.
     eapply type_Cumul; [eassumption | eassumption |].
     eapply cumul_Sym. eassumption.
   - eapply type_Rel; [eapply typing_wf_local; eassumption | eassumption].
-  - eapply type_Proj; try eassumption.
-    + eapply type_Cumul; [exact IHh4| |eassumption].
-      exact (normal_derivation_type_sorting Σ _ h2).
-    + exact (normal_derivation_type_sorting Σ _ h5).
   - exact (@ic_case_typing cf Σ Γ ci p c brs d).
   - inversion h2; subst.
     eapply type_Cumul; [exact IHh1 | exact t0 | eassumption].

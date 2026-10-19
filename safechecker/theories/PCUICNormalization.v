@@ -738,10 +738,22 @@ Proof.
   destruct (rec (task_type Γ field s)) as [[nfield hfield]|]; [|exact None].
   refine (when_verified (normal_sort_eqb Σ pd.(proj_sort)@[u] s) _). intro fieldSort.
   apply normal_sort_eqb_spec in fieldSort.
-  exact (Some (expose_neutral Γ _ (nfProj p (normal_instance u) nparams s nc) field s nfield
+  (* the result type is read off the scrutinee's own type, as an algorithm that
+     infers it computes it, so the field type is also normalized there *)
+  refine (when_verified (eqb ind p.(proj_ind)) _). intro family. apply eqb_eq in family.
+  (* transport the two derivations rather than the continuation, which keeps
+     the computation a plain chain of queries *)
+  pose proof (eq_rect _ (fun i => deep_neutral Σ Γ c nc (tInd i u' args) src) hscr _ family)
+    as scrutinee.
+  pose proof (eq_rect _ (fun i => deep_type_whnf Σ Γ (tInd i u' args) nTc src) hType _ family)
+    as scrutineeType.
+  destruct (Nat.eq_dec #|args| md.(ind_npars)) as [count|bad]; [|exact None].
+  pose (read := subst0 (c :: List.rev args) pd.(proj_type)@[u']).
+  destruct (rec (task_type Γ read s)) as [[nread hread]|]; [|exact None].
+  exact (Some (expose_neutral Γ _ (nfProj p (normal_instance u) nparams s nc) read s nread
     (dn_neutral_proj Σ Γ p u params s c md id cd pd sr nI nparams nc nfield
-      (tInd ind u' args) src nTc declared instance length neutral hI hparams I sorts hscr
-      (lift_computed_type Γ _ nTc src hType) types hfield fieldSort) hfield)).
+      u' args src nTc nread declared instance length neutral hI hparams sorts scrutinee
+      (lift_computed_type Γ _ nTc src scrutineeType) types hfield fieldSort count hread) hread)).
 Defined.
 
 Record computed_case Γ ci md id p brs := {

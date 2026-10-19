@@ -3161,7 +3161,10 @@ Proof.
         destruct (declared_projection_inj dg dg0)
           as [<- [<- [<- <-]]].
         pose proof (IHh3 _ hm3) as eparams.
-        destruct (IHh4 _ _ _ hm4) as [ec _].
+        destruct (IHh4 _ _ _ hm4) as [ec [C [r1 r2]]].
+        pose proof (red_from_value_former Γ (tInd (proj_ind p) u' args) C eq_refl r1) as same1.
+        pose proof (red_from_value_former Γ (tInd (proj_ind p) u'0 args0) C eq_refl r2) as same2.
+        rw same1 in same2. noconf same2.
         split; [|apply whred_joinable_refl].
         cbn [normal_form_eqb].
         rw !eqb_refl !normal_sort_eqb_refl

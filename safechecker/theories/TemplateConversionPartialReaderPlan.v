@@ -332,10 +332,8 @@ Proof.
      - exact c1. }
    assert (typed : typing Σ Γ (tProj p u params s c)
      (subst0 (c :: List.rev params) pdecl.(proj_type)@[u])).
-   { apply (C.normal_derivation_typing Σ (C.nj_neutral Γ (tProj p u params s c)
-       (nfProj p (normal_instance u) nparams s nc)
-       (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) s)).
-     eapply C.dn_neutral_proj; eassumption. }
+   { eapply type_Proj; [exact d|exact c0|exact scrutinee|exact e|
+       exact (C.normal_derivation_typing Σ _ cert3)|exact (C.deep_type_has_type Σ _ _ _ _ cert5)|exact c2]. }
    exact (template_partial_projection_reader_plan_below wfΣ hInj hNorm hComparison translated universes
      Γ p u params s c mdecl idecl cdecl pdecl nI nparams nc sr _ d cert2 cert3
      scrutinee typed IHcert4).

@@ -1961,7 +1961,7 @@ Lemma normal_derivation_neutral_proj_inv {cf : checker_flags}
 Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H as ep ei eparams es enc. subst.
-  exists u, params, c, mdecl, idecl, cdecl, pdecl, sr, nI, nfield, Tc, src.
+  exists u, params, c, mdecl, idecl, cdecl, pdecl, sr, nI, nfield, (tInd p.(proj_ind) u' args), src.
   (* the rule also carries the instance's consistency, which this statement
      leaves out: its consumers read it off the scrutinee's typing *)
   refine (eq_refl, (eq_refl, (_, (_, (_, (_, (_, (_, (_, _))))))))); try eassumption.

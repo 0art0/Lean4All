@@ -473,7 +473,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       (nfApp na.(binder_relevance) sA sB nf nA nB narg)
       (B'{0 := a}) sB')
 | dn_neutral_proj Γ p u params s c mdecl idecl cdecl pdecl
-    sr nI nparams nc nfield Tc src nTc :
+    sr nI nparams nc nfield u' args src nTc nfield' :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     #|params| = mdecl.(ind_npars) ->
@@ -481,21 +481,25 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type Γ (tInd p.(proj_ind) u params) nI sr) ->
     normal_derivation (nj_args Γ params
       (List.rev (subst_instance u (ind_params mdecl : context))) nparams) ->
-    (* The scrutinee is projected from, so the type its own judgement stands at
-       is an applied INDUCTIVE at a sort comparable to the stored one; which
-       inductive, instance and parameters is what the comparison of the two
-       normal forms below says. *)
-    (match Tc with tInd _ _ _ => True | _ => False end) ->
     normal_sort_eqb Σ src sr = true ->
-    normal_derivation (nj_neutral Γ c nc Tc src) ->
-    normal_derivation (nj_type Γ Tc nTc src) ->
+    (* The scrutinee's own judgement stands at an applied inductive, whose
+       instance and parameters the comparison of the two normal forms below
+       relates to the stored ones. *)
+    normal_derivation (nj_neutral Γ c nc (tInd p.(proj_ind) u' args) src) ->
+    normal_derivation (nj_type Γ (tInd p.(proj_ind) u' args) nTc src) ->
     normal_form_eqb Σ nI nTc = true ->
     normal_derivation (nj_type Γ
       (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) nfield s) ->
     compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
+    (* The result type is read off the scrutinee's type, as an algorithm that
+       infers it computes it, and is normalized there as well. The stored
+       instance and parameters still determine the recorded normal form. *)
+    #|args| = mdecl.(ind_npars) ->
+    normal_derivation (nj_type Γ
+      (subst0 (c :: List.rev args) pdecl.(proj_type)@[u']) nfield' s) ->
     normal_derivation (nj_neutral Γ (tProj p u params s c)
       (nfProj p (normal_instance u) nparams s nc)
-      (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) s)
+      (subst0 (c :: List.rev args) pdecl.(proj_type)@[u']) s)
 | dn_neutral_case Γ ci p c brs mdecl idecl ps si sI
     nparams nctx nret nbs nc nI Tc nTc :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->

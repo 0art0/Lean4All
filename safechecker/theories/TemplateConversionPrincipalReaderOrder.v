@@ -243,22 +243,19 @@ Proof.
    + match goal with d : template_declared_head_type _ _ _ |- _ => depelim d end.
    + destruct (annotated_projection_unique (wfΣ := wfΣ) d d0) as [-> [-> [-> ->]]].
      destruct (IHcert4 _ source) as [trace [[sorted smaller] read]].
-     destruct Tc; try contradiction y.
-     match type of trace with C.whred _ _ _ (tInd ?i ?v ?args) =>
-       pose proof (same := whnf_reduct_unique wfΣ hNorm hInj trace
-         (C.dn_whnf_ind Σ Γ i v args) w (C.dn_whnf_ind Σ Γ p.(proj_ind) u params));
-       injection same as inds insts parameters; subst i v args
-     end.
+     pose proof (same := whnf_reduct_unique wfΣ hNorm hInj trace
+       (C.dn_whnf_ind Σ Γ p.(proj_ind) u' args) w (C.dn_whnf_ind Σ Γ p.(proj_ind) u params)).
+     injection same as insts parameters. subst u' args.
      exists (C.dn_red_refl Σ Γ _). split; [split|].
      * exact (C.deep_type_has_type Σ _ _ _ _ cert5).
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
-         csize cert4 + csize cert5 + csize cert6)).
+         csize cert4 + csize cert5 + csize cert6 + csize cert7)).
        pose proof (certified_derivation_size_positive _ cert1). lia.
      * intros budget bounded earlier.
        assert (child_bound : csize cert4 < budget).
        { eapply Nat.lt_le_trans; [|exact bounded].
          change (csize cert4 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
-           csize cert4 + csize cert5 + csize cert6)). lia. }
+           csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia. }
        pose proof (read_c := read budget (Nat.lt_le_incl _ _ child_bound) earlier).
        pose (query := ({| head_task_end := tInd p.(proj_ind) u params; head_task_red := trace;
          head_task_stop := C.dn_whnf_ind Σ Γ p.(proj_ind) u params |} : template_head_task (Σ := Σ) Γ T0)).

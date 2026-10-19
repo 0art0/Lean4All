@@ -1249,8 +1249,8 @@ Proof.
   - (* the projection node *)
     intros pI niI nparamsI spI ncI en.
     injection en as ep ei eparams es enc. subst.
-    intros [r1 [r2 [r3 [r4 [r5 r6]]]]].
-    exists u, params, c, mdecl, idecl, cdecl, pdecl, Tc, src, h3, h4.
+    intros [r1 [r2 [r3 [r4 [r5 [r6 r7]]]]]].
+    exists u, params, c, mdecl, idecl, cdecl, pdecl, _, src, h3, h4.
     exact (eq_refl, (eq_refl, (d, (r3, r4)))).
   - (* a reduction of the stored type keeps the form *)
     intros pI niI nparamsI spI ncI en [r1 r2].
