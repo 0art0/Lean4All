@@ -256,14 +256,11 @@ Proof.
       - eapply C.dn_red_type; [exact sortedProduct|apply C.dn_red_refl|apply C.dn_whnf_prod|].
         apply cumul_Refl. exact sortedProduct.
       - eapply C.dn_type_prod; [exact sortedProduct|apply normal_sort_eqb_refl|exact cert3|exact cert4]. }
-    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ Tf _
+    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ (tProd na' sA' sB' A' B') _
       (chain_cons (existT _ (Sort.sort_of_product sA sB) c)
         (chain_nil Σ Γ (tProd na sA sB A B))) _ _ _ _ cert6 product) as agrees.
     eapply dn_neutral_app; try eassumption.
-    + apply (IHcert1 (B{0 := a})).
-      eapply type_App; [exact l| |exact function|].
-      * exact (C.deep_type_has_type Σ _ _ _ _ cert4).
-      * exact (C.deep_normal_soundness Σ _ _ _ _ _ _ cert5).
+    + exact (IHcert1 _ t).
     + exact (computational_lift_relevance l).
     + exact (typing_wf_sort wfΣ (C.deep_type_has_type Σ _ _ _ _ cert6)).
   - intro outputCache.

@@ -465,27 +465,29 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     typing Σ Γ decl.(cst_type)@[u] (tSort s) ->
     certified_derivation (nj_neutral Γ (tConst c u)
       (nfConst c (normal_instance u)) decl.(cst_type)@[u] s)
-(* The head's inferred product type [Tf] is convertible to the stored product.
-   Its normalization is supplied as a recursive certificate. The result type
-   is determined by the annotations. *)
-| dn_neutral_app Γ na sA sB A B f a S nf nA nB narg Tf nTf :
+(* The head's inferred type is reduced to a product [tProd na' sA' sB' A' B'],
+   convertible to the stored product. The result type is read off that
+   product, as an algorithm that infers the head's type computes it, and the
+   argument is normalized at its domain as well. The stored annotations still
+   determine the recorded normal form. *)
+| dn_neutral_app Γ na sA sB A B f a S nf nA nB narg na' sA' sB' A' B' nTf narg' nA' :
     certified_derivation (nj_whne Γ (tApp na sA sB A B f a)) ->
     isFixApp f = false ->
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
-    cumulSpec0 typing Σ Γ Conv Tf (tProd na sA sB A B)
+    cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B') (tProd na sA sB A B)
       (tSort (Sort.sort_of_product sA sB)) ->
-    certified_derivation (nj_neutral Γ f nf Tf S) ->
+    certified_derivation (nj_neutral Γ f nf (tProd na' sA' sB' A' B') S) ->
     certified_derivation (nj_type Γ A nA sA) ->
     certified_derivation (nj_type (Γ ,, vass na sA A) B nB sB) ->
     certified_derivation (nj_normal Γ a narg A nA sA) ->
-    (* The inferred type exposes a product, convertible to the stored one.
-       Its normalization is a recursive premise of this derivation. *)
-    (match Tf with tProd _ _ _ _ _ => True | _ => False end) ->
     normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
-    certified_derivation (nj_type Γ Tf nTf S) ->
+    certified_derivation (nj_type Γ (tProd na' sA' sB' A' B') nTf S) ->
+    certified_derivation (nj_normal Γ a narg' A' nA' sA') ->
+    typing Σ Γ (tApp na sA sB A B f a) (B'{0 := a}) ->
+    typing Σ Γ (B'{0 := a}) (tSort sB') ->
     certified_derivation (nj_neutral Γ (tApp na sA sB A B f a)
       (nfApp na.(binder_relevance) sA sB nf nA nB narg)
-      (B{0 := a}) sB)
+      (B'{0 := a}) sB')
 | dn_neutral_proj Γ p u params s c mdecl idecl cdecl pdecl
     sr nI nparams nc nfield Tc src nTc :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -821,15 +823,6 @@ Proof.
     eapply type_Cumul; [eassumption | eassumption |].
     eapply cumul_Sym. eassumption.
   - eapply type_Rel; [eapply typing_wf_local; eassumption | eassumption].
-  - eapply type_App.
-    + exact l.
-    + exact (normal_derivation_type_sorting Σ _ h4).
-    + eapply type_Cumul.
-      * exact IHh2.
-      * eapply type_Prod; [exact l|].
-        exact (normal_derivation_type_sorting Σ _ h4).
-      * exact c.
-    + exact IHh5.
   - eapply type_Proj; try eassumption.
     + eapply type_Cumul; [exact IHh4| |eassumption].
       exact (normal_derivation_type_sorting Σ _ h2).

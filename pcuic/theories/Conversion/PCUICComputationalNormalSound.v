@@ -1637,8 +1637,8 @@ Fixpoint comp_residuals {cf : checker_flags} {Σ : global_env_ext}
       comp_residuals h3 × comp_residuals h4
   | dn_neutral_const _ _ _ _ _ _ _ _ h3 h4 =>
       comp_residuals h3 × comp_residuals h4
-  | dn_neutral_app _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h1 _ _ _ _ _ h7 h8 h9 h10 _ h12 =>
-      comp_residuals h1 × comp_residuals h7 × comp_residuals h8 × comp_residuals h9 × comp_residuals h10 × comp_residuals h12
+  | dn_neutral_app _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h1 _ _ _ _ h6 h7 h8 h9 _ h11 h12 =>
+      comp_residuals h1 × comp_residuals h6 × comp_residuals h7 × comp_residuals h8 × comp_residuals h9 × comp_residuals h11 × comp_residuals h12
   | dn_neutral_proj _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h4 h5 h6 _ _ h9 h10 _ h12 _ =>
       comp_residuals h4 × comp_residuals h5 × comp_residuals h6 × comp_residuals h9 × comp_residuals h10 × comp_residuals h12
   | dn_neutral_case _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h4 h5 h6 h7 h8 h9 _ _ h12 h13 _ =>

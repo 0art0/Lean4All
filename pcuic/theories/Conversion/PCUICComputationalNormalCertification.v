@@ -527,22 +527,40 @@ Proof.
   1:{ intros T ht.
     destruct (inversion_App_parts ht) as [hj [hB [hf ha]]].
     destruct (IHh2 _ hf) as [hfT [hTf hn]].
+    pose proof (hProd := type_Prod Σ Γ na A B sA sB hj hB).
+    assert (compatible : cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B')
+      (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB))).
+    { apply cumul_Sym. apply (chain_comparison_at_sort wfΣ);
+        [exact (typing_unique wfΣ Γ f _ _ hf hfT)|exact hProd]. }
+    (* the head's product and the stored one have convertible components, so
+       the argument also has the head's domain as a type, and the result type
+       read off the head's product is convertible to the stored codomain's *)
+    destruct (property1_product_injective hInj Γ na na' sA sA' sB sB' A A' B B'
+      _ _ _ hProd hTf (cumul_Sym typing Σ Γ Conv _ _ _ compatible))
+      as [_ [_ [_ [_ [_ [cA cB]]]]]].
+    destruct (inversion_tProd (wfΣ := wfΣ) hTf) as [hj' hB'].
+    pose proof (hA' := unlift_TypUniv hj').
+    pose proof (ha' := type_Cumul Σ Γ a A A' sA ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
     pose proof (type_App Σ Γ f na A B sA sB a hj hB hf ha) as hc.
-    pose proof (substitution0 hB ha) as hres.
-    refine (hc, (hres, _)). eapply C.dn_neutral_app.
+    pose proof (hres := substitution0 (wfΣ := wfΣ) hB' ha').
+    assert (cBa : cumulSpec0 typing Σ Γ Conv (B{0 := a}) (B'{0 := a}) (tSort sB)).
+    { exact (substitution_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := [vass na sA A])
+        (subslet_ass_tip ha) (typing_wf_local hB) cB). }
+    pose proof (hc' := type_Cumul Σ Γ _ _ _ sB hc (cumul_typing wfΣ _ Conv _ _ _ cBa).2 cBa).
+    refine (hc', (hres, _)). eapply C.dn_neutral_app.
     - exact (IHh1 _ ht).
     - exact e.
     - exact hj.
-    - apply cumul_Sym. apply (chain_comparison_at_sort wfΣ).
-      + exact (typing_unique wfΣ Γ f _ _ hf hfT).
-      + exact (type_Prod Σ Γ na A B sA sB hj hB).
+    - exact compatible.
     - exact hn.
     - exact (IHh4 _ (unlift_TypUniv hj)).2.
     - exact (IHh5 _ hB).2.
     - exact (IHh6 (unlift_TypUniv hj) ha).
-    - exact y.
     - exact e1.
-    - exact (IHh3 _ hTf).2. }
+    - exact (IHh3 _ hTf).2.
+    - exact (IHh7 hA' ha').
+    - exact hc'.
+    - exact hres. }
   1:{ intros T ht.
     destruct (annotated_projection_inversion ht)
       as [md [id [cd [pd [hd [cu [hc [hlen [hip [hs [heq hr]]]]]]]]]]].

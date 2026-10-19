@@ -82,13 +82,31 @@ Defined.
 Definition neutral_sort_wf_statement j : Prop :=
   match j with nj_neutral _ _ _ _ s => wf_sort Σ s | _ => True end.
 
+(** A product's deep type certificate normalizes its codomain, whose sort is
+    therefore well formed. A product does not reduce, so the certificate's
+    weak-head representative is the product itself. *)
+Lemma computational_product_codomain_sort_wf {Γ na sA sB A B n s} :
+  normal_derivation Σ (nj_type Γ (tProd na sA sB A B) n s) -> wf_sort Σ sB.
+Proof.
+  intro h. depelim h. depelim h1.
+  pose proof (PCUICDeepNormalDeterminism.red_from_value_former Γ (tProd na sA sB A B) _
+    eq_refl h1_1) as same.
+  subst A'. depelim h2.
+  all: try match goal with h : normal_derivation _ (nj_type _ _ _ ?x) |- wf_sort _ ?x =>
+    exact (computed_type_sort_wf _ h) end.
+  (* a product is not neutral *)
+  match goal with h : normal_derivation _ (nj_whne _ (tProd _ _ _ _ _)) |- _ =>
+    exfalso; pose proof (PCUICDeepNormalDeterminism.whne_not_value_former _ _ h) as bad;
+    discriminate bad end.
+Qed.
+
 Lemma computational_neutral_sort_wf j (cert : normal_derivation Σ j) :
   neutral_sort_wf_statement j.
 Proof.
   induction cert; cbn [neutral_sort_wf_statement] in *; try exact I.
   - exact (computed_type_sort_wf _ cert2).
   - exact (computed_type_sort_wf _ cert2).
-  - exact (computed_type_sort_wf _ cert5).
+  - exact (computational_product_codomain_sort_wf cert3).
   - exact (computed_type_sort_wf _ cert6).
   - exact (computed_type_sort_wf _ cert4).
   - exact (computed_type_sort_wf _ cert5).
@@ -429,14 +447,15 @@ Proof.
     exact (IHcert2 requested requestedValid requestedSort).
   - split; [exact IHcert1|]. intros resultBound requested requestedValid requestedSort.
     eapply (computational_neutral_application_fuel wfΣ guards Γ na sA sB A B f a requested
-      nf Tf S nTf nA nB cert1 cert2 cert3 cert4 cert5); try solve [lazymatch goal with
+      nf na' sA' sB' A' B' S nTf nA nB cert1 cert2 cert3 cert4 cert5); try solve [lazymatch goal with
       | |- query_fuel_bound _ _ _ => fail
       | _ => eassumption end].
     + exact IHcert1.
     + exact (IHcert2.2 (IHcert3 _ (computed_type_sort_wf _ cert3) (normal_sort_eqb_refl Σ _)) (Sort.sort_of_product sA sB)
         (wf_sort_product (computed_type_sort_wf _ cert4) (computed_type_sort_wf _ cert5)) e1).
-    + exact (IHcert6 _ ltac:(sort_valid) (normal_sort_eqb_refl Σ _)).
+    + exact (IHcert6 sA (computational_normal_sort_wf _ cert6) (normal_sort_eqb_refl Σ _)).
     + exact (IHcert5 _ (computed_type_sort_wf _ cert5) (normal_sort_eqb_refl Σ _)).
+    + exact (IHcert7 sA' (computational_normal_sort_wf _ cert7) (normal_sort_eqb_refl Σ _)).
     + exact (resultBound).
   - split; [exact IHcert1|]. intros resultBound requested requestedValid requestedSort.
     pose proof (computational_inductive_sort wfΣ Γ p.(proj_ind) u params

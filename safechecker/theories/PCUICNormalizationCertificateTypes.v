@@ -26,9 +26,6 @@ Lemma certified_neutral_type_sorting Γ t n A s
 Proof.
   depelim cert; try assumption;
     try solve [eapply TypingCertificates.deep_type_has_type; eassumption].
-  - exact (substitution0
-      (TypingCertificates.deep_type_has_type Σ _ _ _ _ cert4)
-      (TypingCertificates.deep_normal_soundness Σ _ _ _ _ _ _ cert5)).
   - eapply case_type_sorting; try eassumption.
     eapply TypingCertificates.deep_type_has_type; eassumption.
   - eapply case_type_sorting.

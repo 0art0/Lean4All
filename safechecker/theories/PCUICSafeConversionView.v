@@ -2909,7 +2909,7 @@ Proof.
     unfold application_request_component in component. cbn in component.
     destruct component as [shape|[shape|[shape|shape]]]; noconf shape.
     + exists (pack_comparison_certificate normal2). split.
-      * exists nf, Tf, S, normal2. reflexivity.
+      * exists nf, (tProd na' sA' sB' A' B'), S, normal2. reflexivity.
       * apply comparison_certificate_child_smaller.
         unfold comparison_certificate_child.
         cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].

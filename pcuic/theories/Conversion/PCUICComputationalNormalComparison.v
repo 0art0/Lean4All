@@ -916,8 +916,8 @@ Proof.
     intros rI saI sbI nfI nDomI nCodI nArgI en.
     injection en as er esa esb enf enD enC enA.
     subst rI saI sbI nfI nDomI nCodI nArgI.
-    intros [r1 [r2 [r3 [r4 [r5 r6]]]]].
-    exists na, A, B, f, a, S, Tf, h2, h4, h5, h6.
+    intros [r1 [r2 [r3 [r4 [r5 [r6 r7]]]]]].
+    exists na, A, B, f, a, S, (tProd na' sA' sB' A' B'), h2, h4, h5, h6.
     exact (eq_refl, (eq_refl, (r2, (r4, (r5, r6))))).
   - (* a reduction of the stored type keeps the form *)
     intros rI saI sbI nfI nDomI nCodI nArgI en [r1 r2].

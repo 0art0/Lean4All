@@ -449,26 +449,29 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type Γ decl.(cst_type)@[u] nA s) ->
     normal_derivation (nj_neutral Γ (tConst c u)
       (nfConst c (normal_instance u)) decl.(cst_type)@[u] s)
-| dn_neutral_app Γ na sA sB A B f a S nf nA nB narg Tf nTf :
+| dn_neutral_app Γ na sA sB A B f a S nf nA nB narg na' sA' sB' A' B' nTf narg' nA' :
     normal_derivation (nj_whne Γ (tApp na sA sB A B f a)) ->
     isFixApp f = false -> isSortRel sA na.(binder_relevance) ->
     (* The head is applied, so the type its own judgement stands at is a
        PRODUCT, and that type's sort is the product sort the annotation's two
        sorts build.  Neither is forced to be the node's own product, which is
        what the comparison of the two normal forms below says instead; a head
-       whose type is let-headed is brought to this shape by [dn_neutral_red]. *)
-    (match Tf with tProd _ _ _ _ _ => True | _ => False end) ->
+       whose type is let-headed is brought to this shape by [dn_neutral_red].
+       The result type is read off that product, as an algorithm inferring the
+       head's type computes it, and the argument is also normalized at the
+       product's domain.  The recorded normal form keeps the annotations. *)
     wf_sort Σ S ->
     normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
-    normal_derivation (nj_neutral Γ f nf Tf S) ->
-    normal_derivation (nj_type Γ Tf nTf S) ->
+    normal_derivation (nj_neutral Γ f nf (tProd na' sA' sB' A' B') S) ->
+    normal_derivation (nj_type Γ (tProd na' sA' sB' A' B') nTf S) ->
     normal_derivation (nj_type Γ A nA sA) ->
     normal_derivation (nj_type (Γ ,, vass na sA A) B nB sB) ->
     normal_form_eqb Σ nTf (nfProd na.(binder_relevance) sA sB nA nB) = true ->
     normal_derivation (nj_normal Γ a narg A nA sA) ->
+    normal_derivation (nj_normal Γ a narg' A' nA' sA') ->
     normal_derivation (nj_neutral Γ (tApp na sA sB A B f a)
       (nfApp na.(binder_relevance) sA sB nf nA nB narg)
-      (B{0 := a}) sB)
+      (B'{0 := a}) sB')
 | dn_neutral_proj Γ p u params s c mdecl idecl cdecl pdecl
     sr nI nparams nc nfield Tc src nTc :
     declared_projection Σ p mdecl idecl cdecl pdecl ->

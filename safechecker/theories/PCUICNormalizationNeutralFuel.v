@@ -80,18 +80,19 @@ Qed.
 Lemma normalize_application_neutral_computational_success
     (worker : normalization_worker (Σ := Σ)) Γ na sa sb A B f a
     (original : whne Σ Γ (tApp na sa sb A B f a))
-    nf Tf S nTf nA nB
-    (function : deep_neutral Σ Γ f nf Tf S)
-    (functionType : deep_type Σ Γ Tf nTf S)
+    nf na' sa' sb' A' B' S nTf nA nB
+    (function : deep_neutral Σ Γ f nf (tProd na' sa' sb' A' B') S)
+    (functionType : deep_type Σ Γ (tProd na' sa' sb' A' B') nTf S)
     (domain : deep_type Σ Γ A nA sa)
     (codomain : deep_type Σ (Γ ,, vass na sa A) B nB sb)
     (head : computed_neutral (Σ := Σ) Γ f)
     mA (hA : deep_type Σ Γ A mA sa)
     mB (hB : deep_type Σ (Γ ,, vass na sa A) B mB sb)
     narg (harg : deep_normal Σ Γ a narg A mA sa)
-    nresult (hresult : deep_type Σ Γ (subst0 [a] B) nresult sb) :
+    mA' (hA' : deep_type Σ Γ A' mA' sa')
+    narg' (harg' : deep_normal Σ Γ a narg' A' mA' sa')
+    nresult (hresult : deep_type Σ Γ (subst0 [a] B') nresult sb') :
   isFixApp f = false -> isSortRel sa na.(binder_relevance) ->
-  (match Tf with tProd _ _ _ _ _ => True | _ => False end) ->
   normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true ->
   normal_form_eqb Σ nTf (nfProd na.(binder_relevance) sa sb nA nB) = true ->
   original_neutral worker Γ (tApp na sa sb A B f a) = Some original ->
@@ -99,19 +100,24 @@ Lemma normalize_application_neutral_computational_success
   worker (task_type Γ A sa) = Some (existT _ mA hA) ->
   worker (task_type (Γ ,, vass na sa A) B sb) = Some (existT _ mB hB) ->
   worker (task_term Γ a A mA sa hA) = Some (existT _ narg harg) ->
-  worker (task_type Γ (subst0 [a] B) sb) = Some (existT _ nresult hresult) ->
+  worker (task_type Γ A' sa') = Some (existT _ mA' hA') ->
+  worker (task_term Γ a A' mA' sa' hA') = Some (existT _ narg' harg') ->
+  worker (task_type Γ (subst0 [a] B') sb') = Some (existT _ nresult hresult) ->
   normalize_application_neutral worker Γ na sa sb A B f a <> None.
 Proof.
-  intros notfix relevance product sorts forms source headSuccess domainSuccess
-    codomainSuccess argumentSuccess resultSuccess.
-  destruct (computational_application_cache_constraints Γ na sa sb A B f nf Tf S nTf nA nB
-    function functionType domain codomain mA hA mB hB head product sorts forms)
-    as [shape [computedSorts computedForms]].
-  destruct head as [mf T U mT neutral typeNormal]. cbn in shape, computedSorts, computedForms.
+  intros notfix relevance sorts forms source headSuccess domainSuccess
+    codomainSuccess argumentSuccess domainSuccess' argumentSuccess' resultSuccess.
+  pose proof (computed_neutral_type_endpoint Γ f nf _ S function
+    (dn_whnf_prod _ _ _ _ _ _ _) head) as endpoint.
+  destruct (computational_application_cache_constraints Γ na sa sb A B f nf _ S nTf nA nB
+    function functionType domain codomain mA hA mB hB head I sorts forms)
+    as [_ [computedSorts computedForms]].
+  destruct head as [mf T U mT neutral typeNormal]. cbn in endpoint, computedSorts, computedForms.
+  subst T.
   eapply normalize_application_neutral_success;
-    [exact source|exact notfix|exact relevance|exact headSuccess|exact shape|
+    [exact source|exact notfix|exact relevance|exact headSuccess|
      exact computedSorts|exact domainSuccess|exact codomainSuccess|exact computedForms|
-     exact argumentSuccess|exact resultSuccess].
+     exact argumentSuccess|exact domainSuccess'|exact argumentSuccess'|exact resultSuccess].
 Qed.
 (** Inferred types may still contain reductions in the reference certificate.
     Their weak-head representatives coincide with the runtime cache, so their
@@ -564,31 +570,33 @@ Qed.
     its term query. Fuel monotonicity preserves this shared cache when all
     recursive calls are brought to one fuel. *)
 Lemma computational_neutral_application_fuel Γ na sa sb A B f a hint
-    nf Tf S nTf nA nB
+    nf na' sa' sb' A' B' S nTf nA nB
     (original : whne Σ Γ (tApp na sa sb A B f a))
-    (function : deep_neutral Σ Γ f nf Tf S)
-    (functionType : deep_type Σ Γ Tf nTf S)
+    (function : deep_neutral Σ Γ f nf (tProd na' sa' sb' A' B') S)
+    (functionType : deep_type Σ Γ (tProd na' sa' sb' A' B') nTf S)
     (domain : deep_type Σ Γ A nA sa)
     (codomain : deep_type Σ (Γ ,, vass na sa A) B nB sb) :
   isFixApp f = false -> isSortRel sa na.(binder_relevance) ->
-  (match Tf with tProd _ _ _ _ _ => True | _ => False end) ->
   normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true ->
   normal_form_eqb Σ nTf (nfProd na.(binder_relevance) sa sb nA nB) = true ->
   query_fuel_bound wfΣ guards (task_head Γ (tApp na sa sb A B f a)) ->
   query_fuel_bound wfΣ guards (task_neutral Γ f (Sort.sort_of_product sa sb)) ->
   {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ a A sa <> None} ->
   query_fuel_bound wfΣ guards (task_type (Γ ,, vass na sa A) B sb) ->
-  query_fuel_bound wfΣ guards (task_type Γ (subst0 [a] B) sb) ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ a A' sa' <> None} ->
+  query_fuel_bound wfΣ guards (task_type Γ (subst0 [a] B') sb') ->
   query_fuel_bound wfΣ guards (task_neutral Γ (tApp na sa sb A B f a) hint).
 Proof.
-  intros notfix relevance product sorts forms [sourceFuel [sourceHead sourceSuccess]]
+  intros notfix relevance sorts forms [sourceFuel [sourceHead sourceSuccess]]
     [functionFuel [head functionSuccess]] entry [codomainFuel [[mB hB] codomainSuccess]]
-    [resultFuel [[nresult hresult] resultSuccess]].
+    entry' [resultFuel [[nresult hresult] resultSuccess]].
   destruct (normalize_with_fuel_bound wfΣ guards Γ a A sa entry)
     as [entryFuel [mA [hA [narg [harg [domainSuccess argumentSuccess]]]]]].
+  destruct (normalize_with_fuel_bound wfΣ guards Γ a A' sa' entry')
+    as [entryFuel' [mA' [hA' [narg' [harg' [domainSuccess' argumentSuccess']]]]]].
   destruct (run_original_neutral_complete wfΣ guards sourceFuel Γ
     (tApp na sa sb A B f a) sourceHead original sourceSuccess) as [sourceNeutral sourceCache].
-  pose (fuel := (sourceFuel + functionFuel + entryFuel + codomainFuel + resultFuel)%nat).
+  pose (fuel := (sourceFuel + functionFuel + entryFuel + codomainFuel + entryFuel' + resultFuel)%nat).
   assert (sourceLater : original_neutral (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) = Some sourceNeutral).
   { eapply original_neutral_extends; [|exact sourceCache].
@@ -601,6 +609,10 @@ Proof.
     _ _ argumentSuccess) as argumentLater.
   pose proof (run_normalization_extends wfΣ guards codomainFuel fuel ltac:(unfold fuel; lia)
     _ _ codomainSuccess) as codomainLater.
+  pose proof (run_normalization_extends wfΣ guards entryFuel' fuel ltac:(unfold fuel; lia)
+    _ _ domainSuccess') as domainLater'.
+  pose proof (run_normalization_extends wfΣ guards entryFuel' fuel ltac:(unfold fuel; lia)
+    _ _ argumentSuccess') as argumentLater'.
   pose proof (run_normalization_extends wfΣ guards resultFuel fuel ltac:(unfold fuel; lia)
     _ _ resultSuccess) as resultLater.
   assert (notfixapp : isFixApp (tApp na sa sb A B f a) = false).
@@ -611,9 +623,9 @@ Proof.
   unfold normalize_neutral. rw notfixapp.
   exact (normalize_application_neutral_computational_success
     (run_normalization (sq wfΣ) guards fuel) Γ na sa sb A B f a sourceNeutral
-    nf Tf S nTf nA nB function functionType domain codomain head mA hA mB hB
-    narg harg nresult hresult notfix relevance product sorts forms sourceLater
-    functionLater domainLater codomainLater argumentLater resultLater).
+    nf na' sa' sb' A' B' S nTf nA nB function functionType domain codomain head mA hA mB hB
+    narg harg mA' hA' narg' harg' nresult hresult notfix relevance sorts forms sourceLater
+    functionLater domainLater codomainLater argumentLater domainLater' argumentLater' resultLater).
 Defined.
 (** Projection fuel combines the recursive queries while checking the cached
     inductive type against the sort requested by the evaluator. *)

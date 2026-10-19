@@ -96,18 +96,19 @@ Proof.
 Qed.
 
 (** The head's declared codomain contains a let while the application's
-    stored codomain is [SProp]. Their normalized products compare equal.
+    stored codomain is [SProp]. Their normalized products compare equal, and
+    the result type is the declared codomain, read off the head's type.
     This was the original obstruction to global normalization. *)
 Lemma converted_application_neutral :
-  deep_neutral Σ test_Γ test_app test_napp (tSort sSProp) test_U.
+  deep_neutral Σ test_Γ test_app test_napp test_Z test_U.
 Proof.
-  eapply dn_neutral_app with (Tf := test_P) (S := test_PS) (nTf := test_nP).
+  unfold test_app, test_napp. change test_Z with (test_Z {0 := tRel 0}).
+  eapply dn_neutral_app with (S := test_PS) (nTf := test_nP).
   - apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity].
   - reflexivity.
   - reflexivity.
   (* the head's type IS a product, and its sort IS the product sort the
      application's two stored sorts build *)
-  - exact I.
   - exact hPS.
   - apply normal_sort_eqb_refl.
   - apply test_head.
@@ -115,6 +116,7 @@ Proof.
   - apply test_domain.
   - apply test_domain.
   - apply normal_form_eqb_refl.
+  - apply test_argument.
   - apply test_argument.
 Qed.
 
@@ -132,7 +134,7 @@ Proof.
     + exact I.
     + intros i u args mdecl idecl e. discriminate e.
     + apply converted_application_neutral.
-    + apply test_domain.
+    + apply test_codomain.
     + apply normal_form_eqb_refl.
   - reflexivity.
 Qed.

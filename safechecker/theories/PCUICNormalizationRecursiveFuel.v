@@ -212,7 +212,7 @@ Proof.
     exact (type_bounds _ _ _ _ _ cert2 requestedSort).
   - intros resultForm resultType requested requestedSort.
     eapply (computational_neutral_application_fuel wfΣ guards Γ na sA sB A B f a requested
-      nf Tf S nTf nA nB cert1 cert2 cert3 cert4 cert5); try solve [lazymatch goal with
+      nf na' sA' sB' A' B' S nTf nA nB cert1 cert2 cert3 cert4 cert5); try solve [lazymatch goal with
       | |- query_fuel_bound _ _ _ => fail
       | _ => eassumption end].
     + exact (computational_head_fuel_from_type_calls wfΣ guards
@@ -220,6 +220,7 @@ Proof.
     + exact (IHcert2 nTf cert3 _ e1).
     + exact (IHcert6 _ (normal_sort_eqb_refl Σ _)).
     + exact (type_bounds _ _ _ _ _ cert5 (normal_sort_eqb_refl Σ _)).
+    + exact (IHcert7 _ (normal_sort_eqb_refl Σ _)).
     + exact (type_bounds _ _ _ _ _ resultType (normal_sort_eqb_refl Σ _)).
   - intros resultForm resultType requested requestedSort.
     pose proof (computational_inductive_sort wfΣ Γ p.(proj_ind) u params

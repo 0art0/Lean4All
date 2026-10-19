@@ -3131,10 +3131,15 @@ Proof.
         as j' eqn:ej' in hm.
       revert m B0 s' ej'.
       induction hm; intros m2 B2 sB2 ej'; noconf ej'.
-      - destruct (IHh2 _ _ _ hm2) as [ef _].
+      - destruct (IHh2 _ _ _ hm2) as [ef [C [r1 r2]]].
         destruct (IHh3 _ _ hm3) as [ea _].
         destruct (IHh4 _ _ hm4) as [eb _].
         destruct (fst IHh5 _ _ _ hm5) as [earg _].
+        (* both heads' types are products, which do not reduce, so the two
+           products, hence the two result types, are the same term *)
+        pose proof (red_from_value_former Γ (tProd na' sA' sB' A' B') C eq_refl r1) as same1.
+        pose proof (red_from_value_former Γ (tProd na'0 sA'0 sB'0 A'0 B'0) C eq_refl r2) as same2.
+        rw same1 in same2. noconf same2.
         split; [|apply whred_joinable_refl].
         cbn [normal_form_eqb].
         rw !eqb_refl !normal_sort_eqb_refl ef ea eb earg.
@@ -3871,15 +3876,30 @@ Proof.
     (tApp na s U (lift0 1 A) (tSort Sort.type0) (tRel 0) (lift0 1 t))
     (nfApp na.(binder_relevance) s U (nfRel 0) (rename_nf (lift_renaming 1 0) nA)
       (nfSort Sort.type0) (rename_nf (lift_renaming 1 0) n)) (tSort Sort.type0) U).
-  { eapply dn_neutral_app; [exact hneL|reflexivity|exact hjl| |exact hne0
-      |exact hAl|exact hPropn|exact htn|exact I|apply normal_sort_eqb_refl|exact hPn].
-    apply cumul_Refl. exact hPl. }
+  { pose proof (htl := normal_derivation_typing Σ _ htn). cbn in htl.
+    eapply dn_neutral_app with (na' := na) (sA' := s) (sB' := U) (A' := lift0 1 A) (B' := tSort Sort.type0); [exact hneL|reflexivity|exact hjl| |exact hne0
+      |exact hAl|exact hPropn|exact htn|apply normal_sort_eqb_refl|exact hPn|exact htn| |].
+    - apply cumul_Refl. exact hPl.
+    - exact (type_App Σ (Γ ,, dd) (tRel 0) na (lift0 1 A) (tSort Sort.type0) s U
+        (lift0 1 t) hjl hPropl hf htl).
+    - exact (type_Sort Σ (Γ ,, dd) Sort.type0 hw (wf_sort_type0 Σ)). }
   assert (hR : deep_neutral Σ (Γ ,, dd)
     (tApp na s' U (lift0 1 B) (tSort Sort.type0) (tRel 0) (lift0 1 u))
     (nfApp na.(binder_relevance) s' U (nfRel 0) (rename_nf (lift_renaming 1 0) nB)
       (nfSort Sort.type0) (rename_nf (lift_renaming 1 0) m)) (tSort Sort.type0) U).
-  { eapply dn_neutral_app; [exact hneR|reflexivity|exact hj'l| |exact hne0
-      |exact hBl|exact hPropn'|exact hum|exact I| |exact hPn].
+  { pose proof (hul := normal_derivation_typing Σ _ hum). cbn in hul.
+    pose proof (hAlT := deep_type_has_type Σ _ _ _ _ hAl).
+    (* the head's type is [P], so the argument is also normalized at its
+       domain [A], a fresh certificate *)
+    assert (huA : typing Σ (Γ ,, dd) (lift0 1 u) (lift0 1 A)).
+    { eapply type_Cumul; [exact hul|exact hAlT|]. apply cumul_Sym.
+      exact (conversion_retype wfΣ hABl hAlT). }
+    destruct (deep_type_normalization_in (Σ := Σ) huA hAlT) as [nA' [narg' hua]].
+    eapply dn_neutral_app with (na' := na) (sA' := s) (sB' := U) (A' := lift0 1 A) (B' := tSort Sort.type0); [exact hneR|reflexivity|exact hj'l| |exact hne0
+      |exact hBl|exact hPropn'|exact hum| |exact hPn|exact hua| |].
+    3:{ exact (type_App Σ (Γ ,, dd) (tRel 0) na (lift0 1 B) (tSort Sort.type0) s' U
+        (lift0 1 u) hj'l hProp'l hf' hul). }
+    3:{ exact (type_Sort Σ (Γ ,, dd) Sort.type0 hw (wf_sort_type0 Σ)). }
     - apply cumul_Sym. eapply (conversion_retype wfΣ); [apply cumul_Sym; exact hPP'l|].
       exact (type_Prod Σ (Γ ,, dd) na (lift0 1 B) (tSort Sort.type0) s' U hj'l hProp'l).
     - apply normal_sort_eqb_spec. apply compare_sort_product'; [exact es|apply compare_sort_refl]. }

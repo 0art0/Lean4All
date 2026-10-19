@@ -704,10 +704,14 @@ Proof.
   destruct (rec (task_type (Γ ,, vass na sa A) B sb)) as [[nB hB]|]; [|exact None].
   refine (when_verified (normal_form_eqb Σ nTf (nfProd na.(binder_relevance) sa sb nA nB)) _). intro types.
   destruct (rec (task_term Γ a A nA sa hA)) as [[narg harg]|]; [|exact None].
-  refine (finish_neutral rec Γ _ (nfApp na.(binder_relevance) sa sb nf nA nB narg) (subst0 [a] B) sb _).
-  exact (dn_neutral_app Σ Γ na sa sb A B f a S nf nA nB narg (tProd na' sa' sb' A' B') nTf
-    neutral notfix rel I (computed_type_sort_wf _ hT) sorts hf
-    (lift_computed_type Γ _ nTf S hT) hA hB types harg).
+  (* the result type is read off the head's product, so the argument is also
+     normalized at that product's domain *)
+  destruct (rec (task_type Γ A' sa')) as [[nA' hA']|]; [|exact None].
+  destruct (rec (task_term Γ a A' nA' sa' hA')) as [[narg' harg']|]; [|exact None].
+  refine (finish_neutral rec Γ _ (nfApp na.(binder_relevance) sa sb nf nA nB narg) (subst0 [a] B') sb' _).
+  exact (dn_neutral_app Σ Γ na sa sb A B f a S nf nA nB narg na' sa' sb' A' B' nTf narg' nA'
+    neutral notfix rel (computed_type_sort_wf _ hT) sorts hf
+    (lift_computed_type Γ _ nTf S hT) hA hB types harg harg').
 Defined.
 
 Definition normalize_projection_neutral (rec : normalization_worker) Γ p u params s c :

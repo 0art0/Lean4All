@@ -1161,7 +1161,7 @@ Proof.
     rw (normal_derivation_neutral_const_form _ right).
     cbn [normal_form_eqb]. rw eqb_refl.
     now apply normal_instance_eqb_spec.
-  - intros bound types terms neutrals Δ u m B' s' bridge agreement right smaller.
+  - intros bound types terms neutrals Δ u m Bu su bridge agreement right smaller.
     eapply (neutral_app_declarative_comparison_step wfΣ);
       try eassumption.
     eapply dn_neutral_app; eassumption.

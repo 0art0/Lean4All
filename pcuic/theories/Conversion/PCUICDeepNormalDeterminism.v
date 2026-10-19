@@ -1863,10 +1863,15 @@ Proof.
       induction hm; intros m2 B2 sB2 ej'; noconf ej'.
       - (* the computational rule also normalizes the HEAD's type, so each of
            the other derivation's premises is one further along *)
-        destruct (IHh2 _ _ _ hm2) as [ef _].
+        destruct (IHh2 _ _ _ hm2) as [ef [C [r1 r2]]].
         destruct (IHh4 _ _ hm4) as [ea _].
         destruct (IHh5 _ _ hm5) as [eb _].
         destruct (fst IHh6 _ _ _ hm6) as [earg _].
+        (* both heads' types are products, which do not reduce, so the two
+           products, hence the two result types, are the same term *)
+        pose proof (red_from_value_former Γ (tProd na' sA' sB' A' B') C eq_refl r1) as same1.
+        pose proof (red_from_value_former Γ (tProd na'0 sA'0 sB'0 A'0 B'0) C eq_refl r2) as same2.
+        rw same1 in same2. noconf same2.
         split; [|apply whred_joinable_refl].
         cbn [normal_form_eqb].
         rw !eqb_refl !normal_sort_eqb_refl ef ea eb earg.

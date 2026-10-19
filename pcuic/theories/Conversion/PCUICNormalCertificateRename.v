@@ -1480,38 +1480,41 @@ Proof.
   - pose proof (hh := nren_typing hr hP). cbn in hh. exact hh.
 Qed.
 
-(** Renaming preserves the inferred type certificate and its conversion
-    to the stored product. The conclusion type is the stored codomain under
-    the argument. *)
-Lemma ren_neutral_app {na sA sB A B f a S nf nA nB narg Tf nTf} :
+(** Renaming preserves the head type's product certificate and its conversion
+    to the stored product. The conclusion type is the product's codomain
+    under the argument. *)
+Lemma ren_neutral_app {na sA sB A B f a S nf nA nB narg na' sA' sB' A' B' nTf narg' nA'} :
   certified_derivation Σ (nj_whne Δ (rename g (tApp na sA sB A B f a))) ->
   isFixApp f = false ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  cumulSpec0 typing Σ Γ Conv Tf (tProd na sA sB A B)
+  cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B') (tProd na sA sB A B)
     (tSort (Sort.sort_of_product sA sB)) ->
   certified_derivation Σ (nj_neutral Δ (rename g f) (rename_nf g nf)
-    (rename g Tf) S) ->
+    (rename g (tProd na' sA' sB' A' B')) S) ->
   certified_derivation Σ (nj_type Δ (rename g A) (rename_nf g nA) sA) ->
   certified_derivation Σ (nj_type (Δ ,, vass na sA (rename g A))
     (rename (shiftn 1 g) B) (rename_nf (shiftn 1 g) nB) sB) ->
   certified_derivation Σ (nj_normal Δ (rename g a) (rename_nf g narg)
     (rename g A) (rename_nf g nA) sA) ->
-  (match Tf with tProd _ _ _ _ _ => True | _ => False end) ->
   normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
-  certified_derivation Σ (nj_type Δ (rename g Tf) (rename_nf g nTf) S) ->
+  certified_derivation Σ (nj_type Δ (rename g (tProd na' sA' sB' A' B')) (rename_nf g nTf) S) ->
+  certified_derivation Σ (nj_normal Δ (rename g a) (rename_nf g narg')
+    (rename g A') (rename_nf g nA') sA') ->
+  typing Σ Γ (tApp na sA sB A B f a) (B'{0 := a}) ->
+  typing Σ Γ (B'{0 := a}) (tSort sB') ->
   certified_derivation Σ (nj_neutral Δ (rename g (tApp na sA sB A B f a))
     (rename_nf g (nfApp na.(binder_relevance) sA sB nf nA nB narg))
-    (rename g (B{0 := a})) sB).
+    (rename g (B'{0 := a})) sB').
 Proof.
-  intros hne hfix hj compatible hhead hA hB harg hTf hs hcache.
-  cbn [rename rename_nf] in *. rw rename_subst10.
+  intros hne hfix hj compatible hhead hA hB harg hs hcache harg' ht hT.
+  pose proof (nren_typing hr ht) as ht'. pose proof (nren_typing hr hT) as hT'.
+  cbn [rename rename_nf] in *. rw rename_subst10. rw rename_subst10 in ht' hT'.
   eapply dn_neutral_app;
     [exact hne| |exact (nren_lt_vass hj)| |exact hhead|exact hA|exact hB
-    |exact harg| |exact hs|exact hcache].
+    |exact harg|exact hs|exact hcache|exact harg'|exact ht'|exact hT'].
   - rw isFixApp_rename. exact hfix.
   - exact (cumulSpec0_rename (nren_renaming hr)
       (wf_local_closed_context (lift_typing_wf_local hj)) compatible).
-  - destruct Tf; try contradiction hTf. exact I.
 Qed.
 
 (** A neutral variable: the renaming keeps an assumption an assumption, which
