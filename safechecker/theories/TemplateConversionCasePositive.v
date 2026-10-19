@@ -28,72 +28,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversionSimulation TemplateCo
 From MetaRocq.PCUIC Require Import PCUICCaseInstantiation PCUICRenameTyp PCUICUnivSubst PCUICLiftSubst PCUICEquality.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 
-Lemma template_extended_names names Δ k
- (size : #|names| = #|Δ|) :
- to_extended_list_k (map2 set_binder_name names Δ) k = to_extended_list_k Δ k.
-Proof.
- induction names as [|na names ih] in Δ, k, size |- *; destruct Δ as [|d Δ];
-   cbn in size; try discriminate; [reflexivity|].
- cbn [map2]. rw !to_extended_list_k_cons.
- destruct d as [old [b|] A s]; cbn [set_binder_name]; rw (ih Δ (S k) ltac:(lia)); reflexivity.
-Qed.
-
-Lemma template_named_context_length names Δ (size : #|names| = #|Δ|) :
- #|map2 set_binder_name names Δ| = #|Δ|.
-Proof.
- induction names as [|na names ih] in Δ, size |- *; destruct Δ as [|d Δ];
-   cbn in size |- *; try discriminate; [reflexivity|].
- f_equal. apply ih. lia.
-Qed.
-
-Section PredicateContext.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
-Theorem template_predicate_context_source {Γ ci p ps md id indices rawmd rawid}
- (declared : declared_inductive Σ ci.(ci_ind) md id)
- (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices
-   (case_predicate_context ci.(ci_ind) md id p))
- (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
- (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
-   (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid) :
- template_predicate_context ci rawmd rawid (template_erased_predicate p) =
- Some (trans_local (case_predicate_context ci.(ci_ind) md id p)).
-Proof.
- pose proof (parameters := template_case_parameters wfΣ declared side).
- destruct side.
- unfold template_predicate_context.
- cbn [template_erased_predicate].
- rw (template_indices_context_trans _ _ _ _ _ _ _ block body parameters).
- unfold case_predicate_context, case_predicate_context_gen, pre_case_predicate_context_gen.
- rw inst_case_ind_predicate_context.
- assert (count : context_assumptions md.(ind_params) = #|p.(pparams)|).
- { rw (onNpars (on_declared_inductive (wfΣ := wfΣ) declared).1).
-   exact (eq_sym (proj1 wf_pred)). }
- rw (case_predicate_head_args count (subst_instance_id_mdecl Σ _ _ cons)).
- change (Ast.pcontext (template_erased_predicate p)) with (map decl_name p.(pcontext)).
- unfold forget_types.
- destruct p.(pcontext) as [|d ctx] eqn:cache.
- - pose proof (size := All2_length conv_pctx). rw ind_predicate_context_length in size. discriminate.
- - cbn [map map2].
-   assert (size : #|map decl_name ctx| = #|inst_case_context p.(pparams) p.(puinst) (expand_lets_ctx md.(ind_params) id.(ind_indices))|).
-   { rw length_map inst_case_context_length expand_lets_ctx_length.
-     pose proof (sizes := All2_length conv_pctx). rw ind_predicate_context_length in sizes. cbn in sizes. lia. }
-   rw (template_context_names_trans _ _ size).
-   rw template_context_arguments_trans (template_extended_names _ _ _ size).
-   rw to_extended_list_k_subst PCUICLiftSubst.map_subst_instance_to_extended_list_k.
-   assert (len : #|trans_local (map2 set_binder_name (map decl_name ctx)
-       (inst_case_context p.(pparams) p.(puinst) (expand_lets_ctx md.(ind_params) id.(ind_indices))))| =
-       #|expand_lets_ctx md.(ind_params) id.(ind_indices)|).
-   { rw trans_local_length (template_named_context_length _ _ size) inst_case_context_length. reflexivity. }
-   rw len. cbn [trans_local map trans_decl set_binder_name trans].
-   change (Ast.puinst (template_erased_predicate p)) with p.(puinst).
-   change (Ast.pparams (template_erased_predicate p)) with (map trans p.(pparams)).
-   assert (lifted : map (Ast.lift #|expand_lets_ctx md.(ind_params) id.(ind_indices)| 0)
-     (map trans p.(pparams)) = map trans
-       (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) p.(pparams))).
-   { rw !map_map. apply map_ext. intro a. symmetry. apply trans_lift. }
-   rw lifted -map_app. reflexivity.
-Qed.
-End PredicateContext.
 
 Definition template_compare_case_branches
  (compare : Ast.Env.context -> Ast.term -> Ast.term -> option bool)
@@ -103,7 +37,7 @@ Definition template_compare_case_branches
  | x::xs,y::ys =>
    match nth_error id.(Ast.Env.ind_ctors) k with
    | None => None
-   | Some cd => match template_branch_type ci md id p cd k x.(Ast.bcontext) with
+   | Some cd => match template_branch_application ci md id p cd k x.(Ast.bcontext) with
      | None => None
      | Some (fields,_) => match template_context_names y.(Ast.bcontext) fields with
        | None => None
@@ -115,14 +49,14 @@ Definition template_compare_case_branches
  | _,_ => Some false
  end.
 
-Lemma template_branch_type_fields ci md id p cd k names fields result
- (computed : template_branch_type ci md id p cd k names = Some (fields,result)) :
+Lemma template_branch_application_fields ci md id p cd k names fields result
+ (computed : template_branch_application ci md id p cd k names = Some (fields,result)) :
  template_fields_context ci.(ci_ind) p.(Ast.puinst) md cd p.(Ast.pparams) names = Some fields.
 Proof.
- unfold template_branch_type in computed.
+ unfold template_branch_application in computed.
  destruct (template_fields_context _ _ _ _ _ _) as [actual|] eqn:read; [|discriminate].
  destruct (template_parameter_values _ _ _) as [values|]; [|discriminate].
- destruct (template_motive_apply _ _ _ _ _) as [ty|]; [|discriminate].
+ destruct (template_motive _ _ _ _) as [ty|]; [|discriminate].
  injection computed as <- <-. reflexivity.
 Qed.
 
@@ -148,7 +82,7 @@ Lemma template_case_branch_accepts {Γ ci md id p p' c c' brs brs' T U k cd br b
  (judge_right : branch_judgement (Σ := Σ) Γ ci md id p' p'.(psort)
    (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd br')
  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
- (raw_fields : template_branch_type ci rawmd rawid (template_erased_predicate p)
+ (raw_fields : template_branch_application ci rawmd rawid (template_erased_predicate p)
    (trans_constructor_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
      (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd)
    k (map decl_name br.(bcontext)) = Some (fields,result))
@@ -161,7 +95,7 @@ Proof.
  destruct (case_node_data (sq wfΣ) ind_declared (sq left)) as [[hret [hc [side branches]]]].
  pose proof (parameters := template_case_parameters wfΣ ind_declared side).
  assert (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst)) by (destruct side; assumption).
- pose proof (fields_read := template_branch_type_fields _ _ _ _ _ _ _ _ _ raw_fields).
+ pose proof (fields_read := template_branch_application_fields _ _ _ _ _ _ _ _ _ raw_fields).
  rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters judge_left.1) in fields_read.
  injection fields_read as <-.
  destruct (case_branch_ctx_conv (sq wfΣ) instances declared
@@ -218,7 +152,7 @@ Proof.
      cbn [map template_compare_case_branches] in checked.
      rw (template_translated_inductive_constructors _ _ _ _ _ _ body) nth_error_map (proj2 hd) in checked.
      cbn in checked.
-     destruct (template_branch_type _ _ _ _ _ _ _) as [[fields result]|] eqn:raw_fields; [|discriminate].
+     destruct (template_branch_application _ _ _ _ _ _ _) as [[fields result]|] eqn:raw_fields; [|discriminate].
      destruct (template_context_names _ _) as [names|]; [|discriminate].
      change (Ast.bbody (template_erased_branch br)) with (trans br.(bbody)) in checked.
      change (Ast.bbody (template_erased_branch y)) with (trans y.(bbody)) in checked.

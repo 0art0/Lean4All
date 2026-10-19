@@ -41,8 +41,8 @@ Definition template_singleton_prepare declarations
  match id.(Ast.Env.ind_relevance),id.(Ast.Env.ind_ctors),brs,id.(Ast.Env.ind_kelim) with
  | Irrelevant,[cd],[br],IntoAny =>
    let* indices := p.(Ast.pinvert) in
-   let* result := template_motive_apply md id p indices c in
-   let* (fields,branchType) := template_branch_type ci md id p cd 0 br.(Ast.bcontext) in
+   let* result := template_motive_application ci md id p indices c in
+   let* (fields,branchType) := template_branch_application ci md id p cd 0 br.(Ast.bcontext) in
    let branchΓ := fields ++ Γ in
    let result := Ast.lift #|fields| 0 result in
    let* guard := template_compare_types compare branchΓ result branchType in

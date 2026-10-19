@@ -62,13 +62,13 @@ Proof.
      cbn [map template_compare_case_branches] in checked.
      rw (template_translated_inductive_constructors _ _ _ _ _ _ body) nth_error_map (proj2 hd) in checked.
      cbn in checked.
-     destruct (template_branch_type _ _ _ _ _ _ _) as [[fields result]|] eqn:raw_fields; [|discriminate].
+     destruct (template_branch_application _ _ _ _ _ _ _) as [[fields result]|] eqn:raw_fields; [|discriminate].
      destruct (template_context_names _ _) as [names|]; [|discriminate].
      change (Ast.bbody (template_erased_branch br)) with (trans br.(bbody)) in checked.
      change (Ast.bbody (template_erased_branch y)) with (trans y.(bbody)) in checked.
      destruct (compare (fields ++ trans_local Γ) (trans br.(bbody)) (trans y.(bbody)))
        as [accepted|] eqn:compared; [|discriminate].
-     pose proof (fields_read := template_branch_type_fields _ _ _ _ _ _ _ _ _ raw_fields).
+     pose proof (fields_read := template_branch_application_fields _ _ _ _ _ _ _ _ _ raw_fields).
      rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters jleft.1) in fields_read.
      injection fields_read as <-.
      assert (context_trans : trans_local (Γ ,,, inst_case_branch_context p br) =

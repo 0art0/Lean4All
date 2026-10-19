@@ -222,8 +222,10 @@ Example direct_singleton_guard_ignores_scrutinee :
      [direct_branch direct_true]) direct_true = Some true.
 Proof. vm_compute. reflexivity. Qed.
 
+(** The guard compares the motive applications unreduced, as the source
+    rule states them, so its comparison takes the beta steps itself. *)
 Example direct_singleton_guard_needs_no_sort_read :
- direct_head 2 []
+ direct_head 5 []
    (R.tCase direct_proof_case_info direct_proof_predicate (R.tVar "unbound")
      [direct_branch direct_true]) = Some direct_true.
 Proof. vm_compute. reflexivity. Qed.
@@ -243,10 +245,15 @@ Example direct_singleton_guard_needs_stored_indices :
      (R.tRel 0) [direct_branch direct_true]) direct_true = None.
 Proof. vm_compute. reflexivity. Qed.
 (** Inferring the type of a match that stores its indices does not read the
-    scrutinee either; without them it reads the scrutinee's type. *)
+    scrutinee either; without them it reads the scrutinee's type. The type is
+    the motive applied to the indices and the scrutinee, unreduced, as the
+    source rule states it. *)
 Example direct_case_type_ignores_scrutinee :
  direct_type 8 [] (R.tCase direct_proof_case_info direct_proof_predicate (R.tVar "unbound")
-   [direct_branch direct_true]) = Some direct_B.
+   [direct_branch direct_true]) =
+ Some (R.mkApps (R.tLambda direct_name direct_B
+     (R.tLambda direct_name (R.mkApps (R.tInd direct_proof []) [R.tRel 0]) direct_B))
+   [direct_true; R.tVar "unbound"]).
 Proof. vm_compute. reflexivity. Qed.
 Example direct_case_type_without_indices_reads_scrutinee :
  direct_type 8 [] (R.tCase direct_proof_case_info
@@ -468,6 +475,13 @@ Definition direct_index_let_env : RE.global_declarations :=
      RE.ind_kelim := IntoAny; RE.ind_relevance := Relevant;
      RE.ind_ctors := [{| RE.cstr_name := "index_let"; RE.cstr_args := []; RE.cstr_indices := [direct_B];
        RE.cstr_type := R.mkApps (R.tRel 0) [direct_B]; RE.cstr_arity := 0 |}]; RE.ind_projs := [] |})) :: direct_env.
+(** A match's type is the motive applied to its indices, unreduced; these
+    tests read its head to check that the indices were the right ones. *)
+Definition direct_inferred_head Σ Γ t :=
+ match template_infer Σ template_exact_universes 64 Γ t with
+ | Some T => template_whnf Σ template_exact_universes 64 Γ T
+ | None => None
+ end.
 Definition direct_index_let_case c body :=
  R.tCase {| ci_ind := direct_index_let_ind; ci_npar := 0; ci_relevance := Relevant |}
    {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name;direct_name;direct_name];
@@ -475,13 +489,13 @@ Definition direct_index_let_case c body :=
 Definition direct_index_let_context :=
  [RE.vass direct_name (R.mkApps (R.tInd direct_index_let_ind []) [direct_B])].
 Example direct_case_inference_materializes_index_lets :
- template_infer direct_index_let_env template_exact_universes 64 direct_index_let_context
+ direct_inferred_head direct_index_let_env direct_index_let_context
    (direct_index_let_case (R.tRel 0) direct_true) = Some direct_B.
 Proof. vm_compute. reflexivity. Qed.
 (** Without stored indices, a scrutinee whose head reduces to a constructor
     shows them: here its declared type is unbound, so it cannot be typed. *)
 Example direct_case_inference_reads_constructor_indices :
- template_infer direct_index_let_env template_exact_universes 64
+ direct_inferred_head direct_index_let_env
    [RE.vdef direct_name (R.tConstruct direct_index_let_ind 0 []) (R.tVar "unbound")]
    (direct_index_let_case (R.tRel 0) direct_true) = Some direct_B.
 Proof. vm_compute. reflexivity. Qed.
@@ -504,7 +518,7 @@ Definition direct_tag_env : RE.global_declarations :=
          RE.cstr_arity := 1 |}]; RE.ind_projs := [] |}];
      RE.ind_universes := Monomorphic_ctx; RE.ind_variance := None |}) :: direct_env.
 Example direct_case_inference_reads_field_indices :
- template_infer direct_tag_env template_exact_universes 64
+ direct_inferred_head direct_tag_env
    [RE.vdef direct_name (R.mkApps (R.tConstruct direct_tag_ind 0 []) [direct_B; direct_true])
      (R.tVar "unbound")]
    (R.tCase {| ci_ind := direct_tag_ind; ci_npar := 1; ci_relevance := Relevant |}

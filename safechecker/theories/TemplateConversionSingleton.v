@@ -13,7 +13,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
   TemplateConversionContexts TemplateConversionBlock TemplateConversionCase TemplateConversionEnvironment
   TemplateConversionComparison TemplateMetadataCompleteness TemplateSyntaxEquality
-  PCUICConversionCongruence.
+  PCUICConversionCongruence TemplateConversionCasePositive.
 From MetaRocq.PCUIC Require Import PCUICAnnotatedBeta PCUICAnnotatedSpine PCUICGlobalEnv PCUICCaseInstantiation PCUICClosed
   PCUICWfUniverses PCUICAnnotatedTypingBoundary PCUICContextSubst PCUICCtxInst PCUICCases.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -86,21 +86,39 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ ci p c brs).
 Let Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
 
-(** The runtime computes the branch's declared type, which is the source
-    rule's right-hand side up to the beta steps of its motive. *)
-Theorem template_singleton_branch_type {T rawmd rawid}
+(** The runtime computes the motive as a function, as the source rule states
+    it. *)
+Lemma template_singleton_motive_term {T rawmd rawid}
   (typed : typing Σ Γ (tCase ci p c brs) T)
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
   (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid) :
-  {R : term &
-    (template_branch_type ci rawmd rawid (template_erased_predicate p)
-      (trans_constructor_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
-        #|d.(D.ic_mdecl).(ind_params)|
-        (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))
-      0 (map decl_name d.(D.ic_branch).(bcontext)) = Some (trans_local Δ, trans R)) *
-    cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_right d) R (tSort p.(psort))}.
+  template_motive ci rawmd rawid (template_erased_predicate p) =
+  Some (trans (D.case_predicate_term ci d.(D.ic_mdecl) d.(D.ic_idecl) p)).
+Proof.
+  pose proof (parts := ComputationalCertification.certification_case_parts wfΣ
+    d.(D.ic_declared) d.(D.ic_constraints) typed).
+  destruct parts as [returned [scrutinee [side rest]]].
+  unfold template_motive.
+  rw (template_predicate_context_source wfΣ d.(D.ic_declared) side block body) /=.
+  unfold D.case_predicate_term, case_motive. now rw trans_it_mkLambda_or_LetIn.
+Qed.
+
+(** The runtime computes the branch's declared type exactly as the source
+    rule states it, so the right side of the guard is the type the
+    certificate's premise describes. *)
+Lemma template_singleton_branch_application {T rawmd rawid}
+  (typed : typing Σ Γ (tCase ci p c brs) T)
+  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
+  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
+    #|d.(D.ic_mdecl).(ind_params)|
+    (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid) :
+  template_branch_application ci rawmd rawid (template_erased_predicate p)
+    (trans_constructor_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
+      #|d.(D.ic_mdecl).(ind_params)|
+      (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))
+    0 (map decl_name d.(D.ic_branch).(bcontext)) = Some (trans_local Δ, trans (D.ic_right d)).
 Proof.
   set (md := d.(D.ic_mdecl)) in *. set (id := d.(D.ic_idecl)) in *. set (cd := d.(D.ic_cdecl)) in *.
   set (br := d.(D.ic_branch)) in *.
@@ -112,61 +130,35 @@ Proof.
   pose proof (parameters := template_case_parameters wfΣ declared side).
   assert (hd : declared_constructor Σ (ci.(ci_ind), 0) md id cd).
   { split; [exact declared|]. unfold id, cd. now rw d.(D.ic_one_constructor). }
-  pose proof (closed := declared_inductive_closed_params_inst (u := p.(puinst)) (wfΣ := wfΣ) declared).
   pose proof side as side0.
   destruct side0 as [eq_npars wf_pred consistent wf_pctx cache _ _ _ _ _ _ _].
-  pose proof (computed := template_branch_type_trans (Σ := Σ) (Γ := Γ) ci md id cd rawmd rawid p br 0
-    block body consistent closed parameters d.(D.ic_branch_context)).
+  pose proof (computed := template_branch_application_trans (Σ := Σ) (Γ := Γ) ci md cd rawmd rawid p br 0
+    _ block consistent parameters d.(D.ic_branch_context) (template_singleton_motive_term typed block body)).
   cbn zeta in computed.
   rw -(template_singleton_branch_context d) in computed.
-  set (n := #|cd.(cstr_args)|) in *.
-  set (pctx := case_predicate_context ci.(ci_ind) md id p) in *.
-  assert (lengthBranch : #|Δ| = n).
-  { unfold Δ. rw (template_singleton_branch_context d) inst_case_branch_context_length.
-    rw (All2_length d.(D.ic_branch_context)) cstr_branch_context_length. reflexivity. }
-  pose proof (rightTyped := data.2.2.2.2.2).
-  unfold D.ic_right, D.case_branch_result, D.case_predicate_term in rightTyped.
-  rw case_branch_type_snd in rightTyped.
-  pose proof (walk := ctx_inst_of_app_spine (branch_type_spine_arity wfΣ hd cache) rightTyped).
-  pose proof (wfΔ := data.2.2.2.1).
-  assert (hlift : typing Σ (Γ ,,, Δ ,,, lift_context n 0 pctx)
-    (lift n #|pctx| p.(preturn)) (tSort p.(psort))).
-  { pose proof (h := weakening_typing (wfΣ := wfΣ) (Γ := Γ) (Γ' := pctx) (Γ'' := Δ) wfΔ returned).
-    rw lengthBranch in h. exact h. }
-  assert (hsort : typing Σ (Γ ,,, Δ ,,, lift_context n 0 pctx)
-    (tSort p.(psort)) (tSort (Sort.super p.(psort)))).
-  { apply type_Sort; [exact (typing_wf_local hlift)|exact (typing_wf_sort wfΣ hlift)]. }
-  destruct (annotated_beta_telescope (wfΣ := wfΣ) walk hlift hsort) as [τ [hm conv]].
-  destruct (case_predicate_spine_subst_split (wfΣ := wfΣ) (typing_wf_local scrutinee) declared side scrutinee)
-    as [na [sd [ty [Δidx [sind [ectx [_ [_ [_ [related _]]]]]]]]]].
-  pose proof (hcs := make_context_subst_spec _ _ _ hm). rw List.rev_involutive in hcs.
-  fold pctx in ectx. rw ectx lift_context_snoc in hcs. unfold branch_type_spine_args in hcs.
-  destruct (context_subst_snoc_ass_inv hcs) as [σ [eτ sub]]. subst τ.
-  assert (closedX : closedn_ctx #|p.(pparams)| (expand_lets_ctx md.(ind_params) id.(ind_indices))).
-  { rw (proj1 wf_pred) (declared_minductive_ind_npars (proj1 declared)).
-    apply closed_ctx_expand_lets. exact (declared_inductive_closed_pars_indices declared). }
-  pose proof (alpha := eq_context_upto_names_lift n 0 related).
-  change (subst_context (List.rev p.(pparams)) 0 (subst_instance p.(puinst)
-    (expand_lets_ctx md.(ind_params) id.(ind_indices)))) with
-    (inst_case_context p.(pparams) p.(puinst) (expand_lets_ctx md.(ind_params) id.(ind_indices))) in alpha.
-  rw (lift_inst_case_context n _ _ _ closedX) in alpha.
-  pose proof (sub' := context_subst_alpha alpha sub).
-  assert (mk : make_context_subst (List.rev (inst_case_context (map (lift0 n) p.(pparams)) p.(puinst)
-    (expand_lets_ctx md.(ind_params) id.(ind_indices))))
-    (map (subst (List.rev p.(pparams)) n)
-      (map (expand_lets_k (subst_instance p.(puinst) md.(ind_params)) n)
-        (map (subst_instance p.(puinst)) cd.(cstr_indices)))) [] = Some σ).
-  { apply make_context_subst_spec_inv. now rw List.rev_involutive. }
-  rw mk in computed. cbn in computed.
-  exists (subst0 (tConstruct ci.(ci_ind) 0 p.(puinst)
-    (map (lift0 n) p.(pparams) ++ to_extended_list cd.(cstr_args)) :: σ)
-    (lift n #|p.(pcontext)| p.(preturn))).
-  split; [exact computed|].
-  rw -(case_predicate_context_length (ci := ci) wf_pred).
+  rw computed. do 2 f_equal.
   unfold D.ic_right, D.case_branch_result, D.case_predicate_term.
-  rw case_branch_type_snd. fold pctx.
-  rw /case_motive lift_it_mkLambda_or_LetIn Nat.add_0_r /=.
-  exact conv.
+  rw case_branch_type_snd trans_mkApps_app_spine; [exact (branch_type_spine_arity wfΣ hd cache)|].
+  now rw trans_lift.
+Qed.
+
+Theorem template_singleton_branch_type {T rawmd rawid}
+  (typed : typing Σ Γ (tCase ci p c brs) T)
+  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
+  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
+    #|d.(D.ic_mdecl).(ind_params)|
+    (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid) :
+  {R : term &
+    (template_branch_application ci rawmd rawid (template_erased_predicate p)
+      (trans_constructor_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
+        #|d.(D.ic_mdecl).(ind_params)|
+        (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))
+      0 (map decl_name d.(D.ic_branch).(bcontext)) = Some (trans_local Δ, trans R)) *
+    cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_right d) R (tSort p.(psort))}.
+Proof.
+  pose proof (data := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
+  exists (D.ic_right d). split; [exact (template_singleton_branch_application typed block body)|].
+  apply cumul_Refl. exact data.2.2.2.2.2.
 Qed.
 
 (** The guard compares the motive at the scrutinee's indices with the
@@ -201,6 +193,29 @@ Proof.
     d guard typed).
 Qed.
 
+(** The left side of the guard is the source result type itself, so after
+    lifting it is [D.ic_left d]. *)
+Lemma template_singleton_motive_application {T rawmd rawid}
+  (typed : typing Σ Γ (tCase ci p c brs) T)
+  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
+  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
+    #|d.(D.ic_mdecl).(ind_params)|
+    (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid) :
+  template_motive_application ci rawmd rawid (template_erased_predicate p) (map trans p.(pindices)) (trans c) =
+  Some (trans (D.case_result_type ci d.(D.ic_mdecl) d.(D.ic_idecl) p p.(pindices) c)).
+Proof.
+  pose proof (parts := ComputationalCertification.certification_case_parts wfΣ
+    d.(D.ic_declared) d.(D.ic_constraints) typed).
+  destruct parts as [returned [scrutinee [side rest]]].
+  unfold template_motive_application. rw (template_singleton_motive_term typed block body) /=.
+  unfold D.case_result_type, case_type.
+  rw trans_mkApps_app_spine.
+  - pose proof (walk := case_predicate_ctx_inst (wfΣ := wfΣ) (typing_wf_local scrutinee)
+      d.(D.ic_declared) side scrutinee).
+    pose proof (bound := ctx_inst_length walk). now rw context_assumptions_rev in bound.
+  - now rw map_app.
+Qed.
+
 Theorem template_singleton_motive {T rawmd rawid}
   (typed : typing Σ Γ (tCase ci p c brs) T)
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
@@ -208,18 +223,13 @@ Theorem template_singleton_motive {T rawmd rawid}
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid) :
   {R : term &
-    (template_motive_apply rawmd rawid (template_erased_predicate p) (map trans p.(pindices)) (trans c) = Some (trans R)) *
+    (template_motive_application ci rawmd rawid (template_erased_predicate p) (map trans p.(pindices)) (trans c) = Some (trans R)) *
     cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_left d) (lift0 #|Δ| R) (tSort p.(psort))}.
 Proof.
-  pose proof (parts := ComputationalCertification.certification_case_parts wfΣ
-    d.(D.ic_declared) d.(D.ic_constraints) typed).
-  destruct parts as [returned [scrutinee [side rest]]].
-  destruct (template_case_motive_sound wfΣ d.(D.ic_declared) returned scrutinee side block body)
-    as [R [computed converted]].
-  exists R. split; [exact computed|].
   pose proof (data := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
-  exact (weakening_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := Δ) data.2.2.2.1
-    (typing_closed_context (wfΣ := wfΣ) typed) converted).
+  exists (D.case_result_type ci d.(D.ic_mdecl) d.(D.ic_idecl) p p.(pindices) c).
+  split; [exact (template_singleton_motive_application typed block body)|].
+  apply cumul_Refl. exact data.2.2.2.2.1.
 Qed.
 
 End GuardSimulation.
@@ -251,9 +261,9 @@ Theorem template_case_step_singleton reduce sort_of compare
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid)
   (lookup : template_inductive declarations ci.(ci_ind) = Some (rawmd, rawid))
-  (motive : template_motive_apply rawmd rawid (template_erased_predicate p)
+  (motive : template_motive_application ci rawmd rawid (template_erased_predicate p)
     (map trans p.(pindices)) (trans c) = Some (trans R))
-  (branch : template_branch_type ci rawmd rawid (template_erased_predicate p)
+  (branch : template_branch_application ci rawmd rawid (template_erased_predicate p)
     (trans_constructor_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
       #|d.(D.ic_mdecl).(ind_params)|
       (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))
@@ -289,9 +299,9 @@ Theorem template_singleton_dispatch_eventually {rawmd rawid R B read_sort guard}
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid)
   (lookup : template_inductive declarations ci.(ci_ind) = Some (rawmd, rawid))
-  (motive : template_motive_apply rawmd rawid (template_erased_predicate p)
+  (motive : template_motive_application ci rawmd rawid (template_erased_predicate p)
     (map trans p.(pindices)) (trans c) = Some (trans R))
-  (branch : template_branch_type ci rawmd rawid (template_erased_predicate p)
+  (branch : template_branch_application ci rawmd rawid (template_erased_predicate p)
     (trans_constructor_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
       #|d.(D.ic_mdecl).(ind_params)|
       (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))
@@ -347,9 +357,9 @@ Theorem template_singleton_eventually {rawmd rawid R B read_sort guard} result
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid)
   (lookup : template_inductive declarations ci.(ci_ind) = Some (rawmd, rawid))
-  (motive : template_motive_apply rawmd rawid (template_erased_predicate p)
+  (motive : template_motive_application ci rawmd rawid (template_erased_predicate p)
     (map trans p.(pindices)) (trans c) = Some (trans R))
-  (branch : template_branch_type ci rawmd rawid (template_erased_predicate p)
+  (branch : template_branch_application ci rawmd rawid (template_erased_predicate p)
     (trans_constructor_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
       #|d.(D.ic_mdecl).(ind_params)|
       (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_cdecl))

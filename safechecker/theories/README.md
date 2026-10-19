@@ -202,8 +202,10 @@ results are proved without admitting a general simulation theorem:
   instantiated branch context, and materializing field lets computes exactly
   the erasure of `iota_red`. Iota computation and fuel bounds are proved;
   typing supplies the universe-instance test with the constraint-aware oracle.
-  The computed motive is convertible to the kernel's annotated case result.
-  `template_case_reader_complete` reads every typed match in one step: the
+  A match's type is the motive applied to its indices and scrutinee,
+  unreduced, as the typing rule states it, and
+  `template_case_motive_application` proves it is exactly the erasure of the
+  kernel's annotated case result. `template_case_reader_complete` reads every typed match in one step: the
   motive is instantiated at the stored indices, so no recursive reader or
   head exposure is involved.
 - [`TemplateConversionProjection.v`](TemplateConversionProjection.v) proves
@@ -223,15 +225,20 @@ results are proved without admitting a general simulation theorem:
   inductions discharge these recursive specifications.
 - [`TemplateConversionSingleton.v`](TemplateConversionSingleton.v) proves exact
   erasure of synthesized proof projections and the singleton reduct. The
-  guard's right side is the branch's declared type, computed from the
-  declarations (`template_branch_type`) rather than inferred from the branch
-  body; `template_singleton_branch_type` shows it is the source rule's right
-  side up to the motive's beta steps, so recursive comparison of the computed
-  guard agrees with the kernel's guard in both directions. Acceptance gives source conversion to the reduct.
+  guard compares two motive applications left unreduced, as the source rule
+  states them: the motive (`template_motive`, the return type abstracted over
+  the predicate context) applied to the stored indices and the scrutinee
+  (`template_motive_application`), and applied to the constructor's indices
+  and the constructor (`template_branch_application`). Both are computed from
+  the declarations, and `template_singleton_motive_application` and
+  `template_singleton_branch_application` show they are exactly the erasures
+  of the certificate's two guard types `ic_left` and `ic_right`, not just
+  convertible to them, so recursive comparison of the computed guard agrees
+  with the kernel's guard in both directions. Acceptance gives source conversion to the reduct.
   The case-step equation and fuel bound include rejection and the syntactic
   fixed point; neither needs a bound for reducing the reduct. The motive is
   instantiated at the indices the match stores, which `trans` takes from
-  `pindices` (`template_singleton_motive`), so these are local simulation rules
+  `pindices`, so these are local simulation rules
   whose only recursive premises are the motive's sort and the comparison.
   `template_singleton_simulation` combines the motive witness, guard verdict,
   computation equation and source reduction. `template_typed_iota_eventually`
@@ -453,8 +460,7 @@ results are proved without admitting a general simulation theorem:
   neither the scrutinee nor the motive's sort is inferred.
   `template_compare_type_sort_irrelevant` proves that the assigned universe
   sort has no effect on a type comparison's computation. Any returned guard answer
-  equals the boolean obtained from the retained normalization certificates,
-  including when the computed branch type differs syntactically from the source's. Local progress
+  equals the boolean obtained from the retained normalization certificates. Local progress
   rules cover both certified singleton iota and rejected guards. Syntax
   shortcuts discharge the guard comparison directly. The actual guard type
   queries preserve the retained normal forms and decrease the reader order
