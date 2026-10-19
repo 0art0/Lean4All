@@ -75,7 +75,7 @@ sig
   val mkInd : quoted_inductive -> quoted_univ_instance -> t
   val mkConstruct : quoted_inductive * quoted_int -> quoted_univ_instance -> t
   val mkCase : (quoted_inductive * quoted_int * quoted_relevance) ->
-    (quoted_univ_instance * t array * quoted_aname array * t) -> (* predicate: instance, params, binder names, return type *)
+    (quoted_univ_instance * t array * quoted_aname array * t * t array option) -> (* predicate: instance, params, binder names, return type, inversion indices *)
      t -> (quoted_aname array * t) list (* branches *) -> t
   val mkProj : quoted_proj -> t -> t
   val mkFix : (quoted_int array * quoted_int) * (quoted_aname array * t array * t array) -> t
@@ -324,6 +324,11 @@ struct
         let pctx = CaseCompat.case_predicate_context (snd env) ci u pars predctx in
         let qpctx = quote_name_annots predctx in
         let (qpred,acc) = quote_term acc (push_rel_context pctx env) sigma pred in
+        let (qinv,acc) = match iv with
+          | Constr.NoInvert -> (None, acc)
+          | Constr.CaseInvert { indices } ->
+            let acc, qindices = CArray.fold_left_map (fun acc i -> let (qt, acc) = quote_term acc env sigma i in acc, qt) acc indices in
+            (Some qindices, acc) in
         let (qdiscr,acc) = quote_term acc env sigma discr in
         let cbrs = CaseCompat.case_branches_contexts (snd env) ci u pars brs in
         let (branches,acc) =
@@ -332,7 +337,7 @@ struct
             let qctx = quote_name_annots brnas in
               ((qctx, qbody) :: bodies, acc))
           ([],acc) cbrs ci.Constr.ci_cstr_nargs in
-        (Q.mkCase (ind, npar, q_relevance) (qu, q_pars, qpctx, qpred) qdiscr (List.rev branches), acc)
+        (Q.mkCase (ind, npar, q_relevance) (qu, q_pars, qpctx, qpred, qinv) qdiscr (List.rev branches), acc)
 
       | Constr.Fix fp -> quote_fixpoint acc env sigma fp
       | Constr.CoFix fp -> quote_cofixpoint acc env sigma fp

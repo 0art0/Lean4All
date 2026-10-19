@@ -28,15 +28,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversionSimulation TemplateCo
 From MetaRocq.PCUIC Require Import PCUICCaseInstantiation PCUICRenameTyp PCUICUnivSubst PCUICLiftSubst PCUICEquality.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 
-Lemma template_context_arguments_trans Δ k :
- template_context_arguments (trans_local Δ) k = map trans (to_extended_list_k Δ k).
-Proof.
- induction Δ as [|[na [b|] A s] Δ ih] in k |- *;
-   rw ?to_extended_list_k_cons;
-   cbn [trans_local map trans_decl template_context_arguments];
-   rw ?map_app ?ih; reflexivity.
-Qed.
-
 Lemma template_extended_names names Δ k
  (size : #|names| = #|Δ|) :
  to_extended_list_k (map2 set_binder_name names Δ) k = to_extended_list_k Δ k.

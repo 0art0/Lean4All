@@ -61,13 +61,13 @@ End OpaqueApplication.
 
 Section Case.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
- (reduce infer : Ast.Env.context -> Ast.term -> option Ast.term)
+ (reduce : Ast.Env.context -> Ast.term -> option Ast.term)
  (sort_of : Ast.Env.context -> Ast.term -> option sort)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool).
 Hypothesis reductions : forall Γ t result, reduce Γ t = Some result -> template_head_opaque_leaves declarations Γ result.
 
 Lemma template_case_step_opaque Γ ci p c brs result
- (computed : template_case_step declarations universes reduce sort_of infer compare Γ ci p c brs = Some result) :
+ (computed : template_case_step declarations universes reduce sort_of compare Γ ci p c brs = Some result) :
  template_head_opaque_leaves declarations Γ result.
 Proof.
  unfold template_case_step in computed.
@@ -113,7 +113,7 @@ Proof.
    + exact (ih _ _ _ computed).
    + injection computed as <-. exists cb. now split.
  - rw template_whnf_case_next in computed.
-   exact (template_case_step_opaque _ _ _ _ _ _ ih _ _ _ _ _ _ computed).
+   exact (template_case_step_opaque _ _ _ _ _ ih _ _ _ _ _ _ computed).
  - rw template_whnf_projection_next in computed.
    destruct (template_whnf declarations universes n Γ t) as [c|] eqn:exposed; [|discriminate].
    pose proof (ready := ih _ _ _ exposed).

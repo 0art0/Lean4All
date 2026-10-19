@@ -48,3 +48,24 @@ Polymorphic Inductive universe_box@{u} (A : Type@{u}) : Type@{u} :=
 | make_universe_box : A -> universe_box A.
 MetaRocq Quote Recursively Definition quoted_universe_box := universe_box.
 Check (quoted_universe_box : Ast.Env.program).
+
+(** A match that Rocq reduces by definitional UIP stores the indices of its
+    scrutinee's type ([CaseInvert]); the quoted predicate keeps them. *)
+Set Definitional UIP.
+Inductive seq {A : Type} (a : A) : A -> SProp := srefl : seq a a.
+MetaRocq Quote Definition quoted_inverted_match :=
+  (fun (n : nat) (e : seq 0 n) => match e in seq _ m return nat with srefl => 0 end).
+Example quoted_inverted_match_stores_indices :
+  match quoted_inverted_match with
+  | tLambda _ _ (tLambda _ _ (tCase _ p _ _)) => p.(pinvert)
+  | _ => None
+  end = Some [tRel 1].
+Proof. reflexivity. Qed.
+MetaRocq Quote Definition quoted_plain_match :=
+  (fun n : nat => match n with 0 => 0 | S m => m end).
+Example quoted_plain_match_stores_none :
+  match quoted_plain_match with
+  | tLambda _ _ (tCase _ p _ _) => p.(pinvert)
+  | _ => Some []
+  end = None.
+Proof. reflexivity. Qed.

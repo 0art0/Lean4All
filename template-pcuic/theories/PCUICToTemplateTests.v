@@ -68,7 +68,7 @@ Example case_keeps_order_relevance_and_binder_count :
   trans (P.tCase ci pred (P.tRel 4) [br]) =
   T.tCase ci
     {| T.puinst := U; T.pparams := [T.tSort Sort.type0];
-       T.pcontext := [ina; na]; T.preturn := T.tRel 1 |}
+       T.pcontext := [ina; na]; T.preturn := T.tRel 1; T.pinvert := Some [T.tRel 3] |}
     (T.tRel 4)
     [{| T.bcontext := [ina; na]; T.bbody := T.tApp (T.tRel 0) [T.tRel 1] |}].
 Proof. reflexivity. Qed.

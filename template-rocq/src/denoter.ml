@@ -120,6 +120,11 @@ struct
         let napctx = CArray.map_of_list D.unquote_aname (List.rev p.apcontext) in
         let pctx = CaseCompat.case_predicate_context env ci puinst pars napctx in
         let evm, pret = aux (Environ.push_rel_context pctx env) evm p.apreturn in
+        let evm, invert = match p.apinvert with
+          | None -> evm, Constr.NoInvert
+          | Some indices ->
+            let evm, indices = map_evm (aux env) evm indices in
+            evm, Constr.CaseInvert { indices = Array.of_list indices } in
         let evm, c = aux env evm c in
         let brs = List.map (fun { abcontext = bctx; abbody = bbody } ->
           let nabctx = CArray.map_of_list D.unquote_aname (List.rev bctx) in
@@ -131,7 +136,7 @@ struct
         in
         let evm, brs = array_map_evm denote_br evm brs in
         (* todo: reify better case_info *)
-        let pcase = (ci, puinst, pars, ((napctx, pret), relevance), Constr.NoInvert, c, brs) in
+        let pcase = (ci, puinst, pars, ((napctx, pret), relevance), invert, c, brs) in
         evm, Constr.mkCase pcase
       | ACoq_tFix (lbd, i) ->
         let (names,types,bodies,rargs) = (List.map (fun p->p.adname) lbd,  List.map (fun p->p.adtype) lbd, List.map (fun p->p.adbody) lbd,

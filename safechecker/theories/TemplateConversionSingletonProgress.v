@@ -34,7 +34,8 @@ Record template_singleton_plan {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ
  singleton_plan_queries : list (template_packed_query (Σ := Σ));
  singleton_plan_left_conversion : cumulSpec0 typing Σ (D.ic_context d) Conv
    (D.ic_left d) singleton_plan_left (tSort p.(psort));
- singleton_plan_branch_typing : typing Σ (D.ic_context d) d.(D.ic_branch).(bbody) singleton_plan_right;
+ singleton_plan_right_conversion : cumulSpec0 typing Σ (D.ic_context d) Conv
+   (D.ic_right d) singleton_plan_right (tSort p.(psort));
  singleton_plan_left_sorting : typing Σ (D.ic_context d) singleton_plan_left (tSort singleton_plan_sort);
  singleton_plan_right_sorting : typing Σ (D.ic_context d) singleton_plan_right (tSort singleton_plan_sort);
  singleton_plan_run : forall guard result,
@@ -53,7 +54,7 @@ Arguments singleton_plan_right {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_sort {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_queries {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_left_conversion {cf Σ declarations universes Γ ci p c brs d} _.
-Arguments singleton_plan_branch_typing {cf Σ declarations universes Γ ci p c brs d} _.
+Arguments singleton_plan_right_conversion {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_left_sorting {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_right_sorting {cf Σ declarations universes Γ ci p c brs d} _.
 Arguments singleton_plan_run {cf Σ declarations universes Γ ci p c brs d} _ guard result _ _ _.
@@ -65,44 +66,32 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
 
-(** The reader outputs, the sort and the comparison inputs are chosen before
-    any of the finite dependencies are assumed to succeed. *)
+(** The sort and the comparison inputs are chosen before any of the finite
+    dependencies are assumed to succeed. The motive is instantiated at the
+    indices the match stores, so the scrutinee is never read. *)
 Theorem template_singleton_finite_plan {Γ ci p c brs T}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T) :
  template_singleton_plan declarations universes d.
 Proof.
- pose proof (data := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
- destruct (template_plan_inductive wfΣ hInj hNorm declarations universes translated data.1
-   (template_reader_finite_plan wfΣ hInj hNorm declarations universes translated c Γ _ data.1))
-   as [X [inst [args [scrutinee [queriesC readsC]]]]].
  destruct (template_declared_inductive wfΣ translated d.(D.ic_declared))
    as [rawmd [rawid [[block body] lookup]]].
- destruct (template_singleton_motive_from_exposed_head wfΣ d hInj hNorm typed scrutinee block body)
-   as [R [motive left]].
- pose proof (branch := template_singleton_body_typing wfΣ d typed).
- destruct (template_reader_finite_plan wfΣ hInj hNorm declarations universes translated
-   d.(D.ic_branch).(bbody) (D.ic_context d) _ branch)
-   as [B inferredB queriesB readsB].
+ destruct (template_singleton_motive wfΣ d typed block body) as [R [motive left]].
+ destruct (template_singleton_branch_type wfΣ d typed block body) as [B [branch right]].
  pose proof (left_typed := (cumul_typing wfΣ _ Conv _ _ _ left).2).
  destruct (template_sort_finite_plan wfΣ hInj hNorm declarations universes translated left_typed)
    as [read_sort left_read queriesL sortsL].
- pose proof (right := ComputationalSoundness.chain_comparison_at_sort wfΣ
-   (typing_unique wfΣ (D.ic_context d) _ _ _ branch inferredB) data.2.2.2.2.2).
  pose proof (right_typed := (cumul_typing wfΣ _ Conv _ _ _ right).2).
  pose proof (same_sort := PCUICNormalComplete.sort_of_type_unique wfΣ hNorm hInj left_typed left_read).
  pose proof (right_read := typing_sort_move (typing_wf_sort wfΣ left_typed)
    (typing_wf_sort wfΣ left_read) same_sort (typing_wf_local right_typed) right_typed).
  refine {| singleton_plan_left := _; singleton_plan_right := B; singleton_plan_sort := read_sort;
-   singleton_plan_queries := queriesC ++ queriesB ++ queriesL;
-   singleton_plan_left_conversion := left; singleton_plan_branch_typing := inferredB;
+   singleton_plan_queries := queriesL;
+   singleton_plan_left_conversion := left; singleton_plan_right_conversion := right;
    singleton_plan_left_sorting := left_read; singleton_plan_right_sorting := right_read |}.
  intros guard result ready compared continued.
- destruct (readsC (template_queries_left _ _ _ _ ready)) as [read_c exposed].
- pose proof (remaining := template_queries_right _ _ _ _ ready).
- exact (template_singleton_eventually wfΣ universes d result typed block body lookup motive
-   read_c exposed (readsB (template_queries_left _ _ _ _ remaining))
-   (sortsL (template_queries_right _ _ _ _ remaining)) compared continued).
+ exact (template_singleton_eventually universes d result body lookup motive branch
+   (sortsL ready) compared continued).
 Qed.
 End Construction.
 
@@ -151,7 +140,7 @@ Proof.
    sorted left right computed).
  pose proof (left_old := (cumul_typing wfΣ _ Conv _ _ _ (singleton_plan_left_conversion plan)).2).
  apply (template_singleton_guard_correct wfΣ d typed (singleton_plan_left_conversion plan)
-   (singleton_plan_branch_typing plan)).
+   (singleton_plan_right_conversion plan)).
  exact ((proj2 (template_verdict_retype wfΣ left_old left)) verdict).
 Qed.
 
@@ -265,8 +254,8 @@ Proof.
        (chain_nil Σ _ (singleton_plan_left plan)))
      _ _ _ _ left (template_query_certificate queryL)).
  - exact (certified_type_chain_agreement wfΣ hNorm hInj hComparison _ _ _
-     (typing_unique wfΣ _ _ _ _ (template_singleton_body_typing wfΣ d typed)
-       (singleton_plan_branch_typing plan))
+     (chain_cons (existT _ p.(psort) (singleton_plan_right_conversion plan))
+       (chain_nil Σ _ (singleton_plan_right plan)))
      _ _ _ _ right (template_query_certificate queryR)).
 Qed.
 

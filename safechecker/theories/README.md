@@ -65,8 +65,10 @@ eta, dependent parameterized record eta and SProp irrelevance. Fixpoint
 unfolding reads the recursive argument's relevance from the binder the
 declared type gives it, so head reduction never infers that argument's type.
 Comparison types may themselves be blocked fixpoint applications. Singleton
-elimination from SProp compares the instantiated motive with the inferred type
-of the branch body in its reconstructed context before reducing an opaque proof.
+elimination from SProp compares the motive, instantiated at the indices the
+match stores (`pinvert`, Rocq's `CaseInvert`), with the branch's declared type
+in its reconstructed context before reducing an opaque proof; nothing about the
+proof itself is inferred, and a match that stores no indices is left undecided.
 A failed comparison leaves the case stuck
 so that congruence can compare it. Parameter, index and constructor contexts
 retain and expand local definitions. Record field types instantiate the declared
@@ -216,17 +218,19 @@ results are proved without admitting a general simulation theorem:
   fields accepted. The global soundness and returned-verdict completeness
   inductions discharge these recursive specifications.
 - [`TemplateConversionSingleton.v`](TemplateConversionSingleton.v) proves exact
-  erasure of synthesized proof projections and the singleton reduct. Typing
-  uniqueness relates the inferred branch-body type to the declared branch
-  type, so recursive comparison of the computed guard agrees with the kernel's
-  guard in both directions. Acceptance gives source conversion to the reduct.
+  erasure of synthesized proof projections and the singleton reduct. The
+  guard's right side is the branch's declared type, computed from the
+  declarations (`template_branch_type`) rather than inferred from the branch
+  body; `template_singleton_branch_type` shows it is the source rule's right
+  side up to the motive's beta steps, so recursive comparison of the computed
+  guard agrees with the kernel's guard in both directions. Acceptance gives source conversion to the reduct.
   The case-step equation and fuel bound include rejection and the syntactic
-  fixed point; neither needs a bound for reducing the reduct. These are local
-  simulation rules with recursive reader, exposure and comparison premises.
+  fixed point; neither needs a bound for reducing the reduct. The motive is
+  instantiated at the indices the match stores, which `trans` takes from
+  `pindices` (`template_singleton_motive`), so these are local simulation rules
+  whose only recursive premises are the motive's sort and the comparison.
   `template_singleton_simulation` combines the motive witness, guard verdict,
-  computation equation and source reduction, including differing inferred
-  instances, parameters and indices. The singleton fuel bound covers these
-  exposed heads as well. `template_typed_iota_eventually`
+  computation equation and source reduction. `template_typed_iota_eventually`
   obtains iota's metadata and parameter certificates from source typing.
 - [`TemplateConversionCorrectness.v`](TemplateConversionCorrectness.v) proves
   agreement with the certified checker for reflexivity, SProp irrelevance,
@@ -439,11 +443,13 @@ results are proved without admitting a general simulation theorem:
   follow from certified reduction soundness. No fresh normalization witness
   or certificate-size assumption is needed for this operation.
 - [`TemplateConversionSingletonProgress.v`](TemplateConversionSingletonProgress.v)
-  constructs a singleton elimination plan containing a finite list of reader
-  dependencies and one guard comparison. Its inputs and sort are fixed before
+  constructs a singleton elimination plan whose only reader dependency is the
+  sort of the instantiated motive, a type, and one guard comparison; the
+  scrutinee is never read. Its inputs and sort are fixed before
   those computations are assumed to terminate. Any returned guard answer
   equals the boolean obtained from the retained normalization certificates,
-  including when inference changes the branch type or its sort. Local progress
+  including when the computed branch type or the read sort differs
+  syntactically from the source's. Local progress
   rules cover both certified singleton iota and rejected guards. Syntax
   shortcuts discharge the guard comparison directly. The actual guard type
   queries preserve the retained normal forms and decrease the reader order

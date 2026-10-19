@@ -53,9 +53,12 @@ Proof.
         destruct arg; constructor; [|apply aux_arg];
           try split; apply auxt
     end].
-  destruct type_info; split; cbn; [|now auto].
-  revert pparams; fix aux_pparams 1.
-  intros []; constructor; [apply auxt|apply aux_pparams].
+  destruct type_info as [? pparams ? ? pinvert]; split; cbn; [|split; [now auto|]].
+  - revert pparams; fix aux_pparams 1.
+    intros []; constructor; [apply auxt|apply aux_pparams].
+  - destruct pinvert as [indices|]; cbn; [|exact I].
+    revert indices; fix aux_indices 1.
+    intros []; constructor; [apply auxt|apply aux_indices].
 Defined.
 
 Derive NoConfusion NoConfusionHom for term.
@@ -101,7 +104,12 @@ Fixpoint eqb_template_term (x y : term) : bool :=
   | tCase ci p c brs, tCase ci' p' c' brs' =>
       eqb ci ci' &&& lazy_forallb2 eqb_template_term p.(pparams) p'.(pparams) &&
       eqb p.(puinst) p'.(puinst) &&& eqb p.(pcontext) p'.(pcontext) &&
-      eqb_template_term p.(preturn) p'.(preturn) &&& eqb_template_term c c' &&
+      eqb_template_term p.(preturn) p'.(preturn) &&&
+      match p.(pinvert), p'.(pinvert) with
+      | Some l, Some l' => lazy_forallb2 eqb_template_term l l'
+      | None, None => true
+      | _, _ => false
+      end &&& eqb_template_term c c' &&
       lazy_forallb2 (fun b b' => eqb b.(bcontext) b'.(bcontext) &&
         eqb_template_term b.(bbody) b'.(bbody)) brs brs'
   | tProj pr c, tProj pr' c' => eqb pr pr' &&& eqb_template_term c c'
@@ -164,7 +172,18 @@ Proof.
   - compare_field. compare_field.
   - compare_field. compare_field.
     compare_field.
-  - destruct X as [params return_ih].
+  - destruct X as [params [return_ih invert_ih]].
+    assert (invert_reflection : forall o', reflectProp (pinvert p0 = o')
+      (match pinvert p0, o' with
+       | Some l, Some l' => lazy_forallb2 eqb_template_term l l'
+       | None, None => true
+       | _, _ => false
+       end)).
+    { revert invert_ih. destruct (pinvert p0) as [indices|];
+        intros invert_ih [indices'|]; cbn in *; try (constructor; congruence).
+      rw lazy_forallb2_forallb2.
+      destruct (reflect_prop_list (p := eqb_template_term) (l' := indices') invert_ih);
+        constructor; congruence. }
     assert (branch_reflections : All (fun b => forall b', reflectProp (b = b')
       (eqb b.(bcontext) b'.(bcontext) &&& eqb_template_term b.(bbody) b'.(bbody))) l).
     { eapply All_impl; [exact X0|]. intros [ctx body] body_ih [ctx' body']; cbn in *.
@@ -175,6 +194,7 @@ Proof.
     compare_field.
     compare_field.
     compare_terms.
+    destruct (invert_reflection (pinvert type_info)); finish_reflection.
     compare_terms.
     compare_lists; destruct p0, type_info; cbn in *; congruence.
   - compare_field.

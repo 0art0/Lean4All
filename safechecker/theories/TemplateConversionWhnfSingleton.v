@@ -55,13 +55,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison) (n : nat).
 Local Abbreviation head := (template_whnf declarations universes n).
-Local Abbreviation infer := (template_infer declarations universes n).
 Local Abbreviation sort_of := (template_sort declarations universes n).
 Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
-Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
- head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
-Hypothesis readers : forall Γ t A raw, typing Σ Γ t A ->
- infer (trans_local Γ) (trans t) = Some raw -> ∥ template_reader_origin Σ Γ t raw ∥.
 Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
  sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
 Hypothesis comparisons : forall Γ A s t u,
@@ -84,14 +79,14 @@ Theorem template_singleton_whnf_origin_step {Γ ci p c brs T source_sort raw}
  (read : template_whnf declarations universes (S n) (trans_local Γ)
    (trans (tCase ci p c brs)) = Some raw) : ∥ template_whnf_origin Σ Γ (tCase ci p c brs) T raw ∥.
 Proof.
- destruct (template_singleton_prepare declarations head sort_of infer compare (trans_local Γ)
+ destruct (template_singleton_prepare declarations head sort_of compare (trans_local Γ)
    ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)) as [reduct|] eqn:prepared.
  - pose proof (not_fixed := template_singleton_preparation_no_fixed_point wfΣ hInj hNorm hComparison
-     translated universes n heads readers sorts comparisons d typed sorted nonproof prepared).
+     translated universes n sorts comparisons d typed sorted nonproof prepared).
    rw template_whnf_case_next in read.
-   rw (template_singleton_prepared_evaluation _ _ _ _ _ _ _ _ _ _ _ _ prepared) not_fixed in read.
+   rw (template_singleton_prepared_evaluation _ _ _ _ _ _ _ _ _ _ _ prepared) not_fixed in read.
    destruct (template_singleton_preparation_progress wfΣ hInj hNorm hComparison translated universes n
-     heads readers sorts comparisons d typed prepared) as [[result [[step typed_result] erased]]].
+     sorts comparisons d typed prepared) as [[result [[step typed_result] erased]]].
    rw -erased in read.
    pose proof (converted := template_certified_step_conversion wfΣ hNorm hInj hComparison step typed).
    exact (template_whnf_origin_continue wfΣ universes n strong_heads typed sorted nonproof converted read).
@@ -109,35 +104,15 @@ Proof.
    (f_equal (map template_erased_branch) d.(D.ic_one_branch))
    (template_singleton_permission d rawid body) in read, prepared.
  cbn [map] in read, prepared.
- destruct (infer (trans_local Γ) (trans c)) as [rawtype|] eqn:read_c; [|discriminate].
- destruct (head (trans_local Γ) rawtype) as [rawhead|] eqn:exposed; [|discriminate].
- destruct (AstUtils.decompose_app rawhead) as [h args] eqn:decomposed.
- destruct h; try discriminate.
- destruct (eqb ind ci.(ci_ind)) eqn:family; [|discriminate].
- apply ReflectEq.eqb_eq in family. subst ind.
- destruct (template_exposed_reader_origin wfΣ universes n heads readers scrutinee read_c exposed)
-   as [[H [erased inferred]]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sH sortedH].
- assert (source_head : AstUtils.decompose_app (trans H) = (Ast.tInd ci.(ci_ind) u, args)).
- { now rw erased. }
- destruct (template_trans_inductive_inv wfΣ hInj sortedH source_head)
-   as [values [shape values_erased]]. subst H args.
- destruct (template_singleton_motive_from_exposed_head wfΣ d hInj hNorm typed inferred block body)
-   as [R [motive left]].
- rw skipn_map motive in read, prepared.
- pose proof (parameters := template_case_parameters wfΣ d.(D.ic_declared) side).
- pose proof (consistent := D.ncc_instance _ _ _ _ _ _ d.(D.ic_constraints)).
- rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters d.(D.ic_branch_context))
-   -(template_singleton_branch_context d) in read, prepared.
+ try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))) in read, prepared.
+ destruct (template_singleton_motive wfΣ d typed block body) as [R [motive left]].
+ rw motive in read, prepared.
+ destruct (template_singleton_branch_type wfΣ d typed block body) as [B [branch right]].
  cbn [template_erased_branch] in read, prepared.
- rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read, prepared.
+ rw branch in read. rw branch in prepared.
+ rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read.
+ rw -(template_singleton_context_trans d) trans_local_length -trans_lift in prepared.
  fold trans in read, prepared.
- change (Ast.bbody (template_erased_branch d.(D.ic_branch))) with (trans d.(D.ic_branch).(bbody)) in read, prepared.
- destruct (infer (trans_local (D.ic_context d)) (trans d.(D.ic_branch).(bbody)))
-   as [rawB|] eqn:read_body; [|discriminate].
- pose proof (old_body := template_singleton_body_typing wfΣ d typed).
- destruct (readers _ _ _ _ old_body read_body) as [[B [erasedB inferredB]]].
- rw -erasedB in read, prepared.
  set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
  destruct (sort_of (trans_local (D.ic_context d)) (trans (lift0 #|Δ| R)))
    as [read_sort|] eqn:read_sorting; [|discriminate].
@@ -152,7 +127,7 @@ Proof.
      pose proof (Ltyped := (cumul_typing wfΣ _ Conv _ _ _ left).2).
      destruct (sorts _ _ _ _ Ltyped read_sorting) as [Lread].
      destruct (template_singleton_runtime_rejection_whnf wfΣ hNorm hInj hComparison compare complete
-       d typed left inferredB Lread compared) as [normal].
+       d typed left right Lread compared) as [normal].
      exact (template_whnf_origin_self typed normal eq_refl).
 Qed.
 

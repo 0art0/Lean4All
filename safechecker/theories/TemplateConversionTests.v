@@ -85,7 +85,7 @@ Definition direct_function_context := [RE.vass direct_name (direct_arrow direct_
 Definition direct_case_info : case_info :=
  {| ci_ind := direct_bool; ci_npar := 0; ci_relevance := Relevant |}.
 Definition direct_predicate : R.predicate R.term :=
- {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name]; R.preturn := direct_B |}.
+ {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name]; R.preturn := direct_B; R.pinvert := None |}.
 Definition direct_branch body : R.branch R.term := {| R.bcontext := []; R.bbody := body |}.
 Definition direct_case c last := R.tCase direct_case_info direct_predicate c
  [direct_branch direct_false; direct_branch last].
@@ -206,10 +206,27 @@ Proof. vm_compute. reflexivity. Qed.
 Definition direct_proof_case_info : case_info :=
  {| ci_ind := direct_proof; ci_npar := 0; ci_relevance := Relevant |}.
 Definition direct_proof_predicate : R.predicate R.term :=
- {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name;direct_name]; R.preturn := direct_B |}.
+ {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name;direct_name]; R.preturn := direct_B;
+    R.pinvert := Some [direct_true] |}.
 Example direct_singleton_guard_reduces_opaque_proof :
  direct_compare 64 [RE.vass direct_name direct_P] direct_B Sort.type0
    (R.tCase direct_proof_case_info direct_proof_predicate (R.tRel 0) [direct_branch direct_true]) direct_true = Some true.
+Proof. vm_compute. reflexivity. Qed.
+(** The guard instantiates the motive at the indices the match stores, as
+    Rocq's [CaseInvert] does, so it reads nothing about the scrutinee: an
+    unbound one is no obstacle, and a match that stores no indices is left
+    undecided rather than guessed. *)
+Example direct_singleton_guard_ignores_scrutinee :
+ direct_compare 64 [] direct_B Sort.type0
+   (R.tCase direct_proof_case_info direct_proof_predicate (R.tVar "unbound")
+     [direct_branch direct_true]) direct_true = Some true.
+Proof. vm_compute. reflexivity. Qed.
+Example direct_singleton_guard_needs_stored_indices :
+ direct_compare 64 [RE.vass direct_name direct_P] direct_B Sort.type0
+   (R.tCase direct_proof_case_info
+     {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name;direct_name];
+        R.preturn := direct_B; R.pinvert := None |}
+     (R.tRel 0) [direct_branch direct_true]) direct_true = None.
 Proof. vm_compute. reflexivity. Qed.
 Example direct_function_type_reader :
  direct_type 32 direct_function_context (R.tLambda direct_name direct_B
@@ -320,7 +337,7 @@ Definition direct_parameterized_case_env : RE.global_declarations :=
 Definition direct_parameterized_case_info : case_info :=
  {| ci_ind := direct_parameterized_variant; ci_npar := 1; ci_relevance := Relevant |}.
 Definition direct_parameterized_predicate : R.predicate R.term :=
- {| R.puinst := []; R.pparams := [direct_B]; R.pcontext := [direct_name]; R.preturn := direct_B |}.
+ {| R.puinst := []; R.pparams := [direct_B]; R.pcontext := [direct_name]; R.preturn := direct_B; R.pinvert := None |}.
 Example direct_parameterized_iota :
  isconv_template_direct direct_parameterized_case_env template_exact_universes 96 [] direct_B Sort.type0
  (R.tCase direct_parameterized_case_info direct_parameterized_predicate
@@ -428,7 +445,7 @@ Definition direct_index_let_env : RE.global_declarations :=
 Definition direct_index_let_case c body :=
  R.tCase {| ci_ind := direct_index_let_ind; ci_npar := 0; ci_relevance := Relevant |}
    {| R.puinst := []; R.pparams := []; R.pcontext := [direct_name;direct_name;direct_name];
-      R.preturn := R.tRel 1 |} c [direct_branch body].
+      R.preturn := R.tRel 1; R.pinvert := None |} c [direct_branch body].
 Definition direct_index_let_context :=
  [RE.vass direct_name (R.mkApps (R.tInd direct_index_let_ind []) [direct_B])].
 Example direct_case_inference_materializes_index_lets :
@@ -497,7 +514,8 @@ Definition direct_singleton_field_env : RE.global_declarations :=
    []))) :: direct_env.
 Definition direct_singleton_field_case relevance result body :=
  R.tCase {| ci_ind := direct_singleton_field_ind; ci_npar := 0; ci_relevance := relevance |}
-   {| R.puinst := []; R.pparams := []; R.pcontext := [direct_irrelevant_name]; R.preturn := result |}
+   {| R.puinst := []; R.pparams := []; R.pcontext := [direct_irrelevant_name]; R.preturn := result;
+      R.pinvert := Some [] |}
    (R.tRel 0) [{| R.bcontext := direct_singleton_field_names; R.bbody := body |}].
 Example direct_singleton_field_projections_and_lets :
  template_whnf direct_singleton_field_env template_exact_universes 96
@@ -514,7 +532,8 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition direct_renamed_singleton_projection :=
  R.tCase {| ci_ind := direct_singleton_field_ind; ci_npar := 0; ci_relevance := Irrelevant |}
-   {| R.puinst := []; R.pparams := []; R.pcontext := [direct_irrelevant_name]; R.preturn := direct_P |}
+   {| R.puinst := []; R.pparams := []; R.pcontext := [direct_irrelevant_name]; R.preturn := direct_P;
+      R.pinvert := Some [] |}
    (R.tRel 0)
    [{| R.bcontext := [{| binder_name := nNamed "alias"; binder_relevance := Irrelevant |};
        {| binder_name := nNamed "field"; binder_relevance := Irrelevant |}]; R.bbody := R.tRel 1 |}].

@@ -287,7 +287,9 @@ Fixpoint name_inductive_block (kn : kername) (ninds k : nat) (u : Instance.t)
            Ast.pparams := List.map (name_inductive_block kn ninds k u) p.(Ast.pparams);
            Ast.pcontext := p.(Ast.pcontext);
            Ast.preturn := name_inductive_block kn ninds
-             (List.length p.(Ast.pcontext) + k) u p.(Ast.preturn) |}
+             (List.length p.(Ast.pcontext) + k) u p.(Ast.preturn);
+           Ast.pinvert := option_map (List.map (name_inductive_block kn ninds k u))
+             p.(Ast.pinvert) |}
         (name_inductive_block kn ninds k u c)
         (List.map (fun b =>
           {| Ast.bcontext := b.(Ast.bcontext);

@@ -42,11 +42,11 @@ Theorem template_singleton_rejected_whne {Γ ci p c brs T L B}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T)
  (left : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_left d) L (tSort p.(psort)))
- (branch_type : typing Σ (D.ic_context d) d.(D.ic_branch).(bbody) B)
+ (right : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_right d) B (tSort p.(psort)))
  (compared : template_verdict Σ (D.ic_context d) (tSort p.(psort)) L B false) :
  ∥ D.whne Σ Γ (tCase ci p c brs) ∥.
 Proof.
- pose proof (guard := template_singleton_guard_correct wfΣ d typed left branch_type compared).
+ pose proof (guard := template_singleton_guard_correct wfΣ d typed left right compared).
  assert (different : ∥ cumulSpec0 typing Σ (D.ic_context d) Conv
    (D.ic_left d) (D.ic_right d) (tSort p.(psort)) ∥ -> False).
  { intro converted. discriminate ((proj2 guard) converted). }
@@ -97,7 +97,7 @@ Theorem template_singleton_runtime_rejection_whnf
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T)
  (left : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_left d) L (tSort p.(psort)))
- (branch_type : typing Σ (D.ic_context d) d.(D.ic_branch).(bbody) B)
+ (right : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_right d) B (tSort p.(psort)))
  (read_left : typing Σ (D.ic_context d) L (tSort read_sort))
  (computed : compare (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
    (trans L) (trans B) = Some false) :
@@ -105,7 +105,7 @@ Theorem template_singleton_runtime_rejection_whnf
 Proof.
  pose proof (verdict := template_rejected_type_comparison_verdict compare complete
    (cumul_typing wfΣ _ Conv _ _ _ left).2 read_left computed).
- destruct (template_singleton_rejected_whne d typed left branch_type verdict) as [neutral].
+ destruct (template_singleton_rejected_whne d typed left right verdict) as [neutral].
  sq. now apply D.dn_whnf_ne.
 Qed.
 
@@ -114,11 +114,11 @@ Theorem template_singleton_accepted_certified_step {Γ ci p c brs T L B}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T)
  (left : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_left d) L (tSort p.(psort)))
- (branch_type : typing Σ (D.ic_context d) d.(D.ic_branch).(bbody) B)
+ (right : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_right d) B (tSort p.(psort)))
  (compared : template_verdict Σ (D.ic_context d) (tSort p.(psort)) L B true) :
  ∥ C.whred1 Σ Γ (tCase ci p c brs) (D.ic_reduct d) ∥.
 Proof.
- pose proof (verdict := template_singleton_guard_correct wfΣ d typed left branch_type compared).
+ pose proof (verdict := template_singleton_guard_correct wfΣ d typed left right compared).
  destruct ((proj1 verdict) eq_refl) as [guard].
  pose proof (parts := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
  pose (certified := ComputationalCertification.certified_case_data d parts).

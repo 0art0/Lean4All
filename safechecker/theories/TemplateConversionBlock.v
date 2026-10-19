@@ -56,6 +56,8 @@ Proof.
     unfold Ast.map_predicate, Ast.map_branch, TemplateBasicAst.map_def;
     cbn; autorewrite with map;
     unfold Ast.tCasePredProp, tCaseBrsType, tFixType in *; cbn in *;
+    try (match goal with |- context [Ast.pinvert ?p] =>
+      let o := fresh in set (o := Ast.pinvert p) in *; clearbody o; destruct o; cbn in * end);
     solve_all; try easy;
     try (repeat progress (f_equal; solve_all)).
   apply template_subst_block_rel.
@@ -71,6 +73,8 @@ Proof.
     unfold Ast.map_predicate, Ast.map_branch, TemplateBasicAst.map_def;
     cbn; autorewrite with map;
     unfold Ast.tCasePredProp, tCaseBrsType, tFixType in *; cbn in *;
+    try (match goal with |- context [Ast.pinvert ?p] =>
+      let o := fresh in set (o := Ast.pinvert p) in *; clearbody o; destruct o; cbn in * end);
     solve_all; try easy;
     try (repeat progress (f_equal; solve_all)).
   destruct (n <? k); [reflexivity|]. destruct (n <? k + count); reflexivity.

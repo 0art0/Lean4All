@@ -43,7 +43,7 @@ Proof.
  destruct t;
  try solve [exact (template_head_origin_simple_step wfΣ translated universes n heads typed I read)].
  - exact (template_application_head_origin_step wfΣ hInj declarations universes n heads typed read).
- - exact (template_case_head_origin_step wfΣ hInj hNorm translated universes n heads readers sorts comparisons typed read).
+ - exact (template_case_head_origin_step wfΣ hInj hNorm translated universes n heads sorts comparisons typed read).
  - exact (template_projection_head_origin_step wfΣ hInj declarations universes n heads typed read).
 Qed.
 End EvaluationStep.
@@ -81,7 +81,7 @@ Proof.
  - split.
    + intros Γ t A raw typed read.
      exact (template_head_origin_step wfΣ hInj hNorm translated universes n
-       heads readers sorts (comparisons n) typed read).
+       heads sorts (comparisons n) typed read).
    + split.
      * intros Γ t A raw typed read.
        exact (template_reader_origin_step wfΣ hInj hNorm translated universes n

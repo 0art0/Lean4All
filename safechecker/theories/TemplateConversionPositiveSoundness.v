@@ -150,7 +150,7 @@ Proof.
      template_whnf declarations universes (S n) (trans_local Γ) (trans t) = Some raw ->
      ∥ template_head_origin Σ Γ t A raw ∥).
    { intros Γ t A raw left computed.
-     exact (template_head_origin_step wfΣ hInj hNorm translated universes n heads readers sorts terms left computed). }
+     exact (template_head_origin_step wfΣ hInj hNorm translated universes n heads sorts terms left computed). }
    assert (new_readers : forall Γ t A raw, typing Σ Γ t A ->
      template_infer declarations universes (S n) (trans_local Γ) (trans t) = Some raw ->
      ∥ template_reader_origin Σ Γ t raw ∥).

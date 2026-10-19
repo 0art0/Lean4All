@@ -15,6 +15,19 @@ The local files are `theories/TemplateBasicAst.v`, `theories/Ast.v` and
 retroknowledge use the shared definitions of this repository. The environment
 records are concrete syntax and do not use the annotated PCUIC `Term` functor.
 
+## Inversion indices
+
+A Template predicate has one field upstream does not: `pinvert : option (list
+term)`, the indices of the scrutinee's type, as Rocq stores them in a
+`CaseInvert` match, the matches it reduces by definitional UIP. They live where
+the parameters do, outside the predicate's binders, and every structural
+operation on terms treats them like the parameters. The quoter fills the field
+exactly when Rocq's match is a `CaseInvert` one, and the translation from PCUIC
+always fills it with the predicate's `pindices`. The direct conversion checker
+instantiates a singleton guard's motive at these indices, so it never infers
+the type of the proof it eliminates; elaboration ignores the field and
+recomputes the indices.
+
 ## Universe representation
 
 Upstream universe instances are lists of levels and its array constructor takes
@@ -39,8 +52,9 @@ MetaRocq Quote Recursively Definition quoted_nat := nat.
 `Ast.Env.global_env` that `check_template_environment` takes, so the plugin and
 the checker meet with nothing in between. `theories/QuoteTests.v` is what
 checks the OCaml side: it quotes terms, inductives with parameters and indices,
-and a record with primitive projections, and typechecks the results against
-this tree's AST.
+a record with primitive projections, and a match reduced by definitional UIP
+together with an ordinary one, and typechecks the results against this tree's
+AST.
 
 What had to be ported, beyond restoring the files:
 

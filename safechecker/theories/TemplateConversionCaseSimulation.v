@@ -32,7 +32,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison) (n : nat).
 Local Abbreviation head := (template_whnf declarations universes n).
-Local Abbreviation infer := (template_infer declarations universes n).
 Local Abbreviation sort_of := (template_sort declarations universes n).
 Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
@@ -101,7 +100,7 @@ Proof.
  pose proof (arity := template_constructor_case_arity (conj declared constructor) npars branch_shape scrutinee').
  pose proof (parameters := template_case_parameters wfΣ declared side).
  assert (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst)) by (destruct side; assumption).
- rw (template_case_step_iota wfΣ translated universes head sort_of infer compare
+ rw (template_case_step_iota wfΣ translated universes head sort_of compare
    declared relevant constructor branch branch_shape consistent parameters arity instances
    ltac:(rw erased; exact read_c)) in read_original.
  pose proof (step := template_iota_reduction_sound wfΣ hInj declared relevant branch arity typed').
@@ -135,13 +134,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison) (n : nat).
 Local Abbreviation head := (template_whnf declarations universes n).
-Local Abbreviation infer := (template_infer declarations universes n).
 Local Abbreviation sort_of := (template_sort declarations universes n).
 Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
  head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
-Hypothesis readers : forall Γ t A raw, typing Σ Γ t A ->
- infer (trans_local Γ) (trans t) = Some raw -> ∥ template_reader_origin Σ Γ t raw ∥.
 Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
  sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
 Hypothesis comparisons : forall Γ A s t u,
@@ -168,35 +164,14 @@ Proof.
    (f_equal (map template_erased_branch) d.(D.ic_one_branch))
    (template_singleton_permission d rawid body) in read.
  cbn [map] in read.
- destruct (infer (trans_local Γ) (trans c)) as [rawtype|] eqn:read_c; [|discriminate].
- destruct (head (trans_local Γ) rawtype) as [rawhead|] eqn:exposed; [|discriminate].
- destruct (AstUtils.decompose_app rawhead) as [h args] eqn:decomposed.
- destruct h; try discriminate.
- destruct (eqb ind ci.(ci_ind)) eqn:family; [|discriminate].
- apply ReflectEq.eqb_eq in family. subst ind.
- destruct (template_exposed_reader_origin wfΣ universes n heads readers scrutinee read_c exposed)
-   as [[H [erased inferred]]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sH sortedH].
- assert (source_head : AstUtils.decompose_app (trans H) = (Ast.tInd ci.(ci_ind) u, args)).
- { now rw erased. }
- destruct (template_trans_inductive_inv wfΣ hInj sortedH source_head)
-   as [values [shape values_erased]]. subst H args.
- destruct (template_singleton_motive_from_exposed_head wfΣ d hInj hNorm typed inferred block body)
-   as [R [motive left]].
- rw skipn_map motive in read.
- pose proof (parameters := template_case_parameters wfΣ d.(D.ic_declared) side).
- pose proof (consistent := D.ncc_instance _ _ _ _ _ _ d.(D.ic_constraints)).
- rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters d.(D.ic_branch_context))
-   -(template_singleton_branch_context d) in read.
+ try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))) in read.
+ destruct (template_singleton_motive wfΣ d typed block body) as [R [motive left]].
+ rw motive in read.
+ destruct (template_singleton_branch_type wfΣ d typed block body) as [B [branch right]].
  cbn [template_erased_branch] in read.
+ rw branch in read.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read.
  fold trans in read.
- change (Ast.bbody (template_erased_branch d.(D.ic_branch))) with (trans d.(D.ic_branch).(bbody)) in read.
- destruct (infer (trans_local (D.ic_context d)) (trans d.(D.ic_branch).(bbody)))
-   as [rawB|] eqn:read_body; [|discriminate].
- pose proof (old_body := template_singleton_body_typing wfΣ d typed).
- destruct (readers _ _ _ _ old_body read_body) as [[B [erasedB inferredB]]].
- rw -erasedB in read.
  set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
  destruct (sort_of (trans_local (D.ic_context d)) (trans (lift0 #|Δ| R)))
    as [read_sort|] eqn:read_sorting; [|discriminate].
@@ -209,8 +184,6 @@ Proof.
  pose proof (Ltyped := (cumul_typing wfΣ _ Conv _ _ _ left).2).
  destruct (sorts _ _ _ _ Ltyped read_sorting) as [Lread].
  pose proof (data := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
- pose proof (right := ComputationalSoundness.chain_comparison_at_sort wfΣ
-   (typing_unique wfΣ (D.ic_context d) _ _ _ old_body inferredB) data.2.2.2.2.2).
  pose proof (Btyped := (cumul_typing wfΣ _ Conv _ _ _ right).2).
  pose proof (same_sort := sort_of_type_unique wfΣ hNorm hInj Ltyped Lread).
  pose proof (Btyped_read := typing_sort_move (typing_wf_sort wfΣ Ltyped)
@@ -221,7 +194,7 @@ Proof.
  pose proof (guard_old := conv_retarget (wfΣ := wfΣ) guard Ltyped).
  assert (verdict : template_verdict Σ (D.ic_context d) (tSort p.(psort)) (lift0 #|Δ| R) B true).
  { split; [intros _; exact (sq guard_old)|intros _; reflexivity]. }
- destruct (template_singleton_accepted_sound wfΣ d typed left inferredB verdict) as [step].
+ destruct (template_singleton_accepted_sound wfΣ d typed left right verdict) as [step].
  destruct (template_singleton_reduct_trans d) as [substitution [computed reduct]].
  rw trans_local_length in computed.
  rw computed /= reduct in read.

@@ -72,10 +72,15 @@ struct
 
 
 
-  let mk_predicate (uinst, pars, pctx, pret) =
+  let mk_predicate (uinst, pars, pctx, pret, pinv) =
     let pars = to_coq_listl tTerm (Array.to_list pars) in
     let pctx = to_coq_listl taname (List.rev (Array.to_list pctx)) in
-    constr_mkApp (tmk_predicate, [| Lazy.force tTerm; uinst; pars; pctx; pret |])
+    let indices_ty = constr_mkAppl (tlist, [| tTerm |]) in
+    let pinv = match pinv with
+      | None -> constr_mkApp (cNone, [| indices_ty |])
+      | Some indices ->
+        constr_mkApp (cSome, [| indices_ty; to_coq_listl tTerm (Array.to_list indices) |]) in
+    constr_mkApp (tmk_predicate, [| Lazy.force tTerm; uinst; pars; pctx; pret; pinv |])
   let mk_branch (bctx, bbody) =
     let bctx = to_coq_listl taname (List.rev (Array.to_list bctx)) in
     constr_mkApp (tmk_branch, [| Lazy.force tTerm; bctx; bbody |])

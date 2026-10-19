@@ -43,7 +43,8 @@ Fixpoint trans (t : P.term) : T.term :=
       {| T.puinst := p.(P.puinst);
          T.pparams := List.map trans p.(P.pparams);
          T.pcontext := List.map BasicAst.decl_name p.(P.pcontext);
-         T.preturn := trans p.(P.preturn) |}
+         T.preturn := trans p.(P.preturn);
+         T.pinvert := Some (List.map trans p.(P.pindices)) |}
       (trans c)
       (List.map (fun b =>
         {| T.bcontext := List.map BasicAst.decl_name b.(P.bcontext);
@@ -98,7 +99,8 @@ Fixpoint abstract_inductive_block (kn : kername) (ninds k : nat) (u : Instance.t
       {| T.puinst := p.(T.puinst);
          T.pparams := List.map (abstract_inductive_block kn ninds k u) p.(T.pparams);
          T.pcontext := p.(T.pcontext);
-         T.preturn := abstract_inductive_block kn ninds (List.length p.(T.pcontext) + k) u p.(T.preturn) |}
+         T.preturn := abstract_inductive_block kn ninds (List.length p.(T.pcontext) + k) u p.(T.preturn);
+         T.pinvert := option_map (List.map (abstract_inductive_block kn ninds k u)) p.(T.pinvert) |}
       (abstract_inductive_block kn ninds k u c)
       (List.map (fun b =>
         {| T.bcontext := b.(T.bcontext);

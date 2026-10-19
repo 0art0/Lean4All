@@ -100,7 +100,7 @@ Proof.
  pose proof (arity := template_constructor_case_arity wfΣ (conj declared constructor) npars branch_shape scrutinee').
  pose proof (parameters := template_case_parameters wfΣ declared side).
  assert (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst)) by (destruct side; assumption).
- rw (template_case_step_iota wfΣ translated universes head sort_of infer compare
+ rw (template_case_step_iota wfΣ translated universes head sort_of compare
    declared relevant constructor branch branch_shape consistent parameters arity instances
    ltac:(rw erased; exact read_c)) in read_original.
  pose proof (step := template_iota_reduction_sound wfΣ hInj declared relevant branch arity typed').

@@ -253,7 +253,8 @@ Proof.
     cbn [trans].
     change (uniform_reconstruction wfΣ' hInj hNorm hComparison normalize guards
       Γ (Ast.tCase ci {| Ast.puinst := p.(puinst); Ast.pparams := map trans p.(pparams);
-        Ast.pcontext := map decl_name p.(pcontext); Ast.preturn := trans p.(preturn) |}
+        Ast.pcontext := map decl_name p.(pcontext); Ast.preturn := trans p.(preturn);
+        Ast.pinvert := Some (map trans p.(pindices)) |}
         (trans c) (map trans_branch brs)) (tCase ci p c brs)
       (case_type predctx p p.(pindices) c)).
     rw -raws -branches.

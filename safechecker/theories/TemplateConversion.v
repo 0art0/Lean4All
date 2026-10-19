@@ -174,7 +174,8 @@ Definition template_motive_apply md id (p : T.predicate T.term) indices c :=
  Some (T.subst0 (c :: values) p.(T.preturn)).
 Definition template_lift_predicate n (p : T.predicate T.term) : T.predicate T.term :=
  {| T.puinst := p.(T.puinst); T.pparams := List.map (T.lift n 0) p.(T.pparams);
-    T.pcontext := p.(T.pcontext); T.preturn := T.lift n (List.length p.(T.pcontext)) p.(T.preturn) |}.
+    T.pcontext := p.(T.pcontext); T.preturn := T.lift n (List.length p.(T.pcontext)) p.(T.preturn);
+    T.pinvert := option_map (List.map (T.lift n 0)) p.(T.pinvert) |}.
 Definition template_branch_type ci md id (p : T.predicate T.term) cd k names :=
  let* fields := template_fields_context ci.(ci_ind) p.(T.puinst) md cd p.(T.pparams) names in
  let count := List.length fields in
@@ -207,7 +208,8 @@ Fixpoint template_make_projections ci (p : T.predicate T.term) c names count ctx
    | None =>
      let fieldType := T.subst0 previous (template_expand_lets ctx d.(B.decl_type)) in
      let pred := {| T.puinst := p.(T.puinst); T.pparams := p.(T.pparams);
-       T.pcontext := p.(T.pcontext); T.preturn := T.lift (List.length p.(T.pcontext)) 0 fieldType |} in
+       T.pcontext := p.(T.pcontext); T.preturn := T.lift (List.length p.(T.pcontext)) 0 fieldType;
+       T.pinvert := p.(T.pinvert) |} in
      let info := {| ci_ind := ci.(ci_ind); ci_npar := ci.(ci_npar); ci_relevance := Irrelevant |} in
      T.tCase info pred c [{| T.bcontext := names; T.bbody := T.tRel (count - S (List.length ctx)) |}] :: previous
    end end.
@@ -424,7 +426,6 @@ Definition template_infer_step
 Definition template_case_step
  (reduce : E.context -> T.term -> option T.term)
  (sort_of : E.context -> T.term -> option sort)
- (infer : E.context -> T.term -> option T.term)
  (compare : E.context -> T.term -> sort -> T.term -> T.term -> option bool)
  (Γ : E.context) ci (p : T.predicate T.term) c brs : option T.term :=
  let t := T.tCase ci p c brs in
@@ -434,27 +435,24 @@ Definition template_case_step
      match id.(E.ind_ctors),brs,id.(E.ind_kelim) with
      | [cd],[br],IntoAny =>
        (* Singleton elimination may ignore the scrutinee only when the
-          instantiated motive agrees with the branch's result type. The
-          comparison below is the dependent guard, not a constructor test. *)
-       let* C := infer Γ c in let* C' := reduce Γ C in
-       let '(head,args) := AstUtils.decompose_app C' in
-       match head with T.tInd ind _ =>
-         if eqb ind ci.(ci_ind) then
-         let* result := template_motive_apply md id p (skipn ci.(ci_npar) args) c in
-         let* fields := template_fields_context ci.(ci_ind) p.(T.puinst) md cd p.(T.pparams) br.(T.bcontext) in
-         let branchΓ := fields ++ Γ in
-         let* branchType := infer branchΓ br.(T.bbody) in
-         let result := T.lift (List.length fields) 0 result in
-         let* resultSort := sort_of branchΓ result in
-         let* guard := compare branchΓ (T.tSort resultSort) (Sort.super resultSort) result branchType in
-         if guard then
-           let projections := template_make_projections ci p c (List.map B.decl_name cd.(E.cstr_args)) (List.length fields) fields in
-           let* values := template_context_values fields (List.rev projections) in
-           let reduct := T.subst0 values br.(T.bbody) in
-           if eqb_template_term reduct t then Some t else reduce Γ reduct
-         else Some t
-         else None
-       | _ => None end
+          instantiated motive agrees with the branch's declared type, the
+          motive at the constructor's own indices. The comparison below is
+          the dependent guard, not a constructor test. The motive is
+          instantiated at the indices the match stores, as Rocq's
+          [CaseInvert] does, so nothing is inferred about the scrutinee. *)
+       let* indices := p.(T.pinvert) in
+       let* result := template_motive_apply md id p indices c in
+       let* (fields,branchType) := template_branch_type ci md id p cd 0 br.(T.bcontext) in
+       let branchΓ := fields ++ Γ in
+       let result := T.lift (List.length fields) 0 result in
+       let* resultSort := sort_of branchΓ result in
+       let* guard := compare branchΓ (T.tSort resultSort) (Sort.super resultSort) result branchType in
+       if guard then
+         let projections := template_make_projections ci p c (List.map B.decl_name cd.(E.cstr_args)) (List.length fields) fields in
+         let* values := template_context_values fields (List.rev projections) in
+         let reduct := T.subst0 values br.(T.bbody) in
+         if eqb_template_term reduct t then Some t else reduce Γ reduct
+       else Some t
      | _,_,_ => Some t
      end
    | Relevant =>
@@ -526,7 +524,7 @@ Fixpoint template_whnf (fuel : nat) (Γ : E.context) (t : T.term) {struct fuel} 
    | _,_ => Some (T.mkApps f' args)
    end
  | T.tCase ci p c brs =>
-   template_case_step (template_whnf n) (template_sort n) (template_infer n) compare Γ ci p c brs
+   template_case_step (template_whnf n) (template_sort n) compare Γ ci p c brs
  | T.tProj pr c =>
    let* c' := template_whnf n Γ c in
    let '(head,args) := AstUtils.decompose_app c' in
@@ -627,7 +625,7 @@ with template_compare_neutral (fuel : nat) (Γ : E.context) (t u : T.term) {stru
 
 Lemma template_whnf_case_next n Γ ci p c brs :
  template_whnf (S n) Γ (T.tCase ci p c brs) =
- template_case_step (template_whnf n) (template_sort n) (template_infer n)
+ template_case_step (template_whnf n) (template_sort n)
    (template_compare_with n (template_compare_worker n)) Γ ci p c brs.
 Proof. reflexivity. Qed.
 

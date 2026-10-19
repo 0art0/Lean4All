@@ -336,7 +336,8 @@ type ('term, 'name, 'universe_instance) apredicate =
   { auinst : 'universe_instance;
     apars : 'term list;
     apcontext : 'name list;
-    apreturn : 'term }
+    apreturn : 'term;
+    apinvert : 'term list option }
 
 type ('term, 'name) abranch =
   { abcontext : 'name list;

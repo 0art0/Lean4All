@@ -96,6 +96,7 @@ Proof.
     destruct hp as [params [indices [context ret]]].
     cbn -[Ast.mkApps]. rw !length_map hc ret.
     rw (block_terms_readback kn ninds u _ params k).
+    rw (block_terms_readback kn ninds u _ indices k).
     f_equal. rw !map_map. apply All_map_eq.
     eapply All_impl; [exact hbranches|].
     intros b [_ body]. cbn. rw !length_map body. reflexivity.

@@ -16,7 +16,11 @@ Record predicate {term} := mk_predicate {
                           in same order as context (i.e. name of "inductive application"
                           binder is first). Types are obtained from inductive declaration.
                           Also used for lifting/substitution for the return type. *)
-  preturn : term; (* The return type *) }.
+  preturn : term; (* The return type *)
+  pinvert : option (list term); (* The indices of the scrutinee's type, as Rocq's
+                                   [CaseInvert] stores them for a match whose
+                                   elimination is guarded by definitional UIP.
+                                   They live where the parameters do. *) }.
 
 Arguments predicate : clear implicits.
 Arguments mk_predicate {_}.
@@ -25,7 +29,16 @@ Derive NoConfusion for predicate.
 Global Instance predicate_eq_dec term :
   Classes.EqDec term ->
   Classes.EqDec (predicate term).
-Proof. ltac:(Equations.Prop.Tactics.eqdec_proof). Qed.
+Proof.
+  intros dec [u ps ctx r inv] [u' ps' ctx' r' inv'].
+  destruct (Classes.eq_dec u u'); [subst|right; congruence].
+  destruct (Classes.eq_dec ps ps'); [subst|right; congruence].
+  destruct (Classes.eq_dec ctx ctx'); [subst|right; congruence].
+  destruct (dec r r'); [subst|right; congruence].
+  destruct inv as [l|], inv' as [l'|]; try (right; congruence).
+  - destruct (Classes.eq_dec l l'); [subst; now left|right; congruence].
+  - now left.
+Qed.
 
 Definition string_of_predicate {term} (f : term -> string) (p : predicate term) :=
   "(" ^ "(" ^ String.concat "," (map f (pparams p)) ^ ")"
@@ -35,13 +48,19 @@ Definition string_of_predicate {term} (f : term -> string) (p : predicate term) 
 
 Definition test_predicate {term}
             (instf : Instance.t -> bool) (paramf preturnf : term -> bool) (p : predicate term) :=
-  instf p.(puinst) && forallb paramf p.(pparams) && preturnf p.(preturn).
+  instf p.(puinst) && forallb paramf p.(pparams) && preturnf p.(preturn) &&
+  option_default (forallb paramf) p.(pinvert) true.
 
 Definition eqb_predicate {term} (eqb_univ_instance : Instance.t -> Instance.t -> bool) (eqterm : term -> term -> bool) (p p' : predicate term) :=
   forallb2 eqterm p.(pparams) p'.(pparams) &&
   eqb_univ_instance p.(puinst) p'.(puinst) &&
   forallb2 eqb_binder_annot p.(pcontext) p'.(pcontext) &&
-  eqterm p.(preturn) p'.(preturn).
+  eqterm p.(preturn) p'.(preturn) &&
+  match p.(pinvert), p'.(pinvert) with
+  | Some l, Some l' => forallb2 eqterm l l'
+  | None, None => true
+  | _, _ => false
+  end.
 
 Section map_predicate.
   Context {term term' : Type}.
@@ -52,7 +71,8 @@ Section map_predicate.
     {| pparams := map paramf p.(pparams);
         puinst := uf p.(puinst);
         pcontext := p.(pcontext);
-        preturn := preturnf p.(preturn) |}.
+        preturn := preturnf p.(preturn);
+        pinvert := option_map (map paramf) p.(pinvert) |}.
 
   Lemma map_pparams (p : predicate term) :
     map paramf (pparams p) = pparams (map_predicate p).
@@ -77,28 +97,28 @@ Lemma map_predicate_map_predicate
   map_predicate finst f g (map_predicate finst' f' g' p) =
   map_predicate (finst ∘ finst') (f ∘ f') (g ∘ g') p.
 Proof.
-  destruct p; cbv.
-  f_equal.
-  apply map_map.
+  destruct p as [? ? ? ? []]; cbv -[map].
+  all: f_equal; try f_equal; apply map_map.
 Qed.
 
 Lemma map_predicate_id {t} x : map_predicate (@id _) (@id t) (@id t) x = id x.
 Proof.
-  destruct x; cbv.
-  f_equal.
-  apply map_id.
+  destruct x as [? ? ? ? []]; cbv -[map].
+  all: f_equal; try f_equal; apply map_id.
 Qed.
 #[global] Hint Rewrite @map_predicate_id : map.
 
 Definition tCasePredProp {term}
             (Pparams Preturn : term -> Type)
             (p : predicate term) :=
-  All Pparams p.(pparams) × Preturn p.(preturn).
+  All Pparams p.(pparams) × Preturn p.(preturn) ×
+  on_some_or_none (All Pparams) p.(pinvert).
 
 Lemma map_predicate_eq_spec {A B} (finst finst' : Instance.t -> Instance.t) (f f' g g' : A -> B) (p : predicate A) :
   finst (puinst p) = finst' (puinst p) ->
   map f (pparams p) = map g (pparams p) ->
   f' (preturn p) = g' (preturn p) ->
+  option_map (map f) (pinvert p) = option_map (map g) (pinvert p) ->
   map_predicate finst f f' p = map_predicate finst' g g' p.
 Proof.
   intros. unfold map_predicate; f_equal; auto.
@@ -109,10 +129,11 @@ Lemma map_predicate_id_spec {A} finst (f f' : A -> A) (p : predicate A) :
   finst (puinst p) = puinst p ->
   map f (pparams p) = pparams p ->
   f' (preturn p) = preturn p ->
+  option_map (map f) (pinvert p) = pinvert p ->
   map_predicate finst f f' p = p.
 Proof.
   unfold map_predicate.
-  intros -> -> ->; destruct p; auto.
+  intros -> -> -> ->; destruct p; auto.
 Qed.
 #[global] Hint Resolve map_predicate_id_spec : all.
 
@@ -122,7 +143,9 @@ Proof.
   intros eqf'0 eqf'1 eqf'.
   intros x y ->.
   apply map_predicate_eq_spec; auto.
-  now apply map_ext => x.
+  - now apply map_ext => x.
+  - destruct (pinvert y); cbn; auto.
+    f_equal; now apply map_ext => x.
 Qed.
 
 #[global] Instance map_predicate_proper' {term} f : Proper (`≐1` ==> Logic.eq ==> Logic.eq) (@map_predicate term term id f).
@@ -143,7 +166,8 @@ Section map_predicate_k.
     {| pparams := map (f k) p.(pparams);
         puinst := uf p.(puinst);
         pcontext := p.(pcontext);
-        preturn := f (#|p.(pcontext)| + k) p.(preturn) |}.
+        preturn := f (#|p.(pcontext)| + k) p.(preturn);
+        pinvert := option_map (map (f k)) p.(pinvert) |}.
 
   Lemma map_k_pparams k (p : predicate term) :
     map (f k) (pparams p) = pparams (map_predicate_k k p).
@@ -164,7 +188,8 @@ Section map_predicate_k.
   Definition test_predicate_k (instp : Instance.t -> bool)
     (p : nat -> term -> bool) k (pred : predicate term) :=
     instp pred.(puinst) && forallb (p k) pred.(pparams) &&
-    p (#|pred.(pcontext)| + k) pred.(preturn).
+    p (#|pred.(pcontext)| + k) pred.(preturn) &&
+    option_default (forallb (p k)) pred.(pinvert) true.
 
 End map_predicate_k.
 

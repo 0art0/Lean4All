@@ -35,38 +35,31 @@ Local Notation "'let*' x ':=' a 'in' b" :=
 Definition template_singleton_prepare declarations
  (head : Ast.Env.context -> Ast.term -> option Ast.term)
  (sort_of : Ast.Env.context -> Ast.term -> option sort)
- (infer : Ast.Env.context -> Ast.term -> option Ast.term)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool)
  Γ ci (p : Ast.predicate Ast.term) c brs : option Ast.term :=
  let* (md,id) := template_inductive declarations ci.(ci_ind) in
  match id.(Ast.Env.ind_relevance),id.(Ast.Env.ind_ctors),brs,id.(Ast.Env.ind_kelim) with
  | Irrelevant,[cd],[br],IntoAny =>
-   let* C := infer Γ c in let* C' := head Γ C in
-   let '(h,args) := AstUtils.decompose_app C' in
-   match h with Ast.tInd ind _ =>
-     if eqb ind ci.(ci_ind) then
-       let* result := template_motive_apply md id p (skipn ci.(ci_npar) args) c in
-       let* fields := template_fields_context ci.(ci_ind) p.(Ast.puinst) md cd p.(Ast.pparams) br.(Ast.bcontext) in
-       let branchΓ := fields ++ Γ in
-       let* branchType := infer branchΓ br.(Ast.bbody) in
-       let result := Ast.lift #|fields| 0 result in
-       let* resultSort := sort_of branchΓ result in
-       let* guard := compare branchΓ (Ast.tSort resultSort) (Sort.super resultSort) result branchType in
-       if guard then
-         let projections := template_make_projections ci p c
-           (map TemplateBasicAst.decl_name cd.(Ast.Env.cstr_args)) #|fields| fields in
-         let* values := template_context_values fields (List.rev projections) in
-         Some (Ast.subst0 values br.(Ast.bbody))
-       else None
-     else None
-   | _ => None end
+   let* indices := p.(Ast.pinvert) in
+   let* result := template_motive_apply md id p indices c in
+   let* (fields,branchType) := template_branch_type ci md id p cd 0 br.(Ast.bcontext) in
+   let branchΓ := fields ++ Γ in
+   let result := Ast.lift #|fields| 0 result in
+   let* resultSort := sort_of branchΓ result in
+   let* guard := compare branchΓ (Ast.tSort resultSort) (Sort.super resultSort) result branchType in
+   if guard then
+     let projections := template_make_projections ci p c
+       (map TemplateBasicAst.decl_name cd.(Ast.Env.cstr_args)) #|fields| fields in
+     let* values := template_context_values fields (List.rev projections) in
+     Some (Ast.subst0 values br.(Ast.bbody))
+   else None
  | _,_,_,_ => None
  end.
 
-Lemma template_singleton_prepared_evaluation declarations universes head sort_of infer compare
+Lemma template_singleton_prepared_evaluation declarations universes head sort_of compare
  Γ ci p c brs reduct
- (prepared : template_singleton_prepare declarations head sort_of infer compare Γ ci p c brs = Some reduct) :
- template_case_step declarations universes head sort_of infer compare Γ ci p c brs =
+ (prepared : template_singleton_prepare declarations head sort_of compare Γ ci p c brs = Some reduct) :
+ template_case_step declarations universes head sort_of compare Γ ci p c brs =
  if eqb_template_term reduct (Ast.tCase ci p c brs) then Some (Ast.tCase ci p c brs) else head Γ reduct.
 Proof.
  unfold template_singleton_prepare in prepared. unfold template_case_step.
@@ -107,13 +100,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison) (n : nat).
 Local Abbreviation head := (template_whnf declarations universes n).
-Local Abbreviation infer := (template_infer declarations universes n).
 Local Abbreviation sort_of := (template_sort declarations universes n).
 Local Abbreviation compare := (template_compare_with n (template_compare_worker declarations universes n)).
-Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
- head (trans_local Γ) (trans t) = Some raw -> ∥ template_head_origin Σ Γ t A raw ∥.
-Hypothesis readers : forall Γ t A raw, typing Σ Γ t A ->
- infer (trans_local Γ) (trans t) = Some raw -> ∥ template_reader_origin Σ Γ t raw ∥.
 Hypothesis sorts : forall Γ t A s, typing Σ Γ t A ->
  sort_of (trans_local Γ) (trans t) = Some s -> ∥ typing Σ Γ t (tSort s) ∥.
 Hypothesis comparisons : forall Γ A s t u,
@@ -124,7 +112,7 @@ Hypothesis comparisons : forall Γ A s t u,
 Theorem template_singleton_preparation_progress {Γ ci p c brs T raw}
  (d : PCUICDeepNormal.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T)
- (read : template_singleton_prepare declarations head sort_of infer compare (trans_local Γ)
+ (read : template_singleton_prepare declarations head sort_of compare (trans_local Γ)
    ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) = Some raw) :
  ∥ ∑ result, C.whred1 Σ Γ (tCase ci p c brs) result * typing Σ Γ result T * (trans result = raw) ∥.
 Proof.
@@ -139,35 +127,14 @@ Proof.
    (f_equal (map template_erased_branch) d.(D.ic_one_branch))
    (template_singleton_permission d rawid body) in read.
  cbn [map] in read.
- destruct (infer (trans_local Γ) (trans c)) as [rawtype|] eqn:read_c; [|discriminate].
- destruct (head (trans_local Γ) rawtype) as [rawhead|] eqn:exposed; [|discriminate].
- destruct (AstUtils.decompose_app rawhead) as [h args] eqn:decomposed.
- destruct h; try discriminate.
- destruct (eqb ind ci.(ci_ind)) eqn:family; [|discriminate].
- apply ReflectEq.eqb_eq in family. subst ind.
- destruct (template_exposed_reader_origin wfΣ universes n heads readers scrutinee read_c exposed)
-   as [[H [erased inferred]]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sH sortedH].
- assert (source_head : AstUtils.decompose_app (trans H) = (Ast.tInd ci.(ci_ind) u, args)).
- { now rw erased. }
- destruct (template_trans_inductive_inv wfΣ hInj sortedH source_head)
-   as [values [shape values_erased]]. subst H args.
- destruct (template_singleton_motive_from_exposed_head wfΣ d hInj hNorm typed inferred block body)
-   as [R [motive left]].
- rw skipn_map motive in read.
- pose proof (parameters := template_case_parameters wfΣ d.(D.ic_declared) side).
- pose proof (consistent := D.ncc_instance _ _ _ _ _ _ d.(D.ic_constraints)).
- rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters d.(D.ic_branch_context))
-   -(template_singleton_branch_context d) in read.
+ try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))) in read.
+ destruct (template_singleton_motive wfΣ d typed block body) as [R [motive left]].
+ rw motive in read.
+ destruct (template_singleton_branch_type wfΣ d typed block body) as [B [branch right]].
  cbn [template_erased_branch] in read.
+ rw branch in read.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read.
  fold trans in read.
- change (Ast.bbody (template_erased_branch d.(D.ic_branch))) with (trans d.(D.ic_branch).(bbody)) in read.
- destruct (infer (trans_local (D.ic_context d)) (trans d.(D.ic_branch).(bbody)))
-   as [rawB|] eqn:read_body; [|discriminate].
- pose proof (old_body := template_singleton_body_typing wfΣ d typed).
- destruct (readers _ _ _ _ old_body read_body) as [[B [erasedB inferredB]]].
- rw -erasedB in read.
  set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
  destruct (sort_of (trans_local (D.ic_context d)) (trans (lift0 #|Δ| R)))
    as [read_sort|] eqn:read_sorting; [|discriminate].
@@ -176,9 +143,6 @@ Proof.
  destruct accepted; [|discriminate].
  pose proof (Ltyped := (cumul_typing wfΣ _ Conv _ _ _ left).2).
  destruct (sorts _ _ _ _ Ltyped read_sorting) as [Lread].
- pose proof (data := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
- pose proof (right := ComputationalSoundness.chain_comparison_at_sort wfΣ
-   (typing_unique wfΣ (D.ic_context d) _ _ _ old_body inferredB) data.2.2.2.2.2).
  pose proof (Btyped := (cumul_typing wfΣ _ Conv _ _ _ right).2).
  pose proof (same_sort := sort_of_type_unique wfΣ hNorm hInj Ltyped Lread).
  pose proof (Btyped_read := typing_sort_move (typing_wf_sort wfΣ Ltyped)
@@ -189,12 +153,12 @@ Proof.
  pose proof (guard_old := conv_retarget (wfΣ := wfΣ) guard Ltyped).
  assert (verdict : template_verdict Σ (D.ic_context d) (tSort p.(psort)) (lift0 #|Δ| R) B true).
  { split; [intros _; exact (sq guard_old)|intros _; reflexivity]. }
- destruct (template_singleton_accepted_sound wfΣ d typed left inferredB verdict) as [step].
+ destruct (template_singleton_accepted_sound wfΣ d typed left right verdict) as [step].
  destruct (template_singleton_reduct_trans d) as [substitution [computed reduct]].
  rw trans_local_length in computed.
  rw computed /= reduct in read.
  injection read as <-.
- destruct (template_singleton_accepted_certified_step wfΣ hNorm hInj hComparison d typed left inferredB verdict)
+ destruct (template_singleton_accepted_certified_step wfΣ hNorm hInj hComparison d typed left right verdict)
    as [certified_step].
  sq. exists (D.ic_reduct d). exact ((certified_step, (cumul_typing wfΣ _ Conv _ _ _ step).2), eq_refl).
 Qed.
@@ -204,7 +168,7 @@ Qed.
 Theorem template_singleton_preparation_lifts_erasure {Γ ci p c brs T raw}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T)
- (prepared : template_singleton_prepare declarations head sort_of infer compare (trans_local Γ)
+ (prepared : template_singleton_prepare declarations head sort_of compare (trans_local Γ)
    ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) = Some raw) :
  forall t, typing Σ Γ t T -> trans t = trans (tCase ci p c brs) ->
  ∥ ∑ result, C.whred1 Σ Γ t result * typing Σ Γ result T * (trans result = raw) ∥.
@@ -228,7 +192,7 @@ Proof.
       D.ic_branch := br'; D.ic_declared := declared; D.ic_relevance := d.(D.ic_relevance);
       D.ic_elimination := d.(D.ic_elimination); D.ic_one_constructor := d.(D.ic_one_constructor);
       D.ic_one_branch := eq_refl; D.ic_constraints := constraints; D.ic_branch_context := shape |}. }
- assert (prepared' : template_singleton_prepare declarations head sort_of infer compare (trans_local Γ)
+ assert (prepared' : template_singleton_prepare declarations head sort_of compare (trans_local Γ)
    ci (template_erased_predicate p') (trans c') (map template_erased_branch [br']) = Some raw).
  { now rw erasedp erasedc erasedbrs. }
  exact (template_singleton_preparation_progress d' typed_t prepared').
@@ -239,7 +203,7 @@ Theorem template_singleton_preparation_no_fixed_point {Γ ci p c brs T s raw}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T)
  (sorted : typing Σ Γ T (tSort s)) (nonproof : Sort.is_sprop s = false)
- (prepared : template_singleton_prepare declarations head sort_of infer compare (trans_local Γ)
+ (prepared : template_singleton_prepare declarations head sort_of compare (trans_local Γ)
    ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) = Some raw) :
  eqb_template_term raw (trans (tCase ci p c brs)) = false.
 Proof.

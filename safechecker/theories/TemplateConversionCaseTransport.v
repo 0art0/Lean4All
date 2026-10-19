@@ -23,11 +23,6 @@ Definition template_case_with_indices (p : predicate term) indices : predicate t
   {| pparams := p.(pparams); pindices := indices; psort := p.(psort);
      puinst := p.(puinst); pcontext := p.(pcontext); preturn := p.(preturn) |}.
 
-Lemma template_case_with_indices_erasure ci p c brs indices :
-  trans (tCase ci (template_case_with_indices p indices) c brs) =
-  trans (tCase ci p c brs).
-Proof. reflexivity. Qed.
-
 Section IndexTransport.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
 

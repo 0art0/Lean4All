@@ -6,21 +6,25 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCases PCUICCtxInst
   PCUICContextSubst PCUICSigmaCalculus PCUICUnivSubst PCUICCumulativitySpec
   PCUICEquality PCUICCaseInstantiation PCUICAnnotatedBeta PCUICWeakeningEnvTyp PCUICAnnotatedCumulTyping
   PCUICGlobalEnv PCUICAnnotatedTypingUnique PCUICBranchInstantiation PCUICAnnotatedTypingBoundary.
+From MetaRocq.PCUIC Require Import PCUICClosed PCUICLiftSubst.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv PCUICNormalForms
-  PCUICNormalSound PCUICNormalInjectivity PCUICComputationalNormalSound.
+  PCUICNormalSound PCUICNormalInjectivity PCUICComputationalNormalSound
+  PCUICContextSelfInstantiation PCUICConstructorObserver.
 From MetaRocq.Template Require AstUtils.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
   TemplateConversionContexts TemplateConversionBlock TemplateConversionEnvironment TemplateConversionInference
-  TemplateConversionInferenceSoundness TemplateConversionHeadReduction TemplateMetadataCompleteness.
+  TemplateConversionInferenceSoundness TemplateConversionHeadReduction TemplateMetadataCompleteness
+  TemplateBlockReadback.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition template_erased_predicate (p : predicate term) : Ast.predicate Ast.term :=
   {| Ast.puinst := p.(puinst); Ast.pparams := map trans p.(pparams);
-     Ast.pcontext := map decl_name p.(pcontext); Ast.preturn := trans p.(preturn) |}.
+     Ast.pcontext := map decl_name p.(pcontext); Ast.preturn := trans p.(preturn);
+     Ast.pinvert := Some (map trans p.(pindices)) |}.
 
 Definition template_erased_branch (br : branch term) : Ast.branch Ast.term :=
   {| Ast.bcontext := map decl_name br.(bcontext); Ast.bbody := trans br.(bbody) |}.
@@ -358,7 +362,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   (universes : template_universe_comparison).
 
-Theorem template_case_step_iota reduce sort_of infer compare
+Theorem template_case_step_iota reduce sort_of compare
   {Γ ci p c brs md id cd br k inst args}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
   (relevant : id.(ind_relevance) = Relevant)
@@ -370,7 +374,7 @@ Theorem template_case_step_iota reduce sort_of infer compare
   (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
   (instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
   (exposed : reduce (trans_local Γ) (trans c) = Some (trans (tConstruct ci.(ci_ind) k inst args))) :
-  template_case_step declarations universes reduce sort_of infer compare (trans_local Γ)
+  template_case_step declarations universes reduce sort_of compare (trans_local Γ)
     ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) =
   reduce (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br)).
 Proof.
@@ -418,7 +422,7 @@ Proof.
   change (template_whnf declarations universes (S fuel) (trans_local Γ)
     (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)) = Some result).
   rw template_whnf_case_next.
-  rw (template_case_step_iota _ _ _ _ declared relevant constructor branch shape consistent parameters arity instances head).
+  rw (template_case_step_iota _ _ _ declared relevant constructor branch shape consistent parameters arity instances head).
   exact continuation.
 Qed.
 End IotaSimulation.
@@ -484,4 +488,167 @@ Proof.
   exact (template_typed_iota_with_instances_eventually wfΣ hInj translated
     (template_constraint_universes Σ) result declared relevant branch arity typed
     (template_iota_instance_agreement wfΣ hInj typed)).
+Qed.
+
+(** The declared type of a branch, as the runtime computes it: the
+    motive at the constructor's own indices and at the constructor applied
+    to the branch's fields. *)
+Lemma template_context_arguments_trans Δ k :
+ template_context_arguments (trans_local Δ) k = map trans (to_extended_list_k Δ k).
+Proof.
+ induction Δ as [|[na [b|] A s] Δ ih] in k |- *;
+   rw ?to_extended_list_k_cons;
+   cbn [trans_local map trans_decl template_context_arguments];
+   rw ?map_app ?ih; reflexivity.
+Qed.
+
+(** Constructor indices, as the runtime restores and instantiates them. *)
+Lemma template_constructor_indices_trans {cf : checker_flags} {Σ : global_env_ext} {Γ}
+  ind inst md raw cd params
+  (translated : trans_minductive_body ind.(inductive_mind) md = Some raw)
+  (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
+  (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance inst md.(ind_params)))) :
+  let rawcd := trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+    (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd in
+  let n := #|cd.(cstr_args)| in
+  map (fun t => Ast.subst (map trans (ctx_inst_sub parameters)) n
+    (Ast.subst (template_inductive_subst ind inst raw) (#|raw.(Ast.Env.ind_params)| + n)
+      (subst_instance inst t))) rawcd.(Ast.Env.cstr_indices) =
+  map trans (map (subst (List.rev params) n)
+    (map (expand_lets_k (subst_instance inst md.(ind_params)) n)
+      (map (subst_instance inst) cd.(cstr_indices)))).
+Proof.
+  intros rawcd n.
+  rw (template_translated_parameters _ _ _ translated) trans_local_length.
+  pose proof (sub := ctx_inst_context_subst parameters).
+  pose proof (extended := context_subst_subst_extended_subst _ _ _ sub).
+  assert (size : context_assumptions (subst_instance inst md.(ind_params)) = #|List.rev params|).
+  { pose proof (ctx_inst_length parameters) as l.
+    rw context_assumptions_rev in l. rw List.length_rev. exact (eq_sym l). }
+  unfold rawcd, trans_constructor_body. cbn [Ast.Env.cstr_indices].
+  rw !map_map. apply map_ext. intro t.
+  assert (restored : forall k,
+    Ast.subst (template_inductive_subst ind inst raw) k
+      (subst_instance inst (abstract_inductive_block ind.(inductive_mind) #|md.(ind_bodies)| k
+        (Instance.of_level_instance (abstract_instance md.(ind_universes))) (trans t))) =
+    subst_instance inst (trans t)).
+  { intro k. unfold template_inductive_subst.
+    fold (template_block_values ind.(inductive_mind) inst raw.(Ast.Env.ind_bodies)).
+    rw template_subst_block (template_translated_block_length _ _ _ translated).
+    pose proof (identity := subst_instance_id_mdecl Σ inst md consistent).
+    rw -{1}identity -template_name_block_instance.
+    now rw (name_abstract_trans _ _ _ t). }
+  rw restored.
+  rw -trans_subst_instance -trans_subst.
+  f_equal. rw extended.
+  exact (map_subst_expand_lets_k _ _ _ _ size).
+Qed.
+
+Lemma template_indices_context_subst kn md id rawmd rawid inst params σ
+  (block : trans_minductive_body kn md = Some rawmd)
+  (body : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+    (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
+  (sub : context_subst (subst_instance inst md.(ind_params)) params σ) :
+  template_indices_context inst rawmd rawid (map trans params) =
+    Some (trans_local (inst_case_context params inst (expand_lets_ctx md.(ind_params) id.(ind_indices)))).
+Proof.
+  unfold template_indices_context, template_parameter_values.
+  rw (template_translated_parameters _ _ _ block) (template_translated_indices _ _ _ _ _ _ body).
+  rw -!trans_local_subst_instance template_context_values_trans.
+  assert (computed : make_context_subst (List.rev (subst_instance inst md.(ind_params))) params [] = Some σ).
+  { apply make_context_subst_spec_inv. now rw List.rev_involutive. }
+  rw computed /=.
+  rw -trans_subst_context. f_equal. f_equal.
+  rw (context_subst_subst_extended_subst _ _ _ sub).
+  rw subst_context_map_subst_expand_lets.
+  - rw List.length_rev. exact (context_subst_assumptions_length sub).
+  - unfold inst_case_context. now rw subst_instance_expand_lets_ctx.
+Qed.
+
+Section BranchTypeTrans.
+Context {cf : checker_flags} {Σ : global_env_ext} {Γ : context}.
+
+Theorem template_branch_type_trans ci md id cd rawmd rawid p br k
+  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
+  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+    (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
+  (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
+  (closed : closed_ctx (subst_instance p.(puinst) md.(ind_params)))
+  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
+  (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd)) :
+  let n := #|cd.(cstr_args)| in
+  let capp := tConstruct ci.(ci_ind) k p.(puinst)
+    (map (lift0 n) p.(pparams) ++ to_extended_list cd.(cstr_args)) in
+  let indices := map (subst (List.rev p.(pparams)) n)
+    (map (expand_lets_k (subst_instance p.(puinst) md.(ind_params)) n)
+      (map (subst_instance p.(puinst)) cd.(cstr_indices))) in
+  template_branch_type ci rawmd rawid (template_erased_predicate p)
+    (trans_constructor_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd)
+    k (map decl_name br.(bcontext)) =
+  option_map (fun σ => (trans_local (inst_case_branch_context p br),
+      trans (subst0 (capp :: σ) (lift n #|p.(pcontext)| p.(preturn)))))
+    (make_context_subst (List.rev (inst_case_context (map (lift0 n) p.(pparams)) p.(puinst)
+      (expand_lets_ctx md.(ind_params) id.(ind_indices)))) indices []).
+Proof.
+  intros n capp indices.
+  unfold template_branch_type.
+  rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters shape).
+  assert (count : #|trans_local (inst_case_branch_context p br)| = n).
+  { rw trans_local_length inst_case_branch_context_length (All2_length shape) cstr_branch_context_length.
+    reflexivity. }
+  cbn zeta. rw count.
+  assert (values : template_parameter_values rawmd p.(puinst) (map trans p.(pparams)) =
+    Some (map trans (ctx_inst_sub parameters))).
+  { unfold template_parameter_values.
+    rw (template_translated_parameters _ _ _ block) -trans_local_subst_instance.
+    exact (template_context_values_typed parameters). }
+  rw values. cbn.
+  pose proof (restored := template_constructor_indices_trans (Σ := Σ) ci.(ci_ind) p.(puinst) md rawmd cd
+    p.(pparams) block consistent parameters).
+  cbn zeta in restored. rw restored.
+  assert (arguments : template_context_arguments (trans_local (inst_case_branch_context p br)) 0 =
+    map trans (to_extended_list cd.(cstr_args))).
+  { rw template_context_arguments_trans. f_equal.
+    unfold inst_case_branch_context, inst_case_context.
+    rw to_extended_list_k_subst map_subst_instance_to_extended_list_k.
+    rw (eq_context_upto_names_to_extended_list_k 0 shape).
+    exact (observer_expand_lets_context_variables _ _). }
+  rw arguments.
+  pose proof (lifted := context_subst_lift n (ctx_inst_context_subst parameters)).
+  rw (closed_ctx_lift _ _ _ closed) in lifted.
+  unfold template_motive_apply, template_lift_predicate. cbn [Ast.puinst Ast.pparams Ast.pcontext Ast.preturn template_erased_predicate].
+  assert (params_lifted : map (Ast.lift n 0) (map trans p.(pparams)) = map trans (map (lift0 n) p.(pparams))).
+  { rw !map_map. apply map_ext. intro t. now rw trans_lift. }
+  rw params_lifted (template_indices_context_subst _ _ _ _ _ _ _ _ block body lifted) /=.
+  rw template_context_values_trans.
+  unfold indices. destruct (make_context_subst _ _ []) as [σ|]; [|reflexivity].
+  cbn. f_equal. f_equal.
+  rw trans_subst trans_lift length_map. unfold capp. cbn [map trans].
+  now rw map_app.
+Qed.
+End BranchTypeTrans.
+
+Lemma eq_context_upto_names_lift n k {Γ Δ} :
+  eq_context_upto_names Γ Δ -> eq_context_upto_names (lift_context n k Γ) (lift_context n k Δ).
+Proof.
+  intro h. induction h as [|x y Γ Δ r h ih]; [constructor|].
+  rw !lift_context_snoc (All2_length h). constructor; [|exact ih].
+  destruct r; constructor; assumption.
+Qed.
+
+Lemma lift_inst_case_context n params u X :
+  closedn_ctx #|params| X ->
+  lift_context n 0 (inst_case_context params u X) = inst_case_context (map (lift0 n) params) u X.
+Proof.
+  intro closed. unfold inst_case_context.
+  rw distr_lift_subst_context map_rev List.length_rev Nat.add_0_r.
+  f_equal. apply closed_ctx_lift. now rw closedn_subst_instance_context.
+Qed.
+
+Lemma context_subst_snoc_ass_inv {Γ na s t args a τ} :
+  context_subst (vass na s t :: Γ) (args ++ [a]) τ -> ∑ σ, (τ = a :: σ) × context_subst Γ args σ.
+Proof.
+  intro h. inversion h as [|Γ0 args0 s0 na0 sT0 t0 a0 sub eqΓ eqargs eqτ|]; subst.
+  apply app_inj_tail in eqargs as [-> ->]. exists s0. split; [reflexivity|exact sub].
 Qed.

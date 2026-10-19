@@ -378,10 +378,18 @@ struct
     let (h, args) = app_full trm [] in
     if constr_equall h tmk_predicate then
       match args with
-      | _ty :: auinst :: apars :: apcontext :: apreturn :: [] ->
+      | _ty :: auinst :: apars :: apcontext :: apreturn :: apinvert :: [] ->
         let apars = unquote_list apars in
         let apcontext = unquote_list apcontext in
-        { auinst; apars; apcontext; apreturn }
+        let apinvert =
+          let (h, args) = app_full apinvert [] in
+          if constr_equall h cNone then None
+          else if constr_equall h cSome then
+            match args with
+            | _ :: indices :: [] -> Some (unquote_list indices)
+            | _ -> bad_term_verb apinvert "unquote_predicate"
+          else not_supported_verb apinvert "unquote_predicate" in
+        { auinst; apars; apcontext; apreturn; apinvert }
       | _ -> bad_term_verb trm "unquote_predicate"
     else not_supported_verb trm "unquote_predicate"
 
