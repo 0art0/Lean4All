@@ -107,6 +107,30 @@ Regenerate the shared-fixture suite with
 to detect drift. Both test files are included in `_RocqProject.in` and the normal
 SafeChecker build.
 
+### Partial fixed-point version
+
+[`TemplateConversionPartial.v`](TemplateConversionPartial.v) defines
+`isconv_template_partial` with `rocq-partial`. It computes directly on Template
+syntax and has no recursive fuel argument. Its execution graphs are defined in
+[`PartialFixpointGraph.v`](PartialFixpointGraph.v).
+
+[`TemplateConversionPartialHeadProgress.v`](TemplateConversionPartialHeadProgress.v)
+proves the head-evaluation step of the shared accessibility induction for every
+certified reduction constructor. Application flattening, forced scrutinees and
+recursive arguments use the execution agreement proved in
+[`TemplateConversionPartialCongruence.v`](TemplateConversionPartialCongruence.v).
+[`TemplateConversionPartialIota.v`](TemplateConversionPartialIota.v) proves relevant
+iota from translated constructor and branch metadata. Singleton guards reuse the
+two type certificates retained by their reduction or stopping certificate.
+
+[`TemplateConversionPartialJoint.v`](TemplateConversionPartialJoint.v) discharges
+head evaluation, principal type reading, application of inferred types, and the
+bridge from saved singleton guards to type comparison in one induction. Its
+remaining premise is the local comparison step under the strictly smaller
+certificate hypothesis. General comparison progress, including execution in the
+common context after descending through different convertible binder domains,
+remains to be proved before this version has a global termination theorem.
+
 ### Proof status of the direct checker
 
 The direct comparator is still an executable prototype. The following bridge

@@ -248,6 +248,9 @@ theories/TemplateConversionPartialNeutral.v
 theories/TemplateConversionPartialTypes.v
 theories/TemplateConversionPartialSingleton.v
 theories/TemplateConversionPartialEndpoint.v
+theories/TemplateConversionPartialCongruence.v
+theories/TemplateConversionPartialIota.v
+theories/TemplateConversionPartialHeadProgress.v
 theories/TemplateConversionPartialRelevance.v
 theories/TemplateConversionPartialEta.v
 theories/TemplateConversionPartialTests.v
@@ -259,4 +262,5 @@ theories/TemplateConversionPrincipalSources.v
 theories/TemplateConversionPrincipalEta.v
 theories/TemplateConversionCertifiedReader.v
 theories/TemplateConversionPrincipalOrder.v
+theories/TemplateConversionPartialJoint.v
 theories/TemplateConversionTwoContextsTests.v
