@@ -476,7 +476,7 @@ Definition normalize_irrelevant_case_head (rec : normalization_worker) Γ ci p c
 Proof.
   destruct (rec (task_type (ic_context data) (ic_left data) p.(psort))) as [[nl left]|]; [|exact None].
   destruct (rec (task_type (ic_context data) (ic_right data) p.(psort))) as [[nr right]|]; [|exact None].
-  destruct (normal_form_eqb Σ nl nr) eqn:equal.
+  destruct (normal_case_guard Σ (ic_cdecl data) nl nr) eqn:equal.
   - exact (continue_step rec Γ _ _ (dn_iota_irrel Σ Γ ci p c brs data nl nr left right equal)).
   - exact (Some (finished_head _ _ (dn_whnf_ne Σ _ _
       (dn_whne_case_irrel Σ Γ ci p c brs data nl nr left right equal)))).
@@ -808,7 +808,7 @@ Definition normalize_irrelevant_case_neutral (rec : normalization_worker) Γ ci 
 Proof.
   destruct (rec (task_type (ic_context data) (ic_left data) p.(psort))) as [[nl hl]|]; [|exact None].
   destruct (rec (task_type (ic_context data) (ic_right data) p.(psort))) as [[nr hr]|]; [|exact None].
-  refine (when_verified (negb (normal_form_eqb Σ nl nr)) _). intro different.
+  refine (when_verified (negb (normal_case_guard Σ (ic_cdecl data) nl nr)) _). intro different.
   apply negb_true_iff in different.
   destruct (normalize_case_components rec Γ ci data.(ic_mdecl) data.(ic_idecl) p brs) as [components|]; [|exact None].
   pose (I := tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))).

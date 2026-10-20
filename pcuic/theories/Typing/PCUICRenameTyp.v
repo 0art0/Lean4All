@@ -839,6 +839,7 @@ Lemma cumul_iota_irrel_rename :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     idecl.(ind_relevance) = Irrelevant ->
     (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
+    constructor_fields_are_proofs cdecl = true ->
     (* the scrutinee's type is a fully applied NODE, not a spine *)
     Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     rename_typing_pred Γ c
@@ -870,7 +871,7 @@ Lemma cumul_iota_irrel_rename :
     rename_cumul_pred Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
       (case_type predctx p indices c).
 Proof.
-  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim
+  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim hfields
     ht iht hirr hret ihret Hside Hbrty hres ihres hnthc hnthbr cbty hconv ihconv ci_br
     get_proj P Δ f hf hΓ.
   pose proof Hside as Hside0.
@@ -979,6 +980,7 @@ Proof.
   + exact isdecl.
   + exact hindrel.
   + exact helim.
+  + exact hfields.
   + specialize (iht _ _ _ hf). rw /= map_app in iht. exact iht.
   + pose proof (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr
                   (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)) as hirr'.

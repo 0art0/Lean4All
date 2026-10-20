@@ -8,13 +8,12 @@
     and one consistency check, and the last is decided through the universe
     graph by [consistent_dec] of [Common.UniversesDec].
 
-    Nothing here mentions terms, so this file is independent of the syntax
-    being checked: it serves the Template environment checker and would serve
-    any other. *)
+    Inductive elimination metadata also checks whether data fields occur
+    directly among their constructor's result indices. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UniversesDec.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICIndexedSingleton.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
@@ -156,10 +155,19 @@ Defined.
 
 (** [check_ind_sorts] is declared in [Type], so the answer is a sum and not a
     [sumbool], although every branch of it is propositional. *)
+Definition check_sprop_elimination_dec kelim ctors :
+  {check_sprop_elimination kelim ctors} + {~ check_sprop_elimination kelim ctors}.
+Proof.
+  destruct kelim as [[| |]|]; cbn; try (left; exact I).
+  all: destruct ctors as [|cd [|cd' ctors]]; cbn;
+    try (left; exact I); try (right; exact (fun h => h));
+    exact (constructor_indices_cover_dec cd).
+Defined.
+
 Definition check_ind_sorts_dec {cf : checker_flags} (Σ : global_env_ext)
-    kelim cdecls ind_finite ind_sort :
-  check_ind_sorts Σ kelim cdecls ind_finite ind_sort +
-  (check_ind_sorts Σ kelim cdecls ind_finite ind_sort -> False).
+    kelim ctors cdecls ind_finite ind_sort :
+  check_ind_sorts Σ kelim ctors cdecls ind_finite ind_sort +
+  (check_ind_sorts Σ kelim ctors cdecls ind_finite ind_sort -> False).
 Proof.
   unfold check_ind_sorts.
   assert (permissions_dec :
@@ -179,9 +187,8 @@ Proof.
   destruct permissions_dec as [permissions|forbidden];
     [|right; intros [permissions _]; exact (forbidden permissions)].
   destruct (Sort.to_family ind_sort).
-  - destruct (ind_eliminations_subset kelim
-      (elim_sort_sprop_ind ind_finite cdecls));
-      [left; split; [exact permissions|reflexivity]|right; intros [_ invalid]; discriminate invalid].
+  - destruct (check_sprop_elimination_dec kelim ctors) as [bound|invalid];
+      [left; split; assumption|right; intros [_ bound]; exact (invalid bound)].
   - destruct (ind_eliminations_subset kelim
       (elim_sort_prop_ind ind_finite cdecls));
       [left; split; [exact permissions|reflexivity]|right; intros [_ invalid]; discriminate invalid].

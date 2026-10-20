@@ -2,6 +2,7 @@
 (** Relevance of record scrutinees retained by primitive projections. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICIrrelevantFields.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique
   PCUICAnnotatedSpine PCUICConversionBoundary PCUICAlphaAdmissible PCUICSubstitution
@@ -106,12 +107,15 @@ Proof.
  destruct body.(ind_cunivs) as [|cs [|cs' css]] eqn:universes; cbn in size; try lia.
  depelim constructors.
  pose proof (args_sorted := on_cargs o).
- pose proof (permissions := body.(ind_sorts)).
- rw universes in permissions.
- rw irrelevant (on_projs_elim _ _ _ _ _ _ projections) in permissions.
- cbn [check_ind_sorts elim_sort_sprop_ind ind_eliminations_subset] in permissions.
- destruct permissions as [self allowed]. cbn in allowed.
- destruct (forallb Sort.is_sprop cs) eqn:proofs; [|discriminate allowed].
+ assert (proof_relevance : id.(ind_relevance) = Irrelevant).
+ { pose proof (compat := body.(ind_relevance_compat)). rw irrelevant in compat. now symmetry. }
+ assert (allowed : forall s, is_allowed_ind_elimination id.(ind_kelim) s).
+ { intro s. rw (on_projs_elim _ _ _ _ _ _ projections). reflexivity. }
+ assert (noindices : id.(ind_indices) = []).
+ { apply length_zero_iff_nil. exact (on_projs_noidx _ _ _ _ _ _ projections). }
+ pose proof (proof_fields := irrelevant_constructor_fields_no_indices (wfΣ := wfΣ)
+   (proj1 (proj1 declared)) proof_relevance allowed (proj2 (proj1 declared)) noindices).
+ pose proof (proofs := assumptions_prop_sorts args_sorted proof_fields).
  unfold on_projection in field.
  destruct (nth_error (smash_context [] (cd.(cstr_args) ++ md.(ind_params)))
    (context_assumptions cd.(cstr_args) - S p.(proj_arg))) as [d|] eqn:selected; [|contradiction].

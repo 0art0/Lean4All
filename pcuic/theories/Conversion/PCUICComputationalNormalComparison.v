@@ -3390,7 +3390,8 @@ Proof.
   (* the irrelevant iota guard, from the node's own two type derivations *)
   1:{ refine (_, (IHh1, IHh2)).
       exact (comp_irrelevant_iota_guard d h1 h2
-        (normal_derivation_comp_comparison_sound h1) IHh1 IHh2 e). }
+        (normal_derivation_comp_comparison_sound h1) IHh1 IHh2
+        (normal_case_guard_comparison _ _ _ _ e)). }
   (* a projected field: the constructor's own walk types it *)
   intros T ht. eapply (projected_field_retyping wfΣ hInj); eassumption.
 Qed.

@@ -409,7 +409,7 @@ Lemma normalize_irrelevant_case_neutral_success
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sSProp)
     nc (hc : deep_normal Σ Γ c nc
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sSProp) :
-  normal_form_eqb Σ nl nr = false ->
+  normal_case_guard Σ (ic_cdecl data) nl nr = false ->
   worker (task_type (ic_context data) (ic_left data) p.(psort)) = Some (existT _ ml hleft) ->
   worker (task_type (ic_context data) (ic_right data) p.(psort)) = Some (existT _ mr hright) ->
   normalize_case_components worker Γ ci data.(ic_mdecl) data.(ic_idecl) p brs <> None ->
@@ -422,8 +422,9 @@ Lemma normalize_irrelevant_case_neutral_success
   normalize_irrelevant_case_neutral worker Γ ci p c brs data <> None.
 Proof.
   intros different leftSuccess rightSuccess components stored scrutinee result.
-  assert (comparison : normal_form_eqb Σ ml mr = false).
-  { rw -(normal_form_eqb_compat Σ nl ml nr mr
+  assert (comparison : normal_case_guard Σ (ic_cdecl data) ml mr = false).
+  { unfold normal_case_guard in *.
+    rw -(normal_form_eqb_compat Σ nl ml nr mr
       (PCUICDeepNormalDeterminism.deep_type_unique wfΣ left hleft).1
       (PCUICDeepNormalDeterminism.deep_type_unique wfΣ right hright).1).
     exact different. }
@@ -896,7 +897,7 @@ Lemma computational_neutral_irrelevant_case_fuel Γ ci p c brs hint
     (data : irrelevant_case_data Σ Γ ci p c brs) nl nr
     (left : deep_type Σ (ic_context data) (ic_left data) nl p.(psort))
     (right : deep_type Σ (ic_context data) (ic_right data) nr p.(psort)) :
-  normal_form_eqb Σ nl nr = false ->
+  normal_case_guard Σ (ic_cdecl data) nl nr = false ->
   query_fuel_bound wfΣ guards (task_type (ic_context data) (ic_left data) p.(psort)) ->
   query_fuel_bound wfΣ guards (task_type (ic_context data) (ic_right data) p.(psort)) ->
   query_fuel_bound wfΣ guards (task_args Γ (p.(pparams) ++ p.(pindices))
@@ -967,7 +968,7 @@ Proof.
   eapply (normalize_irrelevant_case_neutral_success (run_normalization (sq wfΣ) guards fuel)
     Γ ci p c brs actual nl nr actualLeft actualRight ml mr hal har nI hI
     (nfProof nI) (dn_normal_proof Σ Γ c _ nI hI));
-    [exact different|exact leftActual|exact rightActual| |exact storedLater| |].
+    [now rw cdEq|exact leftActual|exact rightActual| |exact storedLater| |].
   - rw mdEq idEq. exact components.
   - unfold fuel. reflexivity.
   - rw mdEq idEq resultLater. discriminate.

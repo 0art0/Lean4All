@@ -793,7 +793,7 @@ Proof.
      the number of terms [iota_red 0] consumes
      ([make_projections_case_branch_length]), with no let-free restriction. *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-      hdecl hindrel helim ht hirr hret hside hbrty hres hnthc hnthbr cbty hconv ihconv ci_br
+      hdecl hindrel helim hfields ht hirr hret hside hbrty hres hnthc hnthbr cbty hconv ihconv ci_br
       get_proj hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hc hind].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices))

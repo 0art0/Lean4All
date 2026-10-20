@@ -184,7 +184,7 @@ Definition arity_body (params : context) (indices : context) (s : Sort.t)
      ind_relevance := r |}.
 
 Lemma check_ind_sorts_none finite s :
-  check_ind_sorts Σ None [] finite s.
+  check_ind_sorts Σ None [] [] finite s.
 Proof.
   unfold check_ind_sorts.
   split; [right; split; reflexivity|].

@@ -81,42 +81,56 @@ Proof using wfΣ.
   pose proof (hsort := irrelevant_ind_sort hd hr).
   assert (hkelim : id.(ind_kelim) = Some IntoAny).
   { pose proof (h := helim Sort.type0). destruct id.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity. }
-  pose proof (oib := (on_declared_inductive hd).2).
-  pose proof (hs := (ind_sorts oib).2). pose proof (hc := onConstructors oib).
+  pose proof (hs := (ind_sorts (on_declared_inductive hd).2).2).
   rw hsort in hs. cbn in hs. rw hkelim in hs.
-  pose proof (hlen := All2_length hc).
-  destruct (ind_cunivs oib) as [|c0 [|c1 rest]]; cbn in hs, hlen.
-  - destruct id.(ind_ctors); [discriminate hn|cbn in hlen; lia].
-  - destruct id.(ind_ctors) as [|x [|y l]]; cbn in hlen, hn; try lia.
-    now injection hn as <-.
-  - discriminate hs.
+  destruct id.(ind_ctors) as [|x [|y l]]; cbn in hn, hs; try discriminate hn; try contradiction.
+  now injection hn as <-.
+Qed.
+
+Lemma irrelevant_constructor_indices_cover {ind md id cd} :
+  declared_inductive Σ ind md id -> id.(ind_relevance) = Irrelevant ->
+  (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
+  nth_error id.(ind_ctors) 0 = Some cd -> constructor_indices_cover cd.
+Proof using wfΣ.
+  intros hd hr helim hn.
+  pose proof (hsort := irrelevant_ind_sort hd hr).
+  pose proof (hctors := irrelevant_ind_singleton hd hr helim hn).
+  pose proof (hs := (ind_sorts (on_declared_inductive hd).2).2).
+  rw hsort in hs. cbn in hs.
+  assert (hkelim : id.(ind_kelim) = Some IntoAny).
+  { pose proof (h := helim Sort.type0). destruct id.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity. }
+  now rw hkelim hctors in hs.
+Qed.
+
+Lemma sorted_proof_fields {Σ' Γ Δ us} :
+  sorts_local_ctx (lift_typing typing) Σ' Γ Δ us ->
+  forallb (fun d => match d.(decl_body) with
+    | Some _ => true
+    | None => match d.(decl_name).(binder_relevance) with
+      | Irrelevant => true | Relevant => false end
+    end) Δ = true -> assumptions_prop Δ.
+Proof.
+  induction Δ as [|[na [b|] A sd] Δ ih] in us |- *; intros sorted proofs; [constructor| |].
+  - destruct sorted as [tail typed]. constructor; [discriminate|now apply (ih _ tail)].
+  - destruct us as [|u us]; [contradiction|].
+    destruct sorted as [tail [typed equal]]. move/andP: proofs => [proofs rest].
+    constructor; [|exact (ih _ tail rest)]. intros _. cbn in equal. subst sd.
+    destruct typed as [_ [v [_ [same relevance]]]]. cbn in same. subst v.
+    destruct na as [name [|]]; try discriminate proofs.
+    destruct u; [reflexivity|discriminate relevance|discriminate relevance].
 Qed.
 
 Lemma irrelevant_constructor_fields {ind md id cd} :
   declared_inductive Σ ind md id ->
   id.(ind_relevance) = Irrelevant ->
   (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
-  nth_error id.(ind_ctors) 0 = Some cd -> assumptions_prop cd.(cstr_args).
+  nth_error id.(ind_ctors) 0 = Some cd ->
+  constructor_fields_are_proofs cd = true -> assumptions_prop cd.(cstr_args).
 Proof using wfΣ.
-  intros hd hr helim hn.
-  pose proof (hctors := irrelevant_ind_singleton hd hr helim hn).
-  pose proof (hsort := irrelevant_ind_sort hd hr).
-  assert (hkelim : id.(ind_kelim) = Some IntoAny).
-  { pose proof (h := helim Sort.type0). destruct id.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity. }
+  intros hd hr helim hn fields.
   assert (hdc : declared_constructor Σ (ind, 0) md id cd) by exact (conj hd hn).
   destruct (on_declared_constructor hdc) as [[_ _] [cs [ecs onc]]].
-  apply (sorts_local_ctx_assumptions_prop (on_cargs onc)).
-  cbn zeta in ecs.
-  match type of ecs with context [ind_cunivs ?o] =>
-    pose proof (hs := (ind_sorts o).2); pose proof (hc := onConstructors o);
-    revert ecs hs hc; generalize (ind_cunivs o) end.
-  intros cunivs ecs hs hc.
-  rw hsort in hs. cbn in hs. rw hkelim in hs.
-  unfold on_constructors in hc. rw hctors in hc.
-  destruct cunivs as [|c0 [|c1 rest]]; cbn in ecs; try discriminate ecs.
-  2:{ exfalso. inversion hc as [|? ? ? ? _ hc']. inversion hc'. }
-  injection ecs as ->. cbn in hs.
-  destruct (forallb Sort.is_sprop cs); [reflexivity|discriminate hs].
+  exact (sorted_proof_fields (on_cargs onc) fields).
 Qed.
 
 Lemma irrelevant_branch_fields {ind md id cd p br} :
@@ -124,15 +138,51 @@ Lemma irrelevant_branch_fields {ind md id cd p br} :
   id.(ind_relevance) = Irrelevant ->
   (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   nth_error id.(ind_ctors) 0 = Some cd ->
+  constructor_fields_are_proofs cd = true ->
   eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd) ->
   assumptions_prop (case_branch_context ind md p (forget_types br.(bcontext)) cd).
 Proof using wfΣ.
-  intros hd hr helim hn ha.
+  intros hd hr helim hn fields ha.
   rw (case_branch_context_eq ha) /inst_case_branch_context /inst_case_context /subst_context.
   apply assumptions_prop_fold, assumptions_prop_instance.
   eapply assumptions_prop_alpha; [symmetry; exact ha|].
   unfold cstr_branch_context. apply assumptions_prop_expand.
-  exact (irrelevant_constructor_fields hd hr helim hn).
+  exact (irrelevant_constructor_fields hd hr helim hn fields).
+Qed.
+
+Lemma irrelevant_constructor_fields_no_indices {ind md id cd} :
+  declared_inductive Σ ind md id -> id.(ind_relevance) = Irrelevant ->
+  (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
+  nth_error id.(ind_ctors) 0 = Some cd -> id.(ind_indices) = [] ->
+  assumptions_prop cd.(cstr_args).
+Proof using wfΣ.
+  intros hd hr helim hn noindices.
+  pose proof (covered := irrelevant_constructor_indices_cover hd hr helim hn).
+  assert (hdc : declared_constructor Σ (ind, 0) md id cd) by exact (conj hd hn).
+  destruct (on_declared_constructor hdc) as [[_ _] [cs [ecs onc]]].
+  pose proof (size := ctx_inst_length onc.(on_cindices)).
+  rw context_assumptions_rev context_assumptions_lift_context noindices in size.
+  assert (empty : cd.(cstr_indices) = []) by (destruct cd.(cstr_indices); [reflexivity|cbn in size; lia]).
+  apply (sorted_proof_fields onc.(on_cargs)).
+  apply forallb_forall. intros d present.
+  destruct d.(decl_body) eqn:body; [reflexivity|].
+  destruct d.(decl_name).(binder_relevance) eqn:relevance; [|reflexivity].
+  destruct (In_nth_error _ _ present) as [k selected].
+  pose proof (impossible := covered k d selected body relevance).
+  now rw empty in impossible.
+Qed.
+
+Lemma assumptions_prop_sorts {Σ' Γ Δ us} :
+  sorts_local_ctx (lift_typing typing) Σ' Γ Δ us -> assumptions_prop Δ ->
+  forallb Sort.is_sprop us = true.
+Proof.
+  induction Δ as [|[na [b|] A sd] Δ ih] in us |- *; intros sorted proofs.
+  - destruct us; [reflexivity|contradiction].
+  - exact (ih _ sorted.1 (Forall_inv_tail proofs)).
+  - destruct us as [|u us]; [contradiction|].
+    destruct sorted as [tail [typed equal]].
+    pose proof (field := Forall_inv proofs eq_refl). cbn in field, equal. subst sd u.
+    cbn. exact (ih _ tail (Forall_inv_tail proofs)).
 Qed.
 
 End Fields.

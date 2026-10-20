@@ -1125,17 +1125,16 @@ Inductive cumulSpec0 {cf : checker_flags}
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    (* The DECLARED relevance.  With [ind_relevance_compat] it pins
-       [idecl.(ind_sort)] to [sSProp], which is what
-       [PCUICProjFieldSort.prop_record_ctor_sorts_gen] needs to know that
-       every field of the record is a proposition.  Without it the matches
-       [make_projections] emits cannot be typed, since each is tagged
-       [Irrelevant] while its motive is a field's type. *)
+    (* The declared relevance fixes the inductive's sort to [sSProp]. *)
     idecl.(ind_relevance) = Irrelevant ->
     (* Require singleton elimination into every sort: [make_projections]
        matches on the scrutinee at each constructor field's type. Irrelevance
        of the scrutinee alone does not permit these eliminations. *)
     (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
+    (* This reconstruction uses irrelevant projections for every field.
+       Index-determined data fields permit large elimination, but are not
+       reconstructed by this reduction rule. *)
+    constructor_fields_are_proofs cdecl = true ->
     typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     is_irrelevant typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     (* mirrors type_Case, as for cumul_iota_rel *)
@@ -1560,6 +1559,7 @@ Section CumulSpec0IndAll.
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
+        constructor_fields_are_proofs cdecl = true ->
         typing Σ Γ c
           (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         is_irrelevant typing Σ Γ
@@ -1708,7 +1708,7 @@ Section CumulSpec0IndAll.
           predctx ptm Hdecl Hui Hindrel Ht Hrel Hcd Hcargs Hnode
           Hret Hside Hbrty Hbr Hlen                             (* 20 iota_rel*)
       | ci mdecl idecl cdecl indices c p ps brs br s
-          predctx ptm Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
+          predctx ptm Hdecl Hindrel Helim Hfields Ht Hirr Hret Hside Hbrty Hcd Hbr
           cbty Hconv
           ci_br get_proj                                   (* 21 iota_irr*)
       | mfix idx args narg fn arg Targ T
@@ -1859,7 +1859,7 @@ Section CumulSpec0IndAll.
                         indices Hdecl Hui Hindrel Ht Hrel Hcd Hcargs Hnode
                         Hret Hside Hbrty Hbr Hlen e).
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
-                        br s Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
+                        br s Hdecl Hindrel Helim Hfields Ht Hirr Hret Hside Hbrty Hcd Hbr
                         cbty ci_br (aux _ _ _ _ _ ci_br)).
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
                         Ht Hufix Hctor Hnth Harg Hrel).
@@ -2150,6 +2150,7 @@ Section ConvSpec0IndAll.
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
+        constructor_fields_are_proofs cdecl = true ->
         typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         is_irrelevant typing Σ Γ
           (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
@@ -2346,11 +2347,11 @@ Section ConvSpec0IndAll.
                  Hdecl Hui Hindrel Ht Hrel Hcd Hcargs Hnode
                  Hret Hside Hbrty Hres Hbr Hlen).
       - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-               Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hres Hcd Hbr cbty Hconv
+               Hdecl Hindrel Helim Hfields Ht Hirr Hret Hside Hbrty Hres Hcd Hbr cbty Hconv
                IHconv ci_br get_proj e.
         subst pb.
         exact (Xiotairrel Γ ci mdecl idecl cdecl indices c p ps brs br s
-                 Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hres Hcd Hbr Hconv
+                 Hdecl Hindrel Helim Hfields Ht Hirr Hret Hside Hbrty Hres Hcd Hbr Hconv
                  (IHconv eq_refl)).
       - intros Γ pb mfix idx args narg fn arg Targ T
                Ht Hufix Hctor Hnth Harg Hrel e; subst pb.
@@ -2687,6 +2688,7 @@ Section CumulSpec0Rect.
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
           (Hindrel : idecl.(ind_relevance) = Irrelevant)
           (Helim : forall s', is_allowed_ind_elimination idecl.(ind_kelim) s')
+          (Hfields : constructor_fields_are_proofs cdecl = true)
           (Ht : typing Σ Γ c
                   (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)))
           (Hirr : is_irrelevant typing Σ Γ
@@ -2708,7 +2710,7 @@ Section CumulSpec0Rect.
                      cbty.2 (tSort s)),
         P _ _ _ _ _ Hconv ->
         P _ _ _ _ _ (@cumul_iota_irrel cf typing Σ Γ pb ci mdecl idecl cdecl
-                       indices c p ps brs br s Hdecl Hindrel Helim Ht Hirr Hret
+                       indices c p ps brs br s Hdecl Hindrel Helim Hfields Ht Hirr Hret
                        Hside Hbrty Hres Hcd Hbr Hconv)) ->
 
     (* 22. cumul_fix *)
@@ -2828,7 +2830,7 @@ Section CumulSpec0Rect.
           predctx ptm Hdecl Hui Hindrel Ht Hrel Hcd Hcargs Hnode
           Hret Hside Hbrty Hbr Hlen
       | ci mdecl idecl cdecl indices c p ps brs br s
-          predctx ptm Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
+          predctx ptm Hdecl Hindrel Helim Hfields Ht Hirr Hret Hside Hbrty Hcd Hbr
           cbty Hconv
           ci_br get_proj
       | mfix idx args narg fn arg Targ T Ht Hufix Hctor Hnth Harg Hrel
@@ -2974,7 +2976,7 @@ Section CumulSpec0Rect.
                         indices Hdecl Hui Hindrel Ht Hrel Hcd Hcargs Hnode
                         Hret Hside Hbrty Hbr Hlen e).
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
-                        br s Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
+                        br s Hdecl Hindrel Helim Hfields Ht Hirr Hret Hside Hbrty Hcd Hbr
                         cbty ci_br (aux _ _ _ _ _ ci_br)).
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
                         Ht Hufix Hctor Hnth Harg Hrel).

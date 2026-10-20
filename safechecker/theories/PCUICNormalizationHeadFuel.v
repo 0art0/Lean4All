@@ -1393,7 +1393,7 @@ Lemma irrelevant_case_head_fuel Γ ci p c brs
     (right : deep_type Σ (ic_context data) (ic_right data) nr p.(psort)) :
   query_fuel_bound wfΣ guards (task_type (ic_context data) (ic_left data) p.(psort)) ->
   query_fuel_bound wfΣ guards (task_type (ic_context data) (ic_right data) p.(psort)) ->
-  optional_head_fuel_bound (normal_form_eqb Σ nl nr) Γ (ic_reduct data) ->
+  optional_head_fuel_bound (normal_case_guard Σ (ic_cdecl data) nl nr) Γ (ic_reduct data) ->
   query_fuel_bound wfΣ guards (task_head Γ (tCase ci p c brs)).
 Proof.
   intros [lfuel [[ml hl] lsuccess]] [rfuel [[mr hr] rsuccess]] tail.
@@ -1407,8 +1407,8 @@ Proof.
       (task_type (ic_context data) (ic_right data) p.(psort)) = Some (existT _ mr hr)).
   { exact (run_normalization_extends wfΣ guards rfuel fuel
       ltac:(unfold fuel; lia) _ _ rsuccess). }
-  assert (comparison : normal_form_eqb Σ ml mr = normal_form_eqb Σ nl nr).
-  { symmetry. apply normal_form_eqb_compat;
+  assert (comparison : normal_case_guard Σ (ic_cdecl data) ml mr = normal_case_guard Σ (ic_cdecl data) nl nr).
+  { symmetry. apply normal_case_guard_compat; [reflexivity|]. apply normal_form_eqb_compat;
       [exact (PCUICDeepNormalDeterminism.deep_type_unique wfΣ left hl).1
       |exact (PCUICDeepNormalDeterminism.deep_type_unique wfΣ right hr).1]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
@@ -1422,14 +1422,18 @@ Proof.
     (PCUICDeepNormalDeterminism.ic_context_unique wfΣ data actual)
     (PCUICDeepNormalDeterminism.ic_right_unique wfΣ data actual) rsuccess') as [har right_actual].
   unfold normalize_irrelevant_case_head. rw left_actual right_actual.
+  destruct (PCUICDeepNormalDeterminism.ic_components_unique wfΣ data actual)
+    as [[[emd eid] ecd] ebr].
+  assert (comparison_actual : normal_case_guard Σ (ic_cdecl actual) ml mr =
+    normal_case_guard Σ (ic_cdecl data) nl nr) by (now rw ecd).
   lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (normal_form_eqb Σ ml mr) at 1 in F in
+    let abstracted := eval pattern (normal_case_guard Σ (ic_cdecl actual) ml mr) at 1 in F in
     lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := normal_form_eqb Σ nl nr);
-      [exact comparison|intro evidence]
+      eapply observed_not_none with (next := fn) (observed := normal_case_guard Σ (ic_cdecl data) nl nr);
+      [exact comparison_actual|intro evidence]
     end
   end.
-  destruct (normal_form_eqb Σ nl nr) eqn:enabled; cbn beta iota zeta; [|discriminate].
+  destruct (normal_case_guard Σ (ic_cdecl data) nl nr) eqn:enabled; cbn beta iota zeta; [|discriminate].
   unfold continue_step.
   assert (target : run_normalization (sq wfΣ) guards fuel (task_head Γ (ic_reduct actual)) <> None).
   { rw -(PCUICDeepNormalDeterminism.ic_reduct_unique wfΣ data actual).
@@ -1446,7 +1450,7 @@ Lemma iota_irrelevant_head_fuel Γ ci p c brs
     (data : irrelevant_case_data Σ Γ ci p c brs) nl nr
     (left : deep_type Σ (ic_context data) (ic_left data) nl p.(psort))
     (right : deep_type Σ (ic_context data) (ic_right data) nr p.(psort)) :
-  normal_form_eqb Σ nl nr = true ->
+  normal_case_guard Σ (ic_cdecl data) nl nr = true ->
   query_fuel_bound wfΣ guards (task_type (ic_context data) (ic_left data) p.(psort)) ->
   query_fuel_bound wfΣ guards (task_type (ic_context data) (ic_right data) p.(psort)) ->
   query_fuel_bound wfΣ guards (task_head Γ (ic_reduct data)) ->
@@ -1461,7 +1465,7 @@ Lemma neutral_irrelevant_case_head_fuel Γ ci p c brs
     (data : irrelevant_case_data Σ Γ ci p c brs) nl nr
     (left : deep_type Σ (ic_context data) (ic_left data) nl p.(psort))
     (right : deep_type Σ (ic_context data) (ic_right data) nr p.(psort)) :
-  normal_form_eqb Σ nl nr = false ->
+  normal_case_guard Σ (ic_cdecl data) nl nr = false ->
   query_fuel_bound wfΣ guards (task_type (ic_context data) (ic_left data) p.(psort)) ->
   query_fuel_bound wfΣ guards (task_type (ic_context data) (ic_right data) p.(psort)) ->
   query_fuel_bound wfΣ guards (task_head Γ (tCase ci p c brs)).

@@ -108,7 +108,7 @@ Lemma template_ranked_singleton_step Γ ci p c brs
   (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
   (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
   (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
-  (equal : normal_form_eqb Σ nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
+  (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
   (stop : C.whnf Σ Γ w)
   (earlier : forall child, template_task_lt child
     (task_head Γ (tCase ci p c brs)
@@ -142,7 +142,7 @@ Lemma template_ranked_singleton_stop Γ ci p c brs
   (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
   (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
   (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
-  (different : normal_form_eqb Σ nl nr = false)
+  (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
   (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs))
   (earlier : forall child, template_task_lt child
     (task_head Γ (tCase ci p c brs)

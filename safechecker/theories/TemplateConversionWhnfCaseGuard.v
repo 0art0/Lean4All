@@ -38,6 +38,26 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
+Lemma template_singleton_data_fields_whne {Γ ci p c brs T}
+ (d : D.irrelevant_case_data Σ Γ ci p c brs)
+ (typed : typing Σ Γ (tCase ci p c brs) T)
+ (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = false) :
+ ∥ D.whne Σ Γ (tCase ci p c brs) ∥.
+Proof.
+ pose proof (parts := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
+ pose (certified := ComputationalCertification.certified_case_data d parts).
+ pose proof (left := C.ic_left_typing certified).
+ pose proof (right := C.ic_right_typing certified).
+ pose proof (sorted := type_Sort Σ _ _ (typing_wf_local left) (typing_wf_sort wfΣ left)).
+ destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ left sorted) as [nS [nl normal_left]].
+ destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ right sorted) as [mS [nr normal_right]].
+ pose (bridge := certified_type_computation wfΣ hNorm hInj hComparison).
+ sq. eapply D.dn_whne_case_irrel with (d := d) (nl := nl) (nr := nr).
+ - exact (bridge _ _ _ _ _ (PCUICNormalComplete.deep_normal_sort_type wfΣ normal_left) left).
+ - exact (bridge _ _ _ _ _ (PCUICNormalComplete.deep_normal_sort_type wfΣ normal_right) right).
+ - unfold normal_case_guard. now rw fields.
+Qed.
+
 Theorem template_singleton_rejected_whne {Γ ci p c brs T L B}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T)
@@ -61,7 +81,7 @@ Proof.
  { destruct (normal_form_eqb Σ nl nr) eqn:equal; [|reflexivity].
    exfalso. apply different. sq. eapply deep_normal_comparison_sound; eassumption. }
  pose (bridge := certified_type_computation wfΣ hNorm hInj hComparison).
- sq. eapply D.dn_whne_case_irrel with (d := d) (nl := nl) (nr := nr); [| |exact unequal].
+ sq. eapply D.dn_whne_case_irrel with (d := d) (nl := nl) (nr := nr); [| |unfold normal_case_guard; now rw unequal Bool.andb_false_r].
  - exact (bridge _ _ _ _ _ (PCUICNormalComplete.deep_normal_sort_type wfΣ normal_left) left_typed).
  - exact (bridge _ _ _ _ _ (PCUICNormalComplete.deep_normal_sort_type wfΣ normal_right) right_typed).
 Qed.
@@ -112,6 +132,7 @@ Qed.
 
 Theorem template_singleton_accepted_certified_step {Γ ci p c brs T L B}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
+ (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = true)
  (typed : typing Σ Γ (tCase ci p c brs) T)
  (left : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_left d) L (tSort p.(psort)))
  (right : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_right d) B (tSort p.(psort)))
@@ -133,6 +154,6 @@ Proof.
  eapply C.dn_iota_irrel with (d := certified) (nl := nl) (nr := nr).
  - exact (PCUICNormalComplete.deep_normal_sort_type wfΣ normal_left).
  - exact (PCUICNormalComplete.deep_normal_sort_type wfΣ normal_right).
- - exact equal.
+ - apply normal_case_guard_intro; [exact fields|exact equal].
 Qed.
 End SingletonRejection.

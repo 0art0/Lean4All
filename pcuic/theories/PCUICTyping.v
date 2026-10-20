@@ -44,21 +44,21 @@ Fixpoint isArity T :=
 Include PCUICEnvTyping.
 
 (** A declaration with constructors admits elimination into its own sort. *)
-Lemma check_ind_elimination Σ kelim cdecls finite s :
-  cdecls <> [] -> check_ind_sorts Σ kelim cdecls finite s ->
+Lemma check_ind_elimination Σ kelim ctors cdecls finite s :
+  cdecls <> [] -> check_ind_sorts Σ kelim ctors cdecls finite s ->
   is_allowed_ind_elimination kelim s = true.
 Proof.
   intros nonempty [permissions bounds].
   destruct permissions as [allowed|[_ empty]]; [exact allowed|contradiction].
 Qed.
 
-Lemma check_prop_elimination Σ kelim cdecls finite :
-  cdecls <> [] -> check_ind_sorts Σ kelim cdecls finite sProp ->
+Lemma check_prop_elimination Σ kelim ctors cdecls finite :
+  cdecls <> [] -> check_ind_sorts Σ kelim ctors cdecls finite sProp ->
   is_allowed_ind_elimination kelim sProp = true.
-Proof. exact (check_ind_elimination Σ kelim cdecls finite sProp). Qed.
+Proof. exact (check_ind_elimination Σ kelim ctors cdecls finite sProp). Qed.
 
-Lemma check_completed_ind_elimination Σ kelim cdecls finite s :
-  check_ind_sorts Σ (Some kelim) cdecls finite s ->
+Lemma check_completed_ind_elimination Σ kelim ctors cdecls finite s :
+  check_ind_sorts Σ (Some kelim) ctors cdecls finite s ->
   is_allowed_elimination kelim s = true.
 Proof.
   intros [[allowed|[unfinished _]] _];

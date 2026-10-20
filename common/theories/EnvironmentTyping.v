@@ -1610,12 +1610,39 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition constructor_univs := list sort.
     (* The sorts of the arguments context (without lets) *)
 
+    (** A data argument may be eliminated when the result indices already
+        supply its value. Positions include let declarations. *)
+    Definition constructor_indices_cover (cd : constructor_body) : Prop :=
+      forall k d, nth_error cd.(cstr_args) k = Some d ->
+        d.(decl_body) = None -> d.(decl_name).(binder_relevance) = Relevant ->
+        In (tRel k) cd.(cstr_indices).
+
+    Definition constructor_fields_are_proofs (cd : constructor_body) : bool :=
+      forallb (fun d => match d.(decl_body) with
+        | Some _ => true
+        | None => match d.(decl_name).(binder_relevance) with
+          | Irrelevant => true | Relevant => false end
+        end) cd.(cstr_args).
+
+    Definition check_sprop_elimination kelim (ctors : list constructor_body) : Prop :=
+      match kelim with
+      | None | Some IntoSProp => True
+      | Some _ =>
+        match ctors with
+        | [] => True
+        | [cd] => constructor_indices_cover cd
+        | _ => False
+        end
+      end.
+
+    (** A sufficient sort-only bound. [check_sprop_elimination] additionally
+        permits data fields supplied by constructor indices. *)
     Definition elim_sort_sprop_ind (ind_finite:recursivity_kind) (ind_ctors_sort : list constructor_univs) :=
       match ind_ctors_sort with
       | [] => (* Empty inductive proposition: *) IntoAny
       | [ s ] =>
         if forallb Sort.is_sprop s then
-          IntoAny (* Singleton elimination, prevent recursive inductive such as Acc for decidability of conversion *)
+          IntoAny (* Every constructor field is a strict proposition. *)
         else
           IntoSProp (* Squashed: some arguments are outside SProp, restrict to SProp *)
       | _ => (* Squashed: at least 2 constructors *) IntoSProp
@@ -1630,14 +1657,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       end.
 
     Definition check_ind_sorts (Σ : global_env_ext)
-              kelim cdecls ind_finite ind_sort : Type :=
+              kelim (ctors : list constructor_body) cdecls ind_finite ind_sort : Type :=
       ((is_allowed_ind_elimination kelim ind_sort = true) \/
         (kelim = None /\ cdecls = [])) ×
       match Sort.to_family ind_sort with
       | Sort.fSProp =>
-        (** Proof-irrelevant inductives may have arguments in any sort;
-            their permitted elimination class still bounds the metadata. *)
-        (ind_eliminations_subset kelim (elim_sort_sprop_ind ind_finite cdecls) : Type)
+        (check_sprop_elimination kelim ctors : Type)
       | Sort.fProp =>
         (ind_eliminations_subset kelim (elim_sort_prop_ind ind_finite cdecls) : Type)
       | Sort.fType =>
@@ -1682,7 +1707,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             the universe of the inductive and the universes in its constructors, which
             are declared in [on_constructors]. *)
         ind_sorts :
-          check_ind_sorts Σ idecl.(ind_kelim) ind_cunivs mdecl.(ind_finite) idecl.(ind_sort);
+          check_ind_sorts Σ idecl.(ind_kelim) idecl.(ind_ctors)
+            ind_cunivs mdecl.(ind_finite) idecl.(ind_sort);
 
         ind_relevance_compat : isSortRel idecl.(ind_sort) idecl.(ind_relevance);
 

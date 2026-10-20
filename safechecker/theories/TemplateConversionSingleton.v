@@ -21,6 +21,20 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module D := PCUICDeepNormal.
 
+Lemma template_constructor_proof_fields kn count npars inst cd :
+  template_constructor_fields_are_proofs (trans_constructor_body kn count npars inst cd) =
+  constructor_fields_are_proofs cd.
+Proof.
+  unfold template_constructor_fields_are_proofs, trans_constructor_body,
+    abstract_block_context, constructor_fields_are_proofs. cbn.
+  rw /trans_local mapi_map.
+  transitivity (forallb template_field_is_proof
+    (mapi (fun _ d => trans_decl d) cd.(cstr_args))).
+  - apply All_Forall.forallb_mapi. intros k [na [b|] A s] selected; reflexivity.
+  - rw mapi_cst_map forallb_map.
+    apply forallb_ext. intros [na [b|] A s]; reflexivity.
+Qed.
+
 Lemma template_constructor_field_names kn count npars inst cd :
   map TemplateBasicAst.decl_name
     (trans_constructor_body kn count npars inst cd).(Ast.Env.cstr_args) = map decl_name cd.(cstr_args).
@@ -182,6 +196,7 @@ Proof.
 Qed.
 
 Corollary template_singleton_accepted_sound {T L B}
+  (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = true)
   (typed : typing Σ Γ (tCase ci p c brs) T)
   (left : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_left d) L (tSort p.(psort)))
   (right : cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_right d) B (tSort p.(psort)))
@@ -190,7 +205,7 @@ Corollary template_singleton_accepted_sound {T L B}
 Proof.
   destruct ((proj1 (template_singleton_guard_correct typed left right compared)) eq_refl) as [guard].
   apply sq. exact (ComputationalSoundness.irrelevant_iota_step_comparison_sound wfΣ
-    d guard typed).
+    d fields guard typed).
 Qed.
 
 (** The left side of the guard is the source result type itself, so after
@@ -272,7 +287,7 @@ Theorem template_case_step_singleton reduce sort_of compare
     (trans (lift0 #|Δ| R)) (trans B) = Some guard) :
   template_case_step declarations universes reduce sort_of compare (trans_local Γ)
     ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) =
-  if guard then
+  if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then
     if eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))
     then Some (trans (tCase ci p c brs)) else reduce (trans_local Γ) (trans (D.ic_reduct d))
   else Some (trans (tCase ci p c brs)).
@@ -283,6 +298,7 @@ Proof.
   rw (template_translated_inductive_constructors _ _ _ _ _ _ body) d.(D.ic_one_constructor)
     raw_branches (template_singleton_permission rawid body).
   cbn [map].
+  rw template_constructor_proof_fields.
   try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))).
   rw motive.
   cbn [template_erased_branch]. rw branch /=.
@@ -309,28 +325,29 @@ Theorem template_singleton_dispatch_eventually {rawmd rawid R B read_sort guard}
   eventually (fun fuel => template_compare_with fuel (template_compare_worker declarations universes fuel)
     (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
     (trans (lift0 #|Δ| R)) (trans B) = Some guard) ->
-  (guard = true -> eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs)) = false ->
+  (constructor_fields_are_proofs d.(D.ic_cdecl) && guard = true -> eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs)) = false ->
     eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
       (trans (D.ic_reduct d)) = Some result)) ->
   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
     (trans (tCase ci p c brs)) =
-    if guard then
+    if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then
       if eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))
       then Some (trans (tCase ci p c brs)) else Some result
     else Some (trans (tCase ci p c brs))).
 Proof.
   intros compared continuation.
   assert (after : eventually (fun fuel =>
-    (if guard then
+    (if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then
       if eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))
       then Some (trans (tCase ci p c brs))
       else template_whnf declarations universes fuel (trans_local Γ) (trans (D.ic_reduct d))
      else Some (trans (tCase ci p c brs))) =
-    if guard then
+    if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then
       if eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))
       then Some (trans (tCase ci p c brs)) else Some result
     else Some (trans (tCase ci p c brs)))).
-  { destruct guard.
+  { destruct (constructor_fields_are_proofs d.(D.ic_cdecl)); cbn in *; [|exists 0; reflexivity].
+    destruct guard.
     - destruct (eqb_template_term _ _) eqn:fixed_point.
       + exists 0. reflexivity.
       + exact (continuation eq_refl eq_refl).
@@ -341,7 +358,7 @@ Proof.
   rw -(template_compare_types_at_sort declarations universes fuel _ read_sort) in compared'.
   change (template_whnf declarations universes (S fuel) (trans_local Γ)
     (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)) =
-    if guard then
+    if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then
       if eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))
       then Some (trans (tCase ci p c brs)) else Some result
     else Some (trans (tCase ci p c brs))).
@@ -367,16 +384,17 @@ Theorem template_singleton_eventually {rawmd rawid R B read_sort guard} result
   eventually (fun fuel => template_compare_with fuel (template_compare_worker declarations universes fuel)
     (trans_local (D.ic_context d)) (Ast.tSort read_sort) (Sort.super read_sort)
     (trans (lift0 #|Δ| R)) (trans B) = Some guard) ->
-  (guard = true ->
+  (constructor_fields_are_proofs d.(D.ic_cdecl) && guard = true ->
     eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
       (trans (D.ic_reduct d)) = Some result)) ->
   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
     (trans (tCase ci p c brs)) =
-    if guard then Some result else Some (trans (tCase ci p c brs))).
+    if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then Some result else Some (trans (tCase ci p c brs))).
 Proof.
  intros compared continuation.
  pose proof (dispatched := template_singleton_dispatch_eventually result body lookup motive
    branch compared (fun accepted _ => continuation accepted)).
+ destruct (constructor_fields_are_proofs d.(D.ic_cdecl)); cbn [andb] in *; [|exact dispatched].
  destruct guard; [|exact dispatched].
  destruct (eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))) eqn:fixed.
  - assert (same : trans (D.ic_reduct d) = trans (tCase ci p c brs)).
@@ -405,11 +423,11 @@ Theorem template_singleton_simulation {T rawmd rawid}
     template_verdict Σ (D.ic_context d) (tSort p.(psort)) (D.ic_left d) (D.ic_right d) guard /\
     (template_case_step declarations universes reduce sort_of compare (trans_local Γ)
       ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) =
-      if guard then
+      if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then
         if eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))
         then Some (trans (tCase ci p c brs)) else reduce (trans_local Γ) (trans (D.ic_reduct d))
       else Some (trans (tCase ci p c brs))) /\
-    (guard = true -> ∥ cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (D.ic_reduct d) T ∥)}}.
+    (constructor_fields_are_proofs d.(D.ic_cdecl) = true -> guard = true -> ∥ cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (D.ic_reduct d) T ∥)}}.
 Proof.
   destruct (template_singleton_motive wfΣ d typed block body) as [R [motive left]].
   destruct (template_singleton_branch_type wfΣ d typed block body) as [B [branch right]].
@@ -419,7 +437,7 @@ Proof.
   - split.
     + exact (template_case_step_singleton reduce sort_of compare body lookup
         motive branch compared).
-    + intro accepted. subst guard.
-      exact (template_singleton_accepted_sound wfΣ d typed left right correct).
+    + intros fields accepted. subst guard.
+      exact (template_singleton_accepted_sound wfΣ d fields typed left right correct).
 Qed.
 End SingletonComputation.

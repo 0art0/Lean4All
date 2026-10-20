@@ -926,7 +926,8 @@ Proof.
   eapply dn_normal_construct;
     [exact hd|exact heta| |exact hI|exact hargs|exact hT| |exact hss].
   - pose proof (h := nren_typing hr ht). cbn in h. exact h.
-  - rw (rename_nf_eqb (global_ext_constraints Σ) g nI nT (fst (snd hr))).
+  - unfold normal_case_guard in *. cbn [rename_case_data].
+    rw (rename_nf_eqb (global_ext_constraints Σ) g nI nT (fst (snd hr))).
     exact hnf.
 Defined.
 
@@ -1186,14 +1187,15 @@ Lemma ren_whne_case_irrel {ci p c brs}
     (rename_nf (shiftn #|(case_branch_result ci d.(ic_mdecl) d.(ic_idecl) p
                            d.(ic_branch) d.(ic_cdecl)).1| g) nr)
     d.(ic_sort)) ->
-  normal_form_eqb Σ nl nr = false ->
+  normal_case_guard Σ (ic_cdecl d) nl nr = false ->
   certified_derivation Σ (nj_whne Δ (rename g (tCase ci p c brs))).
 Proof.
   intros hl hrr he. cbn [rename].
   eapply (dn_whne_case_irrel Σ Δ ci _ _ _ (rename_case_data hr d)).
   - rw rename_case_data_left rename_case_data_sort. exact hl.
   - rw rename_case_data_right rename_case_data_sort. exact hrr.
-  - rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
+  - unfold normal_case_guard in *. cbn [rename_case_data].
+    rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
           (shiftn_injective _ _ (fst (snd hr)))).
     exact he.
 Defined.
@@ -1212,7 +1214,7 @@ Lemma ren_iota_irrel {ci p c brs}
     (rename_nf (shiftn #|(case_branch_result ci d.(ic_mdecl) d.(ic_idecl) p
                            d.(ic_branch) d.(ic_cdecl)).1| g) nr)
     d.(ic_sort)) ->
-  normal_form_eqb Σ nl nr = true ->
+  normal_case_guard Σ (ic_cdecl d) nl nr = true ->
   certified_derivation Σ (nj_step Δ (rename g (tCase ci p c brs))
     (rename g (ic_reduct d))).
 Proof.
@@ -1222,7 +1224,8 @@ Proof.
   eapply (dn_iota_irrel Σ Δ ci _ _ _ (rename_case_data hr d)).
   - rw rename_case_data_left rename_case_data_sort. exact hl.
   - rw rename_case_data_right rename_case_data_sort. exact hrr.
-  - rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
+  - unfold normal_case_guard in *. cbn [rename_case_data].
+    rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
           (shiftn_injective _ _ (fst (snd hr)))).
     exact he.
 Defined.
@@ -1771,7 +1774,8 @@ Proof.
     rw /rename_mfix rename_fix_context. exact hmfix.
   - cbn [map_def dtype]. exact hsp.
   - exact hT.
-  - rw (rename_nf_eqb (global_ext_constraints Σ) g nI nT (fst (snd hr))).
+  - unfold normal_case_guard in *. cbn [rename_case_data].
+    rw (rename_nf_eqb (global_ext_constraints Σ) g nI nT (fst (snd hr))).
     exact hnf.
   - exact hss.
 Defined.
@@ -1904,7 +1908,8 @@ Proof.
   - cbn [rename] in hI. rw map_app in hI. exact hI.
   - exact hnc.
   - exact hnTc.
-  - rw (rename_nf_eqb (global_ext_constraints Σ) g nI nTc (fst (snd hr))).
+  - unfold normal_case_guard in *. cbn [rename_case_data].
+    rw (rename_nf_eqb (global_ext_constraints Σ) g nI nTc (fst (snd hr))).
     exact hnf.
   - destruct Tc; cbn in hind |- *; exact hind.
   - exact hss.
@@ -1990,7 +1995,7 @@ Lemma ren_neutral_case_irrel {ci p c brs}
     (rename_nf (shiftn #|(case_branch_result ci d.(ic_mdecl) d.(ic_idecl) p
                            d.(ic_branch) d.(ic_cdecl)).1| g) nr)
     d.(ic_sort)) ->
-  normal_form_eqb Σ nl nr = false ->
+  normal_case_guard Σ (ic_cdecl d) nl nr = false ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
     d.(ic_mdecl) d.(ic_idecl) p.(pindices)
     (case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) ->
@@ -2055,7 +2060,8 @@ Proof.
             (map (rename_branch g) brs) (rename_case_data hr d)).
   - rw rename_case_data_left rename_case_data_sort. exact hl.
   - rw rename_case_data_right rename_case_data_sort. exact hrr.
-  - rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
+  - unfold normal_case_guard in *. cbn [rename_case_data].
+    rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
           (shiftn_injective _ _ (fst (snd hr)))).
     exact he.
   - exact (csc_nren hd hcsc).
@@ -2119,7 +2125,8 @@ Proof.
   - destruct A; cbn; try exact I. exact hprod.
   - intros i u args md id e hd. destruct A; cbn in e; try discriminate e.
     inversion e; subst. exact (heta _ _ _ md id eq_refl hd).
-  - rw (rename_nf_eqb (global_ext_constraints Σ) g nA nA' (fst (snd hr))).
+  - unfold normal_case_guard in *. cbn [rename_case_data].
+    rw (rename_nf_eqb (global_ext_constraints Σ) g nA nA' (fst (snd hr))).
     exact hnf.
   Unshelve.
   (* the two irrelevant-match rules leave their renaming shelved *)

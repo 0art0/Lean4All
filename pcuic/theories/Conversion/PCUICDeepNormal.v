@@ -190,7 +190,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
     normal_derivation (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
     normal_derivation (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
-    normal_form_eqb Σ nl nr = true ->
+    normal_case_guard Σ (ic_cdecl d) nl nr = true ->
     normal_derivation (nj_step Γ (tCase ci p c brs) (ic_reduct d))
 | dn_cofix_proj Γ p u pars s mfix idx args narg fn :
     unfold_cofix mfix idx = Some (narg, fn) ->
@@ -254,7 +254,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
     normal_derivation (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
     normal_derivation (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
-    normal_form_eqb Σ nl nr = false ->
+    normal_case_guard Σ (ic_cdecl d) nl nr = false ->
     normal_derivation (nj_whne Γ (tCase ci p c brs))
 | dn_whne_case_empty Γ ci p c brs mdecl idecl :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -535,7 +535,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     nl nr nparams nctx nret nbs nc nI ps :
     normal_derivation (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
     normal_derivation (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
-    normal_form_eqb Σ nl nr = false ->
+    normal_case_guard Σ (ic_cdecl d) nl nr = false ->
 
     normal_case_constraints Σ ci p ps d.(ic_mdecl) d.(ic_idecl) ->
     normal_derivation (nj_args Γ (p.(pparams) ++ p.(pindices))
@@ -724,7 +724,7 @@ Definition irrelevant_case_guard_decision {cf : checker_flags}
   whred1 Σ Γ (tCase ci p c brs) (ic_reduct d) +
   whne Σ Γ (tCase ci p c brs).
 Proof.
-  destruct (normal_form_eqb Σ nl nr) eqn:h.
+  destruct (normal_case_guard Σ (ic_cdecl d) nl nr) eqn:h.
   - left. eapply dn_iota_irrel; eassumption.
   - right. eapply dn_whne_case_irrel; eassumption.
 Defined.

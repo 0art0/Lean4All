@@ -84,12 +84,13 @@ Qed.
 Theorem irrelevant_iota_reduct_typing_from_guard {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ci p c brs T s}
     (d : PCUICDeepNormal.irrelevant_case_data Σ Γ ci p c brs) :
+  constructor_fields_are_proofs (PCUICDeepNormal.ic_cdecl d) = true ->
   typing Σ Γ (tCase ci p c brs) T ->
   cumulSpec0 typing Σ (PCUICDeepNormal.ic_context d) Conv
     (PCUICDeepNormal.ic_left d) (PCUICDeepNormal.ic_right d) (tSort s) ->
   typing Σ Γ (PCUICDeepNormal.ic_reduct d) T.
 Proof.
-  intros ht hguard.
+  intros fields ht hguard.
   destruct (annotated_case_parts ht) as [ps [md [id [hd [hp [hc [hs hb]]]]]]].
   assert (md = PCUICDeepNormal.ic_mdecl d /\ id = PCUICDeepNormal.ic_idecl d) as [-> ->].
   { pose proof hd as hg. pose proof (PCUICDeepNormal.ic_declared d) as hg'.
@@ -105,7 +106,7 @@ Proof.
   pose proof (case_type_sorting hd hp hs hc) as hsort.
   pose proof (cumul_typing wfΣ _ _ _ _ _ hguard).1 as hguard_sort.
   pose proof (iota_irrel_conv_boundary hd (PCUICDeepNormal.ic_relevance d)
-    (PCUICDeepNormal.ic_elimination d) hc hp hs hb hsort hcd hbr
+    (PCUICDeepNormal.ic_elimination d) fields hc hp hs hb hsort hcd hbr
     hguard_sort hguard) as [hsource hred].
   eapply typing_along_cumul_path;
     [exact (typing_unique_path wfΣ _ _ _ _ hsource ht)|exact hred].

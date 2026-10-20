@@ -41,10 +41,10 @@ Record template_singleton_plan {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ
    eventually (fun fuel => template_compare_with fuel (template_compare_worker declarations universes fuel)
      (trans_local (D.ic_context d)) (Ast.tSort singleton_plan_sort) (Sort.super singleton_plan_sort)
      (trans singleton_plan_left) (trans singleton_plan_right) = Some guard) ->
-   (guard = true -> eventually (fun fuel => template_whnf declarations universes fuel
+   (constructor_fields_are_proofs d.(D.ic_cdecl) && guard = true -> eventually (fun fuel => template_whnf declarations universes fuel
      (trans_local Γ) (trans (D.ic_reduct d)) = Some result)) ->
    eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-     (trans (tCase ci p c brs)) = if guard then Some result else Some (trans (tCase ci p c brs)))
+     (trans (tCase ci p c brs)) = if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then Some result else Some (trans (tCase ci p c brs)))
 }.
 End Plans.
 Arguments singleton_plan_left {cf Σ declarations universes Γ ci p c brs d} _.
@@ -171,13 +171,14 @@ Theorem template_singleton_plan_progress {Γ ci p c brs T nl nr s}
      (trans_local (D.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
      (Sort.super (singleton_plan_sort plan))
      (trans (singleton_plan_left plan)) (trans (singleton_plan_right plan)) = Some answer}) ->
- (normal_form_eqb Σ nl nr = true -> eventually (fun fuel => template_whnf declarations universes fuel
+ (normal_case_guard Σ d.(D.ic_cdecl) nl nr = true -> eventually (fun fuel => template_whnf declarations universes fuel
    (trans_local Γ) (trans (D.ic_reduct d)) = Some result)) ->
  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
    (trans (tCase ci p c brs)) =
-   if normal_form_eqb Σ nl nr then Some result else Some (trans (tCase ci p c brs))).
+   if normal_case_guard Σ d.(D.ic_cdecl) nl nr then Some result else Some (trans (tCase ci p c brs))).
 Proof.
  intros [bound compared] continued.
+ unfold normal_case_guard.
  apply (singleton_plan_run plan (normal_form_eqb Σ nl nr) result); [|exact continued].
  exists bound. intros fuel enough. destruct (compared fuel enough) as [answer computed].
  rw -(template_singleton_plan_guard_answer d typed plan left right fuel answer computed).
@@ -192,7 +193,7 @@ Theorem template_singleton_iota_context_progress {Γ ci p c brs T nl nr s}
  (plan : template_singleton_plan declarations universes d)
  (left : C.deep_type Σ (D.ic_context d) (D.ic_left d) nl s)
  (right : C.deep_type Σ (D.ic_context d) (D.ic_right d) nr s)
- (equal : normal_form_eqb Σ nl nr = true) frame frames endpoint result :
+ (equal : normal_case_guard Σ d.(D.ic_cdecl) nl nr = true) frame frames endpoint result :
  template_head_frame_inspects declarations frame ->
  eventually (fun fuel => {answer : bool &
    template_compare_with fuel (template_compare_worker declarations universes fuel)
@@ -309,7 +310,7 @@ Lemma template_certified_singleton_iota_progress {Γ ci p c brs nl nr}
  (plan : template_singleton_plan declarations universes (computational_case_data wfΣ Γ ci p c brs d))
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (equal : normal_form_eqb Σ nl nr = true) result :
+ (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) result :
  eventually (fun fuel => {answer : bool &
    template_compare_with fuel (template_compare_worker declarations universes fuel)
      (trans_local (C.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
@@ -332,7 +333,7 @@ Lemma template_certified_singleton_stuck_progress {Γ ci p c brs nl nr}
  (plan : template_singleton_plan declarations universes (computational_case_data wfΣ Γ ci p c brs d))
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (different : normal_form_eqb Σ nl nr = false) :
+ (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false) :
  eventually (fun fuel => {answer : bool &
    template_compare_with fuel (template_compare_worker declarations universes fuel)
      (trans_local (C.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
@@ -345,7 +346,8 @@ Proof.
  pose proof (progress := template_singleton_plan_progress wfΣ hInj hNorm hComparison guards compatible
    translated (computational_case_data wfΣ Γ ci p c brs d) d.(C.ic_case_typing)
    plan left right (trans (tCase ci p c brs)) compared
-   ltac:(intro equal; congruence)).
+   ltac:(intro equal; change (normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) in equal;
+     rw different in equal; discriminate)).
  now rw different in progress.
 Qed.
 End CertifiedSingletons.
@@ -358,6 +360,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
     reduct still needs its own bound. *)
 Lemma template_singleton_plan_shortcut_progress {Γ ci p c brs}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
+ (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = true)
  (plan : template_singleton_plan declarations universes d) result :
  eventually (fun fuel => TemplateSyntacticComparison.template_syntax_equal fuel
    (trans (singleton_plan_left plan)) (trans (singleton_plan_right plan)) = true) ->
@@ -367,12 +370,16 @@ Lemma template_singleton_plan_shortcut_progress {Γ ci p c brs}
    (trans_local Γ) (trans (tCase ci p c brs)) = Some result).
 Proof.
  intros [bound shortcut] continued.
+ replace (Some result) with
+   (if constructor_fields_are_proofs d.(D.ic_cdecl) && true then Some result
+    else Some (trans (tCase ci p c brs))) by (now rw fields).
  apply (singleton_plan_run plan true result); [|exact (fun _ => continued)].
  exists bound. intros fuel enough. unfold template_compare_with. now rw (shortcut fuel enough).
 Qed.
 
 Corollary template_singleton_plan_reflexive_progress {Γ ci p c brs}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
+ (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = true)
  (plan : template_singleton_plan declarations universes d) result :
  trans (singleton_plan_left plan) = trans (singleton_plan_right plan) ->
  eventually (fun fuel => template_whnf declarations universes fuel
@@ -381,12 +388,13 @@ Corollary template_singleton_plan_reflexive_progress {Γ ci p c brs}
    (trans_local Γ) (trans (tCase ci p c brs)) = Some result).
 Proof.
  intros same continued.
- apply (template_singleton_plan_shortcut_progress d plan result); [|exact continued].
+ apply (template_singleton_plan_shortcut_progress d fields plan result); [|exact continued].
  exists 0. intros fuel _. rw same. apply template_syntax_equal_refl.
 Qed.
 
 Corollary template_singleton_shortcut_context_progress {Γ ci p c brs}
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
+ (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = true)
  (plan : template_singleton_plan declarations universes d) frame frames endpoint result :
  template_head_frame_inspects declarations frame ->
  eventually (fun fuel => TemplateSyntacticComparison.template_syntax_equal fuel
@@ -403,7 +411,7 @@ Proof.
    frame frames (trans (tCase ci p c brs)) (trans (D.ic_reduct d)) result inspected).
  apply (template_head_eventually_equal_value declarations universes (trans_local Γ) _ _ endpoint);
    [|exact continued].
- exact (template_singleton_plan_shortcut_progress d plan endpoint shortcut continued).
+ exact (template_singleton_plan_shortcut_progress d fields plan endpoint shortcut continued).
 Qed.
 End ShortcutProgress.
 
@@ -493,12 +501,12 @@ Theorem template_singleton_type_finite_progress_plan {Γ ci p c brs s nl nr r}
  (right : C.deep_type Σ (D.ic_context d) (D.ic_right d) nr r) :
  {queries : list (template_packed_query (Σ := Σ)) & forall result,
    template_queries_complete declarations universes queries ->
-   (normal_form_eqb Σ nl nr = true ->
+   (normal_case_guard Σ d.(D.ic_cdecl) nl nr = true ->
      eventually (fun fuel => template_whnf declarations universes fuel
        (trans_local Γ) (trans (D.ic_reduct d)) = Some result)) ->
    eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
      (trans (tCase ci p c brs)) =
-     if normal_form_eqb Σ nl nr then Some result else Some (trans (tCase ci p c brs)))}.
+     if normal_case_guard Σ d.(D.ic_cdecl) nl nr then Some result else Some (trans (tCase ci p c brs)))}.
 Proof.
  destruct (template_singleton_type_guard_finite_plan wfΣ hInj hNorm hComparison translated d typed plan)
    as [queries run].
@@ -526,7 +534,7 @@ Theorem template_singleton_iota_query_plan {Γ ci p c brs nl nr s r}
  (plan : template_singleton_plan declarations universes (computational_case_data wfΣ Γ ci p c brs d))
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (equal : normal_form_eqb Σ nl nr = true)
+ (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true)
  (source : template_type_query (Σ := Σ) Γ (tCase ci p c brs) s)
  (target : template_type_query (Σ := Σ) Γ (C.ic_reduct d) r) :
  {queries : list (template_packed_query (Σ := Σ)) &
@@ -554,7 +562,7 @@ Theorem template_singleton_stuck_query_plan {Γ ci p c brs nl nr s}
  (plan : template_singleton_plan declarations universes (computational_case_data wfΣ Γ ci p c brs d))
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (different : normal_form_eqb Σ nl nr = false)
+ (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
  (source : template_type_query (Σ := Σ) Γ (tCase ci p c brs) s) :
  {queries : list (template_packed_query (Σ := Σ)) &
    template_queries_complete declarations universes queries ->
@@ -623,7 +631,7 @@ Lemma template_query_singleton_expansion_available Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (equal : normal_form_eqb Σ nl nr = true) H s n
+ (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) H s n
  (sorted : typing Σ Γ (tCase ci p c brs) (tSort s))
  (tail : C.whred Σ Γ (C.ic_reduct d) H) (stopped : C.whnf Σ Γ H)
  (converted : cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) H (tSort s))
@@ -659,7 +667,7 @@ Lemma template_query_singleton_neutral_expansion_available {Γ ci p c brs nl nr 
  (d : C.irrelevant_case_data Σ Γ ci p c brs)
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (different : normal_form_eqb Σ nl nr = false)
+ (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
  (source : template_type_query (Σ := Σ) Γ (tCase ci p c brs) s) :
  {expansion : _ & template_query_singleton_neutral_expansion
    (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) source = Some expansion}.

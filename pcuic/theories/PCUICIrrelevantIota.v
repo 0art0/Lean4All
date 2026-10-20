@@ -58,6 +58,7 @@ Context (hd : declared_inductive Σ ci.(ci_ind) md id).
 Context (hcd : nth_error id.(ind_ctors) 0 = Some cd).
 Context (hrel : id.(ind_relevance) = Irrelevant).
 Context (helim : forall s, is_allowed_ind_elimination id.(ind_kelim) s).
+Context (hfields : constructor_fields_are_proofs cd = true).
 Let predctx := case_predicate_context ci.(ci_ind) md id p.
 Let motive := case_motive predctx p.
 Let cbctx := (case_branch_type ci.(ci_ind) md id p br motive 0 cd).1.
@@ -234,7 +235,7 @@ Proof using All.
       exact (substitution (Δ := []) hs (unlift_TermTyp hjd)).
   - destruct (ih (pre ++ [vass na sd A]) ltac:(rw he -app_assoc; reflexivity))
       as [s [hcs hs]].
-    pose proof (hp := irrelevant_branch_fields (p := p) hd hrel helim hcd ha).
+    pose proof (hp := irrelevant_branch_fields (p := p) hd hrel helim hcd hfields ha).
     change (assumptions_prop cbctx) in hp. rw he in hp.
     apply Forall_app in hp as [_ hp].
     pose proof (Forall_inv hp) as hdprop. pose proof (Forall_inv_tail hp) as hp0.
@@ -261,6 +262,7 @@ Lemma iota_irrel_conv_boundary {Γ ci md id cd indices c p ps brs br s} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_relevance) = Irrelevant ->
   (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
+  constructor_fields_are_proofs cd = true ->
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
@@ -276,13 +278,13 @@ Lemma iota_irrel_conv_boundary {Γ ci md id cd indices c p ps brs br s} :
   conv_boundary (Σ := Σ) Γ (tCase ci p c brs) (iota_red 0 p (List.rev projs) br)
     (case_type predctx p indices c).
 Proof using wfΣ.
-  intros predctx ptm cbty hd hr hel hc hp hside hbranches hcase hcd hbr hguardsort hguard ci_br projs.
+  intros predctx ptm cbty hd hr hel hfields hc hp hside hbranches hcase hcd hbr hguardsort hguard ci_br projs.
   split; [now eapply type_Case|].
   destruct hbranches as [wfbrs hb].
   destruct (All2i_nth_error_r _ _ _ _ _ _ hb hbr) as [cd' [hcd' hbranch]].
   rw hcd in hcd'. injection hcd' as <-.
   destruct hbranch as [ha [hw [hbody hbodysort]]].
-  destruct (projections_subslet hd hcd hr hel hc hside ha hw hbodysort cbty.1 [] eq_refl)
+  destruct (projections_subslet hd hcd hr hel hfields hc hside ha hw hbodysort cbty.1 [] eq_refl)
     as [σ [hσ hsub]].
   change (context_subst cbty.1 (List.rev projs) σ) in hσ.
   change (subslet Σ Γ σ cbty.1) in hsub.

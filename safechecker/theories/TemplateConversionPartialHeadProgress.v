@@ -413,13 +413,17 @@ Proof.
         (task_head Γ _ parent)).
       { left. change (csize cert1 + csize cert2 < template_head_task_size parent).
         change (S (csize cert1 + csize cert2) < template_head_task_size parent) in bounded. lia. }
+      replace (Some (trans parent.(head_task_end))) with
+        (if constructor_fields_are_proofs d.(C.ic_cdecl) && true
+         then Some (trans parent.(head_task_end)) else Some (trans (tCase ci p c brs)))
+        by (rw (normal_case_guard_fields _ _ _ _ e); reflexivity).
       apply (template_partial_certified_singleton wfΣ translated Γ ci p c brs d true
         (trans parent.(head_task_end))).
       * pose proof (compared := earlier _ guard_lower).
         change (template_local_call (request_compare (trans_local (C.ic_context d))
           (Ast.tSort Sort.type0) (Sort.super Sort.type0)
           (trans (C.ic_left d)) (trans (C.ic_right d))) (Some (normal_form_eqb Σ nl nr))) in compared.
-        now rw e in compared.
+        now rw (normal_case_guard_comparison _ _ _ _ e) in compared.
       * intro accepted. exact (template_partial_step_continuation Γ _ _ source_step parent earlier X typed).
     + exact (template_partial_atom_step_spine Γ _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) parent earlier).

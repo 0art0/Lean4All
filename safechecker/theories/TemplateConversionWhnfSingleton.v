@@ -115,7 +115,14 @@ Proof.
  rw (template_compare_types_at_sort declarations universes n _ p.(psort)) in read, prepared.
  destruct (compare (trans_local (D.ic_context d)) (Ast.tSort p.(psort)) (Sort.super p.(psort))
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].
-
+ rw template_constructor_proof_fields in read, prepared.
+ destruct (constructor_fields_are_proofs d.(D.ic_cdecl)) eqn:fields.
+ 2: { cbn in read.
+   pose proof (raw_branches := f_equal (map template_erased_branch) d.(D.ic_one_branch)).
+   cbn [map] in raw_branches. rw -raw_branches in read. injection read as <-.
+   destruct (template_singleton_data_fields_whne wfΣ hNorm hInj hComparison d typed fields) as [neutral].
+   exact (template_whnf_origin_self typed (D.dn_whnf_ne Σ Γ _ neutral) eq_refl). }
+ cbn in read, prepared.
    destruct accepted.
    + destruct (template_singleton_reduct_trans d) as [substitution [computed reduct]].
      rw trans_local_length in computed. rw computed /= reduct in prepared. discriminate.
