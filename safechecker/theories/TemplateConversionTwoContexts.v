@@ -1,14 +1,14 @@
 (* Distributed under the terms of the MIT license. *)
-(** Two-context experiment for neutral projections and application spines.
-    Each side exposes its own type and extends its own context under eta.
-    Record eta, cases, and recursive-block comparison are not implemented here;
-    this experiment does not replace the public conversion checker. *)
+(** Direct Template comparison with separate contexts and assigned types.
+    Reduction, inference and binder descent preserve each operand's context.
+    All semantic recursion uses rocq-partial; no fuel or PCUIC annotation
+    reconstruction is used. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
  TemplateSyntaxEquality PartialFixpoint PartialFixpointGraph.
-From Partial Require Import Partial PFix.
+From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -56,6 +56,7 @@ Local Notation "'let*' x ':=' a 'in' b" :=
  (bind a (fun x => b)) (at level 10, x pattern, a at level 100, b at level 200).
 Definition head Γ t : action T.term := o_rec (split_local (request_whnf Γ t)) o_ret.
 Definition infer Γ t : action T.term := o_rec (split_local (request_infer Γ t)) o_ret.
+Definition sort_of Γ t : action sort := o_rec (split_local (request_sort Γ t)) o_ret.
 Definition compare Γ A s Δ B r t u : action bool := o_rec (split_compare Γ A s Δ B r t u) o_ret.
 Definition neutral Γ Δ t u : action bool := o_rec (split_neutral Γ Δ t u) o_ret.
 
@@ -76,10 +77,110 @@ Fixpoint arguments Γ Δ A B xs ys : action bool :=
  | _,_ => o_ret (Some false)
  end.
 
-Definition neutral_step universes Γ Δ t u : action bool :=
- if template_partial_shortcut t u then o_ret (Some true) else
+Definition types Γ Δ A B : action bool :=
+ compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
+   Δ (T.tSort Sort.type0) (Sort.super Sort.type0) A B.
+
+Fixpoint compare_list {X : Type} (check : X -> X -> action bool) (xs ys : list X) : action bool :=
+ match xs,ys with
+ | [],[] => pure (Some true)
+ | x::xs,y::ys => and_then (check x y) (fun _ => compare_list check xs ys)
+ | _,_ => pure (Some false)
+ end.
+
+(** Each substitution contains only that operand's preceding arguments.
+    A local definition contributes its own instantiated body on both sides. *)
+Fixpoint telescope Γ Δ values values' (tel tel' : E.context) xs ys : action bool :=
+ match tel,tel' with
+ | [],[] => match xs,ys with [],[] => pure (Some true) | _,_ => pure (Some false) end
+ | d::tel,e::tel' =>
+   if eqb d.(B.decl_name).(binder_relevance) e.(B.decl_name).(binder_relevance) then
+     match d.(B.decl_body),e.(B.decl_body) with
+     | Some body,Some body' =>
+       telescope Γ Δ (T.subst0 values body :: values) (T.subst0 values' body' :: values')
+         tel tel' xs ys
+     | None,None =>
+       match xs,ys with
+       | x::xs,y::ys =>
+         and_then (compare Γ (T.subst0 values d.(B.decl_type))
+           (template_relevance_sort d.(B.decl_name).(binder_relevance))
+           Δ (T.subst0 values' e.(B.decl_type))
+           (template_relevance_sort e.(B.decl_name).(binder_relevance)) x y)
+           (fun _ => telescope Γ Δ (x::values) (y::values') tel tel' xs ys)
+       | _,_ => pure (Some false)
+       end
+     | _,_ => pure None
+     end
+   else pure (Some false)
+ | _,_ => pure (Some false)
+ end.
+
+Definition typed Γ Δ t u : action bool :=
+ if template_partial_shortcut t u then pure (Some true) else
+ let* A := infer Γ t in let* s := sort_of Γ A in
+ let* B := infer Δ u in let* r := sort_of Δ B in
+ and_then (types Γ Δ A B) (fun _ => compare Γ A s Δ B r t u).
+
+(** Type comparisons finish before entering the two recursive contexts.
+    Bodies retain their own declared type, relevance and block lifting. *)
+Definition recursive_block Γ Δ (ds es : B.mfixpoint T.term) : action bool :=
+ and_then
+   (compare_list (fun d e =>
+     if Nat.eqb d.(B.rarg) e.(B.rarg) &&
+       eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance)
+     then types Γ Δ d.(B.dtype) e.(B.dtype) else pure (Some false)) ds es)
+   (fun _ => compare_list (fun d e =>
+     compare (template_fix_context ds ++ Γ) (T.lift (List.length ds) 0 d.(B.dtype))
+       (template_relevance_sort d.(B.dname).(binder_relevance))
+       (template_fix_context es ++ Δ) (T.lift (List.length es) 0 e.(B.dtype))
+       (template_relevance_sort e.(B.dname).(binder_relevance)) d.(B.dbody) e.(B.dbody)) ds es).
+
+Definition context_relevances (xs ys : list aname) :=
+ lazy_forallb2 (fun x y => eqb x.(binder_relevance) y.(binder_relevance)) xs ys.
+
+Definition case_step declarations universes Γ Δ ci
+ (p p' : T.predicate T.term) c c' (brs brs' : list (T.branch T.term)) : action bool :=
+ let* (md,id) := pure (template_inductive declarations ci.(ci_ind)) in
+ and_then (pure (universes.(template_instance_compare) p.(T.puinst) p'.(T.puinst))) (fun _ =>
+ let components :=
+   match p.(T.pinvert),p'.(T.pinvert) with
+   | Some indices,Some indices' =>
+     and_then (telescope Γ Δ [] []
+       (template_inductive_telescope p.(T.puinst) md id)
+       (template_inductive_telescope p'.(T.puinst) md id)
+       (p.(T.pparams) ++ indices) (p'.(T.pparams) ++ indices')) (fun _ =>
+       compare Γ (T.mkApps (T.tInd ci.(ci_ind) p.(T.puinst)) (p.(T.pparams) ++ indices))
+         (subst_instance p.(T.puinst) id.(E.ind_sort))
+         Δ (T.mkApps (T.tInd ci.(ci_ind) p'.(T.puinst)) (p'.(T.pparams) ++ indices'))
+         (subst_instance p'.(T.puinst) id.(E.ind_sort)) c c')
+   | _,_ => and_then (compare_list (typed Γ Δ) p.(T.pparams) p'.(T.pparams))
+       (fun _ => typed Γ Δ c c')
+   end in
+ and_then components (fun _ =>
+ if context_relevances p.(T.pcontext) p'.(T.pcontext) then
+   let* predctx := pure (template_predicate_context ci md id p) in
+   let* predctx' := pure (template_predicate_context ci md id p') in
+   and_then (types (predctx ++ Γ) (predctx' ++ Δ) p.(T.preturn) p'.(T.preturn)) (fun _ =>
+     let fix branches k xs ys :=
+       match xs,ys with
+       | [],[] => pure (Some true)
+       | x::xs,y::ys =>
+         if context_relevances x.(T.bcontext) y.(T.bcontext) then
+           let* cd := pure (nth_error id.(E.ind_ctors) k) in
+           let* (fields,result) := pure (template_branch_application ci md id p cd k x.(T.bcontext)) in
+           let* (fields',result') := pure (template_branch_application ci md id p' cd k y.(T.bcontext)) in
+           and_then (compare (fields ++ Γ) result (template_relevance_sort ci.(ci_relevance))
+             (fields' ++ Δ) result' (template_relevance_sort ci.(ci_relevance))
+             x.(T.bbody) y.(T.bbody)) (fun _ => branches (S k) xs ys)
+         else pure (Some false)
+       | _,_ => pure (Some false)
+       end in branches 0 brs brs')
+ else pure (Some false))).
+
+Definition neutral_step declarations universes Γ Δ t u : action bool :=
+ if template_partial_shortcut t u then pure (Some true) else
  match t,u with
- | T.tRel i,T.tRel j => o_ret (Some (Nat.eqb i j))
+ | T.tRel i,T.tRel j => pure (Some (Nat.eqb i j))
  | T.tConst kn inst,T.tConst kn' inst' =>
    pure (if eqb kn kn' then universes.(template_instance_compare) inst inst' else Some false)
  | T.tInd ind inst,T.tInd ind' inst' =>
@@ -87,58 +188,131 @@ Definition neutral_step universes Γ Δ t u : action bool :=
  | T.tConstruct ind k inst,T.tConstruct ind' k' inst' =>
    pure (if eqb ind ind' && Nat.eqb k k' then universes.(template_instance_compare) inst inst' else Some false)
  | T.tProj p c,T.tProj p' c' =>
-   if eqb p p' then neutral Γ Δ c c' else o_ret (Some false)
+   if eqb p p' then neutral Γ Δ c c' else pure (Some false)
  | T.tApp f xs,T.tApp g ys =>
    and_then (neutral Γ Δ f g) (fun _ =>
      let* A := infer Γ f in let* B := infer Δ g in arguments Γ Δ A B xs ys)
- | T.tCase _ _ _ _,_ | _,T.tCase _ _ _ _
- | T.tFix _ _,_ | _,T.tFix _ _ | T.tCoFix _ _,_ | _,T.tCoFix _ _ => o_ret None
- | _,_ => o_ret (Some false)
+ | T.tCase ci p c brs,T.tCase ci' p' c' brs' =>
+   if eqb ci ci' then case_step declarations universes Γ Δ ci p p' c c' brs brs'
+   else pure (Some false)
+ | T.tFix ds k,T.tFix es l | T.tCoFix ds k,T.tCoFix es l =>
+   if Nat.eqb k l then recursive_block Γ Δ ds es else pure (Some false)
+ | T.tLambda _ _ _,_ | _,T.tLambda _ _ _
+ | T.tCast _ _ _,_ | _,T.tCast _ _ _
+ | T.tLetIn _ _ _ _,_ | _,T.tLetIn _ _ _ _
+ | T.tEvar _ _,_ | _,T.tEvar _ _ | T.tVar _,_ | _,T.tVar _
+ | T.tInt _,_ | _,T.tInt _ | T.tFloat _,_ | _,T.tFloat _
+ | T.tString _,_ | _,T.tString _ | T.tArray _ _ _ _,_ | _,T.tArray _ _ _ _ => pure None
+ | _,_ => pure (Some false)
  end.
 
+Definition record_step declarations universes Γ Δ ind inst args inst' args' t u : action bool :=
+ let* (md,id) := pure (template_inductive declarations ind) in
+ let* cd := pure (nth_error id.(E.ind_ctors) 0) in
+ and_then (pure (universes.(template_instance_compare) inst inst')) (fun _ =>
+ telescope Γ Δ [] []
+   (template_constructor_telescope ind inst md cd)
+   (template_constructor_telescope ind inst' md cd)
+   (args ++ template_record_projections ind md.(E.ind_npars) id.(E.ind_projs) t)
+   (args' ++ template_record_projections ind md.(E.ind_npars) id.(E.ind_projs) u)).
+
 Definition compare_step declarations universes Γ A s Δ B r t u : action bool :=
- if template_partial_shortcut t u then o_ret (Some true) else
- if Sort.is_sprop s && Sort.is_sprop r then o_ret (Some true) else
+ if template_partial_shortcut t u then pure (Some true) else
+ if Sort.is_sprop s && Sort.is_sprop r then pure (Some true) else
  let* A' := head Γ A in let* B' := head Δ B in
  match A',B' with
  | T.tProd na dom cod,T.tProd nb dom' cod' =>
    if eqb na.(binder_relevance) nb.(binder_relevance) then
+     let* f := head Γ t in let* g := head Δ u in
      compare (E.vass na dom :: Γ) cod s (E.vass nb dom' :: Δ) cod' r
-       (T.mkApps (T.lift 1 0 t) [T.tRel 0]) (T.mkApps (T.lift 1 0 u) [T.tRel 0])
-   else o_ret (Some false)
+       (T.mkApps (T.lift 1 0 f) [T.tRel 0]) (T.mkApps (T.lift 1 0 g) [T.tRel 0])
+   else pure (Some false)
+ | T.tProd _ _ _,_ | _,T.tProd _ _ _ => pure (Some false)
  | _,_ =>
    let* t' := head Γ t in let* u' := head Δ u in
-   let unsupported_record A :=
-     let '(h,_) := AstUtils.decompose_app A in
-     match h with
+   let '(h,args) := AstUtils.decompose_app A' in
+   let '(h',args') := AstUtils.decompose_app B' in
+   let is_record h := match h with
      | T.tInd ind _ => match template_inductive declarations ind with
        | Some (_,id) => template_eta_record id | None => false end
      | _ => false end in
-   if unsupported_record A' || unsupported_record B' then o_ret None else
-   match t',u' with
-   | T.tSort x,T.tSort y => pure (universes.(template_sort_compare) x y)
-   | T.tProd na dom cod,T.tProd nb dom' cod' =>
-     if eqb na.(binder_relevance) nb.(binder_relevance) then
-       and_then (compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
-         Δ (T.tSort Sort.type0) (Sort.super Sort.type0) dom dom') (fun _ =>
-         compare (E.vass na dom :: Γ) (T.tSort Sort.type0) (Sort.super Sort.type0)
-           (E.vass nb dom' :: Δ) (T.tSort Sort.type0) (Sort.super Sort.type0) cod cod')
-     else o_ret (Some false)
-   | _,_ => neutral Γ Δ t' u'
-   end
+   if is_record h || is_record h' then
+     match h,h' with
+     | T.tInd ind inst,T.tInd ind' inst' =>
+       if eqb ind ind' then record_step declarations universes Γ Δ ind inst args inst' args' t' u'
+       else pure (Some false)
+     | _,_ => pure (Some false)
+     end
+   else
+     match t',u' with
+     | T.tSort x,T.tSort y => pure (universes.(template_sort_compare) x y)
+     | T.tProd na dom cod,T.tProd nb dom' cod' =>
+       if eqb na.(binder_relevance) nb.(binder_relevance) then
+         and_then (types Γ Δ dom dom') (fun _ =>
+           types (E.vass na dom :: Γ) (E.vass nb dom' :: Δ) cod cod')
+       else pure (Some false)
+     | _,_ => neutral Γ Δ t' u'
+     end
  end.
 
 Definition step declarations universes q :
  orec template_split_request template_split_response (template_split_response q) :=
  match q with
+ | split_local (request_compare Γ A s t u) => compare_step declarations universes Γ A s Γ A s t u
+ | split_local (request_neutral Γ t u) => neutral_step declarations universes Γ Γ t u
  | split_local q => template_split_import (TemplatePartial.step declarations universes q)
  | split_compare Γ A s Δ B r t u => compare_step declarations universes Γ A s Δ B r t u
- | split_neutral Γ Δ t u => neutral_step universes Γ Δ t u
+ | split_neutral Γ Δ t u => neutral_step declarations universes Γ Δ t u
  end.
 End TemplateSplit.
 
 Definition template_split_run declarations universes q :=
  computational_pfix (TemplateSplit.step declarations universes) q.
+
+
+(** The shared-context entry point starts with diagonal provenance. Every
+    subsequent binder extension and inferred type remains side-specific. *)
+Definition isconv_template_split declarations universes Γ A s t u : partial (option bool) :=
+ template_split_run declarations universes (split_compare Γ A s Γ A s t u).
+
+Lemma template_split_run_graph declarations universes q
+ (h : defined (template_split_run declarations universes q)) :
+ graph (TemplateSplit.step declarations universes) q
+   (value (template_split_run declarations universes q) h).
+Proof. apply computational_pfix_graph. Qed.
+
+Lemma template_split_graph_value declarations universes q result :
+ graph (TemplateSplit.step declarations universes) q result ->
+ template_split_run declarations universes q ↦ result.
+Proof.
+ intro execution. split; [exists result; exact execution|].
+ intro h. eapply graph_functional; [apply template_split_run_graph|exact execution].
+Qed.
+
+Definition infer_template_conversion_split declarations universes Γ t u : partial (option bool) :=
+ let run := template_split_run declarations universes in
+ p_bind (run (split_local (request_infer Γ t))) (fun inferred =>
+ match inferred with
+ | None => p_ret None
+ | Some A => p_bind (run (split_local (request_sort Γ A))) (fun sorted =>
+   match sorted with
+   | None => p_ret None
+   | Some s => p_bind (run (split_local (request_infer Γ u))) (fun inferred' =>
+     match inferred' with
+     | None => p_ret None
+     | Some B => p_bind (run (split_local (request_sort Γ B))) (fun sorted' =>
+       match sorted' with
+       | None => p_ret None
+       | Some r => p_bind (run (split_compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
+           Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B)) (fun agreement =>
+         match agreement with
+         | Some true => run (split_compare Γ A s Γ B r t u)
+         | _ => p_ret agreement
+         end)
+       end)
+     end)
+   end)
+ end).
 
 Section Execution.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison).
@@ -192,7 +366,7 @@ Lemma template_split_application Γ Δ f xs g ys A B result
  graph body (split_neutral Γ Δ (T.tApp f xs) (T.tApp g ys)) result.
 Proof.
  apply (orec_returns_graph body (split_neutral Γ Δ (T.tApp f xs) (T.tApp g ys))).
- change (exec (TemplateSplit.neutral_step universes Γ Δ (T.tApp f xs) (T.tApp g ys)) result).
+ change (exec (TemplateSplit.neutral_step declarations universes Γ Δ (T.tApp f xs) (T.tApp g ys)) result).
  unfold TemplateSplit.neutral_step. rw shortcut.
  unfold TemplateSplit.and_then.
  eapply template_split_bind; [apply template_split_neutral; exact heads|].
@@ -207,7 +381,7 @@ Lemma template_split_projection Γ Δ p q c d result
  graph body (split_neutral Γ Δ (T.tProj p c) (T.tProj q d)) result.
 Proof.
  apply (orec_returns_graph body (split_neutral Γ Δ (T.tProj p c) (T.tProj q d))).
- change (exec (TemplateSplit.neutral_step universes Γ Δ (T.tProj p c) (T.tProj q d)) result).
+ change (exec (TemplateSplit.neutral_step declarations universes Γ Δ (T.tProj p c) (T.tProj q d)) result).
  unfold TemplateSplit.neutral_step. rw shortcut same. apply template_split_neutral. exact scrutinees.
 Qed.
 End Execution.

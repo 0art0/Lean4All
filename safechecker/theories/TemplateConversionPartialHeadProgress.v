@@ -23,7 +23,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionCo
  TemplateConversionRankProgress TemplateConversionPartial TemplateConversionPartialGraph
  TemplateConversionPartialCongruence TemplateConversionPartialEndpoint TemplateConversionPartialOrder
  TemplateConversionPartialReduction TemplateConversionPartialSimulation TemplateConversionPartialIota TemplateConversionPartialSingleton
- PartialFixpointGraph.
+ PartialFixpointGraph TemplateConversionLocalModel.
 From Partial Require Import Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations Require Import Equations.
@@ -39,16 +39,16 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Local Abbreviation universes := (template_constraint_universes Σ).
-Let partial_step := TemplatePartial.step declarations universes.
+Context `{model : template_local_model declarations universes}.
 
 (** The head evaluator makes head tasks and singleton type comparisons.
     Value comparison requests belong to the comparison part of the induction. *)
 Definition template_partial_head_call_progress (task : template_task (Σ := Σ)) : Prop :=
  match task with
  | task_head Γ t h => forall A, typing Σ Γ t A ->
-   graph partial_step (request_whnf (trans_local Γ) (trans t)) (Some (trans h.(head_task_end)))
+   template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans h.(head_task_end)))
  | task_types Γ A B s h =>
-   graph partial_step (request_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+   template_local_call (request_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
      (trans A) (trans B))
      (Some (normal_form_eqb Σ h.(type_task_left_form) h.(type_task_right_form)))
  | task_values _ _ _ _ _ _ => True
@@ -62,9 +62,9 @@ Lemma template_partial_head_context_progress Γ t T (F : term -> term)
   (prefix : C.whred Σ Γ (F t) (F inner.(head_task_end)))
   (reduces : 0 < template_red_length prefix)
   (context_equal :
-    template_partial_head_equal declarations universes (trans_local Γ)
+    template_generic_head_equal declarations universes (trans_local Γ)
       (trans t) (trans inner.(head_task_end)) ->
-    template_partial_head_equal declarations universes (trans_local Γ)
+    template_generic_head_equal declarations universes (trans_local Γ)
       (trans (F t)) (trans (F inner.(head_task_end))))
   (earlier : forall child, template_task_lt child (task_head Γ (F t) parent) ->
     template_partial_head_call_progress child) :
@@ -75,14 +75,14 @@ Proof.
   pose proof (endpoint_smaller := template_head_endpoint_smaller Γ t inner _ inner_smaller).
   pose proof (endpoint_typed := template_retained_red_typing wfΣ hInj hNorm hComparison _ inner.(head_task_red) T typed_child).
   pose proof (endpoint_ready := earlier _ endpoint_smaller T endpoint_typed).
-  pose proof (same := template_partial_head_equal_value declarations universes (trans_local Γ)
+  pose proof (same := template_generic_head_equal_value declarations universes (trans_local Γ)
     _ _ (trans inner.(head_task_end)) child_ready endpoint_ready).
   destruct (template_head_after_nonempty_prefix wfΣ hNorm hInj Γ _ _ prefix reduces parent)
     as [residual [endpoint residual_smaller]].
   pose proof (residual_typed := template_retained_red_typing wfΣ hInj hNorm hComparison _ prefix A typed).
   pose proof (continued := earlier _ residual_smaller A residual_typed).
   rw endpoint in continued.
-  exact (template_partial_head_equal_progress declarations universes (trans_local Γ)
+  exact (template_generic_head_equal_progress declarations universes (trans_local Γ)
     _ _ (trans parent.(head_task_end)) (context_equal same) continued).
 Qed.
 
@@ -149,10 +149,10 @@ Proof.
   { destruct args; [contradiction|discriminate]. }
   rw rebuilt trans_mkApps in head_ready.
   rw flattened trans_mkApps map_app in continued.
-  change (graph partial_step (request_whnf (trans_local Γ) (trans (mkApps h args)))
+  change (template_local_call (request_whnf (trans_local Γ) (trans (mkApps h args)))
     (Some (trans parent.(head_task_end)))).
   rw trans_mkApps.
-  exact (template_partial_flat_application declarations universes (trans_local Γ)
+  exact (template_generic_flat_application declarations universes (trans_local Γ)
     (trans h) (trans g) (map (fun a => trans a.(aa_arg)) pre)
     (map (fun a => trans a.(aa_arg)) args) (Some (trans parent.(head_task_end)))
     source_atom target_atom raw_nonempty head_ready atom_ready continued).
@@ -174,7 +174,7 @@ Proof.
     typed_child parent inner inner_smaller prefix).
   - now rw same_length.
   - intro equal.
-    exact (template_partial_head_equal_projection declarations universes (trans_local Γ)
+    exact (template_generic_head_equal_projection declarations universes (trans_local Γ)
       p (trans c) (trans inner.(head_task_end)) equal).
   - exact earlier.
 Qed.
@@ -202,7 +202,7 @@ Proof.
       as [rawmd [rawid [[block body] lookup]]].
     assert (raw_relevant : rawid.(Ast.Env.ind_relevance) = Relevant).
     { now rw (template_translated_relevance _ _ _ _ _ _ body). }
-    exact (template_partial_head_equal_case declarations universes (trans_local Γ)
+    exact (template_generic_head_equal_case declarations universes (trans_local Γ)
       ci (template_erased_predicate p) (trans c) (trans inner.(head_task_end))
       (map template_erased_branch brs) rawmd rawid lookup raw_relevant equal).
   - exact earlier.
@@ -213,8 +213,8 @@ Lemma template_partial_fix_argument_equal Γ ds idx pre a suffix a' fn T Targ
  (typed : typing Σ Γ (mkApps (tFix ds idx) (pre ++ a :: suffix)) T)
  (unfolded : unfold_fix ds idx = Some (#|pre|,fn))
  (left : typing Σ Γ a.(aa_arg) Targ) (relevant : is_relevant typing Σ Γ Targ) :
- template_partial_head_equal declarations universes (trans_local Γ) (trans a.(aa_arg)) (trans a') ->
- template_partial_head_equal declarations universes (trans_local Γ)
+ template_generic_head_equal declarations universes (trans_local Γ) (trans a.(aa_arg)) (trans a') ->
+ template_generic_head_equal declarations universes (trans_local Γ)
    (trans (mkApps (tFix ds idx) (pre ++ a :: suffix)))
    (trans (mkApps (tFix ds idx) (pre ++ template_replace_argument a a' :: suffix))).
 Proof.
@@ -223,12 +223,12 @@ Proof.
  { clear. induction pre; cbn; auto. }
  pose proof (relevance := template_typed_fix_relevance wfΣ hInj typed unfolded selected left relevant).
  rw !trans_mkApps !map_app.
- change (template_partial_head_equal declarations universes (trans_local Γ)
+ change (template_generic_head_equal declarations universes (trans_local Γ)
    (Ast.mkApps (Ast.tFix (map template_erased_definition ds) idx)
      (map (fun a => trans a.(aa_arg)) pre ++ trans a.(aa_arg) :: map (fun a => trans a.(aa_arg)) suffix))
    (Ast.mkApps (Ast.tFix (map template_erased_definition ds) idx)
      (map (fun a => trans a.(aa_arg)) pre ++ trans a' :: map (fun a => trans a.(aa_arg)) suffix))).
- eapply template_partial_head_equal_fix_argument; [|exact relevance|exact equal].
+ eapply template_generic_head_equal_fix_argument; [|exact relevance|exact equal].
  now rw trans_unfold_fix unfolded /= length_map.
 Qed.
 
@@ -253,9 +253,9 @@ Proof.
       unfolded eq_refl typed relevant step)) as [prefix same_length].
   intros A typed.
   assert (context_equal :
-    template_partial_head_equal declarations universes (trans_local Γ)
+    template_generic_head_equal declarations universes (trans_local Γ)
       (trans arg) (trans inner.(head_task_end)) ->
-    template_partial_head_equal declarations universes (trans_local Γ)
+    template_generic_head_equal declarations universes (trans_local Γ)
       (trans (F arg)) (trans (F inner.(head_task_end)))).
   { exact (template_partial_fix_argument_equal Γ ds idx pre
       (mk_app_annot na sa sb dom cod arg) suffix inner.(head_task_end) fn A Targ
@@ -270,7 +270,7 @@ Lemma template_partial_step_continuation Γ t u (step : C.whred1 Σ Γ t u)
   (parent : template_head_task (Σ := Σ) Γ t)
   (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child)
   A (typed : typing Σ Γ t A) :
-  graph partial_step (request_whnf (trans_local Γ) (trans u))
+  template_local_call (request_whnf (trans_local Γ) (trans u))
     (Some (trans parent.(head_task_end))).
 Proof.
   pose (prefix := C.dn_red_step Σ Γ t u u step (C.dn_red_refl Σ Γ u)).
@@ -349,8 +349,8 @@ Lemma template_partial_constructor_fix Γ ds idx args X narg fn a Targ result
  (selected : nth_error args narg = Some a)
  (constructor : isConstruct_app a.(aa_arg) = true)
  (argument : typing Σ Γ a.(aa_arg) Targ) (relevant : is_relevant typing Σ Γ Targ)
- (continued : graph partial_step (request_whnf (trans_local Γ) (trans (mkApps fn args))) result) :
- graph partial_step (request_whnf (trans_local Γ) (trans (mkApps (tFix ds idx) args))) result.
+ (continued : template_local_call (request_whnf (trans_local Γ) (trans (mkApps fn args))) result) :
+ template_local_call (request_whnf (trans_local Γ) (trans (mkApps (tFix ds idx) args))) result.
 Proof.
  pose proof (relevance := template_typed_fix_relevance wfΣ hInj typed unfolded selected argument relevant).
  assert (shape : ∑ ind k inst fields, a.(aa_arg) = tConstruct ind k inst fields).
@@ -364,10 +364,10 @@ Proof.
  assert (nonempty : args <> []).
  { intro empty. subst args. destruct narg; discriminate selected. }
  destruct args as [|first args]; [contradiction|].
- eapply template_partial_whnf_application with (prefix := []).
- - apply template_partial_whnf_leaf. exact I.
+ eapply template_generic_whnf_application with (prefix := []).
+ - apply template_generic_whnf_leaf. exact I.
  - reflexivity.
- - eapply template_partial_application_fix with (arg := trans a.(aa_arg))
+ - eapply template_generic_application_fix with (arg := trans a.(aa_arg))
      (arg' := trans a.(aa_arg)) (ind := ind) (k := k) (inst := inst)
      (fields := map trans fields).
    + now rw trans_unfold_fix unfolded.
@@ -416,7 +416,7 @@ Proof.
       apply (template_partial_certified_singleton wfΣ translated Γ ci p c brs d true
         (trans parent.(head_task_end))).
       * pose proof (compared := earlier _ guard_lower).
-        change (graph partial_step (request_compare (trans_local (C.ic_context d))
+        change (template_local_call (request_compare (trans_local (C.ic_context d))
           (Ast.tSort Sort.type0) (Sort.super Sort.type0)
           (trans (C.ic_left d)) (trans (C.ic_right d))) (Some (normal_form_eqb Σ nl nr))) in compared.
         now rw e in compared.
@@ -429,9 +429,9 @@ Proof.
     pose proof (next := template_partial_step_continuation Γ _ _
       (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed).
     pose (value := trans parent.(head_task_end)).
-    change (graph partial_step (request_whnf (trans_local Γ)
+    change (template_local_call (request_whnf (trans_local Γ)
       (trans (mkApps (mkApps fn args) outer))) (Some value)) in next.
-    change (graph partial_step (request_whnf (trans_local Γ)
+    change (template_local_call (request_whnf (trans_local Γ)
       (trans (mkApps (mkApps (tFix mfix idx) args) outer))) (Some value)).
     rw -mkApps_app in next.
     rewrite <- mkApps_app.
@@ -527,10 +527,10 @@ Corollary template_partial_head_body_terminates Γ t
  (parent : template_head_task (Σ := Σ) Γ t)
  (earlier : forall child, template_task_lt child (task_head Γ t parent) ->
    template_partial_head_call_progress child) A (typed : typing Σ Γ t A) :
- template_partial_run declarations universes (request_whnf (trans_local Γ) (trans t))
+ template_local_run (request_whnf (trans_local Γ) (trans t))
    ↦ Some (trans parent.(head_task_end)).
 Proof.
- apply template_partial_graph_value.
+ apply template_local_graph_value.
  exact (template_partial_head_body Γ t parent earlier A typed).
 Qed.
 

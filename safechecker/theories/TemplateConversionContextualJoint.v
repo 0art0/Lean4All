@@ -6,9 +6,9 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICSize PCUICCumulativitySpec
- PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary.
+ PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICRenameDef PCUICSigmaCalculus.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
- PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
+ PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalRenaming.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -16,10 +16,12 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
  TemplateConversionRank TemplateConversionPartialOrder TemplateConversionPartialHeadProgress
  TemplateConversionPrincipalOrder TemplateConversionPartialTypes TemplateConversionTypeOrigins
  TemplateConversionContextOrder TemplateConversionPartialJoint TemplateConversionCertifiedReader
+ TemplateConversionPartialTransport
  TemplateConversionPartialGraph TemplateConversionPartialProgress TemplateConversionContexts
  TemplateConversionOriginProgress TemplateConversionTranslation TemplateConversionComparison
  PCUICSafeConversionComplete PCUICConversionCongruence
  PCUICCertifiedComparisonOrder PartialFixpointGraph.
+From MetaRocq.SafeChecker Require Import TemplateConversionLocalModel.
 From Partial Require Import Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -132,24 +134,36 @@ Proof.
  lia.
 Qed.
 
-(** A lookup can spend the context evidence on a declaration's type at its
-    prefix. Lifting this query into the full runtime context is a separate
-    transport obligation. The consumed reserve is replaced by the empty one. *)
-Lemma template_contextual_entry_select Γ nΓ (context : C.deep_context Σ [] Γ nΓ)
+(** A declaration query runs in the complete runtime context. Renaming its
+    retained prefix certificate preserves its size; no normalization is redone. *)
+Lemma template_contextual_entry_select (wfΣ : wf Σ) Γ (wfΓ : wf_local Σ Γ)
+ nΓ (context : C.deep_context Σ [] Γ nΓ)
  i decl (selected : nth_error Γ i = Some decl) evidence :
- {head : template_head_task (Σ := Σ) ([] ,,, skipn (S i) Γ) decl.(decl_type) &
+ {nPrefix : normal_form &
+ {prefix : C.deep_context Σ [] (skipn (S i) Γ) nPrefix &
+ {head : template_head_task (Σ := Σ) Γ (rename (lift_renaming (S i) 0) decl.(decl_type)) &
+   (typing Σ Γ (rename (lift_renaming (S i) 0) decl.(decl_type)) (tSort decl.(decl_sort)) *
    template_partial_evidence_lt
-     (template_contextual_measure [] nfNil (C.dn_context_nil Σ [])
+     (template_contextual_measure (skipn (S i) Γ) nPrefix prefix
        (template_task_forest (task_head _ _ head), template_task_syntax (task_head _ _ head)))
-     (template_contextual_measure Γ nΓ context evidence)}.
+     (template_contextual_measure Γ nΓ context evidence))%type}}}.
 Proof.
- destruct (template_context_entry _ context i decl selected) as [n [entry lower]].
+ destruct (template_context_entry_prefix _ context i decl selected)
+   as [nPrefix [prefix [n [entry lower]]]].
  destruct (template_retained_type_head _ entry) as [head smaller].
- exists head. left.
- change (1 + comparison_forest_size (template_task_forest (task_head _ _ head)) <
-   certified_derivation_size _ context + comparison_forest_size evidence.1).
- rw template_task_forest_size. change (1 + template_head_task_size head <
-   certified_derivation_size _ context + comparison_forest_size evidence.1). lia.
+ assert (renaming : nren (Σ := Σ) ([] ,,, skipn (S i) Γ) Γ (lift_renaming (S i) 0)).
+ { rw app_context_nil_l. exact (template_declaration_prefix_renaming Γ wfΓ i decl selected). }
+ exists nPrefix, prefix, (template_head_task_rename wfΣ _ _ _ renaming _ head). split.
+ - exact (nren_typing renaming (C.deep_type_has_type Σ _ _ _ _ entry)).
+ - left.
+   change (certified_derivation_size _ prefix + comparison_forest_size (template_task_forest (task_head _ _
+     (template_head_task_rename wfΣ _ _ _ renaming _ head))) <
+     certified_derivation_size _ context + comparison_forest_size evidence.1).
+   rw template_task_forest_size.
+   change (certified_derivation_size _ prefix +
+     template_head_task_size (template_head_task_rename wfΣ _ _ _ renaming _ head) <
+     certified_derivation_size _ context + comparison_forest_size evidence.1).
+   rw template_head_task_rename_size. lia.
 Qed.
 
 End Measure.
@@ -166,7 +180,7 @@ Variable comparison_progress : context -> template_partial_obligation (Σ := Σ)
 
 Definition template_contextual_joint_core (reserve : context) (request : template_partial_obligation (Σ := Σ)) : Prop :=
  match request with
- | partial_evaluation task => template_partial_head_call_progress (declarations := declarations) task
+ | partial_evaluation task => template_partial_head_call_progress (declarations := declarations) (model := template_partial_local_model declarations universes) task
  | partial_comparison (simulation_types p) =>
      template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p
  | _ => comparison_progress reserve request
@@ -214,11 +228,11 @@ Proof.
      exact (previous reserve nReserve context child residual selected
        (template_contextual_keep _ _ context _ _ lower)). }
    destruct request as [parent|Γ f|Γ T args].
-   - destruct parent as [request|task|Γ t u].
+   - destruct parent as [request|task|Γ t u|Γ Δ t u].
      + exact (step reserve nReserve context (partial_comparison request) evidence I represented previous).
      + destruct task as [Γ t parent|Γ A B s parent|Γ t u A s parent].
        * cbn [template_principal_represents template_partial_represents] in represented. subst evidence.
-         apply (template_partial_head_body wfΣ hInj hNorm hComparison translated).
+         apply (template_partial_head_body wfΣ hInj hNorm hComparison translated (model := template_partial_local_model declarations universes)).
          intros child lower.
          apply (keep (principal_core (partial_evaluation child))
            (template_task_forest child, template_task_syntax child) eq_refl).
@@ -248,6 +262,7 @@ Proof.
            Γ A B n m s s left right) in ready. exact ready.
        * exact I.
      + exact (step reserve nReserve context (partial_neutral Γ t u) evidence I represented previous).
+     + exact (step reserve nReserve context (partial_neutral_between Γ Δ t u) evidence I represented previous).
    - cbn [template_principal_represents] in represented.
      destruct represented as [n [A [s [cert ->]]]].
      destruct (template_certified_neutral_reader wfΣ hNorm hInj translated universes Γ f n A s cert)
@@ -271,6 +286,32 @@ Proof.
  destruct (template_context_certificate wfΣ hNorm Γ wfΓ) as [nΓ context].
  exact (progress _ Γ nΓ context request evidence eq_refl represented).
 Qed.
+
+(** The variable reader's lifted type query is an actual smaller head call
+    in the joint induction, for arbitrary retained reduction certificates. *)
+Theorem template_contextual_declaration_head_progress Γ (wfΓ : wf_local Σ Γ)
+ nΓ (context : C.deep_context Σ [] Γ nΓ)
+ i decl (selected : nth_error Γ i = Some decl) evidence
+ (earlier : forall Δ nΔ (context' : C.deep_context Σ [] Δ nΔ) child residual,
+   template_principal_represents child residual ->
+   template_partial_evidence_lt (template_contextual_measure Δ nΔ context' residual)
+     (template_contextual_measure Γ nΓ context evidence) ->
+   template_principal_progress (declarations := declarations) universes
+     (template_contextual_joint_core Δ) child) :
+ exists u, graph (TemplatePartial.step declarations universes)
+   (request_whnf (trans_local Γ) (trans (lift (S i) 0 decl.(decl_type)))) (Some (trans u)).
+Proof.
+ destruct (template_contextual_entry_select wfΣ Γ wfΓ nΓ context i decl selected evidence)
+   as [nPrefix [prefix [head [typed lower]]]].
+ pose proof (ready := earlier (skipn (S i) Γ) nPrefix prefix
+   (principal_core (partial_evaluation (task_head _ _ head)))
+   (template_task_forest (task_head _ _ head), template_task_syntax (task_head _ _ head))
+   eq_refl lower).
+ change (template_partial_head_call_progress (declarations := declarations) (model := template_partial_local_model declarations universes) (task_head _ _ head)) in ready.
+ exists head.(head_task_end). rw lift_rename.
+ exact (ready (tSort decl.(decl_sort)) typed).
+Qed.
+
 End ContextualJoint.
 
 Section TypeOrigins.

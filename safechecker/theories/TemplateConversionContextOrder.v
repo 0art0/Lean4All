@@ -67,6 +67,40 @@ Proof.
      change (csize entry < Datatypes.S (csize parent1 + csize parent2 + csize parent3)). lia.
 Qed.
 
+
+Definition template_context_entry_prefix_statement j (parent : C.certified_derivation Σ j) : Type :=
+ match j as j' return C.certified_derivation Σ j' -> Type with
+ | C.nj_context Γ Ξ nΞ => fun parent => forall i decl,
+     nth_error Ξ i = Some decl ->
+     {nPrefix : normal_form &
+       {prefix : C.deep_context Σ Γ (skipn (S i) Ξ) nPrefix &
+       {n : normal_form &
+       {entry : C.deep_type Σ (Γ ,,, skipn (S i) Ξ) decl.(decl_type) n decl.(decl_sort) &
+         csize prefix + csize entry < csize parent}}}}
+ | _ => fun _ => unit
+ end parent.
+
+(** The prefix and selected type are disjoint retained parts of the context
+    certificate, so lookup can keep the older declarations for nested queries. *)
+Lemma template_context_entry_prefix j (parent : C.certified_derivation Σ j) :
+ template_context_entry_prefix_statement j parent.
+Proof.
+ induction parent; cbn [template_context_entry_prefix_statement] in *; try exact tt.
+ - intros i decl missing. destruct i; discriminate missing.
+ - intros [|i] decl selected.
+   + cbn in selected. injection selected as <-. exists nΔ, parent1, nA, parent2.
+     change (csize parent1 + csize parent2 < Datatypes.S (csize parent1 + csize parent2)). lia.
+   + destruct (IHparent1 i decl selected) as [nPrefix [prefix [n [entry lower]]]].
+     exists nPrefix, prefix, n, entry.
+     change (csize prefix + csize entry < Datatypes.S (csize parent1 + csize parent2)). lia.
+ - intros [|i] decl selected.
+   + cbn in selected. injection selected as <-. exists nΔ, parent1, nA, parent2.
+     change (csize parent1 + csize parent2 < Datatypes.S (csize parent1 + csize parent2 + csize parent3)). lia.
+   + destruct (IHparent1 i decl selected) as [nPrefix [prefix [n [entry lower]]]].
+     exists nPrefix, prefix, n, entry.
+     change (csize prefix + csize entry < Datatypes.S (csize parent1 + csize parent2 + csize parent3)). lia.
+Qed.
+
 Lemma template_context_entry_head Γ Ξ nΞ (context : C.deep_context Σ Γ Ξ nΞ)
  i decl (selected : nth_error Ξ i = Some decl) :
  {head : template_head_task (Σ := Σ) (Γ ,,, skipn (S i) Ξ) decl.(decl_type) &

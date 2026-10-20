@@ -9,10 +9,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertifi
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
- TemplateSyntaxEquality TemplateConversionCase TemplateConversionEnvironment TemplateConversionSingleton TemplateConversionPartial
+ PCUICSafeConversionComplete TemplateSyntaxEquality TemplateConversionCase TemplateConversionEnvironment TemplateConversionSingleton TemplateConversionPartial
  PartialFixpointGraph TemplateConversionPartialGraph TemplateConversionPartialReduction
  TemplateConversionPartialOrder TemplateConversionPartialTypes TemplateConversionRank
  TemplateConversionTypeOrigins PCUICCertifiedComparisonOrder PCUICCertifiedHeadComputation TemplateConversionHeadOrder.
+From MetaRocq.SafeChecker Require Import TemplateConversionLocalModel.
 From Partial Require Import Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -25,17 +26,17 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
-Let body := TemplatePartial.step declarations universes.
+Context `{model : template_local_model declarations universes}.
 
 Theorem template_partial_singleton_simulation Γ ci p c brs T
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
  (typed : typing Σ Γ (tCase ci p c brs) T) guard result
- (compared : graph body (request_compare (trans_local (D.ic_context d))
+ (compared : template_local_call (request_compare (trans_local (D.ic_context d))
    (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (trans (D.ic_left d)) (trans (D.ic_right d))) (Some guard))
- (continued : guard = true -> graph body
+ (continued : guard = true -> template_local_call
    (request_whnf (trans_local Γ) (trans (D.ic_reduct d))) (Some result)) :
- graph body (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
    (if guard then Some result else Some (trans (tCase ci p c brs))).
 Proof.
  destruct guard eqn:answer.
@@ -43,7 +44,7 @@ Proof.
    + change (eqb (trans (D.ic_reduct d)) (trans (tCase ci p c brs)) = true) in same.
      apply ReflectEq.eqb_eq in same. rw -same. exact (continued eq_refl).
    + clear answer.
-     apply template_partial_whnf_case.
+     apply template_generic_whnf_case.
      destruct (template_declared_inductive wfΣ translated d.(D.ic_declared))
        as [rawmd [rawid [[block metadata] lookup]]].
      pose proof (raw_branches := f_equal (map template_erased_branch) d.(D.ic_one_branch)).
@@ -57,8 +58,8 @@ Proof.
      cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind template_erased_branch].
      rw (template_singleton_branch_application wfΣ d typed block metadata).
      cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
-     eapply template_partial_bind.
-     * apply template_partial_compare.
+     eapply template_generic_bind.
+     * apply template_generic_compare.
        rw -(template_singleton_context_trans d) trans_local_length -trans_lift.
        exact compared.
      * unfold TemplatePartial.p_singleton_finish.
@@ -70,8 +71,8 @@ Proof.
          (Ast.tCase ci (template_erased_predicate p) (trans c)
            (map template_erased_branch brs)) = false) in same.
        rw raw_branches in same.
-       rw same. apply template_partial_head. exact (continued eq_refl).
- - clear answer. apply template_partial_whnf_case.
+       rw same. apply template_generic_head. exact (continued eq_refl).
+ - clear answer. apply template_generic_whnf_case.
    destruct (template_declared_inductive wfΣ translated d.(D.ic_declared))
      as [rawmd [rawid [[block metadata] lookup]]].
    pose proof (raw_branches := f_equal (map template_erased_branch) d.(D.ic_one_branch)).
@@ -85,23 +86,23 @@ Proof.
    cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind template_erased_branch].
    rw (template_singleton_branch_application wfΣ d typed block metadata).
    cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
-   eapply template_partial_bind.
-   + apply template_partial_compare.
+   eapply template_generic_bind.
+   + apply template_generic_compare.
      rw -(template_singleton_context_trans d) trans_local_length -trans_lift.
      exact compared.
    + pose proof (shape := f_equal trans
        (f_equal (fun branches => tCase ci p c branches) d.(D.ic_one_branch))).
-     rw shape. constructor.
+     rw shape. template_local_constructor.
 Qed.
 
 Corollary template_partial_certified_singleton Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) guard result
- (compared : graph body (request_compare (trans_local (C.ic_context d))
+ (compared : template_local_call (request_compare (trans_local (C.ic_context d))
    (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (trans (C.ic_left d)) (trans (C.ic_right d))) (Some guard))
- (continued : guard = true -> graph body
+ (continued : guard = true -> template_local_call
    (request_whnf (trans_local Γ) (trans (C.ic_reduct d))) (Some result)) :
- graph body (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
    (if guard then Some result else Some (trans (tCase ci p c brs))).
 Proof.
  exact (template_partial_singleton_simulation Γ ci p c brs _
@@ -111,6 +112,10 @@ Qed.
 Section Ranked.
 Context (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
+
+Let local_type_agreement (p : template_type_origin (Σ := Σ)) : Prop :=
+ template_local_call (template_partial_type_request p)
+   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison p))).
 
 Theorem template_partial_ranked_singleton_step Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
@@ -124,18 +129,18 @@ Theorem template_partial_ranked_singleton_step Γ ci p c brs
       head_task_stop := stop |} in
  (forall child, template_partial_obligation_lt
     (partial_comparison (simulation_types child)) (partial_evaluation parent) ->
-    template_partial_type_agreement wfΣ hInj hNorm hComparison declarations child) ->
+    local_type_agreement child) ->
  (forall Δ t (query : template_head_task (Σ := Σ) Δ t),
     template_partial_obligation_lt (partial_evaluation (task_head Δ t query))
       (partial_evaluation parent) ->
-    forall A, typing Σ Δ t A -> graph body (request_whnf (trans_local Δ) (trans t))
+    forall A, typing Σ Δ t A -> template_local_call (request_whnf (trans_local Δ) (trans t))
       (Some (trans query.(head_task_end)))) ->
- graph body (request_whnf (trans_local Γ) (trans (tCase ci p c brs))) (Some (trans w)).
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs))) (Some (trans w)).
 Proof.
  cbn zeta. intros earlier_comparisons earlier_heads.
  pose proof (compared := earlier_comparisons _
    (template_partial_step_guard_lower wfΣ Γ ci p c brs d nl nr left right equal w rest stop)).
- unfold template_partial_type_agreement in compared.
+ unfold local_type_agreement in compared.
  rw (template_partial_guard_answer wfΣ hInj hNorm hComparison _ _ _ _ _ _ _ left right)
    equal in compared.
  apply (template_partial_certified_singleton Γ ci p c brs d true (trans w) compared).
@@ -160,14 +165,14 @@ Theorem template_partial_ranked_singleton_stop Γ ci p c brs
         (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |} in
  (forall child, template_partial_obligation_lt
     (partial_comparison (simulation_types child)) (partial_evaluation parent) ->
-    template_partial_type_agreement wfΣ hInj hNorm hComparison declarations child) ->
- graph body (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
+    local_type_agreement child) ->
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
    (Some (trans (tCase ci p c brs))).
 Proof.
  cbn zeta. intro earlier.
  pose proof (compared := earlier _
    (template_partial_stuck_guard_lower wfΣ Γ ci p c brs d nl nr left right different red)).
- unfold template_partial_type_agreement in compared.
+ unfold local_type_agreement in compared.
  rw (template_partial_guard_answer wfΣ hInj hNorm hComparison _ _ _ _ _ _ _ left right)
    different in compared.
  apply (template_partial_certified_singleton Γ ci p c brs d false (trans (tCase ci p c brs)) compared).

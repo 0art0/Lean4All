@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
-(** The two-context experiment selects argument certificates independently.
-    Its remaining reader requirement is stated explicitly: the inferred type
-    must have a retained trace to the head certificate's assigned type. *)
+(** The two-context checker selects argument certificates independently.
+    Principal-reader traces connect each inferred type to its own head
+    certificate; the certified reader constructs these traces. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec.

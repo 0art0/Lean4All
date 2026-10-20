@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'theories/PCUICSafeConversionAttemptTests.v'
 TARGET = ROOT / 'theories/TemplateConversionParityTests.v'
 PARTIAL_TARGET = ROOT / 'theories/TemplateConversionPartialParityTests.v'
+SPLIT_TARGET = ROOT / 'theories/TemplateConversionTwoContextsParityTests.v'
 COLLISION = 'attempt_projection_parameters_rejected_without_normalization'
 
 
@@ -97,18 +98,37 @@ def generate_partial(reference):
     return result
 
 
+def generate_split(reference):
+    """Run the shared fixtures through the two-context partial fixed point."""
+    result = generate_partial(reference)
+    result = result.replace('TemplateConversionPartialTests PCUICSafeConversionAttemptTests.',
+        'TemplateConversionPartialTests TemplateConversionTwoContexts TemplateConversionTwoContextsTests PCUICSafeConversionAttemptTests.')
+    result = result.replace('partial_family_answer', 'split_family_answer')
+    result = result.replace('isconv_template_partial', 'isconv_template_split')
+    result = re.sub(r'Example partial_(\w+)', r'Example split_\1', result)
+    result = result.replace('apply template_partial_graph_value; unfold graph; template_graph',
+        'apply template_split_graph_value; split_graph')
+    result = result.replace('The partial checker on the same certified fixtures.',
+        'The two-context partial checker on the same certified fixtures.')
+    return result
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     result, count = generate()
     partial_result = generate_partial(result)
+    split_result = generate_split(result)
     if args.check:
         if not TARGET.exists() or TARGET.read_text() != result:
             parser.exit(1, 'TemplateConversionParityTests.v is stale; regenerate it.\n')
         if not PARTIAL_TARGET.exists() or PARTIAL_TARGET.read_text() != partial_result:
             parser.exit(1, 'TemplateConversionPartialParityTests.v is stale; regenerate it.\n')
+        if not SPLIT_TARGET.exists() or SPLIT_TARGET.read_text() != split_result:
+            parser.exit(1, 'TemplateConversionTwoContextsParityTests.v is stale; regenerate it.\n')
     else:
         TARGET.write_text(result)
         PARTIAL_TARGET.write_text(partial_result)
+        SPLIT_TARGET.write_text(split_result)
     print(f'{count} shared comparison fixtures (one explicit erasure collision)')

@@ -715,7 +715,7 @@ Proof.
   - rw closedn_subst_instance.
     exact (declared_constant_closed_body Σ c decl body wfΣ hd he).
   - eapply dn_delta; eassumption.
-Qed.
+Defined.
 
 (** A local definition: the renaming sends the declaration to one whose body is
     the renamed body, and the lift past the variable travels with it. *)
@@ -734,7 +734,7 @@ Proof.
   replace (rename g (lift0 (S i) body)) with (lift0 (S (g i)) body').
   - apply dn_rel. now rw hn' /= eb.
   - rw !lift0_rename -hbody rename_compose. apply rename_ext. intro x. reflexivity.
-Qed.
+Defined.
 
 (** Cofix unfolding under a projection commutes with renaming. *)
 Lemma ren_cofix_proj {pr u pars s mfix idx args narg fn T} :
@@ -749,7 +749,7 @@ Proof.
   eapply dn_cofix_proj; [| |eapply rename_unfold_cofix; exact he].
   - pose proof (h := nren_typing hr ht). cbn in h. rw rename_mkApps in h. exact h.
   - pose proof (h := nren_typing hr ht'). cbn in h. rw rename_mkApps in h. exact h.
-Qed.
+Defined.
 
 (** A neutral match, at a relevant inductive and at an empty one. *)
 Lemma ren_whne_case {ci p c brs T md id} :
@@ -759,7 +759,7 @@ Lemma ren_whne_case {ci p c brs T md id} :
 Proof.
   intros hd hrel ht hne. cbn [rename].
   eapply dn_whne_case; [exact hd|exact hrel|exact (nren_typing hr ht)|exact hne].
-Qed.
+Defined.
 
 Lemma ren_whne_case_empty {ci p c brs md id} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Irrelevant ->
@@ -771,7 +771,7 @@ Proof.
   eapply dn_whne_case_empty; [exact hd|exact hrel|exact hc| |].
   - exact (f_equal (map (rename_branch g)) hb).
   - pose proof (h := nren_typing hr ht). cbn in h. rw map_app in h. exact h.
-Qed.
+Defined.
 
 (** A fixpoint application that does not reduce, for each of the three reasons.
     The spine's arguments are renamed one by one, so the lookup at the
@@ -784,7 +784,7 @@ Proof.
   intros he hn. rw rename_mkApps. cbn [rename].
   eapply dn_whne_fix_short; [eapply rename_unfold_fix; exact he|].
   rw map_aa_arg_rename nth_error_map hn //.
-Qed.
+Defined.
 
 Lemma ren_whne_fix_stuck {mfix idx args narg fn a} :
   unfold_fix mfix idx = Some (narg, fn) ->
@@ -795,7 +795,7 @@ Proof.
   intros he hn hne. rw rename_mkApps. cbn [rename].
   eapply dn_whne_fix_stuck; [eapply rename_unfold_fix; exact he| |exact hne].
   rw map_aa_arg_rename nth_error_map hn //.
-Qed.
+Defined.
 
 Lemma ren_whne_fix_irrel {mfix idx args narg fn a Targ} :
   unfold_fix mfix idx = Some (narg, fn) ->
@@ -808,7 +808,7 @@ Proof.
   - rw nth_error_map hn //.
   - exact (nren_typing hr ht).
   - exact (is_irrelevant_nren hr hirr).
-Qed.
+Defined.
 
 End Cases.
 
@@ -876,7 +876,7 @@ Proof.
   rw (rename_ind_telescope g hd) in hargs.
   eapply dn_type_ind; [exact hd| |exact hs|exact hargs].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
-Qed.
+Defined.
 
 Lemma ren_normal_ind {i u args md id S U nargs} :
   declared_inductive Σ i md id ->
@@ -895,7 +895,7 @@ Proof.
   rw (rename_ind_telescope g hd) in hargs.
   eapply dn_normal_ind; [exact hd| |exact hS|exact hs|exact hargs].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
-Qed.
+Defined.
 
 (** A constructor node: both its own telescope and the type its node builds
     travel, the first because it is closed and the second by
@@ -928,7 +928,7 @@ Proof.
   - pose proof (h := nren_typing hr ht). cbn in h. exact h.
   - rw (rename_nf_eqb (global_ext_constraints Σ) g nI nT (fst (snd hr))).
     exact hnf.
-Qed.
+Defined.
 
 (** A neutral projection.  Its parameter telescope is the inductive's
     parameters, which are closed, and its conclusion type is the declared
@@ -978,7 +978,7 @@ Proof.
       (wf_local_closed_context (typing_wf_local
         (deep_type_has_type Σ _ _ _ _ sourceCache))) compatible).
   - rw length_map //.
-Qed.
+Defined.
 
 (** A product, as a type and as a value.  Its codomain lives under the binder
     its domain introduces, so the codomain's derivation arrives renamed one
@@ -995,7 +995,7 @@ Proof.
   intros ht hs hA hB. cbn [rename rename_nf].
   eapply dn_type_prod; [|exact hs|exact hA|exact hB].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
-Qed.
+Defined.
 
 Lemma ren_normal_prod {na sA sB A B S U nA nB} :
   typing Σ Γ (tProd na sA sB A B) (tSort S) ->
@@ -1012,7 +1012,7 @@ Proof.
   intros ht hS hs hA hB. cbn [rename rename_nf] in *.
   eapply dn_normal_prod; [|exact hS|exact hs|exact hA|exact hB].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
-Qed.
+Defined.
 
 (** A context, declaration by declaration.  The form's own shifts are read off
     its length, and a context form's length is the length of the context it
@@ -1031,7 +1031,7 @@ Proof.
     rw nf_len_rename_ctx rename_context_length in h. exact h. }
   rw rename_context_snoc0 rename_nf_ctx_cons /rename_nf_decl elen /=.
   eapply dn_context_assum; [exact hΞ|exact hA].
-Qed.
+Defined.
 
 Lemma ren_context_def {Ξ na s b A nΞ nA nb} :
   certified_derivation Σ (nj_context Δ (rename_context g Ξ)
@@ -1051,7 +1051,7 @@ Proof.
     rw nf_len_rename_ctx rename_context_length in h. exact h. }
   rw rename_context_snoc0 rename_nf_ctx_cons /rename_nf_decl elen /=.
   eapply dn_context_def; [exact hΞ|exact hA|exact hb].
-Qed.
+Defined.
 
 (** Renaming past a lift over a context of the same length is the lift of the
     renaming.  The block rule reads this. *)
@@ -1078,7 +1078,7 @@ Proof.
   rw (rename_subst_telescope g [a] Ξ) in hargs. cbn in hargs.
   rw rename_telescope_cons /rename_decl /=.
   eapply dn_args_ass; [exact hA|exact ha|exact hargs].
-Qed.
+Defined.
 
 Lemma ren_args_def {na s b A args Ξ nargs} :
   certified_derivation Σ (nj_args Δ (map (rename g) args)
@@ -1090,7 +1090,7 @@ Proof.
   rw (rename_subst_telescope g [b] Ξ) in hargs. cbn in hargs.
   rw rename_telescope_cons /rename_decl /=.
   eapply dn_args_def. exact hargs.
-Qed.
+Defined.
 
 (** A block of definitions.  Each body lives under the block's own context, so
     its type is the definition's type lifted over it, and the renaming of that
@@ -1118,7 +1118,7 @@ Proof.
     [exact hty| |exact hds].
   cbn [map_def dtype dbody dsort dname rarg].
   rw rename_context_length. exact hb.
-Qed.
+Defined.
 
 (** A neutral variable at its declared type.  The declaration the renaming
     sends it to carries the renamed type and the SAME recorded sort, which is
@@ -1144,7 +1144,7 @@ Proof.
   cbn [rename rename_nf] in *. rw elift in hty |- *.
   eapply dn_neutral_rel; [exact hn'|exact hne|exact hty|].
   rw -esort. exact hs.
-Qed.
+Defined.
 
 (** A neutral constant.  Its declared type is closed, so the renaming is the
     identity on it. *)
@@ -1166,7 +1166,7 @@ Proof.
   eapply dn_neutral_const; [exact hd| |exact hne|].
   - pose proof (h := nren_typing hr ht). cbn in h. rw ety in h. exact h.
   - pose proof (h := nren_typing hr hs). cbn in h. rw ety in h. exact h.
-Qed.
+Defined.
 
 (** The two rules an irrelevant match has.  Both read the record's two type
     derivations and the comparison of their forms, and both travel by
@@ -1196,7 +1196,7 @@ Proof.
   - rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
           (shiftn_injective _ _ (fst (snd hr)))).
     exact he.
-Qed.
+Defined.
 
 Lemma ren_iota_irrel {ci p c brs}
     (d : irrelevant_case_data Σ Γ ci p c brs) {nl nr} :
@@ -1225,7 +1225,7 @@ Proof.
   - rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
           (shiftn_injective _ _ (fst (snd hr)))).
     exact he.
-Qed.
+Defined.
 
 (** Unfolding a fixpoint, and stepping inside its structural argument.  The
     spine is renamed argument by argument, so the lookup at the structural
@@ -1248,7 +1248,7 @@ Proof.
   - rw nth_error_map hn //.
   - exact (nren_typing hr ha).
   - exact (is_relevant_nren hr hrel).
-Qed.
+Defined.
 
 Lemma ren_fix_arg {mfix idx pre a suffix a' narg fn Targ} :
   unfold_fix mfix idx = Some (narg, fn) ->
@@ -1270,7 +1270,7 @@ Proof.
   - exact (nren_typing hr ha).
   - exact (is_relevant_nren hr hrel).
   - exact hstep.
-Qed.
+Defined.
 
 (** A neutral type: the type is read through its own neutral judgement, and
     nothing in the two sort comparisons is touched by a renaming. *)
@@ -1286,7 +1286,7 @@ Proof.
   intros ht hne hn hs hS. cbn [rename] in hn.
   eapply dn_type_neutral; [|exact hne|exact hn|exact hs|exact hS].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
-Qed.
+Defined.
 
 (** Two shifts in a row are one shift by the sum, which is what the eta
     expansion's codomain needs: it is lifted at depth one and lives one binder
@@ -1335,7 +1335,7 @@ Proof.
   - pose proof (h := nren_typing hr hf). cbn in h. exact h.
   - pose proof (h := nren_typing hr hP). cbn in h. exact h.
   - cbn [shiftn] in hbody. exact hbody.
-Qed.
+Defined.
 
 (** The projections of a record value, renamed.  Each is a projection node
     carrying the parameters and the declared field's sort, and only the
@@ -1369,7 +1369,7 @@ Proof.
   rw map_app (rename_record_projections g ind md id u params t) in hargs.
   eapply dn_normal_record; [exact hd|exact heta| |exact hI|exact hargs].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
-Qed.
+Defined.
 
 (** A neutral type read at a reduced one. *)
 Lemma ren_neutral_red {t A A' s n} :
@@ -1382,7 +1382,7 @@ Lemma ren_neutral_red {t A A' s n} :
 Proof.
   intros hn hwhred ht. eapply dn_neutral_red; [exact hn|exact hwhred|].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
-Qed.
+Defined.
 
 (** Iota at a relevant inductive.  The reduct is the branch's body under the
     constructor's arguments past the parameters, which [rename_iota_red]
@@ -1409,7 +1409,7 @@ Proof.
   - pose proof (h := nren_typing hr ht). cbn in h. exact h.
   - rw nth_error_map hnth //.
   - rw !length_map. exact hlen.
-Qed.
+Defined.
 
 (** The constructor telescope travels by [ctx_inst_nren]. Renaming preserves
     the universe instances compared by the projection rule. *)
@@ -1434,7 +1434,7 @@ Proof.
   - rw -(rename_cstr_telescope g (proj1 hd)).
     exact (ctx_inst_nren hr hci).
   - exact eu.
-Qed.
+Defined.
 
 (** A binder's judgement travels by the typing inside it; a renaming fixes
     every sort, which is the side condition [lift_typing_map] asks for. *)
@@ -1495,7 +1495,7 @@ Proof.
     |exact hsp|exact hs|exact hcache].
   - exact (nren_typing hr ht).
   - pose proof (hh := nren_typing hr hP). cbn in hh. exact hh.
-Qed.
+Defined.
 
 (** Renaming preserves the head type's product certificate and its conversion
     to the stored product. The conclusion type is the product's codomain
@@ -1532,7 +1532,7 @@ Proof.
   - rw isFixApp_rename. exact hfix.
   - exact (cumulSpec0_rename (nren_renaming hr)
       (wf_local_closed_context (lift_typing_wf_local hj)) compatible).
-Qed.
+Defined.
 
 (** A neutral variable: the renaming keeps an assumption an assumption, which
     is the component [nren] has for this rule. *)
@@ -1542,7 +1542,7 @@ Lemma ren_whne_rel {i} :
 Proof.
   intro e. cbn [rename]. destruct hr as [_ [_ [hb _]]].
   apply dn_whne_rel. apply hb. exact e.
-Qed.
+Defined.
 
 (** A neutral application: whether the head is a fixpoint application is a
     test on the head alone, which a renaming does not change. *)
@@ -1553,7 +1553,7 @@ Lemma ren_whne_app {na sA sB A B f a} :
 Proof.
   intros hne he. cbn [rename].
   apply dn_whne_app; [exact hne|rw isFixApp_rename; exact he].
-Qed.
+Defined.
 
 (** A fixpoint block with no unfolding: renaming a block maps its definitions,
     so the lookup fails on the renamed block too. *)
@@ -1563,7 +1563,7 @@ Lemma ren_whne_fix_undef {mfix idx} :
 Proof.
   intro e. cbn [rename]. apply dn_whne_fix_undef.
   move: e. rw /unfold_fix nth_error_map. destruct nth_error => //.
-Qed.
+Defined.
 
 (* --------------------------------------------------------------------- *)
 (** ** A branch, and a block of definitions                              *)
@@ -1640,7 +1640,7 @@ Proof.
     |rw (rename_case_branch_at hd wfp wfb) /map_pair /=; exact hty
     |rw (rename_case_branch_at hd wfp wfb) /map_pair /=; exact hbody
     |exact hrest].
-Qed.
+Defined.
 
 (** The premises a block carries about itself.  A definition's type is read in
     the ambient context and its body under the block's own, so the second
@@ -1721,7 +1721,7 @@ Proof.
   - rw (fix_context_length mfix) in hmfix.
     rw /rename_mfix rename_fix_context. exact hmfix.
   - cbn [map_def dtype]. exact hsp.
-Qed.
+Defined.
 
 (** A cofixpoint application at an inductive type.  The same block premises as
     the fixpoint rule, and the node's own type compared with the one the spine
@@ -1774,7 +1774,7 @@ Proof.
   - rw (rename_nf_eqb (global_ext_constraints Σ) g nI nT (fst (snd hr))).
     exact hnf.
   - exact hss.
-Qed.
+Defined.
 
 (* --------------------------------------------------------------------- *)
 (** ** The three neutral match rules                                     *)
@@ -1786,7 +1786,7 @@ Lemma ren_conj_of {TT t T} : Σ ;;; TT |- t : T ->
   (Σ ;;; TT |- t : T) * @rename_typing_pred cf Σ TT t T.
 Proof.
   intro h. split; [exact h|]. intros P TT' f hf. exact (typing_rename_P hf h).
-Qed.
+Defined.
 
 (** The two side-condition records of [type_Case], moved along a plain
     renaming.  [csc_rename] and [cbt_rename] do the work; they are stated for
@@ -1908,7 +1908,7 @@ Proof.
     exact hnf.
   - destruct Tc; cbn in hind |- *; exact hind.
   - exact hss.
-Qed.
+Defined.
 
 (** A neutral match at an inductive with no constructors.  There are no
     branches, so the only walks are the ones the predicate carries. *)
@@ -1968,7 +1968,7 @@ Proof.
        (case_predicate_context_length (ci := ci) wfp) in hret.
     exact hret.
   - cbn [rename] in hnc. rw map_app in hnc. exact hnc.
-Qed.
+Defined.
 
 (** A neutral match at an irrelevant inductive with one constructor: it is
     neutral because the two sides of its iota comparison differ.  The two
@@ -2067,7 +2067,7 @@ Proof.
     exact hret.
   - cbn [map] in hbrs. exact hbrs.
   - cbn [rename] in hnc. rw map_app in hnc. exact hnc.
-Qed.
+Defined.
 
 (* --------------------------------------------------------------------- *)
 (** ** What the induction reads off its own premises                     *)
@@ -2124,7 +2124,7 @@ Proof.
   Unshelve.
   (* the two irrelevant-match rules leave their renaming shelved *)
   all: exact hr.
-Qed.
+Defined.
 
 End More.
 
@@ -2145,6 +2145,8 @@ End More.
     at that judgement and nowhere else, and the three rules that start a walk
     discharge them from the two side-condition records they carry. *)
 
+(** The rule constructions and this induction remain transparent so their
+    constructor counts can be related to the original certificates. *)
 Section DerivationRename.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
@@ -2331,7 +2333,7 @@ Proof.
   Unshelve.
   (* the two irrelevant-match rules leave their renaming shelved *)
   all: exact hr.
-Qed.
+Defined.
 End DerivationRename.
 
 (* ===================================================================== *)

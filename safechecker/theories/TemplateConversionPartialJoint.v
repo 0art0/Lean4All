@@ -13,6 +13,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
  TemplateConversionRank TemplateConversionPartialOrder TemplateConversionPartialHeadProgress
  TemplateConversionPrincipalOrder TemplateConversionPartialTypes TemplateConversionTypeOrigins
  PCUICCertifiedComparisonOrder PartialFixpointGraph.
+From MetaRocq.SafeChecker Require Import TemplateConversionLocalModel.
 From Partial Require Import Partial PFix.
 From Stdlib Require Import ssreflect Lia.
 Set Default Goal Selector "!".
@@ -31,7 +32,7 @@ Variable comparison_progress : template_partial_obligation (Σ := Σ) -> Prop.
 
 Definition template_partial_joint_core (request : template_partial_obligation (Σ := Σ)) : Prop :=
  match request with
- | partial_evaluation task => template_partial_head_call_progress (declarations := declarations) task
+ | partial_evaluation task => template_partial_head_call_progress (declarations := declarations) (model := template_partial_local_model declarations universes) task
  | partial_comparison (simulation_types p) =>
      template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p
  | _ => comparison_progress request
@@ -60,11 +61,11 @@ Proof.
    template_partial_joint_core).
  - intros Γ U query ready u typed. exact (ready (tSort u) typed).
  - intros parent evidence represented earlier.
-   destruct parent as [request|task|Γ t u].
+   destruct parent as [request|task|Γ t u|Γ Δ t u].
    + exact (step (partial_comparison request) evidence I represented earlier).
    + destruct task as [Γ t parent|Γ A B s parent|Γ t u A s parent].
      * cbn [template_partial_represents] in represented. subst evidence.
-       apply (template_partial_head_body wfΣ hInj hNorm hComparison translated).
+       apply (template_partial_head_body wfΣ hInj hNorm hComparison translated (model := template_partial_local_model declarations universes)).
        intros child lower.
        apply (earlier (principal_core (partial_evaluation child))
          (template_task_forest child, template_task_syntax child) eq_refl).
@@ -96,5 +97,6 @@ Proof.
        exact ready.
      * exact I.
    + exact (step (partial_neutral Γ t u) evidence I represented earlier).
+   + exact (step (partial_neutral_between Γ Δ t u) evidence I represented earlier).
 Qed.
 End Joint.

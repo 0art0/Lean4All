@@ -10,6 +10,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
  PCUICCertifiedComparisonOrder TemplateConversionApplicationProgress TemplateConversionRank TemplateConversionPartial
  TemplateConversionPartialInference TemplateConversionPartialSimulation.
+From MetaRocq.SafeChecker Require Import TemplateConversionLocalModel.
 From Partial Require Import Partial PFix.
 From Stdlib Require Import ssreflect Lia.
 From Equations Require Import Equations.
@@ -30,8 +31,8 @@ Lemma template_partial_declared_head_reader Γ f T
  graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T)).
 Proof.
  destruct declared.
- - apply template_partial_infer_source_rel. exact e.
- - exact (template_partial_infer_source_constant wfΣ translated universes Γ kn cb inst d).
+ - apply (template_partial_infer_source_rel declarations universes (model := template_partial_local_model declarations universes)). exact e.
+ - exact (template_partial_infer_source_constant wfΣ translated universes (model := template_partial_local_model declarations universes) Γ kn cb inst d).
 Qed.
 
 Definition template_partial_declared_spine_statement j (cert : C.certified_derivation Σ j) : Type :=
