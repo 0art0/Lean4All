@@ -7,16 +7,102 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICLiftS
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICDeepNormalDeterminism PCUICComputationalNormalComparison.
 From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation
-  PCUICSafeConversionView PCUICCacheArguments TemplateAnnotationSearch TemplateBidirectional.
+  PCUICSafeConversionView PCUICCacheArguments TemplateAnnotationSearch TemplateBidirectional
+  PCUICPositivityReduce PCUICPositivityOpenStatements.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-(** Assumption types may mention the recursive block. Only bodies that the
-    evaluator can unfold must be free of it. *)
-Definition context_bodies_absent (kn : kername) (Γ : context) :=
-  forall n d b, nth_error Γ n = Some d -> d.(decl_body) = Some b -> no_ind_occ kn b.
+Section ShallowPositivity.
+Context {cf : checker_flags} (Σ : global_env_ext).
+
+Lemma direct_head_step_const Γ c u decl body x :
+  lookup_env Σ c = Some (ConstantDecl decl) -> decl.(cst_body) = Some body ->
+  direct_head_step (Σ := Σ) Γ (tConst c u) = Some x -> x.π1 = body@[u].
+Proof.
+  intros lookup body_eq. unfold direct_head_step. cbn.
+  move: (@eq_refl _ (lookup_env Σ c)). rw {2 3}lookup. intros e. cbn.
+  move: (@eq_refl _ (cst_body decl)). rw {2 3}body_eq. intros e'. cbn.
+  intros [= <-]. reflexivity.
+Qed.
+
+(** Fixpoint and cofixpoint spines are where positivity reduction and the
+    cache reducer part ways: the cache reducer never unfolds them. *)
+Definition stuck_spine_head h :=
+  match h with tFix _ _ | tCoFix _ _ => true | _ => false end.
+
+Lemma direct_app_nonlambda Γ na sA sB A B f a :
+  (match f with tLambda _ _ _ _ _ _ => false | _ => true end) = true ->
+  direct_head_step (Σ := Σ) Γ (tApp na sA sB A B f a) = None.
+Proof. destruct f; try discriminate; reflexivity. Qed.
+
+Lemma stuck_spine_not_lambda h args : stuck_spine_head h = true ->
+  (match mkApps h args with tLambda _ _ _ _ _ _ => false | _ => true end) = true.
+Proof.
+  intros stuck. destruct args as [|x args _] using rev_ind;
+    [destruct h; try discriminate; reflexivity|].
+  rw mkApps_app. destruct x. reflexivity.
+Qed.
+
+Lemma stuck_spine_no_shallow Γ h args : stuck_spine_head h = true ->
+  forall frames, shallow_head_step_at (Σ := Σ) Γ frames (mkApps h args) = None.
+Proof.
+  intros stuck. induction args as [|x args ih] using rev_ind; intro frames.
+  - destruct h; try discriminate; reflexivity.
+  - rw mkApps_app. destruct x as [na sA sB A B a]. cbn [mkApps mkApp].
+    unfold mkApp. cbn [aa_name aa_sdom aa_scod aa_dom aa_cod aa_arg shallow_head_step_at].
+    rw direct_app_nonlambda; [exact (stuck_spine_not_lambda h args stuck)|exact (ih (ShallowApp na sA sB A B a :: frames))].
+Qed.
+
+Ltac direct_result computed :=
+  let t' := fresh "t'" in let hstep := fresh "hstep" in
+  let direct := fresh "direct" in let lifted := fresh "lifted" in
+  cbn [shallow_head_step_at] in computed;
+  match type of computed with
+  | context [direct_head_step ?G ?node] =>
+    destruct (direct_head_step G node) as [[t' hstep]|] eqn:direct;
+      cbn [option_map] in computed; [|discriminate computed]
+  end;
+  match type of computed with
+  | context [lift_frames_step ?G ?F ?S] =>
+    destruct (lift_frames_step G F S) as [lifted|];
+      cbn [option_map] in computed; [|discriminate computed]
+  end;
+  injection computed as <-; cbn [projT1].
+
+(** Where the cache reducer and positivity reduction both step, they agree. *)
+Lemma shallow_positivity_step_at Γ t v (step : positivity_step Σ Γ t v) :
+  forall frames r, shallow_head_step_at (Σ := Σ) Γ frames t = Some r ->
+    r.π1 = plug_frames frames v.
+Proof.
+  induction step; intros frames r computed.
+  - direct_result computed. cbn in direct. injection direct as <- _. reflexivity.
+  - direct_result computed. cbn in direct. injection direct as <- _. reflexivity.
+  - direct_result computed.
+    pose proof (direct_head_step_const Γ c u decl body _ e e0 direct) as same.
+    cbn [projT1] in same. now rw same.
+  - cbn in computed. discriminate computed.
+  - cbn [shallow_head_step_at direct_head_step] in computed.
+    now rw (stuck_spine_no_shallow Γ (tCoFix mfix idx) args eq_refl) in computed.
+  - cbn in computed. discriminate computed.
+  - now rw (stuck_spine_no_shallow Γ (tFix mfix idx) args eq_refl) in computed.
+  - now rw (stuck_spine_no_shallow Γ (tFix mfix idx) _ eq_refl) in computed.
+  - cbn [shallow_head_step_at] in computed.
+    assert (nonlambda : (match f with tLambda _ _ _ _ _ _ => false | _ => true end) = true).
+    { destruct f; try reflexivity. exfalso. eapply lambda_no_step. exact step. }
+    rw (direct_app_nonlambda Γ na sA sB A B f a nonlambda) in computed.
+    exact (IHstep (ShallowApp na sA sB A B a :: frames) r computed).
+  - cbn [shallow_head_step_at direct_head_step] in computed.
+    exact (IHstep (ShallowCase ci p brs :: frames) r computed).
+  - cbn [shallow_head_step_at direct_head_step] in computed.
+    exact (IHstep (ShallowProj p u pars s :: frames) r computed).
+Qed.
+
+Corollary shallow_positivity_step Γ t v r :
+  positivity_step Σ Γ t v -> shallow_head_step (Σ := Σ) Γ t = Some r -> r.π1 = v.
+Proof. intros step computed. exact (shallow_positivity_step_at Γ t v step [] r computed). Qed.
+End ShallowPositivity.
 
 Lemma context_bodies_absent_assumption kn Γ na s A
     (absent : context_bodies_absent kn Γ) :
@@ -203,29 +289,46 @@ Proof.
   - exact (reduce_head_absent fuel Γ t bodies absent).
 Qed.
 
+(** One step of the cache reducer keeps an argument positive. When
+    positivity was established through positivity reduction, the two
+    reducers agree on the step they both take; the cache reducer's other
+    steps unfold local definitions, where positivity reduction is stuck. *)
+Lemma shallow_step_positive_argument md Γ t
+    (positive : positive_cstr_arg Σ kn md Γ t) :
+  forall T u h, typing Σ Γ t T -> context_bodies_absent kn Γ ->
+    shallow_head_step (Σ := Σ) Γ t = Some (existT _ u h) ->
+    positive_cstr_arg Σ kn md Γ u.
+Proof.
+  induction positive; intros T0 u h typed bodies computed.
+  - apply pos_arg_closed.
+    pose proof (reduce_head_block_absent 1 Γ ty T0 typed bodies i) as absent.
+    cbn [reduce_head] in absent. rw computed in absent. exact absent.
+  - cbn in computed. discriminate computed.
+  - cbn in computed. injection computed as <- _. exact positive.
+  - cbn in computed. discriminate computed.
+  - change (positivity_reduction Σ Γ ty ty') in p.
+    destruct p as [|ty v ty'' first rest].
+    + exact (IHpositive T0 u h typed bodies computed).
+    + pose proof (shallow_positivity_step Σ Γ ty v _ first computed) as same.
+      cbn [projT1] in same. subst v.
+      eapply pos_arg_red; [exact rest|exact positive].
+Qed.
+
 Theorem reduce_head_positive_argument fuel md Γ t T
     (typed : typing Σ Γ t T) (bodies : context_bodies_absent kn Γ)
-    (positive : positive_cstr_arg kn md Γ t) :
-  positive_cstr_arg kn md Γ (reduce_head (Σ := Σ) fuel Γ t).π1.
+    (positive : positive_cstr_arg Σ kn md Γ t) :
+  positive_cstr_arg Σ kn md Γ (reduce_head (Σ := Σ) fuel Γ t).π1.
 Proof.
-  induction fuel as [|fuel ih] in Γ, t, T, typed, bodies, positive |- *.
-  - exact positive.
-  - destruct positive.
-    + apply pos_arg_closed.
-      exact (reduce_head_block_absent (S fuel) Γ ty T typed bodies i).
-    + cbn [reduce_head shallow_head_step shallow_head_step_at direct_head_step].
-      eapply pos_arg_concl; eassumption.
-    + cbn [reduce_head shallow_head_step shallow_head_step_at
-        direct_head_step shallow_zeta plug_frames lift_frames_step].
-      assert (body_typed : typing Σ Γ (ty'{0 := b}) T).
-      { exact (ComputationalComparison.comp_whred_comparison_sound w inj
-          (reduce_head (Σ := Σ) 1 Γ (tLetIn na s b ty ty' T0)).π2 typed).1. }
-      destruct (reduce_head (Σ := Σ) fuel Γ (ty'{0 := b})) as [u steps]
-        eqn:headed; cbn.
-      pose proof (ih Γ _ T body_typed bodies positive) as result.
-      rw headed. cbn. now rw headed in result.
-    + cbn [reduce_head shallow_head_step shallow_head_step_at direct_head_step].
-      eapply pos_arg_ass; eassumption.
+  induction fuel as [|fuel ih] in t, T, typed, positive |- *; cbn [reduce_head];
+    [exact positive|].
+  destruct (shallow_head_step Γ t) as [[u step]|] eqn:headed; cbn; [|exact positive].
+  pose proof (step_typed := (ComputationalComparison.comp_whred_comparison_sound w inj
+    (reduce_head (Σ := Σ) 1 Γ t).π2 typed).1).
+  cbn [reduce_head] in step_typed. rw headed in step_typed. cbn in step_typed.
+  pose proof (ih u T step_typed
+    (shallow_step_positive_argument md Γ t positive T u step typed bodies headed))
+    as result.
+  destruct (reduce_head fuel Γ u) as [v steps]. exact result.
 Qed.
 
 (** The typed cache pass, with any head reducer that computes what
@@ -276,10 +379,13 @@ Proof.
   - now apply IHinputs.
 Qed.
 
+(** The reduction case is open: [CacheChildrenReducedPositivityStatement]. *)
+Context (reduced_children : CacheChildrenReducedPositivityStatement Σ kn wfΣ hInj reduce).
+
 Theorem reduce_cache_argument_positive_argument depth md :
   forall Γ t typed T, typing Σ Γ t T -> context_bodies_absent kn Γ ->
-    positive_cstr_arg kn md Γ t ->
-    positive_cstr_arg kn md Γ (reduce_cache_argument wfΣ hInj reduce depth Γ t typed).
+    positive_cstr_arg Σ kn md Γ t ->
+    positive_cstr_arg Σ kn md Γ (reduce_cache_argument wfΣ hInj reduce depth Γ t typed).
 Proof.
   induction depth as [|depth ih]; intros Γ t typed T ht bodies positive.
   - cbn [reduce_cache_argument]. destruct (fuelled Γ t typed) as [k same]. rw same.
@@ -315,18 +421,19 @@ Proof.
         eapply positive_argument_block_transport;
           [reflexivity| |exact codomain_positive|reflexivity].
         apply All2_refl. reflexivity.
+    + eapply reduced_children; eassumption.
 Qed.
 
 Theorem reduce_cache_argument_positive_constructor depth md i :
   forall Γ t typed T, typing Σ Γ t T -> context_bodies_absent kn Γ ->
-    positive_cstr kn md i Γ t ->
-    positive_cstr kn md i Γ (reduce_cache_argument wfΣ hInj reduce depth Γ t typed).
+    positive_cstr Σ kn md i Γ t ->
+    positive_cstr Σ kn md i Γ (reduce_cache_argument wfΣ hInj reduce depth Γ t typed).
 Proof.
   induction depth as [|depth ih]; intros Γ t typed T ht bodies positive;
     cbn [reduce_cache_argument];
     destruct (reduce Γ t typed) as [u steps]; cbn.
   - eapply positive_constructor_head_reduction; eassumption.
-  - assert (head_positive : positive_cstr kn md i Γ u).
+  - assert (head_positive : positive_cstr Σ kn md i Γ u).
     { eapply positive_constructor_head_reduction; eassumption. }
     pose proof (head_typed := (ComputationalComparison.comp_whred_comparison_sound w inj steps ht).1).
     generalize (typed_reduct wfΣ hInj typed steps). intro hu.

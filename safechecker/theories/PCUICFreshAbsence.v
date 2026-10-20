@@ -5,7 +5,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
   PCUICLiftSubst PCUICUnivSubst PCUICContextSubst PCUICCases PCUICEquality
   PCUICTyping PCUICGlobalEnv PCUICWeakeningEnv PCUICWeakeningEnvTyp.
-From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation PCUICCacheAbsence.
+From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation PCUICCacheAbsence
+  PCUICPositivityOpenStatements.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

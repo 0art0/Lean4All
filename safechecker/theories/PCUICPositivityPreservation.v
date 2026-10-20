@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICInduction PCUICLiftSubst PCUICClosed.
-From MetaRocq.SafeChecker Require Import PCUICConstructorType.
+From MetaRocq.SafeChecker Require Import PCUICConstructorType PCUICPositivityReduce.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICDeepNormalDeterminism.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -32,8 +32,8 @@ Proof. unfold no_block_occ. now rw lengths. Qed.
 (** Weak-head evaluation of a constructor telescope only eliminates leading
     lets. Its product and inductive heads cannot take a computational step. *)
 Lemma positive_constructor_head_step {cf : checker_flags} {Σ : global_env_ext}
-    kn md i Γ t u (positive : positive_cstr kn md i Γ t)
-    (reduced : whred1 Σ Γ t u) : positive_cstr kn md i Γ u.
+    kn md i Γ t u (positive : positive_cstr Σ kn md i Γ t)
+    (reduced : whred1 Σ Γ t u) : positive_cstr Σ kn md i Γ u.
 Proof.
   destruct positive.
   - exfalso. pose proof (step_not_value_former _ _ _ reduced) as impossible.
@@ -45,7 +45,7 @@ Qed.
 
 Theorem positive_constructor_head_reduction {cf : checker_flags} {Σ : global_env_ext}
     kn md i Γ t u (reduced : whred Σ Γ t u) :
-  positive_cstr kn md i Γ t -> positive_cstr kn md i Γ u.
+  positive_cstr Σ kn md i Γ t -> positive_cstr Σ kn md i Γ u.
 Proof.
   unfold whred in reduced. depind reduced; intro positive.
   - exact positive.
@@ -53,7 +53,7 @@ Proof.
 Qed.
 
 Section BlockTransport.
-Context (kn : kername) (source target : mutual_inductive_body)
+Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername) (source target : mutual_inductive_body)
   (universes : source.(ind_universes) = target.(ind_universes))
   (arities : All2 (fun b b' => ind_realargs b = ind_realargs b')
     source.(ind_bodies) target.(ind_bodies)).
@@ -135,8 +135,8 @@ Proof.
 Qed.
 
 Theorem positive_argument_block_transport Γ t
-    (positive : positive_cstr_arg kn source Γ t) :
-  forall Γ', #|Γ| = #|Γ'| -> positive_cstr_arg kn target Γ' t.
+    (positive : positive_cstr_arg Σ kn source Γ t) :
+  forall Γ', #|Γ| = #|Γ'| -> positive_cstr_arg Σ kn target Γ' t.
 Proof.
   induction positive; intros Γ' lengths.
   - apply pos_arg_closed. now rw -(no_block_occ_context kn Γ Γ' ty lengths).
@@ -152,11 +152,13 @@ Proof.
   - apply pos_arg_ass.
     + now rw -(no_block_occ_context kn Γ Γ' ty lengths).
     + apply IHpositive. cbn. now rw lengths.
+  - eapply pos_arg_red; [|now apply IHpositive].
+    exact (positivity_reduction_context Σ Γ Γ' _ _ p).
 Qed.
 
 Theorem positive_constructor_block_transport i Γ t
-    (positive : positive_cstr kn source i Γ t) :
-  forall Γ', #|Γ| = #|Γ'| -> positive_cstr kn target i Γ' t.
+    (positive : positive_cstr Σ kn source i Γ t) :
+  forall Γ', #|Γ| = #|Γ'| -> positive_cstr Σ kn target i Γ' t.
 Proof.
   induction positive; intros Γ' lengths.
   - assert (instance : abstract_ind_instance source = abstract_ind_instance target).
@@ -176,13 +178,13 @@ Qed.
 Theorem positive_constructor_telescope_field_reannotation i Δ Δ'
     (fields : same_positivity_fields Δ Δ') :
   forall Γ Γ' s s' t, #|Γ| = #|Γ'| ->
-    positive_cstr kn source i Γ (it_mkProd_or_LetIn Δ s t) ->
-    positive_cstr kn target i Γ' (it_mkProd_or_LetIn Δ' s' t).
+    positive_cstr Σ kn source i Γ (it_mkProd_or_LetIn Δ s t) ->
+    positive_cstr Σ kn target i Γ' (it_mkProd_or_LetIn Δ' s' t).
 Proof.
   enough (complete : forall n Δ Δ', #|Δ| <= n -> same_positivity_fields Δ Δ' ->
     forall Γ Γ' s s' t, #|Γ| = #|Γ'| ->
-    positive_cstr kn source i Γ (it_mkProd_or_LetIn Δ s t) ->
-    positive_cstr kn target i Γ' (it_mkProd_or_LetIn Δ' s' t)).
+    positive_cstr Σ kn source i Γ (it_mkProd_or_LetIn Δ s t) ->
+    positive_cstr Σ kn target i Γ' (it_mkProd_or_LetIn Δ' s' t)).
   { exact (complete #|Δ| Δ Δ' (Nat.le_refl _) fields). }
   clear Δ Δ' fields. intros n. induction n as [|n ih]; intros Δ Δ' bound related Γ Γ' s s' t lengths positive.
   - destruct Δ; [|cbn in bound; lia]. depelim related.
@@ -200,7 +202,7 @@ Proof.
           cbn in values, types; try discriminate; injection values as <- || idtac;
           try subst A'; cbn in positive |- *; depelim positive.
         -- apply pos_let.
-           change (positive_cstr kn target i Γ' (subst [b] 0 (it_mkProd_or_LetIn Δ' s' t))).
+           change (positive_cstr Σ kn target i Γ' (subst [b] 0 (it_mkProd_or_LetIn Δ' s' t))).
            rw subst_it_mkProd_or_LetIn in positive.
            rw (subst_it_mkProd_or_LetIn [b] 0 Δ' s' t).
            rw -(All2_length tail).
@@ -216,8 +218,8 @@ Qed.
 Corollary positive_constructor_telescope_reannotation i Δ Δ'
     (fields : same_context_terms Δ Δ') :
   forall Γ Γ' s s' t, #|Γ| = #|Γ'| ->
-    positive_cstr kn source i Γ (it_mkProd_or_LetIn Δ s t) ->
-    positive_cstr kn target i Γ' (it_mkProd_or_LetIn Δ' s' t).
+    positive_cstr Σ kn source i Γ (it_mkProd_or_LetIn Δ s t) ->
+    positive_cstr Σ kn target i Γ' (it_mkProd_or_LetIn Δ' s' t).
 Proof.
   apply positive_constructor_telescope_field_reannotation.
   exact (same_context_terms_positivity _ _ fields).
@@ -226,9 +228,9 @@ Qed.
 Corollary positive_canonical_sort_reannotation i params args params' args' indices s s'
     (parameters : same_context_terms params params')
     (arguments : same_context_terms args args')
-    (positive : positive_cstr kn source i []
+    (positive : positive_cstr Σ kn source i []
       (cstr_canonical (abstract_ind_instance source) kn i params args indices s)) :
-  positive_cstr kn target i []
+  positive_cstr Σ kn target i []
     (cstr_canonical (abstract_ind_instance target) kn i params' args' indices s').
 Proof.
   unfold cstr_canonical in positive |- *.
@@ -242,9 +244,9 @@ Qed.
 Corollary positive_canonical_field_reannotation i params args params' args' indices s s'
     (parameters : same_positivity_fields params params')
     (arguments : same_positivity_fields args args')
-    (positive : positive_cstr kn source i []
+    (positive : positive_cstr Σ kn source i []
       (cstr_canonical (abstract_ind_instance source) kn i params args indices s)) :
-  positive_cstr kn target i []
+  positive_cstr Σ kn target i []
     (cstr_canonical (abstract_ind_instance target) kn i params' args' indices s').
 Proof.
   unfold cstr_canonical in positive |- *.

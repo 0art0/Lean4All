@@ -10,7 +10,7 @@ From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateAnnotatio
   TemplateMetadataCompleteness TemplateAnnotationCompleteness TemplateElaborationCompleteness TemplateTypingCompleteness
   TemplateFixpointCompleteness TemplateRecoveryOccurrence TemplateRecoveryVariables
   TemplateRecoveryBinders TemplateRecursiveAliasPositivity TemplateGlobalHeadCompleteness
-  PCUICPositivityInstantiation PCUICInstantiationSupport PCUICPositivityAnnotations
+  PCUICPositivityInstantiation TemplatePositivityOpenStatements PCUICInstantiationSupport PCUICPositivityAnnotations
   TemplateGlobalApplicationCompleteness.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.Template Require Ast.
@@ -20,11 +20,14 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Derive Signature for positive_cstr_arg.
 
+Section Inductives.
+Context {cf : checker_flags} (Σ : global_env_ext).
+
 Lemma instantiated_arguments_block_absence kn md i Γ Γ' args args' σ τ
     (subjects : All2 (fun a a' => forall σ τ,
-      positive_instantiation_simulation kn md i σ τ ->
+      positive_instantiation_simulation Σ kn md i σ τ ->
       no_ind_occ kn (inst σ a) -> no_ind_occ kn (inst τ a')) args args')
-    (compatible : positive_instantiation_simulation kn md i σ τ)
+    (compatible : positive_instantiation_simulation Σ kn md i σ τ)
     (absent : All (no_block_occ kn Γ) (map (inst σ) args))
     (closed : forallb (closedn #|Γ'|) (map (inst τ) args')) :
   All (no_block_occ kn Γ') (map (inst τ) args').
@@ -38,19 +41,19 @@ Qed.
 
 Lemma instantiation_transport_inductive kn md i ind u args args'
     (subjects : All2 (fun a a' => forall σ τ,
-      positive_instantiation_simulation kn md i σ τ ->
+      positive_instantiation_simulation Σ kn md i σ τ ->
       no_ind_occ kn (inst σ a) -> no_ind_occ kn (inst τ a')) args args')
-    (occurrences : forall σ τ, positive_instantiation_simulation kn md i σ τ ->
+    (occurrences : forall σ τ, positive_instantiation_simulation Σ kn md i σ τ ->
       no_ind_occ kn (inst σ (tInd ind u args)) ->
       no_ind_occ kn (inst τ (tInd ind u args'))) :
-  positivity_instantiation_transport kn md i (tInd ind u args) (tInd ind u args').
+  positivity_instantiation_transport Σ kn md i (tInd ind u args) (tInd ind u args').
 Proof.
   intros σ τ compatible. split; [exact (occurrences σ τ compatible)|]. split;
     intros Γ Γ' closed positive; cbn [inst] in positive, closed |- *.
-  - depelim positive.
+  - move: (positive_arg_ind_inv Σ positive) => {positive} [i0|[idecl [instance [e [a m]]]]].
     + apply pos_arg_closed. unfold no_block_occ in *. move/andP: i0=> [_ occurrence].
       apply/andP; split; [exact closed|exact (occurrences σ τ compatible occurrence)].
-    + apply pos_arg_concl with (idecl := idecl).
+    + subst u. apply pos_arg_concl with (idecl := idecl).
       * rw length_map. rw length_map in e. now rw -(All2_length subjects).
       * exact (instantiated_arguments_block_absence kn md i Γ Γ' args args' σ τ
           subjects compatible a closed).
@@ -59,6 +62,7 @@ Proof.
     exact (instantiated_arguments_block_absence kn md i Γ Γ' args args' σ τ
       subjects compatible a closed).
 Qed.
+End Inductives.
 
 Section Occurrences.
 Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
@@ -91,24 +95,9 @@ Proof.
 Qed.
 End Occurrences.
 
-Definition positivity_spine t :=
-  match t with tRel _ | tProd _ _ _ _ _ | tLetIn _ _ _ _ _ _ | tInd _ _ _ => true
-    | _ => false end.
-
-Lemma nonspine_argument_absent kn md Γ t σ
+Lemma nonspine_constructor_impossible {cf : checker_flags} Σ kn md i Γ t σ
     (nonspine : positivity_spine t = false)
-    (positive : positive_cstr_arg kn md Γ (inst σ t)) :
-  no_ind_occ kn (inst σ t).
-Proof.
-  destruct t; cbn in nonspine; try discriminate nonspine;
-    cbn [inst] in positive; depelim positive;
-    match goal with H : is_true (no_block_occ _ _ _) |- _ =>
-      unfold no_block_occ in H; move/andP: H=> [_ absent]; exact absent end.
-Qed.
-
-Lemma nonspine_constructor_impossible kn md i Γ t σ
-    (nonspine : positivity_spine t = false)
-    (positive : positive_cstr kn md i Γ (inst σ t)) : False.
+    (positive : positive_cstr Σ kn md i Γ (inst σ t)) : False.
 Proof.
   destruct t; cbn in nonspine; try discriminate nonspine;
     cbn [inst] in positive; depelim positive.
@@ -152,7 +141,8 @@ Section Recovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
   (kn : kername) (md : mutual_inductive_body) (i : nat)
   (metadata : recovery_telescopes_absent Σ kn)
-  (recursive_compatibility : annotation_recursive_compatibility (Σ := Σ)).
+  (recursive_compatibility : annotation_recursive_compatibility (Σ := Σ))
+  (nonspine_values : RecoveredNonspineArgumentStatement Σ settings kn md i).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
@@ -161,21 +151,20 @@ Local Abbreviation search := (infer_template (sq settings.(validation_environmen
 Lemma recovered_nonspine_transport fuel Γ hw t result
     (nonspine : positivity_spine t = false)
     (found : search fuel Γ hw (trans t) = Some result) :
-  positivity_instantiation_transport kn md i t result.π1.
+  positivity_instantiation_transport Σ kn md i t result.π1.
 Proof.
   intros σ τ compatible.
   pose proof (absent := recovered_instantiation_absence settings kn metadata
     fuel Γ hw t result σ τ found (fun n => (compatible n).1)).
   split; [exact absent|]. split; intros Δ Δ' closed positive.
-  - apply pos_arg_closed. unfold no_block_occ. apply/andP; split; [exact closed|].
-    apply absent. exact (nonspine_argument_absent kn md Δ t σ nonspine positive).
-  - exfalso. exact (nonspine_constructor_impossible kn md i Δ t σ nonspine positive).
+  - exact (nonspine_values fuel Γ hw t result σ τ nonspine found compatible Δ Δ' closed positive).
+  - exfalso. exact (nonspine_constructor_impossible Σ kn md i Δ t σ nonspine positive).
 Qed.
 
 Definition uniform_positivity_transport Γ t : Type :=
   eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hw result,
     search fuel Γ' hw (trans t) = Some result ->
-    positivity_instantiation_transport kn md i t result.π1).
+    positivity_instantiation_transport Σ kn md i t result.π1).
 
 Lemma recovered_let_provenance fuel Γ hw na rawvalue rawA rawbody result
     (found : search (S fuel) Γ hw (Ast.tLetIn na rawvalue rawA rawbody) = Some result) :
@@ -262,7 +251,7 @@ Proof.
     (search fuel) hw declared saturated saturated_found)
     as [recovered [[shape inputs] subjects]].
   assert (argument_transport : All2 (fun a a' => forall σ τ,
-      positive_instantiation_simulation kn md i σ τ ->
+      positive_instantiation_simulation Σ kn md i σ τ ->
       no_ind_occ kn (inst σ a) -> no_ind_occ kn (inst τ a')) args recovered).
   { eapply All2_impl; [exact (All2_map_left_inv subjects)|].
     intros arg arg' [inferred [inferred_found retained]] σ τ compatible.
@@ -367,11 +356,11 @@ Qed.
 (** No annotation-skeleton or positivity-preservation hypothesis is required.
     The same bound works for every context converted to the source context. *)
 Theorem constructor_recovery_uniform_positive Γ t T
-    (typed : typing Σ Γ t T) (positive : positive_cstr kn md i Γ t) :
+    (typed : typing Σ Γ t T) (positive : positive_cstr Σ kn md i Γ t) :
   eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hw,
     {result : inferred_term (Σ := Σ) Γ' (trans t) &
       (search fuel Γ' hw (trans t) = Some result) *
-      (∥ cumulSpec0 typing Σ Γ' Conv t result.π1 T ∥ * positive_cstr kn md i Γ' result.π1)}).
+      (∥ cumulSpec0 typing Σ Γ' Conv t result.π1 T ∥ * positive_cstr Σ kn md i Γ' result.π1)}).
 Proof.
   destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
     as [inference_bound inferences].
@@ -380,16 +369,16 @@ Proof.
   destruct (inferences fuel ltac:(lia) Γ' contexts hw) as [result [found compared]].
   exists result. split; [exact found|]. split; [exact compared|].
   pose proof (transport := positives fuel ltac:(lia) Γ' contexts hw result found).
-  pose proof (transfer := (transport ids ids (fun n => positive_value_simulation_refl kn md i (tRel n))).2.2).
+  pose proof (transfer := (transport ids ids (fun n => positive_value_simulation_refl Σ kn md i (tRel n))).2.2).
   rw !subst_ids in transfer. exact (transfer Γ Γ' (recovered_subject_closed settings Γ' _ result) positive).
 Qed.
 
 Theorem argument_recovery_uniform_positive Γ t T
-    (typed : typing Σ Γ t T) (positive : positive_cstr_arg kn md Γ t) :
+    (typed : typing Σ Γ t T) (positive : positive_cstr_arg Σ kn md Γ t) :
   eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hw,
     {result : inferred_term (Σ := Σ) Γ' (trans t) &
       (search fuel Γ' hw (trans t) = Some result) *
-      (∥ cumulSpec0 typing Σ Γ' Conv t result.π1 T ∥ * positive_cstr_arg kn md Γ' result.π1)}).
+      (∥ cumulSpec0 typing Σ Γ' Conv t result.π1 T ∥ * positive_cstr_arg Σ kn md Γ' result.π1)}).
 Proof.
   destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
     as [inference_bound inferences].
@@ -398,7 +387,7 @@ Proof.
   destruct (inferences fuel ltac:(lia) Γ' contexts hw) as [result [found compared]].
   exists result. split; [exact found|]. split; [exact compared|].
   pose proof (transport := positives fuel ltac:(lia) Γ' contexts hw result found).
-  pose proof (transfer := (transport ids ids (fun n => positive_value_simulation_refl kn md i (tRel n))).2.1).
+  pose proof (transfer := (transport ids ids (fun n => positive_value_simulation_refl Σ kn md i (tRel n))).2.1).
   rw !subst_ids in transfer. exact (transfer Γ Γ' (recovered_subject_closed settings Γ' _ result) positive).
 Qed.
 

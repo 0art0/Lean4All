@@ -113,6 +113,44 @@ Local Hint Resolve lookup_agree_primitive_constant : extends.
    Consequently [weaken_env_prop_typing] and the [on_declared_*] /
    [weaken_wf_local] family built on it are dropped too. *)
 
+(** The reduction positivity checking uses only reads declarations, so it
+    survives an extension of the environment. *)
+Lemma weakening_env_positivity_step `{checker_flags} {P} (Σ Σ' : global_env) φ Γ t u :
+  on_global_env P Σ' -> extends Σ Σ' ->
+  positivity_step (Σ, φ) Γ t u -> positivity_step (Σ', φ) Γ t u.
+Proof.
+  intros wfΣ' ext step.
+  assert (lookup : forall c d, lookup_env Σ c = Some d -> lookup_env Σ' c = Some d).
+  { intros c d found. exact (extends_lookup (P := P) Σ Σ' c d wfΣ' ext found). }
+  assert (inductive : forall ind md id, lookup_inductive Σ ind = Some (md, id) ->
+    lookup_inductive Σ' ind = Some (md, id)).
+  { intros ind md idecl. unfold lookup_inductive, lookup_inductive_gen, lookup_minductive_gen.
+    destruct (lookup_env Σ (inductive_mind ind)) as [d|] eqn:found; [|discriminate].
+    rw (lookup _ _ found). exact (fun h => h). }
+  induction step.
+  - apply pos_beta.
+  - apply pos_zeta.
+  - eapply pos_delta; [|eassumption..]. now apply lookup.
+  - eapply pos_iota; [|eassumption..]. now apply inductive.
+  - eapply pos_cofix_proj; eassumption.
+  - eapply pos_proj; eassumption.
+  - eapply pos_fix; eassumption.
+  - eapply pos_fix_arg; eassumption.
+  - now apply pos_step_app.
+  - eapply pos_step_case; [|eassumption..]. now apply inductive.
+  - now apply pos_step_proj.
+Qed.
+
+Lemma weakening_env_positivity_reduction `{checker_flags} {P} (Σ Σ' : global_env) φ Γ t u :
+  on_global_env P Σ' -> extends Σ Σ' ->
+  positivity_reduction (Σ, φ) Γ t u -> positivity_reduction (Σ', φ) Γ t u.
+Proof.
+  intros wfΣ' ext red. induction red.
+  - apply pos_red_refl.
+  - eapply pos_red_step; [|eassumption].
+    eapply weakening_env_positivity_step; eassumption.
+Qed.
+
 (* The arities premise of [on_global_decl_impl_full] is a HYPOTHESIS of this
    lemma, [weaken_arities_prop_gen], rather than something read off
    [weaken_env_prop_gen].  Its shape is forced by the conclusion, whose
@@ -137,6 +175,7 @@ Proof.
     eapply Forall_impl; tea; simpl; intros.
     eapply leq_sort_subset; tea.
     apply weakening_env_global_ext_constraints; tea. now apply HRext.
+  - intros Γ t u. eapply weakening_env_positivity_reduction; tea. now apply HRext.
 Qed.
 
 Definition weakening_on_global_decl `{checker_flags} P Σ Σ' φ kn decl :

@@ -5,23 +5,83 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
   PCUICLiftSubst PCUICClosed PCUICOnFreeVars PCUICSigmaCalculus PCUICTyping.
 From MetaRocq.SafeChecker Require Import PCUICPositivityAnnotations
-  PCUICPositivityPreservation PCUICSubstitutionSupport PCUICInstantiationSupport.
+  PCUICPositivityPreservation PCUICSubstitutionSupport PCUICInstantiationSupport
+  PCUICPositivityReduce.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-Derive Signature for positive_cstr_arg.
+Derive Signature for positive_cstr_arg positivity_reduction.
+
+Section Instantiation.
+Context {cf : checker_flags} (Σ : global_env_ext).
+
+(** Inversions of argument positivity at a product, a let and an inductive
+    node. A product and an inductive node never take a positivity step and a
+    let only steps by zeta, so a derivation ending in reduction reduces to
+    one of the syntactic rules. *)
+Lemma positive_arg_prod_inv {kn md Γ na sA sB A B} :
+  positive_cstr_arg Σ kn md Γ (tProd na sA sB A B) ->
+  no_block_occ kn Γ (tProd na sA sB A B) +
+  (no_block_occ kn Γ A × positive_cstr_arg Σ kn md (Γ ,, vass na sA A) B).
+Proof.
+  intro positive. remember (tProd na sA sB A B) as t eqn:shape.
+  induction positive; try discriminate shape.
+  - left. now subst.
+  - injection shape; intros; subst. right. split; assumption.
+  - subst. depelim p.
+    + exact (IHpositive eq_refl).
+    + exfalso. exact (step_shape _ _ _ _ p).
+Qed.
+
+Lemma positive_arg_let_inv {kn md Γ na s b ty ty' T} :
+  positive_cstr_arg Σ kn md Γ (tLetIn na s b ty ty' T) ->
+  no_block_occ kn Γ (tLetIn na s b ty ty' T) +
+  positive_cstr_arg Σ kn md Γ (ty' {0 := b}).
+Proof.
+  intro positive. remember (tLetIn na s b ty ty' T) as t eqn:shape.
+  induction positive; try discriminate shape.
+  - left. now subst.
+  - injection shape; intros; subst. right. assumption.
+  - subst. depelim p.
+    + exact (IHpositive eq_refl).
+    + apply let_step_inv in p. subst u. right.
+      eapply pos_arg_red; [exact p0|exact positive].
+Qed.
+
+Lemma positive_arg_ind_inv {kn md Γ ind u l} :
+  positive_cstr_arg Σ kn md Γ (tInd ind u l) ->
+  no_block_occ kn Γ (tInd ind u l) +
+  (∑ idecl, (u = abstract_ind_instance md) × (#|l| = ind_realargs idecl) ×
+    All (no_block_occ kn Γ) l × mdecl_at_i kn md idecl ind).
+Proof.
+  intro positive. remember (tInd ind u l) as t eqn:shape.
+  induction positive; try discriminate shape.
+  - left. now subst.
+  - injection shape; intros; subst. right. exists idecl.
+    refine (_, (_, (_, _))); first [reflexivity|assumption].
+  - subst. depelim p.
+    + exact (IHpositive eq_refl).
+    + exfalso. exact (step_shape _ _ _ _ p).
+Qed.
+
+(** Whether positivity of a term is decided by its own syntax: a variable, a
+    product, a let or an inductive node. Any other term is positive only
+    through reduction or when it does not mention the block. *)
+Definition positivity_spine t :=
+  match t with tRel _ | tProd _ _ _ _ _ | tLetIn _ _ _ _ _ _ | tInd _ _ _ => true
+    | _ => false end.
 
 (** Only preservation of absence is needed. A recovered value is permitted to
     lose an occurrence; positivity never requires the converse implication. *)
 Definition positive_value_simulation kn md i (b b' : term) : Type :=
   (no_ind_occ kn b -> no_ind_occ kn b') *
   ((forall k Γ Γ', closedn #|Γ'| (lift0 k b') ->
-      positive_cstr_arg kn md Γ (lift0 k b) ->
-      positive_cstr_arg kn md Γ' (lift0 k b')) *
+      positive_cstr_arg Σ kn md Γ (lift0 k b) ->
+      positive_cstr_arg Σ kn md Γ' (lift0 k b')) *
    (forall k Γ Γ', closedn #|Γ'| (lift0 k b') ->
-      positive_cstr kn md i Γ (lift0 k b) ->
-      positive_cstr kn md i Γ' (lift0 k b'))).
+      positive_cstr Σ kn md i Γ (lift0 k b) ->
+      positive_cstr Σ kn md i Γ' (lift0 k b'))).
 
 Lemma positive_value_simulation_refl kn md i b : positive_value_simulation kn md i b b.
 Proof.
@@ -39,15 +99,15 @@ Proof.
   - split.
     + intros h Γ Γ' closed positive.
       change (is_true (closedn #|Γ'| (lift h 0 (lift k 0 b')))) in closed.
-      change (positive_cstr_arg kn md Γ (lift h 0 (lift k 0 b))) in positive.
-      change (positive_cstr_arg kn md Γ' (lift h 0 (lift k 0 b'))).
+      change (positive_cstr_arg Σ kn md Γ (lift h 0 (lift k 0 b))) in positive.
+      change (positive_cstr_arg Σ kn md Γ' (lift h 0 (lift k 0 b'))).
       rw (simpl_lift b' k 0 h 0 ltac:(lia) ltac:(lia)) in closed.
       rw (simpl_lift b k 0 h 0 ltac:(lia) ltac:(lia)) in positive.
       rw (simpl_lift b' k 0 h 0 ltac:(lia) ltac:(lia)). exact (compatible.2.1 (h + k)%nat Γ Γ' closed positive).
     + intros h Γ Γ' closed positive.
       change (is_true (closedn #|Γ'| (lift h 0 (lift k 0 b')))) in closed.
-      change (positive_cstr kn md i Γ (lift h 0 (lift k 0 b))) in positive.
-      change (positive_cstr kn md i Γ' (lift h 0 (lift k 0 b'))).
+      change (positive_cstr Σ kn md i Γ (lift h 0 (lift k 0 b))) in positive.
+      change (positive_cstr Σ kn md i Γ' (lift h 0 (lift k 0 b'))).
       rw (simpl_lift b' k 0 h 0 ltac:(lia) ltac:(lia)) in closed.
       rw (simpl_lift b k 0 h 0 ltac:(lia) ltac:(lia)) in positive.
       rw (simpl_lift b' k 0 h 0 ltac:(lia) ltac:(lia)). exact (compatible.2.2 (h + k)%nat Γ Γ' closed positive).
@@ -88,9 +148,9 @@ Definition positivity_instantiation_transport kn md i t t' : Type :=
   forall σ τ, positive_instantiation_simulation kn md i σ τ ->
     (no_ind_occ kn (inst σ t) -> no_ind_occ kn (inst τ t')) *
     ((forall Γ Γ', closedn #|Γ'| (inst τ t') ->
-        positive_cstr_arg kn md Γ (inst σ t) -> positive_cstr_arg kn md Γ' (inst τ t')) *
+        positive_cstr_arg Σ kn md Γ (inst σ t) -> positive_cstr_arg Σ kn md Γ' (inst τ t')) *
      (forall Γ Γ', closedn #|Γ'| (inst τ t') ->
-        positive_cstr kn md i Γ (inst σ t) -> positive_cstr kn md i Γ' (inst τ t'))).
+        positive_cstr Σ kn md i Γ (inst σ t) -> positive_cstr Σ kn md i Γ' (inst τ t'))).
 
 Lemma positive_instantiation_simulation_lift kn md i σ τ
     (compatible : positive_instantiation_simulation kn md i σ τ) k :
@@ -137,7 +197,7 @@ Proof.
   split; [exact absent|]. split; intros Γ Γ' closed positive;
     cbn [inst] in positive, closed |- *; cbn [closedn] in closed;
     move/andP: closed=> [domain_closed body_closed].
-  - depelim positive.
+  - move: (positive_arg_prod_inv positive) => {positive} [i0|[i0 positive]].
     + apply pos_arg_closed. unfold no_block_occ in *. move/andP: i0=> [_ occurrence].
       apply/andP; split; [cbn; now rw domain_closed body_closed|exact (absent occurrence)].
     + apply pos_arg_ass.
@@ -171,10 +231,10 @@ Proof.
     - exact (body_open.1 bd). }
   split; [exact absent|]. split; intros Γ Γ' closed positive;
     cbn [inst] in positive, closed |- *.
-  - depelim positive.
+  - move: (positive_arg_let_inv positive) => {positive} [i0|positive].
     + apply pos_arg_closed. unfold no_block_occ in *. move/andP: i0=> [_ occurrence].
       apply/andP; split; [exact closed|exact (absent occurrence)].
-    + apply pos_arg_let.
+    + apply pos_arg_let. unfold subst1 in positive.
       rw instantiated_let_body in positive. rw instantiated_let_body.
       apply (body_transfer.2.1 Γ Γ'); [|exact positive].
       rw -instantiated_let_body. cbn [closedn] in closed.
@@ -187,3 +247,4 @@ Proof.
     move/andP: closed=> [/andP [/andP [value_closed _] body_closed] _].
     apply closedn_subst0; [cbn; now rw value_closed|cbn; now rw Nat.add_1_r].
 Qed.
+End Instantiation.

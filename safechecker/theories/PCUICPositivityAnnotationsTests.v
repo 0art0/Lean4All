@@ -27,7 +27,7 @@ Proof. discriminate. Qed.
 Example reconstructed_constructor_annotations : same_computational_annotations source target.
 Proof. reflexivity. Qed.
 
-Example source_positive : positive_cstr test_kn test_mdecl 0 [] source.
+Example source_positive : positive_cstr test_env test_kn test_mdecl 0 [] source.
 Proof.
   apply pos_let. cbn. apply pos_ass.
   - apply pos_arg_ass; [reflexivity|].
@@ -35,16 +35,16 @@ Proof.
   - apply pos_concl. constructor.
 Qed.
 
-Example target_positive : positive_cstr test_kn test_mdecl 0 [] target.
+Example target_positive : positive_cstr test_env test_kn test_mdecl 0 [] target.
 Proof.
-  exact (positive_constructor_annotation_transport test_kn test_mdecl 0 [] source
+  exact (positive_constructor_annotation_transport test_env test_kn test_mdecl 0 [] source
     source_positive [] target reconstructed_constructor_annotations eq_refl).
 Qed.
 
 Example target_checker_complete :
   TemplateMetadataCompleteness.eventually (fun fuel =>
-    {result & check_positive_cstr test_kn test_mdecl fuel 0 [] target = Some result}).
-Proof. exact (positive_constructor_complete test_kn test_mdecl target_positive). Qed.
+    {result & check_positive_cstr test_env test_kn test_mdecl fuel 0 [] target = Some result}).
+Proof. exact (positive_constructor_complete test_env test_kn test_mdecl target_positive). Qed.
 
 Example target_checker_computes : accepted 10 0 target = true.
 Proof. reflexivity. Qed.
@@ -68,16 +68,16 @@ Proof. discriminate. Qed.
 Example reconstructed_index_annotations : same_computational_annotations source target.
 Proof. reflexivity. Qed.
 
-Example source_positive : positive_cstr test_kn test_mdecl 0 [] source.
+Example source_positive : positive_cstr test_env test_kn test_mdecl 0 [] source.
 Proof.
   apply pos_ass; [apply pos_arg_closed; reflexivity|].
   apply pos_ass; [apply pos_arg_closed; reflexivity|].
   apply pos_concl. constructor; [reflexivity|constructor].
 Qed.
 
-Example target_positive : positive_cstr test_kn test_mdecl 0 [] target.
+Example target_positive : positive_cstr test_env test_kn test_mdecl 0 [] target.
 Proof.
-  exact (positive_constructor_annotation_transport test_kn test_mdecl 0 [] source
+  exact (positive_constructor_annotation_transport test_env test_kn test_mdecl 0 [] source
     source_positive [] target reconstructed_index_annotations eq_refl).
 Qed.
 

@@ -711,7 +711,7 @@ Corollary inferred_nonrecursive_argument_positive {cf : checker_flags} (Σ : glo
     fuel Γ hw raw result
     (success : infer_template world inj norm comparison normalize guards
       fuel Γ hw raw = Some result)
-    (absent : template_no_ind_occ kn raw) : positive_cstr_arg kn target Γ result.π1.
+    (absent : template_no_ind_occ kn raw) : positive_cstr_arg (arities_env Σ kn block) kn target Γ result.π1.
 Proof.
   apply pos_arg_closed.
   exact (inferred_arity_extension_no_block_occ Σ kn block prefix_wf fresh world inj norm comparison

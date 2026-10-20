@@ -73,6 +73,7 @@ theories/TemplateRecoveryOccurrence.v
 theories/TemplateRecoveryVariables.v
 theories/TemplateRecoveryVariablesTests.v
 theories/TemplateRecoverySubstitution.v
+theories/TemplatePositivityOpenStatements.v
 theories/TemplateRecoveryPositivity.v
 theories/TemplateRecoveryBinders.v
 theories/TemplateRecursiveAliasPositivity.v
@@ -87,6 +88,8 @@ theories/TemplateConstantCompleteness.v
 theories/TemplateContextCompleteness.v
 theories/TemplateTelescopeCompleteness.v
 theories/PCUICArityContextTransport.v
+theories/PCUICPositivityReduce.v
+theories/PCUICPositivitySkeleton.v
 theories/PCUICPositivityCheck.v
 theories/PCUICPositivityCompleteness.v
 theories/PCUICPositivityCheckTests.v
@@ -94,6 +97,7 @@ theories/PCUICTelescopeType.v
 theories/PCUICAbstractUniverseIdentity.v
 theories/PCUICConstructorType.v
 theories/PCUICPositivityPreservation.v
+theories/PCUICPositivityOpenStatements.v
 theories/PCUICCacheAbsence.v
 theories/PCUICFreshAbsence.v
 theories/PCUICPositivitySubstitution.v

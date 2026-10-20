@@ -609,15 +609,15 @@ Qed.
 
     It is the one condition of [on_constructor] that reads the block, so it
     cannot be checked before the block exists. *)
-Fixpoint check_positives (kn : kername) (mdecl : mutual_inductive_body)
+Fixpoint check_positives (Σ : global_env_ext) (kn : kername) (mdecl : mutual_inductive_body)
     (fuel i : nat) (cds : list constructor_body) :
-  option (All (fun cd => positive_cstr kn mdecl i [] cd.(cstr_type)) cds).
+  option (All (fun cd => positive_cstr Σ kn mdecl i [] cd.(cstr_type)) cds).
 Proof.
   destruct cds as [|cd rest].
   - exact (Some All_nil).
-  - destruct (check_constructor_positive kn mdecl fuel i cd) as [hcd|];
+  - destruct (check_constructor_positive Σ kn mdecl fuel i cd) as [hcd|];
       [|exact None].
-    destruct (check_positives kn mdecl fuel i rest) as [hrest|]; [|exact None].
+    destruct (check_positives Σ kn mdecl fuel i rest) as [hrest|]; [|exact None].
     exact (Some (All_cons hcd hrest)).
 Defined.
 
@@ -752,7 +752,7 @@ Lemma on_constructors_of_checked {Σ' kn ninds i u params indices s r}
     (erel : idecl.(ind_relevance) = r)
     (raws : list Ast.Env.constructor_body) :
   forall ccs : All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws,
-  All (fun cd => positive_cstr kn mdecl i [] cd.(cstr_type))
+  All (fun cd => positive_cstr Σ kn mdecl i [] cd.(cstr_type))
     (cstrs_bodies raws ccs) ->
   ∥ on_constructors (lift_typing typing) Σ kn mdecl i idecl idecl.(ind_indices)
     (cstrs_bodies raws ccs) (cstrs_univs raws ccs) ∥.
@@ -825,7 +825,7 @@ Proof.
     (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs) pdecls).
   pose (mfull := arities_block raw params [full]).
   (* positivity, in the block the declaration will be *)
-  destruct (check_positives kn mfull (res_fuel res) 0
+  destruct (check_positives Σ kn mfull (res_fuel res) 0
     (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs)) as [hpos|]; [|exact None].
   destruct (check_ind_sorts_dec Σ (Some rawb.(Ast.Env.ind_kelim))
     (cstrs_univs rawb.(Ast.Env.ind_ctors) ccs) raw.(Ast.Env.ind_finite)

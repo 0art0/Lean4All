@@ -32,6 +32,7 @@ theories/PCUICEquality.v
 theories/PCUICContextSubst.v
 theories/PCUICSigmaCalculus.v
 theories/PCUICCumulativitySpec.v
+theories/PCUICPositivityReduction.v
 theories/PCUICTyping.v
 theories/PCUICConversionChain.v
 theories/PCUICCumulSize.v

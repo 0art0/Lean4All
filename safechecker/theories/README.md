@@ -1830,7 +1830,20 @@ conversion certificates for the recovered type and body, for use when
 transporting later declarations.
 [`PCUICPositivityCompleteness.v`](PCUICPositivityCompleteness.v)
 derives sufficient positivity-checking fuel from the kernel's positivity
-derivations, including substitution through lets.
+derivations, including substitution through lets and reduction.
+
+Positivity of a constructor argument holds up to reduction, as in Lean and
+Rocq: `pos_arg_red` accepts an argument that reduces to a positive one. The
+reduction, `positivity_step` in
+[`PCUICPositivityReduction.v`](../../pcuic/theories/PCUICPositivityReduction.v),
+is untyped and reads no cached annotation: beta, zeta, delta, iota at a
+relevant inductive, fixpoint and cofixpoint unfolding, projections and head
+congruences. [`PCUICPositivityReduce.v`](PCUICPositivityReduce.v) proves it
+deterministic and gives `head_reduct`, sound and complete for one step, which
+the checker uses when the syntactic rules fail.
+[`PCUICPositivitySkeleton.v`](PCUICPositivitySkeleton.v) proves that terms with
+equal annotation skeletons take the same steps and that steps keep terms
+closed; these are what positivity transport across reannotation needs.
 
 [`TemplateContextCompleteness.v`](TemplateContextCompleteness.v) proves
 completeness of parameter, index and argument context recovery. Its bound
@@ -2047,7 +2060,11 @@ also supplies closedness, so the full `no_block_occ` test is preserved.
 The pass preserves both `positive_cstr_arg` and `positive_cstr`, for every
 traversal depth and every head reducer that computes what `reduce_head`
 computes at some fuel (`principal_cache_head_fuel` gives this for the
-checker's reducer) under these invariants. The proof includes
+checker's reducer) under these invariants. A head step of the pass is a
+positivity step (`shallow_positivity_step`). Reducing the children of a term
+that is positive only after reduction needs confluence, which the annotated
+syntax does not have; it is the open statement
+`CacheChildrenReducedPositivityStatement`. The proof includes
 products and recursive inductive heads with dependent argument telescopes.
 `rebuilt_block_preserves_reduced_constructor` transports that result to the
 block assembled from recovered arities. Its checker completeness corollary
@@ -2064,23 +2081,26 @@ the source arity environment therefore requires no separate assumption about
 constant bodies.
 
 [`PCUICPositivitySubstitution.v`](PCUICPositivitySubstitution.v) proves
-positivity preservation and reflection through substitution, for argument
-and constructor telescopes. Reflection requires the original term to be
-closed; constructor reflection also excludes recursive occurrences from the
-substitution values. It permits replacement of those values while retaining
-the same open telescope. `rebuilt_block_preserves_constructor_value_replacement`
-instantiates this result with typed prefix values: well-formedness and
-freshness discharge the occurrence and closure conditions. The values need
-not have identical syntax or annotations.
+positivity preserved when the values substituted for local definitions are
+replaced by values with the same annotation skeletons. Positivity reduces, so
+the values cannot change freely: `x I` is positive under `x := fun X => X` and
+not under `x := fun X => X -> False`.
+`rebuilt_block_preserves_constructor_value_replacement` instantiates it.
 
-[`PCUICPositivityPrefix.v`](PCUICPositivityPrefix.v) proves positivity transport
-through replacement of a nonrecursive parameter telescope. Its assumption
-types and definition values may both change; only their occurrence absence,
-closure and declaration positions are preserved. Definitions are opened by
-substitution reflection and contracted again after rebuilding the telescope.
-The canonical constructor theorem also transports its parameter-variable list.
-`TemplatePositivityPreservation` discharges these conditions for recovered
-parameters from the existing arity certificates and source prefix typing.
+[`PCUICPositivityPrefix.v`](PCUICPositivityPrefix.v) keeps the shape facts about
+a telescope that the annotation transport uses. Transport through a reannotated
+parameter telescope is `positive_canonical_parameter_reannotation` in
+`PCUICPositivityAnnotations`, across equal skeletons.
+
+Two recovery facts are open statements, in
+[`TemplatePositivityOpenStatements.v`](TemplatePositivityOpenStatements.v) and
+[`PCUICPositivityOpenStatements.v`](PCUICPositivityOpenStatements.v): that a
+recovered let value, or a recovered argument that is not an inductive spine,
+keeps positivity where the source value had it, and that replacing the
+arguments of a saturated inductive does so. They held when positivity was
+syntactic. Under reduction the first needs recovery to preserve annotation
+skeletons, and the second a simulation that treats the inductive node as
+inert.
 
 The kernel occurrence test ignores annotations removed by PCUIC-to-Template
 translation: application caches, lambda codomains, let result types, projection
@@ -2127,21 +2147,18 @@ cast around its value, and nested aliases. A negative recursive argument is
 rejected after alias expansion. The nested computation is a regression; the
 uniform theorem above concerns direct aliases.
 
-[`PCUICRecursiveSubstitution.v`](PCUICRecursiveSubstitution.v) proves substitution
-transport for constructor arguments and complete constructor types when replacement
-values contain the recursive block. Its value relation preserves occurrence tests
-and positivity under lifting. `saturated_value_replacement` proves this relation
-for saturated inductive values with equally many nonrecursive arguments; their
-argument syntax and annotation skeletons may differ. The proofs handle nested
-lets, product binders, and conclusion indices. Annotation transport can be applied
-independently to the open body after replacing the values.
+[`PCUICRecursiveSubstitution.v`](PCUICRecursiveSubstitution.v) defines the
+value relation `positive_value_replacement`: occurrence tests agree, and
+positivity of an open body is preserved when the value substituted into it
+changes. `skeleton_value_replacement` proves it for values with equal
+skeletons; for saturated inductive values it is
+`SaturatedValueReplacementStatement`.
 
 `TemplateRecoveryPositivity.saturated_recovery_value_replacement` derives this
 relation from the executable saturated recovery result. The constructor and
 argument substitution corollaries apply it to arbitrary open bodies.
 [`PCUICRecursiveSubstitutionTests.v`](PCUICRecursiveSubstitutionTests.v) checks
-transport through a nested let and product when recursive values have different
-computational structures and the body has different caches. A recursive alias
+positivity of a reconstructed nested let and product telescope. A recursive alias
 used as a conclusion index remains rejected. These are kernel positivity tests;
 the executable alias regressions above exercise inference.
 
@@ -2182,7 +2199,8 @@ alias recovery now uses the general let shape theorem.
 support to simultaneous substitutions. [`PCUICPositivityInstantiation.v`](PCUICPositivityInstantiation.v)
 proves positivity transport through products and lets under related substitutions.
 Replacement values need to preserve absence of recursive occurrences; the reverse
-implication is unnecessary.
+implication is unnecessary. For a recovered argument that is not an inductive
+spine, the transport is the open statement `RecoveredNonspineArgumentStatement`.
 
 [`TemplateRecoveryInstantiation.v`](TemplateRecoveryInstantiation.v) proves the
 uniform structural induction for actual inference. `constructor_recovery_uniform_positive`

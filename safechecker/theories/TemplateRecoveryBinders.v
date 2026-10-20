@@ -7,7 +7,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICSize
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateAnnotationSearch
   TemplateMetadataCompleteness TemplateGlobalApplicationCompleteness
-  TemplateRecoveryOccurrence TemplateRecoverySubstitution PCUICRecursiveSubstitution.
+  TemplateRecoveryOccurrence TemplateRecoverySubstitution PCUICRecursiveSubstitution
+  TemplatePositivityOpenStatements.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From Stdlib Require Import ssreflect ssrbool.
@@ -109,6 +110,8 @@ Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername) (block : mutua
   (prefix_wf : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
   (settings : validation_settings (arities_env Σ kn block)).
 Local Abbreviation Ψ := (arities_env Σ kn block).
+(** Replacing a source value by the one recovery returns is open. *)
+Context (recovered_values : RecoveredValueReplacementStatement Σ kn block settings).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
@@ -117,15 +120,15 @@ Local Abbreviation search := (infer_template (sq settings.(validation_environmen
 (** The domain may change computational structure. Its actual recovery call
     and occurrence support, rather than annotation equality, justify positivity. *)
 Theorem recovered_product_argument_positive target fuel Γ hw na A B σ τ k Γ' result
-    (values : All2 (positive_value_replacement kn target 0) σ τ)
+    (values : All2 (positive_value_replacement Ψ kn target 0) σ τ)
     (domain_absent : no_ind_occ kn (subst σ k A))
     (bodies : forall A' s hwB body,
       search fuel (Γ ,, vass na s A') hwB (trans B) = Some body ->
-      positive_cstr_arg kn target (Γ' ,, vass na s (subst τ k A'))
+      positive_cstr_arg Ψ kn target (Γ' ,, vass na s (subst τ k A'))
         (subst τ (S k) body.π1))
     (found : search (S fuel) Γ hw (Ast.tProd na (trans A) (trans B)) = Some result)
     (closed : closedn #|Γ'| (subst τ k result.π1)) :
-  positive_cstr_arg kn target Γ' (subst τ k result.π1).
+  positive_cstr_arg Ψ kn target Γ' (subst τ k result.π1).
 Proof.
   destruct (recovered_product_shape settings fuel Γ hw na (trans A) (trans B) result found)
     as [domain [domain_found [A' [sA [hwB [body [body_found [sameA [sB shape]]]]]]]]].
@@ -134,19 +137,19 @@ Proof.
   - unfold no_block_occ. apply/andP; split; [exact domain_closed|]. rw sameA.
     exact (recovered_body_substitution_absence Σ kn block prefix_wf fresh settings
       fuel Γ hw A domain σ τ k domain_found
-      (replacement_occurrences kn target 0 σ τ values) domain_absent).
+      (replacement_occurrences Ψ kn target 0 σ τ values) domain_absent).
   - exact (bodies A' sA hwB body body_found).
 Qed.
 
 Theorem recovered_product_constructor_positive target i fuel Γ hw na A B τ k Γ' result
     (domains : forall inferred, search fuel Γ hw (trans A) = Some inferred ->
-      positive_cstr_arg kn target Γ' (subst τ k inferred.π1))
+      positive_cstr_arg Ψ kn target Γ' (subst τ k inferred.π1))
     (bodies : forall A' s hwB body,
       search fuel (Γ ,, vass na s A') hwB (trans B) = Some body ->
-      positive_cstr kn target i (Γ' ,, vass na s (subst τ k A'))
+      positive_cstr Ψ kn target i (Γ' ,, vass na s (subst τ k A'))
         (subst τ (S k) body.π1))
     (found : search (S fuel) Γ hw (Ast.tProd na (trans A) (trans B)) = Some result) :
-  positive_cstr kn target i Γ' (subst τ k result.π1).
+  positive_cstr Ψ kn target i Γ' (subst τ k result.π1).
 Proof.
   destruct (recovered_product_shape settings fuel Γ hw na (trans A) (trans B) result found)
     as [domain [domain_found [A' [sA [hwB [body [body_found [sameA [sB shape]]]]]]]]].
@@ -158,23 +161,18 @@ Qed.
 Theorem recovered_nonrecursive_value_replacement target i fuel Γ hw b value
     (found : search fuel Γ hw (trans b) = Some value)
     (absent : no_ind_occ kn b) :
-  positive_value_replacement kn target i b value.π1.
-Proof.
-  apply nonrecursive_value_replacement; [exact absent|].
-  pose proof (recovered := recovered_body_substitution_absence Σ kn block prefix_wf fresh settings
-    fuel Γ hw b value [] [] 0 found All2_nil ltac:(now rw subst_empty)).
-  now rw subst_empty in recovered.
-Qed.
+  positive_value_replacement Ψ kn target i b value.π1.
+Proof. exact (recovered_values target i fuel Γ hw b value found absent). Qed.
 
 (** A let may bind a recursive value while its substituted body is
     nonrecursive. The recovered body's variable support handles this case. *)
 Theorem recovered_let_absent_body_positive target i fuel Γ hw na b A body result
     (values : forall value, search fuel Γ hw (trans b) = Some value ->
-      positive_value_replacement kn target i b value.π1)
+      positive_value_replacement Ψ kn target i b value.π1)
     (absent : no_ind_occ kn (subst0 [b] body))
     (found : search (S fuel) Γ hw
       (Ast.tLetIn na (trans b) (trans A) (trans body)) = Some result) :
-  positive_cstr_arg kn target Γ result.π1.
+  positive_cstr_arg Ψ kn target Γ result.π1.
 Proof.
   pose proof (closed := recovered_subject_closed settings Γ _ result).
   destruct (recovered_let_shape settings fuel Γ hw na (trans b) (trans A) (trans body) result found)
@@ -194,14 +192,14 @@ Qed.
     that alias to the checked value retained by the executable recovery. *)
 Theorem recovered_let_constructor_positive target i fuel Γ hw na b A body result
     (values : forall value, search fuel Γ hw (trans b) = Some value ->
-      positive_value_replacement kn target i b value.π1)
+      positive_value_replacement Ψ kn target i b value.π1)
     (bodies : forall A' s value hwbody recovered,
       search fuel Γ hw (trans b) = Some value ->
       search fuel (Γ ,, vdef na s value.π1 A') hwbody (trans body) = Some recovered ->
-      positive_cstr kn target i Γ (subst0 [b] recovered.π1))
+      positive_cstr Ψ kn target i Γ (subst0 [b] recovered.π1))
     (found : search (S fuel) Γ hw
       (Ast.tLetIn na (trans b) (trans A) (trans body)) = Some result) :
-  positive_cstr kn target i Γ result.π1.
+  positive_cstr Ψ kn target i Γ result.π1.
 Proof.
   pose proof (closed := recovered_subject_closed settings Γ _ result).
   destruct (recovered_let_shape settings fuel Γ hw na (trans b) (trans A) (trans body) result found)
@@ -211,23 +209,20 @@ Proof.
   move/andP: closed=> [/andP [/andP [value_closed _] body_closed] _].
   assert (substituted_closed : closedn #|Γ| (subst0 [value.π1] recovered.π1)).
   { apply closedn_subst0; [cbn; now rw value_closed|]. cbn. now rw Nat.add_1_r. }
-  assert (compatible : All2 (positive_value_replacement kn target i) [b] [value.π1]).
-  { constructor; [exact (values value value_found)|constructor]. }
-  exact (positive_constructor_replace_values kn target i [b] [value.π1] compatible
-    Γ _ (bodies A' s value hwbody recovered value_found body_found)
-    recovered.π1 0 Γ eq_refl substituted_closed).
+  exact ((values value value_found).2.2 recovered.π1 0 Γ Γ substituted_closed
+    (bodies A' s value hwbody recovered value_found body_found)).
 Qed.
 
 Theorem recovered_let_argument_positive target fuel Γ hw na b A body result
     (values : forall value, search fuel Γ hw (trans b) = Some value ->
-      positive_value_replacement kn target 0 b value.π1)
+      positive_value_replacement Ψ kn target 0 b value.π1)
     (bodies : forall A' s value hwbody recovered,
       search fuel Γ hw (trans b) = Some value ->
       search fuel (Γ ,, vdef na s value.π1 A') hwbody (trans body) = Some recovered ->
-      positive_cstr_arg kn target Γ (subst0 [b] recovered.π1))
+      positive_cstr_arg Ψ kn target Γ (subst0 [b] recovered.π1))
     (found : search (S fuel) Γ hw
       (Ast.tLetIn na (trans b) (trans A) (trans body)) = Some result) :
-  positive_cstr_arg kn target Γ result.π1.
+  positive_cstr_arg Ψ kn target Γ result.π1.
 Proof.
   pose proof (closed := recovered_subject_closed settings Γ _ result).
   destruct (recovered_let_shape settings fuel Γ hw na (trans b) (trans A) (trans body) result found)
@@ -237,10 +232,7 @@ Proof.
   move/andP: closed=> [/andP [/andP [value_closed _] body_closed] _].
   assert (substituted_closed : closedn #|Γ| (subst0 [value.π1] recovered.π1)).
   { apply closedn_subst0; [cbn; now rw value_closed|]. cbn. now rw Nat.add_1_r. }
-  assert (compatible : All2 (positive_value_replacement kn target 0) [b] [value.π1]).
-  { constructor; [exact (values value value_found)|constructor]. }
-  exact (positive_argument_replace_values kn target 0 [b] [value.π1] compatible
-    Γ _ (bodies A' s value hwbody recovered value_found body_found)
-    recovered.π1 0 Γ eq_refl substituted_closed).
+  exact ((values value value_found).2.1 recovered.π1 0 Γ Γ substituted_closed
+    (bodies A' s value hwbody recovered value_found body_found)).
 Qed.
 End Positivity.

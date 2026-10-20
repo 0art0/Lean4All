@@ -45,7 +45,8 @@ Definition fields application :=
 Definition constructor_type application :=
   cstr_canonical (abstract_ind_instance block) kn 0 [] (fields application) [] level1.
 Definition accepted t :=
-  match check_positive_cstr kn block 20 0 [] t with Some _ => true | None => false end.
+  match check_positive_cstr (empty_global_env, Monomorphic_ctx) kn block 20 0 [] t with
+  | Some _ => true | None => false end.
 
 Example original_telescope_is_positive : accepted (constructor_type source_application) = true.
 Proof. reflexivity. Qed.

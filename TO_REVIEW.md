@@ -3,6 +3,29 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-10-20: positivity of a constructor argument holds up to reduction.**
+`positive_cstr_arg` (`common/theories/EnvironmentTyping.v`) takes Σ and gains
+`pos_arg_red`: an argument is positive if it reduces to a positive one, as in
+Lean and Rocq (tutorial `reduceCtorParam*`). The reduction is a class of the
+functor, instantiated by `positivity_step`
+(`pcuic/theories/PCUICPositivityReduction.v`): untyped, deterministic, and
+blind to cached annotations, so that reannotation cannot change what an
+argument reduces to. Decisions: iota only at a relevant inductive; fixpoint
+unfolding does not test relevance (the annotation is a cache); delta and iota
+require closed bodies and branch contexts, which wf environments satisfy.
+
+Consequences. Positivity is no longer preserved when a local definition's value
+changes freely (`x I` under `x := fun X => X` versus `fun X => X -> False`), so
+the transports through value replacement now require equal annotation
+skeletons, and the lemmas that allowed arbitrary values were deleted. Recovery
+completeness rests on four open statements, all about the cache pass or
+recovery rather than the checker, whose soundness is unaffected:
+`CacheChildrenReducedPositivityStatement` (the cache pass reduces children; needs
+confluence), `RecoveredValueReplacementStatement` and
+`RecoveredNonspineArgumentStatement` (recovered values keep skeletons), and
+`SaturatedValueReplacementStatement` (a saturated inductive is inert). They are
+in `safechecker/theories/{PCUIC,Template}PositivityOpenStatements.v`.
+
 **2026-10-01: a reduction rule's equations are a normal form, and weak head
 reduction soundness now covers every step rule.** Two things, the second
 deciding the question the first exposed.

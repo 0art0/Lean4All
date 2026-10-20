@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Primitive.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICPrimitive
   PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICUtils PCUICPosition.
-From MetaRocq.PCUIC Require Export PCUICCumulativitySpec.
+From MetaRocq.PCUIC Require Export PCUICCumulativitySpec PCUICPositivityReduction.
 From MetaRocq.PCUIC Require Export PCUICCases.
 
 Import MRMonadNotation.

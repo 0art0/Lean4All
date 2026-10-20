@@ -54,29 +54,29 @@ Qed.
 
 Theorem recovered_constructor_alias_positive kn target i fuel Γ hw na rawvalue rawA result
     (values : forall inferred, search fuel Γ hw rawvalue = Some inferred ->
-      positive_cstr kn target i Γ inferred.π1)
+      positive_cstr Σ kn target i Γ inferred.π1)
     (found : search (S fuel) Γ hw
       (Ast.tLetIn na rawvalue rawA (Ast.tRel 0)) = Some result) :
-  positive_cstr kn target i Γ result.π1.
+  positive_cstr Σ kn target i Γ result.π1.
 Proof.
   destruct (recovered_alias_shape fuel Γ hw na rawvalue rawA result found)
     as [value [value_found [A [s [B shape]]]]].
   rw shape. apply pos_let.
-  change (positive_cstr kn target i Γ (lift0 0 value.π1)).
+  change (positive_cstr Σ kn target i Γ (lift0 0 value.π1)).
   rw lift0_p. exact (values value value_found).
 Qed.
 
 Theorem recovered_argument_alias_positive kn target fuel Γ hw na rawvalue rawA result
     (values : forall inferred, search fuel Γ hw rawvalue = Some inferred ->
-      positive_cstr_arg kn target Γ inferred.π1)
+      positive_cstr_arg Σ kn target Γ inferred.π1)
     (found : search (S fuel) Γ hw
       (Ast.tLetIn na rawvalue rawA (Ast.tRel 0)) = Some result) :
-  positive_cstr_arg kn target Γ result.π1.
+  positive_cstr_arg Σ kn target Γ result.π1.
 Proof.
   destruct (recovered_alias_shape fuel Γ hw na rawvalue rawA result found)
     as [value [value_found [A [s [B shape]]]]].
   rw shape. apply pos_arg_let.
-  change (positive_cstr_arg kn target Γ (lift0 0 value.π1)).
+  change (positive_cstr_arg Σ kn target Γ (lift0 0 value.π1)).
   rw lift0_p. exact (values value value_found).
 Qed.
 End Alias.
@@ -113,7 +113,7 @@ Theorem constructor_alias_recovery_uniform Γ na s A cache T i target args
         Some result) *
       (∥ cumulSpec0 typing Ψ Γ' Conv
         (tLetIn na s (tInd (mkInd kn i) (abstract_ind_instance target) args) A (tRel 0) cache)
-        result.π1 T ∥ * positive_cstr kn target i Γ' result.π1)}).
+        result.π1 T ∥ * positive_cstr Ψ kn target i Γ' result.π1)}).
 Proof.
   destruct (constructor_conclusion_recovery_uniform Σ kn block prefix_wf fresh settings
     Γ i declared_block declared_body target args recursive_compatibility declared instance
@@ -154,7 +154,7 @@ Theorem argument_alias_recovery_uniform Γ na s A cache T ind target body args
         Some result) *
       (∥ cumulSpec0 typing Ψ Γ' Conv
         (tLetIn na s (tInd ind (abstract_ind_instance target) args) A (tRel 0) cache)
-        result.π1 T ∥ * positive_cstr_arg kn target Γ' result.π1)}).
+        result.π1 T ∥ * positive_cstr_arg Ψ kn target Γ' result.π1)}).
 Proof.
   destruct (recursive_head_recovery_uniform Σ kn block prefix_wf fresh settings
     Γ ind declared_block declared_body target body args recursive_compatibility declared instance

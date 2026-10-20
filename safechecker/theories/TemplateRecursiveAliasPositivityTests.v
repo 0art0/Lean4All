@@ -32,8 +32,8 @@ Definition recursive_alias_test (cast_value nested negative : bool) : bool * boo
       infer_template (Σ := Σ) w inj norm comparison normalize guards
         1000 [] (sq localenv_nil) raw with
     | Some (md, _), Some inferred =>
-      (accepted (check_positive_cstr ind.(inductive_mind) md 50 ind.(inductive_ind) [] inferred.π1),
-       accepted (check_positive_arg ind.(inductive_mind) md 50 [] inferred.π1))
+      (accepted (check_positive_cstr Σ ind.(inductive_mind) md 50 ind.(inductive_ind) [] inferred.π1),
+       accepted (check_positive_arg Σ ind.(inductive_mind) md 50 [] inferred.π1))
     | _, _ => (false, false)
     end
   | _, _ => (false, false)
@@ -76,8 +76,8 @@ Definition recursive_binder_test (negative unused : bool) : bool * bool :=
       infer_template (Σ := Σ) w inj norm comparison normalize guards
         1000 [] (sq localenv_nil) raw with
     | Some (md, _), Some inferred =>
-      (accepted (check_positive_cstr ind.(inductive_mind) md 50 ind.(inductive_ind) [] inferred.π1),
-       accepted (check_positive_arg ind.(inductive_mind) md 50 [] inferred.π1))
+      (accepted (check_positive_cstr Σ ind.(inductive_mind) md 50 ind.(inductive_ind) [] inferred.π1),
+       accepted (check_positive_arg Σ ind.(inductive_mind) md 50 [] inferred.π1))
     | _, _ => (false, false)
     end
   | _, _ => (false, false)
