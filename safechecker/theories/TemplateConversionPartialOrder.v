@@ -9,7 +9,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalSound.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder
- PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionRank TemplateConversionTypeOrigins.
+ PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionRank TemplateConversionTypeOrigins
+ TemplateConversionComparisonProgress.
 From Stdlib Require Import ssreflect Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -20,7 +21,15 @@ Context {cf : checker_flags} {Σ : global_env_ext}.
 
 Inductive template_partial_obligation :=
 | partial_comparison (p : template_simulation_request (Σ := Σ))
-| partial_evaluation (p : template_task (Σ := Σ)).
+| partial_evaluation (p : template_task (Σ := Σ))
+| partial_neutral (Γ : context) (t u : term).
+
+(** Neutral congruence can compare scrutinees with different inferred types.
+    No common-type premise is required by the executable neutral request. *)
+Definition template_partial_neutral_represents Γ t u certificates : Prop :=
+ exists n m A B s r
+   (left : C.deep_neutral Σ Γ t n A s) (right : C.deep_neutral Σ Γ u m B r),
+   certificates = [pack_comparison_certificate left; pack_comparison_certificate right].
 
 Definition template_task_forest (p : template_task (Σ := Σ)) :=
  match p with
@@ -65,6 +74,7 @@ Definition template_partial_represents p (evidence : template_partial_evidence) 
  match p with
  | partial_comparison q => template_simulation_represents q evidence.1 /\ evidence.2 = 0
  | partial_evaluation q => evidence = (template_task_forest q, template_task_syntax q)
+ | partial_neutral Γ t u => template_partial_neutral_represents Γ t u evidence.1 /\ evidence.2 = 0
  end.
 Definition template_partial_obligation_lt :=
  supported_measured_request_lt template_partial_represents template_partial_evidence_lt.
@@ -172,6 +182,33 @@ Proof.
    destruct (selected forest represented) as [residual [represented' lower]].
    exists (residual, 0). split; [exact (conj represented' eq_refl)|].
    left. exact lower.
+Qed.
+
+Lemma template_partial_neutral_projection_lower Γ p u pars s c q v args r d
+ (supported : ∥ {certificates & template_partial_neutral_represents Γ
+   (tProj p u pars s c) (tProj q v args r d) certificates} ∥) :
+ template_partial_obligation_lt (partial_neutral Γ c d)
+   (partial_neutral Γ (tProj p u pars s c) (tProj q v args r d)).
+Proof.
+ split.
+ - destruct supported as [[certificates represented]].
+   exact (sq (existT _ (certificates, 0) (conj represented eq_refl))).
+ - intros [certificates syntax] represented.
+   change (template_partial_neutral_represents Γ (tProj p u pars s c)
+     (tProj q v args r d) certificates /\ syntax = 0) in represented.
+   destruct represented as [represented ->].
+   destruct represented as [n [m [A [B [sc [sd [left [right ->]]]]]]]].
+   destruct (template_retained_projection _ left p u pars s c eq_refl)
+     as [nc [Tc [src [left_child smaller_left]]]].
+   destruct (template_retained_projection _ right q v args r d eq_refl)
+     as [nd [Td [srd [right_child smaller_right]]]].
+   exists ([pack_comparison_certificate left_child; pack_comparison_certificate right_child], 0).
+   split.
+   + split; [|reflexivity]. exists nc, nd, Tc, Td, src, srd, left_child, right_child.
+     reflexivity.
+   + left. change (certified_derivation_size _ left_child +
+       (certified_derivation_size _ right_child + 0) <
+       certified_derivation_size _ left + (certified_derivation_size _ right + 0)). lia.
 Qed.
 End Order.
 

@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Principal readers use the same certificate order as head evaluation and
-    singleton guards when the projection caches agree with head inference. *)
+    singleton guards, following inferred types through applications and projections. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv

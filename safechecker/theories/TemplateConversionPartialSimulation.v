@@ -9,7 +9,7 @@ From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
  PartialFixpointGraph TemplateConversionEnvironment TemplateConversionContexts TemplateConversionCase TemplateConversionPartial TemplateConversionPartialGraph
- TemplateConversionPartialReduction TemplateConversionPartialPrefixes.
+ TemplateConversionPartialReduction TemplateConversionPartialPrefixes TemplateConversionHeadReduction.
 From Partial Require Import Partial PFix.
 From Stdlib Require Import ssreflect.
 Local Open Scope type_scope.
@@ -166,6 +166,32 @@ Proof.
  - exact lookup.
  - rw (template_translated_relevance _ _ _ _ _ _ raw). exact relevant.
  - exact prefix.
+Qed.
+
+(** Compose the primitive contractions without allocating a common fuel
+    budget. Congruence and singleton steps use their own retained requests. *)
+Theorem template_partial_contraction_prefix Γ t u
+ (step : template_head_contraction Σ Γ t u) :
+ template_partial_prefix declarations universes (trans_local Γ) (trans t) (trans u).
+Proof.
+ destruct step.
+ - apply template_partial_simulate_rel.
+   rw e. cbn. now rw e0.
+ - exact (template_partial_simulate_delta Γ _ _ _ _ d e).
+ - apply template_partial_simulate_zeta.
+ - exact (template_partial_simulate_beta declarations universes Γ
+     na sa sb A B na' sa' sb' A' B' body a []).
+ - eapply template_partial_simulate_cofix_projection. exact e.
+ - apply template_partial_simulate_projection. exact e.
+Qed.
+
+Theorem template_partial_contractions_prefix Γ t u
+ (trace : template_head_contractions Σ Γ t u) :
+ template_partial_prefix declarations universes (trans_local Γ) (trans t) (trans u).
+Proof.
+ induction trace.
+ - apply template_partial_prefix_refl.
+ - eapply template_partial_prefix_trans; [apply template_partial_contraction_prefix; exact t0|exact IHtrace].
 Qed.
 End Delta.
 

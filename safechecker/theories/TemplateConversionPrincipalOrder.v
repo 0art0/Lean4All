@@ -9,7 +9,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTranslation
  TemplateConversionRank TemplateConversionPartial TemplateConversionPartialOrder
- TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalEta TemplateConversionTwoContextsOrder
+ TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalEta TemplateConversionCertifiedReader
+ TemplateConversionTwoContextsOrder
  TemplateConversionApplicationProgress TemplateConversionTypeOrigins TemplateConversionOriginPrefixes
  PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder PartialFixpointGraph.
 From Partial Require Import Partial PFix.
@@ -23,16 +24,16 @@ Context {cf : checker_flags} {Σ : global_env_ext}.
 
 Inductive template_principal_obligation :=
 | principal_core (request : template_partial_obligation (Σ := Σ))
-| principal_read Γ f T (source : template_principal_source (Σ := Σ) Γ f T)
-| principal_apply Γ T args R (source : template_principal_spine (Σ := Σ) Γ T args R).
+| principal_read (Γ : context) (f : term)
+| principal_apply (Γ : context) (T : term) (args : list app_annot).
 
 Definition template_principal_represents (request : template_principal_obligation)
  (evidence : template_partial_evidence (Σ := Σ)) : Prop :=
  match request with
  | principal_core q => template_partial_represents q evidence
- | principal_read Γ f T source => exists n A s (cert : C.deep_neutral Σ Γ f n A s),
+ | principal_read Γ f => exists n A s (cert : C.deep_neutral Σ Γ f n A s),
      evidence = ([pack_comparison_certificate cert], 0)
- | principal_apply Γ T args R source => exists h n A (cert : C.deep_spine Σ Γ h T args n A),
+ | principal_apply Γ T args => exists h n A (cert : C.deep_spine Σ Γ h T args n A),
      evidence = ([pack_comparison_certificate cert], 0)
  end.
 
@@ -54,10 +55,10 @@ Proof.
  intros [supported selected]. split; [exact supported|exact selected].
 Qed.
 
-Lemma template_principal_read_select Γ f T source n A s
+Lemma template_principal_read_select Γ f n A s
  (cert : C.deep_neutral Σ Γ f n A s) evidence
  (lower : certified_derivation_size _ cert < comparison_forest_size evidence.1) :
- exists residual, template_principal_represents (principal_read Γ f T source) residual /\
+ exists residual, template_principal_represents (principal_read Γ f) residual /\
    template_partial_evidence_lt residual evidence.
 Proof.
  exists ([pack_comparison_certificate cert], 0). split.
@@ -65,10 +66,10 @@ Proof.
  - left. change (certified_derivation_size _ cert + 0 < comparison_forest_size evidence.1). lia.
 Qed.
 
-Lemma template_principal_apply_select Γ h T args n A R source
+Lemma template_principal_apply_select Γ h T args n A
  (cert : C.deep_spine Σ Γ h T args n A) evidence
  (lower : certified_derivation_size _ cert < comparison_forest_size evidence.1) :
- exists residual, template_principal_represents (principal_apply Γ T args R source) residual /\
+ exists residual, template_principal_represents (principal_apply Γ T args) residual /\
    template_partial_evidence_lt residual evidence.
 Proof.
  exists ([pack_comparison_certificate cert], 0). split.
@@ -80,20 +81,20 @@ Qed.
     normalization certificate. The head may itself be a projection or an
     application. *)
 Lemma template_principal_application_read_select (p : view_problem (Σ := Σ)) certificate
- na sa sb A B f arg T source
+ na sa sb A B f arg
  (neutral : p.(problem_kind) = CompareNeutral)
  (shape : p.(problem_left) = tApp na sa sb A B f arg)
  (nonfix : C.isFixApp f = false)
  (represented : view_problem_represents p certificate) :
  exists residual,
-   template_principal_represents (principal_read p.(problem_context) f T source) residual /\
+   template_principal_represents (principal_read p.(problem_context) f) residual /\
    template_partial_evidence_lt residual ([certificate], 0).
 Proof.
  unfold view_problem_represents in represented. rw neutral shape in represented.
  destruct represented as [n [U [s [cert ->]]]].
  destruct (template_retained_nonfix_application _ cert na sa sb A B f arg eq_refl nonfix)
    as [view lower].
- apply (template_principal_read_select _ _ _ _ _ _ _ view.(app_certificate_head)).
+ apply (template_principal_read_select _ _ _ _ _ view.(app_certificate_head)).
  change (certified_derivation_size _ view.(app_certificate_head) <
    certified_derivation_size _ cert + 0). lia.
 Qed.
@@ -102,13 +103,13 @@ Qed.
     comparison forest. *)
 Lemma template_principal_comparison_read_select parent forest (p : view_problem (Σ := Σ))
  (side : p = simulation_left parent \/ p = simulation_right parent)
- na sa sb A B f arg T source
+ na sa sb A B f arg
  (neutral : p.(problem_kind) = CompareNeutral)
  (shape : p.(problem_left) = tApp na sa sb A B f arg)
  (nonfix : C.isFixApp f = false)
  (represented : template_simulation_represents parent forest) :
  exists residual,
-   template_principal_represents (principal_read p.(problem_context) f T source) residual /\
+   template_principal_represents (principal_read p.(problem_context) f) residual /\
    template_partial_evidence_lt residual (forest, 0).
 Proof.
  assert (selected : exists certificate, view_problem_represents p certificate /\
@@ -122,7 +123,7 @@ Proof.
      change (comparison_certificate_size right <=
        comparison_certificate_size left + (comparison_certificate_size right + 0)). lia. }
  destruct selected as [certificate [rep bounded]].
- destruct (template_principal_application_read_select p certificate na sa sb A B f arg T source
+ destruct (template_principal_application_read_select p certificate na sa sb A B f arg
    neutral shape nonfix rep) as [residual [reader lower]].
  exists residual. split; [exact reader|].
  destruct lower as [strict|[same impossible]].
@@ -143,19 +144,20 @@ Lemma template_principal_eta_reader_select Γ f T na sa sb A B
  (inferred : typing Σ Γ f T)
  (function : typing Σ Γ f (tProd na sa sb A B)) n U s
  (cert : C.deep_neutral Σ (Γ ,, vass na sa A)
-   (template_eta_source na sa sb A B f) n U s) evidence
+   (template_eta_source na sa sb A B f) n U s)
+ (evidence : template_partial_evidence (Σ := Σ))
  (lower : certified_derivation_size _ cert < comparison_forest_size evidence.1) :
  {R : term & {eta_source : template_principal_source (Σ := Σ) (Γ ,, vass na sa A)
    (template_eta_source na sa sb A B f) R &
    typing Σ (Γ ,, vass na sa A) (template_eta_source na sa sb A B f) R *
    (exists residual, template_principal_represents
-     (principal_read (Γ ,, vass na sa A) (template_eta_source na sa sb A B f) R eta_source) residual /\
+     (principal_read (Γ ,, vass na sa A) (template_eta_source na sa sb A B f)) residual /\
      template_partial_evidence_lt residual evidence)}}.
 Proof.
  destruct (template_principal_function_eta wfΣ hNorm hInj Γ f T na sa sb A B
    source inferred function) as [R [eta_source eta_typed]].
  exists R, eta_source. split; [exact eta_typed|].
- exact (template_principal_read_select _ _ _ _ _ _ _ cert evidence lower).
+ exact (template_principal_read_select _ _ _ _ _ cert evidence lower).
 Qed.
 End EtaSelection.
 
@@ -171,11 +173,13 @@ Variable core_progress : template_partial_obligation (Σ := Σ) -> Prop.
 Definition template_principal_progress (request : template_principal_obligation (Σ := Σ)) : Prop :=
  match request with
  | principal_core q => core_progress q
- | principal_read Γ f T source =>
-     graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T))
- | principal_apply Γ T args R source =>
-     orec_returns body (TemplatePartial.p_apply_type TemplatePartial.call_whnf
-       (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args)) (Some (trans R))
+ | principal_read Γ f =>
+     exists T, ∥ template_principal_source (Σ := Σ) Γ f T * typing Σ Γ f T ∥ /\
+       graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T))
+ | principal_apply Γ T args =>
+     exists R, ∥ template_principal_spine (Σ := Σ) Γ T args R ∥ /\
+       orec_returns body (TemplatePartial.p_apply_type TemplatePartial.call_whnf
+         (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args)) (Some (trans R))
  end.
 
 (** Only the core comparison/evaluation cases remain obligations of the
@@ -197,33 +201,26 @@ Proof.
    template_principal_represents request evidence -> template_principal_progress request).
  { intro evidence. induction (template_partial_evidence_well_founded evidence)
      as [evidence accessible earlier].
-   intros request represented. destruct request as [parent|Γ f T source|Γ T args R source].
+   intros request represented. destruct request as [parent|Γ f|Γ T args].
    - apply (step parent evidence represented). intros child residual selected lower.
      exact (earlier residual lower child selected).
    - cbn [template_principal_represents] in represented.
      destruct represented as [n [A [s [cert ->]]]].
-     destruct (template_principal_reader wfΣ hNorm hInj translated universes _ cert _ source)
-       as [trace [[sorted smaller] read]].
-     apply (read (certified_derivation_size _ cert)); [lia|].
-     intros Δ U query lower u typed. apply (head_progress Δ U query) with (u := u); [|exact typed].
-     assert (child_lower : template_partial_evidence_lt
-       (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query))
-       ([pack_comparison_certificate cert], 0)).
-     { left. cbn [fst]. rw template_task_forest_size.
-       change (template_head_task_size query < certified_derivation_size _ cert + 0). lia. }
-     exact (earlier _ child_lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl).
+     destruct (template_certified_neutral_reader wfΣ hNorm hInj translated universes Γ f n A s cert)
+       as [T [source [typed [trace [[sorted smaller] read]]]]].
+     exists T. split; [exact (sq (source, typed))|].
+     apply (read ([pack_comparison_certificate cert], 0));
+       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
+     intros Δ U query lower u typedU. apply (head_progress Δ U query) with (u := u); [|exact typedU].
+     exact (earlier _ lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl).
    - cbn [template_principal_represents] in represented.
      destruct represented as [h [n [A [cert ->]]]].
-     destruct (template_principal_spine_reader wfΣ hNorm hInj (declarations := declarations) universes _ cert _ source)
-       as [same run].
-     apply (run (certified_derivation_size _ cert)); [lia|].
+     exists A. split; [exact (sq (template_certified_spine_source _ cert))|].
+     apply (template_certified_spine_reader wfΣ hNorm hInj universes Γ h T args n A cert
+       ([pack_comparison_certificate cert], 0));
+       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
      intros Δ U query lower u typed. apply (head_progress Δ U query) with (u := u); [|exact typed].
-     assert (child_lower : template_partial_evidence_lt
-       (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query))
-       ([pack_comparison_certificate cert], 0)).
-     { left. cbn [fst]. rw template_task_forest_size.
-       change (template_head_task_size query < certified_derivation_size _ cert + 0). lia. }
-     exact (earlier _ child_lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl). }
+     exact (earlier _ lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl). }
  intros request [[evidence represented]]. exact (progress evidence request represented).
 Qed.
 End Induction.

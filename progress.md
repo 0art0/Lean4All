@@ -333,6 +333,16 @@ The partial graph proofs now include:
   same induction as head evaluation. Rejection needs no continuation, and
   identical erased source/reduct syntax reuses the smaller continuation.
 
+- `TemplateConversionPartialEndpoint.v` proves execution of every certified
+  weak-head endpoint in the partial checker. This includes stuck fixpoints,
+  irrelevant recursive arguments, and rejected singleton guards nested under
+  matches, projections or recursive arguments. The shared-order corollary
+  obtains the guard verdicts from earlier comparisons of their retained
+  type certificates. No recursive head-termination premise or execution
+  fuel is required by this endpoint theorem. Primitive contraction traces
+  also transfer endpoint executions, using the composed prefix simulation
+  in `TemplateConversionPartialSimulation.v` (local definitions, delta,
+  zeta, beta and constructor/cofixpoint projection contractions).
 - `TemplateConversionPartialReaderProgress.v` supplies primitive inference
   graph rules, including projection reading at the scrutinee's actual
   inferred instance and parameters.
@@ -369,18 +379,39 @@ The partial graph proofs now include:
   type read off the scrutinee's own type (proved in
   `pcuic/theories/Conversion/PCUICProjectionRetyping.v`). No principal
   source requires a cached annotation to agree with the inferred type.
+- `TemplateConversionCertifiedReader.v` removes the caller's source
+  hypotheses: every retained neutral certificate supplies its inferred type,
+  typing, a bounded trace to the assigned type, and an inference graph using
+  only smaller head queries. Every retained spine supplies its own
+  principal-spine witness and consumption graph. A spine-step selection
+  lemma retains the next argument at the inferred domain and the remaining
+  spine at the inferred codomain; their combined certificate size is
+  strictly smaller than the parent, including for Fix/CoFix heads.
+- `TemplateConversionPartialNeutral.v` proves projection comparison progress
+  using independently typed scrutinee certificates. `partial_neutral` in the
+  shared order permits these calls without requiring a common inferred type;
+  common-type value requests do not suffice for this branch. Projection
+  chains against supported neutral head shapes have a separate, unconditional
+  termination theorem for the actual partial fixed point, with the constraint
+  universe oracle. This family requires no inference or general comparison
+  progress premise.
 - `TemplateConversionPrincipalOrder.v` extends the shared obligations with
   inference and spine-consumption requests. Its order is well-founded, embeds
   every existing comparison and singleton-guard edge, and selects an
   application's head reader from its retained neutral certificate. Its
-  induction theorem discharges the reader and spine cases automatically;
-  comparison and head-evaluation cases remain the caller's obligations.
+  induction theorem now reconstructs the reader and spine evidence from
+  the represented certificates, rather than requiring it in the requests.
+  Those two cases are discharged automatically; comparison and
+  head-evaluation cases remain the caller's obligations.
   Its eta selection lemma embeds the eta reader in that same order.
 
 These results do not yet close the global accessibility induction. Pending
-work includes the remaining recursive comparison families, establishing
-singleton-guard evidence from earlier calls throughout reduction prefixes,
-and general declarative agreement for the new implementation.
+work includes the remaining recursive comparison families, reducing
+head frames beyond the primitive prefix simulation, context alignment
+through convertible binders, and general declarative agreement for the new
+implementation. Singleton guards at certified weak-head endpoints are now
+connected to earlier comparison calls by
+`template_partial_whnf_endpoint_shared`.
 
 For the general reader, conversion of an inferred type to an assigned type
 only identifies their normal forms; it does not bound a freshly chosen
