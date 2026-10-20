@@ -111,8 +111,8 @@ Proof.
 Qed.
 End Functions.
 
-(** A logical classifier for function requests whose operands are already
-    weak-head normal. It is used only to select a proof branch. *)
+(** Product metadata selects function eta independently of subject reduction.
+    This classifier is used only in the proof. *)
 Record template_split_function_frame {cf : checker_flags} {Σ : global_env_ext}
  (parent : origin_view_problem (Σ := Σ)) : Type := {
  function_left_name : aname;
@@ -136,17 +136,10 @@ Record template_split_function_frame {cf : checker_flags} {Σ : global_env_ext}
  function_left_domain_wf : wf_sort Σ function_left_domain_sort;
  function_right_domain_wf : wf_sort Σ function_right_domain_sort;
  function_codomains : compare_sort Σ Conv function_left_codomain_sort function_right_codomain_sort;
- function_right_codomain_wf : wf_sort Σ function_right_codomain_sort;
- function_left_head : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥;
- function_right_head : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥;
- function_shortcut : template_partial_shortcut (trans parent.(origin_request).(problem_left))
-   (trans parent.(origin_request).(problem_right)) = false \/
-   trans parent.(origin_request).(problem_left) = trans parent.(origin_request).(problem_right)
+ function_right_codomain_wf : wf_sort Σ function_right_codomain_sort
 }.
 
 Definition template_split_function_view {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_function_frame parent).
 Proof.
  refine (match parent.(origin_request).(problem_type) as A return
@@ -157,58 +150,8 @@ Proof.
  | tProd nb sa' sb' A' B' => fun own_shape => _ | _ => fun _ => None end eq_refl).
  destruct (binder_sorts_agree (Σ := Σ) na sa sb nb sa' sb')
    as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|]; [|exact None].
- pose (guards := complete_view_attempt
-   (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
- destruct (guarded_whnf_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
-   parent.(origin_request).(problem_context) parent.(origin_request).(problem_left)
-   parent.(origin_request).(problem_left_typed)) as [left_head|]; [|exact None].
- destruct (guarded_whnf_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
-   parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)
-   parent.(request_origin).(origin_right_typed)) as [right_head|]; [|exact None].
- assert (build : (template_partial_shortcut (trans parent.(origin_request).(problem_left))
-   (trans parent.(origin_request).(problem_right)) = false \/
-   trans parent.(origin_request).(problem_left) = trans parent.(origin_request).(problem_right)) ->
-   option (template_split_function_frame parent)).
- { intro shortcut. exact (Some {| function_left_shape := shape; function_right_shape := own_shape;
-     function_names := annots; function_domains := sortsA;
-     function_left_domain_wf := wsA; function_right_domain_wf := wsA';
-     function_codomains := sortsB; function_right_codomain_wf := wsB';
-     function_left_head := left_head; function_right_head := right_head; function_shortcut := shortcut |}). }
- destruct (template_partial_shortcut (trans parent.(origin_request).(problem_left))
-   (trans parent.(origin_request).(problem_right))) eqn:shortcut.
- - destruct (eqb_template_term (trans parent.(origin_request).(problem_left))
-     (trans parent.(origin_request).(problem_right))) eqn:exact_syntax; [|exact None].
-   apply build. right. exact (@ReflectEq.eqb_eq Ast.term template_term_reflect _ _ exact_syntax).
- - apply build. now left.
+ exact (Some {| function_left_shape := shape; function_right_shape := own_shape;
+   function_names := annots; function_domains := sortsA;
+   function_left_domain_wf := wsA; function_right_domain_wf := wsA';
+   function_codomains := sortsB; function_right_codomain_wf := wsB' |}).
 Defined.
-
-Theorem template_split_function_frame_agreement {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ)
- declarations (parent : origin_view_problem (Σ := Σ)) evidence
- (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
- (value : parent.(origin_request).(problem_kind) = CompareValue)
- (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
- (frame : template_split_function_frame parent)
- (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
-   graph (TemplateSplit.step declarations (template_constraint_universes Σ))
-     (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
- (earlier_values : forall child residual,
-   child.(origin_request).(problem_kind) = CompareValue ->
-   template_partial_represents (partial_comparison (simulation_value child)) residual ->
-   template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
- template_split_value_agreement declarations parent.
-Proof.
- destruct evidence as [forest syntax]. cbn [template_partial_represents fst snd] in represented.
- destruct represented as [represented ->].
- destruct frame as [na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
-   left_head right_head shortcut].
- apply (template_split_function_agreement wfΣ hInj hNorm hComparison declarations parent forest
-   na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
-   value nonproof left_head right_head represented shortcut earlier_heads).
- intros child kind [_ selected]. destruct (selected forest represented) as [residual [child_rep lower]].
- apply (earlier_values child (residual, 0) kind); [exact (conj child_rep eq_refl)|now left].
-Qed.

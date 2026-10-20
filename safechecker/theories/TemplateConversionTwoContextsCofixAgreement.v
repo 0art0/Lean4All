@@ -183,15 +183,16 @@ Definition template_split_cofix_view {cf : checker_flags} {Σ : global_env_ext}
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_cofix_frame parent).
 Proof.
+ pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
  refine (match parent.(origin_request).(problem_left) as t return
    parent.(origin_request).(problem_left) = t -> _ with
  | tCoFix ds idx => fun shape => _ | _ => fun _ => None end eq_refl).
  refine (match parent.(origin_request).(problem_right) as t return
    parent.(origin_request).(problem_right) = t -> _ with
  | tCoFix es idx' => fun right_shape => _ | _ => fun _ => None end eq_refl).
- destruct (decide_positive_type_typed (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
    parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
- destruct (decide_positive_type_typed (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
    parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
  exact (Some {| split_cofix_left_shape := shape; split_cofix_right_shape := right_shape;
    split_cofix_positive := positive; split_cofix_own_positive := own_positive |}).

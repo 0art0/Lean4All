@@ -128,13 +128,14 @@ Proof.
  destruct (template_split_neutral_metadata_mismatch parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) ||
    template_split_applied_head_mismatch parent.(origin_request).(problem_left) parent.(origin_request).(problem_right))
    eqn:mismatch; [|exact None].
- destruct (decide_positive_type_typed (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
    parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
- destruct (decide_positive_type_typed (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
    parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
- destruct (retained_opaque_head_typed (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
    _ parent.(origin_request).(problem_left_typed)) as [opaque|]; [|exact None].
- destruct (retained_opaque_head_typed (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
    _ parent.(request_origin).(origin_right_typed)) as [own_opaque|]; [|exact None].
  exact (Some {| split_opaque_positive := positive; split_opaque_own_positive := own_positive;
    split_opaque_head := opaque; split_opaque_own_head := own_opaque; split_opaque_mismatch := mismatch |}).
