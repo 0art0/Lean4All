@@ -198,6 +198,9 @@ theories/TemplateDirectCheckRecursive.v
 theories/TemplateDirectCheckCaseShape.v
 theories/TemplateDirectCheckCase.v
 theories/TemplateDirectCheckCasts.v
+theories/TemplateDirectCheckAcceptanceHelpers.v
+theories/TemplateDirectCheckCaseAcceptance.v
+theories/TemplateDirectCheckCompleteness.v
 theories/TemplateDirectCheckTests.v
 theories/TemplateDirectCheckUniverseTests.v
 theories/TemplateDirectCheckHeadTests.v

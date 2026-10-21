@@ -3,6 +3,21 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-10-21: direct Template inference is complete on typed erasures.**
+`TemplateDirectCheckCompleteness.template_direct_infer_terms_complete` proves
+checked-view identity and successful inference jointly by induction over all
+active PCUIC typing rules. The inferred type is assigned to the original
+annotated subject and convertible to its source type. The public total API
+corollary is `infer_template_direct_guarded_complete`; it has no fuel threshold.
+Together with the existing arbitrary-input soundness and totality results,
+this closes the direct term checker's three proof obligations under the same
+three theory assumptions and a sound, complete guard oracle.
+`direct_recursive_guard_complete` explicitly requires acceptance of typed
+kernel-valid fix/cofix blocks. Guard soundness alone remains sufficient for
+arbitrary-input totality. This adds no axiom and verifies no concrete guard.
+Environment and positivity integration still use the existing recovery pipeline;
+the concurrent constant-prefix and positivity results are preserved.
+
 **2026-10-21: constant-only environment completeness includes semantic prefix transport.**
 `TemplateConstantEnvironmentCompleteness.check_constant_environment_typed_complete`
 proves that erasing a well-formed environment containing only constants succeeds

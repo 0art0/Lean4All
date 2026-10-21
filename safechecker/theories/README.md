@@ -116,14 +116,31 @@ acceptance of checks, sort exposure and telescope arguments when their inference
 callbacks accept typed inputs, including saturated inductive and constructor
 applications. `direct_erasure_typing` obtains erasure faithfulness from certified
 split self-comparison without recovery or guard invariance. These are local
-acceptance lemmas with explicit callback hypotheses, not a general completeness
-theorem for the structural checker.
+acceptance lemmas with explicit callback hypotheses.
 
-The guarded checker now has branches for every active PCUIC term-typing rule.
+[`TemplateDirectCheckCompleteness.v`](TemplateDirectCheckCompleteness.v) now
+proves global completeness by induction over every active PCUIC typing rule.
+`template_direct_infer_terms_complete` simultaneously proves that the checked
+view preserves a typed erasure exactly and that inference accepts it.
+`template_direct_infer_terms_complete_conversion` identifies the inferred type
+as the erasure of a type assigned to the original subject, convertible to its
+source type. `infer_template_direct_guarded_complete` exports this result for
+the total, fuel-free public API, for any soundness certificate supplied to it.
+`TemplateDirectCheckAcceptanceHelpers.v` proves binder, application, projection
+and recursive-block acceptance; `TemplateDirectCheckCaseAcceptance.v` handles
+case metadata, convertible motive sorts and dependent branches.
+
+Completeness requires `direct_recursive_guard_complete` alongside the existing
+sound guard contract: a sound oracle may reject every block. This new contract
+only asks the oracle to accept typed recursive blocks satisfying the kernel's
+guard and syntactic restrictions. It is an explicit parameter, not an axiom or
+an automatically supplied accepting guard. The three theory assumptions remain
+unchanged. No annotation recovery is used by the direct algorithm.
+
+The guarded checker has branches for every active PCUIC term-typing rule.
 `None` also covers noncanonical applications and missing case inversion data.
-General completeness on typed erasures, a concrete certified Template guard,
-and migration of environment checking are pending. The sound guard contract
-alone does not imply completeness: an always-rejecting oracle satisfies it. Primitive
+A concrete certified Template guard and migration of environment checking are
+pending. Primitive
 typing is disabled in the current PCUIC specification, so the checker rejects
 primitive literals and arrays. The existing recovery-based pipeline remains
 in use.
