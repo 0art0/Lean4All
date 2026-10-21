@@ -74,11 +74,24 @@ Example quoted_inverted_match_stores_indices :
   | _ => None
   end = Some [tRel 1].
 Proof. reflexivity. Qed.
+(** Every other match stores them too, as MetaLean's direct checker needs;
+    unquoting keeps [CaseInvert] only where Rocq inverts. *)
 MetaRocq Quote Definition quoted_plain_match :=
   (fun n : nat => match n with 0 => 0 | S m => m end).
-Example quoted_plain_match_stores_none :
+Example quoted_plain_match_stores_indices :
   match quoted_plain_match with
   | tLambda _ _ (tCase _ p _ _) => p.(pinvert)
-  | _ => Some []
-  end = None.
+  | _ => None
+  end = Some [].
 Proof. reflexivity. Qed.
+MetaRocq Quote Definition quoted_indexed_match :=
+  (fun (n : nat) (e : 0 = n) => match e in eq _ m return nat with eq_refl => n end).
+Example quoted_indexed_match_stores_indices :
+  match quoted_indexed_match with
+  | tLambda _ _ (tLambda _ _ (tCase _ p _ _)) => p.(pinvert)
+  | _ => None
+  end = Some [tRel 1].
+Proof. reflexivity. Qed.
+MetaRocq Unquote Definition unquoted_plain_match := quoted_plain_match.
+MetaRocq Unquote Definition unquoted_indexed_match := quoted_indexed_match.
+MetaRocq Unquote Definition unquoted_inverted_match := quoted_inverted_match.

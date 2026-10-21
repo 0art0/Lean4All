@@ -56,6 +56,12 @@ let hnf_type env ty =
   in
   hnf_type true ty
 
+(* The indices of a scrutinee's type, which MetaLean's direct checker expects
+   on every match while Rocq records them only for [CaseInvert]. *)
+let case_indices env ci discr =
+  let _, args = Constr.decompose_app (Reduction.whd_all env (getType env discr)) in
+  Array.sub args ci.Constr.ci_npar (Array.length args - ci.Constr.ci_npar)
+
 
 
 module type BaseQuoter =
@@ -324,11 +330,12 @@ struct
         let pctx = CaseCompat.case_predicate_context (snd env) ci u pars predctx in
         let qpctx = quote_name_annots predctx in
         let (qpred,acc) = quote_term acc (push_rel_context pctx env) sigma pred in
-        let (qinv,acc) = match iv with
-          | Constr.NoInvert -> (None, acc)
-          | Constr.CaseInvert { indices } ->
-            let acc, qindices = CArray.fold_left_map (fun acc i -> let (qt, acc) = quote_term acc env sigma i in acc, qt) acc indices in
-            (Some qindices, acc) in
+        let (qinv,acc) =
+          let indices = match iv with
+            | Constr.NoInvert -> case_indices (snd env) ci discr
+            | Constr.CaseInvert { indices } -> indices in
+          let acc, qindices = CArray.fold_left_map (fun acc i -> let (qt, acc) = quote_term acc env sigma i in acc, qt) acc indices in
+          (Some qindices, acc) in
         let (qdiscr,acc) = quote_term acc env sigma discr in
         let cbrs = CaseCompat.case_branches_contexts (snd env) ci u pars brs in
         let (branches,acc) =

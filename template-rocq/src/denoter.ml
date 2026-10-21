@@ -120,11 +120,13 @@ struct
         let napctx = CArray.map_of_list D.unquote_aname (List.rev p.apcontext) in
         let pctx = CaseCompat.case_predicate_context env ci puinst pars napctx in
         let evm, pret = aux (Environ.push_rel_context pctx env) evm p.apreturn in
+        (* The quoter records indices on every match; Rocq keeps them only
+           where it inverts the case. *)
         let evm, invert = match p.apinvert with
-          | None -> evm, Constr.NoInvert
-          | Some indices ->
+          | Some indices when Typeops.should_invert_case env relevance ci ->
             let evm, indices = map_evm (aux env) evm indices in
-            evm, Constr.CaseInvert { indices = Array.of_list indices } in
+            evm, Constr.CaseInvert { indices = Array.of_list indices }
+          | _ -> evm, Constr.NoInvert in
         let evm, c = aux env evm c in
         let brs = List.map (fun { abcontext = bctx; abbody = bbody } ->
           let nabctx = CArray.map_of_list D.unquote_aname (List.rev bctx) in
