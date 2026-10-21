@@ -2456,6 +2456,27 @@ environments, and transport of the abstract recursive guard into the recovered
 environment, as in the component proofs. `check_inductive_at_complete_from_fixed_arities`
 provides the corresponding result for an already fixed arity certificate.
 
+The recursive compatibility premise is a substantive unresolved restriction.
+[`TemplateRecursiveCompatibilityTests.v`](TemplateRecursiveCompatibilityTests.v)
+proves that a saturated inductive result and an ordinary application have
+identical erasures, but only the saturated result passes `check_one_cofix`.
+`recursive_compatibility_excludes_saturated_cofix` shows that the current
+readback-only premise forces rejection by the guard for every such syntactically
+valid source block. Thus the conditional completeness theorem cannot be made
+general merely by discharging that premise as stated.
+
+[`PCUICRecursiveSkeleton.v`](PCUICRecursiveSkeleton.v) proves the valid
+syntactic transport: matching computational skeletons preserve `check_one_fix`,
+`check_one_cofix`, `wf_fixpoint` and `wf_cofixpoint`. The proof covers product
+and let decomposition, context smashing and substitution of local definitions.
+Integrating this invariant requires reconstruction and skeleton preservation
+to be proved together: the existing `typed_recovery_skeleton` already assumes
+recursive compatibility and cannot discharge it without circularity.
+The abstract guard also needs justified transport across reconstructed
+annotations and recovered global prefixes; its existing equality and exact
+lookup-agreement laws do not directly provide that transport. No guard law or
+axiom is strengthened by these results.
+
 The assembly retains the recovered constructors' field conversions as well as
 their positivity. `recovered_block_metadata_complete` derives successful
 projection generation, elimination-sort checking and projection-field checking

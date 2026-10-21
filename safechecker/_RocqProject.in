@@ -94,6 +94,8 @@ theories/TemplateTelescopeCompleteness.v
 theories/PCUICArityContextTransport.v
 theories/PCUICPositivityReduce.v
 theories/PCUICPositivitySkeleton.v
+theories/PCUICRecursiveSkeleton.v
+theories/TemplateRecursiveCompatibilityTests.v
 theories/PCUICPositivityCheck.v
 theories/PCUICPositivityCompleteness.v
 theories/PCUICPositivityCheckTests.v

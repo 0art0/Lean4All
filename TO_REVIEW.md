@@ -79,6 +79,19 @@ prefix variation for constants; semantic validity transport and the recursive
 compatibility hypotheses remain open.
 
 
+The remaining recursive compatibility premise cannot be discharged as stated
+for general guarded recursion. `TemplateRecursiveCompatibilityTests` proves
+that it would reject every guarded, syntactically valid singleton cofix with
+a nonempty saturated inductive result: an ordinary application has identical
+erasure but fails the recursive result check. `PCUICRecursiveSkeleton` proves
+that matching computational skeletons do preserve the fix/cofix syntactic
+checks, including product/let decomposition and context smashing. Reconstruction
+and skeleton preservation need a joint proof to replace the readback-only
+premise; the existing skeleton-completeness proof already assumes it. Guard
+transport across recovered annotations and prefixes still needs justification
+beyond the current abstract guard laws. No guard axiom has been strengthened.
+
+
 **2026-10-01: a reduction rule's equations are a normal form, and weak head
 reduction soundness now covers every step rule.** Two things, the second
 deciding the question the first exposed.
