@@ -603,6 +603,32 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition direct_irrelevant_name : aname :=
  {| binder_name := nAnon; binder_relevance := Irrelevant |}.
+
+(** Index-determined data permits large elimination, but the proof-field
+    reconstruction rule must not synthesize irrelevant data projections. *)
+Definition direct_indexed_data_ind := mkInd (MPfile [],"DirectIndexedData") 0.
+Definition direct_indexed_data_env : RE.global_declarations :=
+ (direct_indexed_data_ind.(inductive_mind), RE.InductiveDecl (direct_block Finite
+   {| RE.ind_name := "IndexedData"; RE.ind_indices := [RE.vass direct_name direct_B];
+      RE.ind_sort := Sort.sSProp; RE.ind_type := direct_arrow direct_B (R.tSort Sort.sSProp);
+      RE.ind_kelim := IntoAny; RE.ind_relevance := Irrelevant;
+      RE.ind_ctors := [{| RE.cstr_name := "indexed_data";
+        RE.cstr_args := [RE.vass direct_name direct_B]; RE.cstr_indices := [R.tRel 0];
+        RE.cstr_type := direct_arrow direct_B (R.mkApps (R.tRel 1) [R.tRel 0]);
+        RE.cstr_arity := 1 |}]; RE.ind_projs := [] |})) :: direct_env.
+Definition direct_indexed_data_case c :=
+ R.tCase {| ci_ind := direct_indexed_data_ind; ci_npar := 0; ci_relevance := Relevant |}
+   {| R.puinst := []; R.pparams := []; R.pcontext := [direct_irrelevant_name; direct_name];
+      R.preturn := direct_B; R.pinvert := Some [direct_true] |}
+   c [{| R.bcontext := [direct_name]; R.bbody := direct_true |}].
+
+Example direct_indexed_data_does_not_use_proof_field_reconstruction :
+ template_whnf direct_indexed_data_env template_exact_universes 64
+   [RE.vass direct_irrelevant_name (R.mkApps (R.tInd direct_indexed_data_ind []) [direct_true])]
+   (direct_indexed_data_case (R.tRel 0)) =
+ Some (direct_indexed_data_case (R.tRel 0)).
+Proof. vm_compute. reflexivity. Qed.
+
 Definition direct_singleton_field_ind := mkInd (MPfile [],"DirectSingletonField") 0.
 Definition direct_singleton_field_type := R.tInd direct_singleton_field_ind [].
 Definition direct_singleton_field_info : case_info :=

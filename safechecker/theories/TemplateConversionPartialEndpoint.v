@@ -143,9 +143,10 @@ Proof.
  - intros ready T typed. apply template_partial_endpoint_ordinary; [exact I|].
    pose proof (compared := ready _ _ _ _ _ _ cert1 cert2
      ltac:(change (csize cert1 + csize cert2 < S (csize cert1 + csize cert2)); lia)).
-   rw e in compared.
-   apply (template_partial_certified_singleton wfΣ translated Γ ci p c brs d false
-     (trans (tCase ci p c brs)) compared). discriminate.
+   pose proof (run := template_partial_certified_singleton wfΣ translated Γ ci p c brs d _
+     (trans (tCase ci p c brs)) compared
+     ltac:(intro accepted; unfold normal_case_guard in e; congruence)).
+   unfold normal_case_guard in e. now rw e in run.
  - intros ready T typed. subst brs. apply template_partial_endpoint_ordinary; [exact I|].
    destruct (template_declared_inductive wfΣ translated d)
      as [rawmd [rawid [[block raw] lookup]]].

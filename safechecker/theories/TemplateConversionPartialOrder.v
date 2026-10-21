@@ -301,7 +301,7 @@ Lemma template_partial_step_guard_lower Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (equal : normal_form_eqb Σ nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
+ (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
  (stop : C.whnf Σ Γ w) :
  template_partial_obligation_lt
    (partial_comparison (simulation_types (template_partial_guard_origin
@@ -321,7 +321,7 @@ Lemma template_partial_stuck_guard_lower Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (different : normal_form_eqb Σ nl nr = false)
+ (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
  (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs)) :
  template_partial_obligation_lt
    (partial_comparison (simulation_types (template_partial_guard_origin

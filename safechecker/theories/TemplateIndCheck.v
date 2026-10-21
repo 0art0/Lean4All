@@ -828,6 +828,7 @@ Proof.
   destruct (check_positives Σ kn mfull (res_fuel res) 0
     (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs)) as [hpos|]; [|exact None].
   destruct (check_ind_sorts_dec Σ (Some rawb.(Ast.Env.ind_kelim))
+    (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs)
     (cstrs_univs rawb.(Ast.Env.ind_ctors) ccs) raw.(Ast.Env.ind_finite)
     rawb.(Ast.Env.ind_sort)) as [hsorts|_]; [|exact None].
   destruct (on_projections_field_dec mfull kn 0 full indices)

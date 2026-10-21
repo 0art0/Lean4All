@@ -23,6 +23,7 @@ theories/Syntax/PCUICOnFreeVars.v
 theories/Syntax/PCUICRenameDef.v
 theories/Syntax/PCUICInstDef.v
 theories/Syntax/PCUICLiftSubst.v
+theories/PCUICIndexedSingleton.v
 theories/Syntax/PCUICTactics.v
 theories/Syntax/PCUICUnivSubst.v
 theories/Syntax/PCUICClosed.v
@@ -34,6 +35,7 @@ theories/PCUICSigmaCalculus.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICPositivityReduction.v
 theories/PCUICTyping.v
+theories/PCUICIndexedSingletonTests.v
 theories/PCUICConversionChain.v
 theories/PCUICCumulSize.v
 

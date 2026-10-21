@@ -46,7 +46,7 @@ Definition template_singleton_prepare declarations
    let branchΓ := fields ++ Γ in
    let result := Ast.lift #|fields| 0 result in
    let* guard := template_compare_types compare branchΓ result branchType in
-   if guard then
+   if template_constructor_fields_are_proofs cd && guard then
      let projections := template_make_projections ci p c
        (map TemplateBasicAst.decl_name cd.(Ast.Env.cstr_args)) #|fields| fields in
      let* values := template_context_values fields (List.rev projections) in
@@ -136,6 +136,9 @@ Proof.
  rw (template_compare_types_at_sort declarations universes n _ p.(psort)) in read.
  destruct (compare (trans_local (D.ic_context d)) (Ast.tSort p.(psort)) (Sort.super p.(psort))
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].
+ rw template_constructor_proof_fields in read.
+ destruct (constructor_fields_are_proofs d.(D.ic_cdecl)) eqn:fields;
+   cbn in read; [|destruct accepted; discriminate].
  destruct accepted; [|discriminate].
  pose proof (Ltyped := (cumul_typing wfΣ _ Conv _ _ _ left).2).
  pose proof (Btyped := (cumul_typing wfΣ _ Conv _ _ _ right).2).
@@ -145,12 +148,12 @@ Proof.
  pose proof (guard_old := conv_retarget (wfΣ := wfΣ) guard Ltyped).
  assert (verdict : template_verdict Σ (D.ic_context d) (tSort p.(psort)) (lift0 #|Δ| R) B true).
  { split; [intros _; exact (sq guard_old)|intros _; reflexivity]. }
- destruct (template_singleton_accepted_sound wfΣ d typed left right verdict) as [step].
+ destruct (template_singleton_accepted_sound wfΣ d fields typed left right verdict) as [step].
  destruct (template_singleton_reduct_trans d) as [substitution [computed reduct]].
  rw trans_local_length in computed.
  rw computed /= reduct in read.
  injection read as <-.
- destruct (template_singleton_accepted_certified_step wfΣ hNorm hInj hComparison d typed left right verdict)
+ destruct (template_singleton_accepted_certified_step wfΣ hNorm hInj hComparison d fields typed left right verdict)
    as [certified_step].
  sq. exists (D.ic_reduct d). exact ((certified_step, (cumul_typing wfΣ _ Conv _ _ _ step).2), eq_refl).
 Qed.

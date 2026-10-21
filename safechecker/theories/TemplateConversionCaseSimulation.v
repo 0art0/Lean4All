@@ -176,6 +176,9 @@ Proof.
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].
  pose proof (raw_branches := f_equal (map template_erased_branch) d.(D.ic_one_branch)).
  cbn [map] in raw_branches. rw -raw_branches in read.
+ rw template_constructor_proof_fields in read.
+ destruct (constructor_fields_are_proofs d.(D.ic_cdecl)) eqn:fields; cbn in read.
+ 2: { injection read as <-. now apply template_head_origin_self. }
  destruct accepted.
  2: { injection read as <-. now apply template_head_origin_self. }
  pose proof (Ltyped := (cumul_typing wfΣ _ Conv _ _ _ left).2).
@@ -187,7 +190,7 @@ Proof.
  pose proof (guard_old := conv_retarget (wfΣ := wfΣ) guard Ltyped).
  assert (verdict : template_verdict Σ (D.ic_context d) (tSort p.(psort)) (lift0 #|Δ| R) B true).
  { split; [intros _; exact (sq guard_old)|intros _; reflexivity]. }
- destruct (template_singleton_accepted_sound wfΣ d typed left right verdict) as [step].
+ destruct (template_singleton_accepted_sound wfΣ d fields typed left right verdict) as [step].
  destruct (template_singleton_reduct_trans d) as [substitution [computed reduct]].
  rw trans_local_length in computed.
  rw computed /= reduct in read.

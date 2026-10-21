@@ -18,7 +18,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
  TemplateConversionTwoContexts TemplateConversionTwoContextsGraph
  TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsNeutralValues
  TemplateConversionTwoContextsFunctions TemplateConversionTwoContextsArgumentAgreement
- TemplateConversionTwoContextsTelescopes TemplateConversionTwoContextsTelescopeArguments PartialFixpointGraph.
+ TemplateConversionTwoContextsTelescopes TemplateConversionTwoContextsTelescopeArguments
+ TemplateConversionTwoContextsValueEndpoints PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect Lia.
 Set Default Goal Selector "!".
@@ -50,20 +51,20 @@ Let universes := template_constraint_universes Σ.
 Let body := TemplateSplit.step declarations universes.
 Local Abbreviation exec := (orec_returns body).
 
-Lemma template_split_record_graph Γ Δ ind inst args inst' args' t u s r md id cd answer
+Lemma template_split_record_graph Γ Δ ind inst args inst' args' t u f g s r md id cd answer
  (declared : declared_constructor Σ (ind,0) md id cd) (record : eta_record id = true)
  (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
  (consistent' : consistent_instance_ext Σ md.(ind_universes) inst')
  (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
  (nonproof : Sort.is_sprop s = false)
  (shortcut : template_partial_shortcut (trans t) (trans u) = false)
- (left_head : graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans t)))
- (right_head : graph body (split_local (request_whnf (trans_local Δ) (trans u))) (Some (trans u)))
+ (left_head : graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans f)))
+ (right_head : graph body (split_local (request_whnf (trans_local Δ) (trans u))) (Some (trans g)))
  (walk : exec (TemplateSplit.telescope (trans_local Γ) (trans_local Δ) [] []
    (trans_local (List.rev (cstr_telescope ind md cd inst)))
    (trans_local (List.rev (cstr_telescope ind md cd inst')))
-   (map trans (args ++ PCUICCumulativitySpec.record_projections ind md id inst args t))
-   (map trans (args' ++ PCUICCumulativitySpec.record_projections ind md id inst' args' u))) (Some answer)) :
+   (map trans (args ++ PCUICCumulativitySpec.record_projections ind md id inst args f))
+   (map trans (args' ++ PCUICCumulativitySpec.record_projections ind md id inst' args' g))) (Some answer)) :
  graph body (split_compare (trans_local Γ) (trans (tInd ind inst args)) s
    (trans_local Δ) (trans (tInd ind inst' args')) r (trans t) (trans u)) (Some answer).
 Proof.
@@ -98,32 +99,32 @@ Proof.
  rw (template_constructor_telescope_trans ind md cd rmd inst block consistent)
    (template_constructor_telescope_trans ind md cd rmd inst' block consistent').
  rw !map_app in walk.
- rw (template_record_projections_trans ind md id rmd rid inst args t _ _ _ _ block one)
-   (template_record_projections_trans ind md id rmd rid inst' args' u _ _ _ _ block one) in walk.
+ rw (template_record_projections_trans ind md id rmd rid inst args f _ _ _ _ block one)
+   (template_record_projections_trans ind md id rmd rid inst' args' g _ _ _ _ block one) in walk.
  exact walk.
 Qed.
 
-Theorem template_split_record_agreement (parent : origin_view_problem (Σ := Σ))
+Theorem template_split_record_walk_agreement (parent : origin_view_problem (Σ := Σ))
  ind inst args inst' args' md id cd
  (shape : parent.(origin_request).(problem_type) = tInd ind inst args)
  (own_shape : parent.(request_origin).(origin_type) = tInd ind inst' args')
  (declared : declared_constructor Σ (ind,0) md id cd) (record : eta_record id = true)
  (value : parent.(origin_request).(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
- (shortcut : template_partial_shortcut (trans parent.(origin_request).(problem_left))
-   (trans parent.(origin_request).(problem_right)) = false)
  (headL : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
  (headR : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
  evidence (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
- (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
-   graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
- template_split_value_agreement declarations parent.
+ exists answer, exec (TemplateSplit.telescope (trans_local parent.(origin_request).(problem_context))
+     (trans_local parent.(request_origin).(origin_context)) [] []
+     (trans_local (List.rev (cstr_telescope ind md cd inst)))
+     (trans_local (List.rev (cstr_telescope ind md cd inst')))
+     (map trans (args ++ PCUICCumulativitySpec.record_projections ind md id inst args parent.(origin_request).(problem_left)))
+     (map trans (args' ++ PCUICCumulativitySpec.record_projections ind md id inst' args' parent.(origin_request).(problem_right)))) (Some answer) /\
+   (answer = true <-> ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+     parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type) ∥).
 Proof.
  pose proof parent.(origin_request).(problem_left_typed) as ht. rw shape in ht.
  pose proof parent.(origin_request).(problem_right_typed) as hu. rw shape in hu.
@@ -177,19 +178,7 @@ Proof.
    - apply template_split_cstr_telescope_shape.
    - now rw !subst_empty. }
  exists answer. split.
- - assert (boundL : comparison_certificate_size certL <= comparison_forest_size evidence.1).
-   { rw forest. change (comparison_certificate_size certL <= comparison_certificate_size certL + (comparison_certificate_size certR + 0)). lia. }
-   assert (boundR : comparison_certificate_size certR <= comparison_forest_size evidence.1).
-   { rw forest. change (comparison_certificate_size certR <= comparison_certificate_size certL + (comparison_certificate_size certR + 0)). lia. }
-   pose proof (runL := template_split_retained_stopped_head wfΣ hInj hNorm declarations
-     parent.(origin_request) certL evidence value nonproof repL boundL headL earlier_heads).
-   pose proof (runR := template_split_retained_stopped_head wfΣ hInj hNorm declarations
-     (origin_problem parent.(request_origin)) certR evidence value own_nonproof repR boundR headR earlier_heads).
-   destruct ht as [ht], own as [own]. rw shape own_shape.
-   exact (template_split_record_graph _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ declared record
-     (annotated_scrutinee_instance (wfΣ := wfΣ) (proj1 declared) ht)
-     (annotated_scrutinee_instance (wfΣ := wfΣ) (proj1 declared) own)
-     instances nonproof shortcut runL runR walk).
+ - exact walk.
  - split.
    + intro accepted. pose proof (convertedWalk := proj1 correct accepted).
      assert (typedWalk : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) parent.(origin_request).(problem_context)
@@ -206,6 +195,75 @@ Proof.
      destruct related as [related]. apply sq. eapply cumul_ctx_inst_impl; [exact related|].
      intros a b T c. exact c.1.
 Qed.
+Theorem template_split_record_agreement (parent : origin_view_problem (Σ := Σ))
+ ind inst args inst' args' md id cd
+ (shape : parent.(origin_request).(problem_type) = tInd ind inst args)
+ (own_shape : parent.(request_origin).(origin_type) = tInd ind inst' args')
+ (declared : declared_constructor Σ (ind,0) md id cd) (record : eta_record id = true)
+ (value : parent.(origin_request).(problem_kind) = CompareValue)
+ (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+ (shortcut : template_partial_shortcut (trans parent.(origin_request).(problem_left))
+   (trans parent.(origin_request).(problem_right)) = false)
+ evidence (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
+ (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
+   template_partial_evidence_lt
+     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
+   forall T, typing Σ Γ t T ->
+   graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
+ (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
+   template_partial_represents (partial_comparison (simulation_value child)) residual ->
+   template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
+ template_split_value_agreement declarations parent.
+Proof.
+ pose proof represented as retained.
+ destruct represented as [[left [right [forest [repL repR]]]] syntax].
+ assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
+ { rw (origin_relevance (sq wfΣ) (sq hInj) (sq hNorm) parent.(request_origin)). exact nonproof. }
+ destruct (template_partial_problem_head parent.(origin_request) left value nonproof repL) as [queryL smallerL].
+ destruct (template_partial_problem_head (origin_problem parent.(request_origin)) right value own_nonproof repR) as [queryR smallerR].
+ destruct (template_split_retained_value_endpoints wfΣ hInj hNorm parent evidence retained value nonproof queryL queryR)
+   as [typedL [typedR [convertedR endpoints]]].
+ cbn zeta in endpoints. destruct endpoints as [residual [selected [bounded [strict conversion]]]].
+ pose (endpoint := template_split_value_endpoints wfΣ parent queryL.(head_task_end) queryR.(head_task_end) typedL typedR convertedR).
+ assert (earlier_endpoints : forall child child_evidence, child.(origin_request).(problem_kind) = CompareValue ->
+   template_partial_represents (partial_comparison (simulation_value child)) child_evidence ->
+   template_partial_evidence_lt child_evidence (residual,0) -> template_split_value_agreement declarations child).
+ { intros child child_evidence kind child_selected smaller.
+   apply (earlier child child_evidence kind child_selected). left.
+   unfold template_partial_evidence_lt in smaller. cbn [fst snd] in smaller.
+   destruct smaller as [smaller|[same impossible]]; lia. }
+ destruct (template_split_record_walk_agreement endpoint ind inst args inst' args' md id cd
+   shape own_shape declared record eq_refl nonproof (sq queryL.(head_task_stop)) (sq queryR.(head_task_stop))
+   (residual,0) selected earlier_endpoints) as [answer [walk correct]].
+ assert (head_lower : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
+   template_head_task_size query < comparison_certificate_size left \/
+   template_head_task_size query < comparison_certificate_size right ->
+   template_partial_evidence_lt
+     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence).
+ { intros Γ t query small. left. cbn [fst]. rw template_task_forest_size forest.
+   change (template_head_task_size query < comparison_certificate_size left + (comparison_certificate_size right + 0)). lia. }
+ destruct parent.(origin_request).(problem_left_typed) as [sourceL].
+ destruct parent.(request_origin).(origin_right_typed) as [sourceR].
+ pose proof (runL := earlier_heads _ _ queryL (head_lower _ _ queryL (or_introl smallerL)) _ sourceL).
+ pose proof (runR := earlier_heads _ _ queryR (head_lower _ _ queryR (or_intror smallerR)) _ sourceR).
+ pose proof parent.(origin_request).(problem_type_sorted) as [sorted]. rw shape in sorted.
+ pose proof (origin_sorted_common (sq wfΣ) parent.(request_origin)) as [ownSorted]. rw own_shape in ownSorted.
+ pose proof (origin_assigned_type_conversion (sq wfΣ) parent.(request_origin)) as [converted].
+ rw shape own_shape in converted.
+ destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted ownSorted converted)
+   as [md' [id' [declared' [ci [ci' [instances parameters]]]]]].
+ exists answer. split.
+ - rw shape in sourceL. rw own_shape in sourceR. rw shape own_shape.
+   exact (template_split_record_graph _ _ ind inst args inst' args'
+     parent.(origin_request).(problem_left) parent.(origin_request).(problem_right)
+     queryL.(head_task_end) queryR.(head_task_end)
+     parent.(origin_request).(problem_sort) parent.(request_origin).(origin_sort) md id cd answer declared record
+     (annotated_scrutinee_instance (wfΣ := wfΣ) (proj1 declared) sourceL)
+     (annotated_scrutinee_instance (wfΣ := wfΣ) (proj1 declared) sourceR)
+     instances nonproof shortcut runL runR walk).
+ - exact (iff_trans correct (iff_sym conversion)).
+Qed.
+
 End Records.
 
 
@@ -225,15 +283,11 @@ Record template_split_record_frame {cf : checker_flags} {Σ : global_env_ext}
    tInd split_record_ind split_record_own_instance split_record_own_arguments;
  split_record_declared : declared_constructor Σ (split_record_ind,0)
    split_record_block split_record_body split_record_constructor;
- split_record_eta : eta_record split_record_body = true;
- split_record_left_head : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥;
- split_record_right_head : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥
+ split_record_eta : eta_record split_record_body = true
 }.
 
 Definition template_split_record_view {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ) (parent : origin_view_problem (Σ := Σ)) :
- option (template_split_record_frame parent).
+ (parent : origin_view_problem (Σ := Σ)) : option (template_split_record_frame parent).
 Proof.
  refine (match parent.(origin_request).(problem_type) as T return
    parent.(origin_request).(problem_type) = T -> _ with
@@ -248,17 +302,8 @@ Proof.
  destruct (eta_record id) eqn:record; [|exact None].
  assert (declared : declared_constructor Σ (ind,0) md id cd).
  { split; [|exact ctor]. apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
- pose (guards := complete_view_attempt
-   (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
- destruct (guarded_whnf_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
-   parent.(origin_request).(problem_context) parent.(origin_request).(problem_left)
-   parent.(origin_request).(problem_left_typed)) as [left_head|]; [|exact None].
- destruct (guarded_whnf_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
-   parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)
-   parent.(request_origin).(origin_right_typed)) as [right_head|]; [|exact None].
  exact (Some {| split_record_type_shape := shape; split_record_own_shape := own_shape;
-   split_record_declared := declared; split_record_eta := record;
-   split_record_left_head := left_head; split_record_right_head := right_head |}).
+   split_record_declared := declared; split_record_eta := record |}).
 Defined.
 
 Theorem template_split_record_frame_agreement {cf : checker_flags} {Σ : global_env_ext}

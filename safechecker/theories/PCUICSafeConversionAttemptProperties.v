@@ -740,10 +740,14 @@ Proof.
  unfold guarded_singleton_neutral_using.
  destruct (singleton_case_dec ci p brs) as [d|] eqn:recognized;
    [|exfalso; exact (singleton_case_dec_total data recognized)].
+ destruct (bool_dec (constructor_fields_are_proofs (sc_cdecl ci p brs d)) true) as [fields|data_fields].
+ 2: { eapply boolean_false_check_progress;
+   [exact (Bool.not_true_is_false _ data_fields)|intro field_check; discriminate]. }
+ eapply boolean_check_progress; [exact fields|intro field_check].
  destruct (singleton_guard_typing wfΣ d typed) as [[left right] sorted].
  destruct (guards _ _ _ _ _ left right sorted) as [[equal|error unequal]|] eqn:compared.
  - exfalso.
-   pose proof (singleton_contraction_certificate wfΣ hInj hNorm hComparison d typed equal).1 as [step].
+   pose proof (singleton_contraction_certificate wfΣ hInj hNorm hComparison d typed fields equal).1 as [step].
    destruct wfΣ as [w], hInj as [inj], hNorm as [norm].
    exact (PCUICNormalComplete.deep_whnf_nostep w norm inj (TypingCertificates.dn_whnf_ne Σ Γ _ neutral) step).
  - discriminate.

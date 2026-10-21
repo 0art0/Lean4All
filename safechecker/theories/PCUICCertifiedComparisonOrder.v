@@ -160,7 +160,7 @@ Lemma singleton_iota_guard_children Γ ci p c brs
     (d : CC.irrelevant_case_data Σ Γ ci p c brs) nl nr
     (left : CC.deep_type Σ (CC.ic_context d) (CC.ic_left d) nl d.(CC.ic_sort))
     (right : CC.deep_type Σ (CC.ic_context d) (CC.ic_right d) nr d.(CC.ic_sort))
-    (equal : normal_form_eqb Σ nl nr = true) :
+    (equal : normal_case_guard Σ (CC.ic_cdecl d) nl nr = true) :
   comparison_certificate_child (pack_comparison_certificate left)
     (pack_comparison_certificate (CC.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)) /\
   comparison_certificate_child (pack_comparison_certificate right)
@@ -175,7 +175,7 @@ Lemma singleton_neutral_guard_children Γ ci p c brs
     (d : CC.irrelevant_case_data Σ Γ ci p c brs) nl nr
     (left : CC.deep_type Σ (CC.ic_context d) (CC.ic_left d) nl d.(CC.ic_sort))
     (right : CC.deep_type Σ (CC.ic_context d) (CC.ic_right d) nr d.(CC.ic_sort))
-    (different : normal_form_eqb Σ nl nr = false) :
+    (different : normal_case_guard Σ (CC.ic_cdecl d) nl nr = false) :
   comparison_certificate_child (pack_comparison_certificate left)
     (pack_comparison_certificate (CC.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different)) /\
   comparison_certificate_child (pack_comparison_certificate right)
@@ -229,7 +229,7 @@ Lemma singleton_iota_guard_split Γ ci p c brs
     (d : CC.irrelevant_case_data Σ Γ ci p c brs) nl nr
     (left : CC.deep_type Σ (CC.ic_context d) (CC.ic_left d) nl d.(CC.ic_sort))
     (right : CC.deep_type Σ (CC.ic_context d) (CC.ic_right d) nr d.(CC.ic_sort))
-    (equal : normal_form_eqb Σ nl nr = true) :
+    (equal : normal_case_guard Σ (CC.ic_cdecl d) nl nr = true) :
   comparison_forest_lt [pack_comparison_certificate left; pack_comparison_certificate right]
     [pack_comparison_certificate (CC.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)].
 Proof.
@@ -242,7 +242,7 @@ Lemma singleton_neutral_guard_split Γ ci p c brs
     (d : CC.irrelevant_case_data Σ Γ ci p c brs) nl nr
     (left : CC.deep_type Σ (CC.ic_context d) (CC.ic_left d) nl d.(CC.ic_sort))
     (right : CC.deep_type Σ (CC.ic_context d) (CC.ic_right d) nr d.(CC.ic_sort))
-    (different : normal_form_eqb Σ nl nr = false) :
+    (different : normal_case_guard Σ (CC.ic_cdecl d) nl nr = false) :
   comparison_forest_lt [pack_comparison_certificate left; pack_comparison_certificate right]
     [pack_comparison_certificate (CC.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different)].
 Proof.

@@ -334,7 +334,7 @@ Definition p_case_step
        let branchΓ := fields ++ Γ in
        let result := T.lift (List.length fields) 0 result in
        let* guard := p_compare_types compare branchΓ result branchType in
-       if guard then
+       if template_constructor_fields_are_proofs cd && guard then
          p_singleton_finish reduce Γ ci p c brs cd br fields
        else Some t
      | _,_,_ => Some t

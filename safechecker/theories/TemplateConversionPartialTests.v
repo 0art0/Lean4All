@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require Import TemplateConversionPartial TemplateConversionParityTests.
+From MetaRocq.SafeChecker Require Import TemplateConversionPartial TemplateConversionParityTests TemplateConversionTests.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
@@ -112,4 +112,19 @@ Proof. unfold graph. template_graph. Qed.
 Example partial_beta_head_computes :
  value (template_partial_run [] TemplateConversion.template_exact_universes partial_beta_head_request)
    (ex_intro _ _ partial_beta_head_graph) = Some (Ast.tSort Sort.type0).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition partial_indexed_data_request :=
+ request_whnf
+   [Ast.Env.vass direct_irrelevant_name
+     (Ast.mkApps (Ast.tInd direct_indexed_data_ind []) [direct_true])]
+   (direct_indexed_data_case (Ast.tRel 0)).
+Lemma partial_indexed_data_graph :
+ graph (TemplatePartial.step direct_indexed_data_env TemplateConversion.template_exact_universes)
+   partial_indexed_data_request (Some (direct_indexed_data_case (Ast.tRel 0))).
+Proof. unfold graph. template_graph. Qed.
+Example partial_indexed_data_computes :
+ value (template_partial_run direct_indexed_data_env TemplateConversion.template_exact_universes
+   partial_indexed_data_request) (ex_intro _ _ partial_indexed_data_graph) =
+ Some (direct_indexed_data_case (Ast.tRel 0)).
 Proof. vm_compute. reflexivity. Qed.

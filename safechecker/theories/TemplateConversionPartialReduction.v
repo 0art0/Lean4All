@@ -240,7 +240,7 @@ Lemma template_generic_case_singleton Γ ci p c md id cd br indices result_type 
  template_branch_application ci md id p cd 0 br.(T.bcontext) = Some (fields,branch_type) ->
  template_local_call (request_compare (fields ++ Γ) (T.tSort Sort.type0) (Sort.super Sort.type0)
    (T.lift (List.length fields) 0 result_type) branch_type) (Some guard) ->
- exec (if guard then
+ exec (if template_constructor_fields_are_proofs cd && guard then
    TemplatePartial.p_singleton_finish TemplatePartial.call_whnf Γ ci p c [br] cd br fields
    else TemplatePartial.lift_option (Some (T.tCase ci p c [br]))) result ->
  exec (case_step Γ ci p c [br]) result.
@@ -423,7 +423,7 @@ Lemma template_partial_case_singleton Γ ci p c md id cd br indices result_type 
  template_branch_application ci md id p cd 0 br.(T.bcontext) = Some (fields,branch_type) ->
  graph body (request_compare (fields ++ Γ) (T.tSort Sort.type0) (Sort.super Sort.type0)
    (T.lift (List.length fields) 0 result_type) branch_type) (Some guard) ->
- exec (if guard then
+ exec (if template_constructor_fields_are_proofs cd && guard then
    TemplatePartial.p_singleton_finish TemplatePartial.call_whnf Γ ci p c [br] cd br fields
    else TemplatePartial.lift_option (Some (T.tCase ci p c [br]))) result ->
  exec (case_step Γ ci p c [br]) result.

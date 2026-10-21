@@ -176,7 +176,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
     certified_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
     certified_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
-    normal_form_eqb Σ nl nr = true ->
+    normal_case_guard Σ (ic_cdecl d) nl nr = true ->
     certified_derivation (nj_step Γ (tCase ci p c brs) (ic_reduct d))
 | dn_cofix_proj Γ p u pars s mfix idx args narg fn T :
     typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
@@ -254,7 +254,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
     certified_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
     certified_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
-    normal_form_eqb Σ nl nr = false ->
+    normal_case_guard Σ (ic_cdecl d) nl nr = false ->
     certified_derivation (nj_whne Γ (tCase ci p c brs))
 | dn_whne_case_empty Γ ci p c brs mdecl idecl :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -565,7 +565,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     nl nr nparams nctx nret nbs nc nI ps :
     certified_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
     certified_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
-    normal_form_eqb Σ nl nr = false ->
+    normal_case_guard Σ (ic_cdecl d) nl nr = false ->
     (* The same premises [type_Case] carries beside the walks, for the same
        reason as in the two rules that surround this one: [cumul_Case] asks for
        them on each side, and no inversion of [type_Case] recovers them.  The
@@ -772,7 +772,7 @@ Definition irrelevant_case_guard_decision {cf : checker_flags}
   whred1 Σ Γ (tCase ci p c brs) (ic_reduct d) +
   whne Σ Γ (tCase ci p c brs).
 Proof.
-  destruct (normal_form_eqb Σ nl nr) eqn:h.
+  destruct (normal_case_guard Σ (ic_cdecl d) nl nr) eqn:h.
   - left. eapply dn_iota_irrel; eassumption.
   - right. eapply dn_whne_case_irrel; eassumption.
 Defined.

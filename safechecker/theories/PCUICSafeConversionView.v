@@ -5921,6 +5921,7 @@ Qed.
 
 Lemma singleton_contraction_certificate {Γ ci p c brs T} (d : singleton_case_view ci p brs)
     (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (fields : constructor_fields_are_proofs d.(sc_cdecl) = true)
     (guard : ∥ cumulSpec0 typing Σ (singleton_guard_context Γ d) Conv
       (singleton_guard_left d c) (singleton_guard_right d) (tSort p.(psort)) ∥) :
     ∥ C.whred1 Σ Γ (tCase ci p c brs) (singleton_reduct d c) ∥ *
@@ -5940,11 +5941,12 @@ Proof.
     pose (hl := PCUICNormalComplete.deep_normal_sort_type w normal_left).
     pose (hr := PCUICNormalComplete.deep_normal_sort_type w normal_right).
     exact (C.dn_iota_irrel Σ Γ ci p c brs certified nl nr hl hr
+      (normal_case_guard_intro _ _ _ _ fields
       (PCUICNormalComplete.type_comparison_complete_of_conversion w normalizes inj
-        (joint_steps_certified_neutral_app w normalizes inj comparison) guard _ _ _ _ hl hr)).
+        (joint_steps_certified_neutral_app w normalizes inj comparison) guard _ _ _ _ hl hr))).
   - destruct wfΣ as [w], typed as [typed], guard as [guard]. apply sq.
     pose (raw := singleton_computational_data w d typed).
-    pose proof (ComputationalSoundness.irrelevant_iota_step_comparison_sound w raw guard typed) as converted.
+    pose proof (ComputationalSoundness.irrelevant_iota_step_comparison_sound w raw fields guard typed) as converted.
     exact ((cumul_typing w _ _ _ _ _ converted).2, converted).
 Defined.
 
@@ -5960,11 +5962,12 @@ Proof.
     | _ => fun _ => None
     end typed).
   destruct (singleton_case_dec ci p brs) as [data|]; [|exact None].
+  destruct (constructor_fields_are_proofs data.(sc_cdecl)) eqn:fields; [|exact None].
   destruct (singleton_guard_typing data typed) as [[left right] sorted].
   destruct (compare_guard _ _ _ _ _ left right sorted) as [[guard|e no]|];
     [|exact None|exact None].
   exact (Some (existT _ (singleton_reduct data c)
-    (singleton_contraction_certificate data typed guard))).
+    (singleton_contraction_certificate data typed fields guard))).
 Defined.
 
 Definition head_frame_type (frame : shallow_frame) : term :=
@@ -6131,7 +6134,7 @@ Definition guarded_head_step_using (compare_guard : typed_view_attempt) : typed_
 
 Lemma singleton_stuck_certificate {Γ ci p c brs T} (d : singleton_case_view ci p brs)
     (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (different : ∥ cumulSpec0 typing Σ (singleton_guard_context Γ d) Conv
+    (different : constructor_fields_are_proofs d.(sc_cdecl) = true -> ∥ cumulSpec0 typing Σ (singleton_guard_context Γ d) Conv
       (singleton_guard_left d c) (singleton_guard_right d) (tSort p.(psort)) ∥ -> False) :
     ∥ C.whne Σ Γ (tCase ci p c brs) ∥.
 Proof.
@@ -6144,8 +6147,10 @@ Proof.
   pose (sorted := type_Sort Σ _ _ (typing_wf_local left) (typing_wf_sort w left)).
   destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ left sorted) as [nS [nl normal_left]].
   destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ right sorted) as [mS [nr normal_right]].
-  assert (unequal : normal_form_eqb Σ nl nr = false).
-  { destruct (normal_form_eqb Σ nl nr) eqn:equal; [|reflexivity]. exfalso. apply different. apply sq.
+  assert (unequal : normal_case_guard Σ (C.ic_cdecl certified) nl nr = false).
+  { change (constructor_fields_are_proofs d.(sc_cdecl) && normal_form_eqb Σ nl nr = false).
+    destruct (constructor_fields_are_proofs d.(sc_cdecl)) eqn:fields; [|reflexivity].
+    cbn. destruct (normal_form_eqb Σ nl nr) eqn:equal; [|reflexivity]. exfalso. apply (different eq_refl). apply sq.
     exact ((certified_normal_comparison_iff_from_injectivity w normalizes inj comparison
       normal_left normal_right).1 equal). }
   exact (C.dn_whne_case_irrel Σ Γ ci p c brs certified nl nr
@@ -6161,10 +6166,12 @@ Proof.
     | _ => fun _ => None
     end typed).
   destruct (singleton_case_dec ci p brs) as [data|]; [|exact None].
+  destruct (constructor_fields_are_proofs data.(sc_cdecl)) eqn:fields.
+  2: { refine (Some (singleton_stuck_certificate data typed _)). intros impossible _. congruence. }
   destruct (singleton_guard_typing data typed) as [[left right] sorted].
   destruct (compare_guard _ _ _ _ _ left right sorted) as [[guard|e no]|];
     [exact None| |exact None].
-  exact (Some (singleton_stuck_certificate data typed no)).
+  exact (Some (singleton_stuck_certificate data typed (fun _ => no))).
 Defined.
 
 Definition guarded_neutral_result Γ t := forall T, ∥ typing Σ Γ t T ∥ -> option (∥ C.whne Σ Γ t ∥).

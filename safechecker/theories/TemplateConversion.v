@@ -525,6 +525,16 @@ Definition template_infer_step
  | _ => None
  end.
 
+Definition template_field_is_proof (d : E.context_decl) : bool :=
+ match d.(B.decl_body) with
+   | Some _ => true
+   | None => match d.(B.decl_name).(binder_relevance) with
+     | Irrelevant => true | Relevant => false end
+ end.
+
+Definition template_constructor_fields_are_proofs (cd : E.constructor_body) : bool :=
+ forallb template_field_is_proof cd.(E.cstr_args).
+
 (** One case-reduction step exposes the recursive operations used by iota
     and the singleton guard without unfolding the mutually recursive evaluator. *)
 Definition template_case_step
@@ -552,7 +562,7 @@ Definition template_case_step
        let branchΓ := fields ++ Γ in
        let result := T.lift (List.length fields) 0 result in
        let* guard := template_compare_types compare branchΓ result branchType in
-       if guard then
+       if template_constructor_fields_are_proofs cd && guard then
          let projections := template_make_projections ci p c (List.map B.decl_name cd.(E.cstr_args)) (List.length fields) fields in
          let* values := template_context_values fields (List.rev projections) in
          let reduct := T.subst0 values br.(T.bbody) in

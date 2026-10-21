@@ -40,10 +40,20 @@ Proof.
  unfold guarded_case_head_step_using.
  destruct (singleton_case_dec ci p brs) as [d|] eqn:recognized.
  2: { exfalso. exact (singleton_case_dec_total wfΣ data recognized). }
+ destruct (bool_dec (constructor_fields_are_proofs (sc_cdecl ci p brs d)) true) as [fields|data_fields].
+ 2: { exfalso.
+   assert (no : constructor_fields_are_proofs (sc_cdecl ci p brs d) = true ->
+     ∥ cumulSpec0 typing Σ (singleton_guard_context Γ d) Conv
+       (singleton_guard_left d c) (singleton_guard_right d) (tSort p.(psort)) ∥ -> False).
+   { intros impossible _. contradiction. }
+   pose proof (singleton_stuck_certificate wfΣ hInj hNorm hComparison d typed no) as [neutral].
+   destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
+   exact (PCUICNormalComplete.deep_whnf_nostep w norm inj (TypingCertificates.dn_whnf_ne Σ Γ _ neutral) step). }
+ eapply boolean_check_progress; [exact fields|intro field_check].
  destruct (singleton_guard_typing wfΣ d typed) as [[left right] sorted].
  destruct (guards _ _ _ _ _ left right sorted) as [[equal|error no]|] eqn:compared.
  - discriminate.
- - exfalso. pose proof (singleton_stuck_certificate wfΣ hInj hNorm hComparison d typed no) as [neutral].
+ - exfalso. pose proof (singleton_stuck_certificate wfΣ hInj hNorm hComparison d typed (fun _ => no)) as [neutral].
    destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
    exact (PCUICNormalComplete.deep_whnf_nostep w norm inj (TypingCertificates.dn_whnf_ne Σ Γ _ neutral) step).
  - exfalso. exact (coverage _ _ _ _ (rgp_here Γ ci p c brs) d left right sorted compared).
@@ -392,11 +402,17 @@ Lemma option_match_property {A X : Type} (test : option A)
  (known : forall a e, P (yes a e)) (absent : forall e, P (no e)) :
  P ((match test as actual return test = actual -> X with Some a => yes a | None => no end) eq_refl).
 Proof. destruct test; [apply known|apply absent]. Qed.
+Lemma boolean_match_property {X : Type} (test : bool)
+ (yes : test = true -> X) (no : test = false -> X) (P : X -> Prop)
+ (known : forall e, P (yes e)) (absent : forall e, P (no e)) :
+ P ((if test as actual return test = actual -> X then yes else no) eq_refl).
+Proof. destruct test; [apply known|apply absent]. Qed.
 Lemma guarded_case_empty Γ t T typed :
  guarded_case_head_step_using wfΣ hInj hNorm hComparison empty_guards Γ t T typed = None.
 Proof.
  destruct t; cbn [guarded_case_head_step_using]; try reflexivity.
  destruct (singleton_case_dec _ _ _) as [d|]; [|reflexivity].
+ eapply boolean_match_property; [intro fields|reflexivity].
  destruct (singleton_guard_typing wfΣ d typed) as [[left right] sorted]. reflexivity.
 Qed.
 Lemma guarded_fix_empty Γ t later

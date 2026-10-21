@@ -192,7 +192,7 @@ Section CumulSize.
                     (mx (csc_size tsize Hside)
                     (mx (cbt_size tsize Hbrty) (tsize _ _ _ _ Hres)))))))
     (* 21 *) | cumul_iota_irrel _ _ _ _ _ _ _ _ _ _ _
-                    _ _ _ Ht Hirr Hret Hside Hbrty Hres _ _ Hconv =>
+                    _ _ _ _ Ht Hirr Hret Hside Hbrty Hres _ _ Hconv =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (is_irrelevant_size tsize Hirr)
                     (mx (tsize _ _ _ _ Hret)
@@ -1495,6 +1495,7 @@ Section CombinedInd.
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
+        constructor_fields_are_proofs cdecl = true ->
         Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
         Ptyping Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         is_irrelevant TPΣ Σ Γ

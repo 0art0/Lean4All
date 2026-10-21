@@ -783,7 +783,7 @@ Proof using wfΣ.
 
   (* The projection terms stay fixed under context conversion. Recover the
      unique branch's context at index zero using [All2i_nth_error]. *)
-  - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim
+  - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim hfields
       hc ihc hirr hret ihret Hside Hbrty hres ihres hcd hbr cbty hlift ihlift
       ci_br get_proj Γ' h w.
     pose proof Hside as Hside0.
@@ -799,6 +799,7 @@ Proof using wfΣ.
     + exact isdecl.
     + exact hindrel.
     + exact helim.
+    + exact hfields.
     + exact (ihc _ h w).
     + exact (is_irrelevant_cc hirr h w).
     + exact (ihret _ hp' wp').

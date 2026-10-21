@@ -9,7 +9,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTranslation
  TemplateConversionRank TemplateConversionApplicationProgress TemplateConversionSpine TemplateConversionPositive TemplateSyntaxEquality
- TemplateConversionTypeOrigins TemplateConversionPartialOrder PCUICSafeConversionView PCUICCertifiedComparisonOrder
+ TemplateConversionTypeOrigins TemplateConversionPartialOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICCertifiedComparisonOrder
  TemplateConversionTwoContexts TemplateConversionTwoContextsGraph TemplateConversionTwoContextsReader
  TemplateConversionTwoContextsRelevance TemplateConversionTwoContextsArgumentAgreement
  TemplateConversionTwoContextsSpineAgreement TemplateConversionTwoContextsNeutralAgreement
@@ -266,6 +266,7 @@ Definition template_split_cofix_spines_view {cf : checker_flags} {Σ : global_en
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_cofix_spines_frame parent).
 Proof.
+ pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
  destruct (decompose_app parent.(origin_request).(problem_left)) as [h args] eqn:left_shape.
  destruct (decompose_app parent.(origin_request).(problem_right)) as [k bs] eqn:right_shape.
  refine (match h as h0 return decompose_app parent.(origin_request).(problem_left) = (h0,args) -> _ with
@@ -273,9 +274,9 @@ Proof.
  refine (match k as k0 return decompose_app parent.(origin_request).(problem_right) = (k0,bs) -> _ with
  | tCoFix es idx' => fun right_shape' => _ | _ => fun _ => None end right_shape).
  destruct args as [|a args]; [exact None|]. destruct bs as [|b bs]; [exact None|].
- destruct (decide_positive_type_typed (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
    parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
- destruct (decide_positive_type_typed (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
    parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
  refine (Some {| split_cofix_spines_left_shape := decompose_app_inv shape;
    split_cofix_spines_right_shape := decompose_app_inv right_shape';

@@ -866,12 +866,14 @@ Lemma irrelevant_case_guard_unique_local
     normal_form_eqb Σ nr m = true) ->
   deep_type Σ (ic_context d') (ic_left d') nl' p.(psort) ->
   deep_type Σ (ic_context d') (ic_right d') nr' p.(psort) ->
-  normal_form_eqb Σ nl nr = normal_form_eqb Σ nl' nr'.
+  normal_case_guard Σ (ic_cdecl d) nl nr = normal_case_guard Σ (ic_cdecl d') nl' nr'.
 Proof.
   intros luniq runiq hl' hr'.
   rw (ic_context_unique d' d) (ic_left_unique d' d) in hl'.
   rw (ic_context_unique d' d) (ic_right_unique d' d) in hr'.
-  exact (normal_form_eqb_compat _ _ _ _ _ (luniq _ _ hl') (runiq _ _ hr')).
+  apply normal_case_guard_compat.
+  - destruct (ic_components_unique d d') as [[[emd eid] ecd] ebr]. now rw ecd.
+  - exact (normal_form_eqb_compat _ _ _ _ _ (luniq _ _ hl') (runiq _ _ hr')).
 Qed.
 
 Definition IrrelevantCaseGuardConsistent : Type :=
@@ -881,7 +883,7 @@ Definition IrrelevantCaseGuardConsistent : Type :=
     deep_type Σ (ic_context d) (ic_right d) nr p.(psort) ->
     deep_type Σ (ic_context d') (ic_left d') nl' p.(psort) ->
     deep_type Σ (ic_context d') (ic_right d') nr' p.(psort) ->
-    normal_form_eqb Σ nl nr = normal_form_eqb Σ nl' nr'.
+    normal_case_guard Σ (ic_cdecl d) nl nr = normal_case_guard Σ (ic_cdecl d') nl' nr'.
 
 Lemma irrelevant_case_guard_unique (htype : TypeNormalUnique) :
     IrrelevantCaseGuardConsistent.
@@ -1014,7 +1016,7 @@ Lemma irrelevant_iota_not_whne_local
     normal_form_eqb Σ nl m = true) ->
   (forall m s', deep_type Σ (ic_context d) (ic_right d) m s' ->
     normal_form_eqb Σ nr m = true) ->
-  normal_form_eqb Σ nl nr = true ->
+  normal_case_guard Σ (ic_cdecl d) nl nr = true ->
   whne Σ Γ (tCase ci p c brs) -> False.
 Proof.
   intros luniq runiq eguard hw. depelim hw.
@@ -1032,7 +1034,7 @@ Lemma irrelevant_iota_not_whnf_local
     normal_form_eqb Σ nl m = true) ->
   (forall m s', deep_type Σ (ic_context d) (ic_right d) m s' ->
     normal_form_eqb Σ nr m = true) ->
-  normal_form_eqb Σ nl nr = true ->
+  normal_case_guard Σ (ic_cdecl d) nl nr = true ->
   whnf Σ Γ (tCase ci p c brs) -> False.
 Proof.
   intros luniq runiq eguard hw. depelim hw.
@@ -1046,7 +1048,7 @@ Lemma irrelevant_case_stuck_no_step_local
     normal_form_eqb Σ nl m = true) ->
   (forall m s', deep_type Σ (ic_context d) (ic_right d) m s' ->
     normal_form_eqb Σ nr m = true) ->
-  normal_form_eqb Σ nl nr = false ->
+  normal_case_guard Σ (ic_cdecl d) nl nr = false ->
   forall u, whred1 Σ Γ (tCase ci p c brs) u -> False.
 Proof.
   intros luniq runiq eguard u hs. depelim hs.

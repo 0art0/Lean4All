@@ -595,12 +595,13 @@ Qed.
 Lemma irrelevant_iota_step_comparison_sound {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ci p c brs T}
     (d : irrelevant_case_data Σ Γ ci p c brs) :
+  constructor_fields_are_proofs d.(ic_cdecl) = true ->
   cumulSpec0 typing Σ (ic_context d) Conv (ic_left d) (ic_right d)
     (tSort p.(psort)) ->
   typing Σ Γ (tCase ci p c brs) T ->
   cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (ic_reduct d) T.
 Proof.
-  intros hguard ht.
+  intros fields hguard ht.
   destruct (annotated_case_parts ht) as [ps [md [id [hd [hp [hc [hs hb]]]]]]].
   assert (md = d.(ic_mdecl) /\ id = d.(ic_idecl)) as [-> ->].
   { pose proof hd as hg. pose proof (ic_declared d) as hg'.
@@ -617,7 +618,7 @@ Proof.
     (ic_relevance d) hI) as hirl.
   eapply conversion_retype; [exact wfΣ| |exact ht].
   eapply cumul_iota_irrel; [exact (ic_declared d)|exact (ic_relevance d)
-    |exact (ic_elimination d)|exact hc|exact hirl|exact hp|exact hs|exact hb
+    |exact (ic_elimination d)|exact fields|exact hc|exact hirl|exact hp|exact hs|exact hb
     |exact hsort|exact hcd|exact hbr|exact hguard].
 Qed.
 
@@ -1705,7 +1706,7 @@ Proof.
     eapply (iota_step_comparison_injective wfΣ hInj); eassumption.
   - intros hguard Ty ht.
     eapply (irrelevant_iota_step_comparison_sound wfΣ);
-      [exact (hguard Ty ht)|exact ht].
+      [eapply normal_case_guard_fields; eassumption|exact (hguard Ty ht)|exact ht].
   - intros _ Ty ht.
     match goal with eu : unfold_cofix _ _ = Some _ |- _ =>
       eapply cumul_cofix_proj;
@@ -1856,7 +1857,8 @@ Lemma normal_derivation_elementary {cf : checker_flags} {Σ : global_env_ext}
     {j} (h : normal_derivation Σ j) : elementary_reduction h.
 Proof.
   induction h; cbn [elementary_reduction]; try exact tt.
-  all: try solve [intros T ht; eapply hGuard; eassumption].
+  all: try solve [intros T ht; eapply hGuard; try eassumption;
+    eapply normal_case_guard_comparison; eassumption].
   all: try solve [intros T ht;
     eapply (projected_field_retyping wfΣ hInj); eassumption].
   all: try solve [split; assumption].

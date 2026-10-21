@@ -33,7 +33,7 @@ proposition types, eta information, and universe comparison under the environmen
 constraints. Comparing raw Template syntax would lose information needed by this
 specification.
 
-## Direct Template comparison (executable prototype)
+## Direct Template comparison
 
 The direct checker entry point is now `isconv_template_split` from
 [`TemplateConversionTwoContexts.v`](TemplateConversionTwoContexts.v):
@@ -81,8 +81,8 @@ discharges weak-head evaluation, inference, spine application, type comparison,
 and SProp value comparison in the shared well-founded induction. Type comparison
 handles canonical and neutral heads and reduction to those heads. The same
 dispatch covers value requests whose two assigned types are sorts.
-Neutral variables, constants, projections, ordinary application spines, and
-bare and applied fixpoints have their agreement steps discharged. Value
+Every retained neutral shape is covered: variables, constants, projections,
+case congruence, ordinary application spines, and bare and applied fixpoints. Value
 comparison also handles exposed functions, record eta, nonrecord constructors, and bare and
 applied cofixpoints at positive types. Head and metadata mismatches reject before
 reading arguments; this includes mixed opaque values such as cofixpoints versus
@@ -91,11 +91,96 @@ Recognized neutral values at positive types descend using strictly smaller
 retained certificates. Head evaluation includes reducing and blocked singleton
 guards, iota, projections and recursive arguments.
 
-The remaining branch premise still covers case congruence and the remaining
-value dispatch: reduction to exposed forms, additional mismatches, and coverage
-of the value classifiers. Type requests no longer have a remaining
-branch in this premise. Their neutral or argument subcomparisons still rely on
-the shared induction, so `template_split_joint_induction` is not yet a global termination theorem.
+Assigned types reduce through their original retained traces. Subject reduction
+at types without function or record eta descends to strictly smaller endpoint
+forests, including when the endpoints take an early shortcut.
+
+Function and record eta also reduce both subjects before comparing their
+bodies or projections. Their recursive forests are strictly smaller than the
+retained endpoint forest, which is bounded by the original one.
+
+[`TemplateConversionTwoContextsValueCoverage.v`](TemplateConversionTwoContextsValueCoverage.v)
+proves exhaustiveness of the exposed value classifiers. At residual positive
+types, logical normalization classifies each subject as a constructor, a
+cofixpoint spine, or a neutral. All pairs reach an existing comparison or
+mismatch classifier. This closes the shared induction with no external
+comparison-step premise.
+
+[`TemplateConversionTwoContextsTotal.v`](TemplateConversionTwoContextsTotal.v)
+provides the public results for `isconv_template_split` on erased, well-typed
+PCUIC sources:
+
+- `isconv_template_split_total`: convergence to `Some answer`, with acceptance
+  equivalent to `cumulSpec0 typing Σ Γ Conv t u A`.
+- `isconv_template_split_defined`: a domain witness for the partial fixed point.
+- `isconv_template_split_certified_agreement`: convergence to exactly the
+  boolean returned by `isconv_term_view`.
+- `isconv_template_split_iff`: returning `Some true` is equivalent to declarative
+  conversion.
+
+The hypotheses are a well-formed source environment, successful environment
+translation, `Property1`, logical `DeepNormalizationIn`, and
+`DeclarativeComparisonInjectivity`. There is no additional comparison-progress
+or termination hypothesis. Normalization certificates supply proof-only
+accessibility; the algorithm computes directly on Template syntax.
+`template_split_value_total` also covers independently typed operands in
+convertible contexts.
+
+[`TemplateConversionTwoContextsReaderTotal.v`](TemplateConversionTwoContextsReaderTotal.v)
+proves `template_split_reader_total` and `template_split_sort_total` for all
+well-typed source terms. Inference follows source-size induction, using the
+completed joint theorem to expose inferred types. Each result includes both
+its execution graph and a typing derivation. Saturated inductive and constructor
+heads consume their declared telescopes, including local definitions. The
+`template_split_reader_defined` and `template_split_sort_defined` corollaries
+provide domain witnesses for evaluating the readers.
+
+[`TemplateConversionTwoContextsInferredTotal.v`](TemplateConversionTwoContextsInferredTotal.v)
+proves the inferred entry point correct and complete:
+
+- `infer_template_conversion_split_independent_total` proves termination and
+  equivalence with `cumulSpec0` for independently typed inputs, including rejection
+  of incompatible inferred types.
+- `infer_template_conversion_split_total` specializes this to inputs at a common
+  assigned type.
+- `infer_template_conversion_split_certified_agreement` proves the same verdict
+  as the certified checker for inputs at that common type.
+- `infer_template_conversion_split_defined` and `infer_template_conversion_split_iff`
+  provide definedness and the acceptance equivalence, also for independently
+  typed inputs.
+
+These theorems use the same environment, normalization, and injectivity
+hypotheses as the assigned-type interface. No annotation recovery or additional
+reader-completeness hypothesis is required. The runtime algorithm is unchanged.
+
+[`TemplateConversionTwoContextsTotalTests.v`](TemplateConversionTwoContextsTotalTests.v)
+uses the public domain theorem to evaluate established beta conversions, reject
+distinct variables, and compare dependent applications through an inferred type
+containing a let. Their input typings are constructed. The computed values use
+the termination theorem's opaque witness.
+[`TemplateConversionTwoContextsInferredTests.v`](TemplateConversionTwoContextsInferredTests.v)
+exercises the inferred interface through its public termination witness: beta
+reduction, distinct variables, dependent application, function eta, and rejection
+of incompatible input types. These tests also construct their source typings.
+
+[`TemplateConversionTwoContextsCases.v`](TemplateConversionTwoContextsCases.v)
+composes parameter, scrutinee, predicate-return and branch comparisons under the
+two original contexts.
+[`TemplateConversionTwoContextsNeutralCoverage.v`](TemplateConversionTwoContextsNeutralCoverage.v)
+proves the neutral dispatch exhaustive, including mixed ordinary/fixpoint heads.
+[`TemplateConversionTwoContextsValueTypeReduction.v`](TemplateConversionTwoContextsValueTypeReduction.v)
+proves assigned-type reduction.
+[`TemplateConversionTwoContextsValueEndpoints.v`](TemplateConversionTwoContextsValueEndpoints.v)
+retains each subject's assigned type and residual certificate after weak-head
+normalization; a nontrivial reduction strictly decreases its certificate size.
+[`TemplateConversionTwoContextsValueReduction.v`](TemplateConversionTwoContextsValueReduction.v)
+uses these endpoints to prove subject reduction at types without eta.
+[`TemplateConversionTwoContextsFunctionReduction.v`](TemplateConversionTwoContextsFunctionReduction.v)
+uses the same endpoint certificates for function eta. Its classifier reads only
+product metadata; the subjects need not already be weak-head normal.
+The record classifier likewise reads only type metadata. The record field walk
+in [`TemplateConversionTwoContextsRecords.v`](TemplateConversionTwoContextsRecords.v)
+is applied to projections of the retained endpoints.
 
 [`TemplateConversionTwoContextsProgress.v`](TemplateConversionTwoContextsProgress.v)
 proves sort-comparison agreement, product agreement from strictly smaller
@@ -105,9 +190,8 @@ Product agreement includes the early syntactic shortcut: its domain and codomain
 checks are justified by the smaller comparison results in the same induction.
 The product selector accepts both type and value certificates with retained
 reduction prefixes. These steps use no context
-reserves or normalization after context conversion. Global termination and
-correctness of the new checker remain unproved: its comparison steps still
-need to be assembled and discharged in the new induction.
+reserves or normalization after context conversion. The shared induction assembles
+these steps into the totality and correctness theorems above.
 
 [`TemplateConversionTwoContextsRelevance.v`](TemplateConversionTwoContextsRelevance.v)
 proves that replacing either supplied sort by one with the same proof relevance
@@ -208,7 +292,7 @@ four weak-head queries from the original value certificates. Acceptance gives
 conversion; rejection uses declarative neutral injectivity. The joint induction
 uses the annotated checker's head classifier only to obtain logical evidence
 about a request; the executable Template checker still runs independently.
-The remaining branch premise records classifier failure explicitly.
+Exhaustiveness of these classifiers is proved in `TemplateConversionTwoContextsValueCoverage.v`.
 
 [`TemplateConversionErasureCoherence.v`](TemplateConversionErasureCoherence.v)
 proves conversion of well-typed sources with identical erasures by structural
@@ -416,10 +500,11 @@ query in both inference and neutral comparison, then checks that the public
 partial comparison computes `Some true`. The expected product preserves the
 reference to `A` beneath its binder after crossing both newer declarations.
 
-### Proof status of the direct checker
+### Bridges for the bounded reference implementation
 
-The direct comparator is still an executable prototype. The following bridge
-results are proved without admitting a general simulation theorem:
+The fuel-based prototype has the following bridge results. The complete
+termination and correctness theorems for the current two-context partial checker
+are in `TemplateConversionTwoContextsTotal.v`, described above:
 
 - [`TemplateConversionTranslation.v`](TemplateConversionTranslation.v) proves
   that erasure commutes with lifting, simultaneous substitution and universe

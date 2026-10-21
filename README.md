@@ -52,6 +52,10 @@ See [INSTALL.md](https://github.com/MetaRocq/metarocq/blob/-/INSTALL.md)
 
 See [DOC.md](https://github.com/MetaRocq/metarocq/blob/-/DOC.md)
 
+The [direct Lean-to-Template importer](tools/lean-template-import/README.md)
+checks Lean NDJSON exports with Rocq4All without first importing them into the
+host Rocq kernel.
+
 
 
 ## Overview of the project
