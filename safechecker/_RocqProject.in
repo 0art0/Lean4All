@@ -99,6 +99,7 @@ theories/PCUICPositivityReduce.v
 theories/PCUICPositivitySkeleton.v
 theories/PCUICRecursiveSkeleton.v
 theories/PCUICGuardAnnotationInterface.v
+theories/PCUICCaseAnnotationSkeleton.v
 theories/PCUICUncheckedGuardAnnotations.v
 theories/TemplateRecursiveCompatibilityTests.v
 theories/PCUICPositivityCheck.v

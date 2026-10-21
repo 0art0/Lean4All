@@ -2560,6 +2560,16 @@ contexts. The constant-only environment theorem above discharges prefix validity
 for its stated domain. The guard environment law alone does not transport
 arbitrary typing or conversion derivations through changed inductive annotations.
 
+[`PCUICCaseAnnotationSkeleton.v`](PCUICCaseAnnotationSkeleton.v) supplies the
+syntax transport for canonical predicate and branch contexts across matching
+guard-normalized blocks. It commutes context skeletons with instantiation,
+substitution, parameter-let expansion and renaming, then proves motive and branch
+result-type skeleton agreement using application spines and iterated
+abstractions. `skeleton_case_type` separately requires matching index skeletons:
+the case-term skeleton drops indices, but its result type uses them. These
+theorems have no typing or conversion premises; semantic typing transport is
+still required for the mixed-environment theorem.
+
 The assembly retains the recovered constructors' field conversions as well as
 their positivity. `recovered_block_metadata_complete` derives successful
 projection generation, elimination-sort checking and projection-field checking
