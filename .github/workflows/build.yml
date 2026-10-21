@@ -1,4 +1,4 @@
-name: MetaRocq CI
+name: Rocq4All CI
 
 on:
   push:
@@ -15,56 +15,51 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Check for todos
+      - name: Check for admitted proofs
         run: ./checktodos.sh
 
   build:
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        coq_version:
-          - 'dev'
-        ocaml_version:
-          - '4.14-flambda'
-          # - '4.09-flambda'
-        target: [ local, opam ]
-      fail-fast: true
+    timeout-minutes: 360
 
     concurrency:
-      group: ${{ github.workflow }}-${{ matrix.ocaml_version }}-${{ matrix.target }}-Ubuntu-${{ github.event_name }}-${{ github.head_ref || github.run_id }}
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.run_id }}
       cancel-in-progress: true
 
     steps:
-
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
-      - name: Docker-Coq-Action
+      - name: Build
         uses: coq-community/docker-coq-action@v1
         with:
-          coq_version: ${{ matrix.coq_version }}
-          ocaml_version: ${{ matrix.ocaml_version }}
+          coq_version: 'dev'
+          ocaml_version: '4.14-flambda'
           before_install: |
-            startGroup "Print opam config"
-              opam config list; opam repo list; opam list
-            endGroup
             startGroup "Workaround permission issue"
               sudo chown -R 1000:1000 .
             endGroup
+          # Equations follows Rocq master; rocq-partial is published in the
+          # released repository and constrains Equations to a release.
+          install: |
+            startGroup "Install dependencies"
+              opam pin add -n -y rocq-equations git+https://github.com/mattam82/Coq-Equations.git#main
+              opam repo add rocq-released https://rocq-prover.org/opam/released
+              opam install -y rocq-equations
+              opam install -y rocq-partial --ignore-constraints-on=rocq-equations
+              opam list
+            endGroup
           script: |
             startGroup "Build project"
-              opam exec -- ./configure.sh --enable-${{matrix.target}}
-              opam exec -- make -j 2 ci-${{matrix.target}}
+              opam exec -- make -j 2 ci
             endGroup
-          # Already done by the ci-opam target 
           uninstall: |
             startGroup "Clean project"
             endGroup
+
       - name: Revert permissions
         # to avoid a warning at cleanup time
         if: ${{ always() }}
-        run: sudo chown -R 1001:116 .  # <--
-        
+        run: sudo chown -R 1001:116 .

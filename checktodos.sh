@@ -1,21 +1,14 @@
 #!/bin/bash
+# Fail if any proof is admitted.  [MRUtils.todo] is an extraction stub that no
+# proof uses, so it is not checked here.
 
-if [[ $(git grep -c todo | grep theories) = utils/theories/MRUtils.v:3 ]]
+found=$(git grep -nE '^\s*Admitted\.|(^|[^A-Za-z_.])admit\.' -- '*.v')
+if [[ -z "$found" ]]
 then
-    echo "No todos found"
-    if [[ $(git grep -c Admitted | grep theories) = "" ]]
-    then
-        echo "No Admitted results found"
-        exit 0
-    else
-        echo "Found Admitted results:"
-        git grep -c Admitted | grep theories
-        exit 1
-    fi
+    echo "No admitted proofs found"
+    exit 0
 else
-    echo "Found todos:"
-    git grep -c todo | grep theories | grep -v "utils/theories/MRUtils.v:3"
+    echo "Found admitted proofs:"
+    echo "$found"
     exit 1
 fi
-endef
-

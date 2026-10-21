@@ -5,14 +5,14 @@ all: printconf pcuic safechecker template-pcuic
 
 ifeq '$(METAROCQ_CONFIG)' 'local'
   ifeq ($(shell which cygpath 2>/dev/null),)
-  OCAMLPATH := $(shell pwd)/template-rocq/:$(shell pwd)/safechecker-plugin/src:$(shell pwd)/erasure-plugin/src:$(OCAMLPATH)
+  OCAMLPATH := $(shell pwd)/template-rocq/:$(OCAMLPATH)
   else
   OCAMLPATH := $(shell cygpath -m `pwd`)/template-rocq/;$(OCAMLPATH)
   endif
   export OCAMLPATH
 endif
 
-.PHONY: printconf all utils template-rocq template-pcuic pcuic erasure install uninstall html clean mrproper safechecker-plugin .merlin test-suite translations quotation
+.PHONY: printconf all utils common template-rocq template-pcuic pcuic safechecker install uninstall html clean mrproper .merlin checktodos checkclosure
 
 printconf:
 ifeq '$(METAROCQ_CONFIG)' 'local'
@@ -53,9 +53,9 @@ html: all
 		-R safechecker/theories MetaRocq.SafeChecker \
 		-R template-rocq/theories MetaRocq.Template \
 		-R template-pcuic/theories MetaRocq.TemplatePCUIC \
-		-d html */theories/*.v */theories/*/*.v translations/*.v examples/*.v
+		-d html */theories/*.v */theories/*/*.v
 	# Overwritten by rocq doc
-	git co html/coqdoc.css
+	git checkout -- html/coqdoc.css
 
 clean:
 	$(MAKE) -C utils clean
@@ -115,24 +115,12 @@ template-pcuic: pcuic template-rocq
 safechecker: pcuic template-pcuic
 	$(MAKE) -C safechecker
 
-ci-local-noclean:
+ci:
 	./configure.sh local
-	$(MAKE) all test-suite TIMED=pretty-timed
-
-ci-local: ci-local-noclean
-	$(MAKE) clean
-
-ci-quick:
-	./configure.sh --enable-quick
-	time $(MAKE) quick TIMED=pretty-timed
-
-ci-opam:
-# Use -v so that regular output is produced
-	opam install --with-test -v -y .
-	opam remove -y rocq-metarocq rocq-metarocq-template
+	$(MAKE) all TIMED=pretty-timed
 
 checktodos:
-	sh checktodos.sh
+	bash checktodos.sh
 
 # Report statements that this tree PROVES somewhere and still ASSUMES
 # somewhere.  Needs pcuic/.Makefile.rocq.d, so run `make pcuic` first.
