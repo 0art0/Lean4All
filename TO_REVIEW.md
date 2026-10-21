@@ -3,6 +3,64 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**Staged conversion and structural reader totality.**
+The neutral, type and value agreement proofs now share the split backend and
+source-capability interface. The joint induction accepts the corresponding
+head-progress rule; `TemplateStagedTotality` instantiates it with staged head
+progress, closing the earlier comparison-progress premise. Typed staged head
+exposure, full structural reading, sort reading, and conversion with inferred
+types are total under the existing theory assumptions. The public conversion
+iff theorems characterize acceptance by source conversion. Ordinary public
+conversion entry points retain their completed-environment implementation.
+The full safechecker build, nine new graph regressions and 46 extracted OCaml
+smoke checks pass. Eight assumption audits retain the baseline 36 assumptions
+without additions. Structural checker integration and the direct
+constructor/positivity worker remain unfinished.
+
+**Shared split backend and source capabilities.**
+The split graph combinators now work over an explicit backend, with their
+ordinary entry points preserved. Completed and staged evaluators share all
+steps except bare inductive inference. `TemplateConversionEnvironmentModel`
+separates signature reading from completed constructor/elimination metadata;
+`TemplateConversionBackend` supplies generic local execution and constructor
+reading. Both environment representations satisfy these interfaces. The full
+safechecker build and six interface assumption audits pass without adding
+assumptions. Comparison agreement and structural checker integration remain
+unfinished.
+
+**2026-10-21: staged principal inference and joint reader progress.**
+`TemplateStagedPrincipalReaders` implements the existing principal-reader model
+against staged declarations, including completed case and projection metadata.
+The certified neutral/spine readers and principal simulation induction retain
+the existing certificate order and reuse its generic proofs. Six executions
+cover case inference, dependent projections, inferred-type exposure and pending
+shadowing. Together with staged head progress this closes the reader and head
+components; comparison progress remains a premise. Full staged comparison,
+structural checker integration and the constructor/positivity worker are still
+unfinished.
+
+**2026-10-21: staged reduction and retained head progress.**
+`TemplateStagedReduction` proves primitive contractions, typed case congruence,
+constructor iota, singleton elimination and certified weak-head endpoints over
+staged declarations. Completed case metadata comes from typed elimination or
+constructor evidence. `TemplateStagedHeadProgress` establishes the head part of
+the existing joint induction and specializes it to the staged split evaluator;
+smaller head and comparison tasks remain explicit induction hypotheses. Five
+regressions exercise completed cases and shadowed pending-block rejection.
+Full staged comparison/reader progress and structural checker integration are
+still required before the constructor/positivity worker can be supplied.
+
+**2026-10-21: direct provisional mutual-arity checking.**
+`TemplateDirectArityCheck` checks parameters and every mutual body directly,
+preserves telescope lets, and returns Template signatures without constructor,
+projection or elimination permissions. Its soundness theorem gives a
+well-formed source `arities_env` and staged translation under squash. The total
+`check_template_direct_arities` API has arbitrary-input definedness and
+completeness on typed arities, including checked casts. Seventeen regressions
+cover acceptance and rejection. This completes the arity phase; the staged
+conversion proof, full staged inference and constructor/positivity worker
+remain unfinished.
+
 **2026-10-21: explicit staged signatures and direct global-head checking.**
 `TemplateStagedEnvironment` adds a completed/pending declaration representation.
 Pending signatures omit constructors, projections and elimination permissions;
@@ -18,7 +76,7 @@ annotated witnesses remain under squash. `TemplateStagedConversion` adapts split
 conversion using signature type reading and a shadow-preserving completed view.
 Its executions agree with the original worker on completed environments; source
 head readers and elimination-permission correspondence are proved. There are
-33 computational regressions across staging and conversion. General staged
+38 computational regressions across staging, conversion and telescope readers. General staged
 conversion soundness/totality and full structural inference integration remain
 unproved, so direct constructor checking and positivity integration are unfinished.
 

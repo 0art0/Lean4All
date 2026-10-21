@@ -3540,8 +3540,15 @@ Import Util Partial PFix.
 Import ssreflect.
 Set Default Goal Selector "!".
 
+(** Comparison and neutral comparison can use split contexts. Inductive
+    type reading can additionally consult staged signatures. These three
+    operations are supplied by the model; other local steps are shared. *)
 Definition template_local_request (q : template_request) : bool :=
- match q with request_compare _ _ _ _ _ | request_neutral _ _ _ => false | _ => true end.
+ match q with
+ | request_compare _ _ _ _ _ | request_neutral _ _ _
+ | request_infer _ (Ast.tInd _ _) => false
+ | _ => true
+ end.
 
 Class template_local_model (declarations : Ast.Env.global_declarations)
  (universes : template_universe_comparison) := {

@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend.
 (* Distributed under the terms of the MIT license. *)
 (** The two-context checker's coverage, joint induction and totality.
 
@@ -442,9 +443,11 @@ Section Induction.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+ (translated : template_environment_view Σ declarations)
  (universes : template_universe_comparison).
-Let body := TemplateSplit.step declarations universes.
+Context `{backend : template_split_backend declarations universes}.
+Context {source_reader : template_split_source_reader Σ declarations universes backend}.
+Let body := @template_split_body declarations universes backend.
 Variable core_progress : template_partial_obligation (Σ := Σ) -> Prop.
 
 Definition template_split_principal_progress (request : template_principal_obligation (Σ := Σ)) : Prop :=
@@ -507,8 +510,17 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+ (translated : template_environment_view Σ declarations).
+Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
+Context {source_reader : template_split_source_reader Σ declarations (template_constraint_universes Σ) backend}.
 Local Abbreviation universes := (template_constraint_universes Σ).
+Context (head_rule : forall Γ t (parent : template_head_task (Σ := Σ) Γ t),
+  (forall child, template_task_lt child (task_head Γ t parent) ->
+    template_partial_head_call_progress
+      (model := template_split_local_model declarations universes) child) ->
+  template_partial_head_call_progress
+    (model := template_split_local_model declarations universes) (task_head Γ t parent)).
+
 
 Definition template_split_joint_core (request : template_partial_obligation (Σ := Σ)) : Prop :=
  match request with
@@ -563,7 +575,7 @@ Lemma template_split_types_dispatch (p : template_type_origin (Σ := Σ)) eviden
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
    forall T, typing Σ Γ t T ->
-   graph (TemplateSplit.step declarations universes)
+   graph (@template_split_body declarations universes backend)
      (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
@@ -607,7 +619,7 @@ Lemma template_split_neutral_dispatch Γ Δ t u evidence
    template_partial_evidence_lt
      (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query)) evidence ->
    forall S, typing Σ Ξ V S ->
-   graph (TemplateSplit.step declarations universes)
+   graph (@template_split_body declarations universes backend)
      (split_local (request_whnf (trans_local Ξ) (trans V))) (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
@@ -870,7 +882,7 @@ Proof.
           exact (earlier (principal_core (partial_neutral_between Γ Δ t u)) residual selected smaller).
    + destruct task as [Γ t parent|Γ A B s parent|Γ t u A s parent].
      * cbn [template_partial_represents] in represented. subst evidence.
-       apply (template_partial_head_body wfΣ hInj hNorm hComparison translated (model := template_split_local_model declarations universes)).
+       apply (head_rule).
        intros child lower.
        apply (earlier (principal_core (partial_evaluation child))
          (template_task_forest child, template_task_syntax child) eq_refl).
@@ -899,7 +911,7 @@ Proof.
        unfold template_split_type_agreement in ready.
        rw (template_partial_guard_answer wfΣ hInj hNorm hComparison
          Γ A B n m s s left right) in ready.
-       apply template_split_local_compare. exact ready.
+       apply template_backend_local_compare. exact ready.
      * exact I.
    + exact (neutral_ready Γ Γ t u represented).
    + exact (neutral_ready Γ Δ t u represented).
@@ -933,6 +945,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
+Local Instance completed_backend : template_split_backend declarations universes :=
+  template_completed_backend declarations universes.
+Local Instance completed_source_reader : template_split_source_reader Σ declarations universes
+    (template_completed_backend declarations universes) :=
+  template_completed_source_reader wfΣ declarations translated universes.
+Let completed_view := template_completed_environment_view wfΣ declarations translated.
+Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hNorm hComparison translated
+  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes).
 
 (** Independent binder contexts and assigned types are retained throughout
     the proof. The runtime request contains only their Template erasures. *)
@@ -943,7 +963,7 @@ Proof.
  destruct (origin_forest_supported_value (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent value)
    as [[forest represented]].
  apply (template_split_joint_value wfΣ hInj hNorm hComparison parent value).
- apply (template_split_joint_induction wfΣ hInj hNorm hComparison translated
+ apply (template_split_joint_induction wfΣ hInj hNorm hComparison completed_view completed_head_rule
    (principal_core (partial_comparison (simulation_value parent)))).
  apply sq. exists (forest,0). split; [exact represented|reflexivity].
 Qed.
@@ -1029,6 +1049,8 @@ Module C := TypingCertificates.
 
 Section Operations.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
+Local Instance completed_operations_backend : template_split_backend declarations universes :=
+  template_completed_backend declarations universes.
 Let body := TemplateSplit.step declarations universes.
 Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
 
@@ -1084,12 +1106,34 @@ Proof.
      exact (ih s T (subst0 σ value :: σ) (a :: args) C Γ computed).
  - rw template_telescope_product_cons.
    cbn [mkProd_or_LetIn subst0 subst trans map].
-   eapply template_split_apply_type_cons.
+   eapply (template_split_apply_type_cons declarations universes (backend := completed_operations_backend)).
    + apply (template_generic_whnf_leaf declarations universes
        (model := template_split_local_model declarations universes)); exact I.
    + rw -(trans_subst (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) [a] 0).
      rw /subst1 -(subst_app_simpl [a] σ 0).
      exact (ih s T (a :: σ) args C Γ computed).
+Qed.
+Lemma template_completed_immediate_inference Γ t A fuel
+ (immediate : template_partial_immediate_reader t)
+ (computed : template_infer declarations universes fuel Γ t = Some A) :
+ graph body (split_local (request_infer Γ t)) (Some A).
+Proof.
+ destruct fuel as [|fuel]; [discriminate computed|].
+ apply (orec_returns_graph body (split_local (request_infer Γ t))).
+ change (exec
+   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
+     TemplatePartial.sort_of TemplatePartial.infer Γ t) (Some A)).
+ destruct t; cbn [template_partial_immediate_reader] in immediate; try contradiction.
+ all: try match type of immediate with ex _ => destruct immediate as [indices indices_ready] end.
+ all: cbn [template_infer template_infer_step] in computed.
+ all: cbn [TemplatePartial.p_infer_step TemplatePartial.action_bind
+   TemplatePartial.lift_option orec_bind].
+ all: try (rw indices_ready in computed |- *).
+ all: repeat match type of computed with
+   | context [match ?x with _ => _ end] => destruct x eqn:?; try discriminate computed
+   end.
+ all: try (rw computed; constructor).
+ all: try (injection computed as <-); constructor.
 Qed.
 End Operations.
 
@@ -1100,6 +1144,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
+Local Instance completed_backend : template_split_backend declarations universes :=
+  template_completed_backend declarations universes.
+Local Instance completed_source_reader : template_split_source_reader Σ declarations universes
+    (template_completed_backend declarations universes) :=
+  template_completed_source_reader wfΣ declarations translated universes.
+Let completed_view := template_completed_environment_view wfΣ declarations translated.
+Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hNorm hComparison translated
+  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes).
 Let body := TemplateSplit.step declarations universes.
 Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
 
@@ -1113,7 +1165,7 @@ Proof.
  assert (supported : ∥ {evidence & template_principal_represents
    (principal_core (partial_evaluation (task_head Γ A task))) evidence} ∥).
  { apply sq. exists (template_task_forest (task_head Γ A task), template_task_syntax (task_head Γ A task)). reflexivity. }
- pose proof (template_split_joint_induction wfΣ hInj hNorm hComparison translated
+ pose proof (template_split_joint_induction wfΣ hInj hNorm hComparison completed_view completed_head_rule
    (principal_core (partial_evaluation (task_head Γ A task))) supported) as progress.
  exists query.(query_head). split; [split|].
  - exact (template_query_conversion query).
@@ -1206,7 +1258,7 @@ Lemma template_split_reader_immediate Γ t
  (reader : template_reader_complete Σ declarations universes Γ t) : template_split_reader_complete Γ t.
 Proof.
  destruct reader as [X [typed [bound complete]]]. exists X. split; [exact typed|].
- exact (template_split_immediate_inference declarations universes _ _ _ bound immediate
+ exact (template_completed_immediate_inference declarations universes _ _ _ bound immediate
    (complete bound (Nat.le_refl bound))).
 Qed.
 
@@ -1226,8 +1278,8 @@ Proof.
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
  - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
- - cbn [trans]. eapply template_split_infer_mkApps.
-   + apply (template_split_immediate_inference declarations universes (trans_local Γ)
+ - cbn [trans]. eapply (template_split_infer_mkApps declarations universes (backend := completed_backend)).
+   + apply (template_completed_immediate_inference declarations universes (trans_local Γ)
        (trans (tInd ind inst [])) _ 2 I).
      exact (template_infer_inductive_spine wfΣ translated universes 0 Γ ind inst [] md id declared).
    + rw (template_inductive_arity wfΣ declared).
@@ -1249,8 +1301,8 @@ Proof.
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
  - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
- - cbn [trans]. eapply template_split_infer_mkApps.
-   + apply (template_split_immediate_inference declarations universes (trans_local Γ)
+ - cbn [trans]. eapply (template_split_infer_mkApps declarations universes (backend := completed_backend)).
+   + apply (template_completed_immediate_inference declarations universes (trans_local Γ)
        (trans (tConstruct ind k inst [])) _ 2 I).
      exact (template_infer_constructor_arguments wfΣ translated universes 0 Γ ind k inst [] md id cd declared consistent).
    + rw (template_constructor_arity wfΣ declared).
@@ -1317,7 +1369,7 @@ Proof.
      as [X [na' [sa' [sb' [A' [B' [[newFunction read] exposed]]]]]]].
    exists (subst0 [a] B'). split.
    + exact (template_application_retyping wfΣ hInj function argument newFunction).
-   + cbn [trans]. rw trans_subst. eapply template_split_infer_mkApp; eassumption.
+   + cbn [trans]. rw trans_subst. eapply (template_split_infer_mkApp declarations universes (backend := completed_backend)); eassumption.
  - apply template_split_reader_immediate; [exact I|exact (template_constant_reader_complete wfΣ translated universes typed)].
  - exact (template_split_inductive_reader_total _ _ _ _ _ typed).
  - exact (template_split_constructor_reader_total _ _ _ _ _ _ typed).
@@ -1327,7 +1379,7 @@ Proof.
      as [X [v [args [[newScrutinee read] exposed]]]].
    destruct (template_projection_retyping wfΣ hInj typed declared newScrutinee) as [count inferred].
    exists (subst0 (c :: List.rev args) pd.(proj_type)@[v]). split; [exact inferred|].
-   eapply template_split_infer_projection; eassumption.
+   eapply (template_split_infer_projection completed_view universes (backend := completed_backend)); eassumption.
  - apply template_split_reader_immediate; [exact I|exact (template_fix_reader_complete wfΣ declarations universes typed)].
  - apply template_split_reader_immediate; [exact I|exact (template_cofix_reader_complete wfΣ declarations universes typed)].
 Qed.
@@ -1378,6 +1430,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
+Local Instance completed_backend : template_split_backend declarations universes :=
+  template_completed_backend declarations universes.
+Local Instance completed_source_reader : template_split_source_reader Σ declarations universes
+    (template_completed_backend declarations universes) :=
+  template_completed_source_reader wfΣ declarations translated universes.
+Let completed_view := template_completed_environment_view wfΣ declarations translated.
+Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hNorm hComparison translated
+  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes).
 Let body := TemplateSplit.step declarations universes.
 
 Lemma template_split_types_total (parent : template_type_origin (Σ := Σ)) :
@@ -1387,7 +1447,7 @@ Proof.
    parent.(types_left) parent.(types_left_kind)) as [[left representedL]].
  destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
    parent.(types_right) parent.(types_right_kind)) as [[right representedR]].
- apply (template_split_joint_induction wfΣ hInj hNorm hComparison translated
+ apply (template_split_joint_induction wfΣ hInj hNorm hComparison completed_view completed_head_rule
    (principal_core (partial_comparison (simulation_types parent)))).
  apply sq. exists ([left;right],0). split; [|reflexivity].
  exists left, right. split; [reflexivity|]. exact (conj representedL representedR).

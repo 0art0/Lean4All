@@ -191,11 +191,84 @@ regressions for pending-head reading, recursive application reading, beta
 conversion, distinct pending values and unavailable constructor/elimination/
 projection operations. The observation bound belongs only to graph test proofs.
 
-The staged conversion worker remains partial: semantic soundness and totality
-for pending environments are not yet proved. Full structural inference still
-uses completed environments, so these modules do not supply the missing direct
-inductive worker. Constructor-body checking and positivity migration remain
-pending; the existing recovery pipeline remains available. A concrete certified
+The shared `template_split_backend` interface retains every comparison and
+local step except bare inductive inference. Existing completed-environment
+entry points specialize generic graph combinators. The source interface in
+[`TemplateConversionEnvironmentModel.v`](TemplateConversionEnvironmentModel.v)
+separates constants, constructor evidence, elimination permission, and the
+nonrecord test from the independent inductive reader contract. Both completed
+and staged declarations satisfy it. Missing completed metadata disables record
+eta. [`TemplateConversionBackend.v`](TemplateConversionBackend.v) supplies a
+local evaluator model and constructor reading over these interfaces.
+
+The staged worker now implements `template_local_model`. Application reading,
+spine extension and telescope traversal use the same generic proofs as the
+original evaluator; bare inductive reading is the model-specific operation.
+[`TemplateStagedReaders.v`](TemplateStagedReaders.v) proves total reading of
+fully applied inductives (including pending ones) and completed constructors on
+typed erasures. The resulting type has a squashed source typing witness, and
+any successful execution returns that same erased type. These proofs traverse
+parameter/index telescopes, including intervening and trailing lets, without
+an eventual-completeness bound. Constant delta reduction also transfers to the
+staged model through completed lookup.
+[`TemplateStagedReaderTests.v`](TemplateStagedReaderTests.v) checks generic
+application-proof reuse, telescope definitions, partial applications, excess
+arguments and unavailable pending constructors.
+
+[`TemplateStagedReduction.v`](TemplateStagedReduction.v) transfers primitive
+contractions, typed case congruence, constructor iota, singleton elimination
+and certified weak-head endpoints to staged declarations. A typed case supplies
+elimination permission, and a declared constructor supplies completed metadata;
+being a declared inductive alone does not justify completed lookup.
+[`TemplateStagedHeadProgress.v`](TemplateStagedHeadProgress.v) reuses the existing
+termination order and generic application/projection/fixpoint proofs to establish
+head progress from strictly smaller head and comparison tasks. Its concrete
+`staged_split_head_body_terminates` corollary applies to the staged evaluator.
+This supplies the head component used by the joint induction below.
+[`TemplateStagedReductionTests.v`](TemplateStagedReductionTests.v) adds five
+executions covering completed constructor cases, reducing scrutinees, neutral
+cases and rejection of elimination through a shadowed pending block.
+
+[`TemplateStagedPrincipalReaders.v`](TemplateStagedPrincipalReaders.v) implements
+`template_reader_model` for the staged evaluator. Constants, applications, cases,
+projections and fixpoint heads reuse the existing principal-source induction.
+Cases obtain completed metadata from their typing permission; projections obtain
+it from their declared constructor. Certified neutral and spine readers retain
+the same strictly smaller head tasks. `staged_principal_simulation_induction`
+discharges the reader part of joint progress from its core comparison/evaluation
+cases. The joint induction below discharges these premises. Six tests in
+[`TemplateStagedPrincipalReaderTests.v`](TemplateStagedPrincipalReaderTests.v)
+cover case result types, dependent projections, type exposure and shadowing.
+
+[`TemplateDirectArityCheck.v`](TemplateDirectArityCheck.v) checks the provisional
+arity phase directly. It validates freshness, universe declarations, the
+parameter count, parameter/index contexts, sorts, relevance and stored arity
+shapes, then returns only a `template_mutual_signature`. It accepts mutual lists
+and preserves telescope lets. Successful checks produce a well-formed PCUIC
+`arities_env` and a staged translation under squash. Arbitrary-input totality and
+typed-erasure completeness are proved; `check_template_direct_arities` is the
+fuel-free total entry point. Its certificate contains only proof obligations
+for the checked prefix and existing theory/guard assumptions. Annotated arities
+are never built at runtime.
+[`TemplateDirectArityTests.v`](TemplateDirectArityTests.v) adds 17 regressions for
+mutual bodies, dependent indices, parameter/index lets, checked cast adaptation,
+and rejection of malformed metadata, scopes, casts and duplicate names.
+
+[`TemplateStagedTotality.v`](TemplateStagedTotality.v) instantiates the shared
+neutral, type and value comparison proofs and their joint termination induction
+with staged source capabilities. It proves typed head exposure, full structural
+reader and sort-reader totality, and conversion with independently inferred types.
+`isconv_template_staged_iff` and `infer_template_conversion_staged_iff` characterize
+accepted answers by source conversion. These results require the existing three
+theory assumptions and a well-formed staged source environment; they have no
+residual smaller-task premise. Annotated witnesses remain in the proofs.
+[`TemplateStagedTotalityTests.v`](TemplateStagedTotalityTests.v) exercises the
+inferred comparison pipeline on pending types, completed cases and projections,
+and forbidden operations through pending declarations.
+
+Structural checking still uses completed environments. Connecting the staged
+operations to that checker and implementing its constructor/positivity worker
+remain pending; the existing recovery pipeline remains available. A concrete certified
 Template guard is also pending. Primitive typing is disabled in the current
 PCUIC specification, so the checker rejects primitive literals and arrays.
 

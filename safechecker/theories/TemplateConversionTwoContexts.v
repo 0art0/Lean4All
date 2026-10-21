@@ -314,33 +314,64 @@ Definition infer_template_conversion_split declarations universes Γ t u : parti
    end)
  end).
 
+(** The comparison rules are shared by completed and staged environments.
+    Only the bare inductive reader may consult a pending signature. *)
+Definition template_split_shared_request (q : template_split_request) : bool :=
+ match q with
+ | split_local (request_infer _ (T.tInd _ _)) => false
+ | _ => true
+ end.
+
+Class template_split_backend (declarations : E.global_declarations)
+    (universes : template_universe_comparison) := {
+ template_split_body : forall q, orec template_split_request template_split_response (template_split_response q);
+ template_split_body_step : forall q, template_split_shared_request q = true ->
+   template_split_body q = TemplateSplit.step declarations universes q
+}.
+Arguments template_split_body {declarations universes} {_} q.
+Arguments template_split_body_step {declarations universes} {_} q _.
+
+Ltac template_split_unfold backend :=
+ lazymatch goal with
+ | |- ?run (?step ?q) ?result =>
+     change (orec_returns (@template_split_body _ _ backend)
+       (@template_split_body _ _ backend q) result);
+     rw (@template_split_body_step _ _ backend q eq_refl)
+ end.
+
+#[global] Instance template_completed_backend declarations universes :
+    template_split_backend declarations universes | 100 :=
+ {| template_split_body := TemplateSplit.step declarations universes;
+    template_split_body_step := fun _ _ => eq_refl |}.
+
 Section Execution.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison).
-Let body := TemplateSplit.step declarations universes.
+Context `{backend : template_split_backend declarations universes}.
+Let body := @template_split_body declarations universes backend.
 Local Abbreviation exec := (orec_returns body).
 
-Lemma template_split_call q result : graph body q result -> exec (o_rec q o_ret) result.
+Lemma template_backend_call q result : graph body q result -> exec (o_rec q o_ret) result.
 Proof. intro called. econstructor; [exact called|constructor]. Qed.
 
-Lemma template_split_head Γ t result :
+Lemma template_backend_head Γ t result :
  graph body (split_local (request_whnf Γ t)) result -> exec (TemplateSplit.head Γ t) result.
-Proof. exact (template_split_call (split_local (request_whnf Γ t)) result). Qed.
-Lemma template_split_infer Γ t result :
+Proof. exact (template_backend_call (split_local (request_whnf Γ t)) result). Qed.
+Lemma template_backend_infer Γ t result :
  graph body (split_local (request_infer Γ t)) result -> exec (TemplateSplit.infer Γ t) result.
-Proof. exact (template_split_call (split_local (request_infer Γ t)) result). Qed.
-Lemma template_split_compare Γ A s Δ B r t u result :
+Proof. exact (template_backend_call (split_local (request_infer Γ t)) result). Qed.
+Lemma template_backend_compare Γ A s Δ B r t u result :
  graph body (split_compare Γ A s Δ B r t u) result -> exec (TemplateSplit.compare Γ A s Δ B r t u) result.
-Proof. exact (template_split_call (split_compare Γ A s Δ B r t u) result). Qed.
-Lemma template_split_neutral Γ Δ t u result :
+Proof. exact (template_backend_call (split_compare Γ A s Δ B r t u) result). Qed.
+Lemma template_backend_neutral Γ Δ t u result :
  graph body (split_neutral Γ Δ t u) result -> exec (TemplateSplit.neutral Γ Δ t u) result.
-Proof. exact (template_split_call (split_neutral Γ Δ t u) result). Qed.
+Proof. exact (template_backend_call (split_neutral Γ Δ t u) result). Qed.
 
-Lemma template_split_bind {X Y} (first : TemplateSplit.action X)
+Lemma template_backend_bind {X Y} (first : TemplateSplit.action X)
  (next : X -> TemplateSplit.action Y) x result :
  exec first (Some x) -> exec (next x) result -> exec (TemplateSplit.bind first next) result.
 Proof. intros called continued. unfold TemplateSplit.bind. eapply orec_returns_bind; eassumption. Qed.
 
-Lemma template_split_arguments_cons Γ Δ A B na dom cod nb dom' cod' x xs y ys answer result
+Lemma template_backend_arguments_cons Γ Δ A B na dom cod nb dom' cod' x xs y ys answer result
  (left : graph body (split_local (request_whnf Γ A)) (Some (T.tProd na dom cod)))
  (right : graph body (split_local (request_whnf Δ B)) (Some (T.tProd nb dom' cod')))
  (names : eqb na.(binder_relevance) nb.(binder_relevance) = true)
@@ -351,13 +382,13 @@ Lemma template_split_arguments_cons Γ Δ A B na dom cod nb dom' cod' x xs y ys 
  exec (TemplateSplit.arguments Γ Δ A B (x :: xs) (y :: ys)) result.
 Proof.
  cbn [TemplateSplit.arguments].
- eapply template_split_bind; [apply template_split_head; exact left|].
- eapply template_split_bind; [apply template_split_head; exact right|]. cbn [binder_relevance]. rw names.
+ eapply template_backend_bind; [apply template_backend_head; exact left|].
+ eapply template_backend_bind; [apply template_backend_head; exact right|]. cbn [binder_relevance]. rw names.
  unfold TemplateSplit.and_then.
- eapply template_split_bind; [apply template_split_compare; exact argument|exact rest].
+ eapply template_backend_bind; [apply template_backend_compare; exact argument|exact rest].
 Qed.
 
-Lemma template_split_application Γ Δ f xs g ys A B result
+Lemma template_backend_application Γ Δ f xs g ys A B result
  (shortcut : template_partial_shortcut (T.tApp f xs) (T.tApp g ys) = false)
  (heads : graph body (split_neutral Γ Δ f g) (Some true))
  (left : graph body (split_local (request_infer Γ f)) (Some A))
@@ -366,22 +397,45 @@ Lemma template_split_application Γ Δ f xs g ys A B result
  graph body (split_neutral Γ Δ (T.tApp f xs) (T.tApp g ys)) result.
 Proof.
  apply (orec_returns_graph body (split_neutral Γ Δ (T.tApp f xs) (T.tApp g ys))).
+ template_split_unfold backend.
  change (exec (TemplateSplit.neutral_step declarations universes Γ Δ (T.tApp f xs) (T.tApp g ys)) result).
  unfold TemplateSplit.neutral_step. rw shortcut.
  unfold TemplateSplit.and_then.
- eapply template_split_bind; [apply template_split_neutral; exact heads|].
- eapply template_split_bind; [apply template_split_infer; exact left|].
- eapply template_split_bind; [apply template_split_infer; exact right|exact arguments].
+ eapply template_backend_bind; [apply template_backend_neutral; exact heads|].
+ eapply template_backend_bind; [apply template_backend_infer; exact left|].
+ eapply template_backend_bind; [apply template_backend_infer; exact right|exact arguments].
 Qed.
 
-Lemma template_split_projection Γ Δ p q c d result
+Lemma template_backend_projection Γ Δ p q c d result
  (shortcut : template_partial_shortcut (T.tProj p c) (T.tProj q d) = false)
  (same : eqb p q = true)
  (scrutinees : graph body (split_neutral Γ Δ c d) result) :
  graph body (split_neutral Γ Δ (T.tProj p c) (T.tProj q d)) result.
 Proof.
  apply (orec_returns_graph body (split_neutral Γ Δ (T.tProj p c) (T.tProj q d))).
+ template_split_unfold backend.
  change (exec (TemplateSplit.neutral_step declarations universes Γ Δ (T.tProj p c) (T.tProj q d)) result).
- unfold TemplateSplit.neutral_step. rw shortcut same. apply template_split_neutral. exact scrutinees.
+ unfold TemplateSplit.neutral_step. rw shortcut same. apply template_backend_neutral. exact scrutinees.
 Qed.
 End Execution.
+
+(** Compatibility specializations for completed environments. *)
+Definition template_split_call declarations universes :=
+  @template_backend_call declarations universes (template_completed_backend declarations universes).
+Definition template_split_head declarations universes :=
+  @template_backend_head declarations universes (template_completed_backend declarations universes).
+Definition template_split_infer declarations universes :=
+  @template_backend_infer declarations universes (template_completed_backend declarations universes).
+Definition template_split_compare declarations universes :=
+  @template_backend_compare declarations universes (template_completed_backend declarations universes).
+Definition template_split_neutral declarations universes :=
+  @template_backend_neutral declarations universes (template_completed_backend declarations universes).
+Definition template_split_bind declarations universes :=
+  @template_backend_bind declarations universes (template_completed_backend declarations universes).
+Arguments template_split_bind _ _ {X Y}.
+Definition template_split_arguments_cons declarations universes :=
+  @template_backend_arguments_cons declarations universes (template_completed_backend declarations universes).
+Definition template_split_application declarations universes :=
+  @template_backend_application declarations universes (template_completed_backend declarations universes).
+Definition template_split_projection declarations universes :=
+  @template_backend_projection declarations universes (template_completed_backend declarations universes).
