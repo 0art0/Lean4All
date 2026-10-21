@@ -280,8 +280,76 @@ covers pending type arguments, products, lambdas, applications and casts, and
 preservation or rejection of constructor/case/projection operations according
 to completed metadata.
 
-The direct constructor/positivity worker remains pending; the existing recovery
-pipeline remains available. A concrete certified
+[`TemplateDirectConstructorCheck.v`](TemplateDirectConstructorCheck.v) checks
+named constructor argument contexts, arity counts, dependent indices and stored
+canonical types directly. It preserves lets and checks casts before adapting
+them. Its soundness proof constructs the annotated canonical constructor only
+under squash, using the checked fields to establish constructor formation.
+[`TemplateStagedConstructorCheck.v`](TemplateStagedConstructorCheck.v) provides
+a total public function against a certified staged signature, with soundness
+and typed-input completeness. Its runtime inputs and result contain only
+Template syntax and universe data. The 15 regressions in
+[`TemplateDirectConstructorTests.v`](TemplateDirectConstructorTests.v) cover
+formation, dependent indices, lets, casts and malformed input rejection.
+
+[`TemplateDirectBlockConstructors.v`](TemplateDirectBlockConstructors.v) names
+recursive block variables before checking and abstracts the checked fields back
+into Template block syntax afterward. Its source readback and typing witnesses
+remain under squash. Structural constructor-list traversal has soundness,
+all-input totality and typed-erasure completeness, including mutual references.
+[`TemplateStagedBlockConstructors.v`](TemplateStagedBlockConstructors.v) exposes
+the total list checker. The 12 tests in
+[`TemplateDirectBlockConstructorTests.v`](TemplateDirectBlockConstructorTests.v)
+cover recursive/mutual references, binder offsets, lets, casts, empty lists,
+later-constructor rejection and unbound references. The extracted public API
+passes the same checks. Block-wide positivity and final environment assembly
+remain unfinished.
+
+`TemplateDirectInductiveSorts.v` checks universe bounds and elimination
+permissions directly from Template constructor fields and the argument sorts
+recorded by checking. Let declarations do not contribute to those bounds;
+inconsistent metadata lengths are rejected. Indexed SProp elimination uses a
+raw field/index coverage test. The encoded-block wrapper names constructor
+fields before testing coverage. Correspondence theorems establish exactly
+PCUIC's `check_ind_sorts`, including Prop elimination restrictions and Type
+universe inequalities. Its 21 regressions also cover malformed metadata.
+
+`TemplateDirectProjectionFields.v` checks projection metadata against checked
+constructor fields. It smashes parameter and argument lets, substitutes earlier
+projections into dependent field types, and validates names, relevance, counts,
+record shape and elimination permission. Soundness supplies PCUIC's projection
+obligation and exact Template erasure, with annotated projections built only in
+proofs. Completeness covers source projection metadata. Its encoded-block
+wrapper reuses constructor erasure evidence; 20 regressions cover dependent
+fields, lets, malformed metadata and rejected unchecked casts.
+
+
+`TemplateDirectPositivity.v` implements a Template-only positivity worker with
+an unbounded partial fixed point. Its structural one-step reducer deliberately
+excludes local delta and irrelevant iota. `TemplateDirectPositivityReduction.v`
+proves that every typed source positivity step is simulated exactly after
+erasure. `PCUICPositivityTypedReduction.v` embeds those steps into certified
+normalization and proves strict rank decreases for reduction and product
+children. `PCUICPositivityStaged.v` reflects typed reductions and positivity
+from a pending-arities environment into its completed prefix, retaining typing
+in the staged environment. `TemplateDirectPositivityReflection.v` proves the
+reverse reduction theorem for typed inputs. `TemplateDirectPositivityTotal.v`
+uses those ranks to prove termination and exposes a total boolean API whose
+source witnesses and normalization certificates are confined to Prop.
+`TemplateDirectPositivityCorrectness.v` and `TemplateDirectPositivityCompleteness.v`
+prove acceptance soundness and completeness against the kernel positivity rules;
+`TemplateDirectPositivityAPI.v` packages both specifications and staged-prefix
+soundness. `TemplateDirectBlockPositivity.v` checks encoded constructor lists,
+reflects their positivity to the prefix, and combines constructor evidence with
+positivity to discharge the kernel's `on_constructor` obligation.
+Nineteen Rocq regressions cover transparent aliases, negative occurrences,
+declared fix relevance, arities, local lets and the public total API. Extraction
+passes 140 smoke checks across 309 OCaml files, including eleven total-positivity
+checks; the theorem audit introduces no additional assumptions.
+
+Final inductive assembly still needs to connect the checked constructor,
+positivity, sort and projection metadata to the environment walk. The
+existing recovery pipeline remains available. A concrete certified
 Template guard is also pending. Primitive typing is disabled in the current
 PCUIC specification, so the checker rejects primitive literals and arrays.
 

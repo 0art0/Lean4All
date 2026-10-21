@@ -66,7 +66,8 @@ Ltac cases_step :=
   | |- p_ret ?computed ↦ ?expected =>
       first [apply hasdef_ret |
         let same := fresh "same" in
-        assert (same : computed = expected) by heads_compute;
+        assert (same : computed = expected) by
+          (repeat first [reflexivity | heads_compute | progress f_equal]);
         rw same; apply hasdef_ret]
   | |- template_backend_run _ _ _ ↦ _ =>
       apply template_backend_graph_value;

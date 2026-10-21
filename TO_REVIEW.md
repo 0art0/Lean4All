@@ -3,6 +3,63 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**Total direct positivity and checked constructor lists.**
+The Template-only positivity checker now has typed reduction reflection,
+termination, soundness, completeness and a total boolean API. Normalization
+certificates and source witnesses occur only in proofs. Encoded constructor-list
+checking reflects positivity from pending arities to the completed prefix while
+retaining staged typing; accepted constructor evidence yields `on_constructor`.
+Nineteen Rocq regressions and 140 extracted OCaml smoke checks pass; theorem
+assumption audits add no names. Final inductive/environment assembly remains.
+
+**Direct projection metadata.**
+`TemplateDirectProjectionFields` checks field names, relevance, counts and
+stored projection types on Template syntax, including substitution of earlier
+projections and smashing of parameter/argument lets. Soundness reconstructs
+annotated projections only under squash and proves the PCUIC projection-field
+obligation plus exact raw erasure; completeness covers typed source metadata.
+The encoded-constructor wrapper consumes the constructor checker's erasure
+relation. Twenty regressions and the full safechecker build pass. Extraction
+passed 129 smoke checks across 293 compiled OCaml files; six theorem audits add
+no assumptions. Final inductive/environment assembly remains.
+
+**Direct universe and elimination checks.**
+`TemplateDirectInductiveSorts` extracts constructor assumption sorts from
+Template fields and recorded sorts, rejecting inconsistent metadata. Its
+indexed-singleton test reads raw fields and indices, and its permission and
+universe decisions agree with PCUIC `check_ind_sorts`. The encoded-block
+wrapper names checked constructor fields before testing coverage; constructor
+soundness evidence supplies the required erasure and sort identities. Twenty-one
+regressions cover SProp/Prop elimination, Type bounds, lets, and malformed
+metadata. The full safechecker build passed; extraction passed 109 smoke checks
+across 289 compiled OCaml files. Five theorem audits add no assumptions.
+Projection metadata, positivity, and final block/environment assembly remain.
+
+**Direct block constructor lists.**
+`TemplateDirectBlockConstructors` names recursive block references, invokes the
+raw constructor checker, and returns abstracted Template fields. Source typing,
+index instantiation, canonical shape, arity, inferred sorts and existing block
+readback are supplied under squash. The structural list traversal and public
+`check_template_staged_block_constructors` have soundness, totality and
+typed-erasure completeness. Twelve new regressions cover mutual references,
+binder offsets, lets/casts, empty lists and later failures. Full safechecker
+build passed; extraction passed 88 smoke checks across 285 compiled OCaml
+files. Nine theorem audits retain the same 36 baseline assumptions. Positivity
+and final inductive/environment assembly remain unfinished.
+
+**Direct named-constructor formation.**
+`TemplateDirectConstructorCheck` checks argument contexts and indices before
+sorting the stored type and comparing its adapted view with the canonical
+constructor shape. Soundness supplies source contexts, index instantiation,
+canonical constructor typing and readback under squash; typed-input
+completeness is proved. `TemplateStagedConstructorCheck` exposes the total
+entry point for a certified pending or completed signature. Its certificate
+and annotated witnesses erase; the extracted function takes Template syntax
+and universe data. Fifteen new Rocq regressions and all 76 extracted OCaml
+checks pass (277 compiled files); the six-theorem audit retains the baseline
+36 assumptions. Block naming, positivity and final inductive/environment
+assembly are still unfinished.
+
 **Staged structural type checking.**
 The full structural checker and its correctness/completeness proofs now share
 signature, completed-lookup and typed-conversion contracts. Pending signatures
