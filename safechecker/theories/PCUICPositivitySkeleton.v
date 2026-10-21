@@ -3,8 +3,8 @@
 
     [annotation_skeleton] keeps the computational structure of a term, its
     binders and the names that bind them, and replaces every cache by a closed
-    placeholder. Recovery reconstructs a source's caches and nothing else, so
-    a source and its recovered term have the same skeleton.
+    placeholder. This covers reconstruction that changes only hidden caches;
+    eta expansion requires a separate computational simulation.
 
     Positivity reduction reads no cache, which is what makes it act alike on
     two terms with the same skeleton: [skeleton_step_simulation] matches each

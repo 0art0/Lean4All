@@ -144,38 +144,72 @@ Proof.
   rw -(rename_inst (rshiftk k) (σ n)). exact (eq_sym (lift0_rename k (σ n))).
 Qed.
 
-Definition positivity_instantiation_transport kn md i t t' : Type :=
-  forall σ τ, positive_instantiation_simulation kn md i σ τ ->
-    (no_ind_occ kn (inst σ t) -> no_ind_occ kn (inst τ t')) *
-    ((forall Γ Γ', closedn #|Γ'| (inst τ t') ->
-        positive_cstr_arg Σ kn md Γ (inst σ t) -> positive_cstr_arg Σ kn md Γ' (inst τ t')) *
-     (forall Γ Γ', closedn #|Γ'| (inst τ t') ->
-        positive_cstr Σ kn md i Γ (inst σ t) -> positive_cstr Σ kn md i Γ' (inst τ t'))).
-
 Lemma positive_instantiation_simulation_lift kn md i σ τ
     (compatible : positive_instantiation_simulation kn md i σ τ) k :
   positive_instantiation_simulation kn md i
     (fun n => lift0 k (σ n)) (fun n => lift0 k (τ n)).
 Proof. intro n. apply positive_value_simulation_lift. exact (compatible n). Qed.
 
+(** Recovery starts from variables and only changes substitutions by entering
+    binders or substituting an actually recovered let value. Pointwise
+    positivity observations alone do not certify such a recovery step. *)
+Context (recovered : term -> term -> Type).
+
+Inductive positive_recovery_substitution kn md i : substitutionT -> substitutionT -> Type :=
+| prs_ids : positive_recovery_substitution kn md i ids ids
+| prs_up σ τ :
+    positive_recovery_substitution kn md i σ τ ->
+    positive_recovery_substitution kn md i (up 1 σ) (up 1 τ)
+| prs_lift σ τ k :
+    positive_recovery_substitution kn md i σ τ ->
+    positive_recovery_substitution kn md i
+      (fun n => lift0 k (σ n)) (fun n => lift0 k (τ n))
+| prs_let σ τ b b' :
+    positive_recovery_substitution kn md i σ τ ->
+    recovered b b' ->
+    positive_value_simulation kn md i (inst σ b) (inst τ b') ->
+    positive_recovery_substitution kn md i
+      (subst_cons (inst σ b) σ) (subst_cons (inst τ b') τ).
+
+Lemma positive_recovery_substitution_values kn md i σ τ
+    (compatible : positive_recovery_substitution kn md i σ τ) :
+  positive_instantiation_simulation kn md i σ τ.
+Proof.
+  induction compatible.
+  - intro n. apply positive_value_simulation_refl.
+  - now apply positive_instantiation_simulation_up.
+  - now apply positive_instantiation_simulation_lift.
+  - now apply positive_instantiation_simulation_cons.
+Qed.
+
+Definition positivity_instantiation_transport kn md i t t' : Type :=
+  forall σ τ, positive_recovery_substitution kn md i σ τ ->
+    (no_ind_occ kn (inst σ t) -> no_ind_occ kn (inst τ t')) *
+    ((forall Γ Γ', closedn #|Γ'| (inst τ t') ->
+        positive_cstr_arg Σ kn md Γ (inst σ t) -> positive_cstr_arg Σ kn md Γ' (inst τ t')) *
+     (forall Γ Γ', closedn #|Γ'| (inst τ t') ->
+        positive_cstr Σ kn md i Γ (inst σ t) -> positive_cstr Σ kn md i Γ' (inst τ t'))).
+
 Lemma transport_instantiated_value kn md i b b'
     (transport : positivity_instantiation_transport kn md i b b') σ τ
-    (compatible : positive_instantiation_simulation kn md i σ τ) :
+    (compatible : positive_recovery_substitution kn md i σ τ) :
   positive_value_simulation kn md i (inst σ b) (inst τ b').
 Proof.
   split; [exact (transport σ τ compatible).1|]. split; intros k Γ Γ' closed positive.
   - rw lifted_instantiation in closed. rw lifted_instantiation in positive. rw lifted_instantiation.
-    exact ((transport _ _ (positive_instantiation_simulation_lift kn md i σ τ compatible k)).2.1
+    exact ((transport _ _ (prs_lift kn md i σ τ k compatible)).2.1
       Γ Γ' closed positive).
   - rw lifted_instantiation in closed. rw lifted_instantiation in positive. rw lifted_instantiation.
-    exact ((transport _ _ (positive_instantiation_simulation_lift kn md i σ τ compatible k)).2.2
+    exact ((transport _ _ (prs_lift kn md i σ τ k compatible)).2.2
       Γ Γ' closed positive).
 Qed.
 
 Lemma instantiation_transport_reference kn md i n :
   positivity_instantiation_transport kn md i (tRel n) (tRel n).
 Proof.
-  intros σ τ compatible. cbn [inst]. split; [exact (compatible n).1|]. split.
+  intros σ τ related.
+  pose proof (compatible := positive_recovery_substitution_values kn md i σ τ related).
+  cbn [inst]. split; [exact (compatible n).1|]. split.
   - intros Γ Γ' closed positive. pose proof (transfer := (compatible n).2.1 0 Γ Γ').
     rw !lift0_p in transfer. exact (transfer closed positive).
   - intros Γ Γ' closed positive. pose proof (transfer := (compatible n).2.2 0 Γ Γ').
@@ -190,7 +224,7 @@ Lemma instantiation_transport_product kn md i na sA sB sA' sB' A A' B B'
 Proof.
   intros σ τ compatible.
   pose proof (domain := domains σ τ compatible).
-  pose proof (body := bodies _ _ (positive_instantiation_simulation_up kn md i σ τ compatible 1)).
+  pose proof (body := bodies _ _ (prs_up kn md i σ τ compatible)).
   assert (absent : no_ind_occ kn (inst σ (tProd na sA sB A B)) ->
     no_ind_occ kn (inst τ (tProd na sA' sB' A' B'))).
   { cbn [inst no_ind_occ]. move/andP=> [a b]. apply/andP; split; [exact (domain.1 a)|exact (body.1 b)]. }
@@ -212,18 +246,18 @@ Proof.
 Qed.
 
 Lemma instantiation_transport_let kn md i na s s' b b' A A' body body' T T'
+    (value_recovered : recovered b b')
     (values : positivity_instantiation_transport kn md i b b')
     (bodies : positivity_instantiation_transport kn md i body body')
-    (annotations : forall σ τ, positive_instantiation_simulation kn md i σ τ ->
+    (annotations : forall σ τ, positive_recovery_substitution kn md i σ τ ->
       no_ind_occ kn (inst σ A) -> no_ind_occ kn (inst τ A')) :
   positivity_instantiation_transport kn md i
     (tLetIn na s b A body T) (tLetIn na s' b' A' body' T').
 Proof.
   intros σ τ compatible.
   pose proof (value := values σ τ compatible).
-  pose proof (body_open := bodies _ _ (positive_instantiation_simulation_up kn md i σ τ compatible 1)).
-  pose proof (body_transfer := bodies _ _ (positive_instantiation_simulation_cons kn md i σ τ
-    (inst σ b) (inst τ b') compatible (transport_instantiated_value kn md i b b' values σ τ compatible))).
+  pose proof (body_open := bodies _ _ (prs_up kn md i σ τ compatible)).
+  pose proof (body_transfer := bodies _ _ (prs_let kn md i σ τ b b' compatible value_recovered (transport_instantiated_value kn md i b b' values σ τ compatible))).
   assert (absent : no_ind_occ kn (inst σ (tLetIn na s b A body T)) ->
     no_ind_occ kn (inst τ (tLetIn na s' b' A' body' T'))).
   { cbn [inst no_ind_occ]. move/andP=> [/andP [bv annotation_absent] bd]. apply/andP; split.

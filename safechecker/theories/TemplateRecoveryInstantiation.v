@@ -21,13 +21,14 @@ Local Open Scope type_scope.
 Derive Signature for positive_cstr_arg.
 
 Section Inductives.
-Context {cf : checker_flags} (Σ : global_env_ext).
+Context {cf : checker_flags} (Σ : global_env_ext)
+  (recovered : term -> term -> Type).
 
 Lemma instantiated_arguments_block_absence kn md i Γ Γ' args args' σ τ
     (subjects : All2 (fun a a' => forall σ τ,
-      positive_instantiation_simulation Σ kn md i σ τ ->
+      positive_recovery_substitution Σ recovered kn md i σ τ ->
       no_ind_occ kn (inst σ a) -> no_ind_occ kn (inst τ a')) args args')
-    (compatible : positive_instantiation_simulation Σ kn md i σ τ)
+    (compatible : positive_recovery_substitution Σ recovered kn md i σ τ)
     (absent : All (no_block_occ kn Γ) (map (inst σ) args))
     (closed : forallb (closedn #|Γ'|) (map (inst τ) args')) :
   All (no_block_occ kn Γ') (map (inst τ) args').
@@ -41,12 +42,12 @@ Qed.
 
 Lemma instantiation_transport_inductive kn md i ind u args args'
     (subjects : All2 (fun a a' => forall σ τ,
-      positive_instantiation_simulation Σ kn md i σ τ ->
+      positive_recovery_substitution Σ recovered kn md i σ τ ->
       no_ind_occ kn (inst σ a) -> no_ind_occ kn (inst τ a')) args args')
-    (occurrences : forall σ τ, positive_instantiation_simulation Σ kn md i σ τ ->
+    (occurrences : forall σ τ, positive_recovery_substitution Σ recovered kn md i σ τ ->
       no_ind_occ kn (inst σ (tInd ind u args)) ->
       no_ind_occ kn (inst τ (tInd ind u args'))) :
-  positivity_instantiation_transport Σ kn md i (tInd ind u args) (tInd ind u args').
+  positivity_instantiation_transport Σ recovered kn md i (tInd ind u args) (tInd ind u args').
 Proof.
   intros σ τ compatible. split; [exact (occurrences σ τ compatible)|]. split;
     intros Γ Γ' closed positive; cbn [inst] in positive, closed |- *.
@@ -150,21 +151,36 @@ Local Abbreviation search := (infer_template (sq settings.(validation_environmen
 
 Lemma recovered_nonspine_transport fuel Γ hw t result
     (nonspine : positivity_spine t = false)
-    (found : search fuel Γ hw (trans t) = Some result) :
-  positivity_instantiation_transport Σ kn md i t result.π1.
+    (found : search fuel Γ hw (trans t) = Some result)
+    (recovered : recovered_value_pair settings t result.π1) :
+  positivity_instantiation_transport Σ (recovered_value_pair settings) kn md i t result.π1.
 Proof.
   intros σ τ compatible.
   pose proof (absent := recovered_instantiation_absence settings kn metadata
-    fuel Γ hw t result σ τ found (fun n => (compatible n).1)).
+    fuel Γ hw t result σ τ found (fun n =>
+        (positive_recovery_substitution_values Σ _ kn md i _ _ compatible n).1)).
   split; [exact absent|]. split; intros Δ Δ' closed positive.
-  - exact (nonspine_values fuel Γ hw t result σ τ nonspine found compatible Δ Δ' closed positive).
+  - exact (nonspine_values t result.π1 σ τ nonspine recovered compatible Δ Δ' closed positive).
   - exfalso. exact (nonspine_constructor_impossible Σ kn md i Δ t σ nonspine positive).
 Qed.
 
 Definition uniform_positivity_transport Γ t : Type :=
   eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hw result,
     search fuel Γ' hw (trans t) = Some result ->
-    positivity_instantiation_transport Σ kn md i t result.π1).
+    positivity_instantiation_transport Σ (recovered_value_pair settings) kn md i t result.π1).
+
+Lemma uniform_nonspine_positivity Γ t T
+    (typed : typing Σ Γ t T) (nonspine : positivity_spine t = false) :
+  uniform_positivity_transport Γ t.
+Proof.
+  destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
+    as [bound complete].
+  exists bound. intros fuel enough Γ' contexts hw result found.
+  destruct (complete fuel enough Γ' contexts hw) as [other [other_found compared]].
+  rw found in other_found. injection other_found as same. subst other.
+  eapply recovered_nonspine_transport; [exact nonspine|exact found|].
+  exact (recovered_pair settings Γ Γ' T fuel hw t result typed contexts found compared).
+Qed.
 
 Lemma recovered_let_provenance fuel Γ hw na rawvalue rawA rawbody result
     (found : search (S fuel) Γ hw (Ast.tLetIn na rawvalue rawA rawbody) = Some result) :
@@ -251,17 +267,19 @@ Proof.
     (search fuel) hw declared saturated saturated_found)
     as [recovered [[shape inputs] subjects]].
   assert (argument_transport : All2 (fun a a' => forall σ τ,
-      positive_instantiation_simulation Σ kn md i σ τ ->
+      positive_recovery_substitution Σ (recovered_value_pair settings) kn md i σ τ ->
       no_ind_occ kn (inst σ a) -> no_ind_occ kn (inst τ a')) args recovered).
   { eapply All2_impl; [exact (All2_map_left_inv subjects)|].
     intros arg arg' [inferred [inferred_found retained]] σ τ compatible.
     rw -retained. exact (recovered_instantiation_absence settings kn metadata fuel Γ' hw
-      arg inferred σ τ inferred_found (fun n => (compatible n).1)). }
+      arg inferred σ τ inferred_found (fun n =>
+        (positive_recovery_substitution_values Σ _ kn md i _ _ compatible n).1)). }
   pose proof (occurrences := recovered_instantiation_absence settings kn metadata
     (S fuel) Γ' hw (tInd ind u args) saturated).
   rw shape. apply instantiation_transport_inductive; [exact argument_transport|].
   intros σ τ compatible. rw -shape.
-  exact (occurrences σ τ public_found (fun n => (compatible n).1)).
+  exact (occurrences σ τ public_found (fun n =>
+        (positive_recovery_substitution_values Σ _ kn md i _ _ compatible n).1)).
 Qed.
 
 Lemma uniform_product_positivity Γ na sA sB A B T
@@ -326,19 +344,21 @@ Proof.
       settings.(validation_injectivity) settings.(validation_normalization)
       contexts domain_agreement value_agreement sorted). }
   rw shape. apply instantiation_transport_let.
+  - exact (recovered_pair settings Γ Γ' _ fuel hw b value
+      b_typed contexts value_found value_agreement).
   - exact (value_transport fuel ltac:(lia) Γ' contexts hw value value_found).
   - exact (body_transport fuel ltac:(lia) _ body_contexts hwbody recovered body_found).
   - intros σ τ compatible. rw sameA.
     exact (recovered_instantiation_absence settings kn metadata fuel Γ' hw A domain σ τ
-      domain_found (fun n => (compatible n).1)).
+      domain_found (fun n =>
+        (positive_recovery_substitution_values Σ _ kn md i _ _ compatible n).1)).
 Qed.
 
 Theorem typed_recovery_uniform_positivity t :
   forall Γ T, typing Σ Γ t T -> uniform_positivity_transport Γ t.
 Proof.
   induction t using term_forall_list_ind; intros Γ T typed.
-  all: try solve [exists 0; intros fuel enough Γ' contexts hw result found;
-    eapply recovered_nonspine_transport; [reflexivity|exact found]].
+  all: try solve [eapply uniform_nonspine_positivity; [exact typed|reflexivity]].
   - exists 0. intros fuel enough Γ' contexts hw result found.
     rw (inferred_reference_subject settings fuel Γ' hw n result found).
     apply instantiation_transport_reference.
@@ -353,8 +373,8 @@ Proof.
   - eapply uniform_inductive_positivity. exact typed.
 Qed.
 
-(** No annotation-skeleton or positivity-preservation hypothesis is required.
-    The same bound works for every context converted to the source context. *)
+(** Subject to [nonspine_values], the same bound works for every context
+    converted to the source context. *)
 Theorem constructor_recovery_uniform_positive Γ t T
     (typed : typing Σ Γ t T) (positive : positive_cstr Σ kn md i Γ t) :
   eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hw,
@@ -369,7 +389,7 @@ Proof.
   destruct (inferences fuel ltac:(lia) Γ' contexts hw) as [result [found compared]].
   exists result. split; [exact found|]. split; [exact compared|].
   pose proof (transport := positives fuel ltac:(lia) Γ' contexts hw result found).
-  pose proof (transfer := (transport ids ids (fun n => positive_value_simulation_refl Σ kn md i (tRel n))).2.2).
+  pose proof (transfer := (transport ids ids (prs_ids Σ (recovered_value_pair settings) kn md i)).2.2).
   rw !subst_ids in transfer. exact (transfer Γ Γ' (recovered_subject_closed settings Γ' _ result) positive).
 Qed.
 
@@ -387,7 +407,7 @@ Proof.
   destruct (inferences fuel ltac:(lia) Γ' contexts hw) as [result [found compared]].
   exists result. split; [exact found|]. split; [exact compared|].
   pose proof (transport := positives fuel ltac:(lia) Γ' contexts hw result found).
-  pose proof (transfer := (transport ids ids (fun n => positive_value_simulation_refl Σ kn md i (tRel n))).2.1).
+  pose proof (transfer := (transport ids ids (prs_ids Σ (recovered_value_pair settings) kn md i)).2.1).
   rw !subst_ids in transfer. exact (transfer Γ Γ' (recovered_subject_closed settings Γ' _ result) positive).
 Qed.
 

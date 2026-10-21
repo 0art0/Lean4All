@@ -5,13 +5,15 @@
     recovered value replaces the source's when the telescope's positivity is
     transported. Positivity reduces, so this is a property of the two values,
     not only of their occurrences of the block
-    ([PCUICRecursiveSubstitution.positive_value_replacement]). It is proved
-    for values with the same skeleton; the two replacements below are not of
-    that kind and are open. This file exports the earlier statements, so
+    ([PCUICRecursiveSubstitution.positive_value_replacement]). The general
+    recovery statement below only permits substitutions generated from actual
+    typed recovery calls; unrelated values with the same positivity
+    observations do not suffice. This file exports the earlier statements, so
     every open statement about positivity is reachable from here. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICSigmaCalculus.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICSigmaCalculus PCUICCumulativitySpec.
+From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversion TemplateAnnotationSearch
   TemplateMetadataCompleteness PCUICRecursiveSubstitution
   PCUICPositivityInstantiation.
@@ -35,41 +37,37 @@ Definition SaturatedValueReplacementStatement {cf : checker_flags} (Σ : global_
       (tInd ind (abstract_ind_instance md) args)
       (tInd ind (abstract_ind_instance md) args').
 
-(** REDUCTION. The value recovery returns for a source value free of the block
-    may replace it. Recovery reconstructs caches, which the skeleton erases
-    ([skeleton_value_replacement]), but it may also remove casts or
-    eta-expand a nonrecursive global head, which change the skeleton while
-    keeping what the value reduces to. *)
-Definition RecoveredValueReplacementStatement {cf : checker_flags}
-    (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
-    (settings : validation_settings (arities_env Σ kn block)) :=
-  forall target i fuel Γ hw b value,
+(** The pairs permitted when substituting a recovered let value. Each pair
+    comes from successful recovery of a well-typed source under a converted
+    context, with the conversion certificate supplied by completeness. *)
+Inductive recovered_value_pair {cf : checker_flags} {Σ : global_env_ext}
+    (settings : validation_settings Σ) : term -> term -> Type :=
+| recovered_pair Γ Γ' T fuel hw b value :
+    typing Σ Γ b T ->
+    ∥ conv_ctx Σ Γ' Γ ∥ ->
     infer_template (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_guard) fuel Γ hw (trans b) = Some value ->
-    no_ind_occ kn b ->
-    positive_value_replacement (arities_env Σ kn block) kn target i b value.π1.
+      settings.(validation_guard) fuel Γ' hw (trans b) = Some value ->
+    ∥ cumulSpec0 typing Σ Γ' Conv b value.π1 T ∥ ->
+    recovered_value_pair settings b value.π1.
 
 (** REDUCTION. A constructor argument that is not a variable, a product, a
     let or an inductive node (an application, a constant, a match...) may be
     positive through reduction while it mentions the block, as
-    [constType (I a) (I a)] does. Its recovered term, under a compatible
-    instantiation, is then positive too. The absence of the block and the
-    impossibility of a constructor type of that shape are proved
+    [constType (I a) (I a)] does. Its certified recovered term, under a
+    substitution built from actual recovered let values, is then positive too.
+    The absence of the block and the impossibility of a constructor type of that shape are proved
     ([TemplateRecoveryInstantiation.recovered_nonspine_transport]); this is the
     remaining half. Like the value replacements, it holds when recovery keeps
     what the term reduces to, which the skeleton simulation does not cover. *)
 Definition RecoveredNonspineArgumentStatement {cf : checker_flags}
     (Σ : global_env_ext) (settings : validation_settings Σ)
     (kn : kername) (md : mutual_inductive_body) (i : nat) :=
-  forall fuel Γ hw t result σ τ,
+  forall t t' σ τ,
     positivity_spine t = false ->
-    infer_template (sq settings.(validation_environment))
-      (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
-      (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-      settings.(validation_guard) fuel Γ hw (trans t) = Some result ->
-    positive_instantiation_simulation Σ kn md i σ τ ->
-    forall Δ Δ', closedn #|Δ'| (inst τ result.π1) ->
+    recovered_value_pair settings t t' ->
+    positive_recovery_substitution Σ (recovered_value_pair settings) kn md i σ τ ->
+    forall Δ Δ', closedn #|Δ'| (inst τ t') ->
     positive_cstr_arg Σ kn md Δ (inst σ t) ->
-    positive_cstr_arg Σ kn md Δ' (inst τ result.π1).
+    positive_cstr_arg Σ kn md Δ' (inst τ t').

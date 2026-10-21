@@ -83,3 +83,20 @@ Proof.
     { apply nth_error_None. apply nth_error_None in source. now rw -(All2_length values). }
     now rw target.
 Qed.
+
+(** Absence transport only needs the forward implication on substituted
+    values; a recovered value may lose an occurrence of the block. *)
+Lemma substitution_masks_preserve_absence kn σ τ
+    (values : All2 (fun b b' => no_ind_occ kn b -> no_ind_occ kn b') σ τ) k :
+  forall n, substitution_occurrence_mask kn σ k n ->
+    substitution_occurrence_mask kn τ k n.
+Proof.
+  intros n absent. unfold substitution_occurrence_mask in *.
+  destruct (k <=? n); [|reflexivity].
+  destruct (nth_error σ (n - k)) as [b|] eqn:source.
+  - destruct (All2_nth_error_Some _ _ values source) as [b' [target occurrence]].
+    rw target. exact (occurrence absent).
+  - assert (target : nth_error τ (n - k) = None).
+    { apply nth_error_None. apply nth_error_None in source. now rw -(All2_length values). }
+    now rw target.
+Qed.

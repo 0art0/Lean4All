@@ -103,11 +103,13 @@ theories/PCUICFreshAbsence.v
 theories/PCUICPositivitySubstitution.v
 theories/PCUICPositivityPrefix.v
 theories/PCUICPositivityAnnotations.v
+theories/PCUICPositivitySimulation.v
 theories/PCUICSubstitutionSupport.v
 theories/PCUICInstantiationSupport.v
 theories/PCUICPositivityInstantiation.v
 theories/PCUICRecursiveSubstitution.v
 theories/PCUICRecursiveSubstitutionTests.v
+theories/PCUICPositivitySimulationTests.v
 theories/PCUICPositivityAnnotationsTests.v
 theories/PCUICPositivityRecoveryTests.v
 theories/TemplateConstructorReadback.v

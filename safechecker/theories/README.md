@@ -2217,8 +2217,8 @@ variables. [`TemplateRecoverySubstitution.v`](TemplateRecoverySubstitution.v)
 combines this with occurrence preservation: if substituting the source values
 leaves a body free of the recursive block, substituting replacement values into
 the inferred or checked body preserves that absence. This applies to arbitrary
-bodies without equal erasures or matching annotation skeletons. The replacement
-values have equal occurrence flags, as certified for saturated recovery above.
+bodies without equal erasures or matching annotation skeletons. Only preservation of absence is required of replacement values; equality of
+occurrence flags is unnecessary.
 The closed variant obtains closure from the returned typing certificate.
 [`TemplateRecoveryVariablesTests.v`](TemplateRecoveryVariablesTests.v) checks
 unused and used recursive aliases, erased caches, and variable preservation
@@ -2228,29 +2228,58 @@ through eta expansion.
 through actual product and let recovery calls. Product domains use the recovered
 occurrence certificate; let bodies are recovered with the source alias and then
 transported to the recovered value. The let body can have a different annotation
-skeleton. A separate theorem handles arbitrary bodies whose substituted source
+skeleton. Their value-transport premises concern only the actual recovered body,
+at substitution depth zero in the enclosing context. Product domains and
+nonrecursive substituted bodies use preservation of occurrence absence. The
+let theorem derives that preservation directly from the actual value recovery
+call, with no replacement hypothesis. A separate theorem handles arbitrary bodies whose substituted source
 is nonrecursive, even when the bound value contains the recursive block. Direct
 alias recovery now uses the general let shape theorem.
 
 [`PCUICInstantiationSupport.v`](PCUICInstantiationSupport.v) extends occurrence
 support to simultaneous substitutions. [`PCUICPositivityInstantiation.v`](PCUICPositivityInstantiation.v)
-proves positivity transport through products and lets under related substitutions.
-Replacement values need to preserve absence of recursive occurrences; the reverse
-implication is unnecessary. For a recovered argument that is not an inductive
-spine, the transport is the open statement `RecoveredNonspineArgumentStatement`.
+proves positivity transport through products and lets under
+`positive_recovery_substitution`. These substitutions start from identity,
+extend under a binder, lift their values, or substitute a recovered let value.
+Each let extension requires `recovered_value_pair`: an actual successful recovery
+call for a well-typed source under a converted context, together with its
+conversion certificate. Pointwise positivity observations are derived from this
+relation and cannot introduce arbitrary replacement functions.
+
+For a recovered argument that is not an inductive spine, transport remains the
+open statement `RecoveredNonspineArgumentStatement`. It only concerns certified
+recovery pairs under these generated substitutions. It does not quantify over
+all pairs of functions that happen to have the same positivity observations.
 
 [`TemplateRecoveryInstantiation.v`](TemplateRecoveryInstantiation.v) proves the
 uniform structural induction for actual inference. `constructor_recovery_uniform_positive`
 and `argument_recovery_uniform_positive` provide successful recovery, declarative
 conversion and positivity using one bound in every converted context. The let
 case applies induction to the original value and open body, then extends their
-related substitutions. It does not recurse on a larger substituted term or assume
+related substitutions using that actual let-value recovery certificate. The
+nonspine case uses the inference completeness bound to obtain its certificate.
+The proof does not recurse on a larger substituted term or assume
 matching annotation skeletons. The global telescope occurrence condition is
 derived from prefix validity and freshness for arity environments.
 
 `rebuilt_constructor_recovery_uniform_positive` transfers the recovered constructor's
 positivity to the completed block's arity metadata, without field-skeleton agreement.
-Recovery positivity is proved, rather than an additional completeness hypothesis.
+This result still takes `RecoveredNonspineArgumentStatement` as a hypothesis.
+
+[`PCUICPositivitySimulation.v`](PCUICPositivitySimulation.v) proves that every
+positivity step, and every finite positivity reduction, is preserved by
+simultaneous substitution. The proof includes the fixpoint relevance check and
+the declaration context used by iota. Annotation skeletons also commute with
+instantiation, so substitutions with matching computational skeletons preserve
+both positivity reduction witnesses and argument/constructor positivity.
+
+[`PCUICPositivitySimulationTests.v`](PCUICPositivitySimulationTests.v) proves why
+the weaker `positive_value_simulation` condition cannot justify substitution
+into arbitrary applications: it relates identity to `fun X => X -> X`, but their
+applications to the recursive inductive have different positivity. The
+recovery substitution relation therefore requires recovery provenance in
+addition to this pointwise condition. The nonspine transport obligation remains
+explicit; restricting its domain does not prove it.
 
 Whole-block integration still requires composition of the arity and constructor
 fuel bounds. The constructor-list

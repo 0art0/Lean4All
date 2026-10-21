@@ -26,7 +26,7 @@ Local Abbreviation search := (infer_template (sq settings.(validation_environmen
     introduced into an index or a negative domain during recovery. *)
 Theorem recovered_body_substitution_absence fuel Γ hw body result σ τ k
     (found : search fuel Γ hw (trans body) = Some result)
-    (values : All2 (fun b b' => no_ind_occ kn b = no_ind_occ kn b') σ τ)
+    (values : All2 (fun b b' => no_ind_occ kn b -> no_ind_occ kn b') σ τ)
     (source : no_ind_occ kn (subst σ k body)) :
   no_ind_occ kn (subst τ k result.π1).
 Proof.
@@ -43,9 +43,8 @@ Proof.
     (annotation_skeleton result.π1)).
   { apply inferred_subject_variables. now rw computational_variables_translation. }
   apply support_substitution_absence; [exact recovered_absent|].
-  rw -(on_free_vars_ext _ _ (annotation_skeleton result.π1)
-    (substitution_masks_equivalent kn σ τ values k)).
-  exact recovered_variables.
+  exact (on_free_vars_impl _ _ _
+    (substitution_masks_preserve_absence kn σ τ values k) recovered_variables).
 Qed.
 
 Theorem checked_body_substitution_absence fuel Γ hw body A s
@@ -55,7 +54,7 @@ Theorem checked_body_substitution_absence fuel Γ hw body A s
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
 
       settings.(validation_guard) fuel hw (trans body) expected = Some result)
-    (values : All2 (fun b b' => no_ind_occ kn b = no_ind_occ kn b') σ τ)
+    (values : All2 (fun b b' => no_ind_occ kn b -> no_ind_occ kn b') σ τ)
     (source : no_ind_occ kn (subst σ k body)) :
   no_ind_occ kn (subst τ k result.π1).
 Proof.
@@ -73,7 +72,7 @@ Qed.
 
 Theorem recovered_body_substitution_no_block_occ fuel Γ hw body result σ τ Γ'
     (found : search fuel Γ hw (trans body) = Some result)
-    (values : All2 (fun b b' => no_ind_occ kn b = no_ind_occ kn b') σ τ)
+    (values : All2 (fun b b' => no_ind_occ kn b -> no_ind_occ kn b') σ τ)
     (source : no_ind_occ kn (subst0 σ body))
     (lengths : #|Γ| = (#|Γ'| + #|τ|)%nat)
     (closed_values : forallb (closedn #|Γ'|) τ) :
@@ -93,7 +92,7 @@ Theorem checked_body_substitution_no_block_occ fuel Γ hw body A s
       (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
 
       settings.(validation_guard) fuel hw (trans body) expected = Some result)
-    (values : All2 (fun b b' => no_ind_occ kn b = no_ind_occ kn b') σ τ)
+    (values : All2 (fun b b' => no_ind_occ kn b -> no_ind_occ kn b') σ τ)
     (source : no_ind_occ kn (subst0 σ body))
     (lengths : #|Γ| = (#|Γ'| + #|τ|)%nat)
     (closed_values : forallb (closedn #|Γ'|) τ) :
