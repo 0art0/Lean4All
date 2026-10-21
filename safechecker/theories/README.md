@@ -1928,8 +1928,7 @@ and evaluation with a chosen budget.
 The corresponding term entry points are
 `infer_template_annotations_unbounded` and
 `check_template_annotations_unbounded`. Both are proved defined for erasures
-of well-typed PCUIC terms under the existing recursive compatibility
-condition. A definedness proof is propositional and is erased by extraction;
+of well-typed PCUIC terms under `GuardAnnotationInvariant`. A definedness proof is propositional and is erased by extraction;
 it does not provide a computational fuel value. Unsupported or invalid input
 may leave the partial search undefined, rather than produce a rejection.
 
@@ -2124,8 +2123,8 @@ No independent inference of the complete constructor type is needed.
 
 `arity_guard_compatibility` is the explicit compatibility hypothesis for the
 abstract guard across rebuilt environments. The existing `guard_extends` law
-requires exact lookup agreement, and `annotation_recursive_compatibility`
-concerns a fixed environment; neither supplies this change of environment.
+requires exact lookup agreement. `TemplateArityGuardAnnotations` now derives
+this change of environment from recovered skeletons and the new guard contract.
 The constructor completeness theorems with `with_agreement` retain conversion
 of every recovered argument context. Their success-only counterparts are
 corollaries. [`TemplateConstructorSortCompleteness.v`](TemplateConstructorSortCompleteness.v)
@@ -2436,7 +2435,7 @@ constant-checking certificate above `recovery_constant_depth`, the maximum
 recovery depth of its type and optional body. `check_constant_typed_fixed`
 combines this stability with typed completeness and retains the recovered
 constant's semantic agreement with its source. These results use the same
-recursive-recovery compatibility as constant completeness.
+guard annotation contract as constant completeness.
 
 `check_constant_prefix_stable` lifts stability through the tail-first declaration
 walk for prefixes containing only constants, including the recovered declarations,
@@ -2451,31 +2450,57 @@ transport from the source prefix remains necessary for environment completeness.
 [`TemplateInductiveCompleteness.v`](TemplateInductiveCompleteness.v) now proves
 `check_inductive_at_typed_complete`: a typed, translated singleton block with
 completed elimination permission succeeds at every sufficiently large fuel.
-It requires recursive-recovery compatibility in the ambient and recovered arity
-environments, and transport of the abstract recursive guard into the recovered
-environment, as in the component proofs. `check_inductive_at_complete_from_fixed_arities`
-provides the corresponding result for an already fixed arity certificate.
+It requires the explicit `GuardAnnotationInvariant` contract, alongside the
+usual well-formedness, normalization, injectivity and resource assumptions.
+`check_inductive_at_complete_from_fixed_arities` provides the corresponding
+result for an already fixed arity certificate.
 
-The recursive compatibility premise is a substantive unresolved restriction.
+[`PCUICGuardAnnotationInterface.v`](PCUICGuardAnnotationInterface.v) introduces
+two additional obligations for guard implementations. Guard acceptance must be
+invariant under equal computational skeletons of recursive definitions and under
+global lookup agreement modulo declaration skeletons.
+`guard_annotation_lookup_from_declarations` derives that lookup agreement
+from matching names and declaration skeletons across complete prefixes. The declaration view
+retains computational terms, universes, names, relevance, recursivity, argument
+counts, elimination permissions and projection metadata, while normalizing
+reconstructible caches and recorded sorts. There is no default instance and no
+new axiom supplying these obligations. A concrete guard implementation must
+prove them; extending this interface does not verify such an implementation.
+`guard_annotation_checks` combines the recursive-definition obligation with
+existing context transport and proved syntactic-check transport.
+
+[`TemplateAnnotatedTypingCompleteness.v`](TemplateAnnotatedTypingCompleteness.v)
+proves `annotated_erasure_inference_complete`: uniform reconstruction and
+computational-skeleton preservation together by induction on typing, including
+cases, projections, fixpoints, cofixpoints and type conversion. It uses explicit
+child reconstruction/skeleton evidence from
+[`TemplateJointRecoverySkeleton.v`](TemplateJointRecoverySkeleton.v) and
+[`TemplateRecursiveAnnotationCompleteness.v`](TemplateRecursiveAnnotationCompleteness.v).
+This avoids the circular dependency in the earlier, separate completeness and
+skeleton proofs. The typed declaration, positivity and unbounded-term APIs use
+the joint proof through `typed_erasure_inference_complete_guard` and
+`typed_recovery_skeleton_guard`.
+
+[`TemplateArityGuardAnnotations.v`](TemplateArityGuardAnnotations.v) proves
+that recovered parameter/index skeletons identify the guard views of the source
+and recovered arities. The environment obligation then derives
+`arity_guard_compatibility`; callers of `check_inductive_at_typed_complete`
+no longer supply it separately.
+
+The legacy `annotation_recursive_compatibility` premise remains on the
+arbitrary-annotation-derivation API. It cannot follow from readback alone:
 [`TemplateRecursiveCompatibilityTests.v`](TemplateRecursiveCompatibilityTests.v)
-proves that a saturated inductive result and an ordinary application have
-identical erasures, but only the saturated result passes `check_one_cofix`.
-`recursive_compatibility_excludes_saturated_cofix` shows that the current
-readback-only premise forces rejection by the guard for every such syntactically
-valid source block. Thus the conditional completeness theorem cannot be made
-general merely by discharging that premise as stated.
+exhibits a saturated inductive result and an ordinary application with identical
+erasures but different `check_one_cofix` results. The new typed-erasure path does
+not use that premise. [`PCUICRecursiveSkeleton.v`](PCUICRecursiveSkeleton.v)
+proves the appropriate positive result: computational skeleton equality preserves
+`check_one_fix`, `check_one_cofix`, `wf_fixpoint` and `wf_cofixpoint`, including
+product/let decomposition, context smashing and substitution of local definitions.
 
-[`PCUICRecursiveSkeleton.v`](PCUICRecursiveSkeleton.v) proves the valid
-syntactic transport: matching computational skeletons preserve `check_one_fix`,
-`check_one_cofix`, `wf_fixpoint` and `wf_cofixpoint`. The proof covers product
-and let decomposition, context smashing and substitution of local definitions.
-Integrating this invariant requires reconstruction and skeleton preservation
-to be proved together: the existing `typed_recovery_skeleton` already assumes
-recursive compatibility and cannot discharge it without circularity.
-The abstract guard also needs justified transport across reconstructed
-annotations and recovered global prefixes; its existing equality and exact
-lookup-agreement laws do not directly provide that transport. No guard law or
-axiom is strengthened by these results.
+Whole-environment completeness still needs semantic declaration-validity
+transport through recovered global prefixes. The new guard environment law
+transports guard acceptance, not arbitrary typing or conversion derivations;
+no whole-environment completeness theorem is claimed here.
 
 The assembly retains the recovered constructors' field conversions as well as
 their positivity. `recovered_block_metadata_complete` derives successful

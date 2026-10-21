@@ -6,7 +6,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate
   PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion TemplateBidirectional
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  PCUICSafeConversion TemplateBidirectional
   PCUICPositivityPreservation PCUICRecursiveSubstitution TemplatePositivityOpenStatements
   TemplateAnnotationSearch TemplateAnnotationCompleteness TemplateMetadataCompleteness
   TemplateElaborationCompleteness TemplateTypingCompleteness TemplateFixpointCompleteness TemplateRecoveryOccurrence
@@ -75,7 +76,7 @@ Qed.
 (** The bound is uniform over converted contexts and supplies the actual
     inferred term, its conversion certificate, and its positivity certificate. *)
 Theorem nonrecursive_recovery_complete Γ t A target
-    (recursive_compatibility : annotation_recursive_compatibility (Σ := Ψ))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (typed : typing Ψ Γ t A) (absent : no_block_occ kn Γ t) :
   eventually (fun fuel => forall Γ', ∥ conv_ctx Ψ Γ' Γ ∥ -> forall hw,
     {result : inferred_term (Σ := Ψ) Γ' (trans t) &
@@ -83,7 +84,7 @@ Theorem nonrecursive_recovery_complete Γ t A target
       (∥ cumulSpec0 typing Ψ Γ' Conv t result.π1 A ∥ *
        positive_cstr_arg Ψ kn target Γ' result.π1)}).
 Proof.
-  destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
+  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed)
     as [bound complete].
   exists bound. intros fuel enough Γ' contexts hw.
   destruct (complete fuel enough Γ' contexts hw) as [result [found subjects]].
@@ -288,7 +289,7 @@ Qed.
 (** Argument completeness supplies the bound: callers need no premise about
     the intermediate argument walk or equality of erased results. *)
 Theorem recursive_head_recovery_uniform Γ ind declared_block declared_body target body args
-    (recursive_compatibility : annotation_recursive_compatibility (Σ := Ψ))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (declared : declared_inductive Ψ ind declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -305,11 +306,11 @@ Theorem recursive_head_recovery_uniform Γ ind declared_block declared_body targ
        positive_cstr_arg Ψ kn target Γ' result.π1)}).
 Proof.
   assert (children : ctx_inst (fun Γ t A => typing Ψ Γ t A *
-      typed_erasure_reconstruction Ψ Γ t A) Γ args
+      annotated_erasure_reconstruction Ψ Γ t A) Γ args
       (List.rev (ind_telescope declared_block declared_body (abstract_ind_instance target)))).
   { eapply ctx_inst_impl; [exact typed|]. intros t A ht. split; [exact ht|].
-    intros config compatible. exact (typed_erasure_inference_complete config compatible ht). }
-  destruct (erased_arguments_complete children settings recursive_compatibility)
+    intros config. exact (@annotated_erasure_inference_complete cf guard_annotations _ _ _ _ config ht). }
+  destruct (annotated_arguments_complete children settings)
     as [bound ready].
   exists (S bound). intros fuel enough Γ' contexts hw.
   destruct fuel as [|fuel]; [lia|].
@@ -357,7 +358,7 @@ Proof.
     eexists. split; [reflexivity|]. exact (compared, positive).
 Qed.
 Theorem constructor_conclusion_recovery_uniform Γ i declared_block declared_body target args
-    (recursive_compatibility : annotation_recursive_compatibility (Σ := Ψ))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (declared : declared_inductive Ψ (mkInd kn i) declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -372,11 +373,11 @@ Theorem constructor_conclusion_recovery_uniform Γ i declared_block declared_bod
        positive_cstr Ψ kn target i Γ' result.π1)}).
 Proof.
   assert (children : ctx_inst (fun Γ t A => typing Ψ Γ t A *
-      typed_erasure_reconstruction Ψ Γ t A) Γ args
+      annotated_erasure_reconstruction Ψ Γ t A) Γ args
       (List.rev (ind_telescope declared_block declared_body (abstract_ind_instance target)))).
   { eapply ctx_inst_impl; [exact typed|]. intros t A ht. split; [exact ht|].
-    intros config compatible. exact (typed_erasure_inference_complete config compatible ht). }
-  destruct (erased_arguments_complete children settings recursive_compatibility)
+    intros config. exact (@annotated_erasure_inference_complete cf guard_annotations _ _ _ _ config ht). }
+  destruct (annotated_arguments_complete children settings)
     as [bound ready].
   exists (S bound). intros fuel enough Γ' contexts hw.
   destruct fuel as [|fuel]; [lia|].

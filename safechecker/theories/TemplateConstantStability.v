@@ -5,7 +5,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  TemplateBidirectional TemplateAnnotationSearch
   TemplateMetadataCompleteness TemplateEnvWalk TemplateEnvCheck TemplateIndCheck
   TemplateRecoveryStability TemplateArityStability TemplateConstantCompleteness
   TemplateFixpointCompleteness TemplateUnboundedChecker TemplateEnvUniverses.
@@ -69,7 +70,7 @@ Theorem check_constant_typed_fixed {cf : checker_flags} {Σ : global_env_ext}
     (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-    (rec_compat : annotation_recursive_compatibility (Σ := Σ)) d
+    (guard_annotations : @GuardAnnotationInvariant cf) d
     (typed : on_constant_decl (lift_typing typing) Σ d) :
   {result : checked_constant (Σ := Σ) (PCUICToTemplate.trans_constant_body d) &
     (forall fuel, recovery_constant_depth (PCUICToTemplate.trans_constant_body d) <= fuel ->
@@ -79,7 +80,7 @@ Theorem check_constant_typed_fixed {cf : checker_flags} {Σ : global_env_ext}
 Proof.
   apply check_constant_eventually_fixed.
   exact (check_constant_complete_with_agreement wfΣ hInj hNorm hComparison guards
-    rec_compat d typed).
+    guard_annotations d typed).
 Qed.
 
 Definition constant_prefix (raws : Ast.Env.global_declarations) : Type :=

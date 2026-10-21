@@ -5,7 +5,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICLiftSubst PCUICAnnotatedTypingBoundary PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp.
-From MetaRocq.SafeChecker Require Import TemplatePositivityOpenStatements TemplateIndCheck TemplateContextCompleteness TemplateMetadataCompleteness TemplateFixpointCompleteness TemplateEnvWalk
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  TemplatePositivityOpenStatements TemplateIndCheck TemplateContextCompleteness TemplateMetadataCompleteness TemplateFixpointCompleteness TemplateEnvWalk
   PCUICPositivityPreservation PCUICPositivityAnnotations PCUICCacheArguments PCUICCacheAbsence PCUICFreshAbsence PCUICPositivitySubstitution PCUICPositivityPrefix
   TemplateRecoveryOccurrence TemplateRecoveryVariables TemplateRecoverySubstitution
   TemplateRecoveryPositivity TemplateRecoveryBinders TemplateRecursiveAliasPositivity TemplateRecoveryInstantiation
@@ -169,7 +170,7 @@ Qed.
 Theorem rebuilt_constructor_recovery_uniform_positive
     i Γ t T ctors projs
     (settings : validation_settings (arities_env Σ kn source))
-    (recursive_compatibility : annotation_recursive_compatibility (Σ := arities_env Σ kn source))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (typed : typing (arities_env Σ kn source) Γ t T)
     (positive : positive_cstr (arities_env Σ kn source) kn source i Γ t) :
   let search := infer_template (sq settings.(validation_environment))
@@ -186,7 +187,7 @@ Theorem rebuilt_constructor_recovery_uniform_positive
 Proof.
   intro search.
   destruct (constructor_recovery_uniform_positive settings kn source i
-    recursive_compatibility
+    guard_annotations
     Γ t T typed positive) as [bound complete].
   exists bound. intros fuel enough Γ' contexts hw.
   destruct (complete fuel enough Γ' contexts hw) as [result [found [compared recovered_positive]]].

@@ -7,7 +7,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICCtxInst PCUICUnivSubst PCUICWfUniverses PCUICWeakeningEnv PCUICUnivSubstitutionConv
   PCUICConversionBoundary PCUICTelescopeWf.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICWeakeningEnvTyp.
-From MetaRocq.SafeChecker Require Import TemplateEnvWalk TemplateEnvCheck
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  TemplateEnvWalk TemplateEnvCheck
   PCUICEqualityDec TemplateAnnotationSearch TemplateAnnotationCompleteness
   TemplateElaborationCompleteness TemplateGlobalHeadCompleteness
   TemplateIndCheck TemplateBlockReadback TemplateConstructorReadback
@@ -27,7 +28,7 @@ Set Default Goal Selector "!".
 Theorem check_constructor_fields_complete_with_skeleton {cf : checker_flags} {Σ : global_env_ext}
     {kn i u cd sourceparams sourceindices params indices s r md declared_body}
     (res : elaboration_resources cf) (environment : ∥ wf Σ ∥)
-    (rec_compat : annotation_recursive_compatibility (Σ := Σ))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (arguments : wf_local Σ (sourceparams ,,, cd.(cstr_args)))
     (indices_typed : ctx_inst (typing Σ) (sourceparams ,,, cd.(cstr_args))
       cd.(cstr_indices) (List.rev (lift_context #|cd.(cstr_args)| 0 sourceindices)))
@@ -63,12 +64,12 @@ Proof.
     as hc_resource eqn:comparison_resource.
   destruct hi_resource as [inj]. destruct hn_resource as [norm]. destruct hc_resource as [comparison].
   destruct (named_constructor_arguments_skeleton_complete w inj norm comparison
-    (res_guard res Σ) rec_compat
+    (res_guard res Σ) guard_annotations
     sourceparams kn ninds u cd arguments) as [arguments_bound arguments_complete].
   destruct (named_constructor_indices_typed_complete w inj norm comparison
-    (res_guard res Σ) rec_compat
+    (res_guard res Σ) guard_annotations
     (kn := kn) (ninds := ninds) (u := u) indices_typed arguments sourcearity) as [indices_bound indices_complete].
-  destruct (check_ctx_inst_skeleton w inj norm comparison (res_guard res Σ) rec_compat indices_typed)
+  destruct (check_ctx_inst_skeleton w inj norm comparison (res_guard res Σ) guard_annotations indices_typed)
     as [index_shape_bound index_shapes].
   exists (Nat.max arguments_bound (Nat.max indices_bound index_shape_bound)). intros fuel enough.
   destruct (arguments_complete fuel ltac:(lia) params parameter_agreement hp)
@@ -141,7 +142,7 @@ Qed.
 Theorem check_constructor_fields_complete_with_agreement {cf : checker_flags} {Σ : global_env_ext}
     {kn i u cd sourceparams sourceindices params indices s r md declared_body}
     (res : elaboration_resources cf) (environment : ∥ wf Σ ∥)
-    (rec_compat : annotation_recursive_compatibility (Σ := Σ))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (arguments : wf_local Σ (sourceparams ,,, cd.(cstr_args)))
     (indices_typed : ctx_inst (typing Σ) (sourceparams ,,, cd.(cstr_args))
       cd.(cstr_indices) (List.rev (lift_context #|cd.(cstr_args)| 0 sourceindices)))
@@ -168,7 +169,7 @@ Theorem check_constructor_fields_complete_with_agreement {cf : checker_flags} {�
       (trans_constructor_body kn ninds #|sourceparams| u cd) = Some result /\
     ∥ conv_ctx Σ (params ,,, result.(cc_args)) (sourceparams ,,, cd.(cstr_args)) ∥.
 Proof.
-  destruct (check_constructor_fields_complete_with_skeleton res environment rec_compat
+  destruct (check_constructor_fields_complete_with_skeleton res environment guard_annotations
     arguments indices_typed sourcearity parameter_agreement arity_agreement arity
     source_shape argument_arity declared consistent parameters arity_indices same_sort
     relevant ninds hp hi readparams) as [bound complete].
@@ -180,7 +181,7 @@ Qed.
 Theorem check_constructor_fields_complete {cf : checker_flags} {Σ : global_env_ext}
     {kn i u cd sourceparams sourceindices params indices s r md declared_body}
     (res : elaboration_resources cf) (environment : ∥ wf Σ ∥)
-    (rec_compat : annotation_recursive_compatibility (Σ := Σ))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (arguments : wf_local Σ (sourceparams ,,, cd.(cstr_args)))
     (indices_typed : ctx_inst (typing Σ) (sourceparams ,,, cd.(cstr_args))
       cd.(cstr_indices) (List.rev (lift_context #|cd.(cstr_args)| 0 sourceindices)))
@@ -206,7 +207,7 @@ Theorem check_constructor_fields_complete {cf : checker_flags} {Σ : global_env_
       kn ninds i u params indices s r hp hi (trans_local sourceparams) readparams
       (trans_constructor_body kn ninds #|sourceparams| u cd) = Some result.
 Proof.
-  destruct (check_constructor_fields_complete_with_agreement res environment rec_compat
+  destruct (check_constructor_fields_complete_with_agreement res environment guard_annotations
     arguments indices_typed sourcearity parameter_agreement arity_agreement arity
     source_shape argument_arity declared consistent parameters arity_indices same_sort
     relevant ninds hp hi readparams) as [bound complete].
@@ -220,7 +221,7 @@ Qed.
 Theorem check_source_constructor_complete {cf : checker_flags} {Σ : global_env_ext}
     {kn m i body indices cd universes md declared_body}
     (res : elaboration_resources cf) (w : wf (arities_env Σ kn m))
-    (rec_compat : annotation_recursive_compatibility (Σ := arities_env Σ kn m))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices cd universes)
     (arity : wf_local (arities_env Σ kn m) (m.(ind_params) ,,, indices))
     (declared : declared_inductive (arities_env Σ kn m) (mkInd kn i) md declared_body)
@@ -299,7 +300,7 @@ Qed.
 Theorem check_source_constructors_complete {cf : checker_flags} {Σ : global_env_ext}
     {kn m i body indices cds md declared_body}
     (res : elaboration_resources cf) (w : wf (arities_env Σ kn m))
-    (rec_compat : annotation_recursive_compatibility (Σ := arities_env Σ kn m))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (typed : All (fun cd => {universes &
       on_constructor (lift_typing typing) Σ kn m i body indices cd universes}) cds)
     (arity : wf_local (arities_env Σ kn m) (m.(ind_params) ,,, indices))
@@ -320,7 +321,7 @@ Theorem check_source_constructors_complete {cf : checker_flags} {Σ : global_env
 Proof.
   induction typed as [|cd cds [universes typed] tail ih].
   - exists 0. intros fuel enough. eexists. reflexivity.
-  - destruct (check_source_constructor_complete res w rec_compat typed arity declared
+  - destruct (check_source_constructor_complete res w guard_annotations typed arity declared
       consistent parameters arity_indices same_sort relevant ninds hp hi readparams)
       as [head_bound head_complete].
     destruct ih as [tail_bound tail_complete].
@@ -336,7 +337,7 @@ Qed.
 Corollary check_source_constructors_wellformed_complete
     {cf : checker_flags} {Σ : global_env_ext} {kn m i body cds}
     (res : elaboration_resources cf) (w : wf (arities_env Σ kn m))
-    (rec_compat : annotation_recursive_compatibility (Σ := arities_env Σ kn m))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (typed : All (fun cd => {universes &
       on_constructor (lift_typing typing) Σ kn m i body body.(ind_indices) cd universes}) cds)
     (found : nth_error m.(ind_bodies) i = Some body)
@@ -362,7 +363,7 @@ Corollary check_typed_body_constructors_complete
     {cf : checker_flags} {Σ : global_env_ext} {kn m i body}
     (res : elaboration_resources cf) (source_wf : wf Σ)
     (w : wf (arities_env Σ kn m))
-    (rec_compat : annotation_recursive_compatibility (Σ := arities_env Σ kn m))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (typed : on_ind_body (lift_typing typing) Σ kn m i body)
     (found : nth_error m.(ind_bodies) i = Some body)
     (same_universes : Σ.2 = m.(ind_universes))
@@ -411,8 +412,7 @@ Corollary check_recovered_constructor_complete_with_agreement {cf : checker_flag
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (rec_compat : annotation_recursive_compatibility
-      (Σ := recovered_arities_environment ar))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -473,8 +473,7 @@ Corollary check_recovered_constructor_complete {cf : checker_flags}
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (rec_compat : annotation_recursive_compatibility
-      (Σ := recovered_arities_environment ar))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -499,7 +498,7 @@ Corollary check_recovered_constructor_complete {cf : checker_flags}
       (trans_constructor_body kn ninds #|source.(ind_params)| (abstract_ind_instance source) cd)
       = Some result.
 Proof.
-  destruct (check_recovered_constructor_complete_with_agreement ar source body res rec_compat
+  destruct (check_recovered_constructor_complete_with_agreement ar source body res guard_annotations
     one_body fresh source_universes target_universes valid source_context same_sort
     parameters_related arity_related compatible typed relevant ninds hp hi readparams)
     as [bound complete].
@@ -515,8 +514,7 @@ Corollary check_recovered_constructors_complete_with_agreement {cf : checker_fla
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (rec_compat : annotation_recursive_compatibility
-      (Σ := recovered_arities_environment ar))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -551,7 +549,7 @@ Corollary check_recovered_constructors_complete_with_agreement {cf : checker_fla
 Proof.
   induction typed as [|cd cds [universes typed] tail ih].
   - exists 0. intros fuel enough. eexists. split; [reflexivity|exact (sq All2_nil)].
-  - destruct (check_recovered_constructor_complete_with_agreement ar source body res rec_compat
+  - destruct (check_recovered_constructor_complete_with_agreement ar source body res guard_annotations
       one_body fresh source_universes target_universes valid source_context same_sort
       parameters_related arity_related compatible typed relevant ninds hp hi readparams)
       as [head_bound head_complete].
@@ -572,8 +570,7 @@ Corollary check_recovered_constructors_complete {cf : checker_flags}
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (rec_compat : annotation_recursive_compatibility
-      (Σ := recovered_arities_environment ar))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -600,7 +597,7 @@ Corollary check_recovered_constructors_complete {cf : checker_flags}
         (abstract_ind_instance source)) cds)
       = Some result.
 Proof.
-  destruct (check_recovered_constructors_complete_with_agreement ar source body res rec_compat
+  destruct (check_recovered_constructors_complete_with_agreement ar source body res guard_annotations
     one_body fresh source_universes target_universes valid source_context same_sort
     parameters_related arity_related compatible typed relevant ninds hp hi readparams)
     as [bound complete].

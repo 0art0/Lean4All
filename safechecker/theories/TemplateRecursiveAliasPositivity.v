@@ -6,7 +6,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICSize PCUICLiftSub
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate
   PCUICNormalComparisonInduction.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion TemplateBidirectional
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  PCUICSafeConversion TemplateBidirectional
   TemplateAnnotationSearch TemplateAnnotationCompleteness TemplateElaborationCompleteness
   TemplateGlobalApplicationCompleteness TemplateGlobalHeadCompleteness
   TemplateTypingCompleteness TemplateFixpointCompleteness TemplateMetadataCompleteness
@@ -96,7 +97,7 @@ Local Abbreviation search := (infer_template (sq settings.(validation_environmen
     on that value. Argument absence is the kernel's constructor-conclusion rule. *)
 Theorem constructor_alias_recovery_uniform Γ na s A cache T i target args
     declared_block declared_body
-    (recursive_compatibility : annotation_recursive_compatibility (Σ := Ψ))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (declared : declared_inductive Ψ (mkInd kn i) declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -116,9 +117,9 @@ Theorem constructor_alias_recovery_uniform Γ na s A cache T i target args
         result.π1 T ∥ * positive_cstr Ψ kn target i Γ' result.π1)}).
 Proof.
   destruct (constructor_conclusion_recovery_uniform Σ kn block prefix_wf fresh settings
-    Γ i declared_block declared_body target args recursive_compatibility declared instance
+    Γ i declared_block declared_body target args guard_annotations declared instance
     arguments_typed arguments_absent) as [value_bound values].
-  destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
+  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed)
     as [term_bound terms].
   exists (Nat.max term_bound (S value_bound)). intros fuel enough Γ' contexts hw.
   destruct fuel as [|fuel]; [lia|].
@@ -135,7 +136,7 @@ Qed.
     constructor argument rather than the constructor's conclusion. *)
 Theorem argument_alias_recovery_uniform Γ na s A cache T ind target body args
     declared_block declared_body
-    (recursive_compatibility : annotation_recursive_compatibility (Σ := Ψ))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (declared : declared_inductive Ψ ind declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -157,9 +158,9 @@ Theorem argument_alias_recovery_uniform Γ na s A cache T ind target body args
         result.π1 T ∥ * positive_cstr_arg Ψ kn target Γ' result.π1)}).
 Proof.
   destruct (recursive_head_recovery_uniform Σ kn block prefix_wf fresh settings
-    Γ ind declared_block declared_body target body args recursive_compatibility declared instance
+    Γ ind declared_block declared_body target body args guard_annotations declared instance
     arguments_typed member count arguments_absent) as [value_bound values].
-  destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
+  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed)
     as [term_bound terms].
   exists (Nat.max term_bound (S value_bound)). intros fuel enough Γ' contexts hw.
   destruct fuel as [|fuel]; [lia|].
