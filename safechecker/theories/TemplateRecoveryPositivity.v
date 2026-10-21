@@ -76,7 +76,7 @@ Qed.
 (** The bound is uniform over converted contexts and supplies the actual
     inferred term, its conversion certificate, and its positivity certificate. *)
 Theorem nonrecursive_recovery_complete Γ t A target
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (typed : typing Ψ Γ t A) (absent : no_block_occ kn Γ t) :
   eventually (fun fuel => forall Γ', ∥ conv_ctx Ψ Γ' Γ ∥ -> forall hw,
     {result : inferred_term (Σ := Ψ) Γ' (trans t) &
@@ -289,7 +289,7 @@ Qed.
 (** Argument completeness supplies the bound: callers need no premise about
     the intermediate argument walk or equality of erased results. *)
 Theorem recursive_head_recovery_uniform Γ ind declared_block declared_body target body args
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (declared : declared_inductive Ψ ind declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -358,7 +358,7 @@ Proof.
     eexists. split; [reflexivity|]. exact (compared, positive).
 Qed.
 Theorem constructor_conclusion_recovery_uniform Γ i declared_block declared_body target args
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (declared : declared_inductive Ψ (mkInd kn i) declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))

@@ -70,7 +70,7 @@ Theorem check_constant_typed_fixed {cf : checker_flags} {Σ : global_env_ext}
     (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-    (guard_annotations : @GuardAnnotationInvariant cf) d
+    (guard_annotations : @GuardCheckerCorrect cf) d
     (typed : on_constant_decl (lift_typing typing) Σ d) :
   {result : checked_constant (Σ := Σ) (PCUICToTemplate.trans_constant_body d) &
     (forall fuel, recovery_constant_depth (PCUICToTemplate.trans_constant_body d) <= fuel ->

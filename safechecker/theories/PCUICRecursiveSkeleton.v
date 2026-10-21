@@ -10,9 +10,6 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition recursive_skeleton_context : context -> context :=
-  map_context_su (fun _ => Sort.type0) annotation_skeleton.
-
 Lemma recursive_skeleton_context_subst σ k Γ :
   recursive_skeleton_context (subst_context σ k Γ) =
   subst_context (map annotation_skeleton σ) k (recursive_skeleton_context Γ).

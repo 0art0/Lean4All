@@ -3,6 +3,7 @@
 -R ../common/theories MetaRocq.Common
 
 theories/PCUICAst.v
+theories/Syntax/PCUICAnnotationSkeleton.v
 
 theories/PCUICMonadAst.v
 

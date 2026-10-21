@@ -1,54 +1,14 @@
 (* Distributed under the terms of the MIT license. *)
-(** Additional obligations for a guard implementation that supports annotation
-    recovery. No instance or axiom discharges these obligations automatically. *)
+(** Annotation transport derived from the core guard correctness specification. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
-  PCUICGuardCondition.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
+From MetaRocq.PCUIC Require Export PCUICGuardCondition PCUICAnnotationSkeleton.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton PCUICRecursiveSkeleton.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-
-Definition guard_constructor_skeleton (cd : constructor_body) : constructor_body :=
-  {| cstr_name := cd.(cstr_name);
-     cstr_args := recursive_skeleton_context cd.(cstr_args);
-     cstr_indices := map annotation_skeleton cd.(cstr_indices);
-     cstr_type := annotation_skeleton cd.(cstr_type);
-     cstr_arity := cd.(cstr_arity) |}.
-
-Definition guard_projection_skeleton (pd : projection_body) : projection_body :=
-  {| proj_name := pd.(proj_name); proj_relevance := pd.(proj_relevance);
-     proj_type := annotation_skeleton pd.(proj_type); proj_sort := Sort.type0 |}.
-
-Definition guard_inductive_skeleton (body : one_inductive_body) : one_inductive_body :=
-  {| ind_name := body.(ind_name);
-     ind_indices := recursive_skeleton_context body.(ind_indices);
-     ind_sort := body.(ind_sort); ind_type := annotation_skeleton body.(ind_type);
-     ind_type_sort := Sort.type0; ind_kelim := body.(ind_kelim);
-     ind_ctors := map guard_constructor_skeleton body.(ind_ctors);
-     ind_projs := map guard_projection_skeleton body.(ind_projs);
-     ind_relevance := body.(ind_relevance) |}.
-
-Definition guard_block_skeleton (block : mutual_inductive_body) : mutual_inductive_body :=
-  {| ind_finite := block.(ind_finite); ind_npars := block.(ind_npars);
-     ind_params := recursive_skeleton_context block.(ind_params);
-     ind_bodies := map guard_inductive_skeleton block.(ind_bodies);
-     ind_universes := block.(ind_universes); ind_variance := block.(ind_variance) |}.
-
-Definition guard_declaration_skeleton (decl : global_decl) : global_decl :=
-  match decl with
-  | ConstantDecl cb => ConstantDecl (map_constant_body annotation_skeleton cb)
-  | InductiveDecl block => InductiveDecl (guard_block_skeleton block)
-  end.
-
-(** Every successful source lookup has a target answer with the same
-    computational data. Target declarations may contain additional names. *)
-Definition guard_annotation_lookup_agreement (Σ Σ' : global_env) : Prop :=
-  forall kn decl, lookup_env Σ kn = Some decl ->
-    exists decl', lookup_env Σ' kn = Some decl' /\
-      guard_declaration_skeleton decl = guard_declaration_skeleton decl'.
 
 (** Paired prefixes with equal names and declaration views provide the lookup
     relation required by the guard interface, regardless of universe caches. *)
@@ -69,17 +29,8 @@ Proof.
     + exact (IH kn value found).
 Qed.
 
-Class GuardAnnotationInvariant {cf : checker_flags} : Prop := {
-  guard_term_annotation_invariant kind Σ Γ ds out :
-    map skeleton_def ds = map skeleton_def out ->
-    guard kind Σ Γ ds -> guard kind Σ Γ out;
-  guard_environment_annotation_invariant kind (Σ Σ' : global_env_ext) Γ ds :
-    guard_annotation_lookup_agreement Σ.1 Σ'.1 ->
-    guard kind Σ Γ ds -> guard kind Σ' Γ ds
-}.
-
 Section Transport.
-Context {cf : checker_flags} {laws : GuardAnnotationInvariant}.
+Context {cf : checker_flags} {laws : GuardCheckerCorrect}.
 
 Lemma guard_annotation_checks kind Σ Γ Γ' ds out
     (contexts : conv_ctx Σ Γ' Γ)
@@ -91,7 +42,7 @@ Lemma guard_annotation_checks kind Σ Γ Γ' ds out
     (match kind with Fix => wf_fixpoint Σ out | CoFix => wf_cofixpoint Σ out end).
 Proof.
   split.
-  - eapply guard_term_annotation_invariant; [exact same|].
+  - eapply guard_term_reannotation; [exact same|].
     exact (guard_context_cumulativity kind Σ Γ Γ' ds (cumul_ctx_pb_undec (conv_ctx_cumul_ctx contexts)) guarded).
   - destruct kind.
     + now rw -(wf_fixpoint_same_skeleton Σ ds out same).

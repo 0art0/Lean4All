@@ -1614,7 +1614,7 @@ Theorem projection_parameter_fixture_has_no_typed_pair
   (hComparison : DeclarativeComparisonInjectivity view_record_env)
   (guards : forall kind Γ ds, {guard kind view_record_env Γ ds} +
     {~ guard kind view_record_env Γ ds})
-  (compatible : @PCUICGuardAnnotationInterface.GuardAnnotationInvariant sprop_checker_flags)
+  (compatible : @PCUICGuardCondition.GuardCheckerCorrect sprop_checker_flags)
   (ht : ∥ typing view_record_env view_app_context
     (view_par_proj [tInd view_record_ind [] []] (tRel 0)) view_boxed_record ∥)
   (hu : ∥ typing view_record_env view_app_context
@@ -2856,7 +2856,7 @@ Example established_structural_shortcut_computes :
 Proof. split; reflexivity. Qed.
 
 Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : @PCUICGuardAnnotationInterface.GuardAnnotationInvariant cf).
+  (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf).
 
 Example established_structural_shortcut_sound :
   ∥ cumulSpec0 typing Σ typed_test_context Conv
@@ -3048,7 +3048,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
- (compatible : @PCUICGuardAnnotationInterface.GuardAnnotationInvariant cf)
+ (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 

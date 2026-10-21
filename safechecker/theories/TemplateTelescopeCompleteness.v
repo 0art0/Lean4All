@@ -431,7 +431,7 @@ Proof.
     exact compared0.
 Qed.
 
-Context (guard_annotations : @GuardAnnotationInvariant cf).
+Context (guard_annotations : @GuardCheckerCorrect cf).
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := w; validation_injectivity := inj;
      validation_normalization := norm; validation_comparison_injectivity := comparison;

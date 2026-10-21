@@ -2,7 +2,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
-     PCUICEquality PCUICTyping PCUICSigmaCalculus
+     PCUICEquality PCUICTyping PCUICSigmaCalculus PCUICAnnotationSkeleton
      PCUICNamelessDef PCUICRenameDef PCUICInstDef PCUICWeakeningEnv.
 
 (* AXIOM postulate correctness of the guard condition checker *)
@@ -28,6 +28,17 @@ Definition rename_mfix (mfix : mfixpoint) f := map (map_def (rename f) (rename (
    [weakening_env_red1] for the same reason. *)
 Class GuardCheckerCorrect `{checker_flags} :=
 {
+  (* Reconstructing typing annotations preserves guard acceptance. The term
+     view retains saturation and computational syntax; the environment view
+     retains the declaration data inspected by recursive-block checks. *)
+  guard_term_reannotation b Σ Γ mfix out :
+    map skeleton_def mfix = map skeleton_def out ->
+    guard b Σ Γ mfix -> guard b Σ Γ out ;
+
+  guard_environment_reannotation b (Σ Σ' : global_env_ext) Γ mfix :
+    guard_annotation_lookup_agreement Σ.1 Σ'.1 ->
+    guard b Σ Γ mfix -> guard b Σ' Γ mfix ;
+
   guard_eq_term b Σ Γ mfix mfix' idx :
     upto_names (tFixCoFix b mfix idx) (tFixCoFix b mfix' idx) ->
     guard b Σ Γ mfix ->

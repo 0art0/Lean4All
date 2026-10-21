@@ -34,7 +34,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (guard_annotations : @GuardAnnotationInvariant cf).
+  (guard_annotations : @GuardCheckerCorrect cf).
 
 (** Every successful first-stage certificate carries transport of source
     typing and conversion, conditional only on the recursive guard's

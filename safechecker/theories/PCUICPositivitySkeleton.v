@@ -18,39 +18,10 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICClosed PCUICCases PCUICPositivityReduction.
 From MetaRocq.SafeChecker Require Import PCUICPositivityReduce.
+From MetaRocq.PCUIC Require Export PCUICAnnotationSkeleton.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-
-Definition erased_context (Γ : context) : context :=
-  map (fun d => vass d.(decl_name) Sort.type0 (tSort Sort.type0)) Γ.
-
-(** Keep computational nodes and their binding structure, replacing caches
-    with closed placeholders. Inductive applications retain their saturation. *)
-Fixpoint annotation_skeleton (t : term) : term :=
-  match t with
-  | tRel n => tRel n
-  | tVar n => tVar n
-  | tEvar n args => tEvar n (map annotation_skeleton args)
-  | tSort s => tSort s
-  | tProd na _ _ A B => tProd na Sort.type0 Sort.type0 (annotation_skeleton A) (annotation_skeleton B)
-  | tLambda na _ _ A _ b => tLambda na Sort.type0 Sort.type0 (annotation_skeleton A) (tSort Sort.type0) (annotation_skeleton b)
-  | tLetIn na _ b A t _ => tLetIn na Sort.type0 (annotation_skeleton b) (annotation_skeleton A) (annotation_skeleton t) (tSort Sort.type0)
-  | tApp _ _ _ _ _ f a => tApp {| binder_name := nAnon; binder_relevance := Relevant |} Sort.type0 Sort.type0 (tSort Sort.type0) (tSort Sort.type0) (annotation_skeleton f) (annotation_skeleton a)
-  | tConst c u => tConst c u
-  | tInd ind u args => tInd ind u (map annotation_skeleton args)
-  | tConstruct ind k u args => tConstruct ind k u (map annotation_skeleton args)
-  | tCase ci p c brs => tCase ci
-      {| puinst := p.(puinst); psort := Sort.type0;
-         pparams := map annotation_skeleton p.(pparams); pindices := [];
-         pcontext := erased_context p.(pcontext); preturn := annotation_skeleton p.(preturn) |}
-      (annotation_skeleton c)
-      (map (fun b => {| bcontext := erased_context b.(bcontext); bbody := annotation_skeleton b.(bbody) |}) brs)
-  | tProj p _ _ _ c => tProj p Instance.empty [] Sort.type0 (annotation_skeleton c)
-  | tFix ds i => tFix (map (map_def_su (fun _ => Sort.type0) annotation_skeleton annotation_skeleton) ds) i
-  | tCoFix ds i => tCoFix (map (map_def_su (fun _ => Sort.type0) annotation_skeleton annotation_skeleton) ds) i
-  | tPrim p => tPrim (map_prim annotation_skeleton p)
-  end.
 
 Lemma annotation_skeleton_occurrence kn t :
   no_ind_occ kn (annotation_skeleton t) = no_ind_occ kn t.
@@ -121,9 +92,6 @@ Qed.
 Definition skeleton_annot (a : app_annot) : app_annot :=
   mk_app_annot {| binder_name := nAnon; binder_relevance := Relevant |} Sort.type0 Sort.type0
     (tSort Sort.type0) (tSort Sort.type0) (annotation_skeleton a.(aa_arg)).
-
-Definition skeleton_def : def sort term -> def sort term :=
-  map_def_su (fun _ : sort => Sort.type0) annotation_skeleton annotation_skeleton.
 
 Lemma skeleton_mkApps f args :
   annotation_skeleton (mkApps f args) = mkApps (annotation_skeleton f) (map skeleton_annot args).

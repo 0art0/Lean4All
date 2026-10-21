@@ -36,7 +36,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (guard_annotations : @GuardAnnotationInvariant cf).
+  (guard_annotations : @GuardCheckerCorrect cf).
 Local Definition normalize := principal_head_exposure (sq w) (sq inj) (sq norm) (sq comparison).
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := w; validation_injectivity := inj;

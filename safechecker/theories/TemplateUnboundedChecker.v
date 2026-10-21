@@ -79,7 +79,7 @@ Definition check_template_annotations_unbounded {Γ} (hwΓ : ∥ wf_local Σ Γ 
   search_fuel (fun fuel => check_template_annotations wfΣ hInj hNorm hComparison
     guards fuel hwΓ raw expected).
 
-Context (guard_annotations : @GuardAnnotationInvariant cf).
+Context (guard_annotations : @GuardCheckerCorrect cf).
 
 Theorem infer_typed_template_unbounded_complete {Γ t A} (typed : typing Σ Γ t A)
     (hwΓ : ∥ wf_local Σ Γ ∥) :

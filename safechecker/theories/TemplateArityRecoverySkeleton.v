@@ -24,7 +24,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (guard_annotations : @GuardAnnotationInvariant cf).
+  (guard_annotations : @GuardCheckerCorrect cf).
 
 Theorem check_body_shape_skeleton_complete params indices raw
     (read_indices : raw.(Ast.Env.ind_indices) = trans_local indices)

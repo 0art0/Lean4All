@@ -170,7 +170,7 @@ Qed.
 Theorem rebuilt_constructor_recovery_uniform_positive
     i Γ t T ctors projs
     (settings : validation_settings (arities_env Σ kn source))
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (typed : typing (arities_env Σ kn source) Γ t T)
     (positive : positive_cstr (arities_env Σ kn source) kn source i Γ t) :
   let search := infer_template (sq settings.(validation_environment))

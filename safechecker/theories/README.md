@@ -2036,7 +2036,7 @@ and evaluation with a chosen budget.
 The corresponding term entry points are
 `infer_template_annotations_unbounded` and
 `check_template_annotations_unbounded`. Both are proved defined for erasures
-of well-typed PCUIC terms under `GuardAnnotationInvariant`. A definedness proof is propositional and is erased by extraction;
+of well-typed PCUIC terms under the core `GuardCheckerCorrect` specification. A definedness proof is propositional and is erased by extraction;
 it does not provide a computational fuel value. Unsupported or invalid input
 may leave the partial search undefined, rather than produce a rejection.
 
@@ -2576,31 +2576,35 @@ eliminated into arbitrary Type-valued data.
 [`TemplateInductiveCompleteness.v`](TemplateInductiveCompleteness.v) now proves
 `check_inductive_at_typed_complete`: a typed, translated singleton block with
 completed elimination permission succeeds at every sufficiently large fuel.
-It requires the explicit `GuardAnnotationInvariant` contract, alongside the
+It requires the core `GuardCheckerCorrect` specification, alongside the
 usual well-formedness, normalization, injectivity and resource assumptions.
 `check_inductive_at_complete_from_fixed_arities` provides the corresponding
 result for an already fixed arity certificate.
 
-[`PCUICGuardAnnotationInterface.v`](PCUICGuardAnnotationInterface.v) introduces
-two additional obligations for guard implementations. Guard acceptance must be
-invariant under equal computational skeletons of recursive definitions and under
-global lookup agreement modulo declaration skeletons.
-`guard_annotation_lookup_from_declarations` derives that lookup agreement
-from matching names and declaration skeletons across complete prefixes. The declaration view
-retains computational terms, universes, names, relevance, recursivity, argument
-counts, elimination permissions and projection metadata, while normalizing
-reconstructible caches and recorded sorts. There is no default instance and no
-new axiom supplying these obligations. A concrete guard implementation must
-prove them; extending this interface does not verify such an implementation.
-For the current accept-all backend,
-[`PCUICUncheckedGuardAnnotations.v`](PCUICUncheckedGuardAnnotations.v) proves
-`unchecked_guard_annotation_invariant` from the same `assume_guarded` argument
-as `unchecked_guard_checker`. Both transport conclusions follow immediately
-from that argument. `TemplateQuoteCheck.quoted_guard_annotations` supplies this
-evidence as an exported instance alongside `quoted_resources`, without a
-further assumption.
-`guard_annotation_checks` combines the recursive-definition obligation with
-existing context transport and proved syntactic-check transport.
+[`PCUICGuardCondition.v`](../../pcuic/theories/PCUICGuardCondition.v) includes
+two annotation-invariance fields in `GuardCheckerCorrect`:
+`guard_term_reannotation` and `guard_environment_reannotation`. Acceptance must
+survive equal computational skeletons of recursive definitions and global
+lookup agreement modulo declaration skeletons. The syntax-only views live in
+[`PCUICAnnotationSkeleton.v`](../../pcuic/theories/Syntax/PCUICAnnotationSkeleton.v),
+so the core specification does not depend on SafeChecker.
+
+[`PCUICGuardAnnotationInterface.v`](PCUICGuardAnnotationInterface.v) derives
+`guard_annotation_lookup_from_declarations` from matching names and declaration
+skeletons across prefixes. The declaration view retains computational terms,
+universes, names, relevance, recursivity, argument counts, elimination permissions
+and projection metadata, while normalizing reconstructible caches and recorded
+sorts. `guard_annotation_checks` combines the core annotation law with context
+transport and proved syntactic-check transport.
+
+The separate `GuardAnnotationInvariant` class has been removed. Recovery APIs
+use `GuardCheckerCorrect`, whose existing `guard_checking_correct` postulate now
+supplies the stronger specification. There is no new standalone axiom; verifying
+a concrete guard requires proving these fields as well as the existing laws.
+The temporary unchecked backend still uses `TemplateQuoteCheck.assumed_guarded`
+to justify its always-accepting decision procedure. Annotation transport no
+longer relies on that backend assumption. `PCUICUncheckedGuardAnnotations.v`
+remains as a compatibility import, without a separate annotation instance.
 
 [`TemplateAnnotatedTypingCompleteness.v`](TemplateAnnotatedTypingCompleteness.v)
 proves `annotated_erasure_inference_complete`: uniform reconstruction and

@@ -102,7 +102,7 @@ Theorem template_evaluated_type_head_supported {cf : checker_flags} {Σ : global
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
- (compatible : @PCUICGuardAnnotationInterface.GuardAnnotationInvariant cf)
+ (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  fuel {Γ A s raw} (typed : typing Σ Γ A (tSort s))

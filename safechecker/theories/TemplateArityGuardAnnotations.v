@@ -43,14 +43,14 @@ Proof.
 Qed.
 
 Lemma guard_arities_annotation_transport {cf : checker_flags}
-    (laws : @GuardAnnotationInvariant cf) (Σ : global_env_ext) kn source target
+    (laws : @GuardCheckerCorrect cf) (Σ : global_env_ext) kn source target
     (same : guard_block_skeleton (arities_decl source) =
       guard_block_skeleton (arities_decl target)) :
   forall kind Γ ds, guard kind (arities_env Σ kn source) Γ ds ->
     guard kind (arities_env Σ kn target) Γ ds.
 Proof.
   intros kind Γ ds guarded.
-  eapply guard_environment_annotation_invariant; [|exact guarded].
+  eapply guard_environment_reannotation; [|exact guarded].
   unfold guard_annotation_lookup_agreement. intros name decl found.
   unfold arities_env, add_global_decl, lookup_env in found |- *.
   cbn in found |- *.
@@ -60,7 +60,7 @@ Proof.
 Qed.
 
 Lemma recovered_singleton_arity_guard_compatibility {cf : checker_flags}
-    (laws : @GuardAnnotationInvariant cf) {Σ : global_env_ext} kn raw
+    (laws : @GuardCheckerCorrect cf) {Σ : global_env_ext} kn raw
     (ar : checked_arities (Σ := Σ) kn raw) source body
     (one_body : source.(ind_bodies) = [body])
     (canonical : body.(ind_type) = ind_arity source.(ind_params) body.(ind_indices) body.(ind_sort))

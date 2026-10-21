@@ -21,7 +21,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : @GuardAnnotationInvariant cf).
+  (compatible : @GuardCheckerCorrect cf).
 
 Theorem typed_context_erasure_conversion {Γ Δ}
     (left_typed : wf_local Σ Γ) (right_typed : wf_local Σ Δ)

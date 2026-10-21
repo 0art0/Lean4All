@@ -141,7 +141,7 @@ Qed.
 (** All second-stage checks succeed at one bound in a fixed recovered arity
     environment. The compatibility hypotheses are those of field recovery. *)
 Theorem check_inductive_at_complete_from_fixed_arities (res : elaboration_resources cf) source body
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -243,7 +243,7 @@ Theorem check_inductive_at_typed_complete {cf : checker_flags}
     (same_universes : Σ.2 = source.(ind_universes))
     (fresh : fresh_global kn Σ.1.(declarations))
     (valid_universes : on_udecl Σ.1.(universes) source.(ind_universes))
-    (guard_annotations : @GuardAnnotationInvariant cf) :
+    (guard_annotations : @GuardCheckerCorrect cf) :
   exists bound, forall fuel, bound <= fuel -> exists result,
     check_inductive_at (resources_at_fuel res fuel) wfΣ kn raw = Some result.
 Proof.

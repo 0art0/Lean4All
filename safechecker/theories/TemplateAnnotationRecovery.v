@@ -50,7 +50,7 @@ Definition check_template_annotations fuel {Γ} (hwΓ : ∥ wf_local Σ Γ ∥) 
   check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
     guards fuel hwΓ raw expected.
 
-Context (compatible : @GuardAnnotationInvariant cf).
+Context (compatible : @GuardCheckerCorrect cf).
 
 Local Definition recovery_settings : validation_settings Σ :=
   {| validation_environment := wfΣ;

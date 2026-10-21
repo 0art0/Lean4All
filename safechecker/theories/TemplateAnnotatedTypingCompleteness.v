@@ -176,7 +176,7 @@ Ltac annotated_settings :=
   cbn [validation_environment validation_injectivity validation_normalization
     validation_comparison_injectivity validation_normalizer validation_guard] in *.
 
-Lemma annotated_erasure_complete_env {cf : checker_flags} {laws : @GuardAnnotationInvariant cf} :
+Lemma annotated_erasure_complete_env {cf : checker_flags} {laws : @GuardCheckerCorrect cf} :
   env_prop (annotated_erasure_reconstruction) annotated_erasure_judgment (fun _ _ => unit).
 Proof.
   apply typing_ind_env.
@@ -379,7 +379,7 @@ Proof.
 Qed.
 
 Theorem annotated_erasure_inference_complete {cf : checker_flags}
-    {laws : @GuardAnnotationInvariant cf} {Σ Γ t A}
+    {laws : @GuardCheckerCorrect cf} {Σ Γ t A}
     (settings : validation_settings Σ) (typed : typing Σ Γ t A) :
   uniform_reconstruction settings.(validation_environment) settings.(validation_injectivity)
     settings.(validation_normalization) settings.(validation_comparison_injectivity)
@@ -391,7 +391,7 @@ Proof.
 Qed.
 
 Theorem typed_erasure_inference_complete_guard {cf : checker_flags} {Σ Γ t A}
-    (settings : validation_settings Σ) (laws : @GuardAnnotationInvariant cf)
+    (settings : validation_settings Σ) (laws : @GuardCheckerCorrect cf)
     (typed : typing Σ Γ t A) :
   uniform_reconstruction settings.(validation_environment) settings.(validation_injectivity)
     settings.(validation_normalization) settings.(validation_comparison_injectivity)
@@ -399,7 +399,7 @@ Theorem typed_erasure_inference_complete_guard {cf : checker_flags} {Σ Γ t A}
 Proof. exact (@annotated_erasure_inference_complete cf laws Σ Γ t A settings typed).1. Qed.
 
 Theorem typed_recovery_skeleton_guard {cf : checker_flags} {Σ : global_env_ext}
-    (settings : validation_settings Σ) (laws : @GuardAnnotationInvariant cf) t :
+    (settings : validation_settings Σ) (laws : @GuardCheckerCorrect cf) t :
   forall Γ T, typing Σ Γ t T -> uniform_recovery_skeleton settings Γ t.
 Proof.
   intros Γ T typed.

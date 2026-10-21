@@ -28,7 +28,7 @@ Set Default Goal Selector "!".
 Theorem check_constructor_fields_complete_with_skeleton {cf : checker_flags} {Σ : global_env_ext}
     {kn i u cd sourceparams sourceindices params indices s r md declared_body}
     (res : elaboration_resources cf) (environment : ∥ wf Σ ∥)
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (arguments : wf_local Σ (sourceparams ,,, cd.(cstr_args)))
     (indices_typed : ctx_inst (typing Σ) (sourceparams ,,, cd.(cstr_args))
       cd.(cstr_indices) (List.rev (lift_context #|cd.(cstr_args)| 0 sourceindices)))
@@ -142,7 +142,7 @@ Qed.
 Theorem check_constructor_fields_complete_with_agreement {cf : checker_flags} {Σ : global_env_ext}
     {kn i u cd sourceparams sourceindices params indices s r md declared_body}
     (res : elaboration_resources cf) (environment : ∥ wf Σ ∥)
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (arguments : wf_local Σ (sourceparams ,,, cd.(cstr_args)))
     (indices_typed : ctx_inst (typing Σ) (sourceparams ,,, cd.(cstr_args))
       cd.(cstr_indices) (List.rev (lift_context #|cd.(cstr_args)| 0 sourceindices)))
@@ -181,7 +181,7 @@ Qed.
 Theorem check_constructor_fields_complete {cf : checker_flags} {Σ : global_env_ext}
     {kn i u cd sourceparams sourceindices params indices s r md declared_body}
     (res : elaboration_resources cf) (environment : ∥ wf Σ ∥)
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (arguments : wf_local Σ (sourceparams ,,, cd.(cstr_args)))
     (indices_typed : ctx_inst (typing Σ) (sourceparams ,,, cd.(cstr_args))
       cd.(cstr_indices) (List.rev (lift_context #|cd.(cstr_args)| 0 sourceindices)))
@@ -221,7 +221,7 @@ Qed.
 Theorem check_source_constructor_complete {cf : checker_flags} {Σ : global_env_ext}
     {kn m i body indices cd universes md declared_body}
     (res : elaboration_resources cf) (w : wf (arities_env Σ kn m))
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices cd universes)
     (arity : wf_local (arities_env Σ kn m) (m.(ind_params) ,,, indices))
     (declared : declared_inductive (arities_env Σ kn m) (mkInd kn i) md declared_body)
@@ -300,7 +300,7 @@ Qed.
 Theorem check_source_constructors_complete {cf : checker_flags} {Σ : global_env_ext}
     {kn m i body indices cds md declared_body}
     (res : elaboration_resources cf) (w : wf (arities_env Σ kn m))
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (typed : All (fun cd => {universes &
       on_constructor (lift_typing typing) Σ kn m i body indices cd universes}) cds)
     (arity : wf_local (arities_env Σ kn m) (m.(ind_params) ,,, indices))
@@ -337,7 +337,7 @@ Qed.
 Corollary check_source_constructors_wellformed_complete
     {cf : checker_flags} {Σ : global_env_ext} {kn m i body cds}
     (res : elaboration_resources cf) (w : wf (arities_env Σ kn m))
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (typed : All (fun cd => {universes &
       on_constructor (lift_typing typing) Σ kn m i body body.(ind_indices) cd universes}) cds)
     (found : nth_error m.(ind_bodies) i = Some body)
@@ -363,7 +363,7 @@ Corollary check_typed_body_constructors_complete
     {cf : checker_flags} {Σ : global_env_ext} {kn m i body}
     (res : elaboration_resources cf) (source_wf : wf Σ)
     (w : wf (arities_env Σ kn m))
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (typed : on_ind_body (lift_typing typing) Σ kn m i body)
     (found : nth_error m.(ind_bodies) i = Some body)
     (same_universes : Σ.2 = m.(ind_universes))
@@ -412,7 +412,7 @@ Corollary check_recovered_constructor_complete_with_agreement {cf : checker_flag
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -473,7 +473,7 @@ Corollary check_recovered_constructor_complete {cf : checker_flags}
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -514,7 +514,7 @@ Corollary check_recovered_constructors_complete_with_agreement {cf : checker_fla
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -570,7 +570,7 @@ Corollary check_recovered_constructors_complete {cf : checker_flags}
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)

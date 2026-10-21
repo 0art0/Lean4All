@@ -97,7 +97,7 @@ Local Abbreviation search := (infer_template (sq settings.(validation_environmen
     on that value. Argument absence is the kernel's constructor-conclusion rule. *)
 Theorem constructor_alias_recovery_uniform Γ na s A cache T i target args
     declared_block declared_body
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (declared : declared_inductive Ψ (mkInd kn i) declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -136,7 +136,7 @@ Qed.
     constructor argument rather than the constructor's conclusion. *)
 Theorem argument_alias_recovery_uniform Γ na s A cache T ind target body args
     declared_block declared_body
-    (guard_annotations : @GuardAnnotationInvariant cf)
+    (guard_annotations : @GuardCheckerCorrect cf)
     (declared : declared_inductive Ψ ind declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))

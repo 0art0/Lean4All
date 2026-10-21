@@ -17,7 +17,7 @@ Local Open Scope type_scope.
 Section Recovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
   (kn : kername) (md : mutual_inductive_body) (i : nat)
-  (guard_annotations : @GuardAnnotationInvariant cf).
+  (guard_annotations : @GuardCheckerCorrect cf).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)

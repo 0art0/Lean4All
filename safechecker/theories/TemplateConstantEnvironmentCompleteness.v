@@ -36,7 +36,7 @@ Qed.
 Lemma constant_resource_completion {cf : checker_flags} (res : environment_resources cf)
     (Σ : global_env_ext) (wfΣ : ∥ wf Σ ∥) old
     (typed : on_constant_decl (lift_typing typing) Σ old)
-    (accept_guard : forall (Σ : global_env_ext) kind Γ ds, guard kind Σ Γ ds) fuel
+    fuel
     (enough : recovery_constant_depth (trans_constant_body old) <= fuel) :
   exists result,
     template_constant_checker (resources_at_fuel res fuel) Σ wfΣ (trans_constant_body old) = Some result /\
@@ -47,7 +47,7 @@ Proof.
   destruct (env_norm res Σ (sq w)) as [normalization] eqn:normalization_resource.
   destruct (env_comparison_injectivity res Σ (sq w)) as [comparison] eqn:comparison_resource.
   destruct (check_constant_typed_fixed w injection normalization comparison (env_guard res Σ)
-    (unchecked_guard_annotation_invariant accept_guard) old typed)
+    (@guard_checking_correct cf) old typed)
     as [result [ready agreement]].
   exists result. split; [|exact agreement].
   unfold template_constant_checker. cbn [resources_at_fuel res_inj res_norm res_comparison_injectivity res_guard res_fuel].
@@ -89,7 +89,7 @@ Proof.
       intros t A proof. exact (transport [] t A proof). }
     destruct (constant_resource_completion res
       (prefix_env univs retro target, old.(cst_universes))
-      (prefix_wf univs retro huniv target_wf) old old_typed accept_guard fuel ltac:(lia))
+      (prefix_wf univs retro huniv target_wf) old old_typed fuel ltac:(lia))
       as [[new certificate] [head_run agreement]].
     assert (new_fresh : fresh_global kn target).
     { exact (constant_declaration_agreement_fresh _ _ _ kn paired (kn_fresh _ _ _ _ _ _ head)). }

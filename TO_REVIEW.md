@@ -106,18 +106,23 @@ General mixed-environment completeness remains open: recovered inductive
 annotations can change the canonical contexts stored in case expressions, so
 unchanged-source-term transport does not cover that case.
 
-**2026-10-21: annotation recovery uses an explicit guard annotation contract.**
-`PCUICGuardAnnotationInterface.GuardAnnotationInvariant` requires guard acceptance
-to survive equal computational skeletons of recursive definitions and matching
-global lookups modulo declaration skeletons. No instance or axiom supplies these
-obligations automatically: a guard implementation must prove them. This extends
-the guard contract; it is not a verification of a concrete guard. Lookup
-agreement is derived from matching names and declaration skeletons across
-paired prefixes by `guard_annotation_lookup_from_declarations`.
-For the current accept-all backend, `unchecked_guard_annotation_invariant`
-discharges both obligations from its existing `assume_guarded` argument.
-`TemplateQuoteCheck.quoted_guard_annotations` exports that instance; no additional
-acceptance assumption is introduced.
+**2026-10-21: annotation invariance is part of the core guard specification.**
+`PCUICGuardCondition.GuardCheckerCorrect` now includes
+`guard_term_reannotation` and `guard_environment_reannotation`: acceptance
+survives equal computational skeletons of recursive definitions and matching
+global lookups modulo declaration skeletons. These are explicit fields of the
+existing abstract correctness specification, supplied by the existing
+`guard_checking_correct` postulate. No standalone axiom is added; the postulated
+specification is stronger, and a verified guard must prove the new fields.
+`PCUICAnnotationSkeleton` defines the syntax-only views shared by this
+specification and recovery. `PCUICGuardAnnotationInterface` derives transport
+and lookup agreement from these views and the core specification.
+
+The separate `GuardAnnotationInvariant` class and its unchecked-backend instance
+are removed. Recovery completeness APIs take `GuardCheckerCorrect` instead.
+The temporary accept-all backend still uses the explicit `assumed_guarded`
+assumption in `TemplateQuoteCheck` for its decision procedure; annotation
+invariance no longer depends on that backend assumption.
 
 `TemplateAnnotatedTypingCompleteness.annotated_erasure_inference_complete`
 proves reconstruction and skeleton preservation together, including fix/cofix,

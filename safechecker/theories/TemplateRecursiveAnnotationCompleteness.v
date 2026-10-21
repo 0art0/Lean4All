@@ -23,7 +23,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Completeness.
-Context {cf : checker_flags} {laws : GuardAnnotationInvariant}
+Context {cf : checker_flags} {laws : GuardCheckerCorrect}
   {Σ : global_env_ext} (settings : validation_settings Σ).
 Local Abbreviation wfΣ := settings.(validation_environment).
 Local Abbreviation hInj := settings.(validation_injectivity).

@@ -38,7 +38,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {params : context}
   (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (guard_annotations : @GuardAnnotationInvariant cf).
+  (guard_annotations : @GuardCheckerCorrect cf).
 
 Corollary named_constructor_arguments_typed_complete kn ninds u constructor
     (typed : wf_local Σ (params ,,, constructor.(cstr_args))) :
@@ -185,7 +185,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {kn m}
 
   (guards : forall kind Γ ds, {guard kind (arities_env Σ kn m) Γ ds} +
     {~ guard kind (arities_env Σ kn m) Γ ds})
-  (guard_annotations : @GuardAnnotationInvariant cf).
+  (guard_annotations : @GuardCheckerCorrect cf).
 
 Corollary source_constructor_arguments_complete {i body indices constructor universes}
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices constructor universes) :
