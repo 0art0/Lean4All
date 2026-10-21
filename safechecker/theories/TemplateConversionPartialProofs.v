@@ -97,6 +97,41 @@ Definition template_partial_represents p (evidence : template_partial_evidence) 
 Definition template_partial_obligation_lt :=
  supported_measured_request_lt template_partial_represents template_partial_evidence_lt.
 
+Theorem template_partial_obligation_well_founded :
+ well_founded template_partial_obligation_lt.
+Proof.
+ exact (supported_measured_request_well_founded template_partial_represents
+   template_partial_evidence_lt template_partial_evidence_well_founded).
+Qed.
+
+(** The shared induction selects residual evidence separately for each call.
+    In particular, a head query selected from a comparison may use the trace
+    inside that comparison's certificate, rather than one fixed in advance. *)
+Theorem template_partial_simulation_induction (P : template_partial_obligation -> Prop)
+ (step : forall parent evidence, template_partial_represents parent evidence ->
+   (forall child residual, template_partial_represents child residual ->
+      template_partial_evidence_lt residual evidence -> P child) -> P parent) :
+ forall parent, ∥ { evidence & template_partial_represents parent evidence } ∥ -> P parent.
+Proof.
+ assert (progress : forall evidence parent, template_partial_represents parent evidence -> P parent).
+ { intro evidence. induction (template_partial_evidence_well_founded evidence)
+     as [evidence accessible earlier].
+   intros parent represented. apply (step parent evidence represented).
+   intros child residual selected lower. exact (earlier residual lower child selected). }
+ intros parent [[evidence represented]]. exact (progress evidence parent represented).
+Qed.
+
+Lemma template_partial_earlier_calls (P : template_partial_obligation -> Prop)
+ parent evidence (represented : template_partial_represents parent evidence)
+ (earlier : forall child residual, template_partial_represents child residual ->
+   template_partial_evidence_lt residual evidence -> P child) :
+ forall child, template_partial_obligation_lt child parent -> P child.
+Proof.
+ intros child [_ selected].
+ destruct (selected evidence represented) as [residual [represented' lower]].
+ exact (earlier child residual represented' lower).
+Qed.
+
 Lemma template_partial_problem_head (p : view_problem (Σ := Σ)) certificate
  (kind : p.(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop p.(problem_sort) = false)
@@ -109,6 +144,48 @@ Proof.
  - destruct (template_retained_value_heads _ normal (eq_trans relevance nonproof))
      as [_ [head lower]]. exists head. exact lower.
  - destruct (template_retained_type_head _ normal) as [head lower]. exists head. exact lower.
+Qed.
+
+Lemma template_partial_left_head_select parent forest
+ (represented : template_simulation_represents parent forest)
+ (kind : (simulation_left parent).(problem_kind) = CompareValue)
+ (nonproof : Sort.is_sprop (simulation_left parent).(problem_sort) = false) :
+ exists head : template_head_task (Σ := Σ) (simulation_left parent).(problem_context)
+     (simulation_left parent).(problem_left),
+ let child := task_head _ _ head in
+ template_partial_evidence_lt (template_task_forest child, template_task_syntax child) (forest, 0).
+Proof.
+ destruct represented as [left [right [-> [hl hr]]]].
+ destruct (template_partial_problem_head (simulation_left parent) left kind nonproof hl)
+   as [head lower]. exists head. left. cbn [fst]. rw template_task_forest_size.
+ change (template_head_task_size head <
+   comparison_certificate_size left + (comparison_certificate_size right + 0)). lia.
+Qed.
+
+Lemma template_partial_right_head_select parent forest
+ (represented : template_simulation_represents parent forest)
+ (kind : (simulation_right parent).(problem_kind) = CompareValue)
+ (nonproof : Sort.is_sprop (simulation_right parent).(problem_sort) = false) :
+ exists head : template_head_task (Σ := Σ) (simulation_right parent).(problem_context)
+     (simulation_right parent).(problem_left),
+ let child := task_head _ _ head in
+ template_partial_evidence_lt (template_task_forest child, template_task_syntax child) (forest, 0).
+Proof.
+ destruct represented as [left [right [-> [hl hr]]]].
+ destruct (template_partial_problem_head (simulation_right parent) right kind nonproof hr)
+   as [head lower]. exists head. left. cbn [fst]. rw template_task_forest_size.
+ change (template_head_task_size head <
+   comparison_certificate_size left + (comparison_certificate_size right + 0)). lia.
+Qed.
+
+Lemma template_partial_evaluation_lower child parent : template_task_lt child parent ->
+ template_partial_obligation_lt (partial_evaluation child) (partial_evaluation parent).
+Proof.
+ intro lower. split.
+ - exact (sq (existT _ (template_task_forest parent, template_task_syntax parent) eq_refl)).
+ - intros evidence ->. exists (template_task_forest child, template_task_syntax child).
+   split; [reflexivity|]. unfold template_partial_evidence_lt. cbn.
+   rw !template_task_forest_size. exact lower.
 Qed.
 
 Lemma template_partial_comparison_lower child parent : template_simulation_lt child parent ->
@@ -125,6 +202,32 @@ Proof.
    left. exact lower.
 Qed.
 
+Lemma template_partial_neutral_projection_lower Γ p u pars s c q v args r d
+ (supported : ∥ {certificates & template_partial_neutral_represents Γ
+   (tProj p u pars s c) (tProj q v args r d) certificates} ∥) :
+ template_partial_obligation_lt (partial_neutral Γ c d)
+   (partial_neutral Γ (tProj p u pars s c) (tProj q v args r d)).
+Proof.
+ split.
+ - destruct supported as [[certificates represented]].
+   exact (sq (existT _ (certificates, 0) (conj represented eq_refl))).
+ - intros [certificates syntax] represented.
+   change (template_partial_neutral_represents Γ (tProj p u pars s c)
+     (tProj q v args r d) certificates /\ syntax = 0) in represented.
+   destruct represented as [represented ->].
+   destruct represented as [n [m [A [B [sc [sd [left [right ->]]]]]]]].
+   destruct (template_retained_projection _ left p u pars s c eq_refl)
+     as [nc [Tc [src [left_child smaller_left]]]].
+   destruct (template_retained_projection _ right q v args r d eq_refl)
+     as [nd [Td [srd [right_child smaller_right]]]].
+   exists ([pack_comparison_certificate left_child; pack_comparison_certificate right_child], 0).
+   split.
+   + split; [|reflexivity]. exists nc, nd, Tc, Td, src, srd, left_child, right_child.
+     reflexivity.
+   + left. change (certified_derivation_size _ left_child +
+       (certified_derivation_size _ right_child + 0) <
+       certified_derivation_size _ left + (certified_derivation_size _ right + 0)). lia.
+Qed.
 Lemma template_partial_neutral_between_projection_lower Γ Δ p u pars s c q v args r d
  (supported : ∥ {certificates & template_partial_neutral_between_represents Γ Δ
    (tProj p u pars s c) (tProj q v args r d) certificates} ∥) :
@@ -184,6 +287,69 @@ Proof.
  - right. exists r. split; [reflexivity|]. exists m, right. reflexivity.
 Qed.
 
+Lemma template_partial_guard_lower Γ A B n m s r
+ (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Γ B m r)
+ (parent : template_task (Σ := Σ))
+ (lower : certified_derivation_size _ left + certified_derivation_size _ right <
+   template_task_certificate parent) :
+ template_partial_obligation_lt
+   (partial_comparison (simulation_types (template_partial_guard_origin Γ A B s r
+     (sq (C.deep_type_has_type Σ Γ A n s left)) (sq (C.deep_type_has_type Σ Γ B m r right)))))
+   (partial_evaluation parent).
+Proof.
+ split.
+ - exact (sq (existT _ (template_task_forest parent, template_task_syntax parent) eq_refl)).
+ - intros evidence ->.
+   exists ([pack_comparison_certificate left; pack_comparison_certificate right], 0).
+   split.
+   + split; [apply template_partial_guard_represents|reflexivity].
+   + left. cbn [fst]. rw template_task_forest_size.
+     change (certified_derivation_size _ left +
+       (certified_derivation_size _ right + 0) < template_task_certificate parent). lia.
+Qed.
+
+(** Both outcomes of singleton reduction call the comparison part of this
+    same order. Its operands are selected from the retained step or stop. *)
+Lemma template_partial_step_guard_lower Γ ci p c brs
+ (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
+ (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
+ (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
+ (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
+ (stop : C.whnf Σ Γ w) :
+ template_partial_obligation_lt
+   (partial_comparison (simulation_types (template_partial_guard_origin
+     (C.ic_context d) (C.ic_left d) (C.ic_right d) d.(C.ic_sort) d.(C.ic_sort)
+     (sq (C.deep_type_has_type Σ _ _ _ _ left)) (sq (C.deep_type_has_type Σ _ _ _ _ right)))))
+   (partial_evaluation (task_head Γ (tCase ci p c brs)
+     {| head_task_end := w; head_task_red := C.dn_red_step Σ Γ _ _ w
+       (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest; head_task_stop := stop |})).
+Proof.
+ apply template_partial_guard_lower.
+ change (certified_derivation_size _ left + certified_derivation_size _ right <
+   S (S (certified_derivation_size _ left + certified_derivation_size _ right) +
+     certified_derivation_size _ rest) + certified_derivation_size _ stop). lia.
+Qed.
+
+Lemma template_partial_stuck_guard_lower Γ ci p c brs
+ (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
+ (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
+ (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
+ (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
+ (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs)) :
+ template_partial_obligation_lt
+   (partial_comparison (simulation_types (template_partial_guard_origin
+     (C.ic_context d) (C.ic_left d) (C.ic_right d) d.(C.ic_sort) d.(C.ic_sort)
+     (sq (C.deep_type_has_type Σ _ _ _ _ left)) (sq (C.deep_type_has_type Σ _ _ _ _ right)))))
+   (partial_evaluation (task_head Γ (tCase ci p c brs)
+     {| head_task_end := tCase ci p c brs; head_task_red := red;
+        head_task_stop := C.dn_whnf_ne Σ Γ _
+          (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |})).
+Proof.
+ apply template_partial_guard_lower.
+ change (certified_derivation_size _ left + certified_derivation_size _ right <
+   certified_derivation_size _ red +
+     S (S (certified_derivation_size _ left + certified_derivation_size _ right))). lia.
+Qed.
 End Guards.
 End TemplateConversionPartialOrder.
 

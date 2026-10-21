@@ -115,7 +115,7 @@ Lemma staged_principal_case_reader Γ ci p c brs md id T
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (typed : typing Σ Γ (tCase ci p c brs) T) :
  template_local_call (request_infer (trans_local Γ) (trans (tCase ci p c brs)))
-   (Some (trans (C.case_result_type ci md id p p.(pindices) c))).
+   (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c))).
 Proof.
  destruct (ComputationalSoundness.annotated_case_parts typed)
    as [ps [md' [id' [declared' [returned [scrutinee [side branches]]]]]]].
@@ -129,7 +129,7 @@ Proof.
    (request_infer (trans_local Γ) (trans (tCase ci p c brs))) eq_refl).
  change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
    TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (trans (tCase ci p c brs)))
-   (Some (trans (C.case_result_type ci md id p p.(pindices) c)))).
+   (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c)))).
  cbn [TemplatePartial.p_infer_step trans Ast.pinvert]. rw lookup.
  cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
  rw (template_case_motive_application wfΣ declared' scrutinee side block metadata).

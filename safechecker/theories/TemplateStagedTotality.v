@@ -431,7 +431,7 @@ Proof.
  - exact (staged_structural_constructor_reader_total _ _ _ _ _ _ typed).
  - destruct (ComputationalSoundness.annotated_case_parts typed)
      as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
-   exists (C.case_result_type ci md id p p.(pindices) c). split.
+   exists (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c). split.
    + exact (template_source_head_typing wfΣ typed
        (head_Case Σ Γ ci p c brs p.(pindices) md id declared eq_refl)).
    + exact (staged_principal_case_reader wfΣ ds translated universes (local_model := template_split_local_model declarations universes) Γ ci p c brs md id T declared typed).
