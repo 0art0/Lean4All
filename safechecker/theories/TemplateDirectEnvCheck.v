@@ -14,6 +14,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses TemplateEnvWalk
   TemplateBidirectional TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
   TemplateDirectCheckCompleteness TemplateDirectCheckAcceptanceHelpers TemplateDirectDeclarationCheck.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -120,6 +121,7 @@ Lemma direct_constant_view_adaptation {cf : checker_flags} (Σ : global_env_ext)
   constant_adaptation template_adaptation raw
     (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) raw).
 Proof.
+  pose proof (environment := completed_direct_environment_contract wfΣ decls translated).
   unfold constant_adaptation, direct_constant_view. cbn.
   split; [eapply direct_cast_view_adaptation; eauto using direct_instanceb_spec|].
   split.
@@ -200,7 +202,9 @@ Proof.
   destruct (resources.(direct_env_comparison) _ wfΣ) as [hComparison].
   pose proof (guarded := resources.(direct_env_guard) _ _ wfΣ translated).
   destruct raw as [rawc|rawm].
-  - destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison translated
+  - destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
+      (completed_direct_environment_contract wfΣ decls translated)
+      (completed_direct_conversion_contract wfΣ hInj hNorm hComparison decls translated)
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded rawc)
       as [[s|] [computed sound]].
@@ -357,7 +361,10 @@ Proof.
   pose (settings := {| direct_complete_environment := wfΣ;
     direct_complete_injectivity := hInj; direct_complete_normalization := hNorm;
     direct_complete_comparison := hComparison; direct_complete_declarations := decls;
-    direct_complete_translation := translated;
+    direct_complete_signatures := completed_direct_signatures decls;
+    direct_complete_backend := template_completed_backend decls (template_constraint_universes Σ);
+    direct_complete_translation := completed_direct_environment_contract wfΣ decls translated;
+    direct_complete_conversion := completed_direct_conversion_contract wfΣ hInj hNorm hComparison decls translated;
     direct_complete_sort := direct_sortb use_sprop (global_ext_levels Σ);
     direct_complete_instance := direct_instanceb (global_ext_levels Σ) Σ;
     direct_complete_sorts := direct_sortb_spec Σ;

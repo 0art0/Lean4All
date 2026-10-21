@@ -10,6 +10,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversionPartial TemplateConversion TemplateConversionTwoContexts
   TemplateConversionPartialTestSuite TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckCasts.
+From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -60,6 +61,10 @@ Ltac direct_test_exec :=
   try match goal with H : valid_sort _ = true |- _ => rw H end;
   lazymatch goal with
   | |- p_ret _ ↦ _ => apply hasdef_ret
+  | |- template_backend_run _ _ _ ↦ _ =>
+      apply template_backend_graph_value;
+      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
+      vm_compute; reflexivity
   | |- template_split_run _ _ _ ↦ _ =>
       apply template_split_graph_value;
       eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
@@ -68,6 +73,8 @@ Ltac direct_test_exec :=
       first [eapply direct_bind_some; [direct_test_exec|direct_test_exec]
             |apply direct_bind_none; direct_test_exec]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [direct_test_exec|direct_test_exec]
+  | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion; direct_test_exec
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split; direct_test_exec
   | |- (if ?b then _ else _) ↦ _ =>

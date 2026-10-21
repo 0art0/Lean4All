@@ -7,6 +7,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpointGraph TemplateConversionPartialTestSuite
   TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckArguments TemplateDirectCheckCasts.
+From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope string_scope.
@@ -58,6 +59,9 @@ Ltac heads_step :=
   lazymatch goal with
   | |- direct_global_application _ _ _ _ _ _ ↦ _ =>
       cbn [direct_global_application]; heads_step
+  | |- context [@direct_signature_lookup ?ds ?sig ?ind] =>
+      let found := eval vm_compute in (@direct_signature_lookup ds sig ind) in
+      change (@direct_signature_lookup ds sig ind) with found; heads_step
   | |- context [template_inductive ?ds ?ind] =>
       let found := eval vm_compute in (template_inductive ds ind) in
       change (template_inductive ds ind) with found; heads_step
@@ -73,6 +77,10 @@ Ltac heads_step :=
         let same := fresh "same" in
         assert (same : computed = expected) by heads_compute;
         rw same; apply hasdef_ret]
+  | |- template_backend_run _ _ _ ↦ _ =>
+      apply template_backend_graph_value;
+      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
+      vm_compute; reflexivity
   | |- template_split_run _ _ _ ↦ _ =>
       apply template_split_graph_value;
       eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
@@ -81,6 +89,8 @@ Ltac heads_step :=
       first [eapply direct_bind_some; [heads_step|heads_step]
             |apply direct_bind_none; heads_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [heads_step|heads_step]
+  | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion; heads_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split; heads_step
   | |- (if ?b then _ else _) ↦ _ =>
@@ -92,10 +102,10 @@ Ltac heads_exec :=
   unfold heads_run;
   cbv beta iota zeta delta [template_direct_infer_casts template_direct_infer_terms direct_cast_view Ast.isApp Ast.mkApps map];
   repeat match goal with
-  | |- context [direct_global_head ?ds ?vi ?raw] =>
-      let result := eval vm_compute in (direct_global_head ds vi raw) in
+  | |- context [@direct_global_head ?ds ?sig ?vi ?raw] =>
+      let result := eval vm_compute in (@direct_global_head ds sig vi raw) in
       let same := fresh "head" in
-      assert (same : direct_global_head ds vi raw = result) by heads_compute;
+      assert (same : @direct_global_head ds sig vi raw = result) by heads_compute;
       rw same; clear same
   | |- context [direct_global_view ?ds ?vi ?raw] => unfold direct_global_view
   end;
@@ -234,10 +244,10 @@ Example direct_saturated_constructor_with_parameter_definition :
 Proof.
   cbv beta iota zeta delta [template_direct_infer_casts template_direct_infer_terms direct_cast_view Ast.isApp Ast.mkApps map];
   repeat match goal with
-  | |- context [direct_global_head ?ds ?vi ?raw] =>
-      let result := eval vm_compute in (direct_global_head ds vi raw) in
+  | |- context [@direct_global_head ?ds ?sig ?vi ?raw] =>
+      let result := eval vm_compute in (@direct_global_head ds sig vi raw) in
       let same := fresh "head" in
-      assert (same : direct_global_head ds vi raw = result) by heads_compute;
+      assert (same : @direct_global_head ds sig vi raw = result) by heads_compute;
       rw same; clear same
   | |- context [direct_global_view ?ds ?vi ?raw] => unfold direct_global_view
   end;

@@ -13,7 +13,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Conversion Require Import PCUICContextSelfInstantiation PCUICUnivSubstitutionConv.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateConversionAgreements PCUICGlobalTelescopeClosure TemplateBlockReadback TemplateBidirectional TemplateDirectCheck.
+  TemplateConversionAgreements PCUICGlobalTelescopeClosure TemplateBlockReadback TemplateBidirectional TemplateDirectCheck
+  TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateStagedEnvironment.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -53,13 +54,21 @@ Definition direct_constructor_head md cd ind k inst : Ast.term * Ast.term :=
   (template_abstract Δ (Ast.mkApps (Ast.tConstruct ind k inst) args),
    direct_abstract_type Δ (direct_constructor_result ind inst md cd Δ args)).
 
+Definition direct_signature_context inst md id : Ast.Env.context :=
+  TemplateBasicAst.map_context (subst_instance inst) (id.(signature_indices) ++ md.(signature_params)).
+Definition direct_signature_head md id ind inst : Ast.term * Ast.term :=
+  let Δ := direct_signature_context inst md id in
+  (template_abstract Δ (Ast.mkApps (Ast.tInd ind inst) (template_context_arguments Δ 0)),
+   direct_abstract_type Δ (Ast.tSort (subst_instance inst id.(signature_sort)))).
+
 Definition direct_global_head declarations
+    `{signatures : direct_signature_backend declarations}
     (valid_instance : universes_decl -> Instance.t -> bool) raw : option (Ast.term * Ast.term) :=
   match raw with
   | Ast.tInd ind inst =>
-      match template_inductive declarations ind with
-      | Some (md, id) => if valid_instance md.(Ast.Env.ind_universes) inst
-          then Some (direct_inductive_head md id ind inst) else None
+      match @direct_signature_lookup declarations signatures ind with
+      | Some (md, id) => if valid_instance md.(signature_universes) inst
+          then Some (direct_signature_head md id ind inst) else None
       | None => None
       end
   | Ast.tConstruct ind k inst =>
@@ -110,6 +119,27 @@ Proof.
   rw (template_inductive_telescope_trans _ _ _ _ _ _ block body) direct_telescope_trans.
   rw (template_translated_sort _ _ _ _ _ _ body) template_context_arguments_trans.
   rw trans_it_mkLambda_or_LetIn. f_equal.
+  exact (direct_abstract_type_trans _ (tSort id.(ind_sort)@[inst]) s).
+Qed.
+
+Lemma direct_signature_context_trans md id inst :
+  direct_signature_context inst (trans_mutual_signature md) (trans_inductive_signature id) =
+    trans_local (ind_telescope md id inst).
+Proof.
+  unfold direct_signature_context, ind_telescope.
+  cbn [trans_mutual_signature trans_inductive_signature signature_indices signature_params].
+  rw trans_local_subst_instance. unfold app_context, trans_local. now rw map_app.
+Qed.
+Lemma direct_signature_head_trans md id ind inst s :
+  direct_signature_head (trans_mutual_signature md) (trans_inductive_signature id) ind inst =
+    (trans (it_mkLambda_or_LetIn (ind_telescope md id inst) (tSort id.(ind_sort)@[inst]) s
+      (tInd ind inst (to_extended_list (ind_telescope md id inst)))),
+     trans (it_type_of_lambda_or_LetIn (ind_telescope md id inst)
+       (tSort id.(ind_sort)@[inst], s)).1).
+Proof.
+  unfold direct_signature_head. rw direct_signature_context_trans.
+  cbn [trans_inductive_signature signature_sort].
+  rw template_context_arguments_trans trans_it_mkLambda_or_LetIn. f_equal.
   exact (direct_abstract_type_trans _ (tSort id.(ind_sort)@[inst]) s).
 Qed.
 
@@ -180,7 +210,8 @@ Qed.
 Section Lookup.
 Context {cf : checker_flags} {Σ : global_env_ext}
     {declarations : Ast.Env.global_declarations}
-    (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+    `{signatures : direct_signature_backend declarations}
+    (translated : direct_environment_contract Σ declarations signatures).
 
 Lemma direct_inductive_lookup ind rmd rid :
   template_inductive declarations ind = Some (rmd, rid) ->
@@ -189,10 +220,15 @@ Lemma direct_inductive_lookup ind rmd rid :
     (trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
       (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid).
 Proof.
-  unfold template_inductive. rw (template_lookup_translated _ _ _ translated).
-  destruct (lookup_global Σ.1.(PCUICEnvironment.declarations) ind.(inductive_mind))
-    as [[cb|md]|] eqn:found; cbn [trans_global_decl]; try discriminate.
-  destruct (trans_minductive_body ind.(inductive_mind) md) as [raw|] eqn:block; [|discriminate].
+  unfold template_inductive.
+  destruct (template_lookup declarations ind.(inductive_mind)) as [[rawcb|rawmd]|] eqn:lookup;
+    try discriminate.
+  destruct (direct_global_lookup translated _ _ lookup) as [[cb|md] [found erased]].
+  - discriminate erased.
+  - cbn [trans_global_decl] in erased.
+    destruct (trans_minductive_body ind.(inductive_mind) md) as [raw|] eqn:block;
+      [|discriminate].
+    injection erased as <-.
   cbn [option_map]. destruct (nth_error raw.(Ast.Env.ind_bodies) ind.(inductive_ind))
     as [one|] eqn:selected; [|discriminate].
   intro same. inversion same; subst raw one.
@@ -219,12 +255,53 @@ Proof.
   cbn [option_map]. intro same. inversion same; subst rmd rcd.
   exists md, id, cd. split; [split; [now split|exact block]|reflexivity].
 Qed.
+Lemma direct_declared_constructor ind k md id cd
+    (declared : declared_constructor Σ (ind, k) md id cd) :
+  exists rmd, trans_minductive_body ind.(inductive_mind) md = Some rmd /\
+    template_constructor declarations ind k = Some (rmd,
+      trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+        (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd).
+Proof.
+  destruct (template_view_constructor _ _
+    (@direct_environment_view cf Σ declarations signatures translated) _ _ _ _ _ declared)
+    as [rmd [rid [[block body] lookup]]].
+  exists rmd. split; [exact block|]. unfold template_constructor. rw lookup.
+  rw (template_translated_inductive_constructors _ _ _ _ _ _ body) nth_error_map (proj2 declared).
+  reflexivity.
+Qed.
+
+Lemma direct_signature_source (wfΣ : wf Σ) ind sm sb
+    (found : @direct_signature_lookup declarations signatures ind = Some (sm, sb)) :
+  ∑ md id, declared_inductive Σ ind md id *
+    (sm = trans_mutual_signature md) * (sb = trans_inductive_signature id).
+Proof.
+  assert (resolved : exists md id,
+    lookup_global Σ.1.(PCUICEnvironment.declarations) ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some id /\
+    sm = trans_mutual_signature md /\ sb = trans_inductive_signature id).
+  { destruct (@direct_signature_reflection cf Σ declarations signatures translated _ _ _ found)
+      as [md [id [declared [block one]]]].
+    destruct (declared_inductive_to_gen (wfΣ := wfΣ) declared) as [global position].
+    exists md, id. repeat split; assumption. }
+  destruct (lookup_global Σ.1.(PCUICEnvironment.declarations) ind.(inductive_mind))
+    as [[cb|md]|] eqn:global.
+  - exfalso. destruct resolved as [md [id [same rest]]]. discriminate same.
+  - destruct (nth_error md.(ind_bodies) ind.(inductive_ind)) as [id|] eqn:position.
+    + exists md, id. split; [split|].
+      * apply declared_inductive_from_gen. now split.
+      * destruct resolved as [md' [id' [same [selected [block one]]]]]. congruence.
+      * destruct resolved as [md' [id' [same [selected [block one]]]]]. congruence.
+    + exfalso. destruct resolved as [md' [id' [same [selected rest]]]]. congruence.
+  - exfalso. destruct resolved as [md [id [same rest]]]. discriminate same.
+Qed.
+
 End Lookup.
 
 Section Correctness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
     {declarations : Ast.Env.global_declarations}
-    (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+    `{signatures : direct_signature_backend declarations}
+    (translated : direct_environment_contract Σ declarations signatures)
     (valid_instance : universes_decl -> Instance.t -> bool)
     (valid_instance_spec : forall univs u,
       valid_instance univs u = true <-> consistent_instance_ext Σ univs u).
@@ -277,19 +354,42 @@ Proof.
   - apply adapt_construct_eta. exact (declared_constructor_telescope_closed wfΣ ind k md id cd inst declared).
 Qed.
 
+Lemma direct_signature_head_sound Γ ind inst md id
+    (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
+    (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
+  let result := direct_signature_head (trans_mutual_signature md) (trans_inductive_signature id) ind inst in
+  ∥ ∑ t A, typing Σ Γ t A * template_adaptation (Ast.tInd ind inst) (trans t) *
+      (trans t = result.1) * (trans A = result.2) ∥.
+Proof.
+  pose (Δ := ind_telescope md id inst).
+  pose proof (boundary := conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared consistent).
+  pose proof (closed := conv_boundary_ind_telescope (wfΣ := wfΣ) (Γ := []) localenv_nil declared consistent).
+  rw app_context_nil_l in closed.
+  pose proof (args := ctx_inst_closed_self (wfΣ := wfΣ) closed.1 wfΓ).
+  pose (s := Sort.super id.(ind_sort)@[inst]).
+  rw (direct_signature_head_trans _ _ _ _ s). cbn [fst snd].
+  apply sq. eexists; eexists. repeat split; try reflexivity.
+  - apply (type_annotated_lambda (wfΣ := wfΣ)).
+    + eapply type_Ind; [exact boundary.1|exact declared|exact consistent|exact args].
+    + apply type_Sort; exact boundary.1 || exact boundary.2.
+  - apply adapt_ind_eta. exact (declared_inductive_telescope_closed wfΣ ind md id inst declared).
+Qed.
+
+
 Theorem direct_global_head_sound Γ raw view A (wfΓ : wf_local Σ Γ) :
   direct_global_head declarations valid_instance raw = Some (view, A) ->
   ∥ ∑ t T, typing Σ Γ t T * template_adaptation raw (trans t) *
       (trans t = view) * (trans T = A) ∥.
 Proof.
   destruct raw; cbn [direct_global_head]; try discriminate.
-  - destruct (template_inductive declarations ind) as [[md id]|] eqn:lookup; [|discriminate].
-    destruct (valid_instance md.(Ast.Env.ind_universes) u) eqn:valid; [|discriminate].
+  - destruct (@direct_signature_lookup declarations signatures ind) as [[sm sb]|] eqn:lookup;
+      [|discriminate].
+    destruct (valid_instance sm.(signature_universes) u) eqn:valid; [|discriminate].
     intro accepted. inversion accepted; subst view A.
-    destruct (direct_inductive_lookup translated _ _ _ lookup) as [md' [id' [[declared block] body]]].
-    rw (direct_translated_universes _ _ _ block) in valid.
-    exact (direct_inductive_head_sound _ _ _ _ _ _ _ wfΓ declared
-      (proj1 (valid_instance_spec _ _) valid) block body).
+    destruct (@direct_signature_reflection cf Σ declarations signatures translated _ _ _ lookup)
+      as [md [id [declared [-> ->]]]].
+    exact (direct_signature_head_sound _ _ _ _ _ wfΓ declared
+      (proj1 (valid_instance_spec _ _) valid)).
   - destruct (template_constructor declarations ind idx) as [[md cd]|] eqn:lookup; [|discriminate].
     destruct (valid_instance md.(Ast.Env.ind_universes) u) eqn:valid; [|discriminate].
     intro accepted. inversion accepted; subst view A.
@@ -301,7 +401,8 @@ Proof.
 Qed.
 End Correctness.
 
-Definition direct_global_view declarations valid_instance raw : Ast.term :=
+Definition direct_global_view declarations
+    `{signatures : direct_signature_backend declarations} valid_instance raw : Ast.term :=
   match direct_global_head declarations valid_instance raw with
   | Some (view, _) => view
   | None => raw
@@ -310,7 +411,8 @@ Definition direct_global_view declarations valid_instance raw : Ast.term :=
 Section Interface.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
     {declarations : Ast.Env.global_declarations}
-    (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+    `{signatures : direct_signature_backend declarations}
+    (translated : direct_environment_contract Σ declarations signatures)
     (valid_instance : universes_decl -> Instance.t -> bool)
     (valid_instance_spec : forall univs u,
       valid_instance univs u = true <-> consistent_instance_ext Σ univs u).
@@ -320,11 +422,13 @@ Lemma direct_global_head_adaptation raw result :
   template_adaptation raw result.1.
 Proof.
   destruct raw; cbn [direct_global_head]; try discriminate.
-  - destruct (template_inductive declarations ind) as [[rmd rid]|] eqn:lookup; [|discriminate].
-    destruct (valid_instance rmd.(Ast.Env.ind_universes) u) eqn:valid; [|discriminate].
+  - destruct (@direct_signature_lookup declarations signatures ind) as [[sm sb]|] eqn:lookup;
+      [|discriminate].
+    destruct (valid_instance sm.(signature_universes) u) eqn:valid; [|discriminate].
     intro accepted. inversion accepted; subst result.
-    destruct (direct_inductive_lookup translated _ _ _ lookup) as [md [id [[declared block] body]]].
-    rw (direct_inductive_head_trans _ _ _ _ _ _ _ Sort.type0 block body). cbn [fst].
+    destruct (direct_signature_source translated wfΣ _ _ _ lookup)
+      as [md [id [[declared ->] ->]]].
+    rw (direct_signature_head_trans _ _ _ _ Sort.type0). cbn [fst].
     apply adapt_ind_eta. exact (declared_inductive_telescope_closed wfΣ ind md id u declared).
   - destruct (template_constructor declarations ind idx) as [[rmd rcd]|] eqn:lookup; [|discriminate].
     destruct (valid_instance rmd.(Ast.Env.ind_universes) u) eqn:valid; [|discriminate].
@@ -362,9 +466,9 @@ Lemma direct_global_inductive_complete ind inst md id
     (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
   exists result, direct_global_head declarations valid_instance (Ast.tInd ind inst) = Some result.
 Proof.
-  destruct (template_declared_inductive wfΣ translated declared)
-    as [rmd [rid [[block body] lookup]]].
-  cbn [direct_global_head]. rw lookup (direct_translated_universes _ _ _ block).
+  cbn [direct_global_head].
+  rw (@direct_signature_forward cf Σ declarations signatures translated _ _ _ declared).
+  cbn [trans_mutual_signature signature_universes].
   rw (proj2 (valid_instance_spec _ _) consistent). eexists. reflexivity.
 Qed.
 
@@ -373,7 +477,7 @@ Lemma direct_global_constructor_complete ind k inst md id cd
     (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
   exists result, direct_global_head declarations valid_instance (Ast.tConstruct ind k inst) = Some result.
 Proof.
-  destruct (template_declared_constructor wfΣ translated declared) as [rmd [block lookup]].
+  destruct (direct_declared_constructor translated _ _ _ _ _ declared) as [rmd [block lookup]].
   cbn [direct_global_head]. rw lookup (direct_translated_universes _ _ _ block).
   rw (proj2 (valid_instance_spec _ _) consistent). eexists. reflexivity.
 Qed.

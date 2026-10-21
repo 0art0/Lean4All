@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateDirectCheckSpines TemplateDirectCheckHeads TemplateDirectCheckRecursive
   TemplateDirectCheckCasts TemplateDirectCheckCase TemplateDirectCheckCaseAcceptance
   TemplateRecoverySkeleton TemplateTypingCompleteness TemplateGlobalApplicationCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -26,7 +27,10 @@ Record direct_complete_settings {cf : checker_flags} (Σ : global_env_ext) := {
   direct_complete_normalization : TypingCertificates.DeepNormalizationIn Σ;
   direct_complete_comparison : DeclarativeComparisonInjectivity Σ;
   direct_complete_declarations : Ast.Env.global_declarations;
-  direct_complete_translation : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some direct_complete_declarations;
+  direct_complete_signatures : direct_signature_backend direct_complete_declarations;
+  direct_complete_backend : template_split_backend direct_complete_declarations (template_constraint_universes Σ);
+  direct_complete_translation : direct_environment_contract Σ direct_complete_declarations direct_complete_signatures;
+  direct_complete_conversion : direct_conversion_contract Σ direct_complete_declarations direct_complete_backend;
   direct_complete_sort : sort -> bool;
   direct_complete_instance : universes_decl -> Instance.t -> bool;
   direct_complete_sorts : forall s, direct_complete_sort s = true <-> wf_sort Σ s;
@@ -41,7 +45,10 @@ Arguments direct_complete_injectivity {cf Σ} _.
 Arguments direct_complete_normalization {cf Σ} _.
 Arguments direct_complete_comparison {cf Σ} _.
 Arguments direct_complete_declarations {cf Σ} _.
+Arguments direct_complete_signatures {cf Σ} _.
+Arguments direct_complete_backend {cf Σ} _.
 Arguments direct_complete_translation {cf Σ} _.
+Arguments direct_complete_conversion {cf Σ} _.
 Arguments direct_complete_sort {cf Σ} _.
 Arguments direct_complete_instance {cf Σ} _.
 Arguments direct_complete_sorts {cf Σ} _.
@@ -51,9 +58,10 @@ Arguments direct_complete_guard_sound {cf Σ} _.
 Arguments direct_complete_guard_total {cf Σ} _.
 
 Definition direct_ready {cf : checker_flags} {Σ} (settings : direct_complete_settings Σ) Γ t : Type :=
-  (direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_instance) (trans t) = trans t) *
+  (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t) *
   direct_inference_accepts Σ Γ t
-    (template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+    (@template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+      settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       (trans t) (trans_local Γ)).
 
@@ -73,15 +81,16 @@ Qed.
 
 Lemma direct_ready_success {cf : checker_flags} {Σ Γ t A} (settings : direct_complete_settings Σ)
     (typed : typing Σ Γ t A)
-    (view : direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_instance) (trans t) = trans t)
-    (success : exists T, template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+    (view : @direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t)
+    (success : exists T, @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+      settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       (trans t) (trans_local Γ) ↦ Some T) : direct_ready settings Γ t.
 Proof.
   split; [exact view|].
-  destruct settings as [wfΣ hInj hNorm hComparison declarations translated valid_sort valid_instance sorts instances guard sound complete].
+  destruct settings as [wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion valid_sort valid_instance sorts instances guard sound complete].
   cbn in *. destruct success as [T computed].
-  pose proof (correct := template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison translated
+  pose proof (correct := template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison translated conversion
     valid_sort valid_instance sorts instances guard sound (trans t) Γ (typing_wf_local typed)).
   rw view in correct. destruct correct as [result [executed spec]].
   pose proof (same := direct_hasdef_unique _ _ _ executed computed). subst result.
@@ -102,14 +111,15 @@ Qed.
 
 Lemma direct_ready_views {cf : checker_flags} {Σ Γ args} (settings : direct_complete_settings Σ)
     (ready : All (direct_ready settings Γ) args) :
-  map (direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_instance)) (map trans args) = map trans args.
+  map (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance)) (map trans args) = map trans args.
 Proof. induction ready; cbn; [reflexivity|]. now rw p.1 IHready. Qed.
 
 Lemma direct_ready_arguments {cf : checker_flags} {Σ Γ args} (settings : direct_complete_settings Σ)
     (ready : All (direct_ready settings Γ) args) :
   All2 (fun a input => trans a = input.1 /\ direct_inference_accepts Σ Γ a (input.2 tt)) args
-    (map (fun a => (direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_instance) a,
-      fun _ : unit => template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+    (map (fun a => (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) a,
+      fun _ : unit => @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+      settings.(direct_complete_signatures) settings.(direct_complete_backend)
         settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard) a (trans_local Γ)))
       (map trans args)).
 Proof.
@@ -153,12 +163,14 @@ Qed.
 Definition direct_complete_recursive_inputs {cf : checker_flags} {Σ}
     (settings : direct_complete_settings Σ) Γ (ds : list (TemplateBasicAst.def Ast.term)) :=
   map (fun d => (TemplateBasicAst.map_def
-      (direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_instance))
-      (direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_instance)) d,
-    ((fun _ : unit => template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+      (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance))
+      (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance)) d,
+    ((fun _ : unit => @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+      settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       d.(TemplateBasicAst.dtype) (trans_local Γ)),
-     (fun Ξ => template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+     (fun Ξ => @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+      settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       d.(TemplateBasicAst.dbody) Ξ)))) ds.
 
@@ -186,8 +198,8 @@ Qed.
 
 Ltac direct_settings :=
   intros settings; pose (config := settings);
-  destruct settings as [wfΣ' hInj hNorm hComparison declarations translated valid_sort valid_instance sorts instances guard sound complete];
-  cbv beta iota zeta delta [direct_ready direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard].
+  destruct settings as [wfΣ' hInj hNorm hComparison declarations signature_backend backend translated conversion valid_sort valid_instance sorts instances guard sound complete];
+  cbv beta iota zeta delta [direct_ready direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard].
 
 Lemma direct_erasure_complete_env {cf : checker_flags} :
   env_prop direct_erasure_complete direct_complete_judgment (fun _ _ => unit).
@@ -198,61 +210,61 @@ Proof.
   - intros Σ wfΣ Γ hw n decl lookup ready. direct_settings.
     split; [reflexivity|]. exists (lift0 (S n) decl.(decl_type)). split.
     + apply sq. now apply type_Rel.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
       rw nth_error_map lookup. cbn [option_map trans_decl TemplateBasicAst.decl_type].
       rw trans_lift. apply hasdef_ret.
   - intros Σ wfΣ Γ hw s ready valid. direct_settings.
     split; [reflexivity|]. exists (tSort (Sort.super s)). split.
     + apply sq. now apply type_Sort.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer]. cbn [direct_complete_sort]. rw (proj2 (sorts s) valid). apply hasdef_ret.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer]. cbn [direct_complete_sort]. rw (proj2 (sorts s) valid). apply hasdef_ret.
   - intros Σ wfΣ Γ hw na A B sa sb ready hdecl [[u [hu domain]] unused] hB codomain.
     pose proof hdecl as declaration. destruct hdecl as [unused' [sd [hA [equal rel]]]]. cbn in equal, rel. subst sd.
     direct_settings. destruct (domain config) as [viewA acceptA]. destruct (codomain config) as [viewB acceptB].
     apply (direct_ready_success config (type_Prod Σ Γ na A B sa sb declaration hB)).
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewB.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA.
-      eapply (direct_product_accepts wfΣ' hInj hNorm hComparison translated Γ na A B sa sb _ _); eassumption.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewB.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA.
+      eapply (direct_product_accepts wfΣ' hInj hNorm hComparison translated conversion Γ na A B sa sb _ _); eassumption.
   - intros Σ wfΣ Γ hw na A b B sa sb ready hdecl [[u [hu domain]] unused] hB codomain hb bodies.
     pose proof hdecl as declaration. destruct hdecl as [unused' [sd [hA [equal rel]]]]. cbn in equal, rel. subst sd.
     direct_settings. destruct (domain config) as [viewA acceptA]. destruct (bodies config) as [viewb acceptb].
     apply (direct_ready_success config (type_Lambda Σ Γ na A b B sa sb declaration hB hb)).
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewb.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA.
-      eapply (direct_lambda_accepts wfΣ' hInj hNorm hComparison translated Γ na A b sa _ _); eassumption.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewb.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA.
+      eapply (direct_lambda_accepts wfΣ' hInj hNorm hComparison translated conversion Γ na A b sa _ _); eassumption.
   - intros Σ wfΣ Γ hw na b A t B sa sb ready hdecl [[u [hu domain]] values] hB codomain hb bodies.
     pose proof hdecl as declaration. destruct hdecl as [hvalue [sd [hA [equal rel]]]]. cbn in equal, rel. subst sd.
     direct_settings. destruct (domain config) as [viewA acceptA]. destruct (values config) as [viewb acceptb].
     destruct (bodies config) as [viewt acceptt].
     apply (direct_ready_success config (type_LetIn Σ Γ na b A t B sa sb declaration hB hb)).
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewb viewt.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA viewb.
-      eapply (direct_let_accepts wfΣ' hInj hNorm hComparison translated Γ na b A t sa _ _ _); eassumption.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewb viewt.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA viewb.
+      eapply (direct_let_accepts wfΣ' hInj hNorm hComparison translated conversion Γ na b A t sa _ _ _); eassumption.
   - intros Σ wfΣ Γ hw f na A B sa sb a ready hdecl domain hB codomain hf heads ha arguments.
     direct_settings. destruct (heads config) as [viewf acceptf]. destruct (arguments config) as [viewa accepta].
     pose proof (ordinary := typed_function_ordinary_head wfΣ' hInj hf na sa sb A B hf).
     apply (direct_ready_success config (type_App Σ Γ f na A B sa sb a hdecl hB hf ha)).
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans]. rw (direct_view_application _ _ _ _ (erased_application_shape f) ordinary) viewf viewa. reflexivity.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans]. rw (direct_infer_application _ _ _ _ _ _ _ _ (erased_application_shape f) ordinary) viewa.
-      eapply (direct_apply_accepts wfΣ' hInj hNorm hComparison translated Γ na sa sb A B f a _ _); eassumption.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans]. rw (direct_view_application _ _ _ _ (erased_application_shape f) ordinary) viewf viewa. reflexivity.
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans]. rw (direct_infer_application _ _ _ _ _ _ _ _ (erased_application_shape f) ordinary) viewa.
+      eapply (direct_apply_accepts wfΣ' hInj hNorm hComparison translated conversion Γ na sa sb A B f a _ _); eassumption.
   - intros Σ wfΣ Γ hw kn u decl global ready declared instance. direct_settings.
     split; [reflexivity|]. exists (decl.(cst_type)@[u]). split.
     + apply sq. eapply type_Const; eassumption.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
-      exact (direct_constant_complete wfΣ' translated valid_instance instances kn u decl declared instance).
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
+      exact (direct_constant_complete translated valid_instance instances kn u decl declared instance).
   - intros Σ wfΣ Γ hw ind u args md id declared global ready instance typed. direct_settings.
     pose proof (readyargs := direct_arguments_ready typed config).
     assert (typedargs : ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u))).
     { eapply ctx_inst_impl; [exact typed|]. intros t A pair. exact pair.1. }
     pose proof (saturated := direct_inductive_saturated wfΣ' translated _ _ _ _ _ _ declared typedargs).
     pose proof (views := direct_ready_views config readyargs).
-    pose proof (accepted := direct_inductive_application_accepts wfΣ' hInj hNorm hComparison translated
+    pose proof (accepted := direct_inductive_application_accepts wfΣ' hInj hNorm hComparison translated conversion
       valid_instance instances _ _ _ _ _ _ _ hw declared instance typedargs (direct_ready_arguments config readyargs)).
     apply (direct_ready_success config (type_Ind Σ Γ ind u args md id hw declared instance typedargs)).
-    + destruct args; cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps direct_cast_view Ast.isApp direct_global_checked_view];
+    + destruct args; cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps direct_cast_view Ast.isApp direct_global_checked_view];
         cbn [map length] in saturated; unfold direct_global_checked_view; rw saturated; [reflexivity|].
       f_equal. exact views.
     + exists (trans (tSort id.(ind_sort)@[u])).
-      destruct args; cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps template_direct_infer_terms Ast.isApp direct_global_infer];
+      destruct args; cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps template_direct_infer_terms Ast.isApp direct_global_infer];
         cbn [map length] in saturated; try unfold direct_global_infer; rw saturated; exact accepted.
   - intros Σ wfΣ Γ hw ind k u args md id cd declared global ready instance typed. direct_settings.
     pose proof (readyargs := direct_arguments_ready typed config).
@@ -260,14 +272,14 @@ Proof.
     { eapply ctx_inst_impl; [exact typed|]. intros t A pair. exact pair.1. }
     pose proof (saturated := direct_constructor_saturated wfΣ' translated _ _ _ _ _ _ _ _ declared instance typedargs).
     pose proof (views := direct_ready_views config readyargs).
-    pose proof (accepted := direct_constructor_application_accepts wfΣ' hInj hNorm hComparison translated
+    pose proof (accepted := direct_constructor_application_accepts wfΣ' hInj hNorm hComparison translated conversion
       valid_instance instances _ _ _ _ _ _ _ _ _ hw declared instance typedargs (direct_ready_arguments config readyargs)).
     apply (direct_ready_success config (type_Construct Σ Γ ind k u args md id cd hw declared instance typedargs)).
-    + destruct args; cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps direct_cast_view Ast.isApp direct_global_checked_view];
+    + destruct args; cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps direct_cast_view Ast.isApp direct_global_checked_view];
         cbn [map length] in saturated; unfold direct_global_checked_view; rw saturated; [reflexivity|].
       f_equal. exact views.
     + exists (trans (cstr_node_type ind md cd u args)).
-      destruct args; cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps template_direct_infer_terms Ast.isApp direct_global_infer];
+      destruct args; cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps template_direct_infer_terms Ast.isApp direct_global_infer];
         cbn [map length] in saturated; try unfold direct_global_infer; rw saturated; exact accepted.
   - intros Σ wfΣ Γ hw ci p c brs indices ps md id declared global ready npars names predctx
       predicate instance hwPred hret returns pred_ready elimination relevance typed_args hc scrutinees
@@ -305,11 +317,11 @@ Proof.
       change (Ast.tCase ci (template_erased_predicate p) (trans c)
         (map (Ast.map_branch (direct_cast_view declarations valid_instance)) (map template_erased_branch brs)) = trans (tCase ci p c brs)).
       now rw viewbranches.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard
         trans template_direct_infer_terms Ast.map_predicate Ast.pparams Ast.pinvert Ast.pcontext Ast.preturn Ast.puinst].
       unfold Ast.map_predicate. cbn [Ast.pparams Ast.pinvert Ast.pcontext Ast.preturn Ast.puinst option_map].
       rw viewparams viewindices viewreturn viewc.
-      eexists. eapply (direct_case_accepts wfΣ' hInj hNorm hComparison translated valid_instance instances
+      eexists. eapply (direct_case_accepts wfΣ' hInj hNorm hComparison translated conversion valid_instance instances
         Γ ci p c brs md id); try eassumption.
       * pose proof (arguments := direct_ready_arguments config allargs).
         rw !map_app in arguments. exact arguments.
@@ -321,9 +333,9 @@ Proof.
     apply (direct_ready_success config (type_Proj Σ Γ p c u md id cd pd args s declared instance hc count
       ltac:(eapply ctx_inst_impl; [exact typed_args|]; intros t A pair; exact pair.1) hT sorts_equal)).
     + cbn [config direct_complete_declarations direct_complete_instance trans direct_cast_view]. now rw viewc.
-    + cbn [config direct_complete_declarations direct_complete_sort direct_complete_instance direct_complete_guard
+    + cbn [config direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard
         trans template_direct_infer_terms]. rw viewc.
-      eapply (direct_projection_accepts wfΣ' hInj hNorm hComparison translated Γ p c u args md id cd pd); eassumption.
+      eapply (direct_projection_accepts wfΣ' hInj hNorm hComparison translated conversion Γ p c u args md id cd pd); eassumption.
   - intros Σ wfΣ Γ hw ds n decl Ξ guarded lookup ready types type_ready bodies body_ready checked.
     direct_settings.
     destruct (direct_recursive_ready type_ready body_ready config) as [readyTypes readyBodies].
@@ -335,7 +347,7 @@ Proof.
     + change (exists T, direct_recursive declarations (template_constraint_universes Σ) guard (trans_local Γ) false
         (direct_complete_recursive_inputs config Γ (map template_erased_definition ds)) n ↦ Some T).
       exists (trans decl.(dtype)).
-      eapply (direct_recursive_accepts wfΣ' hInj hNorm hComparison translated guard complete Γ false _ ds n decl);
+      eapply (direct_recursive_accepts wfΣ' hInj hNorm hComparison translated conversion guard complete Γ false _ ds n decl);
         try eassumption.
       split; assumption.
   - intros Σ wfΣ Γ hw ds n decl Ξ guarded lookup ready types type_ready bodies body_ready checked.
@@ -349,7 +361,7 @@ Proof.
     + change (exists T, direct_recursive declarations (template_constraint_universes Σ) guard (trans_local Γ) true
         (direct_complete_recursive_inputs config Γ (map template_erased_definition ds)) n ↦ Some T).
       exists (trans decl.(dtype)).
-      eapply (direct_recursive_accepts wfΣ' hInj hNorm hComparison translated guard complete Γ true _ ds n decl);
+      eapply (direct_recursive_accepts wfΣ' hInj hNorm hComparison translated conversion guard complete Γ true _ ds n decl);
         try eassumption.
       split; assumption.
   - intros Σ wfΣ Γ hw t A B s ready ht accepted hB types conv. exact accepted.
@@ -366,7 +378,7 @@ Qed.
 
 Corollary direct_cast_view_typed_erasure {cf : checker_flags} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
-  direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_instance) (trans t) = trans t.
+  @direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t.
 Proof. exact (template_direct_infer_terms_complete settings typed).1. Qed.
 
 (** The inferred type need not reproduce the source's annotations, but it is
@@ -374,7 +386,8 @@ Proof. exact (template_direct_infer_terms_complete settings typed).1. Qed.
 Corollary template_direct_infer_terms_complete_conversion {cf : checker_flags} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   exists T s,
-    template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+    @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+      settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       (trans t) (trans_local Γ) ↦ Some (trans T) /\
     ∥ typing Σ Γ t T ∥ /\ ∥ cumulSpec0 typing Σ Γ Conv T A (tSort s) ∥.
@@ -401,7 +414,10 @@ Local Definition public_direct_settings : direct_complete_settings Σ := {|
   direct_complete_normalization := hNorm;
   direct_complete_comparison := hComparison;
   direct_complete_declarations := declarations;
-  direct_complete_translation := translated;
+  direct_complete_signatures := completed_direct_signatures declarations;
+  direct_complete_backend := template_completed_backend declarations (template_constraint_universes Σ);
+  direct_complete_translation := completed_direct_environment_contract wfΣ declarations translated;
+  direct_complete_conversion := completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated;
   direct_complete_sort := valid_sort;
   direct_complete_instance := direct_instanceb (global_ext_levels Σ) Σ;
   direct_complete_sorts := sorts;

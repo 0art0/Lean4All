@@ -21,7 +21,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionSimulations
-  TemplateConversionSplitTotality TemplateAnnotationSearch.
+  TemplateConversionSplitTotality TemplateAnnotationSearch
+  TemplateDirectConversionModel TemplateConversionBackend TemplateConversionEnvironmentModel.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -41,8 +42,9 @@ Definition direct_bind {X Y} (p : partial (option X))
 Local Notation "'let*' x ':=' p 'in' q" :=
   (direct_bind p (fun x => q)) (at level 10, x pattern, p at level 100, q at level 200).
 
-Definition direct_head declarations universes Γ A :=
-  template_split_run declarations universes (split_local (request_whnf Γ A)).
+Definition direct_head declarations universes
+    `{backend : template_split_backend declarations universes} Γ A :=
+  template_backend_run declarations universes (split_local (request_whnf Γ A)).
 
 (** Instance checking consumes universe metadata only. The graph decision
     already used by annotation search is independent of recovery and returns
@@ -78,19 +80,22 @@ Definition direct_constant declarations
   | _ => None
   end).
 
-Definition direct_sort declarations universes Γ (inferred : partial (option T.term)) :
+Definition direct_sort declarations universes
+    `{backend : template_split_backend declarations universes} Γ (inferred : partial (option T.term)) :
     partial (option sort) :=
   let* A := inferred in
   let* H := direct_head declarations universes Γ A in
   p_ret (match H with T.tSort s => Some s | _ => None end).
 
-Definition direct_check declarations universes Γ
+Definition direct_check declarations universes
+    `{backend : template_split_backend declarations universes} Γ
     (inferred : partial (option T.term)) A : partial (option unit) :=
   let* B := inferred in
-  let* answer := infer_template_conversion_split declarations universes Γ B A in
+  let* answer := infer_template_backend_conversion declarations universes Γ B A in
   p_ret (if answer then Some tt else None).
 
-Definition direct_product declarations universes Γ na A
+Definition direct_product declarations universes
+    `{backend : template_split_backend declarations universes} Γ na A
     (domain : partial (option T.term))
     (codomain : unit -> partial (option T.term)) : partial (option T.term) :=
   let* sa := direct_sort declarations universes Γ domain in
@@ -99,7 +104,8 @@ Definition direct_product declarations universes Γ na A
     p_ret (Some (T.tSort (Sort.sort_of_product sa sb)))
   else p_ret None.
 
-Definition direct_application declarations universes Γ
+Definition direct_application declarations universes
+    `{backend : template_split_backend declarations universes} Γ
     (function_type : partial (option T.term))
     (argument : unit -> partial (option T.term)) : partial (option T.term) :=
   let* F := function_type in
@@ -113,7 +119,8 @@ Definition direct_application declarations universes Γ
   | _ => p_ret None
   end.
 
-Definition direct_lambda declarations universes Γ na A
+Definition direct_lambda declarations universes
+    `{backend : template_split_backend declarations universes} Γ na A
     (domain : partial (option T.term))
     (body : unit -> partial (option T.term)) : partial (option T.term) :=
   let* sa := direct_sort declarations universes Γ domain in
@@ -121,7 +128,8 @@ Definition direct_lambda declarations universes Γ na A
     let* B := body tt in p_ret (Some (T.tProd na A B))
   else p_ret None.
 
-Definition direct_let declarations universes Γ (na : aname) b A
+Definition direct_let declarations universes
+    `{backend : template_split_backend declarations universes} Γ (na : aname) b A
     (declared_type : partial (option T.term))
     (bound : unit -> partial (option T.term))
     (body : unit -> partial (option T.term)) : partial (option T.term) :=
@@ -131,13 +139,15 @@ Definition direct_let declarations universes Γ (na : aname) b A
     let* B := body tt in p_ret (Some (T.subst0 [b] B))
   else p_ret None.
 
-Definition direct_apply declarations universes Γ a
+Definition direct_apply declarations universes
+    `{backend : template_split_backend declarations universes} Γ a
     (function_type : partial (option T.term))
     (argument : unit -> partial (option T.term)) : partial (option T.term) :=
   let* B := direct_application declarations universes Γ function_type argument in
   p_ret (Some (T.subst0 [a] B)).
 
-Fixpoint direct_spine declarations universes Γ
+Fixpoint direct_spine declarations universes
+    `{backend : template_split_backend declarations universes} Γ
     (arguments : list (T.term * (unit -> partial (option T.term))))
     (function_type : partial (option T.term)) : partial (option T.term) :=
   match arguments with
@@ -150,6 +160,8 @@ Fixpoint direct_spine declarations universes Γ
 Section Algorithm.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison)
     (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool).
+
+Context `{backend : template_split_backend declarations universes}.
 
 Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option T.term) :=
   match raw with
@@ -197,7 +209,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     {declarations : E.global_declarations}
-    (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+    `{signatures : direct_signature_backend declarations}
+    `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+    (translated : direct_environment_contract Σ declarations signatures)
+    (conversion : direct_conversion_contract Σ declarations backend).
 Local Abbreviation universes := (template_constraint_universes Σ).
 Local Abbreviation head := (direct_head declarations universes).
 Local Abbreviation sort_of := (direct_sort declarations universes).
@@ -219,12 +234,8 @@ Definition direct_inference_correct Γ raw (inferred : partial (option T.term)) 
 Lemma direct_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
   exists H, head (trans_local Γ) (trans A) ↦ Some (trans H) /\
     ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
-Proof.
-  destruct (template_split_type_head_total wfΣ hInj hNorm hComparison translated Γ A s sorted)
-    as [H [[converted normal] computed]].
-  exists H. split.
-  - exact (template_split_graph_value _ _ _ _ computed).
-  - apply sq. split; [|exact converted]. exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion.
+  exact (@direct_model_head_total cf Σ declarations backend conversion Γ A s sorted).
 Qed.
 
 Lemma direct_sort_correct Γ raw inferred
@@ -259,12 +270,12 @@ Lemma direct_check_correct Γ raw inferred A s
     | None => True
     | Some _ => ∥ ∑ t, typing Σ Γ t A * (trans t = raw) ∥
     end.
-Proof.
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion.
   destruct correct as [[B|] [computed sound]].
   - destruct sound as [[t [X [[typed erased] type_erased]]]]. subst B raw.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sx sortedX].
     destruct (annotated_typing_boundary (wfΣ := wfΣ) sortedX) as [ss sortedsX].
-    destruct (infer_template_conversion_split_independent_total wfΣ hInj hNorm hComparison translated
+    destruct (@direct_model_conversion_total cf Σ declarations backend conversion _ _ _ _ _ _
       (sq sortedX) (sq sorted) (sq sortedsX)) as [answer [compared agrees]].
     destruct answer.
     + exists (Some tt). split.
@@ -461,19 +472,22 @@ Lemma direct_constant_correct Γ kn inst (wfΓ : wf_local Σ Γ) :
   direct_inference_correct Γ (T.tConst kn inst)
     (direct_constant declarations valid_instance kn inst).
 Proof.
-  unfold direct_constant. rw (template_lookup_translated _ _ _ translated).
-  destruct (lookup_global Σ.1.(PCUICEnvironment.declarations) kn)
-    as [[cb|md]|] eqn:found.
-  - cbn [trans_global_decl trans_constant_body E.cst_universes E.cst_type].
-    destruct (valid_instance cb.(cst_universes) inst) eqn:valid.
-    + eexists (Some _). split; [apply hasdef_ret|]. apply sq.
-      exists (tConst kn inst), (subst_instance inst cb.(cst_type)).
-      split; [split; [|reflexivity]|apply trans_subst_instance].
-      eapply type_Const; [exact wfΓ| |now apply (proj1 (valid_instance_spec _ _))].
-      apply declared_constant_from_gen. exact found.
-    + exists None. split; [apply hasdef_ret|exact I].
-  - cbn [trans_global_decl]. destruct (trans_minductive_body kn md);
-      (exists None; split; [apply hasdef_ret|exact I]).
+  unfold direct_constant.
+  destruct (template_lookup declarations kn) as [[raw|raw]|] eqn:found.
+  - destruct (direct_global_lookup translated kn (E.ConstantDecl raw) found)
+      as [[cb|md] [declared erased]].
+    + cbn [trans_global_decl] in erased. injection erased as <-.
+      cbn [trans_constant_body E.cst_universes E.cst_type].
+      destruct (valid_instance cb.(cst_universes) inst) eqn:valid.
+      * eexists (Some _). split; [apply hasdef_ret|]. apply sq.
+        exists (tConst kn inst), (subst_instance inst cb.(cst_type)).
+        split; [split; [|reflexivity]|apply trans_subst_instance].
+        eapply type_Const; [exact wfΓ| |now apply (proj1 (valid_instance_spec _ _))].
+        apply declared_constant_from_gen. exact declared.
+      * exists None. split; [apply hasdef_ret|exact I].
+    + cbn [trans_global_decl] in erased.
+      destruct (trans_minductive_body kn md); discriminate.
+  - exists None. split; [apply hasdef_ret|exact I].
   - exists None. split; [apply hasdef_ret|exact I].
 Qed.
 
@@ -484,7 +498,7 @@ Lemma direct_constant_complete kn inst cb
   direct_constant declarations valid_instance kn inst ↦
     Some (trans (subst_instance inst cb.(cst_type))).
 Proof.
-  unfold direct_constant. rw (template_declared_constant wfΣ translated _ _ declared).
+  unfold direct_constant. rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations signatures translated) _ _ declared).
   cbn [trans_constant_body E.cst_universes E.cst_type].
   rw (proj2 (valid_instance_spec _ _) consistent) trans_subst_instance. apply hasdef_ret.
 Qed.
@@ -597,7 +611,9 @@ Proof.
     hComparison as [hComparison0], translated as [translated0],
     context_certificate as [[Δ [wfΔ erased]]].
   subst Γ levels constraints.
-  exact (template_direct_infer_total wfΣ0 hInj0 hNorm0 hComparison0 translated0
+  exact (template_direct_infer_total wfΣ0 hInj0 hNorm0 hComparison0
+    (completed_direct_environment_contract wfΣ0 declarations translated0)
+    (completed_direct_conversion_contract wfΣ0 hInj0 hNorm0 hComparison0 declarations translated0)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) valid_sort_spec
     (direct_instanceb_spec _ _ ) raw Δ wfΔ).
 Qed.
@@ -645,7 +661,9 @@ Proof.
   destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
-  destruct (template_direct_infer_sound wfΣ hInj hNorm hComparison translated
+  destruct (template_direct_infer_sound wfΣ hInj hNorm hComparison
+    (completed_direct_environment_contract wfΣ declarations translated)
+    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
     (direct_instanceb_spec _ _) raw Δ A wfΔ computed) as [[t [T [[typed erasedt] erasedT]]]].
   apply sq. exists cf, Σ, Δ, t, T. repeat split; assumption || reflexivity.

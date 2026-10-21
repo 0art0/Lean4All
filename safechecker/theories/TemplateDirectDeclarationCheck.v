@@ -12,15 +12,18 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
   TemplateDirectCheckAcceptance TemplateDirectCheckCompleteness TemplateEnvWalk.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition direct_context_view declarations valid_instance (raw : Ast.Env.context) :=
+Definition direct_context_view declarations
+    `{signature_backend : direct_signature_backend declarations} valid_instance (raw : Ast.Env.context) :=
   map (TemplateBasicAst.map_decl (direct_cast_view declarations valid_instance)) raw.
 
-Definition direct_constant_view declarations valid_instance (raw : Ast.Env.constant_body) : Ast.Env.constant_body :=
+Definition direct_constant_view declarations
+    `{signature_backend : direct_signature_backend declarations} valid_instance (raw : Ast.Env.constant_body) : Ast.Env.constant_body :=
   {| Ast.Env.cst_type := direct_cast_view declarations valid_instance raw.(Ast.Env.cst_type);
      Ast.Env.cst_body := option_map (direct_cast_view declarations valid_instance) raw.(Ast.Env.cst_body);
      Ast.Env.cst_universes := raw.(Ast.Env.cst_universes);
@@ -28,6 +31,8 @@ Definition direct_constant_view declarations valid_instance (raw : Ast.Env.const
 
 Section Algorithm.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
+  `{signature_backend : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations universes}
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool).
 Local Abbreviation infer := (template_direct_infer_terms declarations universes valid_sort valid_instance guard).
@@ -61,7 +66,10 @@ Section Correctness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  `{signature_backend : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signature_backend)
+  (conversion : direct_conversion_contract Σ declarations backend)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (sorts : forall s, valid_sort s = true <-> wf_sort Σ s)
   (instances : forall u inst, valid_instance u inst = true <-> consistent_instance_ext Σ u inst)
@@ -83,9 +91,9 @@ Lemma direct_declaration_correct Γ (wfΓ : wf_local Σ Γ) relevance rawA rawb 
   exists result, direct_declaration declarations universes valid_sort valid_instance guard
     (trans_local Γ) relevance rawA rawb ↦ result /\ direct_declaration_spec Γ relevance rawA rawb result.
 Proof.
-  pose proof (correct := template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison translated
+  pose proof (correct := template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison translated conversion
     valid_sort valid_instance sorts instances guard guard_sound).
-  destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated _ _ _ (correct rawA Γ wfΓ))
+  destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ (correct rawA Γ wfΓ))
     as [[s|] [sorted soundA]].
   2: { exists None. split; [now apply direct_bind_none|exact I]. }
   unfold direct_declaration.
@@ -93,7 +101,7 @@ Proof.
   2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact sorted|]. rw rel. apply hasdef_ret. }
   destruct soundA as [[A [typedA erasedA]]].
   destruct rawb as [rawb|].
-  - destruct (direct_check_correct wfΣ hInj hNorm hComparison translated _ _ _ _ _ typedA (correct rawb Γ wfΓ))
+  - destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ typedA (correct rawb Γ wfΓ))
       as [[[]|] [checked soundb]].
     + exists (Some s). split.
       * eapply direct_bind_some; [exact sorted|]. rw rel -erasedA.
@@ -164,6 +172,8 @@ Section Completeness.
 Context {cf : checker_flags} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
+Local Instance declaration_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
+Local Instance declaration_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
 Local Abbreviation valid_sort := settings.(direct_complete_sort).
 Local Abbreviation valid_instance := settings.(direct_complete_instance).
 Local Abbreviation guard := settings.(direct_complete_guard).
@@ -176,7 +186,7 @@ Proof.
   destruct typed as [typedb [sa [typedA [equal rel]]]]. cbn in equal, rel. subst sa.
   pose proof (readyA := template_direct_infer_terms_complete settings typedA).
   destruct (direct_sort_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity)
-    settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation)
+    settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
     _ _ _ _ typedA readyA.2) as [r [sorted [typeAr same]]].
   exists r. split; [|exact same]. unfold direct_declaration.
   eapply direct_bind_some; [exact sorted|].
@@ -184,7 +194,7 @@ Proof.
   destruct b as [b|]; [|apply hasdef_ret]. cbn [option_map]. rw readyA.1.
   eapply direct_bind_some; [|apply hasdef_ret].
   exact (direct_check_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity)
-    settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation)
+    settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
     _ _ _ _ _ typedb typedA (template_direct_infer_terms_complete settings typedb).2).
 Qed.
 
@@ -242,7 +252,9 @@ Proof.
   destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [[Δ [wfΔ erased]]]].
   subst Γ levels constraints.
-  destruct (direct_declaration_correct wfΣ hInj hNorm hComparison translated
+  destruct (direct_declaration_correct wfΣ hInj hNorm hComparison
+    (completed_direct_environment_contract wfΣ declarations translated)
+    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded Δ wfΔ relevance rawA rawb) as [result [[domain computed] sound]].
   exact domain.
@@ -262,7 +274,9 @@ Proof.
   destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [[Δ [wfΔ erased]]]].
   subst Γ levels constraints.
-  destruct (direct_context_correct wfΣ hInj hNorm hComparison translated
+  destruct (direct_context_correct wfΣ hInj hNorm hComparison
+    (completed_direct_environment_contract wfΣ declarations translated)
+    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded Δ wfΔ raw) as [result [[domain computed] sound]].
   exact domain.

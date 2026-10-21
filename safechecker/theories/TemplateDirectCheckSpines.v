@@ -12,19 +12,30 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateConversionAgreements TemplateBidirectional TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckArguments.
+  TemplateConversionAgreements TemplateBidirectional TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckArguments TemplateDirectConversionModel TemplateConversionTwoContexts TemplateStagedEnvironment.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
 
-Definition direct_saturated declarations head count : bool :=
+Definition direct_signature_telescope inst md id :=
+  List.rev (direct_signature_context inst md id).
+Lemma direct_signature_telescope_trans inst md id :
+  direct_signature_telescope inst (trans_mutual_signature md) (trans_inductive_signature id) =
+    trans_local (List.rev (ind_telescope md id inst)).
+Proof.
+  unfold direct_signature_telescope. rw direct_signature_context_trans.
+  unfold trans_local. now rw map_rev.
+Qed.
+
+Definition direct_saturated declarations
+    `{signatures : direct_signature_backend declarations} head count : bool :=
   match head with
   | Ast.tInd ind inst =>
-    match template_inductive declarations ind with
+    match @direct_signature_lookup declarations signatures ind with
     | Some (md,id) => Nat.eqb count #|template_context_arguments
-        (List.rev (template_inductive_telescope inst md id)) 0|
+        (List.rev (direct_signature_telescope inst md id)) 0|
     | None => false
     end
   | Ast.tConstruct ind k inst =>
@@ -36,16 +47,18 @@ Definition direct_saturated declarations head count : bool :=
   | _ => false
   end.
 
-Definition direct_global_application declarations universes valid_instance Γ head
+Definition direct_global_application declarations universes
+    `{signatures : direct_signature_backend declarations}
+    `{backend : template_split_backend declarations universes} valid_instance Γ head
     (inputs : list direct_argument) : partial (option Ast.term) :=
   match head with
   | Ast.tInd ind inst =>
-    match template_inductive declarations ind with
+    match @direct_signature_lookup declarations signatures ind with
     | Some (md,id) =>
-      if valid_instance md.(Ast.Env.ind_universes) inst then
+      if valid_instance md.(signature_universes) inst then
         direct_bind (direct_arguments declarations universes Γ
-          (template_inductive_telescope inst md id) [] inputs) (fun _ =>
-            p_ret (Some (Ast.tSort (subst_instance_sort inst id.(Ast.Env.ind_sort)))))
+          (direct_signature_telescope inst md id) [] inputs) (fun _ =>
+            p_ret (Some (Ast.tSort (subst_instance_sort inst id.(signature_sort)))))
       else p_ret None
     | None => p_ret None
     end
@@ -63,10 +76,13 @@ Definition direct_global_application declarations universes valid_instance Γ he
   end.
 
 (** Already saturated nullary nodes must not acquire telescope let-bindings. *)
-Definition direct_global_checked_view declarations valid_instance raw :=
+Definition direct_global_checked_view declarations
+    `{signatures : direct_signature_backend declarations} valid_instance raw :=
   if direct_saturated declarations raw 0 then raw
   else direct_global_view declarations valid_instance raw.
-Definition direct_global_infer declarations universes valid_instance Γ raw :=
+Definition direct_global_infer declarations universes
+    `{signatures : direct_signature_backend declarations}
+    `{backend : template_split_backend declarations universes} valid_instance Γ raw :=
   if direct_saturated declarations raw 0 then
     direct_global_application declarations universes valid_instance Γ raw []
   else p_ret (option_map snd (direct_global_head declarations valid_instance raw)).
@@ -81,7 +97,8 @@ Proof.
   - rw length_app. cbn [length]. lia.
 Qed.
 
-Lemma direct_arguments_definitions declarations universes Γ Δ subs
+Lemma direct_arguments_definitions declarations universes
+    `{backend : template_split_backend declarations universes} Γ Δ subs
     (definitions : All (fun d => d.(TemplateBasicAst.decl_body) <> None) Δ) :
   direct_arguments declarations universes Γ Δ subs [] ↦ Some tt.
 Proof.
@@ -89,7 +106,9 @@ Proof.
   cbn [direct_arguments]. destruct d.(TemplateBasicAst.decl_body); [apply ih|contradiction].
 Qed.
 
-Lemma direct_global_infer_accepts declarations universes valid_instance Γ raw result
+Lemma direct_global_infer_accepts declarations universes
+    `{signatures : direct_signature_backend declarations}
+    `{backend : template_split_backend declarations universes} valid_instance Γ raw result
     (accepted : direct_global_head declarations valid_instance raw = Some result) :
   exists A, direct_global_infer declarations universes valid_instance Γ raw ↦ Some A.
 Proof.
@@ -112,7 +131,10 @@ Section Correctness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  `{signatures : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signatures)
+  (conversion : direct_conversion_contract Σ declarations backend)
   (valid_instance : universes_decl -> Instance.t -> bool)
   (valid_instance_spec : forall univs inst,
     valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst).
@@ -126,30 +148,29 @@ Theorem direct_global_application_correct Γ head inputs
 Proof.
   destruct head; cbn [direct_global_application];
     try solve [exists None; split; [apply hasdef_ret|exact I]].
-  - destruct (template_inductive declarations ind) as [[rmd rid]|] eqn:lookup;
+  - destruct (@direct_signature_lookup declarations signatures ind) as [[rmd rid]|] eqn:lookup;
       [|exists None; split; [apply hasdef_ret|exact I]].
-    destruct (valid_instance rmd.(Ast.Env.ind_universes) u) eqn:valid;
+    destruct (valid_instance rmd.(signature_universes) u) eqn:valid;
       [|exists None; split; [apply hasdef_ret|exact I]].
-    destruct (direct_inductive_lookup translated _ _ _ lookup)
-      as [md [id [[declared block] body]]].
-    rw (direct_translated_universes _ _ _ block) in valid.
+    destruct (@direct_signature_reflection cf Σ declarations signatures translated _ _ _ lookup)
+      as [md [id [declared [-> ->]]]].
     apply valid_instance_spec in valid.
     pose proof (boundary := (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared valid).1).
     assert (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope [] 0 (List.rev (ind_telescope md id u))))).
     { now rw subst_telescope_empty List.rev_involutive. }
-    destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated _ _ [] inputs wfΔ correct)
+    destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated conversion _ _ [] inputs wfΔ correct)
       as [[[]|] [computed sound]].
     + destruct sound as [[args [typed erased]]]. rw subst_telescope_empty in typed.
-      exists (Some (Ast.tSort (subst_instance_sort u rid.(Ast.Env.ind_sort)))). split.
+      exists (Some (Ast.tSort (subst_instance_sort u id.(ind_sort)))). split.
       * eapply direct_bind_some; [|apply hasdef_ret].
-        rw (template_inductive_telescope_trans _ _ _ _ _ u block body). exact computed.
+        rw direct_signature_telescope_trans. exact computed.
       * apply sq. exists (tInd ind u args), (tSort (subst_instance_sort u id.(ind_sort))).
         split; [split|].
         -- eapply type_Ind; eassumption.
         -- cbn [trans]. now rw erased.
-        -- cbn [trans]. now rw (template_translated_sort _ _ _ _ _ _ body).
+        -- reflexivity.
     + exists None. split; [|exact I]. apply direct_bind_none.
-      rw (template_inductive_telescope_trans _ _ _ _ _ u block body). exact computed.
+      rw direct_signature_telescope_trans. exact computed.
   - destruct (template_constructor declarations ind idx) as [[rmd rcd]|] eqn:lookup;
       [|exists None; split; [apply hasdef_ret|exact I]].
     destruct (valid_instance rmd.(Ast.Env.ind_universes) u) eqn:valid;
@@ -161,7 +182,7 @@ Proof.
     pose proof (boundary := conv_boundary_cstr_telescope (wfΣ := wfΣ) wfΓ declared valid).
     assert (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope [] 0 (List.rev (cstr_telescope ind md cd u))))).
     { now rw subst_telescope_empty List.rev_involutive. }
-    destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated _ _ [] inputs wfΔ correct)
+    destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated conversion _ _ [] inputs wfΔ correct)
       as [[[]|] [computed sound]].
     + destruct sound as [[args [typed erased]]]. rw subst_telescope_empty in typed.
       eexists (Some _). split.

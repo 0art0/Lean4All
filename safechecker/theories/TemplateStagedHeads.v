@@ -12,6 +12,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateConversionAgreements TemplateDirectCheckHeads TemplateBidirectional
   PCUICGlobalTelescopeClosure TemplateStagedEnvironment.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -61,11 +62,11 @@ Lemma infer_staged_inductive_head_completed ds valid ind inst :
   infer_staged_inductive_head (stage_completed ds) valid ind inst =
     direct_global_head ds valid (Ast.tInd ind inst).
 Proof.
-  unfold infer_staged_inductive_head, direct_global_head. rw staged_signature_completed.
-  destruct (template_inductive ds ind) as [[md id]|]; [|reflexivity].
-  cbn [option_map fst snd completed_mutual_signature signature_universes].
-  destruct (valid md.(Ast.Env.ind_universes) inst); [|reflexivity].
-  now rw staged_inductive_head_completed.
+  unfold infer_staged_inductive_head, direct_global_head.
+  rw -completed_direct_signature_lookup.
+  destruct (@direct_signature_lookup ds (completed_direct_signatures ds) ind) as [[md id]|];
+    [|reflexivity].
+  destruct (valid md.(signature_universes) inst); reflexivity.
 Qed.
 
 Section Soundness.

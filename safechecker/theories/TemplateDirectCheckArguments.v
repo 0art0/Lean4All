@@ -12,7 +12,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateAnnotationSearch TemplateDirectCheck.
+  TemplateAnnotationSearch TemplateDirectCheck TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -21,7 +21,8 @@ Local Open Scope type_scope.
 Arguments existT {A P}.
 
 Definition direct_argument := (Ast.term * (unit -> partial (option Ast.term))).
-Fixpoint direct_arguments declarations universes Γ (Δ : Ast.Env.context)
+Fixpoint direct_arguments declarations universes
+    `{backend : template_split_backend declarations universes} Γ (Δ : Ast.Env.context)
     (subs : list Ast.term) (inputs : list direct_argument) : partial (option unit) :=
   match Δ with
   | [] => match inputs with [] => p_ret (Some tt) | _ => p_ret None end
@@ -42,7 +43,10 @@ Section Correctness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  `{signatures : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signatures)
+  (conversion : direct_conversion_contract Σ declarations backend).
 Local Abbreviation universes := (template_constraint_universes Σ).
 
 Lemma direct_arguments_correct Γ Δ subs inputs
@@ -75,7 +79,7 @@ Proof.
     + exists None. split; [apply hasdef_ret|exact I].
     + depelim correct.
       pose proof (sorted := unlift_TypUniv (All_local_env_tip (telescope_head wfΔ)).2).
-      destruct (direct_check_correct wfΣ hInj hNorm hComparison translated _ _ _ _ _ sorted d)
+      destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ sorted d)
         as [[checked|] [computed sound]].
       * destruct sound as [[arg [typed erased]]].
         pose proof (wfRest := telescope_argument_context wfΣ wfΔ typed).

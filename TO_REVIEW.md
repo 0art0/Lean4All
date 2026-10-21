@@ -3,6 +3,20 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**Staged structural type checking.**
+The full structural checker and its correctness/completeness proofs now share
+signature, completed-lookup and typed-conversion contracts. Pending signatures
+supply inductive telescopes; constructor, case and projection rules continue
+to require completed metadata. Context/declaration checking uses the same
+contracts. `TemplateStagedDirectCheck` provides a total public checker under
+the existing theory/guard assumptions, arbitrary-input soundness up to
+adaptation, and typed-erasure completeness with inferred-type conversion.
+Proof certificates and annotated witnesses erase from its public function.
+The full safechecker build, 15 new execution regressions and 61 extracted OCaml
+checks pass (259 compiled files). The seven-theorem audit and the additional
+type-agreement audit add no assumptions to the baseline 36. Constructor and
+positivity checking still need to be migrated to this checker.
+
 **Staged conversion and structural reader totality.**
 The neutral, type and value agreement proofs now share the split backend and
 source-capability interface. The joint induction accepts the corresponding
@@ -14,8 +28,8 @@ iff theorems characterize acceptance by source conversion. Ordinary public
 conversion entry points retain their completed-environment implementation.
 The full safechecker build, nine new graph regressions and 46 extracted OCaml
 smoke checks pass. Eight assumption audits retain the baseline 36 assumptions
-without additions. Structural checker integration and the direct
-constructor/positivity worker remain unfinished.
+without additions. The subsequent entry above integrates structural checking;
+the direct constructor/positivity worker remains unfinished.
 
 **Shared split backend and source capabilities.**
 The split graph combinators now work over an explicit backend, with their

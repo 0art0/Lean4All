@@ -1,0 +1,232 @@
+(* Distributed under the terms of the MIT license. *)
+(** Typed operational contracts shared by direct checking over completed
+    environments and environments with pending inductive signatures. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
+  PCUICAnnotatedCumulTyping PCUICGlobalEnv.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
+  PCUICNormalComparisonInduction.
+From MetaRocq.Template Require Ast.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionPartial
+  TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionEnvironmentModel
+  TemplateConversionSplitTotality TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedTotality.
+From Partial Require Import Util Partial PFix.
+From Stdlib Require Import ssreflect ssrbool.
+Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionGlobalSoundness
+  TemplateConversionTwoContextsTotal TemplateConversionTwoContextsReaderTotal TemplateConversionTwoContextsInferredTotal.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Definition infer_template_backend_conversion declarations universes
+    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+ let run := template_backend_run declarations universes in
+ p_bind (run (split_local (request_infer Γ t))) (fun inferred =>
+ match inferred with
+ | None => p_ret None
+ | Some A => p_bind (run (split_local (request_sort Γ A))) (fun sorted =>
+   match sorted with
+   | None => p_ret None
+   | Some s => p_bind (run (split_local (request_infer Γ u))) (fun inferred' =>
+     match inferred' with
+     | None => p_ret None
+     | Some B => p_bind (run (split_local (request_sort Γ B))) (fun sorted' =>
+       match sorted' with
+       | None => p_ret None
+       | Some r => p_bind (run (split_compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
+           Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B)) (fun agreement =>
+         match agreement with
+         | Some true => run (split_compare Γ A s Γ B r t u)
+         | _ => p_ret agreement
+         end)
+       end)
+     end)
+   end)
+ end).
+
+
+Class direct_conversion_contract {cf : checker_flags} (Σ : global_env_ext)
+    declarations (backend : template_split_backend declarations (template_constraint_universes Σ)) : Prop := {
+  direct_model_head_complete : forall Γ A s, typing Σ Γ A (tSort s) ->
+    exists H,
+      @template_backend_run declarations (template_constraint_universes Σ) backend
+        (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
+      ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) *
+        TypingCertificates.whnf Σ Γ H ∥;
+  direct_model_conversion_total : forall Γ t u A B s,
+    ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u B ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
+    exists answer,
+      @infer_template_backend_conversion declarations (template_constraint_universes Σ) backend
+        (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+      (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥)
+}.
+
+Lemma direct_model_head_total {cf : checker_flags} {Σ : global_env_ext}
+    {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
+    Γ A s (sorted : typing Σ Γ A (tSort s)) :
+  exists H,
+    @template_backend_run declarations (template_constraint_universes Σ) backend
+      (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
+    ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
+Proof.
+  destruct (@direct_model_head_complete cf Σ declarations backend conversion Γ A s sorted)
+    as [H [computed [[[typed converted] normal]]]].
+  exists H. split; [exact computed|]. apply sq. now split.
+Qed.
+
+Lemma direct_model_conversion_iff {cf : checker_flags} {Σ : global_env_ext}
+    {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
+    {Γ t u A B s} (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+    (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+  @infer_template_backend_conversion declarations (template_constraint_universes Σ) backend
+    (trans_local Γ) (trans t) (trans u) ↦ Some true <->
+  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+  destruct (@direct_model_conversion_total cf Σ declarations backend conversion _ _ _ _ _ _
+    left right sorted) as [answer [computed correct]].
+  split.
+  - intro accepted. apply correct. assert (same : Some answer = Some true).
+    { destruct computed as [h hx], accepted as [_ hy]. rw -(hx h). exact (hy h). }
+    now injection same.
+  - intro converted. apply correct in converted. now subst answer.
+Qed.
+
+Definition completed_direct_conversion_contract {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+    (hComparison : DeclarativeComparisonInjectivity Σ) declarations
+    (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations) :
+  direct_conversion_contract Σ declarations
+    (template_completed_backend declarations (template_constraint_universes Σ)).
+Proof.
+  constructor.
+  - intros Γ A s typed.
+    destruct (template_split_type_head_total wfΣ hInj hNorm hComparison translated Γ A s typed)
+      as [H [[converted normal] computed]].
+    exists H. split.
+    + exact (template_split_graph_value _ _ _ _ computed).
+    + apply sq. split; [split; [|exact converted]|exact normal].
+      exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
+  - intros Γ t u A B s left right sorted.
+    exact (infer_template_conversion_split_independent_total wfΣ hInj hNorm hComparison translated
+      left right sorted).
+Qed.
+
+Definition staged_direct_conversion_contract {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+    (hComparison : DeclarativeComparisonInjectivity Σ) ds
+    (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds) :
+  direct_conversion_contract Σ (staged_completed_view ds)
+    (staged_split_backend ds (template_constraint_universes Σ)).
+Proof.
+  constructor.
+  - intros Γ A s typed.
+    destruct (staged_type_head_total wfΣ hInj hNorm hComparison ds translated Γ A s typed)
+      as [H [[converted normal] computed]].
+    exists H. split.
+    + exact (staged_split_graph_value _ _ _ _ computed).
+    + apply sq. split; [split; [|exact converted]|exact normal].
+      exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
+  - intros Γ t u A B s left right sorted.
+    exact (infer_template_conversion_staged_independent_total wfΣ hInj hNorm hComparison ds translated
+      left right sorted).
+Qed.
+
+(** Reading an inductive signature does not confer constructor or elimination
+    capabilities. Completed lookups retain their separate reflection proof. *)
+Class direct_signature_backend (declarations : Ast.Env.global_declarations) := {
+  direct_signature_lookup : inductive -> option (template_mutual_signature * template_inductive_signature)
+}.
+Arguments direct_signature_lookup {declarations direct_signature_backend} _.
+
+#[global] Instance completed_direct_signatures declarations : direct_signature_backend declarations | 100 := {
+  direct_signature_lookup := fun ind => option_map
+    (fun pair => (completed_mutual_signature pair.1, completed_inductive_signature pair.2))
+    (template_inductive declarations ind)
+}.
+
+Definition staged_direct_signatures ds : direct_signature_backend (staged_completed_view ds) := {|
+  direct_signature_lookup := staged_signature ds
+|}.
+
+Class direct_environment_contract {cf : checker_flags} (Σ : global_env_ext)
+    declarations (signatures : direct_signature_backend declarations) : Prop := {
+  direct_environment_view : template_environment_view Σ declarations;
+  direct_completed_reflection : forall kn raw, template_lookup declarations kn = Some raw ->
+    exists d, lookup_global Σ.1.(PCUICEnvironment.declarations) kn = Some d /\
+      trans_global_decl kn d = Some raw;
+  direct_signature_forward : forall ind md id, declared_inductive Σ ind md id ->
+    @direct_signature_lookup declarations signatures ind =
+      Some (trans_mutual_signature md, trans_inductive_signature id);
+  direct_signature_reflection : forall ind sm sb,
+    @direct_signature_lookup declarations signatures ind = Some (sm, sb) ->
+    exists md id, declared_inductive Σ ind md id /\
+      sm = trans_mutual_signature md /\ sb = trans_inductive_signature id
+}.
+
+Lemma completed_direct_signature_lookup declarations ind :
+  @direct_signature_lookup declarations (completed_direct_signatures declarations) ind =
+    staged_signature (stage_completed declarations) ind.
+Proof.
+  cbn [direct_signature_lookup completed_direct_signatures].
+  unfold staged_signature. rw staged_lookup_completed.
+  unfold template_inductive. destruct (template_lookup declarations ind.(inductive_mind)) as [[cb|md]|];
+    try reflexivity.
+  cbn. rw nth_error_map.
+  destruct (nth_error md.(Ast.Env.ind_bodies) ind.(inductive_ind)); reflexivity.
+Qed.
+
+Definition staged_direct_environment_contract {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) ds
+    (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds) :
+  direct_environment_contract Σ (staged_completed_view ds) (staged_direct_signatures ds).
+Proof.
+  constructor.
+  - exact (staged_environment_view wfΣ ds translated).
+  - intros kn raw found. rw staged_completed_view_lookup in found.
+    exact (staged_completed_lookup_translation _ _ _ _ translated found).
+  - intros ind md id declared.
+    destruct (declared_inductive_to_gen (wfΣ := wfΣ) declared) as [global position].
+    exact (staged_signature_translation _ _ _ _ _ translated global position).
+  - intros ind sm sb found.
+    destruct (staged_signature_lookup _ _ _ _ _ translated found)
+      as [md [id [global [position [block one]]]]].
+    exists md, id. split; [|now split].
+    apply declared_inductive_from_gen. split; assumption.
+Qed.
+
+Definition completed_direct_environment_contract {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) declarations
+    (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations) :
+  direct_environment_contract Σ declarations (completed_direct_signatures declarations).
+Proof.
+  pose proof (staged := staged_translation_completed _ _ translated).
+  constructor.
+  - exact (template_completed_environment_view wfΣ declarations translated).
+  - intros kn raw found.
+    assert (lookup : staged_completed_lookup (stage_completed declarations) kn = Some raw).
+    { unfold staged_completed_lookup. now rw staged_lookup_completed found. }
+    exact (staged_completed_lookup_translation _ _ _ _ staged lookup).
+  - intros ind md id declared. rw completed_direct_signature_lookup.
+    destruct (declared_inductive_to_gen (wfΣ := wfΣ) declared) as [global position].
+    exact (staged_signature_translation _ _ _ _ _ staged global position).
+  - intros ind sm sb found. rw completed_direct_signature_lookup in found.
+    destruct (staged_signature_lookup _ _ _ _ _ staged found)
+      as [md [id [global [position [block one]]]]].
+    exists md, id. split; [|now split].
+    apply declared_inductive_from_gen. split; assumption.
+Qed.
+
+Lemma direct_global_lookup {cf : checker_flags} {Σ : global_env_ext} {declarations signatures}
+    (environment : direct_environment_contract Σ declarations signatures) kn raw
+    (found : template_lookup declarations kn = Some raw) :
+  ∑ d, (lookup_global Σ.1.(PCUICEnvironment.declarations) kn = Some d) *
+    (trans_global_decl kn d = Some raw).
+Proof.
+  destruct (lookup_global Σ.1.(PCUICEnvironment.declarations) kn) as [d|] eqn:lookup.
+  - exists d. split; [reflexivity|].
+    destruct (@direct_completed_reflection cf Σ declarations signatures environment kn raw found) as [d' [same erased]].
+    rw lookup in same. now injection same as <-.
+  - exfalso. destruct (@direct_completed_reflection cf Σ declarations signatures environment kn raw found)
+      as [d [same erased]]. rw lookup in same. discriminate.
+Qed.

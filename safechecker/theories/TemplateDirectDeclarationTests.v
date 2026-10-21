@@ -7,6 +7,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   PartialFixpointGraph TemplateConversionTwoContexts TemplateConversionPartialTestSuite TemplateConversionOrigins
   TemplateDirectCheck TemplateDirectCheckCasts
   TemplateDirectDeclarationCheck TemplateDirectEnvCheck.
+From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -39,6 +40,10 @@ Ltac declaration_graph :=
     direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head];
   lazymatch goal with
   | |- p_ret _ ↦ _ => apply hasdef_ret
+  | |- template_backend_run _ _ _ ↦ _ =>
+      apply template_backend_graph_value;
+      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
+      vm_compute; reflexivity
   | |- template_split_run _ _ _ ↦ _ =>
       apply template_split_graph_value;
       eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
@@ -47,6 +52,8 @@ Ltac declaration_graph :=
       first [eapply direct_bind_some; [declaration_graph|declaration_graph]
             |apply direct_bind_none; declaration_graph]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [declaration_graph|declaration_graph]
+  | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion; declaration_graph
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split; declaration_graph
   | |- (if ?b then _ else _) ↦ _ =>

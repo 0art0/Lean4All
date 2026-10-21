@@ -11,6 +11,7 @@ From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectCheck
   TemplateBidirectional TemplateDirectCheckArguments TemplateDirectCheckCaseShape TemplateDirectCheckHeads.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -19,7 +20,8 @@ Local Open Scope type_scope.
 Definition direct_case_branch := Ast.branch Ast.term *
   (Ast.Env.context -> partial (option Ast.term)).
 
-Fixpoint direct_case_branches declarations universes Γ ci md id p
+Fixpoint direct_case_branches declarations universes
+    `{backend : template_split_backend declarations universes} Γ ci md id p
     (ctors : list Ast.Env.constructor_body) k (inputs : list direct_case_branch) :
     partial (option unit) :=
   match ctors, inputs with
@@ -36,7 +38,8 @@ Fixpoint direct_case_branches declarations universes Γ ci md id p
   | _, _ => p_ret None
   end.
 
-Definition direct_case declarations universes valid_instance Γ ci (p : Ast.predicate Ast.term) c
+Definition direct_case declarations universes
+    `{backend : template_split_backend declarations universes} valid_instance Γ ci (p : Ast.predicate Ast.term) c
     (params indices : list direct_argument)
     (infer_motive : Ast.Env.context -> partial (option Ast.term))
     (infer_scrutinee : partial (option Ast.term)) (branches : list direct_case_branch) :
@@ -80,7 +83,10 @@ Section Correctness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  `{signatures : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signatures)
+  (conversion : direct_conversion_contract Σ declarations backend).
 Local Abbreviation universes := (template_constraint_universes Σ).
 
 Lemma direct_case_branches_correct Γ ci md id p rawmd rawid cds (k : nat) inputs
@@ -136,7 +142,7 @@ Proof.
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2)) in computed.
     rw erased_names -(case_branch_context_eq (p := p) (br := br) cache) in computed.
     rw computed. cbn.
-    destruct (direct_check_correct wfΣ hInj hNorm hComparison translated _ _ _ _ _ sorted
+    destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ sorted
       (d _ wfBranch)) as [[[]|] [checked typed]].
     + rw /trans_local /app_context !map_app in checked.
       destruct typed as [[b [typed erased]]].
@@ -189,7 +195,7 @@ Proof.
   pose proof (boundary := (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared valid).1).
   assert (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope [] 0 (List.rev (ind_telescope md id rawp.(Ast.puinst)))))).
   { now rw subst_telescope_empty List.rev_involutive. }
-  destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated _ _ [] _ wfΔ arguments_correct)
+  destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated conversion _ _ [] _ wfΔ arguments_correct)
     as [[[]|] [checked_arguments arguments_sound]].
   2: { exists None. split; [|exact I]. apply direct_bind_none.
        rw (template_inductive_telescope_trans _ _ _ _ _ _ block body). exact checked_arguments. }
@@ -211,7 +217,7 @@ Proof.
   { unfold template_predicate_context. cbn [p0 template_erased_predicate Ast.pparams Ast.puinst Ast.pcontext pparams puinst pcontext].
     unfold forget_types in erased_names. now rw erased_pars erased_names. }
   rw same_context computed_context.
-  destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated _ _ _ (motive_correct _ wfPred))
+  destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ (motive_correct _ wfPred))
     as [[s|] [sorted_motive motive_sound]].
   2: { exists None. split; [|exact I]. eapply direct_bind_some.
        - rw (template_inductive_telescope_trans _ _ _ _ _ _ block body). exact checked_arguments.
@@ -239,7 +245,7 @@ Proof.
   assert (sorted_head : typing Σ Γ (tInd ci.(ci_ind) rawp.(Ast.puinst) (pars ++ inds))
     (tSort (subst_instance_sort rawp.(Ast.puinst) id.(ind_sort)))).
   { eapply type_Ind; try eassumption. now rw -args_split. }
-  destruct (direct_check_correct wfΣ hInj hNorm hComparison translated _ _ _ _ _ sorted_head scrutinee_correct)
+  destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ sorted_head scrutinee_correct)
     as [[[]|] [checked_scrutinee scrutinee_sound]].
   2: { exists None. split; [|exact I]. eapply direct_bind_some.
        - rw (template_inductive_telescope_trans _ _ _ _ _ _ block body). exact checked_arguments.

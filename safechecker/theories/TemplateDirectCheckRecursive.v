@@ -12,6 +12,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateBidirectional TemplateRecursiveTyping TemplateDirectCheck.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -24,7 +25,8 @@ Definition direct_recursive_input :=
     ((unit -> partial (option Ast.term)) * (Ast.Env.context -> partial (option Ast.term)))).
 Definition direct_recursive_definitions (inputs : list direct_recursive_input) := map fst inputs.
 
-Fixpoint direct_recursive_types declarations universes Γ (inputs : list direct_recursive_input) :
+Fixpoint direct_recursive_types declarations universes
+    `{backend : template_split_backend declarations universes} Γ (inputs : list direct_recursive_input) :
     partial (option unit) :=
   match inputs with
   | [] => p_ret (Some tt)
@@ -34,7 +36,8 @@ Fixpoint direct_recursive_types declarations universes Γ (inputs : list direct_
         then direct_recursive_types declarations universes Γ rest else p_ret None)
   end.
 
-Fixpoint direct_recursive_bodies declarations universes Γ Ξ (inputs : list direct_recursive_input) :
+Fixpoint direct_recursive_bodies declarations universes
+    `{backend : template_split_backend declarations universes} Γ Ξ (inputs : list direct_recursive_input) :
     partial (option unit) :=
   match inputs with
   | [] => p_ret (Some tt)
@@ -48,6 +51,7 @@ Fixpoint direct_recursive_bodies declarations universes Γ Ξ (inputs : list dir
     as well as its termination/productivity guard. Its certificate below is
     about typed bodies only. No annotated data is passed to the oracle. *)
 Definition direct_recursive declarations universes
+    `{backend : template_split_backend declarations universes}
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     Γ is_cofix (inputs : list direct_recursive_input) n : partial (option Ast.term) :=
   let ds := direct_recursive_definitions inputs in
@@ -73,7 +77,10 @@ Section Correctness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  `{signature_backend : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signature_backend)
+  (conversion : direct_conversion_contract Σ declarations backend).
 Local Abbreviation universes := (template_constraint_universes Σ).
 
 Definition direct_recursive_guard_spec
@@ -99,7 +106,7 @@ Proof.
   induction correct as [|[raw [inferred body]] rest head tail ih].
   - exists (Some tt). split; [apply hasdef_ret|]. apply sq. exists []; split; constructor.
   - cbn [direct_recursive_types].
-    destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated _ _ _ head)
+    destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ head)
       as [[s|] [computed sound]].
     + destruct (eqb (relevance_of_sort s) raw.(TemplateBasicAst.dname).(binder_relevance)) eqn:rel.
       * destruct ih as [result [executed spec]]. exists result. split.
@@ -138,7 +145,7 @@ Proof.
   - depelim same. depelim types. depelim correct.
     destruct d as [names [erased argument]].
     pose proof (sorted := recursive_lifted_type wfΣ wfΞ o).
-    destruct (direct_check_correct wfΣ hInj hNorm hComparison translated _ _ _ _ _ sorted d0)
+    destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ sorted d0)
       as [result [computed sound]].
     cbn [direct_recursive_bodies].
     assert (ctx : trans_local (Γ ,,, Ξ) = trans_local Ξ ++ trans_local Γ).

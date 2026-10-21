@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateConversionAgreements TemplateBidirectional TemplateCaseTyping TemplateAnnotationSearch
   TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckArguments TemplateDirectCheckAcceptance
   TemplateDirectCheckCaseShape TemplateDirectCheckCase TemplateDirectCheckCaseContext.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -64,7 +65,10 @@ Section Acceptance.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  `{signature_backend : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signature_backend)
+  (conversion : direct_conversion_contract Σ declarations backend).
 Local Abbreviation universes := (template_constraint_universes Σ).
 
 Lemma direct_case_shape_complete Γ ci md id rawmd rawid p s
@@ -116,7 +120,7 @@ Proof.
     rw (direct_branch_names_complete ci md cd br w).
     rw (template_case_branch_application wfΣ d side block body cache).
     rw case_branch_type_fst (case_branch_context_eq (p := p) cache) in typedbr, sorted.
-    pose proof (checked := direct_check_accepts wfΣ hInj hNorm hComparison translated _ _ _ _ _
+    pose proof (checked := direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _
       typedbr sorted acceptedbr).
     rw /trans_local /app_context map_app in checked.
     eapply direct_bind_some; [exact checked|exact (ih _ declared shapes accepted)].
@@ -143,7 +147,11 @@ Lemma direct_case_accepts valid_instance
     params indices motive scrutinee branches ↦
     Some (trans (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)).
 Proof.
-  destruct (template_declared_inductive wfΣ translated declared) as [rmd [rid [[block body] lookup]]].
+  assert (permission : id.(ind_kelim) <> None).
+  { intro absent. destruct side. rw absent in allowed_elim. discriminate allowed_elim. }
+  destruct (template_view_eliminable _ _
+    (@direct_environment_view cf Σ declarations signature_backend translated) _ _ _ declared permission)
+    as [rmd [rid [[block body] lookup]]].
   pose proof side as side0.
   destruct side0 as [npars pred consistent wfPred cache elimination rel typedargs finite eta unused unused'].
   pose proof (wfΓ := typing_wf_local typedc).
@@ -154,7 +162,7 @@ Proof.
   rw (direct_predicate_names_complete ci md id rid p Sort.type0 body pred). cbn [andb].
   eapply direct_bind_some.
   - rw (template_inductive_telescope_trans _ _ _ _ _ _ block body).
-    apply (direct_arguments_accepts wfΣ hInj hNorm hComparison translated Γ
+    apply (direct_arguments_accepts wfΣ hInj hNorm hComparison translated conversion Γ
       (List.rev (ind_telescope md id p.(puinst))) [] (p.(pparams) ++ p.(pindices)) (params ++ indices)).
     + rw subst_telescope_empty List.rev_involutive.
       exact (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared consistent).1.
@@ -163,13 +171,13 @@ Proof.
   - change (template_predicate_context ci rmd rid _) with
       (template_predicate_context ci rmd rid (template_erased_predicate p)).
     rw (template_predicate_context_source wfΣ declared side block body).
-    destruct (direct_sort_accepts wfΣ hInj hNorm hComparison translated _ _ _ _ returns motive_ready)
+    destruct (direct_sort_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ returns motive_ready)
       as [s [sorted [typedreturn same_sort]]].
     eapply direct_bind_some.
     + now rw /trans_local /app_context map_app in sorted.
     + rw (direct_case_shape_complete _ _ _ _ _ _ _ _ block body side same_sort).
       eapply direct_bind_some.
-      * pose proof (checked := direct_check_accepts wfΣ hInj hNorm hComparison translated _ _ _ _ _ typedc
+      * pose proof (checked := direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ typedc
           (type_Ind Σ Γ ci.(ci_ind) p.(puinst) _ md id wfΓ declared consistent typedargs) scrutinee_ready).
         cbn [trans] in checked. now rw map_app in checked.
       * eapply direct_bind_some.

@@ -266,9 +266,22 @@ residual smaller-task premise. Annotated witnesses remain in the proofs.
 inferred comparison pipeline on pending types, completed cases and projections,
 and forbidden operations through pending declarations.
 
-Structural checking still uses completed environments. Connecting the staged
-operations to that checker and implementing its constructor/positivity worker
-remain pending; the existing recovery pipeline remains available. A concrete certified
+[`TemplateDirectConversionModel.v`](TemplateDirectConversionModel.v) separates
+typed conversion/exposure from signature and completed-declaration access. The
+structural checker, its rule proofs, acceptance/completeness proofs and
+context/declaration checks now use these contracts. Ordinary entry points
+instantiate the completed implementations. [`TemplateStagedDirectCheck.v`](TemplateStagedDirectCheck.v)
+instantiates them with staged signatures and conversion, providing all-input
+totality, arbitrary-input soundness up to adaptation, and typed-erasure
+completeness with explicit inferred-type conversion. Its public total function
+returns only a Template type option; its certificate and annotated witnesses
+erase. [`TemplateStagedDirectCheckTests.v`](TemplateStagedDirectCheckTests.v)
+covers pending type arguments, products, lambdas, applications and casts, and
+preservation or rejection of constructor/case/projection operations according
+to completed metadata.
+
+The direct constructor/positivity worker remains pending; the existing recovery
+pipeline remains available. A concrete certified
 Template guard is also pending. Primitive typing is disabled in the current
 PCUIC specification, so the checker rejects primitive literals and arrays.
 

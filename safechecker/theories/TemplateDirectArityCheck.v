@@ -11,6 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses
   TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
   TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStagedEnvironment
   TemplateIndCheck TemplateConstructorReadback PCUICTelescopeType.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -122,7 +123,9 @@ Proof.
   destruct (_ && _ && _) eqn:valid.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   apply andb_true_iff in valid as [valid shape]. apply andb_true_iff in valid as [sorted relevant].
-  destruct (direct_context_correct wfΣ hInj hNorm hComparison translated valid_sort valid_instance
+  destruct (direct_context_correct wfΣ hInj hNorm hComparison
+    (completed_direct_environment_contract wfΣ declarations translated)
+    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated) valid_sort valid_instance
     sorts instances guard guard_sound params wfparams raw.(Ast.Env.ind_indices))
     as [[ss|] [checked sound]].
   2: { exists None. split; [rw -params_view; now apply direct_bind_none|exact I]. }
@@ -187,7 +190,9 @@ Proof.
   destruct (Nat.eqb _ _) eqn:npars.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   apply Nat.eqb_eq in npars.
-  destruct (direct_context_correct wfΣ hInj hNorm hComparison translated valid_sort valid_instance
+  destruct (direct_context_correct wfΣ hInj hNorm hComparison
+    (completed_direct_environment_contract wfΣ declarations translated)
+    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated) valid_sort valid_instance
     sorts instances guard guard_sound [] localenv_nil raw.(Ast.Env.ind_params))
     as [[ss|] [checked sound]].
   2: { exists None. split; [now apply direct_bind_none|exact I]. }
@@ -219,7 +224,33 @@ Qed.
 End Correctness.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {Σ : global_env_ext} (source_settings : direct_complete_settings Σ)
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
+    Some source_settings.(direct_complete_declarations)).
+(** Arity validation starts from a completed prefix. Its context checker uses
+    the completed implementation even when the supplied validators also serve
+    a later provisional environment. *)
+Local Definition settings : direct_complete_settings Σ := {|
+  direct_complete_environment := source_settings.(direct_complete_environment);
+  direct_complete_injectivity := source_settings.(direct_complete_injectivity);
+  direct_complete_normalization := source_settings.(direct_complete_normalization);
+  direct_complete_comparison := source_settings.(direct_complete_comparison);
+  direct_complete_declarations := source_settings.(direct_complete_declarations);
+  direct_complete_signatures := completed_direct_signatures source_settings.(direct_complete_declarations);
+  direct_complete_backend := template_completed_backend source_settings.(direct_complete_declarations)
+    (template_constraint_universes Σ);
+  direct_complete_translation := completed_direct_environment_contract source_settings.(direct_complete_environment)
+    source_settings.(direct_complete_declarations) translated;
+  direct_complete_conversion := completed_direct_conversion_contract source_settings.(direct_complete_environment)
+    source_settings.(direct_complete_injectivity) source_settings.(direct_complete_normalization)
+    source_settings.(direct_complete_comparison) source_settings.(direct_complete_declarations) translated;
+  direct_complete_sort := source_settings.(direct_complete_sort);
+  direct_complete_instance := source_settings.(direct_complete_instance);
+  direct_complete_sorts := source_settings.(direct_complete_sorts);
+  direct_complete_instances := source_settings.(direct_complete_instances);
+  direct_complete_guard := source_settings.(direct_complete_guard);
+  direct_complete_guard_sound := source_settings.(direct_complete_guard_sound);
+  direct_complete_guard_total := source_settings.(direct_complete_guard_total) |}.
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 Local Abbreviation valid_sort := settings.(direct_complete_sort).
@@ -306,7 +337,7 @@ Proof.
   destruct (direct_context_complete settings [] md.(ind_params)) as [paramsView [ss checked]].
   { rw app_context_nil_l. exact (onParams typed). }
   unfold direct_arities.
-  rw (proj2 (direct_freshb_spec _ _ _ settings.(direct_complete_translation)) fresh).
+  rw (proj2 (direct_freshb_spec _ _ _ translated) fresh).
   destruct (on_udecl_dec _ _) as [valid|invalid]; [|contradiction].
   rw params direct_context_assumptions_trans (onNpars typed) npars Nat.eqb_refl.
   eapply direct_bind_some; [exact checked|].
@@ -381,7 +412,9 @@ Proof.
 Qed.
 
 Theorem check_template_direct_arities_complete {cf : checker_flags} {Σ : global_env_ext}
-    (settings : direct_complete_settings Σ) kn md raw certificate
+    (settings : direct_complete_settings Σ)
+    (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
+      Some settings.(direct_complete_declarations)) kn md raw certificate
     (valid_instance : settings.(direct_complete_instance) = direct_instanceb (global_ext_levels Σ) Σ)
     (own : raw.(Ast.Env.ind_universes) = Σ.2)
     (typed : on_inductive (lift_typing typing) Σ kn md)
@@ -392,6 +425,6 @@ Theorem check_template_direct_arities_complete {cf : checker_flags} {Σ : global
     settings.(direct_complete_sort) settings.(direct_complete_guard) kn raw certificate = Some (trans_mutual_signature md).
 Proof.
   apply (proj1 (hasdef_equiv _ _ _)). unfold direct_arities_worker. rw own.
-  pose proof (complete := direct_arities_complete settings kn md raw typed fresh udecl erased).
+  pose proof (complete := direct_arities_complete settings translated kn md raw typed fresh udecl erased).
   rw valid_instance in complete. exact complete.
 Qed.

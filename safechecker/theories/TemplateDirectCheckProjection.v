@@ -15,6 +15,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateConversionSimulations TemplateConversionAgreements TemplateProjectionCompleteness
   TemplateAnnotationSearch TemplateDirectCheck TemplateDirectCheckHeads.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -44,14 +45,16 @@ Definition direct_projection_result declarations p c H : option Ast.term :=
   | _ => None
   end.
 
-Definition direct_projection declarations universes Γ p c inferred : partial (option Ast.term) :=
+Definition direct_projection declarations universes
+    `{backend : template_split_backend declarations universes} Γ p c inferred : partial (option Ast.term) :=
   direct_bind inferred (fun A =>
     direct_bind (direct_head declarations universes Γ A) (fun H =>
       p_ret (direct_projection_result declarations p c H))).
 
 Section Lookup.
 Context {cf : checker_flags} {Σ : global_env_ext} {declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  `{signatures : direct_signature_backend declarations}
+  (translated : direct_environment_contract Σ declarations signatures).
 
 Lemma direct_projection_lookup p rawpd :
   direct_projection_decl declarations p = Some rawpd ->
@@ -79,14 +82,18 @@ Section Correctness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  `{signatures : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signatures)
+  (conversion : direct_conversion_contract Σ declarations backend).
 Local Abbreviation universes := (template_constraint_universes Σ).
 
 Lemma direct_projection_decl_complete p md id cd pd
     (declared : declared_projection Σ p md id cd pd) :
   direct_projection_decl declarations p = Some (trans_projection_body pd).
 Proof.
-  destruct (template_declared_inductive wfΣ translated (proj1 (proj1 declared)))
+  destruct (template_view_constructor _ _
+    (@direct_environment_view cf Σ declarations signatures translated) _ _ _ _ _ (proj1 declared))
     as [rmd [rid [[block body] lookup]]].
   unfold direct_projection_decl. rw lookup (template_translated_npars _ _ _ block)
     (proj2 (proj2 declared)) Nat.eqb_refl.
@@ -153,7 +160,7 @@ Proof.
   destruct correct as [[A|] [computed sound]].
   - destruct sound as [[c [T [[typed erased] type_erased]]]]. subst rawc A.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s sorted].
-    destruct (direct_head_total wfΣ hInj hNorm hComparison translated _ _ _ sorted)
+    destruct (direct_head_total wfΣ hInj hNorm hComparison translated conversion _ _ _ sorted)
       as [H [exposed [[typedH converted]]]].
     exists (direct_projection_result declarations p (trans c) (trans H)). split.
     + unfold direct_projection. eapply direct_bind_some; [exact computed|].
