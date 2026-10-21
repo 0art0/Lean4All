@@ -1,5 +1,45 @@
 # Progress report
 
+## Direct Template checker: binders, checked casts and global heads
+
+`safechecker/theories/TemplateDirectCheck.v` implements structural inference
+for variables, sorts, products, lambdas, let-bindings, constants and canonical
+application spines without annotation recovery. Soundness and definedness on
+arbitrary raw input are proved together in a well-formed context. The binder
+rules preserve the invariant that head exposure and comparison receive typed
+inputs. Inferred body-type sorts are obtained only in the proof.
+
+Constant instances use a certified Boolean decision for declared levels,
+instance length and constraint entailment through the universe graph.
+`template_direct_constant_complete` proves acceptance at consistent instances.
+`TemplateDirectCheckCasts.v` checks casts throughout the supported syntax,
+including inside cast targets. It checks the original terms, then uses
+`direct_cast_view` when checked subterms enter inferred types or contexts.
+The stronger view invariant proves exact erasures for both the checked view
+and its type; subject soundness follows up to `template_adaptation`.
+Existing conversion and exposure proofs are reused unchanged.
+The two plain `option` entry points erase all annotated certificates.
+
+`TemplateDirectCheckHeads.v` adds bare inductive and constructor heads to
+the cast-aware checker. It validates lookup and universe instances and
+computes types and eta views directly from Template telescopes. Annotated
+witnesses remain confined to the proofs; telescope self-instantiation
+replaces the recovery algorithm's argument walk. The constructor proof
+covers mutual-block restoration, indices and local definitions. Soundness,
+arbitrary-input definedness and head acceptance at consistent instances
+are proved.
+
+General completeness, the remaining constructors and
+environment/positivity/Lean integration remain open. The recovery-based
+pipeline is still active. The execution and universe test files exercise dependent let
+substitution with casted arguments, lambda application through casted function
+applications, rejection of malformed nested casts, and accepted and rejected
+universe instances. The head regressions add dependent constructor
+applications, indexed results, telescope definitions, higher-order head
+substitution, checked head casts and binder domains, and rejected lookup,
+universe and argument checks. All 64 direct-checker regressions, the full
+safechecker build and separate OCaml extraction pass.
+
 ## 1. The specification: annotated PCUIC
 
 PCUIC is used with a fully annotated syntax: every node stores what its

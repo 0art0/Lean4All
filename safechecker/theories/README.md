@@ -7,6 +7,79 @@ as the public views. Its proof-producing success/error interface follows
 
 ## Entry points
 
+### Direct Template typing
+
+[`TemplateDirectCheck.v`](TemplateDirectCheck.v) implements structural checking
+on raw Template syntax for variables, sorts, products, lambdas, let-bindings,
+constants and nonempty application spines with a nonapplication head. Each
+head exposure follows successful inference. Each argument or let-value
+comparison follows inference and sorting of the expected type. The existing
+split head exposure and conversion algorithms and their proofs are reused.
+
+`template_direct_infer` returns `partial (option Ast.term)` and constructs only
+Template types. `template_direct_infer_correct` proves definedness on arbitrary
+raw input in a well-formed context and soundness of every successful result.
+The binder proofs use the typing boundary to sort inferred body types inside
+the proof, without an extra runtime query. `template_direct_constant_complete`
+proves acceptance of declared constants at consistent universe instances.
+
+`direct_instanceb` checks declared levels, instance length and the instantiated
+constraints. It reuses the certified universe-graph decision independently of
+annotation recovery. Its Boolean answer is equivalent to
+`consistent_instance_ext`; there is no undecided universe-instance result.
+
+[`TemplateDirectCheckCasts.v`](TemplateDirectCheckCasts.v) checks casts
+throughout the supported syntax, including binder types, bodies, application
+arguments, let-values and cast targets. Inference traverses the original
+terms and checks every cast target and operand. When a checked subterm enters
+an inferred type or local context, `direct_cast_view` removes its casts and
+flattens applications exposed by that removal. It also eta expands bare
+inductive and constructor heads through their declared telescopes. The view
+constructs only Template syntax and does not recover annotations.
+
+[`TemplateDirectCheckHeads.v`](TemplateDirectCheckHeads.v) validates head lookup
+and universe instances, then computes a Template eta view and its type.
+Constructor results restore mutual-block references and instantiate indices;
+local definitions are substituted while abstracting the inferred type.
+Telescope self-instantiation provides the argument certificates in the proof,
+without a runtime argument walk. Soundness uses the existing eta adaptations.
+The head completeness lemmas prove acceptance of declared inductives and
+constructors at consistent universe instances, including through
+`template_direct_infer_casts`.
+
+`template_direct_infer_casts_view_correct` proves that the checked view and
+its inferred type are exact erasures of typed annotated terms. Thus all calls
+to conversion and head exposure retain the existing certified interface.
+`direct_cast_view_adaptation` then supplies subject soundness up to
+`template_adaptation`. Soundness and definedness hold for arbitrary raw input
+in a certified context, under the same three theory assumptions.
+
+`infer_template_direct` and `infer_template_direct_with_casts` expose plain
+`option Ast.term` interfaces under squashed well-formedness, translation,
+context and theory certificates. The theory assumptions remain
+`DeepNormalizationIn`, `Property1` and `DeclarativeComparisonInjectivity`.
+Their computational parameters are Template declarations/context/term,
+declared universe levels, universe constraints and a Boolean sort validator.
+The validator's correctness is a proposition. Annotated witnesses occur only
+in squashed proofs and disappear from the extracted entry points.
+
+This remains a fragment: `None` also covers unsupported constructors and
+noncanonical applications. General completeness, cases, projections,
+recursive blocks, primitives, and migration of environment
+checking are pending. The existing recovery-based pipeline remains in use.
+Regressions in [`TemplateDirectCheckTests.v`](TemplateDirectCheckTests.v)
+exercise the public total interfaces, binders, dependent substitution and
+nested checked casts, including invalid casts whose erasure would be typable.
+[`TemplateDirectCheckUniverseTests.v`](TemplateDirectCheckUniverseTests.v)
+covers constant lookup, universe substitution and instance rejection.
+[`TemplateDirectCheckHeadTests.v`](TemplateDirectCheckHeadTests.v) exercises
+head telescopes with local definitions, indexed constructor results,
+dependent applications and substitution of higher-order heads, checked
+casts and binder types, as well as rejected lookups, universe
+instances and ill-typed applications.
+
+### Conversion
+
 The entry point is `isconv_term_view` from
 [`PCUICSafeConversionComplete.v`](PCUICSafeConversionComplete.v). It uses iterated
 weak-head reduction and congruence, with termination proved from logical deep
