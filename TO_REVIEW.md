@@ -3,6 +3,24 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-10-21: constant-only environment completeness includes semantic prefix transport.**
+`TemplateConstantEnvironmentCompleteness.check_constant_environment_typed_complete`
+proves that erasing a well-formed environment containing only constants succeeds
+at every fuel above the maximum declaration recovery depth.
+`check_constant_environment_unbounded_complete` proves definedness of the public
+unbounded checker. The proof transports each source declaration's typing into
+its recovered prefix and retains finite semantic agreement for later declarations;
+it does not assume that recovered-prefix validity holds.
+`PCUICConstantEnvironmentTransport` proves typing and conversion transport when
+constants change by instantiated type/body conversion and inductive declarations
+remain exact. `TemplateConstantEnvironmentAgreement` constructs that evidence
+from recovery's retained comparisons, respecting their squashing, universe
+instantiation, and weakening. These results use the current backend's existing
+universal guard-acceptance argument and add no acceptance axiom.
+General mixed-environment completeness remains open: recovered inductive
+annotations can change the canonical contexts stored in case expressions, so
+unchanged-source-term transport does not cover that case.
+
 **2026-10-21: annotation recovery uses an explicit guard annotation contract.**
 `PCUICGuardAnnotationInterface.GuardAnnotationInvariant` requires guard acceptance
 to survive equal computational skeletons of recursive definitions and matching

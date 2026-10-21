@@ -144,6 +144,9 @@ theories/TemplateArityStageCompleteness.v
 theories/TemplateConstructorCompleteness.v
 theories/TemplateUnboundedChecker.v
 theories/TemplateConstantStability.v
+theories/PCUICConstantEnvironmentTransport.v
+theories/TemplateConstantEnvironmentAgreement.v
+theories/TemplateConstantEnvironmentCompleteness.v
 theories/TemplateConstructorCheckingCompleteness.v
 theories/TemplateConstructorRecoverySkeleton.v
 theories/TemplateProjectionFieldCompleteness.v

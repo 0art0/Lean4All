@@ -2476,8 +2476,26 @@ in the prefix. `check_template_constant_environment_stable` gives the correspond
 equality for the bounded environment checker, without requiring raw typability.
 `check_template_constant_environment_eventually_fixed` retains any additional
 completeness evidence while choosing one successful environment certificate.
-These results fix the recovered prefix across fuel changes; semantic validity
-transport from the source prefix remains necessary for environment completeness.
+These results fix the recovered prefix across fuel changes.
+
+[`TemplateConstantEnvironmentCompleteness.v`](TemplateConstantEnvironmentCompleteness.v)
+now supplies semantic validity transport for constant-only source environments.
+`check_constant_environment_typed_complete` proves successful bounded checking
+at every fuel above the maximum declaration recovery depth, retaining semantic
+agreement between the source and recovered declarations.
+`check_constant_environment_unbounded_complete` proves that the public search
+is defined. Both start from a well-formed source environment containing only
+constants and use the current backend's existing universal guard-acceptance
+argument; they assume no recovered-prefix validity callback.
+
+[`PCUICConstantEnvironmentTransport.v`](PCUICConstantEnvironmentTransport.v)
+transports typing and conversion derivations through convertible constant
+replacements while preserving inductive declarations exactly.
+[`TemplateConstantEnvironmentAgreement.v`](TemplateConstantEnvironmentAgreement.v)
+constructs its finite declaration-agreement evidence from retained constant
+comparisons, including universe instantiation and weakening. Squashed
+comparisons are unpacked within Prop-valued completeness goals rather than
+eliminated into arbitrary Type-valued data.
 
 [`TemplateInductiveCompleteness.v`](TemplateInductiveCompleteness.v) now proves
 `check_inductive_at_typed_complete`: a typed, translated singleton block with
@@ -2536,10 +2554,11 @@ proves the appropriate positive result: computational skeleton equality preserve
 `check_one_fix`, `check_one_cofix`, `wf_fixpoint` and `wf_cofixpoint`, including
 product/let decomposition, context smashing and substitution of local definitions.
 
-Whole-environment completeness still needs semantic declaration-validity
-transport through recovered global prefixes. The new guard environment law
-transports guard acceptance, not arbitrary typing or conversion derivations;
-no whole-environment completeness theorem is claimed here.
+General mixed-environment completeness still needs semantic validity transport
+across recovered inductive declarations, including repairs to canonical case
+contexts. The constant-only environment theorem above discharges prefix validity
+for its stated domain. The guard environment law alone does not transport
+arbitrary typing or conversion derivations through changed inductive annotations.
 
 The assembly retains the recovered constructors' field conversions as well as
 their positivity. `recovered_block_metadata_complete` derives successful
