@@ -498,15 +498,6 @@ Proof.
   exact (computational_normal_sort_validity _ _ _ _ _ _ cert sorted typed).
 Defined.
 
-Theorem computational_type_typed_fuel Γ A nA s
-    (cert : deep_type Σ Γ A nA s) r :
-  typing Σ Γ A (tSort r) -> query_fuel_bound wfΣ guards (task_type Γ A s).
-Proof.
-  intro typed.
-  apply (computational_type_total_fuel wfΣ guards _ _ _ _ cert).
-  exact (computational_source_sort_validity _ cert r typed).
-Defined.
-
 (** A well-typed computational weak-head certificate bounds the replay of
     its guard checks. This needs no global head or type termination premise. *)
 Lemma computational_whnf_typed_fuel Γ t A (normal : whnf Σ Γ t) :
@@ -526,111 +517,6 @@ Proof.
   exact (computational_total_fuel wfΣ guards _ red
     (computational_source_sort_validity _ red A typed)
     (computational_whnf_typed_fuel _ _ _ normal endpointTyped)).
-Defined.
-
-(** Term-entry termination is preserved in both directions by a certified
-    computational weak-head reduction. Typing supplies the guard validity
-    needed to replay the source and endpoint. *)
-Theorem typed_entry_fuel_head_reduction Γ t u A s
-    (red : whred Σ Γ t u) (normal : whnf Σ Γ u) :
-  typing Σ Γ t A ->
-  ({fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None} ->
-   {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u A s <> None}) *
-  ({fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u A s <> None} ->
-   {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}).
-Proof.
-  intro typed.
-  pose proof (computation_red_sound wfΣ hInj red typed).1 as endpointTyped.
-  split.
-  - apply (entry_fuel_after_head_reduction wfΣ guards _ _ _ _ _ red normal).
-    exact (computational_whnf_typed_fuel _ _ _ normal endpointTyped).
-  - apply (entry_fuel_before_head_reduction wfΣ guards _ _ _ _ _ red normal).
-    exact (computational_head_reduction_typed_fuel _ _ _ _ red normal typed).
-Defined.
-
-(** Source typing supplies the head bounds for both reductions. The recursive
-    endpoint entry supplies its type cache, so no separate source-type fuel
-    premise is needed. *)
-Theorem typed_reduction_entry_fuel Γ t u A B s
-    (typeRed : deep_red_type Σ Γ A B s)
-    (termRed : deep_red_term Σ Γ t u B s) :
-  typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
-  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u B s <> None} ->
-  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
-Proof.
-  intros typed sorted endpoint.
-  pose proof typeRed as typeReduction. depelim typeReduction.
-  destruct (computation_red_sound wfΣ hInj typeReduction1 sorted)
-    as [sortedB typesConvertible].
-  assert (typedB : typing Σ Γ t B).
-  { eapply type_Cumul; [exact typed|exact sortedB|exact typesConvertible]. }
-  pose proof termRed as termReduction. depelim termReduction.
-  pose proof (computational_head_reduction_typed_fuel _ _ _ _
-    typeReduction1 typeReduction2 sorted) as typeHead.
-  pose proof (computational_head_reduction_typed_fuel _ _ _ _
-    termReduction1 termReduction2 typedB) as termHead.
-  destruct (normalize_with_fuel_bound wfΣ guards Γ u B s endpoint)
-    as [fuel [nB [hB [nf [cert [typeSuccess termSuccess]]]]]].
-  pose proof (type_fuel_before_reduction wfΣ guards Γ A B s typeRed typeHead
-    (existT _ fuel (existT _ (existT _ nB hB) typeSuccess))) as typeBound.
-  exact (reduction_entry_fuel wfΣ guards Γ t u A B s
-    typeRed termRed typeBound termHead endpoint).
-Defined.
-
-(** At a function endpoint, the recursive eta-body entry and the product
-    type query suffice. Source typing discharges the head replay checks. *)
-Theorem typed_function_eta_entry_fuel Γ f na sa sb A B S
-    (normal : whnf Σ Γ f) :
-  typing Σ Γ f (tProd na sa sb A B) ->
-  query_fuel_bound wfΣ guards (task_type Γ (tProd na sa sb A B) S) ->
-  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel (Γ ,, vass na sa A)
-    (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0)) B sb <> None} ->
-  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ f (tProd na sa sb A B) S <> None}.
-Proof.
-  intros typed typeBound body.
-  exact (function_entry_fuel_from_body wfΣ guards Γ f f (tProd na sa sb A B)
-    na sa sb A B S
-    (dn_red_type Σ Γ _ _ S (dn_red_refl Σ Γ _) (dn_whnf_prod Σ Γ na sa sb A B))
-    (dn_red_refl Σ Γ f) normal typeBound
-    (computational_whnf_typed_fuel _ _ _ normal typed) body).
-Defined.
-
-(** Record eta likewise uses the cache returned by its type query. The
-    arguments are the parameters followed by the recovered projections. *)
-Theorem typed_record_eta_entry_fuel Γ t i u params md id cd s
-    (normal : whnf Σ Γ t) :
-  typing Σ Γ t (tInd i u params) ->
-  declared_constructor Σ (i, 0) md id cd -> eta_record id = true ->
-  query_fuel_bound wfΣ guards (task_type Γ (tInd i u params) s) ->
-  query_fuel_bound wfΣ guards (task_args Γ
-    (params ++ PCUICCumulativitySpec.record_projections i md id u params t)
-    (List.rev (cstr_telescope i md cd u))) ->
-  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t (tInd i u params) s <> None}.
-Proof.
-  intros typed constructor eta [typeFuel [[nI cache] typeSuccess]] arguments.
-  depelim cache.
-  assert (endpoint : A' = tInd i u params).
-  { exact (PCUICDeepNormalDeterminism.normal_derivation_determinism wfΣ _ cache1 _ _
-      (dn_red_type Σ Γ _ _ s (dn_red_refl Σ Γ _) (dn_whnf_ind Σ Γ i u params))). }
-  subst A'.
-  exact (record_entry_fuel wfΣ guards Γ t t (tInd i u params)
-    i u params md id cd nI s cache1 cache2 constructor eta
-    (dn_red_refl Σ Γ t) normal
-    (existT _ typeFuel (existT _ (existT _ nI
-      (dn_type_red Σ Γ _ _ nI s cache1 cache2)) typeSuccess))
-    (computational_whnf_typed_fuel _ _ _ normal typed) arguments).
-Defined.
-
-(** A total producer of computational certificates entails termination of
-    the syntax evaluator, even if the producer uses another algorithm. *)
-Theorem normalization_termination_from_computational_normalization
-    (normalize : annotation_normalization_function (Σ := Σ)) :
-  normalization_termination (sq wfΣ) guards.
-Proof.
-  intros Γ t A s typed sorted.
-  (* the normalizer runs on squashed certificates now *)
-  destruct (normalize Γ t A s (sq typed) (sq sorted)) as [n nA cert].
-  exact (computational_normal_typed_fuel _ _ _ _ _ _ cert typed sorted).
 Defined.
 
 End TypedValidity.

@@ -68,18 +68,6 @@ Proof using All.
            obs_context_wf eq_refl).
 Qed.
 
-Lemma obs_sorts_conv :
-  cumulSpec0 typing Σ obs_Γ Conv (tSort s1) (tSort s2) (tSort (Sort.super s2)).
-Proof using All.
-  apply cumul_Sort; [exact obs_context_wf|exact hw1|exact hw2|exact hcmp].
-Qed.
-
-Lemma obs_dom_s2 : typing Σ obs_Γ obs_dom (tSort s2).
-Proof using All.
-  eapply type_Cumul; [exact obs_dom_s1| |exact obs_sorts_conv].
-  apply type_Sort; [exact obs_context_wf|exact hw2].
-Qed.
-
 Lemma obs_judge_s1 :
   lift_typing typing Σ obs_Γ (j_vass_s obs_na obs_dom s1).
 Proof using All.
@@ -87,47 +75,11 @@ Proof using All.
   exists s1. split; [exact obs_dom_s1|split; [reflexivity|exact hrel1]].
 Qed.
 
-Lemma obs_judge_s2 :
-  lift_typing typing Σ obs_Γ (j_vass_s obs_na obs_dom s2).
-Proof using All.
-  split; [exact tt|].
-  exists s2. split; [exact obs_dom_s2|split; [reflexivity|exact hrel2]].
-Qed.
-
 Lemma obs_cod_typing s (hj : lift_typing typing Σ obs_Γ (j_vass_s obs_na obs_dom s)) :
   typing Σ (obs_Γ ,, vass obs_na s obs_dom) obs_cod (tSort obs_scod).
 Proof using All.
   apply type_Sort; [|exact hSProp].
   constructor; [exact obs_context_wf|exact hj].
-Qed.
-
-Lemma obs_P1_typing :
-  typing Σ obs_Γ obs_P1 (tSort (Sort.sort_of_product s1 obs_scod)).
-Proof using All.
-  eapply type_Prod; [exact obs_judge_s1|exact (obs_cod_typing s1 obs_judge_s1)].
-Qed.
-
-Lemma obs_P2_typing :
-  typing Σ obs_Γ obs_P2 (tSort (Sort.sort_of_product s2 obs_scod)).
-Proof using All.
-  eapply type_Prod; [exact obs_judge_s2|exact (obs_cod_typing s2 obs_judge_s2)].
-Qed.
-
-(** The two products are convertible: [cumul_Prod] compares their stored
-    sorts rather than sharing them. *)
-Lemma obs_products_conv :
-  cumulSpec0 typing Σ obs_Γ Conv obs_P1 obs_P2
-    (tSort (Sort.sort_of_product s1 obs_scod)).
-Proof using All.
-  eapply cumul_Prod.
-  - reflexivity.
-  - exact hcmp.
-  - exact hw2.
-  - reflexivity.
-  - exact hwsuper.
-  - exact obs_judge_s1.
-  - apply cumul_Refl. exact obs_dom_s1.
-  - apply cumul_Refl. exact (obs_cod_typing s1 obs_judge_s1).
 Qed.
 
 Lemma obs_whnf_P1 : whnf Σ obs_Γ obs_P1.
@@ -153,17 +105,6 @@ Proof using All.
   - split; [exact (obs_cod_typing s1 obs_judge_s1)|
       split; [exact (obs_cod_typing s1 obs_judge_s1)|]].
     apply cumul_Refl. exact (obs_cod_typing s1 obs_judge_s1).
-Qed.
-
-(** And the two products really are a pair [Property1] is asked about: both are
-    weak head normal, both are typed at a sort, and they are convertible. *)
-Theorem obs_property1_instance (hInj : Property1 Σ) :
-  deep_type_ctor_agree Σ obs_Γ Conv obs_P1 obs_P2.
-Proof using All.
-  exact (hInj obs_Γ Conv obs_P1 obs_P2
-    (Sort.sort_of_product s1 obs_scod) (Sort.sort_of_product s2 obs_scod)
-    (Sort.sort_of_product s1 obs_scod)
-    obs_whnf_P1 obs_whnf_P2 obs_P1_typing obs_P2_typing obs_products_conv).
 Qed.
 
 End ComparedProductSorts.

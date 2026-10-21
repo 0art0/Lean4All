@@ -1,8 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Simultaneous context conversion for typing and typed conversion. Terms
    remain fixed; the induction transports their typings and conversions
-   through each context extension. Longer notes:
-   [proof-commentary.md#pcuiccontextconversiontyp]. *)
+   through each context extension. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases

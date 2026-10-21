@@ -6,8 +6,7 @@ From Stdlib Require Import ssreflect ssrbool.
 
 (** Deep comparison syntax retains proposition types, binder relevance, and
    the types tested by irrelevant cases. [normal_derivation] selects valid
-   normal forms from this syntax; [nfNil] and [nfCons] encode nested lists.
-   Longer notes: [proof-commentary.md#pcuicnormalforms]. *)
+   normal forms from this syntax; [nfNil] and [nfCons] encode nested lists. *)
 Inductive normal_form : Type :=
 | nfProof (proposition : normal_form)
 | nfRel (index : nat)

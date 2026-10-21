@@ -3776,14 +3776,6 @@ Definition ctx_sorts_eq (Δ Δ' : context) : Type :=
   All2 (fun d d' => d.(decl_name) = d'.(decl_name) ×
     d.(decl_body) = d'.(decl_body) × d.(decl_type) = d'.(decl_type)) Δ Δ'.
 
-Lemma ctx_sorts_eq_at u v X :
-  ctx_sorts_eq (subst_instance_at u v X) (subst_instance v X).
-Proof.
-  induction X as [|d X ih]; [constructor|].
-  constructor; [|exact ih].
-  destruct d as [na [b|] T sd]; cbn; repeat split; reflexivity.
-Qed.
-
 (** A typing derivation reads the names, the bodies and the types of a
     context, and never a sort annotation: [urenaming] is the witness, since it
     compares exactly those three fields.  So the identity renaming carries a
@@ -3861,59 +3853,6 @@ Proof.
   - split; [exact tt|].
     exists sd@[u]. split; [exact hTat|].
     split; [reflexivity|destruct sd; cbn in hrel |- *; exact hrel].
-Qed.
-
-Lemma ctx_sorts_eq_subst_telescope ss k Ξ Ξ' :
-  ctx_sorts_eq Ξ Ξ' ->
-  ctx_sorts_eq (subst_telescope ss k Ξ) (subst_telescope ss k Ξ').
-Proof.
-  intro h. unfold subst_telescope, mapi.
-  generalize 0 as n. induction h as [|d d' Ξ Ξ' hd h ih]; intro n;
-    [constructor|].
-  cbn. constructor; [|exact (ih (S n))].
-  destruct hd as [en [eb et]].
-  destruct d as [na [b|] T sd]; destruct d' as [na' [b'|] T' sd'];
-    cbn in en, eb, et; try discriminate eb; cbn;
-    repeat split; congruence.
-Qed.
-
-Lemma ctx_inst_sorts_eq {cf : checker_flags} {Σ : global_env_ext} Γ args Ξ Ξ' :
-  ctx_sorts_eq Ξ Ξ' ->
-  ctx_inst (typing Σ) Γ args Ξ -> ctx_inst (typing Σ) Γ args Ξ'.
-Proof.
-  intros he h. induction h in Ξ', he |- *.
-  - depelim he. constructor.
-  - depelim he. destruct y as [na' [b'|] T' sd']; destruct p as [en [eb et]];
-      cbn in eb, et; try discriminate eb.
-    subst T'. constructor; [assumption|].
-    exact (IHh _ (ctx_sorts_eq_subst_telescope _ _ _ _ he)).
-  - depelim he. destruct y as [na' [b'|] T' sd']; destruct p as [en [eb et]];
-      cbn in eb, et; try discriminate eb.
-    injection eb as <-. subst T'. constructor.
-    exact (IHh _ (ctx_sorts_eq_subst_telescope _ _ _ _ he)).
-Qed.
-
-Lemma context_subst_sorts_eq Ξ Ξ' args ss :
-  ctx_sorts_eq Ξ Ξ' ->
-  context_subst Ξ args ss -> context_subst Ξ' args ss.
-Proof.
-  intros he h. induction h in Ξ', he |- *.
-  - depelim he. constructor.
-  - depelim he. destruct y as [na' [b'|] T' sd']; destruct p as [en [eb et]];
-      cbn in eb, et; try discriminate eb.
-    constructor. exact (IHh _ he).
-  - depelim he. destruct y as [na' [b'|] T' sd']; destruct p as [en [eb et]];
-      cbn in eb, et; try discriminate eb.
-    injection eb as <-. constructor. exact (IHh _ he).
-Qed.
-
-(** A substitution relation does not read the right context's names or sorts
-    either: its declarations carry them as separate fields. *)
-Lemma ctx_sorts_eq_data_eq {Δ Δ'} :
-  ctx_sorts_eq Δ Δ' -> normal_ctx_data_eq Δ Δ'.
-Proof.
-  intro h. eapply All2_impl; [exact h|].
-  now intros d d' [en [eb et]].
 Qed.
 
 Lemma conv_subslet2_retype_right {cf : checker_flags}

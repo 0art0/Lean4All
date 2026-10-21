@@ -5898,27 +5898,6 @@ Proof.
   right. exists p.(psort). split; [reflexivity|]. exists nl, left. reflexivity.
 Qed.
 
-Lemma singleton_guard_problem_lower (parent : view_problem) {ci pred c brs}
-    (d : singleton_case_view ci pred brs)
-    (shape : parent.(problem_left) = tCase ci pred c brs)
-    (typed : ∥ typing Σ parent.(problem_context) (tCase ci pred c brs) parent.(problem_type) ∥)
-    (nonproof : Sort.is_sprop parent.(problem_sort) = false)
-    (supported : view_problem_supported parent) :
-  view_problem_retained_lt (singleton_guard_problem d typed) parent.
-Proof.
-  destruct parent as [Γ t u A s kind ht hu hAs]. cbn in *. subst t.
-  split; [exact supported|]. intros certificate represented.
-  destruct kind; cbn [view_problem_represents] in represented.
-  - destruct represented as [[ns [n [nA [normal [relevance ->]]]]]|[S [type_eq [n [normal ->]]]]].
-    + apply singleton_guard_bound_request.
-      exact (retained_singleton_guard_requests _ normal (eq_trans relevance nonproof)).
-    + apply singleton_guard_bound_request.
-      exact (retained_singleton_guard_requests _ normal).
-  - destruct represented as [n [B [sB [normal ->]]]].
-    apply singleton_guard_bound_request.
-    exact (retained_singleton_guard_requests _ normal).
-Qed.
-
 Lemma singleton_contraction_certificate {Γ ci p c brs T} (d : singleton_case_view ci p brs)
     (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (fields : constructor_fields_are_proofs d.(sc_cdecl) = true)

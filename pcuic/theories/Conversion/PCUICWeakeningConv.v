@@ -1,7 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Syntactic context weakening as a renaming. [PCUICWeakeningTyp] derives
-   weakening of typing and typed conversion from these lemmas. Longer notes:
-   [proof-commentary.md#pcuicweakeningconv]. *)
+   weakening of typing and typed conversion from these lemmas. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.

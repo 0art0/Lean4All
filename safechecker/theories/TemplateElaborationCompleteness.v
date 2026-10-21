@@ -26,19 +26,6 @@ Local Open Scope type_scope.
 Section AssignmentAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-(** The principal reader succeeds and its result is convertible to any
-    assigned type. In particular this covers the cast-removal rule. *)
-Lemma principal_type_conversion {Γ t A} (typed : typing Σ Γ t A) :
-  {P & (principal_type Σ Γ t = Some P) *
-    {s & cumulSpec0 typing Σ Γ Conv A P (tSort s)}}.
-Proof.
-  destruct (principal_type_complete wfΣ typed) as [P [found principal]].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s sorted].
-  exists P. split; [exact found|]. exists s.
-  exact (chain_conversion_at_sort wfΣ
-    (typing_unique wfΣ Γ t A P typed principal) sorted).
-Qed.
-
 (** A second reconstruction's assigned type agrees with the reference
     assigned type whenever their subjects agree. *)
 Lemma reconstructed_type_conversion {Γ t t' A A'}
@@ -714,29 +701,6 @@ Proof.
   destruct fuel; [lia|]. now apply search_const_complete.
 Qed.
 
-Lemma reconstruction_empty_Ind {Γ ind u md id}
-    (declared : declared_inductive Σ ind md id)
-    (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (typed : ctx_inst (typing Σ) Γ [] (List.rev (ind_telescope md id u))) :
-  eventual_reconstruction Γ (Ast.tInd ind u) (tInd ind u []) (tSort id.(ind_sort)@[u]).
-Proof.
-  intros Γ' contexts. exists 1. intros fuel enough hwΓ'.
-  destruct fuel; [lia|]. eapply search_empty_inductive_complete; try eassumption.
-  exact (empty_arguments_context (Γ' := Γ') typed).
-Qed.
-
-Lemma reconstruction_empty_Construct {Γ ind k u md id cd}
-    (declared : declared_constructor Σ (ind, k) md id cd)
-    (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (typed : ctx_inst (typing Σ) Γ [] (List.rev (cstr_telescope ind md cd u))) :
-  eventual_reconstruction Γ (Ast.tConstruct ind k u) (tConstruct ind k u [])
-    (cstr_node_type ind md cd u []).
-Proof.
-  intros Γ' contexts. exists 1. intros fuel enough hwΓ'.
-  destruct fuel; [lia|]. eapply search_empty_constructor_complete; try eassumption.
-  exact (empty_arguments_context (Γ' := Γ') typed).
-Qed.
-
 (** Sorting, product exposure, and checking change an assignment without
     changing the reference subject. Their induction hypotheses can be reused
     after transporting the new assignment to the reconstructed context. *)
@@ -906,13 +870,6 @@ Qed.
 Definition uniform_reconstruction Γ raw t A : Type :=
   eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hwΓ',
     inference_agreement Γ' raw t A fuel hwΓ').
-
-Lemma uniform_reconstruction_eventual {Γ raw t A}
-    (complete : uniform_reconstruction Γ raw t A) : eventual_reconstruction Γ raw t A.
-Proof.
-  intros Γ' contexts. destruct complete as [bound success].
-  exists bound. intros fuel enough hwΓ'. exact (success fuel enough Γ' contexts hwΓ').
-Qed.
 
 Lemma uniform_reconstruction_retype {Γ raw t A B}
     (complete : uniform_reconstruction Γ raw t A)

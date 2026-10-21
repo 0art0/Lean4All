@@ -379,14 +379,6 @@ Definition CertifiedNeutralAppComparisonStatement {cf : checker_flags}
 Definition CertifiedNeutralAppComparison {cf : checker_flags} (Σ : global_env_ext) : Type :=
   CertifiedNeutralAppComparisonStatement Σ.
 
-(** Relevant neutral injectivity supplies its application restriction. *)
-Lemma property2_certified_application {cf : checker_flags} (Σ : global_env_ext) :
-  Property2 Σ -> CertifiedNeutralAppComparison Σ.
-Proof.
-  intros hne Γ x y r n m Tx Ty sx sy _ _ hx hy hc hn hm hrx hry.
-  exact (hne Γ x y (tSort r) n m Tx Ty sx sy hx hy hc hn hm hrx hry).
-Qed.
-
 Lemma deep_whne_not_sort {cf : checker_flags} Σ Γ s :
   whne Σ Γ (tSort s) -> False.
 Proof.

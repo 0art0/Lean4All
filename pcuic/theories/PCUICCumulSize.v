@@ -1,7 +1,6 @@
 (** Simultaneous induction on typing and typed conversion. Unlike
    [typing_size], [typing_size'] counts the conversion premise of
-   [type_Cumul], allowing the measure to decrease across both relations.
-   Longer notes: [proof-commentary.md#pcuiccumulsize]. *)
+   [type_Cumul], allowing the measure to decrease across both relations. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.

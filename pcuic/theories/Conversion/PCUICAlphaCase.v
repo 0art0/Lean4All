@@ -133,11 +133,6 @@ Proof using Type.
     try reflexivity; exact (compare_sort_instances_agree sd hi).
 Qed.
 
-Lemma ctx_sorts_eq_refl {Δ} : ctx_sorts_eq Δ Δ.
-Proof using Type.
-  induction Δ as [|d Δ ih]; constructor; [|exact ih]. repeat split; reflexivity.
-Qed.
-
 Lemma ctx_sorts_eq_app {Δ Δ' Ξ Ξ'} :
   ctx_sorts_eq Ξ Ξ' -> ctx_sorts_eq Δ Δ' ->
   ctx_sorts_eq (Δ ,,, Ξ) (Δ' ,,, Ξ').

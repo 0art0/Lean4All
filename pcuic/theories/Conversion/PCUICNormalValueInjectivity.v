@@ -178,18 +178,6 @@ Proof.
   unfold eta_record. rw ctors indices allFields. apply Nat.eqb_refl.
 Qed.
 
-Lemma positive_term_not_projection_scrutinee {Γ c A p u pars s T} :
-  declarative_positive_type Σ Γ A -> typing Σ Γ c A ->
-  typing Σ Γ (tProj p u pars s c) T -> False.
-Proof.
-  intros positive typed projected.
-  destruct (annotated_projection_inversion projected)
-    as [md [id [cd [pd [declared [instance [scrutinee rest]]]]]]].
-  exact (positive_type_not_eta_record positive
-    (declared_constructor_inductive' (declared_projection_constructor' declared))
-    (declared_projection_eta_record declared) typed scrutinee).
-Qed.
-
 (** This exclusion does not require the family to be relevant: it follows
     from its non-record declaration and uniqueness of the scrutinee's type. *)
 Lemma nonrecord_term_not_projection_scrutinee {Γ c i u args md id p v pars s T} :
@@ -519,29 +507,6 @@ Proof.
     (cumul_typing wfΣ _ _ _ _ _ matches).2) as right.
   eapply cumul_Trans; [exact (typing_closed_context typed)|now apply cumul_Sym|].
   eapply cumul_Trans; [exact (typing_closed_context typed)|exact matches|exact right].
-Qed.
-
-(** A type-valued discriminator reduces constructor no-confusion to type
-    injectivity. It does not need injectivity for neutral term heads. *)
-Corollary constructor_eliminator_type_agreement
-    {Γ ci p k k' u u' args args' brs br br' md id R U} :
-  declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  nth_error brs k = Some br -> nth_error brs k' = Some br' ->
-  #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-  #|args'| = (ci.(ci_npar) + context_assumptions br'.(bcontext))%nat ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) (tSort R) ->
-  cumulSpec0 typing Σ Γ Conv
-    (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
-  whnf Σ Γ (iota_red ci.(ci_npar) p args br) ->
-  whnf Σ Γ (iota_red ci.(ci_npar) p args' br') ->
-  deep_type_ctor_agree Σ Γ Conv
-    (iota_red ci.(ci_npar) p args br) (iota_red ci.(ci_npar) p args' br').
-Proof.
-  intros declared relevant selected selected' arity arity' typed converted normal normal'.
-  pose proof (converted_constructor_case_results declared relevant selected selected'
-    arity arity' typed converted) as results.
-  destruct (cumul_typing wfΣ _ _ _ _ _ results) as [sorted sorted'].
-  exact (injective Γ Conv _ _ R R R normal normal' sorted sorted' results).
 Qed.
 
 (** A predecessor-style match recovers conversion of a selected field of

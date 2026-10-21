@@ -834,17 +834,6 @@ Definition template_compare_case_branches
  | _,_ => Some false
  end.
 
-Lemma template_branch_application_fields ci md id p cd k names fields result
- (computed : template_branch_application ci md id p cd k names = Some (fields,result)) :
- template_fields_context ci.(ci_ind) p.(Ast.puinst) md cd p.(Ast.pparams) names = Some fields.
-Proof.
- unfold template_branch_application in computed.
- destruct (template_fields_context _ _ _ _ _ _) as [actual|] eqn:read; [|discriminate].
- destruct (template_parameter_values _ _ _) as [values|]; [|discriminate].
- destruct (template_motive _ _ _ _) as [ty|]; [|discriminate].
- injection computed as <- <-. reflexivity.
-Qed.
-
 Definition template_compare_case_branches_at
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool)
  Γ ci md id p := fix branches k xs ys : option bool :=

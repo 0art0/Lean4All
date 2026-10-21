@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (* Syntactic renaming lemmas for contexts, case data, and generated
    projections. Typing and typed conversion are transported in
-   [PCUICRenameTyp]. Longer notes: [proof-commentary.md#pcuicrenameconv]. *)
+   [PCUICRenameTyp]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.

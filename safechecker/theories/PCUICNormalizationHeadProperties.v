@@ -185,15 +185,4 @@ Proof.
   exists cached. unfold original_neutral. rw succeeds. exact complete.
 Defined.
 
-Lemma original_neutral_fuel_from_head Γ t :
-  whne Σ Γ t ->
-  {fuel : nat & run_normalization (sq wfΣ) guards fuel (task_head Γ t) <> None} ->
-  {fuel : nat & {neutral : whne Σ Γ t &
-    original_neutral (run_normalization (sq wfΣ) guards fuel) Γ t = Some neutral}}.
-Proof.
-  intros neutral [fuel succeeds].
-  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ t)) as [result|] eqn:computed;
-    [|contradiction].
-  exists fuel. exact (run_original_neutral_complete fuel Γ t result neutral computed).
-Defined.
 End EvaluatedHeadCache.

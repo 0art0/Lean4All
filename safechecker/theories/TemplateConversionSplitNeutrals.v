@@ -49,15 +49,6 @@ Definition template_partial_probe (x y : Ast.term) : bool :=
  | None, None => false
  end.
 
-Lemma template_partial_probe_accepts x y (accepted : template_partial_probe x y = true) :
- template_partial_shortcut x y = true.
-Proof.
- unfold template_partial_probe in accepted.
- destruct x; cbn [template_partial_shortcut]; fold template_partial_shortcut;
- destruct (eqb_template_term _ _) eqn:same; try reflexivity;
- now rw accepted.
-Qed.
-
 Section Soundness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
@@ -342,34 +333,6 @@ Section Certificates.
 Context {cf : checker_flags} {Σ : global_env_ext}
  (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
 
-Theorem template_split_certified_projection_progress Γ Δ p u pars s c q v args r d
- n m A B sc sd
- (left : C.deep_neutral Σ Γ (tProj p u pars s c) n A sc)
- (right : C.deep_neutral Σ Δ (tProj q v args r d) m B sd)
- (earlier : forall Ξ Ω x y residual,
-   template_principal_represents
-     (principal_core (partial_neutral_between Ξ Ω x y)) residual ->
-   template_partial_evidence_lt residual
-     ([pack_comparison_certificate left; pack_comparison_certificate right], 0) ->
-   template_split_neutral_progress declarations universes
-     (trans_local Ξ) (trans_local Ω) (trans x) (trans y)) :
- template_split_neutral_progress declarations universes (trans_local Γ) (trans_local Δ)
-   (trans (tProj p u pars s c)) (trans (tProj q v args r d)).
-Proof.
- apply template_split_neutral_projection_step. intro same.
- assert (represented : template_partial_represents
-   (partial_neutral_between Γ Δ (tProj p u pars s c) (tProj q v args r d))
-   ([pack_comparison_certificate left; pack_comparison_certificate right], 0)).
- { split; [|reflexivity]. exists n, m, A, B, sc, sd, left, right. reflexivity. }
- assert (supported : ∥ {certificates & template_partial_neutral_between_represents (Σ := Σ) Γ Δ
-   (tProj p u pars s c) (tProj q v args r d) certificates} ∥).
- { apply sq. exists [pack_comparison_certificate left; pack_comparison_certificate right].
-   exact (proj1 represented). }
- destruct (template_partial_neutral_between_projection_lower Γ Δ p u pars s c q v args r d supported)
-   as [_ select].
- destruct (select _ represented) as [residual [selected smaller]].
- exact (earlier Γ Δ c d residual selected smaller).
-Qed.
 End Certificates.
 End TemplateConversionTwoContextsNeutral.
 
@@ -915,16 +878,6 @@ Proof.
           unfold TemplateSplit.neutral_step. rw shortcut metadata. constructor.
        -- split; [discriminate|]. intros [family [index _]]. subst ind0 idx0.
           rw ReflectEq.eqb_refl Nat.eqb_refl in metadata. discriminate.
-Qed.
-
-Corollary template_split_global_heads_accept Γ Δ h g
- (left : template_global_head h = true) (right : template_global_head g = true)
- (computed : graph body (split_neutral Γ Δ h g) (Some true)) :
- template_global_head_agree Σ h g.
-Proof.
- destruct (template_split_global_head_agreement Γ Δ h g left right) as [answer [ready correct]].
- pose proof (graph_functional body (split_neutral Γ Δ h g) _ _ ready computed) as same.
- injection same as ->. exact (proj1 correct eq_refl).
 Qed.
 
 (** Compose the head verdict with the dependent argument walk. The shortcut
@@ -2294,71 +2247,6 @@ Variable earlier_values : forall a b A B s r nA nB na nb
    (split_compare (trans_local Γ) (trans A) s (trans_local Δ) (trans B) r
      (trans a) (trans b)) (Some answer).
 
-Theorem template_split_certified_inductive_progress ind inst args md id n
- (declared : declared_inductive Σ ind md id)
- (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
- (localL : wf_local Σ Γ)
- (left : C.deep_args Σ Γ args (List.rev (ind_telescope md id inst)) n)
- ind' inst' args' md' id' m
- (declared' : declared_inductive Σ ind' md' id')
- (consistent' : consistent_instance_ext Σ md'.(ind_universes) inst')
- (localR : wf_local Σ Δ)
- (right : C.deep_args Σ Δ args' (List.rev (ind_telescope md' id' inst')) m)
- (bounded : csize left + csize right <= comparison_forest_size evidence.1) :
- exists answer, graph body (split_neutral (trans_local Γ) (trans_local Δ)
-   (trans (tInd ind inst args)) (trans (tInd ind' inst' args'))) (Some answer).
-Proof.
- apply template_split_declared_node_progress; [exact I|exact I|apply template_split_inductive_heads|].
- intro accepted.
- pose proof (inferredL := template_split_infer_bare_inductive wfΣ translated universes Γ ind inst md id declared).
- pose proof (inferredR := template_split_infer_bare_inductive wfΣ translated universes Δ ind' inst' md' id' declared').
- assert (relL : template_split_telescope_relevances (List.rev (ind_telescope md id inst))).
- { apply (template_split_telescope_relevances_typed (Σ := Σ) _ Γ). rw List.rev_involutive.
-   exact (conv_boundary_ind_telescope (wfΣ := wfΣ) localL declared consistent).1. }
- assert (relR : template_split_telescope_relevances (List.rev (ind_telescope md' id' inst'))).
- { apply (template_split_telescope_relevances_typed (Σ := Σ) _ Δ). rw List.rev_involutive.
-   exact (conv_boundary_ind_telescope (wfΣ := wfΣ) localR declared' consistent').1. }
- destruct (template_split_declared_arguments_progress declarations universes Γ Δ evidence earlier_values
-   args args' _ _ _ _ left right
-   (Sort.super (subst_instance inst id.(ind_sort))) (tSort (subst_instance inst id.(ind_sort)))
-   (Sort.super (subst_instance inst' id'.(ind_sort))) (tSort (subst_instance inst' id'.(ind_sort)))
-   relL relR bounded) as [answer compared].
- rw !List.rev_involutive in compared.
- eexists _, _, answer. exact (conj inferredL (conj inferredR compared)).
-Qed.
-
-Theorem template_split_certified_constructor_progress ind k inst args md id cd n
- (declared : declared_constructor Σ (ind,k) md id cd)
- (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
- (localL : wf_local Σ Γ)
- (left : C.deep_args Σ Γ args (List.rev (cstr_telescope ind md cd inst)) n)
- ind' k' inst' args' md' id' cd' m
- (declared' : declared_constructor Σ (ind',k') md' id' cd')
- (consistent' : consistent_instance_ext Σ md'.(ind_universes) inst')
- (localR : wf_local Σ Δ)
- (right : C.deep_args Σ Δ args' (List.rev (cstr_telescope ind' md' cd' inst')) m)
- (bounded : csize left + csize right <= comparison_forest_size evidence.1) :
- exists answer, graph body (split_neutral (trans_local Γ) (trans_local Δ)
-   (trans (tConstruct ind k inst args)) (trans (tConstruct ind' k' inst' args'))) (Some answer).
-Proof.
- apply template_split_declared_node_progress; [exact I|exact I|apply template_split_constructor_heads|].
- intro accepted.
- pose proof (inferredL := template_split_infer_bare_constructor wfΣ translated universes Γ ind k inst md id cd declared consistent).
- pose proof (inferredR := template_split_infer_bare_constructor wfΣ translated universes Δ ind' k' inst' md' id' cd' declared' consistent').
- assert (relL : template_split_telescope_relevances (List.rev (cstr_telescope ind md cd inst))).
- { apply (template_split_telescope_relevances_typed (Σ := Σ) _ Γ). rw List.rev_involutive.
-   exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) localL declared consistent). }
- assert (relR : template_split_telescope_relevances (List.rev (cstr_telescope ind' md' cd' inst'))).
- { apply (template_split_telescope_relevances_typed (Σ := Σ) _ Δ). rw List.rev_involutive.
-   exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) localR declared' consistent'). }
- destruct (template_split_declared_arguments_progress declarations universes Γ Δ evidence earlier_values
-   args args' _ _ _ _ left right
-   (subst_instance inst id.(ind_sort)) (subst_instance inst (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd))
-   (subst_instance inst' id'.(ind_sort)) (subst_instance inst' (cstr_concl ind'.(inductive_mind) md' ind'.(inductive_ind) cd'))
-   relL relR bounded) as [answer compared].
- rw !List.rev_involutive in compared.
- eexists _, _, answer. exact (conj inferredL (conj inferredR compared)).
-Qed.
 End GlobalArguments.
 End TemplateConversionTwoContextsDeclaredArguments.
 

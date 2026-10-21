@@ -82,31 +82,6 @@ Proof.
     (context_readback_assumptions _ _ arguments).
 Qed.
 
-(** Certificates returned by recovery suffice for absence in a fresh prefix;
-    no readback equality of hidden annotations is needed. *)
-Theorem inferred_prefix_absent {cf : checker_flags} {Σ : global_env_ext}
-    kn Γ raw (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
-    (inferred : inferred_term (Σ := Σ) Γ raw) :
-  no_ind_occ kn inferred.π1 /\ no_ind_occ kn inferred.π2.π1.
-Proof.
-  destruct inferred as [t [A certificate]]. destruct certificate as [[typed read]]. cbn.
-  split; [exact (typing_subject_fresh_absent kn Γ t A w fresh typed)|].
-  destruct (annotated_typing_boundary (wfΣ := w) typed) as [s sorted].
-  exact (typing_subject_fresh_absent kn Γ A (tSort s) w fresh sorted).
-Qed.
-
-Theorem inferred_prefix_no_block_occ {cf : checker_flags} {Σ : global_env_ext}
-    kn Γ raw (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
-    (inferred : inferred_term (Σ := Σ) Γ raw) :
-  no_block_occ kn Γ inferred.π1 /\ no_block_occ kn Γ inferred.π2.π1.
-Proof.
-  pose proof (inferred_prefix_absent kn Γ raw w fresh inferred) as [term_absent type_absent].
-  destruct inferred as [t [A certificate]]. destruct certificate as [[typed read]]. cbn in *.
-  unfold no_block_occ. split; apply/andP; split; try assumption.
-  - exact (subject_closed (wfΣ := w) typed).
-  - exact (type_closed (wfΣ := w) typed).
-Qed.
-
 Lemma typed_prefix_values_no_block_occ {cf : checker_flags} {Σ : global_env_ext}
     kn Γ values (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (typed : All (fun v => {A : term & typing Σ Γ v A}) values) :
@@ -116,19 +91,6 @@ Proof.
   intros v [A hv]. unfold no_block_occ. apply/andP; split.
   - exact (subject_closed (wfΣ := w) hv).
   - exact (typing_subject_fresh_absent kn Γ v A w fresh hv).
-Qed.
-
-Theorem recovered_arity_fields_absent {cf : checker_flags} {Σ : global_env_ext}
-    {kn raw} (ar : checked_arities (Σ := Σ) kn raw)
-    (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations)) :
-  test_context (no_ind_occ kn) ar.(ar_params) /\
-  test_context (no_ind_occ kn) ar.(ar_shape).(cb_indices).
-Proof.
-  destruct ar.(ar_params_wf) as [parameters].
-  destruct ar.(ar_shape).(cb_indices_wf) as [indices]. split.
-  - exact (typing_context_fresh_absent kn ar.(ar_params) w fresh parameters).
-  - pose proof (typing_context_fresh_absent kn _ w fresh indices) as absent.
-    rw test_context_app in absent. now move/andP: absent=> [_ fields].
 Qed.
 
 Section Recovery.

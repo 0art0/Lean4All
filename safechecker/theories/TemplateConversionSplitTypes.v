@@ -1443,25 +1443,6 @@ Proof.
    [exact (typing_wf_local typedL)|exact declared|exact cu|exact cu'|exact instances|exact walk].
 Qed.
 
-Lemma template_split_case_right_return {Γ ci p p' c c' brs brs' md id T U}
- (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
- (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
- (declared : declared_inductive Σ ci.(ci_ind) md id)
- (left : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
- (right : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
- (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
-   (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
-   (List.rev (ind_telescope md id p.(puinst))) ∥) :
- ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p'.(preturn) (tSort p.(psort)) ∥.
-Proof.
- destruct (case_predicate_ctx_conv (sq wfΣ) instances declared left right indices) as [contexts].
- destruct (case_return (sq wfΣ) declared left) as [typedL].
- destruct (case_return (sq wfΣ) declared right) as [typedR].
- pose proof (moved := context_conversion_typing (wfΣ := wfΣ) contexts (typing_wf_local typedL) typedR).
- apply sq. eapply typing_sort_move;
-   [exact (typing_wf_sort wfΣ moved)|exact (typing_wf_sort wfΣ typedL)
-   |now apply compare_sort_sym'|exact (typing_wf_local moved)|exact moved].
-Qed.
 End Typing.
 
 Section Certificates.
@@ -2183,53 +2164,6 @@ Proof.
    + split; [discriminate|intro yes; contradiction].
 Qed.
 
-Theorem template_split_sorted_value_agreement (parent : origin_view_problem (Σ := Σ)) S R
- (value : parent.(origin_request).(problem_kind) = CompareValue)
- (shape : parent.(origin_request).(problem_type) = tSort S)
- (own_shape : parent.(request_origin).(origin_type) = tSort R)
- (heads : template_split_exposed_type_heads parent.(origin_request).(problem_left)
-   parent.(origin_request).(problem_right) = true)
- evidence (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
- (earlier_types : forall child residual,
-   template_partial_represents (partial_comparison (simulation_types child)) residual ->
-   template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
- (earlier_values : forall child residual,
-   child.(origin_request).(problem_kind) = CompareValue ->
-   template_partial_represents (partial_comparison (simulation_value child)) residual ->
-   template_partial_evidence_lt residual evidence ->
-   template_split_value_agreement declarations child) :
- template_split_value_agreement declarations parent.
-Proof.
- pose (types := template_split_value_type_origin parent S R value shape own_shape).
- assert (selected : template_partial_represents (partial_comparison (simulation_types types)) evidence).
- { exact represented. }
- pose proof (computed := template_split_exposed_types_agreement wfΣ hInj hNorm hComparison translated
-   types heads evidence selected earlier_types earlier_values).
- exact (template_split_sorted_value_from_types parent S R value shape own_shape computed).
-Qed.
-
-Corollary template_split_exposed_type_value_agreement (parent : origin_view_problem (Σ := Σ))
- (heads : template_split_exposed_type_value parent = true)
- evidence (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
- (earlier_types : forall child residual,
-   template_partial_represents (partial_comparison (simulation_types child)) residual ->
-   template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
- (earlier_values : forall child residual,
-   child.(origin_request).(problem_kind) = CompareValue ->
-   template_partial_represents (partial_comparison (simulation_value child)) residual ->
-   template_partial_evidence_lt residual evidence ->
-   template_split_value_agreement declarations child) :
- template_split_value_agreement declarations parent.
-Proof.
- unfold template_split_exposed_type_value in heads.
- destruct parent.(origin_request).(problem_kind) eqn:value; try discriminate heads;
-   destruct parent.(origin_request).(problem_type) eqn:shape; try discriminate heads;
-   destruct parent.(request_origin).(origin_type) eqn:own_shape; try discriminate heads.
- exact (template_split_sorted_value_agreement parent _ _ value shape own_shape heads
-   evidence represented earlier_types earlier_values).
-Qed.
 End TypeValues.
 End TemplateConversionTwoContextsTypeValues.
 

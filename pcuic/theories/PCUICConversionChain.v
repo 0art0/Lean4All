@@ -55,16 +55,6 @@ Fixpoint chain_target_sortings {cf : checker_flags} {Σ Γ X Y}
       ((Σ ;;; Γ |- B : tSort st.π1) * chain_target_sortings tail)%type
   end.
 
-Lemma chain_target_sortings_trans {cf : checker_flags} {Σ Γ X Y Z}
-    (ch : Chain Σ Γ X Y) (tail : Chain Σ Γ Y Z) :
-  chain_target_sortings ch -> chain_target_sortings tail ->
-  chain_target_sortings (chain_trans ch tail).
-Proof.
-  induction ch as [X|X Y W [s st] ch IH]; cbn.
-  - intros _ htail. exact htail.
-  - intros [hY hch] htail. exact (hY, IH tail hch htail).
-Qed.
-
 Lemma type_chain_with_sortings {cf : checker_flags} {Σ Γ X Y}
     (ch : Chain Σ Γ X Y) :
   chain_target_sortings ch ->
@@ -106,14 +96,6 @@ Arguments tcp_cons {cf Σ Γ A B C s} _ _ _.
 
 Section Paths.
 Context {cf : checker_flags} {Σ : global_env_ext}.
-
-Lemma typed_cumul_path_trans Γ A B C :
-  typed_cumul_path Σ Γ A B -> typed_cumul_path Σ Γ B C ->
-  typed_cumul_path Σ Γ A C.
-Proof.
-  intros [ch hch] [tail htail]. exists (chain_trans ch tail).
-  exact (chain_target_sortings_trans ch tail hch htail).
-Qed.
 
 Lemma typing_along_cumul_path Γ t A B :
   typed_cumul_path Σ Γ A B -> typing Σ Γ t A -> typing Σ Γ t B.

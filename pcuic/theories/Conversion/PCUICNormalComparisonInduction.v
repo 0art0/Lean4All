@@ -2070,14 +2070,6 @@ Proof.
   rw prop relevant finite. now rw orb_true_r.
 Qed.
 
-Lemma comparison_assumption_context Γ :
-  is_assumption_context Γ = true -> assumption_context Γ.
-Proof.
-  induction Γ as [|[na body ty s] Γ ih]; cbn; intro checked.
-  - constructor.
-  - destruct body; [discriminate checked|]. constructor. now apply ih.
-Qed.
-
 Lemma constructor_observer_ready_spec md id :
   constructor_observer_ready md id = true ->
   (id.(ind_relevance) = Relevant) ×

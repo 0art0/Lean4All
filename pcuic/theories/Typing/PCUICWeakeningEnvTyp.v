@@ -1,7 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Environment weakening for typing and typed conversion, proved
-   simultaneously because [type_Cumul] stores a conversion derivation. Longer
-   notes: [proof-commentary.md#pcuicweakeningenvtyp]. *)
+   simultaneously because [type_Cumul] stores a conversion derivation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils

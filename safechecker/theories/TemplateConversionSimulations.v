@@ -160,20 +160,6 @@ Proof.
     result enough enough).
 Qed.
 
-Theorem template_apply_type_saturated declarations universes tel s T args τ Γ :
-  make_context_subst (List.rev tel) args [] = Some τ ->
-  {C : term & {bound : nat & forall fuel, bound <= fuel ->
-    template_apply_type (template_whnf declarations universes fuel) (trans_local Γ)
-      (trans (it_mkProd_or_LetIn tel s T)) (map trans args) = Some (trans C)}}.
-Proof.
-  intro saturated.
-  destruct (template_source_telescope_total (List.rev tel) s T [] args τ saturated) as [C result].
-  exists C, (S #|tel|). intros fuel enough.
-  pose proof (template_apply_type_telescope declarations universes (List.rev tel) s T [] args C fuel Γ
-    result ltac:(rw List.length_rev; lia)) as success.
-  rw rev_involutive subst_empty in success. exact success.
-Qed.
-
 Lemma template_telescope_product_cons d tel s T :
   it_mkProd_or_LetIn (List.rev (d :: tel)) s T =
     mkProd_or_LetIn d (it_sort_of_prod (List.rev tel) s)
@@ -344,19 +330,6 @@ Proof.
     pose proof (template_apply_type_telescope declarations universes (List.rev tel) s T [] args C fuel Γ
       computed ltac:(rw List.length_rev; lia)) as success.
     now rw rev_involutive subst_empty in success.
-Qed.
-
-Theorem template_apply_type_typed {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  declarations universes Γ tel s T args (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
-  (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
-  {C : term & cumulSpec0 typing Σ Γ Conv C (subst0 (ctx_inst_sub arguments) T) (tSort s) *
-    {bound : nat & forall fuel, bound <= fuel ->
-      template_apply_type (template_whnf declarations universes fuel) (trans_local Γ)
-        (trans (it_mkProd_or_LetIn tel s T)) (map trans args) = Some (trans C)}}.
-Proof.
-  destruct (template_apply_type_typed_with_result wfΣ declarations universes Γ tel s T args arguments sorted)
-    as [C [converted [computed bound]]].
-  exists C. exact (converted, bound).
 Qed.
 
 (** Successful traversal at any budget has the same typed result as the
@@ -908,62 +881,6 @@ Proof.
 Qed.
 End SurfaceTraces.
 
-Lemma template_syntax_equal_step_left fuel t t' u :
-  template_surface_step t = Some t' ->
-  TemplateSyntacticComparison.template_syntax_equal fuel t' u = true ->
-  TemplateSyntacticComparison.template_syntax_equal (S fuel) t u = true.
-Proof.
-  intros stepped agrees.
-  cbn [TemplateSyntacticComparison.template_syntax_equal].
-  destruct (eqb_template_term t u); [reflexivity|]. now rw stepped.
-Qed.
-
-Lemma template_surface_steps_accepted raw result (steps : template_surface_steps raw result) :
-  {bound : nat & forall fuel, bound <= fuel ->
-    TemplateSyntacticComparison.template_syntax_equal fuel raw result = true}.
-Proof.
-  induction steps as [raw|raw middle result step steps [bound ih]].
-  - exists 0. intros fuel enough. apply template_syntax_equal_refl.
-  - exists (S bound). intros [|fuel] enough; [lia|].
-    eapply template_syntax_equal_step_left; [exact step|]. apply ih. lia.
-Qed.
-
-Lemma template_syntax_equal_step_right fuel t u u' :
-  template_surface_step t = None -> template_surface_step u = Some u' ->
-  TemplateSyntacticComparison.template_syntax_equal fuel t u' = true ->
-  TemplateSyntacticComparison.template_syntax_equal (S fuel) t u = true.
-Proof.
-  intros stopped stepped agrees.
-  cbn [TemplateSyntacticComparison.template_syntax_equal].
-  destruct (eqb_template_term t u); [reflexivity|]. now rw stopped stepped.
-Qed.
-
-Lemma template_surface_steps_accepted_right raw result
-  (steps : template_surface_steps raw result) (stopped : template_surface_step result = None) :
-  {bound : nat & forall fuel, bound <= fuel ->
-    TemplateSyntacticComparison.template_syntax_equal fuel result raw = true}.
-Proof.
-  induction steps as [raw|raw middle result step steps ih].
-  - exists 0. intros fuel enough. apply template_syntax_equal_refl.
-  - destruct (ih stopped) as [bound complete].
-    exists (S bound). intros [|fuel] enough; [lia|].
-    eapply template_syntax_equal_step_right; [exact stopped|exact step|]. apply complete; lia.
-Qed.
-
-(** Left-prioritized reduction needs a common endpoint with no further
-    surface step. No symmetry or monotonicity of the evaluator is assumed. *)
-Theorem template_surface_join_accepted raw other result
-  (left : template_surface_steps raw result) (right : template_surface_steps other result)
-  (stopped : template_surface_step result = None) :
-  {bound : nat & forall fuel, bound <= fuel ->
-    TemplateSyntacticComparison.template_syntax_equal fuel raw other = true}.
-Proof.
-  induction left as [raw|raw middle result step steps ih].
-  - exact (template_surface_steps_accepted_right _ _ right stopped).
-  - destruct (ih right stopped) as [bound complete].
-    exists (S bound). intros [|fuel] enough; [lia|].
-    eapply template_syntax_equal_step_left; [exact step|]. apply complete; lia.
-Qed.
 End TemplateConversionReduction.
 
 (** * [TemplateConversionSpine] *)
@@ -1117,21 +1034,6 @@ Proof.
     exact (template_context_arguments_typed walk).
 Qed.
 
-(** All arguments of the raw spine have typed source origins, including
-    the prefix supplied by a saturated inductive or constructor head. *)
-Theorem template_decomposed_origin_typed {Γ t T h args}
-  (typed : typing Σ Γ t T) (decomposed : decompose_app t = (h, args)) :
-  (∑ F, typing Σ Γ h F) *
-  All (fun a => ∑ A, typing Σ Γ a A)
-    (template_origin_prefix h ++ map aa_arg args).
-Proof.
-  pose proof (rebuilt := decompose_app_inv decomposed).
-  rw rebuilt in typed.
-  destruct (template_mkApps_components_typed typed) as [[F head] arguments].
-  split; [now exists F|]. apply All_app_inv.
-  - exact (template_origin_prefix_typed head).
-  - apply All_map. exact arguments.
-Qed.
 End TypedOrigins.
 
 (** The two subjects may initially have different assigned types. This is
@@ -1718,16 +1620,6 @@ Proof.
   - exact back.
 Qed.
 
-(** Any type assigned to one well-typed annotation of a raw term can be
-    assigned to every other well-typed annotation of that same raw term. *)
-Theorem typed_erasure_retyping {Γ t u A B}
-  (ht : typing Σ Γ t A) (hu : typing Σ Γ u B) (erased : trans t = trans u) :
-  ∥ typing Σ Γ t B ∥.
-Proof.
-  destruct (typed_erasure_heterogeneous_conversion hu ht (eq_sym erased)) as [converted].
-  exact (sq (cumul_typing wfΣ _ Conv _ _ _ converted).2).
-Qed.
-
 Theorem typed_erasure_conversion {Γ t u A s}
   (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
   (hAs : typing Σ Γ A (tSort s)) (erased : trans t = trans u) :
@@ -1747,109 +1639,6 @@ Proof.
   apply isconv_term_view_iff.
   destruct ht as [ht], hu as [hu], hAs as [hAs].
   exact (typed_erasure_conversion ht hu hAs erased).
-Qed.
-
-(** Conversion itself is independent of the chosen well-typed annotation
-    sources on both sides, not only when the two compared erasures are equal. *)
-Theorem typed_erasure_conversion_invariant {Γ t t' u u' A s}
-  (ht : typing Σ Γ t A) (ht' : typing Σ Γ t' A)
-  (hu : typing Σ Γ u A) (hu' : typing Σ Γ u' A)
-  (hAs : typing Σ Γ A (tSort s))
-  (left_erased : trans t = trans t') (right_erased : trans u = trans u') :
-  (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ <->
-   ∥ cumulSpec0 typing Σ Γ Conv t' u' A ∥).
-Proof.
-  destruct (typed_erasure_conversion ht ht' hAs left_erased) as [left].
-  destruct (typed_erasure_conversion hu hu' hAs right_erased) as [right].
-  pose proof (closed := typing_closed_context (wfΣ := wfΣ) ht).
-  split; intros [converted]; apply sq.
-  - eapply cumul_Trans; [exact closed|apply cumul_Sym; exact left|].
-    eapply cumul_Trans; [exact closed|exact converted|exact right].
-  - eapply cumul_Trans; [exact closed|exact left|].
-    eapply cumul_Trans; [exact closed|exact converted|now apply cumul_Sym].
-Qed.
-
-Theorem certified_view_erasure_invariant {Γ t t' u u' A s}
-  (ht : ∥ typing Σ Γ t A ∥) (ht' : ∥ typing Σ Γ t' A ∥)
-  (hu : ∥ typing Σ Γ u A ∥) (hu' : ∥ typing Σ Γ u' A ∥)
-  (hAs : ∥ typing Σ Γ A (tSort s) ∥)
-  (left_erased : trans t = trans t') (right_erased : trans u = trans u') :
-  conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm)
-    (sq hComparison) ht hu hAs) =
-  conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm)
-    (sq hComparison) ht' hu' hAs).
-Proof.
-  assert (invariant : ∥ cumulSpec0 typing Σ Γ Conv t u A ∥ <->
-    ∥ cumulSpec0 typing Σ Γ Conv t' u' A ∥).
-  { destruct ht as [ht0], ht' as [ht0'], hu as [hu0], hu' as [hu0'], hAs as [hAs0].
-    exact (typed_erasure_conversion_invariant ht0 ht0' hu0 hu0' hAs0 left_erased right_erased). }
-  destruct invariant as [forward backward].
-  destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm)
-      (sq hComparison) ht hu hAs) as [converted|error rejected];
-    destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm)
-      (sq hComparison) ht' hu' hAs) as [converted'|error' rejected'];
-    cbn; try reflexivity.
-  - exfalso. exact (rejected' (forward converted)).
-  - exfalso. exact (rejected (backward converted')).
-Qed.
-
-(** Direct reflexivity is sound even when the annotated sources differ.
-    No budget is needed, and recovery is absent from the executable side. *)
-Theorem template_equal_erasure_agrees declarations universes fuel {Γ t u A s}
-  (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-  (hAs : ∥ typing Σ Γ A (tSort s) ∥) (erased : trans t = trans u) :
-  isconv_template_direct declarations universes fuel (trans_local Γ)
-    (trans A) s (trans t) (trans u) =
-  Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm)
-    (sq hComparison) ht hu hAs)).
-Proof.
-  rw (certified_view_equal_erasure ht hu hAs erased).
-  rw -erased. apply template_compare_reflexive.
-Qed.
-
-(** Both sources may take different numbers of contractions and reach
-    different annotations of the same raw endpoint. *)
-Theorem template_surface_join_conversion {Γ t u A s raw}
-  (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-  (hAs : typing Σ Γ A (tSort s))
-  (left : template_surface_steps (trans t) raw)
-  (right : template_surface_steps (trans u) raw) :
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Proof.
-  destruct (template_surface_steps_sound wfΣ hInj _ _ left _ _ _ ht eq_refl)
-    as [t' [erased_t converted_t]].
-  destruct (template_surface_steps_sound wfΣ hInj _ _ right _ _ _ hu eq_refl)
-    as [u' [erased_u converted_u]].
-  destruct (typed_erasure_conversion
-    (cumul_typing wfΣ _ Conv _ _ _ converted_t).2
-    (cumul_typing wfΣ _ Conv _ _ _ converted_u).2 hAs
-    (eq_trans erased_t (eq_sym erased_u))) as [middle].
-  pose proof (closed := typing_closed_context (wfΣ := wfΣ) ht).
-  apply sq. eapply cumul_Trans; [exact closed|exact converted_t|].
-  eapply cumul_Trans; [exact closed|exact middle|now apply cumul_Sym].
-Qed.
-
-Theorem template_surface_join_agrees declarations universes {Γ t u A s raw}
-  (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-  (hAs : ∥ typing Σ Γ A (tSort s) ∥)
-  (left : template_surface_steps (trans t) raw)
-  (right : template_surface_steps (trans u) raw)
-  (stopped : template_surface_step raw = None) :
-  eventually (fun fuel =>
-    isconv_template_direct declarations universes fuel (trans_local Γ)
-      (trans A) s (trans t) (trans u) =
-    Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm)
-      (sq hComparison) ht hu hAs))).
-Proof.
-  assert (certified : conversion_answer (isconv_term_view (sq wfΣ) (sq hInj)
-      (sq hNorm) (sq hComparison) ht hu hAs) = true).
-  { apply isconv_term_view_iff.
-    destruct ht as [ht], hu as [hu], hAs as [hAs].
-    exact (template_surface_join_conversion ht hu hAs left right). }
-  destruct (template_surface_join_accepted _ _ _ left right stopped) as [bound complete].
-  exists bound. intros fuel enough. rw certified.
-  unfold isconv_template_direct, template_compare, template_compare_with.
-  now rw (complete fuel enough).
 Qed.
 
 End Coherence.
@@ -2496,14 +2285,6 @@ Proof.
   apply template_syntax_equal_incr. exact (IHenough accepted).
 Qed.
 
-Lemma template_syntax_equal_eventually fuel x y
-  (accepted : TemplateSyntacticComparison.template_syntax_equal fuel x y = true) :
-  eventually (fun budget => TemplateSyntacticComparison.template_syntax_equal budget x y = true).
-Proof.
-  exists fuel. intros budget enough.
-  exact (template_syntax_equal_monotone fuel budget x y enough accepted).
-Qed.
-
 Section SyntacticSoundness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
@@ -2618,23 +2399,6 @@ Proof.
   intro syntactic. exact (template_syntactic_sound fuel Γ t u syntactic T B atT right_type).
 Qed.
 
-(** An accepted shortcut supplies a stable budget for actual agreement with
-    the certified checker. No bound for the recursive worker is required. *)
-Theorem template_syntactic_eventual_agreement declarations universes fuel {Γ t u A s}
-  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
-  (sorted : ∥ typing Σ Γ A (tSort s) ∥)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal fuel (trans t) (trans u) = true) :
-  eventually (fun budget =>
-    isconv_template_direct declarations universes budget (trans_local Γ) (trans A) s
-      (trans t) (trans u) =
-    Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      left right sorted))).
-Proof.
-  exists fuel. intros budget enough.
-  destruct (template_syntactic_certified_agreement declarations universes budget left right sorted
-    (template_syntax_equal_monotone fuel budget (trans t) (trans u) enough accepted))
-    as [direct certified]. now rw direct certified.
-Qed.
 End SyntacticSoundness.
 End TemplateConversionSyntactic.
 

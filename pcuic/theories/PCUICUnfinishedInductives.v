@@ -38,38 +38,9 @@ Proof.
     eapply Forall_forall in hf; [|exact hin]. cbn in hf. contradiction.
 Qed.
 
-Lemma typing_Case_requires_elimination {cf : checker_flags} {Σ Γ ci p c brs T} :
-  Σ ;;; Γ |- tCase ci p c brs : T ->
-  (forall md id, declared_inductive Σ ci.(ci_ind) md id -> id.(ind_kelim) = None) ->
-  False.
-Proof.
-  intros ht. depind ht; intro hnone.
-  - eapply case_side_conditions_not_unfinished; [eassumption|].
-    eapply hnone; eassumption.
-  - eapply IHht1; eauto.
-Qed.
-
-Theorem unfinished_inductive_no_case {cf : checker_flags} {Σ kn md Γ ci p c brs T} :
-  fresh_global kn Σ.1.(declarations) ->
-  ci.(ci_ind).(inductive_mind) = kn ->
-  (arities_env Σ kn md ;;; Γ |- tCase ci p c brs : T) -> False.
-Proof.
-  intros hf hi ht. eapply typing_Case_requires_elimination; [exact ht|].
-  intros md' id' hd. destruct ci as [[kn' i] npars rel]; cbn in hi, hd. subst kn'.
-  exact (arities_env_declared_no_elimination hf hd).
-Qed.
-
 (** This includes empty matches, every return sort, and derivations ending in
     a conversion of the case's type. Actual empty inductives can still use
     [Some IntoAny]; only the temporary arity view has absent metadata. *)
 Example empty_inductive_elimination_still_allowed s :
   is_allowed_ind_elimination (Some IntoAny) s = true.
 Proof. reflexivity. Qed.
-
-Lemma unfinished_block_no_recursion md kn r :
-  md.(ind_bodies) <> [] ->
-  check_recursivity_kind (fun _ => Some (InductiveDecl (arities_decl md))) kn r = false.
-Proof.
-  intro hn. unfold check_recursivity_kind. cbn.
-  destruct (ind_bodies md); [contradiction|]. cbn. now rw andb_false_r.
-Qed.

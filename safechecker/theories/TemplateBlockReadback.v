@@ -154,30 +154,6 @@ Proof.
   - apply name_abstract_trans.
 Qed.
 
-Lemma template_env_context_adaptation_refl Γ :
-  context_adaptation template_adaptation Γ Γ.
-Proof.
-  induction Γ as [|[na [b|] T] Γ ih]; [constructor| |].
-  all: constructor; [|exact ih].
-  all: unfold decl_adaptation, option_adaptation; cbn;
-    repeat split; try reflexivity; apply adapt_refl.
-Qed.
-
-Corollary translated_constructor_readback kn ninds params u cd :
-  constructor_readback kn ninds params u
-    (trans_constructor_body kn ninds #|params| u cd) cd.
-Proof.
-  destruct (translated_constructor_naming kn ninds #|params| u cd)
-    as [arguments [indices ty]].
-  unfold constructor_readback. rw arguments indices ty.
-  split; [reflexivity|]. split; [reflexivity|].
-  split; [apply template_env_context_adaptation_refl|].
-  split; [|apply adapt_refl].
-  clear arguments indices ty.
-  induction cd.(PE.cstr_indices) as [|t args ih]; [constructor|].
-  constructor; [apply adapt_refl|exact ih].
-Qed.
-
 Corollary translated_constructor_type_shape kn ninds i params u cd s
     (canonical : cd.(PE.cstr_type) = cstr_canonical u kn i params
       cd.(PE.cstr_args) cd.(PE.cstr_indices) s) :

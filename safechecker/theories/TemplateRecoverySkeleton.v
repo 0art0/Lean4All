@@ -697,43 +697,5 @@ Proof.
     + now apply ih.
   - destruct p as [tag value]. destruct value; discriminate supported.
 Qed.
-Theorem global_constructor_recovery_uniform_positive kn md i Γ t T
-    (typed : typing Σ Γ t T) (supported : global_fragment (trans t))
-    (positive : positive_cstr Σ kn md i Γ t) :
-  eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hw,
-    {result : inferred_term (Σ := Σ) Γ' (trans t) &
-      (search fuel Γ' hw (trans t) = Some result) *
-      (∥ cumulSpec0 typing Σ Γ' Conv t result.π1 T ∥ *
-       positive_cstr Σ kn md i Γ' result.π1)}).
-Proof.
-  destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
-    as [inference_bound inferences].
-  destruct (typed_global_recovery_skeleton t Γ T typed supported) as [shape_bound shapes].
-  exists (Nat.max inference_bound shape_bound). intros fuel enough Γ' contexts hw.
-  destruct (inferences fuel ltac:(lia) Γ' contexts hw) as [result [found compared]].
-  exists result. split; [exact found|]. split; [exact compared|].
-  exact (positive_constructor_annotation_transport Σ kn md i Γ t positive Γ' result.π1
-    (shapes fuel ltac:(lia) Γ' contexts hw result found)
-    (recovered_subject_closed settings Γ' _ result)).
-Qed.
 
-Theorem global_argument_recovery_uniform_positive kn md Γ t T
-    (typed : typing Σ Γ t T) (supported : global_fragment (trans t))
-    (positive : positive_cstr_arg Σ kn md Γ t) :
-  eventually (fun fuel => forall Γ', ∥ conv_ctx Σ Γ' Γ ∥ -> forall hw,
-    {result : inferred_term (Σ := Σ) Γ' (trans t) &
-      (search fuel Γ' hw (trans t) = Some result) *
-      (∥ cumulSpec0 typing Σ Γ' Conv t result.π1 T ∥ *
-       positive_cstr_arg Σ kn md Γ' result.π1)}).
-Proof.
-  destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
-    as [inference_bound inferences].
-  destruct (typed_global_recovery_skeleton t Γ T typed supported) as [shape_bound shapes].
-  exists (Nat.max inference_bound shape_bound). intros fuel enough Γ' contexts hw.
-  destruct (inferences fuel ltac:(lia) Γ' contexts hw) as [result [found compared]].
-  exists result. split; [exact found|]. split; [exact compared|].
-  exact (positive_argument_annotation_transport Σ kn md Γ t positive Γ' result.π1
-    (shapes fuel ltac:(lia) Γ' contexts hw result found)
-    (recovered_subject_closed settings Γ' _ result)).
-Qed.
 End Recovery.

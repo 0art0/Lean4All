@@ -160,14 +160,6 @@ Definition direct_adapted_spec Γ raw result : Prop :=
 Definition direct_adapted_correct Γ raw (inferred : partial (option Ast.term)) : Prop :=
   exists result, inferred ↦ result /\ direct_adapted_spec Γ raw result.
 
-Lemma direct_exact_adapted Γ raw inferred :
-  direct_inference_correct (Σ := Σ) Γ raw inferred -> direct_adapted_correct Γ raw inferred.
-Proof.
-  intros [[A|] [computed sound]]; eexists; split; [exact computed| |exact computed|exact I].
-  destruct sound as [[t [T [[typed erased] erasedT]]]]. apply sq.
-  exists t, T. split; [split; [exact typed|]|exact erasedT]. rw erased. constructor.
-Qed.
-
 Lemma direct_check_adapted_correct Γ raw inferred A s
     (sorted : typing Σ Γ A (tSort s))
     (correct : direct_adapted_correct Γ raw inferred) :

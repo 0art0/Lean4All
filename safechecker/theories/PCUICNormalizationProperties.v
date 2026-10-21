@@ -301,13 +301,6 @@ Proof.
   destruct s; cbn [normalize_term]; [trivial| |].
   all: apply normalize_nonproof_term_extends; exact ext.
 Qed.
-Lemma normalize_recursive_head_extends w w' (ext : worker_extends w w') Γ t result :
-  normalize_recursive_head w Γ t = Some result ->
-  normalize_recursive_head w' Γ t = Some result.
-Proof.
-  intros H. unfold normalize_recursive_head, normalize_fix_head, normalize_fix_result, continue_step in *.
-  preserve_success w w' ext H.
-Qed.
 
 Lemma normalize_application_endpoint_extends w w' (ext : worker_extends w w')
     Γ na sa sb A B f a normal result :
@@ -440,21 +433,6 @@ Proof.
     exact (run_normalization_extends_S later q result (IH q result H)).
 Qed.
 
-Lemma normalize_with_fuel_extends fuel later Γ t A s result :
-  fuel <= later ->
-  normalize_with_fuel (sq wfΣ) guards fuel Γ t A s = Some result ->
-  normalize_with_fuel (sq wfΣ) guards later Γ t A s = Some result.
-Proof.
-  intros leq H. unfold normalize_with_fuel in *.
-  destruct (run_normalization (sq wfΣ) guards fuel (task_type Γ A s))
-    as [[nA hA]|] eqn:type_result; [|discriminate H].
-  rw (run_normalization_extends fuel later leq _ _ type_result).
-  destruct (run_normalization (sq wfΣ) guards fuel (task_term Γ t A nA s hA))
-    as [[n hn]|] eqn:term_result; [|discriminate H].
-  rw (run_normalization_extends fuel later leq _ _ term_result).
-  exact H.
-Qed.
-
 (** Separate bounds for the type and term can be combined without changing
     the type certificate supplied to the term task. *)
 Lemma normalize_with_fuel_combine type_fuel term_fuel Γ t A s nA hA n hn :
@@ -535,29 +513,4 @@ Qed.
 
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
-(** These agreement lemmas justify comparisons against cached forms once
-    recursive computations succeed. They do not assume evaluator termination. *)
-Lemma computed_type_certificate_agreement Γ A n m s s' s0
-    (h : deep_type Σ Γ A n s)
-    (certified : TypingCertificates.deep_type Σ Γ A m s') :
-  typing Σ Γ A (tSort s0) ->
-  normal_form_eqb Σ n m = true × normal_sort_eqb Σ s s' = true.
-Proof.
-  intro typed.
-  pose proof (PCUICComputationalNormalCertification.ComputationalCertification.computational_derivation_certification wfΣ hInj h s0 typed).2 as refined.
-  exact (PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj refined certified).
-Qed.
-
-Lemma computed_normal_certificate_agreement Γ t A n m nA mA s s'
-    (h : deep_normal Σ Γ t n A nA s)
-    (certified : TypingCertificates.deep_normal Σ Γ t m A mA s') :
-  typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
-  normal_form_eqb Σ n m = true × normal_form_eqb Σ nA mA = true
-    × normal_sort_eqb Σ s s' = true.
-Proof.
-  intros typed sorted.
-  pose proof (PCUICComputationalNormalCertification.computational_normal_certification
-    wfΣ hInj Γ t A n nA s typed sorted h) as refined.
-  exact (PCUICNormalComplete.deep_normal_unique wfΣ hNorm hInj refined certified).
-Qed.
 End CertificateAgreement.

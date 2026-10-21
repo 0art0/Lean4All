@@ -354,7 +354,7 @@ Definition is_irrelevant (typing : forall (Σ:global_env_ext) (Γ : context), te
 (** [bctx] stores the uninstantiated branch context; indices refer to the
    instantiated [ctx]. Emit one projection per assumption, skipping lets.
    Expand lets in each field type before substituting the preceding
-   projections. Longer notes: [proof-commentary.md#pcuiccumulativityspec]. *)
+   projections. *)
 Fixpoint make_projections ci (c : term) (pparams pindices : list term) puinst
     (pcontext : context) (bctx ctx ctx_args : context) :=
   match ctx_args with

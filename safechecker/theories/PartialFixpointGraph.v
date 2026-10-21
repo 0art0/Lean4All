@@ -69,16 +69,6 @@ Proof.
    exists x. split; [econstructor; eassumption|exact last].
 Qed.
 
-Lemma orec_returns_functional {C} (tree : orec A B C) x y :
- orec_returns tree x -> orec_returns tree y -> x = y.
-Proof.
- intro first. induction first in y |- *; intro second; depelim second.
- - reflexivity.
- - assert (h = h0) as same by apply isprop. subst h0.
-   apply IHfirst. exact second.
- - assert (value = value0) as same by (eapply graph_functional; eassumption).
-   subst value0. apply IHfirst. exact second.
-Qed.
 End Graph.
 
 Arguments returns_ret {A B f C} x.

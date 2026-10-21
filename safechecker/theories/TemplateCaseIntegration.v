@@ -174,57 +174,6 @@ Definition declaration_branch_input Γ ci md id p reference ptm i input : Type :
       {result & (infer fuel (Γ ,,, target.1) hwΔ raw.(Ast.bbody) = Some result) *
         ∥ cumulSpec0 typing Σ (Γ ,,, target.1) Conv br.(bbody) result.π1 target.2 ∥})).
 
-(** This is the branch walk used by case recovery. Its sorting callback is
-    the declaration certificate builder, and its uniform bound depends only
-    on the recursive branch body bounds. *)
-Theorem recover_declared_branches_eventual Γ (hwΓ : ∥ wf_local Σ Γ ∥) ci md id p
-    reference_params reference_sort ptm inputs i
-    (shape : wf_predicate md id p)
-    (parameters : ∥ ctx_inst (typing Σ) Γ p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params))) ∥)
-    (compared : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ reference_params p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params))) ∥)
-    (instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-    (cache : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
-    (returns : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) (tSort p.(psort)) ∥) :
-  let reference := {| puinst := p.(puinst); pparams := reference_params;
-    pcontext := p.(pcontext); preturn := p.(preturn); psort := reference_sort; pindices := p.(pindices) |} in
-  ∥ wf_local Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id reference) ∥ ->
-  Alli (declaration_branch_input Γ ci md id p reference ptm) i inputs ->
-  eventually (fun fuel => forall context_certificates,
-    {result & (recover_typed_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        (infer fuel) Γ hwΓ ci md id p (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i
-        (map input_constructor inputs) (map input_raw_branch inputs) context_certificates
-        (declared_branch_type_checker (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-          Γ hwΓ ci.(ci_ind) md id p parameters instance returns) = Some result) *
-      All2i (branch_reconstruction_agreement (Σ := Σ) Γ ci.(ci_ind) md id p
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) i inputs result.π1}).
-Proof.
-  intros reference hwReference source.
-  pose (sorter := declared_branch_type_checker (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-    normalize
-    Γ hwΓ ci.(ci_ind) md id p parameters instance returns).
-  assert (ready : Alli (fun n input => eventually (fun fuel =>
-    certified_branch_inference_ready (Σ := Σ) (infer fuel) Γ ci md id p
-      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) sorter n input)) i inputs).
-  { eapply Alli_impl; [exact source|]. intros n input [[declared names] [sorted [bound bodies]]].
-    exists bound. intros fuel enough. split; [|exact (bodies fuel enough)].
-    split; [exact names|]. intros cached hwΔ.
-    unfold sorter.
-    apply (declared_branch_type_checker_complete wfΣ hInj hNorm hComparison normalize); [exact declared|].
-    intro declaration.
-    refine (certify_reconstructed_case_branch_type wfΣ hInj hNorm hComparison normalize
-      Γ hwΓ ci md id p reference_params reference_sort
-      shape parameters compared instance cache returns _ _ declaration _ cached hwΔ
-      _ _ hwReference (sq sorted)). }
-  destruct (eventually_alli _ _ _ ready) as [bound complete].
-  exists bound. intros fuel enough context_certificates.
-  exact (recover_certified_branches_complete wfΣ hInj hNorm hComparison normalize
-    (infer fuel) Γ ci md id p
-    (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
-    inputs i sorter (complete fuel enough) context_certificates hwΓ).
-Qed.
 End DeclarationBranchRecovery.
 
 Section UniformDeclarationBranchRecovery.

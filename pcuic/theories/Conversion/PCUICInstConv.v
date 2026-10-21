@@ -1,7 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Syntactic instantiation lemmas for contexts, telescopes, and expanded
-   lets. Typing and typed conversion are transported in [PCUICInstTyp].
-   Longer notes: [proof-commentary.md#pcuicinstconv]. *)
+   lets. Typing and typed conversion are transported in [PCUICInstTyp]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.

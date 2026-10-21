@@ -1,8 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Universe substitution for syntax and universe constraints. These lemmas
    establish consistency transport and commutation with the syntactic
-   operations used by typing. Longer notes:
-   [proof-commentary.md#pcuicunivsubstitutionconv]. *)
+   operations used by typing. *)
 From Stdlib Require Import ssreflect ssrbool ssrfun CRelationClasses.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes uGraph.

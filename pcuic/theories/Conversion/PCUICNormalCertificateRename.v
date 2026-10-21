@@ -183,16 +183,6 @@ End Facts.
 Section Commutations.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** The declared types a rule looks up are closed, so renaming leaves them
-    alone.  Each rule that performs a lookup reads one of these. *)
-Lemma rename_closed_ind_type f ind mdecl idecl u :
-  declared_inductive Σ ind mdecl idecl ->
-  rename f (idecl.(ind_type)@[u]) = idecl.(ind_type)@[u].
-Proof.
-  intro hd. apply rename_closed. rw closedn_subst_instance.
-  exact (declared_inductive_closed_type Σ mdecl ind idecl wfΣ hd).
-Qed.
-
 Lemma rename_closed_type_of_constructor f c mdecl idecl cdecl u :
   declared_constructor Σ c mdecl idecl cdecl ->
   rename f (type_of_constructor mdecl cdecl c u)

@@ -116,28 +116,6 @@ Fixpoint shapes_bodies (params : context) (raws : list Ast.Env.one_inductive_bod
       :: shapes_bodies params rest (All_tl shapes)
   end.
 
-(** Every one of them is a well-formed arities body, whatever block they end
-    up in, as long as that block's parameters are the ones they were checked
-    against. *)
-Lemma shapes_on_ind_bodies {kn mdecl params} (eparams : mdecl.(ind_params) = params)
-    (raws : list Ast.Env.one_inductive_body) :
-  forall (shapes : All (checked_body_shape params) raws) (i : nat),
-  ∥ Alli (on_ind_body (lift_typing typing) Σ kn mdecl) i
-    (map arities_body (shapes_bodies params raws shapes)) ∥.
-Proof.
-  induction raws as [|raw rest ih]; intros shapes i; cbn.
-  - exact (sq Alli_nil).
-  - (* the certificates are copied before they are opened: a local definition
-       of this section mentions the assumptions, so they cannot be cleared *)
-    pose proof (env := wfΣ). destruct env as [w].
-    pose proof (head := (All_hd shapes).(cb_indices_wf)). destruct head as [hw].
-    pose proof (tail := ih (All_tl shapes) (S i)). destruct tail as [ht].
-    apply sq. constructor.
-    + exact (on_ind_body_arity w eparams hw
-        (All_hd shapes).(cb_sort_wf) (All_hd shapes).(cb_relevance)).
-    + exact ht.
-Qed.
-
 (** ** The block of arities, and the environment it makes well formed *)
 Definition arities_block (raw : Ast.Env.mutual_inductive_body)
     (params : context) (bodies : list one_inductive_body) :

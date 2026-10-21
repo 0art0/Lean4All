@@ -111,25 +111,6 @@ Proof.
   eapply typing_app_function; [exact ht|reflexivity|]. exact IHargs.
 Qed.
 
-(** (G2b) Fix unfolding.  All of the rule's guard premises are kept, so the
-    result is as weak as the rule allows.  This is a theorem, not an
-    obligation, so the statement is written here rather than named among the
-    open ones. *)
-Theorem fix_rhs_typing {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} :
-  forall Γ mfix idx args narg fn arg Targ T,
-  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
-  unfold_fix mfix idx = Some (narg, fn) ->
-  is_constructor narg (map aa_arg args) = true ->
-  nth_error args narg = Some arg ->
-  Σ ;;; Γ |- arg.(aa_arg) : Targ ->
-  is_relevant typing Σ Γ Targ ->
-  Σ ;;; Γ |- mkApps fn args : T.
-Proof.
-  intros Γ mfix idx args narg fn arg Targ T ht eu _ _ _ _.
-  eapply typing_mkApps_function; [|exact ht].
-  intros A ha. exact (unfold_fix_typing ha _ _ _ _ eq_refl eu).
-Qed.
-
 Theorem unfold_fix_apps_typing {cf : checker_flags} {Σ : global_env_ext}
     {wfΣ : wf Σ} {Γ mfix idx args narg fn T} :
   typing Σ Γ (mkApps (tFix mfix idx) args) T ->

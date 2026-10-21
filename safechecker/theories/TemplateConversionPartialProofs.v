@@ -97,41 +97,6 @@ Definition template_partial_represents p (evidence : template_partial_evidence) 
 Definition template_partial_obligation_lt :=
  supported_measured_request_lt template_partial_represents template_partial_evidence_lt.
 
-Theorem template_partial_obligation_well_founded :
- well_founded template_partial_obligation_lt.
-Proof.
- exact (supported_measured_request_well_founded template_partial_represents
-   template_partial_evidence_lt template_partial_evidence_well_founded).
-Qed.
-
-(** The shared induction selects residual evidence separately for each call.
-    In particular, a head query selected from a comparison may use the trace
-    inside that comparison's certificate, rather than one fixed in advance. *)
-Theorem template_partial_simulation_induction (P : template_partial_obligation -> Prop)
- (step : forall parent evidence, template_partial_represents parent evidence ->
-   (forall child residual, template_partial_represents child residual ->
-      template_partial_evidence_lt residual evidence -> P child) -> P parent) :
- forall parent, ∥ { evidence & template_partial_represents parent evidence } ∥ -> P parent.
-Proof.
- assert (progress : forall evidence parent, template_partial_represents parent evidence -> P parent).
- { intro evidence. induction (template_partial_evidence_well_founded evidence)
-     as [evidence accessible earlier].
-   intros parent represented. apply (step parent evidence represented).
-   intros child residual selected lower. exact (earlier residual lower child selected). }
- intros parent [[evidence represented]]. exact (progress evidence parent represented).
-Qed.
-
-Lemma template_partial_earlier_calls (P : template_partial_obligation -> Prop)
- parent evidence (represented : template_partial_represents parent evidence)
- (earlier : forall child residual, template_partial_represents child residual ->
-   template_partial_evidence_lt residual evidence -> P child) :
- forall child, template_partial_obligation_lt child parent -> P child.
-Proof.
- intros child [_ selected].
- destruct (selected evidence represented) as [residual [represented' lower]].
- exact (earlier child residual represented' lower).
-Qed.
-
 Lemma template_partial_problem_head (p : view_problem (Σ := Σ)) certificate
  (kind : p.(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop p.(problem_sort) = false)
@@ -144,48 +109,6 @@ Proof.
  - destruct (template_retained_value_heads _ normal (eq_trans relevance nonproof))
      as [_ [head lower]]. exists head. exact lower.
  - destruct (template_retained_type_head _ normal) as [head lower]. exists head. exact lower.
-Qed.
-
-Lemma template_partial_left_head_select parent forest
- (represented : template_simulation_represents parent forest)
- (kind : (simulation_left parent).(problem_kind) = CompareValue)
- (nonproof : Sort.is_sprop (simulation_left parent).(problem_sort) = false) :
- exists head : template_head_task (Σ := Σ) (simulation_left parent).(problem_context)
-     (simulation_left parent).(problem_left),
- let child := task_head _ _ head in
- template_partial_evidence_lt (template_task_forest child, template_task_syntax child) (forest, 0).
-Proof.
- destruct represented as [left [right [-> [hl hr]]]].
- destruct (template_partial_problem_head (simulation_left parent) left kind nonproof hl)
-   as [head lower]. exists head. left. cbn [fst]. rw template_task_forest_size.
- change (template_head_task_size head <
-   comparison_certificate_size left + (comparison_certificate_size right + 0)). lia.
-Qed.
-
-Lemma template_partial_right_head_select parent forest
- (represented : template_simulation_represents parent forest)
- (kind : (simulation_right parent).(problem_kind) = CompareValue)
- (nonproof : Sort.is_sprop (simulation_right parent).(problem_sort) = false) :
- exists head : template_head_task (Σ := Σ) (simulation_right parent).(problem_context)
-     (simulation_right parent).(problem_left),
- let child := task_head _ _ head in
- template_partial_evidence_lt (template_task_forest child, template_task_syntax child) (forest, 0).
-Proof.
- destruct represented as [left [right [-> [hl hr]]]].
- destruct (template_partial_problem_head (simulation_right parent) right kind nonproof hr)
-   as [head lower]. exists head. left. cbn [fst]. rw template_task_forest_size.
- change (template_head_task_size head <
-   comparison_certificate_size left + (comparison_certificate_size right + 0)). lia.
-Qed.
-
-Lemma template_partial_evaluation_lower child parent : template_task_lt child parent ->
- template_partial_obligation_lt (partial_evaluation child) (partial_evaluation parent).
-Proof.
- intro lower. split.
- - exact (sq (existT _ (template_task_forest parent, template_task_syntax parent) eq_refl)).
- - intros evidence ->. exists (template_task_forest child, template_task_syntax child).
-   split; [reflexivity|]. unfold template_partial_evidence_lt. cbn.
-   rw !template_task_forest_size. exact lower.
 Qed.
 
 Lemma template_partial_comparison_lower child parent : template_simulation_lt child parent ->
@@ -202,32 +125,6 @@ Proof.
    left. exact lower.
 Qed.
 
-Lemma template_partial_neutral_projection_lower Γ p u pars s c q v args r d
- (supported : ∥ {certificates & template_partial_neutral_represents Γ
-   (tProj p u pars s c) (tProj q v args r d) certificates} ∥) :
- template_partial_obligation_lt (partial_neutral Γ c d)
-   (partial_neutral Γ (tProj p u pars s c) (tProj q v args r d)).
-Proof.
- split.
- - destruct supported as [[certificates represented]].
-   exact (sq (existT _ (certificates, 0) (conj represented eq_refl))).
- - intros [certificates syntax] represented.
-   change (template_partial_neutral_represents Γ (tProj p u pars s c)
-     (tProj q v args r d) certificates /\ syntax = 0) in represented.
-   destruct represented as [represented ->].
-   destruct represented as [n [m [A [B [sc [sd [left [right ->]]]]]]]].
-   destruct (template_retained_projection _ left p u pars s c eq_refl)
-     as [nc [Tc [src [left_child smaller_left]]]].
-   destruct (template_retained_projection _ right q v args r d eq_refl)
-     as [nd [Td [srd [right_child smaller_right]]]].
-   exists ([pack_comparison_certificate left_child; pack_comparison_certificate right_child], 0).
-   split.
-   + split; [|reflexivity]. exists nc, nd, Tc, Td, src, srd, left_child, right_child.
-     reflexivity.
-   + left. change (certified_derivation_size _ left_child +
-       (certified_derivation_size _ right_child + 0) <
-       certified_derivation_size _ left + (certified_derivation_size _ right + 0)). lia.
-Qed.
 Lemma template_partial_neutral_between_projection_lower Γ Δ p u pars s c q v args r d
  (supported : ∥ {certificates & template_partial_neutral_between_represents Γ Δ
    (tProj p u pars s c) (tProj q v args r d) certificates} ∥) :
@@ -287,69 +184,6 @@ Proof.
  - right. exists r. split; [reflexivity|]. exists m, right. reflexivity.
 Qed.
 
-Lemma template_partial_guard_lower Γ A B n m s r
- (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Γ B m r)
- (parent : template_task (Σ := Σ))
- (lower : certified_derivation_size _ left + certified_derivation_size _ right <
-   template_task_certificate parent) :
- template_partial_obligation_lt
-   (partial_comparison (simulation_types (template_partial_guard_origin Γ A B s r
-     (sq (C.deep_type_has_type Σ Γ A n s left)) (sq (C.deep_type_has_type Σ Γ B m r right)))))
-   (partial_evaluation parent).
-Proof.
- split.
- - exact (sq (existT _ (template_task_forest parent, template_task_syntax parent) eq_refl)).
- - intros evidence ->.
-   exists ([pack_comparison_certificate left; pack_comparison_certificate right], 0).
-   split.
-   + split; [apply template_partial_guard_represents|reflexivity].
-   + left. cbn [fst]. rw template_task_forest_size.
-     change (certified_derivation_size _ left +
-       (certified_derivation_size _ right + 0) < template_task_certificate parent). lia.
-Qed.
-
-(** Both outcomes of singleton reduction call the comparison part of this
-    same order. Its operands are selected from the retained step or stop. *)
-Lemma template_partial_step_guard_lower Γ ci p c brs
- (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
- (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
- (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
- (stop : C.whnf Σ Γ w) :
- template_partial_obligation_lt
-   (partial_comparison (simulation_types (template_partial_guard_origin
-     (C.ic_context d) (C.ic_left d) (C.ic_right d) d.(C.ic_sort) d.(C.ic_sort)
-     (sq (C.deep_type_has_type Σ _ _ _ _ left)) (sq (C.deep_type_has_type Σ _ _ _ _ right)))))
-   (partial_evaluation (task_head Γ (tCase ci p c brs)
-     {| head_task_end := w; head_task_red := C.dn_red_step Σ Γ _ _ w
-       (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest; head_task_stop := stop |})).
-Proof.
- apply template_partial_guard_lower.
- change (certified_derivation_size _ left + certified_derivation_size _ right <
-   S (S (certified_derivation_size _ left + certified_derivation_size _ right) +
-     certified_derivation_size _ rest) + certified_derivation_size _ stop). lia.
-Qed.
-
-Lemma template_partial_stuck_guard_lower Γ ci p c brs
- (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
- (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
- (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
- (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs)) :
- template_partial_obligation_lt
-   (partial_comparison (simulation_types (template_partial_guard_origin
-     (C.ic_context d) (C.ic_left d) (C.ic_right d) d.(C.ic_sort) d.(C.ic_sort)
-     (sq (C.deep_type_has_type Σ _ _ _ _ left)) (sq (C.deep_type_has_type Σ _ _ _ _ right)))))
-   (partial_evaluation (task_head Γ (tCase ci p c brs)
-     {| head_task_end := tCase ci p c brs; head_task_red := red;
-        head_task_stop := C.dn_whnf_ne Σ Γ _
-          (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |})).
-Proof.
- apply template_partial_guard_lower.
- change (certified_derivation_size _ left + certified_derivation_size _ right <
-   certified_derivation_size _ red +
-     S (S (certified_derivation_size _ left + certified_derivation_size _ right))). lia.
-Qed.
 End Guards.
 End TemplateConversionPartialOrder.
 
@@ -1652,21 +1486,6 @@ Proof.
  rw trans_subst_instance. template_local_constructor.
 Qed.
 
-Lemma template_partial_simulate_case_congruence Γ ci p c c' brs md id :
- declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
- template_generic_prefix declarations universes (trans_local Γ) (trans c) (trans c') ->
- template_generic_prefix declarations universes (trans_local Γ)
-   (trans (tCase ci p c brs)) (trans (tCase ci p c' brs)).
-Proof.
- intros declared relevant prefix.
- destruct (template_declared_inductive wfΣ translated declared)
-   as [rawmd [rawid [[block raw] lookup]]].
- apply template_generic_prefix_relevant_case with (md := rawmd) (id := rawid).
- - exact lookup.
- - rw (template_translated_relevance _ _ _ _ _ _ raw). exact relevant.
- - exact prefix.
-Qed.
-
 (** Compose the primitive contractions without allocating a common fuel
     budget. Congruence and singleton steps use their own retained requests. *)
 Theorem template_partial_contraction_prefix Γ t u
@@ -1748,46 +1567,6 @@ Definition template_partial_declared_spine_statement j (cert : C.certified_deriv
  | _ => fun _ => unit
  end cert.
 
-Theorem template_partial_declared_spine_reader j (cert : C.certified_derivation Σ j) :
- template_partial_declared_spine_statement j cert.
-Proof.
- induction cert; cbn [template_partial_declared_spine_statement] in *; try exact tt.
- all: intros parent bounded earlier spine; cbn [template_declared_spine] in spine; try contradiction.
- - exists (lift0 (S i) decl.(decl_type)), (C.dn_red_refl Σ Γ _).
-   split; [split; [exact t|]|].
-   + change (1 < S (csize cert)). pose proof (certified_derivation_size_positive _ cert). lia.
-   + exact (template_partial_declared_head_reader Γ _ _ (declared_head_rel Γ i decl e)).
- - exists decl.(cst_type)@[u], (C.dn_red_refl Σ Γ _).
-   split; [split; [exact t0|]|].
-   + change (1 < S (csize cert)). pose proof (certified_derivation_size_positive _ cert). lia.
-   + exact (template_partial_declared_head_reader Γ _ _ (declared_head_const Γ _ u decl d)).
- - assert (smaller : csize cert2 < template_task_certificate parent).
-   { eapply Nat.lt_le_trans; [|exact bounded].
-     change (csize cert2 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
-       csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia. }
-   destruct (IHcert2 parent (Nat.lt_le_incl _ _ smaller) earlier spine)
-     as [T [trace [[sorted trace_smaller] read]]].
-   pose (query := ({| head_task_end := tProd na' sA' sB' A' B'; head_task_red := trace;
-     head_task_stop := C.dn_whnf_prod Σ Γ na' sA' sB' A' B' |} : template_head_task (Σ := Σ) Γ T)).
-   assert (query_smaller : template_task_lt (task_head Γ T query) parent).
-   { left. change (csize trace + 1 < template_task_certificate parent). lia. }
-   pose proof (exposed := earlier Γ T query query_smaller _ sorted).
-   exists (subst0 [a] B'), (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
-   + change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
-       csize cert4 + csize cert5 + csize cert6 + csize cert7)).
-     pose proof (certified_derivation_size_positive _ cert1). lia.
-   + rw trans_subst /=.
-     eapply template_partial_infer_mkApp; [exact read|exact exposed].
- - exfalso. pose proof (atomic := template_declared_spine_head _ spine).
-   rw head_mkApps in atomic. exact atomic.
- - assert (smaller : csize cert1 <= template_task_certificate parent).
-   { eapply Nat.le_trans; [|exact bounded]. change (csize cert1 <= S (csize cert1 + csize cert2)). lia. }
-   destruct (IHcert1 parent smaller earlier spine) as [T [prefix [[sorted lower] read]]].
-   unfold C.deep_red_type in cert2. depelim cert2.
-   destruct (template_compose_red_size _ prefix _ cert2_1) as [combined combined_size].
-   exists T, combined. split; [split; [exact sorted|]|exact read].
-   change (csize combined < S (csize cert1 + S (csize cert2_1 + csize cert2_2))). lia.
-Qed.
 End Reader.
 End TemplateConversionPartialReader.
 
@@ -1809,102 +1588,6 @@ Section Progress.
 Context (Σ : Ast.Env.global_declarations) (universes : template_universe_comparison).
 Let body := TemplatePartial.step Σ universes.
 
-Lemma template_partial_compare_shortcut Γ A s t u :
- template_partial_shortcut t u = true ->
- graph body (request_compare Γ A s t u) (Some true).
-Proof.
- intro same. unfold graph, body.
- cbn [TemplatePartial.step TemplatePartial.action_bind TemplatePartial.syntax orec_bind].
- rw same. exact (@ret_graph _ _ _ (request_compare Γ A s t u) (Some true)).
-Qed.
-
-Lemma template_partial_compare_refl Γ A s t :
- graph body (request_compare Γ A s t t) (Some true).
-Proof.
- apply template_partial_compare_shortcut.
- assert (same : eqb_template_term t t = true).
- { destruct (eqb_template_term_spec t t); congruence. }
- destruct t; cbn [template_partial_shortcut]; try rw same; reflexivity.
-Qed.
-
-Lemma template_partial_compare_irrelevant Γ A s t u :
- Sort.is_sprop s = true ->
- graph body (request_compare Γ A s t u) (Some true).
-Proof.
- intro irrelevant. unfold graph, body.
- cbn [TemplatePartial.step TemplatePartial.action_bind TemplatePartial.syntax orec_bind].
- rw irrelevant. destruct (template_partial_shortcut t u);
-   exact (@ret_graph _ _ _ (request_compare Γ A s t u) (Some true)).
-Qed.
-
-(** Eta recurses on the original subjects, under a new binder. In
-    particular, no normalization of either subject is a premise here. *)
-Lemma template_partial_compare_function Γ A s t u na dom cod answer :
- template_partial_shortcut t u = false ->
- Sort.is_sprop s = false ->
- graph body (request_whnf Γ A) (Some (Ast.tProd na dom cod)) ->
- graph body (request_compare (Ast.Env.vass na dom :: Γ) cod s
-   (Ast.mkApps (Ast.lift 1 0 t) [Ast.tRel 0])
-   (Ast.mkApps (Ast.lift 1 0 u) [Ast.tRel 0])) answer ->
- graph body (request_compare Γ A s t u) answer.
-Proof.
- intros syntax relevant typehead child.
- unfold graph, body.
- cbn [TemplatePartial.step TemplatePartial.action_bind TemplatePartial.syntax orec_bind].
- rw syntax relevant. unfold TemplatePartial.p_compare_step.
- cbn [TemplatePartial.action_bind TemplatePartial.call_whnf orec_bind].
- eapply (@rec_graph template_request template_response (TemplatePartial.step Σ universes) (request_compare Γ A s t u) (request_whnf Γ A) _ (Some (Ast.tProd na dom cod))).
- - exact typehead.
- - cbn [TemplatePartial.action_bind orec_bind].
-   eapply (@rec_graph template_request template_response (TemplatePartial.step Σ universes) (request_compare Γ A s t u)
-     (request_compare (Ast.Env.vass na dom :: Γ) cod s
-       (Ast.mkApps (Ast.lift 1 0 t) [Ast.tRel 0])
-       (Ast.mkApps (Ast.lift 1 0 u) [Ast.tRel 0])) _ answer).
-   + exact child.
-   + exact (@ret_graph _ _ _ (request_compare Γ A s t u) answer).
-Qed.
-Lemma template_partial_sort_progress Γ A T s :
- graph body (request_infer Γ A) (Some T) ->
- graph body (request_whnf Γ T) (Some (Ast.tSort s)) ->
- graph body (request_sort Γ A) (Some s).
-Proof.
- intros inferred reduced. unfold graph, body.
- cbn [TemplatePartial.step TemplatePartial.action_bind TemplatePartial.infer orec_bind].
- eapply (@rec_graph template_request template_response (TemplatePartial.step Σ universes)
-   (request_sort Γ A) (request_infer Γ A) _ (Some T)).
- - exact inferred.
- - cbn [TemplatePartial.action_bind TemplatePartial.call_whnf orec_bind].
-   eapply (@rec_graph template_request template_response (TemplatePartial.step Σ universes)
-     (request_sort Γ A) (request_whnf Γ T) _ (Some (Ast.tSort s))).
-   + exact reduced.
-   + exact (@ret_graph _ _ _ (request_sort Γ A) (Some s)).
-Qed.
-Lemma template_partial_compare_products Γ na A B nb A' B' (result : option bool) :
- template_partial_shortcut (Ast.tProd na A B) (Ast.tProd nb A' B') = false ->
- orec_returns body
-   (if eqb na.(binder_relevance) nb.(binder_relevance) then
-     TemplatePartial.action_and
-       (TemplatePartial.p_compare_types TemplatePartial.compare Γ A A')
-       (fun _ => TemplatePartial.p_compare_types TemplatePartial.compare (Ast.Env.vass na A :: Γ) B B')
-    else o_ret (Some false)) result ->
- graph body (request_compare Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   (Ast.tProd na A B) (Ast.tProd nb A' B')) result.
-Proof.
- intros shortcut continued.
- apply (orec_returns_graph body (request_compare Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   (Ast.tProd na A B) (Ast.tProd nb A' B'))).
- change (orec_returns body
-   (if template_partial_shortcut (Ast.tProd na A B) (Ast.tProd nb A' B') then o_ret (Some true)
-    else TemplatePartial.p_compare_step Σ universes TemplatePartial.call_whnf TemplatePartial.compare
-      TemplatePartial.neutral Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-      (Ast.tProd na A B) (Ast.tProd nb A' B')) result).
- rw shortcut.
- unfold TemplatePartial.p_compare_step.
- eapply template_partial_bind; [apply template_partial_head, template_partial_whnf_leaf; exact I|].
- eapply template_partial_bind; [apply template_partial_head, template_partial_whnf_leaf; exact I|].
- eapply template_partial_bind; [apply template_partial_head, template_partial_whnf_leaf; exact I|].
- exact continued.
-Qed.
 End Progress.
 End TemplateConversionPartialProgress.
 
@@ -1985,16 +1668,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
 Let body := TemplatePartial.step declarations universes.
-
-Lemma template_partial_reader_immediate Γ t
- (immediate : template_partial_immediate_reader (trans t))
- (reader : template_reader_complete Σ declarations universes Γ t) :
- template_partial_reader_complete Σ declarations universes Γ t.
-Proof.
- destruct reader as [X [typed [bound complete]]]. exists X. split; [exact typed|].
- exact (template_partial_immediate_inference declarations universes _ _ _ bound immediate
-   (complete bound (Nat.le_refl bound))).
-Qed.
 
 Lemma template_partial_infer_projection Γ p u pars s c X md id cd pd v args
  (declared : declared_projection Σ p md id cd pd)
@@ -2330,93 +2003,6 @@ Proof.
    exfalso. apply no, verdict. reflexivity.
 Qed.
 
-Theorem template_partial_retained_guard_progress Γ A B n m s r
- (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Γ B m r)
- (parent : template_task (Σ := Σ))
- (lower : certified_derivation_size _ left + certified_derivation_size _ right <
-   template_task_certificate parent)
- (earlier : forall p, template_partial_obligation_lt
-   (partial_comparison (simulation_types p)) (partial_evaluation parent) ->
-   template_partial_type_agreement p) :
- graph body (request_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   (trans A) (trans B)) (Some (normal_form_eqb Σ n m)).
-Proof.
- pose (p := template_partial_guard_origin wfΣ Γ A B s r
-   (sq (C.deep_type_has_type Σ _ _ _ _ left))
-   (sq (C.deep_type_has_type Σ _ _ _ _ right))).
- pose proof (ready := earlier p (template_partial_guard_lower wfΣ Γ A B n m s r left right parent lower)).
- unfold template_partial_type_agreement in ready.
- rw (template_partial_guard_answer Γ A B n m s r left right) in ready.
- exact ready.
-Qed.
-
-(** Domain agreement justifies extending the two source contexts. Their
-    domains and their sorting judgments need not be syntactically equal.
-    A rejected domain comparison never asks for codomain progress. *)
-Theorem template_partial_type_products_progress (parent : template_type_origin (Σ := Σ))
- na sa sb dom cod nb sa' sb' dom' cod'
- (left_shape : parent.(types_left).(problem_left) = tProd na sa sb dom cod)
- (right_shape : parent.(types_right).(problem_left) = tProd nb sa' sb' dom' cod')
- (supported : template_simulation_supported (simulation_types parent))
- (earlier : forall child,
-   template_simulation_lt (simulation_types child) (simulation_types parent) ->
-   template_partial_type_agreement child) :
- exists answer, graph body (template_partial_type_request parent) (Some answer).
-Proof.
- unfold template_partial_type_request. rw left_shape right_shape /=.
- destruct (template_partial_shortcut (Ast.tProd na (trans dom) (trans cod))
-   (Ast.tProd nb (trans dom') (trans cod'))) eqn:shortcut.
- - exists true. apply template_partial_compare_shortcut. exact shortcut.
- - destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:binders.
-   2: { exists false. apply template_partial_compare_products; [exact shortcut|].
-        rw binders. constructor. }
-   pose proof (ReflectEq.eqb_eq _ _ binders) as annots.
-   pose proof parent.(types_left).(problem_left_typed) as ht. rw left_shape in ht.
-   pose proof parent.(types_right).(problem_left_typed) as hu. rw right_shape in hu.
-   pose (qDL := template_type_self wfΣ _ dom sa (prod_domain (sq wfΣ) ht)).
-   pose (qDR := template_type_self wfΣ _ dom' sa' (prod_domain (sq wfΣ) hu)).
-   pose (domain_request := {| types_left := qDL; types_right := qDR;
-     types_left_sort := sa; types_right_sort := sa'; types_left_kind := eq_refl;
-     types_right_kind := eq_refl; types_left_shape := eq_refl; types_right_shape := eq_refl;
-     types_contexts := parent.(types_contexts) |}).
-   pose (lower := template_type_product_select wfΣ hInj hNorm hComparison
-     parent domain_request na sa sb dom cod nb sa' sb' dom' cod'
-     left_shape right_shape supported (or_introl eq_refl) (or_introl eq_refl)).
-   pose proof (domain_graph := earlier domain_request lower).
-   unfold template_partial_type_agreement in domain_graph.
-   destruct (template_type_origin_decide wfΣ hInj hNorm hComparison domain_request)
-     as [domains|error rejected] eqn:decision.
-   2: { exists false. apply template_partial_compare_products; [exact shortcut|].
-        rw binders. apply template_partial_and_false, template_partial_compare.
-        exact domain_graph. }
-   assert (right_common : ∥ typing Σ parent.(types_left).(problem_context) dom' (tSort sa) ∥).
-   { destruct domains as [converted]. exact (sq (cumul_typing wfΣ _ Conv _ _ _ converted).2). }
-   assert (sortsA : compare_sort Σ Conv sa sa').
-   { destruct right_common as [at_left].
-     pose proof (template_type_origin_right_common wfΣ domain_request) as [at_right].
-     exact (sort_of_type_unique wfΣ hNorm hInj at_left at_right). }
-   pose (qCL := template_type_self wfΣ _ cod sb (prod_codomain (sq wfΣ) ht)).
-   pose (qCR := template_type_self wfΣ _ cod' sb' (prod_codomain (sq wfΣ) hu)).
-   pose (body_contexts := origin_contexts_vass parent.(types_left).(problem_context)
-     parent.(types_right).(problem_context) na nb sa sa' dom dom' parent.(types_contexts)
-     annots sortsA domains right_common).
-   pose (body_request := {| types_left := qCL; types_right := qCR;
-     types_left_sort := sb; types_right_sort := sb'; types_left_kind := eq_refl;
-     types_right_kind := eq_refl; types_left_shape := eq_refl; types_right_shape := eq_refl;
-     types_contexts := body_contexts |}).
-   pose (body_lower := template_type_product_select wfΣ hInj hNorm hComparison
-     parent body_request na sa sb dom cod nb sa' sb' dom' cod'
-     left_shape right_shape supported (or_intror eq_refl) (or_intror eq_refl)).
-   pose proof (body_graph := earlier body_request body_lower).
-   unfold template_partial_type_agreement in body_graph.
-   exists (conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison body_request)).
-   apply template_partial_compare_products; [exact shortcut|]. rw binders.
-   apply template_partial_and_true.
-   + apply template_partial_compare. exact domain_graph.
-   + apply template_partial_compare.
-     rw -(trans_local_assumption na sa dom parent.(types_left).(problem_context)).
-     exact body_graph.
-Qed.
 End Products.
 End TemplateConversionPartialTypes.
 
@@ -2542,73 +2128,6 @@ Let local_type_agreement (p : template_type_origin (Σ := Σ)) : Prop :=
  template_local_call (template_partial_type_request p)
    (Some (conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison p))).
 
-Theorem template_partial_ranked_singleton_step Γ ci p c brs
- (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
- (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
- (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
- (stop : C.whnf Σ Γ w) :
- let parent := task_head Γ (tCase ci p c brs)
-   {| head_task_end := w; head_task_red := C.dn_red_step Σ Γ _ _ w
-      (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest;
-      head_task_stop := stop |} in
- (forall child, template_partial_obligation_lt
-    (partial_comparison (simulation_types child)) (partial_evaluation parent) ->
-    local_type_agreement child) ->
- (forall Δ t (query : template_head_task (Σ := Σ) Δ t),
-    template_partial_obligation_lt (partial_evaluation (task_head Δ t query))
-      (partial_evaluation parent) ->
-    forall A, typing Σ Δ t A -> template_local_call (request_whnf (trans_local Δ) (trans t))
-      (Some (trans query.(head_task_end)))) ->
- template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs))) (Some (trans w)).
-Proof.
- cbn zeta. intros earlier_comparisons earlier_heads.
- pose proof (compared := earlier_comparisons _
-   (template_partial_step_guard_lower wfΣ Γ ci p c brs d nl nr left right equal w rest stop)).
- unfold local_type_agreement in compared.
- rw (template_partial_guard_answer wfΣ hInj hNorm hComparison _ _ _ _ _ _ _ left right)
-   (normal_case_guard_comparison _ _ _ _ equal) in compared.
- replace (Some (trans w)) with
-   (if constructor_fields_are_proofs d.(C.ic_cdecl) && true then Some (trans w)
-    else Some (trans (tCase ci p c brs)))
-   by (rw (normal_case_guard_fields _ _ _ _ equal); reflexivity).
- apply (template_partial_certified_singleton Γ ci p c brs d true (trans w) compared).
- intro accepted.
- pose (query := ({| head_task_end := w; head_task_red := rest; head_task_stop := stop |}
-   : template_head_task (Σ := Σ) Γ (C.ic_reduct d))).
- eapply (earlier_heads Γ (C.ic_reduct d) query).
- - apply template_partial_evaluation_lower, template_head_reduct_smaller.
- - exact (template_head_step_preserves_typing wfΣ hInj hNorm hComparison d.(C.ic_case_typing)
-     (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)).
-Qed.
-
-Theorem template_partial_ranked_singleton_stop Γ ci p c brs
- (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
- (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
- (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
- (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs)) :
- let parent := task_head Γ (tCase ci p c brs)
-   {| head_task_end := tCase ci p c brs; head_task_red := red;
-      head_task_stop := C.dn_whnf_ne Σ Γ _
-        (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |} in
- (forall child, template_partial_obligation_lt
-    (partial_comparison (simulation_types child)) (partial_evaluation parent) ->
-    local_type_agreement child) ->
- template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
-   (Some (trans (tCase ci p c brs))).
-Proof.
- cbn zeta. intro earlier.
- pose proof (compared := earlier _
-   (template_partial_stuck_guard_lower wfΣ Γ ci p c brs d nl nr left right different red)).
- unfold local_type_agreement in compared.
- rw (template_partial_guard_answer wfΣ hInj hNorm hComparison _ _ _ _ _ _ _ left right) in compared.
- pose proof (run := template_partial_certified_singleton Γ ci p c brs d
-   (normal_form_eqb Σ nl nr) (trans (tCase ci p c brs)) compared
-   ltac:(intro accepted; change (normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) in accepted;
-     rw different in accepted; discriminate)).
- now destruct (constructor_fields_are_proofs d.(C.ic_cdecl) && normal_form_eqb Σ nl nr) in run.
-Qed.
 End Ranked.
 End Simulation.
 End TemplateConversionPartialSingleton.
@@ -2848,15 +2367,6 @@ Proof.
  - rw trans_mkApps. apply template_generic_whnf_atomic_spine. exact I.
 Qed.
 
-Corollary template_partial_contracted_endpoint Γ t u
- (trace : template_head_contractions Σ Γ t u) (normal : C.whnf Σ Γ u)
- (ready : template_partial_endpoint_guards (S (csize normal))) T
- (typed : typing Σ Γ u T) :
- template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans u)).
-Proof.
- apply (template_partial_contractions_prefix wfΣ translated universes Γ t u trace).
- exact (template_partial_certified_whnf_endpoint Γ u normal ready T typed).
-Qed.
 End Endpoints.
 
 Section SharedOrder.
@@ -2868,25 +2378,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Local Abbreviation universes := (template_constraint_universes Σ).
 Let body := TemplatePartial.step declarations universes.
 
-(** This is the endpoint branch of the joint accessibility induction.
-    Its only recursive calls compare the two types retained by a guard. *)
-Theorem template_partial_whnf_endpoint_shared Γ t (normal : C.whnf Σ Γ t)
- (earlier : forall child,
-   template_partial_obligation_lt
-     (partial_comparison (simulation_types child))
-     (partial_evaluation (task_head Γ t
-       {| head_task_end := t; head_task_red := C.dn_red_refl Σ Γ t; head_task_stop := normal |})) ->
-   template_partial_type_agreement wfΣ hInj hNorm hComparison declarations child)
- T (typed : typing Σ Γ t T) :
- graph body (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
-Proof.
- eapply (template_partial_certified_whnf_endpoint wfΣ hInj translated (model := template_partial_local_model declarations universes) Γ t normal); [|exact typed].
- intros Δ A B n m s left right lower.
- apply (template_partial_retained_guard_progress wfΣ hInj hNorm hComparison declarations
-   Δ A B n m s s left right
-   (task_head Γ t {| head_task_end := t; head_task_red := C.dn_red_refl Σ Γ t;
-     head_task_stop := normal |}) lower earlier).
-Qed.
 End SharedOrder.
 End TemplateConversionPartialEndpoint.
 
@@ -3491,29 +2982,6 @@ Proof.
 Qed.
 
 
-(** Head evaluation is discharged by the shared accessibility hypothesis.
-    The hypothesis for each child is selected in the caller's own forest. *)
-Theorem template_partial_head_body_shared Γ t (parent : template_head_task (Σ := Σ) Γ t)
- (earlier : forall child,
-   template_partial_obligation_lt (partial_evaluation child)
-     (partial_evaluation (task_head Γ t parent)) -> template_partial_head_call_progress child) :
- template_partial_head_call_progress (task_head Γ t parent).
-Proof.
- apply template_partial_head_body. intros child lower.
- exact (earlier child (template_partial_evaluation_lower child _ lower)).
-Qed.
-
-
-Corollary template_partial_head_body_terminates Γ t
- (parent : template_head_task (Σ := Σ) Γ t)
- (earlier : forall child, template_task_lt child (task_head Γ t parent) ->
-   template_partial_head_call_progress child) A (typed : typing Σ Γ t A) :
- template_local_run (request_whnf (trans_local Γ) (trans t))
-   ↦ Some (trans parent.(head_task_end)).
-Proof.
- apply template_local_graph_value.
- exact (template_partial_head_body Γ t parent earlier A typed).
-Qed.
 
 End Progress.
 End TemplateConversionPartialHeadProgress.

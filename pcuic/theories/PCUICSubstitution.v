@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Substitution for typing and typed conversion, derived from instantiation
    using [subslet_well_subst]. Local-context substitution is proved
-   separately. Longer notes: [proof-commentary.md#pcuicsubstitution]. *)
+   separately. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICInduction
@@ -113,14 +113,6 @@ Corollary isType_substitution {Γ Γ' s Δ T} :
   isType Σ (Γ ,,, subst_context s 0 Δ) (subst s #|Δ| T).
 Proof using wfΣ.
   apply lift_typing_substitution.
-Qed.
-
-Corollary isType_subst {Γ Δ s T} :
-  subslet Σ Γ s Δ ->
-  isType Σ (Γ ,,, Δ) T ->
-  isType Σ Γ (subst0 s T).
-Proof using wfΣ.
-  apply lift_typing_subst.
 Qed.
 
 Corollary isTypeRel_substitution {Γ Γ' s Δ T r} :

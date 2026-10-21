@@ -261,24 +261,6 @@ Qed.
 Definition measure (W : LevelSet.t) (cls : clauses) (m : model) : nat :=
   sum_W W (fun w => Z.to_nat (measure_w W cls m w)).
 
-Lemma measure_model W cls m :
-  defined_model_of W m ->
-  let clsdiff := cls_diff cls W in
-  measure W cls m = 0%nat -> is_model m clsdiff.
-Proof using.
-  intros dnf clsdiff hm.
-  apply Clauses.for_all_spec. tc.
-  intros cl hcl.
-  destruct (valid_clause) eqn:vc => //.
-  eapply invalid_clause_measure in dnf; tea.
-  2:{ rw vc //. }
-  enough (measure_w W cls m (concl cl).1 = 0). lia.
-  rw /measure in hm.
-  move/(sum_W_0 (concl cl).1): hm => /fwd; [|lia].
-  apply Clauses.diff_spec in hcl as [clw clr].
-  now eapply in_clauses_with_concl in clw as [clw incls].
-Qed.
-
 Lemma level_value_default_def {m x v} : level_value m x = Some v -> level_value_default m x = v.
 Proof. unfold level_value_default. now intros ->. Qed.
 

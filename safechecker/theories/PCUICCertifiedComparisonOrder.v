@@ -153,39 +153,6 @@ Proof.
   cbn [In]. auto.
 Qed.
 
-(** Both outcomes of singleton elimination retain the two guard type
-    certificates. Guard comparison is therefore a recursive premise whether
-    the match contracts or remains neutral. *)
-Lemma singleton_iota_guard_children Γ ci p c brs
-    (d : CC.irrelevant_case_data Σ Γ ci p c brs) nl nr
-    (left : CC.deep_type Σ (CC.ic_context d) (CC.ic_left d) nl d.(CC.ic_sort))
-    (right : CC.deep_type Σ (CC.ic_context d) (CC.ic_right d) nr d.(CC.ic_sort))
-    (equal : normal_case_guard Σ (CC.ic_cdecl d) nl nr = true) :
-  comparison_certificate_child (pack_comparison_certificate left)
-    (pack_comparison_certificate (CC.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)) /\
-  comparison_certificate_child (pack_comparison_certificate right)
-    (pack_comparison_certificate (CC.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)).
-Proof.
-  split; unfold comparison_certificate_child;
-    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children];
-    cbn [In]; auto.
-Qed.
-
-Lemma singleton_neutral_guard_children Γ ci p c brs
-    (d : CC.irrelevant_case_data Σ Γ ci p c brs) nl nr
-    (left : CC.deep_type Σ (CC.ic_context d) (CC.ic_left d) nl d.(CC.ic_sort))
-    (right : CC.deep_type Σ (CC.ic_context d) (CC.ic_right d) nr d.(CC.ic_sort))
-    (different : normal_case_guard Σ (CC.ic_cdecl d) nl nr = false) :
-  comparison_certificate_child (pack_comparison_certificate left)
-    (pack_comparison_certificate (CC.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different)) /\
-  comparison_certificate_child (pack_comparison_certificate right)
-    (pack_comparison_certificate (CC.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different)).
-Proof.
-  split; unfold comparison_certificate_child;
-    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children];
-    cbn [In]; auto.
-Qed.
-
 (** A guard compares two children of one certificate. Counting their total
     size permits that split on either side of a comparison: the certificate
     for the other side can be discarded. A left-only lexicographic order
@@ -216,70 +183,6 @@ Proof.
     pack_comparison_certificate comparison_certificate_size
     certified_derivation_size CC.certified_derivation_rec projT1 projT2].
   all: lia.
-Qed.
-
-Lemma comparison_forest_lt_frame prefix suffix child parent :
-  comparison_forest_lt child parent ->
-  comparison_forest_lt (prefix ++ child ++ suffix) (prefix ++ parent ++ suffix).
-Proof.
-  unfold comparison_forest_lt. rewrite !comparison_forest_size_app. lia.
-Qed.
-
-Lemma singleton_iota_guard_split Γ ci p c brs
-    (d : CC.irrelevant_case_data Σ Γ ci p c brs) nl nr
-    (left : CC.deep_type Σ (CC.ic_context d) (CC.ic_left d) nl d.(CC.ic_sort))
-    (right : CC.deep_type Σ (CC.ic_context d) (CC.ic_right d) nr d.(CC.ic_sort))
-    (equal : normal_case_guard Σ (CC.ic_cdecl d) nl nr = true) :
-  comparison_forest_lt [pack_comparison_certificate left; pack_comparison_certificate right]
-    [pack_comparison_certificate (CC.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)].
-Proof.
-  unfold comparison_forest_lt. cbn [comparison_forest_size].
-  cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_size
-    certified_derivation_size CC.certified_derivation_rec projT1 projT2]. lia.
-Qed.
-
-Lemma singleton_neutral_guard_split Γ ci p c brs
-    (d : CC.irrelevant_case_data Σ Γ ci p c brs) nl nr
-    (left : CC.deep_type Σ (CC.ic_context d) (CC.ic_left d) nl d.(CC.ic_sort))
-    (right : CC.deep_type Σ (CC.ic_context d) (CC.ic_right d) nr d.(CC.ic_sort))
-    (different : normal_case_guard Σ (CC.ic_cdecl d) nl nr = false) :
-  comparison_forest_lt [pack_comparison_certificate left; pack_comparison_certificate right]
-    [pack_comparison_certificate (CC.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different)].
-Proof.
-  unfold comparison_forest_lt. cbn [comparison_forest_size].
-  cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_size
-    certified_derivation_size CC.certified_derivation_rec projT1 projT2]. lia.
-Qed.
-
-(** After one head contraction, reuse the type and endpoint certificates and
-    the remaining reduction path. The rebuilt residual certificate is smaller
-    even though it is not literally a subtree of the original one. *)
-Lemma head_residual_comparison_decreases Γ t u v A A' n nA s
-    (type_red : CC.deep_red_type Σ Γ A A' s)
-    (sorted : typing Σ Γ A' (tSort s))
-    (source : typing Σ Γ t A') (target : typing Σ Γ u A')
-    (step : CC.whred1 Σ Γ t u) (tail : CC.whred Σ Γ u v)
-    (head : CC.whnf Σ Γ v)
-    (source_conv : cumulSpec0 typing Σ Γ Conv t v A')
-    (target_conv : cumulSpec0 typing Σ Γ Conv u v A')
-    (normal : CC.deep_normal_whnf Σ Γ v n A' nA s)
-    (nonproof : Sort.is_sprop s = false) :
-  comparison_certificate_lt
-    (pack_comparison_certificate
-      (CC.dn_normal_red Σ Γ u v A A' n nA s type_red
-        (CC.dn_red_term Σ Γ u v A' s sorted target tail head target_conv)
-        normal nonproof))
-    (pack_comparison_certificate
-      (CC.dn_normal_red Σ Γ t v A A' n nA s type_red
-        (CC.dn_red_term Σ Γ t v A' s sorted source
-          (CC.dn_red_step Σ Γ t u v step tail) head source_conv)
-        normal nonproof)).
-Proof.
-  unfold comparison_certificate_lt.
-  cbv beta iota zeta delta
-    [pack_comparison_certificate comparison_certificate_size
-      certified_derivation_size CC.certified_derivation_rec projT1 projT2].
-  lia.
 Qed.
 
 Record retained_normalizations (Γ : context) (t u A : term) (s : sort) : Type := {
@@ -339,23 +242,6 @@ Definition certified_comparison_child (x y : certified_comparison) : Prop :=
   (fst (fst x) = fst (fst y) /\
    comparison_certificate_child (snd (fst x)) (snd (fst y))).
 
-Lemma certified_comparison_child_decreases x y :
-  certified_comparison_child x y -> certified_comparison_lt x y.
-Proof.
-  intros [left|[same right]].
-  - left. now apply comparison_certificate_child_smaller.
-  - right. split; [exact same|].
-    now apply comparison_certificate_child_smaller.
-Qed.
-
-Lemma certified_comparison_child_well_founded :
-  well_founded certified_comparison_child.
-Proof.
-  intro c. induction (certified_comparison_well_founded c) as [c earlier ih].
-  constructor. intros child selected.
-  exact (ih child (certified_comparison_child_decreases child c selected)).
-Qed.
-
 Lemma certified_comparison_left_child left left' right right'
     (before after : metadata) :
   comparison_certificate_child left' left ->
@@ -405,16 +291,6 @@ Definition typed_retained_comparison_accessible
   let normal := retain_typed_normalizations normalizes left right sorted in
   existT _ normal
     (retained_comparison_step_well_founded (retained_normalizations_task normal m)).
-
-Lemma typed_retained_comparison_accessible_sq
-    (normalizes : ∥ CC.DeepNormalizationIn Σ ∥) {Γ t u A s}
-    (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
-    (sorted : ∥ typing Σ Γ A (tSort s) ∥) (m : metadata) :
-    ∥ { normal : retained_normalizations Γ t u A s &
-      Acc retained_comparison_step (retained_normalizations_task normal m) } ∥.
-Proof.
-  sq. exact (typed_retained_comparison_accessible normalizes left right sorted m).
-Qed.
 
 (** A recursion principle with no fuel parameter. The transparent prefix is
     a computation optimization; its tail is the proved accessibility. *)
@@ -494,14 +370,6 @@ Proof.
   intro represented. constructor. intros child selected.
   destruct (selected certificate represented) as [residual [represented' lower]].
   exact (ih residual lower child represented').
-Qed.
-
-Lemma measured_request_well_founded
-    (supported : forall r, ∥ { certificate & represents r certificate } ∥) :
-  well_founded measured_request_lt.
-Proof.
-  intro r. destruct (supported r) as [[certificate represented]].
-  exact (measured_request_accessible r certificate represented).
 Qed.
 
 Definition supported_measured_request_lt (child parent : request) : Prop :=

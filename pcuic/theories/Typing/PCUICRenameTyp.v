@@ -2,8 +2,7 @@
 (** Simultaneous renaming of typing and typed conversion via
    [typing_cumulSpec0_ind]. The conversion motive retains context closedness
    for the syntactic commutation lemmas. The irrelevant-iota case is factored
-   into [cumul_iota_irrel_rename]. Longer notes:
-   [proof-commentary.md#pcuicrenametyp]. *)
+   into [cumul_iota_irrel_rename]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -378,11 +377,6 @@ Proof.
 Qed.
 
 Hint Rewrite <- Upn_ren : sigma.
-
-Lemma rename_prim_type f p pty : rename f (prim_type p pty) = prim_type (map_prim (rename f) p) pty.
-Proof.
-  destruct p as [? []]; cbn; simp prim_type => //.
-Qed.
 
 (** Relate declared and instantiated case predicate contexts. *)
 

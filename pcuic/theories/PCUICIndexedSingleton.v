@@ -105,46 +105,6 @@ Proof.
     exists j. now replace (k + S n) with (S k + n) by lia.
 Qed.
 
-Corollary recover_constructor_data_argument k args indices n d values arg :
-  constructor_arguments_recoverable_from k args indices = true ->
-  nth_error args n = Some d -> d.(decl_body) = None ->
-  d.(decl_name).(binder_relevance) = Relevant ->
-  nth_error values (k + n) = Some arg ->
-  recover_constructor_index_argument (k + n) indices
-    (map (subst0 values) indices) = Some arg.
-Proof.
-  intros recoverable selected body nonproof value.
-  apply recover_constructor_index_argument_subst; [exact value|].
-  destruct (constructor_arguments_recoverable_field _ _ _ _ _
-    recoverable selected body nonproof) as [j found].
-  destruct (constructor_index_position_complete (k + n) indices
-    (nth_error_In _ _ found)) as [p present].
-  rw present. discriminate.
-Qed.
-
-Lemma constructor_arguments_recoverable_no_indices k args :
-  constructor_arguments_recoverable_from k args [] =
-  forallb (fun d => match d.(decl_body) with
-    | Some _ => true | None => match d.(decl_name).(binder_relevance) with
-      | Irrelevant => true | Relevant => false end end) args.
-Proof.
-  induction args as [|[na [b|] A s] args ih] in k |- *; cbn;
-    try reflexivity.
-  - exact (ih (S k)).
-  - destruct na as [name [|]]; cbn; [reflexivity|exact (ih (S k))].
-Qed.
-
-Lemma constructor_proof_arguments_recoverable k args indices :
-  forallb (fun d => match d.(decl_body) with
-    | Some _ => true | None => match d.(decl_name).(binder_relevance) with
-      | Irrelevant => true | Relevant => false end end) args = true ->
-  constructor_arguments_recoverable_from k args indices = true.
-Proof.
-  induction args as [|[na [b|] A s] args ih] in k |- *; cbn; [reflexivity| |].
-  - exact (ih (S k)).
-  - destruct na as [name [|]]; cbn; [discriminate|exact (ih (S k))].
-Qed.
-
 Lemma constructor_arguments_recoverable_complete k args indices :
   (forall n d, nth_error args n = Some d -> d.(decl_body) = None ->
     d.(decl_name).(binder_relevance) = Relevant -> In (tRel (k + n)) indices) ->

@@ -69,21 +69,6 @@ Qed.
 
 End BetaStep.
 
-Lemma subst_annotated_lambda_type σ k Δ T s :
-  it_type_of_lambda_or_LetIn (subst_context σ k Δ)
-    (subst σ (#|Δ| + k) T, s) =
-  (subst σ k (it_type_of_lambda_or_LetIn Δ (T,s)).1,
-    (it_type_of_lambda_or_LetIn Δ (T,s)).2).
-Proof.
-  induction Δ as [|[na [b|] A sd] Δ ih] in T, s |- *; cbn.
-  - reflexivity.
-  - rw subst_context_snoc /= /subst_decl /map_decl /type_of_lambda_or_LetIn /=.
-    pose proof (distr_subst σ [b] T (#|Δ| + k)) as he. cbn in he.
-    rw -he. exact (ih (T{0 := b}) s).
-  - rw subst_context_snoc /= /subst_decl /map_decl /type_of_lambda_or_LetIn /=. specialize (ih (tProd na sd s A T)
-      (Sort.sort_of_product sd s)). cbn in ih. exact ih.
-Qed.
-
 Lemma subst_annotated_prod_sort σ k Δ s :
   it_sort_of_prod (subst_context σ k Δ) s = it_sort_of_prod Δ s.
 Proof.

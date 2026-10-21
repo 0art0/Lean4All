@@ -156,13 +156,6 @@ Proof.
      split; lsets.
 Qed.
 
-Lemma wf_consistent {cf:checker_flags} Σ {P} :
-  on_global_env P Σ -> consistent (global_constraints Σ).
-Proof.
-  destruct Σ.
-  intros [cu ong]. apply cu.
-Qed.
-
 Definition global_ext_uctx_consistent {cf:checker_flags} {P} Σ
  : on_global_env_ext P Σ -> consistent (global_ext_uctx Σ).2.
 Proof.

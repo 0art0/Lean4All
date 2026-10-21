@@ -47,17 +47,4 @@ Proof.
   - eapply change_substitution_closed; eassumption.
 Qed.
 
-Theorem positive_argument_change_substitution kn md (Δ Γ : context) (t : term) (σ τ : list term)
-    (source_closed : closedn #|Δ| t)
-    (source_length : #|Δ| = (#|Γ| + #|σ|)%nat)
-    (value_count : #|σ| = #|τ|)
-    (values : map annotation_skeleton σ = map annotation_skeleton τ)
-    (target_values : forallb (no_block_occ kn Γ) τ)
-    (positive : positive_cstr_arg Σ kn md Γ (subst0 σ t)) :
-  positive_cstr_arg Σ kn md Γ (subst0 τ t).
-Proof.
-  eapply positive_argument_annotation_transport; [exact positive| |].
-  - apply same_annotations_subst; [exact values|reflexivity].
-  - eapply change_substitution_closed; eassumption.
-Qed.
 End Substitution.

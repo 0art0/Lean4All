@@ -95,29 +95,6 @@ Import PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses.
 Import PCUICComputationalNormalCertification.
 Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionVerdicts.TemplateConversionCompleteness TemplateConversionVerdicts.TemplateConversionWhnfSimulation TemplateFixpointCompleteness.
 
-(** This applies to the actual raw output, rather than a caller-supplied
-    source head. Unsupported type heads therefore cannot account for [None]
-    after successful evaluation of a well-typed comparison type. *)
-Theorem template_evaluated_type_head_supported {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ)
- (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
- (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- fuel {Γ A s raw} (typed : typing Σ Γ A (tSort s))
- (computed : template_whnf declarations (template_constraint_universes Σ) fuel
-   (trans_local Γ) (trans A) = Some raw) : template_supported_type_view raw.
-Proof.
- pose proof (sorted := type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed)).
- assert (nonproof : Sort.is_sprop (Sort.super s) = false) by (destruct s; reflexivity).
- destruct (template_whnf_certified wfΣ hInj hNorm hComparison guards compatible translated fuel
-   typed sorted nonproof computed) as [[H [erased [converted normal]]]].
- pose proof (typedH := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
- pose proof (certified := ComputationalCertification.computational_derivation_certification wfΣ hInj normal _ typedH).
- rewrite <- erased.
- exact (template_certified_type_head_supported wfΣ hInj hNorm hComparison typedH certified).
-Qed.
 End TemplateConversionTypeHeadShape.
 
 (** * [TemplateConversionHeadProgress] *)
@@ -141,20 +118,6 @@ Module C := TypingCertificates.
 
 Section RawHeads.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
-
-Lemma template_application_eventually Γ f args h raw :
- eventually (fun fuel => template_whnf declarations universes fuel Γ f = Some h) ->
- eventually (fun fuel => let '(head, prefix) := AstUtils.decompose_app h in
-   template_application_step (template_whnf declarations universes fuel)
-   Γ head (prefix ++ args) = Some raw) ->
- eventually (fun fuel => template_whnf declarations universes fuel Γ (Ast.tApp f args) = Some raw).
-Proof.
- intros exposed continued. destruct (eventually_pair _ _ exposed continued) as [bound complete].
- exists (S bound). intros [|fuel] enough; [lia|].
- destruct (complete fuel ltac:(lia)) as [head next].
- rw template_whnf_application_next head.
- destruct (AstUtils.decompose_app h); exact next.
-Qed.
 
 (** An ordinary neutral head ignores its application spine. Its arguments
     need no evaluation, even when they contain reducible terms. *)
@@ -455,20 +418,6 @@ Proof.
    unfolded selected (template_typed_fix_relevance typed unfolded selected argument irrelevant)).
 Qed.
 
-Lemma template_typed_stuck_fix_progress Γ ds idx args T narg body a Targ
- (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
- (unfolded : unfold_fix ds idx = Some (narg, body))
- (selected : nth_error args narg = Some a)
- (argument : typing Σ Γ a.(aa_arg) Targ) (relevant : is_relevant typing Σ Γ Targ)
- (neutral : C.whne Σ Γ a.(aa_arg)) :
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (trans a.(aa_arg)) = Some (trans a.(aa_arg))) ->
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (trans (mkApps (tFix ds idx) args)) = Some (trans (mkApps (tFix ds idx) args))).
-Proof.
- exact (template_stuck_fix_eventually universes Γ ds idx args narg body a
-   unfolded selected neutral (template_typed_fix_relevance typed unfolded selected argument relevant)).
-Qed.
 End TypedRecursiveHeads.
 
 (** A fixpoint blocked on a local assumption needs no typing at all: the
@@ -667,59 +616,6 @@ End CallbackSimulation.
 Section SourceBudgets.
 Context (declarations : Ast.Env.global_declarations).
 
-Lemma template_literal_infer_monotone budget : forall larger Γ t A,
- budget <= larger -> template_literal_infer declarations budget Γ t = Some A ->
- template_literal_infer declarations larger Γ t = Some A.
-Proof.
- induction budget as [|budget ih]; intros [|larger] Γ t A enough run;
-   try discriminate run; try lia.
- cbn [template_literal_infer] in run |- *.
- destruct (template_stores_indices t) eqn:stored; [|discriminate run].
- eapply template_infer_step_callback_simulation; [| | |exact stored|exact run].
- - intros. assumption.
- - intros Δ X s sorted. unfold template_literal_sort in sorted |- *.
-   destruct (template_literal_infer declarations budget Δ X) as [R|] eqn:read;
-     [|discriminate sorted].
-   now rw (ih larger Δ X R ltac:(lia) read).
- - intros Δ x R read. exact (ih larger Δ x R ltac:(lia) read).
-Qed.
-
-(** The recognition budget is fixed by source structure. Increasing it
-    cannot recognize additional sources, so it is not an evaluation limit. *)
-Theorem template_literal_infer_height_suffices t : forall budget Γ A,
- template_literal_infer declarations budget Γ t = Some A ->
- template_literal_infer declarations (template_reader_height t) Γ t = Some A.
-Proof.
- induction t; intros [|budget] Γ A run; try discriminate run;
-   cbn [template_literal_infer template_reader_height template_infer_step template_literal_sort
-     template_stores_indices] in run |- *; try exact run; try discriminate run.
- - unfold template_literal_sort in run |- *.
-   destruct (template_literal_infer declarations budget Γ t1) as [X|] eqn:domain;
-     [|discriminate run].
-   destruct X; try discriminate run.
-   destruct (template_literal_infer declarations budget (Ast.Env.vass na t1 :: Γ) t2)
-     as [Y|] eqn:codomain; [|discriminate run].
-   destruct Y; try discriminate run.
-   rw (template_literal_infer_monotone (template_reader_height t1)
-     (Nat.max (template_reader_height t1) (template_reader_height t2)) Γ t1 _
-     (Nat.le_max_l _ _) (IHt1 budget _ _ domain)).
-   now rw (template_literal_infer_monotone (template_reader_height t2)
-     (Nat.max (template_reader_height t1) (template_reader_height t2))
-     (Ast.Env.vass na t1 :: Γ) t2 _ (Nat.le_max_r _ _) (IHt2 budget _ _ codomain)).
- - destruct (template_literal_infer declarations budget (Ast.Env.vass na t1 :: Γ) t2)
-     as [X|] eqn:body; [|discriminate run].
-   now rw (IHt2 budget _ _ body).
- - destruct (template_literal_infer declarations budget (Ast.Env.vdef na t1 t2 :: Γ) t3)
-     as [X|] eqn:body; [|discriminate run].
-   now rw (IHt3 budget _ _ body).
- - destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:function;
-     [|discriminate run].
-   now rw (IHt budget _ _ function).
- - destruct (Ast.pinvert type_info) as [indices|]; [exact run|discriminate run].
- - destruct (template_literal_infer declarations budget Γ t) as [X|] eqn:scrutinee;
-     [|discriminate run].
-   now rw (IHt budget _ _ scrutinee).
-Qed.
 End SourceBudgets.
 
 Section LiteralSimulation.
@@ -1510,65 +1406,8 @@ Proof.
  now rw same.
 Qed.
 
-Lemma template_query_sort_progress {Γ s r} (query : template_type_query (Σ := Σ) Γ (tSort s) r) :
- template_query_complete declarations universes (template_pack_query query).
-Proof.
- apply (template_query_progress_stable query (C.dn_whnf_sort Σ Γ s)).
- exists 1. intros [|fuel] enough; [lia|reflexivity].
-Qed.
-
-Lemma template_query_product_progress {Γ na sa sb A B r}
- (query : template_type_query (Σ := Σ) Γ (tProd na sa sb A B) r) :
- template_query_complete declarations universes (template_pack_query query).
-Proof.
- apply (template_query_progress_stable query (C.dn_whnf_prod Σ Γ na sa sb A B)).
- exists 1. intros [|fuel] enough; [lia|reflexivity].
-Qed.
-
-Lemma template_query_inductive_progress {Γ ind u args r}
- (query : template_type_query (Σ := Σ) Γ (tInd ind u args) r) :
- template_query_complete declarations universes (template_pack_query query).
-Proof.
- apply (template_query_progress_stable query (C.dn_whnf_ind Σ Γ ind u args)).
- exists 2. intros [|[|fuel]] enough; try lia. apply template_whnf_inductive.
-Qed.
-
-Lemma template_query_assumption_progress {Γ i d r}
- (query : template_type_query (Σ := Σ) Γ (tRel i) r)
- (selected : nth_error Γ i = Some d) (assumption : d.(decl_body) = None) :
- template_query_complete declarations universes (template_pack_query query).
-Proof.
- apply (template_query_progress_stable query).
- - apply C.dn_whnf_ne. apply C.dn_whne_rel. now rw selected /= assumption.
- - exists 1. intros [|fuel] enough; [lia|].
-   exact (template_whnf_trans_assumption declarations universes fuel Γ i d selected assumption).
-Qed.
-
 Context (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Lemma template_query_axiom_progress {Γ kn u cb r}
- (query : template_type_query (Σ := Σ) Γ (tConst kn u) r)
- (declared : declared_constant Σ kn cb) (axiom : cb.(cst_body) = None) :
- template_query_complete declarations universes (template_pack_query query).
-Proof.
- apply (template_query_progress_stable query).
- - apply C.dn_whnf_ne. exact (C.dn_whne_const Σ Γ kn u cb declared axiom).
- - exists 1. intros [|fuel] enough; [lia|].
-   exact (template_whnf_trans_axiom wfΣ translated universes fuel Γ kn u cb declared axiom).
-Qed.
 
-Lemma template_query_primitive_step_progress {Γ A B sa sb}
- (left : template_type_query (Σ := Σ) Γ A sa) (right : template_type_query (Σ := Σ) Γ B sb)
- (step : template_head_contraction Σ Γ A B) (certified : C.whred1 Σ Γ A B) :
- template_query_complete declarations universes (template_pack_query right) ->
- template_query_complete declarations universes (template_pack_query left).
-Proof.
- intro ready.
- apply (template_query_progress_prefix left right (C.dn_red_step Σ Γ A B B certified (C.dn_red_refl Σ Γ B))).
- - intros raw continued.
-   refine (template_head_contractions_eventually wfΣ translated universes _ raw continued).
-   econstructor; [exact step|constructor].
- - exact ready.
-Qed.
 End QueryProgress.
 
 Import PCUICCertifiedComparisonOrder.
@@ -1763,22 +1602,6 @@ Definition template_head_call_lt (child parent : template_ranked_head) : Prop :=
  (ranked_head_height child = ranked_head_height parent /\
   size (ranked_head_term child) < size (ranked_head_term parent)).
 
-Theorem template_head_call_well_founded : well_founded template_head_call_lt.
-Proof.
- assert (ranked : forall height syntax task,
-   ranked_head_height task = height -> size (ranked_head_term task) = syntax ->
-   Acc template_head_call_lt task).
- { intro height. induction height as [height before_height] using lt_wf_ind.
-   intro syntax. induction syntax as [syntax before_syntax] using lt_wf_ind.
-   intros task same_height same_syntax. constructor.
-   intros child [less_height|[equal_height less_syntax]].
-   - exact (before_height (ranked_head_height child) ltac:(lia)
-       (size (ranked_head_term child)) child eq_refl eq_refl).
-   - exact (before_syntax (size (ranked_head_term child)) ltac:(lia)
-       child ltac:(lia) eq_refl). }
- intro task. exact (ranked _ _ task eq_refl eq_refl).
-Qed.
-
 Definition template_ranked_head_reduct (parent : template_ranked_head) u
  (step : C.whred1 Σ Γ parent.(ranked_head_term) u) : template_ranked_head :=
  {| ranked_head_term := u; ranked_head_height := Nat.pred parent.(ranked_head_height);
@@ -1910,19 +1733,6 @@ Proof.
    suffix y narg fn Targ unfolded position hx relevant step).
 Defined.
 
-Lemma template_ranked_fix_argument_smaller Γ parent ds idx pre a suffix narg fn Targ
- source unfolded position typed relevant :
- template_head_call_lt Γ
-   (template_ranked_fix_argument Γ parent ds idx pre a suffix narg fn Targ
-     source unfolded position typed relevant) parent.
-Proof.
- right. split; [reflexivity|].
- change (size a.(aa_arg) < size parent.(ranked_head_term)).
- assert (selected : nth_error (pre ++ a :: suffix) #|pre| = Some a).
- { clear -pre a suffix. induction pre; cbn; auto. }
- pose proof (nth_error_size (annot_size size) selected) as included.
- rw source size_mkApps. unfold annot_size in included |- *. lia.
-Qed.
 End TypedCalls.
 
 Import TemplateConversionReaderPlan.
@@ -2130,33 +1940,6 @@ Lemma template_head_reduct_smaller Γ t u w (step : C.whred1 Σ Γ t u)
 Proof.
   left. unfold template_task_certificate, template_task_syntax, template_head_task_size, template_type_task_size; cbn [head_task_red head_task_stop head_task_end type_task_left type_task_right]. rw size_red_step.
   pose proof (certified_derivation_size_positive _ step). lia.
-Qed.
-
-(** The guard of an irrelevant singleton match compares the two types whose
-    certificates the step carries. *)
-Lemma template_step_guard_smaller Γ ci p c brs (d : C.irrelevant_case_data Σ Γ ci p c brs)
-  nl nr hl hr agree w (rest : C.whred Σ Γ (C.ic_reduct d) w) (stop : C.whnf Σ Γ w) :
-  template_task_lt
-    (task_types (C.ic_context d) (C.ic_left d) (C.ic_right d) d.(C.ic_sort)
-      {| type_task_left := hl; type_task_right := hr |})
-    (task_head Γ (tCase ci p c brs) {| head_task_end := w;
-      head_task_red := C.dn_red_step Σ Γ _ _ w (C.dn_iota_irrel Σ Γ ci p c brs d nl nr hl hr agree) rest;
-      head_task_stop := stop |}).
-Proof.
-  left. unfold template_task_certificate, template_task_syntax, template_head_task_size, template_type_task_size; cbn [head_task_red head_task_stop head_task_end type_task_left type_task_right]. rw size_red_step size_iota_irrel. apply guard_in_step.
-Qed.
-
-(** The same comparison decides that the match is stuck. *)
-Lemma template_stuck_guard_smaller Γ ci p c brs (d : C.irrelevant_case_data Σ Γ ci p c brs)
-  nl nr hl hr disagree (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs)) :
-  template_task_lt
-    (task_types (C.ic_context d) (C.ic_left d) (C.ic_right d) d.(C.ic_sort)
-      {| type_task_left := hl; type_task_right := hr |})
-    (task_head Γ (tCase ci p c brs) {| head_task_end := tCase ci p c brs; head_task_red := red;
-      head_task_stop := C.dn_whnf_ne Σ Γ _ (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr hl hr disagree) |}).
-Proof.
-  left. unfold template_task_certificate, template_task_syntax, template_head_task_size, template_type_task_size; cbn [head_task_red head_task_stop head_task_end type_task_left type_task_right]. rw size_whnf_ne size_whne_case_irrel.
-  apply guard_at_stop. apply certified_derivation_size_positive.
 Qed.
 
 (** ** Head queries made by type comparison
@@ -2857,13 +2640,6 @@ Section EndpointOrder.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
-Lemma template_task_lt_trans (child middle parent : template_task (Σ := Σ)) :
-  template_task_lt child middle -> template_task_lt middle parent -> template_task_lt child parent.
-Proof.
-  unfold template_task_lt. intros [first|[first syntax1]] [second|[second syntax2]].
-  all: first [left; lia|right; split; lia].
-Qed.
-
 (** Rechecking the endpoint of a smaller head task is smaller too. A
     nonempty reduction strictly decreases the certificate component; a
     reflexive reduction leaves the original task unchanged. *)
@@ -3127,24 +2903,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
 
-(** A retained primitive reduction trace and its endpoint's head bound suffice
-    beneath every inspecting frame, without a global type-head hypothesis. *)
-Theorem template_head_contractions_context_progress {Γ t u}
- (steps : template_head_contractions Σ Γ t u) frame frames endpoint value :
- template_head_frame_inspects declarations frame ->
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ) (trans u) = Some endpoint) ->
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (template_head_context_apply declarations (frame :: frames) (trans u)) = Some value) ->
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (template_head_context_apply declarations (frame :: frames) (trans t)) = Some value).
-Proof.
- intros inspected ready.
- apply (template_head_inspecting_context_progress declarations universes (trans_local Γ)
-   frame frames (trans t) (trans u) value inspected).
- apply (template_head_eventually_equal_value declarations universes (trans_local Γ) _ _ endpoint);
-   [|exact ready].
- exact (template_head_contractions_eventually wfΣ translated universes steps endpoint ready).
-Qed.
 End SourceContractions.
 End TemplateConversionCongruenceProgress.
 
@@ -3171,42 +2929,6 @@ Section FiniteReaders.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations} (universes : template_universe_comparison).
 
-Theorem template_fix_irrelevant_finite_plan Γ ds idx args T narg body a Targ
- (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
- (unfolded : unfold_fix ds idx = Some (narg, body))
- (selected : nth_error args narg = Some a)
- (argument : typing Σ Γ a.(aa_arg) Targ) (irrelevant : is_irrelevant typing Σ Γ Targ) :
- {queries : list (template_packed_query (Σ := Σ)) &
-   template_queries_complete declarations universes queries ->
-   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-     (trans (mkApps (tFix ds idx) args)) = Some (trans (mkApps (tFix ds idx) args)))}.
-Proof.
- exists []. intros _.
- exact (template_typed_irrelevant_fix_progress wfΣ hInj universes Γ ds idx args T narg body a Targ
-   typed unfolded selected argument irrelevant).
-Qed.
-
-Theorem template_fix_stuck_finite_plan Γ ds idx args T narg body a Targ
- (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
- (unfolded : unfold_fix ds idx = Some (narg, body))
- (selected : nth_error args narg = Some a)
- (argument : typing Σ Γ a.(aa_arg) Targ) (neutral : C.whne Σ Γ a.(aa_arg)) :
- {queries : list (template_packed_query (Σ := Σ)) &
-   template_queries_complete declarations universes queries ->
-   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-     (trans a.(aa_arg)) = Some (trans a.(aa_arg))) ->
-   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-     (trans (mkApps (tFix ds idx) args)) = Some (trans (mkApps (tFix ds idx) args)))}.
-Proof.
- exists []. intros _ exposed.
- destruct (annotated_typing_boundary (wfΣ := wfΣ) argument) as [s sorted].
- pose proof (relevance := template_fix_relevance_typed wfΣ hInj typed unfolded selected argument sorted).
- destruct (relevance_of_sort s) eqn:declared.
- - exact (template_stuck_fix_eventually universes Γ ds idx args narg body a
-     unfolded selected neutral relevance exposed).
- - exact (template_irrelevant_fix_eventually universes Γ ds idx args narg body a
-     unfolded selected relevance).
-Qed.
 End FiniteReaders.
 
 Section RawArguments.
@@ -3278,21 +3000,6 @@ Proof.
  now rw trans_unfold_fix unfolded /= length_map.
 Qed.
 
-Theorem template_fix_argument_finite_plan Γ ds idx pre a suffix a' body T Targ
- (typed : typing Σ Γ (mkApps (tFix ds idx) (pre ++ a :: suffix)) T)
- (unfolded : unfold_fix ds idx = Some (#|pre|, body))
- (left : typing Σ Γ a.(aa_arg) Targ) (relevant : is_relevant typing Σ Γ Targ) :
- {queries : list (template_packed_query (Σ := Σ)) &
-   template_queries_complete declarations universes queries ->
-   template_head_eventually_equal declarations universes (trans_local Γ) (trans a.(aa_arg)) (trans a') ->
-   template_head_eventually_equal declarations universes (trans_local Γ)
-     (trans (mkApps (tFix ds idx) (pre ++ a :: suffix)))
-     (trans (mkApps (tFix ds idx) (pre ++ template_replace_argument a a' :: suffix)))}.
-Proof.
- exists []. intros _.
- exact (template_fix_argument_eventually_equal Γ ds idx pre a suffix a' body T Targ
-   typed unfolded left relevant).
-Qed.
 End ArgumentCongruence.
 End TemplateConversionFixProgress.
 
@@ -3338,23 +3045,6 @@ Proof.
   intro agrees. rw (normal_form_eqb_size _ _ _ agrees).
   pose proof (nf_size_pos nf). pose proof (nf_size_pos narg).
   cbn [nf_size]. lia.
-Qed.
-
-Lemma spine_inferred_cache_smaller phi r sa sb nA nB narg nargs nT :
-  normal_form_eqb phi nT (nfProd r sa sb nA nB) = true ->
-  nf_size nT < nf_size (nfCons (nfArg r sa sb nA nB narg) nargs).
-Proof.
-  intro agrees. rw (normal_form_eqb_size _ _ _ agrees).
-  pose proof (nf_size_pos narg). pose proof (nf_size_pos nargs).
-  cbn [nf_size]. lia.
-Qed.
-
-Lemma projection_inferred_cache_smaller phi i p u params s nc nT :
-  normal_form_eqb phi nT (nfInd i u params) = true ->
-  nf_size nT < nf_size (nfProj p u params s nc).
-Proof.
-  intro agrees. rw (normal_form_eqb_size _ _ _ agrees).
-  pose proof (nf_size_pos nc). cbn [nf_size]. lia.
 Qed.
 
 Section CacheMeasures.
@@ -3416,46 +3106,6 @@ Proof.
  exact lower.
 Qed.
 
-Lemma template_projection_query_decreases Γ c T p u params sr nu nparams s nc r
- (cache : C.deep_type Σ Γ (tInd p.(proj_ind) u params) (nfInd p.(proj_ind) nu nparams) sr)
- (inferred : typing Σ Γ c T) (assigned : typing Σ Γ c (tInd p.(proj_ind) u params))
- (query : template_type_query (Σ := Σ) Γ T r) :
- nf_size (query_form query) < nf_size (nfProj p nu nparams s nc).
-Proof.
- rw (template_inferred_query_form Γ c T _ _ sr r inferred assigned cache query).
- pose proof (nf_size_pos nc). cbn [nf_size]. lia.
-Qed.
-
-Lemma template_spine_query_decreases Γ h T a args nA nB narg nargs T' r
- (cert : C.deep_spine Σ Γ h T (a :: args)
-   (nfCons (nfArg a.(aa_name).(binder_relevance) a.(aa_sdom) a.(aa_scod) nA nB narg) nargs) T')
- (query : template_type_query (Σ := Σ) Γ T r) :
- nf_size (query_form query) <
-   nf_size (nfCons (nfArg a.(aa_name).(binder_relevance) a.(aa_sdom) a.(aa_scod) nA nB narg) nargs).
-Proof.
- depelim cert. injection H as -> -> -> ->.
- destruct (certified_inferred_product_cache wfΣ hNorm hInj hComparison
-   _ _ _ _ _ _ _ _ _ _ cert1 cert2 t t0) as [incomingForm [normal agrees]].
- rw (template_inferred_query_form Γ h T T incomingForm _ r t t normal query).
- exact (spine_inferred_cache_smaller _ _ _ _ _ _ _ _ _ agrees).
-Qed.
-
-(** Selecting a later argument retains its domain certificate too. This
-    includes proof arguments: erasure discards their values, not domains. *)
-Lemma template_selected_argument_query_decreases Γ h T args nargs T' k a X r
- (spine : C.deep_spine Σ Γ h T args nargs T')
- (selected : nth_error args k = Some a)
- (inferred : typing Σ Γ a.(aa_arg) X)
- (query : template_type_query (Σ := Σ) Γ X r) :
- nf_size (query_form query) < nf_size nargs.
-Proof.
- destruct (comparison_spine_selected_normal spine k a selected)
-   as [nA [narg [domain [argument [smaller_domain smaller_argument]]]]].
- pose proof (C.normal_derivation_typing Σ _ argument) as assigned.
- rw (template_inferred_query_form Γ a.(aa_arg) X a.(aa_dom) nA a.(aa_sdom) r
-   inferred assigned domain query).
- exact smaller_domain.
-Qed.
 End InferredQueries.
 
 (** Form size controls inference on neutral forms; retained evidence controls
@@ -3474,22 +3124,6 @@ Definition template_query_lt (child parent : template_packed_query (Σ := Σ)) :
  template_query_form_size child < template_query_form_size parent \/
  (template_query_form_size child = template_query_form_size parent /\
   template_query_certificate_size child < template_query_certificate_size parent).
-
-Theorem template_query_lt_well_founded : well_founded template_query_lt.
-Proof.
- assert (ranked : forall n m query,
-   template_query_form_size query = n ->
-   template_query_certificate_size query = m -> Acc template_query_lt query).
- { intro n. induction n as [n before_form] using lt_wf_ind.
-   intro m. induction m as [m before_certificate] using lt_wf_ind.
-   intros query form certificate. constructor.
-   intros child [smaller_form|[same_form smaller_certificate]].
-   - exact (before_form (template_query_form_size child) ltac:(lia)
-       (template_query_certificate_size child) child eq_refl eq_refl).
-   - exact (before_certificate (template_query_certificate_size child) ltac:(lia)
-       child ltac:(lia) eq_refl). }
- intro query. exact (ranked _ _ query eq_refl eq_refl).
-Qed.
 
 Lemma template_query_form_decreases {Γ A s Δ B r}
  (child : template_type_query (Σ := Σ) Γ A s)
@@ -3527,33 +3161,6 @@ Proof.
    Γ f T na sa sb A B nf nA nB narg r domain codomain inferred assigned child).
 Qed.
 
-Lemma template_projection_reader_query_lt Γ c T p u params sr nu nparams s nc r S
- (cache : C.deep_type Σ Γ (tInd p.(proj_ind) u params) (nfInd p.(proj_ind) nu nparams) sr)
- (inferred : typing Σ Γ c T) (assigned : typing Σ Γ c (tInd p.(proj_ind) u params))
- (child : template_type_query (Σ := Σ) Γ T r)
- (parent : template_type_query (Σ := Σ) Γ (tProj p u params s c) S)
- (form : query_form parent = nfProj p nu nparams s nc) :
- template_query_lt (template_pack_query child) (template_pack_query parent).
-Proof.
- apply template_query_form_decreases. rw form.
- exact (template_projection_query_decreases wfΣ hNorm hInj hComparison
-   Γ c T p u params sr nu nparams s nc r cache inferred assigned child).
-Qed.
-
-Lemma template_fix_argument_reader_query_lt Γ ds idx (decl : def sort term) args nds nargs A k a X r s
- (spine : C.deep_spine Σ Γ (tFix ds idx) decl.(dtype) args nargs A)
- (selected : nth_error args k = Some a)
- (inferred : typing Σ Γ a.(aa_arg) X)
- (child : template_type_query (Σ := Σ) Γ X r)
- (parent : template_type_query (Σ := Σ) Γ (mkApps (tFix ds idx) args) s)
- (form : query_form parent = nfFix idx nds nargs) :
- template_query_lt (template_pack_query child) (template_pack_query parent).
-Proof.
- apply template_query_form_decreases. rw form.
- pose proof (template_selected_argument_query_decreases wfΣ hNorm hInj hComparison
-   Γ (tFix ds idx) decl.(dtype) args nargs A k a X r spine selected inferred child).
- cbn [nf_size]. lia.
-Qed.
 End ReaderQueryDescent.
 End TemplateConversionReaderOrder.
 

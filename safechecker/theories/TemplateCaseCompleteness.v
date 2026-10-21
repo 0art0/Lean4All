@@ -1377,113 +1377,16 @@ Definition eventual_branch_input Γ (ci : case_info) md id p ptm i input : Type 
     {result & (infer fuel (Γ ,,, cbty.1) hwΔ raw.(Ast.bbody) = Some result) *
       ∥ cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv br.(bbody) result.π1 cbty.2 ∥}).
 
-Lemma eventual_branch_input_ready Γ ci md id p ptm i input
-    (source : eventual_branch_input Γ ci md id p ptm i input) :
-  eventually (fun fuel => typed_branch_inference_ready (infer fuel) (configured_validation settings fuel)
-    Γ ci md id p ptm i input).
-Proof.
-  destruct source as [[[names cache] hT] bodies].
-  destruct (validate_annotations_complete settings hT) as [type_bound types].
-  destruct bodies as [body_bound bodies].
-  exists (Nat.max type_bound body_bound). intros fuel enough.
-  split.
-  - split; [exact (names, cache)|]. split; [exact (sq hT)|]. apply types. lia.
-  - apply bodies. lia.
-Qed.
-
-(** For a fixed predicate, declaration typing and recursive body completeness
-    provide all validation bounds; no validation-success hypothesis is needed. *)
-Theorem recover_typed_branches_eventual Γ ci md id p ptm inputs i
-    (source : Alli (eventual_branch_input Γ ci md id p ptm) i inputs) :
-  eventually (fun fuel => forall context_certificates hwΓ,
-    {result & (recover_typed_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
-        (infer fuel) Γ hwΓ ci md id p ptm i
-        (map input_constructor inputs) (map input_raw_branch inputs) context_certificates
-        (metadata_branch_type_checker (sq wfΣ) (sq hInj) normalize
-          (configured_validation settings fuel) Γ ci.(ci_ind) md id p ptm) = Some result) *
-      All2i (branch_reconstruction_agreement (Σ := Σ) Γ ci.(ci_ind) md id p ptm)
-        i inputs result.π1}).
-Proof.
-  assert (ready : Alli (fun i input => eventually (fun fuel =>
-    typed_branch_inference_ready (infer fuel) (configured_validation settings fuel)
-      Γ ci md id p ptm i input)) i inputs).
-  { eapply Alli_impl; [exact source|]. intros n input complete.
-    exact (eventual_branch_input_ready _ _ _ _ _ _ _ _ complete). }
-  destruct (eventually_alli _ _ _ ready) as [bound complete].
-  exists bound. intros fuel enough context_certificates hwΓ.
-  exact (recover_typed_branches_complete wfΣ hInj hNorm hComparison normalize
-    (infer fuel)
-    (configured_validation settings fuel) Γ ci md id p ptm inputs i
-    (complete fuel enough) context_certificates hwΓ).
-Qed.
 End EventualBranches.
 
 Section BranchConversion.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
-(** The recovery comparison is precisely the body comparison required by
-    PCUIC case congruence, read in the instantiated cached branch context. *)
-Lemma recovered_branch_comparisons Γ ci md id p ptm inputs i outputs
-    (caches : Alli (fun _ input => eq_context_upto_names
-      input.(input_reference_branch).(bcontext)
-      (cstr_branch_context ci md input.(input_constructor))) i inputs)
-    (compared : All2i (branch_reconstruction_agreement (Σ := Σ) Γ ci md id p ptm)
-      i inputs outputs) :
-  ∑ types, ∥ cumul_branches (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
-    Γ p (map input_reference_branch inputs) outputs types ∥.
-Proof.
-  induction compared as [i|i input out inputs outputs [same bodies] rest ih].
-  - exists []. apply sq. constructor.
-  - depelim caches. cbn beta in *. destruct (ih caches) as [types tail].
-    exists ((case_branch_type ci md id p input.(input_reference_branch) ptm i
-      input.(input_constructor)).2 :: types).
-    pose proof (bds := bodies). destruct bds as [bodies0].
-    pose proof (tl := tail). destruct tl as [tail0].
-    apply sq. constructor; [|exact tail0]. split.
-    + rw same. reflexivity.
-    + rw case_branch_type_fst in bodies0.
-      rw (case_branch_context_eq a) in bodies0.
-      exact bodies0.
-Qed.
 End BranchConversion.
 
 Section CaseBranchConversion.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-(** With the predicate and scrutinee fixed, recovering convertible branch
-    bodies preserves conversion of the entire case expression. *)
-Theorem recovered_case_branches_conversion Γ ci p c inputs outputs md id
-    (declared : declared_inductive Σ ci.(ci_ind) md id)
-    (hret : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) (tSort p.(psort)))
-    (hc : typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))))
-    (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort)
-      md id p.(pindices) (case_predicate_context ci.(ci_ind) md id p))
-    (left : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id
-      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) (map input_reference_branch inputs))
-    (right : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id
-      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) outputs)
-    (caches : Alli (fun _ input => eq_context_upto_names input.(input_reference_branch).(bcontext)
-      (cstr_branch_context ci.(ci_ind) md input.(input_constructor))) 0 inputs)
-    (compared : All2i (branch_reconstruction_agreement (Σ := Σ) Γ ci.(ci_ind) md id p
-      (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) 0 inputs outputs) :
-  ∥ cumulSpec0 typing Σ Γ Conv
-    (tCase ci p c (map input_reference_branch inputs)) (tCase ci p c outputs)
-    (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c) ∥.
-Proof.
-  destruct (recovered_branch_comparisons _ _ _ _ _ _ _ _ _ caches compared)
-    as [types comparisons].
-  pose proof (cmp := comparisons). destruct cmp as [comparisons0]. apply sq.
-  pose proof (sorted := case_type_sorting (wfΣ := wfΣ) declared hret side hc).
-  eapply cumul_Case with (typs := types) (mdecl := md) (idecl := id)
-    (ps := p.(psort)) (ps' := p.(psort)) (indices := p.(pindices)) (indices' := p.(pindices));
-    try eassumption; try exact comparisons0.
-  - apply compare_sort_refl.
-  - exact (ComputationalSoundness.case_predicate_comparison_refl side hret).
-  - now apply cumul_Refl.
-  - exact (type_Case Σ Γ ci p c outputs p.(pindices) p.(psort) md id
-      declared hret hc side right sorted).
-Qed.
 End CaseBranchConversion.
 
 Section PredicateTransport.

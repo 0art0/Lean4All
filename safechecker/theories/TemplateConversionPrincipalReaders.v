@@ -506,51 +506,6 @@ Proof.
  apply earlier. left. cbn [fst]. rw template_task_forest_size. exact lower.
 Qed.
 
-Corollary template_principal_source_trace Γ f T
- (source : template_principal_source (Σ := Σ) Γ f T) :
- template_principal_reader_trace (Σ := Σ) Γ f T.
-Proof.
- intros n A s cert.
- destruct (template_principal_reader _ cert _ source) as [trace [[sorted lower] read]].
- exists trace. exact lower.
-Qed.
-
-(** The recursive hypothesis is exactly the head-evaluation part of
-    [template_partial_simulation_induction]. The same evidence order also
-    contains the reducing and stuck singleton guards in
-    [TemplateConversionPartialOrder]. *)
-Corollary template_principal_reader_shared Γ f n A s T
- (cert : C.deep_neutral Σ Γ f n A s)
- (source : template_principal_source (Σ := Σ) Γ f T)
- (evidence : template_partial_evidence (Σ := Σ))
- (bounded : csize cert <= comparison_forest_size evidence.1)
- (earlier : forall Δ U (query : template_head_task (Σ := Σ) Δ U),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query)) evidence ->
-   forall u, typing Σ Δ U (tSort u) ->
-   graph body (request_whnf (trans_local Δ) (trans U)) (Some (trans query.(head_task_end)))) :
- graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T)).
-Proof.
- destruct (template_principal_reader _ cert _ source) as [trace [[sorted smaller] read]].
- apply (read _ bounded). intros Δ U query lower.
- apply earlier. left. cbn [fst]. rw template_task_forest_size. exact lower.
-Qed.
-
-Corollary template_principal_argument_lower (parent : view_problem (Σ := Σ))
- na sa sb dom cod f arg T name sd sc domain codomain
- (neutral : parent.(problem_kind) = CompareNeutral)
- (shape : parent.(problem_left) = tApp na sa sb dom cod f arg)
- (source : template_principal_source (Σ := Σ) parent.(problem_context) f T)
- (nonfix : C.isFixApp f = false)
- (expose : C.whred Σ parent.(problem_context) T (tProd name sd sc domain codomain))
- (supported : view_problem_supported parent) q
- (component : (q.(problem_kind), q.(problem_context), q.(problem_left), q.(problem_type), q.(problem_sort)) =
-   (CompareValue, parent.(problem_context), arg, domain, sd)) :
- view_problem_retained_lt q parent.
-Proof.
- eapply template_split_inferred_argument_lower; try eassumption.
- exact (template_principal_source_trace _ _ _ source).
-Qed.
 End Reader.
 End TemplateConversionPrincipalReaderOrder.
 
@@ -782,79 +737,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Let body := TemplatePartial.step declarations universes.
 
-(** The chosen type comes from inference on the original term. Only the
-    head queries selected from its certificate need recursive progress. *)
-Theorem template_certified_neutral_reader Γ f n A s
- (cert : C.deep_neutral Σ Γ f n A s) :
- {T : term & {source : template_principal_source (Σ := Σ) Γ f T &
-   typing Σ Γ f T *
-   {trace : C.whred Σ Γ T A &
-     (typing Σ Γ T (tSort s) * (csize trace < csize cert)) *
-     (forall evidence : template_partial_evidence (Σ := Σ),
-       csize cert <= comparison_forest_size evidence.1 ->
-       (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
-         template_partial_evidence_lt
-           (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query))
-           evidence ->
-         forall u, typing Σ Δ U (tSort u) ->
-         graph body (request_whnf (trans_local Δ) (trans U)) (Some (trans query.(head_task_end)))) ->
-       graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T)))}}}.
-Proof.
- destruct (template_neutral_principal_source wfΣ hInj hNorm Γ f n A s cert)
-   as [T [source typed]].
- destruct (template_principal_reader wfΣ hNorm hInj translated universes _ cert _ source)
-   as [trace [[sorted lower] read]].
- exists T, source. split; [exact typed|].
- exists trace. split; [exact (sorted, lower)|].
- intros evidence bounded earlier.
- exact (template_principal_reader_shared wfΣ hNorm hInj translated universes
-   Γ f n A s T cert source evidence bounded earlier).
-Qed.
-
-Theorem template_certified_spine_reader Γ h T args n R
- (cert : C.deep_spine Σ Γ h T args n R) evidence
- (bounded : csize cert <= comparison_forest_size evidence.1)
- (earlier : forall Δ U (query : template_head_task (Σ := Σ) Δ U),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query)) evidence ->
-   forall u, typing Σ Δ U (tSort u) ->
-   graph body (request_whnf (trans_local Δ) (trans U)) (Some (trans query.(head_task_end)))) :
- orec_returns body (TemplatePartial.p_apply_type TemplatePartial.call_whnf
-   (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args)) (Some (trans R)).
-Proof.
- destruct (template_principal_spine_reader wfΣ hNorm hInj
-   (declarations := declarations) universes _ cert R (template_certified_spine_source _ cert))
-   as [same run].
- apply (run _ bounded). intros Δ U query lower.
- apply earlier. left. cbn [fst]. rw template_task_forest_size. exact lower.
-Qed.
-
-(** A recursive application compares its next argument at the domain exposed
-    by inference, and continues at that product's codomain. Both certificates
-    are retained children, including for fixpoint and cofixpoint heads. *)
-Lemma template_certified_spine_step Γ h T a args n R
- (cert : C.deep_spine Σ Γ h T (a :: args) n R)
- nb sc sd D E (exposed : C.whred Σ Γ T (tProd nb sc sd D E)) :
- {nD : normal_form & {narg : normal_form & {nargs : normal_form &
-   {domain : C.deep_type Σ Γ D nD sc &
-   {argument : C.deep_normal Σ Γ a.(aa_arg) narg D nD sc &
-   {rest : C.deep_spine Σ Γ (mkApp a h) (subst0 [a.(aa_arg)] E) args nargs R &
-     csize argument + csize rest < csize cert}}}}}}.
-Proof.
- depelim cert. depelim cert4.
- match goal with
- | red : C.certified_derivation _ (C.nj_red _ T _),
-   stop : C.certified_derivation _ (C.nj_whnf _ _) |- _ =>
-   pose proof (same := whnf_reduct_unique wfΣ hNorm hInj red stop
-     exposed (C.dn_whnf_prod Σ Γ nb sc sd D E))
- end.
- injection same as names domsort codsort domains codomains.
- subst nb sc sd D E.
- exists nA', narg', nargs, cert5, cert6, cert7.
- change (csize cert6 + csize cert7 < Datatypes.S
-   (csize cert1 + csize cert2 + csize cert3 + Datatypes.S (csize cert4_1 + csize cert4_2)
-    + csize cert5 + csize cert6 + csize cert7 + csize cert8)). lia.
-Qed.
 End Readers.
 End TemplateConversionCertifiedReader.
 
@@ -879,27 +761,6 @@ Module C := TypingCertificates.
 Section ContextOrder.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
-
-(** Initial context evidence follows from logical normalization. It is
-    constructed in the proof and introduces no executable normalizer. *)
-Theorem template_context_certificate (wfΣ : wf Σ) (hNorm : C.DeepNormalizationIn Σ)
- Γ (wfΓ : wf_local Σ Γ) : {n : normal_form & C.deep_context Σ [] Γ n}.
-Proof.
- induction wfΓ as [|Γ na s A wfΓ ih declaration|Γ na s b A wfΓ ih declaration].
- - exists nfNil. constructor.
- - destruct ih as [nΓ context].
-   destruct declaration as [_ [s' [typed [same relevant]]]]. cbn in same. subst s'.
-   destruct (certified_type_normalization wfΣ hNorm Γ A s typed) as [nA domain].
-   exists (nfCons (nfAssum na.(binder_relevance) s nA) nΓ).
-   apply C.dn_context_assum; [exact context|]. now rw app_context_nil_l.
- - destruct ih as [nΓ context].
-   destruct declaration as [typed [s' [sorted [same relevant]]]]. cbn in same. subst s'.
-   destruct (@C.deep_type_normalization_in cf Σ hNorm Γ b A s typed sorted) as [nA [nb body]].
-   exists (nfCons (nfDef na.(binder_relevance) s nA nb) nΓ).
-   apply C.dn_context_def; [exact context| |].
-   + rw app_context_nil_l. exact (C.deep_normal_boundary Σ _ _ _ _ _ _ body).
-   + now rw app_context_nil_l.
-Qed.
 
 Definition template_context_entry_statement j (parent : C.certified_derivation Σ j) : Type :=
  match j as j' return C.certified_derivation Σ j' -> Type with
@@ -943,98 +804,6 @@ Definition template_context_entry_prefix_statement j (parent : C.certified_deriv
  | _ => fun _ => unit
  end parent.
 
-(** The prefix and selected type are disjoint retained parts of the context
-    certificate, so lookup can keep the older declarations for nested queries. *)
-Lemma template_context_entry_prefix j (parent : C.certified_derivation Σ j) :
- template_context_entry_prefix_statement j parent.
-Proof.
- induction parent; cbn [template_context_entry_prefix_statement] in *; try exact tt.
- - intros i decl missing. destruct i; discriminate missing.
- - intros [|i] decl selected.
-   + cbn in selected. injection selected as <-. exists nΔ, parent1, nA, parent2.
-     change (csize parent1 + csize parent2 < Datatypes.S (csize parent1 + csize parent2)). lia.
-   + destruct (IHparent1 i decl selected) as [nPrefix [prefix [n [entry lower]]]].
-     exists nPrefix, prefix, n, entry.
-     change (csize prefix + csize entry < Datatypes.S (csize parent1 + csize parent2)). lia.
- - intros [|i] decl selected.
-   + cbn in selected. injection selected as <-. exists nΔ, parent1, nA, parent2.
-     change (csize parent1 + csize parent2 < Datatypes.S (csize parent1 + csize parent2 + csize parent3)). lia.
-   + destruct (IHparent1 i decl selected) as [nPrefix [prefix [n [entry lower]]]].
-     exists nPrefix, prefix, n, entry.
-     change (csize prefix + csize entry < Datatypes.S (csize parent1 + csize parent2 + csize parent3)). lia.
-Qed.
-
-Lemma template_context_entry_head Γ Ξ nΞ (context : C.deep_context Σ Γ Ξ nΞ)
- i decl (selected : nth_error Ξ i = Some decl) :
- {head : template_head_task (Σ := Σ) (Γ ,,, skipn (S i) Ξ) decl.(decl_type) &
-   template_head_task_size head < csize context}.
-Proof.
- destruct (template_context_entry _ context i decl selected) as [n [entry lower]].
- destruct (template_retained_type_head _ entry) as [head smaller].
- exists head. lia.
-Qed.
-
-Lemma template_context_product_descent Γ Ξ nΞ Δ
- na sa sb A B S nA nB nb sc sd D E T nD nE
- (context : C.deep_context Σ Γ Ξ nΞ)
- (left_typed : typing Σ (Γ ,,, Ξ) (tProd na sa sb A B) (tSort S))
- (left_sort : normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true)
- (left_domain : C.deep_type Σ (Γ ,,, Ξ) A nA sa)
- (left_body : C.deep_type Σ (Γ ,,, Ξ ,, vass na sa A) B nB sb)
- (right_typed : typing Σ Δ (tProd nb sc sd D E) (tSort T))
- (right_sort : normal_sort_eqb Σ T (Sort.sort_of_product sc sd) = true)
- (right_domain : C.deep_type Σ Δ D nD sc)
- (right_body : C.deep_type Σ (Δ ,, vass nb sc D) E nE sd) rest :
- comparison_forest_lt
-   ([pack_comparison_certificate (C.dn_context_assum Σ Γ Ξ na sa A nΞ nA context left_domain);
-     pack_comparison_certificate left_body; pack_comparison_certificate right_body] ++ rest)
-   ([pack_comparison_certificate context;
-     pack_comparison_certificate (C.dn_type_prod Σ (Γ ,,, Ξ) na sa sb A B S nA nB
-       left_typed left_sort left_domain left_body);
-     pack_comparison_certificate (C.dn_type_prod Σ Δ nb sc sd D E T nD nE
-       right_typed right_sort right_domain right_body)] ++ rest).
-Proof.
- unfold comparison_forest_lt. rw !comparison_forest_size_app.
- change (Datatypes.S (csize context + csize left_domain) + (csize left_body + (csize right_body + 0)) +
-     comparison_forest_size rest <
-   csize context + (Datatypes.S (csize left_domain + csize left_body) +
-     (Datatypes.S (csize right_domain + csize right_body) + 0)) + comparison_forest_size rest).
- lia.
-Qed.
-
-Lemma template_context_function_descent Γ Ξ nΞ Δ
- na sa sb f A B S nA nB nf nb sc sd g D E T nD nE ng
- (context : C.deep_context Σ Γ Ξ nΞ)
- (left_typed : typing Σ (Γ ,,, Ξ) f (tProd na sa sb A B))
- (left_sorted : typing Σ (Γ ,,, Ξ) (tProd na sa sb A B) (tSort S))
- (left_sort : normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true)
- (left_domain : C.deep_type Σ (Γ ,,, Ξ) A nA sa)
- (left_codomain : C.deep_type Σ (Γ ,,, Ξ ,, vass na sa A) B nB sb)
- (left_body : C.deep_normal Σ (Γ ,,, Ξ ,, vass na sa A)
-   (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0)) nf B nB sb)
- (right_typed : typing Σ Δ g (tProd nb sc sd D E))
- (right_sorted : typing Σ Δ (tProd nb sc sd D E) (tSort T))
- (right_sort : normal_sort_eqb Σ T (Sort.sort_of_product sc sd) = true)
- (right_domain : C.deep_type Σ Δ D nD sc)
- (right_codomain : C.deep_type Σ (Δ ,, vass nb sc D) E nE sd)
- (right_body : C.deep_normal Σ (Δ ,, vass nb sc D)
-   (tApp nb sc sd (lift0 1 D) (lift 1 1 E) (lift0 1 g) (tRel 0)) ng E nE sd) rest :
- comparison_forest_lt
-   ([pack_comparison_certificate (C.dn_context_assum Σ Γ Ξ na sa A nΞ nA context left_domain);
-     pack_comparison_certificate left_body; pack_comparison_certificate right_body] ++ rest)
-   ([pack_comparison_certificate context;
-     pack_comparison_certificate (C.dn_normal_fun Σ (Γ ,,, Ξ) na sa sb f A B S nA nB nf
-       left_typed left_sorted left_sort left_domain left_codomain left_body);
-     pack_comparison_certificate (C.dn_normal_fun Σ Δ nb sc sd g D E T nD nE ng
-       right_typed right_sorted right_sort right_domain right_codomain right_body)] ++ rest).
-Proof.
- unfold comparison_forest_lt. rw !comparison_forest_size_app.
- change (Datatypes.S (csize context + csize left_domain) + (csize left_body + (csize right_body + 0)) +
-     comparison_forest_size rest <
-   csize context + (Datatypes.S (csize left_domain + csize left_codomain + csize left_body) +
-     (Datatypes.S (csize right_domain + csize right_codomain + csize right_body) + 0)) + comparison_forest_size rest).
- lia.
-Qed.
 End ContextOrder.
 End TemplateConversionContextOrder.
 
@@ -1150,69 +919,6 @@ Defined.
 Context (declarations : Ast.Env.global_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 
-Lemma template_function_prefix_body_progress (parent : origin_view_problem (Σ := Σ))
-  (prefix : template_value_prefix parent) na sa sb A B nb sa' sb' A' B'
-  (shape : parent.(origin_request).(problem_type) = tProd na sa sb A B)
-  (own_shape : parent.(request_origin).(origin_type) = tProd nb sa' sb' A' B')
-  (annots : eq_binder_annot na nb) (sortsA : compare_sort Σ Conv sa sa')
-  (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
-  (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
-  (body : template_prefix_progress declarations
-    (origin_function_body (sq wfΣ) (sq hInj) parent na sa sb A B nb sa' sb' A' B'
-      shape own_shape annots sortsA wsA wsA' sortsB wsB')
-    (template_function_prefix parent prefix na sa sb A B nb sa' sb' A' B'
-      shape own_shape annots sortsA wsA wsA' sortsB wsB')) :
-  template_prefix_progress declarations parent prefix.
-Proof.
-  assert (relevance : Sort.is_sprop parent.(origin_request).(problem_sort) = Sort.is_sprop sb).
-  { pose proof parent.(origin_request).(problem_type_sorted) as [sorted]. rw shape in sorted.
-    exact (template_product_relevance wfΣ hInj sorted). }
-  unfold template_prefix_progress, template_prefix_run. rw shape.
-  eapply (template_function_comparison_progress declarations Σ _ _ _ _ _ na (trans A) (trans B)).
-  - exists 1. intros [|fuel] enough; [lia|reflexivity].
-  - destruct body as [bound complete]. exists bound. intros fuel enough.
-    destruct (complete fuel enough) as [answer computed]. exists answer.
-    change (isconv_template_direct declarations universes fuel
-      (trans_local (parent.(origin_request).(problem_context) ,, vass na sa A)) (trans B) sb
-      (trans (template_eta_source na sa sb A B prefix.(prefix_left)))
-      (trans (template_eta_source nb sa' sb' A' B' prefix.(prefix_right))) = Some answer) in computed.
-    unfold template_eta_source in computed. cbn [trans] in computed.
-    rw !trans_lift trans_local_assumption in computed.
-    unfold isconv_template_direct, template_compare in computed |- *.
-    rw (template_compare_relevance_only declarations universes fuel _ _
-      parent.(origin_request).(problem_sort) sb _ _ relevance). exact computed.
-Qed.
-
-(** The recursive bound belongs to eta of the annotated endpoints. Lifting
-    and application move the direct subjects' pending reductions into that
-    child, without ranking a newly constructed normalization certificate. *)
-Theorem template_function_prefix_progress (parent : origin_view_problem (Σ := Σ))
-  (prefix : template_value_prefix parent) na sa sb A B nb sa' sb' A' B'
-  (shape : parent.(origin_request).(problem_type) = tProd na sa sb A B)
-  (own_shape : parent.(request_origin).(origin_type) = tProd nb sa' sb' A' B')
-  (annots : eq_binder_annot na nb) (sortsA : compare_sort Σ Conv sa sa')
-  (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
-  (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
-  (value : parent.(origin_request).(problem_kind) = CompareValue)
-  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
-  (left_head : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
-  (right_head : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
-  (supported : origin_forest_supported parent)
-  (earlier : forall child, origin_forest_lt child parent ->
-    forall pending : template_value_prefix child, template_prefix_progress declarations child pending) :
-  template_prefix_progress declarations parent prefix.
-Proof.
-  pose (child := origin_function_body (sq wfΣ) (sq hInj) parent
-    na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB').
-  pose (pending := template_function_prefix parent prefix
-    na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB').
-  pose (lower := origin_function_body_lower (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent
-    na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
-    value nonproof left_head right_head supported).
-  pose proof (body := earlier child lower pending).
-  exact (template_function_prefix_body_progress parent prefix na sa sb A B nb sa' sb' A' B'
-    shape own_shape annots sortsA wsA wsA' sortsB wsB' body).
-Qed.
 End Eta.
 End TemplateConversionOriginPrefixes.
 
@@ -1259,109 +965,12 @@ Proof.
    cbn [rename]. rw same. apply principal_declaration. now apply declared_head_const.
 Qed.
 
-Lemma template_principal_source_rename Γ t T
- (source : template_principal_source (Σ := Σ) Γ t T) :
- forall X, typing Σ Γ t X -> forall Δ g, nren (Σ := Σ) Γ Δ g ->
- template_principal_source (Σ := Σ) Δ (rename g t) (rename g T).
-Proof.
- induction source; intros X typed Δ g renaming.
- - exact (template_principal_declaration_rename _ _ _ _ _ renaming t).
- - destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
-   rw rename_subst10. cbn [rename]. eapply principal_application.
-   + exact (IHsource _ function _ _ renaming).
-   + exact (template_principal_red_rename _ _ _ _ _ renaming w).
- - destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
-   rw rename_subst10. cbn [rename]. eapply principal_inferred_application.
-   + exact (IHsource _ function _ _ renaming).
-   + exact (template_principal_red_rename _ _ _ _ _ renaming w).
- - destruct (annotated_projection_inversion typed)
-     as [md' [id' [cd' [pd' [declared [consistent [scrutinee [count rest]]]]]]]].
-   destruct (annotated_projection_unique (wfΣ := wfΣ) d declared) as [<- [<- [<- <-]]].
-   match goal with read : #|args| = md.(ind_npars) |- _ =>
-     rw (rename_proj_type g p md id cd pd c args v d read); cbn [rename];
-     eapply principal_projection;
-     [ exact (IHsource _ scrutinee _ _ renaming)
-     | exact (template_principal_red_rename _ _ _ _ _ renaming w)
-     | exact d
-     | rw length_map; exact read ]
-   end.
- - destruct (ComputationalSoundness.annotated_case_parts typed)
-     as [ps [md' [id' [declared [returned [scrutinee [side branches]]]]]]].
-   pose proof (same := declared_inductive_inj
-     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)
-     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)).
-   destruct same as [-> ->].
-   rw (rename_case_result_type g ci md id p p.(pindices) c d (case_side_wf_predicate side)).
-   cbn [rename]. now apply principal_case.
- - cbn [rename]. eapply principal_fix with
-     (decl := map_def (rename g) (rename (shiftn #|ds| g)) decl).
-   rw nth_error_map e. reflexivity.
- - cbn [rename]. eapply principal_cofix with
-     (decl := map_def (rename g) (rename (shiftn #|ds| g)) decl).
-   rw nth_error_map e. reflexivity.
-Qed.
 End Transport.
 
 Section Eta.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
-Lemma template_principal_source_lift Γ Ξ t T X
- (source : template_principal_source (Σ := Σ) Γ t T)
- (typed : typing Σ Γ t X) (context : wf_local Σ (Γ ,,, Ξ)) :
- template_principal_source (Σ := Σ) (Γ ,,, Ξ) (lift0 #|Ξ| t) (lift0 #|Ξ| T).
-Proof.
- rw !lift_rename.
- exact (template_principal_source_rename wfΣ _ _ _ source _ typed _ _ (nren_weaken context)).
-Qed.
-
-(** The product used by eta can be a different presentation of the inferred
-    product. The existing neutral-application rule retains the argument at
-    the inferred domain as well as at the cached one. *)
-Lemma template_principal_function_eta Γ f T na sa sb A B
- (source : template_principal_source (Σ := Σ) Γ f T)
- (inferred : typing Σ Γ f T)
- (function : typing Σ Γ f (tProd na sa sb A B)) :
- {R : term & template_principal_source (Σ := Σ) (Γ ,, vass na sa A)
-     (template_eta_source na sa sb A B f) R *
-   typing Σ (Γ ,, vass na sa A) (template_eta_source na sa sb A B f) R}.
-Proof.
- destruct (annotated_typing_boundary (wfΣ := wfΣ) function) as [s sorted].
- destruct (inversion_tProd sorted) as [domain codomain].
- pose proof (context := typing_wf_local codomain).
- pose proof (lifted_source := template_principal_source_lift Γ [vass na sa A] f T _ source inferred context).
- pose proof (lifted_inferred := weakening Σ Γ [vass na sa A] _ _ wfΣ context inferred).
- pose proof (lifted_function := weakening Σ Γ [vass na sa A] _ _ wfΣ context function).
- destruct (template_principal_product_exposure wfΣ hNorm hInj (Γ ,, vass na sa A)
-   (lift0 1 f) (lift0 1 T) na sa sb (lift0 1 A) (lift 1 1 B) lifted_inferred lifted_function)
-   as [nb [sc [sd [D [E [exposed actual_function]]]]]].
- exists (subst0 [tRel 0] E). split.
- - unfold template_eta_source. eapply principal_inferred_application.
-   + exact lifted_source.
-   + exact exposed.
- - apply (TemplateConversionFoundations.TemplateConversionInferenceSoundness.template_application_retyping wfΣ hInj
-     lifted_function
-     (type_Rel Σ (Γ ,, vass na sa A) 0 (vass na sa A) context eq_refl) actual_function).
-Qed.
-(** Eta does not require a fresh normalization certificate for the inferred
-    type. Its reader trace is selected from the retained eta-body certificate. *)
-Corollary template_principal_function_eta_trace
- (declarations : Ast.Env.global_declarations)
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- (universes : template_universe_comparison) Γ f T na sa sb A B
- (source : template_principal_source (Σ := Σ) Γ f T)
- (inferred : typing Σ Γ f T)
- (function : typing Σ Γ f (tProd na sa sb A B)) :
- {R : term & typing Σ (Γ ,, vass na sa A)
-     (template_eta_source na sa sb A B f) R *
-   template_principal_reader_trace (Σ := Σ) (Γ ,, vass na sa A)
-     (template_eta_source na sa sb A B f) R}.
-Proof.
- destruct (template_principal_function_eta Γ f T na sa sb A B source inferred function)
-   as [R [eta_source eta_typed]].
- exists R. split; [exact eta_typed|].
- exact (template_principal_source_trace wfΣ hNorm hInj (declarations := declarations) translated universes _ _ _ eta_source).
-Qed.
 End Eta.
 End TemplateConversionPrincipalEta.
 
@@ -1404,125 +1013,12 @@ Definition template_principal_represents (request : template_principal_obligatio
 Definition template_principal_obligation_lt :=
  supported_measured_request_lt template_principal_represents template_partial_evidence_lt.
 
-Theorem template_principal_obligation_well_founded :
- well_founded template_principal_obligation_lt.
-Proof.
- exact (supported_measured_request_well_founded template_principal_represents
-   template_partial_evidence_lt template_partial_evidence_well_founded).
-Qed.
-
-(** Every existing comparison, head-frame and singleton-guard edge lifts
-    unchanged to this order. *)
-Lemma template_principal_core_lower child parent : template_partial_obligation_lt child parent ->
- template_principal_obligation_lt (principal_core child) (principal_core parent).
-Proof.
- intros [supported selected]. split; [exact supported|exact selected].
-Qed.
-
-Lemma template_principal_read_select Γ f n A s
- (cert : C.deep_neutral Σ Γ f n A s) evidence
- (lower : certified_derivation_size _ cert < comparison_forest_size evidence.1) :
- exists residual, template_principal_represents (principal_read Γ f) residual /\
-   template_partial_evidence_lt residual evidence.
-Proof.
- exists ([pack_comparison_certificate cert], 0). split.
- - exists n, A, s, cert. reflexivity.
- - left. change (certified_derivation_size _ cert + 0 < comparison_forest_size evidence.1). lia.
-Qed.
-
-Lemma template_principal_apply_select Γ h T args n A
- (cert : C.deep_spine Σ Γ h T args n A) evidence
- (lower : certified_derivation_size _ cert < comparison_forest_size evidence.1) :
- exists residual, template_principal_represents (principal_apply Γ T args) residual /\
-   template_partial_evidence_lt residual evidence.
-Proof.
- exists ([pack_comparison_certificate cert], 0). split.
- - exists h, n, A, cert. reflexivity.
- - left. change (certified_derivation_size _ cert + 0 < comparison_forest_size evidence.1). lia.
-Qed.
-
-(** A neutral application's head reader is a child of its represented
-    normalization certificate. The head may itself be a projection or an
-    application. *)
-Lemma template_principal_application_read_select (p : view_problem (Σ := Σ)) certificate
- na sa sb A B f arg
- (neutral : p.(problem_kind) = CompareNeutral)
- (shape : p.(problem_left) = tApp na sa sb A B f arg)
- (nonfix : C.isFixApp f = false)
- (represented : view_problem_represents p certificate) :
- exists residual,
-   template_principal_represents (principal_read p.(problem_context) f) residual /\
-   template_partial_evidence_lt residual ([certificate], 0).
-Proof.
- unfold view_problem_represents in represented. rw neutral shape in represented.
- destruct represented as [n [U [s [cert ->]]]].
- destruct (template_retained_nonfix_application _ cert na sa sb A B f arg eq_refl nonfix)
-   as [view lower].
- apply (template_principal_read_select _ _ _ _ _ view.(app_certificate_head)).
- change (certified_derivation_size _ view.(app_certificate_head) <
-   certified_derivation_size _ cert + 0). lia.
-Qed.
-
-(** Select either operand's reader in its own context from the full paired
-    comparison forest. *)
-Lemma template_principal_comparison_read_select parent forest (p : view_problem (Σ := Σ))
- (side : p = simulation_left parent \/ p = simulation_right parent)
- na sa sb A B f arg
- (neutral : p.(problem_kind) = CompareNeutral)
- (shape : p.(problem_left) = tApp na sa sb A B f arg)
- (nonfix : C.isFixApp f = false)
- (represented : template_simulation_represents parent forest) :
- exists residual,
-   template_principal_represents (principal_read p.(problem_context) f) residual /\
-   template_partial_evidence_lt residual (forest, 0).
-Proof.
- assert (selected : exists certificate, view_problem_represents p certificate /\
-   comparison_certificate_size certificate <= comparison_forest_size forest).
- { destruct represented as [left [right [-> [left_rep right_rep]]]].
-   destruct side as [same|same].
-   - subst p. exists left. split; [exact left_rep|].
-     change (comparison_certificate_size left <=
-       comparison_certificate_size left + (comparison_certificate_size right + 0)). lia.
-   - subst p. exists right. split; [exact right_rep|].
-     change (comparison_certificate_size right <=
-       comparison_certificate_size left + (comparison_certificate_size right + 0)). lia. }
- destruct selected as [certificate [rep bounded]].
- destruct (template_principal_application_read_select p certificate na sa sb A B f arg
-   neutral shape nonfix rep) as [residual [reader lower]].
- exists residual. split; [exact reader|].
- destruct lower as [strict|[same impossible]].
- - left. change (comparison_forest_size residual.1 < comparison_certificate_size certificate + 0) in strict.
-   change (comparison_forest_size residual.1 < comparison_forest_size forest). lia.
- - change (residual.2 < 0) in impossible. lia.
-Qed.
 End Order.
 
 Section EtaSelection.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
-(** A retained neutral eta body supports its reader in the same forest
-    order, even when eta uses a different presentation of the product. *)
-Lemma template_principal_eta_reader_select Γ f T na sa sb A B
- (source : template_principal_source (Σ := Σ) Γ f T)
- (inferred : typing Σ Γ f T)
- (function : typing Σ Γ f (tProd na sa sb A B)) n U s
- (cert : C.deep_neutral Σ (Γ ,, vass na sa A)
-   (template_eta_source na sa sb A B f) n U s)
- (evidence : template_partial_evidence (Σ := Σ))
- (lower : certified_derivation_size _ cert < comparison_forest_size evidence.1) :
- {R : term & {eta_source : template_principal_source (Σ := Σ) (Γ ,, vass na sa A)
-   (template_eta_source na sa sb A B f) R &
-   typing Σ (Γ ,, vass na sa A) (template_eta_source na sa sb A B f) R *
-   (exists residual, template_principal_represents
-     (principal_read (Γ ,, vass na sa A) (template_eta_source na sa sb A B f)) residual /\
-     template_partial_evidence_lt residual evidence)}}.
-Proof.
- destruct (template_principal_function_eta wfΣ hNorm hInj Γ f T na sa sb A B
-   source inferred function) as [R [eta_source eta_typed]].
- exists R, eta_source. split; [exact eta_typed|].
- exact (template_principal_read_select _ _ _ _ _ cert evidence lower).
-Qed.
 End EtaSelection.
 
 Section Induction.
@@ -1546,47 +1042,6 @@ Definition template_principal_progress (request : template_principal_obligation 
          (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args)) (Some (trans R))
  end.
 
-(** Only the core comparison/evaluation cases remain obligations of the
-    caller. The inference and spine cases are proved here, using the same
-    recursive hypothesis that handles singleton guards. *)
-Theorem template_principal_simulation_induction
- (head_progress : forall Γ U (query : template_head_task (Σ := Σ) Γ U),
-   core_progress (partial_evaluation (task_head Γ U query)) ->
-   forall u, typing Σ Γ U (tSort u) ->
-   graph body (request_whnf (trans_local Γ) (trans U)) (Some (trans query.(head_task_end))))
- (step : forall parent evidence, template_partial_represents parent evidence ->
-   (forall child residual, template_principal_represents child residual ->
-      template_partial_evidence_lt residual evidence -> template_principal_progress child) ->
-   core_progress parent) :
- forall request, ∥ {evidence & template_principal_represents request evidence} ∥ ->
-   template_principal_progress request.
-Proof.
- assert (progress : forall evidence request,
-   template_principal_represents request evidence -> template_principal_progress request).
- { intro evidence. induction (template_partial_evidence_well_founded evidence)
-     as [evidence accessible earlier].
-   intros request represented. destruct request as [parent|Γ f|Γ T args].
-   - apply (step parent evidence represented). intros child residual selected lower.
-     exact (earlier residual lower child selected).
-   - cbn [template_principal_represents] in represented.
-     destruct represented as [n [A [s [cert ->]]]].
-     destruct (template_certified_neutral_reader wfΣ hNorm hInj translated universes Γ f n A s cert)
-       as [T [source [typed [trace [[sorted smaller] read]]]]].
-     exists T. split; [exact (sq (source, typed))|].
-     apply (read ([pack_comparison_certificate cert], 0));
-       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
-     intros Δ U query lower u typedU. apply (head_progress Δ U query) with (u := u); [|exact typedU].
-     exact (earlier _ lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl).
-   - cbn [template_principal_represents] in represented.
-     destruct represented as [h [n [A [cert ->]]]].
-     exists A. split; [exact (sq (template_certified_spine_source _ cert))|].
-     apply (template_certified_spine_reader wfΣ hNorm hInj universes Γ h T args n A cert
-       ([pack_comparison_certificate cert], 0));
-       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
-     intros Δ U query lower u typed. apply (head_progress Δ U query) with (u := u); [|exact typed].
-     exact (earlier _ lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl). }
- intros request [[evidence represented]]. exact (progress evidence request represented).
-Qed.
 End Induction.
 End TemplateConversionPrincipalOrder.
 
@@ -1636,61 +1091,6 @@ Definition template_partial_comparison_branch (request : template_partial_obliga
  | _ => True
  end.
 
-(** Head evaluation, principal inference and application of inferred types
-    are proved by the induction itself. Only comparison branches are passed
-    to [step]; their recursive hypothesis includes all these operations. *)
-Theorem template_partial_joint_induction
- (step : forall parent evidence,
-   template_partial_comparison_branch parent -> template_partial_represents parent evidence ->
-   (forall child residual, template_principal_represents child residual ->
-     template_partial_evidence_lt residual evidence ->
-     template_principal_progress (declarations := declarations) universes template_partial_joint_core child) ->
-   template_partial_joint_core parent) :
- forall request, ∥ {evidence & template_principal_represents request evidence} ∥ ->
- template_principal_progress (declarations := declarations) universes template_partial_joint_core request.
-Proof.
- apply (template_principal_simulation_induction wfΣ hNorm hInj translated universes
-   template_partial_joint_core).
- - intros Γ U query ready u typed. exact (ready (tSort u) typed).
- - intros parent evidence represented earlier.
-   destruct parent as [request|task|Γ t u|Γ Δ t u].
-   + exact (step (partial_comparison request) evidence I represented earlier).
-   + destruct task as [Γ t parent|Γ A B s parent|Γ t u A s parent].
-     * cbn [template_partial_represents] in represented. subst evidence.
-       apply (template_partial_head_body wfΣ hInj hNorm hComparison translated (model := template_partial_local_model declarations universes)).
-       intros child lower.
-       apply (earlier (principal_core (partial_evaluation child))
-         (template_task_forest child, template_task_syntax child) eq_refl).
-       unfold template_partial_evidence_lt. cbv beta iota zeta delta [fst snd].
-       rw !template_task_forest_size.
-       exact lower.
-     * cbn [template_partial_represents] in represented. subst evidence.
-       destruct parent as [n m left right].
-       pose (p := template_partial_guard_origin wfΣ Γ A B s s
-         (sq (C.deep_type_has_type Σ _ _ _ _ left))
-         (sq (C.deep_type_has_type Σ _ _ _ _ right))).
-       assert (selected : template_principal_represents
-         (principal_core (partial_comparison (simulation_types p)))
-         ([pack_comparison_certificate left; pack_comparison_certificate right], 0)).
-       { split; [apply template_partial_guard_represents|reflexivity]. }
-       assert (lower : template_partial_evidence_lt
-         ([pack_comparison_certificate left; pack_comparison_certificate right], 0)
-         (template_task_forest (task_types Γ A B s
-           {| type_task_left := left; type_task_right := right |}),
-          template_task_syntax (task_types Γ A B s
-           {| type_task_left := left; type_task_right := right |}))).
-       { right. split; [reflexivity|].
-         change (0 < size A + size B). destruct A; cbn [size]; lia. }
-       pose proof (ready := earlier _ _ selected lower).
-       change (template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p) in ready.
-       unfold template_partial_type_agreement in ready.
-       rw (template_partial_guard_answer wfΣ hInj hNorm hComparison
-         Γ A B n m s s left right) in ready.
-       exact ready.
-     * exact I.
-   + exact (step (partial_neutral Γ t u) evidence I represented earlier).
-   + exact (step (partial_neutral_between Γ Δ t u) evidence I represented earlier).
-Qed.
 End Joint.
 End TemplateConversionPartialJoint.
 
@@ -1728,15 +1128,6 @@ Definition template_head_task_rename Γ Δ f
     head_task_red := @certified_derivation_rename cf Σ wfΣ _ head.(head_task_red) Δ f renaming;
     head_task_stop := @certified_derivation_rename cf Σ wfΣ _ head.(head_task_stop) Δ f renaming |}.
 
-Lemma template_head_task_rename_size Γ Δ f renaming t head :
- template_head_task_size (template_head_task_rename Γ Δ f renaming t head) =
- template_head_task_size head.
-Proof.
- unfold template_head_task_rename, template_head_task_size. cbn [head_task_red head_task_stop].
- rw (certified_derivation_rename_size _ head.(head_task_red) Δ f renaming).
- rw (certified_derivation_rename_size _ head.(head_task_stop) Δ f renaming).
- reflexivity.
-Qed.
 End HeadCertificates.
 
 Section Renaming.
@@ -1963,21 +1354,6 @@ Definition template_contextual_measure Γ nΓ (context : C.deep_context Σ [] Γ
  (evidence : template_partial_evidence (Σ := Σ)) : template_partial_evidence (Σ := Σ) :=
  (pack_comparison_certificate context :: evidence.1, evidence.2).
 
-(** Calls that preserve the context retain every existing strict decrease,
-    including the syntax tie-break used by forced head frames. *)
-Lemma template_contextual_keep Γ nΓ (context : C.deep_context Σ [] Γ nΓ) child parent :
- template_partial_evidence_lt child parent ->
- template_partial_evidence_lt (template_contextual_measure Γ nΓ context child)
-   (template_contextual_measure Γ nΓ context parent).
-Proof.
- intros [lower|[same lower]].
- - left. change (certified_derivation_size _ context + comparison_forest_size child.1 <
-     certified_derivation_size _ context + comparison_forest_size parent.1). lia.
- - right. split; [|exact lower].
-   change (certified_derivation_size _ context + comparison_forest_size child.1 =
-     certified_derivation_size _ context + comparison_forest_size parent.1). now rw same.
-Qed.
-
 Definition template_contextual_extend Γ nΓ na sa A nA
  (context : C.deep_context Σ [] Γ nΓ) (domain : C.deep_type Σ Γ A nA sa) :
  C.deep_context Σ [] (Γ ,, vass na sa A)
@@ -1985,113 +1361,6 @@ Definition template_contextual_extend Γ nΓ na sa A nA
  C.dn_context_assum Σ [] Γ na sa A nΓ nA context
    (eq_rect Γ (fun Ξ => C.deep_type Σ Ξ A nA sa) domain ([] ,,, Γ)
      (eq_sym (app_context_nil_l Γ))).
-
-Lemma template_contextual_extend_size Γ nΓ na sa A nA context domain :
- certified_derivation_size _ (template_contextual_extend Γ nΓ na sa A nA context domain) =
- Datatypes.S (certified_derivation_size _ context + certified_derivation_size _ domain).
-Proof.
- assert (cast_size : forall Γ Δ (same : Γ = Δ) A nA sa (domain : C.deep_type Σ Γ A nA sa),
-   certified_derivation_size _ (eq_rect Γ (fun Ξ => C.deep_type Σ Ξ A nA sa) domain Δ same) =
-   certified_derivation_size _ domain).
- { intros Γ' Δ same. destruct same. reflexivity. }
- change (Datatypes.S (certified_derivation_size _ context +
-   certified_derivation_size _ (eq_rect Γ (fun Ξ => C.deep_type Σ Ξ A nA sa)
-     domain ([] ,,, Γ) (eq_sym (app_context_nil_l Γ)))) =
-   Datatypes.S (certified_derivation_size _ context + certified_derivation_size _ domain)).
- now rw cast_size.
-Qed.
-
-(** Binder calls use the actual left domain. The right certificate remains
-    in its own context; no conversion transport of its size is assumed. *)
-Lemma template_contextual_product Γ nΓ Δ
- na sa sb A B S nA nB nb sc sd D E T nD nE
- (context : C.deep_context Σ [] Γ nΓ)
- (left_typed : typing Σ Γ (tProd na sa sb A B) (tSort S))
- (left_sort : normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true)
- (left_domain : C.deep_type Σ Γ A nA sa)
- (left_body : C.deep_type Σ (Γ ,, vass na sa A) B nB sb)
- (right_typed : typing Σ Δ (tProd nb sc sd D E) (tSort T))
- (right_sort : normal_sort_eqb Σ T (Sort.sort_of_product sc sd) = true)
- (right_domain : C.deep_type Σ Δ D nD sc)
- (right_body : C.deep_type Σ (Δ ,, vass nb sc D) E nE sd) :
- template_partial_evidence_lt
-   (template_contextual_measure (Γ ,, vass na sa A) _
-     (template_contextual_extend Γ nΓ na sa A nA context left_domain)
-     ([pack_comparison_certificate left_body; pack_comparison_certificate right_body], 0))
-   (template_contextual_measure Γ nΓ context
-     ([pack_comparison_certificate (C.dn_type_prod Σ Γ na sa sb A B S nA nB
-         left_typed left_sort left_domain left_body);
-       pack_comparison_certificate (C.dn_type_prod Σ Δ nb sc sd D E T nD nE
-         right_typed right_sort right_domain right_body)], 0)).
-Proof.
- left.
- change (certified_derivation_size _
-   (template_contextual_extend Γ nΓ na sa A nA context left_domain) +
-   (certified_derivation_size _ left_body + (certified_derivation_size _ right_body + 0)) <
-   certified_derivation_size _ context +
-   (Datatypes.S (certified_derivation_size _ left_domain + certified_derivation_size _ left_body) +
-    (Datatypes.S (certified_derivation_size _ right_domain + certified_derivation_size _ right_body) + 0))).
- rw template_contextual_extend_size. lia.
-Qed.
-
-Lemma template_contextual_product_domain Γ nΓ Δ
- na sa sb A B S nA nB nb sc sd D E T nD nE
- (context : C.deep_context Σ [] Γ nΓ)
- (left_typed : typing Σ Γ (tProd na sa sb A B) (tSort S))
- (left_sort : normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true)
- (left_domain : C.deep_type Σ Γ A nA sa)
- (left_body : C.deep_type Σ (Γ ,, vass na sa A) B nB sb)
- (right_typed : typing Σ Δ (tProd nb sc sd D E) (tSort T))
- (right_sort : normal_sort_eqb Σ T (Sort.sort_of_product sc sd) = true)
- (right_domain : C.deep_type Σ Δ D nD sc)
- (right_body : C.deep_type Σ (Δ ,, vass nb sc D) E nE sd) :
- template_partial_evidence_lt
-   (template_contextual_measure Γ nΓ context
-     ([pack_comparison_certificate left_domain; pack_comparison_certificate right_domain], 0))
-   (template_contextual_measure Γ nΓ context
-     ([pack_comparison_certificate (C.dn_type_prod Σ Γ na sa sb A B S nA nB
-         left_typed left_sort left_domain left_body);
-       pack_comparison_certificate (C.dn_type_prod Σ Δ nb sc sd D E T nD nE
-         right_typed right_sort right_domain right_body)], 0)).
-Proof.
- apply template_contextual_keep. left.
- change (certified_derivation_size _ left_domain + (certified_derivation_size _ right_domain + 0) <
-   Datatypes.S (certified_derivation_size _ left_domain + certified_derivation_size _ left_body) +
-    (Datatypes.S (certified_derivation_size _ right_domain + certified_derivation_size _ right_body) + 0)).
- lia.
-Qed.
-
-(** A declaration query runs in the complete runtime context. Renaming its
-    retained prefix certificate preserves its size; no normalization is redone. *)
-Lemma template_contextual_entry_select (wfΣ : wf Σ) Γ (wfΓ : wf_local Σ Γ)
- nΓ (context : C.deep_context Σ [] Γ nΓ)
- i decl (selected : nth_error Γ i = Some decl) evidence :
- {nPrefix : normal_form &
- {prefix : C.deep_context Σ [] (skipn (S i) Γ) nPrefix &
- {head : template_head_task (Σ := Σ) Γ (rename (lift_renaming (S i) 0) decl.(decl_type)) &
-   (typing Σ Γ (rename (lift_renaming (S i) 0) decl.(decl_type)) (tSort decl.(decl_sort)) *
-   template_partial_evidence_lt
-     (template_contextual_measure (skipn (S i) Γ) nPrefix prefix
-       (template_task_forest (task_head _ _ head), template_task_syntax (task_head _ _ head)))
-     (template_contextual_measure Γ nΓ context evidence))%type}}}.
-Proof.
- destruct (template_context_entry_prefix _ context i decl selected)
-   as [nPrefix [prefix [n [entry lower]]]].
- destruct (template_retained_type_head _ entry) as [head smaller].
- assert (renaming : nren (Σ := Σ) ([] ,,, skipn (S i) Γ) Γ (lift_renaming (S i) 0)).
- { rw app_context_nil_l. exact (template_declaration_prefix_renaming Γ wfΓ i decl selected). }
- exists nPrefix, prefix, (template_head_task_rename wfΣ _ _ _ renaming _ head). split.
- - exact (nren_typing renaming (C.deep_type_has_type Σ _ _ _ _ entry)).
- - left.
-   change (certified_derivation_size _ prefix + comparison_forest_size (template_task_forest (task_head _ _
-     (template_head_task_rename wfΣ _ _ _ renaming _ head))) <
-     certified_derivation_size _ context + comparison_forest_size evidence.1).
-   rw template_task_forest_size.
-   change (certified_derivation_size _ prefix +
-     template_head_task_size (template_head_task_rename wfΣ _ _ _ renaming _ head) <
-     certified_derivation_size _ context + comparison_forest_size evidence.1).
-   rw template_head_task_rename_size. lia.
-Qed.
 
 End Measure.
 
@@ -2112,132 +1381,6 @@ Definition template_contextual_joint_core (reserve : context) (request : templat
      template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p
  | _ => comparison_progress reserve request
  end.
-
-(** The induction hypothesis may change the retained context. Its measure
-    includes both that context certificate and the ordinary request evidence.
-    All head-evaluation and principal-reader branches are discharged here. *)
-Theorem template_contextual_joint_induction
- (step : forall Γ nΓ (context : C.deep_context Σ [] Γ nΓ) parent evidence,
-   template_partial_comparison_branch parent -> template_partial_represents parent evidence ->
-   (forall Δ nΔ (context' : C.deep_context Σ [] Δ nΔ) child residual,
-     template_principal_represents child residual ->
-     template_partial_evidence_lt (template_contextual_measure Δ nΔ context' residual)
-       (template_contextual_measure Γ nΓ context evidence) ->
-     template_principal_progress (declarations := declarations) universes
-       (template_contextual_joint_core Δ) child) ->
-   template_contextual_joint_core Γ parent) :
- forall Γ (wfΓ : wf_local Σ Γ) request,
-   ∥ {evidence & template_principal_represents request evidence} ∥ ->
-   template_principal_progress (declarations := declarations) universes
-     (template_contextual_joint_core Γ) request.
-Proof.
- assert (progress : forall total Γ nΓ (context : C.deep_context Σ [] Γ nΓ) request evidence,
-   total = template_contextual_measure Γ nΓ context evidence ->
-   template_principal_represents request evidence ->
-   template_principal_progress (declarations := declarations) universes
-     (template_contextual_joint_core Γ) request).
- { intro total. induction (template_partial_evidence_well_founded total)
-     as [total accessible earlier].
-   intros reserve nReserve context request evidence -> represented.
-   assert (previous : forall Δ nΔ (context' : C.deep_context Σ [] Δ nΔ) child residual,
-     template_principal_represents child residual ->
-     template_partial_evidence_lt (template_contextual_measure Δ nΔ context' residual)
-       (template_contextual_measure reserve nReserve context evidence) ->
-     template_principal_progress (declarations := declarations) universes
-       (template_contextual_joint_core Δ) child).
-   { intros Δ nΔ context' child residual selected lower.
-     exact (earlier _ lower Δ nΔ context' child residual eq_refl selected). }
-   assert (keep : forall child residual, template_principal_represents child residual ->
-     template_partial_evidence_lt residual evidence ->
-     template_principal_progress (declarations := declarations) universes
-       (template_contextual_joint_core reserve) child).
-   { intros child residual selected lower.
-     exact (previous reserve nReserve context child residual selected
-       (template_contextual_keep _ _ context _ _ lower)). }
-   destruct request as [parent|Γ f|Γ T args].
-   - destruct parent as [request|task|Γ t u|Γ Δ t u].
-     + exact (step reserve nReserve context (partial_comparison request) evidence I represented previous).
-     + destruct task as [Γ t parent|Γ A B s parent|Γ t u A s parent].
-       * cbn [template_principal_represents template_partial_represents] in represented. subst evidence.
-         apply (template_partial_head_body wfΣ hInj hNorm hComparison translated (model := template_partial_local_model declarations universes)).
-         intros child lower.
-         apply (keep (principal_core (partial_evaluation child))
-           (template_task_forest child, template_task_syntax child) eq_refl).
-         unfold template_partial_evidence_lt. cbv beta iota zeta delta [fst snd].
-         rw !template_task_forest_size. exact lower.
-       * cbn [template_principal_represents template_partial_represents] in represented. subst evidence.
-         destruct parent as [n m left right].
-         pose (p := template_partial_guard_origin wfΣ Γ A B s s
-           (sq (C.deep_type_has_type Σ _ _ _ _ left))
-           (sq (C.deep_type_has_type Σ _ _ _ _ right))).
-         assert (selected : template_principal_represents
-           (principal_core (partial_comparison (simulation_types p)))
-           ([pack_comparison_certificate left; pack_comparison_certificate right], 0)).
-         { split; [apply template_partial_guard_represents|reflexivity]. }
-         assert (lower : template_partial_evidence_lt
-           ([pack_comparison_certificate left; pack_comparison_certificate right], 0)
-           (template_task_forest (task_types Γ A B s
-             {| type_task_left := left; type_task_right := right |}),
-            template_task_syntax (task_types Γ A B s
-             {| type_task_left := left; type_task_right := right |}))).
-         { right. split; [reflexivity|].
-           change (0 < size A + size B). destruct A; cbn [size]; lia. }
-         pose proof (ready := keep _ _ selected lower).
-         change (template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p) in ready.
-         unfold template_partial_type_agreement in ready.
-         rw (template_partial_guard_answer wfΣ hInj hNorm hComparison
-           Γ A B n m s s left right) in ready. exact ready.
-       * exact I.
-     + exact (step reserve nReserve context (partial_neutral Γ t u) evidence I represented previous).
-     + exact (step reserve nReserve context (partial_neutral_between Γ Δ t u) evidence I represented previous).
-   - cbn [template_principal_represents] in represented.
-     destruct represented as [n [A [s [cert ->]]]].
-     destruct (template_certified_neutral_reader wfΣ hNorm hInj translated universes Γ f n A s cert)
-       as [T [source [typed [trace [[sorted smaller] read]]]]].
-     exists T. split; [exact (sq (source, typed))|].
-     apply (read ([pack_comparison_certificate cert], 0));
-       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
-     intros Δ U query lower u typedU.
-     exact (keep (principal_core (partial_evaluation (task_head Δ U query))) _ eq_refl lower
-       (tSort u) typedU).
-   - cbn [template_principal_represents] in represented.
-     destruct represented as [h [n [A [cert ->]]]].
-     exists A. split; [exact (sq (template_certified_spine_source _ cert))|].
-     apply (template_certified_spine_reader wfΣ hNorm hInj universes Γ h T args n A cert
-       ([pack_comparison_certificate cert], 0));
-       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
-     intros Δ U query lower u typedU.
-     exact (keep (principal_core (partial_evaluation (task_head Δ U query))) _ eq_refl lower
-       (tSort u) typedU). }
- intros Γ wfΓ request [[evidence represented]].
- destruct (template_context_certificate wfΣ hNorm Γ wfΓ) as [nΓ context].
- exact (progress _ Γ nΓ context request evidence eq_refl represented).
-Qed.
-
-(** The variable reader's lifted type query is an actual smaller head call
-    in the joint induction, for arbitrary retained reduction certificates. *)
-Theorem template_contextual_declaration_head_progress Γ (wfΓ : wf_local Σ Γ)
- nΓ (context : C.deep_context Σ [] Γ nΓ)
- i decl (selected : nth_error Γ i = Some decl) evidence
- (earlier : forall Δ nΔ (context' : C.deep_context Σ [] Δ nΔ) child residual,
-   template_principal_represents child residual ->
-   template_partial_evidence_lt (template_contextual_measure Δ nΔ context' residual)
-     (template_contextual_measure Γ nΓ context evidence) ->
-   template_principal_progress (declarations := declarations) universes
-     (template_contextual_joint_core Δ) child) :
- exists u, graph (TemplatePartial.step declarations universes)
-   (request_whnf (trans_local Γ) (trans (lift (S i) 0 decl.(decl_type)))) (Some (trans u)).
-Proof.
- destruct (template_contextual_entry_select wfΣ Γ wfΓ nΓ context i decl selected evidence)
-   as [nPrefix [prefix [head [typed lower]]]].
- pose proof (ready := earlier (skipn (S i) Γ) nPrefix prefix
-   (principal_core (partial_evaluation (task_head _ _ head)))
-   (template_task_forest (task_head _ _ head), template_task_syntax (task_head _ _ head))
-   eq_refl lower).
- change (template_partial_head_call_progress (declarations := declarations) (model := template_partial_local_model declarations universes) (task_head _ _ head)) in ready.
- exists head.(head_task_end). rw lift_rename.
- exact (ready (tSort decl.(decl_sort)) typed).
-Qed.
 
 End ContextualJoint.
 
@@ -2295,109 +1438,6 @@ Let parent :=
    pack_comparison_certificate (C.dn_type_prod Σ Δ nb sc sd D E T nD nE
       right_typed right_sort right_domain right_body)], 0).
 
-(** The only recursive premises are instances of the contextual joint
-    induction hypothesis. The codomain call retains the domain in its context
-    evidence and executes both operands in the left extended context. *)
-Theorem template_contextual_products_agreement
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
- (earlier : forall reserve nReserve (context' : C.deep_context Σ [] reserve nReserve) p residual,
-   template_principal_represents (principal_core (partial_comparison (simulation_types p))) residual ->
-   template_partial_evidence_lt (template_contextual_measure reserve nReserve context' residual)
-     (template_contextual_measure Γ nΓ context parent) ->
-   template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p)
- (shortcut : template_partial_shortcut (trans (tProd na sa sb A B))
-   (trans (tProd nb sc sd D E)) = false) :
- template_partial_type_agreement wfΣ hInj hNorm hComparison declarations
-   (template_contextual_types wfΣ Γ Δ (tProd na sa sb A B) (tProd nb sc sd D E) S T
-     (sq left_typed) (sq right_typed) contexts).
-Proof.
- pose (products := template_contextual_types wfΣ Γ Δ (tProd na sa sb A B) (tProd nb sc sd D E) S T
-     (sq left_typed) (sq right_typed) contexts).
- pose proof (template_type_origin_right_common wfΣ products) as [right_common_product].
- pose proof (parts := template_products_conversion_iff wfΣ hInj hNorm left_typed right_common_product).
- change (graph body (request_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   (trans (tProd na sa sb A B)) (trans (tProd nb sc sd D E)))
-   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison products)))).
- destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:binders.
- 2: {
-   assert (rejected : conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison products) = false).
-   { destruct (template_type_origin_decide wfΣ hInj hNorm hComparison products) as [yes|error no];
-       [|reflexivity].
-     destruct (proj1 parts yes) as [same _].
-     change (na.(binder_relevance) = nb.(binder_relevance)) in same.
-     rw same ReflectEq.eqb_refl in binders. discriminate binders. }
-   rw rejected. apply template_partial_compare_products; [exact shortcut|]. rw binders. constructor. }
- pose proof (ReflectEq.eqb_eq _ _ binders) as annots.
-   pose (domain_request := template_contextual_types wfΣ Γ Δ A D sa sc
-     (sq (C.deep_type_has_type Σ _ _ _ _ left_domain))
-     (sq (C.deep_type_has_type Σ _ _ _ _ right_domain)) contexts).
-   pose proof (domain_graph := earlier Γ nΓ context domain_request
-     ([pack_comparison_certificate left_domain; pack_comparison_certificate right_domain], 0)
-     (template_contextual_types_represents wfΣ _ _ _ _ _ _ _ _ left_domain right_domain contexts)
-     (template_contextual_product_domain Γ nΓ Δ na sa sb A B S nA nB nb sc sd D E T nD nE
-       context left_typed left_sort left_domain left_body right_typed right_sort right_domain right_body)).
-   unfold template_partial_type_agreement in domain_graph.
-   destruct (template_type_origin_decide wfΣ hInj hNorm hComparison domain_request)
-     as [domains|error rejected] eqn:decision.
-   2: {
-     assert (rejected_product : conversion_answer
-       (template_type_origin_decide wfΣ hInj hNorm hComparison products) = false).
-     { destruct (template_type_origin_decide wfΣ hInj hNorm hComparison products) as [yes|err no];
-         [|reflexivity].
-       exfalso. apply rejected. exact (proj1 (proj2 (proj1 parts yes))). }
-     rw rejected_product. apply template_partial_compare_products; [exact shortcut|].
-     rw binders. apply template_partial_and_false, template_partial_compare. exact domain_graph. }
-   assert (right_common : ∥ typing Σ Γ D (tSort sa) ∥).
-   { destruct domains as [converted]. exact (sq (cumul_typing wfΣ _ Conv _ _ _ converted).2). }
-   assert (sortsA : compare_sort Σ Conv sa sc).
-   { destruct right_common as [at_left].
-     pose proof (template_type_origin_right_common wfΣ domain_request) as [at_right].
-     exact (sort_of_type_unique wfΣ hNorm hInj at_left at_right). }
-   pose (body_contexts := origin_contexts_vass Γ Δ na nb sa sc A D contexts
-     annots sortsA domains right_common).
-   pose (body_request := template_contextual_types wfΣ (Γ ,, vass na sa A) (Δ ,, vass nb sc D) B E sb sd
-     (sq (C.deep_type_has_type Σ _ _ _ _ left_body))
-     (sq (C.deep_type_has_type Σ _ _ _ _ right_body)) body_contexts).
-   pose proof (body_graph := earlier (Γ ,, vass na sa A) _
-     (template_contextual_extend Γ nΓ na sa A nA context left_domain) body_request
-     ([pack_comparison_certificate left_body; pack_comparison_certificate right_body], 0)
-     (template_contextual_types_represents wfΣ _ _ _ _ _ _ _ _ left_body right_body body_contexts)
-     (template_contextual_product Γ nΓ Δ na sa sb A B S nA nB nb sc sd D E T nD nE
-       context left_typed left_sort left_domain left_body right_typed right_sort right_domain right_body)).
-   unfold template_partial_type_agreement in body_graph.
-   assert (same_answer : conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison products) =
-     conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison body_request)).
-   { destruct (template_type_origin_decide wfΣ hInj hNorm hComparison products) as [yes|error no];
-     destruct (template_type_origin_decide wfΣ hInj hNorm hComparison body_request) as [body_yes|err body_no];
-       try reflexivity.
-     - exfalso. apply body_no. exact (proj2 (proj2 (proj1 parts yes))).
-     - exfalso. apply no. apply (proj2 parts). exact (conj annots (conj domains body_yes)). }
-   rw same_answer. apply template_partial_compare_products; [exact shortcut|]. rw binders.
-   apply template_partial_and_true.
-   + apply template_partial_compare. exact domain_graph.
-   + apply template_partial_compare. rw -(trans_local_assumption na sa A Γ). exact body_graph.
-Qed.
-
-Corollary template_contextual_products_progress
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
- (earlier : forall reserve nReserve (context' : C.deep_context Σ [] reserve nReserve) p residual,
-   template_principal_represents (principal_core (partial_comparison (simulation_types p))) residual ->
-   template_partial_evidence_lt (template_contextual_measure reserve nReserve context' residual)
-     (template_contextual_measure Γ nΓ context parent) ->
-   template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p) :
- exists answer, graph body (request_compare (trans_local Γ)
-   (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   (trans (tProd na sa sb A B)) (trans (tProd nb sc sd D E))) (Some answer).
-Proof.
- destruct (template_partial_shortcut (trans (tProd na sa sb A B))
-   (trans (tProd nb sc sd D E))) eqn:shortcut.
- - exists true. apply template_partial_compare_shortcut. exact shortcut.
- - pose proof (ready := template_contextual_products_agreement contexts earlier shortcut).
-   exists (conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison
-     (template_contextual_types wfΣ Γ Δ (tProd na sa sb A B) (tProd nb sc sd D E) S T
-       (sq left_typed) (sq right_typed) contexts))).
-   exact ready.
-Qed.
 End Products.
 End TemplateConversionContextualJoint.
 

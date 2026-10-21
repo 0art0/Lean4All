@@ -44,35 +44,6 @@ Proof.
   rw no_ind_occ_trans. unfold no_block_occ in absent. now move/andP: absent=> [_ occurrence].
 Qed.
 
-(** Checking a constructor argument against an expected type retains the
-    inferred subject, so the same certificate applies to [check_template]. *)
-Theorem checked_nonrecursive_recovery_positive Γ hw raw A s
-    (expected : ∥ typing Ψ Γ A (tSort s) ∥) fuel result
-    (found : check_template (sq settings.(validation_environment))
-      (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
-      (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-
-      settings.(validation_guard) fuel hw raw expected = Some result)
-    (absent : template_no_ind_occ kn raw) target :
-  positive_cstr_arg Ψ kn target Γ result.π1.
-Proof.
-  unfold check_template in found.
-  destruct (search fuel Γ hw raw) as [inferred|] eqn:inferred_found;
-    [|discriminate found].
-  pose proof (same := check_inferred_retains_subject settings.(validation_environment)
-    settings.(validation_injectivity) settings.(validation_normalization)
-    settings.(validation_comparison_injectivity) settings.(validation_normalizer)
-
-    expected inferred result found).
-  rw same.
-  exact (inferred_nonrecursive_argument_positive Σ kn block target prefix_wf fresh
-    (sq settings.(validation_environment)) (sq settings.(validation_injectivity))
-    (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
-    settings.(validation_normalizer)
- settings.(validation_guard)
-    fuel Γ hw raw inferred inferred_found absent).
-Qed.
-
 (** The bound is uniform over converted contexts and supplies the actual
     inferred term, its conversion certificate, and its positivity certificate. *)
 Theorem nonrecursive_recovery_complete Γ t A target
@@ -164,48 +135,6 @@ Proof.
     intros arg occurrence. unfold no_block_occ in occurrence.
     now move/andP: occurrence=> [_ present].
   - now symmetry.
-Qed.
-
-(** Substitution can now range over an arbitrary open telescope body,
-    including products, nested definitions, and conclusion indices. *)
-Theorem saturated_recovery_substitution_constructor fuel Γ hw ind declared_block declared_body
-    target i args result body k Γ'
-    (declared : declared_inductive Ψ ind declared_block declared_body)
-    (arguments : All (no_block_occ kn Γ) args)
-    (found : infer_saturated_application (sq settings.(validation_environment))
-      (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
-      (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-
-      (search fuel) Γ hw (Ast.tInd ind (abstract_ind_instance target))
-      (map trans args) = Some result)
-    (positive : positive_cstr Ψ kn target i Γ
-      (subst [tInd ind (abstract_ind_instance target) args] k body))
-    (closed : closedn #|Γ'| (subst [result.π1] k body)) :
-  positive_cstr Ψ kn target i Γ' (subst [result.π1] k body).
-Proof.
-  pose proof (replacement := saturated_recovery_value_replacement fuel Γ hw ind
-    declared_block declared_body target i args result declared arguments found).
-  exact (replacement.2.2 body k Γ Γ' closed positive).
-Qed.
-
-Theorem saturated_recovery_substitution_argument fuel Γ hw ind declared_block declared_body
-    target args result body k Γ'
-    (declared : declared_inductive Ψ ind declared_block declared_body)
-    (arguments : All (no_block_occ kn Γ) args)
-    (found : infer_saturated_application (sq settings.(validation_environment))
-      (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
-      (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
-
-      (search fuel) Γ hw (Ast.tInd ind (abstract_ind_instance target))
-      (map trans args) = Some result)
-    (positive : positive_cstr_arg Ψ kn target Γ
-      (subst [tInd ind (abstract_ind_instance target) args] k body))
-    (closed : closedn #|Γ'| (subst [result.π1] k body)) :
-  positive_cstr_arg Ψ kn target Γ' (subst [result.π1] k body).
-Proof.
-  pose proof (replacement := saturated_recovery_value_replacement fuel Γ hw ind
-    declared_block declared_body target 0 args result declared arguments found).
-  exact (replacement.2.1 body k Γ Γ' closed positive).
 Qed.
 
 Theorem saturated_constructor_conclusion_positive fuel Γ hw i declared_block declared_body

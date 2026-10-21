@@ -495,15 +495,6 @@ Proof.
   apply sq. eapply type_Cumul; [exact h|exact (cumul_typing w Γ Conv A A' (tSort s) conv).2|exact conv].
 Qed.
 
-(** A computational head reduction to a certified weak-head form is an
-    exposure: reduction soundness gives the conversion at each sort. *)
-Lemma exposed_head_of_red {Γ A u} (red : whred Σ Γ A u)
-    (normal : TypingCertificates.whnf Σ Γ u) : ∥ exposed_head Σ Γ A u ∥.
-Proof.
-  destruct wfΣ as [w]. destruct hInj as [inj]. apply sq. split; [|exact normal].
-  intros s hA. exact (ComputationalComparison.comp_whred_comparison_sound w inj red hA).
-Qed.
-
 (** ** Reading a type's sort, and exposing its head
 
     A sort is READ from syntax and then justified: no sort is ever taken out
@@ -787,49 +778,6 @@ Proof.
   unfold normalize_product_caches. destruct normalize_cache_products. destruct normalize_cache_products. reflexivity.
 Qed.
 
-Lemma normalize_product_caches_codomain_normal Γ raw (product : product_term Γ raw) :
-  let result := normalize_product_caches product in
-  ∥ TypingCertificates.whnf Σ (Γ ,, vass product.π2.π1 product.π2.π2.π1 product.π2.π2.π2.π2.π1)
-      result.π2.π2.π2.π2.π2.π1 ∥.
-Proof.
-  destruct product as [f [na [sA [sB [A [B hp]]]]]].
-  unfold normalize_product_caches. destruct normalize_cache_products as [A' domain].
-  destruct normalize_cache_products as [B' cache].
-  cbn. exact (map_squash snd cache).
-Qed.
-
-Lemma normalize_product_caches_codomain_conversion Γ raw (product : product_term Γ raw) :
-  ∥ cumulSpec0 typing Σ
-      (Γ ,, vass product.π2.π1 product.π2.π2.π1 product.π2.π2.π2.π2.π1)
-      Conv product.π2.π2.π2.π2.π2.π1
-      (normalize_product_caches product).π2.π2.π2.π2.π2.π1
-      (tSort product.π2.π2.π2.π1) ∥.
-Proof.
-  destruct product as [f [na [sA [sB [A [B hp]]]]]].
-  unfold normalize_product_caches. destruct normalize_cache_products as [A' domain].
-  destruct normalize_cache_products as [B' cache].
-  cbn. exact (map_squash (fun certificate => certificate.1.2) cache).
-Qed.
-
-Lemma normalize_product_caches_domain_normal Γ raw (product : product_term Γ raw) :
-  ∥ TypingCertificates.whnf Σ Γ (normalize_product_caches product).π2.π2.π2.π2.π1 ∥.
-Proof.
-  destruct product as [f [na [sA [sB [A [B hp]]]]]].
-  unfold normalize_product_caches. destruct normalize_cache_products as [A' domain].
-  destruct normalize_cache_products as [B' cache].
-  cbn. exact (map_squash snd domain).
-Qed.
-
-Lemma normalize_product_caches_domain_conversion Γ raw (product : product_term Γ raw) :
-  ∥ cumulSpec0 typing Σ Γ Conv product.π2.π2.π2.π2.π1
-      (normalize_product_caches product).π2.π2.π2.π2.π1
-      (tSort product.π2.π2.π1) ∥.
-Proof.
-  destruct product as [f [na [sA [sB [A [B hp]]]]]].
-  unfold normalize_product_caches. destruct normalize_cache_products as [A' domain].
-  destruct normalize_cache_products as [B' cache].
-  cbn. exact (map_squash (fun certificate => certificate.1.2) domain).
-Qed.
 End Exposure.
 
 Section Checking.

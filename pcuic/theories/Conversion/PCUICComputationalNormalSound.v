@@ -246,28 +246,6 @@ Proof.
   exact (beta_step_comparison_from_annotations wfΣ ht en ca wa cb wb cA cB).
 Qed.
 
-Lemma beta_step_comparison_equal_types {cf : checker_flags}
-    {Σ : global_env_ext} (wfΣ : wf Σ)
-    {Γ na sA sB A B na' sA' sB' b a T} :
-  typing Σ Γ (tApp na sA sB A B (tLambda na' sA' sB' A B b) a) T ->
-  eq_binder_annot na na' ->
-  normal_sort_eqb Σ sA sA' = true -> normal_sort_eqb Σ sB sB' = true ->
-  cumulSpec0 typing Σ Γ Conv
-    (tApp na sA sB A B (tLambda na' sA' sB' A B b) a) (subst1 a 0 b) T.
-Proof.
-  intros ht ena esa esb.
-  destruct (inversion_App_parts ht) as [hj [hB [hf ha]]].
-  destruct (annotated_lambda_parts hf) as [hj' [hB' hb]].
-  eapply beta_step_comparison_from_annotations;
-    [exact wfΣ|exact ht|exact ena| | | | | |].
-  - now apply normal_sort_eqb_spec.
-  - exact (typing_wf_sort wfΣ (unlift_TypUniv hj')).
-  - now apply normal_sort_eqb_spec.
-  - exact (typing_wf_sort wfΣ hB').
-  - apply cumul_Refl. exact (unlift_TypUniv hj).
-  - now apply cumul_Refl.
-Qed.
-
 Lemma app_head_comparison_sound {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ na sA sB A B f f' a T} :
   typing Σ Γ (tApp na sA sB A B f a) T ->
@@ -1894,16 +1872,6 @@ Fixpoint normal_reduction_check {cf : checker_flags} {Σ : global_env_ext}
   | dn_normal_red _ _ _ _ _ _ _ _ _ hr _ _ => normal_reduction_check hr
   | _ => unit
   end.
-
-Lemma normal_derivation_reduction_check {cf : checker_flags}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
-    (hGuard : IrrelevantIotaGuardConversion Σ)
-    {j} (h : normal_derivation Σ j) : normal_reduction_check h.
-Proof.
-  induction h; cbn [normal_reduction_check]; try exact tt.
-  all: try solve [apply (normal_derivation_elementary wfΣ hInj hGuard)].
-  all: assumption.
-Qed.
 
 (** The same check, from the residuals a derivation carries rather than from
     the environment's two properties. *)

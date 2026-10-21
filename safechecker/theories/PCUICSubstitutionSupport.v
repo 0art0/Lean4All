@@ -35,24 +35,6 @@ Proof.
   cbn [erased_context List.map test_context_k]. apply/andP; split; [exact ih|reflexivity].
 Qed.
 
-Theorem substitution_absence_support kn σ t k :
-  no_ind_occ kn (subst σ k t) ->
-  on_free_vars (substitution_occurrence_mask kn σ k) (annotation_skeleton t).
-Proof.
-  induction t in k |- * using term_forall_list_ind; intros source; cbn in *;
-    autorewrite with map in *;
-    unfold test_def, map_def_su, test_predicate_k, test_branch_k in *;
-    cbn in *; rw ?erased_context_support;
-    autorewrite with map in *; cbn in *;
-    try setoid_rewrite <- substitution_occurrence_mask_shift;
-    repeat (rtoProp; cbn in *; solve_all); try easy.
-  1: { unfold substitution_occurrence_mask. destruct (k <=? n); [|reflexivity].
-    destruct (nth_error σ (n - k)) as [b|]; [|reflexivity].
-    unfold lift0 in source. now rw no_ind_occ_lift in source. }
-  all: try apply erased_context_support.
-  all: unfold erased_context; rw length_map; eauto.
-Qed.
-
 Theorem support_substitution_absence kn σ t k
     (source : no_ind_occ kn t)
     (variables : on_free_vars (substitution_occurrence_mask kn σ k) (annotation_skeleton t)) :
@@ -79,23 +61,6 @@ Proof.
   destruct (nth_error σ (n - k)) as [b|] eqn:source.
   - destruct (All2_nth_error_Some _ _ values source) as [b' [target occurrence]].
     now rw target occurrence.
-  - assert (target : nth_error τ (n - k) = None).
-    { apply nth_error_None. apply nth_error_None in source. now rw -(All2_length values). }
-    now rw target.
-Qed.
-
-(** Absence transport only needs the forward implication on substituted
-    values; a recovered value may lose an occurrence of the block. *)
-Lemma substitution_masks_preserve_absence kn σ τ
-    (values : All2 (fun b b' => no_ind_occ kn b -> no_ind_occ kn b') σ τ) k :
-  forall n, substitution_occurrence_mask kn σ k n ->
-    substitution_occurrence_mask kn τ k n.
-Proof.
-  intros n absent. unfold substitution_occurrence_mask in *.
-  destruct (k <=? n); [|reflexivity].
-  destruct (nth_error σ (n - k)) as [b|] eqn:source.
-  - destruct (All2_nth_error_Some _ _ values source) as [b' [target occurrence]].
-    rw target. exact (occurrence absent).
   - assert (target : nth_error τ (n - k) = None).
     { apply nth_error_None. apply nth_error_None in source. now rw -(All2_length values). }
     now rw target.

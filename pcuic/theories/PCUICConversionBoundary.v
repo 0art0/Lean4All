@@ -754,20 +754,6 @@ Proof using wfΣ.
   exact (context_cumulativity_typing hcc wf' ht).
 Qed.
 
-(** The same, on a conversion rather than a typing. *)
-Lemma conv_boundary_dom_conv_cumul {Γ} {na na' : aname} {s A A' pb t u T} :
-  eq_binder_annot na na' ->
-  lift_typing typing Σ Γ (j_vass_s na A s) ->
-  Σ ;;; Γ |- A' : tSort s ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
-  cumulSpec0 typing Σ (Γ ,, vass na s A) pb t u T ->
-  cumulSpec0 typing Σ (Γ ,, vass na' s A') pb t u T.
-Proof using wfΣ.
-  intros eqna hj hA' cA ht.
-  destruct (conv_boundary_dom_cc eqna hj hA' cA) as [hcc wf'].
-  exact (context_cumulativity_cumulSpec0 hcc wf' ht).
-Qed.
-
 
 (** The same context facts when the two declarations' SORTS differ too, which
     is what a congruence that compares its stored sorts hands over.  The

@@ -242,7 +242,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
       (List.rev (subst_instance u (ind_params mdecl : context))) ->
     (* Require a sort for the instantiated projection type. The other
        premises do not provide one, and the typing boundary needs it for this typing
-       rule. Longer notes: [proof-commentary.md#pcuictyping]. *)
+       rule. *)
     Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     (* The stored sort is coherent with the declared field annotation. *)
     compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->

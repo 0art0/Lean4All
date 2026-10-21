@@ -308,23 +308,4 @@ Proof.
       wfΣ chain (deep_type_has_type Σ _ _ _ _ left)).
 Qed.
 
-(** Inferred and stored types of one term are declaratively convertible by
-    typing uniqueness. A structural stored form therefore compares with any
-    certified inferred cache, without a comparison completeness contract. *)
-Corollary structural_inferred_type_comparison {Γ t A B n m S S'} :
-  structural_type_form n ->
-  typing Σ Γ t A -> typing Σ Γ t B ->
-  deep_type Σ Γ A n S -> deep_type Σ Γ B m S' ->
-  normal_form_eqb Σ n m = true.
-Proof.
-  intros shape typed typed' left right.
-  eapply structural_type_comparison_complete.
-  - exact shape.
-  - exact (normal_ctx_bridge_refl (typing_wf_local typed)).
-  - exact left.
-  - exact right.
-  - exact (PCUICComputationalNormalSound.ComputationalSoundness.typing_types_comparison
-      wfΣ typed typed' (deep_type_has_type Σ _ _ _ _ left)).
-Qed.
-
 End StructuralCompleteness.

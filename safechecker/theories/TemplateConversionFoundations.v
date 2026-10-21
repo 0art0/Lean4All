@@ -370,16 +370,6 @@ Proof.
   destruct B; try reflexivity. apply ih.
 Qed.
 
-Lemma template_apply_type_success_split head Γ A xs ys C :
-  template_apply_type head Γ A (xs ++ ys) = Some C ->
-  {B : Ast.term & (template_apply_type head Γ A xs = Some B) *
-    (template_apply_type head Γ B ys = Some C)}.
-Proof.
-  rw template_apply_type_append.
-  destruct (template_apply_type head Γ A xs) as [B|] eqn:prefix; [|discriminate].
-  intro suffix. exists B. split; [reflexivity|exact suffix].
-Qed.
-
 Section Reader.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
 Local Abbreviation infer := (template_infer declarations universes).
@@ -643,22 +633,6 @@ Proof.
     (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = true).
   { apply isconv_term_view_iff. destruct wfΣ as [w], hInj as [injective], ht as [typed].
     apply sq. exact (ComputationalSoundness.beta_step_comparison_injective w injective typed). }
-  now rw accepted.
-Qed.
-
-Theorem template_zeta_agrees declarations universes fuel {Γ na sA A B body a T s}
-  (ht : ∥ typing Σ Γ (tLetIn na sA a A body B) T ∥)
-  (hu : ∥ typing Σ Γ (subst0 [a] body) T ∥)
-  (hAs : ∥ typing Σ Γ T (tSort s) ∥) :
-  isconv_template_direct declarations universes (S fuel) (trans_local Γ)
-    (trans T) s (trans (tLetIn na sA a A body B)) (trans (subst0 [a] body)) =
-  Some (conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs)).
-Proof.
-  rw (template_compare_surface_step _ _ _ _ _ _ _ _ (trans_surface_zeta na sA a A body B)).
-  assert (accepted : conversion_answer
-    (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = true).
-  { apply isconv_term_view_iff. destruct wfΣ as [w], ht as [typed].
-    apply sq. exact (ComputationalSoundness.let_step_comparison_sound w typed). }
   now rw accepted.
 Qed.
 
@@ -1112,15 +1086,6 @@ Proof.
   exists C, s. exact (found, (typed, sorted)).
 Qed.
 
-Theorem template_sort_reader_eventually declarations universes {Γ s A}
-  (typed : typing Σ Γ (tSort s) A) :
-  eventually (template_reader_success Σ declarations universes Γ (tSort s)).
-Proof.
-  exists 1. intros [|n] enough; [lia|].
-  destruct (template_sort_reader_sound wfΣ declarations universes n typed) as [found result].
-  exact (template_reader_success_intro declarations universes (S n) found result).
-Qed.
-
 Lemma template_typed_rel_lookup {Γ i A} (typed : typing Σ Γ (tRel i) A) :
   {d : context_decl & nth_error Γ i = Some d}.
 Proof.
@@ -1138,24 +1103,6 @@ Proof.
   exact (template_reader_success_intro declarations universes (S n) found result).
 Qed.
 
-Theorem template_fix_reader_eventually declarations universes {Γ ds idx A}
-  (typed : typing Σ Γ (tFix ds idx) A) :
-  eventually (template_reader_success Σ declarations universes Γ (tFix ds idx)).
-Proof.
-  destruct (template_fix_reader_total wfΣ declarations universes typed) as [d [selected complete]].
-  exists 1. intros [|n] enough; [lia|]. destruct (complete n) as [found result].
-  exact (template_reader_success_intro declarations universes (S n) found result).
-Qed.
-
-Theorem template_cofix_reader_eventually declarations universes {Γ ds idx A}
-  (typed : typing Σ Γ (tCoFix ds idx) A) :
-  eventually (template_reader_success Σ declarations universes Γ (tCoFix ds idx)).
-Proof.
-  destruct (template_cofix_reader_total wfΣ declarations universes typed) as [d [selected complete]].
-  exists 1. intros [|n] enough; [lia|]. destruct (complete n) as [found result].
-  exact (template_reader_success_intro declarations universes (S n) found result).
-Qed.
-
 Context (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Theorem template_lambda_reader_eventually declarations universes {Γ na sA sB A B body}
@@ -1169,36 +1116,6 @@ Proof.
   destruct (complete n ltac:(lia)) as [C [sC [found [body_typed inferred]]]].
   destruct (template_lambda_reader_sound_step wfΣ hInj hNorm declarations universes n
     domain relevance cached typed_body inferred body_typed found) as [read result].
-  exact (template_reader_success_intro declarations universes (S n) read result).
-Qed.
-
-Theorem template_let_reader_eventually declarations universes {Γ na sA sB A B a body}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (value : typing Σ Γ a A)
-  (cached : typing Σ (Γ ,, vdef na sA a A) B (tSort sB))
-  (typed_body : typing Σ (Γ ,, vdef na sA a A) body B) :
-  eventually (template_reader_success Σ declarations universes (Γ ,, vdef na sA a A) body) ->
-  eventually (template_reader_success Σ declarations universes Γ (tLetIn na sA a A body B)).
-Proof.
-  intros [bound complete]. exists (S bound). intros [|n] enough; [lia|].
-  destruct (complete n ltac:(lia)) as [C [sC [found [body_typed inferred]]]].
-  destruct (template_let_reader_sound_step wfΣ hInj hNorm declarations universes n
-    domain relevance value cached typed_body inferred body_typed found) as [read result].
-  exact (template_reader_success_intro declarations universes (S n) read result).
-Qed.
-
-Theorem template_product_reader_eventually declarations universes {Γ na sA sB A B}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (codomain : typing Σ (Γ ,, vass na sA A) B (tSort sB)) :
-  eventually (template_sort_success Σ declarations universes Γ A) ->
-  eventually (template_sort_success Σ declarations universes (Γ ,, vass na sA A) B) ->
-  eventually (template_reader_success Σ declarations universes Γ (tProd na sA sB A B)).
-Proof.
-  intros left right. destruct (eventually_pair _ _ left right) as [bound complete].
-  exists (S bound). intros [|n] enough; [lia|].
-  destruct (complete n ltac:(lia)) as [[readA [foundA typedA]] [readB [foundB typedB]]].
-  destruct (template_product_reader_sound_step wfΣ hInj hNorm declarations universes n
-    domain relevance codomain typedA typedB foundA foundB) as [read result].
   exact (template_reader_success_intro declarations universes (S n) read result).
 Qed.
 
@@ -1493,17 +1410,6 @@ Proof.
   eapply template_source_head_typing; [exact wfΣ|exact typed|]. now constructor.
 Qed.
 
-Theorem template_constant_reader_eventually universes {Γ kn inst A}
-  (typed : typing Σ Γ (tConst kn inst) A) :
-  eventually (template_reader_success Σ declarations universes Γ (tConst kn inst)).
-Proof.
-  destruct (typing_head_chain typed) as [C [head chain]]. depelim head.
-  exists 1. intros [|n] enough; [lia|].
-  match goal with declared : declared_constant _ _ _ |- _ =>
-    destruct (template_constant_reader_sound universes n typed declared) as [found result] end.
-  exact (template_reader_success_intro wfΣ declarations universes (S n) found result).
-Qed.
-
 Theorem template_constant_reader_complete universes {Γ kn inst A}
   (typed : typing Σ Γ (tConst kn inst) A) :
   template_reader_complete Σ declarations universes Γ (tConst kn inst).
@@ -1668,18 +1574,6 @@ Qed.
 
 End Inductives.
 
-(** Connect the declaration-level premises above to the public translation
-    of an entire environment. This is a successful computation equation,
-    rather than an independent assumption about lookup behavior. *)
-Lemma template_trans_global_declarations Σ raw :
-  trans_global Σ = Some raw ->
-  trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
-    Some raw.1.(Ast.Env.declarations).
-Proof.
-  unfold trans_global, trans_global_env.
-  destruct (trans_global_decls _) as [ds|] eqn:translated; [|discriminate].
-  cbn. intro same. inversion same. reflexivity.
-Qed.
 End TemplateConversionEnvironment.
 
 (** * [TemplateConversionBlock] *)
@@ -2142,51 +2036,6 @@ Proof.
   rw trans_unfold_cofix unfolded /= trans_mkApps. reflexivity.
 Qed.
 
-(** Scrutinee exposure and reduction of the selected field may use different
-    bounds. The maximum suffices for the enclosing projection. *)
-Lemma template_projection_constructor_eventually {Γ p u pars s c args inst arg} result
-  (selected : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg) :
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans c) = Some (trans (tConstruct p.(proj_ind) 0 inst args))) ->
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans arg) = Some result) ->
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans (tProj p u pars s c)) = Some result).
-Proof.
-  intros exposed reduced.
-  destruct (eventually_pair _ _ exposed reduced) as [bound complete].
-  exists (S bound). intros [|fuel] enough; [lia|].
-  destruct (complete fuel ltac:(lia)) as [head field].
-  change (template_whnf declarations universes (S fuel) (trans_local Γ)
-    (Ast.tProj p (trans c)) = Some result).
-  rw template_whnf_projection_next head. cbn [trans].
-  rw (AstUtils.decompose_app_mkApps (Ast.tConstruct _ _ _) _ eq_refl).
-  rw ReflectEq.eqb_refl nth_error_map selected /=. exact field.
-Qed.
-
-Lemma template_projection_cofix_eventually {Γ p u pars s c ds idx args narg fn} result
-  (unfolded : unfold_cofix ds idx = Some (narg, fn)) :
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans c) = Some (trans (mkApps (tCoFix ds idx) args))) ->
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans (tProj p u pars s (mkApps fn args))) = Some result) ->
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans (tProj p u pars s c)) = Some result).
-Proof.
-  intros exposed reduced.
-  destruct (eventually_pair _ _ exposed reduced) as [bound complete].
-  exists (S bound). intros [|fuel] enough; [lia|].
-  destruct (complete fuel ltac:(lia)) as [head continuation].
-  change (template_whnf declarations universes (S fuel) (trans_local Γ)
-    (Ast.tProj p (trans c)) = Some result).
-  rw template_whnf_projection_next head trans_mkApps.
-  cbn [trans]. rw (AstUtils.decompose_app_mkApps (Ast.tCoFix _ _) _ eq_refl).
-  rw trans_unfold_cofix unfolded /=.
-  change (template_whnf declarations universes fuel (trans_local Γ)
-    (Ast.tProj p (Ast.mkApps (trans fn) (map (fun a => trans a.(aa_arg)) args))) = Some result).
-  now rw -trans_mkApps.
-Qed.
-
 (** Exposing a cofixpoint application needs two units of fuel. Every
     contraction then consumes one unit before reducing its result. *)
 Lemma template_head_contraction_compute {Γ t u}
@@ -2220,15 +2069,6 @@ Corollary template_head_contractions_sort {Γ C s}
   (steps : template_head_contractions Σ Γ C (tSort s)) :
   eventually (fun fuel => template_whnf declarations universes fuel
     (trans_local Γ) (trans C) = Some (trans (tSort s))).
-Proof.
-  apply (template_head_contractions_eventually steps).
-  exists 1. intros [|fuel] enough; [lia|reflexivity].
-Qed.
-
-Corollary template_head_contractions_product {Γ C na sa sb A B}
-  (steps : template_head_contractions Σ Γ C (tProd na sa sb A B)) :
-  eventually (fun fuel => template_whnf declarations universes fuel
-    (trans_local Γ) (trans C) = Some (trans (tProd na sa sb A B))).
 Proof.
   apply (template_head_contractions_eventually steps).
   exists 1. intros [|fuel] enough; [lia|reflexivity].
@@ -2268,23 +2108,6 @@ Proof.
     (template_head_contractions_sound steps _ sorted) complete (template_head_contractions_sort steps)).
 Qed.
 
-Theorem template_application_reader_from_head_contractions
-  {Γ na sa sb A B na' sa' sb' A' B' f a C}
-  (old_head : typing Σ Γ f (tProd na sa sb A B))
-  (argument : typing Σ Γ a A) (inferred : typing Σ Γ f C)
-  (steps : template_head_contractions Σ Γ C (tProd na' sa' sb' A' B')) :
-  eventually (fun fuel => template_infer declarations universes fuel
-    (trans_local Γ) (trans f) = Some (trans C)) ->
-  template_reader_complete Σ declarations universes Γ (tApp na sa sb A B f a).
-Proof.
-  intro complete.
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [r sorted].
-  pose proof (converted := template_head_contractions_sound steps _ sorted).
-  assert (exposed : typing Σ Γ f (tProd na' sa' sb' A' B')).
-  { eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted]. }
-  exact (template_application_reader_complete wfΣ hInj declarations universes old_head argument exposed
-    complete (template_head_contractions_product steps)).
-Qed.
 End HeadSimulation.
 End TemplateConversionHeadReduction.
 
@@ -3543,75 +3366,6 @@ Proof.
   - intro equal. rw equal. split; [exact certified.1|exact certified.2].
 Qed.
 End Certified.
-
-(** Fuel bounds for eta compose independently of the semantic argument. *)
-Lemma template_compare_step_eta_eventually declarations universes head compare neutral
-  Γ T parent_sort t u na A B answer :
-  eventually (fun fuel => head fuel Γ T = Some (Ast.tProd na A B)) ->
-  eventually (fun fuel => compare fuel (Ast.Env.vass na A :: Γ) B parent_sort
-    (Ast.mkApps (Ast.lift 1 0 t) [Ast.tRel 0])
-    (Ast.mkApps (Ast.lift 1 0 u) [Ast.tRel 0]) = Some answer) ->
-  eventually (fun fuel => template_compare_step declarations universes (head fuel)
-    (compare fuel) (neutral fuel) Γ T parent_sort t u = Some answer).
-Proof.
-  intros exposed compared.
-  destruct (eventually_pair _ _ exposed compared) as [bound complete].
-  exists bound. intros fuel enough.
-  destruct (complete fuel enough) as [exposed' compared'].
-  unfold template_compare_step. now rw exposed'.
-Qed.
-
-(** A rejecting prefix needs no bound for the comparisons it skips. *)
-Lemma template_and_eventually first next :
-  {b : bool & eventually (fun fuel => first fuel = Some b)} ->
-  (eventually (fun fuel => first fuel = Some true) ->
-    {b : bool & eventually (fun fuel => next fuel = Some b)}) ->
-  {b : bool & eventually (fun fuel => template_and (first fuel) (fun _ => next fuel) = Some b)}.
-Proof.
-  intros [[|] first_total] next_total.
-  - destruct (next_total first_total) as [b next_complete]. exists b.
-    destruct (eventually_pair _ _ first_total next_complete) as [bound complete].
-    exists bound. intros fuel enough. destruct (complete fuel enough) as [head tail].
-    now rw head /template_and tail.
-  - exists false. destruct first_total as [bound complete].
-    exists bound. intros fuel enough. now rw (complete fuel enough).
-Qed.
-
-Lemma template_compare_list_eventually {X} (compare : nat -> X -> X -> option bool) xs ys :
-  (forall k x y, nth_error xs k = Some x -> nth_error ys k = Some y ->
-    {b : bool & eventually (fun fuel => compare fuel x y = Some b)}) ->
-  {b : bool & eventually (fun fuel => template_compare_list (compare fuel) xs ys = Some b)}.
-Proof.
-  revert ys. induction xs as [|x xs ih]; intros [|y ys] complete.
-  - exists true. exists 0. reflexivity.
-  - exists false. exists 0. reflexivity.
-  - exists false. exists 0. reflexivity.
-  - apply template_and_eventually.
-    + exact (complete 0 x y eq_refl eq_refl).
-    + intro accepted. apply ih. intros k a b. exact (complete (S k) a b).
-Qed.
-
-Lemma template_compare_block_eventually compare_type compare_body ds es :
-  let type_pass := fun fuel => template_compare_list (fun d e =>
-    if Nat.eqb d.(TemplateBasicAst.rarg) e.(TemplateBasicAst.rarg) &&
-      eqb d.(TemplateBasicAst.dname).(binder_relevance) e.(TemplateBasicAst.dname).(binder_relevance)
-    then compare_type fuel d.(TemplateBasicAst.dtype) e.(TemplateBasicAst.dtype) else Some false) ds es in
-  (forall k d e, nth_error ds k = Some d -> nth_error es k = Some e ->
-    {b : bool & eventually (fun fuel => compare_type fuel d.(TemplateBasicAst.dtype) e.(TemplateBasicAst.dtype) = Some b)}) ->
-  (eventually (fun fuel => type_pass fuel = Some true) ->
-    forall k d e, nth_error ds k = Some d -> nth_error es k = Some e ->
-    {b : bool & eventually (fun fuel => compare_body fuel d d.(TemplateBasicAst.dbody) e.(TemplateBasicAst.dbody) = Some b)}) ->
-  {b : bool & eventually (fun fuel => template_compare_block (compare_type fuel) (compare_body fuel) ds es = Some b)}.
-Proof.
-  intros type_pass types_total bodies_total.
-  apply template_and_eventually.
-  - apply template_compare_list_eventually. intros k d e at_left at_right.
-    destruct (Nat.eqb d.(TemplateBasicAst.rarg) e.(TemplateBasicAst.rarg) &&
-      eqb d.(TemplateBasicAst.dname).(binder_relevance) e.(TemplateBasicAst.dname).(binder_relevance)).
-    + exact (types_total k d e at_left at_right).
-    + exists false. exists 0. reflexivity.
-  - intro accepted. apply template_compare_list_eventually. exact (bodies_total accepted).
-Qed.
 
 Lemma template_compare_neutral_recursive_step declarations universes fuel Γ is_cofix ds es k l :
   template_compare_neutral declarations universes (S fuel) Γ

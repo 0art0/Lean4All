@@ -39,16 +39,6 @@ Proof.
     (rename_nf_id n) (rename_nf_id nA) in moved. exact moved.
 Qed.
 
-Lemma deep_neutral_alpha {Γ Δ t n A s} :
-  wf_local Σ Δ -> eq_context_upto_names Γ Δ ->
-  deep_neutral Σ Γ t n A s -> deep_neutral Σ Δ t n A s.
-Proof.
-  intros wfΔ alpha cert.
-  pose proof (certified_derivation_rename cert Δ ren_id
-    (nren_alpha wfΔ alpha)) as moved.
-  cbn [nj_rename_goal nj_rename] in moved.
-  rw (rename_ren_id t) (rename_ren_id A) (rename_nf_id n) in moved. exact moved.
-Qed.
 End AlphaTransport.
 
 Section AlphaComparison.

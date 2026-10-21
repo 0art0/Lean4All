@@ -12,30 +12,6 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma no_ind_occ_subst_reflect kn t σ k :
-  no_ind_occ kn (subst σ k t) -> no_ind_occ kn t.
-Proof.
-  induction t in k |- * using term_forall_list_ind; intros absent;
-    cbn in *; autorewrite with map in *;
-    unfold test_predicate, test_branch, test_def in *;
-    repeat (rtoProp; cbn in *; solve_all); try easy.
-Qed.
-
-Lemma no_ind_occ_subst_context_reflect kn Γ σ k :
-  test_context (no_ind_occ kn) (subst_context σ k Γ) ->
-  test_context (no_ind_occ kn) Γ.
-Proof.
-  induction Γ as [|[na [b|] A s] Γ ih] in k |- *; intro absent; [reflexivity| |];
-    rw subst_context_snoc in absent; cbn in absent |- *;
-    move/andP: absent=> [tail declaration]; apply/andP; split.
-  - now apply (ih k).
-  - move/andP: declaration=> [value ty]. apply/andP; split.
-    + eapply no_ind_occ_subst_reflect; exact value.
-    + eapply no_ind_occ_subst_reflect; exact ty.
-  - now apply (ih k).
-  - eapply no_ind_occ_subst_reflect; exact declaration.
-Qed.
-
 Lemma no_ind_occ_subst_instance_context kn Γ u :
   test_context (no_ind_occ kn) (subst_instance u Γ) = test_context (no_ind_occ kn) Γ.
 Proof.
@@ -47,44 +23,6 @@ Proof.
   - change (test_context (no_ind_occ kn) Γ@[u] && no_ind_occ kn A@[u] =
       test_context (no_ind_occ kn) Γ && no_ind_occ kn A).
     now rw ih no_ind_occ_subst_instance.
-Qed.
-
-Lemma no_ind_occ_context_alpha kn Γ Δ (related : eq_context_upto_names Γ Δ) :
-  test_context (no_ind_occ kn) Γ = test_context (no_ind_occ kn) Δ.
-Proof.
-  induction related; [reflexivity|]. destruct r; cbn; now rw IHrelated.
-Qed.
-
-Lemma no_ind_occ_context_names kn names Γ (lengths : #|names| = #|Γ|) :
-  test_context (no_ind_occ kn) (map2 set_binder_name names Γ) =
-  test_context (no_ind_occ kn) Γ.
-Proof.
-  induction Γ as [|[na b A s] Γ ih] in names, lengths |- *;
-    destruct names; cbn in lengths |- *; try discriminate; [reflexivity|].
-  injection lengths as lengths. now rw (ih _ lengths).
-Qed.
-
-Lemma no_ind_occ_inst_case_context_reflect kn params u Γ :
-  test_context (no_ind_occ kn) (inst_case_context params u Γ) ->
-  test_context (no_ind_occ kn) Γ.
-Proof.
-  unfold inst_case_context. intro absent.
-  apply no_ind_occ_subst_context_reflect in absent.
-  now rw no_ind_occ_subst_instance_context in absent.
-Qed.
-
-Lemma no_ind_occ_named_case_context_reflect kn params u Γ Δ
-    (related : eq_context_upto_names Γ Δ) :
-  test_context (no_ind_occ kn)
-    (map2 set_binder_name (forget_types Γ) (inst_case_context params u Δ)) ->
-  test_context (no_ind_occ kn) Γ.
-Proof.
-  intro absent.
-  assert (lengths : #|forget_types Γ| = #|inst_case_context params u Δ|).
-  { rw length_map inst_case_context_length. exact (All2_length related). }
-  rw (no_ind_occ_context_names kn _ _ lengths) in absent.
-  apply no_ind_occ_inst_case_context_reflect in absent.
-  now rw -(no_ind_occ_context_alpha kn Γ Δ related) in absent.
 Qed.
 
 Lemma fresh_inductive_name {Σ : global_env} kn ind md id
@@ -170,25 +108,6 @@ Theorem typing_context_fresh_absent {cf : checker_flags} {Σ : global_env_ext}
     (local : wf_local Σ Γ) : test_context (no_ind_occ kn) Γ.
 Proof.
   exact (env_prop_wf_local (typing_fresh_absence kn) Σ w Γ local fresh).
-Qed.
-
-Lemma context_test_bodies_absent kn Γ (absent : test_context (no_ind_occ kn) Γ) :
-  context_bodies_absent kn Γ.
-Proof.
-  intros n d b lookup body. induction Γ as [|head Γ ih] in n, lookup, absent |- *;
-    destruct n; cbn in lookup; try discriminate;
-    cbn in absent; move/andP: absent=> [tail declaration].
-  - injection lookup as <-. unfold test_decl in declaration. rw body in declaration.
-    now move/andP: declaration=> [value _].
-  - exact (ih tail n lookup).
-Qed.
-
-Theorem typing_context_bodies_fresh_absent {cf : checker_flags} {Σ : global_env_ext}
-    kn Γ (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
-    (local : wf_local Σ Γ) : context_bodies_absent kn Γ.
-Proof.
-  apply context_test_bodies_absent.
-  exact (typing_context_fresh_absent kn Γ w fresh local).
 Qed.
 
 Theorem declared_constant_body_fresh_absent {cf : checker_flags} {Σ : global_env}

@@ -214,49 +214,6 @@ Proof.
  now exists sr.
 Qed.
 
-(** A sort-headed query has the smallest possible form size, independently
-    of its reduction prefix and the normalization witness chosen for it. *)
-Lemma template_query_sort_form_size {Γ A r s}
- (query : template_type_query (Σ := Σ) Γ A r)
- (converted : cumulSpec0 typing Σ Γ Conv A (tSort s) (tSort r)) :
- nf_size (query_form query) = 1.
-Proof.
- destruct (template_query_sort_head query converted) as [sr shape].
- pose proof (normal := query_normal query). rw shape in normal.
- unfold C.deep_type_whnf in normal. depelim normal.
- - now rw H.
- - exfalso.
-   pose proof (PCUICNormalComplete.whne_not_value_former _ _ normal1) as impossible.
-   discriminate impossible.
-Qed.
-
-(** The final head query made by a sort reader normalizes the inferred
-    type of a type. Its form is a sort even when inference does not return
-    the syntactically assigned sort. *)
-Lemma template_sort_reader_query_form_size {Γ A X s r}
- (typed : typing Σ Γ A (tSort s)) (inferred : typing Σ Γ A X)
- (query : template_type_query (Σ := Σ) Γ X r) :
- nf_size (query_form query) = 1.
-Proof.
- apply (template_query_sort_form_size query (s := s)).
- apply (conversion_retype wfΣ (A := tSort (Sort.super s))).
- - apply cumul_Sym.
-   apply (ComputationalSoundness.typing_types_comparison wfΣ typed inferred).
-   apply type_Sort; [exact (typing_wf_local typed)|exact (typing_wf_sort wfΣ typed)].
- - exact (template_query_source_typing query).
-Qed.
-
-Lemma template_sort_reader_query_lt {Γ A X s r Δ B u}
- (typed : typing Σ Γ A (tSort s)) (inferred : typing Σ Γ A X)
- (child : template_type_query (Σ := Σ) Γ X r)
- (parent : template_type_query (Σ := Σ) Δ B u)
- (composite : 1 < nf_size (query_form parent)) :
- template_query_lt (template_pack_query child) (template_pack_query parent).
-Proof.
- apply template_query_form_decreases.
- rw (template_sort_reader_query_form_size typed inferred child). exact composite.
-Qed.
-
 Theorem template_sort_query_comparison_defined {Γ A B rL rR s} read_sort
  (queryL : template_type_query (Σ := Σ) Γ A rL)
  (queryR : template_type_query (Σ := Σ) Γ B rR)
@@ -466,37 +423,6 @@ Proof.
  exact computed.
 Qed.
 
-(** A successful singleton guard also transfers bounds under a projection or
-    relevant case, followed by any sequence of evaluation contexts. *)
-Theorem template_singleton_iota_context_progress {Γ ci p c brs T nl nr s}
- (d : D.irrelevant_case_data Σ Γ ci p c brs)
- (typed : typing Σ Γ (tCase ci p c brs) T)
- (plan : template_singleton_plan declarations universes d)
- (left : C.deep_type Σ (D.ic_context d) (D.ic_left d) nl s)
- (right : C.deep_type Σ (D.ic_context d) (D.ic_right d) nr s)
- (equal : normal_case_guard Σ d.(D.ic_cdecl) nl nr = true) frame frames endpoint result :
- template_head_frame_inspects declarations frame ->
- eventually (fun fuel => {answer : bool &
-   template_compare_with fuel (template_compare_worker declarations universes fuel)
-     (trans_local (D.ic_context d)) (Ast.tSort (singleton_plan_sort plan))
-     (Sort.super (singleton_plan_sort plan))
-     (trans (singleton_plan_left plan)) (trans (singleton_plan_right plan)) = Some answer}) ->
- eventually (fun fuel => template_whnf declarations universes fuel
-   (trans_local Γ) (trans (D.ic_reduct d)) = Some endpoint) ->
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (template_head_context_apply declarations (frame :: frames) (trans (D.ic_reduct d))) = Some result) ->
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (template_head_context_apply declarations (frame :: frames) (trans (tCase ci p c brs))) = Some result).
-Proof.
- intros inspected compared continued.
- apply (template_head_inspecting_context_progress declarations universes (trans_local Γ)
-   frame frames (trans (tCase ci p c brs)) (trans (D.ic_reduct d)) result inspected).
- apply (template_head_eventually_equal_value declarations universes (trans_local Γ) _ _ endpoint);
-   [|exact continued].
- pose proof (progress := template_singleton_plan_progress d typed plan left right endpoint
-   compared (fun _ => continued)).
- now rw equal in progress.
-Qed.
 End GuardProgress.
 
 Section GuardQueries.
@@ -505,55 +431,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations} {universes : template_universe_comparison}.
 
-(** Computing the guard inputs can change their syntax, but not their normal forms.
-    These statements hold for every choice of normalization certificates. *)
-Lemma template_singleton_guard_query_forms {Γ ci p c brs T nl nr s rL rR}
- (d : D.irrelevant_case_data Σ Γ ci p c brs)
- (typed : typing Σ Γ (tCase ci p c brs) T)
- (plan : template_singleton_plan declarations universes d)
- (left : C.deep_type Σ (D.ic_context d) (D.ic_left d) nl s)
- (right : C.deep_type Σ (D.ic_context d) (D.ic_right d) nr s)
- (queryL : template_type_query (Σ := Σ) (D.ic_context d) (singleton_plan_left plan) rL)
- (queryR : template_type_query (Σ := Σ) (D.ic_context d) (singleton_plan_right plan) rR) :
- normal_form_eqb Σ nl (query_form queryL) = true /\
- normal_form_eqb Σ nr (query_form queryR) = true.
-Proof.
- split.
- - exact (certified_type_chain_agreement wfΣ hNorm hInj hComparison _ _ _
-     (chain_cons (existT _ p.(psort) (singleton_plan_left_conversion plan))
-       (chain_nil Σ _ (singleton_plan_left plan)))
-     _ _ _ _ left (template_query_certificate queryL)).
- - exact (certified_type_chain_agreement wfΣ hNorm hInj hComparison _ _ _
-     (chain_cons (existT _ p.(psort) (singleton_plan_right_conversion plan))
-       (chain_nil Σ _ (singleton_plan_right plan)))
-     _ _ _ _ right (template_query_certificate queryR)).
-Qed.
-
-(** A rejected singleton keeps both guard forms in its neutral form. Each
-    actual guard query therefore decreases the reader's form-size order. *)
-Lemma template_singleton_neutral_guard_queries_lt
- {Γ ci p c brs T nl nr s rL rR S nparams nctx nret nbs nc}
- (d : D.irrelevant_case_data Σ Γ ci p c brs)
- (typed : typing Σ Γ (tCase ci p c brs) T)
- (plan : template_singleton_plan declarations universes d)
- (left : C.deep_type Σ (D.ic_context d) (D.ic_left d) nl s)
- (right : C.deep_type Σ (D.ic_context d) (D.ic_right d) nr s)
- (queryL : template_type_query (Σ := Σ) (D.ic_context d) (singleton_plan_left plan) rL)
- (queryR : template_type_query (Σ := Σ) (D.ic_context d) (singleton_plan_right plan) rR)
- (parent : template_type_query (Σ := Σ) Γ (tCase ci p c brs) S)
- (form : query_form parent =
-   nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
-     (normal_instance p.(puinst)) nparams nctx nret nbs nc
-     (nfCons nl (nfCons nr nfNil))) :
- template_query_lt (template_pack_query queryL) (template_pack_query parent) /\
- template_query_lt (template_pack_query queryR) (template_pack_query parent).
-Proof.
- destruct (template_singleton_guard_query_forms d typed plan left right queryL queryR)
-   as [sameL sameR].
- pose proof (sizeL := normal_form_eqb_size _ _ _ sameL).
- pose proof (sizeR := normal_form_eqb_size _ _ _ sameR).
- split; apply template_query_form_decreases; rw form; cbn [nf_size]; lia.
-Qed.
 End GuardQueries.
 
 Section CertifiedSingletons.
@@ -637,63 +514,6 @@ Section ShortcutProgress.
 Context {cf : checker_flags} {Σ : global_env_ext}
  {declarations : Ast.Env.global_declarations} {universes : template_universe_comparison}.
 
-(** A syntax shortcut needs no recursive comparison bound, even though the
-    reduct still needs its own bound. *)
-Lemma template_singleton_plan_shortcut_progress {Γ ci p c brs}
- (d : D.irrelevant_case_data Σ Γ ci p c brs)
- (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = true)
- (plan : template_singleton_plan declarations universes d) result :
- eventually (fun fuel => TemplateSyntacticComparison.template_syntax_equal fuel
-   (trans (singleton_plan_left plan)) (trans (singleton_plan_right plan)) = true) ->
- eventually (fun fuel => template_whnf declarations universes fuel
-   (trans_local Γ) (trans (D.ic_reduct d)) = Some result) ->
- eventually (fun fuel => template_whnf declarations universes fuel
-   (trans_local Γ) (trans (tCase ci p c brs)) = Some result).
-Proof.
- intros [bound shortcut] continued.
- replace (Some result) with
-   (if constructor_fields_are_proofs d.(D.ic_cdecl) && true then Some result
-    else Some (trans (tCase ci p c brs))) by (now rw fields).
- apply (singleton_plan_run plan true result); [|exact (fun _ => continued)].
- exists bound. intros fuel enough. unfold template_compare_with. now rw (shortcut fuel enough).
-Qed.
-
-Corollary template_singleton_plan_reflexive_progress {Γ ci p c brs}
- (d : D.irrelevant_case_data Σ Γ ci p c brs)
- (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = true)
- (plan : template_singleton_plan declarations universes d) result :
- trans (singleton_plan_left plan) = trans (singleton_plan_right plan) ->
- eventually (fun fuel => template_whnf declarations universes fuel
-   (trans_local Γ) (trans (D.ic_reduct d)) = Some result) ->
- eventually (fun fuel => template_whnf declarations universes fuel
-   (trans_local Γ) (trans (tCase ci p c brs)) = Some result).
-Proof.
- intros same continued.
- apply (template_singleton_plan_shortcut_progress d fields plan result); [|exact continued].
- exists 0. intros fuel _. rw same. apply template_syntax_equal_refl.
-Qed.
-
-Corollary template_singleton_shortcut_context_progress {Γ ci p c brs}
- (d : D.irrelevant_case_data Σ Γ ci p c brs)
- (fields : constructor_fields_are_proofs d.(D.ic_cdecl) = true)
- (plan : template_singleton_plan declarations universes d) frame frames endpoint result :
- template_head_frame_inspects declarations frame ->
- eventually (fun fuel => TemplateSyntacticComparison.template_syntax_equal fuel
-   (trans (singleton_plan_left plan)) (trans (singleton_plan_right plan)) = true) ->
- eventually (fun fuel => template_whnf declarations universes fuel
-   (trans_local Γ) (trans (D.ic_reduct d)) = Some endpoint) ->
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (template_head_context_apply declarations (frame :: frames) (trans (D.ic_reduct d))) = Some result) ->
- eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-   (template_head_context_apply declarations (frame :: frames) (trans (tCase ci p c brs))) = Some result).
-Proof.
- intros inspected shortcut continued.
- apply (template_head_inspecting_context_progress declarations universes (trans_local Γ)
-   frame frames (trans (tCase ci p c brs)) (trans (D.ic_reduct d)) result inspected).
- apply (template_head_eventually_equal_value declarations universes (trans_local Γ) _ _ endpoint);
-   [|exact continued].
- exact (template_singleton_plan_shortcut_progress d fields plan endpoint shortcut continued).
-Qed.
 End ShortcutProgress.
 
 
@@ -772,29 +592,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 
-(** For a singleton used as a type, finite head queries suffice to
-    decide the guard. No recursive comparison-progress premise is needed. *)
-Theorem template_singleton_type_finite_progress_plan {Γ ci p c brs s nl nr r}
- (d : D.irrelevant_case_data Σ Γ ci p c brs)
- (typed : typing Σ Γ (tCase ci p c brs) (tSort s))
- (plan : template_singleton_plan declarations universes d)
- (left : C.deep_type Σ (D.ic_context d) (D.ic_left d) nl r)
- (right : C.deep_type Σ (D.ic_context d) (D.ic_right d) nr r) :
- {queries : list (template_packed_query (Σ := Σ)) & forall result,
-   template_queries_complete declarations universes queries ->
-   (normal_case_guard Σ d.(D.ic_cdecl) nl nr = true ->
-     eventually (fun fuel => template_whnf declarations universes fuel
-       (trans_local Γ) (trans (D.ic_reduct d)) = Some result)) ->
-   eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-     (trans (tCase ci p c brs)) =
-     if normal_case_guard Σ d.(D.ic_cdecl) nl nr then Some result else Some (trans (tCase ci p c brs)))}.
-Proof.
- destruct (template_singleton_type_guard_finite_plan wfΣ hInj hNorm hComparison translated d typed plan)
-   as [queries run].
- exists queries. intros result ready continued. pose proof (compared := run ready).
- exact (template_singleton_plan_progress wfΣ hInj hNorm hComparison guards compatible translated
-   d typed plan left right result compared continued).
-Qed.
 End TypeSingletonProgress.
 
 Section SingletonQueryPlans.
@@ -1055,67 +852,6 @@ Proof.
   rw template_certified_singleton_plan_left template_certified_singleton_plan_right.
   rw (template_compare_type_sort_irrelevant declarations universes fuel _ _ d.(C.ic_sort)).
   exact computed.
-Qed.
-
-Lemma template_ranked_singleton_step Γ ci p c brs
-  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
-  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
-  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
-  (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
-  (stop : C.whnf Σ Γ w)
-  (earlier : forall child, template_task_lt child
-    (task_head Γ (tCase ci p c brs)
-      {| head_task_end := w;
-         head_task_red := C.dn_red_step Σ Γ _ _ w
-           (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest;
-         head_task_stop := stop |}) -> template_task_progress child) :
-  template_task_progress
-    (task_head Γ (tCase ci p c brs)
-      {| head_task_end := w;
-         head_task_red := C.dn_red_step Σ Γ _ _ w
-           (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest;
-         head_task_stop := stop |}).
-Proof.
-  intros A typed.
-  pose (plan := template_certified_singleton_plan wfΣ translated d).
-  pose proof (guard_progress := earlier _
-    (template_step_guard_smaller Γ ci p c brs d nl nr left right equal w rest stop)).
-  pose proof (reduct_progress := earlier _
-    (template_head_reduct_smaller Γ _ _ w
-      (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest stop)).
-  apply (template_certified_singleton_iota_progress wfΣ hInj hNorm hComparison
-    guards compatible translated d plan left right equal (trans w)).
-  - exact (template_retained_singleton_guard Γ ci p c brs d guard_progress).
-  - apply (reduct_progress A).
-    exact (template_head_step_preserves_typing wfΣ hInj hNorm hComparison typed
-      (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)).
-Qed.
-
-Lemma template_ranked_singleton_stop Γ ci p c brs
-  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
-  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
-  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
-  (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
-  (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs))
-  (earlier : forall child, template_task_lt child
-    (task_head Γ (tCase ci p c brs)
-      {| head_task_end := tCase ci p c brs; head_task_red := red;
-         head_task_stop := C.dn_whnf_ne Σ Γ _
-           (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |}) ->
-    template_task_progress child) :
-  template_task_progress
-    (task_head Γ (tCase ci p c brs)
-      {| head_task_end := tCase ci p c brs; head_task_red := red;
-         head_task_stop := C.dn_whnf_ne Σ Γ _
-           (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |}).
-Proof.
-  intros A typed.
-  pose (plan := template_certified_singleton_plan wfΣ translated d).
-  pose proof (guard_progress := earlier _
-    (template_stuck_guard_smaller Γ ci p c brs d nl nr left right different red)).
-  apply (template_certified_singleton_stuck_progress wfΣ hInj hNorm hComparison
-    guards compatible translated d plan left right different).
-  exact (template_retained_singleton_guard Γ ci p c brs d guard_progress).
 Qed.
 
 (** An endpoint only invokes guards contained in its neutral certificate.
@@ -1670,15 +1406,6 @@ Fixpoint template_declared_spine (t : term) : Prop :=
   | _ => False
   end.
 
-Lemma template_declared_spine_head t :
-  template_declared_spine t -> template_declared_head (head t).
-Proof.
-  induction t; cbn [template_declared_spine head template_declared_head];
-    intro spine; try contradiction; try exact I.
-  change (template_declared_head (head (mkApp (mk_app_annot na sA sB t1 t2 t4) t3))).
-  rw head_tapp. exact (IHt3 spine).
-Qed.
-
 Definition template_declared_application_head (n : normal_form) : option term :=
   match n with
   | nfApp _ _ _ (nfRel i) _ _ _ => Some (tRel i)
@@ -2009,55 +1736,6 @@ Definition template_declared_spine_reader_statement j (cert : C.certified_deriva
   | _ => fun _ => unit
   end cert.
 
-(** Every product query made while reading a declaration-headed spine is
-    bounded by an existing head certificate. The reader's result may differ
-    from the assigned type; the retained trace records that difference. *)
-Theorem template_declared_spine_reader j (cert : C.certified_derivation Σ j) :
-  template_declared_spine_reader_statement j cert.
-Proof.
-  induction cert; cbn [template_declared_spine_reader_statement] in *; try exact tt.
-  all: intros parent bounded earlier spine; cbn [template_declared_spine] in spine; try contradiction.
-  - exists (lift0 (S i) decl.(decl_type)), (C.dn_red_refl Σ Γ _).
-    split; [split; [exact t|]|].
-    + change (1 < S (csize cert)). pose proof (certified_derivation_size_positive _ cert). lia.
-    + exact (template_declared_head_reader wfΣ translated universes Γ _ _ (declared_head_rel Γ i decl e)).
-  - exists decl.(cst_type)@[u], (C.dn_red_refl Σ Γ _).
-    split; [split; [exact t0|]|].
-    + change (1 < S (csize cert)). pose proof (certified_derivation_size_positive _ cert). lia.
-    + exact (template_declared_head_reader wfΣ translated universes Γ _ _ (declared_head_const Γ _ u decl d)).
-  - assert (smaller : csize cert2 < template_task_certificate parent).
-    { eapply Nat.lt_le_trans; [|exact bounded].
-      change (csize cert2 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
-        csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia. }
-    destruct (IHcert2 parent (Nat.lt_le_incl _ _ smaller) earlier spine)
-      as [T [trace [[sorted trace_smaller] read]]].
-    pose (query := ({| head_task_end := tProd na' sA' sB' A' B'; head_task_red := trace;
-      head_task_stop := C.dn_whnf_prod Σ Γ na' sA' sB' A' B' |} : template_head_task (Σ := Σ) Γ T)).
-    assert (query_smaller : template_task_lt (task_head Γ T query) parent).
-    { left. change (csize trace + 1 < template_task_certificate parent). lia. }
-    pose proof (exposed := earlier _ query_smaller _ sorted).
-    exists (subst0 [a] B'), (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
-    + change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
-        csize cert4 + csize cert5 + csize cert6 + csize cert7)).
-      pose proof (certified_derivation_size_positive _ cert1). lia.
-    + destruct (eventually_pair _ _ read exposed) as [bound complete].
-      exists (Datatypes.S bound). intros [|fuel] enough; [lia|].
-      apply (@template_infer_trans_application declarations universes fuel Γ na sA sB A B f a T na' sA' sB' A' B').
-      * destruct (Ast.isApp (trans f)).
-        -- exact (complete (Datatypes.S fuel) ltac:(lia)).1.
-        -- exact (complete fuel ltac:(lia)).1.
-      * exact (complete fuel ltac:(lia)).2.
-  - exfalso. pose proof (atomic := template_declared_spine_head _ spine).
-    rw head_mkApps in atomic. exact atomic.
-  - assert (smaller : csize cert1 <= template_task_certificate parent).
-    { eapply Nat.le_trans; [|exact bounded]. change (csize cert1 <= S (csize cert1 + csize cert2)). lia. }
-    destruct (IHcert1 parent smaller earlier spine) as [T [prefix [[sorted lower] read]]].
-    unfold C.deep_red_type in cert2. depelim cert2.
-    destruct (template_compose_red_size _ prefix _ cert2_1) as [combined combined_size].
-    exists T, combined. split; [split; [exact sorted|]|exact read].
-    change (csize combined < S (csize cert1 + S (csize cert2_1 + csize cert2_2))). lia.
-Qed.
-
 (** The comparison's type query and argument query both lie below its
     caller. Product agreement follows from the two retained traces of the
     same declaration type, rather than choosing a fresh normalization. *)
@@ -2254,41 +1932,6 @@ Proof.
 Qed.
 End VariableRules.
 
-Theorem certified_derivation_rename_size j (h : certified_derivation Σ j) :
- forall Δ f (hr : nren (Σ := Σ) (nj_ctx j) Δ f),
- rename_size_goal Δ f j h (certified_derivation_rename h Δ f hr).
-Proof.
- induction h; intros Θ ff hr; cbn [rename_size_goal] in *.
- all: intros.
- all: (lazy beta iota zeta delta [certified_derivation_rename certified_derivation_rect certified_derivation_rec];
- refold_renamed_children;
- lazy beta iota zeta delta [ren_delta ren_rel ren_cofix_proj ren_whne_case ren_whne_case_empty
-   ren_whne_fix_short ren_whne_fix_stuck ren_whne_fix_irrel ren_type_ind ren_normal_ind
-   ren_normal_construct ren_neutral_proj ren_type_prod ren_normal_prod ren_context_assum
-   ren_context_def ren_args_ass ren_args_def ren_mfix_cons ren_neutral_rel ren_neutral_const
-   ren_whne_case_irrel ren_iota_irrel ren_fix ren_fix_arg ren_type_neutral ren_normal_fun
-   ren_normal_record ren_neutral_red ren_iota ren_proj ren_spine_cons ren_neutral_app ren_whne_rel
-   ren_whne_app ren_whne_fix_undef ren_branches_cons ren_neutral_fix ren_normal_cofix ren_conj_of
-   ren_neutral_case ren_neutral_case_empty ren_neutral_case_irrel ren_normal_neutral];
- unfold eq_rect_r;
- push_size_casts; erase_size_casts;
- cbn [certified_derivation_size certified_derivation_rec];
- push_size_casts; erase_size_casts;
- cbn [certified_derivation_size certified_derivation_rec];
- push_size_casts; erase_size_casts;
- repeat match goal with IH : context[certified_derivation_size] |- _ =>
-   unfold certified_derivation_size in IH end;
- repeat multimatch goal with IH : context[certified_derivation_rename] |- _ =>
-   progress rw IH end;
- try reflexivity).
- - apply any_rel_step_size.
- - apply any_rel_stop_size.
- - change (certified_derivation_size _
-     (ren_neutral_rel hr e
-       (certified_derivation_rename h Θ ff hr) t e0) =
-     S (certified_derivation_size _ h)).
-   rw neutral_rel_rename_size. apply f_equal. exact (IHh Θ ff hr).
-Qed.
 End Size.
 End TemplateConversionCertificateRenameSize.
 
@@ -2330,32 +1973,6 @@ Section RawProgress.
 Context (declarations : Ast.Env.global_declarations) (constraints : UnivConstraintSet.t).
 Local Abbreviation universes := (template_constraint_universes constraints).
 
-Lemma template_neutral_projection_progress Γ p q c d :
-  eventually (fun fuel => ∑ answer,
-    template_compare_neutral declarations universes fuel Γ c d = Some answer) ->
-  eventually (fun fuel => ∑ answer,
-    template_compare_neutral declarations universes fuel Γ (Ast.tProj p c) (Ast.tProj q d) = Some answer).
-Proof.
-  intros [bound complete]. exists (S bound). intros [|fuel] enough; [lia|].
-  cbn [template_compare_neutral].
-  destruct (TemplateSyntacticComparison.template_syntax_equal (S fuel) _ _);
-    [exists true; reflexivity|].
-  destruct (eqb p q); [exact (complete fuel ltac:(lia))|exists false; reflexivity].
-Qed.
-
-Lemma template_neutral_projection_mismatch_progress Γ p c u :
-  template_neutral_comparison_shape u ->
-  (match u with Ast.tProj _ _ => False | _ => True end) ->
-  eventually (fun fuel => ∑ answer,
-    template_compare_neutral declarations universes fuel Γ (Ast.tProj p c) u = Some answer).
-Proof.
-  intros shape other. destruct u; cbn [template_neutral_comparison_shape] in shape;
-    try contradiction.
-  all: exists 1; intros [|fuel] enough; [lia|]; cbn [template_compare_neutral];
-    destruct (TemplateSyntacticComparison.template_syntax_equal (S fuel) _ _);
-    eexists; reflexivity.
-Qed.
-
 Theorem template_projection_chain_neutral_progress Γ : forall t u,
   template_projection_chain t -> template_neutral_comparison_shape u ->
   eventually (fun fuel => ∑ answer,
@@ -2380,17 +1997,6 @@ Proof.
   destruct (eqb _ _); [exact (complete fuel ltac:(lia))|exists false; reflexivity].
 Qed.
 End RawProgress.
-
-Lemma template_trans_not_projection t :
-  (match t with tProj _ _ _ _ _ => False | _ => True end) ->
-  match trans t with Ast.tProj _ _ => False | _ => True end.
-Proof.
-  destruct t; intro other; cbn [trans]; try exact I; try contradiction.
-  - destruct (trans t3); exact I.
-  - destruct args; exact I.
-  - destruct args; exact I.
-  - destruct prim as [tag value]. destruct value; exact I.
-Qed.
 
 Lemma template_trans_not_product t :
   (match t with tProd _ _ _ _ _ => False | _ => True end) ->
@@ -2602,14 +2208,6 @@ Definition template_certified_atomic_view_statement (j : C.normalization_judgmen
   | _ => unit
   end.
 
-Lemma template_certified_atomic_view {cf : checker_flags} {Σ : global_env_ext}
-  j (cert : C.certified_derivation Σ j) : template_certified_atomic_view_statement j.
-Proof.
-  induction cert; cbn [template_certified_atomic_view_statement] in *; try exact tt.
-  all: intro atomic; cbn [template_atomic_type_form] in atomic; try contradiction.
-  all: first [exact I | apply IHcert1; exact atomic | apply IHcert2; exact atomic].
-Qed.
-
 Section RawProgress.
 Context (declarations : Ast.Env.global_declarations) (constraints : UnivConstraintSet.t).
 Local Abbreviation universes := (template_constraint_universes constraints).
@@ -2654,24 +2252,6 @@ Proof.
     [|exact not_product|exact exposed_type|exact exposed_left|exact exposed_right].
   rw observations. unfold template_compare_ready_heads.
   destruct h; try contradiction; exact (existT _ answer computed).
-Qed.
-
-Lemma template_function_comparison_progress Γ A s t u na dom cod :
-  eventually (fun fuel => template_whnf declarations universes fuel Γ A =
-    Some (Ast.tProd na dom cod)) ->
-  eventually (fun fuel => ∑ answer,
-    isconv_template_direct declarations universes fuel (Ast.Env.vass na dom :: Γ) cod s
-      (Ast.mkApps (Ast.lift 1 0 t) [Ast.tRel 0])
-      (Ast.mkApps (Ast.lift 1 0 u) [Ast.tRel 0]) = Some answer) ->
-  eventually (fun fuel => ∑ answer,
-    isconv_template_direct declarations universes fuel Γ A s t u = Some answer).
-Proof.
-  intros head body. apply template_comparison_worker_progress.
-  destruct (eventually_pair _ _ head body) as [bound complete].
-  exists (S bound). intros [|fuel] enough; [lia|].
-  destruct (complete fuel ltac:(lia)) as [exposed [answer computed]].
-  exists answer. rw template_compare_worker_step. unfold template_compare_step.
-  rw exposed. exact computed.
 Qed.
 
 (** With an identical domain the two codomains live in the same context.
@@ -2882,66 +2462,6 @@ Proof.
     exists nc, Tc, sc, child. change (csize child < S (csize cert1 + csize cert2)). lia.
 Qed.
 
-(** A stopped source has no hidden prefix before its eta certificate. The
-    selected body is consequently a strict subcertificate, even though its
-    syntax is larger than that of the source. *)
-Lemma template_retained_stopped_eta Γ f A n nA s
-  (cert : C.deep_normal Σ Γ f n A nA s)
-  (nonproof : Sort.is_sprop s = false) (stopped : C.whnf Σ Γ f)
-  na sa sb dom cod (type_head : C.whred Σ Γ A (tProd na sa sb dom cod)) :
-  ∑ nf nB, ∑ body : C.deep_normal Σ (Γ ,, vass na sa dom)
-    (tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 f) (tRel 0)) nf cod nB sb,
-    csize body < csize cert.
-Proof.
-  unfold C.deep_normal in cert. depelim cert; [|discriminate nonproof].
-  unfold C.deep_red_type in cert1. depelim cert1.
-  pose proof (same_type := whnf_reduct_unique wfΣ hNorm hInj cert1_1 cert1_2
-    type_head (C.dn_whnf_prod Σ Γ na sa sb dom cod)). subst A'.
-  unfold C.deep_red_term in cert2. depelim cert2.
-  pose proof (same_term := whnf_reduct_unique wfΣ hNorm hInj cert2_1 cert2_2
-    (C.dn_red_refl Σ Γ f) stopped). subst t'.
-  unfold C.deep_normal_whnf in cert3. depelim cert3; [|contradiction].
-  exists nf, nB, cert3_3.
-  change (csize cert3_3 <
-    S (S (csize cert1_1 + csize cert1_2) + S (csize cert2_1 + csize cert2_2) +
-      S (csize cert3_1 + csize cert3_2 + csize cert3_3))). lia.
-Qed.
-
-Lemma template_retained_product_codomain Γ T n s
-  (cert : C.deep_type Σ Γ T n s) na sa sb dom cod
-  (type_head : C.whred Σ Γ T (tProd na sa sb dom cod)) :
-  ∑ nB, ∑ body : C.deep_type Σ (Γ ,, vass na sa dom) cod nB sb,
-    csize body < csize cert.
-Proof.
-  unfold C.deep_type in cert. depelim cert.
-  unfold C.deep_red_type in cert1. depelim cert1.
-  pose proof (same := whnf_reduct_unique wfΣ hNorm hInj cert1_1 cert1_2
-    type_head (C.dn_whnf_prod Σ Γ na sa sb dom cod)). subst A'.
-  unfold C.deep_type_whnf in cert2. depelim cert2.
-  - exists nB, cert2_2.
-    change (csize cert2_2 < S (S (csize cert1_1 + csize cert1_2) +
-      S (csize cert2_1 + csize cert2_2))). lia.
-  - exfalso. pose proof (whne_not_value_former _ _ cert2_1) as impossible.
-    discriminate impossible.
-Qed.
-
-Lemma template_retained_product_domain Γ T n s
-  (cert : C.deep_type Σ Γ T n s) na sa sb dom cod
-  (type_head : C.whred Σ Γ T (tProd na sa sb dom cod)) :
-  ∑ nA, ∑ domain : C.deep_type Σ Γ dom nA sa,
-    csize domain < csize cert.
-Proof.
-  unfold C.deep_type in cert. depelim cert.
-  unfold C.deep_red_type in cert1. depelim cert1.
-  pose proof (same := whnf_reduct_unique wfΣ hNorm hInj cert1_1 cert1_2
-    type_head (C.dn_whnf_prod Σ Γ na sa sb dom cod)). subst A'.
-  unfold C.deep_type_whnf in cert2. depelim cert2.
-  - exists nA, cert2_1.
-    change (csize cert2_1 < S (S (csize cert1_1 + csize cert1_2) +
-      S (csize cert2_1 + csize cert2_2))). lia.
-  - exfalso. pose proof (whne_not_value_former _ _ cert2_1) as impossible.
-    discriminate impossible.
-Qed.
 End RetainedComponents.
 
 Section RankedComparisons.
@@ -2977,75 +2497,11 @@ Definition template_neutral_progress_statement (j : C.normalization_judgment) : 
   | _ => unit
   end.
 
-(** Projection descent and changes of inferred type are handled here.
-    The remaining premise names exactly the heads whose comparison calls
-    the type reader, compares case components, or compares a recursive block. *)
-Theorem template_neutral_progress_from_recursive_heads
-  (remaining : forall Γ t u n m A B s r,
-    C.deep_neutral Σ Γ t n A s -> C.deep_neutral Σ Γ u m B r ->
-    template_neutral_recursive_head t ->
-    eventually (fun fuel => ∑ answer,
-      template_compare_neutral declarations universes fuel (trans_local Γ) (trans t) (trans u) = Some answer)) :
-  forall j (cert : C.certified_derivation Σ j), template_neutral_progress_statement j.
-Proof.
-  intros j cert. induction cert; cbn [template_neutral_progress_statement] in *; try exact tt.
-  all: intros original rhs rhsform rhsTy rhssort rhsCert.
-  - apply template_projection_chain_neutral_progress; [exact I|].
-    exact (template_certified_neutral_shape _ rhsCert).
-  - apply template_projection_chain_neutral_progress; [exact I|].
-    exact (template_certified_neutral_shape _ rhsCert).
-  - eapply (remaining _ _ _ _ _ _ _ _ _ original rhsCert).
-    unfold template_neutral_recursive_head. cbn [trans]. destruct (trans f); exact I.
-  - destruct rhs; try solve [
-      apply template_neutral_projection_mismatch_progress;
-      [exact (template_certified_neutral_shape _ rhsCert) | apply template_trans_not_projection; exact I]].
-    match type of rhsCert with
-    | C.deep_neutral _ _ (tProj ?q ?inst ?params ?fs ?d) _ _ _ =>
-        destruct (template_retained_projection _ rhsCert q inst params fs d eq_refl)
-          as [nd [Td [sd [child_right smaller_right]]]]
-    end.
-    apply template_neutral_projection_progress.
-    exact (IHcert4 cert4 _ _ _ _ child_right).
-  - exact (remaining _ _ _ _ _ _ _ _ _ original rhsCert I).
-  - exact (remaining _ _ _ _ _ _ _ _ _ original rhsCert I).
-  - exact (remaining _ _ _ _ _ _ _ _ _ original rhsCert I).
-  - eapply (remaining _ _ _ _ _ _ _ _ _ original rhsCert).
-    unfold template_neutral_recursive_head. rw trans_mkApps. destruct args; exact I.
-  - exact (IHcert1 cert1 _ _ _ _ rhsCert).
-Qed.
-
-(** Both scrutinee certificates retain their own inferred types and sorts.
-    Projection congruence needs no agreement between those annotations. *)
-Theorem template_ranked_neutral_projection Γ p q inst inst' params params' field_sort field_sort'
-  c d n m A B s r
-  (left : C.deep_neutral Σ Γ (tProj p inst params field_sort c) n A s)
-  (right : C.deep_neutral Σ Γ (tProj q inst' params' field_sort' d) m B r)
-  (earlier : template_neutral_progress_below (csize left + csize right)) :
-  eventually (fun fuel => ∑ answer,
-    template_compare_neutral declarations universes fuel (trans_local Γ)
-      (trans (tProj p inst params field_sort c))
-      (trans (tProj q inst' params' field_sort' d)) = Some answer).
-Proof.
-  destruct (template_retained_projection _ left p inst params field_sort c eq_refl)
-    as [nc [Tc [sc [child_left smaller_left]]]].
-  destruct (template_retained_projection _ right q inst' params' field_sort' d eq_refl)
-    as [nd [Td [sd [child_right smaller_right]]]].
-  apply template_neutral_projection_progress.
-  exact (earlier Γ c d nc nd Tc Td sc sd child_left child_right ltac:(lia)).
-Qed.
-
 Lemma template_ranked_proof_comparison Γ t u A
   (parent : template_value_task (Σ := Σ) Γ t u A sSProp) :
   progress (task_values Γ t u A sSProp parent).
 Proof.
   exists 0. intros fuel _. exists true. apply template_compare_irrelevant.
-Qed.
-
-Lemma template_ranked_reflexive_comparison Γ t A s
-  (parent : template_value_task (Σ := Σ) Γ t t A s) :
-  progress (task_values Γ t t A s parent).
-Proof.
-  exists 0. intros fuel _. exists true. apply template_compare_reflexive.
 Qed.
 
 Lemma template_ranked_type_heads_at Γ A B s
@@ -3221,44 +2677,6 @@ Proof.
       Γ ht hu _ _ T U st su left right index left_index right_index (Nat.lt_le_incl _ _ smaller) earlier).
 Qed.
 
-Theorem template_ranked_atomic_type_comparison Γ A B s
-  (parent : template_type_task (Σ := Σ) Γ A B s) H
-  (left_head : C.whred Σ Γ A H) (normal_left : C.whnf Σ Γ H)
-  (atomic : template_atomic_type_view (trans H))
-  (earlier : forall child, template_task_lt child (task_types Γ A B s parent) -> progress child) :
-  progress (task_types Γ A B s parent).
-Proof.
-  destruct (template_ranked_type_heads Γ A B s parent earlier) as [left [right [read_left read_right]]].
-  pose proof (typed_left := C.deep_type_has_type Σ _ _ _ _ parent.(type_task_left)).
-  pose proof (typed_right := C.deep_type_has_type Σ _ _ _ _ parent.(type_task_right)).
-  pose proof (same := whnf_reduct_unique wfΣ hNorm hInj left.(head_task_red)
-    left.(head_task_stop) left_head normal_left).
-  eapply (template_atomic_type_comparison_progress declarations Σ (trans_local Γ) s
-    (trans A) (trans B) (trans H) (trans right.(head_task_end))).
-  - exact atomic.
-  - eapply (template_certified_type_head_supported wfΣ hInj hNorm hComparison
-      (s := s)); [|exact right.(head_task_stop)].
-    exact (template_retained_red_typing wfΣ hInj hNorm hComparison _ right.(head_task_red) _ typed_right).
-  - rw -same. exact (read_left _ typed_left).
-  - exact (read_right _ typed_right).
-Qed.
-
-(** No head query is supplied by the caller here: the atomic form selects
-    both the endpoint and its trace from the original type certificate. *)
-Theorem template_ranked_atomic_form_comparison Γ A B s
-  (parent : template_type_task (Σ := Σ) Γ A B s)
-  (atomic : template_atomic_type_form parent.(type_task_left_form))
-  (earlier : forall child, template_task_lt child (task_types Γ A B s parent) -> progress child) :
-  progress (task_types Γ A B s parent).
-Proof.
-  pose proof (cert := parent.(type_task_left)).
-  unfold C.deep_type in cert. depelim cert.
-  pose proof (view := template_certified_atomic_view _ cert2 atomic).
-  unfold C.deep_red_type in cert1. depelim cert1.
-  exact (template_ranked_atomic_type_comparison Γ A B s parent A'
-    cert1_1 cert1_2 view earlier).
-Qed.
-
 Theorem template_ranked_projection_form_comparison Γ A B s
   (parent : template_type_task (Σ := Σ) Γ A B s)
   (chain : template_projection_form parent.(type_task_left_form))
@@ -3324,154 +2742,6 @@ Proof.
   - now rw -same_right.
 Qed.
 
-(** Products with the same domain select their codomain certificates in
-    exactly the context used by the executable comparison. *)
-Theorem template_ranked_common_domain_comparison Γ A B s
-  (parent : template_type_task (Σ := Σ) Γ A B s) na sa sb dom cod cod'
-  (left_head : C.whred Σ Γ A (tProd na sa sb dom cod))
-  (right_head : C.whred Σ Γ B (tProd na sa sb dom cod'))
-  (earlier : forall child, template_task_lt child (task_types Γ A B s parent) -> progress child) :
-  progress (task_types Γ A B s parent).
-Proof.
-  destruct (template_retained_product_codomain wfΣ hInj hNorm Γ A _ s
-    parent.(type_task_left) na sa sb dom cod left_head) as [nB [left smaller_left]].
-  destruct (template_retained_product_codomain wfΣ hInj hNorm Γ B _ s
-    parent.(type_task_right) na sa sb dom cod' right_head) as [nB' [right smaller_right]].
-  pose (bodies := ({| type_task_left := left; type_task_right := right |} :
-    template_type_task (Σ := Σ) (Γ ,, vass na sa dom) cod cod' sb)).
-  assert (body_smaller : template_task_lt
-    (task_types _ _ _ _ bodies) (task_types Γ A B s parent)).
-  { left. change (csize left + csize right < template_type_task_size parent).
-    unfold template_type_task_size. lia. }
-  pose proof (body_progress := earlier _ body_smaller).
-  destruct (template_ranked_type_heads Γ A B s parent earlier)
-    as [head_left [head_right [read_left read_right]]].
-  pose proof (same_left := whnf_reduct_unique wfΣ hNorm hInj head_left.(head_task_red)
-    head_left.(head_task_stop) left_head (C.dn_whnf_prod Σ Γ na sa sb dom cod)).
-  pose proof (same_right := whnf_reduct_unique wfΣ hNorm hInj head_right.(head_task_red)
-    head_right.(head_task_stop) right_head (C.dn_whnf_prod Σ Γ na sa sb dom cod')).
-  eapply (template_common_domain_comparison_progress declarations Σ (trans_local Γ) s
-    (trans A) (trans B) na (trans dom) (trans cod) (trans cod')).
-  - change (eventually (fun fuel => template_whnf declarations universes fuel
-      (trans_local Γ) (trans A) = Some (trans (tProd na sa sb dom cod)))).
-    rw -same_left. exact (read_left _ (C.deep_type_has_type Σ _ _ _ _ parent.(type_task_left))).
-  - change (eventually (fun fuel => template_whnf declarations universes fuel
-      (trans_local Γ) (trans B) = Some (trans (tProd na sa sb dom cod')))).
-    rw -same_right. exact (read_right _ (C.deep_type_has_type Σ _ _ _ _ parent.(type_task_right))).
-  - destruct body_progress as [bound complete]. exists bound. intros fuel enough.
-    destruct (complete fuel enough) as [answer computed]. exists answer.
-    unfold isconv_template_direct, template_compare in computed |- *.
-    rw (template_compare_type_sort_irrelevant declarations universes fuel _ _ sb).
-    exact computed.
-Qed.
-
-Theorem template_ranked_disjoint_domain_comparison Γ A B s
-  (parent : template_type_task (Σ := Σ) Γ A B s) na na' sa sb sb' dom dom' cod cod'
-  (left_head : C.whred Σ Γ A (tProd na sa sb dom cod))
-  (right_head : C.whred Σ Γ B (tProd na' sa sb' dom' cod'))
-  (different : cumulSpec0 typing Σ Γ Conv dom dom' (tSort sa) -> False)
-  (earlier : forall child, template_task_lt child (task_types Γ A B s parent) -> progress child) :
-  progress (task_types Γ A B s parent).
-Proof.
-  destruct (template_retained_product_domain wfΣ hInj hNorm Γ A _ s
-    parent.(type_task_left) na sa sb dom cod left_head) as [nA [left smaller_left]].
-  destruct (template_retained_product_domain wfΣ hInj hNorm Γ B _ s
-    parent.(type_task_right) na' sa sb' dom' cod' right_head) as [nA' [right smaller_right]].
-  pose (domains := ({| type_task_left := left; type_task_right := right |} :
-    template_type_task (Σ := Σ) Γ dom dom' sa)).
-  assert (domain_smaller : template_task_lt
-    (task_types _ _ _ _ domains) (task_types Γ A B s parent)).
-  { left. change (csize left + csize right < template_type_task_size parent).
-    unfold template_type_task_size. lia. }
-  destruct (template_ranked_type_heads_at Γ A B s parent _ _ left_head
-    (C.dn_whnf_prod Σ Γ na sa sb dom cod) right_head
-    (C.dn_whnf_prod Σ Γ na' sa sb' dom' cod') earlier) as [read_left read_right].
-  eapply (template_rejected_domain_comparison_progress declarations Σ (trans_local Γ) s
-    (trans A) (trans B) na na' (trans dom) (trans dom') (trans cod) (trans cod')).
-  - exact read_left.
-  - exact read_right.
-  - destruct (earlier _ domain_smaller) as [bound complete].
-    exists bound. intros fuel enough. rw (template_compare_types_at_sort declarations universes fuel _ sa).
-    destruct (complete fuel enough) as [answer computed].
-    assert (rejected : answer = false).
-    { destruct answer; [|reflexivity]. exfalso.
-      pose proof (typed_left := C.deep_type_has_type Σ _ _ _ _ left).
-      pose proof (typed_right := C.deep_type_has_type Σ _ _ _ _ right).
-      pose proof (sorted := type_Sort Σ Γ sa (typing_wf_local typed_left) (typing_wf_sort wfΣ typed_left)).
-      destruct ((proj1 (template_direct_verdict wfΣ hInj hNorm hComparison guards compatible translated
-        fuel sorted typed_left typed_right computed)) eq_refl) as [converted].
-      exact (different converted). }
-    now subst answer.
-Qed.
-
-Theorem template_ranked_product_relevance_mismatch Γ A B s
-  (parent : template_type_task (Σ := Σ) Γ A B s) na na' sa sa' sb sb' dom dom' cod cod'
-  (left_head : C.whred Σ Γ A (tProd na sa sb dom cod))
-  (right_head : C.whred Σ Γ B (tProd na' sa' sb' dom' cod'))
-  (different : na.(binder_relevance) <> na'.(binder_relevance))
-  (earlier : forall child, template_task_lt child (task_types Γ A B s parent) -> progress child) :
-  progress (task_types Γ A B s parent).
-Proof.
-  destruct (template_ranked_type_heads_at Γ A B s parent _ _ left_head
-    (C.dn_whnf_prod Σ Γ na sa sb dom cod) right_head
-    (C.dn_whnf_prod Σ Γ na' sa' sb' dom' cod') earlier) as [read_left read_right].
-  exact (template_product_relevance_mismatch_progress declarations Σ (trans_local Γ) s
-    (trans A) (trans B) na na' (trans dom) (trans dom') (trans cod) (trans cod')
-    different read_left read_right).
-Qed.
-
-(** This is the function branch of comparison, rather than a head-evaluation
-    premise: both eta applications are selected from the operands' retained
-    derivations and compared using the joint induction hypothesis. *)
-Theorem template_ranked_stopped_function_comparison Γ t u A s
-  (parent : template_value_task (Σ := Σ) Γ t u A s)
-  (nonproof : Sort.is_sprop s = false)
-  (stopped_left : C.whnf Σ Γ t) (stopped_right : C.whnf Σ Γ u)
-  na sa sb dom cod (type_head : C.whred Σ Γ A (tProd na sa sb dom cod))
-  (earlier : forall child, template_task_lt child (task_values Γ t u A s parent) -> progress child) :
-  progress (task_values Γ t u A s parent).
-Proof.
-  destruct (template_retained_stopped_eta wfΣ hInj hNorm Γ t A _ _ s
-    parent.(value_task_left) nonproof stopped_left na sa sb dom cod type_head)
-    as [nf [nB [left smaller_left]]].
-  destruct (template_retained_stopped_eta wfΣ hInj hNorm Γ u A _ _ s
-    parent.(value_task_right) nonproof stopped_right na sa sb dom cod type_head)
-    as [ng [nB' [right smaller_right]]].
-  pose (bodies := ({| value_task_left := left; value_task_right := right |} :
-    template_value_task (Σ := Σ) (Γ ,, vass na sa dom)
-      (tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 t) (tRel 0))
-      (tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 u) (tRel 0)) cod sb)).
-  assert (body_smaller : template_task_lt
-    (task_values _ _ _ _ _ bodies) (task_values Γ t u A s parent)).
-  { left. change (csize left + csize right < template_value_task_size parent).
-    unfold template_value_task_size. lia. }
-  pose proof (body_progress := earlier _ body_smaller).
-  destruct (template_value_type_head_smaller Γ t u A s parent nonproof) as [head smaller].
-  pose proof (sorted := C.deep_type_has_type Σ _ _ _ _
-    (C.deep_normal_boundary Σ _ _ _ _ _ _ parent.(value_task_left))).
-  pose proof (same_head := whnf_reduct_unique wfΣ hNorm hInj head.(head_task_red)
-    head.(head_task_stop) type_head (C.dn_whnf_prod Σ Γ na sa sb dom cod)).
-  pose proof (head_progress := earlier _ smaller (tSort s) sorted).
-  assert (product_sorted : typing Σ Γ (tProd na sa sb dom cod) (tSort s)).
-  { exact (template_retained_red_typing wfΣ hInj hNorm hComparison _ type_head _ sorted). }
-  eapply (template_function_comparison_progress declarations Σ
-    (trans_local Γ) (trans A) s (trans t) (trans u) na (trans dom) (trans cod)).
-  - change (eventually (fun fuel => template_whnf declarations universes fuel
-      (trans_local Γ) (trans A) = Some (trans (tProd na sa sb dom cod)))).
-    now rw -same_head.
-  - change (eventually (fun fuel => ∑ answer,
-      isconv_template_direct declarations universes fuel
-        (trans_local (Γ ,, vass na sa dom)) (trans cod) s
-        (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0])
-        (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0]) = Some answer)).
-    destruct body_progress as [bound complete]. exists bound. intros fuel enough.
-    destruct (complete fuel enough) as [answer computed]. exists answer.
-    unfold isconv_template_direct, template_compare in computed |- *.
-    rw (template_compare_relevance_only declarations universes fuel _ _ s sb _ _
-      (template_product_relevance wfΣ hInj product_sorted)).
-    rw -(template_trans_eta na sa sb dom cod t) -(template_trans_eta na sa sb dom cod u).
-    exact computed.
-Qed.
 (** Head evaluation needs only comparison progress: normalization provides
     its initial certificate, and the shared order discharges every recursive
     head call and every guard nested in that certificate. *)

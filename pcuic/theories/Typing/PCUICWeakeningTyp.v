@@ -1,8 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Context weakening for typing and typed conversion, derived from renaming.
    [cumulSpec0_wf_local] recovers the source context's well-formedness from
-   the conversion derivation. Longer notes:
-   [proof-commentary.md#pcuicweakeningtyp]. *)
+   the conversion derivation. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.

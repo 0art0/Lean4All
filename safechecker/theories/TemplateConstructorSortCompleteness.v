@@ -180,14 +180,6 @@ Proof.
     destruct typed as [tail [_ equal]]. now rw (ih _ tail) equal.
 Qed.
 
-Lemma converted_context_sorts {cf : checker_flags} (Σ : global_env_ext) Γ Γ'
-    (converted : conv_ctx Σ Γ Γ') :
-  All2 (compare_sort Σ Conv) (assumption_sorts Γ) (assumption_sorts Γ').
-Proof.
-  induction converted; [constructor|].
-  destruct p; cbn; [now constructor|assumption].
-Qed.
-
 Lemma converted_field_sorts {cf : checker_flags} (Σ : global_env_ext)
     params params' args args'
     (parameters : conv_ctx Σ params params')

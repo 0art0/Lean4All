@@ -49,45 +49,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Proper
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
 
-Lemma template_type_head_sort {Γ s r} (typed : typing Σ Γ (tSort s) (tSort r)) :
- template_type_head_complete Σ declarations universes Γ (tSort s) r.
-Proof.
- exists (tSort s). split.
- - exact (cumul_Refl typing Σ Γ Conv _ _ typed, C.dn_whnf_sort Σ Γ s).
- - exists 1. intros [|fuel] enough; [lia|reflexivity].
-Qed.
-
-Lemma template_type_head_product {Γ na sa sb A B r}
- (typed : typing Σ Γ (tProd na sa sb A B) (tSort r)) :
- template_type_head_complete Σ declarations universes Γ (tProd na sa sb A B) r.
-Proof.
- exists (tProd na sa sb A B). split.
- - exact (cumul_Refl typing Σ Γ Conv _ _ typed, C.dn_whnf_prod Σ Γ na sa sb A B).
- - exists 1. intros [|fuel] enough; [lia|reflexivity].
-Qed.
-
-Lemma template_type_head_inductive {Γ ind u args r}
- (typed : typing Σ Γ (tInd ind u args) (tSort r)) :
- template_type_head_complete Σ declarations universes Γ (tInd ind u args) r.
-Proof.
- exists (tInd ind u args). split.
- - exact (cumul_Refl typing Σ Γ Conv _ _ typed, C.dn_whnf_ind Σ Γ ind u args).
- - exists 2. intros [|[|fuel]] enough; try lia. apply template_whnf_inductive.
-Qed.
-
-(** Finite source head contractions transfer the bound of the exposed type.
-    The returned head and its normalization certificate are preserved. *)
-Lemma template_type_head_prefix {Γ A B r}
- (typed : typing Σ Γ A (tSort r)) (steps : template_head_contractions Σ Γ A B) :
- template_type_head_complete Σ declarations universes Γ B r ->
- template_type_head_complete Σ declarations universes Γ A r.
-Proof.
- intros [H [[converted normal] exposed]]. exists H. split.
- - split; [|exact normal].
-   eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)| |exact converted].
-   exact (template_head_contractions_sound wfΣ hInj steps _ typed).
- - exact (template_head_contractions_eventually wfΣ translated universes steps _ exposed).
-Qed.
 End HeadProgress.
 
 Section ReaderProgress.
@@ -1239,14 +1200,6 @@ Fixpoint template_head_opaque_leaves (declarations : Ast.Env.global_declarations
  | _ => True
  end.
 
-Lemma template_opaque_leaves_decompose declarations Γ t h args
- (opaque : template_head_opaque_leaves declarations Γ t)
- (decomposed : AstUtils.decompose_app t = (h,args)) :
- template_head_opaque_leaves declarations Γ h.
-Proof.
- destruct t; cbn [AstUtils.decompose_app] in decomposed; injection decomposed as <- <-; exact opaque.
-Qed.
-
 Lemma template_opaque_leaves_mkApps declarations Γ t args
  (opaque : template_head_opaque_leaves declarations Γ t) :
  template_head_opaque_leaves declarations Γ (Ast.mkApps t args).
@@ -1287,63 +1240,9 @@ Context (declarations : Ast.Env.global_declarations) (universes : template_unive
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool).
 Hypothesis reductions : forall Γ t result, reduce Γ t = Some result -> template_head_opaque_leaves declarations Γ result.
 
-Lemma template_case_step_opaque Γ ci p c brs result
- (computed : template_case_step declarations universes reduce sort_of compare Γ ci p c brs = Some result) :
- template_head_opaque_leaves declarations Γ result.
-Proof.
- unfold template_case_step in computed.
- repeat match type of computed with
- | context [match ?value with _ => _ end] =>
-   destruct value eqn:?; cbn beta iota zeta in computed; try discriminate
- end.
- all: first [eapply reductions; exact computed | injection computed as <-; exact I].
-Qed.
 End Case.
 
 Import TemplateConversionFoundations.TemplateConversionHeadReduction.
-
-Theorem template_whnf_opaque_leaves declarations universes fuel :
- forall Γ t result, template_whnf declarations universes fuel Γ t = Some result ->
- template_head_opaque_leaves declarations Γ result.
-Proof.
- induction fuel as [|n ih]; intros Γ t result computed; [discriminate|].
- destruct t; try (injection computed as <-; exact I).
- - change (match nth_error Γ n0 with
-     | Some d => match d.(TemplateBasicAst.decl_body) with
-       | Some body => template_whnf declarations universes n Γ (Ast.lift (S n0) 0 body)
-       | None => Some (Ast.tRel n0) end
-     | None => None end = Some result) in computed.
-   destruct (nth_error Γ n0) as [d|] eqn:lookup; [|discriminate].
-   destruct d.(TemplateBasicAst.decl_body) as [body|] eqn:body_shape.
-   + exact (ih _ _ _ computed).
-   + injection computed as <-. cbn [template_head_opaque_leaves]. now rw lookup /= body_shape.
- - exact (ih _ _ _ computed).
- - exact (ih _ _ _ computed).
- - rw template_whnf_application_next in computed.
-   destruct (template_whnf declarations universes n Γ t) as [h|] eqn:exposed; [|discriminate].
-   destruct (AstUtils.decompose_app h) as [f prefix] eqn:decomposed.
-   pose proof (opaque := template_opaque_leaves_decompose declarations Γ h f prefix (ih _ _ _ exposed) decomposed).
-   exact (template_application_step_opaque declarations _ ih Γ f (prefix ++ args) result opaque computed).
- - change (match template_lookup declarations c with
-     | Some (Ast.Env.ConstantDecl cb) => match cb.(Ast.Env.cst_body) with
-       | Some body => template_whnf declarations universes n Γ (subst_instance u body)
-       | None => Some (Ast.tConst c u) end
-     | _ => None end = Some result) in computed.
-   destruct (template_lookup declarations c) as [[cb|md]|] eqn:lookup; try discriminate.
-   destruct cb.(Ast.Env.cst_body) as [body|] eqn:body_shape.
-   + exact (ih _ _ _ computed).
-   + injection computed as <-. exists cb. now split.
- - rw template_whnf_case_next in computed.
-   exact (template_case_step_opaque _ _ _ _ _ ih _ _ _ _ _ _ computed).
- - rw template_whnf_projection_next in computed.
-   destruct (template_whnf declarations universes n Γ t) as [c|] eqn:exposed; [|discriminate].
-   pose proof (ready := ih _ _ _ exposed).
-   destruct (AstUtils.decompose_app c) as [h args].
-   destruct h; try (injection computed as <-; exact ready).
-   + destruct (eqb ind proj.(proj_ind)); [|discriminate].
-     destruct (nth_error args (proj.(proj_npars) + proj.(proj_arg))); [exact (ih _ _ _ computed)|discriminate].
-   + destruct (template_unfold true mfix idx) as [[rarg body]|]; [exact (ih _ _ _ computed)|discriminate].
-Qed.
 
 Import config Universes.
 Import PCUICAst PCUICTyping PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping PCUICAlphaAdmissible.
@@ -2310,17 +2209,6 @@ Proof.
 Qed.
 
 
-Corollary template_erased_head_no_return (wfΣ : wf Σ)
- (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
- s (sorted : typing Σ Γ A (tSort s)) (nonproof : Sort.is_sprop s = false)
- next current (same : next.(template_head_term) = current.(template_head_term)) :
- ~ template_erased_head_step next current.
-Proof.
- intro step. apply (template_erased_head_no_fixed_point wfΣ hNorm hInj s sorted nonproof current).
- intros t typed erased. destruct (step t typed erased) as [[u [[reduction typed_u] erased_u]]].
- sq. exists u. split; [exact (reduction, typed_u)|]. now rw -same.
-Qed.
-
 
 (** Recursive inspection can require the head of a proof subterm. Its parent
     certificate supplies accessibility even though proof erasure alone does not. *)
@@ -2335,23 +2223,6 @@ Definition template_supported_head_step (next current : template_supported_head)
  ∥ ∑ u, TypingCertificates.whred1 Σ Γ t u * typing Σ Γ u A *
    (trans u = next.(template_supported_term)) ∥.
 
-Lemma template_supported_head_accessible t
- (accessible : Acc (fun x y => inhabited (TypingCertificates.whred1 Σ Γ y x)) t) :
- forall current, typing Σ Γ t A -> trans t = current.(template_supported_term) ->
- Acc template_supported_head_step current.
-Proof.
- induction accessible as [t earlier ih]. intros current typed erased.
- constructor. intros next step.
- destruct (step t typed erased) as [[u [[reduction typed_u] erased_u]]].
- exact (ih u (inhabits reduction) next typed_u erased_u).
-Qed.
-
-Theorem template_supported_head_well_founded : well_founded template_supported_head_step.
-Proof.
- intros current. destruct current.(template_supported_source) as [[t [[typed erased] accessible]]].
- exact (template_supported_head_accessible t accessible current typed erased).
-Qed.
-
 Definition template_supported_head_of_accessible t (typed : typing Σ Γ t A)
  (accessible : Acc (fun x y => inhabited (TypingCertificates.whred1 Σ Γ y x)) t) :
  template_supported_head :=
@@ -2364,21 +2235,6 @@ Definition template_supported_head_of_certificate (wfΣ : wf Σ)
  template_supported_head_of_accessible t typed
    (certified_derivation_weak_head_accessible wfΣ hNorm hInj _ reduction normal).
 
-Lemma template_supported_head_no_fixed_point current : ~ template_supported_head_step current current.
-Proof.
- pose proof (accessible := template_supported_head_well_founded current).
- intro loop. induction accessible as [current earlier ih]. exact (ih current loop loop).
-Qed.
-
-Corollary template_supported_head_no_return next current
- (same : next.(template_supported_term) = current.(template_supported_term)) :
- ~ template_supported_head_step next current.
-Proof.
- assert (self : template_supported_head_step next current -> template_supported_head_step current current).
- { intros step t typed erased. destruct (step t typed erased) as [[u [[reduction typed_u] erased_u]]].
-   sq. exists u. split; [exact (reduction, typed_u)|]. now rw -same. }
- intro step. exact (template_supported_head_no_fixed_point current (self step)).
-Qed.
 End ErasedHeads.
 End TemplateConversionErasedHeadOrder.
 
@@ -3502,18 +3358,6 @@ Proof.
  apply (proj1 (template_verdict_certified (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)).
  destruct left as [left], right as [right], sorted as [sorted].
  exact (template_inferred_verdict fuel left right sorted computed).
-Qed.
-
-Corollary template_direct_fuel_consistent fuel other_fuel {Γ A s t u answer other_answer}
- (sorted : typing Σ Γ A (tSort s)) (left : typing Σ Γ t A) (right : typing Σ Γ u A)
- (computed : isconv_template_direct declarations universes fuel (trans_local Γ)
-   (trans A) s (trans t) (trans u) = Some answer)
- (other_computed : isconv_template_direct declarations universes other_fuel (trans_local Γ)
-   (trans A) s (trans t) (trans u) = Some other_answer) : answer = other_answer.
-Proof.
- pose proof (first := template_direct_certified_agreement fuel (sq left) (sq right) (sq sorted) computed).
- pose proof (second := template_direct_certified_agreement other_fuel (sq left) (sq right) (sq sorted) other_computed).
- congruence.
 Qed.
 
 Corollary template_whnf_certified fuel {Γ t A s raw}

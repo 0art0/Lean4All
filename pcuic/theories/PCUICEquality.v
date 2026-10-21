@@ -1608,22 +1608,6 @@ Qed.
 
 (** ** Behavior on mkApps and it_mkLambda_or_LetIn **  *)
 
-Lemma eq_term_eq_term_napp Σ cmp_universe cmp_sort pb napp t t' :
-  eq_term_upto_univ Σ cmp_universe cmp_sort pb t t' ->
-  eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp t t'.
-Proof.
-  intros. eapply eq_term_upto_univ_impl. 6:eauto.
-  5:auto with arith. all:typeclasses eauto.
-Qed.
-
-Lemma leq_term_leq_term_napp Σ cmp_universe cmp_sort pb napp t t' :
-  eq_term_upto_univ Σ cmp_universe cmp_sort pb t t' ->
-  eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp t t'.
-Proof.
-  intros. eapply eq_term_upto_univ_impl. 6:eauto.
-  5:auto with arith. all:try typeclasses eauto.
-Qed.
-
 (** A spine is a list of ANNOTATIONS, so the side condition these lemmas carry
     about the arguments is [eq_spine], which compares each annotation field by
     field, and no longer an [All2] on plain terms. *)

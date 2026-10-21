@@ -84,18 +84,6 @@ Proof using wfΣ.
       apply cumul_Refl. exact (unlift_TypUniv hj).
 Qed.
 
-Lemma annotated_lambda_type_sort {Γ Δ T s} :
-  Σ ;;; Γ ,,, Δ |- T : tSort s ->
-  Σ ;;; Γ |- (it_type_of_lambda_or_LetIn Δ (T,s)).1
-    : tSort (it_type_of_lambda_or_LetIn Δ (T,s)).2.
-Proof using wfΣ.
-  induction Δ as [|[na [b|] A sd] Δ ih] in T, s |- *; cbn.
-  - trivial.
-  - intro hT. apply ih. exact (substitution_let hT).
-  - intro hT. apply ih.
-    eapply type_Prod; [exact (All_local_env_tip (typing_wf_local hT)).2|exact hT].
-Qed.
-
 Lemma annotated_lambda_sort Δ T s :
   (it_type_of_lambda_or_LetIn Δ (T,s)).2 = it_sort_of_prod Δ s.
 Proof using Type.

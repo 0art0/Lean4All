@@ -41,14 +41,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Local Definition type_bridge : CertifiedTypeComputation Σ :=
   certified_type_computation wfΣ hNorm hInj hComparison.
 
-Theorem certified_whnf_typed_fuel Γ t A (cert : C.whnf Σ Γ t) :
-  typing Σ Γ t A -> query_fuel_bound wfΣ guards (task_head Γ t).
-Proof.
-  intro typed.
-  exact (computational_whnf_typed_fuel wfΣ hInj guards _ _ _
-    (certified_whnf_computation wfΣ hNorm hInj type_bridge _ _ _ cert typed) typed).
-Defined.
-
 Theorem certified_head_reduction_typed_fuel Γ t u A
     (red : C.whred Σ Γ t u) (normal : C.whnf Σ Γ u) :
   typing Σ Γ t A -> query_fuel_bound wfΣ guards (task_head Γ t).

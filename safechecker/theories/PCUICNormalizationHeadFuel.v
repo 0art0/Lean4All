@@ -1825,30 +1825,6 @@ Proof.
   apply dn_whnf_ne. exact (dn_whne_fix_short Σ Γ ds idx pre narg fn unfolding absent).
 Defined.
 
-Lemma application_function_head_fuel_nonlambda Γ na sa sb A B f a :
-  direct_head_step (Σ := Σ) Γ (tApp na sa sb A B f a) = None ->
-  query_fuel_bound wfΣ guards (task_head Γ (tApp na sa sb A B f a)) ->
-  query_fuel_bound wfΣ guards (task_head Γ f).
-Proof.
-  intros initial [fuel [result success]]. destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
-    Γ (tApp na sa sb A B f a) = Some result) in success.
-  unfold normalize_head in success. rw initial in success.
-  unfold normalize_application_head, normalize_application_endpoint in success.
-  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ f)) as [head|] eqn:present;
-    [|discriminate success].
-  exists fuel, head. exact present.
-Defined.
-
-Lemma application_function_head_fuel Γ na sa sb A B f a :
-  query_fuel_bound wfΣ guards (task_head Γ (tApp na sa sb A B f a)) ->
-  query_fuel_bound wfΣ guards (task_head Γ f).
-Proof.
-  intro bound. destruct f; try solve
-    [eapply application_function_head_fuel_nonlambda; [reflexivity|exact bound]].
-  apply value_head_fuel. reflexivity.
-Defined.
-
 Lemma beta_reduct_head_fuel Γ na sa sb A B na' sa' sb' A' B' b a :
   query_fuel_bound wfΣ guards
     (task_head Γ (tApp na sa sb A B (tLambda na' sa' sb' A' B' b) a)) ->
@@ -1862,50 +1838,6 @@ Proof.
   destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ (b{0 := a})))
     as [head|] eqn:present; [|discriminate success].
   exists fuel, head. exact present.
-Defined.
-
-Lemma reduced_lambda_application_reduct_head_fuel_nonlambda
-    Γ na sa sb A B f a na' sa' sb' A' B' b :
-  direct_head_step (Σ := Σ) Γ (tApp na sa sb A B f a) = None ->
-  whred Σ Γ f (tLambda na' sa' sb' A' B' b) ->
-  query_fuel_bound wfΣ guards (task_head Γ (tApp na sa sb A B f a)) ->
-  query_fuel_bound wfΣ guards (task_head Γ (b{0 := a})).
-Proof.
-  intros initial red [fuel [result success]]. destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
-    Γ (tApp na sa sb A B f a) = Some result) in success.
-  unfold normalize_head in success. rw initial in success.
-  unfold normalize_application_head, normalize_application_endpoint in success.
-  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ f)) as [head|] eqn:present;
-    [|discriminate success].
-  assert (endpoint : head.(head_term) = tLambda na' sa' sb' A' B' b).
-  { eapply run_normalization_head_endpoint;
-      [exact red|apply dn_whnf_lambda|exact present]. }
-  destruct head as [v reduction normal cache].
-  cbn [head_term head_reduction head_normal head_source_neutral] in endpoint, success.
-  subst v. cbn [direct_head_step] in success. unfold continue_step in success.
-  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ (b{0 := a})))
-    as [head|] eqn:reduct; [|discriminate success].
-  exists fuel, head. exact reduct.
-Defined.
-
-Lemma reduced_lambda_application_reduct_head_fuel
-    Γ na sa sb A B f a na' sa' sb' A' B' b :
-  whred Σ Γ f (tLambda na' sa' sb' A' B' b) ->
-  query_fuel_bound wfΣ guards (task_head Γ (tApp na sa sb A B f a)) ->
-  query_fuel_bound wfΣ guards (task_head Γ (b{0 := a})).
-Proof.
-  intros red bound. destruct f; try solve
-    [lazymatch type of red with whred _ _ ?source _ =>
-      eapply (reduced_lambda_application_reduct_head_fuel_nonlambda
-        Γ na sa sb A B source a na' sa' sb' A' B' b);
-      [reflexivity|exact red|exact bound]
-    end].
-  pose proof (PCUICDeepNormalDeterminism.deep_red_whnf_unique wfΣ
-    red (dn_whnf_lambda Σ Γ _ _ _ _ _ _)
-    (dn_red_refl Σ Γ _) (dn_whnf_lambda Σ Γ _ _ _ _ _ _)) as same.
-  injection same as same_na same_sa same_sb same_A same_B same_b.
-  subst. exact (beta_reduct_head_fuel _ _ _ _ _ _ _ _ _ _ _ _ _ bound).
 Defined.
 
 Lemma application_congruence_head_fuel_nonlambda Γ na sa sb A B f f' a :
@@ -2073,47 +2005,6 @@ Proof.
   - exact bound.
 Defined.
 
-Lemma reduced_constructor_projection_argument_head_fuel Γ p u params s c u' args arg :
-  whred Σ Γ c (tConstruct p.(proj_ind) 0 u' args) ->
-  nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-  query_fuel_bound wfΣ guards (task_head Γ (tProj p u params s c)) ->
-  query_fuel_bound wfΣ guards (task_head Γ arg).
-Proof.
-  intros red selected [fuel [result success]].
-  destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
-    Γ (tProj p u params s c) = Some result) in success.
-  unfold normalize_head in success. cbn [direct_head_step] in success.
-  unfold normalize_projection_head, normalize_projection_endpoint in success.
-  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ c)) as [head|] eqn:present;
-    [|discriminate success].
-  assert (endpoint : head.(head_term) = tConstruct p.(proj_ind) 0 u' args).
-  { eapply run_normalization_head_endpoint;
-      [exact red|apply dn_whnf_construct|exact present]. }
-  destruct head as [v reduction normal cache].
-  cbn [head_term head_reduction head_normal head_source_neutral] in endpoint, success.
-  subst v. cbn beta iota zeta in success.
-  destruct (computable_eq_dec p.(proj_ind) p.(proj_ind)) as [same|different];
-    [|contradiction different; reflexivity].
-  lazymatch type of success with option_map ?mapper ?input = Some _ =>
-    destruct input as [tail|] eqn:tail_success; [|discriminate success];
-    clear success; rename tail_success into success
-  end.
-  lazymatch type of success with ?F ?witness = Some ?output =>
-    let abstracted := eval pattern (nth_error args (p.(proj_npars) + p.(proj_arg))) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_success_implies with (next := fn) (observed := Some arg);
-      [exact selected| |exact success]
-    end
-  end.
-  intros evidence succeeds. cbn beta iota zeta in succeeds.
-  eapply verified_success_implies; [|exact succeeds].
-  intros equal continued. unfold continue_step in continued.
-  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ arg)) as [head|] eqn:argument;
-    [|discriminate continued].
-  exists fuel, head. exact argument.
-Defined.
-
 (** General projection congruence, including cofixpoint endpoints. *)
 Lemma projection_congruence_head_fuel Γ p u params s c c' :
   whred Σ Γ c c' ->
@@ -2207,72 +2098,11 @@ Proof.
     declared' declared'' relevance' relevance'' head'.(head_normal) normal tail').
 Defined.
 
-(** Fuel for each intermediate term comes from the induction hypothesis,
-    rather than from a bound assumed for that term. *)
-Lemma elementary_reduction_head_fuel j (cert : normal_derivation Σ j) :
-  elementary_reduction_certificate cert -> backward_head_fuel_statement j.
-Proof.
-  induction cert; cbn [elementary_reduction_certificate backward_head_fuel_statement] in *;
-    try solve [intro impossible; destruct impossible].
-  - intros direct bound. apply beta_head_fuel. exact bound.
-  - intros direct bound. apply zeta_head_fuel. exact bound.
-  - intro direct.
-    destruct (nth_error Γ i) as [decl|] eqn:lookup; [|discriminate e].
-    cbn in e. injection e as defined.
-    exact (rel_definition_head_fuel Γ i decl body lookup defined).
-  - intro direct. exact (delta_head_fuel Γ c u decl body d e).
-  - intro direct. exact (iota_head_fuel Γ ci k u args p brs br mdecl idecl d e e0 e1 e2).
-  - intro direct. exact (cofix_projection_head_fuel Γ p u pars s mfix idx args narg fn e).
-  - intro direct. exact (constructor_projection_head_fuel Γ p u pars s u' args arg e e0).
-  - intro direct. exact (fix_contraction_head_fuel Γ mfix idx args narg fn a e e0 e1 e2).
-  - intro direct. exact (fix_argument_congruence_head_fuel Γ mfix idx pre a suffix a' narg fn
-      e e0 e1 (dn_red_step Σ Γ a.(aa_arg) a' a' cert (dn_red_refl Σ Γ a')) (IHcert direct)).
-  - intro direct. exact (application_congruence_head_fuel Γ na sA sB A B f f' a
-      (dn_red_step Σ Γ f f' f' cert (dn_red_refl Σ Γ f')) (IHcert direct)).
-  - intro direct. exact (case_congruence_head_fuel Γ ci p c c' brs mdecl idecl d e
-      (dn_red_step Σ Γ c c' c' cert (dn_red_refl Σ Γ c')) (IHcert direct)).
-  - intro direct. exact (projection_congruence_head_fuel Γ p u pars s c c'
-      (dn_red_step Σ Γ c c' c' cert (dn_red_refl Σ Γ c')) (IHcert direct)).
-  - intro direct. exact (fun bound => bound).
-  - intros [step rest] bound. exact (IHcert1 step (IHcert2 rest bound)).
-Defined.
-
 Definition simple_head_fuel_statement j : Type :=
   match j with
   | nj_whne Γ t | nj_whnf Γ t => query_fuel_bound wfΣ guards (task_head Γ t)
   | _ => unit
   end.
-
-Lemma simple_head_fuel j (cert : normal_derivation Σ j) :
-  simple_head_certificate cert -> simple_head_fuel_statement j.
-Proof.
-  induction cert; cbn [simple_head_certificate simple_head_fuel_statement] in *;
-    try solve [intro impossible; destruct impossible].
-  - intro simple.
-    destruct (nth_error Γ i) as [decl|] eqn:lookup; [|discriminate e].
-    cbn in e. injection e as assumption.
-    exact (rel_head_fuel wfΣ guards Γ i decl lookup assumption).
-  - intro simple. exact (opaque_head_fuel wfΣ guards Γ c u decl d e).
-  - intro simple. exact (neutral_application_head_fuel Γ na sA sB A B f a
-      cert e (IHcert simple)).
-  - intro simple. exact (neutral_case_head_fuel Γ ci p c brs mdecl idecl d e
-      cert (IHcert simple)).
-  - intro simple. exact (empty_irrelevant_case_head_fuel Γ ci p c brs mdecl idecl d e e0 e1).
-  - intro simple. exact (neutral_projection_head_fuel Γ p u pars s c
-      cert (IHcert simple)).
-  - intro simple. exact (undefined_fix_head_fuel Γ mfix idx e).
-  - intro simple. exact (short_fix_head_fuel Γ mfix idx args narg fn e e0).
-  - intro simple. exact (stuck_fix_head_fuel Γ mfix idx args narg fn a e e0 cert (IHcert simple)).
-  - intro simple. exact (irrelevant_fix_head_fuel Γ mfix idx args narg fn a e e0 e1).
-  - exact IHcert.
-  - intro simple. apply value_head_fuel. reflexivity.
-  - intro simple. apply value_head_fuel. reflexivity.
-  - intro simple. apply value_head_fuel. reflexivity.
-  - intro simple. apply value_head_fuel. reflexivity.
-  - intro simple. apply value_head_fuel. reflexivity.
-  - intro simple. apply value_head_fuel. reflexivity.
-  - intro simple. apply cofix_head_fuel.
-Defined.
 
 (** Head evaluation needs type evaluation only for the two guard queries of
     singleton irrelevant cases. All other recursive head calls are covered
@@ -2286,74 +2116,4 @@ Definition head_fuel_statement j : Type :=
   | _ => unit
   end.
 
-Lemma computational_head_fuel_from_type_calls
-    (type_bounds : forall Γ A nA s, deep_type Σ Γ A nA s ->
-      query_fuel_bound wfΣ guards (task_type Γ A s))
-    j (cert : normal_derivation Σ j) : head_fuel_statement j.
-Proof.
-  induction cert; cbn [head_fuel_statement] in *; try exact tt.
-  - intro bound. apply beta_head_fuel. exact bound.
-  - intro bound. apply zeta_head_fuel. exact bound.
-  - destruct (nth_error Γ i) as [decl|] eqn:lookup; [|discriminate e].
-    cbn in e. injection e as defined.
-    exact (rel_definition_head_fuel Γ i decl body lookup defined).
-  - exact (delta_head_fuel Γ c u decl body d e).
-  - exact (iota_head_fuel Γ ci k u args p brs br mdecl idecl d e e0 e1 e2).
-  - exact (iota_irrelevant_head_fuel Γ ci p c brs d nl nr cert1 cert2 e
-      (type_bounds _ _ _ _ cert1) (type_bounds _ _ _ _ cert2)).
-  - exact (cofix_projection_head_fuel Γ p u pars s mfix idx args narg fn e).
-  - exact (constructor_projection_head_fuel Γ p u pars s u' args arg e e0).
-  - exact (fix_contraction_head_fuel Γ mfix idx args narg fn a e e0 e1 e2).
-  - exact (fix_argument_congruence_head_fuel Γ mfix idx pre a suffix a' narg fn
-      e e0 e1 (dn_red_step Σ Γ a.(aa_arg) a' a' cert (dn_red_refl Σ Γ a')) IHcert).
-  - exact (application_congruence_head_fuel Γ na sA sB A B f f' a
-      (dn_red_step Σ Γ f f' f' cert (dn_red_refl Σ Γ f')) IHcert).
-  - exact (case_congruence_head_fuel Γ ci p c c' brs mdecl idecl d e
-      (dn_red_step Σ Γ c c' c' cert (dn_red_refl Σ Γ c')) IHcert).
-  - exact (projection_congruence_head_fuel Γ p u pars s c c'
-      (dn_red_step Σ Γ c c' c' cert (dn_red_refl Σ Γ c')) IHcert).
-  - exact (fun bound => bound).
-  - intro bound. exact (IHcert1 (IHcert2 bound)).
-  - destruct (nth_error Γ i) as [decl|] eqn:lookup; [|discriminate e].
-    cbn in e. injection e as assumption.
-    exact (rel_head_fuel wfΣ guards Γ i decl lookup assumption).
-  - exact (opaque_head_fuel wfΣ guards Γ c u decl d e).
-  - exact (neutral_application_head_fuel Γ na sA sB A B f a cert e IHcert).
-  - exact (neutral_case_head_fuel Γ ci p c brs mdecl idecl d e cert IHcert).
-  - exact (neutral_irrelevant_case_head_fuel Γ ci p c brs d nl nr cert1 cert2 e
-      (type_bounds _ _ _ _ cert1) (type_bounds _ _ _ _ cert2)).
-  - exact (empty_irrelevant_case_head_fuel Γ ci p c brs mdecl idecl d e e0 e1).
-  - exact (neutral_projection_head_fuel Γ p u pars s c cert IHcert).
-  - exact (undefined_fix_head_fuel Γ mfix idx e).
-  - exact (short_fix_head_fuel Γ mfix idx args narg fn e e0).
-  - exact (stuck_fix_head_fuel Γ mfix idx args narg fn a e e0 cert IHcert).
-  - exact (irrelevant_fix_head_fuel Γ mfix idx args narg fn a e e0 e1).
-  - exact IHcert.
-  - apply value_head_fuel. reflexivity.
-  - apply value_head_fuel. reflexivity.
-  - apply value_head_fuel. reflexivity.
-  - apply value_head_fuel. reflexivity.
-  - apply value_head_fuel. reflexivity.
-  - apply value_head_fuel. reflexivity.
-  - apply cofix_head_fuel.
-Defined.
-
-Theorem computational_reduction_head_fuel_from_type_calls
-    (type_bounds : forall Γ A nA s, deep_type Σ Γ A nA s ->
-      query_fuel_bound wfΣ guards (task_type Γ A s))
-    Γ t u (red : whred Σ Γ t u) (normal : whnf Σ Γ u) :
-  query_fuel_bound wfΣ guards (task_head Γ t).
-Proof.
-  exact (computational_head_fuel_from_type_calls type_bounds _ red
-    (computational_head_fuel_from_type_calls type_bounds _ normal)).
-Defined.
-
-Theorem elementary_reduction_to_simple_head_fuel Γ t u
-    (red : whred Σ Γ t u) (normal : whnf Σ Γ u) :
-  elementary_reduction_certificate red -> simple_head_certificate normal ->
-  query_fuel_bound wfΣ guards (task_head Γ t).
-Proof.
-  intros direct simple.
-  exact (elementary_reduction_head_fuel _ red direct (simple_head_fuel _ normal simple)).
-Defined.
 End HeadFuel.

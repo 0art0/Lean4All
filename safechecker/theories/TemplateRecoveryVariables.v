@@ -257,25 +257,3 @@ Proof.
     exact (computational_constructor_eta_closed _ _ _ _ _ _ context_closed).
 Qed.
 
-
-(** Every returned certificate carries readback, so this holds independently
-    of the fuel at which inference or checking succeeded. *)
-Theorem inferred_subject_variables {cf : checker_flags} {Σ : global_env_ext}
-    Γ raw (result : inferred_term (Σ := Σ) Γ raw) P
-    (source : template_free_vars P raw) :
-  on_free_vars P (annotation_skeleton result.π1).
-Proof.
-  pose proof (read := map_squash snd result.π2.π2). destruct read as [read].
-  rw -computational_variables_translation.
-  exact (readback_preserves_variables _ _ read P source).
-Qed.
-
-Theorem checked_subject_variables {cf : checker_flags} {Σ : global_env_ext}
-    Γ raw A (result : checked_term (Σ := Σ) Γ raw A) P
-    (source : template_free_vars P raw) :
-  on_free_vars P (annotation_skeleton result.π1).
-Proof.
-  pose proof (read := map_squash snd result.π2). destruct read as [read].
-  rw -computational_variables_translation.
-  exact (readback_preserves_variables _ _ read P source).
-Qed.

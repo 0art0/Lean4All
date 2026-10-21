@@ -12,18 +12,6 @@ Set Default Goal Selector "!".
 Definition assumptions_prop (Δ : context) :=
   Forall (fun d => d.(decl_body) = None -> d.(decl_sort) = sSProp) Δ.
 
-Lemma sorts_local_ctx_assumptions_prop {cf : checker_flags} {Σ Γ Δ us} :
-  sorts_local_ctx (lift_typing typing) Σ Γ Δ us ->
-  forallb Sort.is_sprop us -> assumptions_prop Δ.
-Proof.
-  induction Δ as [|[na [b|] A sd] Δ ih] in us |- *; intros h hp; [constructor| |].
-  - destruct h as [h _]. constructor; [discriminate|exact (ih _ h hp)].
-  - destruct us as [|u us]; [contradiction|].
-    destruct h as [h [ht he]]. move/andP: hp => [hu hus].
-    constructor; [|exact (ih _ h hus)]. cbn in he |- *. intros _.
-    subst sd. destruct u; [reflexivity|discriminate hu|discriminate hu].
-Qed.
-
 Lemma assumptions_prop_fold f Δ :
   assumptions_prop Δ -> assumptions_prop (fold_context_k f Δ).
 Proof.

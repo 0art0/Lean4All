@@ -1,8 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Simultaneous universe substitution for typing and typed conversion.
    [wf_ext_wk] supplies the environment conditions; unlike term substitution,
-   the transport also maps sort indices. Longer notes:
-   [proof-commentary.md#pcuicunivsubstitutiontyp]. *)
+   the transport also maps sort indices. *)
 From Stdlib Require Import ssreflect ssrbool CRelationClasses.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes uGraph.
