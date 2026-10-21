@@ -33,7 +33,7 @@ throughout the supported syntax, including binder types, bodies, application
 arguments, let-values and cast targets. Inference traverses the original
 terms and checks every cast target and operand. When a checked subterm enters
 an inferred type or local context, `direct_cast_view` removes its casts and
-flattens applications exposed by that removal. It also eta expands bare
+flattens applications exposed by that removal. It also eta expands unsaturated
 inductive and constructor heads through their declared telescopes. The view
 constructs only Template syntax and does not recover annotations.
 
@@ -52,8 +52,10 @@ the original declaration telescope, carrying substitutions for earlier arguments
 and local definitions. `TemplateDirectCheckSpines.v` uses it for fully applied
 inductive and constructor heads. These remain saturated nodes in the checked
 view, preserving the syntax needed by recursive-block restrictions; partial heads
-still use the eta view. Both workers have arbitrary-input definedness and
-soundness proofs. `TemplateDirectCheckCaseContext.v` proves predicate-context
+still use the eta view. The same dispatch applies to bare zero-argument heads:
+local definitions in a telescope do not make its head unsaturated. These heads
+retain their nodes rather than acquiring telescope let-bindings. Both workers
+have arbitrary-input definedness and soundness proofs. `TemplateDirectCheckCaseContext.v` proves predicate-context
 well-formedness and branch-result sorting from checked parameters and motives,
 without recovering generated arguments.
 
@@ -129,7 +131,7 @@ in use.
 boolean and indexed cases, a motive dependent on an index, checked casts, and
 rejection of bad indices, unsorted motives, missing/excess/malformed branches,
 invalid predicate contexts, mismatched scrutinees, relevance and eta records.
-There are 113 direct-checker regressions; the full safechecker build and separate
+There are 117 direct-checker regressions; the full safechecker build and separate
 OCaml extraction of all three public inference interfaces pass.
 
 Regressions in [`TemplateDirectCheckTests.v`](TemplateDirectCheckTests.v)

@@ -54,7 +54,7 @@ Ltac heads_compute :=
 Ltac heads_step :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
-    direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head];
+    direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head];
   lazymatch goal with
   | |- direct_global_application _ _ _ _ _ _ ↦ _ =>
       cbn [direct_global_application]; heads_step
@@ -243,3 +243,26 @@ Proof.
   end;
   cbn [option_map snd]; heads_step.
 Qed.
+
+
+(** A declaration telescope can contain definitions and no assumptions.
+    Its bare head is already saturated and must retain its node shape. *)
+Definition heads_nullary_definition :=
+  [Ast.Env.vdef heads_name (Ast.tInd heads_unit []) (Ast.tSort Sort.type0)].
+Definition heads_nullary_declarations :=
+  (heads_box.(inductive_mind), heads_decl heads_box heads_nullary_definition []
+    [heads_ctor [] [] (Ast.tRel 1)]) :: heads_declarations.
+Example direct_nullary_inductive_preserves_node :
+  direct_cast_view heads_nullary_declarations heads_instance (Ast.tInd heads_box []) = Ast.tInd heads_box [].
+Proof. heads_compute. Qed.
+Example direct_nullary_constructor_preserves_node :
+  direct_cast_view heads_nullary_declarations heads_instance (Ast.tConstruct heads_box 0 []) = Ast.tConstruct heads_box 0 [].
+Proof. heads_compute. Qed.
+Example direct_nullary_inductive_with_definition :
+  template_direct_infer_casts heads_nullary_declarations (template_constraint_universes UnivConstraintSet.empty)
+    (fun _ => true) heads_instance (Ast.tInd heads_box []) [] ↦ Some (Ast.tSort Sort.type0).
+Proof. heads_step. Qed.
+Example direct_nullary_constructor_with_definition :
+  template_direct_infer_casts heads_nullary_declarations (template_constraint_universes UnivConstraintSet.empty)
+    (fun _ => true) heads_instance (Ast.tConstruct heads_box 0 []) [] ↦ Some (Ast.tInd heads_box []).
+Proof. heads_step. Qed.

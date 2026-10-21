@@ -12,9 +12,9 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateConversionAgreements TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckArguments.
+  TemplateConversionAgreements TemplateBidirectional TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckArguments.
 From Partial Require Import Util Partial.
-From Stdlib Require Import ssreflect ssrbool.
+From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -61,6 +61,52 @@ Definition direct_global_application declarations universes valid_instance Γ he
     end
   | _ => p_ret None
   end.
+
+(** Already saturated nullary nodes must not acquire telescope let-bindings. *)
+Definition direct_global_checked_view declarations valid_instance raw :=
+  if direct_saturated declarations raw 0 then raw
+  else direct_global_view declarations valid_instance raw.
+Definition direct_global_infer declarations universes valid_instance Γ raw :=
+  if direct_saturated declarations raw 0 then
+    direct_global_application declarations universes valid_instance Γ raw []
+  else p_ret (option_map snd (direct_global_head declarations valid_instance raw)).
+
+Lemma direct_context_arguments_empty Δ k :
+  #|template_context_arguments Δ k| = 0 ->
+  All (fun d => d.(TemplateBasicAst.decl_body) <> None) Δ.
+Proof.
+  induction Δ as [|d Δ ih] in k |- *; cbn [template_context_arguments]; [constructor|].
+  destruct d.(TemplateBasicAst.decl_body) eqn:body.
+  - intro empty. constructor; [congruence|now apply (ih (S k))].
+  - rw length_app. cbn [length]. lia.
+Qed.
+
+Lemma direct_arguments_definitions declarations universes Γ Δ subs
+    (definitions : All (fun d => d.(TemplateBasicAst.decl_body) <> None) Δ) :
+  direct_arguments declarations universes Γ Δ subs [] ↦ Some tt.
+Proof.
+  induction definitions as [|d Δ body definitions ih] in subs |- *; [apply hasdef_ret|].
+  cbn [direct_arguments]. destruct d.(TemplateBasicAst.decl_body); [apply ih|contradiction].
+Qed.
+
+Lemma direct_global_infer_accepts declarations universes valid_instance Γ raw result
+    (accepted : direct_global_head declarations valid_instance raw = Some result) :
+  exists A, direct_global_infer declarations universes valid_instance Γ raw ↦ Some A.
+Proof.
+  unfold direct_global_infer. destruct (direct_saturated declarations raw 0) eqn:saturated.
+  2: { destruct result as [view A]. exists A. rw accepted. apply hasdef_ret. }
+  destruct raw; cbn [direct_global_head direct_saturated] in accepted, saturated;
+    try discriminate.
+  all: repeat match type of accepted with
+    | context [match ?lookup with Some _ => _ | None => _ end] =>
+      destruct lookup as [found|] eqn:lookup_result; [destruct found|discriminate]
+    end.
+  all: destruct (valid_instance _ _) eqn:valid; [|discriminate].
+  all: apply Nat.eqb_eq in saturated; symmetry in saturated;
+    pose proof (definitions := All_rev_inv _ _ (direct_context_arguments_empty _ _ saturated));
+    eexists; cbn [direct_global_application]; rw lookup_result valid;
+    eapply direct_bind_some; [now apply direct_arguments_definitions|apply hasdef_ret].
+Qed.
 
 Section Correctness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -130,5 +176,23 @@ Proof.
            symmetry. exact (direct_constructor_result_trans ind u md rmd cd args block valid).
     + exists None. split; [|exact I]. apply direct_bind_none.
       rw (template_constructor_telescope_trans ind md cd rmd u block valid). exact computed.
+Qed.
+Lemma direct_global_checked_view_adaptation raw :
+  template_adaptation raw (direct_global_checked_view declarations valid_instance raw).
+Proof.
+  unfold direct_global_checked_view. destruct (direct_saturated declarations raw 0).
+  - apply adapt_refl.
+  - exact (direct_global_view_adaptation wfΣ translated valid_instance valid_instance_spec raw).
+Qed.
+
+Lemma direct_global_infer_correct Γ raw (wfΓ : wf_local Σ Γ) :
+  direct_inference_correct (Σ := Σ) Γ (direct_global_checked_view declarations valid_instance raw)
+    (direct_global_infer declarations universes valid_instance (trans_local Γ) raw).
+Proof.
+  unfold direct_global_checked_view, direct_global_infer.
+  destruct (direct_saturated declarations raw 0) eqn:saturated.
+  - pose proof (checked := direct_global_application_correct Γ raw [] wfΓ All_nil).
+    cbn [map Ast.mkApps] in checked. exact checked.
+  - exact (direct_global_head_correct wfΣ translated valid_instance valid_instance_spec Γ raw wfΓ).
 Qed.
 End Correctness.

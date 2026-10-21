@@ -60,7 +60,7 @@ Fixpoint direct_cast_view declarations valid_instance (raw : Ast.term) : Ast.ter
   | Ast.tCoFix ds n => Ast.tCoFix (map (fun d => TemplateBasicAst.map_def
       (direct_cast_view declarations valid_instance) (direct_cast_view declarations valid_instance) d) ds) n
   | Ast.tProj p c => Ast.tProj p (direct_cast_view declarations valid_instance c)
-  | Ast.tInd _ _ | Ast.tConstruct _ _ _ => direct_global_view declarations valid_instance raw
+  | Ast.tInd _ _ | Ast.tConstruct _ _ _ => direct_global_checked_view declarations valid_instance raw
   | _ => raw
   end.
 
@@ -132,7 +132,7 @@ Fixpoint template_direct_infer_terms declarations universes valid_sort valid_ins
       direct_projection declarations universes Γ p (direct_cast_view declarations valid_instance c)
         (template_direct_infer_terms declarations universes valid_sort valid_instance guard c Γ)
   | Ast.tInd _ _ | Ast.tConstruct _ _ _ =>
-      p_ret (option_map snd (direct_global_head declarations valid_instance raw))
+      direct_global_infer declarations universes valid_instance Γ raw
   | _ => template_direct_infer declarations universes valid_sort valid_instance raw Γ
   end.
 
@@ -237,7 +237,7 @@ Lemma direct_cast_view_adaptation raw : template_adaptation raw (direct_cast_vie
 Proof.
   revert raw. fix ih 1. intro raw. destruct raw; cbn [direct_cast_view];
     try solve [apply adapt_refl];
-    try solve [exact (direct_global_view_adaptation wfΣ translated valid_instance valid_instance_spec _)].
+    try solve [exact (direct_global_checked_view_adaptation wfΣ translated valid_instance valid_instance_spec _)].
   - apply adapt_cast. apply ih.
   - apply adapt_prod; apply ih.
   - apply adapt_lambda; apply ih.
@@ -318,8 +318,8 @@ Proof.
     + pose proof (complete := direct_spine_correct wfΣ hInj hNorm hComparison translated
       Γ (direct_cast_view declarations valid_instance raw) _ _ (ih raw Γ wfΓ) arguments_correct).
       rw map_map in complete. exact complete.
-  - exact (direct_global_head_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
-  - exact (direct_global_head_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
+  - exact (direct_global_infer_correct wfΣ hInj hNorm hComparison translated valid_instance valid_instance_spec Γ _ wfΓ).
+  - exact (direct_global_infer_correct wfΣ hInj hNorm hComparison translated valid_instance valid_instance_spec Γ _ wfΓ).
   - cbn [template_direct_infer_terms direct_cast_view].
     match goal with |- direct_inference_correct _ (Ast.tCase ?ci ?p ?c ?brs)
       (direct_case _ _ _ _ _ _ _ _ _ _ _ ?inputs) =>
@@ -399,7 +399,8 @@ Corollary template_direct_infer_terms_inductive_complete ind inst md id Γ
 Proof.
   destruct (direct_global_inductive_complete wfΣ translated valid_instance valid_instance_spec
     ind inst md id declared consistent) as [[view A] accepted].
-  exists A. cbn [template_direct_infer_terms]. rw accepted. apply hasdef_ret.
+  cbn [template_direct_infer_terms].
+  exact (direct_global_infer_accepts declarations universes valid_instance Γ _ _ accepted).
 Qed.
 
 Corollary template_direct_infer_terms_constructor_complete ind k inst md id cd Γ
@@ -410,7 +411,8 @@ Corollary template_direct_infer_terms_constructor_complete ind k inst md id cd �
 Proof.
   destruct (direct_global_constructor_complete wfΣ translated valid_instance valid_instance_spec
     ind k inst md id cd declared consistent) as [[view A] accepted].
-  exists A. cbn [template_direct_infer_terms]. rw accepted. apply hasdef_ret.
+  cbn [template_direct_infer_terms].
+  exact (direct_global_infer_accepts declarations universes valid_instance Γ _ _ accepted).
 Qed.
 
 End Correctness.

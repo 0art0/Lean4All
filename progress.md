@@ -27,7 +27,9 @@ witnesses remain confined to the proofs; telescope self-instantiation
 replaces the recovery algorithm's argument walk. The constructor proof
 covers mutual-block restoration, indices and local definitions. Soundness,
 arbitrary-input definedness and head acceptance at consistent instances
-are proved.
+are proved. Saturated heads, including zero-argument heads whose telescopes
+contain only local definitions, keep their node shape in the checked view;
+only unsaturated heads acquire eta abstractions.
 
 `TemplateDirectCheckProjection.v` adds primitive projection inference. The
 scrutinee is inferred before its type is exposed; successful metadata checks
@@ -73,7 +75,7 @@ applications, rejection of malformed nested casts, and accepted and rejected
 universe instances. The head regressions add dependent constructor
 applications, indexed results, telescope definitions, higher-order head
 substitution, checked head casts and binder domains, and rejected lookup,
-universe and argument checks. All 113 direct-checker regressions, the full
+universe and argument checks. All 117 direct-checker regressions, the full
 safechecker build and separate OCaml extraction pass.
 
 ## 1. The specification: annotated PCUIC
