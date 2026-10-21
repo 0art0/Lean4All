@@ -472,11 +472,11 @@ Theorem template_split_case_branches_agreement brs : forall brs' k ctors n m
  (left : C.deep_branches Σ Γ ci md id p k ctors brs n)
  (right : C.deep_branches Σ Δ ci md id p' k ctors brs' m),
  ∥ All2i (branch_declared (Σ := Σ) Γ ci md id p p.(psort)
-   (C.case_predicate_term ci md id p)) k ctors brs ∥ ->
+   (PCUICNormalSyntax.case_predicate_term ci md id p)) k ctors brs ∥ ->
  ∥ All2i (branch_judgement (Σ := Σ) Γ ci md id p' p'.(psort)
-   (C.case_predicate_term ci md id p')) k ctors brs' ∥ ->
+   (PCUICNormalSyntax.case_predicate_term ci md id p')) k ctors brs' ∥ ->
  ∥ All2i (branch_judgement (Σ := Σ) Δ ci md id p' p'.(psort)
-   (C.case_predicate_term ci md id p')) k ctors brs' ∥ ->
+   (PCUICNormalSyntax.case_predicate_term ci md id p')) k ctors brs' ∥ ->
  csize left + csize right <= comparison_forest_size evidence.1 ->
  exists answer, exec (template_split_case_branches (trans_local Γ) (trans_local Δ) ci rawmd rawid
    (template_erased_predicate p) (template_erased_predicate p') k
@@ -493,8 +493,8 @@ Proof.
    pose (judgeL := map_squash snd (all2i_head_squash judgesL).1).
    pose (judgeR := (all2i_head_squash judgesR).1).
    pose (judgeOwn := (all2i_head_squash judgesOwn).1).
-   pose (cbty := case_branch_type ci.(ci_ind) md id p br (C.case_predicate_term ci md id p) k cd).
-   pose (ownCbty := case_branch_type ci.(ci_ind) md id p' br' (C.case_predicate_term ci md id p') k cd).
+   pose (cbty := case_branch_type ci.(ci_ind) md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).
+   pose (ownCbty := case_branch_type ci.(ci_ind) md id p' br' (PCUICNormalSyntax.case_predicate_term ci md id p') k cd).
    assert (body_contexts : ∥ conv_ctx Σ (Γ ,,, cbty.1) (Δ ,,, ownCbty.1) ∥).
    { destruct hd as [hd].
      pose proof (case_branch_ctx_conv (sq wfΣ) instances hd

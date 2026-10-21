@@ -6,28 +6,13 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
   PCUICCases PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Export PCUICNormalForms.
+From MetaRocq.PCUIC.Conversion Require Export PCUICNormalSyntax.
 
 (** The [TypingCertificates] namespace contains normalization judgments
     with typing evidence for their source terms, types, and components. *)
 Module TypingCertificates.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-
-(** The motive and branch type are computed from the annotations of the
-    predicate and from the declared inductive telescope. *)
-Definition case_predicate_term ci mdecl idecl (p : predicate term) :=
-  case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p.
-
-Definition case_result_type ci mdecl idecl p indices c :=
-  case_type (case_predicate_context ci.(ci_ind) mdecl idecl p) p indices c.
-
-Definition case_branch_result ci mdecl idecl p br cdecl :=
-  case_branch_type ci.(ci_ind) mdecl idecl p br
-    (case_predicate_term ci mdecl idecl p) 0 cdecl.
-
-Definition case_comparison_left ci mdecl idecl p br cdecl indices c :=
-  lift0 #|(case_branch_result ci mdecl idecl p br cdecl).1|
-    (case_result_type ci mdecl idecl p indices c).
 
 (** All declaration and typing information required by an irrelevant
     singleton elimination is fixed before testing the two deep type forms. *)
@@ -134,9 +119,6 @@ Inductive normalization_judgment : Type :=
 | nj_mfix (Γ Ξ : context) (defs : mfixpoint) (n : normal_form).
 
 Derive NoConfusion for normalization_judgment.
-
-Definition isFixApp (t : term) : bool :=
-  match head t with tFix _ _ => true | _ => false end.
 
 Section Derivations.
 Context {cf : checker_flags} (Σ : global_env_ext).

@@ -81,6 +81,7 @@ theories/PCUICAnnotatedCumulTyping.v
 theories/PCUICAnnotatedTypingUnique.v
 theories/PCUICAlphaAdmissible.v
 theories/Conversion/PCUICNormalForms.v
+theories/Conversion/PCUICNormalSyntax.v
 theories/Conversion/PCUICNormalFormEquality.v
 theories/Conversion/PCUICNormalRenaming.v
 theories/Conversion/PCUICDeepNormal.v

@@ -65,7 +65,7 @@ Inductive template_principal_source (Γ : context) : term -> term -> Type :=
 | principal_case ci p c brs md id :
     declared_inductive Σ ci.(ci_ind) md id ->
     template_principal_source Γ (tCase ci p c brs)
-      (C.case_result_type ci md id p p.(pindices) c)
+      (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c)
 | principal_fix ds idx decl :
     nth_error ds idx = Some decl ->
     template_principal_source Γ (tFix ds idx) decl.(dtype)
@@ -84,13 +84,13 @@ Derive Signature for template_principal_spine.
 Derive Signature for template_principal_source.
 Lemma template_principal_mkApps_inv Γ h args R
  (source : template_principal_source Γ (mkApps h args) R)
- (recursive : C.isFixApp h = true) :
+ (recursive : PCUICNormalSyntax.isFixApp h = true) :
  {T : term & template_principal_source Γ h T * template_principal_spine Γ T args R}.
 Proof.
  induction args as [|a args ih] in h, R, source, recursive |- *.
  - exists R. split; [exact source|constructor].
- - assert (recursive_app : C.isFixApp (mkApp a h) = true).
-   { unfold C.isFixApp. rw head_tapp. exact recursive. }
+ - assert (recursive_app : PCUICNormalSyntax.isFixApp (mkApp a h) = true).
+   { unfold PCUICNormalSyntax.isFixApp. rw head_tapp. exact recursive. }
    destruct (ih (mkApp a h) R source recursive_app) as [T [head rest]].
    destruct a as [na sa sb A B a]. cbn [mkApp] in head.
    depelim head.
@@ -125,7 +125,7 @@ Record template_reader_model := {
    reader_infer Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]);
  reader_case : forall Γ ci p c brs md id T,
    declared_inductive Σ ci.(ci_ind) md id -> typing Σ Γ (tCase ci p c brs) T ->
-   reader_infer Γ (tCase ci p c brs) (C.case_result_type ci md id p p.(pindices) c);
+   reader_infer Γ (tCase ci p c brs) (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c);
  reader_fix : forall Γ ds idx decl, nth_error ds idx = Some decl ->
    reader_infer Γ (tFix ds idx) decl.(dtype);
  reader_mkApps : forall Γ h T args R,
@@ -368,7 +368,7 @@ Lemma template_principal_case_reader Γ ci p c brs md id T
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (typed : typing Σ Γ (tCase ci p c brs) T) :
  graph body (request_infer (trans_local Γ) (trans (tCase ci p c brs)))
-   (Some (trans (C.case_result_type ci md id p p.(pindices) c))).
+   (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c))).
 Proof.
  destruct (ComputationalSoundness.annotated_case_parts typed)
    as [ps [md' [id' [declared' [returned [scrutinee [side branches]]]]]]].
@@ -670,7 +670,7 @@ Proof.
    + exact retyped.
  - destruct (ComputationalSoundness.annotated_case_parts typed)
      as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
-   exists (C.case_result_type ci md id p p.(pindices) c). split.
+   exists (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c). split.
    + now apply principal_case.
    + exact (template_source_head_typing wfΣ typed
        (head_Case Σ Γ ci p c brs p.(pindices) md id declared eq_refl)).

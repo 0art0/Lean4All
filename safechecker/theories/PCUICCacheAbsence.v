@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICLiftSubst PCUICAnnotatedProjection
   PCUICAnnotatedTypingBoundary PCUICCtxInst PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICDeepNormalDeterminism PCUICComputationalNormalComparison.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalSyntax PCUICDeepNormalDeterminism PCUICComputationalNormalComparison.
 From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation
   PCUICSafeConversionView PCUICCacheArguments TemplateAnnotationSearch TemplateBidirectional
   PCUICPositivityReduce PCUICPositivityOpenStatements.

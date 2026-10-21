@@ -47,47 +47,6 @@ Local Open Scope type_scope.
 
     Contraction and congruence rules are separated by showing that a value
     cannot take the subterm step required by the congruence. *)
-Definition value_former (t : term) : bool :=
-  match t with
-  | tLambda _ _ _ _ _ _ | tConstruct _ _ _ _ | tSort _
-  | tProd _ _ _ _ _ | tInd _ _ _ | tCoFix _ _ => true
-  | _ => false
-  end.
-
-(** A constructor application is a value: in this syntax a constructor is
-    fully applied, so [isConstruct_app] tests the node itself. *)
-Lemma isConstruct_app_value_former t :
-  isConstruct_app t = true -> value_former t = true.
-Proof. destruct t; try discriminate; reflexivity. Qed.
-
-Lemma value_former_head t : value_former t = true -> head t = t.
-Proof. destruct t; try discriminate; reflexivity. Qed.
-
-(** A fixpoint applied to a spine has a fixpoint head and is not a value
-    former. *)
-Lemma value_former_mkApps_fix mfix idx args :
-  value_former (mkApps (tFix mfix idx) args) = false.
-Proof.
-  destruct (value_former (mkApps (tFix mfix idx) args)) eqn:e;
-    [exfalso|reflexivity].
-  pose proof (value_former_head _ e) as eh.
-  rw head_mkApps in eh. cbn in eh.
-  rw -eh in e. discriminate e.
-Qed.
-
-(** Fixpoint and cofixpoint heads distinguish their applications from
-    value formers, including applications with nonempty spines. *)
-Ltac head_absurd :=
-  match goal with
-  | H : _ = mkApps (tFix _ _) _ |- _ => apply (f_equal head) in H
-  | H : mkApps (tFix _ _) _ = _ |- _ => apply (f_equal head) in H
-  | H : _ = mkApps (tCoFix _ _) _ |- _ => apply (f_equal head) in H
-  | H : mkApps (tCoFix _ _) _ = _ |- _ => apply (f_equal head) in H
-  end;
-  match goal with
-  | H : head _ = head _ |- _ => rw ?head_mkApps in H; cbn in H; discriminate H
-  end.
-
 Section StepValues.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
@@ -100,9 +59,6 @@ Qed.
 (** A cofixpoint application cannot step before an eliminating case or
     projection exposes it. The application case uses the induction hypothesis
     for its head. *)
-Definition head_cofix (t : term) : bool :=
-  match head t with tCoFix _ _ => true | _ => false end.
-
 Definition step_head_property (j : normalization_judgment) : Type :=
   match j with
   | nj_step _ t _ => head_cofix t = false
@@ -440,15 +396,6 @@ Ltac relevance_clash :=
   | Hd : declared_inductive _ _ _ ?id, Hr : ind_relevance ?id = Relevant,
     D : irrelevant_case_data _ _ _ _ _ _ |- _ =>
       exact (relevance_absurd Hd (ic_declared D) Hr (ic_relevance D))
-  end.
-
-(** Two cofixpoint unfoldings of one scrutinee: align the spines, and the
-    two [unfold_cofix] equations then agree. *)
-Ltac cofix_spine_inj :=
-  match goal with
-  | H : mkApps (tCoFix _ _) _ = mkApps (tCoFix _ _) _ |- _ =>
-      apply mkApps_notApp_inj in H as [he <-]; [| reflexivity | reflexivity];
-      noconf he
   end.
 
 Definition step_unique_property (j : normalization_judgment) : Type :=

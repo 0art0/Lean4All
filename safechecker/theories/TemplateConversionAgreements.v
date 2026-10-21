@@ -1197,11 +1197,11 @@ Qed.
 Section SourceData.
 Context {cf : checker_flags} {Σ : global_env_ext} {Γ ci p c brs}
   (d : D.irrelevant_case_data Σ Γ ci p c brs).
-Let Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
+Let Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
 
 Lemma template_singleton_branch_context : Δ = inst_case_branch_context p d.(D.ic_branch).
 Proof.
-  unfold Δ, D.case_branch_result. rw case_branch_type_fst.
+  unfold Δ, PCUICNormalSyntax.case_branch_result. rw case_branch_type_fst.
   exact (case_branch_context_eq d.(D.ic_branch_context)).
 Qed.
 
@@ -1238,7 +1238,7 @@ End SourceData.
 Section GuardSimulation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ ci p c brs).
-Let Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
+Let Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
 
 (** The runtime computes the motive as a function, as the source rule states
     it. *)
@@ -1249,14 +1249,14 @@ Lemma template_singleton_motive_term {T rawmd rawid}
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid) :
   template_motive ci rawmd rawid (template_erased_predicate p) =
-  Some (trans (D.case_predicate_term ci d.(D.ic_mdecl) d.(D.ic_idecl) p)).
+  Some (trans (PCUICNormalSyntax.case_predicate_term ci d.(D.ic_mdecl) d.(D.ic_idecl) p)).
 Proof.
   pose proof (parts := ComputationalCertification.certification_case_parts wfΣ
     d.(D.ic_declared) d.(D.ic_constraints) typed).
   destruct parts as [returned [scrutinee [side rest]]].
   unfold template_motive.
   rw (template_predicate_context_source wfΣ d.(D.ic_declared) side block body) /=.
-  unfold D.case_predicate_term, case_motive. now rw trans_it_mkLambda_or_LetIn.
+  unfold PCUICNormalSyntax.case_predicate_term, case_motive. now rw trans_it_mkLambda_or_LetIn.
 Qed.
 
 (** The runtime computes the branch's declared type exactly as the source
@@ -1291,7 +1291,7 @@ Proof.
   cbn zeta in computed.
   rw -(template_singleton_branch_context d) in computed.
   rw computed. do 2 f_equal.
-  unfold D.ic_right, D.case_branch_result, D.case_predicate_term.
+  unfold D.ic_right, PCUICNormalSyntax.case_branch_result, PCUICNormalSyntax.case_predicate_term.
   rw case_branch_type_snd trans_mkApps_app_spine; [exact (branch_type_spine_arity wfΣ hd cache)|].
   now rw trans_lift.
 Qed.
@@ -1357,13 +1357,13 @@ Lemma template_singleton_motive_application {T rawmd rawid}
     #|d.(D.ic_mdecl).(ind_params)|
     (Instance.of_level_instance (abstract_instance d.(D.ic_mdecl).(ind_universes))) d.(D.ic_idecl) = Some rawid) :
   template_motive_application ci rawmd rawid (template_erased_predicate p) (map trans p.(pindices)) (trans c) =
-  Some (trans (D.case_result_type ci d.(D.ic_mdecl) d.(D.ic_idecl) p p.(pindices) c)).
+  Some (trans (PCUICNormalSyntax.case_result_type ci d.(D.ic_mdecl) d.(D.ic_idecl) p p.(pindices) c)).
 Proof.
   pose proof (parts := ComputationalCertification.certification_case_parts wfΣ
     d.(D.ic_declared) d.(D.ic_constraints) typed).
   destruct parts as [returned [scrutinee [side rest]]].
   unfold template_motive_application. rw (template_singleton_motive_term typed block body) /=.
-  unfold D.case_result_type, case_type.
+  unfold PCUICNormalSyntax.case_result_type, case_type.
   rw trans_mkApps_app_spine.
   - pose proof (walk := case_predicate_ctx_inst (wfΣ := wfΣ) (typing_wf_local scrutinee)
       d.(D.ic_declared) side scrutinee).
@@ -1382,7 +1382,7 @@ Theorem template_singleton_motive {T rawmd rawid}
     cumulSpec0 typing Σ (D.ic_context d) Conv (D.ic_left d) (lift0 #|Δ| R) (tSort p.(psort))}.
 Proof.
   pose proof (data := ComputationalCertification.certification_case_data_typing_from_source wfΣ d typed).
-  exists (D.case_result_type ci d.(D.ic_mdecl) d.(D.ic_idecl) p p.(pindices) c).
+  exists (PCUICNormalSyntax.case_result_type ci d.(D.ic_mdecl) d.(D.ic_idecl) p p.(pindices) c).
   split; [exact (template_singleton_motive_application typed block body)|].
   apply cumul_Refl. exact data.2.2.2.2.1.
 Qed.
@@ -1394,7 +1394,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (universes : template_universe_comparison)
   {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ ci p c brs).
-Let Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
+Let Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
 
 Lemma template_singleton_permission rawid
   (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
@@ -1747,7 +1747,7 @@ Proof.
  rw branch in read.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read.
  fold trans in read.
- set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
+ set (Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
  rw (template_compare_types_at_sort declarations universes n _ p.(psort)) in read.
  destruct (compare (trans_local (D.ic_context d)) (Ast.tSort p.(psort)) (Sort.super p.(psort))
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].

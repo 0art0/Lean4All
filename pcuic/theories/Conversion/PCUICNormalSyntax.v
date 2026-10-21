@@ -1,0 +1,91 @@
+(* Distributed under the terms of the MIT license. *)
+(** Syntax shared by the computational relation of [PCUICDeepNormal] and the
+    certified one of [PCUICNormalCertificate]: the types a case node is
+    compared at, and the head shapes the two determinism analyses rule out.
+    Nothing here mentions either relation. *)
+From Equations.Prop Require Import DepElim.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICCumulativitySpec.
+From Stdlib Require Import ssreflect ssrbool.
+
+Set Default Goal Selector "!".
+
+(** The motive and branch type are computed from the annotations of the
+    predicate and from the declared inductive telescope. *)
+Definition case_predicate_term ci mdecl idecl (p : predicate term) :=
+  case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p.
+
+Definition case_result_type ci mdecl idecl p indices c :=
+  case_type (case_predicate_context ci.(ci_ind) mdecl idecl p) p indices c.
+
+Definition case_branch_result ci mdecl idecl p br cdecl :=
+  case_branch_type ci.(ci_ind) mdecl idecl p br
+    (case_predicate_term ci mdecl idecl p) 0 cdecl.
+
+Definition case_comparison_left ci mdecl idecl p br cdecl indices c :=
+  lift0 #|(case_branch_result ci mdecl idecl p br cdecl).1|
+    (case_result_type ci mdecl idecl p indices c).
+
+Definition isFixApp (t : term) : bool :=
+  match head t with tFix _ _ => true | _ => false end.
+
+(** * Values do not step
+
+    Every case of the determinism analysis needs to know that a contraction
+    rule and a congruence rule cannot both apply, and each time the reason is
+    the same: the congruence asks a subterm to step, and the subterm the
+    contraction matched on is a value. *)
+Definition value_former (t : term) : bool :=
+  match t with
+  | tLambda _ _ _ _ _ _ | tConstruct _ _ _ _ | tSort _
+  | tProd _ _ _ _ _ | tInd _ _ _ | tCoFix _ _ => true
+  | _ => false
+  end.
+
+(** A constructor application is a value: in this syntax a constructor is fully
+    applied, so [isConstruct_app] tests the node itself. *)
+Lemma isConstruct_app_value_former t :
+  isConstruct_app t = true -> value_former t = true.
+Proof. destruct t; try discriminate; reflexivity. Qed.
+
+Lemma value_former_head t : value_former t = true -> head t = t.
+Proof. destruct t; try discriminate; reflexivity. Qed.
+
+(** A fixed point applied to a spine is never one, whatever the spine: its
+    head is the block, and a value former is its own head. *)
+Lemma value_former_mkApps_fix mfix idx args :
+  value_former (mkApps (tFix mfix idx) args) = false.
+Proof.
+  destruct (value_former (mkApps (tFix mfix idx) args)) eqn:e;
+    [exfalso|reflexivity].
+  pose proof (value_former_head _ e) as eh.
+  rw head_mkApps in eh. cbn in eh.
+  rw -eh in e. discriminate e.
+Qed.
+
+Definition head_cofix (t : term) : bool :=
+  match head t with tCoFix _ _ => true | _ => false end.
+
+(** A node whose head is a fixpoint or a cofixpoint block is not one of the
+    nodes the other rules match on, and with a nonempty spine that cannot be
+    read off the node's own constructor, so the two HEADS are compared. *)
+Ltac head_absurd :=
+  match goal with
+  | H : _ = mkApps (tFix _ _) _ |- _ => apply (f_equal head) in H
+  | H : mkApps (tFix _ _) _ = _ |- _ => apply (f_equal head) in H
+  | H : _ = mkApps (tCoFix _ _) _ |- _ => apply (f_equal head) in H
+  | H : mkApps (tCoFix _ _) _ = _ |- _ => apply (f_equal head) in H
+  end;
+  match goal with
+  | H : head _ = head _ |- _ => rw ?head_mkApps in H; cbn in H; discriminate H
+  end.
+
+(** Two cofixpoint unfoldings of one scrutinee: align the spines, and the two
+    [unfold_cofix] equations then agree. *)
+Ltac cofix_spine_inj :=
+  match goal with
+  | H : mkApps (tCoFix _ _) _ = mkApps (tCoFix _ _) _ |- _ =>
+      apply mkApps_notApp_inj in H as [he <-]; [| reflexivity | reflexivity];
+      noconf he
+  end.

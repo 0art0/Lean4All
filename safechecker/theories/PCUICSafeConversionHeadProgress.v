@@ -18,9 +18,9 @@ Lemma guard_position_under_application Γ na sa sb A B f a q
  (position : retained_guard_position (Σ := Σ) Γ f q) :
  retained_guard_position (Σ := Σ) Γ (tApp na sa sb A B f a) q.
 Proof.
- destruct (TypingCertificates.isFixApp f) eqn:fixHead.
+ destruct (PCUICNormalSyntax.isFixApp f) eqn:fixHead.
  2: { eapply rgp_app; eassumption. }
- unfold TypingCertificates.isFixApp, head in fixHead.
+ unfold PCUICNormalSyntax.isFixApp, head in fixHead.
  destruct (decompose_app f) as [h args] eqn:spine. destruct h; try discriminate.
  destruct (retained_guard_position_fix Γ f q position mfix idx args spine)
    as [narg [fn [arg [Targ [unfolded [selected [typed inner]]]]]]].

@@ -2111,7 +2111,7 @@ Proof.
  pose proof (typed' := (cumul_typing wfΣ _ Conv _ _ _ congruence).2).
  destruct (template_relevant_case_scrutinee_shape wfΣ hNorm hInj hComparison
    typed' sorted nonproof declared relevant normal_c') as [[neutral]|[[idx [u [values source]]]]].
- - assert (not_value : PCUICDeepNormalDeterminism.value_former c' = false).
+ - assert (not_value : PCUICNormalSyntax.value_former c' = false).
    { eapply PCUICDeepNormalDeterminism.whne_not_value_former; exact neutral. }
    destruct (AstUtils.decompose_app rawc) as [h args] eqn:decomposed.
    destruct h; try discriminate read; try (injection read as <-; sq; exists (tCase ci p c' brs); split;
@@ -2515,7 +2515,7 @@ Proof.
  rw branch in read.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read.
  fold trans in read.
- set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
+ set (Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
  rw (template_compare_types_at_sort declarations universes n _ p.(psort)) in read.
  destruct (compare (trans_local (D.ic_context d)) (Ast.tSort p.(psort)) (Sort.super p.(psort))
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].
@@ -2704,7 +2704,7 @@ Proof.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in read.
  rw -(template_singleton_context_trans d) trans_local_length -trans_lift in prepared.
  fold trans in read, prepared.
- set (Δ := (D.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
+ set (Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1) in *.
  rw (template_compare_types_at_sort declarations universes n _ p.(psort)) in read, prepared.
  destruct (compare (trans_local (D.ic_context d)) (Ast.tSort p.(psort)) (Sort.super p.(psort))
      (trans (lift0 #|Δ| R)) (trans B)) as [accepted|] eqn:compared; [|discriminate].

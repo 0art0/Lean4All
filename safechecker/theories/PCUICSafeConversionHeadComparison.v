@@ -137,12 +137,12 @@ Qed.
 End OptionalHeads.
 
 Lemma neutral_heads_fix_agree t u : neutral_heads_eqb t u = true ->
- TypingCertificates.isFixApp t = TypingCertificates.isFixApp u.
+ PCUICNormalSyntax.isFixApp t = PCUICNormalSyntax.isFixApp u.
 Proof.
  revert u. induction t; intros other same; destruct other; cbn [neutral_heads_eqb] in same; try discriminate same; try reflexivity.
- change (TypingCertificates.isFixApp (mkApp (mk_app_annot na sA sB t1 t2 t4) t3) =
-   TypingCertificates.isFixApp (mkApp (mk_app_annot na0 sA0 sB0 other1 other2 other4) other3)).
- unfold TypingCertificates.isFixApp. rewrite !head_tapp.
+ change (PCUICNormalSyntax.isFixApp (mkApp (mk_app_annot na sA sB t1 t2 t4) t3) =
+   PCUICNormalSyntax.isFixApp (mkApp (mk_app_annot na0 sA0 sB0 other1 other2 other4) other3)).
+ unfold PCUICNormalSyntax.isFixApp. rewrite !head_tapp.
  apply IHt3. exact same.
 Qed.
 Lemma boolean_check_none_true {X : Type} (test : bool)
@@ -186,7 +186,7 @@ Lemma try_origin_neutral_application_optional_total (parent : origin_view_proble
  (annots : eq_binder_annot na na')
  (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
  (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
- (nonfix : TypingCertificates.isFixApp f = false) (nonfix' : TypingCertificates.isFixApp f' = false)
+ (nonfix : PCUICNormalSyntax.isFixApp f = false) (nonfix' : PCUICNormalSyntax.isFixApp f' = false)
  (neutral : parent.(origin_request).(problem_kind) = CompareNeutral)
  (supported : origin_forest_supported parent)
  (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
@@ -764,10 +764,10 @@ Qed.
 Lemma source_cofix_tag_shape t (tag : source_head_tag t = 5) :
  exists ds idx args, decompose_app t = (tCoFix ds idx,args).
 Proof.
- assert (cofixHead : PCUICNormalComplete.head_cofix t = true).
+ assert (cofixHead : PCUICNormalSyntax.head_cofix t = true).
  { destruct t; cbn [source_head_tag] in tag; try discriminate tag.
    all: lazymatch type of tag with context [if ?test then _ else _] => destruct test; [reflexivity|discriminate tag] end. }
- unfold PCUICNormalComplete.head_cofix, head in cofixHead.
+ unfold PCUICNormalSyntax.head_cofix, head in cofixHead.
  destruct (decompose_app t) as [h args] eqn:spine. destruct h; try discriminate cofixHead.
  exists mfix,idx,args. reflexivity.
 Qed.

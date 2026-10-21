@@ -827,7 +827,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Definition template_neutral_endpoint_progress Γ t : Type :=
  (eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
     (trans t) = Some (trans t))) *
- (C.isFixApp t = false -> forall args,
+ (PCUICNormalSyntax.isFixApp t = false -> forall args,
     eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
       (Ast.mkApps (trans t) args) = Some (Ast.mkApps (trans t) args))).
 
@@ -843,7 +843,7 @@ Lemma template_fix_endpoint_spine Γ ds idx args :
  template_neutral_endpoint_progress Γ (mkApps (tFix ds idx) args).
 Proof.
  intro complete. split; [exact complete|].
- unfold C.isFixApp. rw head_mkApps. discriminate.
+ unfold PCUICNormalSyntax.isFixApp. rw head_mkApps. discriminate.
 Qed.
 
 Definition template_certified_neutral_endpoint_statement (j : C.normalization_judgment) : Type :=
@@ -2468,7 +2468,7 @@ Lemma template_fix_argument_stuck j (cert : C.certified_derivation Σ j) :
 Proof.
   destruct cert; cbn [template_fix_argument_stuck_statement]; try exact tt.
   all: intros -> na0 sA0 sB0 A0 B0 x relevant same; try discriminate same.
-  - noconf same. exfalso. unfold C.isFixApp in e. rw head_mkApps in e. discriminate e.
+  - noconf same. exfalso. unfold PCUICNormalSyntax.isFixApp in e. rw head_mkApps in e. discriminate e.
   - destruct (template_fix_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] ->].
     exfalso. pose proof e as same_unfold. rw unfolded in same_unfold. noconf same_unfold.
     pose proof e0 as none. apply nth_error_None in none. rw length_map length_app in none. cbn in none. lia.

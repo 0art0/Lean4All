@@ -878,7 +878,7 @@ Proof.
    destruct h; try exact I. exfalso.
    pose proof (f_equal fst shape) as heads.
    change (head (mkApp (mk_app_annot na sA sB A B a) f) = tFix mfix idx) in heads.
-   rw head_tapp in heads. unfold C.isFixApp in e. rw heads in e. discriminate.
+   rw head_tapp in heads. unfold PCUICNormalSyntax.isFixApp in e. rw heads in e. discriminate.
  - rw (decompose_app_mkApps (tFix mfix idx) args eq_refl).
    exists decl, nargs, A, cert3. split; [assumption|]. split.
    + apply sq. eapply type_Fix; try eassumption. exact (typing_wf_local t).
@@ -2934,8 +2934,8 @@ Proof.
  (* The application node contributes the last argument to the flattened walk. *)
  change (template_split_application_head (head (mkApp (mk_app_annot na sA sB t1 t2 t4) t3)) = true) in ordinary.
  rw head_tapp in ordinary.
- assert (nonfix : C.isFixApp t3 = false).
- { unfold C.isFixApp. destruct (head t3); reflexivity || discriminate ordinary. }
+ assert (nonfix : PCUICNormalSyntax.isFixApp t3 = false).
+ { unfold PCUICNormalSyntax.isFixApp. destruct (head t3); reflexivity || discriminate ordinary. }
  destruct (template_split_retained_application _ cert na sA sB t1 t2 t3 t4 eq_refl nonfix)
    as [view smaller].
  destruct view as [nb sc sd D E sT nf nx nD nP headcert argcert productcert].

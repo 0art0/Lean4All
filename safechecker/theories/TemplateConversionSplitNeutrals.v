@@ -1439,7 +1439,7 @@ Lemma template_split_case_reader Γ ci p c brs md id T
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (typed : typing Σ Γ (tCase ci p c brs) T) :
  graph body (split_local (request_infer (trans_local Γ) (trans (tCase ci p c brs))))
-   (Some (trans (C.case_result_type ci md id p p.(pindices) c))).
+   (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c))).
 Proof.
  destruct (ComputationalSoundness.annotated_case_parts typed)
    as [ps [md' [id' [declared' [returned [scrutinee [side branches]]]]]]].
@@ -3480,7 +3480,7 @@ Lemma template_split_application_head_stopped f a
  template_surface_step (Ast.tApp (trans f) [trans a]) = None.
 Proof. destruct f; try discriminate head; reflexivity. Qed.
 Lemma template_split_application_head_ordinary f
- (head : template_split_application_head f = true) : C.isFixApp f = false.
+ (head : template_split_application_head f = true) : PCUICNormalSyntax.isFixApp f = false.
 Proof. destruct f; try discriminate head; reflexivity. Qed.
 
 Section Retained.
@@ -3489,7 +3489,7 @@ Local Abbreviation csize c := (certified_derivation_size _ c).
 Definition template_split_retained_application_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
  | C.nj_neutral Γ t _ _ _ => fun cert => forall na sa sb A B f a,
-     t = tApp na sa sb A B f a -> C.isFixApp f = false ->
+     t = tApp na sa sb A B f a -> PCUICNormalSyntax.isFixApp f = false ->
      ∑ view : template_application_certificates (Σ := Σ) Γ f a,
        csize view.(app_certificate_head) + csize view.(app_certificate_argument) < csize cert
  | _ => fun _ => unit end cert.
@@ -3508,7 +3508,7 @@ Proof.
  - exfalso. pose proof (f_equal head same) as heads.
    change (head (mkApps (tFix mfix idx) args) =
      head (mkApp (mk_app_annot na0 sa0 sb0 dom cod arg0) f0)) in heads.
-   rw head_mkApps head_tapp in heads. unfold C.isFixApp in ordinary. rw -heads in ordinary. discriminate.
+   rw head_mkApps head_tapp in heads. unfold PCUICNormalSyntax.isFixApp in ordinary. rw -heads in ordinary. discriminate.
  - destruct (IHcert1 na0 sa0 sb0 dom cod f0 arg0 same ordinary) as [view smaller].
    exists view. change (csize view.(app_certificate_head) + csize view.(app_certificate_argument) <
      Datatypes.S (csize cert1 + csize cert2)). lia.

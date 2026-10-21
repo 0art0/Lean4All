@@ -2025,7 +2025,7 @@ Proof. intros bounded ready Γ A B n m s left right lower.
 
 Definition template_partial_neutral_endpoint Γ t : Prop :=
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)) /\
- (C.isFixApp t = false -> forall args,
+ (PCUICNormalSyntax.isFixApp t = false -> forall args,
    template_local_call (request_whnf (trans_local Γ) (Ast.mkApps (trans t) args))
      (Some (Ast.mkApps (trans t) args))).
 
@@ -2043,7 +2043,7 @@ Lemma template_partial_endpoint_fix Γ ds idx args
    (Some (trans (mkApps (tFix ds idx) args)))) :
  template_partial_neutral_endpoint Γ (mkApps (tFix ds idx) args).
 Proof.
- split; [exact bare|]. unfold C.isFixApp. rw head_mkApps. discriminate.
+ split; [exact bare|]. unfold PCUICNormalSyntax.isFixApp. rw head_mkApps. discriminate.
 Qed.
 
 Definition template_partial_neutral_endpoint_statement j (cert : C.certified_derivation Σ j) : Prop :=

@@ -374,10 +374,10 @@ Definition backward_head_fuel_statement j : Type :=
   end.
 
 Lemma value_head_fuel Γ t :
-  PCUICDeepNormalDeterminism.value_former t = true ->
+  PCUICNormalSyntax.value_former t = true ->
   query_fuel_bound wfΣ guards (task_head Γ t).
 Proof.
-  destruct t; cbn [PCUICDeepNormalDeterminism.value_former];
+  destruct t; cbn [PCUICNormalSyntax.value_former];
     intro value; try discriminate value.
   all: apply (query_fuel_bound_of_success wfΣ guards _ 1); discriminate.
 Defined.
@@ -819,7 +819,7 @@ Proof.
   cbn [head_term aa_arg] in endpoint. subst v.
   assert (not_constructor : isConstruct_app t = false).
   { destruct (isConstruct_app t) eqn:constructor; [|reflexivity].
-    pose proof (PCUICDeepNormalDeterminism.isConstruct_app_value_former _ constructor).
+    pose proof (PCUICNormalSyntax.isConstruct_app_value_former _ constructor).
     pose proof (PCUICDeepNormalDeterminism.whne_not_value_former Γ t neutral).
     congruence. }
   unfold normalize_fix_head, normalize_fix_result.

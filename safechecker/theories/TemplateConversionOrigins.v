@@ -287,7 +287,7 @@ Definition template_principal_reader_trace Γ f T : Prop :=
 Definition template_retained_application_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
  | C.nj_neutral Γ t _ _ _ => fun cert => forall na sa sb A B f a,
-     t = tApp na sa sb A B f a -> C.isFixApp f = false ->
+     t = tApp na sa sb A B f a -> PCUICNormalSyntax.isFixApp f = false ->
      {view : template_application_certificates (Σ := Σ) Γ f a &
        csize view.(app_certificate_head) + csize view.(app_certificate_argument) < csize cert}
  | _ => fun _ => unit

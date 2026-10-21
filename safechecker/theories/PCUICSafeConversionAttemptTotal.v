@@ -59,13 +59,13 @@ Lemma origin_fix_family_progress (guards : typed_view_attempt (Σ := Σ))
  (supported : origin_forest_supported parent)
  (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
  (later_total : forall child lower, later child lower <> None)
- (sourceFix : TypingCertificates.isFixApp parent.(origin_request).(problem_left) = true)
+ (sourceFix : PCUICNormalSyntax.isFixApp parent.(origin_request).(problem_left) = true)
  (heads : neutral_heads_eqb parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) = true) :
  origin_neutral_components_progress guards parent neutral supported later.
 Proof.
- assert (rightFix : TypingCertificates.isFixApp parent.(origin_request).(problem_right) = true).
+ assert (rightFix : PCUICNormalSyntax.isFixApp parent.(origin_request).(problem_right) = true).
  { rewrite <- (neutral_heads_fix_agree _ _ heads). exact sourceFix. }
- unfold TypingCertificates.isFixApp, head in sourceFix, rightFix.
+ unfold PCUICNormalSyntax.isFixApp, head in sourceFix, rightFix.
  destruct (decompose_app parent.(origin_request).(problem_left)) as [l argsL] eqn:leftSpine.
  destruct l; try discriminate sourceFix.
  destruct (decompose_app parent.(origin_request).(problem_right)) as [r argsR] eqn:rightSpine.
@@ -97,7 +97,7 @@ Proof.
  all: try solve [lazymatch goal with
  | |- origin_neutral_components_progress ?g ?parent ?mode ?sup ?next =>
    apply (origin_fix_family_progress g parent mode nonproof sup next later_total);
-   [cbn [origin_request problem_left]; unfold TypingCertificates.isFixApp; rewrite ?head_mkApps; reflexivity
+   [cbn [origin_request problem_left]; unfold PCUICNormalSyntax.isFixApp; rewrite ?head_mkApps; reflexivity
    |exact heads]
  end].
  - destruct u; cbn [neutral_heads_eqb] in heads; try discriminate heads.
@@ -115,7 +115,7 @@ Proof.
  - destruct u; cbn [neutral_heads_eqb] in heads; try discriminate heads.
    lazymatch type of hu with
    | ∥ typing _ _ (tApp ?na' ?sa' ?sb' ?dom' ?cod' ?f' ?arg') _ ∥ =>
-     assert (ownNonfix : TypingCertificates.isFixApp f' = false) by
+     assert (ownNonfix : PCUICNormalSyntax.isFixApp f' = false) by
        (rewrite <- (neutral_heads_fix_agree f f' heads); exact e);
      assert (present : binder_sorts_agree (Σ := Σ) na sA sB na' sa' sb' <> None) by
        (intro missing;

@@ -44,60 +44,6 @@ Local Open Scope type_scope.
     rule and a congruence rule cannot both apply, and each time the reason is
     the same: the congruence asks a subterm to step, and the subterm the
     contraction matched on is a value. *)
-Definition value_former (t : term) : bool :=
-  match t with
-  | tLambda _ _ _ _ _ _ | tConstruct _ _ _ _ | tSort _
-  | tProd _ _ _ _ _ | tInd _ _ _ | tCoFix _ _ => true
-  | _ => false
-  end.
-
-(** A constructor application is a value: in this syntax a constructor is fully
-    applied, so [isConstruct_app] tests the node itself. *)
-Lemma isConstruct_app_value_former t :
-  isConstruct_app t = true -> value_former t = true.
-Proof. destruct t; try discriminate; reflexivity. Qed.
-
-Lemma value_former_head t : value_former t = true -> head t = t.
-Proof. destruct t; try discriminate; reflexivity. Qed.
-
-(** A fixed point applied to a spine is never one, whatever the spine: its
-    head is the block, and a value former is its own head. *)
-Lemma value_former_mkApps_fix mfix idx args :
-  value_former (mkApps (tFix mfix idx) args) = false.
-Proof.
-  destruct (value_former (mkApps (tFix mfix idx) args)) eqn:e;
-    [exfalso|reflexivity].
-  pose proof (value_former_head _ e) as eh.
-  rw head_mkApps in eh. cbn in eh.
-  rw -eh in e. discriminate e.
-Qed.
-
-Definition head_cofix (t : term) : bool :=
-  match head t with tCoFix _ _ => true | _ => false end.
-
-(** A node whose head is a fixpoint or a cofixpoint block is not one of the
-    nodes the other rules match on, and with a nonempty spine that cannot be
-    read off the node's own constructor, so the two HEADS are compared. *)
-Ltac head_absurd :=
-  match goal with
-  | H : _ = mkApps (tFix _ _) _ |- _ => apply (f_equal head) in H
-  | H : mkApps (tFix _ _) _ = _ |- _ => apply (f_equal head) in H
-  | H : _ = mkApps (tCoFix _ _) _ |- _ => apply (f_equal head) in H
-  | H : mkApps (tCoFix _ _) _ = _ |- _ => apply (f_equal head) in H
-  end;
-  match goal with
-  | H : head _ = head _ |- _ => rw ?head_mkApps in H; cbn in H; discriminate H
-  end.
-
-(** Two cofixpoint unfoldings of one scrutinee: align the spines, and the two
-    [unfold_cofix] equations then agree. *)
-Ltac cofix_spine_inj :=
-  match goal with
-  | H : mkApps (tCoFix _ _) _ = mkApps (tCoFix _ _) _ |- _ =>
-      apply mkApps_notApp_inj in H as [he <-]; [| reflexivity | reflexivity];
-      noconf he
-  end.
-
 Section StepValues.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
