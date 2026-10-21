@@ -179,9 +179,14 @@ theories/TemplateConversionSplitTotality.v
 theories/TemplateDirectCheck.v
 theories/TemplateDirectCheckHeads.v
 theories/TemplateDirectCheckProjection.v
+theories/TemplateDirectCheckCaseContext.v
+theories/TemplateDirectCheckArguments.v
+theories/TemplateDirectCheckSpines.v
+theories/TemplateDirectCheckRecursive.v
 theories/TemplateDirectCheckCasts.v
 theories/TemplateDirectCheckTests.v
 theories/TemplateDirectCheckUniverseTests.v
 theories/TemplateDirectCheckHeadTests.v
 theories/TemplateDirectCheckProjectionTests.v
+theories/TemplateDirectCheckRecursiveTests.v
 theories/TemplateConversionSplitTests.v

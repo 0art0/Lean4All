@@ -1,6 +1,6 @@
 # Progress report
 
-## Direct Template checker: binders, checked casts, global heads and projections
+## Direct Template checker: binders, casts, global heads, projections and recursive blocks
 
 `safechecker/theories/TemplateDirectCheck.v` implements structural inference
 for variables, sorts, products, lambdas, let-bindings, constants and canonical
@@ -38,15 +38,25 @@ definedness compose with the structural checker, and declared fields are
 accepted at exposed record heads. Projection tests cover dependent fields,
 parameters, casted scrutinees, type exposure, binders and rejection paths.
 
-General completeness, cases, recursive blocks, primitives and
-environment/positivity/Lean integration remain open. The recovery-based
+`TemplateDirectCheckRecursive.v` checks declared types before checking bodies
+in the mutual context, then invokes a Template-only guard oracle. Soundness and
+arbitrary-input termination are proved under its specification, including the
+kernel's syntactic block restrictions. `template_direct_infer_terms` integrates
+fix/cofix into structural inference; `infer_template_direct_guarded` exposes a
+total option interface with the oracle certificate erased. The older cast
+interface uses the rejecting guard. Twelve regressions cover mutual-context
+typing, oracle dispatch and malformed blocks; accepting stubs are test-only.
+
+General completeness, cases, a concrete certified Template guard and
+environment/positivity/Lean integration remain open. Primitive typing is
+disabled in the current PCUIC specification; primitive inputs are rejected. The recovery-based
 pipeline is still active. The execution and universe test files exercise dependent let
 substitution with casted arguments, lambda application through casted function
 applications, rejection of malformed nested casts, and accepted and rejected
 universe instances. The head regressions add dependent constructor
 applications, indexed results, telescope definitions, higher-order head
 substitution, checked head casts and binder domains, and rejected lookup,
-universe and argument checks. All 79 direct-checker regressions, the full
+universe and argument checks. All 96 direct-checker regressions, the full
 safechecker build and separate OCaml extraction pass.
 
 ## 1. The specification: annotated PCUIC
@@ -338,3 +348,9 @@ kernel reduction stops. Extracted code is unaffected.
     restricted guard.
   - Universes, general inductive types and records are the main extensions
     beyond logrel-mltt.
+
+The direct checker now checks saturated global applications against their
+declaration telescopes without fuel. Their checked views preserve saturated
+nodes, fixing the eta-redex obstruction to recursive signature checks. New
+predicate-context and branch-result sorting lemmas supply the proof-only case
+certificates; the case inference branch and general completeness remain open.

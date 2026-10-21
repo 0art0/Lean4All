@@ -55,7 +55,7 @@ Definition direct_test_run raw Γ (wfΓ : wf_local Σ Γ) :=
     neither checker entry point has a runtime bound. *)
 Ltac direct_test_exec :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort direct_test_name binder_relevance
-    template_direct_infer template_direct_infer_casts direct_cast_view direct_spine direct_product
+    template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head];
   try match goal with H : valid_sort _ = true |- _ => rw H end;
   lazymatch goal with
@@ -273,7 +273,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer]. unfold direct_cast. rw valid.
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer]. unfold direct_cast. rw valid.
   eapply direct_bind_some; [direct_test_sort|].
   direct_test_exec.
 Qed.
@@ -288,7 +288,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -300,7 +300,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -312,7 +312,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -324,7 +324,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -336,7 +336,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -348,7 +348,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -360,7 +360,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -372,7 +372,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -384,7 +384,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -396,7 +396,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -408,7 +408,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -420,7 +420,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 
@@ -432,7 +432,7 @@ Proof.
   assert (valid : valid_sort Sort.type0 = true).
   { apply (proj2 (valid_sort_spec _)). apply wf_sort_type0. }
   unfold direct_test_cast_run. apply (proj1 (hasdef_equiv _ _ _)).
-  cbn [template_direct_infer_casts template_direct_infer direct_cast_view].
+  cbn [template_direct_infer_casts template_direct_infer_terms template_direct_infer direct_cast_view].
   try rw valid. direct_test_exec.
 Qed.
 

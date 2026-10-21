@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpointGraph TemplateConversionPartialTestSuite
-  TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckCasts.
+  TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckArguments TemplateDirectCheckCasts.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope string_scope.
@@ -53,9 +53,21 @@ Ltac heads_compute :=
   apply eqb_eq; vm_compute; reflexivity.
 Ltac heads_step :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort heads_name binder_relevance
-    template_direct_infer template_direct_infer_casts direct_cast_view direct_spine direct_product
+    template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head];
   lazymatch goal with
+  | |- direct_global_application _ _ _ _ _ _ ↦ _ =>
+      cbn [direct_global_application]; heads_step
+  | |- context [template_inductive ?ds ?ind] =>
+      let found := eval vm_compute in (template_inductive ds ind) in
+      change (template_inductive ds ind) with found; heads_step
+  | |- context [template_constructor ?ds ?ind ?k] =>
+      let found := eval vm_compute in (template_constructor ds ind k) in
+      change (template_constructor ds ind k) with found; heads_step
+  | |- direct_arguments ?ds ?u ?Γ ?Δ ?subs ?inputs ↦ _ =>
+      let telescope := eval vm_compute in Δ in
+      change Δ with telescope;
+      cbn [direct_arguments map fst snd TemplateBasicAst.decl_body TemplateBasicAst.decl_type]; heads_step
   | |- p_ret ?computed ↦ ?expected =>
       first [apply hasdef_ret |
         let same := fresh "same" in
@@ -78,7 +90,7 @@ Ltac heads_step :=
 
 Ltac heads_exec :=
   unfold heads_run;
-  cbv beta iota zeta delta [template_direct_infer_casts direct_cast_view Ast.isApp map];
+  cbv beta iota zeta delta [template_direct_infer_casts template_direct_infer_terms direct_cast_view Ast.isApp Ast.mkApps map];
   repeat match goal with
   | |- context [direct_global_head ?ds ?vi ?raw] =>
       let result := eval vm_compute in (direct_global_head ds vi raw) in
@@ -193,3 +205,41 @@ Example direct_heads_substitutes_higher_order_head_view :
         (Ast.tApp (Ast.tInd heads_box []) [Ast.tRel 0])) [Ast.tInd heads_unit []]).
 Proof. heads_exec. Qed.
 End Executions.
+
+(** Saturated nodes must retain their shape in recursive signatures. *)
+Example direct_view_preserves_saturated_inductive :
+  direct_cast_view heads_declarations heads_instance
+    (Ast.mkApps (Ast.tInd heads_box []) [Ast.tInd heads_unit []]) =
+    Ast.mkApps (Ast.tInd heads_box []) [Ast.tInd heads_unit []].
+Proof. heads_compute. Qed.
+Example direct_view_preserves_saturated_constructor :
+  direct_cast_view heads_declarations heads_instance
+    (Ast.mkApps (Ast.tConstruct heads_box 0 [])
+      [Ast.tInd heads_unit []; Ast.tConstruct heads_unit 0 []]) =
+    Ast.mkApps (Ast.tConstruct heads_box 0 [])
+      [Ast.tInd heads_unit []; Ast.tConstruct heads_unit 0 []].
+Proof. heads_compute. Qed.
+Example direct_saturation_does_not_count_definitions :
+  direct_saturated heads_let_declarations (Ast.tConstruct heads_box 0 []) 2 = true.
+Proof. reflexivity. Qed.
+Example direct_saturation_rejects_partial_constructor :
+  direct_saturated heads_declarations (Ast.tConstruct heads_box 0 []) 1 = false.
+Proof. reflexivity. Qed.
+Example direct_saturated_constructor_with_parameter_definition :
+  template_direct_infer_casts (heads_let_declarations ++ heads_declarations)
+    (template_constraint_universes UnivConstraintSet.empty) (fun _ => true) heads_instance
+    (Ast.mkApps (Ast.tConstruct heads_box 0 [])
+      [Ast.tInd heads_unit []; Ast.tConstruct heads_unit 0 []]) [] ↦
+    Some (Ast.mkApps (Ast.tInd heads_box []) [Ast.tInd heads_unit []]).
+Proof.
+  cbv beta iota zeta delta [template_direct_infer_casts template_direct_infer_terms direct_cast_view Ast.isApp Ast.mkApps map];
+  repeat match goal with
+  | |- context [direct_global_head ?ds ?vi ?raw] =>
+      let result := eval vm_compute in (direct_global_head ds vi raw) in
+      let same := fresh "head" in
+      assert (same : direct_global_head ds vi raw = result) by heads_compute;
+      rw same; clear same
+  | |- context [direct_global_view ?ds ?vi ?raw] => unfold direct_global_view
+  end;
+  cbn [option_map snd]; heads_step.
+Qed.

@@ -53,7 +53,7 @@ Definition projection_run raw Γ := template_direct_infer_casts projection_decla
 
 Ltac projection_exec :=
   unfold projection_run;
-  cbv beta iota zeta delta [template_direct_infer_casts direct_cast_view direct_projection Ast.isApp map];
+  cbv beta iota zeta delta [template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_projection Ast.isApp map];
   repeat match goal with
   | |- context [direct_global_head ?ds ?vi ?raw] =>
       let result := eval vm_compute in (direct_global_head ds vi raw) in
