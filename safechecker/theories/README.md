@@ -47,6 +47,17 @@ The head completeness lemmas prove acceptance of declared inductives and
 constructors at consistent universe instances, including through
 `template_direct_infer_casts`.
 
+[`TemplateDirectCheckProjection.v`](TemplateDirectCheckProjection.v) adds
+primitive projections to the structural checker. It first infers the scrutinee,
+then exposes its certified type, checks the record identity, parameter count
+and projection declaration, and substitutes the scrutinee and parameters into
+the field type. The exposed type's typing certificate supplies universe and
+parameter correctness in the proof. No runtime argument recovery is needed.
+`direct_projection_correct` proves soundness and definedness;
+`direct_projection_result_complete` proves acceptance of declared fields at
+the exposed record head. The view traverses the scrutinee, so dependent field
+types use its checked view even when the original scrutinee contains casts.
+
 `template_direct_infer_casts_view_correct` proves that the checked view and
 its inferred type are exact erasures of typed annotated terms. Thus all calls
 to conversion and head exposure retain the existing certified interface.
@@ -64,9 +75,8 @@ The validator's correctness is a proposition. Annotated witnesses occur only
 in squashed proofs and disappear from the extracted entry points.
 
 This remains a fragment: `None` also covers unsupported constructors and
-noncanonical applications. General completeness, cases, projections,
-recursive blocks, primitives, and migration of environment
-checking are pending. The existing recovery-based pipeline remains in use.
+noncanonical applications. General completeness, cases, recursive blocks,
+primitives, and migration of environment checking are pending. The existing recovery-based pipeline remains in use.
 Regressions in [`TemplateDirectCheckTests.v`](TemplateDirectCheckTests.v)
 exercise the public total interfaces, binders, dependent substitution and
 nested checked casts, including invalid casts whose erasure would be typable.
@@ -77,6 +87,10 @@ head telescopes with local definitions, indexed constructor results,
 dependent applications and substitution of higher-order heads, checked
 casts and binder types, as well as rejected lookups, universe
 instances and ill-typed applications.
+[`TemplateDirectCheckProjectionTests.v`](TemplateDirectCheckProjectionTests.v)
+covers parameter substitution, dependent fields, casted scrutinees, reduction
+of inferred record types and projections under binders. It also checks rejection
+of invalid scrutinees, record identities, parameter counts and metadata.
 
 ### Conversion
 
@@ -2351,6 +2365,72 @@ rules are handled by the existing skeleton simulation.
 `rebuilt_constructor_recovery_uniform_positive` then transfers positivity to the
 completed block's recovered arity metadata using the certified argument counts.
 
+`TemplateFieldRecoverySkeleton` proves that context and index-argument recovery
+preserve computational structure. `TemplateArityRecoverySkeleton` applies this
+to the parameters and indices returned by `check_arities`.
+`check_constructor_fields_complete_with_skeleton` and
+`TemplateConstructorRecoverySkeleton` connect the invariant to the fieldwise
+constructor checker, including local definitions, and prove agreement of the
+assembled constructor types.
+
+`PCUICPositivityUniformCompleteness` gives one positivity-checking bound for
+all closed terms with the source constructor's computational structure. The
+bound also allows the completed block's annotations to vary, provided its
+universe declaration and recursive arity counts agree. This uniformity matters:
+recovery and positivity checking use the same fuel, so a separate bound for
+each recovered result would not suffice.
+
+`TemplateRecoveredPositivityCompleteness.check_rebuilt_block_positivity_complete`
+combines constructor recovery and positivity checking at one fuel bound for the
+whole constructor list, in a fixed recovered arities environment. It obtains
+source positivity from `on_constructor` and the completed block's arity counts
+from the recovery readbacks. No additional positivity assumption is required.
+`TemplateRecoveryStability.infer_template_stable` proves that the complete
+recovery certificate is unchanged above a syntax-derived fuel bound, for any
+raw term and local context. It covers cases, fixpoints and cofixpoints, and does
+not require the raw term to be typable. `TemplateArityStability.check_arities_stable`
+lifts this equality through parameter and index recovery to the entire arity
+certificate, including its environment and well-formedness proof.
+
+`check_arities_typed_skeleton_fixed` chooses one successful certificate for all
+fuel above that bound, retaining conversion and computational-structure evidence.
+`check_rebuilt_block_positivity_complete_with_arities` then combines arity
+recovery, constructor recovery and positivity checking at one shared fuel bound,
+under the existing typing and guard-compatibility hypotheses. It takes the arity
+certificate's success at the syntax bound, supplied by the fixed-certificate
+result. Certificate equality is proved directly, with no new axiom introduced.
+
+[`TemplateConstantStability.v`](TemplateConstantStability.v) fixes the complete
+constant-checking certificate above `recovery_constant_depth`, the maximum
+recovery depth of its type and optional body. `check_constant_typed_fixed`
+combines this stability with typed completeness and retains the recovered
+constant's semantic agreement with its source. These results use the same
+recursive-recovery compatibility as constant completeness.
+
+`check_constant_prefix_stable` lifts stability through the tail-first declaration
+walk for prefixes containing only constants, including the recovered declarations,
+well-formedness proofs and readbacks. Its bound is the maximum constant depth
+in the prefix. `check_template_constant_environment_stable` gives the corresponding
+equality for the bounded environment checker, without requiring raw typability.
+`check_template_constant_environment_eventually_fixed` retains any additional
+completeness evidence while choosing one successful environment certificate.
+These results fix the recovered prefix across fuel changes; semantic validity
+transport from the source prefix remains necessary for environment completeness.
+
+[`TemplateInductiveCompleteness.v`](TemplateInductiveCompleteness.v) now proves
+`check_inductive_at_typed_complete`: a typed, translated singleton block with
+completed elimination permission succeeds at every sufficiently large fuel.
+It requires recursive-recovery compatibility in the ambient and recovered arity
+environments, and transport of the abstract recursive guard into the recovered
+environment, as in the component proofs. `check_inductive_at_complete_from_fixed_arities`
+provides the corresponding result for an already fixed arity certificate.
+
+The assembly retains the recovered constructors' field conversions as well as
+their positivity. `recovered_block_metadata_complete` derives successful
+projection generation, elimination-sort checking and projection-field checking
+from source typing and those conversions. `check_block_second_finish` follows
+the remaining implementation branches and produces the certified block.
+
 [`PCUICPositivitySimulation.v`](PCUICPositivitySimulation.v) proves that every
 positivity step, and every finite positivity reduction, is preserved by
 simultaneous substitution. The proof includes the fixpoint relevance check and
@@ -2366,13 +2446,11 @@ substitution relation therefore requires an explicit replacement witness in
 addition to this pointwise condition. The actual recovery theorem instead uses
 the proved uniform computational structure invariant.
 
-Whole-block integration still requires composition of the arity and constructor
-fuel bounds. The constructor-list
-bound above is for a fixed arity certificate.
-
-Validity transport through recovered global prefixes remains necessary. The generic
-callback conditions have not been added to `environment_resources` or
-postulated as axioms.
+The singleton-block assembly and arity/constructor fuel-bound mismatch are
+resolved under the stated compatibility hypotheses. Completeness of the whole
+environment checker still requires validity transport through recovered global
+prefixes. The generic callback conditions have not been added to
+`environment_resources` or postulated as axioms.
 
 `annotation_normalization_function` includes a head evaluator for types whose
 sort is not yet known. It searches for successful head-evaluation fuel using

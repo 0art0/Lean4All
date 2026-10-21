@@ -50,6 +50,34 @@ cache children) and `SaturatedValueReplacementStatement` (replacement by a
 saturated inductive with arbitrary nonrecursive arguments). They are in
 `safechecker/theories/{PCUIC,Template}PositivityOpenStatements.v`; checker
 soundness does not depend on them.
+The fieldwise checker now preserves computational structure through parameter,
+index and constructor recovery. For a fixed recovered arity certificate,
+`check_rebuilt_block_positivity_complete` combines recovery and positivity of
+all assembled constructors at one fuel bound. Positivity's bound is uniform in
+the rebuilt annotations and block metadata with matching arity counts.
+`TemplateRecoveryStability` and `TemplateArityStability` now prove that the
+complete recovery and arity certificates stabilize above syntax-derived bounds.
+`check_arities_typed_skeleton_fixed` fixes the recovered environment while
+retaining the source conversion and structure evidence;
+`check_rebuilt_block_positivity_complete_with_arities` combines all three stages
+at one fuel bound. Certificate equality is proved directly; no new axiom is
+introduced. `TemplateInductiveCompleteness.check_inductive_at_typed_complete`
+now assembles every second-stage check and proves success at all sufficiently
+large fuel for a typed, translated singleton block with completed elimination
+permission. It retains recursive-recovery compatibility in the source and
+recovered arity environments, and guard transport into the recovered environment,
+as explicit hypotheses. Projection generation, elimination-sort acceptance and
+projection-field acceptance are derived from source typing and recovered-field
+conversion. These hypotheses have not been added to `environment_resources`;
+whole-environment completeness still needs validity transport through recovered
+global prefixes.
+`TemplateConstantStability` now fixes constant certificates, retaining source
+semantic agreement from typed completeness, and lifts exact certificate stability
+through constant-only prefixes and environments. The bound is the maximum
+syntax-derived type/body depth in the prefix. This removes fuel-dependent
+prefix variation for constants; semantic validity transport and the recursive
+compatibility hypotheses remain open.
+
 
 **2026-10-01: a reduction rule's equations are a normal form, and weak head
 reduction soundness now covers every step rule.** Two things, the second

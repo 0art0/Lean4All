@@ -13,7 +13,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateBidirectional TemplateDirectCheck TemplateDirectCheckHeads.
+  TemplateBidirectional TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckProjection.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -49,6 +49,7 @@ Fixpoint direct_cast_view declarations valid_instance (raw : Ast.term) : Ast.ter
       | _ :: _ => Ast.mkApps (direct_cast_view declarations valid_instance f)
           (map (direct_cast_view declarations valid_instance) args)
       end
+  | Ast.tProj p c => Ast.tProj p (direct_cast_view declarations valid_instance c)
   | Ast.tInd _ _ | Ast.tConstruct _ _ _ => direct_global_view declarations valid_instance raw
   | _ => raw
   end.
@@ -87,6 +88,9 @@ Fixpoint template_direct_infer_casts declarations universes valid_sort valid_ins
             template_direct_infer_casts declarations universes valid_sort valid_instance a Γ)) args)
           (template_direct_infer_casts declarations universes valid_sort valid_instance f Γ)
       end
+  | Ast.tProj p c =>
+      direct_projection declarations universes Γ p (direct_cast_view declarations valid_instance c)
+        (template_direct_infer_casts declarations universes valid_sort valid_instance c Γ)
   | Ast.tInd _ _ | Ast.tConstruct _ _ _ =>
       p_ret (option_map snd (direct_global_head declarations valid_instance raw))
   | _ => template_direct_infer declarations universes valid_sort valid_instance raw Γ
@@ -207,6 +211,7 @@ Proof.
       - apply ih.
       - exact restIH. }
     destruct raw; try exact adapted; discriminate canonical.
+  - apply adapt_proj. apply ih.
 Qed.
 
 Theorem template_direct_infer_casts_view_correct raw : forall Γ, wf_local Σ Γ ->
@@ -256,6 +261,8 @@ Proof.
     rw map_map in complete. exact complete.
   - exact (direct_global_head_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
   - exact (direct_global_head_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
+  - cbn [template_direct_infer_casts direct_cast_view].
+    apply (direct_projection_correct wfΣ hInj hNorm hComparison translated). now apply ih.
 Qed.
 
 Theorem template_direct_infer_casts_correct raw Γ (wfΓ : wf_local Σ Γ) :

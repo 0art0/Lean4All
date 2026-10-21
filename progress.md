@@ -1,6 +1,6 @@
 # Progress report
 
-## Direct Template checker: binders, checked casts and global heads
+## Direct Template checker: binders, checked casts, global heads and projections
 
 `safechecker/theories/TemplateDirectCheck.v` implements structural inference
 for variables, sorts, products, lambdas, let-bindings, constants and canonical
@@ -29,7 +29,16 @@ covers mutual-block restoration, indices and local definitions. Soundness,
 arbitrary-input definedness and head acceptance at consistent instances
 are proved.
 
-General completeness, the remaining constructors and
+`TemplateDirectCheckProjection.v` adds primitive projection inference. The
+scrutinee is inferred before its type is exposed; successful metadata checks
+then instantiate the field type with the checked scrutinee view and parameters.
+Typing of the exposed record head supplies the parameter and universe
+certificates without runtime recovery. Soundness and arbitrary-input
+definedness compose with the structural checker, and declared fields are
+accepted at exposed record heads. Projection tests cover dependent fields,
+parameters, casted scrutinees, type exposure, binders and rejection paths.
+
+General completeness, cases, recursive blocks, primitives and
 environment/positivity/Lean integration remain open. The recovery-based
 pipeline is still active. The execution and universe test files exercise dependent let
 substitution with casted arguments, lambda application through casted function
@@ -37,7 +46,7 @@ applications, rejection of malformed nested casts, and accepted and rejected
 universe instances. The head regressions add dependent constructor
 applications, indexed results, telescope definitions, higher-order head
 substitution, checked head casts and binder domains, and rejected lookup,
-universe and argument checks. All 64 direct-checker regressions, the full
+universe and argument checks. All 79 direct-checker regressions, the full
 safechecker build and separate OCaml extraction pass.
 
 ## 1. The specification: annotated PCUIC

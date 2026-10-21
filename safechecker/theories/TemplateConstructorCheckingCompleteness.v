@@ -16,6 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateEnvWalk TemplateEnvCheck
   TemplateUnboundedChecker PCUICTelescopeType PCUICAbstractUniverseIdentity
   TemplateArityTransport PCUICArityContextTransport.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.SafeChecker Require Import TemplateFieldRecoverySkeleton PCUICPositivityAnnotations.
 From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -23,7 +24,7 @@ Set Default Goal Selector "!".
 (** Constructor checking depends on typing of its fields in the checking
     environment, and conversion of the recovered telescopes. The source and
     checking arity declarations need not have identical annotations. *)
-Theorem check_constructor_fields_complete_with_agreement {cf : checker_flags} {Σ : global_env_ext}
+Theorem check_constructor_fields_complete_with_skeleton {cf : checker_flags} {Σ : global_env_ext}
     {kn i u cd sourceparams sourceindices params indices s r md declared_body}
     (res : elaboration_resources cf) (environment : ∥ wf Σ ∥)
     (rec_compat : annotation_recursive_compatibility (Σ := Σ))
@@ -51,7 +52,9 @@ Theorem check_constructor_fields_complete_with_agreement {cf : checker_flags} {�
     check_constructor (resources_at_fuel (resources_without_fuel res) fuel) environment
       kn ninds i u params indices s r hp hi (trans_local sourceparams) readparams
       (trans_constructor_body kn ninds #|sourceparams| u cd) = Some result /\
-    ∥ conv_ctx Σ (params ,,, result.(cc_args)) (sourceparams ,,, cd.(cstr_args)) ∥.
+    ∥ conv_ctx Σ (params ,,, result.(cc_args)) (sourceparams ,,, cd.(cstr_args)) ∥ /\
+    ∥ same_annotation_fields cd.(cstr_args) result.(cc_args) *
+      (map annotation_skeleton cd.(cstr_indices) = map annotation_skeleton result.(cc_indices)) ∥.
 Proof.
   destruct environment as [w].
   remember (res_inj res Σ (sq w)) as hi_resource eqn:inj_resource.
@@ -59,15 +62,17 @@ Proof.
   remember (res_comparison_injectivity res Σ (sq w))
     as hc_resource eqn:comparison_resource.
   destruct hi_resource as [inj]. destruct hn_resource as [norm]. destruct hc_resource as [comparison].
-  destruct (named_constructor_arguments_typed_complete w inj norm comparison
- (res_guard res Σ) rec_compat
-    kn ninds u cd arguments) as [arguments_bound arguments_complete].
+  destruct (named_constructor_arguments_skeleton_complete w inj norm comparison
+    (res_guard res Σ) rec_compat
+    sourceparams kn ninds u cd arguments) as [arguments_bound arguments_complete].
   destruct (named_constructor_indices_typed_complete w inj norm comparison
- (res_guard res Σ) rec_compat
+    (res_guard res Σ) rec_compat
     (kn := kn) (ninds := ninds) (u := u) indices_typed arguments sourcearity) as [indices_bound indices_complete].
-  exists (Nat.max arguments_bound indices_bound). intros fuel enough.
+  destruct (check_ctx_inst_skeleton w inj norm comparison (res_guard res Σ) rec_compat indices_typed)
+    as [index_shape_bound index_shapes].
+  exists (Nat.max arguments_bound (Nat.max indices_bound index_shape_bound)). intros fuel enough.
   destruct (arguments_complete fuel ltac:(lia) params parameter_agreement hp)
-    as [[args arguments_read] [found_arguments compared_arguments]].
+    as [[args arguments_read] [found_arguments [compared_arguments argument_shapes]]].
   assert (parameter_lengths : #|params| = #|sourceparams|).
   { destruct parameter_agreement as [related]. exact (All2_fold_length related). }
   unfold check_constructor.
@@ -90,6 +95,12 @@ Proof.
       parameter_agreement compared_arguments arity_agreement (sq arity) hwΓ htele)
       as [[values values_read] [found_indices compared_indices]]
   end.
+  assert (index_shapes_found : map annotation_skeleton cd.(cstr_indices) =
+      map annotation_skeleton values).
+  { eapply (index_shapes fuel ltac:(lia) _ compared_arguments _ _ _ _ _ _ _
+      (existT _ values values_read)); [|exact found_indices].
+    rw parameter_lengths.
+    exact (proj1 (proj2 (translated_constructor_naming kn ninds #|sourceparams| u cd))). }
   rw found_indices.
   match goal with
   | |- context [certify_constructor_shape _ _ _ _ _ _ _ _ _ ?hargs ?hvalues
@@ -122,7 +133,48 @@ Proof.
     u cd)) with cd.(cstr_arity).
   destruct (Classes.eq_dec (context_assumptions args) cd.(cstr_arity))
     as [yes_count|no_count]; [|contradiction].
-  eexists. split; [reflexivity|exact compared_arguments].
+  eexists. split; [reflexivity|]. split; [exact compared_arguments|].
+  exact (sq (argument_shapes, index_shapes_found)).
+Qed.
+
+(** Context agreement follows by forgetting the computational structure. *)
+Theorem check_constructor_fields_complete_with_agreement {cf : checker_flags} {Σ : global_env_ext}
+    {kn i u cd sourceparams sourceindices params indices s r md declared_body}
+    (res : elaboration_resources cf) (environment : ∥ wf Σ ∥)
+    (rec_compat : annotation_recursive_compatibility (Σ := Σ))
+    (arguments : wf_local Σ (sourceparams ,,, cd.(cstr_args)))
+    (indices_typed : ctx_inst (typing Σ) (sourceparams ,,, cd.(cstr_args))
+      cd.(cstr_indices) (List.rev (lift_context #|cd.(cstr_args)| 0 sourceindices)))
+    (sourcearity : wf_local Σ (sourceparams ,,, sourceindices))
+    (parameter_agreement : ∥ conv_ctx Σ params sourceparams ∥)
+    (arity_agreement : ∥ conv_ctx Σ (params ,,, indices) (sourceparams ,,, sourceindices) ∥)
+    (arity : wf_local Σ (params ,,, indices))
+    (source_shape : cd.(cstr_type) = it_mkProd_or_LetIn sourceparams
+      (it_sort_of_prod cd.(cstr_args) s)
+      (it_mkProd_or_LetIn cd.(cstr_args) s
+        (tInd (mkInd kn i) u
+          (to_extended_list_k sourceparams #|cd.(cstr_args)| ++ cd.(cstr_indices)))))
+    (argument_arity : context_assumptions cd.(cstr_args) = cd.(cstr_arity))
+    (declared : declared_inductive Σ (mkInd kn i) md declared_body)
+    (consistent : consistent_instance_ext Σ md.(ind_universes) u)
+    (parameters : md.(ind_params)@[u] = params)
+    (arity_indices : declared_body.(ind_indices)@[u] = indices)
+    (same_sort : declared_body.(ind_sort)@[u] = s)
+    (relevant : isSortRel s r)
+    ninds hp hi readparams :
+  exists bound, forall fuel, bound <= fuel -> exists result,
+    check_constructor (resources_at_fuel (resources_without_fuel res) fuel) environment
+      kn ninds i u params indices s r hp hi (trans_local sourceparams) readparams
+      (trans_constructor_body kn ninds #|sourceparams| u cd) = Some result /\
+    ∥ conv_ctx Σ (params ,,, result.(cc_args)) (sourceparams ,,, cd.(cstr_args)) ∥.
+Proof.
+  destruct (check_constructor_fields_complete_with_skeleton res environment rec_compat
+    arguments indices_typed sourcearity parameter_agreement arity_agreement arity
+    source_shape argument_arity declared consistent parameters arity_indices same_sort
+    relevant ninds hp hi readparams) as [bound complete].
+  exists bound. intros fuel enough.
+  destruct (complete fuel enough) as [result [accepted [agreement shapes]]].
+  exists result. split; assumption.
 Qed.
 
 Theorem check_constructor_fields_complete {cf : checker_flags} {Σ : global_env_ext}

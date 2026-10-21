@@ -59,6 +59,7 @@ theories/PCUICNormalizationTests.v
 theories/TemplateAnnotationSearchTests.v
 theories/TemplateAnnotationCompleteness.v
 theories/TemplateMetadataCompleteness.v
+theories/TemplateRecoveryStability.v
 theories/TemplateElaborationCompleteness.v
 theories/TemplateGlobalHeadCompleteness.v
 theories/TemplateGlobalApplicationCompleteness.v
@@ -126,15 +127,23 @@ theories/TemplateConstructorCertification.v
 theories/TemplateIndCheck.v
 theories/TemplateBlockReadback.v
 theories/TemplateArityCompleteness.v
+theories/TemplateArityStability.v
+theories/TemplateFieldRecoverySkeleton.v
+theories/TemplateArityRecoverySkeleton.v
 theories/PCUICArityTypingTransport.v
 theories/TemplateArityTransport.v
 theories/TemplateArityStageCompleteness.v
 theories/TemplateConstructorCompleteness.v
 theories/TemplateUnboundedChecker.v
+theories/TemplateConstantStability.v
 theories/TemplateConstructorCheckingCompleteness.v
+theories/TemplateConstructorRecoverySkeleton.v
 theories/TemplateProjectionFieldCompleteness.v
 theories/TemplateConstructorSortCompleteness.v
 theories/TemplatePositivityPreservation.v
+theories/PCUICPositivityUniformCompleteness.v
+theories/TemplateRecoveredPositivityCompleteness.v
+theories/TemplateInductiveCompleteness.v
 
 # runs the checker on a quoted Rocq term, so it needs the quoting plugin of
 # template-rocq, which the root Makefile builds first
@@ -169,8 +178,10 @@ theories/TemplateConversionSplitValues.v
 theories/TemplateConversionSplitTotality.v
 theories/TemplateDirectCheck.v
 theories/TemplateDirectCheckHeads.v
+theories/TemplateDirectCheckProjection.v
 theories/TemplateDirectCheckCasts.v
 theories/TemplateDirectCheckTests.v
 theories/TemplateDirectCheckUniverseTests.v
 theories/TemplateDirectCheckHeadTests.v
+theories/TemplateDirectCheckProjectionTests.v
 theories/TemplateConversionSplitTests.v
