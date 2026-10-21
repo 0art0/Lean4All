@@ -2496,6 +2496,13 @@ counts, elimination permissions and projection metadata, while normalizing
 reconstructible caches and recorded sorts. There is no default instance and no
 new axiom supplying these obligations. A concrete guard implementation must
 prove them; extending this interface does not verify such an implementation.
+For the current accept-all backend,
+[`PCUICUncheckedGuardAnnotations.v`](PCUICUncheckedGuardAnnotations.v) proves
+`unchecked_guard_annotation_invariant` from the same `assume_guarded` argument
+as `unchecked_guard_checker`. Both transport conclusions follow immediately
+from that argument. `TemplateQuoteCheck.quoted_guard_annotations` supplies this
+evidence as an exported instance alongside `quoted_resources`, without a
+further assumption.
 `guard_annotation_checks` combines the recursive-definition obligation with
 existing context transport and proved syntactic-check transport.
 

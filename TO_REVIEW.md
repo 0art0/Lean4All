@@ -11,6 +11,10 @@ obligations automatically: a guard implementation must prove them. This extends
 the guard contract; it is not a verification of a concrete guard. Lookup
 agreement is derived from matching names and declaration skeletons across
 paired prefixes by `guard_annotation_lookup_from_declarations`.
+For the current accept-all backend, `unchecked_guard_annotation_invariant`
+discharges both obligations from its existing `assume_guarded` argument.
+`TemplateQuoteCheck.quoted_guard_annotations` exports that instance; no additional
+acceptance assumption is introduced.
 
 `TemplateAnnotatedTypingCompleteness.annotated_erasure_inference_complete`
 proves reconstruction and skeleton preservation together, including fix/cofix,
