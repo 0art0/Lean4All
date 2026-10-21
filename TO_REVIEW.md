@@ -3,6 +3,39 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-10-21: explicit staged signatures and direct global-head checking.**
+`TemplateStagedEnvironment` adds a completed/pending declaration representation.
+Pending signatures omit constructors, projections and elimination permissions;
+lookup cannot expose those capabilities, including through an older declaration
+with the same name. `stage_arities_translation` relates a completed Template
+prefix plus pending signatures to PCUIC's named `arities_env` without assigning
+an elimination permission to unfinished bodies. `TemplateStagedHeads` proves
+soundness and individual completeness for total direct constant, inductive and
+constructor-head workers. Completed inductive/constructor heads agree with the
+existing head checker, while pending inductive heads retain their names and
+universe instances. Runtime data is Template syntax and signature metadata;
+annotated witnesses remain under squash. `TemplateStagedConversion` adapts split
+conversion using signature type reading and a shadow-preserving completed view.
+Its executions agree with the original worker on completed environments; source
+head readers and elimination-permission correspondence are proved. There are
+33 computational regressions across staging and conversion. General staged
+conversion soundness/totality and full structural inference integration remain
+unproved, so direct constructor checking and positivity integration are unfinished.
+
+**2026-10-21: direct declaration checks and a Template environment walk.**
+`TemplateDirectDeclarationCheck` adds sound, total, complete checks for local
+declarations, contexts and constants. `TemplateDirectEnvCheck` keeps checked
+prefixes in Template syntax and uses annotated well-formedness witnesses only
+under squash. Its public total API checks freshness and universe metadata and
+has soundness with adaptation readback. Typed-erasure completeness returns the
+input environment unchanged, under complete guard and inductive workers.
+The constant-only completeness theorem needs no inductive-acceptance assumption.
+The supplied conservative inductive worker rejects all blocks; mixed-environment
+migration is therefore not finished. Constructor and positivity checks still
+need a direct worker and a safe account of provisional arities whose missing
+elimination permissions prevent ordinary Template translation. No elimination
+permissions are fabricated, and the prior recovery-based pipeline is preserved.
+
 **2026-10-21: direct Template inference is complete on typed erasures.**
 `TemplateDirectCheckCompleteness.template_direct_infer_terms_complete` proves
 checked-view identity and successful inference jointly by induction over all
@@ -17,6 +50,31 @@ kernel-valid fix/cofix blocks. Guard soundness alone remains sufficient for
 arbitrary-input totality. This adds no axiom and verifies no concrete guard.
 Environment and positivity integration still use the existing recovery pipeline;
 the concurrent constant-prefix and positivity results are preserved.
+
+**Case reannotation: deterministic repair and context coherence.**
+`PCUICCaseCacheRepair.repair_case_caches` replaces declaration-derived case caches
+from the target environment while retaining binder names, cache lengths and
+computational syntax, including inversion indices. Rocq verifies exact Template
+readback preservation, computational-skeleton preservation, commutation with lift,
+term substitution and universe instantiation, and idempotence. The total repair
+also handles malformed input; these syntax results do not assert its typing.
+`TemplateContextErasureCoherence.typed_context_erasure_conversion` proves that
+two well-formed contexts with identical Template readback are convertible. It
+uses context-checker completeness at a common fuel and determinism to obtain a
+common reconstructed context. This includes recorded sort and definition-value
+comparisons and does not assume context conversion as a new obligation.
+`TemplateEnvironmentConversionTransport.equal_erasure_environment_conversion`
+transfers a source conversion to independently typed target endpoints when the
+environments, universe constraints, local contexts and endpoints have identical
+Template views. It uses completeness and soundness of the same inferred
+comparison, without requiring the target endpoints to have their source types.
+`TemplateErasureTelescopeTransport.erased_telescope_arguments` transports argument
+typing induction hypotheses along an erased telescope, including substituted
+assumptions and let definitions. Exact erased-environment agreement is an explicit
+premise: case recovery may replace inversion indices from the inferred scrutinee
+type, and skeleton agreement does not imply that premise. Cross-environment
+typing transport, and consequently general mixed-environment completeness,
+remain unfinished.
 
 **Case reannotation: canonical contexts, motives and branch result types.**
 `PCUICCaseAnnotationSkeleton` proves that canonical predicate and branch contexts

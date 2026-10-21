@@ -100,6 +100,8 @@ theories/PCUICPositivitySkeleton.v
 theories/PCUICRecursiveSkeleton.v
 theories/PCUICGuardAnnotationInterface.v
 theories/PCUICCaseAnnotationSkeleton.v
+theories/PCUICCaseCacheRepair.v
+theories/TemplateContextErasureCoherence.v
 theories/PCUICUncheckedGuardAnnotations.v
 theories/TemplateRecursiveCompatibilityTests.v
 theories/PCUICPositivityCheck.v
@@ -188,6 +190,8 @@ theories/TemplateConversionSplitNeutrals.v
 theories/TemplateConversionSplitTypes.v
 theories/TemplateConversionSplitValues.v
 theories/TemplateConversionSplitTotality.v
+theories/TemplateEnvironmentConversionTransport.v
+theories/TemplateErasureTelescopeTransport.v
 theories/TemplateDirectCheck.v
 theories/TemplateDirectCheckHeads.v
 theories/TemplateDirectCheckProjection.v
@@ -202,9 +206,17 @@ theories/TemplateDirectCheckCasts.v
 theories/TemplateDirectCheckAcceptanceHelpers.v
 theories/TemplateDirectCheckCaseAcceptance.v
 theories/TemplateDirectCheckCompleteness.v
+theories/TemplateDirectDeclarationCheck.v
+theories/TemplateDirectEnvCheck.v
+theories/TemplateStagedEnvironment.v
+theories/TemplateStagedHeads.v
+theories/TemplateStagedConversion.v
+theories/TemplateDirectDeclarationTests.v
 theories/TemplateDirectCheckTests.v
 theories/TemplateDirectCheckUniverseTests.v
 theories/TemplateDirectCheckHeadTests.v
+theories/TemplateStagedEnvironmentTests.v
+theories/TemplateStagedConversionTests.v
 theories/TemplateDirectCheckProjectionTests.v
 theories/TemplateDirectCheckRecursiveTests.v
 theories/TemplateDirectCheckCaseTests.v

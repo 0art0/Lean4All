@@ -139,11 +139,70 @@ unchanged. No annotation recovery is used by the direct algorithm.
 
 The guarded checker has branches for every active PCUIC term-typing rule.
 `None` also covers noncanonical applications and missing case inversion data.
-A concrete certified Template guard and migration of environment checking are
-pending. Primitive
-typing is disabled in the current PCUIC specification, so the checker rejects
-primitive literals and arrays. The existing recovery-based pipeline remains
-in use.
+[`TemplateDirectDeclarationCheck.v`](TemplateDirectDeclarationCheck.v) checks
+local declarations, dependent contexts and constants directly. Declared types
+are sorted before bodies are compared, and contexts are checked tail first.
+Arbitrary-input definedness, successful-check soundness and typed-erasure
+completeness are proved. The total entry points are
+`check_template_direct_declaration` and `check_template_direct_context`.
+
+[`TemplateDirectEnvCheck.v`](TemplateDirectEnvCheck.v) adds a tail-first Template
+prefix walk and the total `check_template_direct_environment` API. It checks
+name freshness and decides universe metadata constraints before checking each
+declaration. Runtime prefixes and results contain only Template data; annotated
+well-formed prefixes occur only in squashed proof witnesses. Soundness includes
+readback up to the permitted adaptations. On typed erasures, completeness
+returns the original Template environment exactly. Constant-only completeness
+needs no inductive-acceptance assumption and can use `direct_reject_inductive`.
+Mixed-environment correctness and completeness are conditional on the explicit
+inductive worker contracts; no concrete direct inductive worker is supplied yet.
+
+[`TemplateStagedEnvironment.v`](TemplateStagedEnvironment.v) represents the
+constructor-checking stage explicitly: completed Template declarations coexist
+with pending inductive signatures. Pending signatures contain parameter and
+index telescopes, sorts, declared types, relevance and universe metadata; their
+type has no elimination permission, constructors or projections. Signature
+lookup serves inductive heads, while completed lookup serves elimination and
+constructor/projection access. A pending name shadows any older declaration;
+denied access cannot fall through to that declaration. `stage_arities_translation`
+relates this representation directly to PCUIC's `arities_env`, including its
+`ind_kelim = None` bodies, without requiring ordinary completed translation.
+
+[`TemplateStagedHeads.v`](TemplateStagedHeads.v) implements total, structural
+inference for constant, inductive and constructor heads in that environment.
+`infer_staged_global_head_sound` provides squashed typing/readback witnesses;
+`infer_arities_global_head_sound` specializes it to the provisional arity stage.
+The individual head workers have completeness theorems, and completed inductive
+and constructor heads compute the same results as the original head checker.
+Inductive heads retain their names and universe instances. Annotated terms and
+environments occur only in proofs, and no annotation recovery or fuel is used.
+[`TemplateStagedEnvironmentTests.v`](TemplateStagedEnvironmentTests.v) has 23
+regressions for pending and completed access, shadowing, mutual blocks, dependent
+telescopes, universe substitution and constraint rejection.
+
+[`TemplateStagedConversion.v`](TemplateStagedConversion.v) adapts the split
+conversion worker: inductive type reading uses signatures, and other steps use
+a completed-only view that preserves pending-name shadowing. Executions on
+completed environments are proved equivalent to the original worker. Source
+constant and inductive readers are proved against the staged translation;
+elimination lookup exposes exactly the corresponding source permission.
+[`TemplateStagedConversionTests.v`](TemplateStagedConversionTests.v) adds ten
+regressions for pending-head reading, recursive application reading, beta
+conversion, distinct pending values and unavailable constructor/elimination/
+projection operations. The observation bound belongs only to graph test proofs.
+
+The staged conversion worker remains partial: semantic soundness and totality
+for pending environments are not yet proved. Full structural inference still
+uses completed environments, so these modules do not supply the missing direct
+inductive worker. Constructor-body checking and positivity migration remain
+pending; the existing recovery pipeline remains available. A concrete certified
+Template guard is also pending. Primitive typing is disabled in the current
+PCUIC specification, so the checker rejects primitive literals and arrays.
+
+[`TemplateDirectDeclarationTests.v`](TemplateDirectDeclarationTests.v) contains
+19 regressions covering declaration sorting, relevance and body rejection,
+dependent context order, local definitions, undeclared and inconsistent
+universes, prefix references, duplicate names and checked cast adaptation.
 [`TemplateDirectCheckCaseTests.v`](TemplateDirectCheckCaseTests.v) exercises
 boolean and indexed cases, a motive dependent on an index, checked casts, and
 rejection of bad indices, unsorted motives, missing/excess/malformed branches,
@@ -2576,6 +2635,23 @@ across recovered inductive declarations, including repairs to canonical case
 contexts. The constant-only environment theorem above discharges prefix validity
 for its stated domain. The guard environment law alone does not transport
 arbitrary typing or conversion derivations through changed inductive annotations.
+
+[`PCUICCaseCacheRepair.v`](PCUICCaseCacheRepair.v) defines a deterministic
+replacement of declaration-derived case caches, preserving names, lengths,
+exact Template readback and computational skeletons. It commutes with lifting,
+term substitution and universe instantiation and is idempotent. Its totality
+includes malformed terms; typing preservation is still to be established.
+[`TemplateContextErasureCoherence.v`](TemplateContextErasureCoherence.v) proves
+conversion of any two well-formed contexts with equal Template readback, using
+a common successful context reconstruction.
+[`TemplateEnvironmentConversionTransport.v`](TemplateEnvironmentConversionTransport.v)
+transfers conversions between independently typed endpoints across identical
+Template views, and derives retyping and assigned-type replacement under equal
+readback. [`TemplateErasureTelescopeTransport.v`](TemplateErasureTelescopeTransport.v)
+transports argument typing hypotheses along erased dependent telescopes, including
+let definitions. These results support the remaining cross-environment typing
+proof. Exact erased-environment agreement is not established for arbitrary
+recovered prefixes: case recovery can change inversion indices.
 
 [`PCUICCaseAnnotationSkeleton.v`](PCUICCaseAnnotationSkeleton.v) supplies the
 syntax transport for canonical predicate and branch contexts across matching
