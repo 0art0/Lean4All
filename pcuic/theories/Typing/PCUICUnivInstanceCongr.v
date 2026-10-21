@@ -444,26 +444,10 @@ Qed.
 
 (** ** The two blocks of a fixed point
 
-    The decidable checks travel with the instance, and the definitions
-    substituted at [u'] are carried into [Γ@[u]] by the context relation
-    above. *)
-Lemma wf_fixpoint_ui {Σ0 : global_env} {mfix u} :
-  wf_fixpoint Σ0 mfix -> wf_fixpoint Σ0 mfix@[u].
-Proof using Type.
-  intro h. red. rw -h. unfold wf_fixpoint, wf_fixpoint_gen.
-  cbn. f_equal.
-  { rw forallb_map. apply forallb_ext.
-    intro d. cbn. destruct (dbody d) => //. }
-  rw map_map_compose. now rw subst_instance_check_one_fix.
-Qed.
-
-Lemma wf_cofixpoint_ui {Σ0 : global_env} {mfix u} :
-  wf_cofixpoint Σ0 mfix -> wf_cofixpoint Σ0 mfix@[u].
-Proof using Type.
-  intro h. red. rw -h. unfold wf_cofixpoint, wf_cofixpoint_gen.
-  cbn. rw map_map_compose. now rw subst_instance_check_one_cofix.
-Qed.
-
+    The decidable checks travel with the instance
+    ([wf_fixpoint_ui], [wf_cofixpoint_ui] of [PCUICUnivSubstitutionTyp]), and
+    the definitions substituted at [u'] are carried into [Γ@[u]] by the
+    context relation above. *)
 Section FixPremises.
 Context {Γ : context} {mfix : mfixpoint} {u u' : Instance.t}
         {univs : universes_decl}
@@ -546,6 +530,40 @@ Proof using Type.
 Qed.
 
 (** ** The induction *)
+
+(** The fixpoint and cofixpoint cases of [uic_all] differ only in the rule,
+    the guard lemma and the [wf_*fixpoint_ui] lemma, which are the arguments
+    of this script. *)
+Ltac uic_fix rule guard_ui wf_ui :=
+  intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix
+    u u' univs cu cu' hcmp;
+  destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx];
+  cbn;
+  change ((dtype decl)@[u])
+    with (dtype (map_def_su (subst_instance_sort u) (subst_instance u)
+                   (subst_instance u) decl));
+  eapply rule;
+  [ rw nth_error_map hdecl //
+  | exact w
+  | eapply guard_ui; tea
+  | eapply guard_context_cumulativity; [exact (cumul_ctx_pb_undec hctx)|];
+    eapply guard_ui; tea
+  | apply All_map; eapply All_impl; [exact hmfixt|];
+    intros d Hd; unfold on_def_type in *;
+    exact (lt_ui (j := TypUnivRel d.(dtype) d.(dsort)
+                        d.(dname).(binder_relevance)) (lt_conj_fst Hd) cu)
+  | apply All_map; eapply All_impl; [exact hmfixb|];
+    intros d Hd; unfold on_def_body in *;
+    pose proof (h := lt_ui (lt_conj_fst Hd) cu);
+    cbn [j_term j_typ j_univ j_rel option_map] in h;
+    rw subst_instance_app_ctx fix_context_subst_instance in h;
+    rw subst_instance_lift fix_context_length in h;
+    rw fix_context_length length_map; exact h
+  | exact (on_def_type_ui cu cu' hcmp wfΓ hmfixt)
+  | exact (on_def_body_ui cu cu' hcmp wfΓ wffixctx hmfixb)
+  | exact (wf_ui _ _ _ wffix)
+  | exact (wf_ui _ _ _ wffix)
+  | exact (mfix_uic cu cu' hcmp wfΓ hmfixt hmfixb) ].
 
 Lemma uic_all :
   (forall Γ t A, Σ ;;; Γ |- t : A -> uic_pred Γ t A)
@@ -826,66 +844,10 @@ Proof using All.
      for the right-hand block from [guard_context_cumulativity] over the same
      context relation.  Neither the guard nor [wf_fixpoint] travels along
      conversion, which is why the rule asks for them twice. *)
-  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix
-      u u' univs cu cu' hcmp.
-    destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
-    cbn.
-    change ((dtype decl)@[u])
-      with (dtype (map_def_su (subst_instance_sort u) (subst_instance u)
-                     (subst_instance u) decl)).
-    eapply cumul_Fix.
-    + rw nth_error_map hdecl //.
-    + exact w.
-    + eapply fix_guard_subst_instance; tea.
-    + eapply guard_context_cumulativity; [exact (cumul_ctx_pb_undec hctx)|].
-      eapply fix_guard_subst_instance; tea.
-    + apply All_map. eapply All_impl; [exact hmfixt|].
-      intros d Hd. unfold on_def_type in *.
-      exact (lt_ui (j := TypUnivRel d.(dtype) d.(dsort)
-                          d.(dname).(binder_relevance)) (lt_conj_fst Hd) cu).
-    + apply All_map. eapply All_impl; [exact hmfixb|].
-      intros d Hd. unfold on_def_body in *.
-      pose proof (h := lt_ui (lt_conj_fst Hd) cu).
-      cbn [j_term j_typ j_univ j_rel option_map] in h.
-      rw subst_instance_app_ctx fix_context_subst_instance in h.
-      rw subst_instance_lift fix_context_length in h.
-      rw fix_context_length length_map. exact h.
-    + exact (on_def_type_ui cu cu' hcmp wfΓ hmfixt).
-    + exact (on_def_body_ui cu cu' hcmp wfΓ wffixctx hmfixb).
-    + exact (wf_fixpoint_ui wffix).
-    + exact (wf_fixpoint_ui wffix).
-    + exact (mfix_uic cu cu' hcmp wfΓ hmfixt hmfixb).
+  - uic_fix cumul_Fix fix_guard_subst_instance @wf_fixpoint_ui.
 
   (* T13. type_CoFix, the same. *)
-  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wfcofix
-      u u' univs cu cu' hcmp.
-    destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
-    cbn.
-    change ((dtype decl)@[u])
-      with (dtype (map_def_su (subst_instance_sort u) (subst_instance u)
-                     (subst_instance u) decl)).
-    eapply cumul_CoFix.
-    + rw nth_error_map hdecl //.
-    + exact w.
-    + eapply cofix_guard_subst_instance; tea.
-    + eapply guard_context_cumulativity; [exact (cumul_ctx_pb_undec hctx)|].
-      eapply cofix_guard_subst_instance; tea.
-    + apply All_map. eapply All_impl; [exact hmfixt|].
-      intros d Hd. unfold on_def_type in *.
-      exact (lt_ui (j := TypUnivRel d.(dtype) d.(dsort)
-                          d.(dname).(binder_relevance)) (lt_conj_fst Hd) cu).
-    + apply All_map. eapply All_impl; [exact hmfixb|].
-      intros d Hd. unfold on_def_body in *.
-      pose proof (h := lt_ui (lt_conj_fst Hd) cu).
-      cbn [j_term j_typ j_univ j_rel option_map] in h.
-      rw subst_instance_app_ctx fix_context_subst_instance in h.
-      rw subst_instance_lift fix_context_length in h.
-      rw fix_context_length length_map. exact h.
-    + exact (on_def_type_ui cu cu' hcmp wfΓ hmfixt).
-    + exact (on_def_body_ui cu cu' hcmp wfΓ wffixctx hmfixb).
-    + exact (wf_cofixpoint_ui wfcofix).
-    + exact (wf_cofixpoint_ui wfcofix).
-    + exact (mfix_uic cu cu' hcmp wfΓ hmfixt hmfixb).
+  - uic_fix cumul_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
 
   (* T14. type_Cumul.  The nested conversion derivation is moved by
      [cumulSpec0_subst_instance], not by an induction hypothesis: the motive on

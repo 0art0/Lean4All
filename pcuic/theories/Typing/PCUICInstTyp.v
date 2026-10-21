@@ -699,6 +699,83 @@ Proof.
   Unshelve. all: exact wfΣ.
 Qed.
 
+(** The fixpoint and cofixpoint cases of [typing_cumulSpec0_inst] differ
+    only in the rule, the guard lemma and the [wf_*fixpoint] lemma, which are
+    the arguments of these two scripts. *)
+Ltac inst_fix_context_premises Γ Δ σ hΔ hσ wfc mfix wffc hsubf :=
+  assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
+    by exact (wfl_inst wfc hΔ hσ);
+  assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
+                    ⊢ up #|mfix| σ : Γ ,,, fix_context mfix)
+    by (rw -(fix_context_length mfix);
+        eapply (well_subst_app_up (Δ' := fix_context mfix)); tea).
+
+Ltac inst_fix_bodies hbod wffc hsubf :=
+  apply All_map; eapply All_impl; [exact hbod|];
+  intros x Hx; unfold on_def_body in *;
+  rw fix_context_length length_map /=; rw inst_fix_context_up;
+  relativize (lift0 _ _);
+  [ exact (lt_inst Hx wffc hsubf) | len; rw lift0_inst; now sigma ].
+
+Ltac inst_fix_typing rule guard_inst wf_inst :=
+  intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix Δ σ hΔ hσ;
+  let wffc := fresh "wffc" in let hsubf := fresh "hsubf" in
+  inst_fix_context_premises Γ Δ σ hΔ hσ wffixctx mfix wffc hsubf;
+  cbn; eapply meta_conv; [eapply rule;
+    [ exact hΔ
+    | now eapply guard_inst
+    | rw nth_error_map hdecl //
+    | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl))
+    | inst_fix_bodies hmfixb wffc hsubf
+    | now eapply wf_inst ]
+  | reflexivity ].
+
+Ltac inst_fix_cumul rule guard_inst wf_inst :=
+  intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+    wf1 wf2 hmf Δ σ hΔ hσ hΓ;
+  assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf));
+  assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix)
+    by (eapply All_impl; [exact hty1|]; intros d hd;
+        destruct hd as [_ (s & hs & _)]; exact (subject_is_open_term hs.1));
+  assert (hfc : is_closed_context (Γ ,,, fix_context mfix))
+    by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype);
+  let wffc := fresh "wffc" in let hsubf := fresh "hsubf" in
+  let wffc' := fresh "wffc'" in let hsubf' := fresh "hsubf'" in
+  inst_fix_context_premises Γ Δ σ hΔ hσ wfc1 mfix wffc hsubf;
+  inst_fix_context_premises Γ Δ σ hΔ hσ wfc2 mfix' wffc' hsubf';
+  cbn; change ((dtype decl).[σ])
+    with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl));
+  eapply rule;
+  [ rw nth_error_map hnth //
+  | exact hΔ
+  | now eapply guard_inst
+  | now eapply guard_inst
+  | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
+             (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl))
+  | inst_fix_bodies hbod1 wffc hsubf
+  | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
+             (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl))
+  | inst_fix_bodies hbod2 wffc' hsubf'
+  | now eapply wf_inst
+  | now eapply wf_inst
+  | unfold cumul_mfixpoint; apply All2_map;
+    eapply All2_impl; [exact hmf|];
+    (* a definition records the sort of its type, so the comparison shares
+       that sort instead of quantifying one *)
+    cbn; intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]];
+    repeat split;
+    [ exact (icty _ _ hΔ hσ hΓ)
+    | rw hlen inst_fix_context_up;
+      assert (hsubf2 : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
+                         ⊢ ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
+        by (now apply well_subst_app);
+      specialize (icbod _ _ wffc hsubf2 hfc);
+      rw fix_context_length in icbod;
+      relativize (lift0 _ _); [rw !inst_up_Upn; exact icbod|];
+      len; rw lift0_inst; now sigma
+    | exact hrarg | exact hname | exact hsort ] ].
+
 Lemma typing_cumulSpec0_inst :
   (forall Γ t A, Σ ;;; Γ |- t : A -> inst_typing_pred Γ t A)
   × (forall Γ pb t u A, @cumulSpec0 cf typing Σ Γ pb t u A -> inst_cumul_pred Γ pb t u A).
@@ -872,53 +949,9 @@ Proof.
       * exact hcompat.
     + exact (eq_sym e0).
 
-  (* T12. type_Fix *)
-  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix Δ σ hΔ hσ.
-    assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
-      by exact (wfl_inst wffixctx hΔ hσ).
-    assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
-    { rw -(fix_context_length mfix).
-      eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
-    cbn. eapply meta_conv.
-    + eapply type_Fix.
-      * exact hΔ.
-      * now eapply fix_guard_inst.
-      * rw nth_error_map hdecl //.
-      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
-                 (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
-      * apply All_map. eapply All_impl; [exact hmfixb|].
-        intros x Hx. unfold on_def_body in *.
-        rw fix_context_length length_map /=. rw inst_fix_context_up.
-        relativize (lift0 _ _).
-        1: exact (lt_inst Hx wffc hsubf).
-        len. rw lift0_inst. now sigma.
-      * now eapply inst_wf_fixpoint.
-    + reflexivity.
-
-  (* T13. type_CoFix *)
-  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wfcofix Δ σ hΔ hσ.
-    assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
-      by exact (wfl_inst wffixctx hΔ hσ).
-    assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
-    { rw -(fix_context_length mfix).
-      eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
-    cbn. eapply meta_conv.
-    + eapply type_CoFix.
-      * exact hΔ.
-      * now eapply cofix_guard_inst.
-      * rw nth_error_map hdecl //.
-      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
-                 (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
-      * apply All_map. eapply All_impl; [exact hmfixb|].
-        intros x Hx. unfold on_def_body in *.
-        rw fix_context_length length_map /=. rw inst_fix_context_up.
-        relativize (lift0 _ _).
-        1: exact (lt_inst Hx wffc hsubf).
-        len. rw lift0_inst. now sigma.
-      * now eapply inst_wf_cofixpoint.
-    + reflexivity.
+  (* T12, T13. type_Fix, type_CoFix *)
+  - inst_fix_typing type_Fix fix_guard_inst inst_wf_fixpoint.
+  - inst_fix_typing type_CoFix cofix_guard_inst inst_wf_cofixpoint.
 
   (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum Δ σ hΔ hσ.
@@ -1213,135 +1246,9 @@ Proof.
                          (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
     + exact (icc _ _ hΔ hσ hΓ).
 
-  (* C15. cumul_Fix *)
-  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
-      wf1 wf2 hmf Δ σ hΔ hσ hΓ.
-    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf)).
-    assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix).
-    { eapply All_impl; [exact hty1|]. intros d hd.
-      destruct hd as [_ (s & hs & _)]. exact (subject_is_open_term hs.1). }
-    assert (hfc : is_closed_context (Γ ,,, fix_context mfix))
-      by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype).
-    assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
-      by exact (wfl_inst wfc1 hΔ hσ).
-    assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
-    { rw -(fix_context_length mfix).
-      eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
-    assert (wffc' : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix')))
-      by exact (wfl_inst wfc2 hΔ hσ).
-    assert (hsubf' : Σ ;;; Δ ,,, inst_context σ (fix_context mfix')
-                       ⊢ up #|mfix'| σ : Γ ,,, fix_context mfix').
-    { rw -(fix_context_length mfix').
-      eapply (well_subst_app_up (Δ' := fix_context mfix')); tea. }
-    cbn. change ((dtype decl).[σ])
-      with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
-    eapply cumul_Fix.
-    + rw nth_error_map hnth //.
-    + exact hΔ.
-    + now eapply fix_guard_inst.
-    + now eapply fix_guard_inst.
-    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
-               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
-    + apply All_map. eapply All_impl; [exact hbod1|].
-      intros x Hx. unfold on_def_body in *.
-      rw fix_context_length length_map /=. rw inst_fix_context_up.
-      relativize (lift0 _ _).
-      1: exact (lt_inst Hx wffc hsubf).
-      len. rw lift0_inst. now sigma.
-    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
-               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
-    + apply All_map. eapply All_impl; [exact hbod2|].
-      intros x Hx. unfold on_def_body in *.
-      rw fix_context_length length_map /=. rw inst_fix_context_up.
-      relativize (lift0 _ _).
-      1: exact (lt_inst Hx wffc' hsubf').
-      len. rw lift0_inst. now sigma.
-    + now eapply inst_wf_fixpoint.
-    + now eapply inst_wf_fixpoint.
-    + unfold cumul_mfixpoint. apply All2_map.
-      eapply All2_impl; [exact hmf|].
-      (* a definition records the sort of its type, so the comparison shares
-         that sort instead of quantifying one *)
-      cbn. intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]].
-      repeat split.
-      * exact (icty _ _ hΔ hσ hΓ).
-      * rw hlen inst_fix_context_up.
-        assert (hsubf2 : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                           ⊢ ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
-          by now apply well_subst_app.
-        specialize (icbod _ _ wffc hsubf2 hfc).
-        rw fix_context_length in icbod.
-        relativize (lift0 _ _); [rw !inst_up_Upn; exact icbod|].
-        len. rw lift0_inst. now sigma.
-      * exact hrarg.
-      * exact hname.
-      * exact hsort.
-
-  (* C16. cumul_CoFix *)
-  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
-      wf1 wf2 hmf Δ σ hΔ hσ hΓ.
-    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf)).
-    assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix).
-    { eapply All_impl; [exact hty1|]. intros d hd.
-      destruct hd as [_ (s & hs & _)]. exact (subject_is_open_term hs.1). }
-    assert (hfc : is_closed_context (Γ ,,, fix_context mfix))
-      by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype).
-    assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
-      by exact (wfl_inst wfc1 hΔ hσ).
-    assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
-    { rw -(fix_context_length mfix).
-      eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
-    assert (wffc' : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix')))
-      by exact (wfl_inst wfc2 hΔ hσ).
-    assert (hsubf' : Σ ;;; Δ ,,, inst_context σ (fix_context mfix')
-                       ⊢ up #|mfix'| σ : Γ ,,, fix_context mfix').
-    { rw -(fix_context_length mfix').
-      eapply (well_subst_app_up (Δ' := fix_context mfix')); tea. }
-    cbn. change ((dtype decl).[σ])
-      with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
-    eapply cumul_CoFix.
-    + rw nth_error_map hnth //.
-    + exact hΔ.
-    + now eapply cofix_guard_inst.
-    + now eapply cofix_guard_inst.
-    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
-               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
-    + apply All_map. eapply All_impl; [exact hbod1|].
-      intros x Hx. unfold on_def_body in *.
-      rw fix_context_length length_map /=. rw inst_fix_context_up.
-      relativize (lift0 _ _).
-      1: exact (lt_inst Hx wffc hsubf).
-      len. rw lift0_inst. now sigma.
-    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
-               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
-    + apply All_map. eapply All_impl; [exact hbod2|].
-      intros x Hx. unfold on_def_body in *.
-      rw fix_context_length length_map /=. rw inst_fix_context_up.
-      relativize (lift0 _ _).
-      1: exact (lt_inst Hx wffc' hsubf').
-      len. rw lift0_inst. now sigma.
-    + now eapply inst_wf_cofixpoint.
-    + now eapply inst_wf_cofixpoint.
-    + unfold cumul_mfixpoint. apply All2_map.
-      eapply All2_impl; [exact hmf|].
-      (* a definition records the sort of its type, so the comparison shares
-         that sort instead of quantifying one *)
-      cbn. intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]].
-      repeat split.
-      * exact (icty _ _ hΔ hσ hΓ).
-      * rw hlen inst_fix_context_up.
-        assert (hsubf2 : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                           ⊢ ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
-          by now apply well_subst_app.
-        specialize (icbod _ _ wffc hsubf2 hfc).
-        rw fix_context_length in icbod.
-        relativize (lift0 _ _); [rw !inst_up_Upn; exact icbod|].
-        len. rw lift0_inst. now sigma.
-      * exact hrarg.
-      * exact hname.
-      * exact hsort.
+  (* C15, C16. cumul_Fix, cumul_CoFix *)
+  - inst_fix_cumul cumul_Fix fix_guard_inst inst_wf_fixpoint.
+  - inst_fix_cumul cumul_CoFix cofix_guard_inst inst_wf_cofixpoint.
 
   (* C17. cumul_beta *)
   - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha Δ σ hΔ hσ hΓ.

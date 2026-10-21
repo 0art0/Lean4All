@@ -985,6 +985,84 @@ Proof.
   Unshelve. all: exact wfΣ.
 Qed.
 
+(** The fixpoint and cofixpoint cases of [typing_cumulSpec0_rename] differ
+    only in the rule, the guard lemma and the [wf_*fixpoint] lemma, which are
+    the arguments of these two scripts. *)
+Ltac rename_fix_bodies f hbod mfix hren :=
+  apply All_map; eapply All_impl; [exact hbod|];
+  intros x Hx; unfold on_def_body in *;
+  rw fix_context_length length_map /=;
+  relativize (lift0 _ _);
+  [ refine (lt_rename Hx _)
+  | len; rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk;
+    f_equal; apply (rename_ext _ _ (shiftn0 f)) ];
+  rw rename_fix_context; exact hren.
+
+Ltac rename_fix_context_renaming hf wfc mfix :=
+  split; [exact (wfl_ren wfc hf)|];
+  rw -(fix_context_length mfix);
+  eapply urenaming_ext;
+  [ now rw length_app -shiftnP_add | reflexivity | apply urenaming_context; apply hf ].
+
+Ltac rename_fix_typing rule guard_rename wf_rename :=
+  intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix P Δ f hf;
+  cbn; eapply meta_conv; [eapply rule;
+    [ apply hf
+    | destruct hf as [hΔ hf]; eapply guard_rename; eauto
+    | rw nth_error_map hdecl //
+    | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl))
+    | assert (hren : renaming (shiftnP #|Γ ,,, fix_context mfix| P) Σ (Γ ,,, fix_context mfix)
+                       (Δ ,,, rename_context f (fix_context mfix)) (shiftn #|mfix| f))
+        by rename_fix_context_renaming hf wffixctx mfix;
+      rename_fix_bodies f hmfixb mfix hren
+    | now eapply wf_rename ]
+  | reflexivity ].
+
+Ltac rename_fix_cumul rule guard_rename wf_rename :=
+  intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+    wf1 wf2 hmf P Δ f hf hΓ;
+  assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf));
+  assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix)
+    by (eapply All_impl; [exact hty1|]; intros d hd;
+        destruct hd as [_ (s & hs & _)]; exact (subject_is_open_term hs.1));
+  assert (hfc : is_closed_context (Γ ,,, fix_context mfix))
+    by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype);
+  assert (hren : renaming (shiftnP #|Γ ,,, fix_context mfix| P) Σ (Γ ,,, fix_context mfix)
+                   (Δ ,,, rename_context f (fix_context mfix)) (shiftn #|mfix| f))
+    by rename_fix_context_renaming hf wfc1 mfix;
+  assert (hren' : renaming (shiftnP #|Γ ,,, fix_context mfix'| P) Σ (Γ ,,, fix_context mfix')
+                    (Δ ,,, rename_context f (fix_context mfix')) (shiftn #|mfix'| f))
+    by rename_fix_context_renaming hf wfc2 mfix';
+  cbn; change (rename f (dtype decl))
+    with (dtype (map_def (rename f) (rename (shiftn #|mfix| f)) decl));
+  eapply rule;
+  [ rw nth_error_map hnth //
+  | apply hf
+  | eapply guard_rename; [apply hf|exact g1]
+  | eapply guard_rename; [apply hf|exact g2]
+  | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
+             (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl))
+  | rename_fix_bodies f hbod1 mfix hren
+  | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
+             (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl))
+  | rename_fix_bodies f hbod2 mfix' hren'
+  | now eapply wf_rename
+  | now eapply wf_rename
+  | unfold cumul_mfixpoint; apply All2_map;
+    eapply All2_impl; [exact hmf|];
+    (* a definition records the sort of its type, so the comparison shares
+       that sort instead of quantifying one *)
+    cbn; intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]];
+    repeat split;
+    [ exact (icty _ _ _ hf hΓ)
+    | rw hlen rename_fix_context;
+      specialize (icbod _ _ _ hren hfc);
+      relativize (lift0 _ _); [exact icbod|];
+      len; rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk;
+      f_equal; apply (rename_ext _ _ (shiftn0 f))
+    | exact hrarg | exact hname | exact hsort ] ].
+
 Lemma typing_cumulSpec0_rename :
   (forall Γ t A, Σ ;;; Γ |- t : A -> rename_typing_pred Γ t A)
   × (forall Γ pb t u A, @cumulSpec0 cf typing Σ Γ pb t u A -> rename_cumul_pred Γ pb t u A).
@@ -1179,57 +1257,9 @@ Proof.
       * exact hcompat.
     + exact (eq_sym e0).
 
-  (* T12. type_Fix *)
-  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix P Δ f hf.
-    cbn. eapply meta_conv.
-    + eapply type_Fix.
-      * apply hf.
-      * destruct hf as [hΔ hf]; eapply fix_guard_rename; eauto.
-      * rw nth_error_map hdecl //.
-      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
-                 (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
-      * apply All_map. eapply All_impl; [exact hmfixb|].
-        intros x Hx. unfold on_def_body in *.
-        rw fix_context_length length_map /=.
-        relativize (lift0 _ _).
-        1: refine (lt_rename Hx _).
-        2:{ len. rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
-            f_equal. apply (rename_ext _ _ (shiftn0 f)). }
-        rw rename_fix_context.
-        split; [exact (wfl_ren wffixctx hf)|].
-        rw -(fix_context_length mfix).
-        eapply urenaming_ext.
-        { now rw length_app -shiftnP_add. }
-        { reflexivity. }
-        apply urenaming_context. apply hf.
-      * now eapply rename_wf_fixpoint.
-    + reflexivity.
-
-  (* T13. type_CoFix *)
-  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wfcofix P Δ f hf.
-    cbn. eapply meta_conv.
-    + eapply type_CoFix.
-      * apply hf.
-      * destruct hf as [hΔ hf]; eapply cofix_guard_rename; eauto.
-      * rw nth_error_map hdecl //.
-      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
-                 (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
-      * apply All_map. eapply All_impl; [exact hmfixb|].
-        intros x Hx. unfold on_def_body in *.
-        rw fix_context_length length_map /=.
-        relativize (lift0 _ _).
-        1: refine (lt_rename Hx _).
-        2:{ len. rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
-            f_equal. apply (rename_ext _ _ (shiftn0 f)). }
-        rw rename_fix_context.
-        split; [exact (wfl_ren wffixctx hf)|].
-        rw -(fix_context_length mfix).
-        eapply urenaming_ext.
-        { now rw length_app -shiftnP_add. }
-        { reflexivity. }
-        apply urenaming_context. apply hf.
-      * now eapply rename_wf_cofixpoint.
-    + reflexivity.
+  (* T12, T13. type_Fix, type_CoFix *)
+  - rename_fix_typing type_Fix fix_guard_rename rename_wf_fixpoint.
+  - rename_fix_typing type_CoFix cofix_guard_rename rename_wf_cofixpoint.
 
   (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum P Δ f hf.
@@ -1546,145 +1576,9 @@ Proof.
                          (fun a Ξ => rename_subst_telescope f [a] Ξ)).
     + exact (icc _ _ _ hf hΓ).
 
-  (* C15. cumul_Fix *)
-  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
-      wf1 wf2 hmf P Δ f hf hΓ.
-    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf)).
-    assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix).
-    { eapply All_impl; [exact hty1|]. intros d hd.
-      destruct hd as [_ (s & hs & _)]. exact (subject_is_open_term hs.1). }
-    assert (hfc : is_closed_context (Γ ,,, fix_context mfix))
-      by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype).
-    assert (hren : renaming (shiftnP #|Γ ,,, fix_context mfix| P) Σ (Γ ,,, fix_context mfix)
-                     (Δ ,,, rename_context f (fix_context mfix)) (shiftn #|mfix| f)).
-    { split; [exact (wfl_ren wfc1 hf)|].
-      rw -(fix_context_length mfix).
-      eapply urenaming_ext.
-      { now rw length_app -shiftnP_add. }
-      { reflexivity. }
-      apply urenaming_context. apply hf. }
-    assert (hren' : renaming (shiftnP #|Γ ,,, fix_context mfix'| P) Σ (Γ ,,, fix_context mfix')
-                      (Δ ,,, rename_context f (fix_context mfix')) (shiftn #|mfix'| f)).
-    { split; [exact (wfl_ren wfc2 hf)|].
-      rw -(fix_context_length mfix').
-      eapply urenaming_ext.
-      { now rw length_app -shiftnP_add. }
-      { reflexivity. }
-      apply urenaming_context. apply hf. }
-    cbn. change (rename f (dtype decl))
-      with (dtype (map_def (rename f) (rename (shiftn #|mfix| f)) decl)).
-    eapply cumul_Fix.
-    + rw nth_error_map hnth //.
-    + apply hf.
-    + eapply fix_guard_rename; [apply hf|exact g1].
-    + eapply fix_guard_rename; [apply hf|exact g2].
-    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
-               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
-    + apply All_map. eapply All_impl; [exact hbod1|].
-      intros x Hx. unfold on_def_body in *.
-      rw fix_context_length length_map /=.
-      relativize (lift0 _ _).
-      1: refine (lt_rename Hx _).
-      2:{ len. rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
-          f_equal. apply (rename_ext _ _ (shiftn0 f)). }
-      rw rename_fix_context. exact hren.
-    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
-               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
-    + apply All_map. eapply All_impl; [exact hbod2|].
-      intros x Hx. unfold on_def_body in *.
-      rw fix_context_length length_map /=.
-      relativize (lift0 _ _).
-      1: refine (lt_rename Hx _).
-      2:{ len. rw -{1}(Nat.add_0_r #|mfix'|) rename_shiftnk.
-          f_equal. apply (rename_ext _ _ (shiftn0 f)). }
-      rw rename_fix_context. exact hren'.
-    + now eapply rename_wf_fixpoint.
-    + now eapply rename_wf_fixpoint.
-    + unfold cumul_mfixpoint. apply All2_map.
-      eapply All2_impl; [exact hmf|].
-      (* a definition records the sort of its type, so the comparison shares
-         that sort instead of quantifying one *)
-      cbn. intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]].
-      repeat split.
-      * exact (icty _ _ _ hf hΓ).
-      * rw hlen rename_fix_context.
-        specialize (icbod _ _ _ hren hfc).
-        relativize (lift0 _ _); [exact icbod|].
-        len. rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
-        f_equal. apply (rename_ext _ _ (shiftn0 f)).
-      * exact hrarg.
-      * exact hname.
-      * exact hsort.
-
-  (* C16. cumul_CoFix *)
-  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
-      wf1 wf2 hmf P Δ f hf hΓ.
-    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf)).
-    assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix).
-    { eapply All_impl; [exact hty1|]. intros d hd.
-      destruct hd as [_ (s & hs & _)]. exact (subject_is_open_term hs.1). }
-    assert (hfc : is_closed_context (Γ ,,, fix_context mfix))
-      by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype).
-    assert (hren : renaming (shiftnP #|Γ ,,, fix_context mfix| P) Σ (Γ ,,, fix_context mfix)
-                     (Δ ,,, rename_context f (fix_context mfix)) (shiftn #|mfix| f)).
-    { split; [exact (wfl_ren wfc1 hf)|].
-      rw -(fix_context_length mfix).
-      eapply urenaming_ext.
-      { now rw length_app -shiftnP_add. }
-      { reflexivity. }
-      apply urenaming_context. apply hf. }
-    assert (hren' : renaming (shiftnP #|Γ ,,, fix_context mfix'| P) Σ (Γ ,,, fix_context mfix')
-                      (Δ ,,, rename_context f (fix_context mfix')) (shiftn #|mfix'| f)).
-    { split; [exact (wfl_ren wfc2 hf)|].
-      rw -(fix_context_length mfix').
-      eapply urenaming_ext.
-      { now rw length_app -shiftnP_add. }
-      { reflexivity. }
-      apply urenaming_context. apply hf. }
-    cbn. change (rename f (dtype decl))
-      with (dtype (map_def (rename f) (rename (shiftn #|mfix| f)) decl)).
-    eapply cumul_CoFix.
-    + rw nth_error_map hnth //.
-    + apply hf.
-    + eapply cofix_guard_rename; [apply hf|exact g1].
-    + eapply cofix_guard_rename; [apply hf|exact g2].
-    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
-               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
-    + apply All_map. eapply All_impl; [exact hbod1|].
-      intros x Hx. unfold on_def_body in *.
-      rw fix_context_length length_map /=.
-      relativize (lift0 _ _).
-      1: refine (lt_rename Hx _).
-      2:{ len. rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
-          f_equal. apply (rename_ext _ _ (shiftn0 f)). }
-      rw rename_fix_context. exact hren.
-    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
-               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
-    + apply All_map. eapply All_impl; [exact hbod2|].
-      intros x Hx. unfold on_def_body in *.
-      rw fix_context_length length_map /=.
-      relativize (lift0 _ _).
-      1: refine (lt_rename Hx _).
-      2:{ len. rw -{1}(Nat.add_0_r #|mfix'|) rename_shiftnk.
-          f_equal. apply (rename_ext _ _ (shiftn0 f)). }
-      rw rename_fix_context. exact hren'.
-    + now eapply rename_wf_cofixpoint.
-    + now eapply rename_wf_cofixpoint.
-    + unfold cumul_mfixpoint. apply All2_map.
-      eapply All2_impl; [exact hmf|].
-      (* a definition records the sort of its type, so the comparison shares
-         that sort instead of quantifying one *)
-      cbn. intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]].
-      repeat split.
-      * exact (icty _ _ _ hf hΓ).
-      * rw hlen rename_fix_context.
-        specialize (icbod _ _ _ hren hfc).
-        relativize (lift0 _ _); [exact icbod|].
-        len. rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
-        f_equal. apply (rename_ext _ _ (shiftn0 f)).
-      * exact hrarg.
-      * exact hname.
-      * exact hsort.
+  (* C15, C16. cumul_Fix, cumul_CoFix *)
+  - rename_fix_cumul cumul_Fix fix_guard_rename rename_wf_fixpoint.
+  - rename_fix_cumul cumul_CoFix cofix_guard_rename rename_wf_cofixpoint.
 
   (* C17. cumul_beta *)
   - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha P Δ f hf hΓ.
