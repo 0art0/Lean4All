@@ -8,7 +8,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICTeles
   PCUICCumulativitySpec PCUICContextSubst PCUICSubslet.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICWeakeningTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  TemplateAnnotationSearch
   TemplateMetadataCompleteness TemplateFixpointCompleteness TemplateContextCompleteness
   TemplateTelescopeCompleteness TemplateEnvCheck PCUICTelescopeType
   TemplateConstructorCertification PCUICConstructorType TemplateIndCheck TemplateBlockReadback.
@@ -37,7 +38,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {params : context}
   (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (rec_compat : annotation_recursive_compatibility (Σ := Σ)).
+  (guard_annotations : @GuardAnnotationInvariant cf).
 
 Corollary named_constructor_arguments_typed_complete kn ninds u constructor
     (typed : wf_local Σ (params ,,, constructor.(cstr_args))) :
@@ -51,7 +52,7 @@ Corollary named_constructor_arguments_typed_complete kn ninds u constructor
       ∥ conv_ctx Σ (params' ,,, result.π1) (params ,,, constructor.(cstr_args)) ∥}).
 Proof.
   intro raw.
-  destruct (check_context_rel_complete w inj norm comparison guards rec_compat
+  destruct (check_context_rel_complete w inj norm comparison guards guard_annotations
     (All_local_env_app_inv typed).2) as [bound complete].
   exists bound. intros fuel enough params' contexts hwparams'.
   assert (lengths : #|params'| = #|params|).
@@ -84,7 +85,7 @@ Proof.
   { rw List.rev_involutive.
     exact (weakening_wf_local (wfΣ := w) arity arguments_typed). }
   destruct (check_ctx_inst_recovered_complete w inj norm comparison guards
-    rec_compat typed source) as [bound complete].
+    guard_annotations typed source) as [bound complete].
   exists bound. intros fuel enough Γ' contexts Ξ' hwΓ' hΞ' telescopes.
   apply (complete fuel enough Γ' contexts Ξ' hwΓ' hΞ').
   rw List.rev_involutive. exact telescopes.
@@ -184,14 +185,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} {kn m}
 
   (guards : forall kind Γ ds, {guard kind (arities_env Σ kn m) Γ ds} +
     {~ guard kind (arities_env Σ kn m) Γ ds})
-  (rec_compat : annotation_recursive_compatibility (Σ := arities_env Σ kn m)).
+  (guard_annotations : @GuardAnnotationInvariant cf).
 
 Corollary source_constructor_arguments_complete {i body indices constructor universes}
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices constructor universes) :
   uniform_context_reconstruction w inj norm comparison guards
     m.(ind_params) constructor.(cstr_args).
 Proof.
-  exact (check_context_rel_complete w inj norm comparison guards rec_compat
+  exact (check_context_rel_complete w inj norm comparison guards guard_annotations
     (All_local_env_app_inv (source_constructor_context w typed)).2).
 Qed.
 
@@ -213,7 +214,7 @@ Corollary named_source_constructor_arguments_complete {ninds i body indices cons
         (m.(ind_params) ,,, constructor.(cstr_args)) ∥}).
 Proof.
   exact (named_constructor_arguments_typed_complete w inj norm comparison
-    guards rec_compat kn ninds (abstract_ind_instance m) constructor
+    guards guard_annotations kn ninds (abstract_ind_instance m) constructor
     (source_constructor_context w typed)).
 Qed.
 (** The fixed-telescope specialization of index recovery has a single bound
@@ -231,7 +232,7 @@ Corollary source_constructor_indices_complete {i body indices constructor univer
         Γ' constructor.(cstr_indices) result.π1
         (List.rev (lift_context #|constructor.(cstr_args)| 0 indices)) ∥}).
 Proof.
-  apply (check_ctx_inst_complete w inj norm comparison guards rec_compat).
+  apply (check_ctx_inst_complete w inj norm comparison guards guard_annotations).
   eapply ctx_inst_impl; [exact typed.(on_cindices)|].
   intros t A ht. exact (unlift_TermTyp ht).
 Qed.
@@ -256,7 +257,7 @@ Corollary source_constructor_indices_recovered_complete
         Γ' constructor.(cstr_indices) result.π1 Ξ' ∥}).
 Proof.
   exact (constructor_indices_typed_recovered_complete w inj norm comparison
-    guards rec_compat (source_constructor_indices_typing typed)
+    guards guard_annotations (source_constructor_indices_typing typed)
     (source_constructor_context w typed) arity).
 Qed.
 
@@ -284,7 +285,7 @@ Corollary source_constructor_indices_fields_complete
         (List.rev (lift_context #|args'| 0 indices')) ∥}).
 Proof.
   exact (constructor_indices_typed_fields_complete w inj norm comparison
-    guards rec_compat (source_constructor_indices_typing typed)
+    guards guard_annotations (source_constructor_indices_typing typed)
     (source_constructor_context w typed) arity).
 Qed.
 
@@ -312,7 +313,7 @@ Corollary named_source_constructor_indices_complete {ninds i body indices constr
         (List.rev (lift_context #|args'| 0 indices')) ∥}).
 Proof.
   exact (named_constructor_indices_typed_complete w inj norm comparison
-    guards rec_compat (source_constructor_indices_typing typed)
+    guards guard_annotations (source_constructor_indices_typing typed)
     (source_constructor_context w typed) arity).
 Qed.
 End SourceFields.

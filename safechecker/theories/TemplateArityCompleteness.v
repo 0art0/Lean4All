@@ -8,7 +8,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  TemplateBidirectional TemplateAnnotationSearch
   TemplateMetadataCompleteness TemplateElaborationCompleteness TemplateFixpointCompleteness
   TemplateEnvUniverses TemplateEnvWalk TemplateEnvCheck TemplateContextCompleteness
   TemplateIndCheck.
@@ -30,7 +31,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (rec_compat : annotation_recursive_compatibility (Σ := Σ)).
+  (guard_annotations : @GuardAnnotationInvariant cf).
 
 Theorem check_body_shape_complete params indices raw
     (read_indices : raw.(Ast.Env.ind_indices) = trans_local indices)
@@ -46,7 +47,7 @@ Proof.
   destruct raw as [name raw_indices s ty kelim ctors projs rel].
   cbn in read_indices. subst raw_indices.
   cbn in valid_sort, relevance.
-  destruct (check_context_rel_complete w inj norm comparison guards rec_compat
+  destruct (check_context_rel_complete w inj norm comparison guards guard_annotations
     (All_local_env_app_inv typed).2) as [bound complete].
   exists bound. intros fuel enough params' contexts hp.
   destruct (complete fuel enough params' contexts hp)
@@ -81,7 +82,7 @@ Proof.
   destruct raw as [finite raw_npars raw_params raw_bodies univs variance].
   cbn in read_params, one_body, same_universes, valid_universes, npars.
   subst raw_params raw_bodies raw_npars.
-  destruct (check_context_complete w inj norm comparison guards rec_compat
+  destruct (check_context_complete w inj norm comparison guards guard_annotations
     (wf_local_app_l Σ params indices typed)) as [param_bound params_complete].
   destruct (check_body_shape_complete params indices rawb read_indices typed valid_sort relevance)
     as [body_bound body_complete].

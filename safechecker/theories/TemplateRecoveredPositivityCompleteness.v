@@ -5,7 +5,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICWfUniverses PCUICWeakeningEnv.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateEnvWalk TemplateEnvCheck
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  TemplateEnvWalk TemplateEnvCheck
   TemplateIndCheck PCUICTelescopeType TemplateFixpointCompleteness TemplateUnboundedChecker
   TemplateArityTransport PCUICArityContextTransport TemplateConstructorRecoverySkeleton
   PCUICPositivityAnnotations PCUICPositivityUniformCompleteness TemplatePositivityPreservation TemplateArityStability.
@@ -20,8 +21,7 @@ Corollary check_recovered_constructors_positive_complete {cf : checker_flags}
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (rec_compat : annotation_recursive_compatibility
-      (Σ := recovered_arities_environment ar))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -57,7 +57,7 @@ Corollary check_recovered_constructors_positive_complete {cf : checker_flags}
           (cstrs_bodies (map (trans_constructor_body kn ninds #|source.(ind_params)|
             (abstract_ind_instance source)) cds) result) = Some certified.
 Proof.
-  destruct (check_recovered_constructors_complete_with_skeleton ar source body res rec_compat
+  destruct (check_recovered_constructors_complete_with_skeleton ar source body res guard_annotations
     one_body fresh source_universes target_universes valid source_context same_sort
     parameters_related arity_related parameter_shapes compatible typed relevant
     ninds hp hi readparams) as [recovery_bound recovery_complete].
@@ -81,8 +81,7 @@ Corollary check_rebuilt_block_positivity_complete {cf : checker_flags}
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (rec_compat : annotation_recursive_compatibility
-      (Σ := recovered_arities_environment ar))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -121,7 +120,7 @@ Corollary check_rebuilt_block_positivity_complete {cf : checker_flags}
         (cstrs_bodies (map (trans_constructor_body kn ninds #|source.(ind_params)|
           (abstract_ind_instance source)) cds) result) = Some certified.
 Proof.
-  destruct (check_recovered_constructors_positive_complete ar source body res rec_compat
+  destruct (check_recovered_constructors_positive_complete ar source body res guard_annotations
     one_body fresh source_universes target_universes valid source_context same_sort
     parameters_related arity_related parameter_shapes compatible typed relevant
     ninds hp hi readparams) as [bound complete].
@@ -145,8 +144,7 @@ Corollary check_rebuilt_block_positivity_complete_with_arities {cf : checker_fla
     (arity_ready : check_arities wfΣ (res_inj res Σ wfΣ) (res_norm res Σ wfΣ)
       (res_comparison_injectivity res Σ wfΣ) (res_guard res Σ)
       (recovery_arity_depth raw) kn raw = Some ar)
-    (rec_compat : annotation_recursive_compatibility
-      (Σ := recovered_arities_environment ar))
+    (guard_annotations : @GuardAnnotationInvariant cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -189,7 +187,7 @@ Corollary check_rebuilt_block_positivity_complete_with_arities {cf : checker_fla
         (cstrs_bodies (map (trans_constructor_body kn ninds #|source.(ind_params)|
           (abstract_ind_instance source)) cds) result) = Some certified.
 Proof.
-  destruct (check_rebuilt_block_positivity_complete ar source body res rec_compat
+  destruct (check_rebuilt_block_positivity_complete ar source body res guard_annotations
     one_body fresh source_universes target_universes valid source_context same_sort
     parameters_related arity_related parameter_shapes compatible typed relevant shape
     indices_read ninds hp hi readparams) as [bound complete].

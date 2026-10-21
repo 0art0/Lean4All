@@ -15,7 +15,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComplete.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  PCUICSafeConversionView
   TemplateBidirectional TemplateAnnotationSearch TemplateAnnotationCompleteness
   TemplateMetadataCompleteness TemplateElaborationCompleteness
   TemplateFixpointCompleteness TemplateRecursiveIntegration TemplateTypingCompleteness.
@@ -49,7 +50,7 @@ Definition check_template_annotations fuel {Γ} (hwΓ : ∥ wf_local Σ Γ ∥) 
   check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
     guards fuel hwΓ raw expected.
 
-Context (compatible : annotation_recursive_compatibility (Σ := Σ)).
+Context (compatible : @GuardAnnotationInvariant cf).
 
 Local Definition recovery_settings : validation_settings Σ :=
   {| validation_environment := wfΣ;
@@ -70,7 +71,7 @@ Theorem infer_typed_template_annotations_complete {Γ t A}
       (infer_template_annotations fuel Γ hwΓ (trans t) = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
-  destruct (typed_erasure_inference_complete recovery_settings compatible typed)
+  destruct (typed_erasure_inference_complete_guard recovery_settings compatible typed)
     as [bound complete].
   exists bound. intros fuel enough.
   exact (complete fuel enough Γ (map_squash (fun h => cumul_ctx_pb_refl h) hwΓ) hwΓ).
@@ -110,6 +111,11 @@ Proof.
   apply sq. exists s, (sq expected), bound, result. exact certified.
 Qed.
 
+(** Legacy completeness for arbitrary annotation derivations retains its
+    stronger readback-only premise. Typed erasure recovery above uses the
+    explicit guard annotation interface instead. *)
+Context (legacy_compatible : annotation_recursive_compatibility (Σ := Σ)).
+
 (** An inference derivation suffices to check the recovered term at its
     reference type, even if inference chooses a different convertible type. *)
 Theorem annotation_recovery_complete {Γ raw t A s}
@@ -122,7 +128,7 @@ Theorem annotation_recovery_complete {Γ raw t A s}
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize
-    guards compatible derivation hwΓ) as [bound complete].
+    guards legacy_compatible derivation hwΓ) as [bound complete].
   exists bound. intros fuel enough.
   destruct (complete fuel enough) as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
@@ -163,9 +169,9 @@ Theorem annotation_reconstructions_convertible {Γ raw t u A B}
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize
-    guards compatible left hwΓ) as [boundL completeL].
+    guards legacy_compatible left hwΓ) as [boundL completeL].
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize
-    guards compatible right hwΓ) as [boundR completeR].
+    guards legacy_compatible right hwΓ) as [boundR completeR].
   destruct (completeL (Nat.max boundL boundR) (Nat.le_max_l _ _))
     as [resultL [foundL conversionL]].
   destruct (completeR (Nat.max boundL boundR) (Nat.le_max_r _ _))

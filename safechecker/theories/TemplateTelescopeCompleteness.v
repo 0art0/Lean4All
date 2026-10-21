@@ -10,7 +10,8 @@ From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICSubstCo
   PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+
   TemplateBidirectional TemplateAnnotationSearch TemplateAnnotationCompleteness
   TemplateMetadataCompleteness TemplateElaborationCompleteness TemplateGlobalHeadCompleteness
   TemplateTypingCompleteness TemplateFixpointCompleteness TemplateEnvCheck PCUICTelescopeType.
@@ -430,7 +431,7 @@ Proof.
     exact compared0.
 Qed.
 
-Context (rec_compat : annotation_recursive_compatibility (Σ := Σ)).
+Context (guard_annotations : @GuardAnnotationInvariant cf).
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := w; validation_injectivity := inj;
      validation_normalization := norm; validation_comparison_injectivity := comparison;
@@ -449,11 +450,11 @@ Theorem check_ctx_inst_target_complete {Γ args Ξ}
         Γ' args result.π1 Ξ' ∥}).
 Proof.
   assert (children : ctx_inst (fun Γ t A => typing Σ Γ t A *
-    typed_erasure_reconstruction Σ Γ t A) Γ args Ξ).
+    annotated_erasure_reconstruction Σ Γ t A) Γ args Ξ).
   { eapply ctx_inst_impl; [exact typed|].
     intros t A ht. split; [exact ht|].
-    intros config compatible. exact (typed_erasure_inference_complete config compatible ht). }
-  destruct (erased_arguments_complete children settings rec_compat) as [bound complete].
+    intros config. exact (@annotated_erasure_inference_complete cf guard_annotations _ _ _ _ config ht). }
+  destruct (annotated_arguments_complete children settings) as [bound complete].
   exists bound. intros fuel enough Γ' contexts Ξ' hwΓ' hΞ' arguments.
   pose proof (source_wf := sq2 (fun g h => wf_tele_context h g) hwΓ' hΞ').
   assert (arguments' : ∥ ctx_inst (typing Σ) Γ' args (subst_telescope [] 0 Ξ') ∥).

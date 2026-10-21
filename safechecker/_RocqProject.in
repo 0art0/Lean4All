@@ -81,6 +81,9 @@ theories/TemplateRecoverySkeleton.v
 theories/TemplateRecoveryRecursiveSkeleton.v
 theories/TemplateRecoveryCaseSkeleton.v
 theories/TemplateRecoverySkeletonCompleteness.v
+theories/TemplateJointRecoverySkeleton.v
+theories/TemplateRecursiveAnnotationCompleteness.v
+theories/TemplateAnnotatedTypingCompleteness.v
 theories/TemplateRecoveryInstantiation.v
 theories/TemplateAnnotationRecovery.v
 theories/TemplateEnvUniverses.v
@@ -94,6 +97,9 @@ theories/TemplateTelescopeCompleteness.v
 theories/PCUICArityContextTransport.v
 theories/PCUICPositivityReduce.v
 theories/PCUICPositivitySkeleton.v
+theories/PCUICRecursiveSkeleton.v
+theories/PCUICGuardAnnotationInterface.v
+theories/TemplateRecursiveCompatibilityTests.v
 theories/PCUICPositivityCheck.v
 theories/PCUICPositivityCompleteness.v
 theories/PCUICPositivityCheckTests.v
@@ -132,6 +138,7 @@ theories/TemplateFieldRecoverySkeleton.v
 theories/TemplateArityRecoverySkeleton.v
 theories/PCUICArityTypingTransport.v
 theories/TemplateArityTransport.v
+theories/TemplateArityGuardAnnotations.v
 theories/TemplateArityStageCompleteness.v
 theories/TemplateConstructorCompleteness.v
 theories/TemplateUnboundedChecker.v

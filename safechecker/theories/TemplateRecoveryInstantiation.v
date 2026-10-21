@@ -4,7 +4,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
-From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  TemplateBidirectional TemplateAnnotationSearch
   TemplateMetadataCompleteness TemplateElaborationCompleteness TemplateTypingCompleteness
   TemplateFixpointCompleteness TemplateRecoveryBinders TemplateRecoverySkeleton
   TemplateRecoverySkeletonCompleteness PCUICPositivityAnnotations.
@@ -16,7 +17,7 @@ Local Open Scope type_scope.
 Section Recovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
   (kn : kername) (md : mutual_inductive_body) (i : nat)
-  (recursive_compatibility : annotation_recursive_compatibility (Σ := Σ)).
+  (guard_annotations : @GuardAnnotationInvariant cf).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
   (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
@@ -31,9 +32,9 @@ Theorem constructor_recovery_uniform_positive Γ t T
       (search fuel Γ' hw (trans t) = Some result) *
       (∥ cumulSpec0 typing Σ Γ' Conv t result.π1 T ∥ * positive_cstr Σ kn md i Γ' result.π1)}).
 Proof.
-  destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
+  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed)
     as [inference_bound inferences].
-  destruct (typed_recovery_skeleton settings recursive_compatibility t Γ T typed)
+  destruct (typed_recovery_skeleton_guard settings guard_annotations t Γ T typed)
     as [shape_bound shapes].
   exists (Nat.max inference_bound shape_bound). intros fuel enough Γ' contexts hw.
   destruct (inferences fuel ltac:(lia) Γ' contexts hw) as [result [found compared]].
@@ -50,9 +51,9 @@ Theorem argument_recovery_uniform_positive Γ t T
       (search fuel Γ' hw (trans t) = Some result) *
       (∥ cumulSpec0 typing Σ Γ' Conv t result.π1 T ∥ * positive_cstr_arg Σ kn md Γ' result.π1)}).
 Proof.
-  destruct (typed_erasure_inference_complete settings recursive_compatibility typed)
+  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed)
     as [inference_bound inferences].
-  destruct (typed_recovery_skeleton settings recursive_compatibility t Γ T typed)
+  destruct (typed_recovery_skeleton_guard settings guard_annotations t Γ T typed)
     as [shape_bound shapes].
   exists (Nat.max inference_bound shape_bound). intros fuel enough Γ' contexts hw.
   destruct (inferences fuel ltac:(lia) Γ' contexts hw) as [result [found compared]].

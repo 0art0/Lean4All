@@ -3,6 +3,33 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-10-21: annotation recovery uses an explicit guard annotation contract.**
+`PCUICGuardAnnotationInterface.GuardAnnotationInvariant` requires guard acceptance
+to survive equal computational skeletons of recursive definitions and matching
+global lookups modulo declaration skeletons. No instance or axiom supplies these
+obligations automatically: a guard implementation must prove them. This extends
+the guard contract; it is not a verification of a concrete guard. Lookup
+agreement is derived from matching names and declaration skeletons across
+paired prefixes by `guard_annotation_lookup_from_declarations`.
+
+`TemplateAnnotatedTypingCompleteness.annotated_erasure_inference_complete`
+proves reconstruction and skeleton preservation together, including fix/cofix,
+without the legacy readback-only recursive compatibility premise. The recursive
+step uses actual recovered type/body skeletons, the new guard obligation and
+`PCUICRecursiveSkeleton`'s proved syntactic-check transport. Declaration, field,
+positivity and unbounded typed-term completeness now use this joint theorem.
+`TemplateArityGuardAnnotations` derives arity-environment guard transport from
+recovered parameter/index skeletons. Consequently
+`check_inductive_at_typed_complete` requires the guard annotation contract rather
+than separate ambient/recovered recursive-compatibility and arity-guard premises.
+The legacy arbitrary-annotation-derivation API retains its old premise.
+
+Whole-environment completeness still requires semantic validity transport
+through recovered global prefixes; declaration skeleton lookup agreement alone
+is not a theorem transporting typing. General mutual blocks are also outside
+the singleton checker. The historical compatibility obstruction below concerns
+the legacy API, not the new typed-erasure path.
+
 **2026-10-20: an SProp inductive may eliminate into any sort when its
 fields are determined by its indices** (commit `e75a09764`). In
 `check_ind_sorts` (`common/theories/EnvironmentTyping.v`), an SProp inductive
@@ -64,9 +91,8 @@ at one fuel bound. Certificate equality is proved directly; no new axiom is
 introduced. `TemplateInductiveCompleteness.check_inductive_at_typed_complete`
 now assembles every second-stage check and proves success at all sufficiently
 large fuel for a typed, translated singleton block with completed elimination
-permission. It retains recursive-recovery compatibility in the source and
-recovered arity environments, and guard transport into the recovered environment,
-as explicit hypotheses. Projection generation, elimination-sort acceptance and
+permission. It now uses the explicit guard annotation contract described above,
+with arity guard transport derived from the recovered skeletons. Projection generation, elimination-sort acceptance and
 projection-field acceptance are derived from source typing and recovered-field
 conversion. These hypotheses have not been added to `environment_resources`;
 whole-environment completeness still needs validity transport through recovered
@@ -75,8 +101,17 @@ global prefixes.
 semantic agreement from typed completeness, and lifts exact certificate stability
 through constant-only prefixes and environments. The bound is the maximum
 syntax-derived type/body depth in the prefix. This removes fuel-dependent
-prefix variation for constants; semantic validity transport and the recursive
-compatibility hypotheses remain open.
+prefix variation for constants; semantic validity transport remains open.
+
+
+The legacy recursive compatibility premise cannot be discharged as stated for
+general guarded recursion. `TemplateRecursiveCompatibilityTests` proves that it
+would reject every guarded, syntactically valid singleton cofix with a nonempty
+saturated inductive result: an ordinary application has identical erasure but
+fails the recursive result check. The new joint proof uses computational
+skeletons instead, whose recursive checks are preserved by
+`PCUICRecursiveSkeleton`, including product/let decomposition and context
+smashing. No acceptance axiom discharges the new guard contract.
 
 
 **2026-10-01: a reduction rule's equations are a normal form, and weak head

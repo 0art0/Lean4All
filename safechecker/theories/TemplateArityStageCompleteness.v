@@ -8,7 +8,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  TemplateBidirectional TemplateAnnotationSearch
   TemplateMetadataCompleteness TemplateElaborationCompleteness TemplateFixpointCompleteness
   TemplateEnvUniverses TemplateEnvWalk TemplateEnvCheck TemplateContextCompleteness
   TemplateIndCheck TemplateArityCompleteness TemplateArityTransport.
@@ -33,7 +34,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (rec_compat : annotation_recursive_compatibility (Σ := Σ)).
+  (guard_annotations : @GuardAnnotationInvariant cf).
 
 (** Every successful first-stage certificate carries transport of source
     typing and conversion, conditional only on the recursive guard's
@@ -68,7 +69,7 @@ Proof.
   rw app_context_nil_l in inner.
   pose proof (context_typed := it_mkProd_or_LetIn_wf_local (wfΣ := w) _ _ _ _ _ inner).
   destruct (check_arities_typed_complete_with_agreement w inj norm comparison
-    guards rec_compat kn m body kelim raw typed one_body completed translated same_universes
+    guards guard_annotations kn m body kelim raw typed one_body completed translated same_universes
     fresh valid_universes) as [bound complete].
   exists bound. intros fuel enough.
   destruct (complete fuel enough) as [ar [found [parameters [sorts contexts]]]].

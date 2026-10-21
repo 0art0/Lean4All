@@ -9,7 +9,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import FuelSearch TemplateBidirectional
+From MetaRocq.SafeChecker Require Import TemplateAnnotatedTypingCompleteness PCUICGuardAnnotationInterface
+  FuelSearch TemplateBidirectional
   TemplateAnnotationSearch TemplateAnnotationRecovery TemplateMetadataCompleteness
   TemplateFixpointCompleteness TemplateEnvWalk TemplateEnvCheck TemplateIndCheck.
 From MetaRocq.Template Require Ast.
@@ -78,14 +79,14 @@ Definition check_template_annotations_unbounded {Γ} (hwΓ : ∥ wf_local Σ Γ 
   search_fuel (fun fuel => check_template_annotations wfΣ hInj hNorm hComparison
     guards fuel hwΓ raw expected).
 
-Context (rec_compat : annotation_recursive_compatibility (Σ := Σ)).
+Context (guard_annotations : @GuardAnnotationInvariant cf).
 
 Theorem infer_typed_template_unbounded_complete {Γ t A} (typed : typing Σ Γ t A)
     (hwΓ : ∥ wf_local Σ Γ ∥) :
   defined (infer_template_annotations_unbounded Γ hwΓ (trans t)).
 Proof.
   destruct (infer_typed_template_annotations_complete wfΣ hInj hNorm hComparison
-    guards rec_compat typed hwΓ) as [bound complete].
+    guards guard_annotations typed hwΓ) as [bound complete].
   destruct (complete bound (Nat.le_refl bound)) as [result [found agreement]].
   exact (search_fuel_defined_at _ bound result found).
 Qed.
@@ -95,7 +96,7 @@ Theorem check_typed_template_unbounded_complete {Γ t A s} (typed : typing Σ Γ
   defined (check_template_annotations_unbounded hwΓ (trans t) expected).
 Proof.
   destruct (typed_annotation_recovery_complete wfΣ hInj hNorm hComparison
-    guards rec_compat typed hwΓ expected) as [bound complete].
+    guards guard_annotations typed hwΓ expected) as [bound complete].
   destruct (complete bound (Nat.le_refl bound)) as [result [found agreement]].
   exact (search_fuel_defined_at _ bound result found).
 Qed.
