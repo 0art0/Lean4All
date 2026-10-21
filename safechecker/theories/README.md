@@ -109,6 +109,14 @@ declared universe levels, universe constraints and a Boolean sort validator.
 The validator's correctness is a proposition. Annotated witnesses occur only
 in squashed proofs and disappear from the extracted entry points.
 
+[`TemplateDirectCheckAcceptance.v`](TemplateDirectCheckAcceptance.v) proves
+acceptance of checks, sort exposure and telescope arguments when their inference
+callbacks accept typed inputs, including saturated inductive and constructor
+applications. `direct_erasure_typing` obtains erasure faithfulness from certified
+split self-comparison without recovery or guard invariance. These are local
+acceptance lemmas with explicit callback hypotheses, not a general completeness
+theorem for the structural checker.
+
 The guarded checker now has branches for every active PCUIC term-typing rule.
 `None` also covers noncanonical applications and missing case inversion data.
 General completeness on typed erasures, a concrete certified Template guard,

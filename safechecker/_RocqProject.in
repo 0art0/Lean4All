@@ -189,6 +189,7 @@ theories/TemplateDirectCheckProjection.v
 theories/TemplateDirectCheckCaseContext.v
 theories/TemplateDirectCheckArguments.v
 theories/TemplateDirectCheckSpines.v
+theories/TemplateDirectCheckAcceptance.v
 theories/TemplateDirectCheckRecursive.v
 theories/TemplateDirectCheckCaseShape.v
 theories/TemplateDirectCheckCase.v

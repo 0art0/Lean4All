@@ -57,6 +57,12 @@ the guarded structural checker. Seventeen regressions include dependent motives,
 indexed cases, casts, malformed branches/contexts/indices and rejected scrutinees.
 Missing `pinvert` is rejected; all PCUIC erasures supply it.
 
+`TemplateDirectCheckAcceptance.v` proves local acceptance of expected-type
+checks, sort exposure, telescope arguments and saturated global applications
+from accepted typed callbacks. Its erasure-faithfulness proof uses certified
+split self-comparison, with no recovery or guard-invariance premise. The global
+induction establishing callback acceptance for every typed erasure is pending.
+
 The guarded checker has branches for every active PCUIC typing rule. General
 completeness, a concrete certified Template guard and
 environment/positivity/Lean integration remain open. Primitive typing is
