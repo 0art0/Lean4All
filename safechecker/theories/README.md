@@ -798,31 +798,6 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   Selecting any argument of a retained spine also bounds queries for its
   inferred type, including erased proof arguments and fixpoint arguments.
   This order does not yet cover every singleton call.
-- [`TemplateConversionNeutralReaderOrder.v`](TemplateConversionNeutralReaderOrder.v)
-  constructs reader plans for certified neutral applications, projections,
-  relevant cases and applied fixpoints. Every query in the resulting list
-  strictly decreases form size. Projection type caches reuse the retained
-  record parameter certificate; the absence of record indices follows from
-  declaration validity. Cases need no query, since their reader reads the
-  stored indices.
-  `template_spine_type_reader_order` bounds every product-exposure query while
-  traversing a retained argument spine, even when its principal types differ
-  from the stored application annotations. Arguments may have arbitrary syntax
-  because these type-reading operations do not traverse them.
-  `template_spine_reader_progress` discharges these plans using the recursive
-  hypothesis of the query order. Readers for other source families still
-  need corresponding bounds.
-- [`TemplateConversionStructuralReaderOrder.v`](TemplateConversionStructuralReaderOrder.v)
-  preserves a body's query bound through lambdas, lets and lambda
-  applications. A lambda application adds no type-head query, and neither
-  its argument nor the let-bound value is traversed by inference. A family
-  with arbitrarily many ignored applications has an explicit source bound
-  of `2 * depth + 1`, independently of proof erasure.
-  [`TemplateConversionProofReaderTests.v`](TemplateConversionProofReaderTests.v)
-  checks this family, that a fixpoint whose recursive binder is declared
-  irrelevant is stuck without its argument being read at all, and a relevant
-  fixpoint blocked on a function application. Recognition of the
-  ignored-application family is also proved uniformly at every depth.
 - [`TemplateConversionCongruenceProgress.v`](TemplateConversionCongruenceProgress.v)
   transfers eventual evaluation agreement through applications, projections,
   and relevant cases. Application congruence uses agreement at every spine,
@@ -869,11 +844,6 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   rejected singleton neutrality has a corresponding expansion. Availability
   theorems prove that these singleton certificates are recognized. The other
   generated reader dependencies do not yet have a general decrease proof.
-- [`TemplateConversionEndpointProgress.v`](TemplateConversionEndpointProgress.v)
-  proves evaluation of every typed certified weak-head endpoint from bounds
-  on type comparisons for singleton guards. Rejected singleton endpoints may
-  have arbitrary result types. Blocked and irrelevant fixpoint endpoints need
-  no reader bounds. This theorem keeps guard-comparison progress explicit.
 - [`TemplateConversionHeadOrder.v`](TemplateConversionHeadOrder.v)
   gives head evaluation a separate well-founded order: reduction height,
   followed by source size. A certified normalization trace bounds the length
@@ -938,18 +908,6 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   reader queries, since the evaluator reads the recursive binder's declared
   relevance. Replacing a relevant recursive argument by one with the same
   head evaluation gives the same fixpoint evaluation.
-- [`TemplateConversionNeutralPlans.v`](TemplateConversionNeutralPlans.v)
-  propagates finite reader dependencies through neutral applications,
-  projections, relevant cases and blocked fixpoints. Irrelevant recursive
-  arguments are handled without a constructor restriction; an availability
-  theorem checks that this case returns a plan. Type-valued rejected singleton
-  cases use the sort-headed guard plan. Primitive reduction prefixes preserve
-  these endpoint plans. `template_query_reader_expansion` combines immediate
-  progress, singleton-step expansion and these neutral frontiers. Term-valued
-  singleton guards and unsupported prefixes can still return no plan. The
-  resulting reader dependencies still need a general well-founded order;
-  in particular proof erasure does not retain normalization of the proof
-  syntax traversed by the type reader.
 - [`TemplateConversionReaderProgress.v`](TemplateConversionReaderProgress.v)
   proves eventual type inference and sort inference for every typed source
   constructor, assuming eventual head evaluation of types. Each inferred
@@ -966,14 +924,6 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   without a type-head progress premise. A fixpoint blocked on a local
   assumption needs no typing at all. The joint termination argument remains
   open.
-- [`TemplateConversionEntryProgress.v`](TemplateConversionEntryProgress.v)
-  combines these reader bounds with direct-comparison progress to obtain
-  sufficient fuel for both inferred-type wrappers. The eventual answer is
-  exactly the certified checker's answer. The independent `type_heads`
-  premise has been removed: the shared head induction derives it from the
-  remaining `comparisons` premise and logical deep normalization. General
-  comparison progress is still required, so these are not unconditional
-  termination theorems.
 - [`TemplateConversionAgreement.v`](TemplateConversionAgreement.v),
   [`TemplateConversionCaseAgreement.v`](TemplateConversionCaseAgreement.v),
   [`TemplateConversionRecursiveAgreement.v`](TemplateConversionRecursiveAgreement.v)

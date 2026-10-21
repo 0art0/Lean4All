@@ -189,9 +189,6 @@ theories/TemplateConversionReaderProgress.v
 theories/TemplateConversionLiteralReader.v
 theories/TemplateConversionReaderPlan.v
 theories/TemplateConversionReaderOrder.v
-theories/TemplateConversionNeutralReaderOrder.v
-theories/TemplateConversionStructuralReaderOrder.v
-theories/TemplateConversionProofReaderTests.v
 theories/TemplateConversionPositive.v
 theories/TemplateConversionCaseTelescope.v
 theories/TemplateConversionRecordTelescope.v
@@ -204,7 +201,6 @@ theories/TemplateConversionWorkerPositive.v
 theories/TemplateConversionTermPositive.v
 theories/TemplateConversionPositiveSoundness.v
 theories/TemplateConversionCompleteness.v
-theories/TemplateConversionEntryProgress.v
 theories/TemplateConversionTypeHeadShape.v
 theories/TemplateConversionHeadProgress.v
 theories/TemplateConversionAgreement.v
@@ -225,8 +221,6 @@ theories/TemplateConversionSortProgress.v
 theories/TemplateConversionQueryResidual.v
 theories/TemplateConversionSingletonProgress.v
 theories/TemplateConversionFixProgress.v
-theories/TemplateConversionNeutralPlans.v
-theories/TemplateConversionEndpointProgress.v
 theories/TemplateConversionHeadOrder.v
 theories/TemplateConversionRank.v
 theories/TemplateConversionRankProgress.v
@@ -236,7 +230,6 @@ theories/TemplateConversionComparisonProgress.v
 theories/TemplateConversionOriginProgress.v
 theories/TemplateConversionTypeOrigins.v
 theories/TemplateConversionOriginPrefixes.v
-theories/TemplateConversionPrefixExecution.v
 theories/PartialFixpointGraph.v
 theories/TemplateConversionPartial.v
 theories/TemplateConversionShortcutSoundness.v
@@ -252,18 +245,14 @@ theories/TemplateConversionCertificateRenameSize.v
 theories/TemplateConversionPartialTransport.v
 theories/TemplateConversionPartialReader.v
 theories/TemplateConversionPartialReaderProgress.v
-theories/TemplateConversionPartialReaderPlan.v
 theories/TemplateConversionPartialProgress.v
 theories/TemplateConversionPartialOrder.v
-theories/TemplateConversionPartialNeutral.v
 theories/TemplateConversionPartialTypes.v
 theories/TemplateConversionPartialSingleton.v
 theories/TemplateConversionPartialEndpoint.v
 theories/TemplateConversionPartialCongruence.v
 theories/TemplateConversionPartialIota.v
 theories/TemplateConversionPartialHeadProgress.v
-theories/TemplateConversionPartialRelevance.v
-theories/TemplateConversionPartialEta.v
 theories/TemplateConversionPartialTests.v
 theories/TemplateConversionPartialParityTests.v
 theories/TemplateConversionTwoContexts.v

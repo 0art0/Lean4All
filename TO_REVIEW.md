@@ -3,6 +3,26 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-10-20: an SProp inductive may eliminate into any sort when its
+fields are determined by its indices** (commit `e75a09764`). In
+`check_ind_sorts` (`common/theories/EnvironmentTyping.v`), an SProp inductive
+with one constructor may now eliminate beyond SProp when every relevant
+assumption field occurs literally as an index of the constructor's conclusion
+(`constructor_indices_cover`, positions counting lets); with no constructor it
+always may, with several never. This is Lean's subsingleton rule, and it
+subsumes the old one (all fields proofs). It gives `Eq`, `HEq` and `Acc` large
+elimination. Decidability of conversion is kept by the existing ban on
+unfolding fixpoints over proofs, not by this rule.
+
+The definitional singleton reduction (the irrelevant `cumul_iota` rules of
+`cumulSpec0` and the matching typing rule) gains the premise
+`constructor_fields_are_proofs cdecl = true`: it reconstructs every field as
+an irrelevant projection, so an inductive with an index-determined data field
+eliminates only by ordinary iota. Lean's K-like reduction is narrower
+still: it needs a constructor with no fields at all. Point to rule on: whether
+`In (tRel k) cstr_indices` (literal occurrence, as Lean checks) is the right
+test.
+
 **2026-10-20: positivity of a constructor argument holds up to reduction.**
 `positive_cstr_arg` (`common/theories/EnvironmentTyping.v`) takes Σ and gains
 `pos_arg_red`: an argument is positive if it reduces to a positive one, as in

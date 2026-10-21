@@ -161,327 +161,95 @@ by shallow steps run to the end, both terminating by accessibility from
 
 ## 6. Direct conversion on Template syntax
 
-`TemplateConversion.v` defines a conversion checker that works directly on
-unannotated Template terms (`isconv_template_direct`, with
-`infer_template_conversion` for terms whose type is inferred). It does weak-head
-reduction, type inference and comparison in one fuelled mutual fixpoint, and
-answers `Some true`, `Some false` or `None` (out of fuel). It needs no
-annotation recovery before comparing.
+The direct checker compares unannotated Template terms without recovering
+annotations and without a computational normalizer:
 
-- **Verdicts are proved correct.** On the erasures of well-typed PCUIC terms,
-  any answer it returns is the right one: `template_direct_verdict` (an answer
-  `true` exactly when the terms are convertible), and
-  `template_direct_certified_agreement` (the answer equals that of
-  `isconv_term_view`). The typed and inferred entry points have the same
-  theorems, and answers do not depend on the fuel at which they are obtained
-  (`template_direct_fuel_consistent`).
-- **Termination is open.** The remaining hypothesis in
-  `TemplateConversionEntryProgress.v` is that every comparison of typed terms
-  eventually answers (`comparisons`). There is no separate `type_heads`
-  hypothesis: `template_ranked_head_body` covers all certified head reductions,
-  including singleton guards, fixpoint arguments and flattened application
-  congruence. The shared well-founded order derives head progress from
-  comparison progress and logical deep normalization; type inference then
-  obtains its type-head bounds from that theorem. General comparison progress
-  still needs to be proved.
-- **Comparison induction cases.** `TemplateConversionComparisonProgress.v`
-  proves the proof-irrelevance and reflexivity branches, atomic type heads,
-  product comparisons with a common domain, and rejection after a domain or
-  binder-relevance mismatch. An atomic left normal form (sort, variable or
-  constant) supplies its own head trace from its certificate. Function eta
-  comparison is proved when both subjects are already weak-head normal:
-  its two body certificates form a strictly smaller value task, and the
-  product's sort has the codomain's relevance.
-- **Neutral projections.** `TemplateConversionNeutralProgress.v` proves
-  structural progress for projection chains. The general projection step
-  retains strictly smaller scrutinee certificates, with their own inferred
-  types and sorts. A neutral induction handles variables, constants,
-  projections and changes of inferred type; its remaining premise concerns
-  only applications, matches and fixpoint heads. The type- and value-comparison
-  projection branches use the original subjects' head traces, including
-  nonempty reduction prefixes. A projection-form certificate supplies the
-  exposed type's metadata and rules out both function and record eta.
-  `template_ranked_progress_from_comparisons`, now in
-  `TemplateConversionComparisonProgress.v`, uses these branches, reflexivity
-  and proof irrelevance before the remaining `comparisons` premise. The entry
-  points use this integrated joint induction. Remaining cases include eta
-  from subjects with reduction prefixes, dependent comparisons across
-  differing contexts, and neutral applications' inferred type queries.
-- **Application type queries.** `TemplateConversionApplicationProgress.v`
-  retains the exact type read from a variable or constant declaration,
-  together with a certified reduction to the application's actual inferred
-  product. Composing type-reduction wrappers preserves a strict certificate
-  bound. For `f a` versus `f b` with the same declaration head, determinism
-  identifies both products, so the type query and the argument comparison
-  are strictly smaller tasks. There is no type-reader progress premise.
-  The joint induction uses this result for type and value comparisons whose
-  two normalized forms are single-argument applications of the same variable
-  or constant (with the same universe instance); the arguments and the input
-  reduction prefixes may differ. `template_declared_spine_reader` also proves
-  reader progress for arbitrary-length variable- and constant-headed spines:
-  every product-exposure query is strictly smaller than the caller, and a
-  retained trace connects the exact inferred type to the assigned type.
-  Comparing general dependent spines, heads with different but convertible
-  inferred types, and inferred types of projection heads still need their
-  progress proofs.
-- **Simulation through annotated requests.**
-  `TemplateConversionOriginProgress.v` relates the direct value and neutral
-  calls to the annotated checker's `origin_view_problem`. Its progress
-  property uses the existing `origin_forest_lt` rather than choosing a new
-  size for transported certificates. The compatible product branch is
-  proved: after the domain decision accepts, the codomain call retains the
-  right source's own binder context, including when the domains differ.
-  For variable- and constant-headed applications, the actual inferred-domain
-  argument certificate also decreases in this order; it need not be the
-  cached-domain certificate used by the annotated driver. The paired
-  selection permits different inferred domains and original contexts.
-  `TemplateConversionTypeOrigins.v` extends requests to type comparisons
-  whose operands have independent sorts. It reuses the annotated checker's
-  certificate-forest order and embeds the original origin order. The product
-  simulation then covers incompatible cached sorts too: domain acceptance
-  establishes sort agreement and transports the right binder; rejection
-  needs no common sorting judgment. Both returned outcomes agree with a
-  proof-side certified decision.
-  `TemplateConversionOriginPrefixes.v` carries logical subject reductions
-  between direct calls and annotated endpoints. These reductions lift under
-  eta expansion. The eta recursive step follows the annotated endpoint's
-  smaller request, even when the direct subjects have reduction prefixes.
-  These are branch proofs under the accessibility induction's recursive
-  hypothesis, not yet a complete simulation or a proof of global progress.
-  The remaining prefix invariant needs execution bounds for singleton guards:
-  a prefix can contain guard certificates larger than its annotated endpoint,
-  so endpoint accessibility alone cannot justify those guard calls. Their
-  previously established computation bounds must survive weakening under
-  eta. Evaluator/reader calls and application-spine scheduling also remain
-  to be connected. The existing rank proofs remain available during this
-  change.
-- **Reduction never infers a type.** Two places used to call type
-  inference inside head reduction, which no normalization certificate bounds:
-  - Fixpoint unfolding needs the relevance of the recursive argument. It now
-    reads it from the binder the declared type gives it
-    (`PCUICFixArgumentRelevance.v` proves that this binder carries the
-    argument's relevance).
-  - The SProp singleton guard needs the indices of the scrutinee's type.
-    Following Rocq's `CaseInvert` (rocq-prover/rocq#22150), a Template match
-    now stores them (`pinvert`); the quoting plugin fills the field from Rocq's
-    `CaseInvert`, and translation from PCUIC always fills it. The guard compares
-    the motive at those indices with the branch's declared type.
-    `template_compare_type_sort_irrelevant` proves that a type comparison
-    does not inspect its assigned universe sort, so the guard needs no sort
-    reader either. Singleton plans have no reader dependencies.
-- **Typing a match** also uses the stored indices, so the scrutinee's type is
-  not read. Without them, the reader reduces the scrutinee to a weak head and
-  reads the indices off a constructor; only a neutral scrutinee is typed.
+```coq
+isconv_template_split declarations universes context common_type common_sort left right
+infer_template_conversion_split declarations universes context left right
+```
+
+Both are defined in `TemplateConversionTwoContexts.v` with rocq-partial
+(section 7), so they take no fuel. Each recursive comparison carries two
+contexts and two assigned types: each operand is reduced and its types are
+read in its own context, and dependent calls substitute each side's own
+values. The second entry point infers both types and sorts, compares the
+types, then the values.
+
+**It is proved total and correct.** On the erasures of well-typed PCUIC terms,
+in a well-formed environment whose translation succeeds:
+
+- `isconv_template_split_total`: the checker returns `Some answer`, and
+  `answer = true` exactly when the terms are convertible (`cumulSpec0`);
+- `isconv_template_split_certified_agreement`: the answer is the one
+  `isconv_term_view` (section 5) returns;
+- `isconv_template_split_iff` and `isconv_template_split_defined` are the
+  corresponding corollaries;
+- `infer_template_conversion_split_total` (`TemplateConversionTwoContextsInferredTotal.v`)
+  gives the same for the inferred entry point, including operands typed at
+  different types.
+
+The hypotheses are `Property1`, `DeepNormalizationIn` and
+`DeclarativeComparisonInjectivity`, with no termination or progress premise.
+Apart from Rocq's primitive types, `Print Assumptions` lists only the guard
+checker and proof irrelevance, as for `isconv_term_view`. Normalization
+certificates are used only in proofs: the termination order is the annotated
+checker's certificate-forest order, extended with the head evaluation,
+inference and singleton guard calls the direct checker makes
+(`TemplateConversionPartialOrder.v`, `TemplateConversionPrincipalOrder.v`).
+`TemplateConversionTwoContextsJoint.v` carries out the joint induction and
+`TemplateConversionTwoContextsValueCoverage.v` shows its case analysis is
+exhaustive.
+
+Several design choices made this possible:
+
+- **Reduction never infers a type.** Fixpoint unfolding reads the relevance of
+  the recursive argument from its declared binder (`PCUICFixArgumentRelevance.v`).
+  The SProp singleton guard compares the motive at the indices the match
+  stores (`pinvert`, following Rocq's `CaseInvert`, rocq-prover/rocq#22150)
+  with the branch's declared type, both unreduced, exactly as the
+  certificates state them.
+- **Typing a match** also uses the stored indices; without them the reader
+  reads the indices off a constructor scrutinee.
+- **Types are read as an inferring algorithm reads them.** The neutral
+  application, projection and fixpoint-spine rules of both normalization
+  relations (section 3) type a term from the type of its head or scrutinee,
+  so a term's own certificate follows the reader and no reannotation is
+  needed.
+- **Comparisons read no sort.** Eta, products and neutral arguments compare at
+  a sort determined by relevance; matches, records and recursive blocks
+  compare along their declared telescopes and types.
+
+Two earlier direct checkers remain because the proof builds on them: the
+fuelled `isconv_template_direct` of `TemplateConversion.v`, with its verdict
+theorems (`template_direct_verdict`, `template_direct_certified_agreement`),
+and the one-context `isconv_template_partial`, whose step function the
+two-context checker delegates local requests to.
+
+The arena pipeline extracts `isconv_template_split` and can run it next to,
+or instead of, `isconv_term_view`. `tools/lean-template-import` translates
+Lean's NDJSON export directly to a Template environment, without going through
+Rocq's kernel; on the arena tutorial it agrees with Lean on 136 of 141 tests.
 
 ## 7. Use of rocq-partial
 
-`TemplateConversionPartial.v` now defines the direct Template checker using
-`orec` for its own recursive calls, rather than searching for sufficient fuel.
-A dependent request type combines weak-head reduction, type inference, sort
-reading, typed comparison and neutral comparison in one `computational_pfix`.
-Both typed and inferred entry points use only Template syntax at runtime.
-Divergence is represented by the partial function's domain; a defined result
-of `None` instead reports unavailable syntax, metadata or universe decisions.
+`TemplateConversionPartial.v` and `TemplateConversionTwoContexts.v` define
+their recursion with `orec` and run it with `computational_pfix`
+(`PartialFixpoint.v`). A dependent request type combines weak-head reduction,
+type inference, sort reading, typed comparison and neutral comparison in one
+partial fixed point. Divergence is the partial function's domain; a defined
+`None` reports unavailable metadata or an undecided universe query. The
+totality theorems of section 6 prove the domain covers every well-typed
+input, by well-founded induction on the certificate order rather than by fuel.
 
-The positive shortcut compares structure and probes one surface step at each
-original syntax node. Making the previous untyped beta shortcut unbounded
-would be unsound as a termination strategy:
-it could loop on proof arguments which normalization ignores by irrelevance.
-Reduction and eta therefore follow typed recursive calls. Local call-graph
-proofs cover reflexivity, irrelevance, function eta and sort reading
-(`TemplateConversionPartialProgress.v`). The eta proof requires no subject
-normalization premise and no common budget for its recursive calls.
+`PartialFixpointGraph.v` executes intermediate helpers compositionally and is
+proved equivalent to the library's graph at recursive request boundaries; the
+proofs work on that graph.
 
-The partial graph proofs now include:
-
-- `PartialFixpointGraph.v`: compositional execution of intermediate helpers,
-  proved equivalent to the library graph at recursive request boundaries.
-- `TemplateConversionPartialReduction.v`: beta/zeta/delta, opaque heads,
-  projection and cofix unfolding, blocked and reducing fixpoint arguments,
-  relevant iota, and accepted/rejected singleton guards. These are local
-  execution rules with precise metadata and recursive-call premises.
-- `TemplateConversionPartialPrefixes.v`: prefixes transfer definedness and
-  values of the actual partial function, and compose through applications,
-  projections and relevant matches. Beta also supports a pending argument
-  spine. `TemplateConversionPartialSimulation.v` connects these rules to
-  erased source reductions and declaration readers.
-- `TemplateConversionPartialTypes.v`: dependent product progress follows the
-  existing retained-certificate order, under agreement for earlier calls.
-  The two operands may have independently sorted domains and different
-  original contexts; domain acceptance justifies extending those contexts.
-- `TemplateConversionPartialRelevance.v`: induction on the partial library's
-  accessible call relation proves that changing a sort while preserving its
-  SProp status preserves the partial function, including its domain.
-- `TemplateConversionPartialEta.v`: executable prefixes and guard evidence
-  transport under admissible renaming, including branch contexts. Eta builds
-  the executable child prefix and follows the annotated endpoint's smaller
-  origin request. The two source contexts remain independent.
-- `TemplateConversionPartialReader.v`: arbitrarily long variable- or
-  constant-headed spines return their actual inferred type and a certified
-  reduction to the assigned type. Every product exposure is a strictly
-  smaller retained head task. `TemplateConversionPartialInference.v` proves
-  the application-spine concatenation needed by Template's flattened syntax.
-
-- `TemplateConversionPartialOrder.v` gives a shared accessibility induction
-  for origin comparisons and head tasks. Its evidence is a retained
-  certificate forest with a syntax tie breaker. Both operand head queries
-  select their traces from that forest. Comparison recursion, head recursion,
-  and the guards of reducing and stuck singleton cases embed into this order.
-- `TemplateConversionPartialSingleton.v` connects those smaller guard calls
-  to actual partial-checker executions. The proof-side type decision agrees
-  with the retained forms' boolean, so the two singleton outcomes use the
-  same induction as head evaluation. Rejection needs no continuation, and
-  identical erased source/reduct syntax reuses the smaller continuation.
-
-- `TemplateConversionPartialEndpoint.v` proves execution of every certified
-  weak-head endpoint in the partial checker. This includes stuck fixpoints,
-  irrelevant recursive arguments, and rejected singleton guards nested under
-  matches, projections or recursive arguments. The shared-order corollary
-  obtains the guard verdicts from earlier comparisons of their retained
-  type certificates. No recursive head-termination premise or execution
-  fuel is required by this endpoint theorem. Primitive contraction traces
-  also transfer endpoint executions, using the composed prefix simulation
-  in `TemplateConversionPartialSimulation.v` (local definitions, delta,
-  zeta, beta and constructor/cofixpoint projection contractions).
-- `TemplateConversionPartialReaderProgress.v` supplies primitive inference
-  graph rules, including projection reading at the scrutinee's actual
-  inferred instance and parameters.
-- `TemplateConversionPartialReaderPlan.v` constructs finite query plans for
-  every certified neutral and recursive application spine. Each query retains
-  a normalization certificate for an actual inferred type and has strictly
-  smaller normal-form size than the parent neutral or spine. The graph proof
-  follows the partial reader, including flattened applications; each spine
-  step substitutes into the actual inferred codomain. These plans follow from
-  the existing normalization and injectivity assumptions. They replace the
-  blanket sorted-type-head
-  progress premise with progress for the input's smaller queries. The
-  resulting reader theorem returns an actual inferred type, its typing, and
-  conversion to the assigned type. It is still conditional on those queries.
-- `TemplateConversionPrincipalReaderOrder.v` proves that principal readers
-  use the existing certificate-forest order. It covers all neutral
-  constructors and recursive spines, including cofixpoint spines.
-  The traces used for execution are selected from the parent certificate;
-  the separate exposure witnesses only identify their endpoints.
-- `TemplateConversionPrincipalSources.v` proves that every certified neutral
-  is its own principal source (`template_principal_source_exists`): the
-  sources follow inferred types, so no cache is rewritten. The application
-  and projection types come from exposing the recursively inferred head
-  type. This uses only the existing normalization and injectivity
-  hypotheses.
-- `TemplateConversionPrincipalEta.v` proves preservation of principal-reader
-  evidence under renaming and lifting, and through function eta. Eta may use
-  a product that differs syntactically from the inferred one. Application
-  clauses, including recursive spines, follow the inferred product: a spine
-  step continues at the codomain of the product its incoming type reduces
-  to, as `dn_spine_cons` now does; the execution trace is selected from the
-  eta-body certificate. Projections follow the scrutinee's exposed inductive
-  in the same way, since `dn_neutral_proj` now concludes at the projection
-  type read off the scrutinee's own type (proved in
-  `pcuic/theories/Conversion/PCUICProjectionRetyping.v`). No principal
-  source requires a cached annotation to agree with the inferred type.
-- `TemplateConversionCertifiedReader.v` removes the caller's source
-  hypotheses: every retained neutral certificate supplies its inferred type,
-  typing, a bounded trace to the assigned type, and an inference graph using
-  only smaller head queries. Every retained spine supplies its own
-  principal-spine witness and consumption graph. A spine-step selection
-  lemma retains the next argument at the inferred domain and the remaining
-  spine at the inferred codomain; their combined certificate size is
-  strictly smaller than the parent, including for Fix/CoFix heads.
-- `TemplateConversionPartialNeutral.v` proves projection comparison progress
-  using independently typed scrutinee certificates. `partial_neutral` in the
-  shared order permits these calls without requiring a common inferred type;
-  common-type value requests do not suffice for this branch. Projection
-  chains against supported neutral head shapes have a separate, unconditional
-  termination theorem for the actual partial fixed point, with the constraint
-  universe oracle. This family requires no inference or general comparison
-  progress premise.
-- `TemplateConversionPrincipalOrder.v` extends the shared obligations with
-  inference and spine-consumption requests. Its order is well-founded, embeds
-  every existing comparison and singleton-guard edge, and selects an
-  application's head reader from its retained neutral certificate. Its
-  induction theorem now reconstructs the reader and spine evidence from
-  the represented certificates, rather than requiring it in the requests.
-  Those two cases are discharged automatically; comparison and
-  head-evaluation cases remain the caller's obligations.
-  Its eta selection lemma embeds the eta reader in that same order.
-
-These results do not yet close the global accessibility induction. Pending
-work includes the remaining recursive comparison families, reducing
-head frames beyond the primitive prefix simulation, context alignment
-through convertible binders, and general declarative agreement for the new
-implementation. Singleton guards at certified weak-head endpoints are now
-connected to earlier comparison calls by
-`template_partial_whnf_endpoint_shared`.
-
-For the general reader, conversion of an inferred type to an assigned type
-only identifies their normal forms; it does not bound a freshly chosen
-normalization certificate by the retained parent certificate. The neutral
-application, spine and projection rules of both normalization relations now
-read their types off the inferred ones (projection reading instantiates a
-field at the scrutinee's own parameters), so a term's own certificate
-already follows the reader and no fresh reannotation is chosen. The
-remaining integration must retain that evidence through recursive
-comparisons and generated eta components. A reduction from an arbitrary
-inferred type to its original cached type cannot be assumed.
-
-There is also a runtime context mismatch: origin certificates retain the right
-operand's context, but `p_compare_step` evaluates both operands in the left
-context. Singleton guards can read assumption types through neutral
-application inference, so context conversion does not supply a syntactic head
-execution in the original context. A two-context comparator would address
-this mismatch by evaluating and reading each operand in its own context and
-retaining both types through dependent calls. It would still need a bound for
-principal inferred-type queries; the two-context change alone does not prove
-that bound.
-
-### Two-context experiment
-
-`TemplateConversionTwoContexts.v` is an executable experiment for projections,
-application spines, products and function eta. It carries both contexts and
-both types. Each side's head evaluation and inference run in its own context;
-subsequent argument types substitute that side's own argument. Local
-reduction and inference reuse the partial checker's operations, with singleton
-guards embedded as diagonal comparisons in the local context. Record eta,
-cases and recursive-block comparison remain unsupported in this experiment;
-it does not replace the public checker.
-
-`TemplateConversionTwoContextsOrder.v` selects the retained inferred-domain
-argument certificates for general nonfix application heads, including
-projection heads. It proves two-sided argument descent when each side has a
-principal-reader trace. Declaration heads satisfy that contract. The file
-also proves the contract cannot hold for an already exposed principal product
-when a certificate assigns a syntactically different product, even if their
-domains are convertible. Two contexts therefore fix context drift but not
-principal-type alignment. That alignment now comes from the neutral rules of
-section 3, which give a term's own certificate the exposed product. The
-principal-reader order embeds inference and singleton guards in the same
-certificate order, without combining the two numerical measures. General
-termination still needs the recursive comparison cases to retain this
-evidence.
-
-`TemplateConversionTwoContextsTests.v` has ten execution tests, covering
-projected functions in different contexts, convertible domains retained under
-products, multiple arguments, acceptance, rejection, and dependent codomain
-substitution. Graphs are checked by the test observer; an additional test
-evaluates the partial fixed point using lazy reduction and an opaque graph
-witness. These are raw syntax fixtures, not well-typed completeness proofs.
-
-`TemplateConversionPartialParityTests.v` applies the same 115 shared fixtures
-to this partial checker, retaining the documented erased-annotation collision.
-Tests establish definedness and the verdict by proving the actual fixed-point
-graph. Their bounded observer is a test-only reflection tool, not the checker.
-`TemplateConversionPartialTests.v` also evaluates recursive beta reduction,
-proof irrelevance with a divergent raw operand, and oracle failure through
-opaque domain witnesses. General termination and declarative agreement of the
-new partial implementation remain to be proved; the fuelled implementation
-and its existing correctness theorems remain available as a reference.
-
-`FuelSearch.v` still retries fuelled functions for the legacy normalizer
-and environment checker. Those uses have not been changed.
-
-The conversion checker of section 5 does not use rocq-partial at all. Its
-recursions are well-founded fixpoints (`Fix` over `Acc`), whose accessibility
-comes from the assumptions.
+`FuelSearch.v` still retries fuelled functions for the legacy normalizer and
+environment checker. The conversion checker of section 5 does not use
+rocq-partial at all: its recursions are `Fix` over `Acc`, with accessibility
+from the assumptions.
 
 Every such accessibility proof, in both cases, is wrapped with
 `Acc_intro_generator 1000` so that it computes inside Rocq. Past that depth,
@@ -502,18 +270,12 @@ kernel reduction stops. Extracted code is unaffected.
   - Each contraction rebuilds the whole term for its certificate.
   - Application annotations could be derived from telescopes instead of being
     rebuilt.
-- **Termination of the direct Template checker** (sections 6 and 7):
-  discharge `comparisons`. The type-head bounds already follow from it, and
-  every certified neutral is now its own principal source, with no cache
-  agreement required. What remains is to carry that evidence through the
-  recursive comparison families and the generated eta components, which also
-  needs an argument against eta regress like the one for `isconv_term_view`
-  (`PCUICRecursiveEtaOrder.v`). Once proved, the fuel can be hidden behind
-  `FuelSearch.v`, as for the PCUIC side.
-- **Benchmark the direct checker** against `isconv_term_view`; it has not
-  been measured.
-- **Prove the partial Template checker domain and declarative agreement**,
-  using its recursive call graph and the annotated checker simulation.
+- **Benchmark the direct checker** against `isconv_term_view` on the arena
+  perf suite, with the direct importer, which avoids the Rocq kernel's
+  failures on shared terms.
+- **Consolidate the direct checker's proof.** It spans 182
+  `TemplateConversion*` files (about 50 000 lines), 60 of them for the
+  two-context checker alone.
 - **Discharge the three assumptions with a logical relation in Prop.**
   - The checker uses them only under squash, so a Prop-valued proof suffices.
   - logrel-mltt proves the analogous properties (normalization, injectivity of
