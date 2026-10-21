@@ -2213,15 +2213,13 @@ a telescope that the annotation transport uses. Transport through a reannotated
 parameter telescope is `positive_canonical_parameter_reannotation` in
 `PCUICPositivityAnnotations`, across equal skeletons.
 
-Two recovery facts are open statements, in
+The remaining reduction statements are collected in
 [`TemplatePositivityOpenStatements.v`](TemplatePositivityOpenStatements.v) and
-[`PCUICPositivityOpenStatements.v`](PCUICPositivityOpenStatements.v): that a
-recovered let value, or a recovered argument that is not an inductive spine,
-keeps positivity where the source value had it, and that replacing the
-arguments of a saturated inductive does so. They held when positivity was
-syntactic. Under reduction the first needs recovery to preserve annotation
-skeletons, and the second a simulation that treats the inductive node as
-inert.
+[`PCUICPositivityOpenStatements.v`](PCUICPositivityOpenStatements.v). These include
+replacement of a saturated inductive's arguments by arbitrary block-free
+arguments and positivity of recursively reduced cache children. Actual annotation
+recovery no longer requires a separate positivity transport hypothesis: its
+computational structure is preserved once recovery has enough fuel.
 
 The kernel occurrence test ignores annotations removed by PCUIC-to-Template
 translation: application caches, lambda codomains, let result types, projection
@@ -2325,30 +2323,33 @@ support to simultaneous substitutions. [`PCUICPositivityInstantiation.v`](PCUICP
 proves positivity transport through products and lets under
 `positive_recovery_substitution`. These substitutions start from identity,
 extend under a binder, lift their values, or substitute a recovered let value.
-Each let extension requires `recovered_value_pair`: an actual successful recovery
-call for a well-typed source under a converted context, together with its
-conversion certificate. Pointwise positivity observations are derived from this
-relation and cannot introduce arbitrary replacement functions.
+The substitution relation is parameterized by a relation on replacement values;
+each let extension requires a witness from that relation. Pointwise positivity
+observations alone cannot introduce arbitrary replacement functions.
 
-For a recovered argument that is not an inductive spine, transport remains the
-open statement `RecoveredNonspineArgumentStatement`. It only concerns certified
-recovery pairs under these generated substitutions. It does not quantify over
-all pairs of functions that happen to have the same positivity observations.
+[`TemplateRecoverySkeleton.v`](TemplateRecoverySkeleton.v) proves structure
+preservation for applications, binders, projections and saturated global heads.
+[`TemplateRecoveryCaseSkeleton.v`](TemplateRecoveryCaseSkeleton.v) transports
+predicate and branch bodies under their reconstructed contexts.
+[`TemplateRecoveryRecursiveSkeleton.v`](TemplateRecoveryRecursiveSkeleton.v)
+handles recursive definition types and bodies.
+[`TemplateRecoverySkeletonCompleteness.v`](TemplateRecoverySkeletonCompleteness.v)
+combines these lemmas: for every well-typed PCUIC source, all sufficiently large
+recovery runs preserve its computational annotation skeleton. One bound works
+uniformly in every context convertible to the source context. Fully applied
+source global heads take the saturated recovery path at that bound, so the
+algorithm's eta-expansion path is not needed in this theorem.
 
-[`TemplateRecoveryInstantiation.v`](TemplateRecoveryInstantiation.v) proves the
-uniform structural induction for actual inference. `constructor_recovery_uniform_positive`
-and `argument_recovery_uniform_positive` provide successful recovery, declarative
-conversion and positivity using one bound in every converted context. The let
-case applies induction to the original value and open body, then extends their
-related substitutions using that actual let-value recovery certificate. The
-nonspine case uses the inference completeness bound to obtain its certificate.
-The proof does not recurse on a larger substituted term or assume
-matching annotation skeletons. The global telescope occurrence condition is
-derived from prefix validity and freshness for arity environments.
+[`TemplateRecoveryInstantiation.v`](TemplateRecoveryInstantiation.v) combines
+this result with inference completeness and positivity transport across equal
+skeletons. `constructor_recovery_uniform_positive` and
+`argument_recovery_uniform_positive` supply successful recovery, declarative
+conversion and positivity. They require neither the former nonspine substitution
+hypothesis nor a global telescope occurrence hypothesis. Positivity's reduction
+rules are handled by the existing skeleton simulation.
 
-`rebuilt_constructor_recovery_uniform_positive` transfers the recovered constructor's
-positivity to the completed block's arity metadata, without field-skeleton agreement.
-This result still takes `RecoveredNonspineArgumentStatement` as a hypothesis.
+`rebuilt_constructor_recovery_uniform_positive` then transfers positivity to the
+completed block's recovered arity metadata using the certified argument counts.
 
 [`PCUICPositivitySimulation.v`](PCUICPositivitySimulation.v) proves that every
 positivity step, and every finite positivity reduction, is preserved by
@@ -2361,9 +2362,9 @@ both positivity reduction witnesses and argument/constructor positivity.
 the weaker `positive_value_simulation` condition cannot justify substitution
 into arbitrary applications: it relates identity to `fun X => X -> X`, but their
 applications to the recursive inductive have different positivity. The
-recovery substitution relation therefore requires recovery provenance in
-addition to this pointwise condition. The nonspine transport obligation remains
-explicit; restricting its domain does not prove it.
+substitution relation therefore requires an explicit replacement witness in
+addition to this pointwise condition. The actual recovery theorem instead uses
+the proved uniform computational structure invariant.
 
 Whole-block integration still requires composition of the arity and constructor
 fuel bounds. The constructor-list

@@ -168,10 +168,8 @@ Qed.
     block's arity metadata is installed. No field-skeleton agreement is needed. *)
 Theorem rebuilt_constructor_recovery_uniform_positive
     i Γ t T ctors projs
-    (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (settings : validation_settings (arities_env Σ kn source))
     (recursive_compatibility : annotation_recursive_compatibility (Σ := arities_env Σ kn source))
-    (nonspine : RecoveredNonspineArgumentStatement (arities_env Σ kn source) settings kn source i)
     (typed : typing (arities_env Σ kn source) Γ t T)
     (positive : positive_cstr (arities_env Σ kn source) kn source i Γ t) :
   let search := infer_template (sq settings.(validation_environment))
@@ -188,7 +186,7 @@ Theorem rebuilt_constructor_recovery_uniform_positive
 Proof.
   intro search.
   destruct (constructor_recovery_uniform_positive settings kn source i
-    (arities_recovery_telescopes_absent Σ kn source w fresh) recursive_compatibility nonspine
+    recursive_compatibility
     Γ t T typed positive) as [bound complete].
   exists bound. intros fuel enough Γ' contexts hw.
   destruct (complete fuel enough Γ' contexts hw) as [result [found [compared recovered_positive]]].

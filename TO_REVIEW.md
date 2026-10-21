@@ -40,14 +40,16 @@ require closed bodies and branch contexts, which wf environments satisfy.
 Consequences. Positivity is no longer preserved when a local definition's value
 changes freely (`x I` under `x := fun X => X` versus `fun X => X -> False`), so
 the transports through value replacement now require equal annotation
-skeletons, and the lemmas that allowed arbitrary values were deleted. Recovery
-completeness rests on four open statements, all about the cache pass or
-recovery rather than the checker, whose soundness is unaffected:
-`CacheChildrenReducedPositivityStatement` (the cache pass reduces children; needs
-confluence), `RecoveredValueReplacementStatement` and
-`RecoveredNonspineArgumentStatement` (recovered values keep skeletons), and
-`SaturatedValueReplacementStatement` (a saturated inductive is inert). They are
-in `safechecker/theories/{PCUIC,Template}PositivityOpenStatements.v`.
+skeletons, and the lemmas that allowed arbitrary values were deleted. Actual
+recovery now preserves those skeletons at sufficient fuel, uniformly over
+converted contexts (`typed_recovery_skeleton`). Constructor and argument
+positivity therefore survive recovery without an additional replacement or
+nonspine hypothesis. Two more general statements remain open:
+`CacheChildrenReducedPositivityStatement` (positivity of recursively reduced
+cache children) and `SaturatedValueReplacementStatement` (replacement by a
+saturated inductive with arbitrary nonrecursive arguments). They are in
+`safechecker/theories/{PCUIC,Template}PositivityOpenStatements.v`; checker
+soundness does not depend on them.
 
 **2026-10-01: a reduction rule's equations are a normal form, and weak head
 reduction soundness now covers every step rule.** Two things, the second

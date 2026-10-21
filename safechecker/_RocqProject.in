@@ -76,6 +76,10 @@ theories/TemplatePositivityOpenStatements.v
 theories/TemplateRecoveryPositivity.v
 theories/TemplateRecoveryBinders.v
 theories/TemplateRecursiveAliasPositivity.v
+theories/TemplateRecoverySkeleton.v
+theories/TemplateRecoveryRecursiveSkeleton.v
+theories/TemplateRecoveryCaseSkeleton.v
+theories/TemplateRecoverySkeletonCompleteness.v
 theories/TemplateRecoveryInstantiation.v
 theories/TemplateAnnotationRecovery.v
 theories/TemplateEnvUniverses.v
