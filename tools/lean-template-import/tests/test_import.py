@@ -135,6 +135,20 @@ definition["value"] = fresh + 1
 check("source terms cannot project a quotient representative", bad, False)
 
 if args.tutorial:
+    # 055 declares its constructor parameter as `id Type`, convertible to the
+    # arity's `Type`. Replacing it by `Type 1` must be rejected even though the
+    # constructor is read back with the arity's parameters.
+    records = [json.loads(line) for line in
+               (args.tutorial / "good" / "055_reduceCtorParam.mk.ndjson").read_text().splitlines()]
+    exprs = {r["ie"]: r for r in records if "ie" in r}
+    check("constructor parameters convertible to the arity's", records, True)
+    bad = copy.deepcopy(records)
+    ctor = next(r["inductive"]["ctors"][0] for r in bad if "inductive" in r)
+    param = next(r for r in bad if r.get("ie") == ctor["type"])["forallE"]
+    id_level = exprs[exprs[param["type"]]["app"]["fn"]]["app"]["arg"]
+    param["type"] = id_level
+    check("constructor parameter type differing from the arity's", bad, False)
+
     results = []
     for path in sorted(args.tutorial.glob("*/*.ndjson")):
         result = run(path)

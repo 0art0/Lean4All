@@ -34,7 +34,7 @@ let ind_type u qi us =
 let case qi us pars selfrel preturn c body =
   Rocq_tCase({B.ci_ind=qi;ci_npar=nat 2;ci_relevance=B.Relevant},
     {puinst=us;pparams=pars;pcontext=[{(named "q")with B.binder_relevance=selfrel}];
-     preturn;pinvert=None}, c,
+     preturn;pinvert=Some []}, c,
     [{bcontext=[{(named "a")with B.binder_relevance=selfrel}];bbody=body}])
 let lift_body u qi us ty =
   let ds,_=products ty in

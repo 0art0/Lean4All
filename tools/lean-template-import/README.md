@@ -28,8 +28,12 @@ The runner defaults to the certified conversion view. `both` runs the direct
 Template comparator too, reports disagreements, and uses the certified view's
 verdict. `ROCQ4ALL_DIRECT_IMPORTER` selects an executable built elsewhere.
 Exit codes are 0 for acceptance, 1 for rejection, and 2 for unsupported input or
-translation failure. `--fuel`/`METALEAN_FUEL` bounds annotation recovery depth,
-as in the existing arena checker. Translation has a separate operation budget.
+translation failure. The environment is checked by the direct kernel checker
+(`check_template_kernel_environment`), which needs every match to carry its
+scrutinee's indices; the importer supplies them. `METALEAN_CHECKER=bounded`
+selects the fuel-bounded elaborating checker instead, for which
+`--fuel`/`METALEAN_FUEL` bounds annotation recovery depth. Translation has a
+separate operation budget.
 
 The local arena runner also supports `METALEAN_IMPORT=direct`; its default
 remains the existing host importer path. For example, from the pipeline:
@@ -51,7 +55,9 @@ METALEAN_IMPORT=direct METALEAN_CONVERSION=both \
   not a representation of Lean's sort polymorphism inside Rocq4All.
 * A single inductive's parameters, indices, constructor fields, sorts,
   elimination permissions, and record projections are reconstructed. Constructor
-  parameter names are aligned with the shared parameter context.
+  parameters take the shared parameter context's names and types; where Lean's
+  types differ (convertibly, e.g. `id Type` for `Type`), a certificate in
+  `LeanDirectCtorParams` makes the checker verify the conversion.
 * Recursors become Template eliminations, with a fixpoint for recursive
   families. Their exported computation rules supply branch bodies. The complete
   constructed definition must check at the exported recursor type. Recursors
@@ -85,8 +91,7 @@ recursors, recursive data, records, unit eta, SProp elimination, quotients, and 
 literals up to 100000. Mutually defined inductives, nested inductive encodings,
 and string literals are explicitly declined. Legacy text exports are not read.
 
-Kernel restrictions still apply: constructor positivity requiring unfolding
-and reduction of recursive `Acc` over proofs are not changed here. Source
+Kernel restrictions still apply: reduction of recursive `Acc` over proofs is not changed here. Source
 declarations with proof fields in Type can also be rejected by the current
 constructor sort rule. The existing Rule K policy differs from Lean's.
 
@@ -110,10 +115,10 @@ Add `--tutorial PATH/TO/_build/tests/tutorial` to report the full arena tutorial
 comparison. The three existing unit eta tests are `075_typeSingletonRecReduction`,
 `108_unitEta1`, and `109_unitEta2`; all run on their original exports.
 
-The full run agrees with Lean on **136/141** tutorial verdicts, with
+The full run agrees with Lean on **139/141** tutorial verdicts, with
 zero disagreements between the two Rocq4All conversion backends. The differences
-are the three existing positivity rejections, the intentional `Acc` reduction
-rejection, and the existing Rule K policy difference. All six quotient tests
+are the intentional `Acc` reduction rejection and the existing Rule K policy
+difference. All six quotient tests
 pass. In particular, `094_projProp6` is now rejected by the direct importer.
 
 To regenerate the fixture with Lean 4.34.1 and lean4export 3.1.0:

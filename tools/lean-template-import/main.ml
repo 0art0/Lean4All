@@ -14,8 +14,14 @@ let () =
     let imported=Unix.gettimeofday() in
     let res={MC.TemplateEnvCheck.res_guard=MC.PCUICUncheckedGuard.unchecked_guard_checker;
       res_fuel=Template_util.nat !fuel} in
-    let check env=MC.TemplateIndCheck.check_template_environment_bounded
-      MC.Config.sprop_checker_flags res env<>None in
+    let bounded=match Sys.getenv_opt "METALEAN_CHECKER" with
+      | None | Some "direct" -> false | Some "bounded" -> true
+      | Some c -> raise (Lean_export.Error ("unknown METALEAN_CHECKER "^c)) in
+    let check env=
+      if bounded then MC.TemplateIndCheck.check_template_environment_bounded
+        MC.Config.sprop_checker_flags res env<>None
+      else MC.TemplateDirectKernelEnvironment.check_template_kernel_environment
+        true MC.Extract.unchecked_direct_guard env<>None in
     let result=check env in
     Printf.printf "Direct Template: %d declarations imported in %.3fs, checked in %.3fs\n%s\n%!"
       (List.length env.MC.Ast.Env.declarations) (imported-.start) (Unix.gettimeofday()-.imported)
@@ -31,6 +37,7 @@ let () =
         let name,raw=List.nth ds(n-k) in
         Printf.eprintf "First failing declaration #%d: %s\n%!" k (Template_util.unstring(snd name));
         let prefix={env with MC.Ast.Env.declarations=Template_util.drop(n-k+1)ds} in
+        if bounded then
         (match MC.TemplateIndCheck.check_template_environment_bounded MC.Config.sprop_checker_flags res prefix with
          | Some(MC.Specif.Rocq_existT(g,_)) ->
            let u=MC.TemplateEnvWalk.raw_universes_decl raw in
@@ -48,7 +55,8 @@ let () =
             | _->())
          | None->())
       end;
-      prerr_endline "verdict: rejected by Rocq4All (or elaboration fuel exhausted)";exit 1
+      prerr_endline (if bounded then "verdict: rejected by Rocq4All (or elaboration fuel exhausted)"
+        else "verdict: rejected by Rocq4All");exit 1
     end
   with
   | Lean_export.Rejected s -> Printf.eprintf "verdict: rejected: %s\n%!" s;exit 1

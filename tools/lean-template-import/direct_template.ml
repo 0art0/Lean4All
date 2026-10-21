@@ -223,7 +223,7 @@ and project st ctx k c =
       if occurs j k fieldtype then project st selfctx j (rel 0)
       else Rocq_tSort S.Rocq_sSProp) in
     let preturn=subst(List.rev earlier @ List.rev(List.map(lift 1)pars))fieldtype in
-    let p={puinst=u;pparams=pars;pcontext=[selfname];preturn;pinvert=None} in
+    let p={puinst=u;pparams=pars;pcontext=[selfname];preturn;pinvert=Some []} in
     let b={bcontext=List.map(fun d->d.T.decl_name)cd.Env.cstr_args;bbody=rel(nf-1-k)} in
     let ci={B.ci_ind=i;ci_npar=m.Env.ind_npars;ci_relevance=(List.nth fields k).T.decl_name.B.binder_relevance} in
     annotate st ctx (Rocq_tCase(ci,p,c,[b]))
@@ -337,6 +337,7 @@ and build_inductive st env uctx mask i =
   let ty=annotate st [] (translate st env i.E.ity) in
   let ds,result=products ty in
   if List.length ds<>i.E.nparams+i.E.nindices then E.reject "inductive telescope length mismatch";
+  let sort_of=sort in
   let sort=match result with Rocq_tSort s->s | _->E.reject "inductive arity does not end in a sort" in
   let params=take i.E.nparams ds and indices=drop i.E.nparams ds in
   let body={Env.ind_name=string(E.show i.E.iname);ind_indices=List.rev indices;
@@ -349,13 +350,26 @@ and build_inductive st env uctx mask i =
   Hashtbl.add st.globals k (Env.InductiveDecl m);
   let ctors=List.map(fun c->
     let cty=annotate st [] (translate st env c.E.cty) in
-    (* Lean may give a constructor's parameters different binder names from
-       the inductive arity. Template readback uses one shared parameter
-       context, so alpha-rename those binders without changing their types. *)
+    (* Lean may give a constructor's parameters different binder names, and
+       types only definitionally equal to the inductive arity's (055: `id Type`
+       for `Type`). Template readback uses one shared parameter context, so the
+       constructor takes the arity's binders. When the types differ, the checker
+       checks `fun (ps : ctor types) => p_n` at `forall (ps : arity types), P_n`,
+       whose binder domains must be convertible. *)
     let rec rename ps t = match ps,t with
       | [],t -> t
-      | p::ps,Rocq_tProd(_,a,b) -> Rocq_tProd(p.T.decl_name,a,rename ps b)
+      | p::ps,Rocq_tProd(_,_,b) -> Rocq_tProd(p.T.decl_name,p.T.decl_type,rename ps b)
       | _ -> E.error "constructor parameter telescope mismatch" in
+    let cparams=take i.E.nparams (fst(products cty)) in
+    if List.length cparams<>i.E.nparams then E.reject "constructor parameter telescope mismatch";
+    if List.exists2(fun p c->p.T.decl_type<>c.T.decl_type) params cparams then begin
+      let last=List.nth params (i.E.nparams-1) in
+      let claimed=annotate st [] (prods params (lift 1 last.T.decl_type)) in
+      let body=annotate st [] (lambdas(List.map2(fun p c->{c with T.decl_name=p.T.decl_name})params cparams)(rel 0)) in
+      push st (MC.Kernames.MPfile[string "LeanDirectCtorParams"],snd(kn c.E.cname mask))
+        (Env.ConstantDecl{Env.cst_type=claimed;cst_body=Some body;
+          cst_universes=uctx;cst_relevance=relevance(sort_of st [] claimed)})
+    end;
     let cty=rename params cty in
     let cds,result=products cty in let fields=drop i.E.nparams cds in
     if List.length fields<>c.E.nfields then E.reject "constructor field count mismatch";
@@ -375,9 +389,13 @@ and build_inductive st env uctx mask i =
        (* Type records containing only proofs have no eta in this kernel. *)
        if c.Env.cstr_args<>[] && not(S.is_sprop sort) &&
           List.for_all(fun d->d.T.decl_name.B.binder_relevance=B.Irrelevant)c.Env.cstr_args then [] else
+       (* Projection types live under the parameters and the record itself,
+          earlier fields being its projections. *)
+       let proj j=Rocq_tProj({MC.Kernames.proj_ind=ind k;proj_npars=nat i.E.nparams;proj_arg=nat j},rel 0) in
        List.mapi(fun j d->{Env.proj_name=(match d.T.decl_name.B.binder_name with
          | B.Rocq_nNamed n->n | _->string("field"^string_of_int j));
-         proj_relevance=d.T.decl_name.B.binder_relevance;proj_type=d.T.decl_type}) (List.rev c.Env.cstr_args)
+         proj_relevance=d.T.decl_name.B.binder_relevance;
+         proj_type=subst(List.rev(List.init j proj))(MC.Ast.lift(nat 1)(nat j)d.T.decl_type)}) (List.rev c.Env.cstr_args)
     | _ -> [] in
   let body={body with Env.ind_ctors=ctors;ind_kelim=kelim;ind_projs=projs} in
   push st k (Env.InductiveDecl{m with Env.ind_bodies=[body]});
@@ -404,7 +422,7 @@ and build_recursor st env uctx mask i r =
   let p={puinst=iu;pparams=pars;
     pcontext={(binder [])with B.binder_relevance=d.Env.ind_relevance} ::
       List.map(fun d->d.T.decl_name)d.Env.ind_indices;
-    preturn=app(lift(ni+1)motive)(vars ni (ni+1)@[rel 0]);pinvert=None} in
+    preturn=app(lift(ni+1)motive)(vars ni (ni+1)@[rel 0]);pinvert=Some(vars ni (ni+1))} in
   let branches=List.map2(fun c cd ->
     let q=match List.filter(fun q->q.E.ctor=c.E.cname)r.E.rules with [q]->q
       | _->E.error "missing/duplicate recursor rule for %s"(E.show c.E.cname) in
