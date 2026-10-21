@@ -20,13 +20,9 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-(** The [k]-th product binder of a type, skipping local definitions. *)
-Fixpoint telescope_binder (k : nat) (t : term) : option aname :=
-  match t with
-  | tProd na _ _ _ B => match k with 0 => Some na | S k => telescope_binder k B end
-  | tLetIn _ _ _ _ t _ => telescope_binder k t
-  | _ => None
-  end.
+(** [telescope_binder] and [fix_recursive_relevance] are defined with the
+    positivity reduction ([PCUICPositivityReduction]), which reads the same
+    binder. *)
 
 Fixpoint leading_lets (t : term) : nat :=
   match t with

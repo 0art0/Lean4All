@@ -122,3 +122,34 @@ Example positivity_reduction_exposes_negative_occurrence :
       (tProd test_anon Sort.type0 Sort.type0 test_self (tSort Sort.type0)))
     test_self) = false.
 Proof. reflexivity. Qed.
+
+(** A fixpoint on a constructor whose body is the block: unfolding it
+    exposes the block, as in conversion only when its recursive argument is
+    relevant, which the binder of its declared type says. *)
+Definition test_binder (r : relevance) : aname :=
+  {| binder_name := nAnon; binder_relevance := r |}.
+
+Definition test_fix (r : relevance) : mfixpoint :=
+  [{| dname := test_anon;
+      dtype := tProd (test_binder r) Sort.type0 Sort.type1 (tSort Sort.type0) (tSort Sort.type0);
+      dbody := tLambda (test_binder r) Sort.type0 Sort.type1
+        (tSort Sort.type0) (tSort Sort.type0) test_self;
+      rarg := 0;
+      dsort := Sort.type1 |}].
+
+Definition test_fix_on_constructor (r : relevance) : term :=
+  tApp (test_binder r) Sort.type0 Sort.type1 (tSort Sort.type0) (tSort Sort.type0)
+    (tFix (test_fix r) 0)
+    (tConstruct (mkInd (MPfile ["Positivity"], "other") 0) 0 [] []).
+
+Example positivity_unfolds_relevant_fixpoint :
+  accepted 10 0 (tProd test_anon Sort.type0 Sort.type0
+    (test_fix_on_constructor Relevant) test_self) = true.
+Proof. reflexivity. Qed.
+
+(** The same fixpoint on an irrelevant argument stays folded, and the block
+    under it is an occurrence in a position positivity does not accept. *)
+Example positivity_keeps_irrelevant_fixpoint :
+  accepted 10 0 (tProd test_anon Sort.type0 Sort.type0
+    (test_fix_on_constructor Irrelevant) test_self) = false.
+Proof. reflexivity. Qed.

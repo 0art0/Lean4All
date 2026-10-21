@@ -200,6 +200,30 @@ Proof.
     f_equal. exact (f_equal dbody sd).
 Qed.
 
+Lemma skeleton_telescope_binder k t :
+  telescope_binder k (annotation_skeleton t) = telescope_binder k t.
+Proof.
+  induction t in k |- *; cbn; try reflexivity.
+  - destruct k; [reflexivity|apply IHt2].
+  - apply IHt3.
+Qed.
+
+(** The skeleton keeps the binders of a fixpoint's declared type, so the
+    relevance of its recursive argument. *)
+Lemma skeleton_fix_argument_relevance m1 m2 idx :
+  map skeleton_def m1 = map skeleton_def m2 ->
+  fix_recursive_relevance m1 idx = fix_recursive_relevance m2 idx.
+Proof.
+  intros same. unfold fix_recursive_relevance.
+  pose proof (f_equal (fun l => nth_error l idx) same) as mapped. cbn in mapped.
+  rw !nth_error_map in mapped.
+  destruct (nth_error m1 idx) as [d|], (nth_error m2 idx) as [d'|];
+    cbn in mapped; try discriminate; [|reflexivity].
+  injection mapped as _ et _ er.
+  rw -(skeleton_telescope_binder _ d.(dtype)) -(skeleton_telescope_binder _ d'.(dtype)) er et.
+  reflexivity.
+Qed.
+
 Lemma skeleton_unfold_cofix m1 m2 idx narg fn :
   map skeleton_def m1 = map skeleton_def m2 -> unfold_cofix m1 idx = Some (narg, fn) ->
   ∑ fn', (unfold_cofix m2 idx = Some (narg, fn')) × (annotation_skeleton fn = annotation_skeleton fn').
@@ -425,8 +449,8 @@ Proof.
     |ci k u args p brs br mdecl idecl cdecl lookup relevant ctor branch count params closed binders
     |p u pars s mfix idx args narg fn unfold
     |p u pars s args u' arg found
-    |mfix idx args narg fn unfold constructor
-    |mfix idx pre a suffix a' narg fn unfold count step IH
+    |mfix idx args narg fn fixrel unfold constructor
+    |mfix idx pre a suffix a' narg fn fixrel unfold count step IH
     |na sA sB A B f f' a notfix step IH
     |ci p c c' brs mdecl idecl lookup relevant step IH
     |p u pars s c c' step IH]; intros t' same.
@@ -478,7 +502,7 @@ Proof.
     destruct (skeleton_fix_inv _ _ _ ef) as [mfix2 [-> emfix]].
     destruct (skeleton_unfold_fix _ _ _ _ _ emfix unfold) as [fn2 [unfold2 efn]].
     exists (mkApps fn2 args2). split.
-    + eapply pos_fix; [exact unfold2|].
+    + eapply pos_fix; [rw -(skeleton_fix_argument_relevance _ _ _ emfix); exact fixrel|exact unfold2|].
       rw -(skeleton_is_constructor _ _ _ (skeleton_annot_args _ _ eargs)). exact constructor.
     + rw !skeleton_mkApps efn eargs. reflexivity.
   - destruct (skeleton_spine_inv (tFix mfix idx) _ _ eq_refl same) as [f2 [args2 [-> [ef eargs]]]].
@@ -489,7 +513,8 @@ Proof.
     exists (mkApps (tFix mfix2 idx)
       (pre2 ++ mk_app_annot a2.(aa_name) a2.(aa_sdom) a2.(aa_scod) a2.(aa_dom) a2.(aa_cod) a2' :: suffix2)).
     split.
-    + eapply pos_fix_arg; [exact unfold2| |exact step2].
+    + eapply pos_fix_arg;
+        [rw -(skeleton_fix_argument_relevance _ _ _ emfix); exact fixrel|exact unfold2| |exact step2].
       rw -count. rw -(length_map skeleton_annot pre) epre length_map. reflexivity.
     + rw !skeleton_mkApps !map_app. cbn. rw epre esuffix. fold skeleton_def. rw emfix.
       unfold skeleton_annot. cbn. now rw ea'.
@@ -612,8 +637,8 @@ Proof.
     |ci k' u args p brs br mdecl idecl cdecl lookup relevant ctor branch count params closed binders
     |p u pars s mfix idx args narg fn unfold
     |p u pars s args u' arg found
-    |mfix idx args narg fn unfold constructor
-    |mfix idx pre a suffix a' narg fn unfold count step IH
+    |mfix idx args narg fn fixrel unfold constructor
+    |mfix idx pre a suffix a' narg fn fixrel unfold count step IH
     |na sA sB A B f f' a notfix step IH
     |ci p c c' brs mdecl idecl lookup relevant step IH
     |p u pars s c c' step IH]; intros k cl.

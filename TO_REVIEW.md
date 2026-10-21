@@ -31,7 +31,10 @@ functor, instantiated by `positivity_step`
 (`pcuic/theories/PCUICPositivityReduction.v`): untyped, deterministic, and
 blind to cached annotations, so that reannotation cannot change what an
 argument reduces to. Decisions: iota only at a relevant inductive; fixpoint
-unfolding does not test relevance (the annotation is a cache); delta and iota
+unfolding, and reducing the recursive argument, only when that argument is
+relevant, read from the binder of the declared type (`telescope_binder`,
+shared with the conversion checkers), not from the application's cached
+annotation; delta and iota
 require closed bodies and branch contexts, which wf environments satisfy.
 
 Consequences. Positivity is no longer preserved when a local definition's value

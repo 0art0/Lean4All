@@ -19,10 +19,13 @@
 
     No rule reads a cached annotation. Iota takes the branch's context from
     the constructor's declaration, instantiated by the match's parameters,
-    rather than from the context the branch stores, and fixpoint unfolding
-    does not ask for the relevance of the recursive argument. Two terms that
-    differ only in their caches therefore reduce alike, which is what lets
-    positivity be transported to the annotations recovery reconstructs.
+    rather than from the context the branch stores. Fixpoint unfolding, and
+    the reduction of the recursive argument that exposes it, happen only when
+    that argument is relevant, as in conversion; the relevance is read from
+    the binder the fixpoint's declared type gives the argument, which is part
+    of the term and not a cache. Two terms that differ only in their caches
+    therefore reduce alike, which is what lets positivity be transported to
+    the annotations recovery reconstructs.
 
     Delta and iota also ask that what they read from the environment be
     closed: the constant's body, and the constructor's branch context over the
@@ -48,6 +51,22 @@ Definition fix_spine (t : term) : bool :=
   match fst (decompose_app t) with tFix _ _ => true | _ => false end.
 
 (** Iota with the branch context read off the constructor's declaration. *)
+(** The [k]-th product binder of a type, skipping local definitions. *)
+Fixpoint telescope_binder (k : nat) (t : term) : option aname :=
+  match t with
+  | tProd na _ _ _ B => match k with 0 => Some na | S k => telescope_binder k B end
+  | tLetIn _ _ _ _ t _ => telescope_binder k t
+  | _ => None
+  end.
+
+(** The relevance of a fixpoint's recursive argument, read from the binder
+    its declared type gives it. *)
+Definition fix_recursive_relevance (mfix : mfixpoint) (idx : nat) : option relevance :=
+  match nth_error mfix idx with
+  | Some d => option_map binder_relevance (telescope_binder d.(rarg) d.(dtype))
+  | None => None
+  end.
+
 Definition positivity_iota_red ind mdecl cdecl npar (p : predicate term) args (br : branch term) :=
   subst (List.rev (List.skipn npar args)) 0
     (expand_lets (pre_case_branch_context_gen ind mdecl cdecl p.(pparams) p.(puinst))
@@ -88,10 +107,12 @@ Inductive positivity_step (Γ : context) : term -> term -> Type :=
     positivity_step Γ
       (tProj p u pars s (tConstruct p.(proj_ind) 0 u' args)) arg
 | pos_fix mfix idx args narg fn :
+    fix_recursive_relevance mfix idx = Some Relevant ->
     unfold_fix mfix idx = Some (narg, fn) ->
     is_constructor narg (map aa_arg args) = true ->
     positivity_step Γ (mkApps (tFix mfix idx) args) (mkApps fn args)
 | pos_fix_arg mfix idx pre a suffix a' narg fn :
+    fix_recursive_relevance mfix idx = Some Relevant ->
     unfold_fix mfix idx = Some (narg, fn) ->
     #|pre| = narg ->
     positivity_step Γ a.(aa_arg) a' ->

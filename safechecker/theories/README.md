@@ -1872,8 +1872,10 @@ Rocq: `pos_arg_red` accepts an argument that reduces to a positive one. The
 reduction, `positivity_step` in
 [`PCUICPositivityReduction.v`](../../pcuic/theories/PCUICPositivityReduction.v),
 is untyped and reads no cached annotation: beta, zeta, delta, iota at a
-relevant inductive, fixpoint and cofixpoint unfolding, projections and head
-congruences. [`PCUICPositivityReduce.v`](PCUICPositivityReduce.v) proves it
+relevant inductive, fixpoint unfolding at a relevant recursive argument (read,
+as conversion does, from the binder of the fixpoint's declared type),
+cofixpoint unfolding, projections and head congruences.
+[`PCUICPositivityReduce.v`](PCUICPositivityReduce.v) proves it
 deterministic and gives `head_reduct`, sound and complete for one step, which
 the checker uses when the syntactic rules fail.
 [`PCUICPositivitySkeleton.v`](PCUICPositivitySkeleton.v) proves that terms with

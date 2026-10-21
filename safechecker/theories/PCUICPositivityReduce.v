@@ -51,12 +51,12 @@ Section Reduce.
 Context (Σ : global_env_ext).
 
 (** A step at a fixpoint applied to [args], from the point where the spine
-    has been read: unfold it when its recursive argument is a constructor,
-    and otherwise reduce that argument. *)
+    has been read: when the recursive argument is relevant, unfold the
+    fixpoint if that argument is a constructor, and otherwise reduce it. *)
 Definition fix_reduct (recurse : term -> option term) mfix idx (args : list app_annot) :
     option term :=
-  match unfold_fix mfix idx with
-  | Some (narg, fn) =>
+  match fix_recursive_relevance mfix idx, unfold_fix mfix idx with
+  | Some Relevant, Some (narg, fn) =>
     match nth_error args narg with
     | Some a =>
       if is_constructor narg (map aa_arg args) then Some (mkApps fn args)
@@ -66,7 +66,7 @@ Definition fix_reduct (recurse : term -> option term) mfix idx (args : list app_
         (recurse a.(aa_arg))
     | None => None
     end
-  | None => None
+  | _, _ => None
   end.
 
 Fixpoint head_reduct (fuel : nat) (Γ : context) (t : term) {struct fuel} : option term :=
@@ -150,16 +150,18 @@ Lemma fix_reduct_sound recurse Γ mfix idx args u :
   positivity_step Σ Γ (mkApps (tFix mfix idx) args) u.
 Proof.
   intros rec found. unfold fix_reduct in found.
+  destruct (fix_recursive_relevance mfix idx) as [[|]|] eqn:relevant;
+    try (destruct (unfold_fix mfix idx) as [[]|]; discriminate).
   destruct (unfold_fix mfix idx) as [[narg fn]|] eqn:unfold; [|discriminate].
   destruct (nth_error args narg) as [a|] eqn:nth; [|discriminate].
   destruct (is_constructor narg (map aa_arg args)) eqn:constructor.
   - injection found as <-.
-    exact (pos_fix Σ Γ mfix idx args narg fn unfold constructor).
+    exact (pos_fix Σ Γ mfix idx args narg fn relevant unfold constructor).
   - option_map_some found.
     destruct (nth_error_split_at args narg a nth) as [decomposed count].
     rw [X in positivity_step _ _ (mkApps _ X) _]decomposed.
     exact (pos_fix_arg Σ Γ mfix idx (firstn narg args) a (skipn (S narg) args) _ narg fn
-      unfold count (rec _ _ reduced)).
+      relevant unfold count (rec _ _ reduced)).
 Qed.
 
 Lemma head_reduct_sound fuel : forall Γ t u,
@@ -603,8 +605,8 @@ Proof.
     |ci k u args p brs br mdecl idecl cdecl lookup relevant ctor branch count params closed binders
     |p u pars s mfix idx args narg fn unfold
     |p u pars s args u' arg found
-    |mfix idx args narg fn unfold constructor
-    |mfix idx pre a suffix a' narg fn unfold count step IH
+    |mfix idx args narg fn fixrel unfold constructor
+    |mfix idx pre a suffix a' narg fn fixrel unfold count step IH
     |na sA sB A B f f' a notfix step IH
     |ci p c c' brs mdecl idecl lookup relevant step IH
     |p u pars s c c' step IH];
@@ -622,13 +624,13 @@ Proof.
     rw decompose_app_mkApps; [reflexivity|]. rw unfold. reflexivity.
   - cbn [head_reduct]. rw eqb_refl. exact found.
   - rw fix_spine_reduct; [intros ->; destruct narg; discriminate constructor|].
-    unfold fix_reduct. rw unfold.
+    unfold fix_reduct. rw fixrel unfold.
     destruct (nth_error args narg) as [a|] eqn:found.
     + rw constructor. reflexivity.
     + unfold is_constructor in constructor. rw nth_error_map found in constructor.
       discriminate constructor.
   - rw fix_spine_reduct; [destruct pre; discriminate|].
-    unfold fix_reduct. subst narg. rw unfold nth_error_length_app.
+    unfold fix_reduct. subst narg. rw fixrel unfold nth_error_length_app.
     destruct (is_constructor #|pre| (map aa_arg (pre ++ a :: suffix))) eqn:constructor.
     + exfalso. unfold is_constructor in constructor.
       rw nth_error_map nth_error_length_app in constructor. cbn in constructor.
