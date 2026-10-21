@@ -1652,7 +1652,7 @@ Arguments existT [A]%_type_scope P%_function_scope x _.
     Recovery is used only in the proofs: its determinism provides a common
     intermediate term. The direct Template comparison does not call recovery.
     The hypotheses below are the existing annotation-recovery hypotheses,
-    including compatibility of the abstract guard and recursive-block checks. *)
+    including explicit annotation invariance of the abstract guard. *)
 Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain.
@@ -1670,7 +1670,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : annotation_recursive_compatibility (Σ := Σ)).
+  (compatible : @PCUICGuardAnnotationInterface.GuardAnnotationInvariant cf).
 
 (** A common successful inference run provides the same subject even
     when the two sources were assigned different types. This is a proof-only
@@ -2509,10 +2509,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : annotation_recursive_compatibility (Σ := Σ)).
+  (compatible : @PCUICGuardAnnotationInterface.GuardAnnotationInvariant cf).
 
 (** Every successful syntactic shortcut is sound. Normalization remains a
-    logical hypothesis; recursive compatibility supports exact erasure
+    logical hypothesis; guard annotation invariance supports exact erasure
     coherence. The executable shortcut constructs no annotations. *)
 Theorem template_syntactic_sound fuel Γ t u
   (accepted : TemplateSyntacticComparison.template_syntax_equal fuel (trans t) (trans u) = true) :
