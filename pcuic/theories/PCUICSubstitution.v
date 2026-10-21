@@ -107,30 +107,6 @@ Proof using wfΣ.
   now apply @lift_typing_substitution with (Δ := []).
 Qed.
 
-Corollary isType_substitution {Γ Γ' s Δ T} :
-  subslet Σ Γ s Γ' ->
-  isType Σ (Γ ,,, Γ' ,,, Δ) T ->
-  isType Σ (Γ ,,, subst_context s 0 Δ) (subst s #|Δ| T).
-Proof using wfΣ.
-  apply lift_typing_substitution.
-Qed.
-
-Corollary isTypeRel_substitution {Γ Γ' s Δ T r} :
-  subslet Σ Γ s Γ' ->
-  isTypeRel Σ (Γ ,,, Γ' ,,, Δ) T r ->
-  isTypeRel Σ (Γ ,,, subst_context s 0 Δ) (subst s #|Δ| T) r.
-Proof using wfΣ.
-  apply lift_typing_substitution.
-Qed.
-
-Corollary isTypeRel_subst {Γ Δ s T r} :
-  subslet Σ Γ s Δ ->
-  isTypeRel Σ (Γ ,,, Δ) T r ->
-  isTypeRel Σ Γ (subst0 s T) r.
-Proof using wfΣ.
-  apply lift_typing_subst.
-Qed.
-
 Lemma substitution0 {Γ n sU u U t T} :
   Σ ;;; Γ ,, vass n sU U |- t : T -> Σ ;;; Γ |- u : U ->
   Σ ;;; Γ |- t {0 := u} : T {0 := u}.

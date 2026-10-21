@@ -194,35 +194,6 @@ Proof.
     eapply b; eauto. len; now apply up_ext_closed.
 Qed.
 
-Lemma subst_id s Γ t :
-  closedn #|s| t ->
-  assumption_context Γ ->
-  s = List.rev (to_extended_list Γ) ->
-  subst s 0 t = t.
-Proof.
-  intros cl ass eq.
-  autorewrite with sigma.
-  rw -{2}(subst_ids t).
-  eapply inst_ext_closed; eauto.
-  intros.
-  unfold ids, subst_consn. simpl.
-  destruct (snd (nth_error_Some' s x) H). rw e.
-  subst s.
-  rw /to_extended_list /to_extended_list_k in e.
-  rw List.length_rev in cl, H. autorewrite with len in *.
-  rw reln_alt_eq in e.
-  rw app_nil_r List.rev_involutive in e.
-  clear -ass e. revert e.
-  rw -{2}(Nat.add_0_r x).
-  generalize 0.
-  induction Γ in x, ass, x0 |- * => n.
-  - simpl in *. rw nth_error_nil => //.
-  - depelim ass; simpl.
-    destruct x; simpl in *; try congruence.
-    move=> e; specialize (IHΓ ass); simpl in e.
-    specialize (IHΓ _ _ _ e). subst x0. f_equal. lia.
-Qed.
-
 Lemma map_inst_idsn l l' n :
   #|l| = n ->
   map (inst (l ⋅n l')) (idsn n) = l.
@@ -252,23 +223,6 @@ Proof.
   apply inst_closed.
 Qed.
 
-Lemma closed_tele_inst :
-  forall σ ctx,
-    closed_ctx ctx ->
-    mapi (fun i decl => inst_decl (⇑^i σ) decl) (List.rev ctx) =
-    List.rev ctx.
-Proof.
-  intros σ ctx.
-  rw test_context_k_eq.
-  rw /mapi. simpl. generalize 0.
-  induction ctx using rev_ind; try easy.
-  move => n.
-  rw /closedn_ctx !rev_app_distr /id /=.
-  move /andb_and => [closedx Hctx].
-  rw inst_decl_closed //.
-  f_equal. now rw IHctx.
-Qed.
-
 Lemma inst_closedn_ctx f n Γ :
   closedn_ctx n Γ ->
   inst_context (⇑^n f) Γ = Γ.
@@ -277,22 +231,6 @@ Proof.
   apply alli_fold_context_k.
   intros. rw -Upn_Upn Nat.add_comm.
   now rw [map_decl _ _]inst_decl_closed.
-Qed.
-
-Lemma inst_destArity :
-  forall ctx t σ args s,
-    destArity ctx t = Some (args, s) ->
-    destArity (inst_context σ ctx) t.[⇑^#|ctx| σ] =
-    Some (inst_context σ args, s).
-Proof.
-  intros ctx t σ args s h.
-  induction t in ctx, σ, args, s, h |- * using term_forall_list_ind.
-  all: simpl in *. all: try discriminate.
-  - inversion h. reflexivity.
-  - erewrite <- IHt2 ; try eassumption.
-    simpl. autorewrite with sigma. reflexivity.
-  - erewrite <- IHt3. all: try eassumption.
-    simpl. autorewrite with sigma. reflexivity.
 Qed.
 
 Lemma Up_subst_instance u σ :
@@ -361,18 +299,6 @@ Proof.
   now sigma.
 Qed.
 
-Lemma inst_fix_context:
-  forall (mfix : list (def sort term)) s,
-    fix_context (map (map_def (inst s) (inst (⇑^#|mfix| s))) mfix) =
-    inst_context s (fix_context mfix).
-Proof.
-  intros mfix s. unfold fix_context.
-  rw map_vass_map_def_inst rev_mapi.
-  fold (fix_context mfix).
-  rw (inst_context_alt s (fix_context mfix)).
-   now rw mapi_length fix_context_length.
-Qed.
-
 Lemma inst_fix_context_up :
   forall (mfix : list (def sort term)) s,
     fix_context (map (map_def (inst s) (inst (up #|mfix| s))) mfix) =
@@ -383,13 +309,6 @@ Proof.
   fold (fix_context mfix).
   rw (inst_context_alt s (fix_context mfix)).
    now rw mapi_length fix_context_length.
-Qed.
-
-Lemma mapi_context_inst σ ctx :
-  mapi_context (fun k : nat => inst (up k σ)) ctx =
-  inst_context σ ctx.
-Proof.
-  now rw mapi_context_fold; setoid_rewrite up_Upn.
 Qed.
 
 Lemma inst_predicate_pcontext f (p : predicate term) :
@@ -627,13 +546,6 @@ Proof.
   intros []. split => //. now len.
 Qed.
 
-Lemma inst_wf_branch cdecl f br :
-  wf_branch cdecl br ->
-  wf_branch cdecl (map_branch_shift inst up f br).
-Proof.
-  unfold wf_branch, wf_branch_gen; auto.
-Qed.
-
 Lemma inst_wf_branches cdecl f brs :
   wf_branches cdecl brs ->
   wf_branches cdecl (map (fun br => map_branch_shift inst up f br) brs).
@@ -667,16 +579,6 @@ Proof.
      bound the substitution shifts by, and the stored type is CLOSED. *)
   + solve_all. rw up_Upn inst_closed //.
   + now rw up_Upn inst_closed.
-Qed.
-
-(* The arguments are substituted under the PARAMETERS alone. *)
-Lemma inst_cstr_args mdecl f cdecl :
-  cstr_args (inst_constructor_body mdecl f cdecl) =
-  inst_context (up #|mdecl.(ind_params)| f) (cstr_args cdecl).
-Proof.
-  simpl. unfold inst_context.
-  apply fold_context_k_ext => i t.
-  now rw !up_Upn !Upn_Upn.
 Qed.
 
 Lemma inst_closedn_terms f n ts :
@@ -722,19 +624,6 @@ Qed.
 (* [inst_inds] is DELETED: [inds] is gone with the substitution of a block's
    inductives, since a constructor's type is closed and names its block. *)
 
-Lemma closed_ctx_args n bctx ctx :
-  #|bctx| = #|ctx| ->
-  closedn_ctx n ctx ->
-  closedn_ctx n (map2 set_binder_name bctx ctx).
-Proof.
-  induction ctx in bctx |- *; destruct bctx; simpl; auto.
-  move=> [=] hlen.
-  move/andP=> [cla clctx].
-  rw IHctx // /=.
-  rw map2_length //.
-  now rw hlen.
-Qed.
-
 Lemma inst_context_set_binder_name f ctx ctx' :
   #|ctx| = #|ctx'| ->
   inst_context f (map2 set_binder_name ctx ctx') =
@@ -746,21 +635,6 @@ Proof.
   rw /set_binder_name /map_decl /=; f_equal.
   - rw map2_length // H0 //.
   - rw map2_length // H0 //.
-Qed.
-
-Lemma inst_context_subst_instance f u Γ :
-  inst_context (subst_instance u ∘ f) (subst_instance u Γ) =
-  subst_instance u (inst_context f Γ).
-Proof.
-  (* A declaration records a SORT, so substituting an instance in a context maps
-     the sorts too ([map_context_su]) and the generic fold/map interchange
-     lemmas, which are about [map_context], no longer apply. *)
-  rw /inst_context /subst_instance /subst_instance_context /map_context_su.
-  rw !fold_context_k_alt map_mapi mapi_map.
-  apply mapi_ext => i d. len.
-  rw /map_decl /map_decl_su /=. f_equal.
-  - destruct (decl_body d) => //=. rw Upn_subst_instance. now rw inst_subst_instance.
-  - rw Upn_subst_instance. now rw inst_subst_instance.
 Qed.
 
 Lemma inst_inst_case_context f pars puinst ctx :
@@ -906,17 +780,6 @@ Qed.
    arguments taken so far in [σ], and one declaration is consumed per element of
    [σ]; that is why the telescope is instantiated at [⇑^(#|σ| + i)] and why the
    two depths below are 0 and 1, as in [closedn_app_spine_tel]. *)
-
-(* The sorts a walk accumulates read the declarations' own sorts and whether
-   they are lets, neither of which a substitution changes. *)
-Lemma it_sort_of_prod_mapi (g : nat -> term -> term) Δ s :
-  it_sort_of_prod (mapi (fun i => map_decl (g i)) Δ) s = it_sort_of_prod Δ s.
-Proof using Type.
-  rw /it_sort_of_prod /mapi.
-  generalize 0 as k. induction Δ as [|d Δ ih] in s |- * => k //=.
-  rw ih /sort_of_prod_or_LetIn /map_decl /=.
-  now destruct (decl_body d).
-Qed.
 
 Lemma it_sort_of_prod_rev_mapi (g : nat -> term -> term) Δ s :
   it_sort_of_prod (List.rev (mapi (fun i => map_decl (g i)) Δ)) s
@@ -1388,32 +1251,6 @@ Proof.
 Qed.
 
 
-(* A spine is a list of ANNOTATIONS, so what a substitution maps over it is
-   [map_annot_shift inst up]. *)
-Lemma decompose_app_inst :
-  forall f t u l,
-    decompose_app t = (u, l) ->
-    rigid_head u ->
-    decompose_app (inst f t) = (inst f u, map (map_annot_shift inst up f) l).
-Proof.
-  assert (aux : forall f t u l acc,
-    decompose_app_rec t acc = (u, l) ->
-    rigid_head u ->
-    decompose_app_rec (inst f t) (map (map_annot_shift inst up f) acc) =
-    (inst f u, map (map_annot_shift inst up f) l)
-  ).
-  { intros f t u l acc h.
-    induction t in acc, h |- *.
-    all: simpl in *; try solve [ inversion h ; reflexivity ].
-    * noconf h => /= //.
-    * simpl. intros ru. simpl in h. specialize IHt3 with (1 := h).
-      now apply IHt3.
-  }
-  intros f t u l.
-  unfold decompose_app.
-  eapply aux.
-Qed.
-
 Lemma isConstruct_app_inst :
   forall t f,
     isConstruct_app t ->
@@ -1508,74 +1345,6 @@ Proof.
   now rw /shiftnP /Upn orb_false_r => /Nat.ltb_spec0 /subst_idsn_consn_lt ->.
 Qed.
 
-Lemma on_free_vars_up (P Q : nat -> bool) n s:
-  (forall i, Q i -> on_free_vars P (s i)) ->
-  forall i,
-  shiftnP n Q i ->
-  on_free_vars (shiftnP n P) (up n s i).
-Proof.
-  intros H i.
-  rw /up.
-  destruct (Nat.leb_spec0 n i) as [Hi|Hi].
-  + rw on_free_vars_rename.
-    erewrite on_free_vars_ext.
-    2: now eapply addnP_shiftnP.
-    rw /shiftnP => /orP [].
-    1: move => /Nat.ltb_spec0 ? ; lia.
-    intros.
-    now eapply H.
-  + rw /= /shiftnP.
-    now move: Hi => /Nat.nle_gt /Nat.ltb_spec0 ->.
-Qed.
-
-Lemma on_free_vars_inst (P Q : nat -> bool) s t :
-  (forall i, Q i -> on_free_vars P (s i)) ->
-  on_free_vars Q t ->
-  on_free_vars P t.[s].
-Proof.
-  intros Hs Ht.
-  induction t in P, Q, s, Hs, Ht |- * using term_forall_list_ind ; cbn in |- *; intros ; try easy.
-  (* the fixpoints have moved by three goals, as in [inst_ext_cond] *)
-  10-11: rw /= /test_def in Ht |- *.
-
-  all:
-    cbn in Ht ;
-    try rw Hs; try rw H0 ; try rw H1 ; try easy ;
-    solve [solve_all; eauto using on_free_vars_up].
-Qed.
-
-
-Lemma usubst_on_free_vars_shift Γ Δ σ u n :
-   closed_subst Γ σ Δ ->
-   is_closed_context Γ ->
-   on_free_vars (shiftnP n (shiftnP #|Γ| xpred0)) u ->
-   on_free_vars (shiftnP n (shiftnP #|Δ| xpred0)) u.[up n σ].
-Proof.
-  intros.
-  eapply on_free_vars_inst ; tea.
-  intros i.
-  destruct X as [iΔ [d usub]].
-  rw /shiftnP.
-  destruct (Nat.ltb_spec0 i n) ; cbn.
-  1:{
-    rw /up.
-    destruct (Nat.leb_spec0 n i) ; cbn.
-    1: lia.
-    now destruct (Nat.ltb_spec0 i n).
-  }
-  destruct (Nat.ltb_spec0 (i-n) #|Γ|) => // _.
-  rw /up.
-  destruct (Nat.leb_spec0 n i).
-  2: lia.
-  erewrite on_free_vars_rename.
-  eapply on_free_vars_impl.
-  2: now eapply nth_error_Some' in l as [].
-  intros j.
-  rw /shiftnP.
-  nat_compare_specs => // _.
-  nat_compare_specs => //=.
-  nat_compare_specs => //=.
-Qed.
 
 Section Sigma.
 
@@ -1593,16 +1362,6 @@ Proof using Type.
     * left; exists x', decl'. rw -(eq n). repeat split; auto.
       all: now rw -eq.
     * right. now rw -(eq n) -eq.
-Qed.
-
-Lemma closed_subst_ext {Δ σ σ' Γ} :
-  closed_subst Γ σ Δ ->
-  σ ≐1 σ' ->
-  closed_subst Γ σ' Δ.
-  Proof.
-  intros [HΔ Hσ] eq. destruct Hσ as [closed_σ Hσ]. repeat split; eauto.
-  - intros n decl hnth. rewrite <- (eq n). eapply closed_σ; eauto.
-  - eapply usubst_ext; eauto.
 Qed.
 
 Lemma well_subst_ext Σ Δ σ σ' Γ :
@@ -1647,23 +1406,6 @@ Proof.
       now rw inst_assoc.
 Defined.
 
-Lemma closed_subst_Up {Γ Δ σ na s A} :
-  closed_subst Γ σ Δ ->
-  is_open_term Δ A.[σ] ->
-  closed_subst (Γ ,, vass na s A) (⇑ σ) (Δ ,, vass na s A.[σ]).
-Proof using Type.
-  intros [HΔ h] HAσ; repeat split.
-  - rw on_free_vars_ctx_snoc. solve_all.
-  - intros [|n] decl e.
-    * now inversion e.
-    * cbn -[rshiftk] in *.
-      rw /subst_compose.
-      eapply on_free_vars_inst.
-      2: now eapply h.
-      now easy.
-  - eapply usubst_Up; eauto; intuition.
-Qed.
-
 
 Lemma usubst_Up' {Γ Δ σ na s t A} :
   usubst Γ σ Δ ->
@@ -1697,283 +1439,16 @@ Proof using Type.
       now rw inst_assoc.
 Qed.
 
-Lemma closed_subst_Up' {Γ Δ σ na s t A} :
-  closed_subst Γ σ Δ ->
-  is_open_term Δ A.[σ] ->
-  is_open_term Δ t.[σ] ->
-  closed_subst (Γ ,, vdef na s t A) (⇑ σ) (Δ ,, vdef na s t.[σ] A.[σ]).
-Proof using Type.
-  intros [HΔ h] HAσ Htσ; repeat split.
-  - rw on_free_vars_ctx_snoc; solve_all.
-    unfold is_open_decl, test_decl; solve_all.
-  - intros [|n] decl e.
-    * simpl in *. inversion e. subst. clear e. simpl. eauto.
-    * cbn -[rshiftk] in *.
-      rw /subst_compose.
-      eapply on_free_vars_inst.
-      2: now eapply h.
-      now easy.
-  - eapply usubst_Up'; eauto; intuition auto with *.
-Qed.
-
-
-Lemma usubst_app {Γ Δ σ Δ'} :
-  usubst Γ σ Δ ->
-  usubst (Γ ,,, Δ') (⇑^#|Δ'| σ) (Δ ,,, inst_context σ Δ').
-Proof.
-  intros hs.
-  induction Δ' as [|[na [b|] ty] Δ'].
-  - eapply usubst_ext; eauto.
-    now rw Upn_0.
-  - rw inst_context_snoc.
-    eapply usubst_ext.
-    2:now rw Upn_S. simpl.
-    apply usubst_Up'. intuition.
-  - rw inst_context_snoc. eapply usubst_ext.
-    2:now rw Upn_S. simpl.
-    apply usubst_Up. intuition.
-Defined.
-
-Lemma closed_subst_app {Γ Δ σ Δ'} :
-  closed_subst Γ σ Δ ->
-  on_free_vars_ctx (shiftnP #|Δ| xpred0) (inst_context σ Δ') ->
-  closed_subst (Γ ,,, Δ') (⇑^#|Δ'| σ) (Δ ,,, inst_context σ Δ').
-Proof.
-  intros hs hΔ'.
-  induction Δ' as [|[na [b|] ty] Δ'].
-  - eapply closed_subst_ext; eauto.
-    now rw Upn_0.
-  - rw inst_context_snoc. rw inst_context_snoc in hΔ'.
-    rw on_free_vars_ctx_snoc in hΔ'. toProp hΔ'.
-    eapply closed_subst_ext.
-    2:now rw Upn_S. simpl.
-    apply closed_subst_Up'.
-    + intuition.
-    + solve_all. unfold on_free_vars_decl, test_decl in H0. toProp H0.
-      cbn in H0. rw shiftnP_add in H0. rewrite <- length_app in H0.
-      destruct H0; tea.
-    + solve_all. unfold on_free_vars_decl, test_decl in H0. toProp H0.
-      cbn in H0. rw shiftnP_add in H0. rewrite <- length_app in H0.
-      destruct H0; tea.
-  - rw inst_context_snoc. rw inst_context_snoc in hΔ'.
-    rw on_free_vars_ctx_snoc in hΔ'. toProp hΔ'.
-    eapply closed_subst_ext.
-    2:now rw Upn_S. simpl.
-    apply closed_subst_Up.
-    + intuition.
-    + solve_all. unfold on_free_vars_decl, test_decl in H0. toProp H0.
-      cbn in H0. rw shiftnP_add in H0. rewrite <- length_app in H0.
-      destruct H0; tea.
-Defined.
-
-
-Lemma usubst_app_up {Γ Δ σ Δ'} :
-  usubst Γ σ Δ ->
-  usubst (Γ ,,, Δ') (up #|Δ'| σ) (Δ ,,, inst_context σ Δ').
-Proof using Type.
-  intros hs hΔ'.
-  eapply usubst_ext; [eapply usubst_app; eauto|].
-  now sigma.
-Qed.
-
-Lemma closed_subst_app_up {Γ Δ σ Δ'} :
-  closed_subst Γ σ Δ ->
-  on_free_vars_ctx (shiftnP #|Δ| xpred0) (inst_context σ Δ') ->
-  closed_subst (Γ ,,, Δ') (up #|Δ'| σ) (Δ ,,, inst_context σ Δ').
-Proof using Type.
-  intros hs hΔ'.
-  eapply closed_subst_ext; [eapply closed_subst_app; eauto|].
-  now sigma.
-Qed.
-
-
-Lemma usubst_up_vass {Γ Δ σ na s A} :
-  usubst Γ σ Δ ->
-  usubst (Γ ,, vass na s A) (up 1 σ) (Δ ,, vass na s A.[σ]).
-Proof using Type.
-  intros H HA.
-  eapply usubst_ext; [eapply usubst_Up; tea|].
-  now rw up_Upn; sigma.
-Qed.
-
-Lemma closed_subst_up_vass {Γ Δ σ na s A} :
-  closed_subst Γ σ Δ ->
-  is_open_term Δ A.[σ] ->
-  closed_subst (Γ ,, vass na s A) (up 1 σ) (Δ ,, vass na s A.[σ]).
-Proof using Type.
-  intros H HA.
-  eapply closed_subst_ext; [eapply closed_subst_Up; tea|].
-  now rw up_Upn; sigma.
-Qed.
-
-Lemma usubst_up_vdef {Γ Δ σ na s t A} :
-  usubst Γ σ Δ ->
-  usubst (Γ ,, vdef na s t A) (up 1 σ) (Δ ,, vdef na s t.[σ] A.[σ]).
-Proof using Type.
-  intros H. eapply usubst_ext; [eapply usubst_Up'; tea|].
-  now rw up_Upn; sigma.
-Qed.
-
-Lemma closed_subst_up_vdef {Γ Δ σ na s t A} :
-  closed_subst Γ σ Δ ->
-  is_open_term Δ A.[σ] ->
-  is_open_term Δ t.[σ] ->
-  closed_subst (Γ ,, vdef na s t A) (up 1 σ) (Δ ,, vdef na s t.[σ] A.[σ]).
-Proof using Type.
-  intros H Ha Ht.
-  eapply closed_subst_ext; [eapply closed_subst_Up'; tea|].
-  now rw up_Upn; sigma.
-Qed.
-
-Lemma inst_is_open_term Γ Δ σ u :
-   closed_subst Γ σ Δ ->
-   is_closed_context Γ ->
-   is_open_term Γ u ->
-   is_open_term Δ u.[σ].
-Proof using Type.
-  intros H ? ?.
-  eapply on_free_vars_inst ; tea.
-  intros i.
-  rw {1}/shiftnP orb_false_r => /Nat.ltb_spec0 Hi.
-  eapply nth_error_Some' in Hi as [].
-  now eapply H.
-Qed.
-
-Lemma on_free_vars_ctx_inst_case_context_nil
-  (P : nat -> bool)
-  (pars : list term) (puinst : Instance.t)
-  (pctx : list context_decl) :
-  forallb (on_free_vars P) pars ->
-  on_free_vars_ctx (closedP #|pars| xpredT) pctx ->
-  on_free_vars_ctx P (inst_case_context pars puinst pctx).
-Proof.
-  intros.
-  assert (on_free_vars_ctx P ([] ,,, inst_case_context pars puinst pctx)).
-  { apply on_free_vars_ctx_inst_case_context.
-    - cbn. rw shiftnP0; eauto.
-    - eauto.
-    - eauto.
-  }
-  rw on_free_vars_ctx_app in H1. solve_all. cbn in *. rw shiftnP0 in H2. tea.
-Defined.
 
 
 
-Lemma eq_term_upto_univ_inst Σ cmp_universe cmp_sort pb napp u v σ :
-    RelationClasses.Reflexive (cmp_universe Conv) ->
-    RelationClasses.Reflexive (cmp_universe pb) ->
-    RelationClasses.Reflexive (cmp_sort Conv) ->
-    RelationClasses.Reflexive (cmp_sort pb) ->
-    eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp u v ->
-    eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp u.[σ] v.[σ].
-Proof using Type.
-  intros refl_univ_conv refl_univ_pb refl_sort_conv refl_sort_pb h.
-  induction u in v, pb, napp, σ, refl_univ_pb, refl_sort_pb, h |- * using term_forall_list_ind.
-  all: dependent destruction h.
-  all: try solve [
-    simpl ; constructor ; eauto
-  ].
-  - simpl. reflexivity.
-  - simpl. constructor.
-    induction X in a, args' |- *.
-    + inversion a. constructor.
-    + inversion a. subst. simpl. constructor.
-      all: eauto.
-  (* The two saturated nodes: their variance is compared at the length of their
-     OWN arguments, which a substitution does not change. *)
-  - simpl. constructor.
-    + rw length_map. assumption.
-    + solve_all.
-  - simpl. constructor.
-    + rw length_map. assumption.
-    + solve_all.
-  - simpl. constructor. all: eauto.
-    * rw /inst_predicate.
-      destruct X; destruct e as [? [? [? [ectx ?]]]].
-      (* the predicate records its sort, so the context equality has moved one
-         component down *)
-      rw (All2_length p1.1). red.
-      intuition auto; simpl; solve_all.
-    * unfold eq_branches, eq_branch in *; solve_all.
-      rw (All2_length a2).
-      now eapply b1.
-  (* A projection carries the parameters of its scrutinee's type. *)
-  - simpl. constructor; eauto. solve_all.
-  - simpl. constructor.
-    apply All2_length in e as eq. rewrite <- eq.
-    generalize #|m|. intro k. unfold eq_mfixpoint in *.
-    eapply All2_map. simpl. solve_all.
-  - simpl. constructor.
-    apply All2_length in e as eq. rewrite <- eq.
-    generalize #|m|. intro k. unfold eq_mfixpoint in *.
-    eapply All2_map. simpl. solve_all.
-  - simpl. constructor.
-    eapply onPrims_map_prop; tea. cbn; intuition eauto.
-Qed.
+
 
 
 Definition on_free_vars_decls P d d' :=
   on_free_vars_decl P d && on_free_vars_decl P d'.
 
-Lemma on_ctx_free_vars_app P Γ Δ :
-  on_ctx_free_vars P (Γ ,,, Δ) =
-  on_ctx_free_vars P Δ && on_ctx_free_vars (addnP #|Δ| P) Γ.
-Proof using Type.
-  rw /on_ctx_free_vars.
-  rw alli_app Nat.add_0_r. f_equal.
-  rw alli_shift.
-  apply alli_ext => i d.
-  rw /addnP. rw Nat.add_comm. f_equal.
-  apply on_free_vars_decl_proper => //.
-  intros i'. lia_f_equal.
-Qed.
-
 Definition on_free_vars_ctxs P Γ Δ :=
   All2_fold (fun Δ Δ' => on_free_vars_decls (shiftnP #|Δ| P)) Γ Δ.
-
-Lemma on_free_vars_ctx_prod {P Γ Δ} :
-  #|Γ| = #|Δ| ->
-  on_free_vars_ctx P Γ ->
-  on_free_vars_ctx P Δ ->
-  on_free_vars_ctxs P Γ Δ.
-Proof using Type.
-  move=> hlen.
-  move/alli_Alli/Alli_rev_All_fold => onΓ.
-  move/alli_Alli/Alli_rev_All_fold => onΔ.
-  cbn in *.
-  eapply All_fold_prod; tea.
-  cbn; intros.
-  now rw /on_free_vars_decls H (All2_fold_length X1) H0.
-Qed.
-
-Lemma on_free_vars_ctx_prod_inv {P Γ Δ} :
-  on_free_vars_ctxs P Γ Δ ->
-  on_free_vars_ctx P Γ /\ on_free_vars_ctx P Δ.
-Proof using Type.
-  induction 1 => //.
-  rw !on_free_vars_ctx_snoc.
-  move/andP: p => [] ->. rw -(All2_fold_length X).
-  now move=> -> /=; rw !andb_true_r.
-Qed.
-
-Lemma All_fold_on_free_vars_ctx {P Γ} :
-  All_fold (fun Γ d => on_free_vars_decl (shiftnP #|Γ| P) d) Γ ->
-  on_free_vars_ctx P Γ.
-Proof using Type.
-  induction 1 => //.
-  rw on_free_vars_ctx_snoc IHX //.
-Qed.
-
-Lemma on_ctx_free_vars_xpredT Γ :
-  on_ctx_free_vars xpredT Γ = on_free_vars_ctx xpredT Γ.
-Proof using Type.
-  rw -{1}(shiftnP_xpredT #|Γ|).
-  now rw on_free_vars_ctx_on_ctx_free_vars.
-Qed.
-
-Lemma addnP_xpredT n : addnP n xpredT ≐1 xpredT.
-Proof using Type.
-  now rw /addnP.
-Qed.
 
 End Sigma.

@@ -289,16 +289,6 @@ Proof.
   rw Nat.sub_0_r. lia.
 Qed.
 
-Lemma shiftnS n r : shiftn (S n) r ≐1 shiftn 1 (shiftn n r).
-Proof.
-  intros x. unfold shiftn.
-  destruct x.
-  - simpl. auto.
-  - simpl. rw Nat.sub_0_r.
-    destruct (Nat.ltb_spec x n);
-    destruct (Nat.ltb_spec (S x) (S n)); auto; lia.
-Qed.
-
 Lemma shiftn_add n m f : shiftn n (shiftn m f) ≐1 shiftn (n + m) f.
 Proof.
   intros i.
@@ -459,90 +449,6 @@ Proof.
   1-2: (rw map_map; apply map_ext => x;
         pose proof (Hff' 0 x) as e; cbn in e; now setoid_rewrite shift0 in e).
   len. apply Hff'.
-Qed.
-
-(** A plain [map_predicate] now takes a map on ANNOTATIONS for the two spines
-    and a map on sorts, so composing it with a shift-map asks for those two
-    beside the map on terms. *)
-Lemma map_predicate_shift_map_predicate
-      {T} {fn : (nat -> T) -> term -> term}
-      {shift : nat -> (nat -> T) -> nat -> T}
-      {finst finst' sortf annotf f'}
-      {f : nat -> T}
-      {p : predicate term}
-      (compose : (nat -> T) -> (term -> term) -> (nat -> T))
-      :
-  Proper (`≐1` ==> `≐1`) fn ->
-  sortf p.(psort) = p.(psort) ->
-  (map (fn f ∘ annotf) p.(pparams) =
-     map (fn (compose f f')) p.(pparams)) ->
-  (map (fn f ∘ annotf) p.(pindices) =
-     map (fn (compose f f')) p.(pindices)) ->
-  mapi_context (fun (k : nat) (x : term) => fn (shift k f) (f' x)) p.(pcontext) =
-  mapi_context (fun k : nat => fn (shift k (compose f f'))) p.(pcontext) ->
-  fn (shift #|p.(pcontext)| f) (f' p.(preturn)) = fn (shift #|p.(pcontext)| (compose f f')) p.(preturn) ->
-  map_predicate_shift fn shift finst f (map_predicate finst' sortf annotf f' id p) =
-  map_predicate_shift fn shift (finst ∘ finst') (compose f f') p.
-Proof.
-  intros Hfn Hs Hf Hfi Hf' Hf''. unfold map_predicate_shift; destruct p; cbn in *.
-  f_equal.
-  * rw map_map. now rw Hf.
-  * rw map_map. now rw Hfi.
-  * assumption.
-  * len. apply Hf''.
-Qed.
-
-Lemma map_predicate_shift_map_predicate_gen
-      {T} {fn : (nat -> T) -> term -> term}
-      {T'} {fn' : (nat -> T') -> term -> term}
-      {shift : nat -> (nat -> T) -> nat -> T}
-      {shift' : nat -> (nat -> T') -> nat -> T'}
-      {finst finst' sortf annotf f'}
-      {f : nat -> T}
-      {p : predicate term}
-      (compose : (nat -> T) -> (term -> term) -> (nat -> T'))
-      :
-  Proper (`≐1` ==> `≐1`) fn ->
-  sortf p.(psort) = p.(psort) ->
-  (map (fn f ∘ annotf) p.(pparams) =
-     map (fn' (compose f f')) p.(pparams)) ->
-  (map (fn f ∘ annotf) p.(pindices) =
-     map (fn' (compose f f')) p.(pindices)) ->
-  mapi_context (fun (k : nat) (x : term) => fn (shift k f) (f' x)) p.(pcontext) =
-  mapi_context (fun k : nat => fn' (shift' k (compose f f'))) p.(pcontext) ->
-  fn (shift #|p.(pcontext)| f) (f' p.(preturn)) = fn' (shift' #|p.(pcontext)| (compose f f')) p.(preturn) ->
-  map_predicate_shift fn shift finst f (map_predicate finst' sortf annotf f' id p) =
-  map_predicate_shift fn' shift' (finst ∘ finst') (compose f f') p.
-Proof.
-  intros Hfn Hs Hf Hfi Hf' Hf''. unfold map_predicate_shift; destruct p; cbn in *.
-  f_equal.
-  * rw map_map. now rw Hf.
-  * rw map_map. now rw Hfi.
-  * assumption.
-  * len. apply Hf''.
-Qed.
-
-Lemma map_predicate_map_predicate_shift
-      {T} {fn : (nat -> T) -> term -> term}
-      {shift : nat -> (nat -> T) -> nat -> T}
-      {finst finst' sortf f'}
-      {f : nat -> T}
-      {p : predicate term}
-      (compose : (term -> term) ->  (nat -> T) -> (nat -> T))
-      :
-  Proper (`≐1` ==> `≐1`) fn ->
-  sortf p.(psort) = p.(psort) ->
-  (forall f, f' ∘ fn f ≐1 fn (compose f' f)) ->
-  (forall k, compose f' (shift k f) ≐1 shift k (compose f' f)) ->
-  map_predicate finst' sortf f' f' id
-    (map_predicate_shift fn shift finst f p) =
-  map_predicate_shift fn shift (finst' ∘ finst) (compose f' f) p.
-Proof.
-  intros Hfn Hs Hf Hcom. unfold map_predicate_shift, map_predicate; destruct p; cbn in *.
-  f_equal.
-  1-2: (rw map_map; apply map_ext => x; apply (Hf f x)).
-  * assumption.
-  * len. rw (Hf _ _). now setoid_rewrite Hcom.
 Qed.
 
 Lemma rename_predicate_rename_predicate (f f' : renamingT) (p : predicate term) :
@@ -1014,12 +920,6 @@ Proof.
     -- rw nth_error_app_lt ?ren_ids_length //. apply IHn; lia.
 Qed.
 
-Lemma ren_ids_lt {n i} : i < n -> ren (ren_fn (ren_ids n)) i = tRel i.
-Proof.
-  intros lt.
-  rw /ren /ren_fn nth_ren_ids_lt //.
-Qed.
-
 Lemma ren_idsn_consn_lt {i n : nat} {σ} : i < n ->
   ren (ren_ids n ⋅n σ) i = tRel i.
 Proof.
@@ -1214,11 +1114,6 @@ Proof.
 Qed.
 
 Infix "≐2" := (Logic.eq ==> (pointwise_relation _ Logic.eq))%signature (at level 70) : signature_scope.
-
-Lemma subst_consn_subst_cons' {A} (t : A) l : (subst_consn (t :: l) ≐2 ((subst_cons_gen t) ∘ (subst_consn l)))%signature.
-Proof. red.
-  intros x y <-. apply subst_consn_subst_cons_gen.
-Qed.
 
 Lemma subst_consn_compose l σ' σ : l ⋅n σ' ∘s σ ≐1 (map (inst σ) l ⋅n (σ' ∘s σ)).
 Proof.
@@ -1583,11 +1478,6 @@ Proof.
   intros t; apply subst_inst.
 Qed.
 
-Lemma map_subst_inst s k l : map (subst s k) l = map (inst (⇑^k (s ⋅n ids))) l.
-Proof.
-  now apply map_ext => ?; rw subst_inst.
-Qed.
-
 (** Simplify away [subst] to the σ-calculus [inst] primitive. *)
 #[global]
 Hint Rewrite @subst_inst : sigma.
@@ -1688,18 +1578,6 @@ Proof.
   intros. f_equal. apply Hs. lia.
 Qed.
 
-Lemma subst_consn_eq s0 s1 s2 s3 x :
-  x < #|s0| -> #|s0| = #|s2| ->
-  subst_fn s0 x = subst_fn s2 x ->
-  (s0 ⋅n s1) x = (s2 ⋅n s3) x.
-Proof.
-  unfold subst_fn; intros Hx Heq Heqx.
-  unfold subst_consn.
-  destruct (nth_error s0 x) eqn:Heq';
-  destruct (nth_error s2 x) eqn:Heq''; auto;
-  (apply nth_error_None in Heq''|| apply nth_error_None in Heq'); lia.
-Qed.
-
 Lemma shift_subst_instance :
   forall u t k,
     (subst_instance u t).[⇑^k ↑] = subst_instance u t.[⇑^k ↑].
@@ -1762,28 +1640,6 @@ Proof.
     * apply IH.
     * cbn. specialize (IH' (#|m| + k)). sigma.
       now rw - !up_Upn up_up !up_Upn.
-Qed.
-
-Lemma nth_error_idsn_eq_Some n k i : nth_error (idsn n) k = Some i -> i = tRel k.
-Proof.
-  intros hnth.
-  move: (nth_error_Some_length hnth).
-  len. move/nth_error_idsn_Some.
-  now rw hnth => [= ->].
-Qed.
-
-Lemma subst_consn_ids_rel_ren n k f : (idsn n ⋅n (tRel k ⋅ ren f) ≐1 ren (ren_ids n ⋅n (subst_cons_gen k f)))%sigma.
-Proof.
-  intros i.
-  destruct (Nat.leb_spec n i).
-  - rw subst_consn_ge idsn_length //.
-    unfold ren. f_equal. rw subst_consn_ge ren_ids_length; auto.
-    unfold subst_cons_gen. destruct (i - n) eqn:eqin.
-    * simpl. auto.
-    * simpl. reflexivity.
-  - assert (Hi:i < #|idsn n|) by (rw idsn_length; lia).
-    rw (subst_consn_lt Hi) ren_idsn_consn_lt //.
-    rw subst_ids_lt //.
 Qed.
 
 Lemma lift_renaming_0 k : ren (lift_renaming k 0) = ren (rshiftk k).
@@ -1875,14 +1731,6 @@ Proof.
   move: (context_assumptions_length_bound Γ); lia.
 Qed.
 
-Lemma expand_lets_vass Γ na ds ty t :
-  expand_lets (Γ ++ [{| decl_name := na; decl_body := None; decl_type := ty;
-                        decl_sort := ds |}]) t =
-  expand_lets Γ t.
-Proof.
-  rw /expand_lets; apply expand_lets_k_vass.
-Qed.
-
 Lemma expand_lets_k_vdef Γ na ds b ty k t :
   expand_lets_k (Γ ++ [{| decl_name := na; decl_body := Some b; decl_type := ty;
                           decl_sort := ds |}]) k t =
@@ -1897,14 +1745,6 @@ Proof.
   f_equal. simpl in H. rw Nat.add_assoc.
   rewrite <- H.
   reflexivity.
-Qed.
-
-Lemma expand_lets_vdef Γ na ds b ty t :
-  expand_lets (Γ ++ [{| decl_name := na; decl_body := Some b; decl_type := ty;
-                        decl_sort := ds |}]) t =
-  expand_lets (subst_context [b] 0 Γ) (subst [b] #|Γ| t).
-Proof.
-  rw /expand_lets; apply expand_lets_k_vdef.
 Qed.
 
 Definition expand_lets_k_ctx_vass Γ k Δ na ds ty :
@@ -1938,54 +1778,6 @@ Proof.
   revert f s. induction Δ using rev_ind; intros f s; auto.
   rw fold_context_k_app !it_sort_of_prod_app IHΔ.
   destruct x as [na [b|] ty ds]; reflexivity.
-Qed.
-
-Lemma expand_lets_it_mkProd_or_LetIn Γ Δ k s t :
-  expand_lets_k Γ k (it_mkProd_or_LetIn Δ s t) =
-  it_mkProd_or_LetIn (expand_lets_k_ctx Γ k Δ) s (expand_lets_k Γ (k + #|Δ|) t).
-Proof.
-  revert k s t; induction Δ as [|[na [b|] ty ds] Δ] using ctx_length_rev_ind;
-    simpl; auto; intros k s t.
-  - now rw /expand_lets_k_ctx /= Nat.add_0_r.
-  - rw it_mkProd_or_LetIn_app /= /mkProd_or_LetIn /=.
-    rw /expand_lets_ctx expand_lets_k_ctx_decl /= it_mkProd_or_LetIn_app.
-    rw /expand_lets_k_ctx it_sort_of_prod_fold_context_k.
-    simpl. f_equal. rw length_app /=.
-    simpl. rw Nat.add_1_r Nat.add_succ_r.
-    rw /lift_context it_sort_of_prod_fold_context_k.
-    now rw -(H Δ ltac:(lia) (S k)).
-  - rw it_mkProd_or_LetIn_app /= /mkProd_or_LetIn /=.
-    rw /expand_lets_ctx expand_lets_k_ctx_decl /= it_mkProd_or_LetIn_app.
-    rw /expand_lets_k_ctx it_sort_of_prod_fold_context_k.
-    simpl. f_equal. rw length_app /=.
-    simpl. rw Nat.add_1_r Nat.add_succ_r.
-    rw /lift_context it_sort_of_prod_fold_context_k.
-    now rw -(H Δ ltac:(lia) (S k)).
-Qed.
-
-(** A spine is a list of ANNOTATIONS, and an annotation's codomain sits one
-    binder down, so what is mapped over it is [map_annot_k]. *)
-Lemma expand_lets_k_mkApps Γ k f args :
-  expand_lets_k Γ k (mkApps f args) =
-  mkApps (expand_lets_k Γ k f) (map (map_annot_k (expand_lets_k Γ) k) args).
-Proof.
-  now rw /expand_lets_k lift_mkApps subst_mkApps map_map_compose.
-Qed.
-
-Lemma expand_lets_mkApps Γ f args :
-  expand_lets Γ (mkApps f args) =
-  mkApps (expand_lets Γ f) (map (map_annot_k (expand_lets_k Γ) 0) args).
-Proof.
-  now rw /expand_lets expand_lets_k_mkApps.
-Qed.
-
-Lemma expand_lets_tRel k Γ :
-  expand_lets Γ (tRel (k + #|Γ|)) = tRel (k + context_assumptions Γ).
-Proof.
-  rw /expand_lets /expand_lets_k.
-  rw lift_rel_ge; try lia.
-  rw subst_rel_gt; len; try lia.
-  lia_f_equal.
 Qed.
 
 Lemma context_assumptions_context {Γ} :
@@ -2052,48 +1844,6 @@ Proof.
     now simpl in IHΓ.
 Qed.
 
-Lemma subst_extended_subst s Γ k : extended_subst (subst_context s k Γ) 0 =
-  map (subst s (k + context_assumptions Γ)) (extended_subst Γ 0).
-Proof.
-  induction Γ as [|[na [b|] ty] Γ]; simpl; auto; rw subst_context_snoc /=;
-    autorewrite with len; f_equal; auto.
-  - rw IHΓ.
-    rw commut_lift_subst_rec; try lia.
-    rw distr_subst. now len.
-  - elim: Nat.leb_spec => //. lia.
-  - rw ? (lift_extended_subst _ 1); rw IHΓ.
-    rw !map_map_compose. apply map_ext.
-    intros x.
-    erewrite (commut_lift_subst_rec); lia_f_equal.
-Qed.
-
-Lemma expand_lets_subst_comm Γ s :
-  expand_lets (subst_context s 0 Γ) ∘ subst s #|Γ| ≐1 subst s (context_assumptions Γ) ∘ expand_lets Γ.
-Proof.
-  unfold expand_lets, expand_lets_k; simpl; intros x. len.
-  rw !subst_extended_subst.
-  rw distr_subst. f_equal; len.
-  now rw commut_lift_subst_rec.
-Qed.
-
-Lemma map_expand_lets_subst_comm Γ s :
-  map (expand_lets (subst_context s 0 Γ)) ∘ (map (subst s #|Γ|)) ≐1
-  map (subst s (context_assumptions Γ)) ∘ (map (expand_lets Γ)).
-Proof.
-  intros l. rw !map_map_compose.
-  apply map_ext. intros x; apply expand_lets_subst_comm.
-Qed.
-
-Lemma map_subst_expand_lets s Γ :
-  context_assumptions Γ = #|s| ->
-  subst0 (map (subst0 s) (extended_subst Γ 0)) ≐1 subst0 s ∘ expand_lets Γ.
-Proof.
-  intros Hs x; unfold expand_lets, expand_lets_k.
-  rw distr_subst. f_equal.
-  len.
-  simpl. rw simpl_subst_k //.
-Qed.
-
 Lemma map_subst_expand_lets_k s Γ k x :
   context_assumptions Γ = #|s| ->
   subst (map (subst0 s) (extended_subst Γ 0)) k x = (subst s k ∘ expand_lets_k Γ k) x.
@@ -2118,21 +1868,6 @@ Proof.
   intros. simpl. rw !Nat.add_0_r.
   generalize (Nat.pred #|Δ| - n). intros.
   rw map_subst_expand_lets_k //.
-Qed.
-
-Lemma subst_context_map_subst_expand_lets_k s Γ Δ k :
-  context_assumptions Γ = #|s| ->
-  subst_context (map (subst0 s) (extended_subst Γ 0)) k Δ = subst_context s k (expand_lets_k_ctx Γ k Δ).
-Proof.
-  intros Hs. rw !subst_context_alt.
-  unfold expand_lets_ctx, expand_lets_k_ctx.
-  rw subst_context_alt lift_context_alt. len.
-  rw !mapi_compose. apply mapi_ext.
-  intros n x. unfold subst_decl, lift_decl.
-  rw !compose_map_decl. apply map_decl_ext.
-  intros. simpl.
-  rw map_subst_expand_lets_k //. f_equal.
-  rw /expand_lets_k. lia_f_equal.
 Qed.
 
 Local Open Scope sigma_scope.

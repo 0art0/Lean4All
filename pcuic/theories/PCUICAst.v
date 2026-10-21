@@ -1072,16 +1072,6 @@ Qed.
 #[global]
 Hint Rewrite @map_branch_map_branch : map.
 
-Lemma map_branch_k_map_branch_k (f f' : nat -> term -> term) h h' k k' (b : branch term) :
-  #|h' b.(bcontext)| = #|b.(bcontext)| ->
-  map_branch_k f h k (map_branch_k f' h' k' b) =
-  map_branch_k (fun i => f (i + k) ∘ f' (i + k')) (h ∘ h') 0 b.
-Proof.
-  unfold map_branch, map_branch_k; destruct b; cbn. len.
-  intros ->.
-  f_equal.
-Qed.
-
 Lemma map_branch_k_map_branch_k_id (f f' : nat -> term -> term) k k' (b : branch term) :
   map_branch_k f id k (map_branch_k f' id k' b) =
   map_branch_k (fun i => f (i + k) ∘ f' (i + k')) id 0 b.
@@ -1232,13 +1222,6 @@ Proof.
   destruct p as [? []] => //.
 Qed.
 
-Lemma mapu_array_model_proper {term term'} (l l' : Universe.t -> Universe.t) (f g : term -> term') a :
-  l ≐1 l' -> f ≐1 g ->
-  mapu_array_model l f a = mapu_array_model l' g a.
-Proof.
-  destruct a; cbn ; rw /mapu_array_model /=. intros; f_equal; eauto. now eapply map_ext.
-Qed.
-
 Lemma mapu_array_model_proper_cond {term term'} (P : term -> Type) (l l' : Universe.t -> Universe.t) (f g : term -> term') a :
   l ≐1 l' -> (forall x, P x -> f x = g x) ->
   P a.(array_type) × P a.(array_default) × All P a.(array_value) ->
@@ -1361,23 +1344,6 @@ Definition tCaseBrsProp {A} (P : A -> Type) (l : list (branch A)) :=
 
 Definition tCaseBrsProp_k (P : nat -> term -> Type) (p : predicate term) k (l : list (branch term)) :=
   All (fun x => onctx_k P (#|p.(pparams)|) (bcontext x) × P (#|x.(bcontext)| + k) (bbody x)) l.
-
-Lemma map_branches_k_map_branches_k
-      {term term' term''}
-      (f : nat -> term' -> term'')
-      (g : term -> term')
-      (f' : nat -> term -> term')
-      h h' k
-      (l : list (branch term)) :
-  (forall ctx, #|h' ctx| = #|ctx|) ->
-  map (fun b => map_branch (f #|bcontext (map_branch g h' b)|) h (map_branch (f' k) h' b)) l =
-  map (fun b => map_branch (f #|bcontext b|) h (map_branch (f' k) h' b)) l.
-Proof.
-  intros Hh.
-  eapply map_ext => b. rw map_branch_map_branch.
-  rw map_branch_map_branch.
-  simpl; autorewrite with len. now rw Hh.
-Qed.
 
 Lemma case_brs_map_spec {A B} {P : A -> Type} {l} {f g : A -> B}
   {h h' : list (BasicAst.context_decl sort A) -> list (BasicAst.context_decl sort B)} :
@@ -1620,62 +1586,6 @@ Proof.
   unfold test_decl.
   rw (HP _ p0 pty) andb_true_r; simpl.
   destruct (decl_body x); simpl in *; eauto.
-Qed.
-
-(** Useful for inductions *)
-Lemma onctx_k_rev {P : nat -> term -> Type} {k} {ctx : context} :
-  onctx_k P k ctx <~>
-  Alli (fun i => ondecl (P (i + k))) 0 (List.rev ctx).
-Proof.
-  split.
-  - unfold onctx_k.
-    intros Hi.
-    eapply forall_nth_error_Alli => i x hx.
-    pose proof (nth_error_Some_length hx).
-    rw nth_error_rev // in hx.
-    rw List.rev_involutive in hx.
-    len in hx.
-    eapply Alli_nth_error in Hi; tea.
-    simpl in Hi. simpl.
-    replace (Nat.pred #|ctx| - (#|ctx| - S i) + k) with (i + k) in Hi => //.
-    len in H; by lia.
-  - intros Hi.
-    eapply forall_nth_error_Alli => i x hx.
-    eapply Alli_rev_nth_error in Hi; tea.
-    simpl.
-    replace (#|ctx| - S i + k) with (Nat.pred #|ctx| - i + k) in Hi => //.
-    lia.
-Qed.
-
-Lemma onctx_k_shift {P : nat -> term -> Type} {k} {ctx : context} :
-  onctx_k P k ctx ->
-  onctx_k (fun k' => P (k' + k)) 0 ctx.
-Proof.
-  intros Hi%onctx_k_rev.
-  eapply onctx_k_rev.
-  eapply Alli_impl; tea => /= n x.
-  now rw Nat.add_0_r.
-Qed.
-
-Lemma onctx_k_P {P : nat -> term -> Type} {p : nat -> term -> bool} {k} {ctx : context} :
-  (forall x y, reflectT (P x y) (p x y)) ->
-  reflectT (onctx_k P k ctx) (test_context_k p k ctx).
-Proof.
-  intros HP.
-  eapply equiv_reflectT.
-  - intros Hi%onctx_k_rev.
-    rw test_context_k_eq.
-    induction Hi; simpl; auto.
-    rw Nat.add_comm.
-    rw IHHi /= //.
-    now move/(ondeclP (HP _)): p0 => ->.
-  - intros Hi. eapply onctx_k_rev.
-    move: ctx Hi. induction ctx.
-    * constructor.
-    * move => /= /andb_and [Hctx Hd].
-      eapply Alli_app_inv; eauto. constructor.
-      + move/(ondeclP (HP _)): Hd. now len.
-      + constructor.
 Qed.
 
 Module PCUICLookup := EnvironmentTyping.Lookup PCUICTerm PCUICEnvironment.

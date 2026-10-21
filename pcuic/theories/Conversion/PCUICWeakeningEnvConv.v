@@ -40,13 +40,6 @@ Proof.
   intros Hφ []; constructor; eauto using compare_term_subset.
 Qed.
 
-Lemma compare_context_subset {cf} pb Σ φ φ' Γ Γ'
-  : UnivConstraintSet.Subset φ φ'
-    -> compare_context Σ φ pb Γ Γ' ->  compare_context Σ φ' pb Γ Γ'.
-Proof.
-  intros Hφ. induction 1; constructor; auto; eapply compare_decl_subset; eassumption.
-Qed.
-
 Section ExtendsWf.
   Context {cf : checker_flags}.
   Context {P: global_env_ext -> context -> judgment -> Type}.

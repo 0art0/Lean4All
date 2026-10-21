@@ -207,16 +207,6 @@ Proof using Type.
   exact (inst_ext _ _ (up_Up σ) t).
 Qed.
 
-Lemma inst_context_up_Upn {n σ} Ξ : inst_context (up n σ) Ξ = inst_context (⇑^n σ) Ξ.
-Proof using Type.
-  exact (inst_context_ext _ _ (@up_Upn n σ) _ _ eq_refl).
-Qed.
-
-Lemma inst_prim_type σ p pty : (prim_type p pty).[σ] = prim_type (map_prim (inst σ) p) pty.
-Proof using Type.
-  destruct p as [? []] => //.
-Qed.
-
 End Instantiation.
 
 (* ========================================================================= *)

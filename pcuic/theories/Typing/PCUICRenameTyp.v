@@ -196,26 +196,6 @@ Qed.
     Ported verbatim from upstream [PCUICRenameTyp.v]; they are stated over
     plain syntax but were never moved into [Conversion/PCUICRenameConv.v]. *)
 
-Lemma subst1_inst :
-  forall t n u,
-    t{ n := u } = t.[⇑^n (u ⋅ ids)].
-Proof.
-  intros t n u.
-  unfold subst1. rw subst_inst.
-  eapply inst_ext. intro i.
-  unfold Upn, subst_compose, subst_consn.
-  destruct (Nat.ltb_spec0 i n).
-  - rewrite -> nth_error_idsn_Some by assumption. reflexivity.
-  - rewrite -> nth_error_idsn_None by lia.
-    rw idsn_length.
-    destruct (Nat.eqb_spec (i - n) 0).
-    + rw e. simpl. reflexivity.
-    + replace (i - n) with (S (i - n - 1)) by lia. simpl.
-      destruct (i - n - 1) eqn: e.
-      * simpl. reflexivity.
-      * simpl. reflexivity.
-Qed.
-
 Lemma rename_predicate_preturn f p :
   rename (shiftn #|p.(pcontext)| f) (preturn p) =
   preturn (rename_predicate f p).

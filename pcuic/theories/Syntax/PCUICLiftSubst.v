@@ -191,14 +191,6 @@ Proof.
       f_equal; try solve [solve_all]; repeat nth_leb_simpl.
 Qed.
 
-Lemma permute_lift0 :
-  forall M k, lift0 1 (lift 1 k M) = lift 1 (S k) (lift0 1 M).
-Proof.
-  intros.
-  change (lift 1 0 (lift 1 k M) = lift 1 (1 + k) (lift 1 0 M)).
-  now rw permute_lift.
-Qed.
-
 Lemma lift_isApp n k t : ~ isApp t = true -> ~ isApp (lift n k t) = true.
 Proof. induction t; auto. Qed.
 
@@ -226,28 +218,12 @@ Proof.
   now rw Nat.add_0_r. lia.
 Qed.
 
-(** A spine is a list of ANNOTATIONS, so lifting it moves each annotation with
-    [map_annot_k]: the codomain of an application node lives under one binder
-    while its domain and its argument do not. *)
-Lemma lift_mkApps n k t l :
-  lift n k (mkApps t l) = mkApps (lift n k t) (map (map_annot_k (lift n) k) l).
-Proof.
-  revert n k t; induction l; intros n k t. auto.
-  simpl. rw (IHl n k (mkApp a t)). reflexivity.
-Qed.
-
 Lemma commut_lift_subst_rec M N n p k :
   k <= p -> lift n k (subst N p M) = subst N (p + n) (lift n k M).
 Proof.
   revert N n p k; elim M using term_forall_list_ind; intros; cbnr;
     f_equal; auto; solve_all; rw ?Nat.add_succ_r -?Nat.add_assoc; eauto with all.
   1: (repeat nth_leb_simpl; rewrite -> simpl_lift by easy; f_equal; lia).
-Qed.
-
-Lemma commut_lift_subst M N k :
-  subst N (S k) (lift0 1 M) = lift0 1 (subst N k M).
-Proof.
-  now intros; rw commut_lift_subst_rec.
 Qed.
 
 Lemma distr_lift_subst_rec M N n p k :
@@ -269,27 +245,12 @@ Proof.
   apply distr_lift_subst_rec.
 Qed.
 
-Lemma distr_lift_subst10 M N n k :
-  lift n k (subst10 N M) = subst10 (lift n k N) (lift n (S k) M).
-Proof.
-  intros; unfold subst in |- *.
-  pattern k at 1 3 in |- *.
-  replace k with (0 + k); try easy.
-  apply distr_lift_subst_rec.
-Qed.
-
 Lemma subst_mkApps u k t l :
   subst u k (mkApps t l) = mkApps (subst u k t) (map (map_annot_k (subst u) k) l).
 Proof.
   revert u k t; induction l; intros u k t; auto.
   intros. simpl mkApps at 1. simpl subst at 1 2.
   now rw IHl.
-Qed.
-
-Lemma subst1_mkApps u k t l :
-  subst1 u k (mkApps t l) = mkApps (subst1 u k t) (map (map_annot_k (subst1 u) k) l).
-Proof.
-  apply subst_mkApps.
 Qed.
 
 Lemma distr_subst_rec M N (P : list term) n p :
@@ -525,24 +486,12 @@ Proof.
   f_equal. rw distr_lift_subst /= //.
 Qed.
 
-Lemma map_lift_lift n k l : map (fun x => lift0 n (lift0 k x)) l = map (lift0 (n + k)) l.
-Proof. apply map_ext => x.
-  rw simpl_lift; try lia. reflexivity.
-Qed.
-
 Lemma simpl_subst' :
   forall N M n p k, k = List.length N -> p <= n -> subst N p (lift0 (k + n) M) = lift0 n M.
 Proof.
   intros. subst k. rw simpl_subst_rec; auto.
   + now rw Nat.add_0_r.
   + lia.
-Qed.
-
-Lemma subst_subst_lift (s s' : list term) n t : n = #|s| + #|s'| ->
-  subst0 s (subst0 s' (lift0 n t)) = t.
-Proof.
-  intros ->. rw Nat.add_comm simpl_subst' //; try lia.
-  now rw -(Nat.add_0_r #|s|) simpl_subst' // lift0_id.
 Qed.
 
 Lemma map_subst_lift_id s l : map (subst0 s ∘ lift0 #|s|) l = l.
@@ -561,26 +510,6 @@ Lemma map_subst_lift_ext N n p k l :
 Proof.
   intros -> pn.
   apply map_ext => x. now apply simpl_subst'.
-Qed.
-
-Lemma map_subst_subst_lift_lift (s s' : list term) k k' l : k + k' = #|s| + #|s'| ->
-  map (fun t => subst0 s (subst0 s' (lift k k' (lift0 k' t)))) l = l.
-Proof.
-  intros H. eapply All_map_id. eapply All_refl => x.
-  rw simpl_lift; try lia. rw subst_subst_lift //.
-Qed.
-
-Lemma nth_error_lift_context:
-  forall (Γ' Γ'' : context) (v : nat),
-    v < #|Γ'| -> forall nth k,
-    nth_error Γ' v = Some nth ->
-    nth_error (lift_context #|Γ''| k Γ') v = Some (lift_decl #|Γ''| (#|Γ'| - S v + k) nth).
-Proof.
-  induction Γ'; intros.
-  - easy.
-  - simpl. destruct v; rw lift_context_snoc0.
-    + simpl. repeat f_equal; try lia. simpl in *. congruence.
-    + simpl. apply IHΓ'; simpl in *; (lia || congruence).
 Qed.
 
 Lemma nth_error_lift_context_eq:
@@ -646,46 +575,6 @@ Proof.
   rw distr_lift_subst_rec; f_equal. f_equal. lia.
 Qed.
 
-Lemma skipn_subst_context n s k Γ : skipn n (subst_context s k Γ) =
-  subst_context s k (skipn n Γ).
-Proof.
-  rw !subst_context_alt.
-  rw skipn_mapi_rec. rw mapi_rec_add /mapi.
-  apply mapi_rec_ext. intros.
-  f_equal. rw List.length_skipn. lia.
-Qed.
-
-Lemma nth_error_extended_subst Γ k i :
-  nth_error (extended_subst Γ k) i =
-  match nth_error Γ i with
-  | Some decl =>
-    match decl_body decl with
-    | None => Some (tRel (k + context_assumptions (List.firstn i Γ)))
-    | Some body =>
-      let s := extended_subst (List.skipn (S i) Γ) (context_assumptions (List.firstn i Γ) + k) in
-      let b' := lift (context_assumptions (List.skipn (S i) Γ) +
-        (context_assumptions (List.firstn i Γ) + k)) #|s| body in
-      Some (subst0 s b')
-    end
-  | None => None
-  end.
-Proof.
-  induction Γ in k, i |- *.
-  - cbn. rw !nth_error_nil //.
-  - rw skipn_S. cbn. destruct a as [na [] ty].
-    cbn [decl_body].
-    destruct i.
-    + cbn => //.
-    + cbn. rw IHΓ //.
-    + cbn.
-      destruct i.
-      * cbn. lia_f_equal.
-      * cbn. rw IHΓ.
-        destruct nth_error => //.
-        destruct (decl_body c) => //; try lia_f_equal.
-        cbn. lia_f_equal.
-Qed.
-
 Lemma lift_extended_subst (Γ : context) k :
   extended_subst Γ k = map (lift0 k) (extended_subst Γ 0).
 Proof.
@@ -712,23 +601,6 @@ Proof.
     rw (IHΓ (S k)) (IHΓ 1).
     rw map_map_compose. apply map_ext => x.
     rw simpl_lift; lia_f_equal.
-Qed.
-
-Lemma subst_extended_subst_k s Γ k k' : extended_subst (subst_context s k Γ) k' =
-  map (subst s (k + context_assumptions Γ + k')) (extended_subst Γ k').
-Proof.
-  induction Γ as [|[na [b|] ty] Γ]; simpl; auto; rw subst_context_snoc /=;
-    autorewrite with len; f_equal; auto.
-  - rw IHΓ.
-    rw commut_lift_subst_rec; try lia.
-    rw distr_subst. now len.
-  - elim: Nat.leb_spec => //. lia.
-  - rw (lift_extended_subst' _ 1 k') IHΓ.
-    rw (lift_extended_subst' _ 1 k').
-    rw !map_map_compose.
-    apply map_ext.
-    intros x.
-    erewrite (commut_lift_subst_rec); lia_f_equal.
 Qed.
 
 Lemma extended_subst_app Γ Γ' :
@@ -759,31 +631,6 @@ Proof.
     rw simpl_lift; lia_f_equal.
 Qed.
 
-Lemma subst_context_comm s s' Γ :
-  subst_context s 0 (subst_context s' 0 Γ) =
-  subst_context (map (subst s 0) s' ++ s) 0 Γ.
-Proof.
-  intros.
-  rw !subst_context_alt !mapi_compose.
-  apply mapi_ext => i x.
-  destruct x as [na [b|] ty] => //.
-  - rw /subst_decl /map_decl /=; f_equal.
-    + rw !mapi_length. f_equal. rw {2}Nat.add_0_r.
-      rw subst_app_simpl.
-      rw distr_subst_rec. rw Nat.add_0_r; f_equal; try lia.
-      rw length_map. f_equal; lia.
-    + rw mapi_length.
-      rw subst_app_simpl.
-      rw {2}Nat.add_0_r.
-      rw distr_subst_rec. rw Nat.add_0_r; f_equal; try lia.
-      rw length_map. f_equal; lia.
-  - rw /subst_decl /map_decl /=; f_equal.
-    rw !mapi_length. rw {2}Nat.add_0_r.
-    rw subst_app_simpl.
-    rw distr_subst_rec. rw Nat.add_0_r; f_equal; try lia.
-    rw length_map. f_equal. lia.
-Qed.
-
 Lemma context_assumptions_subst s n Γ :
   context_assumptions (subst_context s n Γ) = context_assumptions Γ.
 Proof. apply context_assumptions_fold. Qed.
@@ -800,31 +647,6 @@ Proof.
     now rw subst_app_simpl.
   - rw subst_context_length Nat.add_0_r.
     now rw subst_app_simpl.
-Qed.
-
-Lemma subst_app_context' (s s' : list term) (Γ : context) n :
-  n = #|s| ->
-  subst_context (s ++ s') 0 Γ = subst_context s 0 (subst_context s' n Γ).
-Proof.
-  intros ->; apply subst_app_context.
-Qed.
-
-Lemma map_subst_app_simpl l l' k (ts : list term) :
-  map (subst l k ∘ subst l' (k + #|l|)) ts =
-  map (subst (l ++ l') k) ts.
-Proof.
-  eapply map_ext. intros.
-  now rw subst_app_simpl.
-Qed.
-
-Lemma simpl_map_lift x n k :
-  map (lift0 n ∘ lift0 k) x =
-  map (lift k n ∘ lift0 n) x.
-Proof.
-  apply map_ext => t.
-  rw simpl_lift => //; try lia.
-  rw simpl_lift; try lia.
-  now rw Nat.add_comm.
 Qed.
 
 Lemma subst_it_mkProd_or_LetIn n k ctx s t :

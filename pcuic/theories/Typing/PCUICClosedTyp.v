@@ -444,15 +444,6 @@ Proof.
   move/type_closed. now rw is_open_term_closed.
 Qed.
 
-Lemma lift_typing_is_open_term {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ j} :
-  lift_typing typing Σ Γ j ->
-  lift_wf_term (is_open_term Γ) j.
-Proof.
-  move/lift_typing_closed => Hj.
-  apply lift_wf_term_impl with (1 := Hj) => t.
-  rw is_open_term_closed //.
-Qed.
-
 Lemma isTypeRel_is_open_term {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T r} :
   isTypeRel Σ Γ T r ->
   is_open_term Γ T.
@@ -528,16 +519,6 @@ Qed.
 
 #[global] Hint Resolve ctx_inst_closed : fvs.
 
-Lemma declared_decl_closed `{checker_flags} {Σ : global_env} {cst decl} :
-  wf Σ ->
-  lookup_env Σ cst = Some decl ->
-  on_global_decl (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) (Σ, universes_decl_of_decl decl) cst decl.
-Proof.
-  intros.
-  apply declared_decl_closed_ind; eauto.
-  now eapply (env_prop_sigma typecheck_closed).
-Qed.
-
 
 
 Lemma declared_constant_closed_type {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} {cst decl} :
@@ -604,15 +585,6 @@ Proof.
   now move/andP: cl => [].
 Qed.
 
-
-Lemma declared_inductive_closed_params_inst {cf:checker_flags} {Σ mdecl ind idecl} {wfΣ : wf Σ} {u} :
-  declared_inductive Σ ind mdecl idecl ->
-  closed_ctx (subst_instance u mdecl.(ind_params)).
-Proof.
-  intros h.
-  rw closedn_subst_instance_context.
-  now apply (declared_inductive_closed_params h).
-Qed.
 
 Lemma declared_inductive_closed_constructors {cf:checker_flags} {Σ ind mdecl idecl} {wfΣ : wf Σ} :
   declared_inductive Σ ind mdecl idecl ->
@@ -881,165 +853,6 @@ Proof.
     simpl in clt. move/andP: clt  => [clt cll].
     simpl in clt. move/andP: clt. intuition auto.
     move/andP: clt => [cd cmfix]. apply auxm; auto.
-
-  - destruct prim as [? []]; cbn in clt |- *; rtoProp; intuition eauto.
-    move: H. clear -auxt. generalize (array_value a).
-    fix auxl 1. destruct l; intro.
-    * constructor.
-    * cbn in H; move/andP: H => []; eauto.
-Defined.
-
-Lemma term_noccur_between_list_ind :
-  forall (P : nat -> nat -> term -> Type),
-    (forall k n (i : nat), i < k \/ k + n <= i -> P k n (tRel i)) ->
-    (forall k n (i : ident), P k n (tVar i)) ->
-    (forall k n (id : nat) (l : list term), All (P k n) l -> P k n (tEvar id l)) ->
-    (forall k n s, P k n (tSort s)) ->
-    (* The depth [S k] reaches exactly the field each annotated node puts under
-       its binder, as it does for [closedn]. *)
-    (forall k n (na : aname) (sA sB : sort) (A : term), P k n A ->
-        forall B : term, P (S k) n B -> P k n (tProd na sA sB A B)) ->
-    (forall k n (na : aname) (sA sB : sort) (A : term), P k n A ->
-        forall B : term, P (S k) n B ->
-        forall t : term, P (S k) n t -> P k n (tLambda na sA sB A B t)) ->
-    (forall k n (na : aname) (sB : sort) (b : term), P k n b ->
-        forall B : term, P k n B ->
-        forall t : term, P (S k) n t ->
-        forall T : term, P (S k) n T -> P k n (tLetIn na sB b B t T)) ->
-    (forall k n (na : aname) (sA sB : sort) (A : term), P k n A ->
-        forall B : term, P (S k) n B ->
-        forall t : term, P k n t ->
-        forall u : term, P k n u -> P k n (tApp na sA sB A B t u)) ->
-    (forall k n s (u : Instance.t), P k n (tConst s u)) ->
-    (* A saturated node hands out one hypothesis per argument. *)
-    (forall k n (i : inductive) (u : Instance.t) (args : list term),
-        All (P k n) args -> P k n (tInd i u args)) ->
-    (forall k n (i : inductive) (c : nat) (u : Instance.t) (args : list term),
-        All (P k n) args -> P k n (tConstruct i c u args)) ->
-    (forall k n (ci : case_info) (p : predicate term),
-        tCasePredProp_k (fun k' => P k' n) k p -> forall t0 : term, P k n t0 ->
-        forall l : list (branch term),
-        tCaseBrsProp_k (fun k' => P k' n) p k l -> P k n (tCase ci p t0 l)) ->
-    (* A projection carries the parameters of its scrutinee's type. *)
-    (forall k n (s : projection) (u : Instance.t) (pars : list term)
-        (sp : sort) (t : term),
-        All (P k n) pars -> P k n t -> P k n (tProj s u pars sp t)) ->
-    (forall k n (m : mfixpoint) (i : nat), tFixProp (P k n) (P (#|fix_context m| + k) n) m -> P k n (tFix m i)) ->
-    (forall k n (m : mfixpoint) (i : nat), tFixProp (P k n) (P (#|fix_context m| + k) n) m -> P k n (tCoFix m i)) ->
-    (forall k n p, tPrimProp (P k n) p -> P k n (tPrim p)) ->
-    forall k n (t : term), noccur_between k n t -> P k n t.
-Proof.
-  intros until t. revert k n t.
-  fix auxt 3.
-  move auxt at top.
-  intros k n t.
-  destruct t; intros clt;  match goal with
-                 H : _ |- _ => apply H
-              end; auto; simpl in clt;
-            try move/andP: clt => [cl1 cl2];
-            try move/andP: cl1 => [cl1 cl1'];
-            try solve[apply auxt; auto];
-              simpl in *.
-
-  - move/orP: clt => [cl|cl].
-    now apply Nat.ltb_lt in cl; eauto.
-    now apply Nat.leb_le in cl; eauto.
-
-  - revert l clt.
-    fix auxl' 1.
-    destruct l; constructor; [|apply auxl'].
-    apply auxt. simpl in clt. now move/andP: clt  => [clt cll].
-    now move/andP: clt => [clt cll].
-
-  (* The four goals a let and an application leave behind, as in
-     [term_closedn_list_ind]. *)
-  - move/andP: cl1 => [c1 c2]; now apply auxt.
-  - move/andP: cl1 => [c1 c2]; now apply auxt.
-  - move/andP: cl1 => [c1 c2]; now apply auxt.
-  - move/andP: cl1 => [c1 c2]; now apply auxt.
-
-  (* The argument lists of the two saturated nodes. *)
-  - revert args clt.
-    fix auxl' 1.
-    destruct args; constructor; [|apply auxl'].
-    apply auxt. simpl in clt. now move/andP: clt => [clt cll].
-    now move/andP: clt => [clt cll].
-  - revert args clt.
-    fix auxl' 1.
-    destruct args; constructor; [|apply auxl'].
-    apply auxt. simpl in clt. now move/andP: clt => [clt cll].
-    now move/andP: clt => [clt cll].
-
-  - move/andP: cl1 => /= []/andP[]/andP[] clpars clinds clctx clret.
-    split.
-    * revert clpars. generalize (pparams p).
-      fix auxl' 1.
-      case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; (constructor; [apply auxt|apply auxl']) => //.
-    * split.
-      { revert clinds. generalize (pindices p).
-        fix auxl' 1.
-        case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; (constructor; [apply auxt|apply auxl']) => //. }
-      split; [|now apply auxt].
-      move: clctx.
-      clear -auxt.
-      unfold onctx_k, ondecl.
-      generalize (pcontext p).
-      fix auxl' 1; destruct l; [constructor|]; simpl; rw ?Nat.sub_0_r.
-      move/andP => [] tl /andP [tdef tty]. constructor.
-      + rw Nat.sub_0_r. simpl. split; [|apply auxt]; tas.
-        destruct (decl_body c); simpl in *; auto.
-      + eapply Alli_shift, Alli_impl; eauto. simpl.
-        intros n' x.
-        now replace (Nat.pred #|l| - n' + #|pparams p|) with (#|l| - S n' + #|pparams p|).
-
-  - revert brs cl2. clear cl1 cl1'.
-    unfold test_branch_k, tCaseBrsProp_k.
-    fix auxl' 1.
-    destruct brs; constructor; [|apply auxl'].
-    simpl in cl2. move/andP: cl2  => [/andP [clctx clb] cll].
-    split.
-    * unfold onctx_k, ondecl.
-      revert clctx.
-      generalize (bcontext b).
-      fix auxl'' 1; destruct l; [constructor|]; simpl; rw ?Nat.sub_0_r.
-      move/andP => [] tl /andP [tdef tty]. constructor.
-      + rw Nat.sub_0_r. simpl. split; [|apply auxt]; tas.
-        destruct (decl_body c); simpl in *; auto.
-      + eapply Alli_shift, Alli_impl; eauto. simpl.
-        intros n' x.
-        now replace (Nat.pred #|l| - n' + #|pparams p|) with (#|l| - S n' + #|pparams p|).
-    * eapply auxt => //.
-    * now simpl in cl2; move/andP: cl2 => [].
-
-  (* A projection's parameter list. *)
-  - revert params cl1.
-    fix auxl' 1.
-    destruct params; constructor; [|apply auxl'].
-    apply auxt. simpl in cl1. now move/andP: cl1 => [cl1 cll].
-    now move/andP: cl1 => [cl1 cll].
-
-  - red.
-    rw fix_context_length.
-    revert clt.
-    generalize (#|mfix|).
-    revert mfix.
-    fix auxm 1.
-    destruct mfix; intros; constructor.
-    simpl in clt. move/andP: clt  => [clt cll].
-    simpl in clt. move/andP: clt. intuition auto.
-    move/andP: clt => [cd cmfix]. apply auxm; auto.
-
-  - red.
-    rw fix_context_length.
-    revert clt.
-    generalize (#|mfix|).
-    revert mfix.
-    fix auxm 1.
-    destruct mfix; intros; constructor.
-    simpl in clt. move/andP: clt  => [clt cll].
-    simpl in clt. move/andP: clt. intuition auto.
-    move/andP: clt => [cd cmfix]. apply auxm; auto.
-
 
   - destruct prim as [? []]; cbn in clt |- *; rtoProp; intuition eauto.
     move: H. clear -auxt. generalize (array_value a).

@@ -29,22 +29,6 @@ Local Ltac aa := rdest; eauto with univ_subst.
 
 Import Universe.NES.
 Import Universes.
-Lemma map_singleton f le : Universe.map f (singleton le) = singleton (f le).
-Proof.
-  apply equal_exprsets=> l; rw Universe.map_spec. firstorder subst.
-  * apply LevelExprSet.singleton_spec. now apply LevelExprSet.singleton_spec in H; subst.
-  * apply LevelExprSet.singleton_spec in H. subst l. exists le. split => //. now apply LevelExprSet.singleton_spec.
-Qed.
-
-Lemma map_add f le u : Universe.map f (add le u) = add (f le) (Universe.map f u).
-Proof using Type.
-  apply equal_exprsets=> l; rw Universe.map_spec. firstorder subst.
-  * apply LevelExprSet.add_spec. apply LevelExprSet.add_spec in H as [H|H]; subst; auto.
-    right. apply map_spec. now exists x.
-  * setoid_rewrite LevelExprSet.add_spec. apply LevelExprSet.add_spec in H as [H|H].
-    + subst l. now exists le; split.
-    + apply map_spec in H as [e []]. exists e. split => //. now right.
-Qed.
 
 Lemma levelexpr_add_0 e : LevelExpr.add 0 e = e.
 Proof. rw /LevelExpr.add //=. now destruct e. Qed.
@@ -90,17 +74,6 @@ Proof.
     now apply subst_instance_level_expr_val.
 Qed.
 
-Lemma eq_valuation v v'
-      (H1 : forall s, valuation_mono v s = valuation_mono v' s)
-      (H2 : forall n, valuation_poly v n = valuation_poly v' n)
-  : forall u : sort, Sort.to_csort v u = Sort.to_csort v' u.
-Proof.
-  intros [| | u]; cbnr. f_equal.
-  assert (He : forall e : LevelExpr.t, val v e = val v' e). {
-    intros [[] b]; cbnr; rw ?H1 ?H2; reflexivity. }
-  eapply val_eq_levels_alg. 2:{ reflexivity. }
-  intros l _. specialize (He (l, 0)). now cbn in He.
-Qed.
 (*
 Lemma is_prop_subst_instance_level u l
     : Level.is_sprop (subst_instance_level u l) = Level.is_sprop l.
@@ -125,22 +98,10 @@ Definition subst_instance_valuation (u : Instance.t) (v : valuation) :=
   {| valuation_mono := valuation_mono v ;
      valuation_poly := fun i => val v (nth i u Universe.zero) |}.
 
-Lemma subst_instance_level_val' u l v
-  : val v (subst_instance_level_expr u l) = val (subst_instance_valuation u v) l.
-Proof.
-  now apply subst_instance_level_expr_val.
-Qed.
-
 Lemma subst_instance_universe_val' u exprs v
   : val v (subst_instance_universe u exprs) = val (subst_instance_valuation u v) exprs.
 Proof.
   now apply subst_instance_universe_val.
-Qed.
-
-Lemma subst_instance_sort_val' u l v
-  : Sort.to_csort v (subst_instance_sort u l) = Sort.to_csort (subst_instance_valuation u v) l.
-Proof.
-  now apply subst_instance_sort_val.
 Qed.
 
 Lemma subst_instance_universe_make' (l : LevelExpr.t) u :
@@ -170,20 +131,6 @@ Proof.
   intros u1 u2; unfold cmp_universe_instance; cbn; constructor.
   - apply (hRe a u1 u2 H).
   - exact (IHu u1 u2 H).
-Qed.
-
-Lemma subst_equal_inst_global_inst Σ cmp_universe pb gr napp :
-  SubstUnivPreserving (cmp_universe Conv) (cmp_universe Conv) ->
-  forall u u1 u2, cmp_universe_instance (cmp_universe Conv) u1 u2 ->
-             cmp_global_instance Σ cmp_universe pb gr napp (subst_instance u1 u)
-                                    (subst_instance u2 u).
-Proof.
-  intros subst_conv u u1 u2 Ru1u2.
-  unfold cmp_global_instance, cmp_global_instance_gen, cmp_opt_variance.
-  destruct global_variance_gen as [| |v].
-  - now eapply subst_equal_inst_inst.
-  - len.
-  - left. now eapply subst_equal_inst_inst.
 Qed.
 
 
@@ -284,32 +231,6 @@ Lemma subst_instance_level_expr_make u l :
   subst_instance_level_expr u l = Universe.plus l.2 (subst_instance_level u l.1).
 Proof.
   destruct l; simpl; auto.
-Qed.
-
-Lemma plus_plus n m u : Universe.plus n (Universe.plus m u) = Universe.plus (n + m) u.
-Proof.
-  apply equal_exprsets => -[l k]. rw /Universe.plus.
-  rw Universe.map_spec.
-  setoid_rewrite Universe.map_spec.
-  split.
-  - move=> -[] e [] [] e1 [] hin -> ->.
-    exists e1. split => //. rw /LevelExpr.add //=. lia_f_equal.
-  - move=> -[] [l' k'] [] hin he. noconf he.
-    exists (l', m + k').  rw /LevelExpr.add.
-    split.
-    * eexists; split; trea. lia_f_equal.
-    * cbn. lia_f_equal.
-Qed.
-
-Lemma subst_instance_level_expr_add i n u :
-  subst_instance_level_expr i (LevelExpr.add n u) = Universe.plus n (subst_instance_level_expr i u).
-Proof.
-  apply equal_exprsets => -[l k']; destruct u as [[] k].
-  1-2:cbn; rw ?LevelExprSet.singleton_spec ?LevelExprSet.add_spec /LevelExpr.add //=.
-  - firstorder; rw H; left; lia_f_equal.
-  - firstorder; rw H; left; lia_f_equal.
-  - rw /LevelExpr.add. cbn -[subst_instance_level_expr Universe.plus].
-    rw !subst_instance_level_expr_make plus_plus. cbn. reflexivity.
 Qed.
 
 Lemma subst_instance_universe_plus i n u :
@@ -483,41 +404,6 @@ Proof.
     now destruct H as [? [[] ?]].
 Qed.
 
-Lemma In_subst_level_instance_cstrs u c ctrs :
-  UCS.In c (subst_level_instance_cstrs u ctrs)
-  <-> exists c', c = subst_level_instance_univ_cstr u c' /\ UCS.In c' ctrs.
-Proof.
-  unfold subst_level_instance_cstrs.
-  rw UCS.fold_spec.
-  transitivity (UCS.In c UCS.empty \/
-                exists c', c = subst_level_instance_univ_cstr u c'
-                      /\ In c' (UCS.elements ctrs)).
-  - generalize (UCS.elements ctrs), UCS.empty.
-    induction l; cbn.
-    + pcuicfo. now destruct H0 as [? ?].
-    + intros t. etransitivity. 1: eapply IHl.
-      split; intros [HH|HH].
-      * destruct a as [[l1 a] l2]. apply UCS.add_spec in HH.
-        destruct HH as [HH|HH]. 2: now left.
-        right; eexists. split; [|left; reflexivity]. assumption.
-      * destruct HH as [c' ?]. right; exists c'; intuition.
-      * left. destruct a as [[l1 a] l2]. apply UCS.add_spec.
-        now right.
-      * destruct HH as [c' [HH1 [?|?]]]; subst.
-        -- left. destruct c' as [[l1 c'] l2];
-           apply UCS.add_spec; now left.
-        -- right. exists c'. intuition.
-  - rw UnivConstraintSetFact.empty_iff.
-    transitivity (exists c', c = subst_level_instance_univ_cstr u c'
-                        /\ In c' (UCS.elements ctrs)).
-    1: intuition.
-    apply iff_ex; intro. apply and_iff_compat_l. symmetry.
-    etransitivity. 1: symmetry; apply UCS.elements_spec1.
-    etransitivity. 1: eapply SetoidList.InA_alt.
-    split; intro; eauto.
-    now destruct H as [? [[] ?]].
-Qed.
-
 Lemma In_subst_instance_cstrs' u c ctrs :
   UCS.In c ctrs ->
   UCS.In (subst_instance_univ_cstr u c) (subst_instance_cstrs u ctrs).
@@ -538,24 +424,6 @@ Proof.
     exists (subst_instance_univ_cstr u2 c'). split.
     + now rw subst_instance_univ_cstr_two.
     + now apply In_subst_instance_cstrs'.
-Qed.
-
-Lemma is_propositional_subst_instance_univ u l
-  : Sort.is_propositional (subst_instance_sort u l) = Sort.is_propositional l.
-Proof.
-  destruct l; cbnr.
-Qed.
-
-Lemma is_prop_subst_instance_univ u l
-  : Sort.is_sprop (subst_instance_sort u l) = Sort.is_sprop l.
-Proof.
-  destruct l; cbnr.
-Qed.
-
-Lemma is_prop_subst_instance u x0 :
-  Sort.is_sprop x0 -> Sort.is_sprop (subst_instance_sort u x0).
-Proof.
-  now rw is_prop_subst_instance_univ.
 Qed.
 
 Lemma consistent_instance_declared {cf: checker_flags} lvs φ uctx (u : Instance.t) :
@@ -781,22 +649,6 @@ Proof.
     + exists c. rw subst_instance_monom_cstr; aa.
 Qed.
 
-Lemma subst_instance_cstrs_union u φ φ' :
-  UCS.Equal (subst_instance_cstrs u (UCS.union φ φ'))
-           (UCS.union (subst_instance_cstrs u φ) (subst_instance_cstrs u φ')).
-Proof.
-  intro c; split; intro Hc.
-  - apply In_subst_instance_cstrs in Hc.
-    destruct Hc as [c' [eq Hc]]; subst.
-    apply UCS.union_spec in Hc. apply UCS.union_spec.
-    destruct Hc; [left|right]; now apply In_subst_instance_cstrs'.
-  - apply In_subst_instance_cstrs.
-    apply UCS.union_spec in Hc.
-    destruct Hc as [Hc|Hc]; apply In_subst_instance_cstrs in Hc;
-      destruct Hc as [c'[eq Hc]]; exists c'; aa; apply UCS.union_spec;
-        [left|right]; aa.
-Qed.
-
 #[global] Hint Unfold UCS.For_all : univ_subst.
 
 Definition sub_context_set (φ φ' : ContextSet.t)
@@ -929,16 +781,6 @@ Class SubstUnivPreserved {cf : checker_flags} {A} `{UnivSubst A} (R : UnivConstr
          subrelation (R φ)
                      (precompose (R φ') (subst_instance u)).
 
-Lemma satisfies_subst_instance {cf : checker_flags} φ φ' u :
-  valid_constraints φ' (subst_instance_cstrs u φ) ->
-  forall v, satisfies v φ' ->
-       satisfies (subst_instance_valuation u v) φ.
-Proof.
-  intros HH v Hv.
-  unfold valid_constraints, valid_constraints0 in HH.
-  apply satisfies_subst_instance_ctr; aa.
-Qed.
-
 Global Instance leq_universe_subst_instance {cf : checker_flags} : SubstUnivPreserved leq_universe.
 Proof.
   intros φ φ' u HH exprs exprs' Hle.
@@ -992,14 +834,6 @@ Definition precompose_subst_instance__1 Rle u i i'
 
 Definition precompose_subst_instance__2 Rle u i i'
   := snd (precompose_subst_instance Rle u i i').
-
-Lemma subst_instance_make'_make u l :
-  subst_instance u (Universe.make (LevelExpr.make l)) =
-  subst_instance_level u l.
-Proof.
-  rw subst_instance_universe_make' subst_instance_level_expr_make.
-  cbn. rw plus_0 //.
-Qed.
 
 Lemma precompose_subst_instance_global Σ cmp_universe pb gr napp u i i' :
   precompose (cmp_global_instance Σ cmp_universe pb gr napp) (subst_instance u) i i'
@@ -1425,13 +1259,6 @@ Proof.
   * cbn. now f_equal.
 Qed.
 
-Lemma map2_set_binder_name_map bctx f Γ :
-  map2 set_binder_name bctx (map_context f Γ) =
-  map_context f (map2 set_binder_name bctx Γ).
-Proof.
-  now rw /map_context map_map2 map2_map_r.
-Qed.
-
 (* The same for the map a universe instance makes, which also moves a
    declaration's recorded sort.  Setting a binder's name touches neither. *)
 Lemma map2_set_binder_name_map_su bctx fs f Γ :
@@ -1505,12 +1332,6 @@ Proof.
   now rw /expand_lets_ctx /expand_lets_k_ctx; substu; len.
 Qed.
 #[global] Hint Rewrite subst_instance_expand_lets_ctx : substu.
-
-Lemma forget_types_subst_instance l ctx :
-  forget_types (subst_instance l ctx) = forget_types ctx.
-Proof.
-  now rw /forget_types map_map_compose /=.
-Qed.
 
 (** The motive is [case_motive], which abstracts the return type over the
     predicate context and records the sorts it puts on the nodes it builds, so
@@ -1647,22 +1468,6 @@ Proof.
   - apply IHt3.
 Qed.
 
-Lemma subst_instance_decompose_app_rec u Γ t
-  : subst_instance u (decompose_app_rec t Γ)
-    = decompose_app_rec (subst_instance u t) (subst_instance u Γ).
-Proof.
-  (* the head of an application node is its function field, so the induction
-     hypothesis to use is the third one *)
-  induction t in Γ |- *; cbnr.
-  now rw IHt3.
-Qed.
-
-Lemma subst_instance_decompose_app u t
-  : subst_instance u (decompose_app t) = decompose_app (subst_instance u t).
-Proof.
-  unfold decompose_app. now rw (subst_instance_decompose_app_rec u []).
-Qed.
-
 Lemma subst_instance_smash u Γ Δ :
   subst_instance u (smash_context Δ Γ) =
   smash_context (subst_instance u Δ) (subst_instance u Γ).
@@ -1769,17 +1574,6 @@ Qed.
 
 Definition global_context_set Σ : ContextSet.t := universes Σ.
 
-Lemma global_context_set_sub_ext Σ φ :
-  sub_context_set (global_context_set Σ) (global_ext_context_set (Σ, φ)).
-Proof.
-  split.
-  - cbn. unfold global_ext_levels. cbn.
-    unfold global_levels.
-    intros x hin. apply LevelSet.union_spec; right.
-    now apply LevelSet.union_spec; left.
-  - apply UnivConstraintSetProp.union_subset_2.
-Qed.
-
 Definition wf_global_ext {cf : checker_flags} Σ ext := wf_ext_wk (Σ, ext).
 
 From Stdlib Require Import Morphisms.
@@ -1883,13 +1677,6 @@ Proof.
   cbn. rw /subst_instance_sort /=.
   f_equal. all: f_equal.
   all: now rw [_@[u]](subst_instance_universe_plus _ 1).
-Qed.
-
-Lemma subst_instance_prim_val_tag (p : PCUICPrimitive.prim_val term) u :
-  prim_val_tag (mapu_prim (subst_instance_universe u) (subst_instance u) p)
-  = prim_val_tag p.
-Proof.
-  destruct p as [? []] => //=.
 Qed.
 
 (** [subst_instance] does not move any binder, so, unlike its renaming and
@@ -2005,57 +1792,3 @@ Proof.
 Qed.
 
 End InstancesAgree.
-
-(** Syntactic equality transports all stored sort annotations. The empty
-    lookup fixes every global instance comparison to pointwise equality. *)
-Lemma eq_term_subst_instances {cf : checker_flags}
-  (Ru : conv_pb -> Universe.t -> Universe.t -> Prop)
-  (Rs : conv_pb -> sort -> sort -> Prop) φ' ui ui' :
-  (forall u v, Ru Conv u v -> eq_universe φ' u@[ui] v@[ui']) ->
-  (forall s s', Rs Conv s s' -> eq_sort φ' s@[ui] s'@[ui']) ->
-  forall t t' napp,
-  eq_term_upto_univ_napp empty_global_env Ru Rs Conv napp t t' ->
-  eq_term_upto_univ_napp empty_global_env (compare_universe φ')
-    (compare_sort φ') Conv napp t@[ui] t'@[ui'].
-Proof.
-  intros hu hs.
-  assert (hi : forall u v,
-    cmp_universe_instance (Ru Conv) u v ->
-    cmp_universe_instance (eq_universe φ') u@[ui] v@[ui']).
-  { intros u v h. induction h; cbn; constructor; auto. }
-  intros t. induction t using term_forall_list_ind; intros t' napp h;
-    dependent destruction h; cbn.
-  all: try solve [constructor; first [assumption |
-    match goal with H : ?R Conv ?s ?s' |- _ => exact (hs s s' H) end |
-    match goal with H : cmp_universe_instance (?R Conv) ?u ?v |- _ => exact (hi u v H) end |
-    eauto]].
-  - constructor. solve_all.
-  - constructor; [now apply hi|solve_all].
-  - constructor; [now apply hi|solve_all].
-  - constructor; [|eauto|].
-    + destruct X as [hp [hind [hctx hret]]].
-      destruct e as [ep [eind [es [eu [ectx eret]]]]].
-      repeat split; cbn; eauto; solve_all.
-    + unfold eq_branches, eq_branch in *. solve_all.
-  - constructor; eauto; solve_all.
-    all: match goal with H : ?R Conv ?s ?s' |- _ => exact (hs s s' H) end.
-  - constructor. unfold eq_mfixpoint in *. solve_all.
-    all: match goal with H : ?R Conv ?s ?s' |- _ => exact (hs s s' H) end.
-  - constructor. unfold eq_mfixpoint in *. solve_all.
-    all: match goal with H : ?R Conv ?s ?s' |- _ => exact (hs s s' H) end.
-  - constructor. depelim o; constructor; cbn in X; intuition eauto; solve_all.
-    all: try match goal with H : ?R Conv ?u ?v |- _ => exact (hu u v H) end.
-all: cbn; solve_all.
-Qed.
-
-Lemma eq_term_univ_instances {cf : checker_flags} φ t u u' :
-  cmp_universe_instance (compare_universe φ Conv) u u' ->
-  eq_term empty_global_env φ t@[u] t@[u'].
-Proof.
-  intro h.
-  eapply (eq_term_subst_instances (fun _ => @Logic.eq Universe.t)
-    (fun _ => @Logic.eq sort)).
-  - intros x y ->. now eapply eq_universe_SubstUnivPreserving.
-  - intros x y ->. now eapply (compare_sort_substu _ Conv).
-  - reflexivity.
-Qed.

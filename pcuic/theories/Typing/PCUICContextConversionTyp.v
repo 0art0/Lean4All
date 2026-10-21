@@ -256,29 +256,6 @@ Proof using Type.
   intros [s [[_ ih] hr]] h w. exists s. exact (ih _ h w, hr).
 Qed.
 
-Lemma prim_hyps_cc {Γ Γ' p} :
-  primitive_typing_hyps (fun (_ : global_env_ext) Δ t T => cc_conj Δ t T) Σ Γ p ->
-  cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
-  primitive_typing_hyps typing Σ Γ' p.
-Proof using Type.
-  intros [i|fl|st|a wfu [hty ihty] [hdef ihdef] hvalue] h w.
-  1-3: constructor.
-  constructor.
-  - exact wfu.
-  - exact (ihty _ h w).
-  - exact (ihdef _ h w).
-  - eapply All_impl; [exact hvalue|]. intros x [_ ih]. exact (ih _ h w).
-Qed.
-
-Lemma all3_cc {Γ Γ' pb l1 l2 l3} :
-  All3 (cc_cconj Γ pb) l1 l2 l3 ->
-  cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
-  All3 (fun t u A => @cumulSpec0 cf typing Σ Γ' pb t u A) l1 l2 l3.
-Proof using Type.
-  intros X h w. induction X as [|x y z l l' l'' r rs ih]; constructor; [|exact ih].
-  exact (r.2 _ h w).
-Qed.
-
 (** ** The two [tCase] side-condition records *)
 
 Lemma csc_cc {Γ Γ' ci p ps mdecl idecl indices predctx} :

@@ -64,14 +64,6 @@ Proof.
 Qed.
 #[global] Hint Resolve weakening_env_global_ext_levels : extends.
 
-Lemma weakening_env_global_ext_level_mem Σ Σ' φ (H : extends Σ Σ') l
-  : LevelSet.mem l (global_ext_levels (Σ, φ))
-    -> LevelSet.mem l (global_ext_levels (Σ', φ)).
-Proof.
-  intro HH. apply LevelSet.mem_spec in HH.
-  now eapply LevelSet.mem_spec, weakening_env_global_ext_levels.
-Qed.
-
 Lemma weakening_env_global_ext_levels_subset Σ Σ' φ (H : extends Σ Σ') l
   : LevelSet.subset l (global_ext_levels (Σ, φ))
     -> LevelSet.subset l (global_ext_levels (Σ', φ)).
@@ -174,15 +166,6 @@ Proof.
 Qed.
 #[global] Hint Resolve weakening_env_consistent_instance : extends.
 
-Lemma global_levels_union_set Σ :
-  LevelSet.Equal (LevelSet.union (LevelSet.singleton Level.lzero) (global_levels Σ))
-  (global_levels Σ).
-Proof.
-  apply LevelSetProp.union_subset_equal.
-  intros x hin. eapply LevelSet.singleton_spec in hin; subst x.
-  apply global_levels_InSet.
-Qed.
-
 Lemma global_levels_sub {univs univs'} : univs ⊂_cs univs' ->
   LevelSet.Subset (global_levels univs) (global_levels univs').
 Proof.
@@ -228,52 +211,9 @@ Definition on_udecl_prop (Σ : global_env) (udecl : universes_decl)
        | _ => True
        end. *)
 
-Lemma in_global_levels l u :
-  LevelSet.In l (ContextSet.levels u) ->
-  LevelSet.In l (global_levels u).
-Proof.
-  intros hin; now apply LevelSet.union_spec.
-Qed.
-
-Lemma declared_cstr_levels_sub l l' c :
-  LevelSet.Subset l l' ->
-  declared_univ_cstr_levels l c -> declared_univ_cstr_levels l' c.
-Proof.
-  intros sub; unfold declared_univ_cstr_levels.
-  destruct c as [[l1 eq] l2]. firstorder.
-Qed.
-
-Lemma on_udecl_on_udecl_prop (Σ : global_env) ctx :
-  on_udecl Σ.(universes) (Polymorphic_ctx ctx) -> on_udecl_prop Σ (Polymorphic_ctx ctx).
-Proof.
-  intros [? [? ?]]. red.
-  intros x hin. specialize (H0 x hin).
-  eapply declared_cstr_levels_sub; tea.
-  intros x' hin'.
-  eapply LevelSet.union_spec. apply LevelSet.union_spec in hin'.
-  intuition auto.
-Qed.
-
 
 
 (** ** Lookup *)
-
-Lemma lookup_global_Some_fresh Σ c decl :
-  lookup_global Σ c = Some decl -> ~ (fresh_global c Σ).
-Proof.
-  induction Σ; cbn. 1: congruence.
-  destruct (eqb_spec c a.1); subst.
-  - intros [= <-] H2. inv H2.
-    contradiction.
-  - intros H1 H2. apply IHΣ; tas.
-    now inv H2.
-Qed.
-
-Lemma lookup_env_Some_fresh Σ c decl :
-  lookup_env Σ c = Some decl -> ~ (fresh_global c Σ.(declarations)).
-Proof.
-  apply lookup_global_Some_fresh.
-Qed.
 
 (** ** Extension along LOOKUP AGREEMENT
 
@@ -685,20 +625,6 @@ Qed.
   : Proper (flip subrelation ==> (eq ==> eq ==> eq ==> eq ==> iffT) ==> arrow)%signatureT weaken_env_prop_full_gen | 10.
 Proof using Type.
   generalize weaken_env_prop_full_gen_impl; cbv -[weaken_env_prop_full_gen]; eauto.
-Qed.
-
-Lemma strictly_extends_decls_wf Σ Σ' :
-  wf Σ' -> strictly_extends_decls Σ Σ' -> wf Σ.
-Proof using P cf.
-  intros [onu ond] [eq [Σ'' eq']].
-  split => //.
-  - red. rw eq. apply onu.
-  - rw eq. rw eq' in ond.
-    rw -e in ond.
-    revert ond; clear.
-    induction Σ''; cbn; auto.
-    intros H; depelim H.
-    apply IHΣ''. apply H.
 Qed.
 
 End ExtendsWf.

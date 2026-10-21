@@ -14,48 +14,6 @@ From Equations Require Import Equations.
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
-Lemma type_local_ctx_All_local_env {cf} P Σ Γ Δ s :
-  All_local_env (lift_typing P Σ) Γ ->
-  type_local_ctx (lift_typing P) Σ Γ Δ s ->
-  All_local_env (lift_typing P Σ) (Γ ,,, Δ).
-Proof.
-  induction Δ; simpl; auto.
-  (* [type_local_ctx] types a declaration AT the sort it records, which is what
-     [wf_local] now asks for *)
-  destruct a as [na [b|] ty ds];
-  intros wfΓ wfctx; constructor; intuition auto.
-  all: cbn in *; subst; assumption.
-Qed.
-
-Lemma sorts_local_ctx_All_local_env {cf} P Σ Γ Δ s :
-  All_local_env (lift_typing P Σ) Γ ->
-  sorts_local_ctx (lift_typing P) Σ Γ Δ s ->
-  All_local_env (lift_typing P Σ) (Γ ,,, Δ).
-Proof.
-  induction Δ in s |- *; simpl; eauto.
-  destruct a as [na [b|] ty ds];
-  intros wfΓ wfctx; constructor; intuition eauto.
-  - destruct s => //. destruct wfctx; eauto.
-  - destruct s => //. destruct wfctx as [_ [ht e]]. cbn in e. subst. exact ht.
-Qed.
-
-Lemma type_local_ctx_Pclosed {cf} Σ Γ Δ s :
-  type_local_ctx (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ Γ Δ s ->
-  Alli (fun i d => closed_decl (#|Γ| + i) d) 0 (List.rev Δ).
-Proof.
-  induction Δ; simpl; auto; try constructor.
-  (* an assumption's premise now also pins the sort it records, so the
-     closedness of its type is the first component *)
-  destruct a as [? [] ? ?]; cbn; intros [ih hd].
-  - apply Alli_app_inv; auto. constructor. 2: constructor.
-    simpl. rw List.length_rev.
-    move: hd. rw app_context_length Nat.add_comm. trivial.
-  - destruct hd as [hd _].
-    apply Alli_app_inv; auto. constructor. 2: constructor.
-    simpl. rw List.length_rev.
-    move: hd. rw app_context_length Nat.add_comm. trivial.
-Qed.
-
 Lemma sorts_local_ctx_Pclosed Σ Γ Δ s :
   sorts_local_ctx (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ Γ Δ s ->
   Alli (fun i d => closed_decl (#|Γ| + i) d) 0 (List.rev Δ).

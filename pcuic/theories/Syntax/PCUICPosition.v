@@ -216,110 +216,6 @@ Definition dlet_in na sB b B t T (p : pos t) : pos (tLetIn na sB b B t T) :=
 Definition dlet_ret na sB b B t T (p : pos T) : pos (tLetIn na sB b B t T) :=
   exist (let_ret :: proj1_sig p) (proj2_sig p).
 
-Lemma eq_context_upto_context_choice_term Σ cmp_universe cmp_sort pb Γ Γ' c :
-  eq_context_upto Σ cmp_universe cmp_sort pb Γ Γ' ->
-  rel_option (eq_term_upto_univ Σ cmp_universe cmp_sort (match c.2 with
-                                      | choose_decl_body => Conv
-                                      | choose_decl_type => pb
-                                      end) )
-             (context_choice_term Γ c)
-             (context_choice_term Γ' c).
-Proof.
-  intros eq.
-  destruct c as (n&c).
-  eapply eq_context_upto_nth_error with (ctx := Γ) (ctx' := Γ') (n := n) in eq.
-  depelim eq; cbn in *.
-  - rewrite H, H0.
-    destruct e as (((?&?)&?)&?); cbn in *.
-    destruct a, b; cbn in *.
-    destruct c; auto.
-    constructor; auto.
-  - rewrite H, H0.
-    constructor.
-Qed.
-
-Lemma eq_term_upto_valid_pos :
-  forall {Σ u v p cmp_universe cmp_sort pb napp},
-    validpos u p ->
-    eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp u v ->
-    validpos v p.
-Proof.
-  intros Σ u v p cmp_universe cmp_sort pb napp vp e.
-  induction p as [| c p ih ] in u, v, pb, napp, vp, e |- *.
-  - reflexivity.
-  - destruct c, u. all: try discriminate.
-    all: try solve [
-      dependent destruction e ; simpl ;
-      eapply ih ; eauto
-    ].
-    (* A position into one of the lists of plain terms picks one term of it. *)
-    + dependent destruction e. simpl in *.
-      destruct (nth_error (pparams p0) n) as [par|] eqn:enth. 2: discriminate.
-      destruct e as (epar & eind & esort & euinst & ectx & eret).
-      eapply All2_nth_error_Some in epar as [par' [-> hpar]]; tea.
-      eapply ih; eauto.
-    + dependent destruction e. simpl in *.
-      destruct (nth_error (pindices p0) n) as [ind|] eqn:enth. 2: discriminate.
-      destruct e as (epar & eind & esort & euinst & ectx & eret).
-      eapply All2_nth_error_Some in eind as [ind' [-> hind]]; tea.
-      eapply ih; eauto.
-    + dependent destruction e. simpl in *.
-      eapply ih; eauto. apply e.
-    + dependent destruction e. simpl in *.
-      destruct nth_error eqn:nth; [|congruence].
-      eapply All2_nth_error_Some in e1; eauto.
-      destruct e1 as (?&->&_&eq).
-      eauto.
-    + dependent destruction e. simpl in *.
-      destruct nth_error as [par|] eqn:enth. 2: discriminate.
-      eapply All2_nth_error_Some in a as [par' [-> hpar]]; tea.
-      eapply ih; eauto.
-    (* The arguments of a fully applied inductive type or constructor. *)
-    + dependent destruction e. simpl in *.
-      destruct nth_error as [arg|] eqn:enth. 2: discriminate.
-      eapply All2_nth_error_Some in a as [arg' [-> harg]]; tea.
-      eapply ih; eauto.
-    + dependent destruction e. simpl in *.
-      destruct nth_error as [arg|] eqn:enth. 2: discriminate.
-      eapply All2_nth_error_Some in a as [arg' [-> harg]]; tea.
-      eapply ih; eauto.
-    + dependent destruction e. simpl in *.
-      destruct (nth_error mfix n) as [[na ty bo ra]|] eqn:e1. 2: discriminate.
-      eapply All2_nth_error_Some in e; eauto.
-      destruct e as (?&->&H&_).
-      now eapply ih.
-    + dependent destruction e. simpl in *.
-      destruct (nth_error mfix n) as [[na ty bo ra]|] eqn:e1. 2: discriminate.
-      eapply All2_nth_error_Some in e; eauto.
-      destruct e as (?&->&_&H&_).
-      now eapply ih.
-    + dependent destruction e. simpl in *.
-      destruct (nth_error mfix n) as [[na ty bo ra]|] eqn:e1. 2: discriminate.
-      eapply All2_nth_error_Some in e; eauto.
-      destruct e as (?&->&H&_).
-      now eapply ih.
-    + dependent destruction e. simpl in *.
-      destruct (nth_error mfix n) as [[na ty bo ra]|] eqn:e1. 2: discriminate.
-      eapply All2_nth_error_Some in e; eauto.
-      destruct e as (?&->&_&H&_).
-      now eapply ih.
-    + depelim e. depelim o; eauto.
-    + depelim e; depelim o; eauto.
-    + depelim e. depelim o; eauto.
-      cbn in vp. destruct (nth_error (array_value a) n) eqn:e'; try discriminate.
-      cbn. eapply All2_nth_error_Some in a0 as [t' [-> ?]]; tea. eapply ih; tea.
-Qed.
-
-Lemma eq_term_valid_pos :
-  forall `{cf : checker_flags} {Σ G u v p},
-    validpos u p ->
-    eq_term Σ G u v ->
-    validpos v p.
-Proof.
-  intros cf Σ G u v p vp e.
-  eapply eq_term_upto_valid_pos. all: eauto.
-Qed.
-
 Inductive positionR : position -> position -> Prop :=
 | positionR_app_lr p q : positionR (app_r :: p) (app_l :: q)
 | positionR_deep c p q : positionR p q -> positionR (c :: p) (c :: q)
@@ -367,158 +263,6 @@ Proof.
     - rewrite <- hv. exact hq.
     - assumption. }
   intros q h. exact (key (exist q (eq_trans (eq_sym (hv q)) h)) h).
-Qed.
-
-(** The head of an application is the one place where a position can move
-    SIDEWAYS, to the argument, so its accessibility needs the argument's. *)
-Lemma Acc_posR_app_l na sA sB A B u v :
-  (forall p : pos u, Acc (@posR u) p) ->
-  (forall p : pos v, Acc (@posR v) p) ->
-  forall (q : position) (h : validpos (tApp na sA sB A B u v) (app_l :: q) = true),
-    Acc (@posR (tApp na sA sB A B u v)) (exist (app_l :: q) h).
-Proof.
-  intros hu hv.
-  assert (forall (p : pos u)
-            (h : validpos (tApp na sA sB A B u v) (app_l :: proj1_sig p) = true),
-            Acc (@posR (tApp na sA sB A B u v)) (exist (app_l :: proj1_sig p) h)) as key.
-  { intros p hp. specialize (hu p).
-    induction hu as [p ih1 ih2] in hp |- *.
-    constructor. intros [q hq] hlt.
-    unfold posR in hlt. cbn in hlt.
-    dependent destruction hlt.
-    - now eapply (Acc_posR_cons app_r _ v).
-    - unshelve eapply (ih2 (exist p0 _)); cbn; [exact hq | assumption]. }
-  intros q h. exact (key (exist q h) h).
-Qed.
-
-(** A position is either the root or goes through one choice, and the root is
-    the maximum, so accessibility follows from accessibility under a choice. *)
-Lemma posR_Acc_cons t :
-  (forall c q (e : validpos t (c :: q) = true), Acc (@posR t) (exist (c :: q) e)) ->
-  forall p, Acc (@posR t) p.
-Proof.
-  intros h [q e]. destruct q as [| c q].
-  - constructor. intros [p' e'] hlt.
-    unfold posR in hlt. cbn in hlt.
-    dependent destruction hlt. apply h.
-  - apply h.
-Qed.
-
-Lemma posR_Acc :
-  forall t p, Acc (@posR t) p.
-Proof.
-  intro t. induction t using term_forall_list_ind.
-  all: apply posR_Acc_cons; intros c q e.
-  all: destruct c; cbn in e; try discriminate.
-  (* Every choice but [app_l] goes straight down, at a product, a lambda, a
-     let and an application alike. *)
-  1-11, 13: now (eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption]).
-  1: now eapply Acc_posR_app_l.
-  (* The arguments of a fully applied inductive type, then of a constructor. *)
-  - case_eq (nth_error args n).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros arg enth.
-    eapply All_nth_error in X as iharg. 2: exact enth.
-    eapply (Acc_posR_cons _ _ arg).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - case_eq (nth_error args n0).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros arg enth.
-    eapply All_nth_error in X as iharg. 2: exact enth.
-    eapply (Acc_posR_cons _ _ arg).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - destruct X as [IHpars [IHinds [IHctx IHpred]]].
-    case_eq (nth_error (pparams p) n).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros par enth.
-    eapply All_nth_error in IHpars as ihpar. 2: exact enth.
-    eapply (Acc_posR_cons _ _ par).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - destruct X as [IHpars [IHinds [IHctx IHpred]]].
-    case_eq (nth_error (pindices p) n).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros idx enth.
-    eapply All_nth_error in IHinds as ihind. 2: exact enth.
-    eapply (Acc_posR_cons _ _ idx).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - destruct X as [IHpars [IHinds [IHctx IHpred]]].
-    now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
-  - now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
-  - case_eq (nth_error l n).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros br enth.
-    eapply All_nth_error in X0 as ihbr. 2: exact enth.
-    eapply (Acc_posR_cons _ _ br.(bbody)).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    apply ihbr.
-  - case_eq (nth_error pars n).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros par enth.
-    eapply All_nth_error in X as ihpar. 2: exact enth.
-    eapply (Acc_posR_cons _ _ par).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
-  - case_eq (nth_error m n0).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros d enth.
-    eapply All_nth_error in X as ihd. 2: exact enth.
-    destruct ihd as [hty hbd].
-    eapply (Acc_posR_cons _ _ d.(dtype)).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - case_eq (nth_error m n0).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros d enth.
-    eapply All_nth_error in X as ihd. 2: exact enth.
-    destruct ihd as [hty hbd].
-    eapply (Acc_posR_cons _ _ d.(dbody)).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - case_eq (nth_error m n0).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros d enth.
-    eapply All_nth_error in X as ihd. 2: exact enth.
-    destruct ihd as [hty hbd].
-    eapply (Acc_posR_cons _ _ d.(dtype)).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - case_eq (nth_error m n0).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros d enth.
-    eapply All_nth_error in X as ihd. 2: exact enth.
-    destruct ihd as [hty hbd].
-    eapply (Acc_posR_cons _ _ d.(dbody)).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
-  - destruct p as [? []]; cbn in e; try discriminate.
-    cbn in X. eapply Acc_posR_cons; [discriminate | intro; reflexivity | apply X].
-  - destruct p as [? []]; cbn in e; try discriminate.
-    cbn in X. eapply Acc_posR_cons; [discriminate | intro; reflexivity | apply X].
-  - destruct p as [? []]; cbn in e; try discriminate.
-    cbn in X. destruct X as [_ [_ X]].
-    case_eq (nth_error (array_value a) n).
-    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-    intros w enth.
-    eapply All_nth_error in X as ihw. 2: exact enth.
-    eapply (Acc_posR_cons _ _ w).
-    1: discriminate.
-    1: intro; cbn; now rewrite enth.
-    assumption.
 Qed.
 
 Fixpoint atpos t (p : position) {struct p} : term :=
@@ -661,66 +405,6 @@ Proof.
   intro p. induction p ; intros q1 q2 h.
   - assumption.
   - cbn. constructor. eapply IHp. assumption.
-Qed.
-
-Lemma atpos_assoc :
-  forall t p q,
-    atpos (atpos t p) q = atpos t (p ++ q).
-Proof.
-  intros t p q. revert t q.
-  induction p ; intros t q.
-  - reflexivity.
-  - destruct a, t.
-    all: simpl.
-    all: try apply IHp.
-    all: destruct q ; try reflexivity.
-    all: try (destruct c ; reflexivity).
-    all:
-      repeat
-        match goal with
-        | [prim: prim_val |- _] => destruct prim as [? []]
-        | |- context[nth_error ?a ?b] =>
-          destruct (nth_error a b); auto
-        | |- context[context_choice_term ?a ?b] =>
-          destruct (context_choice_term a b); auto
-        end.
-    all: rewrite ?app_nil_r.
-    all: simpl; auto.
-    all: try solve [destruct c; auto]; try solve [destruct c0; auto].
-    all: rewrite <- IHp; auto.
-Qed.
-
-Lemma positionR_trans : Transitive positionR.
-Proof.
-  intros p q r h1 h2.
-  revert r h2.
-  induction h1 ; intros r h2.
-  - dependent induction h2.
-    + constructor.
-    + constructor.
-  - dependent induction h2.
-    + constructor.
-    + constructor. eapply IHh1. assumption.
-    + constructor.
-  - dependent induction h2.
-Qed.
-
-Lemma posR_trans :
-  forall t, Transitive (@posR t).
-Proof.
-  intros t p q r h1 h2.
-  eapply positionR_trans ; eassumption.
-Qed.
-
-Lemma positionR_poscat_nonil :
-  forall p q, q <> [] -> positionR (p ++ q) p.
-Proof.
-  intros p q e.
-  revert q e.
-  induction p ; intros q e.
-  - destruct q ; nodec.
-    exfalso. apply e. reflexivity.
-  - cbn. constructor. apply IHp. assumption.
 Qed.
 
 (* Hole in fixpoint definition *)
@@ -991,28 +675,6 @@ Proof.
     eauto.
 Qed.
 
-Lemma decompose_stack_not_app :
-  forall π l u ρ,
-    decompose_stack π = (l, App_l u :: ρ) -> False.
-Proof.
-  intros π l u ρ eq.
-  revert u l ρ eq. induction π ; intros u l ρ eq.
-  - noconf eq.
-  - cbn in eq.
-    destruct decompose_stack.
-    destruct a; noconf eq; cbn in *; auto.
-    eauto.
-Qed.
-
-Lemma zipc_appstack :
-  forall {t args ρ},
-    zipc t (appstack args ρ) = zipc (mkApps t args) ρ.
-Proof.
-  intros t args ρ. revert t ρ. induction args ; intros t ρ.
-  - cbn. reflexivity.
-  - cbn. apply IHargs.
-Qed.
-
 Lemma decompose_stack_appstack :
   forall l ρ,
     decompose_stack (appstack l ρ) =
@@ -1036,46 +698,6 @@ Fixpoint decompose_stack_at π n : option (list app_annot * app_annot * stack) :
   | _ => None
   end.
 
-Lemma decompose_stack_at_eq :
-  forall π n l u ρ,
-    decompose_stack_at π n = Some (l,u,ρ) ->
-    π = appstack l (App_l u :: ρ).
-Proof.
-  intros π n l u ρ h.
-  induction π in n, l, u, ρ, h |- *.
-  - noconf h.
-  - cbn in h.
-    destruct n as [|n].
-    + destruct a; noconf h; auto.
-    + specialize (IHπ n).
-      destruct decompose_stack_at.
-      * destruct p as ((?&?)&?).
-        destruct a; noconf h.
-        cbn.
-        f_equal; eauto.
-      * destruct a; noconf h.
-Qed.
-
-Lemma decompose_stack_at_length :
-  forall π n l u ρ,
-    decompose_stack_at π n = Some (l,u,ρ) ->
-    #|l| = n.
-Proof.
-  intros π n l u ρ h.
-  induction π in n, l, u, ρ, h |- *.
-  - noconf h.
-  - cbn in h.
-    destruct n as [|n].
-    + destruct a; noconf h; auto.
-    + specialize (IHπ n).
-      destruct decompose_stack_at.
-      * destruct p as ((?&?)&?).
-        destruct a; noconf h.
-        cbn.
-        f_equal; eauto.
-      * destruct a; noconf h.
-Qed.
-
 (* TODO Find a better place for this. *)
 (* The current fix_context asks for too much information. *)
 Definition fix_context_alt (l : list ((aname × sort) × term)) : context :=
@@ -1085,16 +707,6 @@ Definition fix_context_alt (l : list ((aname × sort) × term)) : context :=
     [fix_context] builds a [vass] out of it. *)
 Definition def_sig (d : def Sort.t term) : (aname × sort) × term :=
   (d.(dname), d.(dsort), d.(dtype)).
-
-Lemma fix_context_fix_context_alt :
-  forall m,
-    fix_context m = fix_context_alt (map def_sig m).
-Proof.
-  intros m.
-  unfold fix_context_alt, fix_context.
-  f_equal. rewrite mapi_map. eapply mapi_ext.
-  intros i [na ty bo ra s]. simpl. reflexivity.
-Qed.
 
 Definition mfix_hole_context '((mfix1, def, mfix2) : mfix_hole) : context :=
   match def with
@@ -1137,16 +749,6 @@ Definition stack_entry_context (se : stack_entry) : context :=
 
 Definition stack_context : stack -> context :=
   flat_map stack_entry_context.
-
-Lemma stack_context_appstack :
-  forall {π args},
-    stack_context (appstack args π) = stack_context π.
-Proof.
-  intros π args.
-  revert π. induction args ; intros π.
-  - reflexivity.
-  - simpl. apply IHargs.
-Qed.
 
 Definition closedn_mfix_hole k '((mfix1, m, mfix2) : mfix_hole) : bool :=
   let k' := (k + #|mfix1| + 1 + #|mfix2|) in
@@ -1359,14 +961,6 @@ Qed.
 Definition stack_pos (t : term) (π : stack) : pos (zipc t π) :=
   exist (stack_position π) (stack_position_valid t π).
 
-(* TODO: Move *)
-Lemma map_const {X Y} (y : Y) (l : list X) :
-  map (fun _ => y) l = repeat y #|l|.
-Proof.
-  induction l; cbn; auto.
-  f_equal; auto.
-Qed.
-
 Lemma repeat_snoc {A} (a : A) n :
   repeat a (S n) = repeat a n ++ [a].
 Proof.
@@ -1382,20 +976,6 @@ Proof.
   rewrite repeat_snoc at 1.
   rewrite rev_app_distr; cbn.
   f_equal; auto.
-Qed.
-
-Lemma stack_position_appstack :
-  forall args ρ,
-    stack_position (appstack args ρ) =
-    stack_position ρ ++ repeat app_l #|args|.
-Proof.
-  intros args ρ.
-  unfold stack_position, appstack.
-  rewrite rev_map_app.
-  f_equal.
-  rewrite rev_map_spec, map_map.
-  cbn.
-  rewrite map_const, rev_repeat; auto.
 Qed.
 
 (** Peeling one declaration off [it_mkLambda_or_LetIn]: the type and the sort
@@ -1711,13 +1291,4 @@ Proof.
   - cbn. bool_congr.
   - cbn; rw -!andb_assoc; bool_congr.
   - cbn. rw !forallb_app -!andb_assoc; repeat bool_congr.
-Qed.
-
-Lemma closedn_zip k t π : closedn k (zipc t π) = closedn_stack k π && closedn (#|stack_context π| + k) t.
-Proof.
-  induction π in k, t |- * => //.
-  simpl.
-  rw IHπ. bool_congr. len.
-  rw closedn_fill_hole.
-  rw Nat.add_assoc (Nat.add_comm #|stack_context π| k). ring.
 Qed.

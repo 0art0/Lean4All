@@ -264,13 +264,3 @@ Equations test_primu {term} (p : Universe.t -> bool) (t : term -> bool) (p : pri
 | p, pt, (primArray; primArrayModel ar) =>
   p ar.(array_universe) && forallb pt ar.(array_value) &&
   pt ar.(array_default) && pt ar.(array_type).
-
-Lemma onPrims_map_prop {term term'} R R' Re p p' P f : @tPrimProp term P p ->
-  onPrims R Re p p' ->
-  (forall x y, P x -> R x y -> R' (f x) (f y)) ->
-  onPrims (term:=term') R' Re (map_prim f p) (map_prim f p').
-Proof.
-  destruct p as [? []]; cbn; intros h e; depelim e; intros hf; constructor; cbn; intuition eauto.
-  eapply All2_All_mix_left in a1; tea.
-  eapply All2_map, All2_impl; tea; cbn; intuition eauto.
-Qed.

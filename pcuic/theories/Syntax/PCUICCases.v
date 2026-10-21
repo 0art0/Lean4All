@@ -324,37 +324,6 @@ Proof.
   rw map2_length //. rw hl. now len.
 Qed.
 
-Lemma case_branch_context_assumptions {ind mdecl p br cdecl} :
-  wf_branch cdecl br ->
-  context_assumptions (case_branch_context ind mdecl p (forget_types br.(bcontext)) cdecl) =
-  context_assumptions cdecl.(cstr_args).
-Proof.
-  intros hl.
-  unfold case_branch_context, case_branch_context_gen, pre_case_branch_context_gen; len.
-  apply Forall2_length in hl.
-  rw /expand_lets_ctx /expand_lets_k_ctx. len.
-  rw map2_set_binder_name_context_assumptions.
-  - now rw hl; len.
-  - len. rw /cstr_branch_context /expand_lets_ctx /expand_lets_k_ctx. now len.
-Qed.
-
-Lemma case_branches_contexts_length {ind mdecl idecl p pctx} :
-  #|idecl.(ind_ctors)| = #|pctx| ->
-  #|case_branches_contexts ind mdecl idecl p pctx| = #|pctx|.
-Proof.
-  intros hl.
-  unfold case_branches_contexts.
-  rw map2_length //.
-Qed.
-
-Lemma case_branch_type_length {ci mdecl idecl p br ptm i cdecl} :
-  wf_branch cdecl br ->
-  #|(case_branch_type ci mdecl idecl p br ptm i cdecl).1| = #|cstr_args cdecl|.
-Proof.
-  intros wf; simpl.
-  now rw case_branch_context_length_args.
-Qed.
-
 Lemma lookup_inductive_declared lookup ind mdecl idecl :
   lookup_inductive_gen lookup ind = Some (mdecl, idecl) ->
   declared_inductive_gen lookup ind mdecl idecl.
@@ -427,19 +396,5 @@ Lemma is_constructor_app_ge n l l' : is_constructor n l -> is_constructor n (l +
 Proof.
   unfold is_constructor. destruct nth_error eqn:Heq => //.
   rw nth_error_app_lt ?Heq //; eauto using nth_error_Some_length.
-Qed.
-
-Lemma is_constructor_prefix n args args' :
-  ~~ is_constructor n (args ++ args') ->
-  ~~ is_constructor n args.
-Proof.
-  rw /is_constructor.
-  elim: nth_error_spec.
-  - rw length_app.
-    move=> i hi harg. elim: nth_error_spec => //.
-    move=> i' hi' hrarg'.
-    rw nth_error_app_lt in hi; eauto. congruence.
-  - rw length_app. move=> ge _.
-    elim: nth_error_spec; intros; try lia. auto.
 Qed.
 

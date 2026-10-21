@@ -108,22 +108,6 @@ Proof using All.
   - now apply relevance_subst.
 Qed.
 
-Lemma prim_hyps_su {Γ p u univs} :
-  primitive_typing_hyps (fun (_ : global_env_ext) Δ t T => su_conj Δ t T) Σ Γ p ->
-  consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-  primitive_typing_hyps typing (Σ.1, univs) Γ@[u]
-    (mapu_prim (subst_instance_universe u) (subst_instance u) p).
-Proof using All.
-  intros [i|f|st|a wfl hty hdef hvalue] cu.
-  1-3: constructor.
-  cbn; constructor; cbn.
-  - eapply (wf_universe_subst_instance Σ); tea. exact wfΣ1.
-  - exact (hty.2 _ _ cu).
-  - exact (hdef.2 _ _ cu).
-  - apply All_map. eapply All_impl; [exact hvalue|].
-    intros x Hx. exact (Hx.2 _ _ cu).
-Qed.
-
 (** A walk along a telescope, transported.  [PCUICCumulSize.ctx_inst_conj_map]
     cannot serve here: its [hcons] hypothesis asks that the context map send a
     cons to [map_decl h], the map that rebuilds a declaration from a map on

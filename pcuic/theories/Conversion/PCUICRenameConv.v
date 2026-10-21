@@ -39,18 +39,6 @@ Proof.
   now apply isConstruct_app_rename.
 Qed.
 
-Lemma isFixLambda_app_rename r t : ~~ isFixLambda_app t -> ~~ isFixLambda_app (rename r t).
-Proof.
-  induction t; simpl; auto.
-  (* an application's FUNCTION is its sixth field *)
-  destruct t3; simpl in *; auto.
-Qed.
-
-Lemma construct_cofix_rename r t : discr_construct_cofix t -> discr_construct_cofix (rename r t).
-Proof.
-  destruct t; simpl; try congruence.
-Qed.
-
 (* A spine is a list of ANNOTATIONS, each of which carries a domain, a codomain
    under one binder, and an argument: what a renaming maps over it is
    [map_annot_shift rename shiftn]. *)
@@ -148,37 +136,6 @@ Proof.
   eapply rename_subst0.
 Qed.
 
-Lemma rename_context_nth_error :
-  forall f Γ i decl,
-    nth_error Γ i = Some decl ->
-    nth_error (rename_context f Γ) i =
-    Some (rename_decl (shiftn (#|Γ| - S i) f) decl).
-Proof.
-  intros f Γ i decl h.
-  induction Γ in f, i, decl, h |- *.
-  - destruct i. all: discriminate.
-  - destruct i.
-    + simpl in h. inversion h. subst. clear h.
-      rw rename_context_snoc0. simpl.
-      f_equal. f_equal. f_equal. lia.
-    + simpl in h. rw rename_context_snoc0. simpl.
-      eapply IHΓ. eassumption.
-Qed.
-
-Lemma rename_context_decl_body :
-  forall f Γ i body,
-    option_map decl_body (nth_error Γ i) = Some (Some body) ->
-    option_map decl_body (nth_error (rename_context f Γ) i) =
-    Some (Some (rename (shiftn (#|Γ| - S i) f) body)).
-Proof.
-  intros f Γ i body h.
-  destruct (nth_error Γ i) eqn: e. 2: discriminate.
-  simpl in h.
-  eapply rename_context_nth_error with (f := f) in e. rw e. simpl.
-  destruct c as [na bo ty]. simpl in h. inversion h. subst.
-  simpl. reflexivity.
-Qed.
-
 (* A definition of a mutual block records the sort of its type, and the
    declaration [fix_context] makes records it too. *)
 Lemma map_vass_map_def g l r :
@@ -207,54 +164,6 @@ Qed.
 Section Renaming.
 
 Context `{cf : checker_flags}.
-
-Lemma eq_term_upto_univ_rename Σ cmp_universe cmp_sort pb napp u v f :
-    eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp u v ->
-    eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp (rename f u) (rename f v).
-Proof using Type.
-  intros h.
-  induction u in v, napp, pb, f, h |- * using term_forall_list_ind.
-  all: dependent destruction h.
-  all: try solve [
-    simpl ; constructor ; eauto
-  ].
-  - simpl. constructor.
-    induction X in a, args' |- *.
-    + inversion a. constructor.
-    + inversion a. subst. simpl. constructor.
-      all: eauto.
-  (* The two saturated nodes: their variance is compared at the length of their
-     OWN arguments, which renaming does not change, and the arguments are
-     compared pairwise. *)
-  - simpl. constructor.
-    + rw length_map. assumption.
-    + solve_all.
-  - simpl. constructor.
-    + rw length_map. assumption.
-    + solve_all.
-  - simpl. constructor. all: eauto.
-    * rw /rename_predicate.
-      destruct X; destruct e as [? [? [? [ectx ?]]]].
-      (* the predicate records its sort, so the context equality has moved one
-         component down *)
-      rw (All2_length p1.1). red.
-      intuition auto; simpl; solve_all.
-    * red in X0. unfold eq_branches, eq_branch in *. solve_all.
-      rw -(All2_length a2).
-      now eapply b1.
-  (* A projection carries the parameters of its scrutinee's type. *)
-  - simpl. constructor; eauto. solve_all.
-  - simpl. constructor. unfold eq_mfixpoint in *.
-    apply All2_length in e as eq. rewrite <- eq.
-    generalize #|m|. intro k.
-    solve_all.
-  - simpl. constructor. unfold eq_mfixpoint in *.
-    apply All2_length in e as eq. rewrite <- eq.
-    generalize #|m|. intro k.
-    solve_all.
-  - simpl. constructor.
-    eapply onPrims_map_prop; tea. cbn; intuition eauto.
-Qed.
 
 Lemma urenaming_impl :
   forall (P P' : nat -> bool) Γ Δ f,
@@ -710,28 +619,6 @@ Proof using Type. unfold rename_context.
   - now rw rename_subst_instance.
 Qed.
 
-Lemma rename_context_subst_k f s k Γ :
-  rename_context (shiftn k f) (subst_context s k Γ) =
-  subst_context (map (rename f) s) k (rename_context (shiftn (k + #|s|) f) Γ).
-Proof using Type.
-  rw /rename_context /subst_context.
-  rw !fold_context_k_compose.
-  apply fold_context_k_ext => i t.
-  rw shiftn_add.
-  now rw rename_subst !shiftn_add Nat.add_assoc.
-Qed.
-
-(* The arguments are renamed under the PARAMETERS alone: the block's inductives
-   are no longer substituted away. *)
-Lemma rename_cstr_args mdecl f cdecl :
-  cstr_args (rename_constructor_body mdecl f cdecl) =
-  rename_context (shiftn #|mdecl.(ind_params)| f) (cstr_args cdecl).
-Proof using Type.
-  simpl. unfold rename_context.
-  apply fold_context_k_ext => i t.
-  now rw shiftn_add Nat.add_comm.
-Qed.
-
 Lemma rename_reln f ctx n acc :
   forallb (closedn (n + #|ctx|)) acc ->
   map (rename (shiftn (n + #|ctx|) f)) (reln acc n ctx) =
@@ -756,13 +643,6 @@ Proof using Type.
   now apply (rename_reln _ _ 0).
 Qed.
 
-Lemma to_extended_list_rename f ctx :
-  to_extended_list (rename_context f ctx) = to_extended_list ctx.
-Proof using Type.
-  unfold to_extended_list, to_extended_list_k.
-  now rw (reln_fold _ _ 0).
-Qed.
-
 Lemma rename_context_set_binder_name f ctx ctx' :
   #|ctx| = #|ctx'| ->
   rename_context f (map2 set_binder_name ctx ctx') =
@@ -783,16 +663,6 @@ Lemma rename_inst_case_context f pars puinst ctx :
 Proof using Type.
   rw /inst_case_context.
   now rw rename_context_subst map_rev rename_context_subst_instance; len.
-Qed.
-
-Lemma rename_inst_case_context_wf f pars puinst ctx :
-  test_context_k (fun k : nat => on_free_vars (closedP k xpredT)) #|pars| ctx ->
-  rename_context f (inst_case_context pars puinst ctx) =
-    inst_case_context (map (rename f) pars) puinst ctx.
-Proof using Type.
-  rw test_context_k_closed_on_free_vars_ctx => H.
-  rw rename_inst_case_context. f_equal.
-  now rw rename_closedn_ctx // closedn_ctx_on_free_vars.
 Qed.
 
 Lemma rename_cstr_branch_context f ind mdecl cdecl :
@@ -827,18 +697,6 @@ Proof using Type.
   rw rename_context_set_binder_name; len => //. f_equal.
   rw rename_inst_case_context; f_equal.
   rw hlen' rename_cstr_branch_context //.
-Qed.
-
-Lemma forget_types_mapi_context (f : nat -> term -> term) (ctx : context) :
-  forget_types (mapi_context f ctx) = forget_types ctx.
-Proof using Type.
-  now rw /forget_types map_mapi_context /= mapi_cst_map.
-Qed.
-
-Lemma forget_types_map_context (f : term -> term) (ctx : context) :
-  forget_types (map_context f ctx) = forget_types ctx.
-Proof using Type.
-  now rw /forget_types map_map_compose.
 Qed.
 
 Lemma rename_closed_constructor_body mdecl cdecl f :

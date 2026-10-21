@@ -122,29 +122,6 @@ Ltac solve_all := repeat (progress solve_all_one).
 #[global] Hint Extern 10 => rw !map_branch_map_branch : all.
 #[global] Hint Extern 10 => rw !map_predicate_map_predicate : all.
 
-Lemma lookup_env_nil c s : lookup_global [] c = Some s -> False.
-Proof.
-  induction c; simpl; auto => //.
-Qed.
-
-Lemma lookup_env_cons {kn d Σ kn' d'} : lookup_global ((kn, d) :: Σ) kn' = Some d' ->
-  (kn = kn' /\ d = d') \/ (kn <> kn' /\ lookup_global Σ kn' = Some d').
-Proof.
-  simpl.
-  epose proof (ReflectEq.eqb_spec (A:=kername) kn' kn). simpl in H.
-  elim: H. intros -> [= <-]; intuition auto.
-  intros diff look. intuition auto.
-Qed.
-
-Lemma lookup_env_cons_fresh {kn d Σ kn'} :
-  kn <> kn' ->
-  lookup_global ((kn, d) :: Σ) kn' = lookup_global Σ kn'.
-Proof.
-  simpl.
-  epose proof (ReflectEq.eqb_spec (A:=kername) kn' kn). simpl in H.
-  elim: H. intros -> => //. auto.
-Qed.
-
 (** A spine is a list of ANNOTATED arguments, so decomposition rebuilds each
     node's annotation out of the [tApp] it takes apart. *)
 Fixpoint decompose_app_rec (t : term) (l : list app_annot) :=
@@ -235,16 +212,6 @@ Proof.
   intros h. rw nth_error_removelast //.
   apply nth_error_Some_length in h.
   now rw removelast_length in h.
-Qed.
-
-Lemma mkApps_discr f args t :
-  args <> [] ->
-  mkApps f args = t ->
-  ~~ isApp t -> False.
-Proof.
-  intros.
-  destruct args using rev_case => //.
-  rw mkApps_app in H0. destruct t => //.
 Qed.
 
 (** The binders of a product chain.  A [tProd] node carries the sort of its
@@ -361,15 +328,6 @@ Lemma it_mkLambda_or_LetIn_app l l' T s t :
 Proof.
   destruct (it_type_of_lambda_or_LetIn l (T, s)) eqn:e.
   rw /it_mkLambda_or_LetIn fold_left_app it_mkLambda_or_LetIn_fold /= e //.
-Qed.
-
-Lemma decompose_prod_n_assum_it_mkProd ctx ctx' s ty :
-  decompose_prod_n_assum ctx #|ctx'| (it_mkProd_or_LetIn ctx' s ty) = Some (ctx' ++ ctx, ty).
-Proof.
-  revert ctx s ty. induction ctx' using rev_ind; move=> // ctx s ty.
-  rw length_app /= it_mkProd_or_LetIn_app /=.
-  destruct x as [na [body|] ty' sx] => /=;
-  now rw !Nat.add_1_r /= IHctx' -app_assoc.
 Qed.
 
 (** An inductive type is FULLY APPLIED, so its node is the head of nothing and
@@ -503,17 +461,6 @@ Proof.
     inversion eq. reflexivity.
 Qed.
 
-Lemma isApp_mkApps :
-  forall u l,
-    isApp u ->
-    isApp (mkApps u l).
-Proof.
-  intros u l h.
-  induction l in u, h |- *.
-  - cbn. assumption.
-  - cbn. apply IHl. reflexivity.
-Qed.
-
 Lemma decompose_app_rec_notApp :
   forall t l u l',
     decompose_app_rec t l = (u, l') ->
@@ -590,19 +537,6 @@ Proof.
   - simpl. rw IHl. cbn. lia.
 Qed.
 
-Lemma decompose_app_eq_mkApps :
-  forall t u l l',
-    decompose_app t = (mkApps u l', l) ->
-    l' = [].
-Proof.
-  intros t u l l' e.
-  apply decompose_app_notApp in e.
-  apply isApp_false_nApp in e.
-  rw nApp_mkApps in e.
-  destruct l' ; cbn in e ; try lia.
-  reflexivity.
-Qed.
-
 Lemma mkApps_nApp_inj :
   forall u u' l l',
     nApp u = nApp u' ->
@@ -643,16 +577,6 @@ Qed.
 Definition head x := (decompose_app x).1.
 Definition arguments x := (decompose_app x).2.
 
-Lemma head_arguments x : mkApps (head x) (arguments x) = x.
-Proof.
-  unfold head, arguments, decompose_app.
-  remember (decompose_app_rec x []).
-  destruct p as [f l].
-  symmetry in Heqp.
-  eapply decompose_app_rec_inv in Heqp.
-  now simpl in *.
-Qed.
-
 Lemma fst_decompose_app_rec t l : fst (decompose_app_rec t l) = fst (decompose_app t).
 Proof.
   induction t in l |- *; simpl; auto. rw IHt3.
@@ -667,12 +591,6 @@ Proof.
   intros. apply IHt3. now rw !fst_decompose_app_rec.
 Qed.
 
-Lemma head_nApp x : negb (isApp (head x)).
-Proof.
-  unfold head.
-  eapply decompose_app_rec_head. reflexivity.
-Qed.
-
 Lemma head_tapp a t : head (mkApp a t) = head t.
 Proof. rw /head /decompose_app /mkApp /= fst_decompose_app_rec //. Qed.
 
@@ -680,14 +598,6 @@ Lemma head_mkApps t args : head (mkApps t args) = head t.
 Proof.
   induction args using rev_ind; simpl; auto.
   now rw mkApps_app /= head_tapp.
-Qed.
-
-Lemma arguments_mkApps_nApp f args :
-  ~~ isApp f ->
-  arguments (mkApps f args) = args.
-Proof.
-  rw /arguments => isa.
-  rw decompose_app_mkApps //.
 Qed.
 
 Lemma arguments_mkApps f args :
@@ -734,33 +644,6 @@ Proof.
   apply apply_noCycle_right. simpl. red. rw size_mkApps. simpl. lia.
 Qed.
 
-Lemma mkApps_eq_inv {x y l} : x = mkApps y l -> size y <= size x.
-Proof.
-  assert (WF : WellFounded (precompose lt size))
-    by apply wf_precompose, lt_wf.
-  induction l in x, y |- *. simpl. intros -> ; constructor.
-  simpl. intros. specialize (IHl _ _ H). simpl in IHl. lia.
-Qed.
-
-Lemma mkApps_eq_left x y l : mkApps x l = mkApps y l -> x = y.
-Proof.
-  induction l in x, y |- *; simpl. auto.
-  intros. simpl in *. specialize (IHl _ _ H). now noconf IHl.
-Qed.
-
-Lemma decompose_app_eq_right t l l' : decompose_app_rec t l = decompose_app_rec t l' -> l = l'.
-Proof.
-  induction t in l, l' |- *; simpl; intros [=]; auto.
-  specialize (IHt3 _ _ H0). now noconf IHt3.
-Qed.
-
-Lemma mkApps_eq_right t l l' : mkApps t l = mkApps t l' -> l = l'.
-Proof.
-  intros. eapply (f_equal decompose_app) in H. unfold decompose_app in H.
-  rw !decompose_app_rec_mkApps in H. apply decompose_app_eq_right in H.
-  now rw !app_nil_r in H.
-Qed.
-
 Lemma atom_decompose_app t l : ~~ isApp t -> decompose_app_rec t l = pair t l.
 Proof. destruct t; simpl; congruence. Qed.
 
@@ -784,25 +667,6 @@ Ltac solve_discr' :=
     change t with (mkApps t []) in H ;
     eapply mkApps_eq_inj in H as [? ?]; [|easy|easy]; subst; try intuition congruence
   end.
-
-Lemma mkApps_eq_decompose_app {t t' l l'} :
-  mkApps t l = mkApps t' l' ->
-  decompose_app_rec t l = decompose_app_rec t' l'.
-Proof.
-  induction l in t, t', l' |- *; simpl.
-  - intros ->. rw !decompose_app_rec_mkApps.
-    now rw app_nil_r.
-  - intros H. apply (IHl _ _ _ H).
-Qed.
-
-Lemma mkApps_eq_decompose {f args t} :
-  mkApps f args = t ->
-  ~~ isApp f ->
-  fst (decompose_app t) = f.
-Proof.
-  intros H Happ; apply (f_equal decompose_app) in H.
-  rw decompose_app_mkApps in H. auto. rewrite <- H. reflexivity.
-Qed.
 
 Ltac finish_discr :=
   repeat match goal with
@@ -836,66 +700,6 @@ Inductive mkApps_spec : term -> list app_annot -> term -> list app_annot -> term
 | mkApps_intro f l n :
     ~~ isApp f ->
     mkApps_spec f l (mkApps f (firstn n l)) (skipn n l) (mkApps f l).
-
-Lemma decompose_app_rec_eq f l :
-  ~~ isApp f ->
-  decompose_app_rec f l = (f, l).
-Proof.
-  destruct f; simpl; try discriminate; congruence.
-Qed.
-
-Lemma decompose_app_rec_inv' f l hd args :
-  decompose_app_rec f l = (hd, args) ->
-  ∑ n, ~~ isApp hd /\ l = skipn n args /\ f = mkApps hd (firstn n args).
-Proof.
-  destruct (isApp f) eqn:Heq.
-  revert l args hd.
-  induction f; try discriminate. intros.
-  simpl in H.
-  destruct (isApp f3) eqn:Hf3.
-  2:{ rw decompose_app_rec_eq in H => //. now apply negbT.
-      revert Hf3.
-      inv H. exists 1. simpl. intuition auto. now eapply negbT. }
-  destruct (IHf3 eq_refl _ _ _ H).
-  clear IHf3.
-  exists (S x); intuition auto. eapply (f_equal (skipn 1)) in H2.
-  rw [l]H2. now rw skipn_skipn Nat.add_1_r.
-  rw -Nat.add_1_r firstn_add H3 -H2.
-  (* The node taken off the spine IS this node's annotation, so putting the
-     last argument back is [mkApps_app] followed by unfolding [mkApp]. *)
-  rw mkApps_app /mkApp //.
-  rw decompose_app_rec_eq; auto. now apply negbT.
-  move=> [] H ->. subst f. exists 0. intuition auto.
-  now apply negbT.
-Qed.
-
-Lemma mkApps_elim_rec t l l' :
-  let app' := decompose_app_rec (mkApps t l) l' in
-  mkApps_spec app'.1 app'.2 t (l ++ l') (mkApps t (l ++ l')).
-Proof.
-  destruct app' as [hd args] eqn:Heq.
-  subst app'.
-  rw decompose_app_rec_mkApps in Heq.
-  have H := decompose_app_rec_inv' _ _ _ _ Heq.
-  destruct H. simpl. destruct a as [isapp [Hl' Hl]].
-  subst t.
-  have H' := mkApps_intro hd args x. rw Hl'.
-  rw -mkApps_app. now rw firstn_skipn.
-Qed.
-
-Lemma mkApps_elim t l  :
-  let app' := decompose_app (mkApps t l) in
-  mkApps_spec app'.1 app'.2 t l (mkApps t l).
-Proof.
-  have H := @mkApps_elim_rec t l [].
-  now rw app_nil_r in H.
-Qed.
-
-Lemma nisApp_mkApps {t l} : ~~ isApp (mkApps t l) -> ~~ isApp t /\ l = [].
-Proof.
-  induction l in t |- *; simpl; auto.
-  intros. destruct (IHl _ H). discriminate.
-Qed.
 
 Lemma mkApps_nisApp {t t' l} : mkApps t l = t' -> ~~ isApp t' -> t = t' /\ l = [].
 Proof.
@@ -945,33 +749,6 @@ Coercion fst_ctx : global_env_ext >-> global_env.
 Definition empty_ext (Σ : global_env) : global_env_ext
   := (Σ, Monomorphic_ctx).
 
-
-Lemma destArity_app_aux {Γ Γ' t}
-  : destArity (Γ ,,, Γ') t = option_map (fun '(ctx, s) => (Γ ,,, ctx, s))
-                                        (destArity Γ' t).
-Proof.
-  revert Γ'.
-  induction t; cbn; intro Γ'; try reflexivity.
-  - rewrite <- app_context_cons. now eapply IHt2.
-  - rewrite <- app_context_cons. now eapply IHt3.
-Qed.
-
-Lemma destArity_app {Γ t}
-  : destArity Γ t = option_map (fun '(ctx, s) => (Γ ,,, ctx, s))
-                               (destArity [] t).
-Proof.
-  exact (@destArity_app_aux Γ [] t).
-Qed.
-
-Lemma destArity_app_Some {Γ t ctx s}
-  : destArity Γ t = Some (ctx, s)
-    -> ∑ ctx', destArity [] t = Some (ctx', s) /\ ctx = Γ ,,, ctx'.
-Proof.
-  intros H. rw destArity_app in H.
-  destruct (destArity [] t) as [[ctx' s']|]; cbn in *.
-  exists ctx'. inversion H. now subst.
-  discriminate H.
-Qed.
 
 Lemma destArity_it_mkProd_or_LetIn ctx ctx' s t :
   destArity ctx (it_mkProd_or_LetIn ctx' s t) =
@@ -1033,18 +810,6 @@ Proof.
   remember (fun (x : A) (_ : P x) => f x) as g.
   funelim (map_InP g l H) => //; simpl. f_equal.
   now rw H0.
-Qed.
-
-Lemma nth_error_map_InP {A B : Type} {P : A -> Type} (f : forall x : A, P x -> B) (l : list A) (H : forall x, In x l -> P x) n x :
-  nth_error (map_InP f l H) n = Some x ->
-  ∑ a, (nth_error l n = Some a) *
-  ∑ p : P a, x = f a p.
-Proof.
-  induction l in n, H |- *. simpl. rw nth_error_nil => //.
-  destruct n; simpl; intros [=].
-  subst x.
-  eexists; intuition eauto.
-  eapply IHl. eapply H1.
 Qed.
 
 Lemma map_InP_length {A B : Type} {P : A -> Type} (f : forall x : A, P x -> B) (l : list A) (H : forall x, In x l -> P x) :
@@ -1114,38 +879,6 @@ Equations view_prod_sortc (t : term) : view_prod_sort t := {
   }.
 
 
-
-Lemma nth_error_ass_subst_context s k Γ :
-  (forall n d, nth_error Γ n = Some d -> decl_body d = None) ->
-  forall n d, nth_error (subst_context s k Γ) n = Some d -> decl_body d = None.
-Proof.
-  induction Γ as [|[? [] ?] ?] in |- *; simpl; auto;
-  intros; destruct n; simpl in *; rw ?subst_context_snoc in H0; simpl in H0.
-  - noconf H0; simpl.
-    specialize (H 0 _ eq_refl). simpl in H; discriminate.
-  - specialize (H 0 _ eq_refl). simpl in H; discriminate.
-  - noconf H0; simpl. auto.
-  - eapply IHΓ; intros; eauto.
-    now specialize (H (S n0) d0 H1).
-Qed.
-
-Lemma nth_error_smash_context Γ Δ :
-  (forall n d, nth_error Δ n = Some d -> decl_body d = None) ->
-  forall n d, nth_error (smash_context Δ Γ) n = Some d -> decl_body d = None.
-Proof.
-  induction Γ as [|[? [] ?] ?] in Δ |- *; simpl; auto.
-  - intros. eapply (IHΓ (subst_context [t] 0 Δ)); tea.
-    now apply nth_error_ass_subst_context.
-  - intros. eapply IHΓ. 2:eauto.
-    intros.
-    pose proof (nth_error_Some_length H1). autorewrite with len in H2. simpl in H2.
-    destruct (eq_dec n0 #|Δ|).
-    * subst.
-      rw nth_error_app_ge in H1; try lia.
-      rw Nat.sub_diag /= in H1. noconf H1.
-      reflexivity.
-    * rw nth_error_app_lt in H1; try lia. eauto.
-Qed.
 
 
 Lemma context_assumptions_smash_context Δ Γ :

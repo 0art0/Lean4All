@@ -335,14 +335,6 @@ Proof.
   intros h []; assumption.
 Qed.
 
-Lemma meta_conv_term {cf} {Σ Γ t t' A} :
-    Σ ;;; Γ |- t : A ->
-    t = t' ->
-    Σ ;;; Γ |- t' : A.
-Proof.
-  intros h []. assumption.
-Qed.
-
 Lemma meta_conv_all {cf} {Σ Γ t A Γ' t' A'} :
     Σ ;;; Γ |- t : A ->
     Γ = Γ' -> t = t' -> A = A' ->
@@ -794,26 +786,6 @@ Proof.
   apply type_Type0.
 Defined.
 
-Lemma type_Cumul' {cf:checker_flags} {Σ Γ t} T {T'} s :
-  Σ ;;; Γ |- t : T ->
-  Σ ;;; Γ |- T' : tSort s ->
-  Σ ;;; Γ |- T <=s T' : tSort s ->
-  Σ ;;; Γ |- t : T'.
-Proof.
-  intros Ht Hs cum.
-  eapply type_Cumul; eauto.
-Qed.
-
-Lemma size_wf_local_app `{checker_flags} {Σ} (Γ Γ' : context) (Hwf : wf_local Σ (Γ ,,, Γ')) :
-  All_local_env_size (@typing_size _ Σ) _ (wf_local_app_l _ _ _ Hwf) <=
-  All_local_env_size (@typing_size _ Σ) _ Hwf.
-Proof.
-  induction Γ' in Γ, Hwf |- *; try lia. simpl. lia.
-  depelim Hwf.
-  - specialize (IHΓ' _ Hwf). simpl. unfold eq_rect_r; cbn. lia.
-  - specialize (IHΓ' _ Hwf). simpl. unfold eq_rect_r. cbn. lia.
-Qed.
-
 Lemma typing_wf_local_size `{cf : checker_flags} {Σ} {Γ t T}
       (d :Σ ;;; Γ |- t : T) :
   All_local_env_size (@typing_size _ _) _ (typing_wf_local d) < typing_size d.
@@ -850,37 +822,6 @@ Proof.
   etransitivity; [exact h3|].
   etransitivity; [exact h4|].
   exact h5.
-Qed.
-
-Lemma wf_local_inv `{checker_flags} {Σ Γ'} (w : wf_local Σ Γ') :
-  forall d Γ,
-    Γ' = d :: Γ ->
-    ∑ (w' : wf_local Σ Γ) u,
-      { ty : lift_typing1 (typing Σ) Γ (j_decl_s d (Some u)) |
-            All_local_env_size (@typing_size _ Σ) _ w' <
-            All_local_env_size (@typing_size _ _) _ w /\
-            lift_typing_size (@typing_size _ _ _) _ ty <= All_local_env_size (@typing_size _ _) _ w }.
-Proof.
-  intros d Γ ->.
-  depelim w; cbn.
-  (* [wf_local] now types a declaration AT the sort it records, so the
-     judgement is already the sorted one and nothing has to be extracted. *)
-  all: exists w, _, l.
-  all: pose proof (typing_size_pos l.2.π2.1).
-  2: pose proof (typing_size_pos l.1).
-  all: simpl in *.
-  all: simpl; split.
-  all: try lia.
-Qed.
-
-Lemma All_map_size {A} {P Q : A -> Type} (sizep : forall x, P x -> size) l
-  (a : All P l) :
-  (forall x (p : P x), sizep _ p < S (all_size P sizep a) -> Q x) ->
-  All Q l.
-Proof.
-  induction a; constructor; auto.
-  - apply (X x p); simpl; lia.
-  - apply IHa. intros. eapply (X _ p0); simpl; lia.
 Qed.
 
 (** Lifting an argument walk to the conjoined relation, given the induction

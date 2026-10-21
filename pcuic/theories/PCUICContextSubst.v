@@ -124,39 +124,6 @@ Proof.
   intros. simpl. now rw Nat.add_succ_r.
 Qed.
 
-Lemma subst_telescope_comm_rec s k s' k' Γ:
-  subst_telescope (map (subst s' k) s) k' (subst_telescope s' (#|s| + k' + k) Γ) =
-  subst_telescope s' (k' + k) (subst_telescope s k' Γ).
-Proof.
-  induction Γ in k, k' |- *; rw ?subst_telescope_cons; simpl; auto.
-  f_equal.
-  * unfold map_decl. simpl.
-    f_equal.
-    + destruct a as [na [b|] ty]; simpl; auto.
-      f_equal. now rw distr_subst_rec.
-    + now rw distr_subst_rec.
-  * specialize (IHΓ k (S k')). now rw Nat.add_succ_r in IHΓ.
-Qed.
-
-Lemma subst_telescope_comm s k s' Γ:
-  subst_telescope (map (subst s' k) s) 0 (subst_telescope s' (#|s| + k) Γ) =
-  subst_telescope s' k (subst_telescope s 0 Γ).
-Proof.
-  now rw -(subst_telescope_comm_rec _ _ _ 0) Nat.add_0_r.
-Qed.
-
-Lemma decompose_prod_n_assum_extend_ctx {ctx n t ctx' t'} ctx'' :
-  decompose_prod_n_assum ctx n t = Some (ctx', t') ->
-  decompose_prod_n_assum (ctx ++ ctx'') n t = Some (ctx' ++ ctx'', t').
-Proof.
-  induction n in ctx, t, ctx', t', ctx'' |- *.
-  - simpl. intros [= -> ->]. eauto.
-  - simpl.
-    destruct t; simpl; try congruence.
-    + intros H. eapply (IHn _ _ _ _ ctx'' H).
-    + intros H. eapply (IHn _ _ _ _ ctx'' H).
-Qed.
-
 Lemma context_subst_length2 {ctx args s} : context_subst ctx args s -> #|args| = context_assumptions ctx.
 Proof.
   induction 1; simpl; auto.
@@ -325,24 +292,5 @@ Proof.
 Qed.
 
 
-Lemma mk_ctx_subst_length Δ l :
-  context_assumptions Δ = #|l| -> #|mk_ctx_subst Δ l| = #|Δ|.
-Proof.
-  move=> /mk_ctx_subst_spec /context_subst_length //.
-Qed.
-
 From Stdlib Require Import ssrbool.
 From MetaRocq.PCUIC Require Import PCUICClosed.
-Lemma closedn_ctx_subst_forall n Δ l s :
-  context_subst Δ l s ->
-  closedn_ctx n Δ ->
-  forallb (closedn n) l ->
-  forallb (closedn n) s.
-Proof.
-  move=> z; depind z=> //= /andP[/=? d].
-  - rw forallb_app=> /andP[?] /andP[/= -> _] /=; by apply: IHz.
-  - move=> ?.
-    have ? : forallb (closedn n) s by apply: IHz.
-    apply/andP; split=> //; apply: closedn_subst0=> //.
-    move: d=> /andP /= []; rw (context_subst_length z) Nat.add_comm //.
-Qed.

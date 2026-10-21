@@ -69,18 +69,6 @@ Proof.
   f_equal. rw IHctx // lift_decl_closed // Nat.add_comm //.
 Qed.
 
-Lemma map_decl_closed_ext (f : term -> term) g k (d : context_decl) : closed_decl k d ->
-  (forall x, closedn k x -> f x = g x) ->
-  map_decl f d = map_decl g d.
-Proof.
-  destruct d as [? [?|] ?] => /= cl Hfg;
-  unfold map_decl; simpl; f_equal.
-  rw Hfg => //. unfold closed_decl in cl.
-  simpl in cl. now move/andP: cl => [].
-  move/andP: cl => [cl cl']. now rw Hfg.
-  now rw Hfg.
-Qed.
-
 Lemma test_decl_map_decl (p : term -> bool) (f : term -> term) (d : context_decl) :
   test_decl p (map_decl f d) = test_decl (p ∘ f) d.
 Proof.
@@ -128,42 +116,6 @@ Proof.
     elim (Nat.ltb_spec); auto. apply Nat.ltb_lt in H. lia.
     simpl. elim (Nat.ltb_spec); auto. intros.
     apply Nat.ltb_lt in H. lia.
-Qed.
-
-Lemma closedn_lift_inv n k k' t : k <= k' ->
-                                   closedn (k' + n) (lift n k t) ->
-                                   closedn k' t.
-Proof.
-  induction t in n, k, k' |- * using term_forall_list_ind; intros;
-    simpl in *;
-    autorewrite with map;
-    simpl closed in *; repeat (rtoProp; simpl in *; solve_all); try change_Sk;
-    unfold test_def, test_predicate_k, test_branch_k, shiftf in *;
-    rewrite -> ?length_map, ?Nat.add_assoc in *;
-    simpl in *; eauto 2 with all.
-  - revert H0.
-    elim (Nat.leb_spec k n0); intros. simpl in *.
-    elim (Nat.ltb_spec); auto. apply Nat.ltb_lt in H1. intros. lia.
-    revert H1. simpl. elim (Nat.ltb_spec); auto. intros. apply Nat.ltb_lt. lia.
-  (* Six fields sit under a binder: a product's codomain, a lambda's codomain
-     and body, a let's body and type, and an application's codomain. *)
-  - specialize (IHt2 n (S k) (S k')). eauto with all.
-  - specialize (IHt2 n (S k) (S k')). eauto with all.
-  - specialize (IHt3 n (S k) (S k')). eauto with all.
-  - specialize (IHt3 n (S k) (S k')). eauto with all.
-  - specialize (IHt4 n (S k) (S k')). eauto with all.
-  - specialize (IHt2 n (S k) (S k')). eauto with all.
-  - rtoProp. len. repeat split.
-    1-2: (solve_all; eauto).
-    * now len in H4.
-    * eapply (b n (#|pcontext p| + k)); [lia|]. now len in H3.
-  - rtoProp. solve_all; unfold shiftf in *.
-    * now len in H8.
-    * eapply (b1 n (#|bcontext x| + k)); [lia|]. now len in H3.
-  - rtoProp. solve_all. specialize (b0 n (#|m| + k) (#|m| + k')).
-    now len in H1.
-  - rtoProp. solve_all. specialize (b0 n (#|m| + k) (#|m| + k')).
-    now len in H1.
 Qed.
 
 (** A spine is a list of ANNOTATIONS, so being closed is [test_annot_k] of
@@ -237,53 +189,6 @@ Proof.
     rw b //.
 Qed.
 
-Lemma closedn_subst_eq' s k k' t :
-  closedn (k + k') (subst s k' t) ->
-  closedn (k + k' + #|s|) t.
-Proof.
-  intros Hs. solve_all. revert Hs.
-  induction t in k' |- * using term_forall_list_ind; intros;
-    simpl in *;
-    autorewrite with map;
-    simpl closed in *; repeat (rtoProp; f_equal; solve_all);  try change_Sk;
-    unfold test_def, map_branch, test_branch, test_predicate in *; simpl in *; eauto 4 with all.
-
-  - move: Hs; elim (Nat.leb_spec k' n); intros. simpl.
-    destruct nth_error eqn:Heq.
-    -- eapply Nat.ltb_lt.
-       eapply nth_error_Some_length in Heq. lia.
-    -- simpl. simpl in Hs.
-       apply nth_error_None in Heq. apply Nat.ltb_lt.
-       apply Nat.ltb_lt in Hs; lia.
-    -- simpl in Hs. eapply Nat.ltb_lt in Hs.
-       apply Nat.ltb_lt. lia.
-
-  - specialize (IHt2 (S k')). rewrite <- Nat.add_succ_comm in IHt2. eauto.
-  - specialize (IHt2 (S k')). rewrite <- Nat.add_succ_comm in IHt2. eauto.
-  - specialize (IHt3 (S k')). rewrite <- Nat.add_succ_comm in IHt3. eauto.
-  - specialize (IHt3 (S k')). rewrite <- Nat.add_succ_comm in IHt3. eauto.
-  - specialize (IHt4 (S k')). rewrite <- Nat.add_succ_comm in IHt4. eauto.
-  - specialize (IHt2 (S k')). rewrite <- Nat.add_succ_comm in IHt2. eauto.
-  - unfold test_predicate_k in *; cbn in *; rtoProp; repeat split; len; solve_all.
-    * now len in H6.
-    * specialize (b (#|pcontext p| + k')).
-      replace (#|pcontext p| + k + k' + #|s|) with (k + (#|pcontext p| + k') + #|s|) by lia.
-      apply b. now replace (k + (#|pcontext p| + k')) with (#|pcontext p| + (k + k')) by lia.
-  - unfold test_branch_k in *. rtoProp; solve_all.
-    * cbn in H4. now len in H4.
-    * specialize (b1 (#|bcontext x| + k')).
-      rw Nat.add_assoc (Nat.add_comm k) in b1.
-      simpl in H2. len in H2. rw !Nat.add_assoc in H2. eauto.
-  - move/andP: b => [hty hbod]. rw a0 //.
-    specialize (b0 (#|m| + k')).
-    rw Nat.add_assoc (Nat.add_comm k #|m|) in b0.
-    rw b0 //. now autorewrite with len in hbod.
-  - move/andP: b => [hty hbod]. rw a0 //.
-    specialize (b0 (#|m| + k')).
-    rw Nat.add_assoc (Nat.add_comm k #|m|) in b0.
-    rw b0 //. now autorewrite with len in hbod.
-Qed.
-
 Lemma closedn_subst s k k' t :
   forallb (closedn k) s ->
   closedn (k + k' + #|s|) t ->
@@ -327,14 +232,6 @@ Proof.
     do 3 (f_equal; intuition eauto).
   - unfold test_def, map_def. simpl.
     do 3 (f_equal; intuition eauto).
-Qed.
-
-Lemma closed_map_subst_instance n u l :
-  forallb (closedn n) (map (subst_instance u) l) =
-  forallb (closedn n) l.
-Proof.
-  induction l; simpl; auto.
-  now rw closedn_subst_instance IHl.
 Qed.
 
 Lemma closedn_ctx_tip n (d : context_decl) : closedn_ctx n [d] = closed_decl n d.
@@ -480,17 +377,6 @@ Proof.
     now rw i IHΓ.
 Qed.
 
-Lemma closedn_smash_context (Γ : context) n :
-  closedn_ctx n Γ ->
-  closedn_ctx n (smash_context [] Γ).
-Proof.
-  intros.
-  epose proof (closed_smash_context_unfold n Γ).
-  apply closedn_ctx_spec. rw -(Nat.add_0_r n). apply Alli_shiftn, X.
-  apply closedn_ctx_spec in H. rw -(Nat.add_0_r n) in H.
-  now apply (Alli_shiftn_inv 0 _ n) in H.
-Qed.
-
 (** A constructor's data is closed under the PARAMETERS alone, and its type is
     CLOSED outright.  The [#|ind_bodies mdecl|] that used to be added everywhere
     counted the variables of [arities_context], which is gone: a constructor's
@@ -514,26 +400,6 @@ Definition closed_inductive_decl mdecl :=
 Set SimplIsCbn.
 
 
-Lemma closedn_mapi_rec_ext (f g : nat -> context_decl -> context_decl) (l : context) n k' :
-  closedn_ctx k' l ->
-  (forall k x, n <= k -> k < length l + n ->
-    closed_decl (k' + #|l|) x ->
-    f k x = g k x) ->
-  mapi_rec f l n = mapi_rec g l n.
-Proof.
-  intros cl Hfg.
-  induction l in n, cl, Hfg |- *; simpl; try congruence.
-  intros. rw Hfg; simpl; try lia.
-  rw closedn_ctx_cons in cl.
-  move/andP: cl => [cll clr]. eapply closed_decl_upwards; eauto. lia.
-  f_equal.
-  rw IHl; auto.
-  rw closedn_ctx_cons in cl.
-  now move/andP: cl => [].
-  intros. apply Hfg. simpl; lia. simpl. lia. simpl.
-  eapply closed_decl_upwards; eauto. lia.
-Qed.
-
 
 Lemma closed_declared_ind {Σ ind mdecl idecl} :
   declared_inductive Σ ind mdecl idecl ->
@@ -545,18 +411,6 @@ Proof.
   now eapply nth_error_all in clbods; eauto.
 Qed.
 
-
-Lemma closedn_ctx_decl {Γ : context} {n} {d : context_decl} {k} :
-  closedn_ctx k Γ ->
-  nth_error Γ n = Some d ->
-  closed_decl (k + #|Γ| - S n) d.
-Proof.
-  intros clΓ hnth. eapply closedn_ctx_spec in clΓ.
-  pose proof (nth_error_Some_length hnth).
-  rw (nth_error_rev _ _ H) in hnth.
-  eapply nth_error_alli in clΓ; eauto.
-  simpl in clΓ. eapply closed_decl_upwards; eauto. lia.
-Qed.
 
 Arguments lift_context _ _ _ : simpl never.
 Arguments subst_context _ _ _ : simpl never.
@@ -597,14 +451,6 @@ Proof.
   autorewrite with len. now rw (Nat.add_comm #|Γ|).
 Qed.
 
-Lemma map_subst_closedn (s : list term) (k : nat) l :
-  forallb (closedn k) l -> map (subst s k) l = l.
-Proof.
-  induction l; simpl; auto.
-  move/andP=> [cla cll]. rw IHl //.
-  now rw subst_closedn.
-Qed.
-
 Lemma closedn_extended_subst_gen Γ k k' :
   closedn_ctx k Γ ->
   forallb (closedn (k' + k + context_assumptions Γ)) (extended_subst Γ k').
@@ -622,13 +468,6 @@ Proof.
     * apply Nat.ltb_lt; lia.
     * specialize (IHΓ k (S k') clΓ).
       red. rw -IHΓ. f_equal. f_equal. lia.
-Qed.
-
-Lemma closedn_extended_subst Γ :
-  closed_ctx Γ ->
-  forallb (closedn (context_assumptions Γ)) (extended_subst Γ 0).
-Proof.
-  intros clΓ. now apply (closedn_extended_subst_gen Γ 0 0).
 Qed.
 
 Lemma closedn_ctx_expand_lets k Γ Δ :
@@ -710,14 +549,6 @@ Proof.
   now rw lift0_context.
 Qed.
 
-Lemma lift_context_add k k' n Γ : lift_context (k + k') n Γ = lift_context k n (lift_context k' n Γ).
-Proof.
-  induction Γ => //.
-  rw !lift_context_snoc IHΓ; f_equal.
-  destruct a as [na [b|] ty ds]; rw /lift_decl /map_decl /=; simpl; f_equal;
-  len; rw simpl_lift //; try lia.
-Qed.
-
 Lemma distr_lift_subst_context_rec n k s Γ k' : lift_context n (k' + k) (subst_context s k' Γ) =
   subst_context (map (lift n k) s) k' (lift_context n (#|s| + k + k') Γ).
 Proof.
@@ -752,28 +583,6 @@ Proof.
   move/andb_and => [cla clΓ] le.
   rw (IHΓ clΓ le).
   rw (closed_decl_upwards _ _ cla) //. lia.
-Qed.
-
-Lemma closedn_expand_lets k (Γ : context) t :
-  closedn (k + context_assumptions Γ) (expand_lets Γ t) ->
-  closedn (k + #|Γ|) t.
-Proof.
-  revert k t.
-  induction Γ as [|[na [b|] ty ds] Γ] using ctx_length_rev_ind; intros k t; simpl; auto.
-  - now rw /expand_lets /expand_lets_k subst_empty lift0_id.
-  - len.
-    rw !expand_lets_vdef.
-    specialize (H (subst_context [b] 0 Γ) ltac:(len; lia)).
-    len in H.
-    intros cl.
-    specialize (H _ _ cl).
-    eapply (closedn_subst_eq' _ k) in H.
-    simpl in *. now rw Nat.add_assoc.
-  - len.
-    rw !expand_lets_vass. simpl. intros cl.
-    specialize (H Γ ltac:(len; lia)).
-    rw (Nat.add_comm _ 1) Nat.add_assoc in cl.
-    now rw (Nat.add_comm _ 1) Nat.add_assoc.
 Qed.
 
 

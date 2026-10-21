@@ -63,18 +63,6 @@ Proof.
     intro e; [reflexivity|discriminate e|exact (ih e)].
 Qed.
 
-Lemma cumul_ctx_inst_cons_inv {cumul Γ inst inst' Δ} :
-  cumul_ctx_inst cumul Γ inst inst' Δ ->
-  forall j jnst, inst = j :: jnst ->
-  ∑ j' inst'0 T Ξ, (inst' = j' :: inst'0) × cumul Γ j j' T ×
-    cumul_ctx_inst cumul Γ jnst inst'0 Ξ.
-Proof.
-  induction 1 as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
-    intros j jnst e; [discriminate e| |exact (ih _ _ e)].
-  injection e as <- <-.
-  exact (i'; (inst'; (t; (subst_telescope [i] 0 Δ; (eq_refl, (r, c)))))).
-Qed.
-
 (** Forgetting the telescope: what a consumer that only needs the two lists
     related, pointwise and at some type, reads off the walk. *)
 Lemma cumul_ctx_inst_All2 {cumul Γ inst inst' Δ} :
@@ -92,22 +80,6 @@ Proof.
   induction 1 as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
     cbn; auto; rewrite ih; unfold subst_telescope; now len.
 Qed.
-
-(** Reading a walk off its dependent liftings: what an induction principle's
-    induction hypothesis on a [cumul_ctx_inst] premise gives back, once the
-    hypothesis has been used at every pair.  Both the hand-written
-    [cumul_ctx_inst_dep] and the [Scheme All] lifting occur as such a
-    hypothesis, so both are served. *)
-Lemma cumul_ctx_inst_dep_impl {cumul Γ inst inst' Δ}
-  {cumul' : forall Γ t u A, cumul Γ t u A -> Type}
-  {Q : context -> term -> term -> term -> Type}
-  {H : cumul_ctx_inst cumul Γ inst inst' Δ} :
-  cumul_ctx_inst_dep cumul' inst inst' Δ H ->
-  (forall t u A r, cumul' Γ t u A r -> Q Γ t u A) ->
-  cumul_ctx_inst Q Γ inst inst' Δ.
-Proof.
-  intros h hq. induction h; econstructor; eauto.
-Defined.
 
 Lemma cumul_ctx_inst_all_impl {cumul Γ inst inst' Δ}
   {PR : forall Γ t u A, cumul Γ t u A -> Type}
@@ -204,17 +176,6 @@ Proof.
   constructor; [|assumption].
   cbn. repeat split; eauto.
 Qed.
-
-Lemma cumul_spine_inst_dep_impl {cumul Γ sp sp' Δ}
-  {cumul' : forall Γ t u A, cumul Γ t u A -> Type}
-  {Q : context -> term -> term -> term -> Type}
-  {H : cumul_spine_inst cumul Γ sp sp' Δ} :
-  cumul_spine_inst_dep cumul' sp sp' Δ H ->
-  (forall Ξ t u A r, cumul' Ξ t u A r -> Q Ξ t u A) ->
-  cumul_spine_inst Q Γ sp sp' Δ.
-Proof.
-  intros h hq. induction h; econstructor; eauto.
-Defined.
 
 Lemma cumul_spine_inst_all_impl {cumul Γ sp sp' Δ}
   {PR : forall Γ t u A, cumul Γ t u A -> Type}

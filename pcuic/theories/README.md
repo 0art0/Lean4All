@@ -1,333 +1,220 @@
 # PCUIC
 
-## General
-
-| File                | Description
-|---------------------|----------------------------------------------
-| [PCUICUtils]        | Generally useful definitions and properties
-| [PCUICOnOne]        | Lemmas for the OnOne relation
-| [PCUICPrimitive]    | Definitions and lemmas for primitives datatypes
-| [PCUICTactics]      | Tactics used throughout the library
-| [Extraction]        | Setup to extract the development
-
-
-
-[PCUICUtils]: ./utils/PCUICUtils.v
-[PCUICOnOne]: ./utils/PCUICOnOne.v
-[PCUICPrimitive]: ./utils/PCUICPrimitive.v
-[PCUICTactics]: ./Syntax/PCUICTactics.v
-[Extraction]: Extraction.v
-
-## AST
-
-| File             | Description
-|------------------|----------------------------------------------
-| [PCUICAst]       | Definition of the Abstract Syntax Tree of PCUIC
-| [PCUICAstUtils]  | General utilities on the AST
-| [PCUICCases]     | Utilities for the case representation
-| [PCUICInduction] | Induction principle on syntax
-| [PCUICSize]      | Size of terms
-| [PCUICDepth]     | Depth of terms
-| [PCUICReflect]   | Decidability of equality between terms
-| [PCUICContextRelations] | Helper lemmas for relations between contexts
-| [PCUICPosition]  | Notions of position and stack, well-order on positions
-
-[PCUICAst]: PCUICAst.v
-[PCUICAstUtils]: ./utils/PCUICAstUtils.v
-[PCUICCases]: ./Syntax/PCUICCases.v
-[PCUICInduction]: ./Syntax/PCUICInduction.v
-[PCUICSize]: ./utils/PCUICSize.v
-[PCUICDepth]: ./Syntax/PCUICDepth.v
-[PCUICReflect]: ./Syntax/PCUICReflect.v
-[PCUICContextRelations]: ./Syntax/PCUICContextRelations.v
-[PCUICPosition]: ./Syntax/PUICPosition.v
-
-
-## Universes and global environment
-
-| File                | Description                                               |
-|---------------------|-----------------------------------------------------------|
-| [PCUICGlobalEnv]    | Generic properties of global environments
-| [PCUICWfUniverses]  | Definition and properties of a predicate saying that the universe levels of a term are in the global environment
-
-[PCUICGlobalEnv]: ./PCUICGlobalEnv.v
-[PCUICWfUniverses]: ./PCUICWfUniverses.v
-
-
-## Closedness, Renamings and Instantiations
-
-| File                  | Description
-|-----------------------|-------------------------------------------------------
-| [PCUICUnivSubst]      | Substitution of universe variables (for universe polymorphism)
-| [PCUICLiftSubst]      | First commutation properties for lifting and substitution
-| [PCUICSigmaCalculus]  | General theory of renamings
-| [PCUICClosed]         | Properties of the closedness predicate on terms
-| [PCUICOnFreeVars]     | General theory of predicates on (free) variables (generalizing closedness)
-| [PCUICRenameDef]      | Definition of well-behaved renamings
-| [PCUICInstDef]        | Definition of well-behaved instantiations
-| [PCUICContextSubst]   | Linking a context (with let-ins), an instance (reversed substitution) for its assumptions and a well-formed substitution for it
-
-[PCUICUnivSubst]: ./Syntax/PCUICUnivSubst.v
-[PCUICLiftSubst]: ./Syntax/PCUICLiftSubst.v
-[PCUICSigmaCalculus]: ./PCUICSigmaCalculus.v
-[PCUICClosed]: ./Syntax/PCUICClosed.v
-[PCUICOnFreeVars]: ./Syntax/PCUICOnFreeVars.v
-[PCUICRenameDef]: ./Syntax/PCUICRenameDef.v
-[PCUICInstDef]: ./Syntax/PCUICRenameDef.v
-[PCUICContextSubst]: ./PCUICContextSubst.v
-
-
-## Nameless terms
-
-| File                | Description                                               |
-|---------------------|-----------------------------------------------------------|
-| [PCUICNamelessDef]  | Name-removing translation
-| [PCUICNamelessConv] | Conversion is insensible to names
-| [PCUICNamelessTyp]  | Typing is insensible to names
-
-[PCUICNamelessDef]: ./Syntax/NamelessDef.v
-[PCUICNamelessConv]: ./Conversion/PCUICNamelessConv.v
-[PCUICNamelessTyp]: ./Typing/PCUICNamelessTyp.v
-
-
-## Equality up to universes
-
-| File                  | Description
-| ----------------------| --------------------
-| [PCUICEquality]       | Equality up to universes between terms (`eq_term`)
-| [PCUICCasesContexts]  | Helper lemmas for the handling of case branche and predicate contexts
-| [PCUICEqualityDec]    | Decidability of equality up to universes
-
-[PCUICCasesContexts]: ./PCUICCasesContexts.v
-[PCUICEquality]: ./PCUICEquality.v
-[PCUICEqualityDec]: ./PCUICEqualityDec.v
-
-
-## Reduction
-
-| File                  | Description
-| ----------------------| --------------------
-| [PCUICReduction]      | Definition of reduction and proof of congruence lemmas
-| [PCUICContextReduction] | Properties of reduction between contexts
-| [PCUICParallelReduction] | Definition of parallel reduction, and stability by weakening and substitution
-| [PCUICParallelReductionConfluence] | Proof of the diamond property for parallel reduction
-| [PCUICConfluence] | Proof of confluence for reduction and that equality up to universes is a simulation for reduction
-| [PCUICRedTypeIrrelevance] | Types and names in the context are irrelevant for reduction, only the bodies of definitions are used
-
-
-[PCUICReduction]: ./Legacy/PCUICReduction.v
-[PCUICContextReduction]: ./PCUICContextReduction.v
-[PCUICParallelReduction]: ./PCUICParallelReduction.v
-[PCUICParallelReductionConfluence]: ./PCUICParallelReductionConfluence.v
-[PCUICConfluence]: ./PCUICConfluence.v
-[PCUICRedTypeIrrelevance]: ./PCUICRedTypeIrrelevance.v
-
-
-## Conversion/Cumulativity
-
-| File                  | Description
-| ----------------------| --------------------
-| [PCUICCumulativitySpec] | Definition of declarative cumulativity used to define typing
-| [PCUICCumulativity] | Definition of algorithmic cumulativity (reduction to terms equal up to universes)
-| [PCUICWellScopedCumulativity] | Definition of cumulativity restricted to well-scoped terms, which is transitive
-| [PCUICContextConversion] | Properties of the lifting of reduction and conversions to contexts
-| [PCUICConversion] | High-level properties of conversions: congruence and inversion lemmas, equivalence between algorithmic and declarative one…
-
-[PCUICCumulativitySpec]: ./PCUICCumulativitySpec.v
-[PCUICCumulativity]: ./PCUICCumulativity.v
-[PCUICWellScopedCumulativity]: ./PCUICWellScopedCumulativity.v
-[PCUICContextConversion]: ./PCUICContextConversion.v
-[PCUICConversion]: ./PCUICConversion.v
-
-
-## Typing
-
-| File                | Description                                               |
-|---------------------|-----------------------------------------------------------|
-| [PCUICTyping]       | Definition of typing
-| [PCUICGeneration]   | Derived typing rules for e.g. iterated application
-| [PCUICClosedTyp]    | Well-typed terms are closed, and various consequences
-
-[PCUICTyping]: ./PCUICTyping.v
-[PCUICGeneration]: ./PCUICGeneration.v
-[PCUICClosedTyp]: ./Typing/PCUICClosedTyp.v
-
-
-## Stability of Conversion/Cumulativity
-
-| File                | Description                                               |
-|---------------------|-----------------------------------------------------------|
-| [PCUICRenameConv]   | Stability of conversion/cumulativity by renaming
-| [PCUICWeakeningConv] | Stability of conversion/cumulativity by extension of the local context (special case of renaming)
-| [PCUICInstConv]     | Stability of conversion/cumulativity by instantiation
-| [PCUICWeakeningEnvConv] | Stability of conversion/cumulativity by global environment extension
-| [PCUICUnivSubstitutionConv] | Stability of conversion/cumulativity by substitution of universe variables
-| [PCUICClosedConv] | Helper lemmas on the closedness predicate
-| [PCUICOnFreeVarsConv] | Helper lemmas for renamings and free variables
-
-[PCUICRenameConv]: ./Conversion/PCUICRenameConv.v
-[PCUICWeakeningConv]: ./Conversion/PCUICWeakeningConv.v
-[PCUICInstConv]: ./Conversion/PCUICInstConv.v
-[PCUICWeakeningEnvConv]: ./Conversion/PCUICWeakeningEnvConv.v
-[PCUICUnivSubstitutionConv]: ./Conversion/PCUICUnivSubstitutionConv.v
-[PCUICClosedConv]: ./Conversion/PCUICClosedConv.v
-[PCUICOnFreeVarsConv]: ./Conversion/PCUICOnFreeVarsConv.v
-
-
-## Stability of Typing
-
-| File                | Description                                               |
-|---------------------|-----------------------------------------------------------|
-| [PCUICGuardCondition]| Axioms on the stability of the guard condition
-| [PCUICRenameTyp]    | Stability of typing by renaming
-| [PCUICWeakeningTyp] | Stability of typing by extension of the local context (special case of renaming)
-| [PCUICInstTyp]      | Stability of typing by instatiation
-| [PCUICSubstitution] | Stability of typing by substitution (derived as a special case of stability by instantiation)
-| [PCUICWeakeningEnvTyp] | Stability of typing by extension of the global environment
-| [PCUICUnivSubstitutionTyp] | Stability of typing by substitution of universe levels
-| [PCUICConversionTyp] | Stability of typing by cumulativity of the local context
-
-[PCUICGuardCondition]: ./PCUICGuardCondition.v
-[PCUICRenameTyp]: ./Typing/PCUICRenameTyp.v
-[PCUICWeakeningTyp]: ./Typing/PCUICWeakeningTyp.v
-[PCUICInstTyp]: ./Typing/PCUICInstTyp.v
-[PCUICSubstitution]: ./PCUICSubstitution.v
-[PCUICWeakeningEnvTyp]: ./Typing/PCUICWeakeningEnvTyp.v
-[PCUICUnivSubstitutionTyp]: Typing/PCUICUnivSubstitutionTyp.v
-[PCUICConversionTyp]: Typing/PCUICContextConversionTyp.v
-
-
-## Metatheoretical properties of typing
-
-| File              | Description
-|-------------------|----------------------------------------------------
-| [PCUICContexts]     | Various properties on contexts
-| [PCUICArities]    | Properties on lists of terms
-| [PCUICInductives] | Technical typing and conversion lemmas related to inductive definitions
-| [PCUICValidity] | Every term `A` such that `Γ ⊢ t : A` is a type
-| [PCUICInductiveInversion] | Typing properties and inversions for inductive types, constructors and projections
-| [PCUICAlpha] | Typing does not depend on names
-| [PCUICSR]    | Subject reduction: typing is preserved by reduction
-
-[PCUICContexts]: ./PCUICContexts.v
-[PCUICArities]: ./PCUICArities.v
-[PCUICInductives]: ./PCUICInductives.v
-[PCUICValidity]: ./Legacy/PCUICValidity.v
-[PCUICInductiveInversion]: ./PCUICInductiveInversion.v
-[PCUICAlpha]: ./PCUICAlpha.v
-[PCUICSR]: ./PCUICSR.v
-
-
-## Bidirectional Typing
-| File               | Description                                             |
-|--------------------|---------------------------------------------------------|
-| [BDTyping]         | Bidirectional typing derivation and its induction principle
-| [BDToPCUIC]        | Bidirectional typing implies undirected typing
-| [BDFromPCUIC]      | Undirected typing implies bidirectional typing
-| [BDUnique]         | Inferred types are unique (up to reductions)
-| [BDStrengthening]  | Bidirectional typing can be strengthened (variables not appearing in a term can be removed from the context while keeping typability)
-
-[BDTyping]: ./Bidirectional/BDTyping.v
-[BDToPCUIC]: ./Bidirectional/BDToPCUIC.v
-[BDFromPCUIC]: ./Bidirectional/BDFromPCUIC.v
-[BDUnique]: ./Bidirectional/BDUnique.v
-[BDStrengthening]: ./Bidirectional/BDStrengthening.v
-
-
-
-## Preliminaries for Safe Checker
-
-| File               | Description                                             |
-|--------------------|---------------------------------------------------------|
-| [PCUICNormal]      | Mutual weak-head reduction and type/term normalization, with normalized-type boundaries and local irrelevant-match decision |
-| [PCUICNormalForms] | Deep comparison syntax and universe-aware equality |
-| [PCUICNormalFormEquality] | Equivalence of finite comparison forms and preservation of both test outcomes under equivalent operands |
-| [PCUICNormalReduction] | Active raw-step determinism; no-step and weak-head uniqueness conditional on local deep-test consistency |
-| [PCUICNormalSound] | Deep source typing, atomic comparison, proof erasure and certified typed weak-head reducts |
-| [PCUICNormalHeadSound] | Global-head comparison in convertible contexts; product and eta clauses with head-atomic components |
-| [PCUICNormalInjectivity] | Type-constructor injectivity over the active normal forms, and agreement at certified reducts |
-| [PCUICNormalCaseRelevance] | Declared sort and relevance from a typed parameter/index spine; removes relevance-index transport from active soundness |
-| [PCUICNormalRelevance] | Universes cannot be proof-irrelevant, from active constructor injectivity without normalization or relevance exclusivity |
-| [PCUICWeakHead] | Weak-head normal forms and reduction with relevance selectors, used by the construct-spine, injectivity and type-join proofs |
-| [PCUICConvCheck] | Typed reduction, the let-aware spine comparison and the type-directed checking judgments shared with conversion |
-| [PCUICConvCheckProps] | Inversion lemmas on the checking judgments |
-| [PCUICConvCheckSound] | Declarative counterparts of the checking judgments: symmetry, typed zeta, spine application and record eta |
-| [PCUICConvCheckSubst] | Substitution lemmas for the specification and the checking judgments |
-| [PCUICFixContext] | Fixpoint-context lemmas: declaration lookup, assumption count, well-formedness and cumulativity |
-| [PCUICConvStatements] | Named statements the conversion proofs take as hypotheses |
-| [PCUICValueShape] | Typing inversions, value shapes of non-neutral normal forms and elimination side conditions |
-| [PCUICWhnfTypeShape] | Shapes of weak-head normal types: sorts, products, applied inductives or neutrals |
-| [PCUICAlgoConv] | Algorithmic conversion using weak-head reduction and deep tests for irrelevant matches |
-| [PCUICAlgoConvSound] | Conditional soundness of all four conversion judgments |
-| [PCUICAlgoConvRecord] | Declared telescopes mapped to the shared let-aware spine; record eta from two declaration facts |
-| [PCUICAlgoConvBeta] | Lambda generation using decorated `Chain` witnesses, and beta soundness and subject reduction from product-path injectivity |
-| [PCUICAlgoConvReduction] | Raw-step soundness from explicit residues and assembled checking soundness |
-| [PCUICAlgoConvInjectivity] | Product-path injectivity from deep certificates; certificate uniqueness from local test consistency; explicit specification-boundary debt |
-| [PCUICAlgoConvCase] | Conditional connection between deep type tests and declarative irrelevant iota |
-| [PCUICAlgoConvComplete] | Initial completeness clauses, expansion and algorithmic let traversal |
-| [PCUICAlgoConvSpineTests] | Leading, intermediate and trailing let regressions, including traversal |
-| [PCUICDeepNormalize] | Deep normal forms as a function on well typed terms; comparing computed normal forms decides conversion |
-| [PCUICSafelemmas] | Lemma-base for the safe checker                         |
-| [PCUICConvCumInversion] | Definition of the relation used as specification by the safe conversion function
-
-[PCUICNormal]: ./Legacy/Conversion/PCUICNormal.v
-[PCUICNormalForms]: ./Legacy/Conversion/PCUICNormalForms.v
-[PCUICNormalFormEquality]: ./Legacy/Conversion/PCUICNormalFormEquality.v
-[PCUICNormalReduction]: ./Legacy/Conversion/PCUICNormalReduction.v
-[PCUICNormalSound]: ./Legacy/Conversion/PCUICNormalSound.v
-[PCUICNormalHeadSound]: ./Legacy/Conversion/PCUICNormalHeadSound.v
-[PCUICNormalInjectivity]: ./Legacy/Conversion/PCUICNormalInjectivity.v
-[PCUICNormalCaseRelevance]: ./Legacy/Conversion/PCUICNormalCaseRelevance.v
-[PCUICNormalRelevance]: ./Legacy/Conversion/PCUICNormalRelevance.v
-[PCUICWeakHead]: ./Legacy/Conversion/PCUICWeakHead.v
-[PCUICConvCheck]: ./Legacy/Conversion/PCUICConvCheck.v
-[PCUICConvCheckProps]: ./Legacy/Conversion/PCUICConvCheckProps.v
-[PCUICConvCheckSound]: ./Legacy/Conversion/PCUICConvCheckSound.v
-[PCUICConvCheckSubst]: ./Legacy/Conversion/PCUICConvCheckSubst.v
-[PCUICFixContext]: ./Legacy/Conversion/PCUICFixContext.v
-[PCUICConvStatements]: ./Legacy/Conversion/PCUICConvStatements.v
-[PCUICValueShape]: ./Legacy/Conversion/PCUICValueShape.v
-[PCUICWhnfTypeShape]: ./Legacy/Conversion/PCUICWhnfTypeShape.v
-[PCUICAlgoConv]: ./Legacy/Conversion/PCUICAlgoConv.v
-[PCUICAlgoConvSound]: ./Legacy/Conversion/PCUICAlgoConvSound.v
-[PCUICAlgoConvRecord]: ./Legacy/Conversion/PCUICAlgoConvRecord.v
-[PCUICAlgoConvBeta]: ./Legacy/Conversion/PCUICAlgoConvBeta.v
-[PCUICAlgoConvReduction]: ./Legacy/Conversion/PCUICAlgoConvReduction.v
-[PCUICAlgoConvInjectivity]: ./Legacy/Conversion/PCUICAlgoConvInjectivity.v
-[PCUICAlgoConvCase]: ./Legacy/Conversion/PCUICAlgoConvCase.v
-[PCUICAlgoConvComplete]: ./Legacy/Conversion/PCUICAlgoConvComplete.v
-[PCUICAlgoConvSpineTests]: ./Legacy/Conversion/PCUICAlgoConvSpineTests.v
-[PCUICDeepNormalize]: ./Legacy/Conversion/PCUICDeepNormalize.v
-[PCUICSafelemmas]: ./PCUICSafelemmas.v
-[PCUICConvCumInversion]: ./PCUICConvCumInversion.v
-
-See [deep normalization](../../deep-normalization.md) for the new rules and
-the proved lemmas, their assumptions, and the remaining metatheory.
-
-
-## Preliminaries for Erasure
-
-| File               | Description                                             |
-|--------------------|---------------------------------------------------------|
-| [PCUICExpandLets] | Expansion of let-bindings in constructor arguments
-| [PCUICExpandLetsCorrectness] | Expansion of let-bindings preserves typing
-
-[PCUICExpandLets]: ./PCUICExpandLets.v
-[PCUICExpandLetsCorrectness]: ./PCUICExpandLetsCorrectness.v
-
-
-## Relation with Template-Rocq
-
-| File              | Description                                              |
-|-------------------|----------------------------------------------------------|
-| [TemplateToPCUIC] | Translation from Template-Rocq syntax to PUIC syntax      |
-| [TemplateToPCUICCorrectness] | Type preservation of the aformentioned translation |
-| [PCUICToTemplate] | Translation from PCUIC syntax to Template-Rocq syntax |
-| [PCUICToTemplateCorrectness] | Type preservation of the aformentioned translation |
-| [TemplateToPCUICWcbvEval] | The weak-head call-by-value evaluation strategy is preserved by the translation between Template-Rocq and PCUIC
-
-[TemplateToPCUIC]: ./TemplateToPCUIC.v
-[TemplateToPCUICCorrectness]: ./TemplateToPCUICCorrectness.v
-[PCUICToTemplate]: ./PCUICToTemplate.v
-[PCUICToTemplateCorrectness]: ./PCUICToTemplateCorrectness.v
-[TemplateToPCUICWcbvEval]: ./TemplateToPCUICWcbvEval.v
+The PCUIC development of MetaLean: the syntax, typing and typed conversion of
+the calculus, their stability properties, and the deep normalization theory
+used to decide conversion. The list of compiled files is
+[`../_RocqProject.in`](../_RocqProject.in); every file below is in it.
+
+## Conventions
+
+- **Fully annotated syntax.** Every variable that occurs in a node's type
+  occurs in the node itself: binders and applications store their domain,
+  codomain and sorts (`tApp na sA sB A B f a` has type `B {0 := a}`), so the
+  type of a term is a function of the term. An application spine is a list of
+  annotations (`app_annot`), built with `mkApp`. `tInd` and `tConstruct` are
+  fully applied and carry their arguments as plain terms. See
+  [PCUICAst](PCUICAst.v).
+- **Typed conversion.** There is no untyped reduction or cumulativity relation.
+  Conversion is `cumulSpec0`, a judgment `Σ ;;; Γ ⊢ t ≤s[pb] u : A` indexed by
+  a type, defined mutually with typing (`type_Cumul` stores a conversion
+  derivation). Most stability results are therefore proved simultaneously
+  for typing and conversion.
+- **Conv/Typ split.** Files named `*Conv.v` (in `Conversion/`) hold the
+  syntactic lemmas of an operation (renaming, instantiation, weakening,
+  universe substitution, closedness); the matching `*Typ.v` file (in
+  `Typing/`) transports typing and typed conversion along it.
+- **Stage 0 ports.** Some files say "Stage 0 port of upstream ...": they are
+  MetaRocq files carried over with the parts that need the dropped reduction
+  theory removed. Their header lists what was dropped.
+- **Open assumptions** (normalization, injectivity, the guard condition) are
+  stated as named hypotheses or as axioms in one place, never re-assumed
+  where a proof exists. Open design questions are recorded in
+  [`TO_REVIEW.md`](../../TO_REVIEW.md).
+
+## How the pieces fit
+
+1. `utils/` and `Syntax/` define terms and their untyped operations
+   (lifting, substitution, renaming, instantiation, universe substitution,
+   free variables, positions, views).
+2. [PCUICEquality](PCUICEquality.v) and
+   [PCUICCumulativitySpec](PCUICCumulativitySpec.v) give syntactic equality up
+   to universes and the declarative typed conversion `cumulSpec0`;
+   [PCUICTyping](PCUICTyping.v) defines typing and well-formed environments
+   on top of them.
+3. The stability layer (`Conversion/*Conv.v`, `Typing/*Typ.v`,
+   [PCUICSubstitution](PCUICSubstitution.v)) proves weakening, renaming,
+   instantiation, substitution, universe substitution and context conversion.
+4. The annotated metatheory at the top level proves the typing and conversion
+   boundaries, uniqueness of typing, and admissibility of alpha conversion,
+   using only the annotations and declaration checking, without normalization.
+5. `Conversion/PCUICNormal*.v` and `Conversion/PCUICDeepNormal*.v` define deep
+   normal forms and their comparison, and prove that comparing normal forms
+   is sound and complete for declarative conversion, under the normalization
+   and injectivity assumptions. See
+   [deep normalization](../../deep-normalization.md) for the rules, the
+   proved lemmas, their assumptions, and the remaining metatheory.
+
+## `utils/`
+
+| File | Description
+|------|------------
+| [PCUICUtils](utils/PCUICUtils.v) | Generally useful definitions, including dependent lexicographic orders
+| [PCUICOnOne](utils/PCUICOnOne.v) | The `OnOne` relations on lists and context declarations
+| [PCUICPrimitive](utils/PCUICPrimitive.v) | Primitive datatypes (integers, floats, strings, arrays) and their models
+| [PCUICAstUtils](utils/PCUICAstUtils.v) | General utilities on the AST, including decomposition of annotated spines
+| [PCUICSize](utils/PCUICSize.v) | Size of terms, annotations, contexts and fixpoint blocks
+| [PCUICPretty](utils/PCUICPretty.v) | Pretty printing
+
+## `Syntax/`
+
+| File | Description
+|------|------------
+| [PCUICCases](Syntax/PCUICCases.v) | Functions on the compact case representation; the scrutinee's type is a fully applied `tInd`
+| [PCUICInduction](Syntax/PCUICInduction.v) | Induction principles on syntax and the well-founded subterm relation
+| [PCUICPosition](Syntax/PCUICPosition.v) | Positions and stacks in terms, including positions into annotated spines
+| [PCUICReflect](Syntax/PCUICReflect.v) | Decidable equality of terms
+| [PCUICLiftSubst](Syntax/PCUICLiftSubst.v) | Commutation lemmas for lifting and substitution, and the `closedn` predicate
+| [PCUICUnivSubst](Syntax/PCUICUnivSubst.v) | Substitution of universe variables (universe polymorphism)
+| [PCUICClosed](Syntax/PCUICClosed.v) | Properties of the `closedn` predicate on terms and spines
+| [PCUICOnFreeVars](Syntax/PCUICOnFreeVars.v) | Predicates on free variables, generalizing closedness
+| [PCUICRenameDef](Syntax/PCUICRenameDef.v) | Well-behaved renamings, without typing information
+| [PCUICInstDef](Syntax/PCUICInstDef.v) | Well-behaved instantiations (untyped substitution)
+| [PCUICNamelessDef](Syntax/PCUICNamelessDef.v) | Name-erasing translation: typing and conversion do not depend on binder names
+| [PCUICTactics](Syntax/PCUICTactics.v) | The `pcuic` and `len` tactics used throughout the library
+| [PCUICViews](Syntax/PCUICViews.v) | Views on terms, indexed by application annotations
+| [PCUICAnnotationSkeleton](Syntax/PCUICAnnotationSkeleton.v) | Annotation views shared by the guard specification and annotation recovery, depending on syntax only
+
+## Top level
+
+### AST, equality, conversion and typing
+
+| File | Description
+|------|------------
+| [PCUICAst](PCUICAst.v) | The fully annotated AST, lifting, substitution, universe substitution and declarations
+| [PCUICEquality](PCUICEquality.v) | Equality up to universes (`eq_term`), with cumulative inductive variance
+| [PCUICSigmaCalculus](PCUICSigmaCalculus.v) | Theory of the sigma-calculus operations (renamings and instantiations)
+| [PCUICContextSubst](PCUICContextSubst.v) | Linking a context with let-ins, an instance for its assumptions, and a substitution for it
+| [PCUICCumulativitySpec](PCUICCumulativitySpec.v) | Declarative typed conversion `cumulSpec0`, with the two-sided telescope and spine walks
+| [PCUICPositivityReduction](PCUICPositivityReduction.v) | The deterministic weak-head reduction used by positivity checking, reading no cached annotation
+| [PCUICIndexedSingleton](PCUICIndexedSingleton.v) | Recovery of constructor arguments occurring directly as result indices (singleton elimination)
+| [PCUICIndexedSingletonTests](PCUICIndexedSingletonTests.v) | Tests of index recovery and of the boundary of singleton elimination
+| [PCUICTyping](PCUICTyping.v) | Typing derivations, well-formed environments (`wf`), `typing_size` and `env_prop`
+| [PCUICConversionChain](PCUICConversionChain.v) | Heterogeneous chains of typed conversion steps
+| [PCUICCumulSize](PCUICCumulSize.v) | A size counting the conversion premise of `type_Cumul`, for simultaneous induction on typing and conversion
+
+### Global environment
+
+| File | Description
+|------|------------
+| [PCUICWeakeningEnv](PCUICWeakeningEnv.v) | Weakening of the global environment (Stage 0 port)
+| [PCUICGuardCondition](PCUICGuardCondition.v) | Axioms on the correctness and stability of the guard condition
+| [PCUICGlobalEnv](PCUICGlobalEnv.v) | Injectivity of `declared_*`, inversion of declared references, universe consistency
+| [PCUICUnfinishedInductives](PCUICUnfinishedInductives.v) | Unfinished inductives expose their types but no eliminators
+| [PCUICWfUniverses](PCUICWfUniverses.v) | The universe levels of a term are declared in the environment
+
+### Substitution and telescopes
+
+| File | Description
+|------|------------
+| [PCUICSubslet](PCUICSubslet.v) | Typed substitution lists and their bridge to `well_subst`
+| [PCUICSubstitution](PCUICSubstitution.v) | Substitution for typing and typed conversion, derived from instantiation
+| [PCUICFixTyping](PCUICFixTyping.v) | Unfolding a fixpoint or cofixpoint preserves its type
+| [PCUICTelescopeWf](PCUICTelescopeWf.v) | Telescopes of typed annotated products and lets are well-formed contexts
+| [PCUICCtxInst](PCUICCtxInst.v) | Substitutions obtained by walking an annotated telescope, including lets
+| [PCUICProofSubstitution](PCUICProofSubstitution.v) | Substitutions agree on a context of proofs, including local definitions
+| [PCUICCaseInstantiation](PCUICCaseInstantiation.v) | Instantiating the annotated case predicate context
+| [PCUICBranchInstantiation](PCUICBranchInstantiation.v) | Instantiating a branch with the arguments of its constructor
+
+### Annotated metatheory
+
+| File | Description
+|------|------------
+| [PCUICConversionBoundary](PCUICConversionBoundary.v) | Conversion boundary for the rules of `cumulSpec0`, without normalization or injectivity
+| [PCUICAnnotatedSpine](PCUICAnnotatedSpine.v) | Typing the annotated abstractions and applications used by eliminators
+| [PCUICAnnotatedBeta](PCUICAnnotatedBeta.v) | Conversion of annotated telescope applications to substitution
+| [PCUICAnnotatedSmash](PCUICAnnotatedSmash.v) | Eliminating local definitions from annotated telescopes
+| [PCUICAnnotatedProjection](PCUICAnnotatedProjection.v) | Typing the dependent fields of primitive projections, and record eta expansion
+| [PCUICProjectionConversion](PCUICProjectionConversion.v) | Dependent projection types under related record observations
+| [PCUICIrrelevantFields](PCUICIrrelevantFields.v) | Sort annotations of the fields used by singleton elimination
+| [PCUICIrrelevantIota](PCUICIrrelevantIota.v) | Typing the matches generated by irrelevant iota
+| [PCUICAnnotatedTypingBoundary](PCUICAnnotatedTypingBoundary.v) | Typing boundary from the annotations and declaration checking
+| [PCUICAnnotatedCumulTyping](PCUICAnnotatedCumulTyping.v) | Conversion boundary for the fully annotated conversion relation
+| [PCUICAnnotatedTypingUnique](PCUICAnnotatedTypingUnique.v) | Uniqueness of typing
+| [PCUICAlphaAdmissible](PCUICAlphaAdmissible.v) | Alpha equal well-typed terms are convertible (the former rule `cumul_Alpha`), except the match case
+
+## `Conversion/`
+
+### Syntactic stability lemmas
+
+| File | Description
+|------|------------
+| [PCUICWeakeningEnvConv](Conversion/PCUICWeakeningEnvConv.v) | Global environment weakening, for the parts not needing reduction (Stage 0 port)
+| [PCUICClosedConv](Conversion/PCUICClosedConv.v) | Closedness is weakenable in the environment (Stage 0 port)
+| [PCUICOnFreeVarsConv](Conversion/PCUICOnFreeVarsConv.v) | Renamings and free variables (Stage 0 port)
+| [PCUICOnFreeVarsSpec](Conversion/PCUICOnFreeVarsSpec.v) | Free variables of `iota_red`, generated projections and other operations used by `cumulSpec0`
+| [PCUICRenameConv](Conversion/PCUICRenameConv.v) | Syntactic renaming lemmas for contexts, case data and generated projections
+| [PCUICInstConv](Conversion/PCUICInstConv.v) | Syntactic instantiation lemmas for contexts, telescopes and expanded lets
+| [PCUICWeakeningConv](Conversion/PCUICWeakeningConv.v) | Syntactic context weakening as a renaming
+| [PCUICUnivSubstitutionConv](Conversion/PCUICUnivSubstitutionConv.v) | Universe substitution for syntax and constraints
+
+### Normal forms and normalization
+
+| File | Description
+|------|------------
+| [PCUICNormalForms](Conversion/PCUICNormalForms.v) | Deep comparison syntax (`normal_form`) and its comparator `normal_form_eqb`
+| [PCUICNormalSyntax](Conversion/PCUICNormalSyntax.v) | Syntax shared by the computational and certified relations
+| [PCUICNormalFormEquality](Conversion/PCUICNormalFormEquality.v) | The comparator is an equivalence modulo universe constraints
+| [PCUICNormalRenaming](Conversion/PCUICNormalRenaming.v) | Injective renaming of normal forms preserves their comparison
+| [PCUICDeepNormal](Conversion/PCUICDeepNormal.v) | Computational deep normalization `normal_derivation`, without typing premises
+| [PCUICDeepNormalDeterminism](Conversion/PCUICDeepNormalDeterminism.v) | Determinism of the computational weak-head step and reduction
+| [PCUICNormalDerivationTests](Conversion/PCUICNormalDerivationTests.v) | Regression examples for computational normalization
+| [PCUICNormalCertificate](Conversion/PCUICNormalCertificate.v) | Certified deep normalization, with typing evidence (`TypingCertificates`)
+| [PCUICNormalCertificateRename](Conversion/PCUICNormalCertificateRename.v) | Renaming a normalization certificate
+| [PCUICNormalInjectivity](Conversion/PCUICNormalInjectivity.v) | Injectivity interfaces: `Property1`, `Property2App`, `DeclarativeNeutralInjectivity`, `CertifiedNeutralAppComparison`
+| [PCUICProductSortAgreement](Conversion/PCUICProductSortAgreement.v) | Regression test: products with compared, not shared, sorts
+| [PCUICNormalValueInjectivity](Conversion/PCUICNormalValueInjectivity.v) | Information about canonical values obtained from declarative conversion
+| [PCUICContextSelfInstantiation](Conversion/PCUICContextSelfInstantiation.v) | Instantiating a telescope by its own variables, unfolding its definitions
+| [PCUICConstructorObserver](Conversion/PCUICConstructorObserver.v) | Constructor observers, their declared contexts, and field computation
+| [PCUICProjectionRetyping](Conversion/PCUICProjectionRetyping.v) | A neutral projection typed at the type read off its scrutinee's own type
+
+### Soundness
+
+| File | Description
+|------|------------
+| [PCUICNormalSound](Conversion/PCUICNormalSound.v) | Comparison soundness cases and transport lemmas for the certified relation
+| [PCUICComputationalNormalSound](Conversion/PCUICComputationalNormalSound.v) | Comparison soundness for computational normalization
+| [PCUICComputationalReductionTyping](Conversion/PCUICComputationalReductionTyping.v) | Typing of computational eliminator reducts, recovered from input typing
+| [PCUICComputationalNormalComparison](Conversion/PCUICComputationalNormalComparison.v) | Equal computational normal forms at a common type imply declarative conversion
+| [PCUICComputationalNormalCertification](Conversion/PCUICComputationalNormalCertification.v) | Certifying computational normalizations from source typing
+
+### Completeness
+
+| File | Description
+|------|------------
+| [PCUICNormalStructuralComplete](Conversion/PCUICNormalStructuralComplete.v) | Sorts, products and argument-free inductives, from declarative injectivity
+| [PCUICNormalAppInjectivity](Conversion/PCUICNormalAppInjectivity.v) | Declarative neutral injectivity and certified comparison of neutrals
+| [PCUICNormalReductionComplete](Conversion/PCUICNormalReductionComplete.v) | Comparison for joinable weak-head reductions
+| [PCUICNormalContextComplete](Conversion/PCUICNormalContextComplete.v) | Contexts differing in binder names
+| [PCUICNormalCongruenceComplete](Conversion/PCUICNormalCongruenceComplete.v) | Comparison beneath neutral applications, projections, relevant cases and fixpoint spines
+| [PCUICNormalFixCongruenceComplete](Conversion/PCUICNormalFixCongruenceComplete.v) | Recursive blocks and application spines
+| [PCUICNormalCaseComplete](Conversion/PCUICNormalCaseComplete.v) | Case comparison, including empty SProp eliminations
+| [PCUICNormalComparisonSteps](Conversion/PCUICNormalComparisonSteps.v) | One comparison step per node kind, for the joint induction
+| [PCUICNormalComparisonInduction](Conversion/PCUICNormalComparisonInduction.v) | The joint completeness induction and type comparison steps
+| [PCUICNormalComplete](Conversion/PCUICNormalComplete.v) | `deep_normal_comparison_complete`: convertible terms have equal certified normal forms
+| [PCUICNormalComparisonEquivalence](Conversion/PCUICNormalComparisonEquivalence.v) | Normal-form comparison is equivalent to declarative conversion
+| [PCUICAlphaCase](Conversion/PCUICAlphaCase.v) | The match case of the alpha theorem of [PCUICAlphaAdmissible](PCUICAlphaAdmissible.v)
+
+## `Typing/`
+
+| File | Description
+|------|------------
+| [PCUICClosedTyp](Typing/PCUICClosedTyp.v) | Well-typed terms are closed (Stage 0 port)
+| [PCUICWeakeningEnvTyp](Typing/PCUICWeakeningEnvTyp.v) | Global environment weakening for typing and typed conversion
+| [PCUICCompletion](Typing/PCUICCompletion.v) | Replacing the temporary, non-eliminable arity view by its completed block
+| [PCUICRenameTyp](Typing/PCUICRenameTyp.v) | Renaming of typing and typed conversion
+| [PCUICWeakeningTyp](Typing/PCUICWeakeningTyp.v) | Context weakening, derived from renaming
+| [PCUICInstTyp](Typing/PCUICInstTyp.v) | Instantiation of typing and typed conversion along `well_subst`
+| [PCUICContextConversionTyp](Typing/PCUICContextConversionTyp.v) | Context conversion for typing and typed conversion
+| [PCUICSubstCongr](Typing/PCUICSubstCongr.v) | Substitution congruence for typed conversion
+| [PCUICUnivSubstitutionTyp](Typing/PCUICUnivSubstitutionTyp.v) | Universe substitution for typing and typed conversion
+| [PCUICUnivInstanceCongr](Typing/PCUICUnivInstanceCongr.v) | One typed term at two equal universe instances is convertible

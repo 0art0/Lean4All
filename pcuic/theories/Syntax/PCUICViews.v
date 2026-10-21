@@ -125,17 +125,6 @@ Equations view_construct_cofix (t : term) : construct_cofix_view t :=
   | tCoFix mfix idx => construct_cofix_cofix mfix idx;
   | t => construct_cofix_other t I }.
 
-Lemma construct_cofix_discr_match {A} t cstr (cfix : mfixpoint -> nat -> A) default :
-  construct_cofix_discr t = false ->
-  match t with
-  | tConstruct ind c _ _ => cstr ind c
-  | tCoFix mfix idx => cfix mfix idx
-  | _ => default
-  end = default.
-Proof.
-  destruct t => //.
-Qed.
-
 Equations discr_construct0_cofix (t : term) : Prop :=
   { | tConstruct _ u _ _ => u <> 0;
     | tCoFix _ _ => False;
@@ -153,14 +142,6 @@ Equations view_construct0_cofix (t : term) : construct0_cofix_view t :=
   | tCoFix mfix idx => construct0_cofix_cofix mfix idx;
   | t => construct0_cofix_other t _ }.
 
-Lemma isFixLambda_app_mkApps t l : isFixLambda_app t -> isFixLambda_app (mkApps t l).
-Proof.
-  induction l using rev_ind; simpl; auto.
-  rw mkApps_app.
-  intros isf. specialize (IHl isf).
-  simpl. rw IHl. destruct (mkApps t l); auto.
-Qed.
-
 Definition isFixLambda (t : term) : bool :=
   match t with
   | tFix _ _ => true
@@ -172,20 +153,6 @@ Inductive fix_lambda_view : term -> Type :=
 | fix_lambda_lambda na sA sB ty cod t : fix_lambda_view (tLambda na sA sB ty cod t)
 | fix_lambda_fix mfix i : fix_lambda_view (tFix mfix i)
 | fix_lambda_other t : ~~ isFixLambda t -> fix_lambda_view t.
-
-Lemma view_fix_lambda (t : term) : fix_lambda_view t.
-Proof.
-  destruct t; repeat constructor.
-Qed.
-
-Lemma isFixLambda_app_mkApps' t l x : isFixLambda t -> isFixLambda_app (mkApp x (mkApps t l)).
-Proof.
-  induction l using rev_ind; simpl; auto.
-  destruct t; auto. simpl => //.
-  intros isl. specialize (IHl isl).
-  simpl in IHl.
-  now rw mkApps_app /=.
-Qed.
 
 Lemma bool_pirr (b b' : bool) (p q : b = b') : p = q.
 Proof. noconf p. now noconf q. Qed.

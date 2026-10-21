@@ -139,64 +139,10 @@ Proof.
   intros eqpq; split; intros []; constructor; intuition.
 Qed.
 
-Lemma reflectEq_andb {A B} {ra : ReflectEq A} {rb : ReflectEq B} {x x' : A} {y y' : B} :
-  reflectProp ({| pr1 := x; pr2 := y |} = {| pr1 := x'; pr2 := y' |}) ((x == x') && (y == y')).
-Proof.
-  destruct (eqb_spec x x'); try constructor; try congruence.
-  destruct (eqb_spec y y'); constructor; congruence.
-Qed.
-
-Lemma reflectEq_andb_3 {A B C} {ra : ReflectEq A} {rb : ReflectEq B} {rc : ReflectEq C} {x x' : A} {y y' : B} {z z' : C} :
-  reflectProp ({| pr1 := x; pr2 := {| pr1 := y; pr2 := z |} |} = {| pr1 := x'; pr2 := {| pr1 := y'; pr2 := z' |} |}) ((x == x') && (y == y') && (z == z')).
-Proof.
-  destruct (eqb_spec x x'); try constructor; try congruence.
-  destruct (eqb_spec y y'); try constructor; try congruence.
-  destruct (eqb_spec z z'); try constructor; try congruence.
-Qed.
-
-Lemma reflectEq_andb_left {A B} {ra : ReflectEq A} {p : B -> B -> bool} {x x' : A} {y y' : B} :
-  reflectProp (y = y') (p y y') ->
-  reflectProp ({| pr1 := x; pr2 := y |} = {| pr1 := x'; pr2 := y' |}) ((x == x') && p y y').
-Proof.
-  intros hy.
-  destruct (eqb_spec x x'); try constructor; try congruence.
-  destruct hy; constructor; congruence.
-Qed.
-
-Lemma reflectEq_andb_right {A B} {ra : ReflectEq B} {p : A -> A -> bool} {x x' : A} {y y' : B} :
-  reflectProp (x = x') (p x x') ->
-  reflectProp ({| pr1 := x; pr2 := y |} = {| pr1 := x'; pr2 := y' |}) (p x x' && (y == y')).
-Proof.
-  intros hx.
-  destruct hx; try constructor; try congruence.
-  destruct (eqb_spec y y'); try constructor; try congruence.
-Qed.
-
-(** The annotated nodes hold up to seven fields, so the pairwise combinator is
-    what the proofs use: [NoConfusion] nests the fields to the RIGHT while
-    [&&] associates to the LEFT, and re-associating the boolean with [andbA]
-    lets one peel a field at a time whatever the arity. *)
-Lemma reflectEq_sig2 {A B} {p : A -> A -> bool} {q : B -> B -> bool} {x x' : A} {y y' : B} :
-  reflectProp (x = x') (p x x') ->
-  reflectProp (y = y') (q y y') ->
-  reflectProp ({| pr1 := x; pr2 := y |} = {| pr1 := x'; pr2 := y' |}) (p x x' && q y y').
-Proof.
-  intros hx hy.
-  destruct hx; try constructor; try congruence.
-  destruct hy; constructor; congruence.
-Qed.
-
 Lemma reflectProp_noConfusion {A} {noconf : NoConfusionPackage A} (x y : A) b : reflectProp (x = y) b <-> reflectProp (NoConfusion x y) b.
 Proof.
   eapply reflectProp_equiv.
   split. eapply noConfusion_inv. eapply noConfusion.
-Qed.
-
-Lemma reflectProp_sigma_simpl {A B : Type} (x x' : A) (y y' : B) b :
-  reflectProp (x = x' /\ y = y') b <->
-  reflectProp ({| pr1 := x; pr2 := y|} = {| pr1 := x'; pr2 := y' |}) b.
-Proof.
-  eapply reflectProp_equiv. intuition auto; congruence.
 Qed.
 
 Lemma reflect_prop_list {A} {l l' : list A} {p : A -> A -> bool} :
@@ -222,23 +168,6 @@ Proof.
   destruct d' as [na' [b'|] ty' s']; cbn in *; t';
   destruct (eqb_spec na na'); t'; destruct (r ty'); t';
   destruct (eqb_spec s s'); t'; destruct (o b'); t'.
-Qed.
-
-(** The three terms of an annotation are compared by the same induction
-    hypothesis that [term_forall_list_ind] hands out through [on_annot]. *)
-Lemma reflect_prop_app_annot (a a' : app_annot) :
-  on_annot (fun x : term => forall y : term, reflectProp (x = y) (eqb_term x y)) a ->
-  reflectProp (a = a') (eqb_app_annot_gen eqb eqb_term a a').
-Proof.
-  intros [hdom [hcod harg]].
-  destruct a as [na sdom scod dom cod arg], a' as [na' sdom' scod' dom' cod' arg'];
-    cbn in *; unfold eqb_app_annot_gen; cbn.
-  destruct (eqb_spec na na'); t'.
-  destruct (eqb_spec sdom sdom'); t'.
-  destruct (eqb_spec scod scod'); t'.
-  destruct (hdom dom'); t'.
-  destruct (hcod cod'); t'.
-  destruct (harg arg'); t'.
 Qed.
 
 Transparent eqb_prim_model eqb_prim_val.
