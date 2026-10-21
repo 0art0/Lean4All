@@ -10,8 +10,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCtxInst
   PCUICContextSubst PCUICSubstitution PCUICCases
   PCUICCaseInstantiation PCUICConversionBoundary PCUICLiftSubst PCUICInstDef PCUICAnnotatedSpine PCUICEquality PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICContextSelfInstantiation PCUICUnivSubstitutionConv PCUICAlphaCase PCUICConstructorObserver.
-From MetaRocq.SafeChecker Require Import TemplateCaseTyping TemplateCaseCompleteness PCUICCaseParameters TemplateConversionFoundations.
-From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICWeakeningTyp PCUICRenameTyp.
+From MetaRocq.SafeChecker Require Import TemplateCaseTyping TemplateCaseCompleteness PCUICCaseParameters TemplateConversionFoundations TemplateConversion.
+From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICWeakeningTyp PCUICRenameTyp PCUICWeakeningEnvTyp.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -139,4 +140,74 @@ Proof.
     rw length lift_it_mkProd_or_LetIn in typed. exact typed. }
   exact (type_app_spine_sort (wfΣ := wfΣ) spine lifted_motive lifted_type).
 Qed.
+Lemma direct_predicate_context_trans {Γ ci p md id rawmd rawid}
+ (declared : declared_inductive Σ ci.(ci_ind) md id)
+ (cons : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
+ (conv_pctx : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
+ (parameters : ctx_inst (typing Σ) Γ p.(pparams)
+   (List.rev (subst_instance p.(puinst) md.(ind_params))))
+ (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
+ (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+   (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid) :
+ template_predicate_context ci rawmd rawid (template_erased_predicate p) =
+ Some (trans_local (case_predicate_context ci.(ci_ind) md id p)).
+Proof.
+ unfold template_predicate_context.
+ cbn [template_erased_predicate].
+ rw (template_indices_context_trans _ _ _ _ _ _ _ block body parameters).
+ unfold case_predicate_context, case_predicate_context_gen, pre_case_predicate_context_gen.
+ rw inst_case_ind_predicate_context.
+ assert (count : context_assumptions md.(ind_params) = #|p.(pparams)|).
+ { pose proof (size := ctx_inst_length parameters).
+   now rw context_assumptions_rev context_assumptions_subst_instance in size. }
+ rw (case_predicate_head_args count (subst_instance_id_mdecl Σ _ _ cons)).
+ change (Ast.pcontext (template_erased_predicate p)) with (map decl_name p.(pcontext)).
+ unfold forget_types.
+ destruct p.(pcontext) as [|d ctx] eqn:cache.
+ - pose proof (size := All2_length conv_pctx). rw ind_predicate_context_length in size. discriminate.
+ - cbn [map map2].
+   assert (size : #|map decl_name ctx| = #|inst_case_context p.(pparams) p.(puinst) (expand_lets_ctx md.(ind_params) id.(ind_indices))|).
+   { rw length_map inst_case_context_length expand_lets_ctx_length.
+     pose proof (sizes := All2_length conv_pctx). rw ind_predicate_context_length in sizes. cbn in sizes. lia. }
+   rw (template_context_names_trans _ _ size).
+   rw template_context_arguments_trans (template_extended_names _ _ _ size).
+   rw to_extended_list_k_subst PCUICLiftSubst.map_subst_instance_to_extended_list_k.
+   assert (len : #|trans_local (map2 set_binder_name (map decl_name ctx)
+       (inst_case_context p.(pparams) p.(puinst) (expand_lets_ctx md.(ind_params) id.(ind_indices))))| =
+       #|expand_lets_ctx md.(ind_params) id.(ind_indices)|).
+   { rw trans_local_length (template_named_context_length _ _ size) inst_case_context_length. reflexivity. }
+   rw len. cbn [trans_local map trans_decl set_binder_name trans].
+   change (Ast.puinst (template_erased_predicate p)) with p.(puinst).
+   change (Ast.pparams (template_erased_predicate p)) with (map trans p.(pparams)).
+   assert (lifted : map (Ast.lift #|expand_lets_ctx md.(ind_params) id.(ind_indices)| 0)
+     (map trans p.(pparams)) = map trans
+       (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) p.(pparams))).
+   { rw !map_map. apply map_ext. intro a. symmetry. apply trans_lift. }
+   rw lifted -map_app. reflexivity.
+Qed.
+
+Lemma direct_case_arguments {Γ ind md id u args rawparams rawindices}
+    (declared : declared_inductive Σ ind md id)
+    (typed : ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u)))
+    (erased : map trans args = rawparams ++ rawindices)
+    (count : #|rawparams| = md.(ind_npars)) :
+  ∑ params indices,
+    ((args = params ++ indices) * (map trans params = rawparams) * (map trans indices = rawindices)) *
+    ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params))).
+Proof.
+  unfold ind_telescope in typed.
+  rw subst_instance_app_ctx /app_context rev_app_distr in typed.
+  destruct (ctx_inst_app_inv typed) as [parameters rest]. clear rest.
+  rw context_assumptions_rev context_assumptions_subst_instance
+    (onNpars (on_declared_inductive (wfΣ := wfΣ) declared).1) in parameters.
+  pose proof (size := ctx_inst_length parameters).
+  rw context_assumptions_rev context_assumptions_subst_instance
+    (onNpars (on_declared_inductive (wfΣ := wfΣ) declared).1) in size.
+  assert (parts : map trans (firstn md.(ind_npars) args) ++ map trans (skipn md.(ind_npars) args) = rawparams ++ rawindices).
+  { now rw -map_app firstn_skipn. }
+  apply app_inj_length_l in parts as [params_erased indices_erased]; [|now rw length_map size count].
+  exists (firstn md.(ind_npars) args), (skipn md.(ind_npars) args).
+  repeat split; try assumption. now rw firstn_skipn.
+Qed.
+
 End CaseContexts.

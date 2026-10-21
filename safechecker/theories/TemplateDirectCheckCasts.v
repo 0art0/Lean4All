@@ -13,7 +13,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateBidirectional TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckProjection TemplateDirectCheckRecursive.
+  TemplateBidirectional TemplateDirectCheck TemplateDirectCheckCase TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckProjection TemplateDirectCheckRecursive.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -50,6 +50,11 @@ Fixpoint direct_cast_view declarations valid_instance (raw : Ast.term) : Ast.ter
           (if direct_saturated declarations f #|args| then f else direct_cast_view declarations valid_instance f)
           (map (direct_cast_view declarations valid_instance) args)
       end
+  | Ast.tCase ci p c brs => Ast.tCase ci
+      (Ast.map_predicate (fun u => u) (direct_cast_view declarations valid_instance)
+        (direct_cast_view declarations valid_instance) p)
+      (direct_cast_view declarations valid_instance c)
+      (map (Ast.map_branch (direct_cast_view declarations valid_instance)) brs)
   | Ast.tFix ds n => Ast.tFix (map (fun d => TemplateBasicAst.map_def
       (direct_cast_view declarations valid_instance) (direct_cast_view declarations valid_instance) d) ds) n
   | Ast.tCoFix ds n => Ast.tCoFix (map (fun d => TemplateBasicAst.map_def
@@ -60,7 +65,7 @@ Fixpoint direct_cast_view declarations valid_instance (raw : Ast.term) : Ast.ter
   end.
 
 Fixpoint template_direct_infer_terms declarations universes valid_sort valid_instance guard
-    (raw : Ast.term) (Γ : Ast.Env.context) : partial (option Ast.term) :=
+    (raw : Ast.term) (Γ : Ast.Env.context) {struct raw} : partial (option Ast.term) :=
   match raw with
   | Ast.tCast t _ A =>
       direct_cast declarations universes Γ (direct_cast_view declarations valid_instance A)
@@ -97,6 +102,20 @@ Fixpoint template_direct_infer_terms declarations universes valid_sort valid_ins
             template_direct_infer_terms declarations universes valid_sort valid_instance guard a Γ)) args)
           (template_direct_infer_terms declarations universes valid_sort valid_instance guard f Γ)
       end
+  | Ast.tCase ci p c brs => direct_case declarations universes valid_instance Γ ci
+      (Ast.map_predicate (fun u => u) (direct_cast_view declarations valid_instance)
+        (direct_cast_view declarations valid_instance) p)
+      (direct_cast_view declarations valid_instance c)
+      (map (fun a => (direct_cast_view declarations valid_instance a, fun _ : unit =>
+        template_direct_infer_terms declarations universes valid_sort valid_instance guard a Γ)) p.(Ast.pparams))
+      (match p.(Ast.pinvert) with
+       | Some indices => map (fun a => (direct_cast_view declarations valid_instance a, fun _ : unit =>
+           template_direct_infer_terms declarations universes valid_sort valid_instance guard a Γ)) indices
+       | None => [] end)
+      (fun Ξ => template_direct_infer_terms declarations universes valid_sort valid_instance guard p.(Ast.preturn) Ξ)
+      (template_direct_infer_terms declarations universes valid_sort valid_instance guard c Γ)
+      (map (fun b => (Ast.map_branch (direct_cast_view declarations valid_instance) b,
+        fun Ξ => template_direct_infer_terms declarations universes valid_sort valid_instance guard b.(Ast.bbody) Ξ)) brs)
   | Ast.tFix ds n =>
       direct_recursive declarations universes guard Γ false
         (map (fun d => (TemplateBasicAst.map_def
@@ -233,6 +252,13 @@ Proof.
       - apply ih.
       - exact restIH. }
     destruct raw; try exact adapted; discriminate canonical.
+  - apply adapt_case; try reflexivity.
+    + cbn [Ast.map_predicate Ast.pparams].
+      induction (Ast.pparams type_info) as [|a rest tail]; constructor; [apply ih|exact tail].
+    + apply ih.
+    + apply ih.
+    + induction branches as [|b rest tail]; constructor; [|exact tail].
+      split; [reflexivity|apply ih].
   - apply adapt_proj. apply ih.
   - apply adapt_fix. induction mfix as [|d ds tail]; constructor; [|exact tail].
     split; [reflexivity|]. split; [reflexivity|]. split; apply ih.
@@ -294,6 +320,24 @@ Proof.
       rw map_map in complete. exact complete.
   - exact (direct_global_head_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
   - exact (direct_global_head_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
+  - cbn [template_direct_infer_terms direct_cast_view].
+    match goal with |- direct_inference_correct _ (Ast.tCase ?ci ?p ?c ?brs)
+      (direct_case _ _ _ _ _ _ _ _ _ _ _ ?inputs) =>
+      assert (same : brs = map fst inputs) by (now rw map_map); rw same
+    end.
+    apply (direct_case_correct wfΣ hInj hNorm hComparison translated valid_instance valid_instance_spec);
+      [exact wfΓ| | | | | |].
+    + now rw map_map.
+    + cbn [Ast.map_predicate Ast.pinvert]. destruct type_info.(Ast.pinvert) as [indices|];
+        intros inversion same_indices; [inversion same_indices; now rw map_map|discriminate].
+    + apply All_app_inv.
+      * apply All_map. induction (Ast.pparams type_info) as [|a rest tail]; constructor; [now apply ih|exact tail].
+      * destruct type_info.(Ast.pinvert) as [indices|]; [|constructor].
+        apply All_map. induction indices as [|a rest tail]; constructor; [now apply ih|exact tail].
+    + intros Δ wfΔ. now apply ih.
+    + now apply ih.
+    + apply All_map. clear same. induction branches as [|b rest tail]; [constructor|].
+      constructor; [intros Δ wfΔ; now apply ih|exact tail].
   - cbn [template_direct_infer_terms direct_cast_view].
     apply (direct_projection_correct wfΣ hInj hNorm hComparison translated). now apply ih.
   - cbn [template_direct_infer_terms direct_cast_view].

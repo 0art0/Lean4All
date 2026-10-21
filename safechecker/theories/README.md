@@ -47,7 +47,7 @@ The head completeness lemmas prove acceptance of declared inductives and
 constructors at consistent universe instances, including through
 `template_direct_infer_casts`.
 
-[`TemplateDirectCheckArguments.v` checks argument lists by structural recursion on
+[`TemplateDirectCheckArguments.v`](TemplateDirectCheckArguments.v) checks argument lists by structural recursion on
 the original declaration telescope, carrying substitutions for earlier arguments
 and local definitions. `TemplateDirectCheckSpines.v` uses it for fully applied
 inductive and constructor heads. These remain saturated nodes in the checked
@@ -55,9 +55,22 @@ view, preserving the syntax needed by recursive-block restrictions; partial head
 still use the eta view. Both workers have arbitrary-input definedness and
 soundness proofs. `TemplateDirectCheckCaseContext.v` proves predicate-context
 well-formedness and branch-result sorting from checked parameters and motives,
-without recovering generated arguments. Case inference itself is still pending.
+without recovering generated arguments.
 
-`TemplateDirectCheckProjection.v`](TemplateDirectCheckProjection.v) adds
+[`TemplateDirectCheckCase.v`](TemplateDirectCheckCase.v) adds dependent case
+inference. It checks explicit `pinvert` indices and parameters against the
+inductive telescope, sorts the motive in the declaration-derived predicate
+context, then checks the scrutinee and each branch against already sorted
+expected types. `TemplateDirectCheckCaseShape.v` validates binder names and
+relevances, elimination permissions, parameter counts, and finite/non-eta
+restrictions. `direct_case_correct` proves arbitrary-input definedness and
+soundness; `direct_case_branches_correct` handles dependent branches and local
+definitions. The structural checker recurses into parameters, inversion indices,
+the motive, scrutinee and branch bodies. All annotated witnesses stay in proofs.
+Cases require `pinvert = Some indices`, as produced by `trans`; absent inversion
+data is rejected.
+
+[`TemplateDirectCheckProjection.v`](TemplateDirectCheckProjection.v) adds
 primitive projections to the structural checker. It first infers the scrutinee,
 then exposes its certified type, checks the record identity, parameter count
 and projection declaration, and substitutes the scrutinee and parameters into
@@ -96,12 +109,21 @@ declared universe levels, universe constraints and a Boolean sort validator.
 The validator's correctness is a proposition. Annotated witnesses occur only
 in squashed proofs and disappear from the extracted entry points.
 
-This remains a fragment: `None` also covers unsupported constructors and
-noncanonical applications. General completeness, cases, a concrete certified
-Template guard, and migration of environment checking are pending. Primitive
+The guarded checker now has branches for every active PCUIC term-typing rule.
+`None` also covers noncanonical applications and missing case inversion data.
+General completeness on typed erasures, a concrete certified Template guard,
+and migration of environment checking are pending. The sound guard contract
+alone does not imply completeness: an always-rejecting oracle satisfies it. Primitive
 typing is disabled in the current PCUIC specification, so the checker rejects
 primitive literals and arrays. The existing recovery-based pipeline remains
 in use.
+[`TemplateDirectCheckCaseTests.v`](TemplateDirectCheckCaseTests.v) exercises
+boolean and indexed cases, a motive dependent on an index, checked casts, and
+rejection of bad indices, unsorted motives, missing/excess/malformed branches,
+invalid predicate contexts, mismatched scrutinees, relevance and eta records.
+There are 113 direct-checker regressions; the full safechecker build and separate
+OCaml extraction of all three public inference interfaces pass.
+
 Regressions in [`TemplateDirectCheckTests.v`](TemplateDirectCheckTests.v)
 exercise the public total interfaces, binders, dependent substitution and
 nested checked casts, including invalid casts whose erasure would be typable.

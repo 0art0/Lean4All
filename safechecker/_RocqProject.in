@@ -183,10 +183,13 @@ theories/TemplateDirectCheckCaseContext.v
 theories/TemplateDirectCheckArguments.v
 theories/TemplateDirectCheckSpines.v
 theories/TemplateDirectCheckRecursive.v
+theories/TemplateDirectCheckCaseShape.v
+theories/TemplateDirectCheckCase.v
 theories/TemplateDirectCheckCasts.v
 theories/TemplateDirectCheckTests.v
 theories/TemplateDirectCheckUniverseTests.v
 theories/TemplateDirectCheckHeadTests.v
 theories/TemplateDirectCheckProjectionTests.v
 theories/TemplateDirectCheckRecursiveTests.v
+theories/TemplateDirectCheckCaseTests.v
 theories/TemplateConversionSplitTests.v

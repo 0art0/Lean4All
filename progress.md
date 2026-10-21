@@ -1,6 +1,6 @@
 # Progress report
 
-## Direct Template checker: binders, casts, global heads, projections and recursive blocks
+## Direct Template checker: binders, casts, global heads, projections, recursive blocks and cases
 
 `safechecker/theories/TemplateDirectCheck.v` implements structural inference
 for variables, sorts, products, lambdas, let-bindings, constants and canonical
@@ -47,7 +47,18 @@ total option interface with the oracle certificate erased. The older cast
 interface uses the rejecting guard. Twelve regressions cover mutual-context
 typing, oracle dispatch and malformed blocks; accepting stubs are test-only.
 
-General completeness, cases, a concrete certified Template guard and
+`TemplateDirectCheckCase.v` now implements dependent cases with explicit
+inversion indices. Parameters and indices are checked against the declaration
+telescope before they enter the expected scrutinee type. Motives and branches
+use declaration-derived contexts and proof-only sorting certificates. Metadata
+checks cover elimination, relevance, parameter counts, cached binder names and
+eta/finite restrictions. Soundness and arbitrary-input termination compose with
+the guarded structural checker. Seventeen regressions include dependent motives,
+indexed cases, casts, malformed branches/contexts/indices and rejected scrutinees.
+Missing `pinvert` is rejected; all PCUIC erasures supply it.
+
+The guarded checker has branches for every active PCUIC typing rule. General
+completeness, a concrete certified Template guard and
 environment/positivity/Lean integration remain open. Primitive typing is
 disabled in the current PCUIC specification; primitive inputs are rejected. The recovery-based
 pipeline is still active. The execution and universe test files exercise dependent let
@@ -56,7 +67,7 @@ applications, rejection of malformed nested casts, and accepted and rejected
 universe instances. The head regressions add dependent constructor
 applications, indexed results, telescope definitions, higher-order head
 substitution, checked head casts and binder domains, and rejected lookup,
-universe and argument checks. All 96 direct-checker regressions, the full
+universe and argument checks. All 113 direct-checker regressions, the full
 safechecker build and separate OCaml extraction pass.
 
 ## 1. The specification: annotated PCUIC
