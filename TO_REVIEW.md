@@ -3,6 +3,23 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**Completed direct inductive and environment checking.**
+`TemplateDirectInductiveCheck` assembles checked pending signatures, constructor
+lists, positivity, sort/elimination checks and projections. The concrete total
+entry point is `check_template_kernel_environment`. Soundness supplies kernel
+well-formedness and exact checked-output erasure; completeness accepts erased
+well-formed environments unchanged. Runtime is Template-only, without recovery
+or a public fuel bound. The proof retains typed staged environments until
+positivity can be reflected into the prefix. Constructor completeness transports
+inferred sorts by universe equality instead of assuming identical caches.
+The existing normalization/injectivity and typed guard contracts are unchanged.
+
+The full safechecker build, 151 staged extraction checks and thirteen standalone
+environment smoke checks pass. `python3 tools/test-direct-environment.py`
+reproduces the standalone extraction (259 OCaml files). Final theorem audits add
+no assumptions. This completes the migration described as pending in the older
+entries below; the concrete certified guard remains a separate parameter.
+
 **Total direct positivity and checked constructor lists.**
 The Template-only positivity checker now has typed reduction reflection,
 termination, soundness, completeness and a total boolean API. Normalization

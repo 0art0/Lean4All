@@ -7,6 +7,44 @@ as the public views. Its proof-producing success/error interface follows
 
 ## Entry points
 
+### Direct environments
+
+[`TemplateDirectKernelEnvironment.v`](TemplateDirectKernelEnvironment.v) provides
+`check_template_kernel_environment`, the total checker for complete Template
+environments. It checks constants and mutual inductive blocks, including
+constructor formation, positivity, universe/elimination constraints and record
+projections. It returns `None` for rejected input or `Some checked` with a
+well-formed PCUIC environment whose erasure is exactly `checked`.
+[`TemplateDirectKernelCompleteness.v`](TemplateDirectKernelCompleteness.v) proves
+that erasures of well-formed environments are accepted unchanged.
+
+The executable uses Template syntax throughout and has no fuel parameter.
+The Prop certificate contains the existing normalization, injectivity and typed
+guard soundness contracts; completeness additionally uses typed guard
+completeness. Annotated terms and normalization witnesses occur only in proofs.
+A concrete certified guard remains a separate theory parameter. Primitive
+literals and arrays remain rejected by the current PCUIC typing specification.
+
+[`TemplateDirectInductiveCheck.v`](TemplateDirectInductiveCheck.v) first checks
+parameter and index telescopes in the completed prefix, then checks constructors
+against signature-only pending arities. Positivity runs after constructor typing,
+and its proof reflects the result into the completed prefix. The final assembly
+preserves those signatures and attaches checked constructors, projections and
+elimination permissions. The guard receives the actual staged environment.
+`TemplateDirectInductiveCorrectness.v` proves all-input termination and kernel
+soundness; `TemplateDirectInductiveCompleteness.v` proves exact acceptance of
+typed declarations. Completeness retains comparison of inferred argument sorts
+and transports universe/elimination checks across equivalent sorts.
+
+After `make safechecker`, run `python3 tools/test-direct-environment.py` from the
+repository root (use `--switch NAME` to select another opam switch). This extracts
+the public API into a temporary directory and runs thirteen end-to-end checks:
+empty environments/blocks, nullary/recursive/mutual inductives, negative fields,
+records, universe bounds, malformed metadata, duplicate declarations and a
+constant using a checked inductive. The standalone extraction compiles 259 OCaml
+files. The broader staged extraction suite also passes 151 checks. The final
+theorem audit adds no assumptions to the existing baseline.
+
 ### Direct Template typing
 
 [`TemplateDirectCheck.v`](TemplateDirectCheck.v) implements structural checking
@@ -154,8 +192,10 @@ well-formed prefixes occur only in squashed proof witnesses. Soundness includes
 readback up to the permitted adaptations. On typed erasures, completeness
 returns the original Template environment exactly. Constant-only completeness
 needs no inductive-acceptance assumption and can use `direct_reject_inductive`.
-Mixed-environment correctness and completeness are conditional on the explicit
-inductive worker contracts; no concrete direct inductive worker is supplied yet.
+This generic interface retains explicit inductive-worker contracts. The concrete
+`check_template_kernel_environment` entry point above instantiates the walk with
+staged inductive checking and proves kernel soundness and exact completeness
+directly.
 
 [`TemplateStagedEnvironment.v`](TemplateStagedEnvironment.v) represents the
 constructor-checking stage explicitly: completed Template declarations coexist
@@ -302,8 +342,8 @@ the total list checker. The 12 tests in
 [`TemplateDirectBlockConstructorTests.v`](TemplateDirectBlockConstructorTests.v)
 cover recursive/mutual references, binder offsets, lets, casts, empty lists,
 later-constructor rejection and unbound references. The extracted public API
-passes the same checks. Block-wide positivity and final environment assembly
-remain unfinished.
+passes the same checks. The complete environment entry point above includes
+block-wide positivity and final declaration assembly.
 
 `TemplateDirectInductiveSorts.v` checks universe bounds and elimination
 permissions directly from Template constructor fields and the argument sorts
@@ -347,11 +387,9 @@ declared fix relevance, arities, local lets and the public total API. Extraction
 passes 140 smoke checks across 309 OCaml files, including eleven total-positivity
 checks; the theorem audit introduces no additional assumptions.
 
-Final inductive assembly still needs to connect the checked constructor,
-positivity, sort and projection metadata to the environment walk. The
-existing recovery pipeline remains available. A concrete certified
-Template guard is also pending. Primitive typing is disabled in the current
-PCUIC specification, so the checker rejects primitive literals and arrays.
+The complete environment checker above connects these checks to the final
+inductive assembly and environment traversal. The legacy recovery pipeline
+remains available as a separate API.
 
 [`TemplateDirectDeclarationTests.v`](TemplateDirectDeclarationTests.v) contains
 19 regressions covering declaration sorting, relevance and body rejection,

@@ -237,6 +237,16 @@ theories/TemplateDirectPositivityCorrectness.v
 theories/TemplateDirectPositivityCompleteness.v
 theories/TemplateDirectPositivityAPI.v
 theories/TemplateDirectBlockPositivity.v
+theories/TemplateDirectConstructorSortCompleteness.v
+theories/TemplateDirectInductiveSortTransport.v
+theories/TemplateDirectInductiveCheck.v
+theories/TemplateDirectInductiveAssembly.v
+theories/TemplateDirectInductiveMetadata.v
+theories/TemplateDirectInductiveTyping.v
+theories/TemplateDirectInductiveCorrectness.v
+theories/TemplateDirectKernelEnvironment.v
+theories/TemplateDirectInductiveCompleteness.v
+theories/TemplateDirectKernelCompleteness.v
 theories/TemplateDirectPositivityTests.v
 theories/TemplateDirectDeclarationTests.v
 theories/TemplateDirectArityTests.v
@@ -258,3 +268,4 @@ theories/TemplateDirectCheckProjectionTests.v
 theories/TemplateDirectCheckRecursiveTests.v
 theories/TemplateDirectCheckCaseTests.v
 theories/TemplateConversionSplitTests.v
+theories/TemplateDirectInductiveTests.v

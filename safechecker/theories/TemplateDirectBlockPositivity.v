@@ -120,3 +120,31 @@ Proof.
     destruct (annotated_typing_boundary (wfΣ := wfAr) termTyped) as [s sorted].
     exists s. split; [exact sorted|]. split; exact I.
 Qed.
+
+Lemma direct_constructor_evidence_list {cf : checker_flags} (Σ : global_env_ext)
+    kn md ninds i body raws datas
+    (wfAr : wf (arities_env Σ kn md))
+    (relevant : isSortRel body.(ind_sort) body.(ind_relevance))
+    (evidence : All2 (direct_constructor_evidence (arities_env Σ kn md) kn ninds i
+      (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raws datas) :
+  ∑ cds,
+    All2 (direct_positive_constructor_input (arities_env Σ kn md) kn ninds #|md.(ind_params)|
+      (abstract_ind_instance md)) cds datas *
+    All2 (direct_constructor_encoding kn ninds #|md.(ind_params)| (abstract_ind_instance md)) cds datas *
+    (All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) cds ->
+      on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
+        (map (fun cd => assumption_sorts cd.(cstr_args)) cds)) *
+    All2 (TemplateIndCheck.constructor_readback kn ninds md.(ind_params) (abstract_ind_instance md)) raws cds.
+Proof.
+  induction evidence as [|raw data raws datas head tail [cds [[[inputs encoded] formed] readback]]].
+  - exists []. repeat split; constructor.
+  - exists (constructor_source _ _ _ _ _ _ _ _ _ _ head :: cds). repeat split.
+    + constructor; [|exact inputs]. split.
+      * eexists. exact (constructor_source_typing _ _ _ _ _ _ _ _ _ _ head).
+      * exact (constructor_source_erasure _ _ _ _ _ _ _ _ _ _ head).
+    + constructor; [apply direct_constructor_encoding_evidence|exact encoded].
+    + intro positive. constructor.
+      * exact (direct_evidence_on_constructor Σ kn md ninds i body raw data wfAr head relevant (TemplateIndCheck.All_hd positive)).
+      * exact (formed (TemplateIndCheck.All_tl positive)).
+    + constructor; [exact (constructor_source_readback _ _ _ _ _ _ _ _ _ _ head)|exact readback].
+Qed.

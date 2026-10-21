@@ -22,6 +22,15 @@ contract is proved from these assumptions.
 
 ## Proved results
 
+The recovery-free Template environment checker is complete: staged arity and
+constructor checking, positivity, universe/elimination checks and projections
+are assembled by `TemplateDirectInductiveCheck`. The total public entry point
+`check_template_kernel_environment` has all-input termination, kernel soundness
+and exact completeness on erased well-formed environments. Annotated witnesses
+remain in proofs. The runtime guard receives the actual staged environment;
+the existing typed guard soundness/completeness contracts remain parameters.
+See `safechecker/theories/README.md` for APIs and the reproducible extraction test.
+
 [Comparison soundness](pcuic/theories/Conversion/PCUICNormalSound.v) uses
 `wf Σ`: equal certified normal forms imply declarative conversion at the
 common assigned type.
