@@ -18,6 +18,18 @@ arbitrary-input totality. This adds no axiom and verifies no concrete guard.
 Environment and positivity integration still use the existing recovery pipeline;
 the concurrent constant-prefix and positivity results are preserved.
 
+**Case reannotation: canonical contexts, motives and branch result types.**
+`PCUICCaseAnnotationSkeleton` proves that canonical predicate and branch contexts
+retain their computational skeletons across matching guard-normalized inductive
+declarations. The proofs cover universe instantiation, substitution, parameter
+let expansion and binder renaming. Application spines and iterated abstractions
+then give motive and branch result-type skeleton transport.
+`skeleton_case_type` requires explicit index-skeleton agreement: a case node's
+skeleton drops its indices, whereas its computed result type uses them.
+These are syntax lemmas, with no typing or conversion assumptions. They do not
+yet establish typing transport into a recovered inductive prefix; the general
+mixed-environment completeness theorem remains open.
+
 **2026-10-21: constant-only environment completeness includes semantic prefix transport.**
 `TemplateConstantEnvironmentCompleteness.check_constant_environment_typed_complete`
 proves that erasing a well-formed environment containing only constants succeeds
