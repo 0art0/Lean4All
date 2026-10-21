@@ -9,7 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms
   PCUICNormalFormEquality PCUICNormalRenaming PCUICNormalCertificate.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICNormalizationCertificateTypes.
-From MetaRocq.SafeChecker Require Export TemplateConversionReaderOrder.
+From MetaRocq.SafeChecker Require Export TemplateConversionHeadRanks.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 

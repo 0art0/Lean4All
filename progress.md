@@ -169,7 +169,7 @@ isconv_template_split declarations universes context common_type common_sort lef
 infer_template_conversion_split declarations universes context left right
 ```
 
-Both are defined in `TemplateConversionTwoContexts.v` with rocq-partial
+Both are defined in ``TemplateConversionTwoContexts.v`` with rocq-partial
 (section 7), so they take no fuel. Each recursive comparison carries two
 contexts and two assigned types: each operand is reduced and its types are
 read in its own context, and dependent calls substitute each side's own
@@ -185,7 +185,7 @@ in a well-formed environment whose translation succeeds:
   `isconv_term_view` (section 5) returns;
 - `isconv_template_split_iff` and `isconv_template_split_defined` are the
   corresponding corollaries;
-- `infer_template_conversion_split_total` (`TemplateConversionTwoContextsInferredTotal.v`)
+- `infer_template_conversion_split_total` (`TemplateConversionTwoContextsInferredTotal (in TemplateConversionSplitTotality.v)`)
   gives the same for the inferred entry point, including operands typed at
   different types.
 
@@ -196,9 +196,9 @@ checker and proof irrelevance, as for `isconv_term_view`. Normalization
 certificates are used only in proofs: the termination order is the annotated
 checker's certificate-forest order, extended with the head evaluation,
 inference and singleton guard calls the direct checker makes
-(`TemplateConversionPartialOrder.v`, `TemplateConversionPrincipalOrder.v`).
-`TemplateConversionTwoContextsJoint.v` carries out the joint induction and
-`TemplateConversionTwoContextsValueCoverage.v` shows its case analysis is
+(`TemplateConversionPartialOrder (in TemplateConversionPartialProofs.v), `TemplateConversionPrincipalOrder (in TemplateConversionPrincipalReaders.v)``).
+`TemplateConversionTwoContextsJoint (in TemplateConversionSplitTotality.v)` carries out the joint induction and
+`TemplateConversionTwoContextsValueCoverage (in TemplateConversionSplitTotality.v)` shows its case analysis is
 exhaustive.
 
 Several design choices made this possible:
@@ -233,7 +233,7 @@ Rocq's kernel; on the arena tutorial it agrees with Lean on 136 of 141 tests.
 
 ## 7. Use of rocq-partial
 
-`TemplateConversionPartial.v` and `TemplateConversionTwoContexts.v` define
+``TemplateConversionPartial.v`` and ``TemplateConversionTwoContexts.v`` define
 their recursion with `orec` and run it with `computational_pfix`
 (`PartialFixpoint.v`). A dependent request type combines weak-head reduction,
 type inference, sort reading, typed comparison and neutral comparison in one
@@ -273,9 +273,12 @@ kernel reduction stops. Extracted code is unaffected.
 - **Benchmark the direct checker** against `isconv_term_view` on the arena
   perf suite, with the direct importer, which avoids the Rocq kernel's
   failures on shared terms.
-- **Consolidate the direct checker's proof.** It spans 182
-  `TemplateConversion*` files (about 50 000 lines), 60 of them for the
-  two-context checker alone.
+- **Shorten the direct checker's proof.** Its 182 `TemplateConversion*`
+  files are now 19: the three algorithms and 16 group files, each module of
+  which was one of the former files
+  (`tools/consolidate_template_conversion.py`). The proof is still about
+  50 000 lines; the next step is to remove the duplication between the
+  fuelled, partial and two-context proofs.
 - **Discharge the three assumptions with a logical relation in Prop.**
   - The checker uses them only under squash, so a Prop-valued proof suffices.
   - logrel-mltt proves the analogous properties (normalization, injectivity of

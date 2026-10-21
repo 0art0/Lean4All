@@ -35,6 +35,17 @@ specification.
 
 ## Direct Template comparison
 
+The direct checker lives in three algorithm files,
+[`TemplateConversion.v`](TemplateConversion.v) (fuelled),
+[`TemplateConversionPartial.v`](TemplateConversionPartial.v) (rocq-partial)
+and [`TemplateConversionTwoContexts.v`](TemplateConversionTwoContexts.v) (the
+public two-context checker), and 16 group files holding its proofs and tests.
+Each group file is a sequence of modules, one per former file, with the
+former file's name and contents; the entries below name a module and the group
+file that holds it. The groups were produced from the import graph by
+[`tools/consolidate_template_conversion.py`](../../tools/consolidate_template_conversion.py),
+which can be re-run on a branch that still has the separate files.
+
 The direct checker entry point is now `isconv_template_split` from
 [`TemplateConversionTwoContexts.v`](TemplateConversionTwoContexts.v):
 
@@ -60,23 +71,23 @@ well-typed inputs; they do not replace the type checker. Results are partial
 `option bool` values: missing metadata or an undecided universe query yields
 `None`, while convergence is expressed by the partial fixed point's domain.
 
-[`TemplateConversionTwoContextsGraph.v`](TemplateConversionTwoContextsGraph.v)
+[`TemplateConversionTwoContextsGraph (in TemplateConversionOrigins.v)`](TemplateConversionOrigins.v)
 proves compositional execution rules and the inferred-entry-point trace.
-[`TemplateConversionTwoContextsInference.v`](TemplateConversionTwoContextsInference.v)
+[`TemplateConversionTwoContextsInference (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 proves inference through flattened application spines, preserving their actual
 intermediate types.
-[`TemplateConversionPrincipalReaderOrder.v`](TemplateConversionPrincipalReaderOrder.v)
+[`TemplateConversionPrincipalReaderOrder (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v)
 factors the certificate descent through a local execution model shared by the
 original partial checker and the new checker.
-[`TemplateConversionTwoContextsReader.v`](TemplateConversionTwoContextsReader.v)
+[`TemplateConversionTwoContextsReader (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 constructs that model for the new checker and proves certified neutral and spine
 reading: every weak-head query is strictly smaller in the retained forest.
-[`TemplateConversionLocalModel.v`](TemplateConversionLocalModel.v) describes
+[`TemplateConversionLocalModel (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v) describes
 finite local executions and partial results, without assuming termination.
-[`TemplateConversionTwoContextsLocalModel.v`](TemplateConversionTwoContextsLocalModel.v)
+[`TemplateConversionTwoContextsLocalModel (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 instantiates it for the new checker. The original checker retains its concrete
 interface to the same operational lemmas.
-[`TemplateConversionTwoContextsJoint.v`](TemplateConversionTwoContextsJoint.v)
+[`TemplateConversionTwoContextsJoint (in TemplateConversionSplitTotality.v)`](TemplateConversionSplitTotality.v)
 discharges weak-head evaluation, inference, spine application, type comparison,
 and SProp value comparison in the shared well-founded induction. Type comparison
 handles canonical and neutral heads and reduction to those heads. The same
@@ -99,14 +110,14 @@ Function and record eta also reduce both subjects before comparing their
 bodies or projections. Their recursive forests are strictly smaller than the
 retained endpoint forest, which is bounded by the original one.
 
-[`TemplateConversionTwoContextsValueCoverage.v`](TemplateConversionTwoContextsValueCoverage.v)
+[`TemplateConversionTwoContextsValueCoverage (in TemplateConversionSplitTotality.v)`](TemplateConversionSplitTotality.v)
 proves exhaustiveness of the exposed value classifiers. At residual positive
 types, logical normalization classifies each subject as a constructor, a
 cofixpoint spine, or a neutral. All pairs reach an existing comparison or
 mismatch classifier. This closes the shared induction with no external
 comparison-step premise.
 
-[`TemplateConversionTwoContextsTotal.v`](TemplateConversionTwoContextsTotal.v)
+[`TemplateConversionTwoContextsTotal (in TemplateConversionSplitTotality.v)`](TemplateConversionSplitTotality.v)
 provides the public results for `isconv_template_split` on erased, well-typed
 PCUIC sources:
 
@@ -126,7 +137,7 @@ accessibility; the algorithm computes directly on Template syntax.
 `template_split_value_total` also covers independently typed operands in
 convertible contexts.
 
-[`TemplateConversionTwoContextsReaderTotal.v`](TemplateConversionTwoContextsReaderTotal.v)
+[`TemplateConversionTwoContextsReaderTotal (in TemplateConversionSplitTotality.v)`](TemplateConversionSplitTotality.v)
 proves `template_split_reader_total` and `template_split_sort_total` for all
 well-typed source terms. Inference follows source-size induction, using the
 completed joint theorem to expose inferred types. Each result includes both
@@ -135,7 +146,7 @@ heads consume their declared telescopes, including local definitions. The
 `template_split_reader_defined` and `template_split_sort_defined` corollaries
 provide domain witnesses for evaluating the readers.
 
-[`TemplateConversionTwoContextsInferredTotal.v`](TemplateConversionTwoContextsInferredTotal.v)
+[`TemplateConversionTwoContextsInferredTotal (in TemplateConversionSplitTotality.v)`](TemplateConversionSplitTotality.v)
 proves the inferred entry point correct and complete:
 
 - `infer_template_conversion_split_independent_total` proves termination and
@@ -153,36 +164,36 @@ These theorems use the same environment, normalization, and injectivity
 hypotheses as the assigned-type interface. No annotation recovery or additional
 reader-completeness hypothesis is required. The runtime algorithm is unchanged.
 
-[`TemplateConversionTwoContextsTotalTests.v`](TemplateConversionTwoContextsTotalTests.v)
+[`TemplateConversionTwoContextsTotalTests (in TemplateConversionSplitTests.v)`](TemplateConversionSplitTests.v)
 uses the public domain theorem to evaluate established beta conversions, reject
 distinct variables, and compare dependent applications through an inferred type
 containing a let. Their input typings are constructed. The computed values use
 the termination theorem's opaque witness.
-[`TemplateConversionTwoContextsInferredTests.v`](TemplateConversionTwoContextsInferredTests.v)
+[`TemplateConversionTwoContextsInferredTests (in TemplateConversionSplitTests.v)`](TemplateConversionSplitTests.v)
 exercises the inferred interface through its public termination witness: beta
 reduction, distinct variables, dependent application, function eta, and rejection
 of incompatible input types. These tests also construct their source typings.
 
-[`TemplateConversionTwoContextsCases.v`](TemplateConversionTwoContextsCases.v)
+[`TemplateConversionTwoContextsCases (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 composes parameter, scrutinee, predicate-return and branch comparisons under the
 two original contexts.
-[`TemplateConversionTwoContextsNeutralCoverage.v`](TemplateConversionTwoContextsNeutralCoverage.v)
+[`TemplateConversionTwoContextsNeutralCoverage (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 proves the neutral dispatch exhaustive, including mixed ordinary/fixpoint heads.
-[`TemplateConversionTwoContextsValueTypeReduction.v`](TemplateConversionTwoContextsValueTypeReduction.v)
+[`TemplateConversionTwoContextsValueTypeReduction (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 proves assigned-type reduction.
-[`TemplateConversionTwoContextsValueEndpoints.v`](TemplateConversionTwoContextsValueEndpoints.v)
+[`TemplateConversionTwoContextsValueEndpoints (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 retains each subject's assigned type and residual certificate after weak-head
 normalization; a nontrivial reduction strictly decreases its certificate size.
-[`TemplateConversionTwoContextsValueReduction.v`](TemplateConversionTwoContextsValueReduction.v)
+[`TemplateConversionTwoContextsValueReduction (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 uses these endpoints to prove subject reduction at types without eta.
-[`TemplateConversionTwoContextsFunctionReduction.v`](TemplateConversionTwoContextsFunctionReduction.v)
+[`TemplateConversionTwoContextsFunctionReduction (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 uses the same endpoint certificates for function eta. Its classifier reads only
 product metadata; the subjects need not already be weak-head normal.
 The record classifier likewise reads only type metadata. The record field walk
-in [`TemplateConversionTwoContextsRecords.v`](TemplateConversionTwoContextsRecords.v)
+in [`TemplateConversionTwoContextsRecords (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 is applied to projections of the retained endpoints.
 
-[`TemplateConversionTwoContextsProgress.v`](TemplateConversionTwoContextsProgress.v)
+[`TemplateConversionTwoContextsProgress (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 proves sort-comparison agreement, product agreement from strictly smaller
 original domain and codomain certificates, rejection of sort/product mismatches,
 and the connection from singleton guards to their retained normal forms.
@@ -193,41 +204,41 @@ reduction prefixes. These steps use no context
 reserves or normalization after context conversion. The shared induction assembles
 these steps into the totality and correctness theorems above.
 
-[`TemplateConversionTwoContextsRelevance.v`](TemplateConversionTwoContextsRelevance.v)
+[`TemplateConversionTwoContextsRelevance (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 proves that replacing either supplied sort by one with the same proof relevance
 preserves finite executions. It uses accessibility of the actual partial call
 relation, without a fuel bound.
-[`TemplateConversionTwoContextsFunctions.v`](TemplateConversionTwoContextsFunctions.v)
+[`TemplateConversionTwoContextsFunctions (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 proves function descent at exposed heads using retained weak-head queries and the
 two original eta-body certificates. It needs no executable reduction prefixes
 under newly extended binders.
-[`TemplateConversionTwoContextsNeutral.v`](TemplateConversionTwoContextsNeutral.v)
+[`TemplateConversionTwoContextsNeutral (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 proves neutral projection descent with independently retained source contexts.
 `partial_neutral_between` represents these calls in the shared certificate order;
 the original diagonal neutral obligations are retained.
-[`TemplateConversionTwoContextsSpines.v`](TemplateConversionTwoContextsSpines.v)
+[`TemplateConversionTwoContextsSpines (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 selects each exposed product, argument certificate and remaining dependent spine
 from the source spine certificate. It proves execution of the argument walk from
 strictly smaller head and value queries, substituting each side's own argument
 into its own codomain. This applies to recursive head spines as well.
-[`TemplateConversionTwoContextsBlocks.v`](TemplateConversionTwoContextsBlocks.v)
+[`TemplateConversionTwoContextsBlocks (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 proves the fix/cofix block step from smaller declaration and body certificates,
 including rejection of unequal metadata or lengths. The body pass keeps both
 full recursive contexts and receives the successful declaration-pass trace.
-[`TemplateConversionTwoContextsTelescopes.v`](TemplateConversionTwoContextsTelescopes.v)
+[`TemplateConversionTwoContextsTelescopes (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 proves the dependent argument walk, including local definitions and independent
 accumulated substitutions. Reindexing a retained certificate by a telescope
 equality preserves its size. Binder relevance follows from telescope typing.
-[`TemplateConversionTwoContextsTelescopeArguments.v`](TemplateConversionTwoContextsTelescopeArguments.v)
+[`TemplateConversionTwoContextsTelescopeArguments (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 transfers execution from the product-type argument walk to a declared telescope
 with the same binder metadata and declaration shapes. It accounts for local
 definitions on both sides without requiring a new comparison proof.
-[`TemplateConversionTwoContextsRecords.v`](TemplateConversionTwoContextsRecords.v)
+[`TemplateConversionTwoContextsRecords (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 uses that bridge to prove record-eta agreement at exposed types and terms. Each
 side keeps its own parameters and projections, selected from its retained record
 certificate. Declarative eta relates the accepted field walk to the original
 values; this includes records with no fields.
-[`TemplateConversionTwoContextsDeclaredArguments.v`](TemplateConversionTwoContextsDeclaredArguments.v)
+[`TemplateConversionTwoContextsDeclaredArguments (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 connects declaration telescopes to the existing inferred-product argument walk.
 Each retained argument certificate exposes the next product after reducing
 leading local definitions, with a strict bound on the argument and tail
@@ -238,101 +249,101 @@ argument lengths, and head rejection. This proof uses the current executable
 checker unchanged.
 These are local progress lemmas with smaller-comparison premises; they do not
 close the global comparison induction.
-[`TemplateConversionTwoContextsArgumentAgreement.v`](TemplateConversionTwoContextsArgumentAgreement.v)
+[`TemplateConversionTwoContextsArgumentAgreement (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 packages retained argument certificates as smaller requests in the shared
 order. An accepted argument extends the conversion relation between the
 accumulated substitutions. Its whole declaration argument walk terminates from
 the shared value-agreement hypothesis and proves that its answer is true exactly
 when the arguments are declaratively convertible, while preserving both operands'
 own contexts and types. It also justifies shortcuts from the smaller comparisons.
-[`TemplateConversionTwoContextsGlobalHeads.v`](TemplateConversionTwoContextsGlobalHeads.v)
+[`TemplateConversionTwoContextsGlobalHeads (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 combines bare-head metadata comparison with the dependent argument walk, including
 shortcuts and rejection.
-[`TemplateConversionTwoContextsGlobalAgreement.v`](TemplateConversionTwoContextsGlobalAgreement.v)
+[`TemplateConversionTwoContextsGlobalAgreement (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 instantiates this result for saturated inductive and constructor nodes.
-[`TemplateConversionTwoContextsInductiveTypes.v`](TemplateConversionTwoContextsInductiveTypes.v)
+[`TemplateConversionTwoContextsInductiveTypes (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 connects inductive node agreement to declarative conversion at a sort, selecting
 strictly smaller argument certificates from either retained type or value
 certificates. The joint induction discharges this type-comparison branch directly.
 It also proves rejection of inductive-versus-sort/product comparisons using
 `Property1`.
-[`TemplateConversionTwoContextsConstructors.v`](TemplateConversionTwoContextsConstructors.v)
+[`TemplateConversionTwoContextsConstructors (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 connects constructor argument agreement to whole-value conversion at exposed
 nonrecord inductive types. It derives universe agreement from the typings and
 handles both equal and unequal constructor indices.
-[`TemplateConversionTwoContextsTypeValues.v`](TemplateConversionTwoContextsTypeValues.v)
+[`TemplateConversionTwoContextsTypeValues (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 reuses these type comparisons for value requests at sorts. The assigned sorts
 can differ on the two sides; the proof preserves their original certificate
 forest and uses only strictly smaller recursive requests.
-[`TemplateConversionTwoContextsOrdinarySpines.v`](TemplateConversionTwoContextsOrdinarySpines.v)
+[`TemplateConversionTwoContextsOrdinarySpines (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 handles arbitrary ordinary application spines, including unequal argument counts.
 It selects each inferred-product reduction and argument normalization from the
 original nested application certificates. Accepted prefixes justify comparison
 of the next dependent arguments in their own contexts. Bounds are checked per
 selected component; flattening does not duplicate the retained certificate budget.
-[`TemplateConversionTwoContextsMixedTypes.v`](TemplateConversionTwoContextsMixedTypes.v)
+[`TemplateConversionTwoContextsMixedTypes (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 proves rejection of a canonical type head against a neutral head and proves that
 canonical, neutral, and mixed pairs exhaust well-typed weak-head type forms.
-[`TemplateConversionTwoContextsTypeReduction.v`](TemplateConversionTwoContextsTypeReduction.v)
+[`TemplateConversionTwoContextsTypeReduction (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 composes head reduction with the exposed type worker, including endpoints accepted
 by an early shortcut. It retains both original certificates: reducing to an
 endpoint never increases their size, and changing either source strictly decreases
 the shared forest. Conversion is preserved in each operand's own context. This
 closes the type-reduction branch without a new normalization call or runtime bound.
-[`TemplateConversionTwoContextsNeutralAgreement.v`](TemplateConversionTwoContextsNeutralAgreement.v)
+[`TemplateConversionTwoContextsNeutralAgreement (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 gives the neutral result contract used by the joint induction: in convertible
 source contexts, acceptance implies conversion and rejection excludes declarative
 head agreement. Variables, constants, and projections satisfy this contract,
 including shortcuts, universe-instance comparison, and mismatched heads.
 Projection descent retains the two scrutinees' original certificates.
-[`TemplateConversionTwoContextsNeutralValues.v`](TemplateConversionTwoContextsNeutralValues.v)
+[`TemplateConversionTwoContextsNeutralValues (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 connects neutral agreement to value comparison at positive types: sorts, nonrecord
 inductives, and neutral types. It extracts the two neutral certificates and all
 four weak-head queries from the original value certificates. Acceptance gives
 conversion; rejection uses declarative neutral injectivity. The joint induction
 uses the annotated checker's head classifier only to obtain logical evidence
 about a request; the executable Template checker still runs independently.
-Exhaustiveness of these classifiers is proved in `TemplateConversionTwoContextsValueCoverage.v`.
+Exhaustiveness of these classifiers is proved in `TemplateConversionTwoContextsValueCoverage (in TemplateConversionSplitTotality.v)`.
 
-[`TemplateConversionErasureCoherence.v`](TemplateConversionErasureCoherence.v)
+[`TemplateConversionErasureCoherence (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v)
 proves conversion of well-typed sources with identical erasures by structural
 congruence. It requires no annotation-recovery or guard-compatibility hypothesis.
-[`TemplateConversionShortcutSoundness.v`](TemplateConversionShortcutSoundness.v),
-[`TemplateConversionShortcutStructure.v`](TemplateConversionShortcutStructure.v),
-and [`TemplateConversionPartialSoundness.v`](TemplateConversionPartialSoundness.v)
+[`TemplateConversionShortcutSoundness (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v),
+[`TemplateConversionShortcutStructure (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v),
+and [`TemplateConversionPartialSoundness (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 extend this to the executable structural shortcut, including its surface
-reductions. [`TemplateConversionTwoContextsShortcuts.v`](TemplateConversionTwoContextsShortcuts.v)
+reductions. [`TemplateConversionTwoContextsShortcuts (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 uses that result in value, type, and neutral requests.
 
-[`TemplateConversionTwoContextsBlockAgreement.v`](TemplateConversionTwoContextsBlockAgreement.v)
+[`TemplateConversionTwoContextsBlockAgreement (in TemplateConversionSplitTypes.v)`](TemplateConversionSplitTypes.v)
 proves recursive-block agreement in both directions. Successful declaration
 comparisons establish compatibility of the two full recursive contexts before
 body comparisons begin. Each type and body request uses its original certificate
 and is strictly smaller in the shared forest.
-[`TemplateConversionTwoContextsRecursiveAgreement.v`](TemplateConversionTwoContextsRecursiveAgreement.v)
+[`TemplateConversionTwoContextsRecursiveAgreement (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 lifts this result to recursive heads.
-[`TemplateConversionTwoContextsFixAgreement.v`](TemplateConversionTwoContextsFixAgreement.v)
-and [`TemplateConversionTwoContextsRecursiveSpines.v`](TemplateConversionTwoContextsRecursiveSpines.v)
+[`TemplateConversionTwoContextsFixAgreement (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
+and [`TemplateConversionTwoContextsRecursiveSpines (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 connect bare and applied fixpoint requests to those blocks and dependent spines.
-[`TemplateConversionTwoContextsCofixAgreement.v`](TemplateConversionTwoContextsCofixAgreement.v)
-and [`TemplateConversionTwoContextsCofixSpines.v`](TemplateConversionTwoContextsCofixSpines.v)
+[`TemplateConversionTwoContextsCofixAgreement (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
+and [`TemplateConversionTwoContextsCofixSpines (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 provide the corresponding positive-value results for cofixpoints. The spine
 selectors retain the selected declaration and its exact incoming type, so bare
 head inference agrees with the retained spine without constructing annotations.
 
-[`TemplateConversionTwoContextsNeutralMismatch.v`](TemplateConversionTwoContextsNeutralMismatch.v)
-and [`TemplateConversionTwoContextsAppliedMismatch.v`](TemplateConversionTwoContextsAppliedMismatch.v)
+[`TemplateConversionTwoContextsNeutralMismatch (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
+and [`TemplateConversionTwoContextsAppliedMismatch (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
 prove early rejection for incompatible neutral shapes and metadata, including
-flattened applications. [`TemplateConversionTwoContextsOpaqueValues.v`](TemplateConversionTwoContextsOpaqueValues.v)
+flattened applications. [`TemplateConversionTwoContextsOpaqueValues (in TemplateConversionSplitValues.v)`](TemplateConversionSplitValues.v)
 lifts these results to positive value requests using the original weak-head
 queries and the existing opaque-head injectivity hypothesis. All these branches
 are integrated in the joint induction; none adds runtime fuel or a deep-normalizer
 fallback.
 
-[`TemplateConversionTwoContextsTests.v`](TemplateConversionTwoContextsTests.v)
+[`TemplateConversionTwoContextsTests (in TemplateConversionSplitTests.v)`](TemplateConversionSplitTests.v)
 checks distinct convertible binder domains, record parameters, case contexts,
 recursive blocks and both public entry points.
-[`TemplateConversionTwoContextsParityTests.v`](TemplateConversionTwoContextsParityTests.v)
+[`TemplateConversionTwoContextsParityTests (in TemplateConversionSplitTests.v)`](TemplateConversionSplitTests.v)
 runs all 115 shared certified fixtures, retaining the explicit annotation-erasure
 collision described below. These are regression tests, not a correctness theorem.
 The bounded observer constructs finite test graphs only; it is not used by the
@@ -394,9 +405,9 @@ cofixpoint case analysis is excluded by the fork's case typing conditions.
 
 Every returned boolean is proved equivalent to `cumulSpec0` on established
 well-typed inputs. Eventual success with sufficient fuel remains unproved.
-The algorithm is not wired into the production safe checker. [`TemplateConversionTests.v`](TemplateConversionTests.v) exercises
+The algorithm is not wired into the production safe checker. [`TemplateConversionTests (in TemplateConversionDirectTests.v)`](TemplateConversionDirectTests.v) exercises
 it using raw inputs without annotated sources or typing witnesses.
-[`TemplateConversionParityTests.v`](TemplateConversionParityTests.v) also runs
+[`TemplateConversionParityTests (in TemplateConversionDirectTests.v)`](TemplateConversionDirectTests.v) also runs
 all 115 end-to-end comparison fixtures from
 [`PCUICSafeConversionAttemptTests.v`](PCUICSafeConversionAttemptTests.v), asserting
 the certified verdict beside the direct verdict. All raw comparisons compute;
@@ -419,16 +430,16 @@ SafeChecker build.
 syntax and has no recursive fuel argument. Its execution graphs are defined in
 [`PartialFixpointGraph.v`](PartialFixpointGraph.v).
 
-[`TemplateConversionPartialHeadProgress.v`](TemplateConversionPartialHeadProgress.v)
+[`TemplateConversionPartialHeadProgress (in TemplateConversionPartialProofs.v)`](TemplateConversionPartialProofs.v)
 proves the head-evaluation step of the shared accessibility induction for every
 certified reduction constructor. Application flattening, forced scrutinees and
 recursive arguments use the execution agreement proved in
-[`TemplateConversionPartialCongruence.v`](TemplateConversionPartialCongruence.v).
-[`TemplateConversionPartialIota.v`](TemplateConversionPartialIota.v) proves relevant
+[`TemplateConversionPartialCongruence (in TemplateConversionPartialProofs.v)`](TemplateConversionPartialProofs.v).
+[`TemplateConversionPartialIota (in TemplateConversionPartialProofs.v)`](TemplateConversionPartialProofs.v) proves relevant
 iota from translated constructor and branch metadata. Singleton guards reuse the
 two type certificates retained by their reduction or stopping certificate.
 
-[`TemplateConversionPartialJoint.v`](TemplateConversionPartialJoint.v) discharges
+[`TemplateConversionPartialJoint (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v) discharges
 head evaluation, principal type reading, application of inferred types, and the
 bridge from saved singleton guards to type comparison in one induction. Its
 remaining premise is the local comparison step under the strictly smaller
@@ -436,14 +447,14 @@ certificate hypothesis. General comparison progress, including execution in the
 common context after descending through different convertible binder domains,
 remains to be proved before this version has a global termination theorem.
 
-[`TemplateConversionContextOrder.v`](TemplateConversionContextOrder.v) constructs
+[`TemplateConversionContextOrder (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v) constructs
 normalization certificates for well-formed contexts from `DeepNormalizationIn`.
 Declaration lookup retains both the selected type certificate and its prefix
 context certificate; their combined size strictly decreases. Product and function-eta descent retain the left domain in
 the extended context certificate and still strictly decrease the shared forest,
 including when other context evidence is carried along.
 
-[`TemplateConversionContextualJoint.v`](TemplateConversionContextualJoint.v)
+[`TemplateConversionContextualJoint (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v)
 adds this evidence to the joint induction's measure. Initial context certificates
 come from well-formedness and `DeepNormalizationIn`; ordinary head, reader and
 guard calls keep them unchanged. The recursive hypothesis also permits changing
@@ -459,7 +470,7 @@ hypothesis. These results introduce no executable normalization or annotation
 reconstruction. The general comparison step remains open: the retained context
 must still be related to each nested call's runtime context.
 
-[`TemplateConversionContextTransportTests.v`](TemplateConversionContextTransportTests.v)
+[`TemplateConversionContextTransportTests (in TemplateConversionSplitTests.v)`](TemplateConversionSplitTests.v)
 checks the inferred-type transport needed by this induction. It constructs
 well-typed, assumption-only contexts in which the same function variable has
 an arrow type wrapped in arbitrarily many convertible lets. Both application
@@ -473,7 +484,7 @@ retains that evidence across recursive comparisons. Weakening the retained
 declaration query into its runtime context now preserves its size; transport
 between contexts with merely convertible declaration types remains open.
 
-[`TemplateConversionPartialTransport.v`](TemplateConversionPartialTransport.v)
+[`TemplateConversionPartialTransport (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v)
 proves execution transport for primitive head contractions along `nren`,
 including weakening from a declaration's prefix to its full runtime context.
 The fragment includes beta, zeta, local and global unfolding, constructor
@@ -483,7 +494,7 @@ product exposure proves the variable-headed application reader and the neutral
 application comparison step, whose remaining premise is its argument comparison.
 No fresh normalization certificate or bound on its size is required.
 
-[`TemplateConversionCertificateRenameSize.v`](TemplateConversionCertificateRenameSize.v)
+[`TemplateConversionCertificateRenameSize (in TemplateConversionComparisonRanks.v)`](TemplateConversionComparisonRanks.v)
 proves that the kernel's certificate-renaming construction preserves size for
 every normalization rule, including iota, fixpoint inspection, singleton guards,
 and congruence. `template_head_task_rename` reuses this construction for arbitrary
@@ -492,7 +503,7 @@ certified declaration-type reduction, without a primitive-trace restriction.
 This is weakening along `nren`; it does not assume a size bound for transport
 between contexts whose declaration types are only convertible.
 
-[`TemplateConversionPartialTransportTests.v`](TemplateConversionPartialTransportTests.v)
+[`TemplateConversionPartialTransportTests (in TemplateConversionPartialTestSuite.v)`](TemplateConversionPartialTestSuite.v)
 constructs a well-formed context with `f : let T := A in (T -> T)` and `x : A`.
 It proves typings for `f x` and an application whose argument contains two nested
 identity lets. Their syntax shortcut fails. The regression uses the transported
@@ -504,23 +515,23 @@ reference to `A` beneath its binder after crossing both newer declarations.
 
 The fuel-based prototype has the following bridge results. The complete
 termination and correctness theorems for the current two-context partial checker
-are in `TemplateConversionTwoContextsTotal.v`, described above:
+are in `TemplateConversionTwoContextsTotal (in TemplateConversionSplitTotality.v)`, described above:
 
-- [`TemplateConversionTranslation.v`](TemplateConversionTranslation.v) proves
+- [`TemplateConversionTranslation (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) proves
   that erasure commutes with lifting, simultaneous substitution and universe
   instantiation, including predicates, branches and recursive blocks. It also identifies the raw beta
   and zeta contractions with their PCUIC counterparts.
-- [`TemplateConversionContexts.v`](TemplateConversionContexts.v) proves
+- [`TemplateConversionContexts (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) proves
   compatibility with context substitution, universe instantiation, binder
   naming, let expansion, recursive contexts and fix/cofix unfolding. The raw
   telescope value substitution agrees with `make_context_subst`, including
   local definitions, and with the substitution carried by a typed `ctx_inst`.
-- [`TemplateConversionInference.v`](TemplateConversionInference.v) exposes
+- [`TemplateConversionInference (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) exposes
   type-reader equations and composes eventual bounds for products, lambdas and
   lets from the bounds of their recursive calls. Its application-spine split
   law handles the flattening introduced by erasure; an existing spine reads
   its prefix at the same budget before processing the additional arguments.
-- [`TemplateConversionInferenceSoundness.v`](TemplateConversionInferenceSoundness.v)
+- [`TemplateConversionInferenceSoundness (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v)
   proves typed reader cases for variables, sorts, fixpoints and cofixpoints,
   and the product/lambda/let/application induction steps. Inferred types and sorts may
   differ from the source's stored annotations. These are simulation cases;
@@ -535,40 +546,40 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   normalization of that fixed type. The leaf and binder cases satisfy this
   stronger invariant, and application composition derives its bound from
   the reader and head-reduction bounds.
-- [`TemplateConversionEnvironment.v`](TemplateConversionEnvironment.v) proves
+- [`TemplateConversionEnvironment (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) proves
   declaration lookup commutes with a successful environment translation,
   including inductive and constructor lookup. Constant inference is sound
   and eventually succeeds from source typing; constant delta reduction also
   commutes with erasure. Bare inductive/constructor heads and their flattened
   spines have explicit reader equations. Saturated global reader correctness
-  is proved in `TemplateConversionGlobalSoundness.v`.
-- [`TemplateConversionBlock.v`](TemplateConversionBlock.v) proves that the
+  is proved in `TemplateConversionGlobalSoundness (in TemplateConversionSimulations.v)`.
+- [`TemplateConversionBlock (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) proves that the
   mutual-inductive substitution in the bare constructor reader restores the
   erased declared type and field context at every consistent universe instance.
-- [`TemplateConversionTelescope.v`](TemplateConversionTelescope.v) proves
+- [`TemplateConversionTelescope (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) proves
   computation of the reader's telescope walk with fuel bounded by the
   telescope length. Its result may retain trailing lets; that result is
   proved convertible to the conclusion instantiated by the typed arguments.
   Every successful finite traversal has that prescribed result, even before
   the budget guaranteeing existence. For an arity ending in a sort, its
   trailing lets expose that sort with a finite bound and no type queries.
-- [`TemplateConversionGlobalSoundness.v`](TemplateConversionGlobalSoundness.v)
+- [`TemplateConversionGlobalSoundness (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v)
   proves fixed-type reader completeness for every well-typed saturated
   inductive and constructor node. It derives the source's typing at the
   computed type and a uniform bound from its declaration, without
   normalization or injectivity hypotheses. Arbitrary successful reader calls
   also return valid source types, including at the smallest budgets.
-- [`TemplateConversionReduction.v`](TemplateConversionReduction.v) proves
+- [`TemplateConversionReduction (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) proves
   that raw surface reduction commutes with erasure, including beta/zeta
   contractions inside flattened application spines. Every finite surface
   trace from an erased well-typed source has a typed source witness
   declaratively convertible to the input. The syntactic shortcut accepts
   each such forward trace at a sufficient budget. This does not assert
   soundness of every successful structural syntactic comparison on its own;
-  that is proved in `TemplateConversionSyntactic.v`. Two surface traces
+  that is proved in `TemplateConversionSyntactic (in TemplateConversionSimulations.v)`. Two surface traces
   reaching a common endpoint with no further surface step are accepted at
   every sufficiently large budget.
-- [`TemplateConversionSpine.v`](TemplateConversionSpine.v) recovers typed
+- [`TemplateConversionSpine (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) recovers typed
   source origins for flattened raw application spines. Saturated inductives
   and constructors contribute an argument prefix; their bare Template heads
   need not themselves have well-typed source origins. Genuine source
@@ -581,8 +592,8 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   and recursively compared arguments from the raw shortcut. Their congruence
   walks the declared dependent telescope, including lets, using independently
   typed right arguments. It needs no additional injectivity hypothesis.
-  `TemplateConversionSyntactic.v` discharges these smaller-budget premises.
-- [`TemplateConversionHeadReduction.v`](TemplateConversionHeadReduction.v)
+  `TemplateConversionSyntactic (in TemplateConversionSimulations.v)` discharges these smaller-budget premises.
+- [`TemplateConversionHeadReduction (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v)
   proves preservation of typing and conversion for chains of local-definition,
   constant, zeta, beta and constructor/cofixpoint projection contractions.
   Projection universe agreement follows from typing and `Property1`; selected
@@ -590,7 +601,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   A finite chain gives a uniform budget for the direct head evaluator.
   Projection bounds also compose after scrutinee exposure. Sort and application
   reading use the chain result to discharge their exposure premises.
-- [`TemplateConversionCase.v`](TemplateConversionCase.v) proves that the
+- [`TemplateConversionCase (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) proves that the
   direct index context and motive substitution agree with PCUIC, including
   parameter and index lets. Constructor field reconstruction agrees with the
   instantiated branch context, and materializing field lets computes exactly
@@ -602,20 +613,20 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   kernel's annotated case result. `template_case_reader_complete` reads every typed match in one step: the
   motive is instantiated at the stored indices, so no recursive reader or
   head exposure is involved.
-- [`TemplateConversionProjection.v`](TemplateConversionProjection.v) proves
+- [`TemplateConversionProjection (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) proves
   projection reader completeness after scrutinee type exposure. The inferred
   instance and parameters may differ from the source annotations. Projection
   congruence types the original source at the computed result. The reader
   instantiates the erased projection type already present in its declaration,
   including the substitutions for dependent fields and parameter lets.
-- [`TemplateConversionRecordTelescope.v`](TemplateConversionRecordTelescope.v)
+- [`TemplateConversionRecordTelescope (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v)
   proves record eta's comparison. Two values of a record type are compared as
   the constructor nodes eta relates them to: the parameters followed by the
   projections of each side walk the constructor's telescope, so every field
   is compared at its declared type under the left values before it. No field
   type or sort is inferred. The walk is sound and complete for `cumulSpec0`
   through the record eta lemmas of `PCUICConversionCongruence.v`.
-- [`TemplateConversionSingleton.v`](TemplateConversionSingleton.v) proves exact
+- [`TemplateConversionSingleton (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v) proves exact
   erasure of synthesized proof projections and the singleton reduct. The
   guard compares two motive applications left unreduced, as the source rule
   states them: the motive (`template_motive`, the return type abstracted over
@@ -635,17 +646,17 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   `template_singleton_simulation` combines the motive witness, guard verdict,
   computation equation and source reduction. `template_typed_iota_eventually`
   obtains iota's metadata and parameter certificates from source typing.
-- [`TemplateConversionCorrectness.v`](TemplateConversionCorrectness.v) proves
+- [`TemplateConversionCorrectness (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) proves
   agreement with the certified checker for reflexivity, SProp irrelevance,
   single beta/zeta contractions and sort comparisons. Beta permits differing
   annotations on the application and lambda, and both reductions permit any
   well-typed assigned type. Sort comparison uses
   `template_constraint_universes`, including for rejection.
-- [`TemplateConversionVariables.v`](TemplateConversionVariables.v) proves
+- [`TemplateConversionVariables (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) proves
   agreement, including rejection, for local assumptions compared at a
   universe. It also proves the direct reader's variable lookup and the head
   evaluator's treatment of local assumptions commute with erasure.
-- [`TemplateConversionComparison.v`](TemplateConversionComparison.v) proves
+- [`TemplateConversionComparison (in TemplateConversionFoundations.v)`](TemplateConversionFoundations.v) proves
   acceptance and rejection rules for the worker's function-eta and product
   branches. Product domains may initially inhabit different universe sorts;
   a codomain comparison is justified after domain acceptance. The rules
@@ -661,7 +672,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   Fuel bounds compose for eta, lists and recursive blocks. Rejected prefixes
   need no bounds for skipped comparisons, and the recursive-head shortcut
   preserves the eventual block verdict.
-- [`TemplateConversionBinders.v`](TemplateConversionBinders.v) proves the
+- [`TemplateConversionBinders (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) proves the
   product and lambda steps of syntactic-shortcut soundness. Domain acceptance
   transports right-hand codomains and bodies into the left binder context.
   Type uniqueness recovers a lambda's erased codomain cache from the body
@@ -670,7 +681,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   These steps use the existing logical normalization and `Property1`
   hypotheses and assume recursive soundness only at the predecessor budget,
   discharged by the global syntactic induction below.
-- [`TemplateConversionSyntactic.v`](TemplateConversionSyntactic.v) proves
+- [`TemplateConversionSyntactic (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) proves
   `template_syntactic_sound`: at every fuel, shortcut acceptance of erased,
   independently well-typed sources implies declarative conversion. The full
   fuel induction covers every source family, surface steps on either side,
@@ -685,7 +696,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   certified checker. Fast-wrapper correctness no longer needs a separate
   syntactic-soundness premise. Recursive worker specifications remain
   induction premises for the full direct-checker theorem.
-- [`TemplateConversionSimulation.v`](TemplateConversionSimulation.v) connects
+- [`TemplateConversionSimulation (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) connects
   successful raw computations to typed PCUIC origins. The complete reader
   and sort-reader steps use only predecessor-fuel evaluator, reader and sort
   clauses. They cover every well-typed source family, including cases,
@@ -695,7 +706,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   reader and sort clauses for all budgets, assuming evaluator soundness.
   Its basic evaluator steps and projection step cover constructor fields,
   cofixpoint unfolding and opaque scrutinees.
-- [`TemplateConversionApplication.v`](TemplateConversionApplication.v) proves
+- [`TemplateConversionApplication (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) proves
   the complete application evaluator step. After reducing the function, it
   recovers the flattened annotated source spine. Beta reduction permits
   different application and lambda caches. Fixpoint evaluation reads the
@@ -706,7 +717,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   `type_Prod` pins a binder to its domain's sort, and product injectivity
   transports it along the spine. `wf_fixpoint` guarantees the binder exists.
   The one-step raw equation is proved equal to the executable evaluator.
-- [`TemplateConversionCaseSimulation.v`](TemplateConversionCaseSimulation.v)
+- [`TemplateConversionCaseSimulation (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v)
   proves the complete case evaluator step. Relevant iota obtains constructor
   arity and the selected branch context from source typing. Irrelevant
   singleton elimination constructs its metadata certificate from typing and
@@ -714,30 +725,30 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   different sort from the predicate's stored sort; typing uniqueness
   transports an accepted comparison back to the kernel's guard. Rejected
   guards and syntactic fixed points retain the original term.
-- [`TemplateConversionEvaluation.v`](TemplateConversionEvaluation.v) combines
+- [`TemplateConversionEvaluation (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v) combines
   all evaluator steps with reader and sort-reader soundness. Their mutual
   fuel induction is discharged for every budget, conditional only on
   soundness of accepted comparisons used by singleton guards. Every recursive
   premise of the combined step has strictly smaller fuel. This conditional
   theorem adds no assumption to the checker's resources and requires no
   completeness premise for rejected guards.
-- [`TemplateConversionPositiveSoundness.v`](TemplateConversionPositiveSoundness.v)
+- [`TemplateConversionPositiveSoundness (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v)
   proves mutual soundness of evaluation, inferred types, sort readings, neutral
   comparison and accepted conversion verdicts at every fuel. The induction
   discharges the singleton guard comparison premise of
-  `TemplateConversionEvaluation.v`. `template_direct_acceptance_sound` proves
+  `TemplateConversionEvaluation (in TemplateConversionAgreements.v)`. `template_direct_acceptance_sound` proves
   that `Some true` implies `cumulSpec0` for inputs with established typings;
   `template_direct_acceptance_certified` proves that the certified checker
   accepts them too. The proof uses logical deep normalization, `Property1`,
   declarative comparison injectivity, guard decidability and annotation
   compatibility. It adds no computational deep normalizer or simulation
-  assumption. Rejection correctness is proved in `TemplateConversionCompleteness.v`.
+  assumption. Rejection correctness is proved in `TemplateConversionCompleteness (in TemplateConversionVerdicts.v)`.
   Eventual success at a sufficiently large fuel remains separate. The application,
   global-head, recursive-block,
   case, worker and record acceptance lemmas are assembled in
-  `TemplateConversionNeutralPositive.v`, `TemplateConversionWorkerPositive.v`
-  and `TemplateConversionTermPositive.v`.
-- [`TemplateConversionCompleteness.v`](TemplateConversionCompleteness.v)
+  `TemplateConversionNeutralPositive (in TemplateConversionAgreements.v)`, `TemplateConversionWorkerPositive (in TemplateConversionVerdicts.v)`
+  and `TemplateConversionTermPositive (in TemplateConversionVerdicts.v)`.
+- [`TemplateConversionCompleteness (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v)
   closes the mutual fuel induction for weak-head certification and comparison
   completeness on returned results. `template_direct_verdict` proves
   `answer = true <->` declarative conversion whenever the direct checker
@@ -752,12 +763,12 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   supplies a convertible source representative with a kernel weak-head
   certificate for every successful relevant evaluation. No recursive
   simulation or comparison contract remains as a theorem hypothesis.
-- [`TemplateConversionTypeHeadShape.v`](TemplateConversionTypeHeadShape.v)
+- [`TemplateConversionTypeHeadShape (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v)
   proves that certified weak-head types, including the actual outputs of the
   raw evaluator, have a comparison view supported by the algorithm. The
   neutral cases include blocked fixpoint applications used as types.
-  `TemplateConversionTests.v` checks acceptance and rejection at such a type.
-- [`TemplateConversionReaderPlan.v`](TemplateConversionReaderPlan.v)
+  `TemplateConversionTests (in TemplateConversionDirectTests.v)` checks acceptance and rejection at such a type.
+- [`TemplateConversionReaderPlan (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v)
   constructs a finite list of type-head queries for every typed source,
   without assuming successful Template evaluation or global type-head
   progress. Each query retains its kernel normalization certificate. The
@@ -778,7 +789,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   Removing a certified head step decreases the retained-certificate order.
   Singleton guards, the remaining reduction congruences, and descent for fresh inferred-type queries remain
   necessary for global termination.
-- [`TemplateConversionLiteralReader.v`](TemplateConversionLiteralReader.v)
+- [`TemplateConversionLiteralReader (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v)
   recognizes type reads that expose only literal products, inductives and
   sorts. Its adequacy theorem transfers every recognized result to the actual
   reader at every sufficiently large fuel. Source height is proved sufficient
@@ -787,7 +798,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   recognizer. Its fixpoint endpoints read no types: they dispatch on the
   declared relevance of the recursive binder, so an irrelevant one needs
   nothing and a relevant blocked one needs only its argument's head.
-- [`TemplateConversionReaderOrder.v`](TemplateConversionReaderOrder.v)
+- [`TemplateConversionReaderOrder (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v)
   proves that every normalization query for an inferred type has the same
   normal-form size as a certified assigned type. Applications, projections,
   and spine inputs consequently admit strict form-size decreases, independent
@@ -798,7 +809,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   Selecting any argument of a retained spine also bounds queries for its
   inferred type, including erased proof arguments and fixpoint arguments.
   This order does not yet cover every singleton call.
-- [`TemplateConversionCongruenceProgress.v`](TemplateConversionCongruenceProgress.v)
+- [`TemplateConversionCongruenceProgress (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v)
   transfers eventual evaluation agreement through applications, projections,
   and relevant cases. Application congruence uses agreement at every spine,
   accounting for the flattening performed by erasure. A projection or relevant
@@ -807,7 +818,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   through these contexts once the reduct's head and enclosing evaluation have
   bounds. This uses no fuel monotonicity assumption. The head and spine
   agreement premises still have to be supplied by the termination induction.
-- [`TemplateConversionSortProgress.v`](TemplateConversionSortProgress.v)
+- [`TemplateConversionSortProgress (in TemplateConversionComparisonRanks.v)`](TemplateConversionComparisonRanks.v)
   proves definedness of comparison from weak-head bounds when the left input
   reaches a sort and the right input has a supported type view. No recursive
   comparison bound is needed. Sort injectivity connects an independently
@@ -815,13 +826,13 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   a sort reader has form size one, even when its inferred source type is not
   syntactically a sort. It therefore decreases below every larger form;
   parents whose form size is also one need another decrease argument.
-- [`TemplateConversionQueryResidual.v`](TemplateConversionQueryResidual.v)
+- [`TemplateConversionQueryResidual (in TemplateConversionComparisonRanks.v)`](TemplateConversionComparisonRanks.v)
   removes the first retained reduction step from a type query. The residual
   reuses the exact reduction tail, normal form and endpoint certificates, and
   strictly decreases the reader order. Typing and conversion of the reduct
   follow from certified reduction soundness. No fresh normalization witness
   or certificate-size assumption is needed for this operation.
-- [`TemplateConversionSingletonProgress.v`](TemplateConversionSingletonProgress.v)
+- [`TemplateConversionSingletonProgress (in TemplateConversionComparisonRanks.v)`](TemplateConversionComparisonRanks.v)
   constructs a singleton elimination plan with no reader dependencies.
   The guard compares the instantiated motive with the declared branch type;
   neither the scrutinee nor the motive's sort is inferred.
@@ -844,7 +855,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   rejected singleton neutrality has a corresponding expansion. Availability
   theorems prove that these singleton certificates are recognized. The other
   generated reader dependencies do not yet have a general decrease proof.
-- [`TemplateConversionHeadOrder.v`](TemplateConversionHeadOrder.v)
+- [`TemplateConversionHeadOrder (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v)
   gives head evaluation a separate well-founded order: reduction height,
   followed by source size. A certified normalization trace bounds the length
   of every reduction path, independently of certificate padding. Forced
@@ -853,8 +864,8 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   projections, relevant cases and relevant fixpoint arguments, and constructs
   ranked tasks from the existing type queries. Logical deep normalization
   supplies the initial height. The shared guard and certificate induction is
-  proved in `TemplateConversionRank.v` and `TemplateConversionRankProgress.v`.
-- [`TemplateConversionRank.v`](TemplateConversionRank.v) ranks calls by
+  proved in `TemplateConversionRank (in TemplateConversionHeadRanks.v)` and `TemplateConversionRankProgress (in TemplateConversionComparisonRanks.v)`.
+- [`TemplateConversionRank (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v) ranks calls by
   the normalization certificates they follow, so that head evaluation and the
   comparisons it makes share one well-founded order. A head task retains a
   certified reduction with a certified weak-head normal form; type and value
@@ -873,12 +884,12 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   infers a type only for the head of a
   neutral application, whose product it walks, and for a match that stores no
   indices. Record fields walk the constructor's telescope (see
-  [`TemplateConversionRecordTelescope.v`](TemplateConversionRecordTelescope.v)),
+  [`TemplateConversionRecordTelescope (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v)),
   and the other components are compared at declared types. Two neutral matches that store their
   indices are compared at declared types: the parameters and indices walk
   the inductive's telescope (`template_compare_telescope`, proved against
   `cumul_ctx_inst` in both directions in
-  [`TemplateConversionCaseTelescope.v`](TemplateConversionCaseTelescope.v)),
+  [`TemplateConversionCaseTelescope (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v)),
   the scrutinees at the left node, the return types as types and each branch
   body at its branch's motive application. A match without stored indices,
   which only quoting produces, keeps the inferring comparison. Two recursive blocks are compared at what they
@@ -890,7 +901,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   (`template_compare_relevance_only`), so eta keeps the task's sort,
   product components are compared as types, and an argument is compared at
   the sort of its binder's relevance (`template_relevance_sort`).
-- [`TemplateConversionRankProgress.v`](TemplateConversionRankProgress.v)
+- [`TemplateConversionRankProgress (in TemplateConversionComparisonRanks.v)`](TemplateConversionComparisonRanks.v)
   proves the complete head-evaluation step of the shared induction
   (`template_ranked_head_body`). It covers every certified step and endpoint:
   singleton guards, iota, fixpoint unfolding and argument reduction,
@@ -903,18 +914,18 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   `template_type_head_progress_from_comparisons` derives type-head progress
   from general comparison progress and logical deep normalization. General
   comparison progress itself remains open; these are component theorems.
-- [`TemplateConversionFixProgress.v`](TemplateConversionFixProgress.v)
+- [`TemplateConversionFixProgress (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v)
   gives blocked fixpoints and irrelevant recursive arguments plans with no
   reader queries, since the evaluator reads the recursive binder's declared
   relevance. Replacing a relevant recursive argument by one with the same
   head evaluation gives the same fixpoint evaluation.
-- [`TemplateConversionReaderProgress.v`](TemplateConversionReaderProgress.v)
+- [`TemplateConversionReaderProgress (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v)
   proves eventual type inference and sort inference for every typed source
   constructor, assuming eventual head evaluation of types. Each inferred
   type and sort is fixed independently of the later fuel choice. The file
   also proves head progress for sorts, products and inductive nodes, and
   transfers progress through finite source head contractions.
-- [`TemplateConversionHeadProgress.v`](TemplateConversionHeadProgress.v)
+- [`TemplateConversionHeadProgress (in TemplateConversionHeadRanks.v)`](TemplateConversionHeadRanks.v)
   proves forward evaluation bounds for ordinary neutral spines, projections,
   relevant and empty cases, beta reduction under a spine, and fixpoint
   dispatch. Short spines stop without type queries. Fixpoint dispatch reads
@@ -924,43 +935,43 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   without a type-head progress premise. A fixpoint blocked on a local
   assumption needs no typing at all. The joint termination argument remains
   open.
-- [`TemplateConversionAgreement.v`](TemplateConversionAgreement.v),
-  [`TemplateConversionCaseAgreement.v`](TemplateConversionCaseAgreement.v),
-  [`TemplateConversionRecursiveAgreement.v`](TemplateConversionRecursiveAgreement.v)
-  and [`TemplateConversionGlobalAgreement.v`](TemplateConversionGlobalAgreement.v)
+- [`TemplateConversionAgreement (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v),
+  [`TemplateConversionCaseAgreement (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v),
+  [`TemplateConversionRecursiveAgreement (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v)
+  and [`TemplateConversionGlobalAgreement (in TemplateConversionAgreements.v)`](TemplateConversionAgreements.v)
   prove the reverse comparison steps for spines, inferred-type wrappers,
   projections, cases, recursive blocks, inductives and constructors.
-  `TemplateConversionHeadAgreement.v` assembles the neutral and global-head
-  clauses. `TemplateConversionWorkerAgreement.v`,
-  `TemplateConversionPositiveHeadAgreement.v`,
-  `TemplateConversionPositiveAgreement.v`,
-  and `TemplateConversionTermAgreement.v` handle type formers, constructor and
+  `TemplateConversionHeadAgreement (in TemplateConversionAgreements.v)` assembles the neutral and global-head
+  clauses. `TemplateConversionWorkerAgreement (in TemplateConversionVerdicts.v)`,
+  `TemplateConversionPositiveHeadAgreement (in TemplateConversionVerdicts.v)`,
+  `TemplateConversionPositiveAgreement (in TemplateConversionVerdicts.v)`,
+  and `TemplateConversionTermAgreement (in TemplateConversionVerdicts.v)` handle type formers, constructor and
   opaque-head agreement, record observations and function eta. Their
   predecessor-fuel premises are discharged by the global induction.
-- [`TemplateConversionOpaqueHeads.v`](TemplateConversionOpaqueHeads.v) proves
+- [`TemplateConversionOpaqueHeads (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v) proves
   that evaluated heads have opaque variable and constant leaves, including
   leaves beneath applications and projections.
-  [`TemplateConversionWhnfStep.v`](TemplateConversionWhnfStep.v) assembles
+  [`TemplateConversionWhnfStep (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v) assembles
   weak-head certificates for all source families. The application proof
   covers beta, short fixpoint spines, irrelevant recursive arguments,
   normalized stuck arguments and unfolding. Projection evaluation covers
   neutrals, constructor fields and cofix unfolding.
-  `TemplateConversionProjectionRelevance.v` derives relevance of a record
+  `TemplateConversionProjectionRelevance (in TemplateConversionVerdicts.v)` derives relevance of a record
   scrutinee from a relevant projection result using the declaration's
   elimination permissions and field sorts.
-- [`TemplateConversionWhnfCases.v`](TemplateConversionWhnfCases.v) covers
+- [`TemplateConversionWhnfCases (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v) covers
   relevant iota, empty irrelevant cases and both outcomes of the singleton
   guard. The singleton preparation proof lifts accepted steps through every
   well-typed annotation of the same raw term. The accessibility lemmas in
-  [`TemplateConversionErasedHeadOrder.v`](TemplateConversionErasedHeadOrder.v)
+  [`TemplateConversionErasedHeadOrder (in TemplateConversionVerdicts.v)`](TemplateConversionVerdicts.v)
   then rule out the evaluator's syntactic fixed-point branch at a relevant
   result type. These certificates and normalization witnesses occur only
   in proofs; the runtime checker constructs no annotated terms.
-- [`TemplateConversionSoundnessTests.v`](TemplateConversionSoundnessTests.v)
+- [`TemplateConversionSoundnessTests (in TemplateConversionDirectTests.v)`](TemplateConversionDirectTests.v)
   constructs source typings for a function and its eta expansion and for
   distinct type variables. It computes acceptance and rejection and
   instantiates the general verdict and certified-agreement theorems.
-- [`TemplateConversionTypedTests.v`](TemplateConversionTypedTests.v) constructs
+- [`TemplateConversionTypedTests (in TemplateConversionDirectTests.v)`](TemplateConversionDirectTests.v) constructs
   source typing derivations for a beta-redex and distinct type variables,
   then instantiates the agreement theorems. Their input typings are derived,
   not assumed. A lambda cache-change example proves that the source is typed
@@ -979,12 +990,12 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   with a beta-redex in its domain exercises the general structural shortcut
   theorem with constructed typings and different input erasures, and proves
   certified agreement at every budget at least two.
-- [`TemplateConversionIndexedProofTests.v`](TemplateConversionIndexedProofTests.v)
+- [`TemplateConversionIndexedProofTests (in TemplateConversionDirectTests.v)`](TemplateConversionDirectTests.v)
   checks a quoted environment and constructs typing certificates for indexed
   SProp transports. Both checkers reject transports with different proof types
   and accept distinct proofs of the same type. Comparing just the inhabitants
   using the left proof type would incorrectly accept the different-index pair.
-- [`TemplateConversionCoherence.v`](TemplateConversionCoherence.v) proves that
+- [`TemplateConversionCoherence (in TemplateConversionSimulations.v)`](TemplateConversionSimulations.v) proves that
   well-typed sources with the same erasure are convertible at their common
   type, and that replacing either source by another well-typed annotation of
   the same raw term preserves the certified verdict. Its common-reconstruction
@@ -997,7 +1008,7 @@ are in `TemplateConversionTwoContextsTotal.v`, described above:
   annotation-recovery completeness, so it inherits that theorem's guard
   decision and recursive-check compatibility hypotheses. Recovery runs only
   inside the proof and is absent from the direct algorithm.
-- [`TemplateConversionCoherenceTests.v`](TemplateConversionCoherenceTests.v)
+- [`TemplateConversionCoherenceTests (in TemplateConversionDirectTests.v)`](TemplateConversionDirectTests.v)
   proves that the synthetic projection-parameter rejection fixture cannot
   have its claimed pair of typing certificates under those hypotheses.
 

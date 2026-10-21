@@ -1,0 +1,1510 @@
+(* Distributed under the terms of the MIT license. *)
+(** The two-context checker's coverage, joint induction and totality.
+
+    Each module below was a file of its own; the file was produced by
+    [tools/consolidate_template_conversion.py]. *)
+
+(** * [TemplateConversionTwoContextsValueCoverage] *)
+From MetaRocq.Utils Require utils.
+From MetaRocq.Common Require config BasicAst Universes Reflect.
+From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv PCUICCases PCUICConversionBoundary PCUICAnnotatedCumulTyping.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound.
+From MetaRocq.Template Require Ast.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionOrigins TemplateConversionComparisonRanks TemplateConversionTwoContexts TemplateConversionSplitValues TemplateConversionSplitTypes TemplateConversionSplitNeutrals TemplateSyntaxEquality PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
+From Equations Require Equations.
+From Stdlib Require ssreflect Logic.Eqdep_dec.
+Module TemplateConversionTwoContextsValueCoverage.
+Arguments existT {A P}.
+(** Exhaustiveness of value dispatch at exposed, well-typed heads. *)
+Import utils.
+Import config BasicAst Universes Reflect.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv PCUICCases PCUICConversionBoundary PCUICAnnotatedCumulTyping.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound.
+
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionComparisonRanks.TemplateConversionNeutralProgress TemplateConversionTwoContexts TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsRecords TemplateConversionSplitTypes.TemplateConversionTwoContextsConstructors TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypes TemplateConversionSplitTypes.TemplateConversionTwoContextsNeutralValues TemplateConversionSplitValues.TemplateConversionTwoContextsValueReduction TemplateConversionSplitValues.TemplateConversionTwoContextsEtaCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsConstructorMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsCofixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsCofixSpines TemplateConversionSplitValues.TemplateConversionTwoContextsOpaqueValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsAppliedMismatch TemplateSyntaxEquality TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralMismatch PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
+Import Equations.
+Import ssreflect Logic.Eqdep_dec.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+Module C := TypingCertificates.
+
+
+Definition template_split_sorted_value {cf : checker_flags} {Σ : global_env_ext}
+ (p : origin_view_problem (Σ := Σ)) : bool :=
+ match p.(origin_request).(problem_kind), p.(origin_request).(problem_type), p.(request_origin).(origin_type) with
+ | CompareValue, tSort _, tSort _ => true | _, _, _ => false end.
+
+Section Coverage.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ).
+Local Abbreviation guards := (complete_view_attempt
+ (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
+
+Lemma template_split_complete_positive Γ A s (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+ (positive : ∥ declarative_positive_type Σ Γ A ∥) :
+ decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards sorted <> None.
+Proof.
+ destruct positive as [positive].
+ eapply decide_positive_type_using_total; [|exact positive].
+ unfold neutral_guard_queries_total. intros. discriminate.
+Qed.
+
+Lemma template_split_complete_opaque Γ t T (typed : ∥ typing Σ Γ t T ∥)
+ (opaque : ∥ declarative_opaque_head Σ Γ t ∥) :
+ guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards t typed <> None.
+Proof.
+ destruct opaque as [opaque]. eapply guarded_opaque_head_total; [|exact opaque].
+ unfold neutral_guard_queries_total. intros. discriminate.
+Qed.
+
+Lemma template_split_value_neutral_present (parent : origin_view_problem (Σ := Σ)) evidence
+ (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
+ (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+ (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (left : ∥ C.whne Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
+ (right : ∥ C.whne Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥) :
+ template_split_value_neutral_frame wfΣ hInj hNorm hComparison parent evidence represented <> None.
+Proof.
+ unfold template_split_value_neutral_frame.
+ eapply try_origin_neutral_frame_total.
+ - refine {| origin_frame_nonproof := nonproof; origin_frame_positive := fun _ => positive;
+     origin_frame_own_positive := fun _ => ownPositive; origin_frame_left := left;
+     origin_frame_own_right := right; origin_frame_common_right := fun _ => _ |}.
+   exact (origin_neutral_common (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent nonproof ownPositive right).
+ - unfold neutral_guard_queries_total. intros. discriminate.
+ - unfold neutral_guard_queries_total. intros. discriminate.
+ - unfold neutral_guard_queries_total. intros. discriminate.
+ - unfold neutral_guard_queries_total. intros. discriminate.
+Qed.
+
+Lemma template_split_residual_positive (parent : origin_view_problem (Σ := Σ))
+ (value : parent.(origin_request).(problem_kind) = CompareValue)
+ (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+ (typeL : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (typeR : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (sorts : template_split_sorted_value parent = false)
+ (functions : template_split_function_view parent = None)
+ (records : template_split_record_view parent = None) :
+ ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥ /\
+ ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥ /\
+ (forall s, parent.(origin_request).(problem_type) <> tSort s) /\
+ (forall s, parent.(request_origin).(origin_type) <> tSort s).
+Proof.
+ pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent typeL typeR) as agreement.
+ assert (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥ /\
+   (forall s, parent.(origin_request).(problem_type) <> tSort s)).
+ { pose proof (typed_type_head_certificate (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) _ _ _
+     parent.(origin_request).(problem_type_sorted) typeL) as [[n cert]].
+   destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts]].
+   cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
+     problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
+     origin_right_typed origin_type_sorted origin_contexts] in *. subst kind.
+   unfold C.deep_type_whnf in cert. depelim cert.
+   - destruct agreement as [agreement].
+     destruct (sort_agreement_right Γ _ R (sq agreement)) as [S' shape]. subst R. discriminate sorts.
+   - exfalso. destruct agreement as [agreement].
+     destruct (deep_product_agreement_left agreement) as [na' [sa' [sb' [dom' [cod' [shape [names [sortsA [wsA' [sortsB [wsB' converted]]]]]]]]]]]. subst R.
+     destruct (product_annotation_sorts_wf (sq wfΣ) Γ na sA sB A0 B s (sq t0)) as [wsA wsB].
+     lazymatch type of functions with template_split_function_view ?p = None =>
+       exact (template_split_function_view_present p na sA sB A0 B na' sa' sb' dom' cod'
+         eq_refl eq_refl names sortsA wsA wsA' sortsB wsB wsB' functions) end.
+   - destruct (eta_record idecl) eqn:record.
+     + exfalso. destruct agreement as [agreement].
+       destruct (deep_ind_agreement_left agreement) as [inst' [args' [md' [id' [shape rest]]]]]. subst R.
+       destruct (eta_record_inv record) as [cd [ctors [indices fields]]].
+       assert (declared : declared_constructor Σ (i,0) mdecl idecl cd).
+       { split; [exact d|]. cbn. now rw ctors. }
+       lazymatch type of records with template_split_record_view ?p = None =>
+         exact (template_split_record_view_present wfΣ p i u0 args inst' args' mdecl idecl cd
+           eq_refl eq_refl declared record records) end.
+     + split; [|intros targetSort impossible; discriminate impossible]. apply sq. eapply dpt_ind; [exact d|exact record|].
+       apply relevance_of_nonproof.
+       pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ) Conv _ _
+         (proj1 (normal_sort_eqb_spec Σ _ _) e)) as relevance.
+       rw -relevance. exact nonproof.
+   - split.
+     + apply sq. eapply dpt_neutral; [eassumption|eassumption|apply relevance_of_nonproof; exact nonproof].
+     + intros targetSort shape. subst A. eapply deep_whne_not_sort; eassumption. }
+ destruct positive as [positive notSort]. split; [exact positive|]. split.
+ - exact (origin_positive_own (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent nonproof agreement positive).
+ - split; [exact notSort|]. intros s shape. destruct agreement as [agreement]. rw shape in agreement.
+   depelim agreement.
+   + eapply notSort. exact H.
+   + eapply deep_whne_not_sort; eassumption.
+Qed.
+
+(** Logical certificates classify heads only; recursive calls continue to
+    descend through the certificates retained by the original request. *)
+Lemma template_split_positive_source Γ t A s
+ (typed : ∥ typing Σ Γ t A ∥) (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+ (nonproof : Sort.is_sprop s = false)
+ (positive : ∥ declarative_positive_type Σ Γ A ∥)
+ (notSort : forall S, A <> tSort S)
+ (stopped : ∥ C.whnf Σ Γ t ∥) :
+ (exists i k inst args v params md id cd,
+   t = tConstruct i k inst args /\ A = tInd i v params /\
+   declared_constructor Σ (i,k) md id cd /\ eta_record id = false) \/
+ (exists ds idx args, t = mkApps (tCoFix ds idx) args) \/ ∥ C.whne Σ Γ t ∥.
+Proof.
+ destruct (positive_type_head (sq wfΣ) positive) as [typeHead [nonfunction nonrecord]].
+ pose proof (typed_stable_normal (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+   Γ t A s typed sorted nonproof typeHead stopped) as [[n [nA normal]]].
+ unfold C.deep_normal_whnf in normal. depelim normal.
+ - exfalso. apply (notSort S). reflexivity.
+ - exfalso. apply (notSort S). reflexivity.
+ - contradiction.
+ - exfalso. apply (notSort S). reflexivity.
+ - left. do 9 eexists. split; [reflexivity|]. split; [reflexivity|]. split; eassumption.
+ - exfalso. specialize (nonrecord ind u params mdecl idecl eq_refl (proj1 d)). congruence.
+ - right; left. do 3 eexists. reflexivity.
+ - right; right. apply sq. exact (PCUICNormalComplete.normal_derivation_neutral_whne wfΣ normal2).
+Qed.
+
+
+Lemma template_split_constructor_present (parent : origin_view_problem (Σ := Σ))
+ i k l inst args inst' args' v params v' params' md id cd cd'
+ (shape : parent.(origin_request).(problem_left) = tConstruct i k inst args)
+ (rightShape : parent.(origin_request).(problem_right) = tConstruct i l inst' args')
+ (typeShape : parent.(origin_request).(problem_type) = tInd i v params)
+ (ownShape : parent.(request_origin).(origin_type) = tInd i v' params')
+ (declared : declared_constructor Σ (i,k) md id cd)
+ (declared' : declared_constructor Σ (i,l) md id cd') (nonrecord : eta_record id = false) :
+ template_split_constructor_view parent <> None.
+Proof.
+ assert (lookup : lookup_inductive Σ i = Some (md,id)).
+ { unfold lookup_inductive, lookup_inductive_gen, lookup_minductive_gen.
+   rw (conv_boundary_ind_lookup (wfΣ := wfΣ) (proj1 declared)) (proj2 (proj1 declared)). reflexivity. }
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ cbn in shape, rightShape, typeShape, ownShape. subst t u T U.
+ unfold template_split_constructor_view. cbn [origin_request request_origin problem_left problem_right problem_type origin_type].
+ eapply boolean_check_progress; [apply ReflectEq.eqb_refl|intro family].
+ eapply boolean_check_progress; [apply ReflectEq.eqb_refl|intro resultFamily].
+ eapply boolean_check_progress; [apply ReflectEq.eqb_refl|intro ownFamily].
+ replace (ReflectEq.eqb_eq i i family) with (@eq_refl inductive i) by (apply UIP_dec; exact eq_dec).
+ replace (ReflectEq.eqb_eq i i resultFamily) with (@eq_refl inductive i) by (apply UIP_dec; exact eq_dec).
+ replace (ReflectEq.eqb_eq i i ownFamily) with (@eq_refl inductive i) by (apply UIP_dec; exact eq_dec).
+ cbn [eq_rect_r].
+ eapply option_pair_check_progress; [exact lookup|intro found].
+ eapply option_check_progress; [exact (proj2 declared)|intro ctor].
+ eapply option_check_progress; [exact (proj2 declared')|intro ctor'].
+ eapply boolean_false_check_progress; [exact nonrecord|intro recordEvidence]. discriminate.
+Qed.
+
+Lemma template_split_opaque_mismatch_present (parent : origin_view_problem (Σ := Σ))
+ (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (opaque : ∥ declarative_opaque_head Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
+ (ownOpaque : ∥ declarative_opaque_head Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
+ (mismatch : template_split_neutral_metadata_mismatch parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) ||
+   template_split_applied_head_mismatch parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) = true) :
+ template_split_opaque_mismatch_view wfΣ hInj hNorm hComparison parent <> None.
+Proof.
+ unfold template_split_opaque_mismatch_view.
+ eapply boolean_check_progress; [exact mismatch|intro different].
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards parent.(origin_request).(problem_type_sorted)) eqn:leftPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ positive leftPositive). }
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards parent.(request_origin).(origin_type_sorted)) eqn:rightPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ ownPositive rightPositive). }
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards _ parent.(origin_request).(problem_left_typed)) eqn:leftOpaque.
+ 2: { exfalso. exact (template_split_complete_opaque _ _ _ _ opaque leftOpaque). }
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards _ parent.(request_origin).(origin_right_typed)) eqn:rightOpaque.
+ 2: { exfalso. exact (template_split_complete_opaque _ _ _ _ ownOpaque rightOpaque). }
+ discriminate.
+Qed.
+
+Lemma template_split_cofix_present (parent : origin_view_problem (Σ := Σ)) ds es idx idx'
+ (shape : parent.(origin_request).(problem_left) = tCoFix ds idx)
+ (rightShape : parent.(origin_request).(problem_right) = tCoFix es idx')
+ (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥) :
+ template_split_cofix_view wfΣ hInj hNorm hComparison parent <> None.
+Proof.
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ cbn in shape, rightShape. subst t u.
+ unfold template_split_cofix_view. cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted].
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards hs) eqn:leftPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ positive leftPositive). }
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards ownSort) eqn:rightPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ ownPositive rightPositive). }
+ rw leftPositive rightPositive. discriminate.
+Qed.
+
+Lemma template_split_cofix_spines_present (parent : origin_view_problem (Σ := Σ)) ds es idx idx' a args b bs
+ (shape : parent.(origin_request).(problem_left) = mkApps (tCoFix ds idx) (a :: args))
+ (rightShape : parent.(origin_request).(problem_right) = mkApps (tCoFix es idx') (b :: bs))
+ (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥) :
+ template_split_cofix_spines_view wfΣ hInj hNorm hComparison parent <> None.
+Proof.
+ unfold template_split_cofix_spines_view.
+ eapply (pair_check_progress _ _ (tCoFix ds idx) (a :: args)).
+ { rw shape. apply decompose_app_mkApps. reflexivity. }
+ intro leftShape.
+ eapply (pair_check_progress _ _ (tCoFix es idx') (b :: bs)).
+ { rw rightShape. apply decompose_app_mkApps. reflexivity. }
+ intro rightSpine.
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards parent.(origin_request).(problem_type_sorted)) eqn:leftPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ positive leftPositive). }
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards parent.(request_origin).(origin_type_sorted)) eqn:rightPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ ownPositive rightPositive). }
+ discriminate.
+Qed.
+
+
+Lemma template_split_constructor_left_mismatch_present (parent : origin_view_problem (Σ := Σ)) i k inst args
+ (shape : parent.(origin_request).(problem_left) = tConstruct i k inst args)
+ (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (ownOpaque : ∥ declarative_opaque_head Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥) :
+ template_split_constructor_mismatch_view wfΣ hInj hNorm hComparison parent <> None.
+Proof.
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ cbn in shape. subst t.
+ unfold template_split_constructor_mismatch_view.
+ cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted problem_left_typed origin_right_typed].
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards hs) eqn:leftPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ positive leftPositive). }
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards ownSort) eqn:rightPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ ownPositive rightPositive). }
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards _ own) eqn:rightOpaque.
+ 2: { exfalso. exact (template_split_complete_opaque _ _ _ _ ownOpaque rightOpaque). }
+ rw leftPositive rightPositive rightOpaque. discriminate.
+Qed.
+
+Lemma template_split_constructor_right_mismatch_present (parent : origin_view_problem (Σ := Σ)) i k inst args
+ (shape : parent.(origin_request).(problem_right) = tConstruct i k inst args)
+ (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (opaque : ∥ declarative_opaque_head Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥) :
+ template_split_constructor_mismatch_view wfΣ hInj hNorm hComparison parent <> None.
+Proof.
+ pose proof (template_split_opaque_source_tag _ _ opaque) as tags.
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ cbn in shape, tags. subst u.
+ unfold template_split_constructor_mismatch_view.
+ cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted problem_left_typed origin_right_typed].
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards hs) eqn:leftPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ positive leftPositive). }
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards ownSort) eqn:rightPositive.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ ownPositive rightPositive). }
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards _ ht) eqn:leftOpaque.
+ 2: { exfalso. exact (template_split_complete_opaque _ _ _ _ opaque leftOpaque). }
+ rw leftPositive rightPositive leftOpaque.
+ destruct t; try discriminate; destruct tags; discriminate.
+Qed.
+End Coverage.
+
+Lemma template_split_cofix_neutral_different ds idx args t
+ (source : template_source_neutral_type_head t) reverse :
+ let left := if reverse then t else mkApps (tCoFix ds idx) args in
+ let right := if reverse then mkApps (tCoFix ds idx) args else t in
+ template_split_neutral_metadata_mismatch left right || template_split_applied_head_mismatch left right = true.
+Proof.
+ cbv beta iota zeta.
+ unfold template_source_neutral_type_head, head in source.
+ destruct (decompose_app t) as [h bs] eqn:spine. cbn [fst] in source.
+ rw (decompose_app_inv spine).
+ destruct args using rev_ind; destruct bs using rev_ind.
+ - destruct reverse; destruct h; try contradiction source; reflexivity.
+ - rw mkApps_app. cbn [mkApps mkApp].
+   destruct reverse; reflexivity.
+ - rw mkApps_app. cbn [mkApps mkApp].
+   destruct reverse; destruct h; try contradiction source; reflexivity.
+ - destruct reverse; apply Bool.orb_true_iff; right; unfold template_split_applied_head_mismatch;
+   rw !decompose_app_mkApps; try reflexivity.
+   all: destruct args; destruct bs; cbn [app]; destruct h; try contradiction source; reflexivity.
+Qed.
+
+Lemma template_split_cofix_mixed_different ds idx es idx' args reverse
+ (nonempty : args <> []) :
+ let left := if reverse then mkApps (tCoFix ds idx) args else tCoFix es idx' in
+ let right := if reverse then tCoFix es idx' else mkApps (tCoFix ds idx) args in
+ template_split_neutral_metadata_mismatch left right = true.
+Proof.
+ cbv beta iota zeta. destruct args using rev_ind; [contradiction|].
+ rw mkApps_app. cbn [mkApps mkApp]. destruct reverse; reflexivity.
+Qed.
+
+Section Exhaustive.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ).
+
+Theorem template_split_value_classifiers_exhaustive (parent : origin_view_problem (Σ := Σ)) evidence
+ (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
+ (value : parent.(origin_request).(problem_kind) = CompareValue)
+ (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+ (typeL : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (typeR : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (sourceL : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
+ (sourceR : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
+ (sorts : template_split_sorted_value parent = false)
+ (neutrals : template_split_value_neutral_frame wfΣ hInj hNorm hComparison parent evidence represented = None)
+ (functions : template_split_function_view parent = None)
+ (records : template_split_record_view parent = None)
+ (constructors : template_split_constructor_view parent = None)
+ (constructorMismatch : template_split_constructor_mismatch_view wfΣ hInj hNorm hComparison parent = None)
+ (noCofix : template_split_cofix_view wfΣ hInj hNorm hComparison parent = None)
+ (cofixSpines : template_split_cofix_spines_view wfΣ hInj hNorm hComparison parent = None)
+ (opaqueMismatch : template_split_opaque_mismatch_view wfΣ hInj hNorm hComparison parent = None) : False.
+Proof.
+ destruct (template_split_residual_positive wfΣ hInj hNorm hComparison parent value nonproof typeL typeR sorts functions records)
+   as [positive [ownPositive [notSort ownNotSort]]].
+ assert (ownNonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
+ { rw (origin_relevance (sq wfΣ) (sq hInj) (sq hNorm) parent.(request_origin)). exact nonproof. }
+ pose proof (template_split_positive_source wfΣ hInj hNorm hComparison _ _ _ _
+   parent.(origin_request).(problem_left_typed) parent.(origin_request).(problem_type_sorted)
+   nonproof positive notSort sourceL) as left.
+ pose proof (template_split_positive_source wfΣ hInj hNorm hComparison _ _ _ _
+   parent.(request_origin).(origin_right_typed) parent.(request_origin).(origin_type_sorted)
+   ownNonproof ownPositive ownNotSort sourceR) as right.
+ destruct left as [[i [k [inst [args [v [params [md [id [cd [shape [typeShape [declared nonrecord]]]]]]]]]]]]
+   |[[ds [idx [xs shape]]]|leftNeutral]];
+ destruct right as [[j [l [inst' [args' [v' [params' [md' [id' [cd' [rightShape [ownShape [declared' nonrecord']]]]]]]]]]]]
+   |[[es [idx' [ys rightShape]]]|rightNeutral]].
+ - pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent typeL typeR) as [agreement].
+   rw typeShape ownShape in agreement.
+   destruct (deep_ind_agreement_left agreement) as [ownInst [ownParams [md0 [id0 [same rest]]]]].
+   injection same as family. subst j.
+   destruct (declared_inductive_inj
+     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 declared))
+     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 declared'))) as [sameMD sameID]. subst md' id'.
+   exact (template_split_constructor_present wfΣ parent
+     i k l inst args inst' args' v params v' params' md id cd cd'
+     shape rightShape typeShape ownShape declared declared' nonrecord constructors).
+ - apply (template_split_constructor_left_mismatch_present wfΣ hInj hNorm hComparison parent i k inst args
+     shape positive ownPositive); [|exact constructorMismatch].
+   rw rightShape. apply sq. apply doh_cofix.
+ - apply (template_split_constructor_left_mismatch_present wfΣ hInj hNorm hComparison parent i k inst args
+     shape positive ownPositive); [|exact constructorMismatch].
+   destruct rightNeutral as [neutral]. apply sq. now apply doh_neutral.
+ - apply (template_split_constructor_right_mismatch_present wfΣ hInj hNorm hComparison parent j l inst' args'
+     rightShape positive ownPositive); [|exact constructorMismatch].
+   rw shape. apply sq. apply doh_cofix.
+ - destruct xs as [|x xs]; destruct ys as [|y ys].
+   + cbn [mkApps] in shape, rightShape.
+     exact (template_split_cofix_present wfΣ hInj hNorm hComparison parent ds es idx idx'
+       shape rightShape positive ownPositive noCofix).
+   + apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+       [rw shape; apply sq; apply doh_cofix |rw rightShape; apply sq; apply doh_cofix| |exact opaqueMismatch].
+     apply Bool.orb_true_iff. left. rw shape rightShape. cbn [mkApps].
+     exact (template_split_cofix_mixed_different es idx' ds idx (y :: ys) false ltac:(discriminate)).
+   + apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+       [rw shape; apply sq; apply doh_cofix |rw rightShape; apply sq; apply doh_cofix| |exact opaqueMismatch].
+     apply Bool.orb_true_iff. left. rw shape rightShape. cbn [mkApps].
+     exact (template_split_cofix_mixed_different ds idx es idx' (x :: xs) true ltac:(discriminate)).
+   + exact (template_split_cofix_spines_present wfΣ hInj hNorm hComparison parent ds es idx idx'
+       x xs y ys shape rightShape positive ownPositive cofixSpines).
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+     [rw shape; apply sq; apply doh_cofix|destruct rightNeutral as [n]; apply sq; now apply doh_neutral| |exact opaqueMismatch].
+   rw shape. destruct rightNeutral as [n].
+   apply (template_split_cofix_neutral_different ds idx xs _ (template_certified_source_neutral_head _ _ n) false).
+ - apply (template_split_constructor_right_mismatch_present wfΣ hInj hNorm hComparison parent j l inst' args'
+     rightShape positive ownPositive); [|exact constructorMismatch].
+   destruct leftNeutral as [neutral]. apply sq. now apply doh_neutral.
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+     [destruct leftNeutral as [n]; apply sq; now apply doh_neutral|rw rightShape; apply sq; apply doh_cofix| |exact opaqueMismatch].
+   rw rightShape. destruct leftNeutral as [n].
+   apply (template_split_cofix_neutral_different es idx' ys _ (template_certified_source_neutral_head _ _ n) true).
+ - exact (template_split_value_neutral_present wfΣ hInj hNorm hComparison parent evidence represented
+     nonproof positive ownPositive leftNeutral rightNeutral neutrals).
+Qed.
+End Exhaustive.
+End TemplateConversionTwoContextsValueCoverage.
+
+(** * [TemplateConversionTwoContextsJoint] *)
+From MetaRocq.PCUIC Require PCUICSize.
+From MetaRocq.SafeChecker Require TemplateConversionHeadRanks TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder PartialFixpointGraph TemplateConversionVerdicts.
+From Partial Require Partial PFix.
+From Stdlib Require Lia.
+Module TemplateConversionTwoContextsJoint.
+Arguments existT {A P}.
+(** Inference and comparison share the retained certificate forest. Readers
+    keep their own contexts and all head queries use the same induction. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICSize.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalReaders.TemplateConversionCertifiedReader PCUICCertifiedComparisonOrder TemplateConversionTwoContexts TemplateConversionSplitNeutrals.TemplateConversionTwoContextsReader PartialFixpointGraph TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPartialProofs.TemplateConversionPartialTypes TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsTypeValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsNeutralValues TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsApplications TemplateConversionSplitValues.TemplateConversionTwoContextsOrdinarySpines TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts TemplateConversionSplitTypes.TemplateConversionTwoContextsConstructors TemplateConversionSplitTypes.TemplateConversionTwoContextsRecords TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsFixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsCofixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsRecursiveSpines TemplateConversionSplitValues.TemplateConversionTwoContextsCofixSpines TemplateConversionSplitNeutrals.TemplateConversionTwoContextsAppliedMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsOpaqueValues TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypes TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypeValues TemplateConversionSplitTypes.TemplateConversionTwoContextsTypeReduction TemplateConversionSplitValues.TemplateConversionTwoContextsCases TemplateConversionSplitValues.TemplateConversionTwoContextsNeutralCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsValueTypeReduction TemplateConversionSplitValues.TemplateConversionTwoContextsValueReduction TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionReduction TemplateConversionSplitValues.TemplateConversionTwoContextsEtaCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsConstructorMismatch TemplateConversionTwoContextsValueCoverage PCUICSafeConversionComplete.
+Import Partial PFix.
+Import ssreflect Lia.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+Module C := TypingCertificates.
+
+Section Induction.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+ {declarations : Ast.Env.global_declarations}
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+ (universes : template_universe_comparison).
+Let body := TemplateSplit.step declarations universes.
+Variable core_progress : template_partial_obligation (Σ := Σ) -> Prop.
+
+Definition template_split_principal_progress (request : template_principal_obligation (Σ := Σ)) : Prop :=
+ match request with
+ | principal_core q => core_progress q
+ | principal_read Γ f =>
+     exists T, ∥ template_principal_source (Σ := Σ) Γ f T * typing Σ Γ f T ∥ /\
+       graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T))
+ | principal_apply Γ T args =>
+     exists R, ∥ template_principal_spine (Σ := Σ) Γ T args R ∥ /\
+       orec_returns body (template_split_import (TemplatePartial.p_apply_type TemplatePartial.call_whnf
+         (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args))) (Some (trans R))
+ end.
+
+(** Only the core comparison/evaluation cases remain obligations of the
+    caller. The inference and spine cases are proved here, using the same
+    recursive hypothesis that handles singleton guards. *)
+Theorem template_split_principal_simulation_induction
+ (head_progress : forall Γ U (query : template_head_task (Σ := Σ) Γ U),
+   core_progress (partial_evaluation (task_head Γ U query)) ->
+   forall u, typing Σ Γ U (tSort u) ->
+   graph body (split_local (request_whnf (trans_local Γ) (trans U))) (Some (trans query.(head_task_end))))
+ (step : forall parent evidence, template_partial_represents parent evidence ->
+   (forall child residual, template_principal_represents child residual ->
+      template_partial_evidence_lt residual evidence -> template_split_principal_progress child) ->
+   core_progress parent) :
+ forall request, ∥ {evidence & template_principal_represents request evidence} ∥ ->
+   template_split_principal_progress request.
+Proof.
+ assert (progress : forall evidence request,
+   template_principal_represents request evidence -> template_split_principal_progress request).
+ { intro evidence. induction (template_partial_evidence_well_founded evidence)
+     as [evidence accessible earlier].
+   intros request represented. destruct request as [parent|Γ f|Γ T args].
+   - apply (step parent evidence represented). intros child residual selected lower.
+     exact (earlier residual lower child selected).
+   - cbn [template_principal_represents] in represented.
+     destruct represented as [n [A [s [cert ->]]]].
+     destruct (template_split_certified_neutral_reader wfΣ hNorm hInj translated universes Γ f n A s cert)
+       as [T [source [typed [trace [[sorted smaller] read]]]]].
+     exists T. split; [exact (sq (source, typed))|].
+     apply (read ([pack_comparison_certificate cert], 0));
+       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
+     intros Δ U query lower u typedU. apply (head_progress Δ U query) with (u := u); [|exact typedU].
+     exact (earlier _ lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl).
+   - cbn [template_principal_represents] in represented.
+     destruct represented as [h [n [A [cert ->]]]].
+     exists A. split; [exact (sq (template_certified_spine_source _ cert))|].
+     apply (template_split_certified_spine_reader wfΣ hNorm hInj translated universes Γ h T args n A cert
+       ([pack_comparison_certificate cert], 0));
+       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
+     intros Δ U query lower u typed. apply (head_progress Δ U query) with (u := u); [|exact typed].
+     exact (earlier _ lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl). }
+ intros request [[evidence represented]]. exact (progress evidence request represented).
+Qed.
+End Induction.
+
+Section Joint.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
+ {declarations : Ast.Env.global_declarations}
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+Local Abbreviation universes := (template_constraint_universes Σ).
+
+Definition template_split_joint_core (request : template_partial_obligation (Σ := Σ)) : Prop :=
+ match request with
+ | partial_evaluation task => template_partial_head_call_progress (declarations := declarations) (model := template_split_local_model declarations universes) task
+ | partial_comparison (simulation_types p) =>
+     template_split_type_agreement wfΣ hInj hNorm hComparison declarations p
+ | partial_comparison (simulation_value p) =>
+     match p.(origin_request).(problem_kind) with
+     | CompareValue => template_split_value_agreement declarations p
+     | CompareNeutral => template_split_neutral_agreement (Σ := Σ) declarations
+         p.(origin_request).(problem_context) p.(request_origin).(origin_context)
+         p.(origin_request).(problem_left) p.(origin_request).(problem_right)
+     end
+ | partial_neutral Γ t u => template_split_neutral_agreement (Σ := Σ) declarations Γ Γ t u
+ | partial_neutral_between Γ Δ t u => template_split_neutral_agreement (Σ := Σ) declarations Γ Δ t u
+ end.
+
+Definition template_split_request_shortcut (request : template_partial_obligation (Σ := Σ)) : bool :=
+ match request with
+ | partial_evaluation _ => false
+ | partial_comparison (simulation_value p) =>
+     template_partial_shortcut (trans p.(origin_request).(problem_left)) (trans p.(origin_request).(problem_right))
+ | partial_comparison (simulation_types p) =>
+     template_partial_shortcut (trans p.(types_left).(problem_left)) (trans p.(types_right).(problem_left))
+ | partial_neutral _ t u | partial_neutral_between _ _ t u =>
+     template_partial_shortcut (trans t) (trans u)
+ end.
+
+Lemma template_split_shortcut_core_agreement request
+ (accepted : template_split_request_shortcut request = true) : template_split_joint_core request.
+Proof.
+ destruct request as [[p|p]|task|Γ t u|Γ Δ t u]; try discriminate accepted.
+ - cbn [template_split_joint_core]. destruct p.(origin_request).(problem_kind).
+   + exact (template_split_shortcut_value_agreement wfΣ hInj hNorm declarations p accepted).
+   + exact (template_split_shortcut_neutral_agreement wfΣ hInj hNorm declarations _ _ _ _ accepted).
+ - exact (template_split_shortcut_type_agreement wfΣ hInj hNorm declarations hComparison p accepted).
+ - exact (template_split_shortcut_neutral_agreement wfΣ hInj hNorm declarations _ _ _ _ accepted).
+ - exact (template_split_shortcut_neutral_agreement wfΣ hInj hNorm declarations _ _ _ _ accepted).
+Qed.
+
+Lemma template_split_joint_value p (value : p.(origin_request).(problem_kind) = CompareValue) :
+ template_split_joint_core (partial_comparison (simulation_value p)) ->
+ template_split_value_agreement declarations p.
+Proof. unfold template_split_joint_core. now rw value. Qed.
+
+
+(** Every type request is covered, including reduction to mixed or neutral
+    heads. Recursive calls use only the original retained forest. *)
+Lemma template_split_types_dispatch (p : template_type_origin (Σ := Σ)) evidence
+ (represented : template_partial_represents (partial_comparison (simulation_types p)) evidence)
+ (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
+   template_partial_evidence_lt
+     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
+   forall T, typing Σ Γ t T ->
+   graph (TemplateSplit.step declarations universes)
+     (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
+ (earlier_types : forall child residual,
+   template_partial_represents (partial_comparison (simulation_types child)) residual ->
+   template_partial_evidence_lt residual evidence ->
+   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+ (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
+   template_partial_represents (partial_comparison (simulation_value child)) residual ->
+   template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child)
+ (earlier_neutrals : forall Γ Δ t u residual,
+   template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) residual ->
+   template_partial_evidence_lt residual evidence ->
+   template_split_neutral_agreement (Σ := Σ) declarations Γ Δ t u) :
+ template_split_type_agreement wfΣ hInj hNorm hComparison declarations p.
+Proof.
+ destruct (template_partial_shortcut (trans p.(types_left).(problem_left))
+   (trans p.(types_right).(problem_left))) eqn:probe.
+ { exact (template_split_shortcut_type_agreement wfΣ hInj hNorm declarations hComparison p probe). }
+ destruct (template_split_exposed_type_heads p.(types_left).(problem_left)
+   p.(types_right).(problem_left)) eqn:heads.
+ { exact (template_split_exposed_types_agreement wfΣ hInj hNorm hComparison translated
+     p heads evidence represented earlier_types earlier_values). }
+ destruct (template_split_neutral_type_view wfΣ hInj hNorm hComparison p)
+   as [[left_head right_head]|] eqn:neutral.
+ { exact (template_split_neutral_types_agreement wfΣ hInj hNorm hComparison declarations
+     p evidence represented left_head right_head earlier_heads earlier_neutrals). }
+ destruct (template_split_mixed_type_view wfΣ hInj hNorm hComparison p)
+   as [mixed_frame|] eqn:mixed.
+ { exact (template_split_mixed_types_agreement wfΣ hInj hNorm hComparison declarations
+     p mixed_frame evidence represented earlier_heads). }
+ apply (template_split_reducing_types_agreement wfΣ hInj hNorm hComparison declarations
+   p evidence represented probe); [|exact earlier_heads|exact earlier_types].
+ intros left right.
+ destruct (template_split_stopped_types_covered wfΣ hInj hNorm hComparison p left right)
+   as [covered|[covered|covered]]; congruence.
+Qed.
+
+Lemma template_split_neutral_dispatch Γ Δ t u evidence
+ (represented : template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) evidence)
+ (shortcut : template_partial_shortcut (trans t) (trans u) = false)
+ (earlier_heads : forall Ξ V (query : template_head_task (Σ := Σ) Ξ V),
+   template_partial_evidence_lt
+     (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query)) evidence ->
+   forall S, typing Σ Ξ V S ->
+   graph (TemplateSplit.step declarations universes)
+     (split_local (request_whnf (trans_local Ξ) (trans V))) (Some (trans query.(head_task_end))))
+ (earlier_types : forall child residual,
+   template_partial_represents (partial_comparison (simulation_types child)) residual ->
+   template_partial_evidence_lt residual evidence ->
+   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+ (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
+   template_partial_represents (partial_comparison (simulation_value child)) residual ->
+   template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child)
+ (earlier : forall Ξ Ω x y residual,
+   template_partial_represents (Σ := Σ) (partial_neutral_between Ξ Ω x y) residual ->
+   template_partial_evidence_lt residual evidence ->
+   template_split_neutral_agreement (Σ := Σ) declarations Ξ Ω x y) :
+ template_split_neutral_agreement (Σ := Σ) declarations Γ Δ t u.
+Proof.
+ pose (sorted_heads := fun Ξ V query lower v typed => earlier_heads Ξ V query lower (tSort v) typed).
+ destruct (template_split_neutral_metadata_mismatch t u) eqn:mismatch.
+ { exact (template_split_neutral_metadata_rejection declarations Γ Δ t u shortcut mismatch). }
+ destruct (template_split_applied_head_mismatch t u) eqn:applied_mismatch.
+ { exact (template_split_applied_head_rejection wfΣ declarations Γ Δ t u shortcut applied_mismatch). }
+ destruct (template_split_bare_fixpoints t u) eqn:recursive.
+ { exact (template_split_retained_fix_agreement wfΣ hInj hNorm hComparison declarations
+     Γ Δ t u evidence represented shortcut recursive mismatch earlier_types earlier_values). }
+ destruct (template_split_case_heads t u) eqn:cases.
+ { exact (template_split_retained_cases_agreement wfΣ hInj hNorm hComparison declarations translated
+     Γ Δ t u evidence represented shortcut cases mismatch earlier_heads earlier_types earlier_values earlier). }
+ destruct (template_split_applied_fixpoints t u) eqn:recursive_spines.
+ { exact (template_split_retained_fix_spines_agreement wfΣ hInj hNorm hComparison declarations
+     Γ Δ t u evidence represented recursive_spines sorted_heads earlier_types earlier_values). }
+ destruct (template_split_simple_neutrals t u) eqn:heads.
+ - unfold template_split_simple_neutrals in heads.
+   destruct t; try discriminate heads; destruct u; try discriminate heads.
+   all: try solve [eapply template_split_atomic_neutral_mismatch;
+     [reflexivity|reflexivity|discriminate]].
+   + apply template_split_relative_agreement.
+   + apply template_split_constant_agreement. exact wfΣ.
+   + eapply (template_split_retained_projection_agreement wfΣ hInj declarations
+       Γ Δ _ _ _ _ _ _ _ _ _ _ evidence represented). exact earlier.
+ - destruct (template_split_ordinary_applications t u) eqn:applications.
+   + exact (template_split_ordinary_spines_agreement wfΣ hInj hNorm translated Γ Δ t u evidence
+       applications represented sorted_heads earlier_values earlier).
+   + destruct (template_split_retained_neutrals_covered Γ Δ t u evidence represented)
+       as [covered|[covered|[covered|[covered|[covered|[covered|covered]]]]]]; congruence.
+Qed.
+
+Lemma template_split_neutral_mode_represents p evidence
+ (neutral : p.(origin_request).(problem_kind) = CompareNeutral)
+ (represented : template_partial_represents (partial_comparison (simulation_value p)) evidence) :
+ template_partial_represents (Σ := Σ) (partial_neutral_between
+   p.(origin_request).(problem_context) p.(request_origin).(origin_context)
+   p.(origin_request).(problem_left) p.(origin_request).(problem_right)) evidence.
+Proof.
+ destruct represented as [[left [right [forest [left_rep right_rep]]]] syntax].
+ split; [|exact syntax].
+ cbn [simulation_left simulation_right] in left_rep, right_rep.
+ unfold view_problem_represents in left_rep, right_rep.
+ cbn [origin_problem problem_kind problem_context problem_left] in right_rep.
+ rw neutral in left_rep, right_rep.
+ destruct left_rep as [n [A [s [left_cert left_same]]]].
+ destruct right_rep as [m [B [r [right_cert right_same]]]].
+ exists n, m, A, B, s, r, left_cert, right_cert. now rw -left_same -right_same.
+Qed.
+
+(** Head evaluation, principal inference, application of inferred types,
+    SProp values, assigned-type reduction, and type comparison including reduction
+    (also for value requests at sorts), and neutral variables/constants/projections
+    are proved by the induction itself. Recognized neutral values at positive
+    types descend to the neutral cases. Exposed function requests descend to
+    their own eta bodies, including exact-erasure shortcuts. Ordinary application spines and pairs of neutral types descend through
+    their retained certificates. Record eta and exposed nonrecord constructors
+    compose their dependent argument comparisons; all successful structural shortcuts are sound in every mode.
+    Neutral cases compare parameters, scrutinees, returns and branches under
+    their two original contexts. Bare and applied fix/cofix heads use their original recursive blocks and
+    dependent spines. Incompatible opaque heads reject before inference.
+    Every retained neutral shape is covered; neutral-mode requests use the neutral runtime entry point.
+    Assigned types reduce through retained traces, and subjects reduce to
+    smaller endpoint forests at types without function or record eta.
+    Value classifiers cover all residual exposed subjects. *)
+Theorem template_split_joint_induction :
+ forall request, ∥ {evidence & template_principal_represents request evidence} ∥ ->
+ template_split_principal_progress (declarations := declarations) universes template_split_joint_core request.
+Proof.
+ apply (template_split_principal_simulation_induction wfΣ hNorm hInj translated universes
+   template_split_joint_core).
+ - intros Γ U query ready u typed. exact (ready (tSort u) typed).
+ - intros parent evidence represented earlier.
+   assert (neutral_ready : forall Γ Δ t u,
+     template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) evidence ->
+     template_split_neutral_agreement (Σ := Σ) declarations Γ Δ t u).
+   { intros Γ Δ t u selected.
+     destruct (template_partial_shortcut (trans t) (trans u)) eqn:probe.
+     { exact (template_split_shortcut_neutral_agreement wfΣ hInj hNorm declarations Γ Δ t u probe). }
+     apply (template_split_neutral_dispatch Γ Δ t u evidence selected probe).
+     - intros Ξ V query smaller S typed.
+       exact (earlier (principal_core (partial_evaluation (task_head Ξ V query)))
+         (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query))
+         eq_refl smaller S typed).
+     - intros child residual selected' smaller.
+       exact (earlier (principal_core (partial_comparison (simulation_types child))) residual selected' smaller).
+     - intros child residual kind selected' smaller. apply (template_split_joint_value child kind).
+       exact (earlier (principal_core (partial_comparison (simulation_value child))) residual selected' smaller).
+     - intros Ξ Ω x y residual selected' smaller.
+       exact (earlier (principal_core (partial_neutral_between Ξ Ω x y)) residual selected' smaller).
+   }
+   destruct (template_split_request_shortcut parent) eqn:probe.
+   { exact (template_split_shortcut_core_agreement parent probe). }
+   destruct parent as [request|task|Γ t u|Γ Δ t u].
+   + destruct request as [p|p].
+     * cbn [template_split_joint_core]. destruct p.(origin_request).(problem_kind) eqn:value.
+       -- destruct (Sort.is_sprop p.(origin_request).(problem_sort)) eqn:proof_sort.
+          ++ exact (template_split_irrelevant_value_agreement wfΣ hInj hNorm declarations p proof_sort).
+          ++ apply (template_split_value_assigned_types_agreement wfΣ hInj hNorm hComparison declarations
+               p evidence represented value proof_sort probe).
+             { intros Γ t query smaller T typed.
+               exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                 (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                 eq_refl smaller T typed). }
+             { intros child residual kind selected smaller. apply (template_split_joint_value child kind).
+               exact (earlier (principal_core (partial_comparison (simulation_value child))) residual selected smaller). }
+             intros assigned_left_head assigned_right_head.
+             apply (template_split_value_subjects_agreement wfΣ hInj hNorm declarations p evidence
+               represented value proof_sort probe assigned_left_head assigned_right_head).
+             { intros Γ t query smaller T typed.
+               exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                 (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                 eq_refl smaller T typed). }
+             { intros child residual kind selected smaller. apply (template_split_joint_value child kind).
+               exact (earlier (principal_core (partial_comparison (simulation_value child))) residual selected smaller). }
+             intro subjects_ready.
+             destruct (template_split_sorted_value p) eqn:heads.
+             ** unfold template_split_sorted_value in heads. rw value in heads.
+                destruct p.(origin_request).(problem_type) eqn:shape; try discriminate heads;
+                  destruct p.(request_origin).(origin_type) eqn:own_shape; try discriminate heads.
+                apply (template_split_sorted_value_from_types wfΣ hInj hNorm hComparison
+                  p _ _ value shape own_shape).
+                apply (template_split_types_dispatch
+                  (template_split_value_type_origin p _ _ value shape own_shape) evidence represented).
+                --- intros Γ t query smaller T typed.
+                    exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                      eq_refl smaller T typed).
+                --- intros child residual selected smaller.
+                    exact (earlier (principal_core (partial_comparison (simulation_types child)))
+                      residual selected smaller).
+                --- intros child residual kind selected smaller.
+                    apply (template_split_joint_value child kind).
+                    exact (earlier (principal_core (partial_comparison (simulation_value child)))
+                      residual selected smaller).
+                --- intros Γ Δ x y residual selected smaller.
+                    exact (earlier (principal_core (partial_neutral_between Γ Δ x y)) residual selected smaller).
+             ** destruct (template_split_value_neutral_frame wfΣ hInj hNorm hComparison p evidence represented)
+                  as [frame|] eqn:framed.
+                --- apply (template_split_positive_neutral_value_agreement wfΣ hInj hNorm hComparison translated
+                      p evidence represented value frame).
+                    +++ intros Γ t query smaller T typed.
+                        exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                          (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                          eq_refl smaller T typed).
+                    +++ intros Γ Δ t u residual selected smaller.
+                        exact (earlier (principal_core (partial_neutral_between Γ Δ t u)) residual selected smaller).
+                --- destruct (template_split_function_view p)
+                      as [function_frame|] eqn:functions.
+                    +++ apply (template_split_function_frame_agreement wfΣ hInj hNorm hComparison declarations
+                          p evidence represented value proof_sort function_frame).
+                        *** intros Γ t query smaller T typed.
+                            exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                              (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                              eq_refl smaller T typed).
+                        *** intros child residual kind selected smaller.
+                            apply (template_split_joint_value child kind).
+                            exact (earlier (principal_core (partial_comparison (simulation_value child)))
+                              residual selected smaller).
+                    +++ destruct (template_split_record_view p)
+                          as [record_frame|] eqn:records.
+                        { apply (template_split_record_frame_agreement wfΣ hInj hNorm hComparison translated
+                            p record_frame value proof_sort probe evidence represented).
+                          - intros Γ t query smaller T typed.
+                            exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                              (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                              eq_refl smaller T typed).
+                          - intros child residual kind selected smaller.
+                            apply (template_split_joint_value child kind).
+                            exact (earlier (principal_core (partial_comparison (simulation_value child)))
+                              residual selected smaller). }
+                        destruct (template_split_residual_subjects_stopped wfΣ hInj hNorm hComparison translated p
+                          (sq assigned_left_head) (sq assigned_right_head) functions records subjects_ready)
+                          as [subject_left_head subject_right_head].
+                        destruct (template_split_constructor_view p) as [constructor_frame|] eqn:constructors.
+                        { apply (template_split_constructor_frame_agreement wfΣ hInj hNorm hComparison translated
+                            p value proof_sort constructor_frame evidence represented).
+                          intros child residual kind selected smaller.
+                          apply (template_split_joint_value child kind).
+                          exact (earlier (principal_core (partial_comparison (simulation_value child)))
+                            residual selected smaller). }
+                        destruct (template_split_constructor_mismatch_view wfΣ hInj hNorm hComparison p)
+                          as [constructor_mismatch_frame|] eqn:constructor_mismatch.
+                        { apply (template_split_constructor_mismatch_frame_agreement wfΣ hInj hNorm hComparison translated
+                            p evidence represented value proof_sort probe constructor_mismatch_frame).
+                          intros Γ t query smaller T typed.
+                          exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                            (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                            eq_refl smaller T typed). }
+                        destruct (template_split_cofix_view wfΣ hInj hNorm hComparison p)
+                          as [cofix_frame|] eqn:cofixpoints.
+                        { apply (template_split_cofix_frame_agreement wfΣ hInj hNorm hComparison translated
+                            p value proof_sort probe cofix_frame evidence represented).
+                          - intros Γ t query smaller T typed.
+                            exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                              (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                              eq_refl smaller T typed).
+                          - intros child residual selected smaller.
+                            exact (earlier (principal_core (partial_comparison (simulation_types child)))
+                              residual selected smaller).
+                          - intros child residual kind selected smaller.
+                            apply (template_split_joint_value child kind).
+                            exact (earlier (principal_core (partial_comparison (simulation_value child)))
+                              residual selected smaller). }
+                        destruct (template_split_cofix_spines_view wfΣ hInj hNorm hComparison p)
+                          as [cofix_spines_frame|] eqn:cofix_spines.
+                        { apply (template_split_cofix_spines_frame_agreement wfΣ hInj hNorm hComparison translated
+                            p value proof_sort probe cofix_spines_frame evidence represented).
+                          - intros Γ t query smaller T typed.
+                            exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                              (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                              eq_refl smaller T typed).
+                          - intros child residual selected smaller.
+                            exact (earlier (principal_core (partial_comparison (simulation_types child)))
+                              residual selected smaller).
+                          - intros child residual kind selected smaller.
+                            apply (template_split_joint_value child kind).
+                            exact (earlier (principal_core (partial_comparison (simulation_value child)))
+                              residual selected smaller). }
+                        destruct (template_split_opaque_mismatch_view wfΣ hInj hNorm hComparison p)
+                          as [opaque_frame|] eqn:opaque_mismatch.
+                        { apply (template_split_opaque_mismatch_frame_agreement wfΣ hInj hNorm hComparison translated
+                            p value proof_sort probe opaque_frame evidence represented).
+                          intros Γ t query smaller T typed.
+                          exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                            (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                            eq_refl smaller T typed). }
+                        exfalso.
+                        exact (template_split_value_classifiers_exhaustive wfΣ hInj hNorm hComparison
+                          p evidence represented value proof_sort (sq assigned_left_head) (sq assigned_right_head)
+                          subject_left_head subject_right_head heads framed functions records constructors
+                          constructor_mismatch cofixpoints cofix_spines opaque_mismatch).
+       -- pose proof (selected := template_split_neutral_mode_represents p evidence value represented).
+          exact (neutral_ready _ _ _ _ selected).
+     * apply (template_split_types_dispatch p evidence represented).
+       -- intros Γ t query smaller T typed.
+          exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+            (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+            eq_refl smaller T typed).
+       -- intros child residual selected smaller.
+          exact (earlier (principal_core (partial_comparison (simulation_types child)))
+            residual selected smaller).
+       -- intros child residual kind selected smaller.
+          apply (template_split_joint_value child kind).
+          exact (earlier (principal_core (partial_comparison (simulation_value child)))
+            residual selected smaller).
+       -- intros Γ Δ t u residual selected smaller.
+          exact (earlier (principal_core (partial_neutral_between Γ Δ t u)) residual selected smaller).
+   + destruct task as [Γ t parent|Γ A B s parent|Γ t u A s parent].
+     * cbn [template_partial_represents] in represented. subst evidence.
+       apply (template_partial_head_body wfΣ hInj hNorm hComparison translated (model := template_split_local_model declarations universes)).
+       intros child lower.
+       apply (earlier (principal_core (partial_evaluation child))
+         (template_task_forest child, template_task_syntax child) eq_refl).
+       unfold template_partial_evidence_lt. cbv beta iota zeta delta [fst snd].
+       rw !template_task_forest_size.
+       exact lower.
+     * cbn [template_partial_represents] in represented. subst evidence.
+       destruct parent as [n m left right].
+       pose (p := template_partial_guard_origin wfΣ Γ A B s s
+         (sq (C.deep_type_has_type Σ _ _ _ _ left))
+         (sq (C.deep_type_has_type Σ _ _ _ _ right))).
+       assert (selected : template_principal_represents
+         (principal_core (partial_comparison (simulation_types p)))
+         ([pack_comparison_certificate left; pack_comparison_certificate right], 0)).
+       { split; [apply template_partial_guard_represents|reflexivity]. }
+       assert (lower : template_partial_evidence_lt
+         ([pack_comparison_certificate left; pack_comparison_certificate right], 0)
+         (template_task_forest (task_types Γ A B s
+           {| type_task_left := left; type_task_right := right |}),
+          template_task_syntax (task_types Γ A B s
+           {| type_task_left := left; type_task_right := right |}))).
+       { right. split; [reflexivity|].
+         change (0 < size A + size B). destruct A; cbn [size]; lia. }
+       pose proof (ready := earlier _ _ selected lower).
+       change (template_split_type_agreement wfΣ hInj hNorm hComparison declarations p) in ready.
+       unfold template_split_type_agreement in ready.
+       rw (template_partial_guard_answer wfΣ hInj hNorm hComparison
+         Γ A B n m s s left right) in ready.
+       apply template_split_local_compare. exact ready.
+     * exact I.
+   + exact (neutral_ready Γ Γ t u represented).
+   + exact (neutral_ready Γ Δ t u represented).
+Qed.
+End Joint.
+End TemplateConversionTwoContextsJoint.
+
+(** * [TemplateConversionTwoContextsTotal] *)
+From Partial Require Util.
+Module TemplateConversionTwoContextsTotal.
+Arguments existT {A P}.
+(** The direct, unannotated comparison terminates on well-typed inputs and
+    agrees with declarative conversion and the certified checker. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICCumulativitySpec.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder TemplateConversionTwoContexts TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsJoint PCUICSafeConversionView PCUICSafeConversionComplete.
+Import Util Partial PFix.
+Import ssreflect.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+Module C := TypingCertificates.
+
+Section Totality.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
+ {declarations : Ast.Env.global_declarations}
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+Local Abbreviation universes := (template_constraint_universes Σ).
+
+(** Independent binder contexts and assigned types are retained throughout
+    the proof. The runtime request contains only their Template erasures. *)
+Theorem template_split_value_total (parent : origin_view_problem (Σ := Σ))
+ (value : parent.(origin_request).(problem_kind) = CompareValue) :
+ template_split_value_agreement declarations parent.
+Proof.
+ destruct (origin_forest_supported_value (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent value)
+   as [[forest represented]].
+ apply (template_split_joint_value wfΣ hInj hNorm hComparison parent value).
+ apply (template_split_joint_induction wfΣ hInj hNorm hComparison translated
+   (principal_core (partial_comparison (simulation_value parent)))).
+ apply sq. exists (forest,0). split; [exact represented|reflexivity].
+Qed.
+
+Theorem isconv_template_split_total {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ exists answer,
+ isconv_template_split declarations universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some answer /\
+ (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+Proof.
+ pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
+   problem_type := A; problem_sort := s; problem_kind := CompareValue;
+   problem_left_typed := left; problem_right_typed := right; problem_type_sorted := sorted |}).
+ destruct (template_split_value_total (origin_own_request problem) eq_refl) as [answer [computed agrees]].
+ exists answer. split; [|exact agrees].
+ apply template_split_graph_value. exact computed.
+Qed.
+
+Corollary isconv_template_split_defined {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ defined (isconv_template_split declarations universes (trans_local Γ) (trans A) s (trans t) (trans u)).
+Proof.
+ destruct (isconv_template_split_total left right sorted) as [answer [[terminates result] agrees]].
+ exact terminates.
+Qed.
+
+(** No certificate is constructed by this checker at runtime. Logical deep
+    normalization supplies accessibility; the returned boolean is precisely
+    the certified checker's verdict. *)
+Theorem isconv_template_split_certified_agreement {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ isconv_template_split declarations universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦
+ Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)).
+Proof.
+ destruct (isconv_template_split_total left right sorted) as [answer [computed agrees]].
+ destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)
+   as [accepted|error rejected]; cbn.
+ - assert (same : answer = true) by (apply agrees; exact accepted). now rw -same.
+ - destruct answer; [|exact computed]. exfalso. apply rejected, agrees. reflexivity.
+Qed.
+
+Corollary isconv_template_split_iff {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (isconv_template_split declarations universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some true) <->
+ ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+ destruct (isconv_template_split_total left right sorted) as [answer [computed agrees]].
+ split.
+ - intro accepted. destruct computed as [terminates result], accepted as [_ accepts].
+   apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
+ - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
+Qed.
+End Totality.
+End TemplateConversionTwoContextsTotal.
+
+(** * [TemplateConversionTwoContextsReaderTotal] *)
+From MetaRocq.PCUIC Require PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICAlphaAdmissible PCUICAnnotatedSpine PCUICContextSubst PCUICClosedTyp PCUICLiftSubst PCUICSubstitution PCUICCtxInst PCUICTelescopeWf.
+From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
+From MetaRocq.Template Require AstUtils.
+From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateConversionSimulations.
+From Stdlib Require ssrbool.
+Module TemplateConversionTwoContextsReaderTotal.
+Arguments existT {A P}.
+(** Initial type and sort inference on established PCUIC sources. Source
+    syntax controls inference; the joint theorem supplies type exposure. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICSize PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICWfUniverses PCUICAlphaAdmissible PCUICAnnotatedSpine PCUICContextSubst PCUICClosedTyp PCUICLiftSubst PCUICSubstitution PCUICCases PCUICGlobalEnv PCUICCtxInst PCUICTelescopeWf.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComparisonInduction PCUICNormalComplete PCUICComputationalNormalSound.
+
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder PartialFixpointGraph TemplateConversionFoundations.TemplateConversionBlock TemplateConversionHeadRanks.TemplateConversionReaderPlan TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionSimulations.TemplateConversionSyntactic TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionTelescope TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress TemplateConversionPartialProofs.TemplateConversionPartialReduction TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsInference TemplateConversionSplitNeutrals.TemplateConversionTwoContextsReader TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsJoint TemplateConversionTwoContextsTotal.
+Import Util Partial PFix.
+Import Equations.
+Import ssreflect ssrbool Lia.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+Module C := TypingCertificates.
+
+Section Operations.
+Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
+Let body := TemplateSplit.step declarations universes.
+Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
+
+Lemma template_split_sort_read Γ A X s
+ (read : graph body (split_local (request_infer Γ A)) (Some X))
+ (exposed : graph body (split_local (request_whnf Γ X)) (Some (Ast.tSort s))) :
+ graph body (split_local (request_sort Γ A)) (Some s).
+Proof.
+ apply (orec_returns_graph body (split_local (request_sort Γ A))).
+ change (exec (TemplatePartial.step declarations universes (request_sort Γ A)) (Some s)).
+ cbn [TemplatePartial.step].
+ eapply template_split_import_action_bind; [apply template_split_import_infer; exact read|].
+ eapply template_split_import_action_bind; [apply template_split_import_head; exact exposed|constructor].
+Qed.
+
+Lemma template_split_apply_type_prefix Γ A B args C
+ (nonempty : args <> [])
+ (prefix : forall H, graph body (split_local (request_whnf Γ B)) (Some H) ->
+   graph body (split_local (request_whnf Γ A)) (Some H))
+ (continued : exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf Γ B args) (Some C)) :
+ exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf Γ A args) (Some C).
+Proof.
+ destruct args as [|a args]; [contradiction|]. cbn [TemplatePartial.p_apply_type] in continued |- *.
+ destruct (template_split_import_action_bind_inv declarations universes _ _ _ continued)
+   as [[failed impossible]|[H [read rest]]]; [discriminate impossible|].
+ destruct H; try (apply (orec_returns_ret_inv body) in rest; discriminate rest).
+ eapply template_split_import_action_bind.
+ - apply template_split_import_head, prefix.
+   exact (template_split_import_call_inv declarations universes (request_whnf Γ B) _ read).
+ - exact rest.
+Qed.
+
+Lemma template_split_apply_telescope tel : forall s T σ args C Γ,
+ template_source_telescope tel s T σ args = Some C ->
+ exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ)
+   (trans (subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T))) (map trans args)) (Some (trans C)).
+Proof.
+ induction tel as [|[na [value|] A sa] tel ih]; intros s T σ args C Γ computed;
+   destruct args as [|a args].
+ all: try solve [cbn [template_source_telescope] in computed; injection computed as <-; constructor].
+ - discriminate computed.
+ - rw template_telescope_product_cons.
+   cbn [mkProd_or_LetIn subst0 subst trans].
+   eapply template_split_apply_type_prefix; [discriminate| |].
+   + intros H exposed. apply template_split_whnf_step.
+     cbn [TemplatePartial.whnf_step]. apply template_split_import_head.
+     exact exposed.
+   + change (exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ)
+       (Ast.subst0 [trans (subst0 σ value)] (trans (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T))))
+       (map trans (a :: args))) (Some (trans C))).
+     rw -(trans_subst (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) [subst0 σ value] 0).
+     rw /subst1 -(subst_app_simpl [subst0 σ value] σ 0).
+     exact (ih s T (subst0 σ value :: σ) (a :: args) C Γ computed).
+ - rw template_telescope_product_cons.
+   cbn [mkProd_or_LetIn subst0 subst trans map].
+   eapply template_split_apply_type_cons.
+   + apply (template_generic_whnf_leaf declarations universes
+       (model := template_split_local_model declarations universes)); exact I.
+   + rw -(trans_subst (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) [a] 0).
+     rw /subst1 -(subst_app_simpl [a] σ 0).
+     exact (ih s T (a :: σ) args C Γ computed).
+Qed.
+End Operations.
+
+Section Totality.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
+ {declarations : Ast.Env.global_declarations}
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+Local Abbreviation universes := (template_constraint_universes Σ).
+Let body := TemplateSplit.step declarations universes.
+Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
+
+Theorem template_split_type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
+ {H : term & cumulSpec0 typing Σ Γ Conv A H (tSort s) * C.whnf Σ Γ H *
+   graph body (split_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
+Proof.
+ pose (query := template_query_of_typing wfΣ hNorm Γ A s sorted).
+ pose (task := {| head_task_end := query.(query_head); head_task_red := template_query_steps query;
+   head_task_stop := template_query_head_normal query |}).
+ assert (supported : ∥ {evidence & template_principal_represents
+   (principal_core (partial_evaluation (task_head Γ A task))) evidence} ∥).
+ { apply sq. exists (template_task_forest (task_head Γ A task), template_task_syntax (task_head Γ A task)). reflexivity. }
+ pose proof (template_split_joint_induction wfΣ hInj hNorm hComparison translated
+   (principal_core (partial_evaluation (task_head Γ A task))) supported) as progress.
+ exists query.(query_head). split; [split|].
+ - exact (template_query_conversion query).
+ - exact (template_query_head_normal query).
+ - exact (progress _ sorted).
+Qed.
+
+Definition template_split_reader_complete Γ t : Type :=
+ {X : term & typing Σ Γ t X * graph body
+   (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
+Definition template_split_sort_complete Γ A : Type :=
+ {s : sort & typing Σ Γ A (tSort s) * graph body
+   (split_local (request_sort (trans_local Γ) (trans A))) (Some s)}.
+
+Lemma template_split_reader_sort {Γ A s} (typed : typing Σ Γ A (tSort s))
+ (reader : template_split_reader_complete Γ A) : template_split_sort_complete Γ A.
+Proof.
+ destruct reader as [X [inferred read]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
+ destruct (template_split_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
+ pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred
+   (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed))).
+ pose proof (at_sx := conv_retarget (wfΣ := wfΣ) (cumul_Sym typing Σ Γ Conv _ _ _ types) sortedX).
+ assert (sort_to_H : cumulSpec0 typing Σ Γ Conv (tSort s) H (tSort sx)).
+ { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|now apply cumul_Sym|exact converted]. }
+ destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj normal sort_to_H) as [target [shape sorts]]. subst H.
+ exists target. split.
+ - eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+ - exact (template_split_sort_read declarations universes _ _ _ _ read exposed).
+Qed.
+
+Lemma template_split_reader_expose {Γ t A} (typed : typing Σ Γ t A)
+ (reader : template_split_reader_complete Γ t) :
+ {X : term & {H : term & {sx : sort &
+   typing Σ Γ t X * typing Σ Γ X (tSort sx) *
+   cumulSpec0 typing Σ Γ Conv X H (tSort sx) * C.whnf Σ Γ H *
+   graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X)) *
+   graph body (split_local (request_whnf (trans_local Γ) (trans X))) (Some (trans H))}}}.
+Proof.
+ destruct reader as [X [inferred read]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
+ destruct (template_split_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
+ exists X, H, sx. exact (((((inferred, sortedX), converted), normal), read), exposed).
+Qed.
+
+Lemma template_split_reader_product {Γ f na sa sb A B}
+ (typed : typing Σ Γ f (tProd na sa sb A B)) (reader : template_split_reader_complete Γ f) :
+ {X : term & {na' : aname & {sa' : sort & {sb' : sort & {A' : term & {B' : term &
+   typing Σ Γ f (tProd na' sa' sb' A' B') *
+   graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans X)) *
+   graph body (split_local (request_whnf (trans_local Γ) (trans X)))
+     (Some (trans (tProd na' sa' sb' A' B')))}}}}}}.
+Proof.
+ destruct (template_split_reader_expose typed reader) as [X [H [sx [[[[[inferred sortedX] converted] normal] read] exposed]]]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sp sortedP].
+ pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred sortedP).
+ pose proof (convertedP := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
+ assert (product_to_H : cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) H (tSort sp)).
+ { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedP]. }
+ destruct (property1_product_left hInj Γ Conv na sa sb A B H sp sx sp
+   (C.dn_whnf_prod Σ Γ na sa sb A B) normal sortedP (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
+   as [na' [sa' [sb' [A' [B' [shape rest]]]]]]. subst H.
+ exists X, na', sa', sb', A', B'. split; [split; [|exact read]|exact exposed].
+ eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+Qed.
+
+Lemma template_split_reader_inductive {Γ c ind u args}
+ (typed : typing Σ Γ c (tInd ind u args)) (reader : template_split_reader_complete Γ c) :
+ {X : term & {v : Instance.t & {bs : list term &
+   typing Σ Γ c (tInd ind v bs) *
+   graph body (split_local (request_infer (trans_local Γ) (trans c))) (Some (trans X)) *
+   graph body (split_local (request_whnf (trans_local Γ) (trans X))) (Some (trans (tInd ind v bs)))}}}.
+Proof.
+ destruct (template_split_reader_expose typed reader) as [X [H [sx [[[[[inferred sortedX] converted] normal] read] exposed]]]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [si sortedI].
+ pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred sortedI).
+ pose proof (convertedI := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
+ assert (ind_to_H : cumulSpec0 typing Σ Γ Conv (tInd ind u args) H (tSort si)).
+ { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedI]. }
+ destruct (property1_ind_left hInj Γ Conv ind u args H si sx si
+   (C.dn_whnf_ind Σ Γ ind u args) normal sortedI (cumul_typing wfΣ _ Conv _ _ _ converted).2 ind_to_H)
+   as [v [bs [md [id [shape rest]]]]]. subst H.
+ exists X, v, bs. split; [split; [|exact read]|exact exposed].
+ eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+Qed.
+
+
+Lemma template_split_reader_immediate Γ t
+ (immediate : template_partial_immediate_reader (trans t))
+ (reader : template_reader_complete Σ declarations universes Γ t) : template_split_reader_complete Γ t.
+Proof.
+ destruct reader as [X [typed [bound complete]]]. exists X. split; [exact typed|].
+ exact (template_split_immediate_inference declarations universes _ _ _ bound immediate
+   (complete bound (Nat.le_refl bound))).
+Qed.
+
+Lemma template_split_inductive_reader_total Γ ind inst args A
+ (typed : typing Σ Γ (tInd ind inst args) A) : template_split_reader_complete Γ (tInd ind inst args).
+Proof.
+ destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
+ destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) context declared consistent) as [telescopeWf sortWf].
+ pose proof (bodySorted := type_Sort Σ (Γ ,,, ind_telescope md id inst)
+   (subst_instance inst id.(ind_sort)) telescopeWf sortWf).
+ pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
+ destruct (template_apply_type_typed_with_result wfΣ declarations universes Γ _ _ _ args instances aritySorted)
+   as [X [types [computed rest]]].
+ change (cumulSpec0 typing Σ Γ Conv X (tSort (subst_instance inst id.(ind_sort)))
+   (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
+ assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
+ { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+ exists X. split.
+ - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+ - cbn [trans]. eapply template_split_infer_mkApps.
+   + apply (template_split_immediate_inference declarations universes (trans_local Γ)
+       (trans (tInd ind inst [])) _ 2 I).
+     exact (template_infer_inductive_spine wfΣ translated universes 0 Γ ind inst [] md id declared).
+   + rw (template_inductive_arity wfΣ declared).
+     pose proof (applied := template_split_apply_telescope declarations universes
+       (List.rev (ind_telescope md id inst)) _ _ [] args X Γ computed).
+     now rw rev_involutive subst_empty in applied.
+Qed.
+
+Lemma template_split_constructor_reader_total Γ ind k inst args A
+ (typed : typing Σ Γ (tConstruct ind k inst args) A) : template_split_reader_complete Γ (tConstruct ind k inst args).
+Proof.
+ destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
+ pose proof (bodySorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
+ pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
+ destruct (template_apply_type_typed_with_result wfΣ declarations universes Γ _ _ _ args instances aritySorted)
+   as [X [types [computed rest]]].
+ rw (cstr_concl_subst consistent (ctx_inst_context_subst instances)) in types.
+ assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
+ { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+ exists X. split.
+ - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+ - cbn [trans]. eapply template_split_infer_mkApps.
+   + apply (template_split_immediate_inference declarations universes (trans_local Γ)
+       (trans (tConstruct ind k inst [])) _ 2 I).
+     exact (template_infer_constructor_arguments wfΣ translated universes 0 Γ ind k inst [] md id cd declared consistent).
+   + rw (template_constructor_arity wfΣ declared).
+     pose proof (applied := template_split_apply_telescope declarations universes
+       (List.rev (cstr_telescope ind md cd inst)) _ _ [] args X Γ computed).
+     now rw rev_involutive subst_empty in applied.
+Qed.
+
+(** Inference recurses only into source subterms. The normalization calls
+    needed to expose their inferred types have already been proved total. *)
+Theorem template_split_reader_total t : forall Γ A, typing Σ Γ t A -> template_split_reader_complete Γ t.
+Proof.
+ revert t. refine (well_founded_induction_type (well_founded_ltof term size) _ _).
+ intros t ih Γ T typed. pose proof (supported := template_source_supported typed).
+ destruct t as [i|ident|i es|s|na sa sb A B|na sa sb A B b|
+   na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
+   ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim]; try contradiction.
+ - apply template_split_reader_immediate; [exact I|exact (template_rel_reader_complete wfΣ declarations universes typed)].
+ - apply template_split_reader_immediate; [exact I|exact (template_sort_reader_complete wfΣ declarations universes typed)].
+ - destruct (inversion_tProd typed) as [judge codomain].
+   destruct judge as [_ [sx [domain [same relevance]]]]. cbn in same. subst sx.
+   destruct (template_split_reader_sort domain (ih A ltac:(unfold ltof; cbn; lia) Γ _ domain))
+     as [readA [typedA completeA]].
+   destruct (template_split_reader_sort codomain (ih B ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ codomain))
+     as [readB [typedB completeB]].
+   exists (tSort (Sort.sort_of_product readA readB)). split.
+   + exact (template_product_retyping wfΣ hInj hNorm domain relevance codomain typedA typedB).
+   + apply (orec_returns_graph body (split_local (request_infer _ _))).
+     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+       TemplatePartial.infer (trans_local Γ) (trans (tProd na sa sb A B))) (Some (trans (tSort (Sort.sort_of_product readA readB))))).
+     cbn [trans TemplatePartial.p_infer_step].
+     eapply template_split_import_action_bind; [apply template_split_import_sort; exact completeA|].
+     eapply template_split_import_action_bind.
+     * apply template_split_import_sort. rw -(trans_local_assumption na sa A Γ). exact completeB.
+     * constructor.
+ - destruct (inversion_tLambda typed) as [judge [cached typedBody]].
+   destruct judge as [_ [sx [domain [same relevance]]]]. cbn in same. subst sx.
+   destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ typedBody) as [X [inferred read]].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX sortedX].
+   exists (tProd na sa sX A X). split.
+   + exact (template_lambda_retyping wfΣ hInj hNorm domain relevance cached typedBody sortedX inferred).
+   + apply (orec_returns_graph body (split_local (request_infer _ _))).
+     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+       TemplatePartial.infer (trans_local Γ) (trans (tLambda na sa sb A B b))) (Some (trans (tProd na sa sX A X)))).
+     cbn [trans TemplatePartial.p_infer_step TemplatePartial.action_map].
+     eapply template_split_import_action_bind.
+     * apply template_split_import_infer. rw -(trans_local_assumption na sa A Γ). exact read.
+     * constructor.
+ - destruct (inversion_tLetIn typed) as [sortB [judge [cached typedBody]]].
+   destruct judge as [value [sx [domain [same relevance]]]]. cbn in same. subst sx.
+   destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vdef na sa a A) _ typedBody) as [X [inferred read]].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX sortedX].
+   exists (subst0 [a] X). split.
+   + exact (template_let_retyping wfΣ hInj hNorm domain relevance value cached typedBody sortedX inferred).
+   + apply (orec_returns_graph body (split_local (request_infer _ _))).
+     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+       TemplatePartial.infer (trans_local Γ) (trans (tLetIn na sa a A b B))) (Some (trans (subst0 [a] X)))).
+     cbn [trans TemplatePartial.p_infer_step TemplatePartial.action_map].
+     eapply template_split_import_action_bind.
+     * apply template_split_import_infer. rw -(trans_local_definition na sa a A Γ). exact read.
+     * rw trans_subst. constructor.
+ - destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
+   destruct (template_split_reader_product function (ih f ltac:(unfold ltof; cbn; lia) Γ _ function))
+     as [X [na' [sa' [sb' [A' [B' [[newFunction read] exposed]]]]]]].
+   exists (subst0 [a] B'). split.
+   + exact (template_application_retyping wfΣ hInj function argument newFunction).
+   + cbn [trans]. rw trans_subst. eapply template_split_infer_mkApp; eassumption.
+ - apply template_split_reader_immediate; [exact I|exact (template_constant_reader_complete wfΣ translated universes typed)].
+ - exact (template_split_inductive_reader_total _ _ _ _ _ typed).
+ - exact (template_split_constructor_reader_total _ _ _ _ _ _ typed).
+ - apply template_split_reader_immediate; [eexists; reflexivity|exact (template_case_reader_complete wfΣ translated universes typed)].
+ - destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
+   destruct (template_split_reader_inductive scrutinee (ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee))
+     as [X [v [args [[newScrutinee read] exposed]]]].
+   destruct (template_projection_retyping wfΣ hInj typed declared newScrutinee) as [count inferred].
+   exists (subst0 (c :: List.rev args) pd.(proj_type)@[v]). split; [exact inferred|].
+   eapply template_split_infer_projection; eassumption.
+ - apply template_split_reader_immediate; [exact I|exact (template_fix_reader_complete wfΣ declarations universes typed)].
+ - apply template_split_reader_immediate; [exact I|exact (template_cofix_reader_complete wfΣ declarations universes typed)].
+Qed.
+
+Theorem template_split_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :
+ template_split_sort_complete Γ A.
+Proof. exact (template_split_reader_sort typed (template_split_reader_total _ _ _ typed)). Qed.
+
+Corollary template_split_reader_defined {Γ t A} (typed : ∥ typing Σ Γ t A ∥) :
+ defined (template_split_run declarations universes (split_local (request_infer (trans_local Γ) (trans t)))).
+Proof.
+ destruct typed as [typed]. destruct (template_split_reader_total _ _ _ typed) as [X [inferred computed]].
+ exact (proj1 (template_split_graph_value declarations universes _ _ computed)).
+Qed.
+
+Corollary template_split_sort_defined {Γ A s} (typed : ∥ typing Σ Γ A (tSort s) ∥) :
+ defined (template_split_run declarations universes (split_local (request_sort (trans_local Γ) (trans A)))).
+Proof.
+ destruct typed as [typed]. destruct (template_split_sort_total typed) as [r [inferred computed]].
+ exact (proj1 (template_split_graph_value declarations universes _ _ computed)).
+Qed.
+End Totality.
+End TemplateConversionTwoContextsReaderTotal.
+
+(** * [TemplateConversionTwoContextsInferredTotal] *)
+From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
+Module TemplateConversionTwoContextsInferredTotal.
+Arguments existT {A P}.
+(** End-to-end correctness of direct comparison with inferred types and sorts. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAlphaAdmissible PCUICClosedTyp.
+Import PCUICContextConversionTyp.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalSound PCUICComputationalNormalSound.
+
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionTwoContextsJoint TemplateConversionTwoContextsTotal TemplateConversionTwoContextsReaderTotal PCUICSafeConversionView PCUICSafeConversionComplete.
+Import Util Partial PFix.
+Import ssreflect.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+Module C := TypingCertificates.
+
+Section Totality.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
+ {declarations : Ast.Env.global_declarations}
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+Local Abbreviation universes := (template_constraint_universes Σ).
+Let body := TemplateSplit.step declarations universes.
+
+Lemma template_split_types_total (parent : template_type_origin (Σ := Σ)) :
+ template_split_type_agreement wfΣ hInj hNorm hComparison declarations parent.
+Proof.
+ destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+   parent.(types_left) parent.(types_left_kind)) as [[left representedL]].
+ destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+   parent.(types_right) parent.(types_right_kind)) as [[right representedR]].
+ apply (template_split_joint_induction wfΣ hInj hNorm hComparison translated
+   (principal_core (partial_comparison (simulation_types parent)))).
+ apply sq. exists ([left;right],0). split; [|reflexivity].
+ exists left, right. split; [reflexivity|]. exact (conj representedL representedR).
+Qed.
+
+(** The inferred type may retain lets or use different annotations. Its
+    conversion to its original assigned type follows from typing uniqueness. *)
+Theorem infer_template_conversion_split_independent_total {Γ t u A B s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ exists answer,
+ infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+ (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+Proof.
+ destruct left as [left], right as [right], sorted as [sorted].
+ destruct (template_split_reader_total wfΣ hInj hNorm hComparison translated t Γ A left)
+   as [X [typedL readL]].
+ destruct (template_split_reader_total wfΣ hInj hNorm hComparison translated u Γ B right)
+   as [Y [typedR readR]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typedL) as [sx sortedX].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typedR) as [sy sortedY].
+ destruct (template_split_sort_total wfΣ hInj hNorm hComparison translated sortedX) as [rX [ownX sortL]].
+ destruct (template_split_sort_total wfΣ hInj hNorm hComparison translated sortedY) as [rY [ownY sortR]].
+ pose proof (typesL := ComputationalSoundness.typing_types_comparison wfΣ left typedL sorted).
+ assert (contexts : ∥ conv_ctx Σ Γ Γ ∥).
+ { exact (sq (cumul_ctx_pb_refl (typing_wf_local left))). }
+ pose (typeRequest := {| types_left := template_type_self wfΣ Γ X rX (sq ownX);
+   types_right := template_type_self wfΣ Γ Y rY (sq ownY);
+   types_left_sort := rX; types_right_sort := rY; types_left_kind := eq_refl;
+   types_right_kind := eq_refl; types_left_shape := eq_refl; types_right_shape := eq_refl;
+   types_contexts := contexts |}).
+ pose proof (typeGraph := template_split_types_total typeRequest).
+ unfold template_split_type_agreement in typeGraph.
+ destruct (template_type_origin_decide wfΣ hInj hNorm hComparison typeRequest) as [yes|error no].
+ - cbn [conversion_answer] in typeGraph. destruct yes as [typeConversion].
+   change (cumulSpec0 typing Σ Γ Conv X Y (tSort rX)) in typeConversion.
+   assert (typedCommon : typing Σ Γ u X).
+   { eapply type_Cumul; [exact typedR|exact ownX|now apply cumul_Sym]. }
+   pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
+     problem_type := X; problem_sort := rX; problem_kind := CompareValue;
+     problem_left_typed := sq typedL; problem_right_typed := sq typedCommon; problem_type_sorted := sq ownX |}).
+   pose (ownOrigin := @Build_view_problem_origin cf Σ problem Γ Y rY (sq typedR) (sq ownY) contexts).
+   pose (origin := {| origin_request := problem; request_origin := ownOrigin |}).
+   destruct (template_split_value_total wfΣ hInj hNorm hComparison translated origin eq_refl)
+     as [answer [valueGraph agrees]].
+   exists answer. split.
+   + eapply template_split_infer_entry with (agreement := true).
+     * exact readL.
+     * exact sortL.
+     * exact readR.
+     * exact sortR.
+     * exact typeGraph.
+     * apply template_split_graph_value. exact valueGraph.
+   + split.
+     * intro accepted. destruct (proj1 agrees accepted) as [converted]. apply sq.
+       exact (conv_retarget (wfΣ := wfΣ) converted left).
+     * intros [converted]. apply agrees, sq.
+       exact (conv_retarget (wfΣ := wfΣ) converted typedL).
+ - cbn [conversion_answer] in typeGraph. exists false. split.
+   + eapply template_split_infer_entry with (agreement := false).
+     * exact readL.
+     * exact sortL.
+     * exact readR.
+     * exact sortR.
+     * exact typeGraph.
+     * apply hasdef_ret.
+   + split; [discriminate|]. intros [converted]. exfalso. apply no, sq.
+     pose proof (typedAtA := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
+     pose proof (typesR := ComputationalSoundness.typing_types_comparison wfΣ typedAtA typedR sorted).
+     apply (conv_retarget (wfΣ := wfΣ) (A := tSort s) (B := tSort rX)); [|exact ownX].
+     eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) left)| |exact typesR].
+     exact (cumul_Sym typing Σ Γ Conv _ _ _ typesL).
+Qed.
+
+Theorem infer_template_conversion_split_total {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ exists answer,
+ infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+ (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+Proof. exact (infer_template_conversion_split_independent_total left right sorted). Qed.
+
+Corollary infer_template_conversion_split_defined {Γ t u A B s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ defined (infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u)).
+Proof.
+ destruct (infer_template_conversion_split_independent_total left right sorted) as [answer [[terminates result] agrees]].
+ exact terminates.
+Qed.
+
+Theorem infer_template_conversion_split_certified_agreement {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦
+ Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)).
+Proof.
+ destruct (infer_template_conversion_split_total left right sorted) as [answer [computed agrees]].
+ destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)
+   as [accepted|error rejected]; cbn.
+ - assert (same : answer = true) by (apply agrees; exact accepted). now rw -same.
+ - destruct answer; [|exact computed]. exfalso. apply rejected, agrees. reflexivity.
+Qed.
+
+Corollary infer_template_conversion_split_iff {Γ t u A B s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true) <->
+ ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+ destruct (infer_template_conversion_split_independent_total left right sorted) as [answer [computed agrees]].
+ split.
+ - intro accepted. destruct computed as [terminates result], accepted as [_ accepts].
+   apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
+ - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
+Qed.
+End Totality.
+End TemplateConversionTwoContextsInferredTotal.
+
+Export TemplateConversionTwoContextsValueCoverage TemplateConversionTwoContextsJoint TemplateConversionTwoContextsTotal TemplateConversionTwoContextsReaderTotal TemplateConversionTwoContextsInferredTotal.
