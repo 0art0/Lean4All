@@ -181,19 +181,6 @@ Lemma closedn_ctx_eq_open n ctx :
   closedn_ctx n ctx = on_free_vars_ctx (shiftnP n xpred0) ctx.
 Proof. rw closedn_ctx_on_free_vars. now rw (closedP_shiftnP n). Qed.
 
-(** A walk relating two instantiations of the same telescope consumes one
-    argument per assumption, exactly as [ctx_inst] does.  This belongs beside
-    [cumul_ctx_inst_All2] in PCUICCumulativitySpec.v; it is stated here so that
-    the ported prefix does not have to be rebuilt for it. *)
-Lemma cumul_ctx_inst_length {cumul Γ inst inst' Δ} :
-  cumul_ctx_inst cumul Γ inst inst' Δ -> #|inst| = context_assumptions Δ.
-Proof.
-  induction 1 as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
-    cbn => //.
-  - rw ih /subst_telescope. now len.
-  - rw ih /subst_telescope. now len.
-Qed.
-
 Lemma closedn_of_open_snoc (Γ : context) n t :
   on_free_vars (shiftnP n (shiftnP #|Γ| xpred0)) t -> closedn (#|Γ| + n) t.
 Proof.

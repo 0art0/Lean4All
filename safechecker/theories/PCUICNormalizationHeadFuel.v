@@ -420,13 +420,8 @@ Proof.
   destruct head as [v reduction normal cache]. cbn [head_term head_reduction head_normal head_source_neutral]
     in endpoint |- *. subst v.
   rw direct. apply option_map_not_none.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (isFixApp g) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := false);
-      [exact notfix|intro evidence]
-    end
-  end.
+  observe_not_none (isFixApp g) false;
+    [exact notfix|intro evidence].
   cbn beta iota zeta.
   destruct (neutral_head_complete Γ g normal neutral) as [witness present].
   rw present. discriminate.
@@ -445,13 +440,8 @@ Lemma recursive_cofix_head_success (worker : normalization_worker (Σ := Σ)) Γ
   normalize_recursive_head worker Γ (mkApps (tCoFix ds idx) args) <> None.
 Proof.
   unfold normalize_recursive_head.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (decompose_app (mkApps (tCoFix ds idx) args)) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := (tCoFix ds idx, args));
-      [apply decompose_app_mkApps; reflexivity|intro evidence]
-    end
-  end.
+  observe_not_none (decompose_app (mkApps (tCoFix ds idx) args)) ((tCoFix ds idx, args));
+    [apply decompose_app_mkApps; reflexivity|intro evidence].
   cbn beta iota zeta. apply transport_option_not_none. discriminate.
 Qed.
 
@@ -478,13 +468,8 @@ Proof.
   destruct head as [v reduction normal cache].
   cbn [head_term head_reduction head_normal head_source_neutral] in endpoint |- *.
   subst v. unfold normalize_application_endpoint. rw initial.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (isFixApp (mkApps (tCoFix ds idx) args)) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := false);
-      [unfold isFixApp; rw head_mkApps; reflexivity|intro evidence]
-    end
-  end.
+  observe_not_none (isFixApp (mkApps (tCoFix ds idx) args)) false;
+    [unfold isFixApp; rw head_mkApps; reflexivity|intro evidence].
   cbn beta iota zeta.
   destruct (neutral_head Γ (mkApps (tCoFix ds idx) args) normal) as [neutral|];
     [exfalso; exact (PCUICDeepNormalDeterminism.whne_not_mkApps_cofix Γ ds idx args neutral)|].
@@ -508,13 +493,8 @@ Lemma recursive_fix_head_success (worker : normalization_worker (Σ := Σ)) Γ d
   normalize_recursive_head worker Γ (mkApps (tFix ds idx) args) <> None.
 Proof.
   intro succeeds. unfold normalize_recursive_head.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (decompose_app (mkApps (tFix ds idx) args)) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := (tFix ds idx, args));
-      [apply decompose_app_mkApps; reflexivity|intro evidence]
-    end
-  end.
+  observe_not_none (decompose_app (mkApps (tFix ds idx) args)) ((tFix ds idx, args));
+    [apply decompose_app_mkApps; reflexivity|intro evidence].
   cbn beta iota zeta. apply transport_option_not_none. exact succeeds.
 Qed.
 
@@ -570,13 +550,8 @@ Proof.
   destruct head as [v reduction computed cache].
   cbn [head_term head_reduction head_normal head_source_neutral] in endpoint |- *.
   subst v. unfold normalize_application_endpoint. rw initial.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (isFixApp (mkApps (tFix ds idx) args)) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := true);
-      [unfold isFixApp; rw head_mkApps; reflexivity|intro evidence]
-    end
-  end.
+  observe_not_none (isFixApp (mkApps (tFix ds idx) args)) true;
+    [unfold isFixApp; rw head_mkApps; reflexivity|intro evidence].
   cbn beta iota zeta.
   pose proof (recursive_fix_head_success (run_normalization (sq wfΣ) guards fuel)
     Γ ds idx (args ++ [mk_app_annot na sa sb A B a]) (complete fuel ltac:(unfold fuel; lia))) as succeeds.
@@ -705,21 +680,11 @@ Lemma fix_dispatch_success (worker : normalization_worker (Σ := Σ))
   normalize_fix_head worker Γ ds idx args <> None.
 Proof.
   intros unfolding selected relevant success outcome. unfold normalize_fix_head.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (unfold_fix ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some (narg, fn));
-      [exact unfolding|intro evidence]
-    end
-  end.
+  observe_not_none (unfold_fix ds idx) (Some (narg, fn));
+    [exact unfolding|intro evidence].
   cbn beta iota zeta.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error args narg) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some a);
-      [exact selected|intro evidence']
-    end
-  end.
+  observe_not_none (nth_error args narg) (Some a);
+    [exact selected|intro evidence'].
   cbn beta iota zeta.
   destruct (Classes.eq_dec (relevance_of_sort a.(aa_sdom)) Irrelevant) as [irrel|not_irrel];
     [congruence|].
@@ -743,21 +708,11 @@ Lemma short_fix_head_success (worker : normalization_worker (Σ := Σ)) Γ ds id
   normalize_fix_head worker Γ ds idx args <> None.
 Proof.
   intros unfolding absent. unfold normalize_fix_head, normalize_fix_result.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (unfold_fix ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some (narg, fn));
-      [exact unfolding|intro evidence]
-    end
-  end.
+  observe_not_none (unfold_fix ds idx) (Some (narg, fn));
+    [exact unfolding|intro evidence].
   cbn beta iota zeta.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error args narg) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := None);
-      [exact absent|intro evidence']
-    end
-  end.
+  observe_not_none (nth_error args narg) None;
+    [exact absent|intro evidence'].
   discriminate.
 Qed.
 
@@ -792,13 +747,8 @@ Proof.
   intro unfolding. apply (query_fuel_bound_of_success wfΣ guards _ 1).
   change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tFix ds idx) <> None).
   cbn [normalize_head direct_head_step]. unfold normalize_fix_head, normalize_fix_result.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (unfold_fix ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := None);
-      [exact unfolding|intro evidence]
-    end
-  end.
+  observe_not_none (unfold_fix ds idx) None;
+    [exact unfolding|intro evidence].
   discriminate.
 Defined.
 
@@ -813,21 +763,11 @@ Proof.
     [|exact (short_fix_head_success worker Γ ds idx args narg fn unfolding selected)].
   specialize (irrelevant a eq_refl).
   unfold normalize_fix_head, normalize_fix_result.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (unfold_fix ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some (narg, fn));
-      [exact unfolding|intro evidence]
-    end
-  end.
+  observe_not_none (unfold_fix ds idx) (Some (narg, fn));
+    [exact unfolding|intro evidence].
   cbn beta iota zeta.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error args narg) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some a);
-      [exact selected|intro evidence']
-    end
-  end.
+  observe_not_none (nth_error args narg) (Some a);
+    [exact selected|intro evidence'].
   cbn beta iota zeta.
   destruct (Classes.eq_dec (relevance_of_sort a.(aa_sdom)) Irrelevant);
     [discriminate|contradiction].
@@ -883,22 +823,11 @@ Proof.
     pose proof (PCUICDeepNormalDeterminism.whne_not_value_former Γ t neutral).
     congruence. }
   unfold normalize_fix_head, normalize_fix_result.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (unfold_fix ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some (narg, fn));
-      [exact unfolding|intro evidence]
-    end
-  end.
+  observe_not_none (unfold_fix ds idx) (Some (narg, fn));
+    [exact unfolding|intro evidence].
   cbn beta iota zeta.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error args narg) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0)
-        (observed := Some (mk_app_annot na sa sb A B t));
-      [exact selected|intro evidence']
-    end
-  end.
+  observe_not_none (nth_error args narg) (Some (mk_app_annot na sa sb A B t));
+    [exact selected|intro evidence'].
   cbn beta iota zeta.
   cbn [aa_sdom aa_scod aa_name aa_dom aa_cod aa_arg].
   destruct (Classes.eq_dec (relevance_of_sort sa) Irrelevant) as [irrel|relevant];
@@ -906,14 +835,7 @@ Proof.
   destruct (Classes.eq_dec (relevance_of_sort sa) Relevant) as [rel|bad].
   2: { exfalso. destruct sa; cbn in relevant, bad; contradiction. }
   cbn [aa_arg] in success. rw success. cbn [head_term]. apply option_map_not_none.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern
-      (is_constructor narg (map aa_arg
-        (firstn narg args ++ mk_app_annot na sa sb A B t :: skipn (S narg) args))) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := false)
-    end
-  end.
+  observe_not_none (is_constructor narg (map aa_arg (firstn narg args ++ mk_app_annot na sa sb A B t :: skipn (S narg) args))) false.
   - assert (prelength : #|firstn narg args| = narg).
     { rw length_firstn. apply Nat.min_l.
       pose proof (nth_error_Some_length selected). lia. }
@@ -942,22 +864,11 @@ Proof.
   { pose proof (skipn_nth_error args narg) as split. rw selected in split.
     rw -split. symmetry. apply firstn_skipn. }
   unfold normalize_fix_head, normalize_fix_result.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (unfold_fix ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some (narg, fn));
-      [exact unfolding|intro evidence]
-    end
-  end.
+  observe_not_none (unfold_fix ds idx) (Some (narg, fn));
+    [exact unfolding|intro evidence].
   cbn beta iota zeta.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error args narg) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0)
-        (observed := Some (mk_app_annot na sa sb A B t));
-      [exact selected|intro evidence']
-    end
-  end.
+  observe_not_none (nth_error args narg) (Some (mk_app_annot na sa sb A B t));
+    [exact selected|intro evidence'].
   cbn beta iota zeta.
   cbn [aa_sdom aa_scod aa_name aa_dom aa_cod aa_arg].
   destruct (Classes.eq_dec (relevance_of_sort sa) Irrelevant) as [irrel|not_irrel];
@@ -965,14 +876,7 @@ Proof.
   destruct (Classes.eq_dec (relevance_of_sort sa) Relevant) as [rel|bad].
   2: { exfalso. cbn [aa_sdom] in relevant. exact (bad relevant). }
   cbn [aa_arg] in success. rw success. cbn [head_term]. apply option_map_not_none.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern
-      (is_constructor narg (map aa_arg
-        (firstn narg args ++ mk_app_annot na sa sb A B t :: skipn (S narg) args))) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := true)
-    end
-  end.
+  observe_not_none (is_constructor narg (map aa_arg (firstn narg args ++ mk_app_annot na sa sb A B t :: skipn (S narg) args))) true.
   - assert (prelength : #|firstn narg args| = narg).
     { rw length_firstn. apply Nat.min_l.
       pose proof (nth_error_Some_length selected). lia. }
@@ -1177,13 +1081,8 @@ Proof.
   apply option_map_not_none.
   destruct (computable_eq_dec p.(proj_ind) p.(proj_ind)) as [same|different];
     [|contradiction different; reflexivity].
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error args (p.(proj_npars) + p.(proj_arg))) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Some arg);
-      [exact selected|intro evidence]
-    end
-  end.
+  observe_not_none (nth_error args (p.(proj_npars) + p.(proj_arg))) (Some arg);
+    [exact selected|intro evidence].
   cbn beta iota zeta.
   apply verified_not_none; [exact instances|intro equal].
   unfold continue_step. rw asuccess'. discriminate.
@@ -1211,22 +1110,12 @@ Proof.
   intros unfolding bound. unfold normalize_projection_other.
   destruct (neutral_head Γ (mkApps (tCoFix ds idx) args) normal) as [neutral|];
     [exfalso; exact (PCUICDeepNormalDeterminism.whne_not_mkApps_cofix Γ ds idx args neutral)|].
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (decompose_app (mkApps (tCoFix ds idx) args)) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := (tCoFix ds idx, args));
-      [apply decompose_app_mkApps; reflexivity|intro evidence]
-    end
-  end.
+  observe_not_none (decompose_app (mkApps (tCoFix ds idx) args)) ((tCoFix ds idx, args));
+    [apply decompose_app_mkApps; reflexivity|intro evidence].
   cbn beta iota zeta.
   apply (transport_option_not_none (fun c => computed_head Γ (tProj p u params s c))).
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (unfold_cofix ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some (narg, fn));
-      [exact unfolding|intro evidence']
-    end
-  end.
+  observe_not_none (unfold_cofix ds idx) (Some (narg, fn));
+    [exact unfolding|intro evidence'].
   cbn beta iota zeta. unfold continue_step.
   destruct (worker (task_head Γ (tProj p u params s (mkApps fn args))));
     [discriminate|exfalso; exact (bound eq_refl)].
@@ -1302,21 +1191,11 @@ Proof.
   assert (complete : checked_irrelevant_case (Σ := Σ) Γ ci p c [br] md id
     declared constraints irrelevant <> None).
   { unfold checked_irrelevant_case.
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern id.(ind_ctors) at 1 in F in
-      lazymatch abstracted with ?fn ?input =>
-        eapply observed_not_none with (next := fn) (observed := [cd]);
-        [exact constructors|intro evidence]
-      end
-    end.
+    observe_not_none (id.(ind_ctors)) ([cd]);
+      [exact constructors|intro evidence].
     cbn beta iota zeta.
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern id.(ind_kelim) at 1 in F in
-      lazymatch abstracted with ?fn ?input =>
-        eapply observed_not_none with (next := fn) (observed := Some IntoAny);
-        [exact elimination|intro evidence']
-      end
-    end.
+    observe_not_none (id.(ind_kelim)) (Some IntoAny);
+      [exact elimination|intro evidence'].
     cbn beta iota zeta.
     destruct (TemplateAnnotationSearch.context_names_dec br.(bcontext)
       (cstr_branch_context ci.(ci_ind) md cd)) as [valid|invalid];
@@ -1335,13 +1214,8 @@ Proof.
   { apply declared_inductive_lookup_gen.
     exact (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) data.(ic_declared)). }
   unfold normalize_case_head.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (lookup_inductive Σ ci.(ci_ind)) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Some (data.(ic_mdecl), data.(ic_idecl)));
-      [exact lookup|intro evidence]
-    end
-  end.
+  observe_not_none (lookup_inductive Σ ci.(ci_ind)) (Some (data.(ic_mdecl), data.(ic_idecl)));
+    [exact lookup|intro evidence].
   cbn beta iota zeta.
   lazymatch goal with |- ?F ?witness <> None =>
     let abstracted := eval pattern data.(ic_idecl).(ind_relevance) at 1 in F in
@@ -1426,13 +1300,8 @@ Proof.
     as [[[emd eid] ecd] ebr].
   assert (comparison_actual : normal_case_guard Σ (ic_cdecl actual) ml mr =
     normal_case_guard Σ (ic_cdecl data) nl nr) by (now rw ecd).
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (normal_case_guard Σ (ic_cdecl actual) ml mr) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := normal_case_guard Σ (ic_cdecl data) nl nr);
-      [exact comparison_actual|intro evidence]
-    end
-  end.
+  observe_not_none (normal_case_guard Σ (ic_cdecl actual) ml mr) (normal_case_guard Σ (ic_cdecl data) nl nr);
+    [exact comparison_actual|intro evidence].
   destruct (normal_case_guard Σ (ic_cdecl data) nl nr) eqn:enabled; cbn beta iota zeta; [|discriminate].
   unfold continue_step.
   assert (target : run_normalization (sq wfΣ) guards fuel (task_head Γ (ic_reduct actual)) <> None).
@@ -1488,21 +1357,11 @@ Proof.
   { apply declared_inductive_lookup_gen.
     exact (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared). }
   unfold normalize_case_head.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (lookup_inductive Σ ci.(ci_ind)) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Some (md, id));
-      [exact lookup|intro evidence]
-    end
-  end.
+  observe_not_none (lookup_inductive Σ ci.(ci_ind)) (Some (md, id));
+    [exact lookup|intro evidence].
   cbn beta iota zeta.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern id.(ind_relevance) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Relevant);
-      [exact relevance|intro evidence']
-    end
-  end.
+  observe_not_none (id.(ind_relevance)) Relevant;
+    [exact relevance|intro evidence'].
   cbn beta iota zeta. rw success. apply option_map_not_none. apply complete.
 Qed.
 
@@ -1567,13 +1426,8 @@ Proof.
   intros selected length instances bound. cbn [normalize_case_endpoint].
   destruct (computable_eq_dec ci.(ci_ind) ci.(ci_ind)) as [same|different];
     [|contradiction different; reflexivity].
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error brs k) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Some br);
-      [exact selected|intro evidence]
-    end
-  end.
+  observe_not_none (nth_error brs k) (Some br);
+    [exact selected|intro evidence].
   cbn beta iota zeta.
   destruct (Nat.eq_dec #|args| (ci.(ci_npar) + context_assumptions br.(bcontext))) as [valid|invalid];
     [|contradiction invalid].
@@ -1631,29 +1485,14 @@ Proof.
   apply (query_fuel_bound_of_success wfΣ guards _ 1).
   change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tCase ci p c []) <> None).
   unfold normalize_head. cbn [direct_head_step]. unfold normalize_case_head.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (lookup_inductive Σ ci.(ci_ind)) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Some (md, id));
-      [exact lookup|intro evidence]
-    end
-  end.
+  observe_not_none (lookup_inductive Σ ci.(ci_ind)) (Some (md, id));
+    [exact lookup|intro evidence].
   cbn beta iota zeta.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern id.(ind_relevance) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Irrelevant);
-      [exact relevance|intro evidence']
-    end
-  end.
+  observe_not_none (id.(ind_relevance)) Irrelevant;
+    [exact relevance|intro evidence'].
   cbn beta iota zeta.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern id.(ind_ctors) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := []);
-      [exact empty|intro evidence'']
-    end
-  end.
+  observe_not_none (id.(ind_ctors)) [];
+    [exact empty|intro evidence''].
   discriminate.
 Defined.
 

@@ -102,32 +102,6 @@ Definition sc_cumul_pred (Γ : context) (pb : conv_pb) (t v A : term) : Type := 
 Abbreviation sc_conj :=
   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × sc_pred Γ' t T)%type) (only parsing).
 
-Lemma lt_fst {Γ j} : lift_typing1 sc_conj Γ j -> lift_typing1 (typing Σ) Γ j.
-Proof using Type.
-  intro X. eapply lift_typing_impl; [exact X|]. intros ?? H. exact H.1.
-Qed.
-
-Lemma wfl_fst {Γ} : All_local_env (lift_typing1 sc_conj) Γ -> wf_local Σ Γ.
-Proof using Type.
-  intro X. eapply All_local_env_impl; [exact X|]. intros ???. now apply lt_fst.
-Qed.
-
-Lemma lt_sc_pred {Γ tm ty s r} :
-  lift_typing1 sc_conj Γ (Judge tm ty (Some s) r) -> sc_pred Γ ty (tSort s).
-Proof using Type.
-  intros [_ (sX & hX & eX & _)]. cbn in eX. subst. exact hX.2.
-Qed.
-
-Lemma lt_sc_typing {Γ tm ty s r} :
-  lift_typing1 sc_conj Γ (Judge tm ty (Some s) r) -> Σ ;;; Γ |- ty : tSort s.
-Proof using Type.
-  intros [_ (sX & hX & eX & _)]. cbn in eX. subst. exact hX.1.
-Qed.
-
-Lemma lt_term_pred {Γ tm ty ju r} :
-  lift_typing1 sc_conj Γ (Judge (Some tm) ty ju r) -> sc_pred Γ tm ty.
-Proof using Type. intros [h _]. exact h.2. Qed.
-
 (** A plain typing gives the conjoined predicate PCUICInstTyp's transports
     ask for, since its second component is [type_inst] itself. *)
 Lemma inst_conj_of {Γ t T} :
@@ -465,17 +439,17 @@ Proof using All.
 
   (* T3. type_Prod *)
   - intros Γ na A B s1 s2 X hB ihB Γ' Δ Δ' σ σ' h.
-    pose proof (hA := lt_sc_typing (s := s1) X).
-    pose proof (hconvA := lt_sc_pred (s := s1) X _ _ _ _ _ h).
+    pose proof (hA := lt_conj_sort_typing (s := s1) X).
+    pose proof (hconvA := lt_conj_sort_pred (s := s1) X _ _ _ _ _ h).
     sigma. eapply cumul_Prod.
     + reflexivity.
     + apply compare_sort_refl.
     + exact (typing_wf_sort wfΣ hA).
     + apply compare_sort_refl.
     + exact (typing_wf_sort wfΣ hB).
-    + exact (lt_sc_inst (j := j_vass_s na A s1) (lt_fst X) (cs_wf h) (cs_left h)).
+    + exact (lt_sc_inst (j := j_vass_s na A s1) (lt_conj_fst X) (cs_wf h) (cs_left h)).
     + exact hconvA.
-    + exact (ihB _ _ _ _ _ (conv_subst_Up h (lt_fst X) hA hconvA)).
+    + exact (ihB _ _ _ _ _ (conv_subst_Up h (lt_conj_fst X) hA hconvA)).
 
   (* T4. type_Lambda.  [cumul_Lambda] sorts the codomain, which the typing boundary
      supplies; the sort of the domain is read off the judgement. *)
@@ -529,9 +503,9 @@ Proof using All.
      for the matching premise.  The conclusion type matches after [sigma] turns
      [up 1] into [⇑]. *)
   - intros Γ t na A B sA sB u X hB ihB ht iht hu ihu Γ' Δ Δ' σ σ' h.
-    pose proof (hA := lt_sc_typing (s := sA) X).
-    pose proof (hconvA := lt_sc_pred (s := sA) X _ _ _ _ _ h).
-    pose proof (hup := conv_subst_Up h (lt_fst X) hA hconvA).
+    pose proof (hA := lt_conj_sort_typing (s := sA) X).
+    pose proof (hconvA := lt_conj_sort_pred (s := sA) X _ _ _ _ _ h).
+    pose proof (hup := conv_subst_Up h (lt_conj_fst X) hA hconvA).
     (* the node's codomain and the conclusion type must be the SAME term, and
        [inst] leaves [up 1] on the former where [sigma] put [⇑] on the latter *)
     cbn. sigma. rw !inst_up_Up. eapply cumul_App.
@@ -540,7 +514,7 @@ Proof using All.
     + exact (typing_wf_sort wfΣ hA).
     + apply compare_sort_refl.
     + exact (typing_wf_sort wfΣ hB).
-    + exact (lt_sc_inst (j := j_vass_s na A sA) (lt_fst X) (cs_wf h) (cs_left h)).
+    + exact (lt_sc_inst (j := j_vass_s na A sA) (lt_conj_fst X) (cs_wf h) (cs_left h)).
     + exact hconvA.
     + exact (ihB _ _ _ _ _ hup).
     + specialize (iht _ _ _ _ _ h). cbn in iht. rw inst_up_Up in iht. exact iht.
@@ -551,7 +525,7 @@ Proof using All.
   - intros Γ cst u decl wfΓ isdecl hcons Γ' Δ Δ' σ σ' h.
     apply cumul_Refl.
     exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h)
-             (type_Const Σ Γ cst u decl (wfl_fst wfΓ) isdecl hcons)).
+             (type_Const Σ Γ cst u decl (wfl_conj_fst wfΓ) isdecl hcons)).
 
   (* T8. type_Ind.  A SATURATED node, so the substitution moves its arguments
      and the two sides are not the same term: this is [cumul_Ind], at one
@@ -611,7 +585,7 @@ Proof using All.
       by exact (case_predicate_context_eq conv_pctx).
     (* the openness facts the syntactic lemmas ask for *)
     assert (wfΓ : wf_local Σ Γ)
-      by exact (fst (All_local_env_app_inv (wfl_fst wfpctx))).
+      by exact (fst (All_local_env_app_inv (wfl_conj_fst wfpctx))).
     assert (hΓcl : is_closed_context Γ) by exact (wf_local_closed_context wfΓ).
     assert (hpars : forallb (on_free_vars (shiftnP #|Γ| xpred0)) p.(pparams)).
     { apply All_forallb. eapply All_impl; [exact (All_app (ctx_inst_All ind_inst)).1|].
@@ -626,7 +600,7 @@ Proof using All.
       now rw test_context_k_closed_on_free_vars_ctx in h1. }
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     (* the premises, moved to the PRIMED source context *)
-    destruct (context_cumulativity_wf_local (cs_src h) (cs_srcwf h) (wfl_fst wfpctx))
+    destruct (context_cumulativity_wf_local (cs_src h) (cs_srcwf h) (wfl_conj_fst wfpctx))
       as [wfpctxS ccS].
     pose proof (HpretS := context_cumulativity_typing ccS wfpctxS Hpret).
     pose proof (HsideS := csc_cumul_ctx (csc_strip_inst (csc_to_inst Hside))
@@ -796,7 +770,7 @@ Proof using All.
     { rw -(fix_context_length mfix).
       exact (well_subst_app_up (Σ := Σ) (wfΣ := wfΣ) wfcR' (cs_right h)). }
     destruct (context_cumulativity_wf_local (cs_src h) (cs_srcwf h)
-                (wfl_fst wffixctx)) as [wffixS ccS].
+                (wfl_conj_fst wffixctx)) as [wffixS ccS].
     cbn.
     change ((dtype decl).[σ])
       with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
@@ -816,7 +790,7 @@ Proof using All.
       intros x Hx. unfold on_def_body in *.
       rw fix_context_length length_map /=. rw inst_fix_context_up.
       relativize (lift0 _ _).
-      1: exact (lt_sc_inst (lt_fst Hx) wfcL hsubL).
+      1: exact (lt_sc_inst (lt_conj_fst Hx) wfcL hsubL).
       len. rw lift0_inst. now sigma.
     + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
                (fun t T ht _ => cs_prime h ht) (fun _ => eq_refl)).
@@ -825,7 +799,7 @@ Proof using All.
       rw fix_context_length length_map /=. rw inst_fix_context_up.
       relativize (lift0 _ _).
       1: exact (lift_typing_impl
-                  (lt_sc_inst (lift_typing_impl (lt_fst Hx)
+                  (lt_sc_inst (lift_typing_impl (lt_conj_fst Hx)
                      (fun t T ht => context_cumulativity_typing ccS wffixS ht))
                      wfcR' hsubR)
                   (fun t T ht => context_cumulativity_typing ccR wfcR ht)).
@@ -839,7 +813,7 @@ Proof using All.
       repeat split.
       * exact (hdt.2 _ _ _ _ _ h).
       * rw inst_fix_context_up.
-        pose proof (hb := lt_term_pred Hdb _ _ _ _ _ hfc). cbn in hb.
+        pose proof (hb := lt_conj_term_pred Hdb _ _ _ _ _ hfc). cbn in hb.
         rw fix_context_length in hb.
         cbn [dbody dtype map_def]. rw !inst_up_Upn.
         relativize (lift0 _ _); [exact hb|].
@@ -864,7 +838,7 @@ Proof using All.
     { rw -(fix_context_length mfix).
       exact (well_subst_app_up (Σ := Σ) (wfΣ := wfΣ) wfcR' (cs_right h)). }
     destruct (context_cumulativity_wf_local (cs_src h) (cs_srcwf h)
-                (wfl_fst wffixctx)) as [wffixS ccS].
+                (wfl_conj_fst wffixctx)) as [wffixS ccS].
     cbn.
     change ((dtype decl).[σ])
       with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
@@ -884,7 +858,7 @@ Proof using All.
       intros x Hx. unfold on_def_body in *.
       rw fix_context_length length_map /=. rw inst_fix_context_up.
       relativize (lift0 _ _).
-      1: exact (lt_sc_inst (lt_fst Hx) wfcL hsubL).
+      1: exact (lt_sc_inst (lt_conj_fst Hx) wfcL hsubL).
       len. rw lift0_inst. now sigma.
     + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
                (fun t T ht _ => cs_prime h ht) (fun _ => eq_refl)).
@@ -893,7 +867,7 @@ Proof using All.
       rw fix_context_length length_map /=. rw inst_fix_context_up.
       relativize (lift0 _ _).
       1: exact (lift_typing_impl
-                  (lt_sc_inst (lift_typing_impl (lt_fst Hx)
+                  (lt_sc_inst (lift_typing_impl (lt_conj_fst Hx)
                      (fun t T ht => context_cumulativity_typing ccS wffixS ht))
                      wfcR' hsubR)
                   (fun t T ht => context_cumulativity_typing ccR wfcR ht)).
@@ -907,7 +881,7 @@ Proof using All.
       repeat split.
       * exact (hdt.2 _ _ _ _ _ h).
       * rw inst_fix_context_up.
-        pose proof (hb := lt_term_pred Hdb _ _ _ _ _ hfc). cbn in hb.
+        pose proof (hb := lt_conj_term_pred Hdb _ _ _ _ _ hfc). cbn in hb.
         rw fix_context_length in hb.
         cbn [dbody dtype map_def]. rw !inst_up_Upn.
         relativize (lift0 _ _); [exact hb|].

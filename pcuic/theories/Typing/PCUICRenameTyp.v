@@ -529,17 +529,6 @@ Proof.
   rw /record_eta /record_projections /= map_app map_mapi //.
 Qed.
 
-(** [ctx_inst_length] for the two-sided walk: comparing two argument lists
-    against one telescope fixes the length of the left one, which is what the
-    node-type commutation below asks for. *)
-Lemma cumul_ctx_inst_length {cumul Γ inst inst' Ξ} :
-  cumul_ctx_inst cumul Γ inst inst' Ξ -> #|inst| = context_assumptions Ξ.
-Proof.
-  induction 1; cbn; auto.
-  - rw IHX /subst_telescope. now len.
-  - rw IHX /subst_telescope. now len.
-Qed.
-
 (** A constructor node's type is a FUNCTION of the node's arguments, so a
     renaming commutes with it: the declared indices are closed under the
     telescope those arguments fill, so the renaming reaches the arguments

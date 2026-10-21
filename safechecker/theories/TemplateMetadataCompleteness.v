@@ -230,20 +230,6 @@ Proof.
     constructor; [exact available|exact tail].
 Qed.
 
-Lemma typed_inductive_arguments {cf : checker_flags} {Σ : global_env_ext} {Γ ind u args A md id}
-    (wfΣ : wf Σ) (declared : declared_inductive Σ ind md id)
-    (typed : typing Σ Γ (tInd ind u args) A) :
-    ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u)).
-Proof.
-  depind typed.
-  - assert (same : mdecl = md /\ idecl = id).
-    { exact (declared_inductive_inj
-        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
-        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)). }
-    destruct same as [-> ->]. assumption.
-  - apply IHtyped1; assumption.
-Qed.
-
 Lemma metadata_validation_complete_env {cf : checker_flags} :
     env_prop (fun Σ Γ t A => eventually_validated Σ Γ t)
       (eventually_validated_judgment)

@@ -93,40 +93,8 @@ Abbreviation uic_conj :=
     A judgement in the induction carries the typing and the congruence side by
     side.  Most cases want the typing at the two instances, which is
     [typing_subst_instance], and only the subterm that the congruence compares
-    wants the induction hypothesis. *)
-
-Lemma lt_fst {Γ j} : lift_typing1 uic_conj Γ j -> lift_typing1 (typing Σ) Γ j.
-Proof using Type.
-  intro X. eapply lift_typing_impl; [exact X|]. intros ?? H. exact H.1.
-Qed.
-
-Lemma wfl_fst {Γ} :
-  All_local_env (lift_typing1 uic_conj) Γ -> wf_local Σ Γ.
-Proof using Type.
-  intro X. eapply All_local_env_impl; [exact X|]. intros ???. now apply lt_fst.
-Qed.
-
-(** The sort of a sort-pinned judgement is stored existentially, with an
-    equation, so reading off the premise the rule names takes a destruct. *)
-Lemma lt_univ_pred {Γ tm ty s r} :
-  lift_typing1 uic_conj Γ (Judge tm ty (Some s) r) -> uic_pred Γ ty (tSort s).
-Proof using Type.
-  intros [_ (sX & hX & eX & _)]. cbn in eX. subst. exact hX.2.
-Qed.
-
-Lemma lt_univ_typing {Γ tm ty s r} :
-  lift_typing1 uic_conj Γ (Judge tm ty (Some s) r) -> Σ ;;; Γ |- ty : tSort s.
-Proof using Type.
-  intros [_ (sX & hX & eX & _)]. cbn in eX. subst. exact hX.1.
-Qed.
-
-Lemma lt_term_pred {Γ tm ty ju r} :
-  lift_typing1 uic_conj Γ (Judge (Some tm) ty ju r) -> uic_pred Γ tm ty.
-Proof using Type. intros [h _]. exact h.2. Qed.
-
-Lemma lt_term_typing {Γ tm ty ju r} :
-  lift_typing1 uic_conj Γ (Judge (Some tm) ty ju r) -> Σ ;;; Γ |- tm : ty.
-Proof using Type. intros [h _]. exact h.1. Qed.
+    wants the induction hypothesis.  The [lt_conj_*] lemmas of
+    [PCUICCumulSize] read either side off a premise. *)
 
 (** ** Transport to one instance
 
@@ -157,7 +125,7 @@ Lemma wfl_ui {Ξ u univs} :
   wf_local (Σ.1, univs) Ξ@[u].
 Proof using All.
   intros X cu.
-  exact (@wf_local_subst_instance _ Σ wfΣ Ξ u univs cu (wfl_fst X)).
+  exact (@wf_local_subst_instance _ Σ wfΣ Ξ u univs cu (wfl_conj_fst X)).
 Qed.
 
 (** ** Comparing the two annotations
@@ -232,7 +200,7 @@ Proof using Type.
   intros [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof
           no_projs indices_eq sort_eq].
   econstructor; tea.
-  - exact (wfl_fst wfpctx).
+  - exact (wfl_conj_fst wfpctx).
   - exact (ctx_inst_fst ind_inst).
 Qed.
 
@@ -248,7 +216,7 @@ Proof using Type.
   eapply All2i_impl; [exact Hbrs|].
   intros i cdecl br (eqbctx & wfbrctx & hbod & hbty).
   split; [exact eqbctx|].
-  split; [exact (wfl_fst wfbrctx)|].
+  split; [exact (wfl_conj_fst wfbrctx)|].
   split; [exact hbod.1|exact hbty.1].
 Qed.
 
@@ -434,7 +402,7 @@ Proof using All.
   destruct IHX0 as [w ih].
   set (Σ' := (Σ.1, univs)) in *.
   rw !subst_instance_cons. split.
-  { apply All_local_env_snoc; [exact w|]. exact (lt_ui (lt_fst X) cu). }
+  { apply All_local_env_snoc; [exact w|]. exact (lt_ui (lt_conj_fst X) cu). }
   constructor; [exact ih|].
   destruct decl as [na [b|] ty sd]; cbn in X |- *; rename X into hj.
   - (* a let-bound declaration *)
@@ -515,7 +483,7 @@ Proof using All.
   intros d Hd. unfold on_def_type in *.
   pose proof (h := lt_ui (j := TypUnivRel d.(dtype) d.(dsort)
                                d.(dname).(binder_relevance))
-                     (lt_fst Hd) cu').
+                     (lt_conj_fst Hd) cu').
   cbn [j_term j_typ j_univ j_rel option_map] in h.
   eapply lift_typing_impl; [exact h|].
   intros t T ht. exact (context_cumulativity_typing hctx w ht).
@@ -535,7 +503,7 @@ Proof using All.
               hctx w wfl') as [wx hx].
   apply All_map. eapply All_impl; [exact H|].
   intros d Hd. unfold on_def_body in *.
-  pose proof (h := lt_ui (lt_fst Hd) cu').
+  pose proof (h := lt_ui (lt_conj_fst Hd) cu').
   cbn [j_term j_typ j_univ j_rel option_map] in h.
   rw subst_instance_app_ctx fix_context_subst_instance in h.
   rw subst_instance_lift fix_context_length in h.
@@ -557,8 +525,8 @@ Proof using All.
   eapply All_All2; [exact (All_prod _ _ _ _ hty hbod)|].
   intros d [Hdt Hdb]. unfold on_def_type, on_def_body in Hdt, Hdb.
   cbn. repeat split.
-  - exact (lt_univ_pred (s := d.(dsort)) Hdt _ _ _ cu cu' hcmp).
-  - pose proof (hb := lt_term_pred Hdb _ _ _ cu cu' hcmp).
+  - exact (lt_conj_sort_pred (s := d.(dsort)) Hdt _ _ _ cu cu' hcmp).
+  - pose proof (hb := lt_conj_term_pred Hdb _ _ _ cu cu' hcmp).
     cbn in hb.
     rw subst_instance_app_ctx fix_context_subst_instance in hb.
     rw subst_instance_lift fix_context_length in hb.
@@ -595,7 +563,7 @@ Proof using All.
   - intros Γ n decl wfΓ isdecl u u' univs cu cu' hcmp.
     cbn. apply cumul_Refl.
     eapply (typing_subst_instance (wfΣ := wfΣ) (Γ := Γ) (t := tRel n) cu).
-    now eapply type_Rel; [exact (wfl_fst wfΓ)|].
+    now eapply type_Rel; [exact (wfl_conj_fst wfΓ)|].
 
   (* T2. type_Sort.  [cumul_Sort] concludes at [tSort (Sort.super s@[u'])],
      while the goal is at [tSort (Sort.super s@[u])]; the two are equal sorts,
@@ -622,11 +590,11 @@ Proof using All.
     eapply cumul_Prod.
     + reflexivity.
     + exact (sort_ui hcmp).
-    + exact (wfsort_ui cu' (lt_univ_typing X)).
+    + exact (wfsort_ui cu' (lt_conj_sort_typing X)).
     + exact (sort_ui hcmp).
     + exact (wfsort_ui cu' hB).
-    + exact (lt_ui (j := j_vass_s na A s1) (lt_fst X) cu).
-    + exact (lt_univ_pred (s := s1) X _ _ _ cu cu' hcmp).
+    + exact (lt_ui (j := j_vass_s na A s1) (lt_conj_fst X) cu).
+    + exact (lt_conj_sort_pred (s := s1) X _ _ _ cu cu' hcmp).
     + specialize (ihB _ _ _ cu cu' hcmp).
       now rw subst_instance_cons in ihB.
 
@@ -636,11 +604,11 @@ Proof using All.
     cbn. eapply cumul_Lambda.
     + reflexivity.
     + exact (sort_ui hcmp).
-    + exact (wfsort_ui cu' (lt_univ_typing X)).
+    + exact (wfsort_ui cu' (lt_conj_sort_typing X)).
     + exact (sort_ui hcmp).
     + exact (wfsort_ui cu' hB).
-    + exact (lt_ui (j := j_vass_s na A s1) (lt_fst X) cu).
-    + exact (lt_univ_pred (s := s1) X _ _ _ cu cu' hcmp).
+    + exact (lt_ui (j := j_vass_s na A s1) (lt_conj_fst X) cu).
+    + exact (lt_conj_sort_pred (s := s1) X _ _ _ cu cu' hcmp).
     + specialize (ihB _ _ _ cu cu' hcmp).
       now rw subst_instance_cons in ihB.
     + specialize (iht _ _ _ cu cu' hcmp).
@@ -651,11 +619,11 @@ Proof using All.
     cbn. rw subst_instance_subst. cbn. eapply cumul_LetIn.
     + reflexivity.
     + exact (sort_ui hcmp).
-    + exact (wfsort_ui cu' (lt_univ_typing X)).
+    + exact (wfsort_ui cu' (lt_conj_sort_typing X)).
     + exact (lt_ui (j := Judge (Some b) B (Some s)
-                          (Some na.(binder_relevance))) (lt_fst X) cu).
-    + exact (lt_term_pred X _ _ _ cu cu' hcmp).
-    + exact (lt_univ_pred (s := s) X _ _ _ cu cu' hcmp).
+                          (Some na.(binder_relevance))) (lt_conj_fst X) cu).
+    + exact (lt_conj_term_pred X _ _ _ cu cu' hcmp).
+    + exact (lt_conj_sort_pred (s := s) X _ _ _ cu cu' hcmp).
     + specialize (ihA _ _ _ cu cu' hcmp).
       now rw subst_instance_cons in ihA.
     + specialize (iht _ _ _ cu cu' hcmp).
@@ -667,11 +635,11 @@ Proof using All.
     cbn. rw subst_instance_subst. cbn. eapply cumul_App.
     + reflexivity.
     + exact (sort_ui hcmp).
-    + exact (wfsort_ui cu' (lt_univ_typing X)).
+    + exact (wfsort_ui cu' (lt_conj_sort_typing X)).
     + exact (sort_ui hcmp).
     + exact (wfsort_ui cu' hB).
-    + exact (lt_ui (j := j_vass_s na A sA) (lt_fst X) cu).
-    + exact (lt_univ_pred (s := sA) X _ _ _ cu cu' hcmp).
+    + exact (lt_ui (j := j_vass_s na A sA) (lt_conj_fst X) cu).
+    + exact (lt_conj_sort_pred (s := sA) X _ _ _ cu cu' hcmp).
     + specialize (ihB _ _ _ cu cu' hcmp).
       now rw subst_instance_cons in ihB.
     + exact (iht _ _ _ cu cu' hcmp).
@@ -874,10 +842,10 @@ Proof using All.
     + apply All_map. eapply All_impl; [exact hmfixt|].
       intros d Hd. unfold on_def_type in *.
       exact (lt_ui (j := TypUnivRel d.(dtype) d.(dsort)
-                          d.(dname).(binder_relevance)) (lt_fst Hd) cu).
+                          d.(dname).(binder_relevance)) (lt_conj_fst Hd) cu).
     + apply All_map. eapply All_impl; [exact hmfixb|].
       intros d Hd. unfold on_def_body in *.
-      pose proof (h := lt_ui (lt_fst Hd) cu).
+      pose proof (h := lt_ui (lt_conj_fst Hd) cu).
       cbn [j_term j_typ j_univ j_rel option_map] in h.
       rw subst_instance_app_ctx fix_context_subst_instance in h.
       rw subst_instance_lift fix_context_length in h.
@@ -905,10 +873,10 @@ Proof using All.
     + apply All_map. eapply All_impl; [exact hmfixt|].
       intros d Hd. unfold on_def_type in *.
       exact (lt_ui (j := TypUnivRel d.(dtype) d.(dsort)
-                          d.(dname).(binder_relevance)) (lt_fst Hd) cu).
+                          d.(dname).(binder_relevance)) (lt_conj_fst Hd) cu).
     + apply All_map. eapply All_impl; [exact hmfixb|].
       intros d Hd. unfold on_def_body in *.
-      pose proof (h := lt_ui (lt_fst Hd) cu).
+      pose proof (h := lt_ui (lt_conj_fst Hd) cu).
       cbn [j_term j_typ j_univ j_rel option_map] in h.
       rw subst_instance_app_ctx fix_context_subst_instance in h.
       rw subst_instance_lift fix_context_length in h.

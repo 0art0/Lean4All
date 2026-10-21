@@ -85,6 +85,14 @@ Proof.
     [constructor|constructor; [exists t; exact r|exact ih]|exact ih].
 Qed.
 
+(** A walk consumes one argument per assumption, exactly as [ctx_inst] does. *)
+Lemma cumul_ctx_inst_length {cumul Γ inst inst' Δ} :
+  cumul_ctx_inst cumul Γ inst inst' Δ -> #|inst| = context_assumptions Δ.
+Proof.
+  induction 1 as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
+    cbn; auto; rewrite ih; unfold subst_telescope; now len.
+Qed.
+
 (** Reading a walk off its dependent liftings: what an induction principle's
     induction hypothesis on a [cumul_ctx_inst] premise gives back, once the
     hypothesis has been used at every pair.  Both the hand-written

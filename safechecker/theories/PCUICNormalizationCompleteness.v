@@ -172,7 +172,19 @@ Proof.
     intro typeWitness. rw argument domain' argument'.
     unfold finish_neutral. rw result. discriminate.
 Qed.
+
 End WorkerSuccess.
+
+(** Apply [observed_not_none] at the first occurrence of [X] in the goal's
+    continuation, which is known to compute to [V].  [V] is elaborated against
+    [observed_not_none], so it may be a bare [None]. *)
+Tactic Notation "observe_not_none" constr(X) uconstr(V) :=
+  lazymatch goal with |- ?F ?witness <> None =>
+    let abstracted := eval pattern X at 1 in F in
+    lazymatch abstracted with ?fn ?input =>
+      eapply observed_not_none with (next := fn) (observed := V)
+    end
+  end.
 
 Section NeutralResultCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -191,13 +203,8 @@ Proof.
   - assert (lookup : lookup_inductive Σ ind = Some (mdecl, idecl)).
     { apply declared_inductive_lookup_gen.
       exact (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d). }
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern (lookup_inductive Σ ind) at 1 in F in
-      lazymatch abstracted with ?fn ?input =>
-        eapply observed_not_none with (next := fn) (observed := Some (mdecl, idecl));
-        [exact lookup|intro lookupEvidence]
-      end
-    end.
+    observe_not_none (lookup_inductive Σ ind) (Some (mdecl, idecl));
+      [exact lookup|intro lookupEvidence].
     cbn.
     apply verified_not_none.
     + apply negb_true_iff. exact (nonrecord ind ui args mdecl idecl eq_refl d).
@@ -270,13 +277,8 @@ Proof.
   - contradiction.
   - cbn [normalize_term_head normalize_term_head_certificate normalize_term_ind].
     unfold normalize_term_ind.
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern (eta_record idecl) at 1 in F in
-      lazymatch abstracted with ?fn ?input =>
-        eapply observed_not_none with (next := fn) (observed := false);
-        [exact (nonrecord i u args mdecl idecl eq_refl d)|intro eta]
-      end
-    end.
+    observe_not_none (eta_record idecl) false;
+      [exact (nonrecord i u args mdecl idecl eq_refl d)|intro eta].
     cbn.
     destruct t; try discriminate notvalue.
     all: cbn beta iota zeta.
@@ -289,14 +291,9 @@ Proof.
       destruct (decompose_app term) as [head arguments] eqn:parts;
       cbn in decomposition;
       unfold normalize_term_ind_other;
-      lazymatch goal with |- ?F ?witness <> None =>
-        let abstracted := eval pattern (decompose_app term) at 1 in F in
-        lazymatch abstracted with ?fn ?input =>
-          eapply observed_not_none with (next := fn) (observed := (head, arguments));
-          [exact parts|intro same]
-        end
-      end
-    end.
+      observe_not_none (decompose_app term) ((head, arguments));
+        [exact parts|intro same]
+        end.
     all: cbn beta iota zeta.
     all: apply (@transport_option_not_none term
       (fun t0 => {n : normal_form & deep_normal_whnf Σ Γ t0 n

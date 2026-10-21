@@ -640,13 +640,8 @@ Lemma normalize_term_cofix_success (worker : normalization_worker (Σ := Σ))
 Proof.
   intros selected guarded wellformed forms definitions spine result.
   unfold normalize_term_cofix.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some decl);
-      [exact selected|intro evidenceSelected]
-    end
-  end.
+  observe_not_none (nth_error ds idx) (Some decl);
+    [exact selected|intro evidenceSelected].
   cbn beta iota zeta. destruct (guards CoFix Γ ds); [|contradiction].
   apply verified_not_none; [exact wellformed|intro wfWitness].
   destruct (worker (task_mfix Γ (fix_context ds) ds)) as [[nds hds]|]; [|contradiction].
@@ -683,28 +678,18 @@ Proof.
     subst mdecl idecl.
     cbn [normalize_term_head normalize_term_head_certificate].
     unfold normalize_term_ind.
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern (eta_record id) at 1 in F in
-      lazymatch abstracted with ?fn0 ?input0 =>
-        eapply observed_not_none with (next := fn0) (observed := false);
-        [exact noteta|intro evidenceEta]
-      end
-    end.
+    observe_not_none (eta_record id) false;
+      [exact noteta|intro evidenceEta].
     cbn beta iota zeta.
     induction args using rev_ind.
     all: try destruct x.
     all: rw ?mkApps_app; cbn [mkApps mkApp].
     all: unfold normalize_term_ind_other.
     all: lazymatch type of reference with deep_spine _ _ _ _ ?arguments _ _ =>
-      lazymatch goal with |- ?F ?witness <> None =>
-        lazymatch F with context [decompose_app ?term] =>
-          let abstracted := eval pattern (decompose_app term) at 1 in F in
-          lazymatch abstracted with ?fn0 ?input0 =>
-            eapply observed_not_none with (next := fn0) (observed := (tCoFix ds idx, arguments));
-            [unfold decompose_app; cbn [decompose_app_rec];
-              rw ?decompose_app_rec_mkApps; cbn [decompose_app_rec]; rw ?app_nil_r; reflexivity|intro evidence]
-          end
-        end
+      lazymatch goal with |- context [decompose_app ?term] =>
+        observe_not_none (decompose_app term) ((tCoFix ds idx, arguments));
+        [unfold decompose_app; cbn [decompose_app_rec];
+          rw ?decompose_app_rec_mkApps; cbn [decompose_app_rec]; rw ?app_nil_r; reflexivity|intro evidence]
       end
     end.
     all: cbn beta iota zeta.
@@ -780,21 +765,11 @@ Proof.
     { apply (declared_constructor_lookup_gen (id := (i, 0))).
       exact (declared_constructor_to_gen (P := lift_typing typing) (wfΣ := wfΣ) constructor). }
     cbn [normalize_term_head normalize_term_head_certificate]. unfold normalize_term_ind.
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern (eta_record id) at 1 in F in
-      lazymatch abstracted with ?fn0 ?input0 =>
-        eapply observed_not_none with (next := fn0) (observed := true);
-        [exact eta|intro evidenceEta]
-      end
-    end.
+    observe_not_none (eta_record id) true;
+      [exact eta|intro evidenceEta].
     cbn beta iota zeta.
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern (lookup_constructor Σ i 0) at 1 in F in
-      lazymatch abstracted with ?fn0 ?input0 =>
-        eapply observed_not_none with (next := fn0) (observed := Some (md, id, cd));
-        [exact lookup|intro evidence]
-      end
-    end.
+    observe_not_none (lookup_constructor Σ i 0) (Some (md, id, cd));
+      [exact lookup|intro evidence].
     cbn beta iota zeta.
     destruct (worker (task_args Γ (params ++ record_projections i md id u params t)
       (List.rev (cstr_telescope i md cd u)))) as [[recordArgs hargs]|]; [discriminate|contradiction].
@@ -857,21 +832,11 @@ Proof.
     { apply (declared_constructor_lookup_gen (id := (i, k))).
       exact (declared_constructor_to_gen (P := lift_typing typing) (wfΣ := wfΣ) constructor). }
     cbn [normalize_term_head normalize_term_head_certificate]. unfold normalize_term_ind.
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern (eta_record id) at 1 in F in
-      lazymatch abstracted with ?fn0 ?input0 =>
-        eapply observed_not_none with (next := fn0) (observed := false);
-        [exact noteta|intro evidenceEta]
-      end
-    end.
+    observe_not_none (eta_record id) false;
+      [exact noteta|intro evidenceEta].
     cbn beta iota zeta. destruct (computable_eq_dec i i); [|contradiction].
-    lazymatch goal with |- ?F ?witness <> None =>
-      let abstracted := eval pattern (lookup_constructor Σ i k) at 1 in F in
-      lazymatch abstracted with ?fn0 ?input0 =>
-        eapply observed_not_none with (next := fn0) (observed := Some (md, id, cd));
-        [exact lookup|intro evidence]
-      end
-    end.
+    observe_not_none (lookup_constructor Σ i k) (Some (md, id, cd));
+      [exact lookup|intro evidence].
     cbn beta iota zeta. destruct (instance_dec (Σ := Σ) md.(ind_universes) u); [|contradiction].
     apply verified_not_none; [rw noteta; reflexivity|intro etaWitness].
     destruct (worker (task_args Γ args (List.rev (cstr_telescope i md cd u))))

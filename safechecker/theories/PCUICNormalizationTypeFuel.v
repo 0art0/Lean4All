@@ -100,13 +100,8 @@ Proof.
   { apply declared_inductive_lookup_gen.
     exact (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared). }
   cbn [normalize_type_head].
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (lookup_inductive Σ i) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some (md, id));
-      [exact lookup|intro evidence]
-    end
-  end.
+  observe_not_none (lookup_inductive Σ i) (Some (md, id));
+    [exact lookup|intro evidence].
   cbn beta iota zeta.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u); [|contradiction].
   destruct (decide_reflected (wf_sort_reflect Σ (s := S))); [|contradiction].

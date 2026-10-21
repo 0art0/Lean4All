@@ -299,17 +299,6 @@ Proof using Type.
   rw !map_map_compose. now apply map_ext.
 Qed.
 
-(** [ctx_inst_length] for the two-sided walk: comparing two argument lists
-    against one telescope fixes the length of the left one, which is what the
-    node-type commutation below asks for. *)
-Lemma cumul_ctx_inst_length {cumul Γ inst' inst'' Ξ} :
-  cumul_ctx_inst cumul Γ inst' inst'' Ξ -> #|inst'| = context_assumptions Ξ.
-Proof using Type.
-  induction 1; cbn; auto.
-  - rw IHX /subst_telescope. now len.
-  - rw IHX /subst_telescope. now len.
-Qed.
-
 (** A constructor node's type is a FUNCTION of the node's arguments, so a
     substitution commutes with it: the declared indices are closed under the
     telescope those arguments fill, so the substitution reaches the arguments

@@ -166,14 +166,8 @@ Proof.
   apply (query_fuel_bound_of_success wfΣ guards _ 1).
   change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tRel i) <> None).
   unfold normalize_head. rw direct. cbn.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error Γ i) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn)
-        (observed := Some (vass na s A));
-      [exact lookup|intro evidence]
-    end
-  end.
+  observe_not_none (nth_error Γ i) (Some (vass na s A));
+    [exact lookup|intro evidence].
   discriminate.
 Defined.
 
@@ -190,21 +184,11 @@ Proof.
   apply (query_fuel_bound_of_success wfΣ guards _ 1).
   change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tConst c u) <> None).
   unfold normalize_head. rw direct. cbn.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (lookup_constant Σ c) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Some decl);
-      [exact lookup|intro evidence]
-    end
-  end.
+  observe_not_none (lookup_constant Σ c) (Some decl);
+    [exact lookup|intro evidence].
   cbn.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern decl.(cst_body) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := None);
-      [exact opaque|intro bodyEvidence]
-    end
-  end.
+  observe_not_none (decl.(cst_body)) None;
+    [exact opaque|intro bodyEvidence].
   discriminate.
 Defined.
 
@@ -221,21 +205,11 @@ Proof.
   change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tRel i) hint <> None).
   unfold normalize_neutral. cbn [isFixApp head]. cbn.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (nth_error Γ i) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Some decl);
-      [exact lookup|intro evidence]
-    end
-  end.
+  observe_not_none (nth_error Γ i) (Some decl);
+    [exact lookup|intro evidence].
   cbn.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern decl.(decl_body) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := None);
-      [exact assumption|intro bodyEvidence]
-    end
-  end.
+  observe_not_none (decl.(decl_body)) None;
+    [exact assumption|intro bodyEvidence].
   cbn. rw typeSuccess. discriminate.
 Defined.
 
@@ -253,21 +227,11 @@ Proof.
   change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tConst c u) hint <> None).
   unfold normalize_neutral. cbn [isFixApp head]. cbn.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (lookup_constant Σ c) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := Some decl);
-      [exact lookup|intro evidence]
-    end
-  end.
+  observe_not_none (lookup_constant Σ c) (Some decl);
+    [exact lookup|intro evidence].
   cbn.
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern decl.(cst_body) at 1 in F in
-    lazymatch abstracted with ?fn ?input =>
-      eapply observed_not_none with (next := fn) (observed := None);
-      [exact opaque|intro bodyEvidence]
-    end
-  end.
+  observe_not_none (decl.(cst_body)) None;
+    [exact opaque|intro bodyEvidence].
   cbn.
   destruct (instance_dec (Σ := Σ) decl.(cst_universes) u) as [valid|invalid];
     [|contradiction].
