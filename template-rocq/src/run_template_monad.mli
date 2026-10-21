@@ -1,6 +1,7 @@
 val declare_inductive : Environ.env -> Evd.evar_map -> bool -> Constr.t -> Evd.evar_map
 
 val run_template_program_rec :
+    opaque_access:Global.indirect_accessor ->
     poly:PolyFlags.t ->
     ?intactic:bool ->
     Constr.t Plugin_core.cont ->

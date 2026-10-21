@@ -1,18 +1,17 @@
+# Keep the legacy user-contrib installation layout.
 all: coq template-rocq
 
-_RocqProject: _RocqProject.in metarocq-config
-	cat metarocq-config > _RocqProject
-	cat _RocqProject.in >> _RocqProject
+_RocqProject: _RocqProject.in metarocq-config Makefile ../tools/merge-rocq-project.awk
+	awk -f ../tools/merge-rocq-project.awk _RocqProject.in metarocq-config > _RocqProject
 
-_TemplateRocqProject: _TemplateRocqProject.in metarocq-config
-	cat metarocq-config > _TemplateRocqProject
-	cat _TemplateRocqProject.in >> _TemplateRocqProject
+_TemplateRocqProject: _TemplateRocqProject.in metarocq-config Makefile ../tools/merge-rocq-project.awk
+	awk -f ../tools/merge-rocq-project.awk _TemplateRocqProject.in metarocq-config > _TemplateRocqProject
 
-Makefile.rocq: _RocqProject
-	rocq makefile -f _RocqProject -o Makefile.rocq
+Makefile.rocq: _RocqProject Makefile
+	rocq makefile --no-rocq-package-warning -f _RocqProject -o Makefile.rocq
 
-Makefile.template: _TemplateRocqProject
-	rocq makefile -f _TemplateRocqProject -o Makefile.template
+Makefile.template: _TemplateRocqProject Makefile
+	rocq makefile --no-rocq-package-warning -f _TemplateRocqProject -o Makefile.template
 # Avoid conflicting dependency file creation for the template plugin
 	sed -e s/coqdeps/coqdeps.template/g Makefile.template > Makefile.template.tmp && mv -f Makefile.template.tmp Makefile.template
 

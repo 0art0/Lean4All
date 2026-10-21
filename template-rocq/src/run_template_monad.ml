@@ -348,20 +348,16 @@ let declare_inductive (env: Environ.env) (evm: Evd.evar_map) (infer_univs : bool
 let not_in_tactic s =
   CErrors.user_err  (str ("You can not use " ^ s ^ " in a tactic."))
 
-(* reading an opaque constant's body needs the library's indirect accessor;
-   it used to be threaded in from the caller *)
-let opaque_access = Library.indirect_accessor
-
-let rec run_template_program_rec ~poly ?(intactic=false) (k : Constr.t Plugin_core.cont) ~st env ((evm, pgm) : Evd.evar_map * Constr.t) : Plugin_core.rocq_state =
+let rec run_template_program_rec ~opaque_access ~poly ?(intactic=false) (k : Constr.t Plugin_core.cont) ~st env ((evm, pgm) : Evd.evar_map * Constr.t) : Plugin_core.rocq_state =
   let (kind, universes) = next_action env evm pgm in
   match kind with
     TmReturn h ->
     let (evm, _) = Typing.type_of env evm (EConstr.of_constr h) in
     k ~st env evm h
   | TmBind (a,f) ->
-    run_template_program_rec ~poly ~intactic:intactic
+    run_template_program_rec ~opaque_access ~poly ~intactic:intactic
       (fun ~st env evm ar ->
-         run_template_program_rec ~poly ~intactic:intactic k env ~st (evm, Constr.mkApp (f, [|ar|]))) env ~st (evm, a)
+         run_template_program_rec ~opaque_access ~poly ~intactic:intactic k env ~st (evm, Constr.mkApp (f, [|ar|]))) env ~st (evm, a)
  | TmVariable (name, typ) ->
     if intactic then not_in_tactic "tmVariable"
     else

@@ -49,6 +49,19 @@ Polymorphic Inductive universe_box@{u} (A : Type@{u}) : Type@{u} :=
 MetaRocq Quote Recursively Definition quoted_universe_box := universe_box.
 Check (quoted_universe_box : Ast.Env.program).
 
+(** Recursive quotation must retain access to opaque bodies, both in
+    vernacular commands and in the tactic entry point. *)
+Lemma opaque_quote_test : 0 = 0.
+Proof. reflexivity. Qed.
+MetaRocq Quote Recursively Definition quoted_opaque := opaque_quote_test.
+MetaRocq Run
+  (TemplateMonad.Core.tmBind (TemplateMonad.Core.tmQuoteRec opaque_quote_test)
+    (TemplateMonad.Core.tmDefinition "quoted_opaque_run")).
+Definition quoted_opaque_tactic : Ast.Env.program := <# opaque_quote_test #>.
+Example opaque_quote_entry_points_agree :
+  quoted_opaque = quoted_opaque_run /\ quoted_opaque = quoted_opaque_tactic.
+Proof. split; reflexivity. Qed.
+
 (** A match that Rocq reduces by definitional UIP stores the indices of its
     scrutinee's type ([CaseInvert]); the quoted predicate keeps them. *)
 Set Definitional UIP.

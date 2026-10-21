@@ -1,11 +1,11 @@
+# Keep the legacy user-contrib installation layout.
 all: theory
 
-_RocqProject: _RocqProject.in metarocq-config
-	cat metarocq-config > _RocqProject
-	cat _RocqProject.in >> _RocqProject
+_RocqProject: _RocqProject.in metarocq-config Makefile ../tools/merge-rocq-project.awk
+	awk -f ../tools/merge-rocq-project.awk _RocqProject.in metarocq-config > _RocqProject
 
-Makefile.safechecker: _RocqProject
-	rocq makefile -f _RocqProject -o Makefile.safechecker $(DEPS)
+Makefile.safechecker: _RocqProject Makefile
+	rocq makefile --no-rocq-package-warning -f _RocqProject -o Makefile.safechecker $(DEPS)
 
 theory: Makefile.safechecker
 	$(MAKE) -f Makefile.safechecker

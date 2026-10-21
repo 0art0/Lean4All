@@ -1,3 +1,4 @@
+# Keep the legacy user-contrib installation layout.
 all: coq
 
 coq: Makefile.rocq
@@ -20,8 +21,8 @@ clean: Makefile.rocq
 mrproper:
 	rm -f Makefile.rocq
 
-Makefile.rocq: _RocqProject
-	rocq makefile -f _RocqProject -o Makefile.rocq
+Makefile.rocq: _RocqProject Makefile
+	rocq makefile --no-rocq-package-warning -f _RocqProject -o Makefile.rocq
 
 .merlin: Makefile.rocq
 	$(MAKE) -f $< $@
