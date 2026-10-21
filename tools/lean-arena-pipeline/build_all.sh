@@ -65,9 +65,9 @@ step "6. Rocq plugin"
 flock "$LOCK" "$P/rocq_arena.sh" compile "$P/plugin/theories/Loader.v"
 
 step "7. arena checker"
-cp "$P/arena-checker/metalean.yaml" "$P/lean-kernel-arena/checkers/"
+cp -L "$P/arena-checker/metalean.yaml" "$P/lean-kernel-arena/checkers/"
 rm -rf "$P/lean-kernel-arena/checkers/metalean"
-cp -R "$P/arena-checker/metalean" "$P/lean-kernel-arena/checkers/"
+cp -RL "$P/arena-checker/metalean" "$P/lean-kernel-arena/checkers/"
 # lka.py runs the copy build-checker makes, not checkers/metalean itself
 (cd "$P/lean-kernel-arena" && "$P/venv/bin/python" lka.py build-checker metalean)
 echo; echo "pipeline built."

@@ -9,7 +9,8 @@ bring Lean exports into Rocq, following
 These are the pipeline's sources only. The scripts build and run in the
 working directory `/home/rocq4lean/lean-arena-pipeline` (the `P` of each
 script), which also holds the clones, toolchains, extraction output and
-results; copy the sources there after changing them here.
+results. `./link_workdir.sh` symlinks every tracked file here into it; rerun it
+after adding a file (`METALEAN_PIPELINE` selects another working directory).
 
 Extraction uses `/home/rocq4lean/MetaLean` by default; `METALEAN_SOURCE` selects
 another built source tree. The source checkout and `rocq-dev` switch are not
