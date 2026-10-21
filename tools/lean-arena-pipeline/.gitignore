@@ -1,0 +1,28 @@
+# Only the pipeline's own sources are versioned; checkouts, toolchains,
+# build outputs, logs and results stay local.
+/*
+!/.gitignore
+!/README.md
+!/*.sh
+!/*.py
+!/arena-checker/
+!/checker/
+/checker/*
+!/checker/compile_extracted.sh
+!/extraction/
+/extraction/*
+!/extraction/Extract.v
+!/extraction/*.sh
+!/extraction-plugin/
+/extraction-plugin/_build/
+!/patches/
+!/plugin/
+/plugin/_build/
+!/reference/
+*.vo
+*.vok
+*.vos
+*.glob
+.*.aux
+.lia.cache
+__pycache__/

@@ -1,0 +1,9 @@
+; The OCaml extraction of the MetaLean Template checker, wrapped as
+; Metalean_checker so that its module names cannot clash with Rocq's.
+(copy_files# ../../extraction/out/*.{ml,mli})
+
+(library
+ (name metalean_checker)
+ (public_name metalean-arena.checker)
+ (flags (:standard -w -a))
+ (libraries rocq-runtime.kernel unix))

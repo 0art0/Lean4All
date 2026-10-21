@@ -1,0 +1,72 @@
+From f31d7da2c9e9257fb7936d389b582d88ac8217c8 Mon Sep 17 00:00:00 2001
+From: tristan <tristan@galileilabs.ai>
+Date: Tue, 20 Oct 2026 12:27:08 +0000
+Subject: [PATCH 1/3] Declare the predeclared Nat at Lean's Set+1 level
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/Lean.v  | 10 +++++++++-
+ src/lean.ml | 19 +++++++++++++++++++
+ 2 files changed, 28 insertions(+), 1 deletion(-)
+
+diff --git a/src/Lean.v b/src/Lean.v
+index fcbf97c..0b65556 100644
+--- a/src/Lean.v
++++ b/src/Lean.v
+@@ -88,7 +88,15 @@ Module Quot.
+ 
+ End Quot.
+ 
+-Inductive Nat := Nat_zero : Nat | Nat_succ : Nat -> Nat.
++(* Lean's [Sort (n+1)] is imported as [Type@{Set+n+1}], one level above Rocq's
++   usual reading, and the importer stands [Set+1] by a global level. [Nat] is
++   declared at that level rather than lowered to [Set], so that it inhabits
++   the same universe as every imported [Type] and an importer of Lean terms
++   needs no cumulativity to use it. The importer adopts this universe as its
++   [Set+1] (see [level_of_sets]). *)
++Monomorphic Universe lean_set1.
++Monomorphic Constraint Set < lean_set1.
++Inductive Nat : Type@{lean_set1} := Nat_zero : Nat | Nat_succ : Nat -> Nat.
+ 
+ Register Nat as lean.Nat.
+ 
+diff --git a/src/lean.ml b/src/lean.ml
+index 7d808b6..a6deb24 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -372,6 +372,16 @@ let is_sets u =
+   | [ (u, n) ] -> if Level.is_set u then Some n else None
+   | _ -> None
+ 
++(** The universe [Lean.v] declares the predeclared [Nat] in, which stands
++    for [Set+1]: [Nat] then lives where every imported [Type] does. *)
++let predeclared_set1 () =
++  match Rocqlib.lib_ref_opt "lean.Nat" with
++  | Some (GlobRef.IndRef ind) ->
++    let _, mip = Global.lookup_inductive ind in
++    Universe.level (Sorts.univ_of_sort mip.Declarations.mind_sort)
++    |> Option.filter (fun l -> not (Level.is_set l))
++  | _ -> None
++
+ (** Find or add a global level for Set+n *)
+ let rec level_of_sets uconv n =
+   let open Summary.Ref in
+@@ -379,6 +389,15 @@ let rec level_of_sets uconv n =
+   else
+     try (uconv, Int.Map.find n !sets)
+     with Not_found ->
++      match (if n = 1 then predeclared_set1 () else None) with
++      | Some l ->
++        sets := Int.Map.add n l !sets;
++        let graph =
++          if UGraph.check_constraint uconv.graph (Level.set, Lt, l) then uconv.graph
++          else add_universe l ~lbound:Level.set uconv.graph
++        in
++        ({ uconv with graph }, l)
++      | None ->
+       let uconv, p = level_of_sets uconv (n - 1) in
+       let l =
+         if lean_fancy_univs () then level_of_universe_core [ (Level.set, n) ]
+-- 
+2.43.0
+

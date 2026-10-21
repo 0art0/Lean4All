@@ -1,0 +1,337 @@
+# MetaLean on the Lean Kernel Arena
+
+This folder evaluates the OCaml extraction of MetaLean's Template checker on
+the [Lean Kernel Arena](https://github.com/leanprover/lean-kernel-arena), using
+[`rocq-lean-import`](https://github.com/rocq-community/rocq-lean-import) to
+bring Lean exports into Rocq, following
+[`rocq-lean-arena`](https://github.com/theostos/rocq-lean-arena).
+
+These are the pipeline's sources only. The scripts build and run in the
+working directory `/home/rocq4lean/lean-arena-pipeline` (the `P` of each
+script), which also holds the clones, toolchains, extraction output and
+results; copy the sources there after changing them here.
+
+Extraction uses `/home/rocq4lean/MetaLean` by default; `METALEAN_SOURCE` selects
+another built source tree. The source checkout and `rocq-dev` switch are not
+patched. `extraction/out/SOURCE_REVISION` records the extracted revision.
+
+## Pipeline
+
+```text
+Lean export (NDJSON)
+  -> legacy lean-export        rocq-lean-arena's ndjson_to_lean_export.py
+  -> Lean Import               rocq-lean-import; the Rocq kernel checks each declaration
+  -> MetaLean Check Library    plugin/: quote the environment to the extracted
+                               Template syntax and run the extracted checker
+```
+
+`MetaLean Check Library` collects every constant and inductive block the
+current library declared, quotes them and everything they depend on with
+MetaRocq's recursive quoter instantiated at the extracted syntax
+(`plugin/src/ast_quoter.ml`), and calls `check_template_environment_bounded`
+with `sprop_checker_flags` and `unchecked_guard_checker`, exactly as
+`safechecker/theories/TemplateQuoteCheck.v` does inside Rocq.
+
+## Layout
+
+| path | what |
+| --- | --- |
+| `metalean/` | retained baseline snapshot; `build_all.sh --snapshot REV` selects a fresh snapshot |
+| `extraction-plugin/` | Rocq's extraction plugin with one patch (`plugins/extraction/polyprop.patch`) |
+| `findlib/` | findlib override that makes `rocq -I findlib` load the patched plugin |
+| `extraction/` | `Extract.v`, `extract.sh`; output in `extraction/out` |
+| `checker/compile_extracted.sh` | sanity compile of the extracted modules |
+| `rocq-lean-import/` | the importer, built against `rocq-dev`, on local branch `metalean-arena` (upstream `2d28bbe` plus `patches/rocq-lean-import/`) |
+| `plugin/` | dune project: `checker/` (extracted code as `Metalean_checker`), `src/` (quoter, command), `theories/Loader.v` |
+| `arena-checker/` | `metalean.yaml` and its `build.sh`/`run.sh`, copied into the arena |
+| `lean-kernel-arena/` | the arena at the commit `rocq-lean-arena` pins |
+| `rocq-lean-arena/` | reference integration; its NDJSON converter is reused |
+| `elan/`, `venv/` | local Lean toolchains and the arena tool's Python dependencies |
+| `rocq_arena.sh` | `rocq` with all the above on its load path |
+| `build_all.sh` | rebuild everything in order |
+
+## Running
+
+```sh
+P=/home/rocq4lean/lean-arena-pipeline
+./build_all.sh                          # incremental
+cd lean-kernel-arena
+export ELAN_HOME=$P/elan PATH=$P/elan/bin:$P/rocq-lean-arena/scripts/no-perf:$PATH
+$P/venv/bin/python lka.py build-test tutorial
+METALEAN_TMP_ROOT=$P/runs $P/venv/bin/python lka.py run --checker metalean --test 'tutorial/*'
+```
+
+`run.sh` keeps each run's `Check.v` and Rocq output in a temporary directory
+and prints a `verdict:` line saying which stage decided. Environment
+variables: `METALEAN_FUEL` (checker fuel, default 1000000), `METALEAN_BISECT=1`
+(on a rejection, name the first failing declaration),
+`METALEAN_LEAN_ERROR_MODE` (`Fail` by default), `METALEAN_MEMORY_KB`,
+`METALEAN_TMP_ROOT`, `METALEAN_KEEP_TMP=0`.
+
+`METALEAN_IMPORT=direct` bypasses Lean Import and the Rocq kernel: the NDJSON
+goes straight to Template syntax through MetaLean's
+`tools/lean-template-import` (build it with that directory's `build.sh`;
+`METALEAN_SOURCE` selects the checkout). The default, `host`, is the path above.
+
+## Two conversion algorithms
+
+The extracted checker elaborates through the conversion hook. Its
+one computational conversion call (`TemplateAnnotationSearch.v`) is
+rewritten by `extraction/extract.sh` to go through
+`plugin/checker/conversion_hook.ml`, which can also run the direct
+rocq-partial comparator `isconv_template_split`
+(`TemplateConversionTwoContexts.v`) on the Template translation of the same
+problem:
+
+| `METALEAN_CONVERSION` | what decides |
+|---|---|
+| `partial` (default) | `isconv_template_split`; the view only when it answers `None` or times out |
+| `view` | `isconv_term_view` |
+| `both` | the view; the partial comparator also runs, and disagreements are counted |
+
+`METALEAN_PARTIAL_TIMEOUT` bounds one partial run (seconds, default 10),
+as an operational cap. The new comparator is proved total on established
+well-typed sources under the normalization and injectivity hypotheses in
+`TemplateConversionTwoContextsTotal.v`. `METALEAN_CONVERSION_LOG=FILE` logs
+one line per call. After checking, the plugin prints a
+`MetaLean conversion [...]` summary line with call counts and times.
+
+```sh
+./compare_conversion.sh both tutorial     # also: partial, view; perf, corner-cases
+python3 summarize_conversion.py tutorial both --per-test
+./phase_probe.sh perf both 90            # where each test stops (quoting, calls)
+```
+
+`compare_conversion.sh` writes `conversion-<suite>-<mode>.tsv`; the
+per-test cap is `METALEAN_TEST_TIMEOUT` (default 600) and the memory cap
+`METALEAN_MEMORY_KB` (default 16 GB). Set `METALEAN_RESULTS_ROOT` and
+`METALEAN_RUNS_ROOT` to preserve earlier result tables and logs. The new
+extraction also exports `infer_template_conversion_split`; the elaborator's
+hook uses the assigned-type entry point because the conversion problem
+already includes its type and sort. Each summary identifies `backend=split`.
+
+The quoter preserves sharing: each physically shared subterm is quoted once
+per declaration (`Shared` in `plugin/src/quoter.ml`), and the universe levels
+of a body are collected on the DAG (`universes_of_dag`). Lean exports are
+DAGs, and quoting them as trees is exponential.
+
+### Current checker rerun
+
+The extraction is built from `e137ac7a5`. Results and source provenance are
+kept in [`results-split-e137ac7a5/`](results-split-e137ac7a5/); its `REPORT.md`
+summarizes the rerun. The earlier snapshot and its result tables are retained.
+
+| suite | correct outcomes | change from baseline |
+|---|---:|---|
+| tutorial | 130 / 141 | unchanged |
+| corner-cases | 27 / 27 | unchanged |
+| perf | 15 / 30 | same 13 accepted tests; 8 cases now reach the 120 s cap |
+
+Tutorial and corner-cases also ran in `both` mode: 809 conversion calls,
+zero disagreements, and no direct `None` or conversion timeouts. Their `partial`
+runs made no certified fallback calls. Perf includes three out-of-memory failures
+and eight whole-test timeouts; the report identifies their stages. Its resumed
+cases ran with four workers, so perf wall times are not a controlled comparison
+with the earlier serial baseline.
+
+The integration changes are saved in
+[`patches/direct-two-context-checker.patch`](patches/direct-two-context-checker.patch).
+
+### Earlier single-context results (snapshot `5e363ba56`)
+
+| suite | conversion calls | view | partial | answers |
+|---|---:|---:|---:|---|
+| tutorial (93 tests reach MetaLean) | 536 | 0.379 s | 0.0097 s | all `true`, no disagreement |
+| corner-cases (19) | 276 | 0.073 s | 0.0051 s | all `true`, no disagreement |
+| perf, `both` (11) | 1486 | 2.04 s | 1.39 s | all `true`, no disagreement |
+
+The partial comparator never answered `None` or timed out on a call that the
+view finished. The tutorial verdicts are identical in `view`/`both` and
+`partial` modes (130/141 correct). Translating to Template costs about as much
+as the partial comparison itself.
+
+### Perf at fuel 1,000,000
+
+The checker's fuel bounds elaboration depth (`infer_template` and the argument
+walks), so at the former default of 1000 every term nested more than 1000
+deep was "rejected". `run.sh` now defaults to `MetaLean Fuel 1000000`, which
+costs nothing when it is not needed (the tutorial verdicts are unchanged).
+It also lifts the stack limit, which the importer overflowed on deep terms.
+
+| perf, 30 tests | `partial` decides | view decides (`both`) |
+|---|---:|---:|
+| accepted | 13 | 9 |
+| timed out at 120 s | 0 | 2 |
+
+The tests the view loses are `args-before-unfold`, `beta-ladder`,
+`church-numerals` and `unroll-versus-evaluate`. With the partial comparator
+deciding, each is accepted in 1 to 9 s; with the view, each runs out of memory
+or times out. On `folded-constant-first/last` the view takes 63–66 s and the
+partial comparator 5 s.
+
+The other perf tests stop as follows (the same in both modes):
+
+- **Rejected by MetaLean.** `let-fold`, `magma-list-pair-n7` and
+  `magma-list-pair-n21` fail on `PProd_inst1 (α : SProp) (β : Type@{v}) :
+  Type@{v}` (`METALEAN_BISECT=1` names the first failing declaration). The
+  specification's constructor universe bound uses `leq_sort`, which compares
+  `Type` universes but does not admit an `SProp` field below a `Type` sort.
+  Constructor contexts record a separate sort for each field. The tutorial's
+  `076_sortElimPropRec`, `123_accRecType` and `124_accRecReduction` have a
+  different cause: large elimination of singleton propositions with data
+  fields determined by their indices is rejected by `check_ind_sorts`.
+- **Stopped by the Lean import.** `grind-ring-5`, `magma-list-deep-*` and
+  `magma-string-*` fail on `UInt32.toBitVec`, where Rocq does not identify
+  `Fin UInt32_size` with `BitVec 32`. The unmodified importer fails the same
+  way. `app-lam` and `fueled-chain` exhaust 16 GB while Rocq's kernel
+  typechecks the DAG.
+- **Both comparators blocked.** `proj-cheap-struct` and `proj-stuck-struct`
+  block in the same conversion in both algorithms: the partial run does not
+  finish in 100 s and the view runs out of memory.
+- **Unexplained.** `shared-subterm`, `irrelevance-refutes` and
+  `proj-lazy-struct` still end without a verdict and have not been examined.
+
+The remaining tutorial false rejections, `055_reduceCtorParam.mk`,
+`119_reduceCtorParamRefl.mk` and `120_reduceCtorParamRefl2.mk`, fail on an
+inductive whose constructor argument is positive only after unfolding a
+constant (`constType`).
+
+## Things to know
+
+- **Extraction needed a patched plugin.** In this Rocq master, `prod` is
+  template polymorphic, and OCaml extraction refuses any instance of it at
+  `Prop` (`True * True`), which the checker uses throughout; only Haskell
+  extraction is allowed to handle them (`polyprop`). The patch enables the
+  same handling for OCaml: such a pair is erased to `__`. The patched plugin
+  is built at the same relative path with the same flags as the switch's, so
+  its unchanged modules are binary identical and `rocq-equations` still links
+  against it.
+- **Rejections usually come from Rocq, not MetaLean.** `Lean Import` adds each
+  declaration through the Rocq kernel, which rejects ill-typed ones before
+  MetaLean sees them, and Rocq has no way to add a declaration unchecked. So on
+  `outcome: reject` tests the arena measures the importer and Rocq's kernel;
+  the `verdict:` line in the log says which. MetaLean decides every accepted
+  test, and the reject tests Rocq wrongly accepts (for instance
+  `089_projProp6` per `rocq-lean-arena/docs/tutorial-gaps.md`).
+- **Impredicative `Prop` is rejected by the checker.** MetaLean targets Lean,
+  whose `Prop` `rocq-lean-import` translates to `SProp`; Rocq-side `Prop`
+  declarations (`Axiom A : Prop`, the `_ind` schemes) are rejected, in Rocq
+  (`vm_compute`) and in the extraction alike.
+- **`None` is ambiguous.** `check_template_environment_bounded` returns an
+  option, so running out of fuel is reported as a rejection.
+- The guard condition is not checked (`unchecked_guard_checker`).
+- Sort polymorphic universes cannot be quoted; such inputs are declined.
+
+## Results on `tutorial`
+
+The [current failure analysis](results-split-e137ac7a5/TUTORIAL_FAILURES.md)
+locates the eight failures outside positivity, with fresh rerun logs and
+diagnostic examples. Three concern indexed singleton elimination, three
+stop at Rocq's missing eta for types with no fields, one loses a projection
+restriction during import, and one reflects a different singleton reduction
+rule.
+
+The arena clone is at `315f24d`, the revision arena.lean-lang.org shows (141
+tests, generated with Lean v4.34.1). The earlier run on the 133 tests of
+`4ce4d51`, the revision `rocq-lean-arena` pins, gave 116 correct; its results
+are kept in `lean-kernel-arena/_results.4ce4d51`.
+
+Run 7 (`runs7/`, `run-tutorial7.log`): **130 correct, 11 incorrect.**
+
+| outcome | stage | count |
+| --- | --- | --- |
+| correct | accepted by MetaLean | 85 |
+| correct | rejected by the importer or Rocq's kernel | 32 |
+| correct | rejected by the NDJSON converter (no verdict line) | 13 |
+| incorrect | rejected by MetaLean (good test) | 6: `055`, `076`, `119`, `120`, `123`, `124` |
+| incorrect | accepted by MetaLean (bad test) | 2: `094_projProp6` (importer, below), `100_ruleKbad` (expected divergence, below) |
+| incorrect | rejected by the importer or Rocq's kernel (good test) | 3: `075_typeSingletonRecReduction`, `108_unitEta1`, `109_unitEta2` |
+
+Run 6, before `Nat` was declared at `Set+1`, gave 129 correct; it rejected
+`103_natLitEq`.
+Run 5, before matches on records were quoted with projections, gave 124
+correct; it rejected the `PUnit` family (`042`, `068`, `089`, `091`, `110`)
+and, for the same reason, `094_projProp6`.
+
+Every new reject test of `315f24d` (`nonTypeAxiom`, `selfProof`, `ruleKAcc`,
+`indexedUnitEta`, `indexedStructEta`, the duplicate-name tests,
+`misnamed_rec_user`, `falseFromUnsafe`, `falseFromPartial`) is rejected
+before MetaLean runs, by the converter or by Rocq, so none of them exercises
+the checker.
+
+**Expected divergence: `100_ruleKbad`.** MetaLean's singleton guard
+transports along the motive, as Rocq's definitional UIP does
+(rocq-prover/rocq#22150): a match on a proof of a singleton family reduces
+when the motive applied to the stored indices is convertible to the motive
+applied to the constructor's indices. Lean's rule K asks instead that the
+indices themselves be convertible. With the constant motive of `ruleKbad`
+(`Eq.rec (motive := fun _ _ => Bool) a h = a` for `h : true = false`) both
+motive applications are `Bool`, so MetaLean reduces and accepts where Lean
+rejects. This is the intended rule, kept deliberately: the arena counts the
+test incorrect, but it is not a checker bug.
+
+**Importer gap: `094_projProp6`.** Lean forbids any projection out of a
+proposition that comes after a dependent data field. `rocq-lean-import`
+declares such a structure as an ordinary inductive (it has relevant fields,
+so it cannot be a primitive record in `SProp`) and translates the projection
+to a `match` into `SProp`, which is legal in Rocq and in MetaLean alike:
+`fun x => match x with PropStructure_mk _ _ _ _ _ f => f end`. The check is
+lost in translation before any checker sees the term; Rocq accepts it too
+(`rocq-lean-arena/docs/tutorial-gaps.md`). Run 5 rejected it only because
+the environment also contained the `PUnit` recursor below.
+
+**Matches on records.** MetaLean gives eta to a type with one constructor,
+no indices and a projection for each field, which includes a structure with
+no fields such as `PUnit`, and forbids matching on it. Rocq's recursor
+builder already writes a match on a primitive record with projections
+(`Inductiveops.make_case_or_project`, the compatibility layer), but Rocq has
+no primitive record without fields, so the importer must keep the match for
+`PUnit`, which Rocq's kernel needs. The quoter
+(`plugin/src/quoter.ml`, `eta_record_projections`) therefore applies the same
+rewrite when it hands a term to MetaLean: such a match is quoted as its
+branch, each field replaced by the projection of the scrutinee and each let
+by its body. For `PUnit` this is the branch alone, which MetaLean types
+through unit eta.
+
+**`Nat` and universes.** The importer reads Lean's `Sort (n+1)` as
+`Type@{Set+n+1}`, naming a global level `Lean.Set+1.0` for `Set+1`, and leaves
+the gap to Rocq's cumulativity. `Nat` is the one type it does not import: its
+`Lean.v` predeclares it for literals, and Rocq lowered that declaration to
+`Set`. A term such as `eq@{Lean.Set+1.0} Nat …` was therefore well typed only
+up to cumulativity, which MetaLean, like Lean, does not have. `Lean.v` now
+declares `Nat : Type@{lean_set1}` with `Set < lean_set1`, the importer adopts
+that universe as its `Set+1` level (`predeclared_set1` in
+`rocq-lean-import/src/lean.ml`), and the quoter decodes it as `Set+1`
+(`plugin/src/ast_quoter.ml`). Both repositories' changes are local to this
+folder.
+
+The checker answers `None` without a reason, so a rejection's cause has to be
+found by hand. `./debug_case.sh NNN_name` reruns one case and keeps its files.
+
+## Importer patches
+
+`rocq-lean-import/` is upstream `master` (`2d28bbe`) plus three commits on the
+local branch `metalean-arena`, exported to `patches/rocq-lean-import/`:
+
+1. **Nat at Lean's `Set+1`** (see "Nat and universes" above).
+2. **Shared subterms translated once**, backported from
+   [theostos/rocq-lean-import](https://github.com/theostos/rocq-lean-import)
+   `8816ac7` (branch `importer/survey-mode`). Each declaration caches the
+   translation of every physically shared Lean subterm, keyed on the part of
+   the context its loose variables reach. `fueled-chain` now imports (70 s,
+   11 GB, then MetaLean rejects it in 0.02 s), where it previously exhausted
+   16 GB; `app-lam` still times out inside Rocq's own typechecking.
+3. **`UInt32` on `BitVec`**, the kernel-independent part of `20a53ab` from the
+   same branch: `BitVec`, `UInt32.ofBitVec`, `UInt32.toNat`,
+   `UInt32.isValidChar`, predeclared `Nat.add/mul/pow/pred/sub`, and
+   `String.ofList` when `String.mk` is absent. This removes the
+   `Fin UInt32_size` vs `BitVec 32` error, but `grind-ring-5` and the
+   `magma-*` tests then time out in the import at `Char.ofNatAux` /
+   `isValidChar_UInt32`, presumably because their proofs need literal
+   arithmetic up to `2^32` (not confirmed). That branch evaluates such
+   arithmetic with `kernel.peano_nat_*` registrations, which
+   need a patched Rocq kernel that `rocq-dev` does not have; they are left
+   out.
+
+With all three, the tutorial verdicts are unchanged (130/141, same 11
+incorrect tests).

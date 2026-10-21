@@ -1,0 +1,16 @@
+--- extraction.ml.orig	2026-10-19 14:15:24.758529564 +0000
++++ extraction.ml	2026-10-19 14:15:24.760151554 +0000
+@@ -38,11 +38,11 @@
+    in order to display the location of the issue. *)
+ 
+ let type_of env sg c =
+-  let polyprop = (lang() == Haskell) in
++  let polyprop = true (* pipeline patch: was (lang() == Haskell) *) in
+   Retyping.get_type_of ~polyprop env sg (Termops.strip_outer_cast sg c)
+ 
+ let sort_of env sg c =
+-  let polyprop = (lang() == Haskell) in
++  let polyprop = true (* pipeline patch: was (lang() == Haskell) *) in
+   Retyping.get_sort_quality_of ~polyprop env sg (Termops.strip_outer_cast sg c)
+ 
+ (*S Generation of flags and signatures. *)

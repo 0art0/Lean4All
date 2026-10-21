@@ -1,0 +1,10 @@
+(library
+ (name metalean_arena_plugin)
+ (public_name metalean-arena.plugin)
+ (flags (:standard -w -a))
+ (libraries rocq-runtime.vernac unix metalean_checker))
+
+(rule
+ (targets g_metalean_arena.ml)
+ (deps (:mlg g_metalean_arena.mlg))
+ (action (run rocq pp-mlg %{mlg})))

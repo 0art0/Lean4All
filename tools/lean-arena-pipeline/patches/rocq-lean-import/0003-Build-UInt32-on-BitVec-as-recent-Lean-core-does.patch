@@ -1,0 +1,276 @@
+From e7480bef2052b134e713aa726a4e88283d6201a5 Mon Sep 17 00:00:00 2001
+From: tristan <tristan@galileilabs.ai>
+Date: Tue, 20 Oct 2026 12:47:18 +0000
+Subject: [PATCH 3/3] Build UInt32 on BitVec, as recent Lean core does
+
+Backport of the kernel-independent part of theostos/rocq-lean-import 20a53ab:
+BitVec and UInt32.ofBitVec, UInt32.toNat and UInt32.isValidChar, the Nat
+arithmetic BitVec's carrier needs (Nat.add, mul, pow, pred, sub predeclared),
+and strings built with String.ofList when String.mk does not exist. The
+kernel.peano_nat registrations, which need a patched Rocq, are left out.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/Lean.v  | 103 ++++++++++++++++++++++++++++++++++++++++++++++++----
+ src/lean.ml |  41 +++++++++++++++------
+ 2 files changed, 125 insertions(+), 19 deletions(-)
+
+diff --git a/src/Lean.v b/src/Lean.v
+index 0b65556..6587c1c 100644
+--- a/src/Lean.v
++++ b/src/Lean.v
+@@ -245,15 +245,63 @@ Number Notation Nat Nat_of_num_uint Nat_to_num_uint (abstract after 5000) : Nat_
+ (* Tell the kernel to unfold these wrappers early, to speed things up *)
+ #[global] Strategy -10000 [Nat_of_num_uint Nat_to_num_uint].
+ 
+-#[local] Set Warnings "-abstract-large-number".
+-Definition UInt32_size : Nat := 0x100000000%Nat.
++(* Lean's Nat arithmetic, predeclared so that [BitVec w], whose carrier is
++   [Fin (2 ^ w)], is the same type for the importer as for Lean.
++   (Backported from theostos/rocq-lean-import 20a53ab, without the kernel
++   registrations that branch makes for a patched Rocq.) *)
++Fixpoint Nat_add n m :=
++  match m with
++  | Nat_zero => n
++  | Nat_succ p => Nat_succ (Nat_add n p)
++  end.
++
++Fixpoint Nat_mul n m :=
++  match m with
++  | Nat_zero => Nat_zero
++  | Nat_succ p => Nat_add (Nat_mul n p) n
++  end.
++
++Fixpoint Nat_pow n m :=
++  match m with
++  | Nat_zero => Nat_succ Nat_zero
++  | Nat_succ m => Nat_mul (Nat_pow n m) n
++  end.
++
++Definition Nat_pred n :=
++  match n with
++  | Nat_zero => Nat_zero
++  | Nat_succ n => n
++  end.
++
++Fixpoint Nat_sub n m :=
++  match m with
++  | Nat_zero => n
++  | Nat_succ m => Nat_pred (Nat_sub n m)
++  end.
++
++Register Nat_add as lean.Nat_add.
++Register Nat_mul as lean.Nat_mul.
++Register Nat_pow as lean.Nat_pow.
++Register Nat_pred as lean.Nat_pred.
++Register Nat_sub as lean.Nat_sub.
++
++Definition UInt32_size : Nat := Nat_pow 2 32.
+ Register UInt32_size as lean.UInt32_size.
+ 
+ Record Fin@{} (n : Nat) := Fin_mk { val : Nat; isLt : (val < n)%Nat }.
+ Register Fin as lean.Fin.
+-Record UInt32@{} := UInt32_mk { val0 : Fin UInt32_size }.
++
++(* recent Lean core builds UInt32 on BitVec *)
++Record BitVec@{} (w : Nat) := BitVec_ofFin { toFin : Fin (Nat_pow 2 w) }.
++Register BitVec as lean.BitVec.
++
++Record UInt32@{} := UInt32_ofBitVec { toBitVec : BitVec 32 }.
+ Register UInt32 as lean.UInt32.
+ 
++Definition UInt32_toNat (n : UInt32) : Nat :=
++  n.(toBitVec).(toFin _).(val _).
++Register UInt32_toNat as lean.UInt32_toNat.
++
+ 
+ Section strings.
+   Import ZArith NArith Lia Zify ZifyBool.
+@@ -302,17 +350,57 @@ Section strings.
+   Definition Nat_isValidChar (n : Nat) : SProp
+     := n < 0xd800 \/ (0xdfff < n /\ n < 0x110000).
+ 
++  Definition UInt32_isValidChar (n : UInt32) : SProp :=
++    Nat_isValidChar n.(toBitVec).(toFin _).(val _).
++
+   Record Char@{} := Char_mk
+-  { val1 : UInt32; valid : Nat_isValidChar val1.(val0).(val _) }.
++  { val1 : UInt32; valid : Nat_isValidChar val1.(toBitVec).(toFin _).(val _) }.
+ 
+   Definition check_N_isValidChar (n : N) : bool
+     := ((n <? 0xd800) || ((0xdfff <? n) && (n <? 0x110000)))%N%bool.
+ 
+-  Definition Fin_mk_N (n : N) (val : N) (isLt : (val <? n)%N = true) : Fin (Nat_of_N n)
+-    := Fin_mk (Nat_of_N n) (Nat_of_N val) (Nat_lt_to_N val n isLt).
++  Lemma Nat_nat_add n m : Nat_of_nat (n + m) = Nat_add (Nat_of_nat n) (Nat_of_nat m).
++  Proof.
++    rewrite Nat.add_comm.
++    induction m.
++    - reflexivity.
++    - simpl. now f_equal.
++  Qed.
++
++  Lemma Nat_nat_mul n m : Nat_of_nat (n * m) = Nat_mul (Nat_of_nat n) (Nat_of_nat m).
++  Proof.
++    rewrite Nat.mul_comm.
++    induction m; simpl.
++    - reflexivity.
++    - rewrite Nat.add_comm, Nat_nat_add. now f_equal.
++  Qed.
++
++  Lemma Nat_nat_pow n m : Nat_of_nat (n ^ m) = Nat_pow (Nat_of_nat n) (Nat_of_nat m).
++  Proof.
++    induction m; simpl.
++    - reflexivity.
++    - rewrite Nat.mul_comm, Nat_nat_mul. now f_equal.
++  Qed.
++
++  Lemma Nat_pow_comm (n : N) : Nat_of_N (2 ^ n) = Nat_pow (Nat_of_N 2) (Nat_of_N n).
++  Proof.
++    unfold Nat_of_N. rewrite N2Nat.inj_pow.
++    eapply Nat_nat_pow.
++  Qed.
++
++  Lemma Nat_lt_to_N_pow (n : N) (m : N) :
++    (n <? 2 ^ m)%N = true -> Nat_of_N n < Nat_pow (Nat_of_N 2) (Nat_of_N m).
++  Proof.
++    rewrite <- Nat_pow_comm.
++    apply Nat_lt_to_N.
++  Qed.
++
++  Definition Fin_mk_N_pow (n : N) (val : N) (isLt : (val <? 2 ^ n)%N = true) :
++      Fin (Nat_pow (Nat_of_N 2) (Nat_of_N n)) :=
++    Fin_mk _ (Nat_of_N val) (Nat_lt_to_N_pow val n isLt).
+ 
+   Definition UInt32_mk_N (val : N) (isLt : (val <? 0x100000000)%N = true) : UInt32
+-    := UInt32_mk (Fin_mk_N 0x100000000 val isLt).
++    := UInt32_ofBitVec (BitVec_ofFin 32 (Fin_mk_N_pow 32 val isLt)).
+ 
+   Lemma Nat_isValidChar_mk_N (n : N) (isLt : check_N_isValidChar n = true)
+     : Nat_isValidChar (Nat_of_N n).
+@@ -403,5 +491,6 @@ Section strings.
+ End strings.
+ 
+ Register Nat_isValidChar as lean.Nat_isValidChar.
++Register UInt32_isValidChar as lean.UInt32_isValidChar.
+ Register Char as lean.Char.
+ Register reflective_Char_mk_prim as lean.Char.mk.reflective_prim.
+diff --git a/src/lean.ml b/src/lean.ml
+index e154600..152fad2 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -836,8 +836,10 @@ let get_predeclared_def defn n i =
+     | exception _ -> None
+   else None
+ 
+-type predeclared_ind_kind = Eq | Nat | Nat_le | Or | And | Fin | UInt32 | Char
+-type predeclared_def_kind = UInt32_size | Nat_isValidChar
++type predeclared_ind_kind = Eq | Nat | Nat_le | Or | And | Fin | UInt32 | BitVec | Char
++type predeclared_def_kind =
++  | UInt32_size | Add | Mult | Pow | Pred | Sub | Nat_isValidChar | UInt32_toNat
++  | UInt32_isValidChar
+ type predeclared_ind_as_def_kind = ULift_cumul
+ 
+ let get_predeclared_cnames (k : predeclared_ind_kind) n =
+@@ -848,7 +850,8 @@ let get_predeclared_cnames (k : predeclared_ind_kind) n =
+   | Or -> [ N.append n "inl"; N.append n "inr" ]
+   | And -> [ N.append n "intro" ]
+   | Fin -> [ N.append n "mk" ]
+-  | UInt32 -> [ N.append n "mk" ]
++  | UInt32 -> [ N.append n "ofBitVec" ]
++  | BitVec -> [ N.append n "ofFin" ]
+   | Char -> [ N.append n "mk" ]
+ 
+ let get_predeclared_ind_any n i =
+@@ -863,6 +866,7 @@ let get_predeclared_ind_any n i =
+       (And, [ "And" ]);
+       (Fin, [ "Fin" ]);
+       (UInt32, [ "UInt32" ]);
++      (BitVec, [ "BitVec" ]);
+       (Char, [ "Char" ]);
+     ]
+ 
+@@ -896,7 +900,14 @@ let get_predeclared_def_any n i =
+       get_predeclared_def defh n i |> Option.map (fun x -> (defk, defh, x)))
+     [
+       (UInt32_size, [ "UInt32"; "size" ]);
++      (Add, [ "Nat"; "add" ]);
++      (Mult, [ "Nat"; "mul" ]);
++      (Pow, [ "Nat"; "pow" ]);
++      (Pred, [ "Nat"; "pred" ]);
++      (Sub, [ "Nat"; "sub" ]);
+       (Nat_isValidChar, [ "Nat"; "isValidChar" ]);
++      (UInt32_toNat, [ "UInt32"; "toNat" ]);
++      (UInt32_isValidChar, [ "UInt32"; "isValidChar" ]);
+     ]
+ 
+ let get_predeclared_def_some n i =
+@@ -1105,7 +1116,7 @@ let mk_list list uinst ty l =
+   in
+   mk_list_rec l
+ 
+-let mk_string char string list char_uinst mkChar s =
++let mk_string char string_of_chars list char_uinst mkChar s =
+   let codepoints =
+     try check_valid_codepoints (string_to_codepoints s)
+     with Failure msg as exn ->
+@@ -1114,7 +1125,7 @@ let mk_string char string list char_uinst mkChar s =
+   in
+   let chars = List.map (mk_char mkChar) codepoints in
+   let ls = mk_list list char_uinst char chars in
+-  Constr.(mkApp (mkConstructU ((string, 1), UVars.Instance.empty), [| ls |]))
++  Constr.mkApp (string_of_chars, [| ls |])
+ 
+ (* [c] has type [indu] applied to [args] *)
+ let unfold_proj_case env evd ~field ~indu ~mib ~mip ~args c =
+@@ -1310,10 +1321,16 @@ and to_constr_node =
+     | String s ->
+       (* instantiate (N.append N.anon "Char") [] >>= fun char -> *)
+       (* let (_, charu) = Constr.destInd char in *)
+-      instantiate (N.append N.anon "String") [] >>= fun string ->
+-      let string, _ = Constr.destInd string in
+-      instantiate (N.append (N.append N.anon "String") "mk") []
+-      >>= fun string_mk ->
++      instantiate (N.append N.anon "String") [] >>= fun _ ->
++      (* recent Lean has no String.mk: build strings with String.ofList *)
++      let string_mk = N.append_list N.anon [ "String"; "mk" ] in
++      let string_of_list = N.append_list N.anon [ "String"; "ofList" ] in
++      let string_of_chars =
++        if Summary.Ref.(N.Map.mem string_mk !entries || not (N.Map.mem string_of_list !entries))
++        then string_mk
++        else string_of_list
++      in
++      instantiate string_of_chars [] >>= fun string_mk ->
+       get_uconv >>= fun uconv ->
+       let list, char =
+         with_env_evm env uconv
+@@ -1351,7 +1368,7 @@ and to_constr_node =
+             EConstr.to_constr evd mkChar)
+           ()
+       in
+-      ret (mk_string char string list UVars.Instance.empty mkChar s)
++      ret (mk_string char string_mk list UVars.Instance.empty mkChar s)
+ 
+ and instantiate n univs uconv =
+   assert (List.length univs < Sys.int_size);
+@@ -1397,7 +1414,7 @@ and ensure_exists n i =
+ and declare_def { name = n; ty; body; univs; hint; kernel_opaque } i =
+   let ref, algs =
+     match get_predeclared_def_some n i with
+-    | Some ((UInt32_size | Nat_isValidChar), _, (def_name, c)) ->
++    | Some (_, _, (def_name, c)) ->
+       (* Hack to let the user predeclare some constants
+          TODO make a more general Register-like API? *)
+       Feedback.msg_info Pp.(Id.print def_name ++ str " is predeclared");
+@@ -1530,7 +1547,7 @@ and declare_ind { name = n; params; ty; ctors; univs } i =
+       in
+       (mind, [], ind_name, [ cname ], univs, squashy)
+     | Some
+-        ( ((Nat | Nat_le | Or | And | Fin | UInt32 | Char) as k),
++        ( ((Nat | Nat_le | Or | And | Fin | UInt32 | BitVec | Char) as k),
+           _,
+           (ind_name, mind) ) ->
+       (* Hack to let the user predeclare various types before running Lean Import
+-- 
+2.43.0
+

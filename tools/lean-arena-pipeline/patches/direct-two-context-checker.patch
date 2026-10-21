@@ -1,0 +1,320 @@
+--- a/extraction/Extract.v
++++ b/extraction/Extract.v
+@@ -4,7 +4,7 @@
+     kernel's own implementations, so the extracted code links against
+     [rocq-runtime.kernel]. *)
+ From MetaRocq.SafeChecker Require Import TemplateIndCheck PCUICUncheckedGuard
+-  TemplateConversion TemplateConversionPartial.
++  TemplateConversion TemplateConversionTwoContexts.
+ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+ From Stdlib Require Import ExtrOcamlBasic.
+ From Stdlib Require Import ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString ExtrOCamlPArray.
+@@ -21,5 +21,5 @@
+   Universes.LevelSetProp.of_list Universes.UContext.make Universes.UContext.make'
+   Universes.AUContext.make Universes.UnivConstraint.make
+   Universes.UnivConstraintSet.add Universes.UnivConstraintSet.empty Universes.Sort.type0
+-  isconv_template_partial template_constraint_universes
++  isconv_template_split infer_template_conversion_split template_constraint_universes
+   PCUICToTemplate.trans_local PCUICToTemplate.trans_global_decls.
+--- a/extraction/extract.sh
++++ b/extraction/extract.sh
+@@ -1,13 +1,29 @@
+ #!/bin/bash
+-# Run the OCaml extraction under the shared build lock.
++# Extract the configured source tree under the shared build lock.
++set -euo pipefail
+ cd "$(dirname "$0")"; . ./rocq_env.sh
+ exec 9>/home/rocq4lean/.claude/jobs/metalean-rocq-build.lock
+ flock -w 3600 9 || { echo "LOCK TIMEOUT"; exit 98; }
+ ulimit -v 16777216
+ rm -rf out; mkdir -p out
+-timeout -k 10 1800 rocq compile -q "${ROCQ_PATHS[@]}" Extract.v > extract.log 2>&1
+-status=$?
+-# route the elaborator's one computational conversion call through the hook
+-sed -i 's/\bisconv_term_view cf /Conversion_hook.isconv_term_view cf /' out/TemplateAnnotationSearch.ml
+-grep -c "Conversion_hook.isconv_term_view" out/TemplateAnnotationSearch.ml
+-echo "=== EXTRACT EXIT $status"; tail -30 extract.log; ls out | wc -l
++if timeout -k 10 1800 rocq compile -q "${ROCQ_PATHS[@]}" Extract.v > extract.log 2>&1; then
++  tail -30 extract.log
++else
++  status=$?
++  tail -50 extract.log
++  exit "$status"
++fi
++# Route precisely the elaborator's computational conversion call through the hook.
++python3 - <<'PATCH'
++from pathlib import Path
++p = Path("out/TemplateAnnotationSearch.ml")
++s = p.read_text()
++needle = "isconv_term_view cf "
++if s.count(needle) != 1:
++    raise SystemExit("Expected exactly one elaborator conversion call")
++p.write_text(s.replace(needle, "Conversion_hook.isconv_term_view cf "))
++PATCH
++printf '%s\n' "$ML" > out/SOURCE_TREE
++if git -C "$ML" rev-parse HEAD > out/SOURCE_REVISION 2>/dev/null; then :
++else cat "$ML/SNAPSHOT_REVISION" > out/SOURCE_REVISION; fi
++printf 'Extracted direct two-context checker from %s (%s)\n' "$ML" "$(cat out/SOURCE_REVISION)"
+--- a/extraction/rocq_env.sh
++++ b/extraction/rocq_env.sh
+@@ -1,8 +1,8 @@
+ # Environment for compiling against the MetaLean tree (read-only).
+ export OPAMSWITCH=rocq-dev OPAM_SWITCH_PREFIX=/opt/opam/rocq-dev
+ export PATH=/opt/opam/rocq-dev/bin:$PATH
+-export OCAMLPATH=/home/rocq4lean/lean-arena-pipeline/metalean/template-rocq:${OCAMLPATH:-}
+-ML=/home/rocq4lean/lean-arena-pipeline/metalean
++ML="${METALEAN_SOURCE:-/home/rocq4lean/MetaLean}"
++export OCAMLPATH="$ML/template-rocq:${OCAMLPATH:-}"
+ ROCQ_PATHS=(-I /home/rocq4lean/lean-arena-pipeline/findlib -R $ML/utils/theories MetaRocq.Utils -R $ML/common/theories MetaRocq.Common
+   -R $ML/pcuic/theories MetaRocq.PCUIC -R $ML/template-rocq/theories MetaRocq.Template
+   -R $ML/template-pcuic/theories MetaRocq.TemplatePCUIC -R $ML/safechecker/theories MetaRocq.SafeChecker)
+--- a/plugin/checker/conversion_hook.ml
++++ b/plugin/checker/conversion_hook.ml
+@@ -3,8 +3,8 @@
+    problems.
+ 
+    METALEAN_CONVERSION selects what decides each problem:
+-     view     (default) the certified isconv_term_view;
+-     partial  isconv_template_partial on the Template translation, falling
++     view     the certified isconv_term_view;
++     partial  (default) isconv_template_split on the Template translation, falling
+               back to the view when it answers None or times out;
+      both     both run, the view decides; times and disagreements recorded.
+    METALEAN_PARTIAL_TIMEOUT bounds one partial run, in seconds (default 10):
+@@ -19,7 +19,8 @@
+   match Sys.getenv_opt "METALEAN_CONVERSION" with
+   | Some "partial" -> Partial
+   | Some "both" -> Both
+-  | _ -> View
++  | Some "view" -> View
++  | _ -> Partial
+ 
+ let partial_timeout =
+   match Sys.getenv_opt "METALEAN_PARTIAL_TIMEOUT" with
+@@ -101,7 +102,7 @@
+   | Some (decls, universes, gamma', a', t', u') ->
+     let (answer, dt) = timed (fun () ->
+       with_timeout partial_timeout (fun () ->
+-        (TemplateConversionPartial.isconv_template_partial decls universes gamma' a' s t' u')
++        (TemplateConversionTwoContexts.isconv_template_split decls universes gamma' a' s t' u')
+           .Partial.value (Obj.magic ()))) in
+     partial_time := !partial_time +. dt;
+     (match log with
+@@ -175,7 +176,7 @@
+   Printf.sprintf
+     "MetaLean conversion [%s]: %d calls; view %d true %d false in %.6fs (max %.6fs); \
+      partial %d true %d false %d none %d timeout %d untranslatable in %.6fs (max %.6fs), \
+-     translation %.6fs; %d disagreements."
++     translation %.6fs; %d disagreements. backend=split"
+     mode_name !calls !view_true !view_false !view_time !view_max
+     !partial_true !partial_false !partial_none !partial_timeouts !partial_untranslatable
+     !partial_time !partial_max !translate_time !disagreements
+--- a/compare_conversion.sh
++++ b/compare_conversion.sh
+@@ -4,14 +4,17 @@
+ # METALEAN_CONVERSION=MODE (view | partial | both) and collect, per test, the
+ # exit code, wall time and the conversion hook's summary line in OUT (TSV).
+ P=/home/rocq4lean/lean-arena-pipeline
+-mode=${1:?mode}; suite=${2:-tutorial}; out=$P/conversion-$suite-$mode.tsv
++mode=${1:?mode}; suite=${2:-tutorial}
++results=${METALEAN_RESULTS_ROOT:-$P}; mkdir -p "$results"
++out=$results/conversion-$suite-$mode.tsv
+ timeout=${METALEAN_TEST_TIMEOUT:-600}
+-mkdir -p $P/runs-conv-$mode
++runs=${METALEAN_RUNS_ROOT:-$P/runs-conv-$mode}
++mkdir -p "$runs"
+ : > "$out"
+ for f in $(find $P/lean-kernel-arena/_build/tests/$suite -name '*.ndjson' | sort); do
+   name=$(basename "$f" .ndjson); kind=$(basename "$(dirname "$f")")
+   t0=$(date +%s.%N)
+-  output=$(METALEAN_MEMORY_KB=${METALEAN_MEMORY_KB:-16777216} METALEAN_CONVERSION=$mode METALEAN_TMP_ROOT=$P/runs-conv-$mode \
++  output=$(METALEAN_MEMORY_KB=${METALEAN_MEMORY_KB:-16777216} METALEAN_CONVERSION=$mode METALEAN_TMP_ROOT=$runs \
+     timeout -k 10 $timeout $P/lean-kernel-arena/checkers/metalean/run.sh "$f" 2>&1)
+   code=$?
+   t1=$(date +%s.%N)
+--- a/summarize_conversion.py
++++ b/summarize_conversion.py
+@@ -32,7 +32,7 @@
+ def main():
+     suite, mode = sys.argv[1], sys.argv[2]
+     rows = [l.rstrip("\n").split("\t")
+-            for l in open(os.path.join(P, f"conversion-{suite}-{mode}.tsv"))]
++            for l in open(os.path.join(os.environ.get("METALEAN_RESULTS_ROOT", P), f"conversion-{suite}-{mode}.tsv"))]
+     total = dict.fromkeys(FIELDS, 0.0)
+     outcomes = {}
+     reached = 0
+--- a/build_snapshot.sh
++++ b/build_snapshot.sh
+@@ -1,12 +1,14 @@
+ #!/bin/bash
+-# Build the parts of the MetaLean snapshot the extraction needs, under the lock.
++# Build the configured MetaLean source closure under the shared lock.
++set -euo pipefail
+ P=/home/rocq4lean/lean-arena-pipeline
+ export OPAMSWITCH=rocq-dev OPAM_SWITCH_PREFIX=/opt/opam/rocq-dev PATH=/opt/opam/rocq-dev/bin:$PATH
+ exec 9>/home/rocq4lean/.claude/jobs/metalean-rocq-build.lock
+ flock -w 7200 9 || { echo "LOCK TIMEOUT"; exit 98; }
+ ulimit -v 16777216
+-export OCAMLPATH=$P/metalean/template-rocq
+-timeout -k 10 14400 make -C $P/metalean/pcuic -f Makefile.rocq -j4 || { echo "=== PCUIC FAILED"; exit 1; }
+-timeout -k 10 14400 make -C $P/metalean/safechecker -f Makefile.safechecker -j4 \
+-  theories/TemplateIndCheck.vo theories/PCUICUncheckedGuard.vo theories/TemplateConversionPartial.vo
+-echo "=== SNAPSHOT EXIT $?"
++ML="${METALEAN_SOURCE:-/home/rocq4lean/MetaLean}"
++export OCAMLPATH="$ML/template-rocq"
++timeout -k 10 14400 make -C "$ML/pcuic" -f Makefile.rocq -j4 || { echo "=== PCUIC FAILED"; exit 1; }
++timeout -k 10 14400 make -C "$ML/safechecker" -f Makefile.safechecker -j4 \
++  theories/TemplateIndCheck.vo theories/PCUICUncheckedGuard.vo theories/TemplateConversionTwoContexts.vo
++echo "Checker source closure built: $ML"
+--- a/build_all.sh
++++ b/build_all.sh
+@@ -1,7 +1,7 @@
+ #!/bin/bash
+ # Build every piece of the MetaLean / Lean Kernel Arena pipeline, in order.
+ #
+-#   1. metalean/        snapshot of the MetaLean tree, rebuilt incrementally
++#   1. METALEAN_SOURCE  configured source tree, rebuilt incrementally
+ #   2. extraction-plugin/  Rocq's extraction plugin with the polyprop patch
+ #   3. findlib/         findlib override that makes rocq load that plugin
+ #   4. extraction/      OCaml extraction of the checker (extraction/out)
+@@ -12,7 +12,8 @@
+ # Usage: build_all.sh [--snapshot REV]
+ #   --snapshot REV  replace metalean/ by `git archive REV` of the MetaLean
+ #                   repository (a full rebuild, several hours); without it the
+-#                   existing snapshot is rebuilt incrementally.
++#                   source selected by METALEAN_SOURCE (default: MetaLean checkout)
++#                   is rebuilt incrementally.
+ set -euo pipefail
+ P=/home/rocq4lean/lean-arena-pipeline
+ ML_REPO=/home/rocq4lean/MetaLean
+@@ -26,14 +27,17 @@
+   step "1. snapshot MetaLean at $rev"
+   rm -rf "$P/metalean"; mkdir -p "$P/metalean"
+   git -C "$ML_REPO" archive "$rev" | tar -x -C "$P/metalean"
++  export METALEAN_SOURCE="$P/metalean"
+   echo "$rev" > "$P/metalean/SNAPSHOT_REVISION"
+   (cd "$P/metalean" && ./configure.sh local)
+ fi
+ 
+-step "1. build the checker's closure in the snapshot"
+-for d in pcuic safechecker; do (cd "$P/metalean/$d" && make _RocqProject >/dev/null); done
+-(cd "$P/metalean/pcuic" && rocq makefile -f _RocqProject -o Makefile.rocq >/dev/null)
+-(cd "$P/metalean/safechecker" && rocq makefile -f _RocqProject -o Makefile.safechecker >/dev/null)
++ML_SOURCE="${METALEAN_SOURCE:-$ML_REPO}"
++export METALEAN_SOURCE="$ML_SOURCE"
++step "1. build the checker's closure in $ML_SOURCE"
++for d in pcuic safechecker; do (cd "$ML_SOURCE/$d" && make _RocqProject >/dev/null); done
++(cd "$ML_SOURCE/pcuic" && rocq makefile -f _RocqProject -o Makefile.rocq >/dev/null)
++(cd "$ML_SOURCE/safechecker" && rocq makefile -f _RocqProject -o Makefile.safechecker >/dev/null)
+ "$P/build_snapshot.sh"
+ 
+ step "2. patched extraction plugin"
+--- a/arena-checker/metalean.yaml
++++ b/arena-checker/metalean.yaml
+@@ -1,7 +1,8 @@
+-version: "metalean extracted checker (fully-annotated-syntax snapshot) + rocq-lean-import"
++version: "metalean extracted checker (two-context direct conversion) + rocq-lean-import"
+ description: |
+   The OCaml extraction of MetaLean's Template checker
+-  (`check_template_environment_bounded`), run on Lean exports imported into
++  (`check_template_environment_bounded`) with extracted `isconv_template_split`
++  conversion by default, run on Lean exports imported into
+   Rocq by `rocq-lean-import`.
+ 
+   Pipeline: NDJSON -> legacy lean-export -> `Lean Import` (Rocq kernel) ->
+--- a/README.md
++++ b/README.md
+@@ -6,7 +6,9 @@
+ bring Lean exports into Rocq, following
+ [`rocq-lean-arena`](https://github.com/theostos/rocq-lean-arena).
+ 
+-Nothing here modifies the MetaLean repository or the `rocq-dev` opam switch.
++Extraction uses `/home/rocq4lean/MetaLean` by default; `METALEAN_SOURCE` selects
++another built source tree. The source checkout and `rocq-dev` switch are not
++patched. `extraction/out/SOURCE_REVISION` records the extracted revision.
+ 
+ ## Pipeline
+ 
+@@ -29,7 +31,7 @@
+ 
+ | path | what |
+ | --- | --- |
+-| `metalean/` | snapshot of the MetaLean tree (revision in `metalean/SNAPSHOT_REVISION`), built in place |
++| `metalean/` | retained baseline snapshot; `build_all.sh --snapshot REV` selects a fresh snapshot |
+ | `extraction-plugin/` | Rocq's extraction plugin with one patch (`plugins/extraction/polyprop.patch`) |
+ | `findlib/` | findlib override that makes `rocq -I findlib` load the patched plugin |
+ | `extraction/` | `Extract.v`, `extract.sh`; output in `extraction/out` |
+@@ -63,22 +65,24 @@
+ 
+ ## Two conversion algorithms
+ 
+-The extracted checker elaborates with the certified `isconv_term_view`. Its
++The extracted checker elaborates through the conversion hook. Its
+ one computational conversion call (`TemplateAnnotationSearch.v`) is
+ rewritten by `extraction/extract.sh` to go through
+ `plugin/checker/conversion_hook.ml`, which can also run the direct
+-rocq-partial comparator `isconv_template_partial`
+-(`TemplateConversionPartial.v`) on the Template translation of the same
++rocq-partial comparator `isconv_template_split`
++(`TemplateConversionTwoContexts.v`) on the Template translation of the same
+ problem:
+ 
+ | `METALEAN_CONVERSION` | what decides |
+ |---|---|
+-| `view` (default) | `isconv_term_view` |
+-| `partial` | `isconv_template_partial`; the view only when it answers `None` or times out |
++| `partial` (default) | `isconv_template_split`; the view only when it answers `None` or times out |
++| `view` | `isconv_term_view` |
+ | `both` | the view; the partial comparator also runs, and disagreements are counted |
+ 
+ `METALEAN_PARTIAL_TIMEOUT` bounds one partial run (seconds, default 10),
+-since a partial function may diverge. `METALEAN_CONVERSION_LOG=FILE` logs
++as an operational cap. The new comparator is proved total on established
++well-typed sources under the normalization and injectivity hypotheses in
++`TemplateConversionTwoContextsTotal.v`. `METALEAN_CONVERSION_LOG=FILE` logs
+ one line per call. After checking, the plugin prints a
+ `MetaLean conversion [...]` summary line with call counts and times.
+ 
+@@ -90,14 +94,40 @@
+ 
+ `compare_conversion.sh` writes `conversion-<suite>-<mode>.tsv`; the
+ per-test cap is `METALEAN_TEST_TIMEOUT` (default 600) and the memory cap
+-`METALEAN_MEMORY_KB` (default 16 GB).
++`METALEAN_MEMORY_KB` (default 16 GB). Set `METALEAN_RESULTS_ROOT` and
++`METALEAN_RUNS_ROOT` to preserve earlier result tables and logs. The new
++extraction also exports `infer_template_conversion_split`; the elaborator's
++hook uses the assigned-type entry point because the conversion problem
++already includes its type and sort. Each summary identifies `backend=split`.
+ 
+ The quoter preserves sharing: each physically shared subterm is quoted once
+ per declaration (`Shared` in `plugin/src/quoter.ml`), and the universe levels
+ of a body are collected on the DAG (`universes_of_dag`). Lean exports are
+ DAGs, and quoting them as trees is exponential.
+ 
+-### Results (snapshot `5e363ba56`)
++### Current checker rerun
++
++The extraction is built from `e137ac7a5`. Results and source provenance are
++kept in [`results-split-e137ac7a5/`](results-split-e137ac7a5/); its `REPORT.md`
++summarizes the rerun. The earlier snapshot and its result tables are retained.
++
++| suite | correct outcomes | change from baseline |
++|---|---:|---|
++| tutorial | 130 / 141 | unchanged |
++| corner-cases | 27 / 27 | unchanged |
++| perf | 15 / 30 | same 13 accepted tests; 8 cases now reach the 120 s cap |
++
++Tutorial and corner-cases also ran in `both` mode: 809 conversion calls,
++zero disagreements, and no direct `None` or conversion timeouts. Their `partial`
++runs made no certified fallback calls. Perf includes three out-of-memory failures
++and eight whole-test timeouts; the report identifies their stages. Its resumed
++cases ran with four workers, so perf wall times are not a controlled comparison
++with the earlier serial baseline.
++
++The integration changes are saved in
++[`patches/direct-two-context-checker.patch`](patches/direct-two-context-checker.patch).
++
++### Earlier single-context results (snapshot `5e363ba56`)
+ 
+ | suite | conversion calls | view | partial | answers |
+ |---|---:|---:|---:|---|

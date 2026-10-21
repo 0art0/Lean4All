@@ -1,0 +1,10 @@
+DECLARE PLUGIN "metalean-arena.plugin"
+
+{
+open Stdarg
+}
+
+VERNAC COMMAND EXTEND MetaLeanCheckLibrary CLASSIFIED AS QUERY
+| [ "MetaLean" "Check" "Library" ] -> { Metalean_arena.check_library () }
+| [ "MetaLean" "Fuel" int(n) ] -> { Metalean_arena.fuel := n }
+END

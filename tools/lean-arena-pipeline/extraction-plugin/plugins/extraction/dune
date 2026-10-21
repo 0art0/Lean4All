@@ -1,0 +1,14 @@
+; Rocq's extraction plugin, patched to accept sort-polymorphic singleton
+; inductives at Prop when extracting to OCaml (see polyprop.patch). Kept at
+; the same relative path and with the same flags as the switch's build, so
+; that the unchanged modules stay binary compatible with plugins that link
+; against them (rocq-equations).
+(library
+ (name extraction_plugin)
+ (ocamlopt_flags (:standard -O3 -unbox-closures))
+ (libraries rocq-runtime.vernac))
+
+(rule
+ (targets g_extraction.ml)
+ (deps (:mlg g_extraction.mlg))
+ (action (chdir %{project_root} (run rocq pp-mlg %{deps}))))

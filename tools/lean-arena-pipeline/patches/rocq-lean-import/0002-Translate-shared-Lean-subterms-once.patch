@@ -1,0 +1,204 @@
+From e102f280b3606de8c6b8da85c0acae9f6728ea17 Mon Sep 17 00:00:00 2001
+From: tristan <tristan@galileilabs.ai>
+Date: Tue, 20 Oct 2026 12:28:22 +0000
+Subject: [PATCH 2/3] Translate shared Lean subterms once
+
+Backport of theostos/rocq-lean-import 8816ac7 onto this base, which has no
+projection aliases or nested recursors, so every application is context free.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/lean.ml | 134 +++++++++++++++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 121 insertions(+), 13 deletions(-)
+
+diff --git a/src/lean.ml b/src/lean.ml
+index a6deb24..e154600 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -305,6 +305,92 @@ let to_universe map u =
+ let sets : Level.t Int.Map.t Summary.Ref.t =
+   Summary.ref ~name:"lean-set-surrogates" Int.Map.empty
+ 
++(* Lean terms are DAGs: a declaration translates each shared subterm once. A
++   subterm is found by physical identity and by the declarations, numbered up
++   to equality, of the part of the context its loose bound variables reach.
++   (Backported from theostos/rocq-lean-import 8816ac7.) *)
++module Cache = struct
++  let hash e = Hashtbl.hash_param 16 128 e
++
++  module Expr = Hashtbl.Make (struct
++    type t = LeanExpr.expr
++    let equal = ( == )
++    let hash = hash
++  end)
++
++  module Key = Hashtbl.Make (struct
++    type t = LeanExpr.expr * int * int list
++    let equal (e, n, c) (e', n', c') = e == e' && Int.equal n n' && List.equal Int.equal c c'
++    let hash (e, n, c) = Hashtbl.hash_param 16 128 (hash e, n, c)
++  end)
++
++  module Decl = Hashtbl.Make (struct
++    type t = Constr.rel_declaration
++    let equal d d' =
++      Sorts.relevance_equal (RelDecl.get_relevance d) (RelDecl.get_relevance d')
++      &&
++      match d, d' with
++      | RelDecl.LocalAssum (_, t), RelDecl.LocalAssum (_, t') -> Constr.equal t t'
++      | LocalDef (_, b, t), LocalDef (_, b', t') -> Constr.equal b b' && Constr.equal t t'
++      | _ -> false
++    let hash = function
++      | RelDecl.LocalAssum (a, t) -> Hashtbl.hash_param 4 16 (0, a.Context.binder_relevance, t)
++      | LocalDef (a, b, t) -> Hashtbl.hash_param 4 16 (1, a.Context.binder_relevance, b, t)
++  end)
++
++  type t = {
++    closed : Constr.t Expr.t;  (** subterms whose translation needs no context *)
++    terms : Constr.t Key.t;
++    context_free : bool Expr.t;
++    ranges : int Expr.t;
++    decls : int Decl.t;
++  }
++
++  let create () =
++    { closed = Expr.create 251; terms = Key.create 251; context_free = Expr.create 251;
++      ranges = Expr.create 251; decls = Decl.create 251 }
++
++  let memo table f e =
++    match Expr.find_opt table e with
++    | Some v -> v
++    | None -> let v = f e in Expr.add table e v; v
++
++  (* the number of [decl], whose context is numbered [parent] *)
++  let intern c parent decl =
++    let decl = RelDecl.map_constr (Vars.substl (List.map Constr.mkMeta parent)) decl in
++    match Decl.find_opt c.decls decl with
++    | Some k -> k
++    | None -> let k = Decl.length c.decls + 1 in Decl.add c.decls decl k; k
++
++  let context c env =
++    let rec decls k acc =
++      match Environ.lookup_rel_ctxt k env with
++      | d -> decls (k + 1) (d :: acc)
++      | exception Not_found -> acc
++    in
++    List.fold_left (fun parent d -> intern c parent d :: parent) [] (decls 1 [])
++
++  (* 1 + the largest loose bound variable, 0 for a closed term *)
++  let rec range c e =
++    let range = range c in
++    let under e = max 0 (range e - 1) in
++    memo c.ranges (function
++      | LeanExpr.Bound i -> i + 1
++      | Sort _ | Const _ | Nat _ | String _ -> 0
++      | App (f, x) -> max (range f) (range x)
++      | Let { ty; v; rest; _ } -> max (range ty) (max (range v) (under rest))
++      | Lam (_, _, ty, body) | Pi (_, _, ty, body) -> max (range ty) (under body)
++      | Proj (_, _, x) -> range x) e
++
++  (* binders and projections need the context (projections retype their
++     argument); applications of context-free parts do not *)
++  let rec context_free c e =
++    memo c.context_free (function
++      | LeanExpr.Bound _ | Sort _ | Const _ | Nat _ | String _ -> true
++      | App (f, x) -> context_free c f && context_free c x
++      | Let _ | Lam _ | Pi _ | Proj _ -> false) e
++end
++
+ type uconv = {
+   map : extended_level N.Map.t;  (** Map from lean names to Coq universes *)
+   levels : Level.t Universe.Map.t;
+@@ -312,6 +398,7 @@ type uconv = {
+           algebraic) *)
+   graph : UGraph.t;
+   csts : UnivConstraints.t;
++  cache : Cache.t;
+ }
+ 
+ let lean_id = Id.of_string "Lean"
+@@ -614,6 +701,7 @@ let start_uconv univs i =
+       map = N.Map.empty;
+       levels = Universe.Map.empty;
+       csts = UnivConstraints.empty;
++      cache = Cache.create ();
+     }
+   in
+   let uconv, set1 = level_of_sets uconv 1 in
+@@ -1111,7 +1199,22 @@ let lcnt = ref 0
+ let line_msg name =
+   Feedback.msg_info Pp.(str "line " ++ int !lcnt ++ str ": " ++ N.pp name)
+ 
+-let rec to_constr =
++let rec to_constr env expr uconv = to_constr_in env (Cache.context uconv.cache env) expr uconv
++
++and to_constr_in env context expr uconv =
++  let c = uconv.cache in
++  let translate () = to_constr_node env context expr uconv in
++  if Int.equal (Cache.range c expr) 0 || Cache.context_free c expr then
++    match Cache.Expr.find_opt c.closed expr with
++    | Some t -> (uconv, t)
++    | None -> let uconv, t = translate () in Cache.Expr.add c.closed expr t; (uconv, t)
++  else
++    let key = (expr, List.length context, CList.firstn (Cache.range c expr) context) in
++    match Cache.Key.find_opt c.terms key with
++    | Some t -> (uconv, t)
++    | None -> let uconv, t = translate () in Cache.Key.add c.terms key t; (uconv, t)
++
++and to_constr_node =
+   let open Constr in
+   let ( >>= ) x f uconv =
+     let uconv, x = x uconv in
+@@ -1120,33 +1223,38 @@ let rec to_constr =
+   let get_uconv uconv = (uconv, uconv) in
+   let ret x uconv = (uconv, x) in
+   let to_annot env n t u = (u, to_annot env n t u) in
+-  let push_rel = Environ.push_rel_context_val in
+-  fun env -> function
++  let under_binder env context decl expr uconv =
++    let context = Cache.intern uconv.cache context decl :: context in
++    to_constr_in (Environ.push_rel_context_val decl env) context expr uconv
++  in
++  fun env context expr ->
++    let translate expr = to_constr_in env context expr in
++    match expr with
+     | Bound i -> ret (mkRel (i + 1))
+     | Sort univ ->
+       to_univ_level' univ >>= fun u -> ret (mkSort (sort_of_level u))
+     | Const (n, univs) -> instantiate n univs
+     | App (a, b) ->
+-      to_constr env a >>= fun a ->
+-      to_constr env b >>= fun b -> ret (mkApp (a, [| b |]))
++      translate a >>= fun a ->
++      translate b >>= fun b -> ret (mkApp (a, [| b |]))
+     | Let { name; ty; v; rest } ->
+-      to_constr env ty >>= fun ty ->
++      translate ty >>= fun ty ->
+       to_annot env name ty >>= fun name ->
+-      to_constr env v >>= fun v ->
+-      to_constr (push_rel (LocalDef (name, v, ty)) env) rest >>= fun rest ->
++      translate v >>= fun v ->
++      under_binder env context (LocalDef (name, v, ty)) rest >>= fun rest ->
+       ret (mkLetIn (name, v, ty, rest))
+     | Lam (_bk, n, a, b) ->
+-      to_constr env a >>= fun a ->
++      translate a >>= fun a ->
+       to_annot env n a >>= fun n ->
+-      to_constr (push_rel (LocalAssum (n, a)) env) b >>= fun b ->
++      under_binder env context (LocalAssum (n, a)) b >>= fun b ->
+       ret (mkLambda (n, a, b))
+     | Pi (_bk, n, a, b) ->
+-      to_constr env a >>= fun a ->
++      translate a >>= fun a ->
+       to_annot env n a >>= fun n ->
+-      to_constr (push_rel (LocalAssum (n, a)) env) b >>= fun b ->
++      under_binder env context (LocalAssum (n, a)) b >>= fun b ->
+       ret (mkProd (n, a, b))
+     | Proj (lean_ind, field, c) ->
+-      to_constr env c >>= fun c ->
++      translate c >>= fun c ->
+       get_uconv >>= fun uconv ->
+       (* we retype to get the ind, because otherwise we need the lean
+        univs for instantiation
+-- 
+2.43.0
+
