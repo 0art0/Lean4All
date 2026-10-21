@@ -5,7 +5,9 @@
     argument explicitly trusts each block to satisfy the kernel's abstract
     guard predicate. The decision always computes to [left], even when that
     proof is opaque. Use it only for experiments that deliberately skip guard
-    checking; supply a real decision procedure for certified guard validation. *)
+    checking; supply a real decision procedure for certified guard validation.
+    [PCUICUncheckedGuardAnnotations] derives annotation-invariance obligations
+    from the same acceptance assumption. *)
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec.
 
 Definition unchecked_guard_checker

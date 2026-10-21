@@ -24,7 +24,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView
-  TemplateAnnotationSearch TemplateEnvCheck TemplateIndCheck PCUICUncheckedGuard.
+  TemplateAnnotationSearch TemplateEnvCheck TemplateIndCheck PCUICUncheckedGuard
+  PCUICUncheckedGuardAnnotations PCUICGuardAnnotationInterface.
 From MetaRocq.Template Require Import Loader.
 From MetaRocq.Template Require Ast.
 Set Default Goal Selector "!".
@@ -39,6 +40,11 @@ Axiom assumed_comparison_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥
   ∥ DeclarativeComparisonInjectivity Σ ∥.
 Axiom assumed_guarded : forall (Σ : global_env_ext) kind Γ ds,
   guard kind Σ Γ ds.
+
+(** The accept-all backend also satisfies annotation transport, using exactly
+    the existing unchecked-guard assumption. *)
+#[export] Instance quoted_guard_annotations : @GuardAnnotationInvariant sprop_checker_flags :=
+  unchecked_guard_annotation_invariant assumed_guarded.
 
 Definition quoted_resources : elaboration_resources sprop_checker_flags :=
   {| res_inj := assumed_injectivity;
