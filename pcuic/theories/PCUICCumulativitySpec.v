@@ -1271,7 +1271,7 @@ End PCUICConversionParSpec.
 
 (** A typed context relation compares the two declarations' recorded sorts,
     and it compares them with the same [compare_sort] the congruences use. *)
-Notation cmp_decl_sort := (fun (Σ : global_env_ext) => compare_sort Σ Conv) (only parsing).
+Abbreviation cmp_decl_sort := (fun (Σ : global_env_ext) => compare_sort Σ Conv) (only parsing).
 
 Notation " Σ ⊢ Γ ≤s[ pb ] Δ " := (@cumul_pb_context _ cmp_decl_sort pb Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
 Notation " Σ ⊢ Γ ≤s Δ " := (@cumul_pb_context _ cmp_decl_sort Cumul Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.

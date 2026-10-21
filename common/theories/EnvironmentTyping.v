@@ -1038,7 +1038,7 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
         ctx_inst Γ inst (vdef na s b t :: Δ).
     Derive Signature NoConfusion for ctx_inst.
   End TypeCtxInst.
-  (* Scheme All for ctx_inst. *)
+  Scheme All for ctx_inst.
 
   Lemma ctx_inst_impl_gen Γ inst Δ args P :
     { P' & ctx_inst P' Γ inst Δ } ->

@@ -127,6 +127,7 @@ Inductive declarative_positive_type {cf : checker_flags}
 | dpt_neutral A s :
     whne Σ Γ A -> typing Σ Γ A (tSort s) ->
     isSortRel s Relevant -> declarative_positive_type Σ Γ A.
+Derive Signature for declarative_positive_type.
 
 (** Source-level head agreement. Applications and projections compare their
     neutral heads recursively; other components use declarative conversion.
