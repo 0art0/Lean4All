@@ -2091,7 +2091,7 @@ mode a larger term can rely on.
 normalization, acceptance and rejection through the proof-producing checker,
 separation of
 propositional families, proof propositions and binder relevance, and failed
-verdicts. [`PCUICErrors.v`](PCUICErrors.v) provides general checker error types.
+verdicts.
 
 
 ## Bidirectional annotation recovery

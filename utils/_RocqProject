@@ -17,7 +17,6 @@ theories/MREquality.v
 theories/MRFSets.v
 theories/LibHypsNaming.v
 theories/MRList.v
-theories/MRListable.v
 theories/MRMSets.v
 theories/MROption.v
 theories/MRProd.v
@@ -25,13 +24,9 @@ theories/MRPred.v
 theories/MRRelations.v
 theories/MRSquash.v
 theories/MRString.v
-# theories/wGraph.v
 theories/MRUtils.v
-theories/MR_ExtrOCamlInt63.v
-theories/MR_ExtrOCamlZPosInt.v
 theories/ReflectEq.v
 theories/monad_utils.v
-theories/ResultMonad.v
 theories/Show.v
 theories/utils.v
 theories/MRClasses.v

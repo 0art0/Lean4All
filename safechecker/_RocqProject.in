@@ -5,7 +5,6 @@
 -R ../template-rocq/theories MetaRocq.Template
 -R ../template-pcuic/theories MetaRocq.TemplatePCUIC
 
-theories/PCUICErrors.v
 theories/PCUICEqualityDec.v
 theories/TemplateSyntaxEquality.v
 theories/TemplateConversion.v
@@ -48,7 +47,6 @@ theories/PCUICNormalizationHeadFuel.v
 theories/PCUICNormalizationTypeFuel.v
 theories/PCUICNormalizationTermFuel.v
 theories/PCUICNormalizationNeutralFuel.v
-theories/PCUICNormalizationRecursiveFuel.v
 theories/PCUICNormalizationTotalFuel.v
 theories/PCUICNormalizationTypedValidity.v
 theories/PCUICCertifiedTypeComputation.v

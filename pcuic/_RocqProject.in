@@ -5,8 +5,6 @@
 theories/PCUICAst.v
 theories/Syntax/PCUICAnnotationSkeleton.v
 
-theories/PCUICMonadAst.v
-
 theories/utils/PCUICOnOne.v
 theories/utils/PCUICPrimitive.v
 theories/utils/PCUICAstUtils.v
@@ -16,7 +14,6 @@ theories/utils/PCUICPretty.v
 
 theories/Syntax/PCUICCases.v
 theories/Syntax/PCUICInduction.v
-theories/Syntax/PCUICDepth.v
 theories/Syntax/PCUICPosition.v
 theories/Syntax/PCUICReflect.v
 theories/Syntax/PCUICNamelessDef.v
@@ -83,7 +80,6 @@ theories/PCUICProjectionConversion.v
 theories/PCUICAnnotatedCumulTyping.v
 theories/PCUICAnnotatedTypingUnique.v
 theories/PCUICAlphaAdmissible.v
-theories/Conversion/PCUICAlgoTyping.v
 theories/Conversion/PCUICNormalForms.v
 theories/Conversion/PCUICNormalFormEquality.v
 theories/Conversion/PCUICNormalRenaming.v

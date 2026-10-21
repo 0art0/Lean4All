@@ -8,13 +8,10 @@ theories/Kernames.v
 theories/Universes.v
 theories/UniversesDec.v
 theories/BasicAst.v
-theories/MonadBasicAst.v
 theories/Environment.v
 theories/Reflect.v
 theories/EnvironmentTyping.v
 theories/EnvironmentReflect.v
-theories/EnvMap.v
-theories/Transform.v
 
 theories/LoopChecking/Common.v
 theories/LoopChecking/Interfaces.v
