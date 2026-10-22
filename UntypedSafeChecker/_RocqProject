@@ -1,0 +1,14 @@
+-R theories MetaRocq.UntypedSafeChecker
+-R ../utils/theories MetaRocq.Utils
+-R ../common/theories MetaRocq.Common
+-R ../pcuic/theories MetaRocq.PCUIC
+-R ../template-rocq/theories MetaRocq.Template
+-R ../template-pcuic/theories MetaRocq.TemplatePCUIC
+-R ../safechecker/theories MetaRocq.SafeChecker
+
+theories/UntypedConversion.v
+theories/UntypedConversionGraph.v
+theories/UntypedConversionSoundness.v
+theories/UntypedNeutralSoundness.v
+theories/UntypedConversionStepSoundness.v
+theories/UntypedConversionTests.v

@@ -540,3 +540,126 @@ transitivity statements, `TypeCtorInjStatement`, `no_junk_at_ind`,
 restrictions, and others) belonged to the legacy weak head and algorithmic
 development. None of these names remains in the tree. The inventory is at
 `6a9cc119f` (sections 4 to 6).
+
+---
+
+## 5. Plan: a one-context, almost untyped checker (`UntypedSafeChecker/`)
+
+The split checker (`TemplateConversionTwoContexts.v`) carries two contexts and
+two types, and weak-head normalises a type at every node. Both sides are
+treated symmetrically because the right operand's certificate lives in its own
+context: `dn_normal_fun` normalises `u x` in `Γ, x:A_right`, at the domain of
+the right type. The new checker keeps one context and no types at runtime,
+like Lean's kernel. The work is in a separate folder, so the split checker and
+its proofs stay untouched until the new one is proved.
+
+### 5.1 Runtime algorithm
+
+- State `(Γ, t, u)`; no types. Proof invariant: `∃ A B, Γ ⊢ t : A`,
+  `Γ ⊢ u : B`, `A ≡ B`, with the types existential, as annotated terms are
+  for the direct checker.
+- Before any descent, decide whether `t` is a proof. `dn_normal_proof` is a
+  leaf, so a congruence descent into proofs would have no measure.
+- Weak head reduction, then compare heads: sorts, products, lambdas, and
+  syntactic function eta (`λ` against anything else).
+- Two other terms: if their type is an eta record, compare projections. This
+  covers records without fields, whose certificate `dn_normal_record` says
+  nothing about the neutral. Otherwise neutral congruence, arguments compared
+  without types.
+- Types are inferred only for these two checks, by the existing inference
+  that does not check its input (`TemplatePartial.infer`).
+
+### 5.2 Termination (the definedness half of completeness)
+
+Order on (left certificate, right certificate), lexicographic, both
+`certified_derivation`s from `DeepNormalizationIn`, which already holds in
+every context and expands eta along the type:
+
+- reducing the right operand moves to a sub-derivation of the right one;
+- reducing or descending on the left moves to a sub-derivation of the left
+  one, and the right one is obtained again:
+  - product injectivity (`Property1`) gives `A_left ≡ A_right`;
+  - `context_conversion_typing` (`PCUICContextConversionTyp.v`) types the
+    right operand in the left context;
+  - `deep_type_normalization_in` gives the new right certificate.
+- `λ` against a neutral and record projections land on sub-derivations
+  because the normal forms are eta long.
+
+Normal forms are compared up to `normal_form_eqb`, so a new right certificate
+may differ from the old one up to universes. The order uses derivations only.
+
+### 5.3 Correctness
+
+- Soundness: each step is a `cumulSpec0` rule in the left context.
+- Completeness: when congruence fails and neither the proof nor the record
+  check applies, the terms are not convertible. The neutral injectivity
+  statements (`DeepNeutralInjStatement`, `DeclarativeComparisonInjectivity`)
+  are the relevant lemmas.
+- Inference of an unchecked well-typed term returns a type convertible to
+  its type.
+
+### 5.4 Steps
+
+1. **Algorithm without types (started).** `UntypedConversion.v`: requests
+   `untyped_conv` and `untyped_neutral`, with whnf, inference and sorting
+   imported from `TemplatePartial`; run with `computational_pfix`.
+   Congruence on matches (predicate and branch contexts taken from the left
+   operand) and on recursive blocks is included. `UntypedConversionTests.v`
+   checks, by `vm_compute` on a bounded observation: distinct variables,
+   proof irrelevance, beta, function eta, record eta in both directions and
+   its failure on two record variables, a fieldless record, and congruence on
+   matches and fixpoints. Still to do: cumulativity, and lets in the
+   context. The singleton guard of an irrelevant match (the one comparison
+   a local step asks for, `TemplateConversionPartial.p_case_step`) is served
+   by this checker's own comparison, not by the split one.
+2. **Soundness (started).** `UntypedConversionGraph.v` makes the local
+   requests a `template_local_model` (so the generic reduction and inference
+   lemmas of `TemplateConversionPartialProofs` apply) and gives an induction
+   principle over the call graph: `returns_under P` is an execution whose
+   recursive calls satisfy `P`, and `untyped_graph_ind` turns a step
+   property proved under `P` into a property of every graph value, with
+   inversion lemmas for the checker's combinators.
+   `UntypedConversionSoundness.v` states the property carried: an accepted
+   comparison of two terms typed in the same context at convertible types is
+   a `cumulSpec0` conversion (`untyped_convertible`; the types must be
+   convertible, because irrelevance is decided before any descent), a weak
+   head normal form is a reduct, an inferred type is a type, an inferred sort
+   is a sort. `untyped_sound` derives the theorem from the record
+   `untyped_soundness_obligations`, one obligation per request kind (whnf,
+   infer, sort, conversion step, neutral step), each of the form
+   "`returns_under` the step implies the property". Neutral comparisons
+   carry the stronger `template_heterogeneous_conversion` (a rigid head fixes
+   the type, so no convertibility of the types is assumed). Discharged so
+   far: the syntactic shortcut (`shortcut_sound`) and, in
+   `UntypedNeutralSoundness.v`, the neutral step (`neutral_step_sound`) for
+   variables, constants, projections and ordinary applications (head
+   conversion plus argument conversions assembled by `property1_product_injective`
+   and `reconstructed_application_conversion`); its own record
+   `untyped_neutral_obligations` keeps the global applications (`tInd`,
+   `tConstruct`), matches and (co)fixpoints open. The conversion step is
+   split into `conv_step` (shortcut, proof check, weak head normalisation of
+   both sides) and `head_step` (the comparison of the two heads);
+   `UntypedConversionStepSoundness.v` proves `conv_step_sound` (chaining
+   the reducts with `cumul_Trans`, the irrelevance verdict by `cumul_PI`
+   when the types are convertible) and `head_step_sound` for sorts; its
+   record `untyped_step_obligations` keeps products, the lambda and eta
+   cases, the default head (record eta or neutral) and the irrelevance
+   verdict on two sorts open. The convertibility premise on the operand
+   types is `comparable_types`: convertible at some sort, or both operands
+   are sorts (needed for the domains of products, whose sorts may differ).
+   The remaining obligations are the open work of this step: whnf and
+   inference reuse the generic lemmas through the local model, which is
+   entangled with the singleton guard served by this checker's comparison
+   (`template_partial_head_body` needs progress on child type comparisons).
+3. **Termination and completeness**, by 5.2 and 5.3.
+4. **Lazy delta.** Lean compares `c a` with `c b` before unfolding `c`. The
+   certificate of `c a` need not cover `a`, so speculative comparisons are not
+   bounded by 5.2. Proposal: a speculative mode that does no reduction
+   (syntax and universes only); it terminates on term size and needs only
+   soundness, a failure falling back to unfolding. Full speculation would need
+   strong normalisation, which is not assumed.
+5. **Cheaper relevance.** Replace the inference in the proof check by a
+   relevance computation (as Rocq's `relevance_of_term`) with a lemma that it
+   agrees with typing.
+6. **Switch** the direct environment checker to this conversion once 2 and 3
+   are done, and compare on the arena perf suite.

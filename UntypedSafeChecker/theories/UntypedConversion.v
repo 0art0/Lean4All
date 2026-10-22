@@ -1,0 +1,226 @@
+(* Distributed under the terms of the MIT license. *)
+(** One-context, almost untyped Template conversion (TO_REVIEW.md, section 5).
+    Both operands live in the left context and carry no types. A type is
+    consulted only where the certificate of [DeepNormalizationIn] has no
+    structure to descend into: a proof is settled by irrelevance before any
+    descent, and two terms of an eta record are compared through their
+    projections, which covers records without fields. Every recursive call is
+    recorded by rocq-partial; nothing here is fuelled. *)
+From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial PartialFixpoint.
+From Partial Require Import Util Partial PFix.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import BasicAst Universes.
+From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
+Module T := Ast.
+Module E := Ast.Env.
+Module B := TemplateBasicAst.
+Set Default Goal Selector "!".
+
+Inductive untyped_request :=
+| untyped_local (q : template_request)
+| untyped_conv (Γ : E.context) (t u : T.term)
+| untyped_neutral (Γ : E.context) (t u : T.term).
+
+Definition untyped_response (q : untyped_request) : Type :=
+ match q with
+ | untyped_local q => template_response q
+ | _ => option bool
+ end.
+
+(** Reduction, inference and sorting are the existing partial Template steps,
+    run in the single context. *)
+Fixpoint untyped_import {X} (tree : orec template_request template_response X) :
+ orec untyped_request untyped_response X :=
+ match tree with
+ | o_ret x => o_ret x
+ | o_grd P k => o_grd P (fun p => untyped_import (k p))
+ | o_rec q k => o_rec (untyped_local q) (fun r => untyped_import (k r))
+ end.
+
+Module Untyped.
+Definition action X := orec untyped_request untyped_response (option X).
+
+Fixpoint bind {X Y} (a : orec untyped_request untyped_response (option X))
+  (k : X -> action Y) : action Y :=
+ match a with
+ | o_ret None => o_ret None
+ | o_ret (Some x) => k x
+ | o_grd P f => o_grd P (fun p => bind (f p) k)
+ | o_rec q f => o_rec q (fun r => bind (f r) k)
+ end.
+
+Definition pure {X} (x : option X) : action X := o_ret x.
+Definition and_then (a : action bool) (k : unit -> action bool) : action bool :=
+ bind a (fun b => if b then k tt else pure (Some false)).
+
+Definition whnf Γ t : action T.term := untyped_import (TemplatePartial.call_whnf Γ t).
+Definition infer Γ t : action T.term := untyped_import (TemplatePartial.infer Γ t).
+Definition sort_of Γ A : action sort := untyped_import (TemplatePartial.sort_of Γ A).
+Definition conv Γ t u : action bool := o_rec (untyped_conv Γ t u) o_ret.
+Definition neutral Γ t u : action bool := o_rec (untyped_neutral Γ t u) o_ret.
+
+Fixpoint all_conv Γ (xs ys : list T.term) : action bool :=
+ match xs,ys with
+ | [],[] => pure (Some true)
+ | x::xs,y::ys => and_then (conv Γ x y) (fun _ => all_conv Γ xs ys)
+ | _,_ => pure (Some false)
+ end.
+
+Fixpoint all_pairs {X} (check : X -> X -> action bool) (xs ys : list X) : action bool :=
+ match xs,ys with
+ | [],[] => pure (Some true)
+ | x::xs,y::ys => and_then (check x y) (fun _ => all_pairs check xs ys)
+ | _,_ => pure (Some false)
+ end.
+
+Section Algorithm.
+Context (Σ : E.global_declarations) (universes : template_universe_comparison).
+
+(** Relevance is read from the left operand; the operands' types are
+    convertible, so its answer holds for both. *)
+Definition is_proof Γ t : action bool :=
+ bind (infer Γ t) (fun A => bind (sort_of Γ A) (fun s => pure (Some (Sort.is_sprop s)))).
+
+(** The projections of an eta record type, if the weak head type is one. *)
+Definition record_projections Γ t : action (option (list T.term -> T.term -> list T.term)) :=
+ bind (infer Γ t) (fun A => bind (whnf Γ A) (fun A' =>
+ match AstUtils.decompose_app A' with
+ | (T.tInd ind _, _) =>
+   match template_inductive Σ ind with
+   | Some (md, id) =>
+     if template_eta_record id then
+       pure (Some (Some (fun _ x => template_record_projections ind md.(E.ind_npars) id.(E.ind_projs) x)))
+     else pure (Some None)
+   | None => pure (Some None)
+   end
+ | _ => pure (Some None)
+ end)).
+
+Definition context_relevances (xs ys : list aname) :=
+ lazy_forallb2 (fun x y => eqb x.(binder_relevance) y.(binder_relevance)) xs ys.
+
+(** Binder contexts come from the left operand: the right one is typed in a
+    convertible context (5.2), so its bodies are compared under the left's. *)
+Definition recursive_block Γ (ds es : B.mfixpoint T.term) : action bool :=
+ if Nat.eqb #|ds| #|es| then
+ and_then
+   (all_pairs (fun d e =>
+     if Nat.eqb d.(B.rarg) e.(B.rarg) &&
+       eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance)
+     then conv Γ d.(B.dtype) e.(B.dtype) else pure (Some false)) ds es)
+   (fun _ => all_pairs (fun d e =>
+     conv (template_fix_context ds ++ Γ) d.(B.dbody) e.(B.dbody)) ds es)
+ else pure (Some false).
+
+Definition case_step Γ ci (p p' : T.predicate T.term) c c' (brs brs' : list (T.branch T.term)) : action bool :=
+ match template_inductive Σ ci.(ci_ind) with
+ | None => pure None
+ | Some (md,id) =>
+ and_then (pure (universes.(template_instance_compare) p.(T.puinst) p'.(T.puinst))) (fun _ =>
+ and_then (all_conv Γ p.(T.pparams) p'.(T.pparams)) (fun _ =>
+ and_then (match p.(T.pinvert),p'.(T.pinvert) with
+   | Some indices,Some indices' => all_conv Γ indices indices'
+   | None,None => pure (Some true)
+   | _,_ => pure None
+   end) (fun _ =>
+ and_then (conv Γ c c') (fun _ =>
+ if context_relevances p.(T.pcontext) p'.(T.pcontext) then
+   match template_predicate_context ci md id p with
+   | None => pure None
+   | Some predctx =>
+   and_then (conv (predctx ++ Γ) p.(T.preturn) p'.(T.preturn)) (fun _ =>
+     let fix branches k xs ys :=
+       match xs,ys with
+       | [],[] => pure (Some true)
+       | x::xs,y::ys =>
+         if context_relevances x.(T.bcontext) y.(T.bcontext) then
+           match nth_error id.(E.ind_ctors) k with
+           | None => pure None
+           | Some cd =>
+             match template_branch_application ci md id p cd k x.(T.bcontext) with
+             | None => pure None
+             | Some (fields,_) =>
+               and_then (conv (fields ++ Γ) x.(T.bbody) y.(T.bbody)) (fun _ => branches (S k) xs ys)
+             end
+           end
+         else pure (Some false)
+       | _,_ => pure (Some false)
+       end in branches 0 brs brs')
+   end
+ else pure (Some false)))))
+ end.
+
+Definition neutral_step Γ t u : action bool :=
+ if template_partial_shortcut t u then pure (Some true) else
+ match t,u with
+ | T.tRel i,T.tRel j => pure (Some (Nat.eqb i j))
+ | T.tConst kn inst,T.tConst kn' inst' =>
+   pure (if eqb kn kn' then universes.(template_instance_compare) inst inst' else Some false)
+ | T.tInd ind inst,T.tInd ind' inst' =>
+   pure (if eqb ind ind' then universes.(template_instance_compare) inst inst' else Some false)
+ | T.tConstruct ind k inst,T.tConstruct ind' k' inst' =>
+   pure (if eqb ind ind' && Nat.eqb k k' then universes.(template_instance_compare) inst inst' else Some false)
+ | T.tProj p c,T.tProj p' c' =>
+   if eqb p p' then neutral Γ c c' else pure (Some false)
+ | T.tApp f xs,T.tApp g ys =>
+   if Nat.eqb #|xs| #|ys| then and_then (neutral Γ f g) (fun _ => all_conv Γ xs ys)
+   else pure (Some false)
+ | T.tCase ci p c brs,T.tCase ci' p' c' brs' =>
+   if eqb ci ci' then case_step Γ ci p p' c c' brs brs' else pure (Some false)
+ | T.tFix ds k,T.tFix es l | T.tCoFix ds k,T.tCoFix es l =>
+   if Nat.eqb k l then recursive_block Γ ds es else pure (Some false)
+ | T.tCast _ _ _,_ | _,T.tCast _ _ _ | T.tLetIn _ _ _ _,_ | _,T.tLetIn _ _ _ _
+ | T.tEvar _ _,_ | _,T.tEvar _ _ | T.tVar _,_ | _,T.tVar _
+ | T.tInt _,_ | _,T.tInt _ | T.tFloat _,_ | _,T.tFloat _
+ | T.tString _,_ | _,T.tString _ | T.tArray _ _ _ _,_ | _,T.tArray _ _ _ _ => pure None
+ | _,_ => pure (Some false)
+ end.
+
+(** Irrelevance before descent, then weak head normal forms compared by their
+    heads; function eta is syntactic and record eta goes through projections. *)
+(** Comparison of two weak head normal forms. *)
+Definition head_step Γ t' u' : action bool :=
+ match t',u' with
+ | T.tSort a,T.tSort b => pure (universes.(template_sort_compare) a b)
+ | T.tProd na A B,T.tProd nb A' B' =>
+   if eqb na.(binder_relevance) nb.(binder_relevance) then
+     and_then (conv Γ A A') (fun _ => conv (E.vass na A :: Γ) B B')
+   else pure (Some false)
+ | T.tLambda na A b,T.tLambda _ _ b' => conv (E.vass na A :: Γ) b b'
+ | T.tLambda na A b,_ => conv (E.vass na A :: Γ) b (T.mkApps (T.lift 1 0 u') [T.tRel 0])
+ | _,T.tLambda na A b' => conv (E.vass na A :: Γ) (T.mkApps (T.lift 1 0 t') [T.tRel 0]) b'
+ | T.tSort _,_ | _,T.tSort _ | T.tProd _ _ _,_ | _,T.tProd _ _ _ => pure (Some false)
+ | _,_ =>
+   bind (record_projections Γ t') (fun projs =>
+   match projs with
+   | Some projections => all_conv Γ (projections [] t') (projections [] u')
+   | None => neutral Γ t' u'
+   end)
+ end.
+
+Definition conv_step Γ t u : action bool :=
+ if template_partial_shortcut t u then pure (Some true) else
+ bind (is_proof Γ t) (fun proof => if proof then pure (Some true) else
+ bind (whnf Γ t) (fun t' => bind (whnf Γ u) (fun u' =>
+ if template_partial_shortcut t' u' then pure (Some true) else head_step Γ t' u'))).
+
+Definition step (q : untyped_request) :
+ orec untyped_request untyped_response (untyped_response q) :=
+ match q with
+ (* The only comparison a local step asks for is the singleton guard of an
+    irrelevant match (TemplateConversionPartial.p_case_step); it is served by
+    this checker's own comparison rather than by the split one. *)
+ | untyped_local (request_compare Γ _ _ t u) => conv_step Γ t u
+ | untyped_local (request_neutral Γ t u) => neutral_step Γ t u
+ | untyped_local q => untyped_import (TemplatePartial.step Σ universes q)
+ | untyped_conv Γ t u => conv_step Γ t u
+ | untyped_neutral Γ t u => neutral_step Γ t u
+ end.
+End Algorithm.
+End Untyped.
+
+Definition untyped_run Σ universes (q : untyped_request) : partial (untyped_response q) :=
+ computational_pfix (Untyped.step Σ universes) q.
+
+Definition untyped_conversion Σ universes Γ t u : partial (option bool) :=
+ untyped_run Σ universes (untyped_conv Γ t u).
