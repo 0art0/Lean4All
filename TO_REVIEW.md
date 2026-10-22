@@ -642,9 +642,26 @@ may differ from the old one up to universes. The order uses derivations only.
    `UntypedConversionStepSoundness.v` proves `conv_step_sound` (chaining
    the reducts with `cumul_Trans`, the irrelevance verdict by `cumul_PI`
    when the types are convertible) and `head_step_sound` for sorts; its
-   record `untyped_step_obligations` keeps products, the lambda and eta
-   cases, the default head (record eta or neutral) and the irrelevance
-   verdict on two sorts open. The convertibility premise on the operand
+   `product_head_sound` proves the product case (domains compared as sorts,
+   the right codomain retyped by context conversion, then `cumul_Prod`);
+   `lambda_head_sound` proves the lambda and eta cases: the comparison is
+   read as one of the two eta bodies `eta_body` under the left lambda's
+   binder, where a lambda side reduces to its body by
+   `beta_step_comparison_injective`, and `eta_fun_conversion` concludes at
+   that lambda's product, which the other side is typed at by uniqueness of
+   types (`comparable_product`). `UntypedRecordSoundness.v` proves the
+   default head: a left type that is a record with eta sends the checker to
+   the projections, compared without types; `untyped_telescope_walk` rebuilds
+   the typed telescope walk `cumul_η_record` needs from the pointwise
+   conversions, one field at a time (each field's two types are convertible
+   by substitution congruence of the prefix), and anything else is the
+   neutral comparison. The irrelevance verdict on two sorts is absurd
+   (`irrelevant_sort_absurd`: a term typed at a sort has `super s` for the
+   sort of its type, never `SProp`). `untyped_sound_from_steps` assembles
+   the theorem from what is still assumed: `untyped_local_obligations` (the
+   shared weak head, type and sort inference requests) and
+   `untyped_neutral_obligations` (global applications, matches and
+   fixpoints, the heads that need a telescope walk). The convertibility premise on the operand
    types is `comparable_types`: convertible at some sort, or both operands
    are sorts (needed for the domains of products, whose sorts may differ).
    The remaining obligations are the open work of this step: whnf and

@@ -10,5 +10,6 @@ theories/UntypedConversion.v
 theories/UntypedConversionGraph.v
 theories/UntypedConversionSoundness.v
 theories/UntypedNeutralSoundness.v
+theories/UntypedRecordSoundness.v
 theories/UntypedConversionStepSoundness.v
 theories/UntypedConversionTests.v

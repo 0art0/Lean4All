@@ -5,19 +5,22 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
-  PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICWfUniverses.
+  PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICWfUniverses
+  PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
-  PCUICNormalSound PCUICComputationalNormalSound PCUICNormalForms.
+  PCUICNormalSound PCUICComputationalNormalSound PCUICNormalForms PCUICComputationalNormalComparison.
 From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
-From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
+From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionSimulations TemplateConversionSplitNeutrals PartialFixpoint PartialFixpointGraph.
+  TemplateConversionSimulations TemplateConversionSplitNeutrals PartialFixpoint PartialFixpointGraph
+  PCUICConversionCongruence TemplateConversionFoundations.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionSoundness.
+  UntypedConversionSoundness UntypedRecordSoundness UntypedNeutralSoundness.
 From Partial Require Import Util Partial PFix.
 Import TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSyntactic.
 Set Default Goal Selector "!".
+Module C := TypingCertificates.
 
 Section Step.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -30,26 +33,8 @@ Local Abbreviation under := (returns_under declarations universes (sound_request
 Lemma sprop_irrelevant (s : sort) : Sort.is_sprop s = true -> isSortRel s Irrelevant.
 Proof. destruct s; cbn; [reflexivity|discriminate|discriminate]. Qed.
 
-(** The head shapes not treated here. *)
-Record untyped_step_obligations := {
- (* a proof whose type is a sort, against another type: the sort of a type is
-    never [SProp], so this never happens *)
- obligation_irrelevant_type : forall Γ t u s s' X sX,
-   typing Σ Γ t (tSort s) -> typing Σ Γ u (tSort s') -> typing Σ Γ t X ->
-   typing Σ Γ X (tSort sX) -> Sort.is_sprop sX = true ->
-   ∥ cumulSpec0 typing Σ Γ Conv t u (tSort s) ∥;
- obligation_product : forall Γ na A B nb A' B' r,
-   under (Untyped.head_step declarations universes Γ (Ast.tProd na A B) (Ast.tProd nb A' B')) r ->
-   comparison_sound (Σ := Σ) Γ (Ast.tProd na A B) (Ast.tProd nb A' B') r;
- obligation_lambda : forall Γ t' u' r, Ast.isLambda t' || Ast.isLambda u' = true ->
-   under (Untyped.head_step declarations universes Γ t' u') r -> comparison_sound (Σ := Σ) Γ t' u' r;
- obligation_default : forall Γ t' u' r,
-   under (Untyped.bind (Untyped.record_projections declarations Γ t') (fun projs =>
-     match projs with
-     | Some projections => Untyped.all_conv Γ (projections [] t') (projections [] u')
-     | None => Untyped.neutral Γ t' u'
-     end)) r ->
-   comparison_sound (Σ := Σ) Γ t' u' r }.
+
+
 
 Lemma sort_head_sound Γ' a b r :
  under (Untyped.head_step declarations universes Γ' (Ast.tSort a) (Ast.tSort b)) r ->
@@ -65,24 +50,251 @@ Proof.
  - exact (typing_sort_wf wfΣ right).
 Qed.
 
-Lemma head_step_sound (ob : untyped_step_obligations) Γ' t' u' r :
+(** Two products: the domains are compared as sorts, the codomains in the
+    left binder context, into which the right codomain is retyped by context
+    conversion; the two sorts of each side agree by sort injectivity. *)
+Lemma product_head_sound Γ' na A B nb A' B' r :
+ under (Untyped.head_step declarations universes Γ' (Ast.tProd na A B) (Ast.tProd nb A' B')) r ->
+ comparison_sound (Σ := Σ) Γ' (Ast.tProd na A B) (Ast.tProd nb A' B') r.
+Proof.
+ unfold Untyped.head_step. intros execution same Γ t u -> et eu X Y left right comparable. subst r.
+ destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:names;
+   [apply eqb_eq in names|apply under_ret_inv in execution; discriminate execution].
+ apply under_and_then_true in execution as [domains codomains].
+ apply under_conv_true in domains, codomains.
+ cbn [sound_request] in domains, codomains. unfold comparison_sound in domains, codomains.
+ symmetry in et, eu.
+ destruct (template_trans_product_inv _ _ _ _ et) as (sa & sb & C & D & [[-> eC] eD]).
+ destruct (template_trans_product_inv _ _ _ _ eu) as (sa' & sb' & C' & D' & [[-> eC'] eD']).
+ subst A B A' B'.
+ destruct (inversion_tProd (wfΣ := wfΣ) left) as [domain codomain].
+ destruct (inversion_tProd (wfΣ := wfΣ) right) as [domain' codomain'].
+ pose proof (typedC := conv_boundary_vass_typ domain).
+ pose proof (typedC' := conv_boundary_vass_typ domain').
+ destruct (domains eq_refl Γ C C' eq_refl eq_refl eq_refl (tSort sa) (tSort sa') typedC typedC'
+   (inr (sa; sa'; (eq_refl, eq_refl)))) as [convC].
+ destruct (cumul_typing wfΣ _ _ _ _ _ convC) as [_ typedC'A].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typedC) as [ra sortA].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typedC') as [ra' sortA'].
+ pose proof (sortsA := property1_sort hInj Γ Conv sa sa' ra ra' _
+   ltac:(apply C.dn_whnf_sort) ltac:(apply C.dn_whnf_sort) sortA sortA'
+   (ComputationalSoundness.typing_types_comparison wfΣ typedC'A typedC' sortA)).
+ pose proof (wfΓC := typing_wf_local codomain).
+ assert (contexts : conv_ctx Σ (Γ ,, vass na sa C) (Γ ,, vass nb sa' C')).
+ { constructor; [exact (cumul_ctx_pb_refl (typing_wf_local left))|].
+   exact (all_decls_alpha_vass names sortsA (convC, typedC'A)). }
+ pose proof (codomain'C := context_conversion_typing (wfΣ := wfΣ) contexts wfΓC codomain').
+ destruct (codomains eq_refl (Γ ,, vass na sa C) D D' eq_refl eq_refl eq_refl (tSort sb) (tSort sb')
+   codomain codomain'C (inr (sb; sb'; (eq_refl, eq_refl)))) as [convD].
+ destruct (cumul_typing wfΣ _ _ _ _ _ convD) as [_ typedD'B].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) codomain) as [rb sortB].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) codomain'C) as [rb' sortB'].
+ pose proof (sortsB := property1_sort hInj _ Conv sb sb' rb rb' _
+   ltac:(apply C.dn_whnf_sort) ltac:(apply C.dn_whnf_sort) sortB sortB'
+   (ComputationalSoundness.typing_types_comparison wfΣ typedD'B codomain'C sortB)).
+ apply sq. refine (conversion_retype wfΣ _ left).
+ eapply cumul_Prod; [exact names|exact sortsA|exact (typing_wf_sort wfΣ typedC')|exact sortsB|
+   exact (typing_wf_sort wfΣ codomain'C)|exact domain|exact convC|exact convD].
+Qed.
+
+
+(** ** Functions
+
+    A lambda on either side is compared by eta: the checker compares the body
+    of the lambda with the other side applied to the bound variable, in the
+    lambda's own binder context, and a lambda on the other side is replaced by
+    its body (beta). The specification's [cumul_η_fun] then concludes at the
+    lambda's product type, which the other side is typed at by uniqueness of
+    types. *)
+
+Lemma trans_lambda_inv t na A b : trans t = Ast.tLambda na A b ->
+ ∑ sa sb C B body, (t = tLambda na sa sb C B body) × (trans C = A) × (trans body = b).
+Proof.
+ destruct t; cbn; try discriminate.
+ - intros [= -> <- <-]. do 5 eexists. exact (eq_refl, (eq_refl, eq_refl)).
+ - destruct (trans t3); discriminate.
+ - destruct args; discriminate.
+ - destruct args; discriminate.
+ - destruct prim as [tag value]. destruct value; discriminate.
+Qed.
+
+Lemma ast_lambda_inv t : Ast.isLambda t = true -> ∑ na A b, t = Ast.tLambda na A b.
+Proof. destruct t; try discriminate; intros _. do 3 eexists. reflexivity. Qed.
+
+Lemma not_lambda_trans x : PCUICAst.isLambda x = false -> Ast.isLambda (trans x) = false.
+Proof.
+ destruct x; cbn [trans PCUICAst.isLambda Ast.isLambda]; try reflexivity; try discriminate; intros _.
+ - destruct (trans x3); reflexivity.
+ - destruct args; reflexivity.
+ - destruct args; reflexivity.
+ - destruct prim as [tag value]; destruct value; reflexivity.
+Qed.
+
+(** The term the checker compares under the binder for the side [x]. *)
+Definition eta_body na sa sb C B (x : term) : term :=
+ match x with
+ | tLambda _ _ _ _ _ body => body
+ | _ => tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)
+ end.
+
+Lemma eta_body_default na sa sb C B x : PCUICAst.isLambda x = false ->
+ eta_body na sa sb C B x = tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0).
+Proof. destruct x; try discriminate; reflexivity. Qed.
+
+Lemma eta_body_trans na sa sb C B x :
+ trans (eta_body na sa sb C B x) =
+ match trans x with
+ | Ast.tLambda _ _ body => body
+ | _ => Ast.mkApps (Ast.lift 1 0 (trans x)) [Ast.tRel 0]
+ end.
+Proof.
+ destruct (PCUICAst.isLambda x) eqn:shape.
+ - destruct x; try discriminate shape. reflexivity.
+ - pose proof (none := not_lambda_trans x shape).
+   rewrite (eta_body_default na sa sb C B x shape). cbn [trans]. rewrite TemplateConversionTranslation.trans_lift.
+   destruct (trans x); try reflexivity. discriminate none.
+Qed.
+
+(** Under the binder, the side applied to the variable converts to its body. *)
+Lemma eta_body_conversion Γ na sa sb C B s x
+ (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
+ (typed : typing Σ Γ x (tProd na sa sb C B)) :
+ cumulSpec0 typing Σ (Γ ,, vass na sa C) Conv
+   (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) (eta_body na sa sb C B x) B.
+Proof.
+ pose proof (expansion := ComputationalComparison.comp_eta_expansion_typing wfΣ product typed).
+ destruct x; cbn [eta_body]; try exact (cumul_Refl typing Σ _ Conv _ _ expansion).
+ cbn [lift] in expansion |- *.
+ pose proof (beta := ComputationalSoundness.beta_step_comparison_injective wfΣ hInj expansion).
+ rewrite ComputationalComparison.comp_subst_rel0_lift_id in beta. exact beta.
+Qed.
+
+(** Both sides typed at the product of the binder: the checker's comparison
+    of the two bodies gives the conversion at that product. *)
+Lemma eta_sound Γ na sa sb C B s t u
+ (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
+ (left : typing Σ Γ t (tProd na sa sb C B)) (right : typing Σ Γ u (tProd na sa sb C B))
+ (bodies : untyped_convertible (Σ := Σ) (Γ ,, vass na sa C) (eta_body na sa sb C B t) (eta_body na sa sb C B u)) :
+ ∥ cumulSpec0 typing Σ Γ Conv t u (tProd na sa sb C B) ∥.
+Proof.
+ pose proof (etaT := eta_body_conversion Γ na sa sb C B s t product left).
+ pose proof (etaU := eta_body_conversion Γ na sa sb C B s u product right).
+ destruct (cumul_typing wfΣ _ _ _ _ _ etaT) as [_ bodyT].
+ destruct (cumul_typing wfΣ _ _ _ _ _ etaU) as [_ bodyU].
+ pose proof (codomain := inversion_Prod_codom product).
+ destruct (bodies B B bodyT bodyU (inl (sb; cumul_Refl typing Σ _ Conv _ _ codomain))) as [converted].
+ assert (closed : is_closed_context (Γ ,, vass na sa C))
+   by exact (wf_local_closed_context (typing_wf_local bodyT)).
+ apply (eta_fun_conversion (sq wfΣ) (sq product) (sq left) (sq right)). apply sq.
+ eapply cumul_Trans; [exact closed|exact etaT|].
+ eapply cumul_Trans; [exact closed|exact converted|].
+ exact (cumul_Sym typing Σ _ Conv _ _ _ etaU).
+Qed.
+
+(** A term typed at a type comparable with a product's is typed at the product. *)
+Lemma comparable_product Γ na sa sb C B X Y s x y
+ (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
+ (atProduct : typing Σ Γ x (tProd na sa sb C B)) (left : typing Σ Γ x X)
+ (right : typing Σ Γ y Y) (comparable : comparable_types (Σ := Σ) Γ X Y) :
+ typing Σ Γ y (tProd na sa sb C B).
+Proof.
+ pose proof (toX := ComputationalSoundness.typing_types_comparison wfΣ atProduct left product).
+ destruct (cumul_typing wfΣ _ _ _ _ _ toX) as [_ typedX].
+ assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
+ destruct comparable as [[s' types]|(s0 & s0' & [-> ->])].
+ - pose proof (toY := conversion_retype wfΣ types typedX).
+   eapply type_Cumul; [exact right|exact product|].
+   apply cumul_Sym. eapply cumul_Trans; [exact closed|exact toX|exact toY].
+ - destruct (property1_product_left hInj Γ Conv na sa sb C B (tSort s0) s s s
+     ltac:(apply C.dn_whnf_prod) ltac:(apply C.dn_whnf_sort) product typedX toX)
+     as (? & ? & ? & ? & ? & [absurd _]).
+   discriminate absurd.
+Qed.
+
+Lemma lambda_head_sound Γ' t' u' r :
+ Ast.isLambda t' || Ast.isLambda u' = true ->
+ under (Untyped.head_step declarations universes Γ' t' u') r -> comparison_sound (Σ := Σ) Γ' t' u' r.
+Proof.
+ intros lambda execution same Γ t u -> et eu X Y left right comparable. subst r.
+ destruct (Ast.isLambda t') eqn:leftLambda.
+ - (* the binder is the left lambda's *)
+   destruct (ast_lambda_inv t' leftLambda) as (nb & A' & b' & ->).
+   symmetry in et. destruct (trans_lambda_inv _ _ _ _ et) as (sa & sb & C & B & b & [-> [eC eb]]).
+   subst A' b'. clear leftLambda lambda.
+   destruct (inversion_tLambda (wfΣ := wfΣ) left) as [domain [codomain body]].
+   pose proof (atProduct := type_Lambda Σ Γ nb C b B sa sb domain codomain body).
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [s product].
+   pose proof (rightProduct := comparable_product Γ nb sa sb C B X Y s _ _ product atProduct left right comparable).
+   assert (bodies : untyped_convertible (Σ := Σ) (Γ ,, vass nb sa C) (eta_body nb sa sb C B (tLambda nb sa sb C B b))
+     (eta_body nb sa sb C B u)).
+   { cbn [eta_body]. unfold Untyped.head_step in execution.
+     destruct u' eqn:shape; cbn [eta_body] in execution; apply under_conv_true in execution;
+       cbn [sound_request] in execution; unfold comparison_sound in execution;
+       specialize (execution eq_refl).
+     all: refine (execution (Γ ,, vass nb sa C) _ _ eq_refl eq_refl _).
+     all: rewrite eta_body_trans; rewrite <- eu; reflexivity. }
+   destruct (eta_sound Γ nb sa sb C B s _ _ product atProduct rightProduct bodies) as [done].
+   exact (sq (conversion_retype wfΣ done left)).
+ - (* the binder is the right lambda's *)
+   cbn [orb] in lambda. destruct (ast_lambda_inv u' lambda) as (nb & A' & b' & ->).
+   symmetry in eu. destruct (trans_lambda_inv _ _ _ _ eu) as (sa & sb & C & B & b & [-> [eC eb]]).
+   subst A' b'. clear lambda.
+   destruct (inversion_tLambda (wfΣ := wfΣ) right) as [domain [codomain body]].
+   pose proof (atProduct := type_Lambda Σ Γ nb C b B sa sb domain codomain body).
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [s product].
+   assert (comparable' : comparable_types (Σ := Σ) Γ Y X).
+   { destruct comparable as [[s' types]|(s0 & s0' & [-> ->])].
+     - left. exists s'. exact (cumul_Sym typing Σ _ Conv _ _ _ types).
+     - right. exists s0', s0. split; reflexivity. }
+   pose proof (leftProduct := comparable_product Γ nb sa sb C B Y X s _ _ product atProduct right left comparable').
+   assert (bodies : untyped_convertible (Σ := Σ) (Γ ,, vass nb sa C) (eta_body nb sa sb C B t)
+     (eta_body nb sa sb C B (tLambda nb sa sb C B b))).
+   { unfold Untyped.head_step in execution.
+     destruct t' eqn:shape; try discriminate leftLambda; cbn [eta_body] in execution;
+       apply under_conv_true in execution;
+       cbn [sound_request] in execution; unfold comparison_sound in execution;
+       specialize (execution eq_refl).
+     all: refine (execution (Γ ,, vass nb sa C) _ _ eq_refl _ eq_refl).
+     all: rewrite eta_body_trans; rewrite <- et; reflexivity. }
+   destruct (eta_sound Γ nb sa sb C B s _ _ product leftProduct atProduct bodies) as [done].
+   exact (sq (conversion_retype wfΣ done left)).
+Qed.
+
+Lemma head_step_sound Γ' t' u' r :
  under (Untyped.head_step declarations universes Γ' t' u') r -> comparison_sound (Σ := Σ) Γ' t' u' r.
 Proof.
  intro execution. pose proof (original := execution).
  destruct (Ast.isLambda t' || Ast.isLambda u') eqn:lambda.
- { exact (ob.(obligation_lambda) _ _ _ _ lambda original). }
+ { exact (lambda_head_sound _ _ _ _ lambda original). }
  unfold Untyped.head_step in execution.
  destruct t'; destruct u'; try discriminate lambda; cbn beta iota match in execution;
    try (intros same; subst r; apply under_ret_inv in execution; discriminate execution);
-   try exact (ob.(obligation_default) _ _ _ _ execution).
+   try exact (default_head_sound wfΣ hInj translated _ _ _ _ execution).
  - exact (sort_head_sound _ _ _ _ original).
- - exact (ob.(obligation_product) _ _ _ _ _ _ _ _ original).
+ - exact (product_head_sound _ _ _ _ _ _ _ _ original).
+Qed.
+
+(** A term typed at a sort has no proposition for a type: by uniqueness of
+    types the sort's own type [super s] would be that proposition's sort. *)
+Lemma irrelevant_sort_absurd Γ t s X sX :
+ typing Σ Γ t (tSort s) -> typing Σ Γ t X -> typing Σ Γ X (tSort sX) -> Sort.is_sprop sX = true -> False.
+Proof.
+ intros left typedX sorted sprop.
+ pose proof (toSort := ComputationalSoundness.typing_types_comparison wfΣ typedX left sorted).
+ destruct (cumul_typing wfΣ _ _ _ _ _ toSort) as [_ sortAtX].
+ pose proof (canonical := type_Sort Σ Γ s (typing_wf_local left) (typing_wf_sort wfΣ left)).
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) canonical) as [r sortedSuper].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) sortAtX) as [r' sortedSX].
+ pose proof (sorts := ComputationalSoundness.typing_types_comparison wfΣ canonical sortAtX sortedSuper).
+ pose proof (compared := property1_sort hInj Γ Conv (Sort.super s) sX r r' r
+   ltac:(apply C.dn_whnf_sort) ltac:(apply C.dn_whnf_sort) sortedSuper sortedSX sorts).
+ destruct sX; [|discriminate sprop|discriminate sprop]. destruct s; exact compared.
 Qed.
 
 Lemma irrelevance_sound Γ t u A B X s
  (left : typing Σ Γ t A) (right : typing Σ Γ u B) (comparable : comparable_types (Σ := Σ) Γ A B)
  (typedX : typing Σ Γ t X) (sorted : typing Σ Γ X (tSort s)) (sprop : Sort.is_sprop s = true)
- (ob : untyped_step_obligations) :
+ :
  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
  destruct comparable as [[sA types]|(sa & sb & -> & ->)].
@@ -96,10 +308,10 @@ Proof.
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
    apply cumul_PI; [exact typedX|exact right'|].
    exists s. split; [exact sorted|exact (sprop_irrelevant s sprop)].
- - exact (ob.(obligation_irrelevant_type) Γ t u sa sb X s left right typedX sorted sprop).
+ - destruct (irrelevant_sort_absurd Γ t sa X s left typedX sorted sprop).
 Qed.
 
-Theorem conv_step_sound (ob : untyped_step_obligations) Γ' t' u' r :
+Theorem conv_step_sound Γ' t' u' r :
  under (Untyped.conv_step declarations universes Γ' t' u') r -> comparison_sound (Σ := Σ) Γ' t' u' r.
 Proof.
  intro execution. intros -> Γ t u -> -> ->.
@@ -118,7 +330,7 @@ Proof.
    destruct (inferred Γ t A eq_refl eq_refl left X eq_refl) as [[X0 [eX typedX]]].
    destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX boundary].
    destruct (sorted Γ X0 (tSort sX) eq_refl (eq_sym eX) boundary s eq_refl) as [sortedX].
-   exact (irrelevance_sound Γ t u A B X0 s left right comparable typedX sortedX sprop ob).
+   exact (irrelevance_sound Γ t u A B X0 s left right comparable typedX sortedX sprop).
  - (* weak head normal forms *)
    apply under_bind_inv in execution as [[_ bad]|[w [headT execution]]]; [discriminate bad|].
    apply under_bind_inv in execution as [[_ bad]|[w' [headU execution]]]; [discriminate bad|].
@@ -135,7 +347,7 @@ Proof.
        exact (shortcut_sound wfΣ hInj hNorm _ _ _ shortcut' eq_refl Γ t0 u0 eq_refl eq_refl eq_refl
          A B leftW rightW comparable).
      - subst w w'.
-       exact (head_step_sound ob _ _ _ _ execution eq_refl Γ t0 u0 eq_refl eq_refl eq_refl
+       exact (head_step_sound _ _ _ _ execution eq_refl Γ t0 u0 eq_refl eq_refl eq_refl
          A B leftW rightW comparable). }
    destruct heads as [heads].
    destruct (cumul_typing wfΣ _ _ _ _ _ heads) as [_ rightA].
@@ -143,4 +355,30 @@ Proof.
    eapply cumul_Trans; [exact closed|exact heads|].
    exact (conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv _ _ _ redU) rightA).
 Qed.
+(** ** Assembly
+
+    What is still assumed: the local requests (weak head normalisation, type
+    and sort inference, shared with the split checker) and the neutral heads
+    that need telescopes (global applications, matches, fixpoints). *)
+Record untyped_local_obligations := {
+ local_whnf : forall Γ t r,
+   under (untyped_import (TemplatePartial.step declarations universes (request_whnf Γ t))) r ->
+   whnf_sound (Σ := Σ) Γ t r;
+ local_infer : forall Γ t r,
+   under (untyped_import (TemplatePartial.step declarations universes (request_infer Γ t))) r ->
+   infer_sound (Σ := Σ) Γ t r;
+ local_sort : forall Γ A r,
+   under (untyped_import (TemplatePartial.step declarations universes (request_sort Γ A))) r ->
+   sort_sound (Σ := Σ) Γ A r }.
+
+Definition untyped_obligations (lo : untyped_local_obligations) (no : untyped_neutral_obligations (Σ := Σ) (declarations := declarations)) :
+ untyped_soundness_obligations (Σ := Σ) (declarations := declarations) :=
+ {| obligation_whnf := lo.(local_whnf); obligation_infer := lo.(local_infer); obligation_sort := lo.(local_sort);
+    obligation_conv := conv_step_sound; obligation_neutral := neutral_step_sound wfΣ hInj hNorm no |}.
+
+Theorem untyped_sound_from_steps (lo : untyped_local_obligations)
+ (no : untyped_neutral_obligations (Σ := Σ) (declarations := declarations)) Γ t u :
+ untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
+ untyped_convertible (Σ := Σ) Γ t u.
+Proof. exact (untyped_sound (untyped_obligations lo no) Γ t u). Qed.
 End Step.

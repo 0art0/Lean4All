@@ -1,0 +1,191 @@
+(* Distributed under the terms of the MIT license. *)
+(** The default head case of the one-context checker: two stuck terms whose
+    type is a record are compared projection by projection, anything else goes
+    to the neutral comparison. The projections are compared without types; the
+    telescope walk the specification's [cumul_η_record] needs is rebuilt from
+    the pointwise conversions, one field at a time ([untyped_telescope_walk]). *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
+  PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICCtxInst
+  PCUICContextSubst.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
+  PCUICNormalSound PCUICComputationalNormalSound.
+From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
+From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp PCUICSubstCongr.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
+  TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
+  PCUICConversionCongruence PartialFixpoint PartialFixpointGraph.
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
+  UntypedConversionSoundness.
+From MetaRocq.Template Require Ast AstUtils.
+From Partial Require Import Util Partial PFix.
+From Equations.Prop Require Import DepElim.
+Import TemplateConversionSimulations.TemplateConversionSpine
+  TemplateConversionSimulations.TemplateConversionSyntactic
+  TemplateConversionAgreements.TemplateConversionRecordTelescope.
+Set Default Goal Selector "!".
+Module C := TypingCertificates.
+
+Section Record.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+ {declarations : Ast.Env.global_declarations}
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ))).
+
+Lemma untyped_convertible_refl Γ a : untyped_convertible (Σ := Σ) Γ a a.
+Proof. intros A B left _ _. exact (sq (cumul_Refl typing Σ _ Conv _ _ left)). Qed.
+
+Lemma all2_untyped_refl Γ args : All2 (untyped_convertible (Σ := Σ) Γ) args args.
+Proof. induction args; constructor; [apply untyped_convertible_refl|assumption]. Qed.
+
+(** ** Telescope walk
+
+    Two instances of one telescope whose entries are pairwise convertible, each
+    at the type the other's prefix gives, instantiate the telescope together.
+    The prefixes consumed so far are kept as a pair of substitutions. *)
+Lemma telescope_cons_subst x σ Ξ :
+ subst_telescope [x] 0 (subst_telescope σ 1 Ξ) = subst_telescope (x :: σ) 0 Ξ.
+Proof. symmetry. exact (subst_app_telescope [x] σ 0 Ξ). Qed.
+
+Lemma untyped_telescope_walk Γ Ξ : forall Δ σ σ' args args',
+ wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
+ conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ ->
+ ctx_inst (typing Σ) Γ args (subst_telescope σ 0 Ξ) ->
+ ctx_inst (typing Σ) Γ args' (subst_telescope σ' 0 Ξ) ->
+ All2 (untyped_convertible (Σ := Σ) Γ) args args' ->
+ ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args' (subst_telescope σ 0 Ξ) ∥.
+Proof.
+ induction Ξ as [|[na [b|] T sd] Ξ ih]; intros Δ σ σ' args args' hw hsub typed typed' pairs.
+ - cbn in typed, typed' |- *. depelim typed. depelim typed'. apply sq. constructor.
+ - rewrite subst_telescope_cons in typed, typed' |- *. cbn [map_decl decl_body decl_type] in typed, typed' |- *.
+   depelim typed. depelim typed'.
+   cbn [List.rev] in hw. unfold app_context in hw. rewrite <- app_assoc in hw.
+   pose proof (hwhead := (All_local_env_app_inv hw).1).
+   pose proof (hwΔ := (All_local_env_tip hwhead).1).
+   pose proof (hb := unlift_TermTyp (All_local_env_tip hwhead).2).
+   pose proof (hT := unlift_TypUniv (All_local_env_tip hwhead).2).
+   pose proof (hwbase := (All_local_env_app_inv hwΔ).1).
+   pose proof (bodies := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hb).
+   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hT).
+   cbn [subst0 subst] in types.
+   destruct (cumul_typing wfΣ _ _ _ _ _ bodies) as [leftBody rightBody].
+   destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ rightType].
+   assert (extended : conv_subslet2 (Σ := Σ) Γ (subst0 σ b :: σ) (subst0 σ' b :: σ')
+     (Δ ,, vdef na sd b T) (Δ ,, vdef na sd b T)).
+   { econstructor; [exact hsub|exact leftBody|exact (type_Cumul _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
+   rewrite telescope_cons_subst in typed, typed'.
+   destruct (ih (Δ ,, vdef na sd b T) _ _ _ _ hw extended typed typed' pairs) as [tail].
+   apply sq. cbn [map_decl decl_body decl_type decl_name decl_sort].
+   apply cumul_ctx_inst_def. rewrite telescope_cons_subst. exact tail.
+ - rewrite subst_telescope_cons in typed, typed' |- *. cbn [map_decl decl_body decl_type] in typed, typed' |- *.
+   depelim typed. depelim typed'. depelim pairs.
+   cbn [List.rev] in hw. unfold app_context in hw. rewrite <- app_assoc in hw.
+   pose proof (hwhead := (All_local_env_app_inv hw).1).
+   pose proof (hwΔ := (All_local_env_tip hwhead).1).
+   pose proof (hT := unlift_TypUniv (All_local_env_tip hwhead).2).
+   pose proof (hwbase := (All_local_env_app_inv hwΔ).1).
+   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hT).
+   cbn [subst0 subst] in types.
+   destruct (cumul_typing wfΣ _ _ _ _ _ types) as [leftType rightType].
+   destruct (u _ _ t0 t1 (inl (sd; types))) as [converted].
+   pose proof (retyped := type_Cumul _ _ _ _ _ _ t1 leftType (cumul_Sym typing Σ _ Conv _ _ _ types)).
+   assert (extended : conv_subslet2 (Σ := Σ) Γ (i :: σ) (i0 :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
+     by (econstructor; [exact hsub|exact t0|exact t1|exact converted]).
+   rewrite telescope_cons_subst in typed, typed'.
+   destruct (ih (Δ ,, vass na sd T) _ _ _ _ hw extended typed typed' pairs) as [tail].
+   apply sq. cbn [map_decl decl_body decl_type decl_name decl_sort].
+   apply cumul_ctx_inst_ass; [exact (converted, (t0, retyped))|]. rewrite telescope_cons_subst. exact tail.
+Qed.
+
+(** ** The default head
+
+    Both sides are stuck. When the left side's type is a record with eta, the
+    checker compares the projections, which this lemma turns into the
+    specification's [cumul_η_record] through the telescope walk; otherwise it
+    compares the two neutrals. *)
+Lemma default_head_sound Γ' t' u' r :
+ under (Untyped.bind (Untyped.record_projections declarations Γ' t') (fun projs =>
+   match projs with
+   | Some projections => Untyped.all_conv Γ' (projections [] t') (projections [] u')
+   | None => Untyped.neutral Γ' t' u'
+   end)) r -> comparison_sound (Σ := Σ) Γ' t' u' r.
+Proof.
+ intros execution same Γ t u -> -> -> X Y left right comparable. subst r.
+ assert (viaNeutral : under (Untyped.neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
+   ∥ cumulSpec0 typing Σ Γ Conv t u X ∥).
+ { intro ex. apply under_neutral_true in ex. cbn [sound_request] in ex.
+   exact (ex eq_refl Γ t u eq_refl eq_refl eq_refl X Y left right). }
+ apply under_bind_inv in execution as [[_ absurd]|[projs [computed continued]]]; [discriminate absurd|].
+ unfold Untyped.record_projections in computed.
+ apply under_bind_inv in computed as [[_ absurd]|[A [inferred rest]]]; [discriminate absurd|].
+ apply under_infer in inferred. cbn [sound_request] in inferred.
+ destruct (inferred Γ t X eq_refl eq_refl left A eq_refl) as [[X0 [eX0 typedX0]]].
+ apply under_bind_inv in rest as [[_ absurd]|[A' [reduced continued']]]; [discriminate absurd|].
+ apply under_whnf in reduced. cbn [sound_request] in reduced.
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX0) as [s sortedX0].
+ destruct (reduced Γ X0 (tSort s) eq_refl (eq_sym eX0) sortedX0 A' eq_refl) as [[A0 [eA0 convX0]]].
+ subst A'.
+ destruct (AstUtils.decompose_app (trans A0)) as [head rawargs] eqn:dec.
+ destruct head; try (apply under_ret_inv in continued'; injection continued' as <-; exact (viaNeutral continued)).
+ match goal with inst : Instance.t |- _ => rename inst into ui end.
+ destruct (template_inductive declarations ind) as [[rmd rid]|] eqn:found;
+   [|apply under_ret_inv in continued'; injection continued' as <-; exact (viaNeutral continued)].
+ destruct (template_eta_record rid) eqn:record;
+   [|apply under_ret_inv in continued'; injection continued' as <-; exact (viaNeutral continued)].
+ apply under_ret_inv in continued'. injection continued' as <-.
+ (* the left side's type is the inductive [ind] *)
+ destruct (cumul_typing wfΣ _ _ _ _ _ convX0) as [_ sortedA0].
+ destruct (template_trans_inductive_inv wfΣ hInj sortedA0 dec) as [args [-> eargs]].
+ pose proof (ht := type_Cumul _ _ _ _ _ _ typedX0 sortedA0 convX0).
+ assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
+ pose proof (toX := ComputationalSoundness.typing_types_comparison wfΣ typedX0 left sortedX0).
+ assert (hu : typing Σ Γ u (tInd ind ui args)).
+ { destruct comparable as [[s' types]|(s0 & s0' & -> & ->)].
+   - destruct (cumul_typing wfΣ _ _ _ _ _ types) as [sortedX' _].
+     pose proof (xx0 := conversion_retype wfΣ (cumul_Sym typing Σ _ Conv _ _ _ toX) sortedX').
+     destruct (cumul_typing wfΣ _ _ _ _ _ xx0) as [_ sortedX0'].
+     pose proof (x0a := conversion_retype wfΣ convX0 sortedX0').
+     eapply type_Cumul; [exact right|exact (cumul_typing wfΣ _ _ _ _ _ x0a).2|].
+     eapply cumul_Trans; [exact closed|exact (cumul_Sym typing Σ _ Conv _ _ _ types)|].
+     eapply cumul_Trans; [exact closed|exact xx0|exact x0a].
+   - destruct (cumul_typing wfΣ _ _ _ _ _ toX) as [_ sortedS].
+     destruct (property1_ind_left hInj Γ Conv ind ui args (tSort s0) s s s
+       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) sortedA0 sortedS
+       ltac:(eapply cumul_Trans; [exact closed|exact (cumul_Sym typing Σ _ Conv _ _ _ convX0)|exact toX]))
+       as (? & ? & ? & ? & [absurd _]).
+     discriminate absurd. }
+ (* the declaration behind the Template data *)
+ destruct (inversion_tInd (wfΣ := wfΣ) sortedA0) as [mdecl [idecl [_ [declared _]]]].
+ pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
+ destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
+   as [rmd' [rid' [[block one] found']]].
+ rewrite found' in found. injection found as e1 e2. subst rmd' rid'.
+ assert (heta : eta_record idecl = true).
+ { rewrite <- (template_translated_eta_record _ _ _ _ _ _ one). exact record. }
+ destruct (eta_record_inv heta) as [cd [ctors _]].
+ assert (hd : declared_constructor Σ (ind, 0) mdecl idecl cd).
+ { split; [exact declared|cbn; rewrite ctors; reflexivity]. }
+ (* the projections, compared pairwise *)
+ rewrite <- (template_record_projections_trans ind mdecl idecl rmd rid ui args t _ _ _ _ block one),
+   <- (template_record_projections_trans ind mdecl idecl rmd rid ui args u _ _ _ _ block one) in continued.
+ apply under_all_conv_true in continued. apply Forall2_map_inv in continued.
+ assert (pairs : All2 (untyped_convertible (Σ := Σ) Γ)
+   (PCUICCumulativitySpec.record_projections ind mdecl idecl ui args t)
+   (PCUICCumulativitySpec.record_projections ind mdecl idecl ui args u)).
+ { apply Forall2_All2. eapply Forall2_impl; [exact continued|].
+   intros p q h. cbn [sound_request] in h. exact (h eq_refl Γ p q eq_refl eq_refl eq_refl). }
+ destruct (record_eta_walk (sq wfΣ) hd heta (sq ht)) as [walkT].
+ destruct (record_eta_walk (sq wfΣ) hd heta (sq hu)) as [walkU].
+ destruct (record_eta_telescope_wf (sq wfΣ) hd (sq ht)) as [local].
+ destruct (untyped_telescope_walk Γ (List.rev (cstr_telescope ind mdecl cd ui)) [] [] [] _ _ local
+   (conv_subslet2_nil Γ) ltac:(rewrite subst_telescope_empty; exact walkT)
+   ltac:(rewrite subst_telescope_empty; exact walkU) (All2_app _ _ _ _ _ _ _ (all2_untyped_refl Γ args) pairs)) as [walk].
+ rewrite subst_telescope_empty in walk.
+ destruct (record_eta_conversion_walk (sq wfΣ) hd heta (sq ht) (sq hu) (sq walk)) as [done].
+ exact (sq (conversion_retype wfΣ done left)).
+Qed.
+End Record.
