@@ -11,7 +11,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionVerdicts
-  TemplateStagedEnvironment PartialFixpoint PartialFixpointGraph.
+  TemplateStagedEnvironment TemplateConversionOrigins TemplateConversionBackend
+  PartialFixpoint PartialFixpointGraph.
 From Equations Require Import Equations.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
@@ -81,16 +82,11 @@ Qed.
 
 Lemma staged_split_graph_value ds universes q result :
   graph (staged_split_step ds universes) q result -> staged_split_run ds universes q ↦ result.
-Proof.
-  intro execution. split; [exists result; exact execution|].
-  intro h. eapply graph_functional; [apply computational_pfix_graph|exact execution].
-Qed.
+Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
 
 Lemma staged_split_value_graph ds universes q result :
   staged_split_run ds universes q ↦ result -> graph (staged_split_step ds universes) q result.
-Proof.
-  intros [defined computed]. rewrite <- (computed defined). apply computational_pfix_graph.
-Qed.
+Proof. apply (proj2 (computational_pfix_graph_iff _ _ _)). Qed.
 
 Lemma staged_split_execution_completed ds universes q result :
   staged_split_run (stage_completed ds) universes q ↦ result <->
@@ -136,7 +132,7 @@ Qed.
 (** The local evaluator interface deliberately leaves global inductive-head
     reading abstract. All other local operations, including their recursive
     comparison effects, use exactly the existing split evaluator. *)
-Import TemplateConversionLocalModel.
+Import TemplateConversionLocalModel TemplateConversionTwoContextsGraph.
 
 Section StagedLocalModel.
 Context (ds : template_staged_declarations) (universes : template_universe_comparison).
@@ -147,84 +143,37 @@ Lemma staged_split_local_compare Γ A s t u result :
   graph body (split_local (request_compare Γ A s t u)) result <->
   graph body (split_compare Γ A s Γ A s t u) result.
 Proof.
-  split; intro ready.
-  - apply (orec_returns_graph body (split_compare Γ A s Γ A s t u)).
-    exact (orec_graph_returns body _ _ _ ready).
-  - apply (orec_returns_graph body (split_local (request_compare Γ A s t u))).
-    exact (orec_graph_returns body _ _ _ ready).
+  apply (@template_backend_local_compare (staged_completed_view ds) universes
+    (staged_split_backend ds universes)).
 Qed.
 
 Lemma staged_split_local_neutral Γ t u result :
   graph body (split_local (request_neutral Γ t u)) result <->
   graph body (split_neutral Γ Γ t u) result.
 Proof.
-  split; intro ready.
-  - apply (orec_returns_graph body (split_neutral Γ Γ t u)).
-    exact (orec_graph_returns body _ _ _ ready).
-  - apply (orec_returns_graph body (split_local (request_neutral Γ t u))).
-    exact (orec_graph_returns body _ _ _ ready).
+  apply (@template_backend_local_neutral (staged_completed_view ds) universes
+    (staged_split_backend ds universes)).
 Qed.
 
 Lemma staged_split_import_bind {X Y} (tree : orec template_request template_response X)
     (k : X -> orec template_request template_response Y) x result :
   exec tree x -> exec (k x) result -> exec (orec_bind tree k) result.
 Proof.
-  induction tree as [a|P next ih|q next ih] in x |- *.
-  - cbn [template_split_import orec_bind]. intros first last.
-    apply orec_returns_ret_inv in first. now subst x.
-  - cbn [template_split_import orec_bind]. intros first last.
-    depelim first. econstructor. eapply ih; eassumption.
-  - destruct q; cbn [template_split_import orec_bind]; intros first last.
-    all: destruct (orec_returns_call_inv body _ _ _ first) as [value [called continued]].
-    all: econstructor; [exact called|]; eapply ih; eassumption.
+  apply (@template_backend_import_bind (staged_completed_view ds) universes
+    (staged_split_backend ds universes)).
 Qed.
 
 Lemma staged_split_import_bind_inv {X Y} (tree : orec template_request template_response X)
     (k : X -> orec template_request template_response Y) result :
   exec (orec_bind tree k) result -> exists x, exec tree x /\ exec (k x) result.
 Proof.
-  induction tree as [a|P next ih|q next ih].
-  - cbn [template_split_import orec_bind]. intro last.
-    exists a. split; [constructor|exact last].
-  - cbn [template_split_import orec_bind]. intro execution. depelim execution.
-    destruct (ih h execution) as [x [first last]].
-    exists x. split; [econstructor; exact first|exact last].
-  - destruct q; cbn [template_split_import orec_bind]; intro execution; depelim execution.
-    all: destruct (ih value execution) as [x [first last]];
-      exists x; split; [econstructor; eassumption|exact last].
+  apply (@template_backend_import_bind_inv (staged_completed_view ds) universes
+    (staged_split_backend ds universes)).
 Qed.
 
-Definition staged_split_local_model : template_local_model (staged_completed_view ds) universes.
-Proof.
-  refine {| template_local_call := fun q result => graph body (split_local q) result;
-    template_local_exec := fun X tree result => @orec_returns _ _ body X (template_split_import tree) result;
-    template_local_run := fun q => staged_split_run ds universes (split_local q) |}.
-  - intros q x y first second. exact (graph_functional body (split_local q) x y first second).
-  - intros X x. constructor.
-  - intros X x y. apply orec_returns_ret_inv.
-  - intros X q k x y called continued. destruct q; cbn [template_split_import].
-    all: econstructor; [|exact continued].
-    + exact called.
-    + exact called.
-    + exact called.
-    + apply staged_split_local_compare. exact called.
-    + apply staged_split_local_neutral. exact called.
-  - intros X q k y execution. destruct q; cbn [template_split_import] in execution.
-    all: destruct (orec_returns_call_inv body _ _ _ execution) as [x [called continued]];
-      exists x; split; [|exact continued].
-    + exact called.
-    + exact called.
-    + exact called.
-    + apply staged_split_local_compare. exact called.
-    + apply staged_split_local_neutral. exact called.
-  - intros. eapply staged_split_import_bind; eassumption.
-  - intros. eapply staged_split_import_bind_inv; eassumption.
-  - intros q result local. destruct q; try discriminate local.
-    all: try (destruct t; try discriminate local).
-    all: split; intro execution.
-    all: first [exact (orec_graph_returns body _ _ _ execution) |
-      exact (orec_returns_graph body (split_local _) _ _ execution)].
-  - intros q h. apply computational_pfix_graph.
-  - intros q result ready. apply staged_split_graph_value. exact ready.
-Defined.
+(** The staged reader supplies a backend; all local-model laws are shared
+    with conversion over completed environments. *)
+Definition staged_split_local_model : template_local_model (staged_completed_view ds) universes :=
+  @template_backend_local_model (staged_completed_view ds) universes
+    (staged_split_backend ds universes).
 End StagedLocalModel.

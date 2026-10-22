@@ -21,30 +21,7 @@ Local Open Scope type_scope.
 
 Definition infer_template_backend_conversion declarations universes
     `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
- let run := template_backend_run declarations universes in
- p_bind (run (split_local (request_infer Γ t))) (fun inferred =>
- match inferred with
- | None => p_ret None
- | Some A => p_bind (run (split_local (request_sort Γ A))) (fun sorted =>
-   match sorted with
-   | None => p_ret None
-   | Some s => p_bind (run (split_local (request_infer Γ u))) (fun inferred' =>
-     match inferred' with
-     | None => p_ret None
-     | Some B => p_bind (run (split_local (request_sort Γ B))) (fun sorted' =>
-       match sorted' with
-       | None => p_ret None
-       | Some r => p_bind (run (split_compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
-           Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B)) (fun agreement =>
-         match agreement with
-         | Some true => run (split_compare Γ A s Γ B r t u)
-         | _ => p_ret agreement
-         end)
-       end)
-     end)
-   end)
- end).
-
+  infer_template_conversion_with (template_backend_run declarations universes) Γ t u.
 
 Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     declarations (backend : template_split_backend declarations (template_constraint_universes Σ)) : Prop := {

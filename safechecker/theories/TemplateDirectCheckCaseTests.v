@@ -80,9 +80,9 @@ Ltac cases_step :=
             |apply direct_bind_none; cases_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [cases_step|cases_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; cases_step
+      unfold infer_template_backend_conversion, infer_template_conversion_with; cases_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
-      unfold infer_template_conversion_split; cases_step
+      unfold infer_template_conversion_split, infer_template_conversion_with; cases_step
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; cases_step
   | |- ?G => fail 1 "Unsupported execution goal:" G

@@ -19,10 +19,7 @@ Definition template_backend_run q := computational_pfix body q.
 
 Lemma template_backend_graph_value q result :
   graph body q result -> template_backend_run q ↦ result.
-Proof.
-  intro execution. split; [exists result; exact execution|].
-  intro h. eapply graph_functional; [apply computational_pfix_graph|exact execution].
-Qed.
+Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
 
 Definition template_backend_local_model : template_local_model declarations universes.
 Proof.

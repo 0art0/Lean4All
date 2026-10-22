@@ -71,9 +71,9 @@ Ltac direct_test_exec :=
             |apply direct_bind_none; direct_test_exec]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [direct_test_exec|direct_test_exec]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; direct_test_exec
+      unfold infer_template_backend_conversion, infer_template_conversion_with; direct_test_exec
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
-      unfold infer_template_conversion_split; direct_test_exec
+      unfold infer_template_conversion_split, infer_template_conversion_with; direct_test_exec
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; direct_test_exec
   | |- ?G => fail 1 "Unsupported execution goal:" G

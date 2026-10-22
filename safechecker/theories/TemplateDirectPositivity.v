@@ -148,10 +148,4 @@ Definition direct_positivity declarations kn u arities :=
 Lemma direct_positivity_graph_value declarations kn u arities q answer :
   graph (direct_positivity_body declarations kn u arities) q answer ->
   direct_positivity declarations kn u arities q ↦ answer.
-Proof.
-  intro execution. split.
-  - exists answer. exact execution.
-  - intro domain. eapply graph_functional.
-    + exact (computational_pfix_graph _ _ domain).
-    + exact execution.
-Qed.
+Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.

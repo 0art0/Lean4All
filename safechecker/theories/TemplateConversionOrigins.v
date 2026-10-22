@@ -545,7 +545,7 @@ Lemma template_split_infer_entry Γ t u A B s r agreement result
    else p_ret (Some false)) ↦ result) :
  infer_template_conversion_split declarations universes Γ t u ↦ result.
 Proof.
- unfold infer_template_conversion_split.
+ unfold infer_template_conversion_split, infer_template_conversion_with.
  eapply hasdef_bind with (w := Some A); [apply template_split_graph_value; exact left|].
  eapply hasdef_bind with (w := Some s); [apply template_split_graph_value; exact left_sort|].
  eapply hasdef_bind with (w := Some B); [apply template_split_graph_value; exact right|].

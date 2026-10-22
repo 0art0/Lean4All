@@ -88,9 +88,9 @@ Ltac heads_step :=
             |apply direct_bind_none; heads_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [heads_step|heads_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; heads_step
+      unfold infer_template_backend_conversion, infer_template_conversion_with; heads_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
-      unfold infer_template_conversion_split; heads_step
+      unfold infer_template_conversion_split, infer_template_conversion_with; heads_step
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; heads_step
   | |- ?G => fail 1 "Unsupported execution goal:" G

@@ -284,13 +284,12 @@ Proof. apply computational_pfix_graph. Qed.
 Lemma template_split_graph_value declarations universes q result :
  graph (TemplateSplit.step declarations universes) q result ->
  template_split_run declarations universes q ↦ result.
-Proof.
- intro execution. split; [exists result; exact execution|].
- intro h. eapply graph_functional; [apply template_split_run_graph|exact execution].
-Qed.
+Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
 
-Definition infer_template_conversion_split declarations universes Γ t u : partial (option bool) :=
- let run := template_split_run declarations universes in
+(** Shared inference-mode comparison pipeline. The runner chooses the
+    completed or staged backend; the order and rejection behavior are shared. *)
+Definition infer_template_conversion_with
+ (run : forall q, partial (template_split_response q)) Γ t u : partial (option bool) :=
  p_bind (run (split_local (request_infer Γ t))) (fun inferred =>
  match inferred with
  | None => p_ret None
@@ -313,6 +312,9 @@ Definition infer_template_conversion_split declarations universes Γ t u : parti
      end)
    end)
  end).
+
+Definition infer_template_conversion_split declarations universes Γ t u : partial (option bool) :=
+ infer_template_conversion_with (template_split_run declarations universes) Γ t u.
 
 (** The comparison rules are shared by completed and staged environments.
     Only the bare inductive reader may consult a pending signature. *)

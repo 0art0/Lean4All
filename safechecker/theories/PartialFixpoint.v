@@ -42,6 +42,17 @@ Lemma computational_pfix_graph {A B} (f : forall x : A, orec A B (B x)) a
   graph f a (value (computational_pfix f a) h).
 Proof. exact (proj2_sig (computational_image f a h)). Qed.
 
+(** A graph execution and an observed value of the executable adapter
+    describe the same computation. Consumers need not unfold its domain. *)
+Lemma computational_pfix_graph_iff {A B} (f : forall x : A, orec A B (B x)) a result :
+  graph f a result <-> computational_pfix f a ↦ result.
+Proof.
+  split.
+  - intro execution. split; [exists result; exact execution|].
+    intro h. eapply graph_functional; [apply computational_pfix_graph|exact execution].
+  - intros [h computed]. rewrite <- (computed h). apply computational_pfix_graph.
+Qed.
+
 (** The executable adapter satisfies the library fixed point's graph. *)
 Lemma computational_pfix_equiv {A B} (f : forall x : A, orec A B (B x)) a :
   computational_pfix f a ≈ pfix f a.
