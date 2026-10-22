@@ -145,7 +145,7 @@ let rec annotate st ctx t =
       Rocq_tLambda(n,a,annotate st (Env.vass n a::ctx)b)
   | Rocq_tLetIn(n,v,a,b) -> let a=annotate st ctx a in let n=annotate_name st ctx n a in
       let v=annotate st ctx v in Rocq_tLetIn(n,v,a,annotate st (Env.vdef n v a::ctx)b)
-  | Rocq_tApp(Rocq_tVar encoded,[c]) ->
+  | Rocq_tApp(Rocq_tVar encoded,c::rest) ->
       let encoded=unstring encoded in
       if not(String.starts_with ~prefix:"projection:" encoded) then E.error "unsupported free variable";
       let split=String.rindex encoded ':' in
@@ -157,7 +157,7 @@ let rec annotate st ctx t =
        | Rocq_tInd(i,_) ->
          let actual=unstring(snd i.MC.Kernames.inductive_mind) in
          if not(String.starts_with ~prefix:(name^"@") actual) then E.reject "projection structure name mismatch";
-         project st ctx k c
+         app (project st ctx k c) (List.map(annotate st ctx)rest)
        | _->E.reject "projection scrutinee is not an inductive")
   | Rocq_tApp(f,xs) -> app (annotate st ctx f) (List.map(annotate st ctx)xs)
   | Rocq_tProj(p,c) -> Rocq_tProj(p,annotate st ctx c)

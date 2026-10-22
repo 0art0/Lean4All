@@ -134,6 +134,13 @@ bad[index:index] = [{"ie": fresh, "proj": {"typeName": quot_name, "idx": 0, "str
 definition["value"] = fresh + 1
 check("source terms cannot project a quotient representative", bad, False)
 
+# Lean applies projections like any other head: `fun (p : PProd (Nat -> Nat) PUnit) a => p.1 a`.
+applied = [json.loads(line) for line in (HERE / "AppliedProjection.ndjson").read_text().splitlines()]
+check("applied projections", applied, True)
+bad = copy.deepcopy(applied)
+next(r["proj"] for r in reversed(bad) if "proj" in r)["idx"] = 1
+check("an applied projection must yield a function", bad, False)
+
 if args.tutorial:
     # 055 declares its constructor parameter as `id Type`, convertible to the
     # arity's `Type`. Replacing it by `Type 1` must be rejected even though the
