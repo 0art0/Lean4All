@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardChecking TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
   TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck TemplateDirectEnvCheck
   TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateDirectCheckCompleteness
   TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel

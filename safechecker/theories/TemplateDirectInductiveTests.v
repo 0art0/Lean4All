@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec.
-From MetaRocq.SafeChecker Require Import TemplateGuardChecking TemplateDirectInductiveCheck TemplateDirectInductiveCorrectness
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCheck TemplateDirectInductiveCorrectness
   TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectArityTests
   TemplateDirectDeclarationTests TemplateDirectBlockConstructors TemplateConstructorReadback
   TemplateStagedEnvironment TemplateConversion TemplateDirectCheck.
@@ -62,9 +62,9 @@ Proof. apply hasdef_ret. Qed.
     such blocks. The sort flag selects ordinary Prop, used by the record
     fixture, rather than SProp. *)
 Definition inductive_test_kernel_guard : GuardChecker :=
-  {| PCUICCumulativitySpec.guard := fun _ _ _ _ => False |}.
+  {| PCUICGuard.guard := fun _ _ _ _ => False |}.
 Definition inductive_test_template_guard : TemplateGuardChecker :=
-  {| TemplateGuardChecking.template_guard := inductive_test_guard |}.
+  {| TemplateGuardSpecification.template_guard := inductive_test_guard |}.
 Definition inductive_test_run_environment :=
   @check_template_kernel_environment inductive_test_kernel_guard
     inductive_test_template_guard false.

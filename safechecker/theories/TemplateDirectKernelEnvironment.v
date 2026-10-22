@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardChecking TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
   TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck
   TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel TemplateStagedEnvironment
   TemplateEnvUniverses  TemplateEnvWalk TemplateDirectArityCheck PCUICEqualityDec.
@@ -124,7 +124,7 @@ Proof.
 Qed.
 
 (** What the checker assumes besides the guard, whose coincidence with the
-    PCUIC guard [TemplateGuardChecking] states as a class hypothesis. *)
+    PCUIC guard [TemplateGuardSpecification] states as a class hypothesis. *)
 Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop := {
   kernel_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
   kernel_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;

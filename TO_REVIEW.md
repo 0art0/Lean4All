@@ -172,7 +172,7 @@ The axiom `guard_red1` (guard preserved by a one-step reduction) was dropped.
 
 ### 1.9 The Template guard and its coincidence with PCUIC's (2026-10-22)
 
-`TemplateGuardChecking.v` declares a decidable guard on Template recursive
+`TemplateGuardSpecification.v` declares a decidable guard on Template recursive
 blocks (the class `TemplateGuardChecker`, a parameter `{tgc}` like
 `checker_flags`), seen in a staged Template environment, and states as the
 class `TemplateGuardCoincide` (a hypothesis `{tgco}`) that for every PCUIC
@@ -499,7 +499,7 @@ it at `8571bf412`.
   annotated witnesses only in proofs. It is total, sound, and complete on
   erased well-formed environments. Positivity, projections, universe and
   elimination checks are included. The guard is the Template guard the checker
-  is given (`TemplateGuardChecking`, 1.9); the bounded checker's accept-all backend
+  is given (`TemplateGuardSpecification`, 1.9); the bounded checker's accept-all backend
   uses the assumption `assumed_guarded` (`TemplateQuoteCheck`).
 
 ---
