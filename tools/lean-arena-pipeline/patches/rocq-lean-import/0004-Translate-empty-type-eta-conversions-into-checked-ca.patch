@@ -1,0 +1,561 @@
+From 62ae2a2ce42500a22892a997503f21a2941802cb Mon Sep 17 00:00:00 2001
+From: tristan <tristan@galileilabs.ai>
+Date: Tue, 20 Oct 2026 20:40:49 +0000
+Subject: [PATCH 4/5] Translate empty-type eta conversions into checked case
+ analyses
+
+---
+ README.md                 |  10 ++
+ _CoqProject               |   2 +
+ dumps/empty_type_eta      | 258 ++++++++++++++++++++++++++++++++++++++
+ dumps/empty_type_eta.lean |  41 ++++++
+ src/emptyTypeEta.ml       |  84 +++++++++++++
+ src/emptyTypeEta.mli      |   3 +
+ src/lean.ml               |  19 ++-
+ src/lean_import.mlpack    |   1 +
+ tests/_CoqProject         |   1 +
+ tests/empty_type_eta.v    |  23 ++++
+ 10 files changed, 440 insertions(+), 2 deletions(-)
+ create mode 100644 dumps/empty_type_eta
+ create mode 100644 dumps/empty_type_eta.lean
+ create mode 100644 src/emptyTypeEta.ml
+ create mode 100644 src/emptyTypeEta.mli
+ create mode 100644 tests/empty_type_eta.v
+
+diff --git a/README.md b/README.md
+index c3206f5..b1dc25c 100644
+--- a/README.md
++++ b/README.md
+@@ -104,6 +104,16 @@ to inductives, etc.
+ 
+ We need to deal with a few issues in the translation:
+ 
++## Eta for types with no fields
++
++Lean identifies inhabitants of a type with one constructor, no fields, and
++no indices. Rocq does not give these inductives definitional eta. When this
++difference prevents a definition from importing, the importer inserts
++explicit case analyses on the empty-type inhabitants and checks the result
++with Rocq's ordinary kernel. This also handles dependent binder types and
++opaque inhabitants, without adding an equality axiom. Indexed types and
++types with multiple constructors do not receive this treatment.
++
+ ## Differences in name handling
+ 
+ Lean has `.` separated namespaces, so we can have `foo.c` depend on
+diff --git a/_CoqProject b/_CoqProject
+index a002f39..e276637 100644
+--- a/_CoqProject
++++ b/_CoqProject
+@@ -5,6 +5,8 @@ COQMF_METAFILE = src/META.coq-lean-import
+ src/Lean.v
+ src/ULiftCumulativeRegistration.v
+ src/g_lean.mlg
++src/emptyTypeEta.ml
++src/emptyTypeEta.mli
+ src/lean.ml
+ src/lean.mli
+ src/leanExpr.mli
+diff --git a/dumps/empty_type_eta b/dumps/empty_type_eta
+new file mode 100644
+index 0000000..1213ed7
+--- /dev/null
++++ b/dumps/empty_type_eta
+@@ -0,0 +1,258 @@
++1 #NS 0 EmptyEtaTests
++2 #NS 1 Empty
++3 #NS 0 u
++1 #UP 3
++4 #NS 0 A
++0 #ES 1
++2 #US 1
++1 #ES 2
++2 #EP #BD 4 0 1
++5 #NS 2 mk
++3 #EC 2 1
++4 #EV 0
++5 #EA 3 4
++6 #EP #BI 4 0 5
++6 #NS 2 rec
++7 #NS 0 u_1
++3 #UP 7
++8 #NS 0 motive
++9 #NS 0 t
++7 #ES 3
++8 #EP #BD 9 5 7
++10 #NS 0 mk
++9 #EC 5 1
++10 #EV 1
++11 #EA 9 10
++12 #EA 4 11
++13 #EV 2
++14 #EA 3 13
++15 #EA 13 4
++16 #EP #BD 9 14 15
++17 #EP #BD 10 12 16
++18 #EP #BI 8 8 17
++19 #EP #BI 4 0 18
++20 #EL #BD 10 12 4
++21 #EL #BD 8 8 20
++22 #EL #BD 4 0 21
++#IND 1 2 2 1 5 6 3
++11 #NS 1 Eq
++12 #NS 0 x
++13 #NS 0 a
++14 #NS 13 _@
++15 #NS 14 _internal
++16 #NS 15 _hyg
++17 #NI 16 0
++23 #ES 0
++24 #EP #BD 17 10 23
++25 #EP #BD 12 4 24
++26 #EP #BI 4 0 25
++18 #NS 11 refl
++27 #EC 11 1
++28 #EA 27 10
++29 #EA 28 4
++30 #EA 29 4
++31 #EP #BI 12 4 30
++32 #EP #BI 4 0 31
++19 #NS 11 rec
++33 #EA 27 13
++34 #EA 33 10
++35 #EA 34 4
++36 #EP #BD 9 35 7
++37 #EP #BD 17 10 36
++20 #NS 0 refl
++38 #EA 4 10
++39 #EC 18 1
++40 #EA 39 13
++41 #EA 40 10
++42 #EA 38 41
++43 #EV 3
++44 #EV 4
++45 #EA 27 44
++46 #EA 45 43
++47 #EA 46 4
++48 #EA 43 10
++49 #EA 48 4
++50 #EP #BD 9 47 49
++51 #EP #BI 17 43 50
++52 #EP #BD 20 42 51
++53 #EP #BI 8 37 52
++54 #EP #BI 12 4 53
++55 #EP #BI 4 0 54
++56 #EL #BD 20 42 4
++57 #EL #BD 8 37 56
++58 #EL #BD 12 4 57
++59 #EL #BI 4 0 58
++#IND 2 11 26 1 18 32 3
++21 #NS 1 localEta
++22 #NS 0 y
++60 #EA 3 10
++61 #EC 11 2
++62 #EA 61 14
++63 #EA 62 10
++64 #EA 63 4
++65 #EP #BD 22 60 64
++66 #EP #BD 12 5 65
++67 #EP #BD 4 0 66
++68 #EC 18 2
++69 #EA 68 14
++70 #EA 69 10
++71 #EL #BD 22 60 70
++72 #EL #BD 12 5 71
++73 #EL #BD 4 0 72
++#DEF 21 67 73 3
++23 #NS 1 dependentBinder
++24 #NS 0 v
++4 #UP 24
++25 #NS 0 P
++5 #US 4
++74 #ES 5
++75 #EP #BD 17 60 74
++26 #NS 0 z
++76 #EA 9 43
++77 #EA 10 76
++78 #EP #BD 26 38 77
++79 #EP #BD 25 75 78
++80 #EP #BD 12 5 79
++81 #EP #BD 4 0 80
++82 #EL #BD 26 38 4
++83 #EL #BD 25 75 82
++84 #EL #BD 12 5 83
++85 #EL #BD 4 0 84
++#DEF 23 81 85 3 24
++27 #NS 1 opaqueValue
++#AX 27 6 3
++28 #NS 1 globalEta
++86 #EA 61 5
++87 #EC 27 1
++88 #EA 87 4
++89 #EA 86 88
++90 #EA 9 4
++91 #EA 89 90
++92 #EP #BD 4 0 91
++93 #EA 68 5
++94 #EA 93 88
++95 #EL #BD 4 0 94
++#DEF 28 92 95 3
++29 #NS 1 throughLet
++96 #EA 61 60
++97 #EA 96 4
++98 #EA 97 11
++99 #EP #BD 12 5 98
++100 #EP #BD 4 0 99
++101 #EA 69 4
++102 #EZ 22 60 4 101
++103 #EL #BD 12 5 102
++104 #EL #BD 4 0 103
++#DEF 29 100 104 3
++30 #NS 1 Choice
++31 #NS 30 left
++32 #NS 30 right
++105 #EC 30 1
++106 #EA 105 10
++107 #EP #BD 17 5 106
++108 #EP #BI 4 0 107
++33 #NS 30 rec
++109 #EA 105 4
++110 #EP #BD 9 109 7
++34 #NS 0 left
++111 #EC 31 1
++112 #EA 111 13
++113 #EA 112 4
++114 #EA 10 113
++115 #EP #BD 17 60 114
++35 #NS 0 right
++116 #EC 32 1
++117 #EA 116 43
++118 #EA 117 4
++119 #EA 13 118
++120 #EP #BD 17 14 119
++121 #EA 105 43
++122 #EA 43 4
++123 #EP #BD 9 121 122
++124 #EP #BD 35 120 123
++125 #EP #BD 34 115 124
++126 #EP #BI 8 110 125
++127 #EP #BI 4 0 126
++128 #EA 3 43
++129 #EL #BD 17 128 15
++130 #EL #BD 35 120 129
++131 #EL #BD 34 115 130
++132 #EL #BD 8 110 131
++133 #EL #BD 4 0 132
++134 #EA 10 4
++135 #EL #BD 17 128 134
++136 #EL #BD 35 120 135
++137 #EL #BD 34 115 136
++138 #EL #BD 8 110 137
++139 #EL #BD 4 0 138
++#IND 1 30 2 2 31 108 32 108 3
++36 #NS 1 correctChoice
++140 #EA 61 106
++141 #EA 111 10
++142 #EA 141 4
++143 #EA 140 142
++144 #EA 143 142
++145 #EP #BD 12 5 144
++146 #EP #BD 4 0 145
++147 #EA 68 106
++148 #EA 147 142
++149 #EL #BD 12 5 148
++150 #EL #BD 4 0 149
++#DEF 36 146 150 3
++37 #NS 1 wrongChoice
++151 #EA 116 10
++152 #EA 151 4
++153 #EA 143 152
++154 #EP #BD 12 5 153
++155 #EP #BD 4 0 154
++#DEF 37 155 150 3
++38 #NS 1 Indexed
++156 #EP #BD 17 5 1
++157 #EP #BD 4 0 156
++39 #NS 38 mk
++158 #EC 38 1
++159 #EA 158 4
++160 #EA 159 90
++161 #EP #BI 4 0 160
++40 #NS 38 rec
++162 #EA 158 10
++163 #EA 162 4
++164 #EP #BD 9 163 7
++165 #EP #BD 17 5 164
++166 #EC 39 1
++167 #EA 166 10
++168 #EA 12 167
++169 #EA 158 43
++170 #EA 169 4
++171 #EP #BD 9 170 49
++172 #EP #BI 17 14 171
++173 #EP #BD 10 168 172
++174 #EP #BI 8 165 173
++175 #EP #BI 4 0 174
++176 #EL #BD 10 168 4
++177 #EL #BD 8 165 176
++178 #EL #BD 4 0 177
++#IND 1 38 157 1 39 161 3
++41 #NS 1 correctIndexed
++179 #EA 162 11
++180 #EA 158 13
++181 #EA 9 13
++182 #EA 180 181
++183 #EA 61 182
++184 #EA 183 10
++185 #EA 184 10
++186 #EP #BD 22 179 185
++187 #EP #BD 12 160 186
++188 #EP #BD 4 0 187
++189 #EA 68 182
++190 #EA 189 10
++191 #EL #BD 22 179 190
++192 #EL #BD 12 160 191
++193 #EL #BD 4 0 192
++#DEF 41 188 193 3
++42 #NS 1 wrongIndexed
++194 #EA 184 4
++195 #EP #BD 22 179 194
++196 #EP #BD 12 160 195
++197 #EP #BD 4 0 196
++#DEF 42 197 193 3
+diff --git a/dumps/empty_type_eta.lean b/dumps/empty_type_eta.lean
+new file mode 100644
+index 0000000..aaee910
+--- /dev/null
++++ b/dumps/empty_type_eta.lean
+@@ -0,0 +1,41 @@
++-- Empty-type eta regression cases.
++-- In the accompanying export, the two wrong* axioms are replaced by
++-- definitions using the corresponding correct* bodies, to test rejection.
++import Init.Core
++universe u v
++namespace EmptyEtaTests
++
++inductive Empty (A : Sort u) : Type u where
++  | mk : Empty A
++
++inductive Eq {A : Sort u} (x : A) : A → Prop where
++  | refl : Eq x x
++
++def localEta (A : Sort u) (x y : Empty A) : Eq x y := @Eq.refl (Empty A) x
++
++def dependentBinder (A : Sort u) (x : Empty A) (P : Empty A → Type v)
++    (z : P x) : P (Empty.mk : Empty A) := z
++
++axiom opaqueValue (A : Sort u) : Empty A
++def globalEta (A : Sort u) : Eq (opaqueValue A) (Empty.mk : Empty A) := @Eq.refl (Empty A) (opaqueValue A)
++
++def throughLet (A : Sort u) (x : Empty A) : Eq x (Empty.mk : Empty A) :=
++  let y : Empty A := x
++  @Eq.refl (Empty A) y
++
++inductive Choice (A : Sort u) : Type u where
++  | left : Empty A → Choice A
++  | right : Empty A → Choice A
++
++def correctChoice (A : Sort u) (x : Empty A) : Eq (Choice.left x) (Choice.left x) :=
++  @Eq.refl (Choice A) (Choice.left x)
++axiom wrongChoice (A : Sort u) (x : Empty A) : Eq (Choice.left x) (Choice.right x)
++
++inductive Indexed (A : Sort u) : Empty A → Type u where
++  | mk : Indexed A Empty.mk
++
++def correctIndexed (A : Sort u) (x y : Indexed A Empty.mk) : Eq x x :=
++  @Eq.refl (Indexed A Empty.mk) x
++axiom wrongIndexed (A : Sort u) (x y : Indexed A Empty.mk) : Eq x y
++
++end EmptyEtaTests
+diff --git a/src/emptyTypeEta.ml b/src/emptyTypeEta.ml
+new file mode 100644
+index 0000000..91c32c3
+--- /dev/null
++++ b/src/emptyTypeEta.ml
+@@ -0,0 +1,84 @@
++open Names
++open Constr
++
++(* Rocq has no eta rule for an inductive with one constructor and no fields.
++   Lean does. On an otherwise rejected definition, expose this equality by
++   matching on its empty-type inhabitants. No typing check is bypassed. *)
++let empty_type env ty =
++  let head, params = decompose_app (Reduction.whd_all env ty) in
++  match kind head with
++  | Ind (ind, inst) ->
++    let mib, mip = Inductive.lookup_mind_specif env ind in
++    if Array.length mip.Declarations.mind_consnames = 1
++       && mip.mind_nrealdecls = 0
++       && mip.mind_consnrealdecls.(0) = 0
++       && Array.length params = mib.mind_nparams
++       && UVars.subst_instance_relevance inst mip.mind_relevance = Sorts.Relevant
++    then Some (ind, inst, params)
++    else None
++  | _ -> None
++
++exception Found of constr * Names.inductive * UVars.Instance.t * constr array
++
++let find_inhabitant env ty body =
++  let rec visit depth term =
++    let head, _ = decompose_app term in
++    let candidate = match kind term, kind head with
++      | _, Construct _ -> false
++      | (Rel _ | Const _ | App _ | Proj _ | Case _), _ -> true
++      | _ -> false in
++    if candidate && Vars.noccur_between 1 depth term then begin
++      (* Lift an occurrence out of inner binders only when it does not use
++         them. This also finds inhabitants used in dependent binder types,
++         before those binders are introduced. *)
++      let term = if depth = 0 then term
++        else Vars.substl (List.init depth (fun _ -> mkProp)) term in
++      let found =
++        try empty_type env (Typeops.infer env term).Environ.uj_type
++        with e when CErrors.noncritical e -> None in
++      match found with
++      | Some (ind, inst, params) -> raise (Found (term, ind, inst, params))
++      | None -> ()
++    end;
++    Constr.iter_with_binders succ visit depth term
++  in
++  try visit 0 ty; visit 0 body; None
++  with Found (term, ind, inst, params) -> Some (term, ind, inst, params)
++
++let repair env ty body =
++  let cases = ref 0 in
++  let rec translate env ty body =
++    match find_inhabitant env ty body with
++    | Some (term, ind, inst, params) ->
++      let sigma = Evd.from_env env in
++      let replace source target t =
++        EConstr.Unsafe.to_constr
++          (Termops.replace_term sigma (EConstr.of_constr source)
++             (EConstr.of_constr target) (EConstr.of_constr t)) in
++      let constructor = mkApp (mkConstructU ((ind, 1), inst), params) in
++      let branch_ty = replace term constructor ty in
++      let branch_body = replace term constructor body in
++      let branch = translate env branch_ty branch_body in
++      let predicate = replace (Vars.lift 1 term) (mkRel 1) (Vars.lift 1 ty) in
++      let annot = Context.make_annot Name.Anonymous Sorts.Relevant in
++      let relevance = Sorts.relevance_of_sort (Typeops.infer_type env ty).Environ.utj_type in
++      incr cases;
++      mkCase (Inductiveops.make_case_info env ind LetStyle, inst, params,
++        (([|annot|], predicate), relevance), NoInvert, term, [|([||], branch)|])
++    | None ->
++      match kind body, kind (Reduction.whd_all env ty) with
++      | Lambda (na, _, b), Prod (_, domain, codomain) ->
++        let env = Environ.push_rel (Context.Rel.Declaration.LocalAssum (na, domain)) env in
++        mkLambda (na, domain, translate env codomain b)
++      | LetIn (na, value, domain, b), _ ->
++        let value = translate env domain value in
++        let env = Environ.push_rel (Context.Rel.Declaration.LocalDef (na, value, domain)) env in
++        mkLetIn (na, value, domain, translate env (Vars.lift 1 ty) b)
++      | _, Prod (na, domain, codomain) ->
++        let env = Environ.push_rel (Context.Rel.Declaration.LocalAssum (na, domain)) env in
++        mkLambda (na, domain,
++          translate env codomain (mkApp (Vars.lift 1 body, [|mkRel 1|])))
++      | _ -> body
++  in
++  let body = translate env ty body in
++  if !cases = 0 then None else Some body
+diff --git a/src/emptyTypeEta.mli b/src/emptyTypeEta.mli
+new file mode 100644
+index 0000000..fd8fa86
+--- /dev/null
++++ b/src/emptyTypeEta.mli
+@@ -0,0 +1,3 @@
++(** Translate uses of empty-type eta into explicit Rocq eliminations.
++    The caller must submit the returned term to the ordinary kernel checker. *)
++val repair : Environ.env -> Constr.types -> Constr.constr -> Constr.constr option
+diff --git a/src/lean.ml b/src/lean.ml
+index 152fad2..17227fd 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -1424,8 +1424,21 @@ and declare_def { name = n; ty; body; univs; hint; kernel_opaque } i =
+       let uconv, ty = to_constr empty_env ty uconv in
+       let uconv, body = to_constr empty_env body uconv in
+       let univs, algs = univ_entry uconv univs in
++      let def_name = name_for n i in
+       let ref =
+-        try quickdef ~opaque:kernel_opaque ~name:(name_for n i) ~types:(Some ty) ~univs body
++        try
++          try quickdef ~opaque:kernel_opaque ~name:def_name ~types:(Some ty) ~univs body
++          with original when CErrors.noncritical original ->
++            let original = Exninfo.capture original in
++            let repaired =
++              try with_env_evm empty_env uconv
++                (fun env _ () -> EmptyTypeEta.repair env ty body) ()
++              with e when CErrors.noncritical e -> None in
++            match repaired with
++            | None -> Exninfo.iraise original
++            | Some body ->
++              (try quickdef ~opaque:kernel_opaque ~name:def_name ~types:(Some ty) ~univs body
++               with e when CErrors.noncritical e -> Exninfo.iraise original)
+         with e ->
+           let e = Exninfo.capture e in
+           Feedback.msg_info
+@@ -1645,7 +1658,9 @@ and declare_ind { name = n; params; ty; ctors; univs } i =
+                        fields
+                    then (Some (Some [| default_proj_id |]), fields, [ cty' ])
+                    else (None, [], ctys)
+-                 | [], false, _ -> (None, [], ctys)
++                 | [], false, _ ->
++                   (* EmptyTypeEta expands the missing eta conversions into cases. *)
++                   (None, [], ctys)
+                  | _ :: _, true, false ->
+                    if
+                      List.for_all
+diff --git a/src/lean_import.mlpack b/src/lean_import.mlpack
+index fbd5fc3..acf0324 100644
+--- a/src/lean_import.mlpack
++++ b/src/lean_import.mlpack
+@@ -2,5 +2,6 @@ LeanName
+ LeanParseShared
+ LeanParse
+ LeanParseNdjson
++EmptyTypeEta
+ Lean
+ G_lean
+diff --git a/tests/_CoqProject b/tests/_CoqProject
+index f763b4d..b376942 100644
+--- a/tests/_CoqProject
++++ b/tests/_CoqProject
+@@ -9,6 +9,7 @@ anomaly_print_projections.v
+ pnni.v
+ ulift.v
+ rec_single_ctor.v
++empty_type_eta.v
+ lowercase_hex.v
+ projection_relevance.v
+ dependent_sprop_projection.v
+diff --git a/tests/empty_type_eta.v b/tests/empty_type_eta.v
+new file mode 100644
+index 0000000..11be567
+--- /dev/null
++++ b/tests/empty_type_eta.v
+@@ -0,0 +1,23 @@
++From LeanImport Require Import Lean.
++
++Set Lean Error Mode "Fail".
++Unset Elimination Schemes.
++
++(** Parameterized empty types, dependent binder types, opaque inhabitants,
++    and local definitions all use eta in the exported definitions. *)
++Lean Import "../dumps/empty_type_eta" 1 208.
++
++Check EmptyEtaTests_localEta.
++Check EmptyEtaTests_dependentBinder.
++Check EmptyEtaTests_globalEta.
++Check EmptyEtaTests_throughLet.
++
++(** Replacing empty-type inhabitants cannot identify different constructors
++    of a type with two constructors. *)
++Fail Lean Import "../dumps/empty_type_eta" 208 209.
++
++Lean Import "../dumps/empty_type_eta" 209 258.
++Check EmptyEtaTests_correctIndexed.
++
++(** Having no constructor fields does not give an indexed type eta. *)
++Fail Lean Import "../dumps/empty_type_eta" 258 259.
+-- 
+2.43.0
+

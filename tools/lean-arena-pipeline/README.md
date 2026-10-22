@@ -311,7 +311,7 @@ found by hand. `./debug_case.sh NNN_name` reruns one case and keeps its files.
 
 ## Importer patches
 
-`rocq-lean-import/` is upstream `master` (`2d28bbe`) plus three commits on the
+`rocq-lean-import/` is upstream `master` (`2d28bbe`) plus five commits on the
 local branch `metalean-arena`, exported to `patches/rocq-lean-import/`:
 
 1. **Nat at Lean's `Set+1`** (see "Nat and universes" above).
@@ -333,6 +333,12 @@ local branch `metalean-arena`, exported to `patches/rocq-lean-import/`:
    arithmetic with `kernel.peano_nat_*` registrations, which
    need a patched Rocq kernel that `rocq-dev` does not have; they are left
    out.
+4. **Empty-type eta**: conversions Lean accepts by eta for empty types are
+   translated into checked case analyses.
+5. **Projections out of propositions**: as in the Lean kernel, a projection out
+   of a structure in `Prop` must be a proof field, and no earlier data field
+   may occur in the type of a later field. This rejects `094_projProp6`, which
+   the Rocq kernel would otherwise accept once translated to SProp.
 
 With all three, the tutorial verdicts are unchanged (130/141, same 11
 incorrect tests).
