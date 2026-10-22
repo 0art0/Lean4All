@@ -47,12 +47,12 @@ Proof.
 Qed.
 
 Lemma accepted_convertible Γ t u :
- accepted (Σ := Σ) (trans_local Γ) (trans t) (trans u) ->
+ accepted (Σ := Σ) (declarations := declarations) (trans_local Γ) (trans t) (trans u) ->
  untyped_convertible (Σ := Σ) Γ t u.
 Proof. intro h. exact (h eq_refl Γ t u eq_refl eq_refl eq_refl). Qed.
 
 Lemma accepted_all2 Γ xs ys :
- Forall2 (accepted (Σ := Σ) (trans_local Γ)) (map trans xs) (map trans ys) ->
+ Forall2 (accepted (Σ := Σ) (declarations := declarations) (trans_local Γ)) (map trans xs) (map trans ys) ->
  All2 (untyped_convertible (Σ := Σ) Γ) xs ys.
 Proof.
  intro h. apply Forall2_map_inv in h. apply Forall2_All2. eapply Forall2_impl; [exact h|].
@@ -84,7 +84,7 @@ Record untyped_case_obligations := {
      (List.rev (ind_telescope md id p.(puinst))) ->
    cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv p.(preturn) p'.(preturn)
      (tSort p.(psort)) ->
-   branch_facts (Σ := Σ) (trans_local Γ) ci rmd rid (template_erased_predicate p) 0
+   branch_facts (Σ := Σ) (declarations := declarations) (trans_local Γ) ci rmd rid (template_erased_predicate p) 0
      (map template_erased_branch brs) (map template_erased_branch brs') ->
    ∥ ∑ typs, cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) Γ p brs brs' typs ∥ }.
 
@@ -244,7 +244,7 @@ Lemma branches_sound Γ ci md id p p' c c' brsAll brsAll' T U rmd rid
    (let brctxty := case_branch_type ci.(ci_ind) md id p' br ptm' i cdecl in
     wf_local Σ (Γ ,,, brctxty.1) × (typing Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2 ×
     typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort p'.(psort))))) k ctors brs' ->
- branch_facts (Σ := Σ) (trans_local Γ) ci rmd rid (template_erased_predicate p) k
+ branch_facts (Σ := Σ) (declarations := declarations) (trans_local Γ) ci rmd rid (template_erased_predicate p) k
    (map template_erased_branch brs) (map template_erased_branch brs') ->
  ∥ ∑ typs, cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) Γ p brs brs' typs ∥.
 Proof.

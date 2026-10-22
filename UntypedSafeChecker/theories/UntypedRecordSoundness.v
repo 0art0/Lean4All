@@ -6,7 +6,7 @@
     the pointwise conversions, one field at a time ([untyped_telescope_walk]). *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICCtxInst
   PCUICContextSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
@@ -35,7 +35,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.Guar
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
-Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ))).
+Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))).
 
 Lemma untyped_convertible_refl Γ a : untyped_convertible (Σ := Σ) Γ a a.
 Proof. intros A B left _ _. exact (sq (cumul_Refl typing Σ _ Conv _ _ left)). Qed.
@@ -123,12 +123,14 @@ Proof.
  apply under_bind_inv in execution as [[_ absurd]|[projs [computed continued]]]; [discriminate absurd|].
  unfold Untyped.record_projections in computed.
  apply under_bind_inv in computed as [[_ absurd]|[A [inferred rest]]]; [discriminate absurd|].
- apply under_infer in inferred. cbn [sound_request] in inferred.
+ apply under_infer in inferred. cbn [sound_request] in inferred. destruct inferred as [_ inferred].
  destruct (inferred Γ t X eq_refl eq_refl left A eq_refl) as [[X0 [eX0 typedX0]]].
  apply under_bind_inv in rest as [[_ absurd]|[A' [reduced continued']]]; [discriminate absurd|].
- apply under_whnf in reduced. cbn [sound_request] in reduced.
+ apply under_whnf in reduced. cbn [sound_request] in reduced. destruct reduced as [_ reduced].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX0) as [s sortedX0].
- destruct (reduced Γ X0 (tSort s) eq_refl (eq_sym eX0) sortedX0 A' eq_refl) as [[A0 [eA0 convX0]]].
+ pose proof (sortTyped := type_Sort Σ Γ s (typing_wf_local left) (typing_wf_sort wfΣ sortedX0)).
+ destruct (reduced Γ X0 (tSort s) (Sort.super s) eq_refl (eq_sym eX0) sortedX0 sortTyped
+   ltac:(destruct s; reflexivity) A' eq_refl) as [[A0 [eA0 convX0]]].
  subst A'.
  destruct (AstUtils.decompose_app (trans A0)) as [head rawargs] eqn:dec.
  destruct head; try (apply under_ret_inv in continued'; injection continued' as <-; exact (viaNeutral continued)).

@@ -13,7 +13,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionSimulations TemplateConversionSplitNeutrals PartialFixpoint PartialFixpointGraph
+  TemplateConversionSimulations TemplateConversionSplitNeutrals TemplateConversionTwoContexts PartialFixpoint PartialFixpointGraph
   PCUICConversionCongruence TemplateConversionFoundations.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedRecordSoundness UntypedNeutralSoundness UntypedCaseSoundness.
@@ -29,7 +29,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.Guar
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
-Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ))).
+Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))).
 
 Lemma sprop_irrelevant (s : sort) : Sort.is_sprop s = true -> isSortRel s Irrelevant.
 Proof. destruct s; cbn; [reflexivity|discriminate|discriminate]. Qed.
@@ -328,17 +328,38 @@ Proof.
    apply under_bind_inv in rest as [[_ bad]|[s [sorted rest]]]; [discriminate bad|].
    apply under_ret_inv in rest. injection rest as sprop.
    apply under_infer in inferred. apply under_sort_of in sorted.
+   destruct inferred as [_ inferred]. destruct sorted as [_ sorted].
    destruct (inferred Γ t A eq_refl eq_refl left X eq_refl) as [[X0 [eX typedX]]].
    destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX boundary].
-   destruct (sorted Γ X0 (tSort sX) eq_refl (eq_sym eX) boundary s eq_refl) as [sortedX].
+   destruct (sorted Γ X0 sX eq_refl (eq_sym eX) boundary s eq_refl) as [sortedX].
    exact (irrelevance_sound Γ t u A B X0 s left right comparable typedX sortedX sprop).
  - (* weak head normal forms *)
    apply under_bind_inv in execution as [[_ bad]|[w [headT execution]]]; [discriminate bad|].
    apply under_bind_inv in execution as [[_ bad]|[w' [headU execution]]]; [discriminate bad|].
-   apply under_whnf in headT.
-   apply under_whnf in headU.
-   destruct (headT Γ t A eq_refl eq_refl left w eq_refl) as [[t0 [ew redT]]].
-   destruct (headU Γ u B eq_refl eq_refl right w' eq_refl) as [[u0 [ew' redU]]].
+   apply under_whnf in headT. apply under_whnf in headU.
+   destruct headT as [_ headT]. destruct headU as [_ headU].
+   (* the proof check failed: the sort of [t]'s type is not [SProp], hence
+      neither is that of [u]'s, which is comparable *)
+   unfold Untyped.is_proof in proof_execution.
+   apply under_bind_inv in proof_execution as [[_ bad]|[X [inferred rest]]]; [discriminate bad|].
+   apply under_bind_inv in rest as [[_ bad]|[s [sorted rest]]]; [discriminate bad|].
+   apply under_ret_inv in rest. injection rest as sprop.
+   apply under_infer in inferred. apply under_sort_of in sorted.
+   destruct inferred as [_ inferred]. destruct sorted as [_ sorted].
+   destruct (inferred Γ t A eq_refl eq_refl left X eq_refl) as [[X0 [eX typedX]]].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX boundary].
+   destruct (sorted Γ X0 sX eq_refl (eq_sym eX) boundary s eq_refl) as [sortedX].
+   pose proof (toA := ComputationalSoundness.typing_types_comparison wfΣ typedX left sortedX).
+   destruct (cumul_typing wfΣ _ _ _ _ _ toA) as [_ sortedA].
+   (* [u]'s type has a relevant sort too: [s] itself when the types are
+      convertible, its own [super sb] when both operands are sorts *)
+   assert (sortedB : ∑ sB, typing Σ Γ B (tSort sB) × Sort.is_sprop sB = false).
+   { destruct comparable as [[s' types]|(sa & sb & -> & ->)].
+     - exists s. split; [exact (cumul_typing wfΣ _ _ _ _ _ (conversion_retype wfΣ types sortedA)).2|exact sprop].
+     - exists (Sort.super sb). split; [exact (type_Sort Σ Γ sb (typing_wf_local left) (typing_wf_sort wfΣ right))|destruct sb; reflexivity]. }
+   destruct sortedB as [sB [sortedB spropB]].
+   destruct (headT Γ t A s eq_refl eq_refl left sortedA sprop w eq_refl) as [[t0 [ew redT]]].
+   destruct (headU Γ u B sB eq_refl eq_refl right sortedB spropB w' eq_refl) as [[u0 [ew' redU]]].
    destruct (cumul_typing wfΣ _ _ _ _ _ redT) as [_ leftW].
    destruct (cumul_typing wfΣ _ _ _ _ _ redU) as [_ rightW].
    assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
@@ -363,14 +384,11 @@ Qed.
     that need telescopes (global applications, matches, fixpoints). *)
 Record untyped_local_obligations := {
  local_whnf : forall Γ t r,
-   under (untyped_import (TemplatePartial.step declarations universes (request_whnf Γ t))) r ->
-   whnf_sound (Σ := Σ) Γ t r;
+   graph (TemplateSplit.step declarations universes) (split_local (request_whnf Γ t)) r -> whnf_sound (Σ := Σ) Γ t r;
  local_infer : forall Γ t r,
-   under (untyped_import (TemplatePartial.step declarations universes (request_infer Γ t))) r ->
-   infer_sound (Σ := Σ) Γ t r;
+   graph (TemplateSplit.step declarations universes) (split_local (request_infer Γ t)) r -> infer_sound (Σ := Σ) Γ t r;
  local_sort : forall Γ A r,
-   under (untyped_import (TemplatePartial.step declarations universes (request_sort Γ A))) r ->
-   sort_sound (Σ := Σ) Γ A r }.
+   graph (TemplateSplit.step declarations universes) (split_local (request_sort Γ A)) r -> sort_sound (Σ := Σ) Γ A r }.
 
 Definition untyped_obligations (lo : untyped_local_obligations)
  (cases : untyped_case_soundness (Σ := Σ) (declarations := declarations)) :

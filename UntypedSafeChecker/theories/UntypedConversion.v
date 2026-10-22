@@ -6,7 +6,8 @@
     descent, and two terms of an eta record are compared through their
     projections, which covers records without fields. Every recursive call is
     recorded by rocq-partial; nothing here is fuelled. *)
-From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial
+  TemplateConversionTwoContexts PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
@@ -18,13 +19,26 @@ Set Default Goal Selector "!".
 
 Inductive untyped_request :=
 | untyped_local (q : template_request)
+| untyped_split (q : template_split_request)
 | untyped_conv (Γ : E.context) (t u : T.term)
 | untyped_neutral (Γ : E.context) (t u : T.term).
 
 Definition untyped_response (q : untyped_request) : Type :=
  match q with
  | untyped_local q => template_response q
+ | untyped_split q => template_split_response q
  | _ => option bool
+ end.
+
+(** The split (two-context, certified) comparison, used as an oracle for the
+    one comparison a local step asks for: the singleton guard of an irrelevant
+    match. Its soundness and totality are those of the split checker. *)
+Fixpoint untyped_split_import {X} (tree : orec template_split_request template_split_response X) :
+ orec untyped_request untyped_response X :=
+ match tree with
+ | o_ret x => o_ret x
+ | o_grd P k => o_grd P (fun p => untyped_split_import (k p))
+ | o_rec q k => o_rec (untyped_split q) (fun r => untyped_split_import (k r))
  end.
 
 (** Reduction, inference and sorting are the existing partial Template steps,
@@ -232,10 +246,15 @@ Definition step (q : untyped_request) :
  match q with
  (* The only comparison a local step asks for is the singleton guard of an
     irrelevant match (TemplateConversionPartial.p_case_step); it is served by
-    this checker's own comparison rather than by the split one. *)
- | untyped_local (request_compare Γ _ _ t u) => conv_step Γ t u
- | untyped_local (request_neutral Γ t u) => neutral_step Γ t u
+    the split comparison in the single context, as [template_split_import]
+    routes it, so that the local requests run exactly the split checker's
+    local graph. *)
+ | untyped_local (request_compare Γ A s t u) =>
+   untyped_split_import (TemplateSplit.step Σ universes (split_compare Γ A s Γ A s t u))
+ | untyped_local (request_neutral Γ t u) =>
+   untyped_split_import (TemplateSplit.step Σ universes (split_neutral Γ Γ t u))
  | untyped_local q => untyped_import (TemplatePartial.step Σ universes q)
+ | untyped_split q => untyped_split_import (TemplateSplit.step Σ universes q)
  | untyped_conv Γ t u => conv_step Γ t u
  | untyped_neutral Γ t u => neutral_step Γ t u
  end.

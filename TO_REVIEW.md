@@ -731,12 +731,27 @@ may differ from the old one up to universes. The order uses derivations only.
    both match typings and the sort comparison from `case_facts_sound`).
    The convertibility premise on the operand types is `comparable_types`:
    convertible at some sort, or both operands are sorts (needed for the
-   domains of products, whose sorts may differ). What is still assumed:
-   `untyped_local_obligations` (whnf and inference reuse the generic
-   lemmas through the local model, which is entangled with the singleton
-   guard served by this checker's comparison: `template_partial_head_body`
-   needs progress on child type comparisons). Every comparison step is
+   domains of products, whose sorts may differ). Every comparison step is
    proved.
+
+   Local requests (done). Weak head normalisation, type and sort inference
+   are the split checker's own partial steps; the one comparison they issue
+   (the singleton guard of an irrelevant match) is routed to the split
+   comparison through a new request `untyped_split`, served by
+   `TemplateSplit.step`. The local fragment of this checker's graph is thus
+   the split checker's graph (`split_import_graph`, `import_graph`), and
+   their soundness is the split checker's totality read through the
+   functionality of that graph: `template_split_value_head_total` (new in
+   `TemplateConversionSplitTotality.v`, from `DeepNormalizationIn` on a
+   term whose type's sort is not `SProp`), `template_split_reader_total`
+   and `template_split_sort_total` (`UntypedLocalSoundness.v`,
+   `untyped_local_sound`). The whnf request is therefore sound only for
+   relevant terms, which is how the step uses it (after the proof check).
+   `untyped_checker_sound` is the soundness theorem with no obligation
+   left, under `wf Σ`, `Property1`, `DeepNormalizationIn`,
+   `DeclarativeComparisonInjectivity` and the translation of the
+   environment. The extracted checker keeps the split comparison for the
+   singleton-guard path only.
 3. **Termination and completeness**, by 5.2 and 5.3.
 4. **Lazy delta.** Lean compares `c a` with `c b` before unfolding `c`. The
    certificate of `c a` need not cover `a`, so speculative comparisons are not

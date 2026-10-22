@@ -11,10 +11,11 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
   TemplateConversionSimulations TemplateConversionSplitNeutrals PartialFixpoint PartialFixpointGraph.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph.
 From Partial Require Import Util Partial PFix.
+From Equations.Prop Require Import DepElim.
 Import TemplateConversionSimulations.TemplateConversionSpine.
 Set Default Goal Selector "!".
 
@@ -53,8 +54,11 @@ Definition neutral_sound Γ' t' u' (r : option bool) : Prop :=
  r = Some true -> forall Γ t u, Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
  template_heterogeneous_conversion Σ Γ t u.
 
+(** Weak head normalisation is only asked of terms whose type's sort is not
+    [SProp]: the proof check comes first. *)
 Definition whnf_sound Γ' t' (r : option Ast.term) : Prop :=
- forall Γ t A, Γ' = trans_local Γ -> t' = trans t -> typing Σ Γ t A ->
+ forall Γ t A s, Γ' = trans_local Γ -> t' = trans t -> typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
+ Sort.is_sprop s = false ->
  forall w, r = Some w -> ∥ ∑ t0, (trans t0 = w) × cumulSpec0 typing Σ Γ Conv t t0 A ∥.
 
 Definition infer_sound Γ' t' (r : option Ast.term) : Prop :=
@@ -62,32 +66,61 @@ Definition infer_sound Γ' t' (r : option Ast.term) : Prop :=
  forall X, r = Some X -> ∥ ∑ X0, (trans X0 = X) × typing Σ Γ t X0 ∥.
 
 Definition sort_sound Γ' A' (r : option sort) : Prop :=
- forall Γ A T, Γ' = trans_local Γ -> A' = trans A -> typing Σ Γ A T ->
+ forall Γ A s0, Γ' = trans_local Γ -> A' = trans A -> typing Σ Γ A (tSort s0) ->
  forall s, r = Some s -> ∥ typing Σ Γ A (tSort s) ∥.
 
+Local Abbreviation split := (TemplateSplit.step declarations universes).
+
+(** The local requests carry the split checker's graph: on them this checker
+    runs the split checker's own steps, with the single context on both
+    sides, so their verdicts are the split checker's. *)
 Definition sound_request (q : untyped_request) : untyped_response q -> Prop :=
  match q return untyped_response q -> Prop with
- | untyped_conv Γ t u | untyped_local (request_compare Γ _ _ t u) => comparison_sound Γ t u
- | untyped_neutral Γ t u | untyped_local (request_neutral Γ t u) => neutral_sound Γ t u
- | untyped_local (request_whnf Γ t) => whnf_sound Γ t
- | untyped_local (request_infer Γ t) => infer_sound Γ t
- | untyped_local (request_sort Γ A) => sort_sound Γ A
+ | untyped_conv Γ t u => comparison_sound Γ t u
+ | untyped_neutral Γ t u => neutral_sound Γ t u
+ | untyped_local (request_whnf Γ t) => fun r => graph split (split_local (request_whnf Γ t)) r /\ whnf_sound Γ t r
+ | untyped_local (request_infer Γ t) => fun r => graph split (split_local (request_infer Γ t)) r /\ infer_sound Γ t r
+ | untyped_local (request_sort Γ A) => fun r => graph split (split_local (request_sort Γ A)) r /\ sort_sound Γ A r
+ | untyped_local (request_compare Γ A s t u) => fun r => graph split (split_compare Γ A s Γ A s t u) r
+ | untyped_local (request_neutral Γ t u) => fun r => graph split (split_neutral Γ Γ t u) r
+ | untyped_split q => fun r => graph split q r
  end.
 
 Local Abbreviation under := (returns_under declarations universes sound_request).
 
-(** The remaining per-step obligations; each is discharged by a lemma of the
-    form [under (step q) r -> sound_request q r]. *)
+(** An execution of an imported split tree is a derivation of the split
+    graph: the children are split requests, which carry their graph. *)
+Lemma split_import_graph a (tree : orec template_split_request template_split_response (template_split_response a)) r :
+ under (untyped_split_import tree) r -> orec_graph split tree r.
+Proof.
+ revert r. induction tree as [x|P k ih|q k ih]; intros r execution; cbn [untyped_split_import] in execution.
+ - apply under_ret_inv in execution. subst r. constructor.
+ - depelim execution. apply (grd_graph _ _ _ _ h). exact (ih _ _ execution).
+ - depelim execution.
+   match goal with h : sound_request (untyped_split _) _ |- _ =>
+     cbn [sound_request] in h; apply (rec_graph _ _ _ _ _ h) end.
+   exact (ih _ _ execution).
+Qed.
+
+(** Likewise for an imported local tree, whose children are local requests. *)
+Lemma import_graph a (tree : orec template_request template_response (template_split_response (split_local a))) r :
+ under (untyped_import tree) r -> orec_graph split (template_split_import tree) r.
+Proof.
+ revert r. induction tree as [x|P k ih|q k ih]; intros r execution; cbn [untyped_import] in execution.
+ - apply under_ret_inv in execution. subst r. constructor.
+ - depelim execution. cbn [template_split_import]. apply (grd_graph _ _ _ _ h). exact (ih _ _ execution).
+ - depelim execution.
+   match goal with h : sound_request (untyped_local _) _ |- _ =>
+     destruct q; cbn [sound_request] in h; cbn [template_split_import];
+     (eapply rec_graph; [first [exact h|exact (proj1 h)]|exact (ih _ _ execution)]) end.
+Qed.
+
+(** The remaining per-step obligations: the local requests' soundness, read
+    off the split checker's graph, and this checker's two comparison steps. *)
 Record untyped_soundness_obligations := {
- obligation_whnf : forall Γ t r,
-   under (untyped_import (TemplatePartial.step declarations universes (request_whnf Γ t))) r ->
-   whnf_sound Γ t r;
- obligation_infer : forall Γ t r,
-   under (untyped_import (TemplatePartial.step declarations universes (request_infer Γ t))) r ->
-   infer_sound Γ t r;
- obligation_sort : forall Γ A r,
-   under (untyped_import (TemplatePartial.step declarations universes (request_sort Γ A))) r ->
-   sort_sound Γ A r;
+ obligation_whnf : forall Γ t r, graph split (split_local (request_whnf Γ t)) r -> whnf_sound Γ t r;
+ obligation_infer : forall Γ t r, graph split (split_local (request_infer Γ t)) r -> infer_sound Γ t r;
+ obligation_sort : forall Γ A r, graph split (split_local (request_sort Γ A)) r -> sort_sound Γ A r;
  obligation_conv : forall Γ t u r,
    under (Untyped.conv_step declarations universes Γ t u) r -> comparison_sound Γ t u r;
  obligation_neutral : forall Γ t u r,
@@ -96,14 +129,18 @@ Record untyped_soundness_obligations := {
 Lemma untyped_step_sound (ob : untyped_soundness_obligations) q r :
  under (body q) r -> sound_request q r.
 Proof.
- destruct q as [[Γ t|Γ t|Γ A|Γ A s t u|Γ t u]|Γ t u|Γ t u]; cbn [body Untyped.step].
- - exact (ob.(obligation_whnf) Γ t r).
- - exact (ob.(obligation_infer) Γ t r).
- - exact (ob.(obligation_sort) Γ A r).
- - exact (ob.(obligation_conv) Γ t u r).
- - exact (ob.(obligation_neutral) Γ t u r).
- - exact (ob.(obligation_conv) Γ t u r).
- - exact (ob.(obligation_neutral) Γ t u r).
+ destruct q as [[Γ t|Γ t|Γ A|Γ A s t u|Γ t u]|q|Γ t u|Γ t u]; cbn [body Untyped.step]; intro execution.
+ - pose proof (derivation := import_graph _ _ _ execution). split; [exact derivation|].
+   exact (ob.(obligation_whnf) Γ t r derivation).
+ - pose proof (derivation := import_graph _ _ _ execution). split; [exact derivation|].
+   exact (ob.(obligation_infer) Γ t r derivation).
+ - pose proof (derivation := import_graph _ _ _ execution). split; [exact derivation|].
+   exact (ob.(obligation_sort) Γ A r derivation).
+ - exact (split_import_graph (split_compare Γ A s Γ A s t u) _ _ execution).
+ - exact (split_import_graph (split_neutral Γ Γ t u) _ _ execution).
+ - exact (split_import_graph q _ _ execution).
+ - exact (ob.(obligation_conv) Γ t u r execution).
+ - exact (ob.(obligation_neutral) Γ t u r execution).
 Qed.
 
 Theorem untyped_sound (ob : untyped_soundness_obligations) Γ t u :

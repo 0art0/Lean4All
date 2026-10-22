@@ -1145,6 +1145,30 @@ Proof.
  - exact (progress _ sorted).
 Qed.
 
+(** The same for a value: a term whose type's sort is not [SProp] has a
+    weak head normal form certificate, and the whnf request reaches it. *)
+Theorem template_split_value_head_total Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s))
+ (relevant : Sort.is_sprop s = false) :
+ {H : term & cumulSpec0 typing Σ Γ Conv t H A * C.whnf Σ Γ H *
+   graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans H))}.
+Proof.
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s typed sorted) as [nA [n cert]].
+ unfold C.deep_normal in cert. depelim cert.
+ all: try (cbn in relevant; discriminate relevant).
+ match goal with reduced : C.certified_derivation _ (C.nj_red_term _ _ _ _ _) |- _ => depelim reduced end.
+ match goal with red : C.certified_derivation _ (C.nj_red _ _ ?w), stop : C.certified_derivation _ (C.nj_whnf _ ?w),
+   conv : cumulSpec0 _ _ _ _ _ ?w _ |- _ =>
+   pose (task := {| head_task_end := w; head_task_red := red; head_task_stop := stop |});
+   assert (supported : ∥ {evidence & template_principal_represents
+     (principal_core (partial_evaluation (task_head Γ t task))) evidence} ∥);
+   [apply sq; exists (template_task_forest (task_head Γ t task), template_task_syntax (task_head Γ t task)); reflexivity|];
+   pose proof (template_split_joint_induction wfΣ hInj hNorm hComparison completed_view completed_head_rule
+     (principal_core (partial_evaluation (task_head Γ t task))) supported) as progress;
+   exists w; split; [split|];
+   [exact (conversion_retype wfΣ conv typed)|exact stop|exact (progress _ typed)]
+ end.
+Qed.
+
 Definition template_split_reader_complete Γ t : Type :=
  {X : term & typing Σ Γ t X * graph body
    (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
