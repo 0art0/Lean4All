@@ -12,20 +12,19 @@ let () =
     let source=Lean_export.read path in
     let env=Direct_template.import source in
     let imported=Unix.gettimeofday() in
-    let res={MC.TemplateEnvCheck.res_guard=MC.PCUICUncheckedGuard.unchecked_guard_checker;
-      res_fuel=Template_util.nat !fuel} in
     let bounded=match Sys.getenv_opt "METALEAN_CHECKER" with
-      | None | Some "direct" -> false | Some "bounded" -> true
+      | None | Some "direct" -> false
+      | Some "bounded" when Bounded.available -> true
+      | Some "bounded" -> raise (Lean_export.Error "built without the bounded checker (ROCQ4ALL_BOUNDED=1)")
       | Some c -> raise (Lean_export.Error ("unknown METALEAN_CHECKER "^c)) in
     let check env=
-      if bounded then MC.TemplateIndCheck.check_template_environment_bounded
-        MC.Config.sprop_checker_flags res env<>None
+      if bounded then Bounded.check !fuel env
       else MC.TemplateDirectKernelEnvironment.check_template_kernel_environment
         true MC.Extract.unchecked_direct_guard env<>None in
     let result=check env in
-    Printf.printf "Direct Template: %d declarations imported in %.3fs, checked in %.3fs\n%s\n%!"
-      (List.length env.MC.Ast.Env.declarations) (imported-.start) (Unix.gettimeofday()-.imported)
-      (MC.Conversion_hook.report());
+    Printf.printf "Direct Template: %d declarations imported in %.3fs, checked in %.3fs\n%!"
+      (List.length env.MC.Ast.Env.declarations) (imported-.start) (Unix.gettimeofday()-.imported);
+    if bounded then print_endline (Bounded.report());
     if result then (print_endline "verdict: accepted by Rocq4All (direct Template import)";exit 0)
     else begin
       if !bisect then begin
@@ -37,23 +36,7 @@ let () =
         let name,raw=List.nth ds(n-k) in
         Printf.eprintf "First failing declaration #%d: %s\n%!" k (Template_util.unstring(snd name));
         let prefix={env with MC.Ast.Env.declarations=Template_util.drop(n-k+1)ds} in
-        if bounded then
-        (match MC.TemplateIndCheck.check_template_environment_bounded MC.Config.sprop_checker_flags res prefix with
-         | Some(MC.Specif.Rocq_existT(g,_)) ->
-           let u=MC.TemplateEnvWalk.raw_universes_decl raw in
-           Printf.eprintf "Universe declaration valid: %b\n%!"
-             (MC.TemplateEnvUniverses.on_udecl_dec env.MC.Ast.Env.universes u);
-           (match raw with MC.Ast.Env.InductiveDecl m ->
-             let sigma=g,u in
-             (match MC.TemplateIndCheck.check_arities MC.Config.sprop_checker_flags sigma
-                (res.MC.TemplateEnvCheck.res_guard sigma) res.res_fuel name m with
-              | None -> prerr_endline "Inductive arity reconstruction failed"
-              | Some a ->
-                Printf.eprintf "Arity reconstructed; constructors/positivity/elimination: %b\n%!"
-                  (MC.TemplateIndCheck.check_block_second MC.Config.sprop_checker_flags res sigma name m
-                    a.MC.TemplateIndCheck.ar_params a.ar_body a.ar_shape<>None))
-            | _->())
-         | None->())
+        if bounded then Bounded.diagnose !fuel env name raw prefix
       end;
       prerr_endline (if bounded then "verdict: rejected by Rocq4All (or elaboration fuel exhausted)"
         else "verdict: rejected by Rocq4All");exit 1

@@ -18,27 +18,27 @@ locations or an opam switch other than `rocq-dev`.
 ```sh
 bash tools/lean-template-import/build.sh
 bash tools/lean-template-import/run.sh export.ndjson
-METALEAN_CONVERSION=both bash tools/lean-template-import/run.sh export.ndjson
 METALEAN_BISECT=1 bash tools/lean-template-import/run.sh export.ndjson
 ```
 
-The runner defaults to the certified conversion view. `both` runs the direct
-Template comparator too, reports disagreements, and uses the certified view's
-verdict. `ROCQ4ALL_DIRECT_IMPORTER` selects an executable built elsewhere.
-Exit codes are 0 for acceptance, 1 for rejection, and 2 for unsupported input or
-translation failure. The environment is checked by the direct kernel checker
+`ROCQ4ALL_DIRECT_IMPORTER` selects an executable built elsewhere. Exit codes are
+0 for acceptance, 1 for rejection, and 2 for unsupported input or translation
+failure. The environment is checked by the direct kernel checker
 (`check_template_kernel_environment`), which needs every match to carry its
-scrutinee's indices; the importer supplies them. `METALEAN_CHECKER=bounded`
-selects the fuel-bounded elaborating checker instead, for which
-`--fuel`/`METALEAN_FUEL` bounds annotation recovery depth. Translation has a
-separate operation budget.
+scrutinee's indices; the importer supplies them. Translation has an operation
+budget.
+
+Building with `ROCQ4ALL_BOUNDED=1` also links the fuel-bounded elaborating
+checker (`optional/bounded.ml`) and the pipeline's conversion hook. That build
+accepts `METALEAN_CHECKER=bounded`, for which `--fuel`/`METALEAN_FUEL` bounds
+annotation recovery depth and `METALEAN_CONVERSION` (`view`, `partial`, `both`)
+selects the conversion the hook runs. The default build leaves both out.
 
 The local arena runner uses this importer with `METALEAN_IMPORT=direct`. For
 example, from the pipeline:
 
 ```sh
-METALEAN_IMPORT=direct METALEAN_CONVERSION=both \
-  lean-kernel-arena/checkers/metalean/run.sh input.ndjson
+METALEAN_IMPORT=direct lean-kernel-arena/checkers/metalean/run.sh input.ndjson
 ```
 
 ## What is constructed

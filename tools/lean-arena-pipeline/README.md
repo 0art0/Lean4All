@@ -135,9 +135,6 @@ and eight whole-test timeouts; the report identifies their stages. Its resumed
 cases ran with four workers, so perf wall times are not a controlled comparison
 with the earlier serial baseline.
 
-The integration changes are saved in
-[`patches/direct-two-context-checker.patch`](patches/direct-two-context-checker.patch).
-
 ### Earlier single-context results (snapshot `5e363ba56`)
 
 | suite | conversion calls | view | partial | answers |
