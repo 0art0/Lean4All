@@ -28,11 +28,8 @@ failure. The environment is checked by the direct kernel checker
 scrutinee's indices; the importer supplies them. Translation has an operation
 budget.
 
-Building with `ROCQ4ALL_BOUNDED=1` also links the fuel-bounded elaborating
-checker (`optional/bounded.ml`) and the pipeline's conversion hook. That build
-accepts `METALEAN_CHECKER=bounded`, for which `--fuel`/`METALEAN_FUEL` bounds
-annotation recovery depth and `METALEAN_CONVERSION` (`view`, `partial`, `both`)
-selects the conversion the hook runs. The default build leaves both out.
+The older annotated checker and its optional bounded importer mode have been
+retired. The importer uses the direct kernel checker only.
 
 The local arena runner uses this importer with `METALEAN_IMPORT=direct`. For
 example, from the pipeline:

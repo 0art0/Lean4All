@@ -42,12 +42,10 @@ Ltac declaration_graph :=
   | |- p_ret _ ↦ _ => apply hasdef_ret
   | |- template_backend_run _ _ _ ↦ _ =>
       apply template_backend_graph_value;
-      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
-      vm_compute; reflexivity
+      solve_partial_graph
   | |- template_split_run _ _ _ ↦ _ =>
       apply template_split_graph_value;
-      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
-      vm_compute; reflexivity
+      solve_partial_graph
   | |- direct_bind _ _ ↦ _ =>
       first [eapply direct_bind_some; [declaration_graph|declaration_graph]
             |apply direct_bind_none; declaration_graph]

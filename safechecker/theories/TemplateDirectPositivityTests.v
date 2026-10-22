@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** These examples certify finite executions of the unbounded worker.
-    The observation depth is used only to prove their call graphs. *)
+    Their call graphs are constructed directly. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst.
@@ -20,8 +20,7 @@ Definition direct_positive_cstr t := direct_positive_test (positive_constructor_
 Definition direct_positive_arg t := direct_positive_test (positive_argument_request t).
 Definition direct_positive_field t := Ast.tProd test_anon t (trans test_self).
 Ltac positive_exec := apply direct_positivity_graph_value;
-  eapply (@observe_graph direct_positivity_request direct_positivity_response _ 32);
-  vm_compute; reflexivity.
+  solve_partial_graph.
 
 Example direct_positive_conclusion : direct_positive_cstr (trans test_self) ↦ true.
 Proof. positive_exec. Qed.
@@ -73,7 +72,7 @@ Proof. reflexivity. Qed.
 Section GuardParameters.
 Context {gc : PCUICCumulativitySpec.GuardChecker}.
 
-(** The public entry point has no observation/fuel argument. These equalities
+(** The public entry point is a partial computation. These equalities
     hold for every proof that the input was checked before positivity runs. *)
 Definition direct_positive_total kind raw (certificate : direct_positivity_certificate direct_positive_test_decls raw) :=
   check_template_direct_positivity direct_positive_test_decls test_kn [] [0] kind raw certificate.

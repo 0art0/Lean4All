@@ -6,7 +6,7 @@
     guard predicate. The decision always computes to [left], even when that
     proof is opaque. Use it only for experiments that deliberately skip guard
     checking; supply a real decision procedure for certified guard validation.
-    [PCUICUncheckedGuardAnnotations] derives annotation-invariance obligations
+    [] derives annotation-invariance obligations
     from the same acceptance assumption. *)
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICGuardCondition.

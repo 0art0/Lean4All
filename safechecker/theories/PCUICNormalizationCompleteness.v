@@ -1,10 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
-(** * Completeness of normalization checks
-
-    Typing and comparison completeness justify the checks on inferred and
-    cached types. Recursive evaluator calls still require successful fuel
-    bounds; the lemmas here combine those bounds at individual nodes. *)
+(** * Typing and conversion lemmas for computational certificates. *)
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -19,7 +15,7 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete
   PCUICComputationalNormalCertification PCUICComputationalNormalComparison
   PCUICDeepNormalDeterminism PCUICComputationalNormalSound.
 From MetaRocq.SafeChecker Require Import PCUICNormalization
-  PCUICNormalizationProperties PCUICNormalizationHeadProperties TemplateAnnotationSearch.
+    TemplateAnnotationSearch.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

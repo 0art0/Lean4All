@@ -17,17 +17,6 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Local Open Scope sigma_scope.
 
-Definition split_case_certificates {X : Type} {P : X -> Type} x xs (certificates : All P (x :: xs)) :
-    P x * All P xs :=
-  match certificates in All _ terms return
-    match terms with [] => unit | head :: tail => P head * All P tail end
-  with All_nil => tt | All_cons _ _ head tail => (head, tail) end.
-
-Definition constructor_context_certificate {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
-    Γ ind md p cd : Type :=
-  forall br, eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd) ->
-    wf_local Σ (Γ ,,, case_branch_context ind md p (forget_types br.(bcontext)) cd).
-
 Section DeclarationContexts.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
@@ -125,16 +114,4 @@ Proof.
   apply All2_app; [|reflexivity].
   apply inst_case_context_alpha. now symmetry.
 Qed.
-
-Definition recovered_constructor_context_certificates {Γ ind md id p}
-    (hwΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
-    (instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-    (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params)))) :
-  All (constructor_context_certificate (Σ := Σ) Γ ind md p) id.(ind_ctors).
-Proof.
-  eapply All_impl; [exact (all_declared_ctors declared)|].
-  intros cd [i constructor] br cache.
-  exact (recovered_constructor_context_wf hwΓ constructor instance parameters cache).
-Defined.
 End DeclarationContexts.

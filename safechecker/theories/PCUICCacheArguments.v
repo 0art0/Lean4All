@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Certified reduction inside hidden application and result-type caches. *)
+(** Typing helpers and structural maps for cached application arguments. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
@@ -131,93 +131,4 @@ Definition map_cache_children (transform : forall Γ t, typed_term Γ t -> term)
   | u => fun _ => u
   end.
 
-(** The head reducer receives the typing evidence, which is what lets it
-    run without a bound. *)
-Context (reduce : forall Γ t, typed_term Γ t -> {u : term & whred Σ Γ t u}).
-
-Fixpoint reduce_cache_argument (depth : nat) (Γ : context) (t : term)
-    (typed : typed_term Γ t) {struct depth} : term :=
-  let head := reduce Γ t typed in
-  match depth with
-  | 0 => head.π1
-  | S depth => map_cache_children (reduce_cache_argument depth) Γ head.π1
-      (typed_reduct typed head.π2)
-  end.
-
-(** Evaluation is independent of typing certificates. The depth bounds descent
-    through products and saturated heads; [reduce] controls head evaluation. *)
-Context (w : wf Σ) (inj : Property1 Σ).
-
-Lemma map_typed_spines depth Γ args Δ (inputs : ctx_inst (typing Σ) Γ args Δ)
-    (ih : forall t typed T, typing Σ Γ t T ->
-      cumulSpec0 typing Σ Γ Conv t (reduce_cache_argument depth Γ t typed) T) :
-  forall hargs,
-  cumul_ctx_inst (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A) Γ args
-    (map_typed Γ (reduce_cache_argument depth Γ) args hargs) Δ.
-Proof.
-  induction inputs; intro hargs; cbn; constructor; eauto.
-Qed.
-
-Theorem reduce_cache_argument_sound depth :
-  forall Γ t typed T, typing Σ Γ t T ->
-  typing Σ Γ (reduce_cache_argument depth Γ t typed) T *
-    cumulSpec0 typing Σ Γ Conv t (reduce_cache_argument depth Γ t typed) T.
-Proof.
-  induction depth as [|depth ih]; intros Γ t typed T ht;
-    cbn [reduce_cache_argument]; destruct (reduce Γ t typed) as [u red]; cbn.
-  - exact (ComputationalComparison.comp_whred_comparison_sound w inj red ht).
-  - destruct (ComputationalComparison.comp_whred_comparison_sound w inj red ht)
-      as [headed head_conversion].
-    assert (rebuilt : forall hu, cumulSpec0 typing Σ Γ Conv u
-      (map_cache_children (reduce_cache_argument depth) Γ u hu) T).
-    { intro hu. destruct u; cbn [map_cache_children]; try (now apply cumul_Refl).
-      - pose proof (decl := annotated_prod_decl headed).
-        pose proof (domain := unlift_TypUniv decl).
-        pose proof (codomain := recovered_product_codom headed).
-        pose proof (natural := type_Prod Σ Γ _ _ _ _ _ decl codomain).
-        eapply conversion_along_cumul_path;
-          [exact (typing_unique_path w Γ _ _ _ natural headed)|].
-        eapply cumul_Prod; try reflexivity; try eassumption.
-        + exact (typing_wf_sort w domain).
-        + exact (typing_wf_sort w codomain).
-        + exact (ih _ _ _ _ domain).2.
-        + exact (ih _ _ _ _ codomain).2.
-      - pose proof (function := annotated_app_head headed).
-        pose proof (argument := annotated_app_argument headed).
-        destruct (annotated_typing_boundary (wfΣ := w) function) as [sort product_typed].
-        pose proof (decl := annotated_prod_decl product_typed).
-        pose proof (domain := unlift_TypUniv decl).
-        pose proof (codomain := recovered_product_codom product_typed).
-        pose proof (natural := type_App Σ Γ _ _ _ _ _ _ _ decl codomain function argument).
-        eapply conversion_along_cumul_path;
-          [exact (typing_unique_path w Γ _ _ _ natural headed)|].
-        eapply cumul_App; try reflexivity; try eassumption.
-        + exact (typing_wf_sort w domain).
-        + exact (typing_wf_sort w codomain).
-        + exact (ih _ _ _ _ domain).2.
-        + exact (ih _ _ _ _ codomain).2.
-        + exact (ih _ _ _ _ function).2.
-        + exact (ih _ _ _ _ argument).2.
-      - destruct (typed_ind_arguments _ _ _ _ _ headed) as [md [id [declared [instance inputs]]]].
-        pose proof (natural := type_Ind Σ Γ _ _ _ md id (typing_wf_local headed) declared instance inputs).
-        eapply conversion_along_cumul_path;
-          [exact (typing_unique_path w Γ _ _ _ natural headed)|].
-        eapply cumul_Ind; try eassumption; try reflexivity.
-        + exact (typing_wf_local headed).
-        + apply (map_typed_spines depth Γ _ _ inputs).
-          intros t' typed' T' h'. exact (ih _ _ _ _ h').2.
-      - destruct (typed_constructor_arguments _ _ _ _ _ _ headed)
-          as [md [id [cd [declared [instance inputs]]]]].
-        pose proof (natural := type_Construct Σ Γ _ _ _ _ md id cd (typing_wf_local headed) declared instance inputs).
-        eapply conversion_along_cumul_path;
-          [exact (typing_unique_path w Γ _ _ _ natural headed)|].
-        eapply cumul_Construct; try eassumption; try reflexivity.
-        + exact (typing_wf_local headed).
-        + apply (map_typed_spines depth Γ _ _ inputs).
-          intros t' typed' T' h'. exact (ih _ _ _ _ h').2. }
-    pose proof (rebuilt (typed_reduct typed red)) as rebuilt'.
-    split; [exact (cumul_typing w Γ Conv _ _ _ rebuilt').2|].
-    eapply cumul_Trans; [|exact head_conversion|exact rebuilt'].
-    exact (wf_local_closed_context (wfΣ := w) (typing_wf_local ht)).
-Qed.
 End CacheArguments.

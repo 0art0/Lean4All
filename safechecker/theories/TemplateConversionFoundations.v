@@ -81,17 +81,6 @@ Proof.
       repeat progress (f_equal; solve_all).
 Qed.
 
-Lemma trans_surface_beta na sA sB A B na' sA' sB' A' B' body a :
-  template_surface_step
-    (trans (tApp na sA sB A B (tLambda na' sA' sB' A' B' body) a)) =
-  Some (trans (subst0 [a] body)).
-Proof. cbn [trans template_surface_step Ast.mkApps]. now rw trans_subst. Qed.
-
-Lemma trans_surface_zeta na sA a A body B :
-  template_surface_step (trans (tLetIn na sA a A body B)) =
-  Some (trans (subst0 [a] body)).
-Proof. cbn [trans template_surface_step]. now rw trans_subst. Qed.
-
 Lemma template_subst_instance_mkApps u f args :
   subst_instance u (Ast.mkApps f args) =
   Ast.mkApps (subst_instance u f) (map (subst_instance u) args).
@@ -376,122 +365,10 @@ From MetaRocq.PCUIC Require PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalComparisonInduction PCUICComputationalNormalSound.
 From MetaRocq.SafeChecker Require PCUICSafeConversionComplete TemplateSyntaxEquality.
 Module TemplateConversionCorrectness.
-Arguments existT [A]%_type_scope P%_function_scope x _.
-(** Proven cases of agreement for the executable Template comparator.
-    The reduction and congruence simulation is a separate proof obligation. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICCumulativitySpec.
-Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICComputationalNormalSound.
-Import PCUICToTemplate.
-Import PCUICSafeConversionComplete TemplateConversion TemplateSyntaxEquality TemplateConversionTranslation.
-Import ssreflect ssrbool.
-Set Default Goal Selector "!".
-
-Lemma template_syntax_equal_refl fuel t :
-  TemplateSyntacticComparison.template_syntax_equal fuel t t = true.
-Proof.
-  pose proof (@ReflectEq.eqb_refl _ template_term_reflect t) as same.
-  change (eqb_template_term t t = true) in same.
-  destruct fuel; cbn [TemplateSyntacticComparison.template_syntax_equal]; now rw same.
-Qed.
-
-Lemma template_syntax_equal_surface_step fuel t u :
-  template_surface_step t = Some u ->
-  TemplateSyntacticComparison.template_syntax_equal (S fuel) t u = true.
-Proof.
-  intro step. cbn [TemplateSyntacticComparison.template_syntax_equal].
-  destruct (eqb_template_term t u); [reflexivity|].
-  rw step. apply template_syntax_equal_refl.
-Qed.
-
-Lemma template_syntax_equal_sorts fuel sl sr :
-  TemplateSyntacticComparison.template_syntax_equal fuel (Ast.tSort sl) (Ast.tSort sr) = eqb sl sr.
-Proof.
-  destruct fuel; cbn [TemplateSyntacticComparison.template_syntax_equal eqb_template_term template_surface_step];
-    destruct (eqb sl sr); reflexivity.
-Qed.
-
-Section Certified.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
-  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
-
-Theorem certified_sort_answer {Γ sl sr A s}
-  (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥)
-  (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) =
-  normal_sort_eqb Σ sl sr.
-Proof.
-  destruct (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs)
-    as [converted|error rejected]; cbn.
-  - symmetry. exact (sort_conversion_universe_agreement wfΣ hInj ht hu converted).
-  - destruct (normal_sort_eqb Σ sl sr) eqn:equal; [|reflexivity].
-    exfalso. exact (rejected (sort_conversion wfΣ hInj ht hu equal)).
-Qed.
-
-End Certified.
 End TemplateConversionCorrectness.
 
 (** * [TemplateConversionVariables] *)
 Module TemplateConversionVariables.
-Arguments existT [A]%_type_scope P%_function_scope x _.
-(** Agreement for local assumptions compared at a universe. Local definitions
-    are excluded here: different defined variables can reduce to equal terms. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping.
-Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
-Import PCUICToTemplate.
-Import PCUICSafeConversionComplete TemplateConversion TemplateConversionCorrectness TemplateConversionTranslation TemplateSyntaxEquality.
-Import ssreflect ssrbool.
-Set Default Goal Selector "!".
-
-Lemma template_syntax_equal_rels fuel i j :
-  TemplateSyntacticComparison.template_syntax_equal fuel (Ast.tRel i) (Ast.tRel j) = Nat.eqb i j.
-Proof.
-  assert (same_test : eqb i j = Nat.eqb i j).
-  { destruct (ReflectEq.eqb_spec i j) as [same|different].
-    - subst j. symmetry. apply Nat.eqb_refl.
-    - symmetry. now apply Nat.eqb_neq. }
-  destruct fuel; cbn [TemplateSyntacticComparison.template_syntax_equal eqb_template_term template_surface_step];
-    rw same_test; destruct (Nat.eqb i j); reflexivity.
-Qed.
-
-Local Opaque TemplateSyntacticComparison.template_syntax_equal.
-
-Section Certified.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
-  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
-
-Theorem certified_assumption_answer {Γ i j di dj assigned s}
-  (left_lookup : nth_error Γ i = Some di) (left_assumption : di.(decl_body) = None)
-  (right_lookup : nth_error Γ j = Some dj) (right_assumption : dj.(decl_body) = None)
-  (ht : ∥ typing Σ Γ (tRel i) (tSort assigned) ∥)
-  (hu : ∥ typing Σ Γ (tRel j) (tSort assigned) ∥)
-  (hAs : ∥ typing Σ Γ (tSort assigned) (tSort s) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = Nat.eqb i j.
-Proof.
-  destruct (Nat.eqb i j) eqn:same.
-  - apply Nat.eqb_eq in same. subst j. apply isconv_term_view_reflexive.
-  - destruct (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs)
-      as [converted|error rejected]; [|reflexivity].
-    exfalso. destruct converted as [converted], hComparison as [injective].
-    assert (left_neutral : TypingCertificates.whne Σ Γ (tRel i)).
-    { constructor. now rw left_lookup /= left_assumption. }
-    assert (right_neutral : TypingCertificates.whne Σ Γ (tRel j)).
-    { constructor. now rw right_lookup /= right_assumption. }
-    pose proof (agreement := declarative_neutral_injectivity
-      injective.(comparison_neutral_injectivity) Γ (tRel i) (tRel j) (tSort assigned)
-      (dpt_sort Σ Γ assigned) left_neutral right_neutral converted).
-    pose proof (equal := declarative_neutral_rel_left agreement).
-    injection equal as indices. subst j. now rw Nat.eqb_refl in same.
-Qed.
-
-End Certified.
 End TemplateConversionVariables.
 
 (** * [TemplateConversionInferenceSoundness] *)
@@ -1121,96 +998,6 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
 | template_head_next t u v : template_head_contraction Σ Γ t u ->
     template_head_contractions Σ Γ u v -> template_head_contractions Σ Γ t v.
 
-(** Extract the primitive head contractions from a retained reduction.
-    Reductions needing argument inspection, congruence or singleton guards
-    are left for their corresponding progress proofs. *)
-Section ExtractTrace.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
-Definition template_primitive_step {Γ t u} (step : TypingCertificates.whred1 Σ Γ t u) :
- option (template_head_contraction Σ Γ t u).
-Proof.
- unfold TypingCertificates.whred1 in step. depelim step.
- - refine (Some _). constructor.
- - refine (Some _). constructor.
- - refine (Some _). destruct (nth_error Γ i) as [d|] eqn:selected; [|discriminate e].
-   cbn in e. injection e as body_equal.
-   exact (template_head_local Σ Γ i d body selected body_equal).
- - refine (Some _). econstructor; eassumption.
- - exact None.
- - exact None.
- - refine (Some _). econstructor; eassumption.
- - refine (Some _). econstructor; eassumption.
- - exact None.
- - exact None.
- - exact None.
- - exact None.
- - exact None.
-Defined.
-
-(** Erasure flattens application spines. Beta and constructor fixpoint steps
-    retain their outer arguments when dispatching on the flattened head. *)
-Inductive template_spine_contraction (Γ : context) : term -> term -> Type :=
-| template_spine_contraction_intro na sa sb A B body a args :
-    template_spine_contraction Γ
-      (mkApps (tLambda na sa sb A B body) (a :: args))
-      (mkApps (subst0 [a.(aa_arg)] body) args)
-| template_spine_contraction_fix ds idx args narg body a Targ :
-    unfold_fix ds idx = Some (narg, body) ->
-    nth_error args narg = Some a ->
-    isConstruct_app a.(aa_arg) = true ->
-    typing Σ Γ a.(aa_arg) Targ ->
-    is_relevant typing Σ Γ Targ ->
-    template_fix_relevance (map template_erased_definition ds) idx = Some Relevant ->
-    template_spine_contraction Γ
-      (mkApps (tFix ds idx) args) (mkApps body args).
-
-Definition template_spine_contraction_statement (j : TypingCertificates.normalization_judgment) : Type :=
- match j with
- | TypingCertificates.nj_step Γ t u => option (template_spine_contraction Γ t u)
- | _ => unit
- end.
-Definition template_spine_contraction_certificate j (cert : TypingCertificates.certified_derivation Σ j) :
- template_spine_contraction_statement j.
-Proof.
- induction cert; cbn [template_spine_contraction_statement] in *; try exact tt.
- - exact (Some (template_spine_contraction_intro Γ na' sA' sB' A' B' b
-     (mk_app_annot na sA sB A B a) [])).
- - exact None.
- - exact None.
- - exact None.
- - exact None.
- - exact None.
- - exact None.
- - exact None.
- - refine (Some (template_spine_contraction_fix Γ mfix idx args narg fn a Targ e e1 _ t0 i _)).
-   + unfold is_constructor in e0. now rw nth_error_map e1 in e0.
-   + destruct i as [s [sorted relevant]].
-     rw (template_fix_relevance_typed wfΣ hInj t e e1 t0 sorted). now rw relevant.
- - exact None.
- - destruct IHcert as [spine|]; [|exact None].
-   destruct spine as [lna lsa lsb LA LB body first args|ds idx args narg body selected Targ unfolded found constructor typed relevant fixrel].
-   + refine (Some _).
-     change (template_spine_contraction Γ
-       (mkApps (mkApps (tLambda lna lsa lsb LA LB body) (first :: args))
-         [mk_app_annot na sA sB A B a])
-       (mkApps (mkApps (subst0 [first.(aa_arg)] body) args)
-         [mk_app_annot na sA sB A B a])).
-     rw -!mkApps_app.
-     exact (template_spine_contraction_intro Γ lna lsa lsb LA LB body first
-       (args ++ [mk_app_annot na sA sB A B a])).
-   + refine (Some _).
-     change (template_spine_contraction Γ
-       (mkApps (mkApps (tFix ds idx) args) [mk_app_annot na sA sB A B a])
-       (mkApps (mkApps body args) [mk_app_annot na sA sB A B a])).
-     rw -!mkApps_app.
-     eapply template_spine_contraction_fix; try eassumption.
-     assert (inside : narg < #|args|) by (apply nth_error_Some; rw found; discriminate).
-     rw nth_error_app1; assumption.
- - exact None.
- - exact None.
-Defined.
-End ExtractTrace.
-
 Section HeadSimulation.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
@@ -1236,34 +1023,6 @@ Proof.
     (List.firstn (context_assumptions md.(ind_params)) args) pars sleft sright sleft
     sorted_left sorted_right converted) as [md' [id' [declared' [cu [cu' [instances arguments]]]]]].
   apply normal_form_eqb_sym. apply (normal_instance_eqb_spec Σ). exact instances.
-Qed.
-
-Theorem template_head_contraction_sound {Γ t u A}
-  (step : template_head_contraction Σ Γ t u) (typed : typing Σ Γ t A) :
-  cumulSpec0 typing Σ Γ Conv t u A.
-Proof.
-  destruct step.
-  - eapply ComputationalSoundness.rel_step_comparison_sound; [exact wfΣ| |exact typed].
-    now rw e /= e0.
-  - exact (ComputationalSoundness.constant_step_comparison_sound wfΣ d e typed).
-  - exact (ComputationalSoundness.let_step_comparison_sound wfΣ typed).
-  - exact (ComputationalSoundness.beta_step_comparison_injective wfΣ hInj typed).
-  - exact (ComputationalSoundness.cofix_projection_comparison_sound wfΣ typed e).
-  - pose proof (instances := template_projection_instance_agreement typed).
-    eapply (ComputationalSoundness.proj_step_comparison_injective wfΣ hInj);
-      [exact e|exact instances|exact typed|].
-    eapply (ComputationalSoundness.projected_field_retyping wfΣ hInj); eassumption.
-Qed.
-
-Theorem template_head_contractions_sound {Γ t u}
-  (steps : template_head_contractions Σ Γ t u) :
-  forall A, typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv t u A.
-Proof.
-  induction steps as [t|t u v step steps ih]; intros A typed.
-  - now apply cumul_Refl.
-  - pose proof (converted := template_head_contraction_sound step typed).
-    eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact converted|].
-    exact (ih A (cumul_typing wfΣ _ Conv _ _ _ converted).2).
 Qed.
 
 Context {declarations : Ast.Env.global_declarations}
@@ -1674,22 +1433,6 @@ Proof.
   apply andb_true_iff. split; [now apply normal_universe_eqb_spec|exact IHinstances].
 Qed.
 
-Corollary template_iota_reduction_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ ci p brs k inst args T md id br}
-  (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (relevant : id.(ind_relevance) = Relevant)
-  (branch : nth_error brs k = Some br)
-  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
-  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
-  cumulSpec0 typing Σ Γ Conv (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs)
-    (iota_red ci.(ci_npar) p args br) T.
-Proof.
-  pose proof (instances := template_iota_instance_agreement wfΣ hInj typed).
-  rw template_constraint_instance_eqb in instances. injection instances as instances.
-  exact (ComputationalSoundness.iota_step_comparison_injective wfΣ hInj
-    declared relevant branch arity instances typed).
-Qed.
-
 (** The declared type of a branch, as the runtime computes it: the
     motive at the constructor's own indices and at the constructor applied
     to the branch's fields. *)
@@ -1815,141 +1558,10 @@ Definition template_verdict {cf : checker_flags} {gc : GuardChecker} (Σ : globa
   Γ A t u (answer : bool) : Prop :=
   answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 
-(** The second recursive call becomes justified only after the first has
-    accepted. In dependent comparisons this acceptance transports its typing. *)
-Lemma template_and_spec (P Q : Prop) first next
-  (first_correct : forall b, first = Some b -> (b = true <-> P))
-  (next_correct : P -> forall b, next tt = Some b -> (b = true <-> Q)) :
-  forall answer, template_and first next = Some answer -> (answer = true <-> P /\ Q).
-Proof.
-  destruct first as [[|]|] eqn:computed; cbn [template_and].
-  - pose proof (present := (proj1 (first_correct true eq_refl)) eq_refl).
-    intros answer success. destruct (next_correct present answer success) as [forward backward].
-    split; [intro accepted; exact (conj present (forward accepted))|].
-    intros [_ accepted]. exact (backward accepted).
-  - intros answer success. injection success as <-.
-    split; [discriminate|]. intros [present _].
-    exact ((proj2 (first_correct false eq_refl)) present).
-  - intros answer impossible. discriminate.
-Qed.
-
-Lemma template_compare_list_map {X Y} (erase : X -> Y) compare xs ys :
-  template_compare_list compare (map erase xs) (map erase ys) =
-  template_compare_list (fun x y => compare (erase x) (erase y)) xs ys.
-Proof.
-  revert ys. induction xs as [|x xs ih]; intros [|y ys]; try reflexivity.
-  cbn [map template_compare_list]. now rw ih.
-Qed.
-
-(** Specifications are needed only for entries at the same position. This
-    retains the correspondence established by the preceding type pass. *)
-Lemma template_compare_list_spec {X} (R : X -> X -> Type) compare xs ys
-  (correct : forall k x y, nth_error xs k = Some x -> nth_error ys k = Some y ->
-    forall b, compare x y = Some b -> (b = true <-> ∥ R x y ∥)) :
-  forall answer, template_compare_list compare xs ys = Some answer ->
-    (answer = true <-> ∥ All2 R xs ys ∥).
-Proof.
-  revert ys correct. induction xs as [|x xs ih]; intros [|y ys] correct answer;
-    cbn [template_compare_list].
-  - intro computed. injection computed as <-. split; [intros; apply sq; constructor|intros; reflexivity].
-  - intro computed. injection computed as <-. split; [discriminate|]. intros [related]. inversion related.
-  - intro computed. injection computed as <-. split; [discriminate|]. intros [related]. inversion related.
-  - intro computed.
-    pose proof (components := template_and_spec (∥ R x y ∥) (∥ All2 R xs ys ∥)
-      _ _ (correct 0 x y eq_refl eq_refl)
-      (fun _ => ih ys (fun k a b => correct (S k) a b)) answer computed).
-    split.
-    + intro accepted. destruct ((proj1 components) accepted) as [[head] [tail]].
-      apply sq. now constructor.
-    + intros [related]. inversion related; subst.
-      apply (proj2 components). split; now apply sq.
-Qed.
-
-Lemma template_compare_list_accepts {X} (check : X -> X -> bool) compare xs ys
-  (accepted : forall x y, check x y = true -> compare x y = Some true) :
-  forallb2 check xs ys = true -> template_compare_list compare xs ys = Some true.
-Proof.
-  revert ys. induction xs as [|x xs ih]; intros [|y ys]; cbn [forallb2 template_compare_list];
-    try discriminate; [reflexivity|].
-  intro checked. apply andb_true_iff in checked as [head tail].
-  rw (accepted x y head) /template_and. now apply ih.
-Qed.
-
-Definition template_definition_syntax fuel (d e : TemplateBasicAst.def Ast.term) :=
-  TemplateSyntacticComparison.template_syntax_equal fuel d.(TemplateBasicAst.dtype) e.(TemplateBasicAst.dtype) &&
-  TemplateSyntacticComparison.template_syntax_equal fuel d.(TemplateBasicAst.dbody) e.(TemplateBasicAst.dbody) &&
-  eqb d.(TemplateBasicAst.rarg) e.(TemplateBasicAst.rarg) &&
-  eqb d.(TemplateBasicAst.dname).(binder_relevance) e.(TemplateBasicAst.dname).(binder_relevance).
-
-Lemma template_definition_syntax_refl fuel ds :
-  forallb2 (template_definition_syntax fuel) ds ds = true.
-Proof.
-  induction ds as [|d ds ih]; [reflexivity|].
-  cbn [forallb2 template_definition_syntax].
-  rw ih. unfold template_definition_syntax.
-  now rw !template_syntax_equal_refl !ReflectEq.eqb_refl.
-Qed.
-
-Lemma template_recursive_syntax_components fuel is_cofix ds es k l :
-  TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (if is_cofix then Ast.tCoFix ds k else Ast.tFix ds k)
-    (if is_cofix then Ast.tCoFix es l else Ast.tFix es l) = true ->
-  k = l /\ forallb2 (template_definition_syntax fuel) ds es = true.
-Proof.
-  assert (step : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (if is_cofix then Ast.tCoFix ds k else Ast.tFix ds k)
-    (if is_cofix then Ast.tCoFix es l else Ast.tFix es l) =
-    if eqb_template_term (if is_cofix then Ast.tCoFix ds k else Ast.tFix ds k)
-      (if is_cofix then Ast.tCoFix es l else Ast.tFix es l) then true else
-      eqb k l && forallb2 (template_definition_syntax fuel) ds es).
-  { destruct is_cofix; reflexivity. }
-  rw step. destruct (eqb_template_term _ _) eqn:identical.
-  - destruct is_cofix; apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical; injection identical as <- <-;
-      intros; split; [reflexivity|apply template_definition_syntax_refl|reflexivity|apply template_definition_syntax_refl].
-  - intro checked. apply andb_true_iff in checked as [indices fields].
-    apply ReflectEq.eqb_eq in indices. exact (conj indices fields).
-Qed.
-
 Lemma template_trans_eta na sa sb A B t :
   trans (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0)) =
   Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0].
 Proof. cbn [trans]. now rw trans_lift. Qed.
-
-Section Semantics.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-
-Lemma template_verdict_retype {Γ A B t u answer}
-  (atA : typing Σ Γ t A) (atB : typing Σ Γ t B) :
-  template_verdict Σ Γ A t u answer <-> template_verdict Σ Γ B t u answer.
-Proof.
-  unfold template_verdict. split; intros [accept reject]; split.
-  - intros yes. destruct (accept yes) as [converted].
-    exact (sq (conversion_retype wfΣ converted atB)).
-  - intros [converted]. apply reject. exact (sq (conversion_retype wfΣ converted atA)).
-  - intros yes. destruct (accept yes) as [converted].
-    exact (sq (conversion_retype wfΣ converted atA)).
-  - intros [converted]. apply reject. exact (sq (conversion_retype wfΣ converted atB)).
-Qed.
-
-Lemma template_verdict_eta {Γ na sa sb A B t u s answer}
-  (sorted : ∥ typing Σ Γ (tProd na sa sb A B) (tSort s) ∥)
-  (left : ∥ typing Σ Γ t (tProd na sa sb A B) ∥)
-  (right : ∥ typing Σ Γ u (tProd na sa sb A B) ∥) :
-  template_verdict Σ (Γ ,, vass na sa A) B
-    (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
-    (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) answer <->
-  template_verdict Σ Γ (tProd na sa sb A B) t u answer.
-Proof.
-  unfold template_verdict. split; intros [accept reject]; split.
-  - intros yes. exact (eta_fun_conversion (sq wfΣ) sorted left right (accept yes)).
-  - intros converted. apply reject.
-    exact (eta_fun_conversion_inverse (sq wfΣ) sorted left right converted).
-  - intros yes. exact (eta_fun_conversion_inverse (sq wfΣ) sorted left right (accept yes)).
-  - intros converted. apply reject.
-    exact (eta_fun_conversion (sq wfΣ) sorted left right converted).
-Qed.
-
-End Semantics.
 
 Section Products.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -1991,150 +1603,8 @@ Proof.
 Qed.
 End Products.
 
-Section RecursiveBlocks.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
-
-Definition template_recursive_types Γ (d e : def sort term) : Type :=
-  cumulSpec0 typing Σ Γ Conv d.(dtype) e.(dtype) (tSort d.(dsort)) ×
-  definition_metadata (Σ := Σ) d e.
-
-(** Successful comparison of all declaration types transports the right
-    recursive bodies into the left context, even when their annotations differ. *)
-Theorem template_recursive_body_retyping {Γ ds es k d e}
-  (left_context : ∥ wf_local Σ (Γ ,,, fix_context ds) ∥)
-  (types : ∥ All2 (template_recursive_types Γ) ds es ∥)
-  (left_types : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
-  (left_bodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds ∥)
-  (right_bodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context es) Γ) es ∥)
-  (at_left : nth_error ds k = Some d) (at_right : nth_error es k = Some e) :
-  ∥ typing Σ (Γ ,,, fix_context ds) e.(dbody) (lift0 #|fix_context ds| d.(dtype)) ∥.
-Proof.
-  destruct types as [types].
-  pose proof (entry := All2_nth_error k d e types at_left at_right).
-  assert (contexts : ∥ cumul_ctx Σ (Γ ,,, fix_context ds) (Γ ,,, fix_context es) ∥).
-  { apply (fix_contexts_conv (sq wfΣ) left_context). apply sq.
-    eapply All2_impl; [exact types|]. intros a b [converted [rarg [annots sorts]]].
-    exact (converted, ((cumul_typing wfΣ _ Conv _ _ _ converted).2, (annots, sorts))). }
-  destruct left_types as [left_types], left_bodies as [left_bodies], right_bodies as [right_bodies].
-  refine (def_body_moved (sq wfΣ) (sq entry.2) contexts left_context _
-    (def_type_typing (sq (All_nth_error _ _ _ _ _ left_types at_left)))
-    (def_body_typing (sq (All_nth_error _ _ _ _ _ left_bodies at_left))) (sq entry.1)
-    (def_body_typing (sq (All_nth_error _ _ _ _ _ right_bodies at_right)))).
-  rw !fix_context_length. symmetry. exact (All2_length types).
-Qed.
-
-Theorem template_compare_block_correct compare_type compare_body {Γ ds es answer}
-  (left_context : ∥ wf_local Σ (Γ ,,, fix_context ds) ∥)
-  (left_types : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
-  (right_types : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) es ∥)
-  (left_bodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds ∥)
-  (right_bodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context es) Γ) es ∥)
-  (types_correct : forall k d e, nth_error ds k = Some d -> nth_error es k = Some e -> forall b,
-    compare_type (trans d.(dtype)) (trans e.(dtype)) = Some b ->
-    template_verdict Σ Γ (tSort d.(dsort)) d.(dtype) e.(dtype) b)
-  (bodies_correct : forall k d e, nth_error ds k = Some d -> nth_error es k = Some e ->
-    ∥ typing Σ (Γ ,,, fix_context ds) e.(dbody) (lift0 #|fix_context ds| d.(dtype)) ∥ -> forall b,
-    compare_body (template_erased_definition d) (trans d.(dbody)) (trans e.(dbody)) = Some b ->
-    template_verdict Σ (Γ ,,, fix_context ds) (lift0 #|fix_context ds| d.(dtype)) d.(dbody) e.(dbody) b) :
-  template_compare_block compare_type compare_body
-    (map template_erased_definition ds) (map template_erased_definition es) = Some answer ->
-  (answer = true <->
-    ∥ cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-      (compare_sort Σ Conv) Γ ds es ∥).
-Proof.
-  unfold template_compare_block. rw !template_compare_list_map.
-  cbn [template_erased_definition].
-  assert (type_pass : forall b,
-    template_compare_list (fun d e =>
-      if Nat.eqb d.(rarg) e.(rarg) && eqb d.(dname).(binder_relevance) e.(dname).(binder_relevance)
-      then compare_type (trans d.(dtype)) (trans e.(dtype)) else Some false) ds es = Some b ->
-    (b = true <-> ∥ All2 (template_recursive_types Γ) ds es ∥)).
-  { apply template_compare_list_spec. intros k d e at_left at_right b.
-    destruct (Nat.eqb d.(rarg) e.(rarg) &&
-      eqb d.(dname).(binder_relevance) e.(dname).(binder_relevance)) eqn:metadata.
-    - apply andb_true_iff in metadata as [rarg annots].
-      apply Nat.eqb_eq in rarg. apply ReflectEq.eqb_eq in annots.
-      intro computed. split.
-      + intro accepted.
-        destruct ((proj1 (types_correct k d e at_left at_right b computed)) accepted) as [converted].
-        destruct right_types as [right_types].
-        destruct (def_type_typing (sq (All_nth_error _ _ _ _ _ right_types at_right))) as [right_sorted].
-        apply sq. split; [exact converted|].
-        split; [exact rarg|]. split; [exact annots|].
-        exact (sort_of_type_unique wfΣ hNorm hInj
-          (cumul_typing wfΣ _ Conv _ _ _ converted).2 right_sorted).
-      + intros [[converted meta]].
-        exact ((proj2 (types_correct k d e at_left at_right b computed)) (sq converted)).
-    - intro computed. injection computed as <-. split; [discriminate|].
-      intros [[converted [rarg [annots sorts]]]].
-      unfold eq_binder_annot in annots. rw rarg annots Nat.eqb_refl ReflectEq.eqb_refl in metadata.
-      discriminate. }
-  assert (body_pass : ∥ All2 (template_recursive_types Γ) ds es ∥ -> forall b,
-    template_compare_list (fun d e => compare_body (template_erased_definition d) (trans d.(dbody)) (trans e.(dbody))) ds es = Some b ->
-    (b = true <-> ∥ All2 (fun d e => cumulSpec0 typing Σ (Γ ,,, fix_context ds) Conv
-      d.(dbody) e.(dbody) (lift0 #|fix_context ds| d.(dtype))) ds es ∥)).
-  { intro accepted. apply template_compare_list_spec. intros k d e at_left at_right.
-    exact (bodies_correct k d e at_left at_right
-      (template_recursive_body_retyping left_context accepted left_types left_bodies right_bodies at_left at_right)). }
-  intro computed.
-  pose proof (components := template_and_spec _ _ _ _ type_pass body_pass answer computed).
-  split.
-  - intro accepted. destruct ((proj1 components) accepted) as [[types] [bodies]].
-    apply sq. unfold cumul_mfixpoint.
-    eapply All2_impl; [exact (All2_prod _ _ _ _ types bodies)|].
-    intros d e [[converted [rarg [annots sorts]]] body].
-    exact (converted, (body, (rarg, (annots, sorts)))).
-  - intros [converted]. apply (proj2 components). split; apply sq.
-    + eapply All2_impl; [exact converted|].
-      intros d e [types [bodies [rarg [annots sorts]]]].
-      exact (types, (rarg, (annots, sorts))).
-    + eapply All2_impl; [exact converted|]. intros d e entry. exact entry.2.1.
-Qed.
-
-End RecursiveBlocks.
-
 Definition template_recursive_source is_cofix ds k :=
   if is_cofix then tCoFix ds k else tFix ds k.
-
-Lemma template_recursive_agreement_iff {cf : checker_flags} {gc : GuardChecker} {Σ Γ} is_cofix ds es k l :
-  ∥ declarative_neutral_agree Σ Γ (template_recursive_source is_cofix ds k)
-      (template_recursive_source is_cofix es l) ∥ <->
-  k = l /\ ∥ cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-    (compare_sort Σ Conv) Γ ds es ∥.
-Proof.
-  destruct is_cofix; cbn [template_recursive_source]; split.
-  - intros [agree]. destruct (declarative_neutral_cofix_left agree) as [es' [same blocks]].
-    injection same as <- <-. split; [reflexivity|exact (sq blocks)].
-  - intros [<- [blocks]]. apply sq. now constructor.
-  - intros [agree]. destruct (declarative_neutral_fix_left agree) as [es' [same blocks]].
-    injection same as <- <-. split; [reflexivity|exact (sq blocks)].
-  - intros [<- [blocks]]. apply sq. now constructor.
-Qed.
-
-Section Certified.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
-  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
-
-Theorem template_verdict_certified {Γ t u A s answer}
-  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
-  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
-  template_verdict Σ Γ A t u answer <->
-  answer = conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison left right sorted).
-Proof.
-  unfold template_verdict.
-  pose proof (isconv_term_view_iff wfΣ hInj hNorm hComparison left right sorted) as certified.
-  split.
-  - intros [forward backward].
-    destruct answer; destruct (conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison left right sorted));
-      try reflexivity; exfalso.
-    + pose proof (certified.2 (forward eq_refl)). discriminate.
-    + pose proof (backward (certified.1 eq_refl)). discriminate.
-  - intro equal. rw equal. split; [exact certified.1|exact certified.2].
-Qed.
-End Certified.
 
 End TemplateConversionComparison.
 

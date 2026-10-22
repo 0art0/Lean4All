@@ -1,6 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Exercise the inferred comparison entry point. The bounded observer proves
-    these concrete executions only; the exported algorithm has no fuel. *)
+(** Exercise the inferred comparison entry point through finite call graphs. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast.
@@ -22,9 +21,7 @@ Ltac staged_inferred_exec :=
   | |- p_ret _ ↦ _ => apply hasdef_ret
   | |- staged_split_run _ _ _ ↦ _ =>
       apply staged_split_graph_value;
-      eapply (@TemplateConversionObservation.observe_graph
-        template_split_request template_split_response _ 128 _ _);
-      vm_compute; reflexivity
+      solve_partial_graph
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [staged_inferred_exec|staged_inferred_exec]
   end.
 

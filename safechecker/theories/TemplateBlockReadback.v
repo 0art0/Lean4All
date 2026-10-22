@@ -153,20 +153,3 @@ Proof.
     constructor; [exact (name_abstract_trans kn ninds u t _)|exact ih].
   - apply name_abstract_trans.
 Qed.
-
-Corollary translated_constructor_type_shape kn ninds i params u cd s
-    (canonical : cd.(PE.cstr_type) = cstr_canonical u kn i params
-      cd.(PE.cstr_args) cd.(PE.cstr_indices) s) :
-  let raw := trans_constructor_body kn ninds #|params| u cd in
-  name_inductive_block kn ninds 0 u raw.(Ast.Env.cstr_type) =
-  template_constructor_type kn i u (trans_local params)
-    (name_block_context kn ninds #|params| u raw.(Ast.Env.cstr_args))
-    (map (name_inductive_block kn ninds (#|params| + #|raw.(Ast.Env.cstr_args)|) u)
-      raw.(Ast.Env.cstr_indices)).
-Proof.
-  intro raw.
-  destruct (translated_constructor_naming kn ninds #|params| u cd)
-    as [arguments [indices ty]].
-  rw arguments indices ty canonical.
-  symmetry. exact (template_constructor_type_trans kn i u _ _ _ s).
-Qed.

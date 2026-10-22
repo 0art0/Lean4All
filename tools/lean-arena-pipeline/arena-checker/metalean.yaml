@@ -1,7 +1,7 @@
 version: "metalean extracted checker (two-context direct conversion) + rocq-lean-import"
 description: |
   The OCaml extraction of MetaLean's Template checker
-  (`check_template_environment_bounded`) with extracted `isconv_template_split`
+  (`check_template_kernel_environment`) with extracted `isconv_template_split`
   conversion by default, run on Lean exports imported into
   Rocq by `rocq-lean-import`.
 

@@ -1,5 +1,16 @@
 # Spec changes awaiting review
 
+## Current implementation: direct checker only (2026-10-22)
+
+The older annotated recovery checker, bounded normalization/positivity
+evaluators, and budget-search wrappers have been retired at the user’s request.
+The direct Template and staged checkers and the separate UntypedSafeChecker
+remain, with their existing soundness and completeness contracts. Shared
+metadata, typing, and certificate lemmas are retained even where their filenames
+originate in the older development. See [the SafeChecker README](safechecker/theories/README.md)
+for the supported entry points. Historical entries below may refer to retired
+modules. This retirement adds no standalone axiom or admission.
+
 This is a review document for the specification (`cumulSpec0`, `typing`, the
 declarations' well-formedness), organised by theme rather than by date:
 

@@ -80,24 +80,6 @@ Definition template_constructor_type ind inst md cd :=
 Definition template_fix_context (ds : B.mfixpoint T.term) : E.context :=
  List.rev (mapi (fun k d => E.vass d.(B.dname) (T.lift k 0 d.(B.dtype))) ds).
 
-Fixpoint template_compare_list {X : Type} (compare : X -> X -> option bool) (xs ys : list X) :=
- match xs,ys with
- | [],[] => Some true
- | x::xs,y::ys => compare x y &&? template_compare_list compare xs ys
- | _,_ => Some false end.
-
-(** The entire type pass precedes the body pass. Its acceptance justifies
-    transporting the right bodies into the left recursive context. *)
-Definition template_compare_block
- (compare_type : T.term -> T.term -> option bool)
- (compare_body : B.def T.term -> T.term -> T.term -> option bool)
- (ds es : B.mfixpoint T.term) : option bool :=
- template_compare_list (fun d e =>
-   if Nat.eqb d.(B.rarg) e.(B.rarg) &&
-       eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance) then
-     compare_type d.(B.dtype) e.(B.dtype) else Some false) ds es &&?
- template_compare_list (fun d e => compare_body d d.(B.dbody) e.(B.dbody)) ds es.
-
 (** Declaration contexts keep let-bindings. Substitutions materialize them
     from the preceding arguments, so neither iota nor predicate application
     assumes that a telescope contains only products. *)
@@ -245,49 +227,6 @@ Fixpoint template_surface_step (t : T.term) : option T.term :=
  | _ => None end.
 
 Module TemplateSyntacticComparison.
-Import T B.
-Fixpoint template_syntax_equal (fuel : nat) (x y : T.term) {struct fuel} : bool :=
- if eqb_template_term x y then true else
- match fuel with 0 => false | S remaining =>
- match template_surface_step x with Some x' => template_syntax_equal remaining x' y | None =>
- match template_surface_step y with Some y' => template_syntax_equal remaining x y' | None =>
-  match x, y with
-  | tRel n, tRel m => eqb n m
-  | tVar n, tVar m => eqb n m
-  | tEvar n xs, tEvar m ys => eqb n m && forallb2 (template_syntax_equal remaining) xs ys
-  | tSort s, tSort s' => eqb s s'
-  | tCast t k A, tCast t' k' A' =>
-      eqb k k' && (template_syntax_equal remaining) t t' && (template_syntax_equal remaining) A A'
-  | tProd na A B, tProd na' A' B'
-  | tLambda na A B, tLambda na' A' B' =>
-      eqb na.(binder_relevance) na'.(binder_relevance) && (template_syntax_equal remaining) A A' && (template_syntax_equal remaining) B B'
-  | tLetIn na b A t, tLetIn na' b' A' t' =>
-      eqb na.(binder_relevance) na'.(binder_relevance) && (template_syntax_equal remaining) b b' && (template_syntax_equal remaining) A A' && (template_syntax_equal remaining) t t'
-  | tApp f args, tApp f' args' =>
-      (template_syntax_equal remaining) f f' && forallb2 (template_syntax_equal remaining) args args'
-  | tConst c u, tConst c' u' => eqb c c' && eqb u u'
-  | tInd i u, tInd i' u' => eqb i i' && eqb u u'
-  | tConstruct i k u, tConstruct i' k' u' => eqb i i' && eqb k k' && eqb u u'
-  | tCase ci p c brs, tCase ci' p' c' brs' =>
-      eqb ci ci' && forallb2 (template_syntax_equal remaining) p.(pparams) p'.(pparams) &&
-      eqb p.(puinst) p'.(puinst) && forallb2 (fun a b => eqb a.(binder_relevance) b.(binder_relevance)) p.(pcontext) p'.(pcontext) &&
-      (template_syntax_equal remaining) p.(preturn) p'.(preturn) && (template_syntax_equal remaining) c c' &&
-      forallb2 (fun b b' => forallb2 (fun a b => eqb a.(binder_relevance) b.(binder_relevance)) b.(bcontext) b'.(bcontext) &&
-        (template_syntax_equal remaining) b.(bbody) b'.(bbody)) brs brs'
-  | tProj pr c, tProj pr' c' => eqb pr pr' && (template_syntax_equal remaining) c c'
-  | tFix ds n, tFix ds' n'
-  | tCoFix ds n, tCoFix ds' n' =>
-      eqb n n' && forallb2 (fun d d' =>
-        (template_syntax_equal remaining) d.(dtype) d'.(dtype) && (template_syntax_equal remaining) d.(dbody) d'.(dbody) &&
-        eqb d.(rarg) d'.(rarg) && eqb d.(dname).(binder_relevance) d'.(dname).(binder_relevance)) ds ds'
-  | tInt i, tInt i' => eqb i i'
-  | tFloat f, tFloat f' => eqb f f'
-  | tString s, tString s' => eqb s s'
-  | tArray u xs d A, tArray u' xs' d' A' =>
-      eqb u u' && forallb2 (template_syntax_equal remaining) xs xs' &&
-      (template_syntax_equal remaining) d d' && (template_syntax_equal remaining) A A'
-  | _, _ => false
-  end end end end.
 End TemplateSyntacticComparison.
 Import TemplateSyntacticComparison.
 

@@ -52,8 +52,7 @@ Definition direct_test_run raw Γ (wfΓ : wf_local Σ Γ) :=
   infer_template_direct declarations (global_ext_levels Σ) UnivConstraintSet.empty valid_sort raw (trans_local Γ)
     (direct_test_certificate Γ wfΓ).
 
-(** The observation bound is only a way to certify these small test calls;
-    neither checker entry point has a runtime bound. *)
+(** Finite call graphs certify these small calls to the partial checker. *)
 Ltac direct_test_exec :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort direct_test_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
@@ -63,12 +62,10 @@ Ltac direct_test_exec :=
   | |- p_ret _ ↦ _ => apply hasdef_ret
   | |- template_backend_run _ _ _ ↦ _ =>
       apply template_backend_graph_value;
-      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
-      vm_compute; reflexivity
+      solve_partial_graph
   | |- template_split_run _ _ _ ↦ _ =>
       apply template_split_graph_value;
-      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
-      vm_compute; reflexivity
+      solve_partial_graph
   | |- direct_bind _ _ ↦ _ =>
       first [eapply direct_bind_some; [direct_test_exec|direct_test_exec]
             |apply direct_bind_none; direct_test_exec]

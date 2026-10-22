@@ -4,10 +4,6 @@
 open Names
 module MC = Metalean_checker
 
-let fuel = ref 1000
-
-let rec nat_of_int acc i = if i <= 0 then acc else nat_of_int (MC.Datatypes.S acc) (i - 1)
-
 (* Every constant and inductive block declared in the current library, as
    kernel terms at their own abstract instance. Quoting only walks syntax, so
    applying [Prop] to all of them is enough to make the recursive quoter
@@ -55,19 +51,12 @@ let bisect check genv =
   Feedback.msg_notice Pp.(str "MetaLean: the first failing declaration is #" ++ int k ++
                           str " of " ++ int n ++ str ": " ++ str (kername_to_string kn))
 
-(* The recovery-free direct checker by default; METALEAN_CHECKER=bounded selects
-   the fuel-bounded elaborating checker the conversion hook instruments. *)
+(* The recovery-free direct checker is the only supported implementation. *)
 let environment_checker () =
   match Sys.getenv_opt "METALEAN_CHECKER" with
   | None | Some "direct" ->
     fun genv -> MC.TemplateDirectKernelEnvironment.check_template_kernel_environment
         MC.PCUICCumulativitySpec.Build_GuardChecker MC.Extract.unchecked_template_guard true genv <> None
-  | Some "bounded" ->
-    let res = { MC.TemplateEnvCheck.res_guard = MC.PCUICUncheckedGuard.unchecked_guard_checker
-                  MC.PCUICCumulativitySpec.Build_GuardChecker;
-                MC.TemplateEnvCheck.res_fuel = nat_of_int MC.Datatypes.O !fuel } in
-    fun genv -> MC.TemplateIndCheck.check_template_environment_bounded
-        MC.Config.sprop_checker_flags MC.PCUICCumulativitySpec.Build_GuardChecker res genv <> None
   | Some c -> CErrors.user_err Pp.(str "MetaLean: unknown METALEAN_CHECKER " ++ str c)
 
 let check_roots env roots =
@@ -81,16 +70,14 @@ let check_roots env roots =
       ~with_universes:true ~with_restriction:true env sigma trm in
   let t1 = Unix.gettimeofday () in
   let check = environment_checker () in
-  if Sys.getenv_opt "METALEAN_CONVERSION_LOG" <> None || Sys.getenv_opt "METALEAN_TRACE" <> None then
+  if Sys.getenv_opt "METALEAN_TRACE" <> None then
     Printf.eprintf "MetaLean: quoted in %.3fs, checking\n%!" (t1 -. t0);
-  MC.Conversion_hook.reset ();
   let result = check genv in
   let t2 = Unix.gettimeofday () in
   let decls = List.length genv.MC.Ast.Env.declarations in
   Feedback.msg_notice Pp.(str "MetaLean: " ++ int (List.length roots) ++ str " roots, " ++
                           int decls ++ str " declarations quoted in " ++
                           real (t1 -. t0) ++ str "s, checked in " ++ real (t2 -. t1) ++ str "s.");
-  Feedback.msg_notice (Pp.str (MC.Conversion_hook.report ()));
   (match result with
    | false when Sys.getenv_opt "METALEAN_BISECT" <> None -> bisect check genv
    | _ -> ());
@@ -109,6 +96,4 @@ let check_library () =
       CErrors.user_err Pp.(str "MetaLean: declined: " ++ msg) in
   match outcome with
   | Accepted -> Feedback.msg_notice Pp.(str "MetaLean: accepted.")
-  | Rejected -> CErrors.user_err Pp.(str "MetaLean: rejected" ++
-      (if Sys.getenv_opt "METALEAN_CHECKER" = Some "bounded"
-       then str " (or out of fuel " ++ int !fuel ++ str ")." else str "."))
+  | Rejected -> CErrors.user_err Pp.(str "MetaLean: rejected.")

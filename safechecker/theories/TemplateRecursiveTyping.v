@@ -16,10 +16,6 @@ Lemma recursive_context_cons Γ k d ds :
     (Γ ,, vass d.(dname) d.(dsort) (lift0 k d.(dtype))) ,,, fix_context_gen (S k) ds.
 Proof. unfold app_context, fix_context_gen. cbn. now rw -app_assoc. Qed.
 
-Definition recursive_types_split {A : Type} {P : A -> Type} d ds (typed : All P (d :: ds)) :
-  P d * All P ds.
-Proof. depelim typed. split; assumption. Defined.
-
 Section Certificates.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 

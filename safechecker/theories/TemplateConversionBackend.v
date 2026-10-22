@@ -24,12 +24,6 @@ Proof.
   intro h. eapply graph_functional; [apply computational_pfix_graph|exact execution].
 Qed.
 
-Lemma template_backend_value_graph q result :
-  template_backend_run q ↦ result -> graph body q result.
-Proof.
-  intros [domain computed]. rewrite <- (computed domain). apply computational_pfix_graph.
-Qed.
-
 Definition template_backend_local_model : template_local_model declarations universes.
 Proof.
   refine {| template_local_call := fun q result => graph body (split_local q) result;

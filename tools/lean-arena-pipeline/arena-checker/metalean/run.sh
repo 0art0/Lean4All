@@ -40,9 +40,6 @@ escaped="${legacy//\\/\\\\}"; escaped="${escaped//\"/\\\"}"
   # The importer declares Lean's own recursors; Rocq's generated schemes
   # include eliminations into Prop, which MetaLean (like Lean) has not.
   [[ "${METALEAN_ELIMINATION_SCHEMES:-0}" == 1 ]] || echo 'Unset Elimination Schemes.'
-  # The fuel only bounds elaboration depth, so a large default costs nothing;
-  # at 1000, terms nested deeper than that were reported as rejections.
-  echo "MetaLean Fuel ${METALEAN_FUEL:-1000000}."
   echo "Lean Import \"$escaped\"."
   echo 'MetaLean Check Library.'
 } > "$tmpdir/Check.v"

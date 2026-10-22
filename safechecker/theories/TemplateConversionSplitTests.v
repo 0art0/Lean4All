@@ -462,12 +462,7 @@ Definition split_record_context A := [Ast.Env.vass direct_name (direct_parameter
 Definition split_projected_function := Ast.tProj direct_parameterized_projection (Ast.tRel 0).
 Definition split_body := TemplateSplit.step direct_parameterized_env template_exact_universes.
 
-Ltac split_graph :=
- match goal with
- | |- graph ?body ?query ?result =>
-   apply (@observe_graph template_split_request template_split_response body 512 query result);
-   vm_compute; reflexivity
- end.
+Ltac split_graph := TemplateConversionTestFixtures.solve_partial_graph.
 
 (** The two inferred field types differ syntactically and are obtained from
     different contexts. Their product exposures agree after zeta reduction. *)
@@ -669,7 +664,7 @@ From MetaRocq.SafeChecker Require PCUICSafeConversionComplete PCUICComponentRefu
 Module TemplateConversionTwoContextsParityTests.
 Arguments existT {A P}.
 (** The two-context partial checker on the same certified fixtures. Each proof constructs
-    its finite recursive call graph using the test observer.
+    its finite recursive call graph without an execution budget.
     Supplied typing witnesses are retained to share fixtures; the raw checker
     does not inspect them. One annotation-erasure collision is asserted as an
     explicit difference, rather than excluded from the suite. *)
@@ -2219,4 +2214,3 @@ End GuardParameters.
 End TemplateConversionTwoContextsParityTests.
 
 Export TemplateConversionContextTransportTests TemplateConversionTwoContextsTotalTests TemplateConversionTwoContextsInferredTests TemplateConversionTwoContextsTests TemplateConversionTwoContextsParityTests.
-

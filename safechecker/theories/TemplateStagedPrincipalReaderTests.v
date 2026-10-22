@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Principal inference uses completed elimination metadata alongside pending
-    signatures. Observation bounds below certify executions only in tests. *)
+    signatures. Finite call graphs certify executions in tests. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast.

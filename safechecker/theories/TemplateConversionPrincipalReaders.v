@@ -362,36 +362,6 @@ Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : w
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
 Local Abbreviation csize c := (certified_derivation_size _ c).
-Let body := TemplatePartial.step declarations universes.
-
-Definition template_principal_spine_statement j (cert : C.certified_derivation Σ j) : Type :=
- match j as j0 return C.certified_derivation Σ j0 -> Type with
- | C.nj_spine Γ h T args _ A => fun cert => forall R,
-     template_principal_spine (Σ := Σ) Γ T args R ->
-     (R = A) *
-     (forall budget, csize cert <= budget ->
-       (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
-         template_head_task_size query < budget -> forall u, typing Σ Δ U (tSort u) ->
-         graph body (request_whnf (trans_local Δ) (trans U)) (Some (trans query.(head_task_end)))) ->
-       orec_returns body (TemplatePartial.p_apply_type TemplatePartial.call_whnf
-         (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args)) (Some (trans R)))
- | _ => fun _ => unit
- end cert.
-
-Definition template_principal_reader_statement j (cert : C.certified_derivation Σ j) : Type :=
- match j as j0 return C.certified_derivation Σ j0 -> Type with
- | C.nj_neutral Γ f _ A s => fun cert => forall T,
-     template_principal_source (Σ := Σ) Γ f T ->
-     {trace : C.whred Σ Γ T A &
-       (typing Σ Γ T (tSort s) * (csize trace < csize cert)) *
-       (forall budget : nat, csize cert <= budget ->
-        (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
-          template_head_task_size query < budget ->
-          forall u, typing Σ Δ U (tSort u) ->
-          graph body (request_whnf (trans_local Δ) (trans U)) (Some (trans query.(head_task_end)))) ->
-        graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T)))}
- | _ => fun _ => unit
- end cert.
 
 End Reader.
 End TemplateConversionPrincipalReaderOrder.
@@ -668,18 +638,6 @@ Proof.
      change (csize entry < Datatypes.S (csize parent1 + csize parent2 + csize parent3)). lia.
 Qed.
 
-Definition template_context_entry_prefix_statement j (parent : C.certified_derivation Σ j) : Type :=
- match j as j' return C.certified_derivation Σ j' -> Type with
- | C.nj_context Γ Ξ nΞ => fun parent => forall i decl,
-     nth_error Ξ i = Some decl ->
-     {nPrefix : normal_form &
-       {prefix : C.deep_context Σ Γ (skipn (S i) Ξ) nPrefix &
-       {n : normal_form &
-       {entry : C.deep_type Σ (Γ ,,, skipn (S i) Ξ) decl.(decl_type) n decl.(decl_sort) &
-         csize prefix + csize entry < csize parent}}}}
- | _ => fun _ => unit
- end parent.
-
 End ContextOrder.
 End TemplateConversionContextOrder.
 
@@ -703,39 +661,6 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
 
-Section Prefixes.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
-
-(** Logical prefixes may contain singleton guards. Their execution bounds
-    must be supplied when connecting this relation to head evaluation. *)
-Record template_value_prefix (p : origin_view_problem (Σ := Σ)) := {
-  prefix_left : term;
-  prefix_right : term;
-  prefix_left_typed : ∥ typing Σ p.(origin_request).(problem_context) prefix_left p.(origin_request).(problem_type) ∥;
-  prefix_right_typed : ∥ typing Σ p.(request_origin).(origin_context) prefix_right p.(request_origin).(origin_type) ∥;
-  prefix_left_steps : ∥ C.whred Σ p.(origin_request).(problem_context) prefix_left p.(origin_request).(problem_left) ∥;
-  prefix_right_steps : ∥ C.whred Σ p.(request_origin).(origin_context) prefix_right p.(origin_request).(problem_right) ∥
-}.
-Arguments prefix_left {p} _.
-Arguments prefix_right {p} _.
-Arguments prefix_left_typed {p} _.
-Arguments prefix_right_typed {p} _.
-Arguments prefix_left_steps {p} _.
-Arguments prefix_right_steps {p} _.
-
-Definition template_reflexive_prefix p : template_value_prefix p :=
-  {| prefix_left := p.(origin_request).(problem_left); prefix_right := p.(origin_request).(problem_right);
-     prefix_left_typed := p.(origin_request).(problem_left_typed);
-     prefix_right_typed := p.(request_origin).(origin_right_typed);
-     prefix_left_steps := sq (C.dn_red_refl Σ _ _); prefix_right_steps := sq (C.dn_red_refl Σ _ _) |}.
-End Prefixes.
-Arguments prefix_left {cf gc Σ p} _.
-Arguments prefix_right {cf gc Σ p} _.
-Arguments prefix_left_typed {cf gc Σ p} _.
-Arguments prefix_right_typed {cf gc Σ p} _.
-Arguments prefix_left_steps {cf gc Σ p} _.
-Arguments prefix_right_steps {cf gc Σ p} _.
-
 Definition template_eta_source na sa sb A B f :=
   tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0).
 
@@ -743,47 +668,6 @@ Section Eta.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
-
-Lemma template_eta_prefix_steps Γ na sa sb A B f g
-  (context : ∥ wf_local Σ (Γ ,, vass na sa A) ∥) (steps : ∥ C.whred Σ Γ f g ∥) :
-  ∥ C.whred Σ (Γ ,, vass na sa A) (template_eta_source na sa sb A B f)
-      (template_eta_source na sa sb A B g) ∥.
-Proof.
-  destruct context as [context], steps as [steps]. apply sq.
-  pose (lifted := whred_lift1 (wfΣ := wfΣ) context steps).
-  destruct (template_map_head_reduction _ lifted
-    (fun h => tApp na sa sb (lift0 1 A) (lift 1 1 B) h (tRel 0))
-    (fun x y step => C.dn_step_app Σ _ na sa sb _ _ x y (tRel 0) step)) as [mapped length].
-  exact mapped.
-Qed.
-
-Definition template_function_prefix (parent : origin_view_problem (Σ := Σ))
-  (prefix : template_value_prefix parent) na sa sb A B nb sa' sb' A' B' shape own_shape
-  annots sortsA wsA wsA' sortsB wsB' :
-  template_value_prefix (origin_function_body (sq wfΣ) (sq hInj) parent
-    na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB').
-Proof.
-  refine {| prefix_left := template_eta_source na sa sb A B prefix.(prefix_left);
-    prefix_right := template_eta_source nb sa' sb' A' B' prefix.(prefix_right) |}.
-  - pose proof prefix.(prefix_left_typed) as typed.
-    pose proof parent.(origin_request).(problem_type_sorted) as sorted. rw shape in typed, sorted.
-    exact (eta_expansion_typing (sq wfΣ) sorted typed).
-  - pose proof prefix.(prefix_right_typed) as typed.
-    pose proof parent.(request_origin).(origin_type_sorted) as sorted. rw own_shape in typed, sorted.
-    exact (eta_expansion_typing (sq wfΣ) sorted typed).
-  - change (∥ C.whred Σ (parent.(origin_request).(problem_context) ,, vass na sa A)
-      (template_eta_source na sa sb A B prefix.(prefix_left))
-      (template_eta_source na sa sb A B parent.(origin_request).(problem_left)) ∥).
-    apply template_eta_prefix_steps; [|exact prefix.(prefix_left_steps)].
-    pose proof parent.(origin_request).(problem_type_sorted) as sorted. rw shape in sorted.
-    exact (typing_context (eta_codomain (sq wfΣ) sorted)).
-  - change (∥ C.whred Σ (parent.(request_origin).(origin_context) ,, vass nb sa' A')
-      (template_eta_source nb sa' sb' A' B' prefix.(prefix_right))
-      (template_eta_source nb sa' sb' A' B' parent.(origin_request).(problem_right)) ∥).
-    apply template_eta_prefix_steps; [|exact prefix.(prefix_right_steps)].
-    pose proof parent.(request_origin).(origin_type_sorted) as sorted. rw own_shape in sorted.
-    exact (typing_context (eta_codomain (sq wfΣ) sorted)).
-Defined.
 
 Context (declarations : Ast.Env.global_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
@@ -795,46 +679,6 @@ End TemplateConversionOriginPrefixes.
 From MetaRocq.PCUIC Require PCUICCases PCUICRenameDef PCUICSigmaCalculus PCUICLiftSubst PCUICClosed PCUICOnFreeVars PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICRenameConv PCUICNormalRenaming.
 Module TemplateConversionPrincipalEta.
-Arguments existT {A P}.
-(** Principal-reader evidence survives weakening and function eta.
-    Inferred product annotations may differ from the product used by eta. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICAstUtils PCUICTyping PCUICCases PCUICRenameDef PCUICSigmaCalculus PCUICLiftSubst PCUICGlobalEnv PCUICClosed PCUICOnFreeVars PCUICClosedTyp PCUICWeakeningTyp PCUICWfUniverses PCUICWeakeningEnvTyp PCUICAnnotatedProjection PCUICAlphaAdmissible PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICAnnotatedSpine.
-Import PCUICNormalCertificate PCUICNormalSound PCUICRenameConv PCUICNormalRenaming PCUICNormalCertificateRename PCUICNormalInjectivity PCUICComputationalNormalSound.
-
-Import PCUICToTemplate.
-Import TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalSources TemplateConversionComparisonRanks.TemplateConversionApplicationProgress TemplateConversionOriginPrefixes TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionOrigins.TemplateConversionTwoContextsOrder TemplateConversion.
-Import ssreflect ssrbool.
-Import Equations.
-Set Default Goal Selector "!".
-Local Open Scope type_scope.
-Module C := TypingCertificates.
-
-Section Transport.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-
-Lemma template_principal_red_rename Γ Δ g t u (renaming : nren (Σ := Σ) Γ Δ g)
- (red : C.whred Σ Γ t u) : C.whred Σ Δ (rename g t) (rename g u).
-Proof. exact (certified_derivation_rename (wfΣ := wfΣ) red _ _ renaming). Qed.
-
-Lemma template_principal_declaration_rename Γ Δ g f T
- (renaming : nren (Σ := Σ) Γ Δ g)
- (source : template_declared_head_type (Σ := Σ) Γ f T) :
- template_principal_source (Σ := Σ) Δ (rename g f) (rename g T).
-Proof.
- destruct source as [i decl found|kn u decl declared].
- - destruct renaming as [[wfΔ compatible] rest].
-   destruct (compatible i decl eq_refl found) as [decl' [found' [_ [types _]]]].
-   assert (same : rename g (lift0 (S i) decl.(decl_type)) = lift0 (S (g i)) decl'.(decl_type)).
-   { rw !lift0_rename -types rename_compose. apply rename_ext. intro x. reflexivity. }
-   cbn [rename]. rw same. apply principal_declaration. now apply declared_head_rel.
- - assert (same : rename g decl.(cst_type)@[u] = decl.(cst_type)@[u]).
-   { apply rename_closed. rw closedn_subst_instance. exact (declared_constant_closed_type (wfΣ := wfΣ) declared). }
-   cbn [rename]. rw same. apply principal_declaration. now apply declared_head_const.
-Qed.
-
-End Transport.
 
 End TemplateConversionPrincipalEta.
 
@@ -874,33 +718,7 @@ Definition template_principal_represents (request : template_principal_obligatio
      evidence = ([pack_comparison_certificate cert], 0)
  end.
 
-Definition template_principal_obligation_lt :=
- supported_measured_request_lt template_principal_represents template_partial_evidence_lt.
-
 End Order.
-
-Section Induction.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- (universes : template_universe_comparison).
-Let body := TemplatePartial.step declarations universes.
-Variable core_progress : template_partial_obligation (Σ := Σ) -> Prop.
-
-Definition template_principal_progress (request : template_principal_obligation (Σ := Σ)) : Prop :=
- match request with
- | principal_core q => core_progress q
- | principal_read Γ f =>
-     exists T, ∥ template_principal_source (Σ := Σ) Γ f T * typing Σ Γ f T ∥ /\
-       graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T))
- | principal_apply Γ T args =>
-     exists R, ∥ template_principal_spine (Σ := Σ) Γ T args R ∥ /\
-       orec_returns body (TemplatePartial.p_apply_type TemplatePartial.call_whnf
-         (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args)) (Some (trans R))
- end.
-
-End Induction.
 End TemplateConversionPrincipalOrder.
 
 (** * [TemplateConversionPartialTransport] *)
@@ -925,84 +743,11 @@ Local Open Scope type_scope.
 
 Module C := TypingCertificates.
 
-Section HeadCertificates.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-
-(** Retained head evidence is replayed by the kernel's renaming construction.
-    Its size is unchanged, including guards and forced recursive arguments. *)
-Definition template_head_task_rename Γ Δ f
- (renaming : nren (Σ := Σ) Γ Δ f) t (head : template_head_task (Σ := Σ) Γ t) :
- template_head_task (Σ := Σ) Δ (rename f t) :=
- {| head_task_end := rename f head.(head_task_end);
-    head_task_red := @certified_derivation_rename cf gc gcc Σ wfΣ _ head.(head_task_red) Δ f renaming;
-    head_task_stop := @certified_derivation_rename cf gc gcc Σ wfΣ _ head.(head_task_stop) Δ f renaming |}.
-
-End HeadCertificates.
-
-Section Renaming.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
-
-Lemma template_head_contraction_rename Γ Δ f (renaming : nren (Σ := Σ) Γ Δ f)
- t u (step : template_head_contraction Σ Γ t u) :
- template_head_contraction Σ Δ (rename f t) (rename f u).
-Proof.
- destruct step.
- - cbn [rename].
-   destruct renaming as [[wfΔ preserves] [injective [assumptions sorts]]].
-   destruct (preserves i d eq_refl e) as [d' [found [_ [_ bodies]]]].
-   rw e0 in bodies. cbn in bodies.
-   destruct d'.(decl_body) as [body'|] eqn:defined; cbn in bodies; [|discriminate bodies].
-   injection bodies as bodies.
-   replace (rename f (lift (S i) 0 body)) with (lift (S (f i)) 0 body').
-   + exact (template_head_local Σ Δ (f i) d' body' found defined).
-   + rw !lift0_rename -bodies rename_compose. apply rename_ext. intro x. reflexivity.
- - cbn [rename]. rw (rename_closed f (subst_instance inst body)).
-   + rw closedn_subst_instance.
-     exact (declared_constant_closed_body Σ kn cb body wfΣ d e).
-   + econstructor; eassumption.
- - cbn [rename]. rw rename_subst10. constructor.
- - cbn [rename]. rw rename_subst10. constructor.
- - cbn [rename]. rw !rename_mkApps. cbn [rename].
-   econstructor. now apply rename_unfold_cofix.
- - cbn [rename]. econstructor. now rw nth_error_map e.
-Qed.
-
-Lemma template_head_contractions_rename Γ Δ f (renaming : nren (Σ := Σ) Γ Δ f)
- t u (trace : template_head_contractions Σ Γ t u) :
- template_head_contractions Σ Δ (rename f t) (rename f u).
-Proof.
- induction trace.
- - constructor.
- - econstructor; [exact (template_head_contraction_rename _ _ _ renaming _ _ t0)|exact IHtrace].
-Qed.
-End Renaming.
-
-(** Extraction reads the retained reduction. It recognizes primitive
-    contractions; iota, fixpoint inspection and congruence remain outside this
-    fragment. This operation is used only in proofs. *)
-Definition template_primitive_red_result {cf : checker_flags} {Σ : global_env_ext}
- (j : C.normalization_judgment) : Type :=
- match j with
- | C.nj_red Γ t u => option (template_head_contractions Σ Γ t u)
- | _ => unit
- end.
-
-Definition template_primitive_red_extract {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
- j (cert : C.certified_derivation Σ j) : template_primitive_red_result (Σ := Σ) j.
-Proof.
- induction cert; cbn [template_primitive_red_result] in *; try exact tt.
- - exact (Some (template_head_done Σ Γ t)).
- - destruct (template_primitive_step cert1) as [step|]; [|exact None].
-   destruct IHcert2 as [trace|]; [|exact None].
-   exact (Some (template_head_next Σ Γ t u v step trace)).
-Defined.
-
 Section Lookup.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
-Let body := TemplatePartial.step declarations universes.
 
 Lemma template_declaration_prefix_renaming Γ (wfΓ : wf_local Σ Γ) i decl
  (selected : nth_error Γ i = Some decl) :
@@ -1043,24 +788,6 @@ Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
-
-Section Measure.
-Local Open Scope nat_scope.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
-
-Definition template_contextual_measure Γ nΓ (context : C.deep_context Σ [] Γ nΓ)
- (evidence : template_partial_evidence (Σ := Σ)) : template_partial_evidence (Σ := Σ) :=
- (pack_comparison_certificate context :: evidence.1, evidence.2).
-
-Definition template_contextual_extend Γ nΓ na sa A nA
- (context : C.deep_context Σ [] Γ nΓ) (domain : C.deep_type Σ Γ A nA sa) :
- C.deep_context Σ [] (Γ ,, vass na sa A)
-   (nfCons (nfAssum na.(binder_relevance) sa nA) nΓ) :=
- C.dn_context_assum Σ [] Γ na sa A nΓ nA context
-   (eq_rect Γ (fun Ξ => C.deep_type Σ Ξ A nA sa) domain ([] ,,, Γ)
-     (eq_sym (app_context_nil_l Γ))).
-
-End Measure.
 
 Section TypeOrigins.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).

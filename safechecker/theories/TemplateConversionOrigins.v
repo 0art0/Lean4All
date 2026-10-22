@@ -15,21 +15,6 @@ From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundatio
 From Stdlib Require ssreflect ssrbool Lia.
 From Equations Require Equations.
 Module TemplateConversionOriginProgress.
-Arguments existT [A]%_type_scope P%_function_scope x _.
-(** Direct comparison follows retained requests of the annotated checker.
-    Origins and annotations occur only in the proof of sufficient fuel. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICWfUniverses.
-Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
-
-Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionComparisonRanks.TemplateConversionComparisonProgress TemplateConversionComparisonRanks.TemplateConversionApplicationProgress TemplateMetadataCompleteness TemplateFixpointCompleteness PCUICSafeConversionComplete PCUICConversionCongruence.
-Import ssreflect ssrbool Lia.
-Import Equations.
-Set Default Goal Selector "!".
-Local Open Scope type_scope.
-Module C := TypingCertificates.
 
 End TemplateConversionOriginProgress.
 
@@ -86,8 +71,6 @@ Definition template_simulation_represents p certificates : Prop :=
 Definition template_simulation_supported p :=
   ∥ {certificates & template_simulation_represents p certificates} ∥.
 Definition template_simulation_lt := supported_retained_forest_request_lt template_simulation_represents.
-Lemma template_simulation_well_founded : well_founded template_simulation_lt.
-Proof. exact (supported_retained_forest_request_well_founded template_simulation_represents). Qed.
 
 Lemma template_simulation_origin_lower child parent : origin_forest_lt child parent ->
   template_simulation_lt (simulation_value child) (simulation_value parent).
@@ -212,39 +195,6 @@ End TemplateConversionTypeOrigins.
 From MetaRocq.PCUIC Require PCUICAstUtils.
 From MetaRocq.SafeChecker Require TemplateConversionHeadRanks.
 Module TemplateConversionTwoContextsOrder.
-Arguments existT [A]%_type_scope P%_function_scope x _.
-(** The two-context checker selects argument certificates independently.
-    Principal-reader traces connect each inferred type to its own head
-    certificate; the certified reader constructs these traces. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec.
-Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
-Import PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionComparisonRanks.TemplateConversionApplicationProgress TemplateConversionOriginProgress TemplateConversionTypeOrigins.
-Import ssreflect ssrbool Lia.
-Import Equations.
-Set Default Goal Selector "!".
-Local Open Scope type_scope.
-Module C := TypingCertificates.
-
-Section Readers.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
-Local Abbreviation csize c := (certified_derivation_size _ c).
-
-Definition template_principal_reader_trace Γ f T : Prop :=
- forall n A s (cert : C.deep_neutral Σ Γ f n A s),
- exists trace : C.whred Σ Γ T A, csize trace < csize cert.
-
-Definition template_retained_application_statement j (cert : C.certified_derivation Σ j) : Type :=
- match j as j0 return C.certified_derivation Σ j0 -> Type with
- | C.nj_neutral Γ t _ _ _ => fun cert => forall na sa sb A B f a,
-     t = tApp na sa sb A B f a -> PCUICNormalSyntax.isFixApp f = false ->
-     {view : template_application_certificates (Σ := Σ) Γ f a &
-       csize view.(app_certificate_head) + csize view.(app_certificate_argument) < csize cert}
- | _ => fun _ => unit
- end cert.
-
-End Readers.
 
 End TemplateConversionTwoContextsOrder.
 
@@ -378,11 +328,6 @@ Lemma template_backend_import_sort Γ t result :
  exec (template_split_import (TemplatePartial.sort_of Γ t)) result.
 Proof. apply template_backend_call. Qed.
 
-Lemma template_backend_import_compare Γ A s t u result :
- graph body (split_compare Γ A s Γ A s t u) result ->
- exec (template_split_import (TemplatePartial.compare Γ A s t u)) result.
-Proof. apply template_backend_call. Qed.
-
 Lemma template_backend_whnf_step Γ t result :
  exec (template_split_import (TemplatePartial.whnf_step declarations universes Γ t)) result ->
  graph body (split_local (request_whnf Γ t)) result.
@@ -434,15 +379,6 @@ Proof. apply (orec_returns_graph body (split_local (request_whnf Γ (Ast.tSort s
 Lemma template_backend_whnf_product Γ na A B :
  graph body (split_local (request_whnf Γ (Ast.tProd na A B))) (Some (Ast.tProd na A B)).
 Proof. apply (orec_returns_graph body (split_local (request_whnf Γ (Ast.tProd na A B)))). template_split_unfold backend. constructor. Qed.
-
-Lemma template_backend_list_accepts {X} (check : X -> X -> TemplateSplit.action bool) xs ys :
- Forall2 (fun x y => exec (check x y) (Some true)) xs ys ->
- exec (TemplateSplit.compare_list check xs ys) (Some true).
-Proof.
- intro comparisons. induction comparisons; cbn [TemplateSplit.compare_list].
- - constructor.
- - apply template_backend_and_true; assumption.
-Qed.
 
 Lemma template_backend_telescope_assum Γ Δ values values' d e tel tel' x xs y ys answer result
  (relevance : eqb d.(TemplateBasicAst.decl_name).(binder_relevance)
@@ -574,33 +510,7 @@ Proof.
    template_split_unfold backend; constructor.
 Qed.
 
-Lemma template_backend_products Γ Δ na A B nb D E result
- (shortcut : template_partial_shortcut (Ast.tProd na A B) (Ast.tProd nb D E) = false)
- (names : eqb na.(binder_relevance) nb.(binder_relevance) = true)
- (domains : graph body (split_compare Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   Δ (Ast.tSort Sort.type0) (Sort.super Sort.type0) A D) (Some true))
- (codomains : graph body (split_compare (Ast.Env.vass na A :: Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   (Ast.Env.vass nb D :: Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0) B E) result) :
- graph body (split_compare Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   Δ (Ast.tSort Sort.type0) (Sort.super Sort.type0) (Ast.tProd na A B) (Ast.tProd nb D E)) result.
-Proof.
- apply template_backend_compare_products; [exact shortcut|]. rw names.
- apply template_backend_and_true; apply template_backend_compare; assumption.
-Qed.
-
 End Execution.
-
-(** Compatibility specializations for completed environments. *)
-Definition template_split_and_true declarations universes :=
-  @template_backend_and_true declarations universes (template_completed_backend declarations universes).
-Definition template_split_and_false declarations universes :=
-  @template_backend_and_false declarations universes (template_completed_backend declarations universes).
-Definition template_split_import_bind declarations universes :=
-  @template_backend_import_bind declarations universes (template_completed_backend declarations universes).
-Arguments template_split_import_bind _ _ {X Y}.
-Definition template_split_import_bind_inv declarations universes :=
-  @template_backend_import_bind_inv declarations universes (template_completed_backend declarations universes).
-Arguments template_split_import_bind_inv _ _ {X Y}.
 Definition template_split_import_action_bind declarations universes :=
   @template_backend_import_action_bind declarations universes (template_completed_backend declarations universes).
 Arguments template_split_import_action_bind _ _ {X Y}.
@@ -615,37 +525,10 @@ Definition template_split_import_infer declarations universes :=
   @template_backend_import_infer declarations universes (template_completed_backend declarations universes).
 Definition template_split_import_sort declarations universes :=
   @template_backend_import_sort declarations universes (template_completed_backend declarations universes).
-Definition template_split_import_compare declarations universes :=
-  @template_backend_import_compare declarations universes (template_completed_backend declarations universes).
 Definition template_split_whnf_step declarations universes :=
   @template_backend_whnf_step declarations universes (template_completed_backend declarations universes).
-Definition template_split_local_compare declarations universes :=
-  @template_backend_local_compare declarations universes (template_completed_backend declarations universes).
-Definition template_split_local_neutral declarations universes :=
-  @template_backend_local_neutral declarations universes (template_completed_backend declarations universes).
 Definition template_split_whnf_sort declarations universes :=
   @template_backend_whnf_sort declarations universes (template_completed_backend declarations universes).
-Definition template_split_whnf_product declarations universes :=
-  @template_backend_whnf_product declarations universes (template_completed_backend declarations universes).
-Definition template_split_list_accepts declarations universes :=
-  @template_backend_list_accepts declarations universes (template_completed_backend declarations universes).
-Arguments template_split_list_accepts _ _ {X}.
-Definition template_split_telescope_assum declarations universes :=
-  @template_backend_telescope_assum declarations universes (template_completed_backend declarations universes).
-Definition template_split_telescope_def declarations universes :=
-  @template_backend_telescope_def declarations universes (template_completed_backend declarations universes).
-Definition template_split_function_eta declarations universes :=
-  @template_backend_function_eta declarations universes (template_completed_backend declarations universes).
-Definition template_split_compare_shortcut declarations universes :=
-  @template_backend_compare_shortcut declarations universes (template_completed_backend declarations universes).
-Definition template_split_compare_products declarations universes :=
-  @template_backend_compare_products declarations universes (template_completed_backend declarations universes).
-Definition template_split_compare_sorts declarations universes :=
-  @template_backend_compare_sorts declarations universes (template_completed_backend declarations universes).
-Definition template_split_compare_sort_product declarations universes :=
-  @template_backend_compare_sort_product declarations universes (template_completed_backend declarations universes).
-Definition template_split_products declarations universes :=
-  @template_backend_products declarations universes (template_completed_backend declarations universes).
 
 Section Entry.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).

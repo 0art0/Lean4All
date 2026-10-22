@@ -9,7 +9,7 @@
     into. Values with the same skeleton satisfy it
     ([skeleton_value_replacement]); the two replacements recovery performs
     that are not of this kind are open statements
-    ([TemplatePositivityOpenStatements]). *)
+    ([]). *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst

@@ -13,17 +13,7 @@ else
   tail -50 extract.log
   exit "$status"
 fi
-# Route precisely the elaborator's computational conversion call through the hook.
-python3 - <<'PATCH'
-from pathlib import Path
-p = Path("out/TemplateAnnotationSearch.ml")
-s = p.read_text()
-needle = "isconv_term_view cf "
-if s.count(needle) != 1:
-    raise SystemExit("Expected exactly one elaborator conversion call")
-p.write_text(s.replace(needle, "Conversion_hook.isconv_term_view cf "))
-PATCH
 printf '%s\n' "$ML" > out/SOURCE_TREE
 if git -C "$ML" rev-parse HEAD > out/SOURCE_REVISION 2>/dev/null; then :
 else cat "$ML/SNAPSHOT_REVISION" > out/SOURCE_REVISION; fi
-printf 'Extracted direct kernel and bounded checkers from %s (%s)\n' "$ML" "$(cat out/SOURCE_REVISION)"
+printf 'Extracted direct kernel checker from %s (%s)\n' "$ML" "$(cat out/SOURCE_REVISION)"

@@ -1,6 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Fixtures shared by the Template conversion tests: a bounded observer that
-    reflects finite executions into call graphs, and a dependent declaration
+(** Fixtures shared by the Template conversion tests: finite call-graph proofs and a dependent declaration
     context with its typing derivations. *)
 
 (** * [TemplateConversionObservation] *)
@@ -9,61 +8,37 @@ From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require BasicAst Universes.
 From MetaRocq.Template Require Ast.
 From Partial Require Partial PFix.
-Module TemplateConversionObservation.
-Arguments existT {A P}.
-Import TemplateConversionPartial TemplateConversionDirectTests.TemplateConversionParityTests TemplateConversionDirectTests.TemplateConversionTests.
-Import utils.
-Import BasicAst Universes.
-Import Ast.
-Import Partial PFix.
-Set Default Goal Selector "!".
+(** Direct construction of finite rocq-partial call graphs for regression tests.
+    This proof tactic unfolds one step per call and has no observation budget. *)
+From Partial Require Import Util Partial PFix.
 
-(** A bounded observer is used only to reflect finite test executions into
-    call-graph proofs. It is not the implementation of the partial checker. *)
-Section Observation.
-Context {Q : Type} {R : Q -> Type} (step : forall q, orec Q R (R q)).
-Fixpoint observe_tree {X} (call : forall q, option (R q)) (tree : orec Q R X) : option X :=
- match tree with
- | o_ret result => Some result
- | o_grd _ _ => None
- | o_rec q k => match call q with
-   | Some result => observe_tree call (k result)
-   | None => None
-   end
+Ltac partial_graph_certificate Q R body q tree :=
+ let reduced := eval hnf in tree in
+ lazymatch reduced with
+ | o_ret ?a =>
+     let answer := eval vm_compute in a in
+     let proof := constr:(@ret_graph Q R body q answer) in
+     constr:(@existT (R q) (fun v => @orec_graph Q R body q tree v) answer proof)
+ | o_rec ?call ?next =>
+     let query := eval vm_compute in call in
+     let called := partial_graph_certificate Q R body query (body query) in
+     lazymatch called with @existT _ _ ?answer ?called_proof =>
+       let rest := partial_graph_certificate Q R body q (next answer) in
+       lazymatch rest with @existT _ _ ?result ?rest_proof =>
+         let proof := constr:(@rec_graph Q R body q query next answer result called_proof rest_proof) in
+         constr:(@existT (R q) (fun v => @orec_graph Q R body q tree v) result proof)
+       end
+     end
  end.
-Fixpoint observe (depth : nat) (q : Q) : option (R q) :=
- match depth with
- | 0 => None
- | S depth => observe_tree (observe depth) (step q)
- end.
-Lemma observe_tree_graph call
- (calls : forall q result, call q = Some result -> graph step q result)
- a (tree : orec Q R (R a)) result :
- observe_tree call tree = Some result -> orec_graph step tree result.
-Proof.
- induction tree as [r | P k ih | q k ih] in result |- *; cbn.
- - intro same. inversion same; subst result. exact (@ret_graph Q R step a r).
- - discriminate.
- - destruct (call q) as [r|] eqn:called; [|discriminate].
-   intro rest. eapply (@rec_graph Q R step a q k r).
-   + apply calls. exact called.
-   + apply ih. exact rest.
-Qed.
-Lemma observe_graph depth q result :
- observe depth q = Some result -> graph step q result.
-Proof.
- induction depth as [|depth ih] in q, result |- *; [discriminate|].
- cbn. apply observe_tree_graph. exact ih.
-Qed.
-End Observation.
-
-Ltac template_graph :=
- match goal with
- | |- @orec_graph ?Q ?R ?step ?q (?step ?q) ?result =>
-   apply (@observe_graph Q R step 256 q result); vm_compute; reflexivity
+Ltac solve_partial_graph :=
+ lazymatch goal with
+ | |- @graph ?Q ?R ?body ?q ?r =>
+     let query := eval vm_compute in q in
+     let certificate := partial_graph_certificate Q R body query (body query) in
+     lazymatch certificate with @existT _ _ ?answer ?proof => exact proof end
  end.
 
-End TemplateConversionObservation.
+Module TemplateConversionObservation. End TemplateConversionObservation.
 
 (** * [TemplateConversionTransportFixtures] *)
 From MetaRocq.PCUIC Require PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICWfUniverses PCUICRenameDef PCUICSigmaCalculus PCUICLiftSubst.

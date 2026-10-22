@@ -29,10 +29,6 @@ Import DepElim.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Local Lemma template_trans_subst_single t a :
-  Ast.subst0 [trans a] (trans t) = trans (subst0 [a] t).
-Proof. symmetry. exact (trans_subst t [a] 0). Qed.
-
 (** Proof-side result of reading a telescope, outermost declaration first.
     A reader with no remaining arguments retains any trailing let-bindings. *)
 Fixpoint template_source_telescope (tel : context) (s : sort) (T : term)
@@ -65,49 +61,6 @@ Lemma template_telescope_product_cons d tel s T :
     mkProd_or_LetIn d (it_sort_of_prod (List.rev tel) s)
       (it_mkProd_or_LetIn (List.rev tel) s T).
 Proof. cbn [List.rev]. rw it_mkProd_or_LetIn_app. reflexivity. Qed.
-
-(** Sort or inductive conclusions, preceded only by local definitions. *)
-Fixpoint template_type_head_shape (inductive : bool) (t : term) : bool :=
- match t with
- | tSort _ => negb inductive
- | tInd _ _ _ => inductive
- | tLetIn _ _ _ _ body _ => template_type_head_shape inductive body
- | _ => false
- end.
-Lemma template_type_head_shape_subst kind t : forall σ offset,
- template_type_head_shape kind t = true ->
- template_type_head_shape kind (subst σ offset t) = true.
-Proof.
- induction t; intros σ offset shape; cbn [template_type_head_shape subst] in *;
-   try discriminate shape; try exact shape.
- exact (IHt3 σ (S offset) shape).
-Qed.
-Lemma template_empty_telescope_head_shape kind tel : forall s T σ τ,
- template_type_head_shape kind T = true ->
- make_context_subst tel [] σ = Some τ ->
- template_type_head_shape kind (it_mkProd_or_LetIn (List.rev tel) s T) = true.
-Proof.
- induction tel as [|[na [body|] A sd] tel ih]; intros s T σ τ shape complete.
- - exact shape.
- - rw template_telescope_product_cons. cbn [mkProd_or_LetIn template_type_head_shape].
-   exact (ih s T (subst0 σ body :: σ) τ shape complete).
- - discriminate complete.
-Qed.
-Lemma template_source_telescope_head_shape kind tel : forall s T σ args τ C,
- template_type_head_shape kind T = true ->
- make_context_subst tel args σ = Some τ ->
- template_source_telescope tel s T σ args = Some C ->
- template_type_head_shape kind C = true.
-Proof.
- induction tel as [|[na [body|] A sd] tel ih]; intros s T σ args τ C shape complete computed;
-   destruct args as [|a args].
- all: try solve [cbn [template_source_telescope] in computed; injection computed as <-;
-   apply template_type_head_shape_subst;
-   exact (template_empty_telescope_head_shape kind _ s T σ τ shape complete)].
- - discriminate complete.
- - exact (ih s T (subst0 σ body :: σ) (a :: args) τ C shape complete computed).
- - exact (ih s T (a :: σ) args τ C shape complete computed).
-Qed.
 
 Lemma template_telescope_empty_sort tel : forall s σ τ,
   make_context_subst tel [] σ = Some τ -> it_sort_of_prod (List.rev tel) s = s.
@@ -459,33 +412,6 @@ Proof.
 Qed.
 End SurfaceSoundness.
 
-(** Finite surface traces contain computation equations only. *)
-Inductive template_surface_steps : Ast.term -> Ast.term -> Type :=
-| template_surface_refl t : template_surface_steps t t
-| template_surface_cons t u v :
-    template_surface_step t = Some u -> template_surface_steps u v ->
-    template_surface_steps t v.
-
-Section SurfaceTraces.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
-
-Theorem template_surface_steps_sound raw result (steps : template_surface_steps raw result) :
-  forall Γ t A (typed : typing Σ Γ t A), trans t = raw ->
-  {u : term & (trans u = result) * cumulSpec0 typing Σ Γ Conv t u A}.
-Proof.
-  induction steps as [raw|raw middle result step steps ih]; intros Γ t A typed erased.
-  - exists t. split; [exact erased|now apply cumul_Refl].
-  - rw -erased in step.
-    destruct (template_surface_step_sound wfΣ hInj typed step) as [middle_source [at_middle first]].
-    destruct (ih Γ middle_source A (cumul_typing wfΣ _ Conv _ _ _ first).2 at_middle)
-      as [last [at_last rest]].
-    exists last. split; [exact at_last|]. eapply cumul_Trans.
-    + exact (typing_closed_context (wfΣ := wfΣ) typed).
-    + exact first.
-    + exact rest.
-Qed.
-End SurfaceTraces.
-
 End TemplateConversionReduction.
 
 (** * [TemplateConversionSpine] *)
@@ -548,49 +474,6 @@ Proof.
   pose proof (rebuilt := decompose_app_inv decomposed).
   rw rebuilt trans_mkApps (template_origin_trans h not_app) AstUtils.mkApps_app.
   apply AstUtils.decompose_app_mkApps. now rw (template_origin_head_not_app h not_app).
-Qed.
-
-Lemma template_syntactic_identical_application_components fuel f g xs ys
-  (identical : Ast.tApp f xs = Ast.tApp g ys) :
-  TemplateSyntacticComparison.template_syntax_equal fuel f g = true /\
-  forallb2 (TemplateSyntacticComparison.template_syntax_equal fuel) xs ys = true.
-Proof.
-  injection identical as <- <-. split; [apply template_syntax_equal_refl|].
-  induction xs as [|x xs ih]; [reflexivity|].
-  cbn [forallb2]. now rw template_syntax_equal_refl ih.
-Qed.
-
-(** Once surface contractions stop, an accepted raw application supplies
-    the smaller comparisons used by structural congruence. This also covers
-    the exact-syntax shortcut, which can accept before inspecting the fuel. *)
-Lemma template_syntactic_application_components fuel f g xs ys
-  (left_stopped : template_surface_step (Ast.tApp f xs) = None)
-  (right_stopped : template_surface_step (Ast.tApp g ys) = None)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (Ast.tApp f xs) (Ast.tApp g ys) = true) :
-  TemplateSyntacticComparison.template_syntax_equal fuel f g = true /\
-  forallb2 (TemplateSyntacticComparison.template_syntax_equal fuel) xs ys = true.
-Proof.
-  assert (step : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (Ast.tApp f xs) (Ast.tApp g ys) =
-    if eqb_template_term (Ast.tApp f xs) (Ast.tApp g ys) then true else
-      TemplateSyntacticComparison.template_syntax_equal fuel f g &&
-      forallb2 (TemplateSyntacticComparison.template_syntax_equal fuel) xs ys).
-  { change ((if eqb_template_term (Ast.tApp f xs) (Ast.tApp g ys) then true else
-      match template_surface_step (Ast.tApp f xs) with
-      | Some x => TemplateSyntacticComparison.template_syntax_equal fuel x (Ast.tApp g ys)
-      | None => match template_surface_step (Ast.tApp g ys) with
-        | Some y => TemplateSyntacticComparison.template_syntax_equal fuel (Ast.tApp f xs) y
-        | None => TemplateSyntacticComparison.template_syntax_equal fuel f g &&
-          forallb2 (TemplateSyntacticComparison.template_syntax_equal fuel) xs ys
-        end end) = if eqb_template_term (Ast.tApp f xs) (Ast.tApp g ys) then true else
-      TemplateSyntacticComparison.template_syntax_equal fuel f g &&
-      forallb2 (TemplateSyntacticComparison.template_syntax_equal fuel) xs ys).
-    now rw left_stopped right_stopped. }
-  rw step in accepted. destruct (eqb_template_term _ _) eqn:identical.
-  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
-    exact (template_syntactic_identical_application_components fuel _ _ _ _ identical).
-  - now apply andb_true_iff in accepted.
 Qed.
 
 Lemma template_trans_application_spine f args
@@ -715,106 +598,6 @@ Proof.
   induction arguments in f, g, heads |- *; [exact heads|].
   apply IHarguments. exact (template_application_heterogeneous_conversion heads r).
 Qed.
-
-(** This is the structural application step of the syntactic-shortcut
-    induction. Recursive soundness is needed only at the smaller budget. *)
-Theorem template_syntactic_spines_sound fuel Γ f g args args'
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (heads : TemplateSyntacticComparison.template_syntax_equal fuel (trans f) (trans g) = true)
-  (arguments : forallb2 (TemplateSyntacticComparison.template_syntax_equal fuel)
-    (map (fun a => trans a.(aa_arg)) args)
-    (map (fun a => trans a.(aa_arg)) args') = true) :
-  template_heterogeneous_conversion Σ Γ (mkApps f args) (mkApps g args').
-Proof.
-  apply template_mkApps_heterogeneous_conversion; [exact (smaller Γ f g heads)|].
-  induction args as [|a args ih] in args', arguments |- *;
-    destruct args' as [|b args']; cbn in arguments; try discriminate; [constructor|].
-  apply andb_true_iff in arguments as [head tail].
-  constructor; [exact (smaller Γ a.(aa_arg) b.(aa_arg) head)|exact (ih _ tail)].
-Qed.
-(** Soundness of the actual structural shortcut on ordinary application
-    spines. Saturated global heads retain their separate origin prefix above;
-    their bare Template heads are not passed to the typed induction premise. *)
-Theorem template_syntactic_stopped_application_sound fuel Γ f g args args'
-  (left_head : isApp f = false) (right_head : isApp g = false)
-  (left_nonempty : args <> []) (right_nonempty : args' <> [])
-  (left_stopped : template_surface_step (trans (mkApps f args)) = None)
-  (right_stopped : template_surface_step (trans (mkApps g args')) = None)
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (mkApps f args)) (trans (mkApps g args')) = true) :
-  template_heterogeneous_conversion Σ Γ (mkApps f args) (mkApps g args').
-Proof.
-  intros T U left right.
-  pose proof (left_prefix := template_application_spine_no_prefix left_nonempty left).
-  pose proof (right_prefix := template_application_spine_no_prefix right_nonempty right).
-  pose proof (left_shape := template_trans_application_spine f args left_head left_prefix left_nonempty).
-  pose proof (right_shape := template_trans_application_spine g args' right_head right_prefix right_nonempty).
-  rw left_shape in left_stopped. rw right_shape in right_stopped.
-  rw left_shape right_shape in accepted.
-  destruct (template_syntactic_application_components fuel _ _ _ _
-    left_stopped right_stopped accepted) as [heads arguments].
-  exact (template_syntactic_spines_sound fuel Γ f g args args' smaller heads arguments T U left right).
-Qed.
-(** For two source application spines, this step also covers surface
-    contractions on either side. Every recursive comparison uses the
-    predecessor budget. *)
-Theorem template_syntactic_application_sound fuel Γ f g args args'
-  (left_head : isApp f = false) (right_head : isApp g = false)
-  (left_nonempty : args <> []) (right_nonempty : args' <> [])
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (mkApps f args)) (trans (mkApps g args')) = true) :
-  template_heterogeneous_conversion Σ Γ (mkApps f args) (mkApps g args').
-Proof.
-  intros T U left right.
-  destruct (eqb_template_term (trans (mkApps f args)) (trans (mkApps g args')))
-    eqn:identical.
-  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
-    pose proof (left_prefix := template_application_spine_no_prefix left_nonempty left).
-    pose proof (right_prefix := template_application_spine_no_prefix right_nonempty right).
-    rw (template_trans_application_spine f args left_head left_prefix left_nonempty)
-      (template_trans_application_spine g args' right_head right_prefix right_nonempty) in identical.
-    destruct (template_syntactic_identical_application_components fuel _ _ _ _ identical)
-      as [heads arguments].
-    exact (template_syntactic_spines_sound fuel Γ f g args args'
-      smaller heads arguments T U left right).
-  - pose proof (checked := accepted).
-    cbn [TemplateSyntacticComparison.template_syntax_equal] in checked.
-    rw identical in checked.
-    destruct (template_surface_step (trans (mkApps f args))) as [raw_left|] eqn:left_step.
-    + destruct (template_surface_step_sound wfΣ hInj left left_step)
-        as [v [erased converted]].
-      rw -erased in checked.
-      destruct (smaller Γ v (mkApps g args') checked T U
-        (cumul_typing wfΣ _ Conv _ _ _ converted).2 right) as [rest].
-      apply sq. eapply cumul_Trans.
-      * exact (typing_closed_context (wfΣ := wfΣ) left).
-      * exact converted.
-      * exact rest.
-    + destruct (template_surface_step (trans (mkApps g args'))) as [raw_right|] eqn:right_step.
-      * destruct (template_surface_step_sound wfΣ hInj right right_step)
-          as [v [erased converted]].
-        rw -erased in checked.
-        destruct (smaller Γ (mkApps f args) v checked T U left
-          (cumul_typing wfΣ _ Conv _ _ _ converted).2) as [rest].
-        pose proof (back := conversion_retype wfΣ
-          (cumul_Sym typing Σ Γ Conv _ _ _ converted)
-          (cumul_typing wfΣ _ Conv _ _ _ rest).2).
-        apply sq. eapply cumul_Trans.
-        -- exact (typing_closed_context (wfΣ := wfΣ) left).
-        -- exact rest.
-        -- exact back.
-      * exact (template_syntactic_stopped_application_sound fuel Γ f g args args'
-          left_head right_head left_nonempty right_nonempty left_step right_step
-          smaller accepted T U left right).
-Qed.
 End SpineCongruence.
 
 Section GlobalCongruence.
@@ -886,124 +669,6 @@ Definition template_global_head (h : Ast.term) : bool :=
   | Ast.tInd _ _ | Ast.tConstruct _ _ _ => true
   | _ => false
   end.
-
-Lemma template_global_syntax_equal fuel h g
-  (left_global : template_global_head h = true)
-  (right_global : template_global_head g = true)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal fuel h g = true) :
-  h = g.
-Proof.
-  destruct h; cbn [template_global_head] in left_global; try discriminate.
-  all: destruct g; cbn [template_global_head] in right_global; try discriminate.
-  all: destruct fuel; cbn [TemplateSyntacticComparison.template_syntax_equal] in accepted;
-    destruct (eqb_template_term _ _) eqn:identical; try discriminate.
-  all: try solve [now apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical].
-  all: cbn [template_surface_step] in accepted; try discriminate.
-  all: repeat rw andb_true_iff in accepted;
-    repeat match goal with h : _ /\ _ |- _ => destruct h end;
-    repeat match goal with h : eqb _ _ = true |- _ => apply ReflectEq.eqb_eq in h end;
-    congruence.
-Qed.
-
-Lemma template_global_mkApps h a args
-  (global : template_global_head h = true) :
-  Ast.mkApps h (a :: args) = Ast.tApp h (a :: args).
-Proof. destruct h; try discriminate global; reflexivity. Qed.
-
-Lemma template_global_spine_stopped h args
-  (global : template_global_head h = true) :
-  template_surface_step (Ast.mkApps h args) = None.
-Proof. destruct h; try discriminate global; destruct args; reflexivity. Qed.
-
-Lemma template_global_spine_mismatch fuel h g a args
-  (left_global : template_global_head h = true)
-  (right_global : template_global_head g = true) :
-  TemplateSyntacticComparison.template_syntax_equal fuel h (Ast.tApp g (a :: args)) = false /\
-  TemplateSyntacticComparison.template_syntax_equal fuel (Ast.tApp h (a :: args)) g = false.
-Proof.
-  destruct h; try discriminate left_global.
-  all: destruct g; try discriminate right_global.
-  all: destruct fuel; split; reflexivity.
-Qed.
-
-Lemma template_syntactic_global_components fuel h g args args'
-  (left_global : template_global_head h = true)
-  (right_global : template_global_head g = true)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (Ast.mkApps h args) (Ast.mkApps g args') = true) :
-  h = g /\ forallb2 (TemplateSyntacticComparison.template_syntax_equal fuel) args args' = true.
-Proof.
-  destruct args as [|a args], args' as [|b args'].
-  - split; [exact (template_global_syntax_equal _ _ _ left_global right_global accepted)|reflexivity].
-  - rw (template_global_mkApps g b args' right_global) in accepted.
-    cbn [Ast.mkApps] in accepted.
-    rw (proj1 (template_global_spine_mismatch _ _ _ _ _ left_global right_global)) in accepted.
-    discriminate.
-  - rw (template_global_mkApps h a args left_global) in accepted.
-    cbn [Ast.mkApps] in accepted.
-    rw (proj2 (template_global_spine_mismatch _ _ _ _ _ left_global right_global)) in accepted.
-    discriminate.
-  - pose proof (left_stopped := template_global_spine_stopped h (a :: args) left_global).
-    pose proof (right_stopped := template_global_spine_stopped g (b :: args') right_global).
-    rw (template_global_mkApps h a args left_global) in left_stopped.
-    rw (template_global_mkApps g b args' right_global) in right_stopped.
-    rw (template_global_mkApps h a args left_global)
-      (template_global_mkApps g b args' right_global) in accepted.
-    destruct (template_syntactic_application_components _ _ _ _ _
-      left_stopped right_stopped accepted) as [heads arguments].
-    split; [exact (template_global_syntax_equal _ _ _ left_global right_global heads)|exact arguments].
-Qed.
-
-Section GlobalSyntax.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-
-Lemma template_syntactic_arguments_sound fuel Γ args args'
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : forallb2 (TemplateSyntacticComparison.template_syntax_equal fuel)
-    (map trans args) (map trans args') = true) :
-  All2 (template_heterogeneous_conversion Σ Γ) args args'.
-Proof.
-  induction args as [|a args ih] in args', accepted |- *;
-    destruct args' as [|b args']; cbn in accepted; try discriminate; [constructor|].
-  apply andb_true_iff in accepted as [head tail].
-  constructor; [exact (smaller Γ a b head)|exact (ih _ tail)].
-Qed.
-
-Theorem template_syntactic_inductive_sound fuel Γ ind ind' inst inst' args args'
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (tInd ind inst args)) (trans (tInd ind' inst' args')) = true) :
-  template_heterogeneous_conversion Σ Γ (tInd ind inst args) (tInd ind' inst' args').
-Proof.
-  destruct (template_syntactic_global_components fuel (Ast.tInd ind inst) (Ast.tInd ind' inst')
-    (map trans args) (map trans args') eq_refl eq_refl accepted)
-    as [heads arguments].
-  injection heads as <- <-.
-  apply (template_inductive_heterogeneous_conversion wfΣ).
-  exact (template_syntactic_arguments_sound fuel Γ args args' smaller arguments).
-Qed.
-
-Theorem template_syntactic_constructor_sound fuel Γ ind ind' k k' inst inst' args args'
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (tConstruct ind k inst args)) (trans (tConstruct ind' k' inst' args')) = true) :
-  template_heterogeneous_conversion Σ Γ
-    (tConstruct ind k inst args) (tConstruct ind' k' inst' args').
-Proof.
-  destruct (template_syntactic_global_components fuel (Ast.tConstruct ind k inst) (Ast.tConstruct ind' k' inst')
-    (map trans args) (map trans args') eq_refl eq_refl accepted)
-    as [heads arguments].
-  injection heads as <- <- <-.
-  apply (template_constructor_heterogeneous_conversion wfΣ).
-  exact (template_syntactic_arguments_sound fuel Γ args args' smaller arguments).
-Qed.
-End GlobalSyntax.
 End TemplateConversionSpine.
 
 (** * [TemplateConversionBinders] *)
@@ -1022,35 +687,6 @@ Import TemplateConversion TemplateConversionSpine TemplateConversionFoundations.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-
-(** The exact-syntax shortcut also supplies smaller-budget comparisons of
-    the domain and body. Binder names are ignored; relevance must agree. *)
-Lemma template_syntactic_binder_components fuel is_lambda na na' A A' b b'
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (if is_lambda then Ast.tLambda na A b else Ast.tProd na A b)
-    (if is_lambda then Ast.tLambda na' A' b' else Ast.tProd na' A' b') = true) :
-  eq_binder_annot na na' /\
-  TemplateSyntacticComparison.template_syntax_equal fuel A A' = true /\
-  TemplateSyntacticComparison.template_syntax_equal fuel b b' = true.
-Proof.
-  assert (step : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (if is_lambda then Ast.tLambda na A b else Ast.tProd na A b)
-    (if is_lambda then Ast.tLambda na' A' b' else Ast.tProd na' A' b') =
-    if eqb_template_term
-      (if is_lambda then Ast.tLambda na A b else Ast.tProd na A b)
-      (if is_lambda then Ast.tLambda na' A' b' else Ast.tProd na' A' b')
-    then true else eqb na.(binder_relevance) na'.(binder_relevance) &&
-      TemplateSyntacticComparison.template_syntax_equal fuel A A' &&
-      TemplateSyntacticComparison.template_syntax_equal fuel b b').
-  { destruct is_lambda; reflexivity. }
-  rw step in accepted. destruct (eqb_template_term _ _) eqn:identical.
-  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
-    destruct is_lambda; injection identical as <- <- <-;
-      split; [reflexivity|split; apply template_syntax_equal_refl
-             |reflexivity|split; apply template_syntax_equal_refl].
-  - repeat rw andb_true_iff in accepted. destruct accepted as [[annots domains] bodies].
-    apply ReflectEq.eqb_eq in annots. exact (conj annots (conj domains bodies)).
-Qed.
 
 Section BinderCongruence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -1114,138 +750,13 @@ Proof.
     - exact inv_left.1. }
   apply sq. exact (conversion_retype wfΣ converted left).
 Qed.
-
-Theorem template_syntactic_product_sound fuel Γ na na' sa sa' sb sb' A A' B B'
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (tProd na sa sb A B)) (trans (tProd na' sa' sb' A' B')) = true) :
-  template_heterogeneous_conversion Σ Γ
-    (tProd na sa sb A B) (tProd na' sa' sb' A' B').
-Proof.
-  destruct (template_syntactic_binder_components fuel false na na'
-    (trans A) (trans A') (trans B) (trans B') accepted) as [annots [domains bodies]].
-  apply template_product_heterogeneous_conversion; [exact annots| |].
-  - exact (smaller Γ A A' domains).
-  - exact (smaller (Γ ,, vass na sa A) B B' bodies).
-Qed.
-
-Theorem template_syntactic_lambda_sound fuel Γ na na' sa sa' sb sb' A A' B B' b b'
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (tLambda na sa sb A B b)) (trans (tLambda na' sa' sb' A' B' b')) = true) :
-  template_heterogeneous_conversion Σ Γ
-    (tLambda na sa sb A B b) (tLambda na' sa' sb' A' B' b').
-Proof.
-  destruct (template_syntactic_binder_components fuel true na na'
-    (trans A) (trans A') (trans b) (trans b') accepted) as [annots [domains bodies]].
-  apply template_lambda_heterogeneous_conversion; [exact annots| |].
-  - exact (smaller Γ A A' domains).
-  - exact (smaller (Γ ,, vass na sa A) b b' bodies).
-Qed.
 End BinderCongruence.
 End TemplateConversionBinders.
 
 (** * [TemplateConversionCoherence] *)
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require TemplateAnnotationRecovery TemplateFixpointCompleteness PCUICSafeConversionComplete.
+From MetaRocq.SafeChecker Require  TemplateFixpointCompleteness PCUICSafeConversionComplete.
 Module TemplateConversionCoherence.
-Arguments existT [A]%_type_scope P%_function_scope x _.
-(** Erasing annotations does not identify nonconvertible well-typed terms.
-
-    Recovery is used only in the proofs: its determinism provides a common
-    intermediate term. The direct Template comparison does not call recovery.
-    The hypotheses below are the existing annotation-recovery hypotheses,
-    including explicit annotation invariance of the abstract guard. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain.
-Import PCUICClosedTyp.
-Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalSound.
-Import PCUICToTemplate.
-Import TemplateAnnotationRecovery TemplateFixpointCompleteness TemplateMetadataCompleteness PCUICSafeConversionComplete TemplateConversion TemplateSyntaxEquality TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionReduction.
-Import ssreflect ssrbool Lia.
-Set Default Goal Selector "!".
-Local Open Scope type_scope.
-
-Section Coherence.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-
-(** A common successful inference run provides the same subject even
-    when the two sources were assigned different types. This is a proof-only
-    reconstruction: the executable direct comparator does not call it. *)
-Theorem typed_erasure_common_reconstruction {Γ t u A B}
-  (ht : typing Σ Γ t A) (hu : typing Σ Γ u B) (erased : trans t = trans u) :
-  ∥ {v : term & cumulSpec0 typing Σ Γ Conv t v A * cumulSpec0 typing Σ Γ Conv u v B} ∥.
-Proof.
-  pose (hwΓ := sq (typing_wf_local ht)).
-  destruct (infer_typed_template_annotations_complete wfΣ hInj hNorm hComparison
-    guards ht hwΓ) as [nt complete_t].
-  destruct (infer_typed_template_annotations_complete wfΣ hInj hNorm hComparison
-    guards hu hwΓ) as [nu complete_u].
-  destruct (complete_t (Nat.max nt nu) (Nat.le_max_l nt nu))
-    as [left [found_left conv_left]].
-  destruct (complete_u (Nat.max nt nu) (Nat.le_max_r nt nu))
-    as [right [found_right conv_right]].
-  pose (subject := fun raw => option_map (fun r => r.π1)
-    (infer_template_annotations wfΣ hInj hNorm hComparison guards
-      (Nat.max nt nu) Γ hwΓ raw)).
-  assert (left_subject : subject (trans t) = Some left.π1).
-  { unfold subject. now rw found_left. }
-  assert (right_subject : subject (trans u) = Some right.π1).
-  { unfold subject. now rw found_right. }
-  pose proof (eq_trans (eq_sym left_subject)
-    (eq_trans (f_equal subject erased) right_subject)) as common.
-  injection common as same. rw -same in conv_right.
-  destruct conv_left as [conv_left], conv_right as [conv_right].
-  apply sq. exists left.π1. exact (conv_left, conv_right).
-Qed.
-
-(** Exact erasure also gives conversion when the sources initially have
-    different assigned types. The common reconstruction can be retyped at
-    the left source's type before joining the two conversions. *)
-Theorem typed_erasure_heterogeneous_conversion {Γ t u A B}
-  (ht : typing Σ Γ t A) (hu : typing Σ Γ u B) (erased : trans t = trans u) :
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Proof.
-  destruct (typed_erasure_common_reconstruction ht hu erased) as [[v [left right]]].
-  pose proof (at_A := (cumul_typing wfΣ _ Conv _ _ _ left).2).
-  pose proof (back := conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv u v B right) at_A).
-  apply sq. eapply cumul_Trans.
-  - exact (typing_closed_context (wfΣ := wfΣ) ht).
-  - exact left.
-  - exact back.
-Qed.
-
-Theorem typed_erasure_conversion {Γ t u A s}
-  (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-  (hAs : typing Σ Γ A (tSort s)) (erased : trans t = trans u) :
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Proof. exact (typed_erasure_heterogeneous_conversion ht hu erased).
-Qed.
-
-(** The certified checker must accept equal erasures when the source typing
-    premises are established. This rules out the synthetic regression's
-    erased-annotation rejection in the well-typed domain. *)
-Theorem certified_view_equal_erasure {Γ t u A s}
-  (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-  (hAs : ∥ typing Σ Γ A (tSort s) ∥) (erased : trans t = trans u) :
-  conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm)
-    (sq hComparison) ht hu hAs) = true.
-Proof.
-  apply isconv_term_view_iff.
-  destruct ht as [ht], hu as [hu], hAs as [hAs].
-  exact (typed_erasure_conversion ht hu hAs erased).
-Qed.
-
-End Coherence.
 End TemplateConversionCoherence.
 
 (** * [TemplateConversionSyntactic] *)
@@ -1267,23 +778,6 @@ Import ssreflect ssrbool.
 Import Equations.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-
-Lemma template_syntactic_projection_components fuel p p' c c'
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (Ast.tProj p c) (Ast.tProj p' c') = true) :
-  p = p' /\ TemplateSyntacticComparison.template_syntax_equal fuel c c' = true.
-Proof.
-  assert (step : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (Ast.tProj p c) (Ast.tProj p' c') =
-    if eqb_template_term (Ast.tProj p c) (Ast.tProj p' c') then true else
-      eqb p p' && TemplateSyntacticComparison.template_syntax_equal fuel c c').
-  { reflexivity. }
-  rw step in accepted. destruct (eqb_template_term _ _) eqn:identical.
-  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
-    injection identical as <- <-. split; [reflexivity|apply template_syntax_equal_refl].
-  - apply andb_true_iff in accepted as [projections scrutinees].
-    apply ReflectEq.eqb_eq in projections. exact (conj projections scrutinees).
-Qed.
 
 Section ProjectionSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
@@ -1325,50 +819,7 @@ Proof.
     exact (typing_wf_sort wfΣ sorted'). }
   apply sq. exact (conversion_retype wfΣ converted left).
 Qed.
-
-Theorem template_syntactic_projection_sound fuel Γ p p' u u' pars pars' s s' c c'
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (tProj p u pars s c)) (trans (tProj p' u' pars' s' c')) = true) :
-  template_heterogeneous_conversion Σ Γ
-    (tProj p u pars s c) (tProj p' u' pars' s' c').
-Proof.
-  destruct (template_syntactic_projection_components fuel p p' (trans c) (trans c') accepted)
-    as [<- compared].
-  apply template_projection_heterogeneous_conversion. exact (smaller Γ c c' compared).
-Qed.
 End ProjectionSoundness.
-
-Lemma template_syntactic_case_components fuel ci ci' p p' c c' brs brs'
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (Ast.tCase ci p c brs) (Ast.tCase ci' p' c' brs') = true) :
-  ci = ci' /\
-  TemplateSyntacticComparison.template_syntax_equal fuel c c' = true /\
-  TemplateSyntacticComparison.template_syntax_equal fuel p.(Ast.preturn) p'.(Ast.preturn) = true /\
-  forallb2 (fun b b' => TemplateSyntacticComparison.template_syntax_equal fuel
-    b.(Ast.bbody) b'.(Ast.bbody)) brs brs' = true.
-Proof.
-  cbn [TemplateSyntacticComparison.template_syntax_equal] in accepted.
-  destruct (eqb_template_term _ _) eqn:identical.
-  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
-    injection identical as <- <- <- <-. split; [reflexivity|].
-    split; [apply template_syntax_equal_refl|].
-    split; [apply template_syntax_equal_refl|].
-    induction brs as [|b brs ih]; [reflexivity|].
-    cbn [forallb2]. now rw template_syntax_equal_refl ih.
-  - cbn [template_surface_step] in accepted.
-    repeat rw andb_true_iff in accepted.
-    destruct accepted as [[[[[[info params] instances] contexts] returns] scrutinees] branches].
-    apply ReflectEq.eqb_eq in info.
-    split; [exact info|]. split; [exact scrutinees|]. split; [exact returns|].
-    induction brs as [|b brs ih] in brs', branches |- *;
-      destruct brs' as [|b' brs']; cbn in branches; try discriminate; [reflexivity|].
-    repeat rw andb_true_iff in branches.
-    destruct branches as [[branch_contexts body] tail].
-    cbn [forallb2]. rw body. cbn. exact (ih _ tail).
-Qed.
 
 Section CaseSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -1481,25 +932,6 @@ Proof.
   exact (case_frame_conversion (sq wfΣ) instances sorts declared (sq left) (sq right)
     (sq typed_arguments) (sq converted_scrutinees) (sq converted_returns) converted_branches).
 Qed.
-
-Theorem template_syntactic_case_sound fuel Γ ci ci' p p' c c' brs brs'
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (tCase ci p c brs)) (trans (tCase ci' p' c' brs')) = true) :
-  template_heterogeneous_conversion Σ Γ (tCase ci p c brs) (tCase ci' p' c' brs').
-Proof.
-  destruct (template_syntactic_case_components fuel ci ci' _ _ _ _ _ _ accepted)
-    as [<- [scrutinees [returns branches]]].
-  apply template_case_heterogeneous_conversion.
-  - exact (smaller Γ c c' scrutinees).
-  - intro Δ. exact (smaller Δ p.(preturn) p'.(preturn) returns).
-  - induction brs as [|br brs ih] in brs', branches |- *;
-      destruct brs' as [|br' brs']; cbn in branches; try discriminate; [constructor|].
-    apply andb_true_iff in branches as [body tail].
-    constructor; [intro Δ; exact (smaller Δ br.(bbody) br'.(bbody) body)|exact (ih _ tail)].
-Qed.
 End CaseSoundness.
 
 Section RecursiveSoundness.
@@ -1580,51 +1012,6 @@ Proof.
     eapply conversion_retype; [exact wfΣ| |exact left].
     eapply cumul_Fix; eassumption.
 Qed.
-
-Lemma template_syntactic_recursive_components fuel Γ ds es
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : forallb2 (template_definition_syntax fuel)
-    (map template_erased_definition ds) (map template_erased_definition es) = true) :
-  All2 (template_recursive_components Γ) ds es.
-Proof.
-  induction ds as [|d ds ih] in es, accepted |- *;
-    destruct es as [|e es]; cbn [map forallb2] in accepted; try discriminate; [constructor|].
-  apply andb_true_iff in accepted as [definition tail].
-  change (TemplateSyntacticComparison.template_syntax_equal fuel (trans d.(dtype)) (trans e.(dtype)) &&
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans d.(dbody)) (trans e.(dbody)) &&
-    eqb d.(rarg) e.(rarg) && eqb d.(dname).(binder_relevance) e.(dname).(binder_relevance) = true) in definition.
-  apply andb_true_iff in definition as [prefix names].
-  apply andb_true_iff in prefix as [prefix recursive_arguments].
-  apply andb_true_iff in prefix as [types bodies].
-  apply ReflectEq.eqb_eq in recursive_arguments. apply ReflectEq.eqb_eq in names.
-  constructor; [|exact (ih _ tail)].
-  split; [exact recursive_arguments|]. split; [exact names|].
-  split; [exact (smaller Γ d.(dtype) e.(dtype) types)|].
-  intro Δ. exact (smaller Δ d.(dbody) e.(dbody) bodies).
-Qed.
-
-Theorem template_syntactic_recursive_sound fuel Γ is_cofix ds es k l
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (template_recursive_source is_cofix ds k))
-    (trans (template_recursive_source is_cofix es l)) = true) :
-  template_heterogeneous_conversion Σ Γ
-    (template_recursive_source is_cofix ds k) (template_recursive_source is_cofix es l).
-Proof.
-  assert (raw : TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (if is_cofix then Ast.tCoFix (map template_erased_definition ds) k
-     else Ast.tFix (map template_erased_definition ds) k)
-    (if is_cofix then Ast.tCoFix (map template_erased_definition es) l
-     else Ast.tFix (map template_erased_definition es) l) = true).
-  { destruct is_cofix; exact accepted. }
-  destruct (template_recursive_syntax_components fuel is_cofix _ _ _ _ raw) as [<- definitions].
-  apply template_recursive_heterogeneous_conversion.
-  exact (template_syntactic_recursive_components fuel Γ ds es smaller definitions).
-Qed.
 End RecursiveSoundness.
 
 (** Stopped comparisons preserve the outer constructor. Flattened global
@@ -1639,57 +1026,8 @@ Definition template_syntactic_tag (t : Ast.term) : nat :=
   | Ast.tInt _ => 16 | Ast.tFloat _ => 17 | Ast.tString _ => 18 | Ast.tArray _ _ _ _ => 19
   end.
 
-Lemma template_syntactic_stopped_tag fuel x y
-  (left_stopped : template_surface_step x = None)
-  (right_stopped : template_surface_step y = None)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal fuel x y = true) :
-  template_syntactic_tag x = template_syntactic_tag y.
-Proof.
-  destruct fuel; cbn [TemplateSyntacticComparison.template_syntax_equal] in accepted;
-    destruct (eqb_template_term _ _) eqn:identical; try discriminate.
-  all: try solve [apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical;
-    now subst y].
-  rw left_stopped right_stopped in accepted.
-  destruct x, y; cbn in accepted; try discriminate; reflexivity.
-Qed.
-
-Lemma template_syntactic_stopped_global fuel x y
-  (left_stopped : template_surface_step x = None)
-  (right_stopped : template_surface_step y = None)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal fuel x y = true) :
-  template_global_head x = template_global_head y.
-Proof.
-  pose proof (same := template_syntactic_stopped_tag _ _ _ left_stopped right_stopped accepted).
-  destruct x, y; cbn in same; try discriminate; reflexivity.
-Qed.
-
-Lemma template_surface_application_head_stopped h args :
-  template_surface_step (Ast.tApp h args) = None -> template_surface_step h = None.
-Proof.
-  destruct h; try reflexivity; cbn [template_surface_step]; try discriminate.
-Qed.
-
 Definition template_ordinary_application (t : Ast.term) : bool :=
   match t with Ast.tApp h _ => negb (template_global_head h) | _ => false end.
-
-Lemma template_syntactic_stopped_application_origin fuel x y
-  (left_stopped : template_surface_step x = None)
-  (right_stopped : template_surface_step y = None)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal fuel x y = true) :
-  template_ordinary_application x = template_ordinary_application y.
-Proof.
-  destruct fuel; cbn [TemplateSyntacticComparison.template_syntax_equal] in accepted;
-    destruct (eqb_template_term _ _) eqn:identical; try discriminate.
-  all: try solve [apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical; now subst y].
-  rw left_stopped right_stopped in accepted.
-  destruct x, y; try discriminate accepted; try reflexivity.
-  apply andb_true_iff in accepted as [heads arguments].
-  unfold template_ordinary_application.
-  rw (template_syntactic_stopped_global _ _ _
-    (template_surface_application_head_stopped _ _ left_stopped)
-    (template_surface_application_head_stopped _ _ right_stopped) heads).
-  reflexivity.
-Qed.
 
 Section SourceShape.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
@@ -1734,26 +1072,6 @@ Proof.
 Qed.
 End SourceShape.
 
-Definition template_syntactic_leaf (t : Ast.term) : bool :=
-  match t with Ast.tRel _ | Ast.tSort _ | Ast.tConst _ _ => true | _ => false end.
-
-Lemma template_syntactic_leaf_equal fuel x y
-  (left_leaf : template_syntactic_leaf x = true)
-  (right_leaf : template_syntactic_leaf y = true)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal fuel x y = true) : x = y.
-Proof.
-  destruct x; try discriminate left_leaf.
-  all: destruct y; try discriminate right_leaf.
-  all: destruct fuel; cbn [TemplateSyntacticComparison.template_syntax_equal] in accepted;
-    destruct (eqb_template_term _ _) eqn:identical; try discriminate.
-  all: try solve [now apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical].
-  all: cbn [template_surface_step] in accepted; try discriminate;
-    repeat rw andb_true_iff in accepted;
-    repeat match goal with h : _ /\ _ |- _ => destruct h end;
-    repeat match goal with h : eqb _ _ = true |- _ => apply ReflectEq.eqb_eq in h end;
-    congruence.
-Qed.
-
 Section StoppedSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
@@ -1764,181 +1082,7 @@ Proof.
   destruct (typing_head_chain typed) as [C [canonical chain]].
   destruct t; try exact I; depelim canonical.
 Qed.
-
-Lemma template_syntactic_source_application_sound fuel Γ t u
-  (left_app : isApp t = true) (right_app : isApp u = true)
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel) (trans t) (trans u) = true) :
-  template_heterogeneous_conversion Σ Γ t u.
-Proof.
-  destruct (decompose_app t) as [f args] eqn:decomposed.
-  destruct (decompose_app u) as [g args'] eqn:decomposed'.
-  pose proof (left_head := decompose_app_notApp _ _ _ decomposed).
-  pose proof (right_head := decompose_app_notApp _ _ _ decomposed').
-  pose proof (left_rebuilt := decompose_app_inv decomposed).
-  pose proof (right_rebuilt := decompose_app_inv decomposed').
-  assert (left_nonempty : args <> []).
-  { intro empty. rw left_rebuilt empty /= in left_app. congruence. }
-  assert (right_nonempty : args' <> []).
-  { intro empty. rw right_rebuilt empty /= in right_app. congruence. }
-  rw left_rebuilt right_rebuilt in accepted |- *.
-  exact (template_syntactic_application_sound wfΣ hInj fuel Γ f g args args'
-    left_head right_head left_nonempty right_nonempty smaller accepted).
-Qed.
-
-(** Assemble all structural families under one predecessor-budget premise.
-    Surface contractions and exact erasure are handled by the outer induction. *)
-Theorem template_syntactic_stopped_sound fuel Γ t u
-  (smaller : forall Δ x y,
-    TemplateSyntacticComparison.template_syntax_equal fuel (trans x) (trans y) = true ->
-    template_heterogeneous_conversion Σ Δ x y)
-  (left_stopped : template_surface_step (trans t) = None)
-  (right_stopped : template_surface_step (trans u) = None)
-  (accepted : TemplateSyntacticComparison.template_syntax_equal (S fuel) (trans t) (trans u) = true) :
-  template_heterogeneous_conversion Σ Γ t u.
-Proof.
-  intros T U left right.
-  pose proof (origins := template_syntactic_stopped_application_origin _ _ _ left_stopped right_stopped accepted).
-  rw (template_source_application_origin wfΣ hInj left)
-    (template_source_application_origin wfΣ hInj right) in origins.
-  destruct (isApp t) eqn:left_app.
-  - assert (right_app : isApp u = true) by congruence.
-    exact (template_syntactic_source_application_sound fuel Γ t u left_app right_app
-      smaller accepted T U left right).
-  - assert (right_app : isApp u = false) by congruence.
-    pose proof (supported_left := template_source_supported left).
-    pose proof (supported_right := template_source_supported right).
-    pose proof (tags := template_syntactic_stopped_tag _ _ _ left_stopped right_stopped accepted).
-    destruct t; try discriminate left_app; try contradiction.
-    all: destruct u; try discriminate right_app; try contradiction.
-    all: try solve [eapply (template_syntactic_product_sound wfΣ hInj hNorm); eassumption].
-    all: try solve [eapply (template_syntactic_lambda_sound wfΣ hInj hNorm); eassumption].
-    all: try solve [eapply (template_syntactic_projection_sound wfΣ hInj); eassumption].
-    all: try solve [eapply (template_syntactic_case_sound wfΣ hInj hNorm); eassumption].
-    all: try solve [eapply (template_syntactic_inductive_sound wfΣ); eassumption].
-    all: try solve [eapply (template_syntactic_constructor_sound wfΣ); eassumption].
-    all: try solve [eapply (template_syntactic_recursive_sound wfΣ hInj hNorm fuel Γ false); eassumption].
-    all: try solve [eapply (template_syntactic_recursive_sound wfΣ hInj hNorm fuel Γ true); eassumption].
-    all: try discriminate left_stopped; try discriminate right_stopped.
-    all: cbn [trans template_syntactic_tag Ast.mkApps] in tags; try discriminate tags.
-    all: try solve [
-      lazymatch type of accepted with
-      | TemplateSyntacticComparison.template_syntax_equal ?n ?x ?y = true =>
-        pose proof (same := template_syntactic_leaf_equal n x y eq_refl eq_refl accepted)
-      end; injection same; intros; subst; apply sq; now apply cumul_Refl].
-    all: try solve [
-      lazymatch type of left with typing _ _ ?x _ =>
-      lazymatch type of right with typing _ _ ?y _ =>
-        destruct (template_syntactic_global_components fuel
-          (template_origin_head x) (template_origin_head y)
-          (map trans (template_origin_prefix x)) (map trans (template_origin_prefix y))
-          eq_refl eq_refl accepted) as [impossible _]; discriminate impossible
-      end end].
-    all: repeat match type of tags with
-      | context [map trans ?args] => destruct args; cbn [trans Ast.mkApps map template_syntactic_tag] in tags
-      end.
-    all: discriminate tags.
-Qed.
 End StoppedSoundness.
-
-Lemma template_forallb2_mono {X Y} (p q : X -> Y -> bool) xs ys
-  (related : forall x y, p x y = true -> q x y = true) :
-  forallb2 p xs ys = true -> forallb2 q xs ys = true.
-Proof.
-  intro checked. apply All2_forallb2.
-  eapply All2_impl; [exact (forallb2_All2 checked)|].
-  intros x y h. exact (related x y h).
-Qed.
-
-Local Ltac template_promote_syntax ih :=
-  repeat match goal with h : _ && _ = true |- _ => apply andb_true_iff in h as [? ?] end;
-  first [assumption | apply ih; assumption |
-    apply andb_true_iff; split; [template_promote_syntax ih | template_promote_syntax ih] |
-    match goal with
-    | h : forallb2 ?p ?xs ?ys = true |- forallb2 ?q ?xs ?ys = true =>
-      eapply (template_forallb2_mono p q xs ys); [intros a b checked; cbn in checked |- *; template_promote_syntax ih |exact h]
-    end].
-
-Lemma template_syntax_equal_incr fuel x y :
-  TemplateSyntacticComparison.template_syntax_equal fuel x y = true ->
-  TemplateSyntacticComparison.template_syntax_equal (S fuel) x y = true.
-Proof.
-  induction fuel as [|fuel ih] in x, y |- *.
-  - cbn [TemplateSyntacticComparison.template_syntax_equal].
-    fold TemplateSyntacticComparison.template_syntax_equal.
-    destruct (eqb_template_term x y); [reflexivity|discriminate].
-  - cbn [TemplateSyntacticComparison.template_syntax_equal].
-    fold TemplateSyntacticComparison.template_syntax_equal.
-    destruct (eqb_template_term x y); [reflexivity|].
-    destruct (template_surface_step x) as [x'|] eqn:left_step; [exact (ih x' y)|].
-    destruct (template_surface_step y) as [y'|] eqn:right_step.
-    + pose proof (ih x y') as enough.
-      cbn [TemplateSyntacticComparison.template_syntax_equal] in enough.
-      rw left_step in enough. exact enough.
-    + destruct x, y; cbn -[TemplateSyntacticComparison.template_syntax_equal];
-      intro checked; try discriminate; template_promote_syntax ih.
-Qed.
-
-Lemma template_syntax_equal_monotone lower upper x y (enough : lower <= upper) :
-  TemplateSyntacticComparison.template_syntax_equal lower x y = true ->
-  TemplateSyntacticComparison.template_syntax_equal upper x y = true.
-Proof.
-  induction enough; [trivial|]. intro accepted.
-  apply template_syntax_equal_incr. exact (IHenough accepted).
-Qed.
-
-Section SyntacticSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-
-(** Every successful syntactic shortcut is sound. Normalization remains a
-    logical hypothesis; guard annotation invariance supports exact erasure
-    coherence. The executable shortcut constructs no annotations. *)
-Theorem template_syntactic_sound fuel Γ t u
-  (accepted : TemplateSyntacticComparison.template_syntax_equal fuel (trans t) (trans u) = true) :
-  template_heterogeneous_conversion Σ Γ t u.
-Proof.
-  induction fuel as [|fuel smaller] in Γ, t, u, accepted |- *.
-  - intros A B left right.
-    cbn [TemplateSyntacticComparison.template_syntax_equal] in accepted.
-    destruct (eqb_template_term _ _) eqn:identical; [|discriminate].
-    apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
-    exact (typed_erasure_heterogeneous_conversion wfΣ hInj hNorm hComparison
-      guards left right identical).
-  - intros A B left right.
-    pose proof (checked := accepted).
-    cbn [TemplateSyntacticComparison.template_syntax_equal] in checked.
-    destruct (eqb_template_term _ _) eqn:identical.
-    + apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
-      exact (typed_erasure_heterogeneous_conversion wfΣ hInj hNorm hComparison
-        guards left right identical).
-    + destruct (template_surface_step (trans t)) as [raw_left|] eqn:left_step.
-      * destruct (template_surface_step_sound wfΣ hInj left left_step) as [v [erased converted]].
-        rw -erased in checked.
-        destruct (smaller Γ v u checked A B (cumul_typing wfΣ _ Conv _ _ _ converted).2 right) as [rest].
-        apply sq. eapply cumul_Trans.
-        -- exact (typing_closed_context (wfΣ := wfΣ) left).
-        -- exact converted.
-        -- exact rest.
-      * destruct (template_surface_step (trans u)) as [raw_right|] eqn:right_step.
-        -- destruct (template_surface_step_sound wfΣ hInj right right_step) as [v [erased converted]].
-           rw -erased in checked.
-           destruct (smaller Γ t v checked A B left (cumul_typing wfΣ _ Conv _ _ _ converted).2) as [rest].
-           pose proof (back := conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv _ _ _ converted)
-             (cumul_typing wfΣ _ Conv _ _ _ rest).2).
-           apply sq. eapply cumul_Trans.
-           ++ exact (typing_closed_context (wfΣ := wfΣ) left).
-           ++ exact rest.
-           ++ exact back.
-        -- exact (template_syntactic_stopped_sound wfΣ hInj hNorm fuel Γ t u
-             smaller left_step right_step accepted A B left right).
-Qed.
-
-End SyntacticSoundness.
 End TemplateConversionSyntactic.
 
 (** * [TemplateConversionSimulation] *)
@@ -1957,13 +1101,6 @@ Import ssreflect ssrbool Lia.
 Import Equations.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-
-(** These are proof-side origins of successful computations. They retain the
-    original subject; inferred type annotations need not match its caches. *)
-Definition template_head_origin {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t A raw : Type :=
-  ∑ u, (trans u = raw) * cumulSpec0 typing Σ Γ Conv t u A.
-Definition template_reader_origin {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t raw : Type :=
-  ∑ A, (trans A = raw) * typing Σ Γ t A.
 
 Lemma template_trans_sort_inv t s : trans t = Ast.tSort s -> t = tSort s.
 Proof.
@@ -2033,18 +1170,6 @@ Proof.
 Qed.
 End GlobalOrigins.
 
-Section HeadSteps.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- (universes : template_universe_comparison) (n : nat).
-Lemma template_head_origin_self {Γ t A raw}
- (typed : typing Σ Γ t A) (same : trans t = raw) :
- ∥ template_head_origin Σ Γ t A raw ∥.
-Proof. sq. exists t. split; [exact same|now apply cumul_Refl]. Qed.
-
-End HeadSteps.
-
 Lemma template_trans_cofix_spine_inv t rawds idx rawargs
  (decomposed : AstUtils.decompose_app (trans t) = (Ast.tCoFix rawds idx, rawargs)) :
  ∑ ds args, (t = mkApps (tCoFix ds idx) args) *
@@ -2063,25 +1188,6 @@ Proof.
    + exact arguments.
  - destruct prim as [tag value]. destruct value; discriminate heads.
 Qed.
-
-Section ConstructorIndex.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Lemma template_projection_constructor_index {Γ p u pars s ind k inst args T}
- (typed : typing Σ Γ (tProj p u pars s (tConstruct ind k inst args)) T)
- (same : ind = p.(proj_ind)) : k = 0.
-Proof.
- subst ind.
- destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
- destruct (inversion_tConstruct scrutinee)
-   as [md' [id' [cd' [context [constructor rest']]]]].
- destruct (declared_inductive_inj
-   (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 (proj1 declared)))
-   (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 constructor))) as [<- <-].
- destruct (on_declared_projection (wfΣ := wfΣ) declared) as [[_ ctors] _].
- destruct constructor as [_ selected]. rw ctors in selected.
- destruct k; [reflexivity|]. destruct k; discriminate selected.
-Qed.
-End ConstructorIndex.
 
 End TemplateConversionSimulation.
 
@@ -2104,34 +1210,8 @@ Local Open Scope type_scope.
 
 Import TemplateConversionSimulation.
 
-Definition template_application_step
- (reduce : Ast.Env.context -> Ast.term -> option Ast.term) Γ f args : option Ast.term :=
- match f, args with
- | Ast.tLambda _ _ body, a :: rest => reduce Γ (Ast.mkApps (Ast.subst0 [a] body) rest)
- | Ast.tFix ds idx, _ =>
-   match template_unfold false ds idx with
-   | Some (rarg, body) => match nth_error args rarg with
-     | None => Some (Ast.mkApps f args)
-     | Some arg => match template_fix_relevance ds idx with
-       | Some Relevant =>
-           match reduce Γ arg with
-           | Some arg' => let '(h, _) := AstUtils.decompose_app arg' in
-             let args' := firstn rarg args ++ arg' :: skipn (S rarg) args in
-             match h with
-             | Ast.tConstruct _ _ _ => reduce Γ (Ast.mkApps body args')
-             | _ => Some (Ast.mkApps f args') end
-           | None => None end
-       | Some Irrelevant => Some (Ast.mkApps f args)
-       | None => None end
-     end
-   | None => None end
- | _, _ => Some (Ast.mkApps f args)
- end.
-
 Definition template_replace_argument (a : app_annot) (value : term) :=
  mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) value.
-Definition template_replace_spine args n a value :=
- firstn n args ++ template_replace_argument a value :: skipn (S n) args.
 
 Lemma template_spine_selected_split {X} (args : list X) n a (selected : nth_error args n = Some a) :
  args = firstn n args ++ a :: skipn (S n) args.
@@ -2141,122 +1221,10 @@ Proof.
  - now rw (annotated_skipn_nth args n a selected).
 Qed.
 
-Lemma template_replace_spine_selected args n a value (selected : nth_error args n = Some a) :
- nth_error (template_replace_spine args n a value) n = Some (template_replace_argument a value).
-Proof.
- unfold template_replace_spine.
- assert (bound : n < #|args|) by (eapply nth_error_Some_length; exact selected).
- assert (prefix : #|firstn n args| = n) by (rw length_firstn Nat.min_l; lia).
- rw nth_error_app2; [lia|now rw prefix Nat.sub_diag].
-Qed.
-
-Lemma template_replace_spine_trans args n a value :
- map (fun a => trans a.(aa_arg)) (template_replace_spine args n a value) =
- firstn n (map (fun a => trans a.(aa_arg)) args) ++
-   trans value :: skipn (S n) (map (fun a => trans a.(aa_arg)) args).
-Proof.
- unfold template_replace_spine. rw map_app /= firstn_map skipn_map. reflexivity.
-Qed.
-
-Section Replacement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Lemma template_replace_spine_conversion {Γ f args n a value A T}
- (typed : typing Σ Γ (mkApps f args) T) (selected : nth_error args n = Some a)
- (converted : cumulSpec0 typing Σ Γ Conv a.(aa_arg) value A) :
- cumulSpec0 typing Σ Γ Conv (mkApps f args)
-   (mkApps f (template_replace_spine args n a value)) T.
-Proof.
- pose proof (split := template_spine_selected_split args n a selected).
- assert (split_typed : typing Σ Γ (mkApps f (firstn n args ++ a :: skipn (S n) args)) T).
- { now rw -split. }
- pose proof (compared := ComputationalSoundness.mkApps_argument_comparison_sound wfΣ split_typed
-   (fun B atB => conv_retarget (wfΣ := wfΣ) converted atB)).
- rw -split in compared. exact compared.
-Qed.
-End Replacement.
-
 End TemplateConversionApplication.
 
 (** * [TemplateConversionReadiness] *)
 Module TemplateConversionReadiness.
-Arguments existT [A]%_type_scope P%_function_scope x _.
-(** Syntactic invariants of successful direct weak-head evaluation. *)
-Import utils.
-Import BasicAst Universes.
-
-Import TemplateConversion TemplateConversionApplication TemplateConversionReduction TemplateSyntaxEquality.
-Import ssreflect ssrbool.
-Set Default Goal Selector "!".
-
-(** Only heads inspected recursively by neutral comparison are constrained.
-    Case scrutinees may be retained when a singleton guard rejects. *)
-Fixpoint template_head_ready (t : Ast.term) : Prop :=
- match t with
- | Ast.tCast _ _ _ | Ast.tLetIn _ _ _ _ => False
- | Ast.tApp f args => Ast.isApp f = false /\ args <> [] /\
-     template_head_ready f /\ Ast.isLambda f = false
- | Ast.tProj _ c => template_head_ready c
- | _ => True
- end.
-
-Lemma template_head_ready_decompose t f args
- (ready : template_head_ready t) (decomposed : AstUtils.decompose_app t = (f,args)) :
- template_head_ready f /\ Ast.isApp f = false.
-Proof.
- destruct t; cbn [AstUtils.decompose_app] in decomposed;
-   injection decomposed as <- <-; try (split; [exact ready|reflexivity]).
- cbn [template_head_ready] in ready. tauto.
-Qed.
-
-Lemma template_head_ready_mkApps f args
- (ready : template_head_ready f) (not_app : Ast.isApp f = false)
- (not_lambda : Ast.isLambda f = false) :
- template_head_ready (Ast.mkApps f args).
-Proof.
- destruct args as [|a args]; [exact ready|].
- destruct f; cbn [Ast.mkApps template_head_ready Ast.isApp Ast.isLambda] in *;
-   try contradiction; try discriminate; repeat split; try assumption; discriminate.
-Qed.
-
-Lemma template_head_ready_surface t (ready : template_head_ready t) :
- template_surface_step t = None.
-Proof.
- destruct t; try reflexivity; try contradiction.
- destruct ready as [not_app [nonempty [ready not_lambda]]].
- destruct t; cbn [Ast.isApp Ast.isLambda template_head_ready] in *;
-   try contradiction; try discriminate; reflexivity.
-Qed.
-
-Section Application.
-Context (reduce : Ast.Env.context -> Ast.term -> option Ast.term).
-Hypothesis reductions : forall Γ t result, reduce Γ t = Some result -> template_head_ready result.
-
-Lemma template_application_step_ready Γ f args result
- (ready : template_head_ready f) (not_app : Ast.isApp f = false)
- (computed : template_application_step reduce Γ f args = Some result) :
- template_head_ready result.
-Proof.
- destruct f; try contradiction ready; try discriminate not_app;
-   try (match type of ready with template_head_ready ?f =>
-     change (Some (Ast.mkApps f args) = Some result) in computed;
-     injection computed as <-; apply template_head_ready_mkApps; [exact ready|reflexivity|reflexivity] end).
- - destruct args as [|a args]; [injection computed as <-; exact I|].
-   exact (reductions _ _ _ computed).
- - cbn [template_application_step] in computed.
-   destruct (template_unfold false mfix idx) as [[rarg body]|]; [|discriminate].
-   destruct (nth_error args rarg) as [arg|].
-   2: { injection computed as <-. apply template_head_ready_mkApps; reflexivity || exact I. }
-   destruct (template_fix_relevance mfix idx) as [[]|]; [|injection computed as <-; (apply template_head_ready_mkApps; reflexivity || exact I)|discriminate].
-   destruct (reduce Γ arg) as [arg'|]; [|discriminate].
-   destruct (AstUtils.decompose_app arg') as [h values].
-   destruct h; try (injection computed as <-; apply template_head_ready_mkApps; reflexivity || exact I).
-   exact (reductions _ _ _ computed).
-Qed.
-End Application.
-
-Import TemplateConversionFoundations.TemplateConversionHeadReduction.
-
-Import TemplateConversionSyntactic TemplateConversionSpine.
 
 End TemplateConversionReadiness.
 

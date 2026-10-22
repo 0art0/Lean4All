@@ -24,7 +24,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedHeadComputation
   PCUICNormalizationCertificateTypes PCUICNormalizationCompleteness
-  PCUICNormalizationNeutralFuel.
+  PCUICComputationalTypeReduction.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -64,19 +64,6 @@ Definition computational_branch_inputs Γ ci md id p k ctors brs : Type :=
     let cbty := case_branch_type ci.(ci_ind) md id p br (case_predicate_term ci md id p) i cd in
     wf_local Σ (Γ ,,, cbty.1) × typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 ×
     typing Σ (Γ ,,, cbty.1) cbty.2 (tSort p.(psort))) k ctors brs.
-
-Lemma certified_type_whnf_head Γ A n s (cert : C.deep_type_whnf Σ Γ A n s) : C.whnf Σ Γ A.
-Proof.
-  unfold C.deep_type_whnf in cert. depelim cert; try solve [constructor].
-  apply C.dn_whnf_ne. exact cert1.
-Qed.
-
-Definition certified_type_whnf_as_type Γ A n s (cert : C.deep_type_whnf Σ Γ A n s) :
-  C.deep_type Σ Γ A n s :=
-  C.dn_type_red Σ Γ A A n s
-    (C.dn_red_type Σ Γ A A s (C.normal_derivation_type_sorting Σ _ cert)
-      (C.dn_red_refl Σ Γ A) (certified_type_whnf_head _ _ _ _ cert)
-      (cumul_Refl typing Σ Γ Conv A (tSort s) (C.normal_derivation_type_sorting Σ _ cert))) cert.
 
 Lemma computational_mfix_relevances Γ ds :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ->
@@ -387,18 +374,4 @@ Proof.
   exact (certified_type_computation_reindexing wfΣ hNorm hInj
     certified_type_computation_at_index).
 Qed.
-
-Corollary certified_neutral_computation Γ t n A s nA
-    (cert : C.deep_neutral Σ Γ t n A s) (cache : deep_type Σ Γ A nA s) :
-    deep_neutral Σ Γ t n A s.
-Proof. exact (certified_deep_derivation_computation _ cert nA cache). Qed.
-
-Corollary certified_normal_computation Γ t n A nA s
-    (cert : C.deep_normal Σ Γ t n A nA s) : deep_normal Σ Γ t n A nA s.
-Proof. exact (certified_deep_derivation_computation _ cert). Qed.
-
-Corollary certified_normal_whnf_computation Γ t n A nA s
-    (cert : C.deep_normal_whnf Σ Γ t n A nA s) :
-  whnf Σ Γ t -> deep_normal_whnf Σ Γ t n A nA s.
-Proof. exact (certified_deep_derivation_computation _ cert). Qed.
 End DeepComputation.

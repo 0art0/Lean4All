@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Direct cases: typed inversion indices, motives, branches and rejection.
-    Graph observation bounds are confined to these executable regressions. *)
+    Finite call graphs certify these executable regressions. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.
@@ -71,12 +71,10 @@ Ltac cases_step :=
         rw same; apply hasdef_ret]
   | |- template_backend_run _ _ _ ↦ _ =>
       apply template_backend_graph_value;
-      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
-      vm_compute; reflexivity
+      solve_partial_graph
   | |- template_split_run _ _ _ ↦ _ =>
       apply template_split_graph_value;
-      eapply (@observe_graph template_split_request template_split_response _ 128 _ _);
-      vm_compute; reflexivity
+      solve_partial_graph
   | |- direct_bind _ _ ↦ _ =>
       first [eapply direct_bind_some; [cases_step|cases_step]
             |apply direct_bind_none; cases_step]

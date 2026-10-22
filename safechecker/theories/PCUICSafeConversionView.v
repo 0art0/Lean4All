@@ -254,39 +254,6 @@ Definition shallow_head_step Γ (t : term) :
     option ({ u : term & shallow_step Γ t u }) :=
   shallow_head_step_at Γ [] t.
 
-(** Keep the frame stack while several direct head redexes are contracted at
-    the same focus.  The fuel counts contractions, not searches down the
-    spine.  If a contraction exposes a redex in a surrounding frame, the
-    caller can start another search on the resulting term. *)
-Fixpoint shallow_direct_steps_at (fuel : nat) Γ (frames : list shallow_frame)
-    (t : term) :
-    option ({ u : term & whred Σ Γ (plug_frames frames t) u }) :=
-  match fuel with
-  | 0 => None
-  | S fuel =>
-      match direct_head_step Γ t with
-      | None => None
-      | Some (existT t' step) =>
-          match lift_frames_step Γ frames step with
-          | None => None
-          | Some lifted =>
-              match (match t' with
-                     | tLetIn _ _ _ _ _ _ => shallow_direct_steps_at fuel Γ frames t'
-                     | tApp _ _ _ _ _ (tLambda _ _ _ _ _ _) _ =>
-                         shallow_direct_steps_at fuel Γ frames t'
-                     | _ => None
-                     end) with
-              | Some (existT u rest) =>
-                  Some (existT _ u
-                    (dn_red_step Σ Γ _ _ _ lifted.(shallow_derivation) rest))
-              | None => Some (existT _ (plug_frames frames t')
-                  (dn_red_step Σ Γ _ _ _ lifted.(shallow_derivation)
-                    (dn_red_refl Σ Γ _)))
-              end
-          end
-      end
-  end.
-
 Fixpoint recursive_frames_agree (ds ds' : mfixpoint) : bool :=
   match ds, ds' with
   | [], [] => true

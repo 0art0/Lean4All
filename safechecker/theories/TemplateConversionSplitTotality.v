@@ -1,3 +1,4 @@
+(* Distributed under the terms of the MIT license. *)
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend.
 (* Distributed under the terms of the MIT license. *)
 (** The two-context checker's coverage, joint induction and totality.
@@ -991,35 +992,6 @@ Proof.
  destruct (isconv_template_split_total left right sorted) as [answer [[terminates result] agrees]].
  exact terminates.
 Qed.
-
-(** No certificate is constructed by this checker at runtime. Logical deep
-    normalization supplies accessibility; the returned boolean is precisely
-    the certified checker's verdict. *)
-Theorem isconv_template_split_certified_agreement {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
- isconv_template_split declarations universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦
- Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)).
-Proof.
- destruct (isconv_template_split_total left right sorted) as [answer [computed agrees]].
- destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)
-   as [accepted|error rejected]; cbn.
- - assert (same : answer = true) by (apply agrees; exact accepted). now rw -same.
- - destruct answer; [|exact computed]. exfalso. apply rejected, agrees. reflexivity.
-Qed.
-
-Corollary isconv_template_split_iff {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
- (isconv_template_split declarations universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some true) <->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Proof.
- destruct (isconv_template_split_total left right sorted) as [answer [computed agrees]].
- split.
- - intro accepted. destruct computed as [terminates result], accepted as [_ accepts].
-   apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
- - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
-Qed.
 End Totality.
 End TemplateConversionTwoContextsTotal.
 
@@ -1392,20 +1364,6 @@ Qed.
 Theorem template_split_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :
  template_split_sort_complete Γ A.
 Proof. exact (template_split_reader_sort typed (template_split_reader_total _ _ _ typed)). Qed.
-
-Corollary template_split_reader_defined {Γ t A} (typed : ∥ typing Σ Γ t A ∥) :
- defined (template_split_run declarations universes (split_local (request_infer (trans_local Γ) (trans t)))).
-Proof.
- destruct typed as [typed]. destruct (template_split_reader_total _ _ _ typed) as [X [inferred computed]].
- exact (proj1 (template_split_graph_value declarations universes _ _ computed)).
-Qed.
-
-Corollary template_split_sort_defined {Γ A s} (typed : ∥ typing Σ Γ A (tSort s) ∥) :
- defined (template_split_run declarations universes (split_local (request_sort (trans_local Γ) (trans A)))).
-Proof.
- destruct typed as [typed]. destruct (template_split_sort_total typed) as [r [inferred computed]].
- exact (proj1 (template_split_graph_value declarations universes _ _ computed)).
-Qed.
 End Totality.
 End TemplateConversionTwoContextsReaderTotal.
 
@@ -1527,14 +1485,6 @@ Proof.
      exact (cumul_Sym typing Σ Γ Conv _ _ _ typesL).
 Qed.
 
-Theorem infer_template_conversion_split_total {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
- exists answer,
- infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
-Proof. exact (infer_template_conversion_split_independent_total left right sorted). Qed.
-
 Corollary infer_template_conversion_split_defined {Γ t u A B s}
  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
@@ -1542,32 +1492,6 @@ Corollary infer_template_conversion_split_defined {Γ t u A B s}
 Proof.
  destruct (infer_template_conversion_split_independent_total left right sorted) as [answer [[terminates result] agrees]].
  exact terminates.
-Qed.
-
-Theorem infer_template_conversion_split_certified_agreement {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
- infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦
- Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)).
-Proof.
- destruct (infer_template_conversion_split_total left right sorted) as [answer [computed agrees]].
- destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)
-   as [accepted|error rejected]; cbn.
- - assert (same : answer = true) by (apply agrees; exact accepted). now rw -same.
- - destruct answer; [|exact computed]. exfalso. apply rejected, agrees. reflexivity.
-Qed.
-
-Corollary infer_template_conversion_split_iff {Γ t u A B s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
- (infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true) <->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Proof.
- destruct (infer_template_conversion_split_independent_total left right sorted) as [answer [computed agrees]].
- split.
- - intro accepted. destruct computed as [terminates result], accepted as [_ accepts].
-   apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
- - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
 Qed.
 End Totality.
 End TemplateConversionTwoContextsInferredTotal.

@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Graph executions exercise recursive signature reading and the isolation
-    of pending declarations. Observation bounds certify tests only. *)
+    of pending declarations. Finite call graphs certify the tests. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast.
@@ -21,8 +21,7 @@ Definition staged_conversion_test_beta :=
 
 Ltac staged_conversion_exec :=
   apply staged_split_graph_value;
-  eapply (TemplateConversionObservation.observe_graph _ 128);
-  apply eqb_eq; vm_compute; reflexivity.
+  solve_partial_graph.
 
 Example staged_reader_pending_head :
   staged_conversion_test_run (split_local (request_infer [] (Ast.tInd heads_box []))) ↦

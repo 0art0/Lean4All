@@ -1,3 +1,4 @@
+(* Distributed under the terms of the MIT license. *)
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend.
 (* Distributed under the terms of the MIT license. *)
 (** The two-context checker: cases, recursive blocks, values and eta.
@@ -1775,59 +1776,6 @@ Proof.
    destruct annotation as [annotation].
    pose proof (eta_expansion_typing (Σ := Σ) (sq wfΣ) hs ht) as [bodyTyped]. apply sq.
    eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) bodyTyped)|exact bodyConv|exact annotation].
-Qed.
-
-Theorem template_split_function_agreement (parent : origin_view_problem (Σ := Σ)) forest
- na sa sb A B nb sa' sb' A' B'
- (shape : parent.(origin_request).(problem_type) = tProd na sa sb A B)
- (own_shape : parent.(request_origin).(origin_type) = tProd nb sa' sb' A' B')
- (annots : eq_binder_annot na nb) (sortsA : compare_sort Σ Conv sa sa')
- (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
- (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
- (value : parent.(origin_request).(problem_kind) = CompareValue)
- (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
- (left_head : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
- (right_head : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
- (represented : template_simulation_represents (simulation_value parent) forest)
- (shortcut : template_partial_shortcut (trans parent.(origin_request).(problem_left))
-   (trans parent.(origin_request).(problem_right)) = false \/
-   trans parent.(origin_request).(problem_left) = trans parent.(origin_request).(problem_right))
- (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) (forest, 0) ->
-   forall T, typing Σ Γ t T ->
-   graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
- (earlier_values : forall child, child.(origin_request).(problem_kind) = CompareValue ->
-   origin_forest_lt child parent ->
-   template_split_value_agreement declarations child) :
- template_split_value_agreement declarations parent.
-Proof.
- assert (supported : origin_forest_supported parent).
- { apply sq. exists forest. exact represented. }
- pose (child := origin_function_body (sq wfΣ) (sq hInj) parent
-   na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB').
- pose (lower := origin_function_body_lower (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent
-   na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
-   value nonproof left_head right_head supported).
- destruct (earlier_values child eq_refl lower) as [answer [execution correct]].
- exists answer. split.
- - destruct shortcut as [shortcut|same].
-   + exact (template_split_function_body_graph wfΣ hInj hNorm declarations parent forest
-       na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
-       value nonproof left_head right_head represented earlier_heads answer shortcut execution).
-   + assert (child_same : trans child.(origin_request).(problem_left) =
-         trans child.(origin_request).(problem_right)).
-     { change (trans (template_eta_source na sa sb A B parent.(origin_request).(problem_left)) =
-         trans (template_eta_source nb sa' sb' A' B' parent.(origin_request).(problem_right))).
-       unfold template_eta_source. now rw !template_trans_eta same. }
-     assert (accepted : template_partial_shortcut (trans child.(origin_request).(problem_left))
-         (trans child.(origin_request).(problem_right)) = true).
-     { rw child_same. apply template_partial_shortcut_reflexive. }
-     pose proof (yes := template_split_shortcut_answer _ _ _ _ _ _ _ _ _ _ _ execution accepted).
-     subst answer. apply template_backend_compare_shortcut. rw same.
-     apply template_partial_shortcut_reflexive.
- - rw correct. exact (template_split_function_conversion_iff parent
-     na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB').
 Qed.
 End Functions.
 

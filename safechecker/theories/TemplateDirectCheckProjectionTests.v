@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Direct projection inference, including dependent fields and checked views.
-    Bounded graph observation is used only to certify test executions. *)
+    Finite call graphs certify the test executions. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast.

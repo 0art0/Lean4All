@@ -1,3 +1,4 @@
+(* Distributed under the terms of the MIT license. *)
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend TemplateConversionTwoContexts.
 From Stdlib Require Import ssreflect ssrbool.
 Ltac template_backend_unfold_in backend hyp :=
@@ -298,9 +299,6 @@ Context (declarations : Ast.Env.global_declarations) (universes : template_unive
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 
-Definition template_split_neutral_progress Γ Δ t u : Prop :=
- exists answer, graph body (split_neutral Γ Δ t u) (Some answer).
-
 Lemma template_split_neutral_shortcut Γ Δ t u
  (shortcut : template_partial_shortcut t u = true) :
  graph body (split_neutral Γ Δ t u) (Some true).
@@ -310,30 +308,7 @@ Proof.
  change (orec_returns body (TemplateSplit.neutral_step declarations universes Γ Δ t u) (Some true)).
  unfold TemplateSplit.neutral_step. rw shortcut. constructor.
 Qed.
-
-Lemma template_split_neutral_projection_step Γ Δ (p q : projection) c d
- (continued : eqb p q = true -> template_split_neutral_progress Γ Δ c d) :
- template_split_neutral_progress Γ Δ (Ast.tProj p c) (Ast.tProj q d).
-Proof.
- destruct (template_partial_shortcut (Ast.tProj p c) (Ast.tProj q d)) eqn:shortcut.
- - exists true. now apply template_split_neutral_shortcut.
- - destruct (eqb p q) eqn:projections.
-   + destruct (continued eq_refl) as [answer execution]. exists answer.
-     apply template_backend_projection; assumption.
-   + exists false.
-     apply (orec_returns_graph body (split_neutral Γ Δ (Ast.tProj p c) (Ast.tProj q d))); try template_split_unfold backend.
-     try template_split_unfold backend.
- change (orec_returns body (TemplateSplit.neutral_step declarations universes Γ Δ
-       (Ast.tProj p c) (Ast.tProj q d)) (Some false)).
-     unfold TemplateSplit.neutral_step. rw shortcut projections. constructor.
-Qed.
 End Graphs.
-
-Section Certificates.
-Context {cf : checker_flags} {Σ : global_env_ext}
- (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
-
-End Certificates.
 End TemplateConversionTwoContextsNeutral.
 
 (** * [TemplateConversionTwoContextsProgress] *)
@@ -666,49 +641,6 @@ Proof.
  - eapply (template_split_sort_product_agreement _ _ _ _ _ _ _ _ _ _ _ _ true); eassumption.
  - eapply template_split_type_products_agreement; eassumption.
 Qed.
-
-Section Guards.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ)
- (declarations : Ast.Env.global_declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-
-(** A singleton guard reuses its two retained certificates. Its answer is
-    the certificate's normal-form comparison, with no additional reader or
-    normalization call. *)
-Theorem template_split_retained_guard_progress Γ A B n m s r
- (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Γ B m r)
- (evidence : template_partial_evidence (Σ := Σ))
- (lower : certified_derivation_size _ left + certified_derivation_size _ right <
-   comparison_forest_size evidence.1)
- (earlier : forall p residual,
-   template_principal_represents (principal_core (partial_comparison (simulation_types p))) residual ->
-   template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations p) :
- graph (@template_split_body declarations (template_constraint_universes Σ) backend)
-   (split_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-     (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0) (trans A) (trans B))
-   (Some (normal_form_eqb Σ n m)).
-Proof.
- pose (p := template_partial_guard_origin wfΣ Γ A B s r
-   (sq (C.deep_type_has_type Σ _ _ _ _ left))
-   (sq (C.deep_type_has_type Σ _ _ _ _ right))).
- assert (selected : template_principal_represents
-   (principal_core (partial_comparison (simulation_types p)))
-   ([pack_comparison_certificate left; pack_comparison_certificate right], 0)).
- { split; [apply template_partial_guard_represents|reflexivity]. }
- assert (smaller : template_partial_evidence_lt
-   ([pack_comparison_certificate left; pack_comparison_certificate right], 0) evidence).
- { left. change (certified_derivation_size _ left +
-     (certified_derivation_size _ right + 0) < comparison_forest_size evidence.1). lia. }
- pose proof (ready := earlier p _ selected smaller).
- unfold template_split_type_agreement in ready.
- rw (template_partial_guard_answer wfΣ hInj hNorm hComparison
-   Γ A B n m s r left right) in ready.
- exact ready.
-Qed.
-End Guards.
 End TemplateConversionTwoContextsProgress.
 
 (** * [TemplateConversionTwoContextsGlobalHeads] *)
@@ -1601,119 +1533,6 @@ Variable earlier_values : forall a b A B s r nA nB na nb
  exists answer, graph body
    (split_compare (trans_local Γ) (trans A) s (trans_local Δ) (trans B) r
      (trans a) (trans b)) (Some answer).
-
-Theorem template_split_certified_telescope_progress tel :
- forall tel' values values' args args' n m
- (left : C.deep_args Σ Γ args (subst_telescope values 0 tel) n)
- (right : C.deep_args Σ Δ args' (subst_telescope values' 0 tel') m),
- Forall2 (fun d e => option_map (fun _ : term => tt) d.(decl_body) = option_map (fun _ : term => tt) e.(decl_body)) tel tel' ->
- template_split_telescope_relevances tel -> template_split_telescope_relevances tel' ->
- csize left + csize right <= comparison_forest_size evidence.1 ->
- exists answer, exec (TemplateSplit.telescope (trans_local Γ) (trans_local Δ)
-   (map trans values) (map trans values') (trans_local tel) (trans_local tel')
-   (map trans args) (map trans args')) (Some answer).
-Proof.
- induction tel as [|[na [value|] A s] tel ih];
-   intros tel' values values' args args' n m left right shapes relL relR bounded;
-   destruct tel' as [|[nb [value'|] B r] tel'].
- all: depelim shapes; try discriminate H.
- - depelim left. depelim right. exists true. constructor.
- - destruct (template_split_args_reindex _ _ _ _ _ (subst_telescope_cons values 0 _ tel) left)
-     as [sourceL sizeL].
-   destruct (template_split_args_reindex _ _ _ _ _ (subst_telescope_cons values' 0 _ tel') right)
-     as [sourceR sizeR].
-   cbn [map_decl] in sourceL, sourceR. depelim sourceL. depelim sourceR.
-   change (S (csize sourceL) = csize left) in sizeL.
-   change (S (csize sourceR) = csize right) in sizeR.
-   destruct (template_split_args_reindex _ _ _ _ _
-     (eq_sym (subst_app_telescope [subst0 values value] values 0 tel)) sourceL)
-     as [tailL tailSizeL].
-   destruct (template_split_args_reindex _ _ _ _ _
-     (eq_sym (subst_app_telescope [subst0 values' value'] values' 0 tel')) sourceR)
-     as [tailR tailSizeR].
-   assert (tail_bound : csize tailL + csize tailR <= comparison_forest_size evidence.1).
-   { rw tailSizeL tailSizeR.
-     eapply Nat.le_trans; [|exact bounded]. rw -sizeL -sizeR. apply Nat.add_le_mono; apply Nat.le_succ_diag_r. }
-   destruct (ih tel' (subst0 values value :: values) (subst0 values' value' :: values')
-     args args' n m tailL tailR shapes (Forall_inv_tail relL) (Forall_inv_tail relR) tail_bound)
-     as [answer continued].
-   destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:names.
-   + exists answer. eapply template_backend_telescope_def;
-       [exact names|reflexivity|reflexivity|].
-     cbn [trans_decl TemplateBasicAst.decl_body].
-     rw -(trans_subst value values 0) -(trans_subst value' values' 0).
-     exact continued.
-   + exists false.
-     cbn [trans_local map trans_decl TemplateSplit.telescope TemplateBasicAst.decl_name].
-     rw names. constructor.
- - destruct (template_split_args_reindex _ _ _ _ _ (subst_telescope_cons values 0 _ tel) left)
-     as [sourceL sizeL].
-   destruct (template_split_args_reindex _ _ _ _ _ (subst_telescope_cons values' 0 _ tel') right)
-     as [sourceR sizeR].
-   cbn [map_decl] in sourceL, sourceR. depelim sourceL. depelim sourceR.
-   change (S (csize sourceL1 + csize sourceL2 + csize sourceL3) = csize left) in sizeL.
-   change (S (csize sourceR1 + csize sourceR2 + csize sourceR3) = csize right) in sizeR.
-   destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:names.
-   2: {
-     exists false. cbn [trans_local map trans_decl TemplateSplit.telescope TemplateBasicAst.decl_name].
-     rw names. constructor. }
-   assert (argument_lower : csize sourceL2 + csize sourceR2 < comparison_forest_size evidence.1).
-   { eapply Nat.lt_le_trans; [|exact bounded]. rw -sizeL -sizeR.
-     change (csize sourceL2 + csize sourceR2 <
-       S (csize sourceL1 + csize sourceL2 + csize sourceL3) +
-       S (csize sourceR1 + csize sourceR2 + csize sourceR3)). lia. }
-   destruct (earlier_values _ _ _ _ _ _ _ _ _ _ sourceL2 sourceR2 argument_lower)
-     as [answer compared].
-   assert (argument : graph body (split_compare
-     (trans_local Γ) (Ast.subst0 (map trans values) (trans A))
-       (template_relevance_sort na.(binder_relevance))
-     (trans_local Δ) (Ast.subst0 (map trans values') (trans B))
-       (template_relevance_sort nb.(binder_relevance)) (trans a) (trans a0)) (Some answer)).
-   { rw -(trans_subst A values 0) -(trans_subst B values' 0).
-     eapply template_split_compare_relevance;
-       [symmetry; exact (Forall_inv relL eq_refl)
-       |symmetry; exact (Forall_inv relR eq_refl)
-       |exact compared]. }
-   destruct answer.
-   + destruct (template_split_args_reindex _ _ _ _ _
-       (eq_sym (subst_app_telescope [a] values 0 tel)) sourceL3)
-       as [tailL tailSizeL].
-     destruct (template_split_args_reindex _ _ _ _ _
-       (eq_sym (subst_app_telescope [a0] values' 0 tel')) sourceR3)
-       as [tailR tailSizeR].
-     assert (tail_bound : csize tailL + csize tailR <= comparison_forest_size evidence.1).
-     { rw tailSizeL tailSizeR. eapply Nat.le_trans; [|exact bounded]. rw -sizeL -sizeR.
-       change (csize sourceL3 + csize sourceR3 <=
-         S (csize sourceL1 + csize sourceL2 + csize sourceL3) +
-         S (csize sourceR1 + csize sourceR2 + csize sourceR3)). lia. }
-     destruct (ih tel' (a :: values) (a0 :: values') args0 args nargs nargs0 tailL tailR
-       shapes (Forall_inv_tail relL) (Forall_inv_tail relR) tail_bound) as [last continued].
-     exists last. eapply template_backend_telescope_assum;
-       [exact names|reflexivity|reflexivity|exact argument|exact continued].
-   + exists false. eapply template_backend_telescope_assum;
-       [exact names|reflexivity|reflexivity|exact argument|constructor].
-Qed.
-
-Corollary template_split_certified_telescope_empty_progress tel tel' args args' n m
- (left : C.deep_args Σ Γ args tel n) (right : C.deep_args Σ Δ args' tel' m)
- (typedL : wf_local Σ (Γ ,,, List.rev tel))
- (typedR : wf_local Σ (Δ ,,, List.rev tel'))
- (shapes : Forall2 (fun d e =>
-   option_map (fun _ : term => tt) d.(decl_body) =
-   option_map (fun _ : term => tt) e.(decl_body)) tel tel')
- (bounded : csize left + csize right <= comparison_forest_size evidence.1) :
- exists answer, exec (TemplateSplit.telescope (trans_local Γ) (trans_local Δ)
-   [] [] (trans_local tel) (trans_local tel') (map trans args) (map trans args')) (Some answer).
-Proof.
- destruct (template_split_args_reindex _ _ _ _ _ (eq_sym (subst_telescope_empty 0 tel)) left)
-   as [sourceL sizeL].
- destruct (template_split_args_reindex _ _ _ _ _ (eq_sym (subst_telescope_empty 0 tel')) right)
-   as [sourceR sizeR].
- apply (template_split_certified_telescope_progress tel tel' [] [] args args' n m sourceL sourceR shapes).
- - exact (template_split_telescope_relevances_typed tel Γ typedL).
- - exact (template_split_telescope_relevances_typed tel' Δ typedR).
- - rw sizeL sizeR. exact bounded.
-Qed.
 End Walk.
 End TemplateConversionTwoContextsTelescopes.
 
@@ -1884,59 +1703,6 @@ Variable earlier_values : forall a b A B s r nA nB na nb
  exists answer, graph body
    (split_compare (trans_local Γ) (trans A) s (trans_local Δ) (trans B) r
      (trans a) (trans b)) (Some answer).
-
-Theorem template_split_declared_arguments_progress args :
- forall args' tel tel' n m
- (left : C.deep_args Σ Γ args tel n) (right : C.deep_args Σ Δ args' tel' m) s T r U,
- template_split_telescope_relevances tel -> template_split_telescope_relevances tel' ->
- csize left + csize right <= comparison_forest_size evidence.1 ->
- exists answer, exec (TemplateSplit.arguments (trans_local Γ) (trans_local Δ)
-   (trans (it_mkProd_or_LetIn (List.rev tel) s T))
-   (trans (it_mkProd_or_LetIn (List.rev tel') r U))
-   (map trans args) (map trans args')) (Some answer).
-Proof.
- induction args as [|a args ih]; intros args' tel tel' n m left right s T r U relL relR bounded;
-   destruct args' as [|b args'].
- - exists true. constructor.
- - exists false. constructor.
- - exists false. constructor.
- - destruct (template_split_declared_argument_view_of declarations universes
-     Γ a args tel n left s T relL)
-     as [na sa A tailL TL nx nA ns exposedL relevanceL remainingL argumentL restL smallerL].
-   destruct (template_split_declared_argument_view_of declarations universes
-     Δ b args' tel' m right r U relR)
-     as [nb sb B tailR UR ny nB ms exposedR relevanceR remainingR argumentR restR smallerR].
-   destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:names.
-   2: {
-     exists false. cbn [map TemplateSplit.arguments].
-     eapply template_backend_bind; [apply template_backend_head; exact exposedL|].
-     eapply template_backend_bind; [apply template_backend_head; exact exposedR|].
-     cbn [binder_relevance]. rw names. constructor. }
-   assert (argument_lower : csize argumentL + csize argumentR < comparison_forest_size evidence.1) by lia.
-   destruct (earlier_values _ _ _ _ _ _ _ _ _ _ argumentL argumentR argument_lower)
-     as [answer compared].
-   assert (argument : graph body (split_compare
-     (trans_local Γ) (trans A) (template_relevance_sort na.(binder_relevance))
-     (trans_local Δ) (trans B) (template_relevance_sort nb.(binder_relevance))
-     (trans a) (trans b)) (Some answer)).
-   { eapply template_split_compare_relevance;
-       [symmetry; exact relevanceL|symmetry; exact relevanceR|exact compared]. }
-   destruct answer.
-   + assert (rest_bound : csize restL + csize restR <= comparison_forest_size evidence.1) by lia.
-     destruct (ih args' _ _ _ _ restL restR s (subst [a] #|tailL| TL)
-       r (subst [b] #|tailR| UR)
-       (template_split_telescope_relevances_subst [a] 0 tailL remainingL)
-       (template_split_telescope_relevances_subst [b] 0 tailR remainingR) rest_bound)
-       as [last continued].
-     exists last. cbn [map].
-     eapply template_backend_arguments_cons;
-       [exact exposedL|exact exposedR|exact names|exact argument|].
-     rw -(trans_subst _ [a] 0) -(trans_subst _ [b] 0) !template_split_subst_products.
-     exact continued.
-   + exists false. cbn [map].
-     eapply template_backend_arguments_cons;
-       [exact exposedL|exact exposedR|exact names|exact argument|constructor].
-Qed.
 End Arguments.
 
 Section DeclaredReaders.
@@ -1975,55 +1741,6 @@ Section Applications.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
-
-Lemma template_split_application_heads_progress Γ Δ f g xs ys
- (heads : exists answer, graph body (split_neutral Γ Δ f g) (Some answer))
- (continued : graph body (split_neutral Γ Δ f g) (Some true) ->
-   exists A B answer,
-     graph body (split_local (request_infer Γ f)) (Some A) /\
-     graph body (split_local (request_infer Δ g)) (Some B) /\
-     orec_returns body (TemplateSplit.arguments Γ Δ A B xs ys) (Some answer)) :
- exists answer, graph body (split_neutral Γ Δ (Ast.tApp f xs) (Ast.tApp g ys)) (Some answer).
-Proof.
- destruct (template_partial_shortcut (Ast.tApp f xs) (Ast.tApp g ys)) eqn:shortcut.
- - exists true. apply template_split_neutral_shortcut. exact shortcut.
- - destruct heads as [[] ready].
-   + destruct (continued ready) as [A [B [answer [left [right arguments]]]]].
-     exists answer. eapply template_backend_application; eassumption.
-   + exists false.
-     apply (orec_returns_graph body (split_neutral Γ Δ (Ast.tApp f xs) (Ast.tApp g ys))); try template_split_unfold backend.
-     try template_split_unfold backend.
-     change (orec_returns body
-       (TemplateSplit.neutral_step declarations universes Γ Δ (Ast.tApp f xs) (Ast.tApp g ys)) (Some false)).
-     unfold TemplateSplit.neutral_step. rw shortcut.
-     apply template_backend_and_false. apply template_backend_neutral. exact ready.
-Qed.
-
-Definition template_split_declared_head (t : Ast.term) : Prop :=
- match t with Ast.tInd _ _ | Ast.tConstruct _ _ _ => True | _ => False end.
-
-Lemma template_split_declared_node_progress Γ Δ f g xs ys
- (left_head : template_split_declared_head f) (right_head : template_split_declared_head g)
- (heads : exists answer, graph body (split_neutral Γ Δ f g) (Some answer))
- (continued : graph body (split_neutral Γ Δ f g) (Some true) ->
-   exists A B answer,
-     graph body (split_local (request_infer Γ f)) (Some A) /\
-     graph body (split_local (request_infer Δ g)) (Some B) /\
-     orec_returns body (TemplateSplit.arguments Γ Δ A B xs ys) (Some answer)) :
- exists answer, graph body (split_neutral Γ Δ (Ast.mkApps f xs) (Ast.mkApps g ys)) (Some answer).
-Proof.
- destruct xs as [|x xs], ys as [|y ys].
- - exact heads.
- - destruct f, g; try contradiction; exists false;
-     apply orec_returns_graph; try template_split_unfold backend; constructor.
- - destruct f, g; try contradiction; exists false;
-     apply orec_returns_graph; try template_split_unfold backend; constructor.
- - assert (left : Ast.mkApps f (x :: xs) = Ast.tApp f (x :: xs)).
-   { destruct f; try contradiction; reflexivity. }
-   assert (right : Ast.mkApps g (y :: ys) = Ast.tApp g (y :: ys)).
-   { destruct g; try contradiction; reflexivity. }
-   rw left right. apply template_split_application_heads_progress; assumption.
-Qed.
 End Applications.
 
 Section GlobalHeads.
@@ -2032,36 +1749,6 @@ Context {cf : checker_flags} {Σ : global_env_ext}
 Let universes := template_constraint_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
-
-Lemma template_split_inductive_heads Γ Δ ind inst ind' inst' :
- exists answer, graph body
-   (split_neutral Γ Δ (Ast.tInd ind inst) (Ast.tInd ind' inst')) (Some answer).
-Proof.
- destruct (template_partial_shortcut (Ast.tInd ind inst) (Ast.tInd ind' inst')) eqn:shortcut.
- - exists true. apply template_split_neutral_shortcut. exact shortcut.
- - destruct (eqb ind ind') eqn:same.
-   all: eexists; apply orec_returns_graph; try template_split_unfold backend.
-   all: try template_split_unfold backend.
-   all: match goal with |- orec_returns _ _ ?result => change (orec_returns body
-       (TemplateSplit.neutral_step declarations universes Γ Δ
-         (Ast.tInd ind inst) (Ast.tInd ind' inst')) result) end.
-   all: unfold TemplateSplit.neutral_step; rw shortcut same; constructor.
-Qed.
-
-Lemma template_split_constructor_heads Γ Δ ind k inst ind' k' inst' :
- exists answer, graph body
-   (split_neutral Γ Δ (Ast.tConstruct ind k inst) (Ast.tConstruct ind' k' inst')) (Some answer).
-Proof.
- destruct (template_partial_shortcut (Ast.tConstruct ind k inst) (Ast.tConstruct ind' k' inst')) eqn:shortcut.
- - exists true. apply template_split_neutral_shortcut. exact shortcut.
- - destruct (eqb ind ind' && Nat.eqb k k') eqn:same.
-   all: eexists; apply orec_returns_graph; try template_split_unfold backend.
-   all: try template_split_unfold backend.
-   all: match goal with |- orec_returns _ _ ?result => change (orec_returns body
-       (TemplateSplit.neutral_step declarations universes Γ Δ
-         (Ast.tConstruct ind k inst) (Ast.tConstruct ind' k' inst')) result) end.
-   all: unfold TemplateSplit.neutral_step; rw shortcut same; constructor.
-Qed.
 End GlobalHeads.
 
 Section GlobalArguments.
@@ -2104,16 +1791,6 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
 
-Definition template_split_value_progress {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
- (declarations : Ast.Env.global_declarations)
- `{backend : template_split_backend declarations (template_constraint_universes Σ)} (p : origin_view_problem (Σ := Σ)) : Prop :=
- exists answer, graph (@template_split_body declarations (template_constraint_universes Σ) backend)
-   (split_compare (trans_local p.(origin_request).(problem_context))
-     (trans p.(origin_request).(problem_type)) p.(origin_request).(problem_sort)
-     (trans_local p.(request_origin).(origin_context))
-     (trans p.(request_origin).(origin_type)) p.(request_origin).(origin_sort)
-     (trans p.(origin_request).(problem_left)) (trans p.(origin_request).(problem_right))) (Some answer).
-
 Section Functions.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
@@ -2147,109 +1824,6 @@ Proof.
  pose proof (same := whnf_reduct_unique wfΣ hNorm hInj query.(head_task_red) query.(head_task_stop)
    (C.dn_red_refl Σ _ _) normal).
  now rw same in execution.
-Qed.
-
-Lemma template_split_function_body_graph (parent : origin_view_problem (Σ := Σ)) forest
- na sa sb A B nb sa' sb' A' B'
- (shape : parent.(origin_request).(problem_type) = tProd na sa sb A B)
- (own_shape : parent.(request_origin).(origin_type) = tProd nb sa' sb' A' B')
- (annots : eq_binder_annot na nb) (sortsA : compare_sort Σ Conv sa sa')
- (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
- (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
- (value : parent.(origin_request).(problem_kind) = CompareValue)
- (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
- (left_head : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
- (right_head : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
- (represented : template_simulation_represents (simulation_value parent) forest)
- (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) (forest, 0) ->
-   forall T, typing Σ Γ t T ->
-   graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
- answer
- (shortcut : template_partial_shortcut (trans parent.(origin_request).(problem_left))
-   (trans parent.(origin_request).(problem_right)) = false)
- (execution : graph body (split_compare
-   (trans_local (parent.(origin_request).(problem_context) ,, vass na sa A)) (trans B) sb
-   (trans_local (parent.(request_origin).(origin_context) ,, vass nb sa' A')) (trans B') sb'
-   (trans (template_eta_source na sa sb A B parent.(origin_request).(problem_left)))
-   (trans (template_eta_source nb sa' sb' A' B' parent.(origin_request).(problem_right)))) (Some answer)) :
- graph body (split_compare (trans_local parent.(origin_request).(problem_context))
-   (trans parent.(origin_request).(problem_type)) parent.(origin_request).(problem_sort)
-   (trans_local parent.(request_origin).(origin_context))
-   (trans parent.(request_origin).(origin_type)) parent.(request_origin).(origin_sort)
-   (trans parent.(origin_request).(problem_left)) (trans parent.(origin_request).(problem_right))) (Some answer).
-Proof.
-   assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
-   { rw (origin_relevance (sq wfΣ) (sq hInj) (sq hNorm) parent.(request_origin)). exact nonproof. }
-   destruct represented as [left [right [-> [left_rep right_rep]]]].
-   assert (left_bound : comparison_certificate_size left <=
-     comparison_forest_size ([left;right], 0).1).
-   { change (comparison_certificate_size left <=
-       comparison_certificate_size left + (comparison_certificate_size right + 0)). lia. }
-   assert (right_bound : comparison_certificate_size right <=
-     comparison_forest_size ([left;right], 0).1).
-   { change (comparison_certificate_size right <=
-       comparison_certificate_size left + (comparison_certificate_size right + 0)). lia. }
-   pose proof (left_ready := template_split_retained_stopped_head parent.(origin_request) left _
-     value nonproof left_rep left_bound left_head earlier_heads).
-   pose proof (right_ready := template_split_retained_stopped_head (origin_problem parent.(request_origin)) right _
-     value own_nonproof right_rep right_bound right_head earlier_heads).
-   assert (left_flag : Sort.is_sprop parent.(origin_request).(problem_sort) = Sort.is_sprop sb).
-   { destruct parent.(origin_request).(problem_type_sorted) as [sorted]. rw shape in sorted.
-     exact (template_product_relevance wfΣ hInj sorted). }
-   assert (right_flag : Sort.is_sprop parent.(request_origin).(origin_sort) = Sort.is_sprop sb').
-   { destruct parent.(request_origin).(origin_type_sorted) as [sorted]. rw own_shape in sorted.
-     exact (template_product_relevance wfΣ hInj sorted). }
-   unfold template_eta_source in execution. rw !template_trans_eta !trans_local_assumption in execution.
-   rw shape own_shape. cbn [trans].
-   eapply template_backend_function_eta.
-   + exact shortcut.
-   + now rw nonproof.
-   + apply template_backend_whnf_product.
-   + apply template_backend_whnf_product.
-   + change (na.(binder_relevance) = nb.(binder_relevance)) in annots.
-     now rw annots ReflectEq.eqb_refl.
-   + exact left_ready.
-   + exact right_ready.
-   + eapply template_split_compare_relevance; [symmetry; exact left_flag|symmetry; exact right_flag|exact execution].
-Qed.
-
-Theorem template_split_function_progress (parent : origin_view_problem (Σ := Σ)) forest
- na sa sb A B nb sa' sb' A' B'
- (shape : parent.(origin_request).(problem_type) = tProd na sa sb A B)
- (own_shape : parent.(request_origin).(origin_type) = tProd nb sa' sb' A' B')
- (annots : eq_binder_annot na nb) (sortsA : compare_sort Σ Conv sa sa')
- (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
- (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
- (value : parent.(origin_request).(problem_kind) = CompareValue)
- (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
- (left_head : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
- (right_head : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
- (represented : template_simulation_represents (simulation_value parent) forest)
- (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) (forest, 0) ->
-   forall T, typing Σ Γ t T ->
-   graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
- (earlier_values : forall child, origin_forest_lt child parent ->
-   template_split_value_progress declarations child) :
- template_split_value_progress declarations parent.
-Proof.
- destruct (template_partial_shortcut (trans parent.(origin_request).(problem_left))
-   (trans parent.(origin_request).(problem_right))) eqn:shortcut.
- - exists true. now apply template_backend_compare_shortcut.
- - assert (supported : origin_forest_supported parent).
-   { apply sq. exists forest. exact represented. }
-   pose (child := origin_function_body (sq wfΣ) (sq hInj) parent
-     na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB').
-   pose (lower := origin_function_body_lower (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent
-     na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
-     value nonproof left_head right_head supported).
-   destruct (earlier_values child lower) as [answer execution].
-   exists answer. exact (template_split_function_body_graph parent forest
-     na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
-     value nonproof left_head right_head represented earlier_heads answer shortcut execution).
 Qed.
 End Functions.
 End TemplateConversionTwoContextsFunctions.
@@ -2290,12 +1864,6 @@ Definition template_split_value_agreement {cf : checker_flags} {gc : GuardChecke
      ∥ cumulSpec0 typing Σ p.(origin_request).(problem_context) Conv
        p.(origin_request).(problem_left) p.(origin_request).(problem_right)
        p.(origin_request).(problem_type) ∥).
-
-Lemma template_split_value_agreement_progress {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
- declarations
- `{backend : template_split_backend declarations (template_constraint_universes Σ)} (p : origin_view_problem (Σ := Σ)) :
- template_split_value_agreement declarations p -> template_split_value_progress declarations p.
-Proof. intros [answer [computed correct]]. exists answer. exact computed. Qed.
 
 Lemma template_split_shortcut_answer declarations universes
  `{backend : template_split_backend declarations universes} Γ A s Δ B r a b answer
@@ -2911,84 +2479,6 @@ Variable earlier_values : forall a b D E sa sb nD nE nx ny
  csize left + csize right < comparison_forest_size evidence.1 ->
  exists answer, graph body
    (split_compare (trans_local Γ) (trans D) sa (trans_local Δ) (trans E) sb (trans a) (trans b)) (Some answer).
-
-(** Structural spine recursion and semantic argument comparisons use distinct
-    decreases: the remaining lists shorten, and every queried certificate is
-    strictly smaller than the caller's retained evidence. *)
-Theorem template_split_certified_arguments_progress (args : list app_annot) :
- forall h T n R (left : C.deep_spine Σ Γ h T args n R)
- k U bs m S (right : C.deep_spine Σ Δ k U bs m S),
- csize left + csize right <= comparison_forest_size evidence.1 ->
- exists answer, exec (TemplateSplit.arguments (trans_local Γ) (trans_local Δ) (trans T) (trans U)
-   (map (fun a => trans a.(aa_arg)) args) (map (fun a => trans a.(aa_arg)) bs)) (Some answer).
-Proof.
- induction args as [|a args ih]; intros h T n R left k U bs m S right bounded;
-   destruct bs as [|b bs].
- - exists true. constructor.
- - exists false. constructor.
- - exists false. constructor.
- - destruct (template_split_spine_view_of wfΣ _ _ _ _ _ _ _ left)
-     as [na sa sb D E sT nD nx nxs sortedL redL stopL relevanceL argL restL smallerL productL headL appliedL].
-   destruct (template_split_spine_view_of wfΣ _ _ _ _ _ _ _ right)
-     as [nb sc sd F G sU nF ny nys sortedR redR stopR relevanceR argR restR smallerR productR headR appliedR].
-   pose (queryL := ({| head_task_end := tProd na sa sb D E;
-     head_task_red := redL; head_task_stop := stopL |} : template_head_task (Σ := Σ) Γ T)).
-   pose (queryR := ({| head_task_end := tProd nb sc sd F G;
-     head_task_red := redR; head_task_stop := stopR |} : template_head_task (Σ := Σ) Δ U)).
-   assert (lowerL : template_partial_evidence_lt
-     (template_task_forest (task_head Γ T queryL), template_task_syntax (task_head Γ T queryL)) evidence).
-   { left. cbn [fst]. rw template_task_forest_size.
-     change (csize redL + csize stopL < comparison_forest_size evidence.1). lia. }
-   assert (lowerR : template_partial_evidence_lt
-     (template_task_forest (task_head Δ U queryR), template_task_syntax (task_head Δ U queryR)) evidence).
-   { left. cbn [fst]. rw template_task_forest_size.
-     change (csize redR + csize stopR < comparison_forest_size evidence.1). lia. }
-   pose proof (exposedL := earlier_heads Γ T queryL lowerL sT sortedL).
-   pose proof (exposedR := earlier_heads Δ U queryR lowerR sU sortedR).
-   destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:names.
-   2: {
-     exists false. cbn [map TemplateSplit.arguments].
-     eapply template_backend_bind; [apply template_backend_head; exact exposedL|].
-     eapply template_backend_bind; [apply template_backend_head; exact exposedR|].
-     cbn [trans binder_relevance queryL queryR head_task_end]. rw names. constructor. }
-   assert (argument_lower : csize argL + csize argR < comparison_forest_size evidence.1) by lia.
-   destruct (earlier_values _ _ _ _ _ _ _ _ _ _ argL argR argument_lower) as [answer compared].
-   assert (argument : graph body
-     (split_compare (trans_local Γ) (trans D) (template_relevance_sort na.(binder_relevance))
-       (trans_local Δ) (trans F) (template_relevance_sort nb.(binder_relevance))
-       (trans a.(aa_arg)) (trans b.(aa_arg))) (Some answer)).
-   { eapply template_split_compare_relevance; [symmetry; exact relevanceL|symmetry; exact relevanceR|exact compared]. }
-   destruct answer.
-   + assert (rest_bound : csize restL + csize restR <= comparison_forest_size evidence.1) by lia.
-     destruct (ih _ _ _ _ restL _ _ _ _ _ restR rest_bound) as [last continued].
-     exists last. cbn [map].
-     eapply template_backend_arguments_cons;
-       [exact exposedL|exact exposedR|exact names|exact argument|].
-     rw -(trans_subst E [a.(aa_arg)] 0) -(trans_subst G [b.(aa_arg)] 0). exact continued.
-   + exists false. cbn [map].
-     eapply template_backend_arguments_cons;
-       [exact exposedL|exact exposedR|exact names|exact argument|constructor].
-Qed.
-
-Corollary template_split_certified_spine_application_progress h T args n R
- (left : C.deep_spine Σ Γ h T args n R) k U bs m S
- (right : C.deep_spine Σ Δ k U bs m S)
- (bounded : csize left + csize right <= comparison_forest_size evidence.1)
- (shortcut : template_partial_shortcut
-   (Ast.tApp (trans h) (map (fun a => trans a.(aa_arg)) args))
-   (Ast.tApp (trans k) (map (fun a => trans a.(aa_arg)) bs)) = false)
- (heads : graph body (split_neutral (trans_local Γ) (trans_local Δ) (trans h) (trans k)) (Some true))
- (inferredL : graph body (split_local (request_infer (trans_local Γ) (trans h))) (Some (trans T)))
- (inferredR : graph body (split_local (request_infer (trans_local Δ) (trans k))) (Some (trans U))) :
- exists answer, graph body
-   (split_neutral (trans_local Γ) (trans_local Δ)
-     (Ast.tApp (trans h) (map (fun a => trans a.(aa_arg)) args))
-     (Ast.tApp (trans k) (map (fun a => trans a.(aa_arg)) bs))) (Some answer).
-Proof.
- destruct (template_split_certified_arguments_progress args h T n R left k U bs m S right bounded)
-   as [answer arguments].
- exists answer. eapply template_backend_application; eassumption.
-Qed.
 End Arguments.
 End TemplateConversionTwoContextsSpines.
 
@@ -3300,23 +2790,6 @@ Module C := TypingCertificates.
 
 Definition template_split_application_head (f : term) : bool :=
  match f with tRel _ | tConst _ _ | tProj _ _ _ _ _ | tCase _ _ _ _ => true | _ => false end.
-Definition template_split_atomic_applications (t u : term) : bool :=
- match t,u with
- | tApp _ _ _ _ _ f _,tApp _ _ _ _ _ g _ =>
-     template_split_application_head f && template_split_application_head g
- | _,_ => false end.
-
-Lemma template_split_application_head_shape f na sa sb A B a
- (head : template_split_application_head f = true) :
- trans (tApp na sa sb A B f a) = Ast.tApp (trans f) [trans a].
-Proof. destruct f; try discriminate head; reflexivity. Qed.
-Lemma template_split_application_head_stopped f a
- (head : template_split_application_head f = true) :
- template_surface_step (Ast.tApp (trans f) [trans a]) = None.
-Proof. destruct f; try discriminate head; reflexivity. Qed.
-Lemma template_split_application_head_ordinary f
- (head : template_split_application_head f = true) : PCUICNormalSyntax.isFixApp f = false.
-Proof. destruct f; try discriminate head; reflexivity. Qed.
 
 Section Retained.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
@@ -3359,148 +2832,6 @@ Context `{backend : template_split_backend declarations (template_constraint_uni
 Let body := @template_split_body declarations (template_constraint_universes Σ) backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
-Theorem template_split_certified_application_agreement Γ Δ na sa sb A B f a nb sc sd D E g b n m T U s r
- (left : C.deep_neutral Σ Γ (tApp na sa sb A B f a) n T s)
- (right : C.deep_neutral Σ Δ (tApp nb sc sd D E g b) m U r)
- (headL : template_split_application_head f = true) (headR : template_split_application_head g = true)
- evidence (bounded : csize left + csize right <= comparison_forest_size evidence.1)
- (earlier_heads : forall Ξ V (query : template_head_task (Σ := Σ) Ξ V),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query)) evidence ->
-   forall v, typing Σ Ξ V (tSort v) ->
-   graph body (split_local (request_whnf (trans_local Ξ) (trans V))) (Some (trans query.(head_task_end))))
- (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
-   template_partial_represents (partial_comparison (simulation_value child)) residual ->
-   template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child)
- (earlier_neutrals : forall Ξ Ω t u residual,
-   template_partial_represents (Σ := Σ) (partial_neutral_between Ξ Ω t u) residual ->
-   template_partial_evidence_lt residual evidence ->
-   template_split_neutral_agreement (Σ := Σ) declarations Ξ Ω t u) :
- template_split_neutral_agreement (Σ := Σ) declarations Γ Δ
-   (tApp na sa sb A B f a) (tApp nb sc sd D E g b).
-Proof.
- intro contexts.
- destruct (template_split_retained_application _ left na sa sb A B f a eq_refl
-   (template_split_application_head_ordinary _ headL)) as [viewL smallerL].
- destruct (template_split_retained_application _ right nb sc sd D E g b eq_refl
-   (template_split_application_head_ordinary _ headR)) as [viewR smallerR].
- destruct viewL as [nl sl tl X Y vl nf nx nX nP certL argL productL].
- destruct viewR as [nr sr tr Z W vr ng ny nZ nQ certR argR productR].
- change (csize certL + csize argL < csize left) in smallerL.
- change (csize certR + csize argR < csize right) in smallerR.
- assert (head_rep : template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ f g)
-     ([pack_comparison_certificate certL; pack_comparison_certificate certR], 0)).
- { split; [|reflexivity]. exists nf, ng, (tProd nl sl tl X Y), (tProd nr sr tr Z W), vl, vr, certL, certR.
-   reflexivity. }
- assert (head_lower : template_partial_evidence_lt
-     ([pack_comparison_certificate certL; pack_comparison_certificate certR], 0) evidence).
- { left. change (csize certL + (csize certR + 0) < comparison_forest_size evidence.1). lia. }
- destruct (earlier_neutrals Γ Δ f g _ head_rep head_lower contexts)
-   as [head_answer [compared [positive negative]]].
- pose proof (shapeL := template_split_application_head_shape f na sa sb A B a headL).
- pose proof (shapeR := template_split_application_head_shape g nb sc sd D E b headR).
- pose proof (stoppedL := template_split_application_head_stopped f a headL).
- pose proof (stoppedR := template_split_application_head_stopped g b headR).
- destruct head_answer.
- - pose proof (head_conversion := positive eq_refl).
-   pose proof (typedL := C.normal_derivation_typing Σ _ certL).
-   pose proof (typedR := C.normal_derivation_typing Σ _ certR).
-   pose proof (arg_typedL := C.deep_normal_soundness Σ _ _ _ _ _ _ argL).
-   pose proof (arg_typedR := C.deep_normal_soundness Σ _ _ _ _ _ _ argR).
-   pose proof (domain := C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ argL)).
-   destruct (template_split_spine_argument_common wfΣ hInj Γ Δ f g nl sl tl X Y nr sr tr Z W vl vr b
-     contexts head_conversion typedL typedR (C.deep_type_has_type Σ _ _ _ _ productL)
-     (C.deep_type_has_type Σ _ _ _ _ productR) domain arg_typedR) as [names common].
-   assert (arg_lower : csize argL + csize argR < comparison_forest_size evidence.1) by lia.
-   destruct (template_split_retained_argument_agreement declarations evidence earlier_values
-     Γ Δ a b X Z sl sr nX nZ nx ny argL argR contexts common arg_lower) as [answer [argument correct]].
-   assert (arg_iff : answer = true <-> template_heterogeneous_conversion Σ Γ a b).
-   { split.
-     - intro yes. apply (template_split_conversion_heterogeneous wfΣ _ _ _ X). now apply correct.
-     - intro converted. apply correct. destruct common as [common]. exact (converted _ _ arg_typedL common). }
-   exists answer. split.
-   + rw shapeL shapeR.
-     destruct (template_partial_shortcut (Ast.tApp (trans f) [trans a]) (Ast.tApp (trans g) [trans b])) eqn:shortcut.
-     * destruct (template_split_stopped_application_shortcut _ _ _ _ stoppedL stoppedR shortcut)
-         as [_ arguments]. depelim arguments.
-       assert (yes : answer = true).
-       { eapply template_split_shortcut_answer; [exact argument|assumption]. }
-       subst answer. apply template_split_neutral_shortcut. exact shortcut.
-     * destruct (template_split_certified_neutral_reader wfΣ hNorm hInj translated (template_constraint_universes Σ)
-         Γ f nf (tProd nl sl tl X Y) vl certL) as [V [sourceV [typedV [traceV [[sortedV sizeV] readV]]]]].
-       destruct (template_split_certified_neutral_reader wfΣ hNorm hInj translated (template_constraint_universes Σ)
-         Δ g ng (tProd nr sr tr Z W) vr certR) as [V' [sourceV' [typedV' [traceV' [[sortedV' sizeV'] readV']]]]].
-       pose (queryL := ({| head_task_end := tProd nl sl tl X Y; head_task_red := traceV;
-         head_task_stop := C.dn_whnf_prod Σ Γ nl sl tl X Y |} : template_head_task (Σ := Σ) Γ V)).
-       pose (queryR := ({| head_task_end := tProd nr sr tr Z W; head_task_red := traceV';
-         head_task_stop := C.dn_whnf_prod Σ Δ nr sr tr Z W |} : template_head_task (Σ := Σ) Δ V')).
-       assert (lowerL : template_partial_evidence_lt
-         (template_task_forest (task_head Γ V queryL), template_task_syntax (task_head Γ V queryL)) evidence).
-       { left. cbn [fst]. rw template_task_forest_size.
-         change (csize traceV + 1 < comparison_forest_size evidence.1). lia. }
-       assert (lowerR : template_partial_evidence_lt
-         (template_task_forest (task_head Δ V' queryR), template_task_syntax (task_head Δ V' queryR)) evidence).
-       { left. cbn [fst]. rw template_task_forest_size.
-         change (csize traceV' + 1 < comparison_forest_size evidence.1). lia. }
-       eapply template_backend_application; [exact shortcut|exact compared| | |].
-       -- exact (readV evidence ltac:(lia) earlier_heads).
-       -- exact (readV' evidence ltac:(lia) earlier_heads).
-       -- eapply template_backend_arguments_cons.
-          ++ exact (earlier_heads Γ V queryL lowerL vl sortedV).
-          ++ exact (earlier_heads Δ V' queryR lowerR vr sortedV').
-          ++ change (nl.(binder_relevance) = nr.(binder_relevance)) in names.
-             rw names. apply ReflectEq.eqb_refl.
-          ++ eapply template_split_compare_relevance; [| |exact argument].
-             ** symmetry. exact (template_binder_relevance_sort
-                  (inversion_tProd (C.deep_type_has_type Σ _ _ _ _ productL)).1).
-             ** symmetry. exact (template_binder_relevance_sort
-                  (inversion_tProd (C.deep_type_has_type Σ _ _ _ _ productR)).1).
-          ++ destruct answer; constructor.
-   + split.
-     * intro yes. exact (@template_application_heterogeneous_conversion _ _ _ _ wfΣ hInj Γ f g
-         (mk_app_annot na sa sb A B a) (mk_app_annot nb sc sd D E b) head_conversion (proj1 arg_iff yes)).
-     * intros no [agreed]. depelim agreed.
-       assert (yes : answer = true).
-       { apply (proj2 arg_iff). apply (template_split_conversion_heterogeneous wfΣ _ _ _ A).
-         apply sq. assumption. }
-       congruence.
- - exists false. split.
-   + rw shapeL shapeR. apply template_split_application_heads_false; [|exact compared].
-     destruct (template_partial_shortcut (Ast.tApp (trans f) [trans a]) (Ast.tApp (trans g) [trans b])) eqn:shortcut;
-       [|reflexivity].
-     destruct (template_split_stopped_application_shortcut _ _ _ _ stoppedL stoppedR shortcut) as [heads _].
-     pose proof (accepted := template_split_neutral_shortcut declarations (template_constraint_universes Σ)
-       (trans_local Γ) (trans_local Δ) (trans f) (trans g) heads).
-     discriminate (graph_functional body _ _ _ compared accepted).
-   + split; [discriminate|]. intros no [agreed]. depelim agreed.
-     apply (negative eq_refl). apply sq. assumption.
-Qed.
-
-Theorem template_split_atomic_application_agreement Γ Δ t u evidence
- (heads : template_split_atomic_applications t u = true)
- (represented : template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) evidence)
- (earlier_heads : forall Ξ V (query : template_head_task (Σ := Σ) Ξ V),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query)) evidence ->
-   forall v, typing Σ Ξ V (tSort v) ->
-   graph body (split_local (request_whnf (trans_local Ξ) (trans V))) (Some (trans query.(head_task_end))))
- (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
-   template_partial_represents (partial_comparison (simulation_value child)) residual ->
-   template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child)
- (earlier_neutrals : forall Ξ Ω x y residual,
-   template_partial_represents (Σ := Σ) (partial_neutral_between Ξ Ω x y) residual ->
-   template_partial_evidence_lt residual evidence ->
-   template_split_neutral_agreement (Σ := Σ) declarations Ξ Ω x y) :
- template_split_neutral_agreement (Σ := Σ) declarations Γ Δ t u.
-Proof.
- destruct t; try discriminate heads; destruct u; try discriminate heads.
- apply andb_true_iff in heads as [headsL headsR].
- destruct represented as [[n [m [T [U [s [r [left [right forest]]]]]]]] syntax].
- eapply (template_split_certified_application_agreement _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ left right headsL headsR evidence);
-   [|exact earlier_heads|exact earlier_values|exact earlier_neutrals].
- rw forest. change (csize left + csize right <= csize left + (csize right + 0)). lia.
-Qed.
-
 End Agreement.
 End TemplateConversionTwoContextsApplications.
 
@@ -3531,11 +2862,6 @@ Definition template_split_neutral_shape_mismatch (t u : term) : bool :=
  match template_split_neutral_tag t, template_split_neutral_tag u with
  | Some i, Some j => negb (Nat.eqb i j) | _, _ => false
  end.
-
-Lemma template_split_neutral_shape_agreement {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t u
- (agreement : declarative_neutral_agree Σ Γ t u) :
- template_split_neutral_shape_mismatch t u = false.
-Proof. destruct agreement; reflexivity. Qed.
 
 Definition template_split_neutral_metadata_mismatch (t u : term) : bool :=
  match t, u with
@@ -3681,50 +3007,6 @@ Section RecursiveHeads.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
-
-Lemma template_split_list_accepts_inv {X} (check : X -> X -> TemplateSplit.action bool) xs ys
- (accepted : orec_returns body (TemplateSplit.compare_list check xs ys) (Some true)) :
- Forall2 (fun x y => orec_returns body (check x y) (Some true)) xs ys.
-Proof.
- induction xs as [|x xs ih] in ys, accepted |- *; destruct ys as [|y ys].
- - constructor.
- - apply (orec_returns_ret_inv body) in accepted. discriminate.
- - apply (orec_returns_ret_inv body) in accepted. discriminate.
- - cbn [TemplateSplit.compare_list] in accepted.
-   unfold TemplateSplit.and_then in accepted.
-   destruct (template_split_bind_inv _ _ _ _ _ accepted) as [[failed impossible]|[answer [first rest]]].
-   + discriminate.
-   + destruct answer.
-     * constructor; [exact first|now apply ih].
-     * apply (orec_returns_ret_inv body) in rest. discriminate.
-Qed.
-
-Lemma template_split_recursive_heads_progress (is_cofix : bool) Γ Δ ds es k l
- (block : exists answer, orec_returns body
-   (TemplateSplit.recursive_block Γ Δ ds es) (Some answer)) :
- template_split_neutral_progress declarations universes Γ Δ
-   (if is_cofix then Ast.tCoFix ds k else Ast.tFix ds k)
-   (if is_cofix then Ast.tCoFix es l else Ast.tFix es l).
-Proof.
- destruct is_cofix; cbn.
- all: match goal with
- | |- template_split_neutral_progress _ _ _ _ ?t ?u =>
-   destruct (template_partial_shortcut t u) eqn:shortcut;
-   [exists true; now apply template_split_neutral_shortcut|]
- end.
- all: destruct (Nat.eqb k l) eqn:indices;
-   [destruct block as [answer execution]; exists answer|exists false].
- all: apply (orec_returns_graph body (split_neutral _ _ _ _)); try template_split_unfold backend.
- all: match type of shortcut with
- | template_partial_shortcut ?t ?u = _ =>
-   match goal with
-   | |- orec_returns _ _ ?result =>
-     change (orec_returns body (TemplateSplit.neutral_step declarations universes Γ Δ t u) result)
-   end
- end.
- all: unfold TemplateSplit.neutral_step; rw shortcut indices.
- all: first [exact execution|constructor].
-Qed.
 End RecursiveHeads.
 
 Section Blocks.
@@ -3734,160 +3016,6 @@ Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Local Abbreviation exec := (orec_returns body).
-
-(** Acceptance of the first pass retains the actual successful type calls.
-    Their soundness can establish compatibility of the two full recursive
-    contexts before the body-progress premise is used. *)
-Lemma template_split_recursive_types_trace Γ Δ ds es
- (accepted : exec (TemplateSplit.compare_list
-   (fun d e => if Nat.eqb d.(B.rarg) e.(B.rarg) &&
-       eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance)
-     then TemplateSplit.types (trans_local Γ) (trans_local Δ) d.(B.dtype) e.(B.dtype)
-     else TemplateSplit.pure (Some false))
-   (map template_erased_definition ds) (map template_erased_definition es)) (Some true)) :
- Forall2 (fun d e => d.(rarg) = e.(rarg) /\
-   d.(dname).(binder_relevance) = e.(dname).(binder_relevance) /\
-   graph body
-     (split_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-       (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-       (trans d.(dtype)) (trans e.(dtype))) (Some true)) ds es.
-Proof.
- pose proof (pairs := template_split_list_accepts_inv declarations universes _ _ _ accepted).
- apply Forall2_map_inv in pairs.
- eapply Forall2_impl; [exact pairs|].
- intros d e execution.
- cbn [template_erased_definition B.rarg B.dname B.dtype] in execution.
- destruct (Nat.eqb d.(rarg) e.(rarg) &&
-   eqb d.(dname).(binder_relevance) e.(dname).(binder_relevance)) eqn:metadata.
- - apply andb_true_iff in metadata. destruct metadata as [indices names].
-   apply Nat.eqb_eq in indices. apply ReflectEq.eqb_eq in names.
-   split; [exact indices|]. split; [exact names|].
-   apply (template_split_call_inv declarations universes
-     (split_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-       (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-       (trans d.(dtype)) (trans e.(dtype))) (Some true)).
-   exact execution.
- - apply (orec_returns_ret_inv body) in execution. discriminate.
-Qed.
-
-(** This list walk permits rejection at any entry and at a length mismatch.
-    The recursive contexts [Ξ] and [Ω] belong to the entire blocks. *)
-Lemma template_split_mfix_list_progress Γ Ξ Δ Ω
- (evidence : template_partial_evidence (Σ := Σ))
- (check : B.def Ast.term -> B.def Ast.term -> TemplateSplit.action bool)
- (entry : forall d e nT nTl nx nU nUl ny
-   (typeL : C.deep_type Σ Γ d.(dtype) nT d.(dsort))
-   (valueL : C.deep_normal Σ (Γ ,,, Ξ) d.(dbody) nx (lift0 #|Ξ| d.(dtype)) nTl d.(dsort))
-   (typeR : C.deep_type Σ Δ e.(dtype) nU e.(dsort))
-   (valueR : C.deep_normal Σ (Δ ,,, Ω) e.(dbody) ny (lift0 #|Ω| e.(dtype)) nUl e.(dsort)),
-   on_def_type (lift_typing1 (typing Σ)) Γ d ->
-   on_def_type (lift_typing1 (typing Σ)) Δ e ->
-   csize typeL + csize valueL + csize typeR + csize valueR <
-     comparison_forest_size evidence.1 ->
-   exists answer, exec (check (template_erased_definition d) (template_erased_definition e)) (Some answer)) :
- forall ds n (left : C.deep_mfix Σ Γ Ξ ds n) es m (right : C.deep_mfix Σ Δ Ω es m),
- All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ->
- All (on_def_type (lift_typing1 (typing Σ)) Δ) es ->
- csize left + csize right <= comparison_forest_size evidence.1 ->
- exists answer, exec (TemplateSplit.compare_list check
-   (map template_erased_definition ds) (map template_erased_definition es)) (Some answer).
-Proof.
- intro ds. induction ds as [|d ds ih]; intros n left es m right typedL typedR bounded;
-   destruct es as [|e es].
- - exists true. constructor.
- - exists false. constructor.
- - exists false. constructor.
- - depelim left. depelim right. depelim typedL. depelim typedR.
-   assert (entry_lower : csize left1 + csize left2 + csize right1 + csize right2 <
-     comparison_forest_size evidence.1).
-   { change (S (csize left1 + csize left2 + csize left3) +
-       S (csize right1 + csize right2 + csize right3) <=
-       comparison_forest_size evidence.1) in bounded. lia. }
-   destruct (entry _ _ _ _ _ _ _ _ left1 left2 right1 right2 o o0 entry_lower)
-     as [answer first].
-   cbn [map TemplateSplit.compare_list]. destruct answer.
-   + assert (tail_bound : csize left3 + csize right3 <= comparison_forest_size evidence.1).
-     { change (S (csize left1 + csize left2 + csize left3) +
-         S (csize right1 + csize right2 + csize right3) <=
-         comparison_forest_size evidence.1) in bounded. lia. }
-     destruct (ih _ left3 _ _ right3 typedL typedR tail_bound) as [last rest].
-     exists last. apply template_backend_and_true; assumption.
-   + exists false. apply template_backend_and_false. exact first.
-Qed.
-
-Theorem template_split_certified_recursive_block_progress Γ Δ ds es n m
- (left : C.deep_mfix Σ Γ (fix_context ds) ds n)
- (right : C.deep_mfix Σ Δ (fix_context es) es m)
- (typedL : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
- (typedR : All (on_def_type (lift_typing1 (typing Σ)) Δ) es)
- (evidence : template_partial_evidence (Σ := Σ))
- (bounded : csize left + csize right <= comparison_forest_size evidence.1)
- (earlier_types : forall T U s r nT nU
-   (typeL : C.deep_type Σ Γ T nT s) (typeR : C.deep_type Σ Δ U nU r),
-   csize typeL + csize typeR < comparison_forest_size evidence.1 ->
-   exists answer, graph body
-     (split_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-       (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0) (trans T) (trans U)) (Some answer))
- (earlier_values :
-   exec (TemplateSplit.compare_list
-     (fun d e => if Nat.eqb d.(B.rarg) e.(B.rarg) &&
-         eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance)
-       then TemplateSplit.types (trans_local Γ) (trans_local Δ) d.(B.dtype) e.(B.dtype)
-       else TemplateSplit.pure (Some false))
-     (map template_erased_definition ds) (map template_erased_definition es)) (Some true) ->
-   forall t u T U s r nT nU nt nu
-   (valueL : C.deep_normal Σ (Γ ,,, fix_context ds) t nt T nT s)
-   (valueR : C.deep_normal Σ (Δ ,,, fix_context es) u nu U nU r),
-   csize valueL + csize valueR < comparison_forest_size evidence.1 ->
-   exists answer, graph body
-     (split_compare (trans_local (Γ ,,, fix_context ds)) (trans T) s
-       (trans_local (Δ ,,, fix_context es)) (trans U) r (trans t) (trans u)) (Some answer)) :
- exists answer, exec (TemplateSplit.recursive_block (trans_local Γ) (trans_local Δ)
-   (map template_erased_definition ds) (map template_erased_definition es)) (Some answer).
-Proof.
- assert (contextL : trans_local (Γ ,,, fix_context ds) =
-   template_fix_context (map template_erased_definition ds) ++ trans_local Γ).
- { unfold trans_local at 1. rw map_app. now rw -trans_fix_context. }
- assert (contextR : trans_local (Δ ,,, fix_context es) =
-   template_fix_context (map template_erased_definition es) ++ trans_local Δ).
- { unfold trans_local at 1. rw map_app. now rw -trans_fix_context. }
- unfold TemplateSplit.recursive_block.
- destruct (template_split_mfix_list_progress Γ (fix_context ds) Δ (fix_context es) evidence
-   (fun d e => if Nat.eqb d.(B.rarg) e.(B.rarg) &&
-       eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance)
-     then TemplateSplit.types (trans_local Γ) (trans_local Δ) d.(B.dtype) e.(B.dtype)
-     else TemplateSplit.pure (Some false)) ltac:(
-       intros d e nT nTl nx nU nUl ny typeL valueL typeR valueR declL declR smaller;
-       cbn [template_erased_definition B.rarg B.dname B.dtype B.dbody];
-       destruct (Nat.eqb d.(rarg) e.(rarg) &&
-         eqb d.(dname).(binder_relevance) e.(dname).(binder_relevance));
-       [destruct (earlier_types _ _ _ _ _ _ typeL typeR ltac:(lia)) as [answer compared];
-        exists answer; apply template_backend_compare; exact compared
-       |exists false; constructor])
-   ds n left es m right typedL typedR bounded) as [types_answer types].
- destruct types_answer.
- 2: { exists false. apply template_backend_and_false. exact types. }
- destruct (template_split_mfix_list_progress Γ (fix_context ds) Δ (fix_context es) evidence
-   (fun d e => TemplateSplit.compare
-     (template_fix_context (map template_erased_definition ds) ++ trans_local Γ)
-       (Ast.lift #|map template_erased_definition ds| 0 d.(B.dtype))
-       (template_relevance_sort d.(B.dname).(binder_relevance))
-     (template_fix_context (map template_erased_definition es) ++ trans_local Δ)
-       (Ast.lift #|map template_erased_definition es| 0 e.(B.dtype))
-       (template_relevance_sort e.(B.dname).(binder_relevance)) d.(B.dbody) e.(B.dbody))
-   ltac:(
-     intros d e nT nTl nx nU nUl ny typeL valueL typeR valueR declL declR smaller;
-     destruct (earlier_values types _ _ _ _ _ _ _ _ _ _ valueL valueR ltac:(lia)) as [answer compared];
-     exists answer; apply template_backend_compare;
-     cbn [template_erased_definition B.rarg B.dname B.dtype B.dbody];
-     rw !length_map -!fix_context_length -contextL -contextR -!trans_lift;
-     eapply template_split_compare_relevance;
-     [symmetry; exact (template_binder_relevance_sort declL)
-     |symmetry; exact (template_binder_relevance_sort declR)
-     |exact compared])
-   ds n left es m right typedL typedR bounded) as [answer bodies].
- exists answer. apply template_backend_and_true; assumption.
-Qed.
 End Blocks.
 End TemplateConversionTwoContextsBlocks.
 

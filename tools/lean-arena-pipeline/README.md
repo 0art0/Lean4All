@@ -29,9 +29,11 @@ Lean export (NDJSON)
 `MetaLean Check Library` collects every constant and inductive block the
 current library declared, quotes them and everything they depend on with
 MetaRocq's recursive quoter instantiated at the extracted syntax
-(`plugin/src/ast_quoter.ml`), and calls `check_template_environment_bounded`
-with `sprop_checker_flags` and `unchecked_guard_checker`, exactly as
-`safechecker/theories/TemplateQuoteCheck.v` does inside Rocq.
+(`plugin/src/ast_quoter.ml`), and calls `check_template_kernel_environment`
+with the direct Template guard. The current temporary guard accepts every block;
+providing a verified concrete guard remains a separate obligation. The bounded
+annotated checker and `METALEAN_CHECKER=bounded` have been retired. The current
+entry point is documented in `safechecker/theories/README.md`.
 
 ## Layout
 
@@ -64,7 +66,7 @@ METALEAN_TMP_ROOT=$P/runs $P/venv/bin/python lka.py run --checker metalean --tes
 
 `run.sh` keeps each run's `Check.v` and Rocq output in a temporary directory
 and prints a `verdict:` line saying which stage decided. Environment
-variables: `METALEAN_FUEL` (checker fuel, default 1000000), `METALEAN_BISECT=1`
+variables: `METALEAN_BISECT=1`
 (on a rejection, name the first failing declaration),
 `METALEAN_LEAN_ERROR_MODE` (`Fail` by default), `METALEAN_MEMORY_KB`,
 `METALEAN_TMP_ROOT`, `METALEAN_KEEP_TMP=0`.
@@ -74,7 +76,16 @@ goes straight to Template syntax through MetaLean's
 `tools/lean-template-import` (build it with that directory's `build.sh`;
 `METALEAN_SOURCE` selects the checkout). The default, `host`, is the path above.
 
-## Two conversion algorithms
+## Historical annotated-checker comparisons
+
+The following comparison tooling and measurements apply to older snapshots.
+The current checker uses direct split conversion and does not install the
+annotation-recovery conversion hook. `METALEAN_CONVERSION`,
+`METALEAN_CONVERSION_LOG`, and `METALEAN_PARTIAL_TIMEOUT` no longer select a
+backend. Run the historical comparison scripts only with their matching source
+snapshots. The hook source and its extraction rewrite have been retired.
+
+### Former two-algorithm setup
 
 The extracted checker elaborates through the conversion hook. Its
 one computational conversion call (`TemplateAnnotationSearch.v`) is
@@ -116,7 +127,7 @@ per declaration (`Shared` in `plugin/src/quoter.ml`), and the universe levels
 of a body are collected on the DAG (`universes_of_dag`). Lean exports are
 DAGs, and quoting them as trees is exponential.
 
-### Current checker rerun
+### Historical split-checker rerun
 
 The extraction is built from `e137ac7a5`. Results and source provenance are
 kept in [`results-split-e137ac7a5/`](results-split-e137ac7a5/); its `REPORT.md`
@@ -148,7 +159,9 @@ view finished. The tutorial verdicts are identical in `view`/`both` and
 `partial` modes (130/141 correct). Translating to Template costs about as much
 as the partial comparison itself.
 
-### Perf at fuel 1,000,000
+### Historical annotated-checker performance at fuel 1,000,000
+
+These measurements describe the retired implementation, not the current direct checker.
 
 The checker's fuel bounds elaboration depth (`infer_template` and the argument
 walks), so at the former default of 1000 every term nested more than 1000
@@ -215,8 +228,8 @@ constant (`constType`).
   whose `Prop` `rocq-lean-import` translates to `SProp`; Rocq-side `Prop`
   declarations (`Axiom A : Prop`, the `_ind` schemes) are rejected, in Rocq
   (`vm_compute`) and in the extraction alike.
-- **`None` is ambiguous.** `check_template_environment_bounded` returns an
-  option, so running out of fuel is reported as a rejection.
+- **Historical bounded verdicts.** The retired annotated checker reported
+  exhaustion as rejection. The direct checker has no algorithmic budget.
 - The guard condition is not checked (`unchecked_guard_checker`).
 - Sort polymorphic universes cannot be quoted; such inputs are declined.
 
