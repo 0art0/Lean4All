@@ -171,7 +171,7 @@ Proof.
   - intro. eapply (extends_wf_sort (Σ:=(Σ,φ)) Σ'); auto.
   - unfold check_constructors_smaller. intros l s Hs _.
     eapply Forall_impl; tea; cbn. intros.
-    eapply Forall_impl; tea; simpl; intros.
+    eapply Forall_impl; tea; simpl; intros ? [prop|small]; [now left|right].
     eapply leq_sort_subset; tea.
     apply weakening_env_global_ext_constraints; tea. now apply HRext.
   - intros Γ t u. eapply weakening_env_positivity_reduction; tea. now apply HRext.

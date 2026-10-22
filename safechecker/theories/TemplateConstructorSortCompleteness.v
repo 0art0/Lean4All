@@ -42,13 +42,12 @@ Qed.
 
 Lemma equal_argument_bounds φ us us' s
     (equal : All2 (compare_sort φ Conv) us us')
-    (bounded : Forall (fun u => leq_sort φ u s) us) :
-  Forall (fun u => leq_sort φ u s) us'.
+    (bounded : Forall (fun u => constructor_arg_smaller φ u s) us) :
+  Forall (fun u => constructor_arg_smaller φ u s) us'.
 Proof.
   induction equal as [|u u' us us' sorts equal ih]; [constructor|].
   inversion bounded; subst. constructor; [|now apply ih].
-  eapply leq_sort_trans; [|eassumption].
-  apply eq_leq_sort. symmetry. exact sorts.
+  eapply eq_constructor_arg_smaller; eassumption.
 Qed.
 
 Lemma equal_constructor_bounds φ us us' s

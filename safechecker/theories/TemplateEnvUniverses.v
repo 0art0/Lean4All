@@ -150,8 +150,19 @@ Proof.
   unfold check_constructors_smaller.
   apply Forall_dec. intro cunivs.
   apply Forall_dec. intro argsort.
-  exact (leq_sort_dec φ argsort ind_sort).
+  unfold constructor_arg_smaller.
+  destruct (Sort.is_propositional argsort); [left; left; reflexivity|].
+  destruct (leq_sort_dec φ argsort ind_sort) as [small|large];
+    [left; right; exact small|right; intros [prop|small]; [discriminate prop|exact (large small)]].
 Defined.
+
+Lemma eq_constructor_arg_smaller φ u u' s :
+  eq_sort φ u u' -> constructor_arg_smaller φ u s -> constructor_arg_smaller φ u' s.
+Proof.
+  intros same [prop|small]; [left|right].
+  - destruct u, u'; cbn in same, prop |- *; easy.
+  - eapply leq_sort_trans; [apply eq_leq_sort; symmetry; exact same|exact small].
+Qed.
 
 (** [check_ind_sorts] is declared in [Type], so the answer is a sum and not a
     [sumbool], although every branch of it is propositional. *)

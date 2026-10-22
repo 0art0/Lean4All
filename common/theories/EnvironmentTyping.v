@@ -1624,9 +1624,14 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
         on_projs : Alli (on_projection mdecl idecl mind i cdecl) 0 idecl.(ind_projs) }.
 
+    (** As in Rocq, a propositional argument counts as living in [Set], so it
+        fits in every predicative inductive sort. *)
+    Definition constructor_arg_smaller φ argsort ind_sort :=
+      Sort.is_propositional argsort \/ leq_sort φ argsort ind_sort.
+
     Definition check_constructors_smaller φ cunivss ind_sort :=
       Forall (fun cunivs =>
-        Forall (fun argsort => leq_sort φ argsort ind_sort) cunivs) cunivss.
+        Forall (fun argsort => constructor_arg_smaller φ argsort ind_sort) cunivs) cunivss.
 
     (** Stored elimination permissions admit the inductive's own sort and
         remain bounded by the permitted elimination class. Constructor-free

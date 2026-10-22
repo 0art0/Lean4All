@@ -31,9 +31,10 @@ Lemma direct_smaller_sorts constraints ss tt s
   check_constructors_smaller constraints ss s -> check_constructors_smaller constraints tt s.
 Proof.
   assert (each : forall xs ys, Forall2 (eq_sort constraints) xs ys ->
-    Forall (fun x => leq_sort constraints x s) xs -> Forall (fun y => leq_sort constraints y s) ys).
+    Forall (fun x => constructor_arg_smaller constraints x s) xs ->
+    Forall (fun y => constructor_arg_smaller constraints y s) ys).
   { intros xs ys related. induction related; intros small; inversion small; subst; constructor.
-    - eapply leq_sort_trans; [apply eq_leq_sort; symmetry; exact H|assumption].
+    - eapply eq_constructor_arg_smaller; eassumption.
     - now apply IHrelated. }
   intros small. induction same as [|x y xs ys head tail ih]; inversion small; subst; constructor.
   - eapply each; eassumption.

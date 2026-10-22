@@ -66,6 +66,12 @@ Proof. sort_test_exec. Qed.
 Example sort_type_unbounded :
   sort_test_run (Some IntoAny) [sort_test_data] [[Sort.super Sort.type0]] Finite Sort.type0 = false.
 Proof. sort_test_exec. Qed.
+Example sort_type_sprop_field :
+  sort_test_run (Some IntoAny) [sort_test_data] [[Sort.sSProp]] Finite Sort.type0 = true.
+Proof. sort_test_exec. Qed.
+Example sort_type_prop_field :
+  sort_test_run (Some IntoAny) [sort_test_data] [[Sort.sProp]] Finite Sort.type0 = true.
+Proof. sort_test_exec. Qed.
 Example sort_type_requires_permission : sort_test_run (Some IntoSProp) [] [] Finite Sort.type0 = false.
 Proof. sort_test_exec. Qed.
 Example sort_encoded_constructor :
