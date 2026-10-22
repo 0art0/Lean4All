@@ -87,7 +87,7 @@ Coercion declared_projection_constructor : declared_projection_gen >-> declared_
 Coercion declared_projection_constructor' : declared_projection >-> declared_constructor.
 
 Section DeclaredInv.
-  Context {cf:checker_flags} {Σ} {wfΣ : wf Σ}.
+  Context {cf:checker_flags} {gc : GuardChecker} {Σ} {wfΣ : wf Σ}.
 
   Lemma declared_minductive_ind_npars  {mdecl ind} :
     declared_minductive Σ ind mdecl ->
@@ -156,7 +156,7 @@ Proof.
      split; lsets.
 Qed.
 
-Definition global_ext_uctx_consistent {cf:checker_flags} {P} Σ
+Definition global_ext_uctx_consistent {cf:checker_flags} {gc : GuardChecker} {P} Σ
  : on_global_env_ext P Σ -> consistent (global_ext_uctx Σ).2.
 Proof.
   intros HΣ. cbn. unfold global_ext_constraints.

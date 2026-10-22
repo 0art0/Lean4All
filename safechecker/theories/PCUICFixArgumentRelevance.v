@@ -91,7 +91,7 @@ Proof.
 Qed.
 
 Section FixArgumentRelevance.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma annotated_let_inversion {Γ na s b B t A U} :
   typing Σ Γ (tLetIn na s b B t A) U ->
@@ -128,7 +128,7 @@ Lemma telescope_expose n : forall Γ t S k na,
   ∑ na0 sA sB A B, typing Σ Γ (tProd na0 sA sB A B) (tSort S) ×
     cumulSpec0 typing Σ Γ Conv t (tProd na0 sA sB A B) (tSort S) ×
     match k with 0 => na0 = na | S k => telescope_binder k B = Some na end.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction n as [|n ih]; intros Γ t S k na lets typed binder.
   - destruct t; cbn in lets, binder; try discriminate.
     do 5 eexists. split; [exact typed|]. split; [now apply cumul_Refl|].
@@ -154,7 +154,7 @@ Lemma spine_binder_relevance args : forall Γ f U Q S k na a Targ T,
   telescope_binder k Q = Some na -> nth_error args k = Some a ->
   typing Σ Γ a.(aa_arg) Targ ->
   ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gc gcc.
   induction args as [|b args ih]; intros Γ f U Q S k na a Targ T typed head sorted conv binder selected argument;
     [destruct k; discriminate|].
   cbn in typed. destruct (annotated_mkApps_head typed) as [V node].
@@ -196,7 +196,7 @@ Theorem fix_argument_relevance {Γ mfix idx args T d a Targ na} :
   telescope_binder d.(rarg) d.(dtype) = Some na -> nth_error args d.(rarg) = Some a ->
   typing Σ Γ a.(aa_arg) Targ ->
   ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gc gcc.
   intros typed declared binder selected argument.
   destruct (annotated_mkApps_head typed) as [V head].
   destruct (annotated_fix_inversion head) as [d' [s [declared' [at_type [sorted _]]]]].
@@ -207,7 +207,7 @@ Qed.
 
 Lemma sort_relevance_unique {Γ A s s'} :
   typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> relevance_of_sort s = relevance_of_sort s'.
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gc gcc.
   intros h h'.
   pose proof (hs := type_Sort Σ Γ s (typing_wf_local h) (typing_wf_sort wfΣ h)).
   pose proof (hs' := type_Sort Σ Γ s' (typing_wf_local h') (typing_wf_sort wfΣ h')).
@@ -228,7 +228,7 @@ Theorem fix_argument_binder {Γ mfix idx args T d a Targ s} :
   nth_error args d.(rarg) = Some a -> typing Σ Γ a.(aa_arg) Targ -> typing Σ Γ Targ (tSort s) ->
   ∑ na, (telescope_binder d.(rarg) d.(dtype) = Some na) ×
     (na.(binder_relevance) = relevance_of_sort s).
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gc gcc.
   intros typed declared selected argument sorted.
   destruct (annotated_mkApps_head typed) as [V head].
   destruct (annotated_fix_inversion head) as [d' [s' [declared' [_ [_ wf]]]]].

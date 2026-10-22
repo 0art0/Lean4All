@@ -56,7 +56,7 @@ Qed.
 (** The current compatibility premise would force the abstract guard to reject
     every such source block, even when its syntactic cofix check succeeds.
     No guard-acceptance axiom is assumed here. *)
-Theorem recursive_compatibility_excludes_saturated_cofix {cf : checker_flags}
+Theorem recursive_compatibility_excludes_saturated_cofix {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext}
     (compatible : annotation_recursive_compatibility (Σ := Σ))
     (wellformed : wf_cofixpoint Σ [saturated_cofix_definition]) :

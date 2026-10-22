@@ -24,7 +24,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section AssignmentAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A second reconstruction's assigned type agrees with the reference
     assigned type whenever their subjects agree. *)
@@ -53,7 +53,7 @@ Qed.
 End AssignmentAgreement.
 
 Section ApplicationAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ).
 
 (** Product injectivity recovers every cache comparison needed by application
@@ -80,7 +80,7 @@ Qed.
 End ApplicationAgreement.
 
 Section ContextAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A related domain extends context conversion. The right-hand typing
     decoration is obtained from conversion itself. *)
@@ -110,7 +110,7 @@ Qed.
 End ContextAgreement.
 
 Section BinderAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** The two reconstructed domains determine convertible binder sorts and
@@ -209,7 +209,7 @@ Qed.
 End BinderAgreement.
 
 Section DefinitionAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma recovered_definition_context {Γ Γ' na A A' b b' s s'}
@@ -260,7 +260,7 @@ Qed.
 End DefinitionAgreement.
 
 Section SearchAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
@@ -360,7 +360,7 @@ Qed.
 End SearchAgreement.
 
 Section SingleApplication.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -484,7 +484,7 @@ Proof.
 Qed.
 
 Section EmptyArguments.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -569,12 +569,12 @@ Proof.
 Qed.
 End EmptyArguments.
 
-Lemma empty_arguments_context {cf : checker_flags} {Σ : global_env_ext} {Γ Γ' Δ}
+Lemma empty_arguments_context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ Γ' Δ}
     (typed : ctx_inst (typing Σ) Γ [] Δ) : ctx_inst (typing Σ) Γ' [] Δ.
 Proof. revert Γ'. depind typed; intros Γ'; constructor; eauto. Qed.
 
 Section ExecutableCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 

@@ -18,7 +18,7 @@ Module CC := TypingCertificates.
 
 (** Count normalization constructors, excluding their typing and conversion
     evidence. *)
-Definition certified_derivation_size {cf : checker_flags} {Σ} j
+Definition certified_derivation_size {cf : checker_flags} {gc : GuardChecker} {Σ} j
     (cert : CC.certified_derivation Σ j) : nat.
 Proof.
   induction cert.
@@ -35,7 +35,7 @@ Proof.
 Defined.
 
 Section CertificateOrder.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition comparison_certificate :=
   { j : CC.normalization_judgment & CC.certified_derivation Σ j }.
@@ -200,9 +200,9 @@ Definition retain_typed_normalizations (normalizes : CC.DeepNormalizationIn Σ)
     {Γ t u A s} (left : typing Σ Γ t A) (right : typing Σ Γ u A)
     (sorted : typing Σ Γ A (tSort s)) : retained_normalizations Γ t u A s.
 Proof.
-  destruct (@CC.deep_type_normalization_in cf Σ normalizes Γ t A s left sorted)
+  destruct (@CC.deep_type_normalization_in cf gc Σ normalizes Γ t A s left sorted)
     as [nA [n left_cert]].
-  destruct (@CC.deep_type_normalization_in cf Σ normalizes Γ u A s right sorted)
+  destruct (@CC.deep_type_normalization_in cf gc Σ normalizes Γ u A s right sorted)
     as [nA' [n' right_cert]].
   exact {| retained_left_form := n; retained_left_type_form := nA;
     retained_right_form := n'; retained_right_type_form := nA';
@@ -397,8 +397,8 @@ Qed.
 End MeasuredRequests.
 
 Section RepresentedRequests.
-Context {cf : checker_flags} {Σ : global_env_ext} {request : Type}
-  (represents : request -> @comparison_certificate cf Σ -> Prop).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {request : Type}
+  (represents : request -> @comparison_certificate cf gc Σ -> Prop).
 
 Definition retained_request_lt := measured_request_lt represents comparison_certificate_lt.
 Definition supported_retained_request_lt :=
@@ -413,8 +413,8 @@ End RepresentedRequests.
 (** Lift the forest order to syntax requests using only squashed support.
     No evaluator needs to inspect the retained certificates. *)
 Section RepresentedForestRequests.
-Context {cf : checker_flags} {Σ : global_env_ext} {request : Type}
-  (represents : request -> list (@comparison_certificate cf Σ) -> Prop).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {request : Type}
+  (represents : request -> list (@comparison_certificate cf gc Σ) -> Prop).
 
 Definition retained_forest_request_lt := measured_request_lt represents comparison_forest_lt.
 Definition supported_retained_forest_request_lt :=

@@ -26,7 +26,7 @@ Definition predicate_with_return (p : predicate term) (r : term) : predicate ter
   {| pparams := p.(pparams); pindices := p.(pindices); psort := p.(psort);
      puinst := p.(puinst); pcontext := p.(pcontext); preturn := r |}.
 
-Lemma typing_case_scrutinee {cf : checker_flags} {Σ Γ ci p c brs T} :
+Lemma typing_case_scrutinee {cf : checker_flags} {gc : GuardChecker} {Σ Γ ci p c brs T} :
   typing Σ Γ (tCase ci p c brs) T ->
   typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))).
 Proof.
@@ -47,7 +47,7 @@ Inductive structural_branch_forms : normal_form -> Type :=
 Derive Signature for structural_branch_forms.
 
 Section CaseComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Theorem neutral_case_empty_proof_scrutinees_comparison

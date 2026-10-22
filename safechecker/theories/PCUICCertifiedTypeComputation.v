@@ -16,18 +16,18 @@ From MetaRocq.SafeChecker Require Import PCUICNormalizationCompleteness.
 Set Default Goal Selector "!".
 
 (** Translation at the sort recorded by the certified derivation. *)
-Definition CertifiedTypeComputationAtIndex {cf : checker_flags} (Σ : global_env_ext) : Type :=
+Definition CertifiedTypeComputationAtIndex {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   forall Γ A n s, TypingCertificates.deep_type Σ Γ A n s -> deep_type Σ Γ A n s.
 
 (** Translation at any sort at which the source type is well typed. *)
-Definition CertifiedTypeComputation {cf : checker_flags} (Σ : global_env_ext) : Type :=
+Definition CertifiedTypeComputation {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   forall Γ A n s requested,
     TypingCertificates.deep_type Σ Γ A n s -> typing Σ Γ A (tSort requested) ->
     deep_type Σ Γ A n requested.
 
 (** Reindex a single computed certificate using its certified source typing. *)
 Definition certified_type_computation_at_sort
-    {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
     Γ A n s requested (cert : TypingCertificates.deep_type Σ Γ A n s)
     (normal : deep_type Σ Γ A n s) (sorted : typing Σ Γ A (tSort requested)) :
@@ -43,7 +43,7 @@ Defined.
 (** Sort coherence handles reindexing separately from computational
     normalization at the sort already recorded in the certificate. *)
 Lemma certified_type_computation_reindexing
-    {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) :
   CertifiedTypeComputationAtIndex Σ -> CertifiedTypeComputation Σ.
 Proof.

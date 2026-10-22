@@ -208,7 +208,7 @@ Proof.
   apply direct_inductive_sorts_spec.
 Qed.
 
-Lemma direct_constructor_encoding_evidence {cf : checker_flags} {Σ : global_env_ext}
+Lemma direct_constructor_encoding_evidence {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn ninds i u params indices s raw data
     (evidence : direct_constructor_evidence Σ kn ninds i u params indices s raw data) :
   direct_constructor_encoding kn ninds #|params| u (constructor_source Σ kn ninds i u params indices s raw data evidence) data.

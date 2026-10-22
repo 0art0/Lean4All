@@ -26,13 +26,13 @@ Fixpoint direct_block_positivity declarations kn ninds npars u arities i
         else p_ret false)
   end.
 
-Definition direct_positive_constructor_input {cf : checker_flags} (Σ : global_env_ext)
+Definition direct_positive_constructor_input {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     kn ninds npars u (cd : constructor_body) (data : direct_constructor_data) : Type :=
   (∑ s, typing Σ [] cd.(cstr_type) (tSort s)) *
   (trans_constructor_body kn ninds npars u cd = data.(direct_constructor_checked)).
 
 Section Lists.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (md : mutual_inductive_body) (ninds npars i : nat).
@@ -78,7 +78,7 @@ End Lists.
 
 (** The only environment change is in the proof: constructor typing stays
     in the arities environment, while positivity is reflected to the prefix. *)
-Theorem direct_block_positivity_prefix {cf : checker_flags} (Σ : global_env_ext)
+Theorem direct_block_positivity_prefix {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext)
     kn md ninds npars i datas cds declarations
     (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md))
     (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
@@ -98,7 +98,7 @@ Proof.
   eapply positive_constructor_prefix; [exact wfAr|apply arities_positivity_prefix|exact hInj|eassumption|exact typed].
 Qed.
 
-Lemma direct_evidence_on_constructor {cf : checker_flags} (Σ : global_env_ext)
+Lemma direct_evidence_on_constructor {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext)
     kn md ninds i body raw data
     (wfAr : wf (arities_env Σ kn md))
     (evidence : direct_constructor_evidence (arities_env Σ kn md)
@@ -121,7 +121,7 @@ Proof.
     exists s. split; [exact sorted|]. split; exact I.
 Qed.
 
-Lemma direct_constructor_evidence_list {cf : checker_flags} (Σ : global_env_ext)
+Lemma direct_constructor_evidence_list {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext)
     kn md ninds i body raws datas
     (wfAr : wf (arities_env Σ kn md))
     (relevant : isSortRel body.(ind_sort) body.(ind_relevance))

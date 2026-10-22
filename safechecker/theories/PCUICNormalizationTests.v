@@ -65,6 +65,7 @@ Definition norm_branches : list (branch term) :=
   [{| bcontext := []; bbody := norm_false |}; {| bcontext := []; bbody := norm_true |}].
 
 Section Execution.
+Context {gc : GuardChecker}.
 Local Instance flags : checker_flags := sprop_checker_flags.
 Context (wfΣ : wf norm_environment)
   (guards : forall kind Γ ds, {guard kind norm_environment Γ ds} + {~ guard kind norm_environment Γ ds}).

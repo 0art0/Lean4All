@@ -24,7 +24,7 @@ Lemma to_extended_list_lift n k Δ :
 Proof. unfold to_extended_list, to_extended_list_k, lift_context. now rw reln_fold. Qed.
 
 Section BranchInstantiation.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma cstr_node_type_parameters {Γ ind md cd u args pars indices} :
   #|pars| = context_assumptions md.(ind_params) ->
@@ -87,7 +87,7 @@ Lemma case_branch_substitution {Γ ind md cd p br args indices} :
     context_subst md.(ind_params)@[p.(puinst)] p.(pparams) sp ×
     context_subst Δ (skipn (context_assumptions md.(ind_params)) args) sb ×
     subslet Σ Γ sb Δ.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros Δ hnp halpha hi he hw.
   pose proof (cstr_node_type_parameters hnp hi he) as [hpars hindices].
   pose proof (hfull := ctx_inst_context_subst hi).
@@ -182,7 +182,7 @@ Lemma inversion_tConstruct_decl {Γ ind k ui args T} :
   Σ ;;; Γ |- tConstruct ind k ui args : T ->
   ∑ mdecl idecl cdecl, declared_constructor Σ (ind, k) mdecl idecl cdecl
     × consistent_instance_ext Σ mdecl.(ind_universes) ui.
-Proof using wfΣ.
+Proof using wfΣ gc.
   intro h. depind h; [|eauto]. do 3 eexists; split; eassumption.
 Qed.
 
@@ -195,7 +195,7 @@ Lemma constructor_instance_consistent {Γ ind k ui args T md' id' cd'} :
   declared_constructor Σ (ind, k) md' id' cd' ->
   Σ ;;; Γ |- tConstruct ind k ui args : T ->
   consistent_instance_ext Σ md'.(ind_universes) ui.
-Proof using wfΣ.
+Proof using wfΣ gc.
   intros hd h.
   destruct (inversion_tConstruct_decl h) as (mdecl & idecl & cdecl & hd0 & cu).
   unshelve eapply declared_constructor_to_gen in hd; tea.
@@ -223,7 +223,7 @@ Lemma iota_rel_conv_boundary {Γ ci md id cd k u args p ps brs br indices} :
   conv_boundary (Σ := Σ) Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
     (iota_red ci.(ci_npar) p args br)
     (case_type predctx p indices (tConstruct ci.(ci_ind) k u args)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros predctx ptm hd hu hc hcd hi he hp hs hb hcase hbr.
   split; [now eapply type_Case|].
   pose proof (hw := typing_wf_local hc).

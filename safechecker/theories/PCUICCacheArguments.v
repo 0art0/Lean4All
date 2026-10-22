@@ -16,7 +16,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section CacheArguments.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Lemma typed_ind_arguments Γ ind inst args T (typed : typing Σ Γ (tInd ind inst args) T) :
   ∑ md id, declared_inductive Σ ind md id *

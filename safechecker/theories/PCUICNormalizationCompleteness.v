@@ -25,7 +25,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section CacheComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -36,7 +36,7 @@ Proof.
   intro typed.
   pose proof (type_Sort Σ Γ s (typing_wf_local typed)
     (typing_wf_sort wfΣ typed)) as sorted.
-  destruct (@TypingCertificates.deep_type_normalization_in cf Σ hNorm
+  destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ hNorm
     Γ A (tSort s) (Sort.super s) typed sorted) as [nS [n normal]].
   exists n. exact (PCUICNormalComplete.deep_normal_sort_type wfΣ normal).
 Qed.
@@ -116,7 +116,7 @@ Qed.
 End CacheComparison.
 
 Section WorkerSuccess.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Lemma verified_not_none {A : Type} test (next : test = true -> option A) :
   test = true -> (forall witness, next witness <> None) ->
@@ -187,7 +187,7 @@ Tactic Notation "observe_not_none" constr(X) uconstr(V) :=
   end.
 
 Section NeutralResultCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -243,7 +243,7 @@ Qed.
 End NeutralResultCompleteness.
 
 Section NeutralHeadCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
@@ -315,7 +315,7 @@ Qed.
 End NeutralHeadCompleteness.
 
 Section ComputationalTypeTerms.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ).
 
 Lemma computational_type_whnf_at_sort Γ A n s

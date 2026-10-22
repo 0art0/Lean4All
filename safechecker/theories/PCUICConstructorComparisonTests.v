@@ -50,7 +50,7 @@ Definition ctor_test_context := [ctor_test_field; ctor_test_field].
 (** The abstract backend makes each reflexivity test check that the field
     refutation is returned without calling deep normalization. *)
 Section SingleField.
-Context {cf : checker_flags} (finite : recursivity_kind).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (finite : recursivity_kind).
 Let Σ := ctor_test_env finite [ctor_test_field] ctor_test_signature.
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
@@ -110,7 +110,7 @@ Definition ctor_test_dependent_context :=
    vass ctor_test_name Sort.type0 ctor_test_base_type].
 
 Section DependentFields.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Let Σ := ctor_test_env Finite ctor_test_dependent_fields ctor_test_dependent_signature.
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
@@ -140,7 +140,7 @@ Definition ctor_test_let_signature :=
     ctor_test_signature (tSort Sort.type1).
 
 Section LetFields.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Let Σ := ctor_test_env Finite ctor_test_let_fields ctor_test_let_signature.
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
@@ -167,7 +167,7 @@ Definition ctor_test_prop_signature :=
 Definition ctor_test_prop_context := [ctor_test_prop_field; ctor_test_prop_field].
 
 Section RestrictedElimination.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Let Σ := ctor_test_env_at Finite [ctor_test_prop_field]
   ctor_test_prop_signature sProp (Some IntoProp).
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)

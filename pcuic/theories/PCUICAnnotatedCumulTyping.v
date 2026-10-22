@@ -8,10 +8,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICGlobalEnv PCUICTyping
 Set Default Goal Selector "!".
 
 Section CumulTyping.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Theorem cumul_typing Γ pb t u A :
-  @cumulSpec0 cf typing Σ Γ pb t u A ->
+  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
   conv_boundary (Σ := Σ) Γ t u A.
 Proof.
   revert Γ pb t u A.

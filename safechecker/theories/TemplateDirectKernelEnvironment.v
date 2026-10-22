@@ -18,7 +18,7 @@ Definition direct_kernel_environment sprop guard :=
   direct_global_environment sprop (direct_completed_guard guard) (direct_inductive sprop guard).
 
 Section Correctness.
-Context {cf : checker_flags} guard (resources : direct_inductive_resources guard)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
   (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
 Lemma direct_kernel_declaration_correct ds decls
@@ -102,7 +102,7 @@ Proof.
 Qed.
 End Correctness.
 
-Theorem direct_kernel_environment_correct {cf : checker_flags} guard
+Theorem direct_kernel_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) raw :
   exists result, direct_kernel_environment use_sprop guard raw ↦ result /\
     match result with
@@ -123,15 +123,15 @@ Proof.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
-(** What the checker assumes besides the guard, which [TemplateGuardChecking]
-    postulates once for all. *)
-Record direct_kernel_assumptions {cf : checker_flags} : Prop := {
+(** What the checker assumes besides the guard, whose coincidence with the
+    PCUIC guard [TemplateGuardChecking] states as a class hypothesis. *)
+Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop := {
   kernel_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
   kernel_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
 }.
 
-Lemma template_guard_resources {cf : checker_flags} (assumptions : direct_kernel_assumptions) :
+Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincides} (assumptions : direct_kernel_assumptions) :
   direct_inductive_resources template_guard.
 Proof.
   destruct assumptions as [injectivity normalization comparison].
@@ -139,29 +139,32 @@ Proof.
   intros Σ ds _ translated. exact (sq (template_guard_sound Σ ds translated)).
 Qed.
 
-Inductive direct_kernel_environment_certificate sprop : Prop :=
-| certify_direct_kernel_environment {cf : checker_flags} :
+(** The guard checkers are parameters, as everywhere; the flags, the
+    correctness of the PCUIC guard and the coincidence of the Template guard
+    with it are part of the certificate, since they depend on the flags. *)
+Inductive direct_kernel_environment_certificate {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop : Prop :=
+| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {tgco : TemplateGuardCoincides} :
     sprop = use_sprop -> direct_kernel_assumptions -> direct_kernel_environment_certificate sprop.
 
-Definition direct_kernel_environment_domain sprop raw
+Definition direct_kernel_environment_domain {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw
     (certificate : direct_kernel_environment_certificate sprop) :
   defined (direct_kernel_environment sprop template_guard raw).
 Proof.
-  destruct certificate as [cf -> assumptions].
+  destruct certificate as [cf gcc tgco -> assumptions].
   destruct (direct_kernel_environment_correct template_guard (template_guard_resources assumptions) raw)
     as [r [[domain computed] sound]]. exact domain.
 Qed.
 
-(** The checker the pipeline extracts, running the postulated Template guard. *)
-Definition check_template_kernel_environment sprop raw certificate :=
+(** The checker the pipeline extracts, running the Template guard it is given. *)
+Definition check_template_kernel_environment {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw certificate :=
   value (direct_kernel_environment sprop template_guard raw) (direct_kernel_environment_domain sprop raw certificate).
 
-Theorem check_template_kernel_environment_sound sprop raw certificate checked :
+Theorem check_template_kernel_environment_sound {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw certificate checked :
   check_template_kernel_environment sprop raw certificate = Some checked ->
-  ∥ ∑ (cf : checker_flags) Σ, @wf cf Σ * (trans_global_env Σ = Some checked) ∥.
+  ∥ ∑ (cf : checker_flags) Σ, @wf cf gc Σ * (trans_global_env Σ = Some checked) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf -> assumptions].
+  destruct certificate as [cf gcc tgco -> assumptions].
   destruct (direct_kernel_environment_correct template_guard (template_guard_resources assumptions) raw)
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.

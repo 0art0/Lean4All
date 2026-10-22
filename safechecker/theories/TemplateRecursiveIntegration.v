@@ -50,7 +50,7 @@ Proof.
 Qed.
 
 Section RecursiveFragment.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -209,7 +209,7 @@ Proof.
       pose proof (hwr := hwRecursive). destruct hwr as [hwRecursive0].
       pose proof (ctx := hw). destruct ctx as [hw0]. apply sq.
       eapply type_Fix; eassumption. }
-    eapply (@uniform_reconstruction_Recursive cf Σ wfΣ hInj hNorm hComparison normalize
+    eapply (@uniform_reconstruction_Recursive cf gc gcc Σ wfΣ hInj hNorm hComparison normalize
       guards compatible Fix Γ hw raw ds n d);
       [exact hwRecursive|exact typed|eassumption| |now apply IHderivation2].
     exact (annotation_readback wfΣ hInj hNorm hComparison derivation2).
@@ -222,7 +222,7 @@ Proof.
       pose proof (hwr := hwRecursive). destruct hwr as [hwRecursive0].
       pose proof (ctx := hw). destruct ctx as [hw0]. apply sq.
       eapply type_CoFix; eassumption. }
-    eapply (@uniform_reconstruction_Recursive cf Σ wfΣ hInj hNorm hComparison normalize
+    eapply (@uniform_reconstruction_Recursive cf gc gcc Σ wfΣ hInj hNorm hComparison normalize
       guards compatible CoFix Γ hw raw ds n d);
       [exact hwRecursive|exact typed|eassumption| |now apply IHderivation2].
     exact (annotation_readback wfΣ hInj hNorm hComparison derivation2).

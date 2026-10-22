@@ -31,7 +31,7 @@ Proof. unfold no_block_occ. now rw lengths. Qed.
 
 (** Weak-head evaluation of a constructor telescope only eliminates leading
     lets. Its product and inductive heads cannot take a computational step. *)
-Lemma positive_constructor_head_step {cf : checker_flags} {Σ : global_env_ext}
+Lemma positive_constructor_head_step {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn md i Γ t u (positive : positive_cstr Σ kn md i Γ t)
     (reduced : whred1 Σ Γ t u) : positive_cstr Σ kn md i Γ u.
 Proof.
@@ -43,7 +43,7 @@ Proof.
     discriminate impossible.
 Qed.
 
-Theorem positive_constructor_head_reduction {cf : checker_flags} {Σ : global_env_ext}
+Theorem positive_constructor_head_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn md i Γ t u (reduced : whred Σ Γ t u) :
   positive_cstr Σ kn md i Γ t -> positive_cstr Σ kn md i Γ u.
 Proof.

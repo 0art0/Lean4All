@@ -51,7 +51,7 @@ Lemma transport_reader_type_lift n k depth :
 Proof. induction depth; cbn [transport_reader_type lift]; now try rw IHdepth. Qed.
 
 Section Typed.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma transport_reader_sort Γ (wfΓ : wf_local Σ Γ) :
  typing Σ Γ (tSort typed_test_arrow_sort) (tSort (Sort.super typed_test_arrow_sort)).
@@ -139,7 +139,7 @@ Definition transport_reader_application index :=
    (tSort Sort.type0) (tSort Sort.type0) (tRel 0) (tRel (S index)).
 
 Section Applications.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma transport_reader_application_typed depth index (inside : index < 2) :
  typing Σ (transport_reader_context depth) (transport_reader_application index) (tSort Sort.type0).
@@ -161,7 +161,7 @@ Qed.
 End Applications.
 
 Section Certificates.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition transport_reader_step Γ depth :
@@ -325,7 +325,7 @@ Import ssreflect.
 Set Default Goal Selector "!".
 
 Section Tests.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -382,7 +382,7 @@ Import ssreflect.
 Set Default Goal Selector "!".
 
 Section Tests.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -684,6 +684,8 @@ Import TemplateConversion TemplateConversionPartial TemplateConversionTestFixtur
 Import Partial PFix.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 
 Definition split_family_answer {Σ : global_env_ext} {Γ t u A s}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
@@ -2213,6 +2215,8 @@ Example split_attempt_recursive_metadata_refutation_after_paired_codomain_guards
 Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
 
 End PairedGuardRecursiveMetadata.
+End GuardParameters.
 End TemplateConversionTwoContextsParityTests.
 
 Export TemplateConversionContextTransportTests TemplateConversionTwoContextsTotalTests TemplateConversionTwoContextsInferredTests TemplateConversionTwoContextsTests TemplateConversionTwoContextsParityTests.
+

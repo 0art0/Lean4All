@@ -21,7 +21,7 @@ Definition recursive_types_split {A : Type} {P : A -> Type} d ds (typed : All P 
 Proof. depelim typed. split; assumption. Defined.
 
 Section Certificates.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A recovered declaration certificate can be weakened into the recursive
     context without revalidating its type annotations. *)

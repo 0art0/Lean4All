@@ -35,7 +35,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section IndCheck.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
@@ -199,20 +199,20 @@ Defined.
 
 End IndCheck.
 
-Arguments cb_indices {cf Σ params raw} _.
-Arguments cb_indices_wf {cf Σ params raw} _.
-Arguments cb_indices_read {cf Σ params raw} _.
-Arguments cb_sort_wf {cf Σ params raw} _.
-Arguments cb_relevance {cf Σ params raw} _.
+Arguments cb_indices {cf gc Σ params raw} _.
+Arguments cb_indices_wf {cf gc Σ params raw} _.
+Arguments cb_indices_read {cf gc Σ params raw} _.
+Arguments cb_sort_wf {cf gc Σ params raw} _.
+Arguments cb_relevance {cf gc Σ params raw} _.
 
-Arguments ar_params {cf Σ kn raw} _.
-Arguments ar_params_wf {cf Σ kn raw} _.
-Arguments ar_params_read {cf Σ kn raw} _.
-Arguments ar_npars {cf Σ kn raw} _.
-Arguments ar_body {cf Σ kn raw} _.
-Arguments ar_bodies_eq {cf Σ kn raw} _.
-Arguments ar_shape {cf Σ kn raw} _.
-Arguments ar_wf {cf Σ kn raw} _.
+Arguments ar_params {cf gc Σ kn raw} _.
+Arguments ar_params_wf {cf gc Σ kn raw} _.
+Arguments ar_params_read {cf gc Σ kn raw} _.
+Arguments ar_npars {cf gc Σ kn raw} _.
+Arguments ar_body {cf gc Σ kn raw} _.
+Arguments ar_bodies_eq {cf gc Σ kn raw} _.
+Arguments ar_shape {cf gc Σ kn raw} _.
+Arguments ar_wf {cf gc Σ kn raw} _.
 
 (** * Naming a block's recursive occurrences
 
@@ -400,7 +400,7 @@ Lemma block_readback_universes (kn : kername)
 Proof. intro h. exact h.(br_universes). Qed.
 
 Section Constructors.
-Context {cf : checker_flags} (res : elaboration_resources cf).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (res : elaboration_resources cf).
 Context {Σ' : global_env_ext} (wfΣ' : ∥ wf Σ' ∥).
 
 Local Definition normalize' : annotated_head_exposure Σ' :=
@@ -515,17 +515,17 @@ Defined.
 
 End Constructors.
 
-Arguments cc_args {cf Σ' kn ninds i u params indices s r raw} _.
-Arguments cc_args_wf {cf Σ' kn ninds i u params indices s r raw} _.
-Arguments cc_arity {cf Σ' kn ninds i u params indices s r raw} _.
-Arguments cc_indices {cf Σ' kn ninds i u params indices s r raw} _.
-Arguments cc_indices_inst {cf Σ' kn ninds i u params indices s r raw} _.
-Arguments cc_type_rel {cf Σ' kn ninds i u params indices s r raw} _.
-Arguments cc_read {cf Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_args {cf gc Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_args_wf {cf gc Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_arity {cf gc Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_indices {cf gc Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_indices_inst {cf gc Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_type_rel {cf gc Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_read {cf gc Σ' kn ninds i u params indices s r raw} _.
 
 (** * Checking an inductive block: the assembly *)
 Section Block.
-Context {cf : checker_flags} (res : elaboration_resources cf).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (res : elaboration_resources cf).
 
 (** ** All the constructors of one body *)
 Fixpoint check_constructors {Σ' : global_env_ext} (wfΣ' : ∥ wf Σ' ∥)
@@ -535,7 +535,7 @@ Fixpoint check_constructors {Σ' : global_env_ext} (wfΣ' : ∥ wf Σ' ∥)
     (rawparams : Ast.Env.context)
     (readparams : ∥ context_adaptation template_adaptation rawparams (trans_local params) ∥)
     (raws : list Ast.Env.constructor_body) :
-  option (All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws).
+  option (All (@checked_constructor cf gc Σ' kn ninds i u params indices s r) raws).
 Proof.
   destruct raws as [|raw rest].
   - exact (Some All_nil).
@@ -550,10 +550,10 @@ Defined.
     arguments, which is what [ind_cunivs] is. *)
 Fixpoint cstrs_bodies {Σ' : global_env_ext}
     {kn ninds i u params indices s r} (raws : list Ast.Env.constructor_body) :
-    All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws ->
+    All (@checked_constructor cf gc Σ' kn ninds i u params indices s r) raws ->
     list constructor_body :=
   match raws return
-    All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws ->
+    All (@checked_constructor cf gc Σ' kn ninds i u params indices s r) raws ->
     list constructor_body with
   | [] => fun _ => []
   | raw :: rest => fun ccs =>
@@ -563,10 +563,10 @@ Fixpoint cstrs_bodies {Σ' : global_env_ext}
 
 Fixpoint cstrs_univs {Σ' : global_env_ext}
     {kn ninds i u params indices s r} (raws : list Ast.Env.constructor_body) :
-    All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws ->
+    All (@checked_constructor cf gc Σ' kn ninds i u params indices s r) raws ->
     list constructor_univs :=
   match raws return
-    All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws ->
+    All (@checked_constructor cf gc Σ' kn ninds i u params indices s r) raws ->
     list constructor_univs with
   | [] => fun _ => []
   | raw :: rest => fun ccs =>
@@ -576,7 +576,7 @@ Fixpoint cstrs_univs {Σ' : global_env_ext}
 (** And their readbacks, which every check produced. *)
 Lemma cstrs_readback {Σ' : global_env_ext} {kn ninds i u params indices s r}
     (raws : list Ast.Env.constructor_body) :
-  forall ccs : All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws,
+  forall ccs : All (@checked_constructor cf gc Σ' kn ninds i u params indices s r) raws,
   ∥ All2 (constructor_readback kn ninds params u) raws (cstrs_bodies raws ccs) ∥.
 Proof.
   induction raws as [|raw rest ih]; intro ccs; cbn; [exact (sq All2_nil)|].
@@ -678,7 +678,7 @@ End Block.
 
 (** * The block, assembled *)
 Section Assembly.
-Context {cf : checker_flags} (res : elaboration_resources cf).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (res : elaboration_resources cf).
 Context {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
 
 (** Adding a declaration extends an environment, which is what carries the
@@ -729,7 +729,7 @@ Lemma on_constructors_of_checked {Σ' kn ninds i u params indices s r}
     (esort : idecl.(ind_sort) = s)
     (erel : idecl.(ind_relevance) = r)
     (raws : list Ast.Env.constructor_body) :
-  forall ccs : All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws,
+  forall ccs : All (@checked_constructor cf gc Σ' kn ninds i u params indices s r) raws,
   All (fun cd => positive_cstr Σ kn mdecl i [] cd.(cstr_type))
     (cstrs_bodies raws ccs) ->
   ∥ on_constructors (lift_typing typing) Σ kn mdecl i idecl idecl.(ind_indices)
@@ -879,7 +879,7 @@ Defined.
 End Assembly.
 
 (** * The inductive declaration checker the walk takes *)
-Definition template_inductive_checker {cf : checker_flags}
+Definition template_inductive_checker {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (res : elaboration_resources cf) : inductive_checker block_readback :=
   fun Σ wfΣ kn raw => check_inductive_at res wfΣ kn raw.
 
@@ -892,13 +892,13 @@ Definition template_inductive_checker {cf : checker_flags}
     restrictions the two stages impose: one body per block, and constructor
     and arity types that elaborate to the canonical forms the kernel's
     equations fix. *)
-Definition check_template_environment_bounded {cf : checker_flags}
+Definition check_template_environment_bounded {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (res : elaboration_resources cf) (raw : Ast.Env.global_env) :
     option (checked_global_env template_adaptation block_readback raw) :=
   check_template_env res block_readback_universes
     (template_inductive_checker res) raw.
 
-Theorem check_template_environment_bounded_sound {cf : checker_flags}
+Theorem check_template_environment_bounded_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (res : elaboration_resources cf) (raw : Ast.Env.global_env)
     (result : checked_global_env template_adaptation block_readback raw) :
   check_template_environment_bounded res raw = Some result -> ∥ wf result.π1 ∥.

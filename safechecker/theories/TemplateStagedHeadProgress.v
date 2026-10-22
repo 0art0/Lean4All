@@ -32,7 +32,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section StagedHeadProgress.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (ds : template_staged_declarations)
@@ -269,7 +269,7 @@ End StagedHeadProgress.
 (** Specialize the generic proof to the actual staged split evaluator. The
     premise is the joint induction hypothesis on strictly smaller tasks;
     closing comparison progress remains a separate obligation. *)
-Corollary staged_split_head_body_terminates {cf : checker_flags} {Σ : global_env_ext}
+Corollary staged_split_head_body_terminates {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)

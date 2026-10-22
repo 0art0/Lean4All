@@ -15,7 +15,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ShallowPositivity.
-Context {cf : checker_flags} (Σ : global_env_ext).
+Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
 
 Lemma direct_head_step_const Γ c u decl body x :
   lookup_env Σ c = Some (ConstantDecl decl) -> decl.(cst_body) = Some body ->
@@ -121,7 +121,7 @@ Proof.
   rw empty_body in body. discriminate body.
 Qed.
 
-Lemma map_typed_absent {cf : checker_flags} {Σ : global_env_ext} kn Γ
+Lemma map_typed_absent {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} kn Γ
     (transform : forall t, typed_term (Σ := Σ) Γ t -> term)
     (preserves : forall t typed, no_ind_occ kn t -> no_ind_occ kn (transform t typed)) :
   forall args hargs, forallb (no_ind_occ kn) args ->
@@ -131,7 +131,7 @@ Proof.
   move/andP: absent=> [head rest]. apply/andP. split; [now apply preserves|now apply ih].
 Qed.
 
-Lemma map_cache_children_absent {cf : checker_flags} {Σ : global_env_ext}
+Lemma map_cache_children_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) kn (transform : forall Γ t, typed_term (Σ := Σ) Γ t -> term)
     (preserves : forall Γ t typed, context_bodies_absent kn Γ -> no_ind_occ kn t ->
       no_ind_occ kn (transform Γ t typed)) Γ u typed
@@ -154,7 +154,7 @@ Proof.
 Qed.
 
 Section Reduction.
-Context {cf : checker_flags} {Σ : global_env_ext} (kn : kername).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (kn : kername).
 Context (constants : forall c d b, declared_constant Σ c d ->
   d.(cst_body) = Some b -> no_ind_occ kn b).
 

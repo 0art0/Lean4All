@@ -477,20 +477,20 @@ Qed.
 (** global constraints are monomorphic *)
 
 
-Definition wf_ext_wk {cf : checker_flags} (Σ : global_env_ext)
+Definition wf_ext_wk {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   := wf Σ.1 × on_udecl_prop Σ.1 Σ.2.
 
-Lemma wf_ext_wk_wf {cf:checker_flags} Σ : wf_ext_wk Σ -> wf Σ.
+Lemma wf_ext_wk_wf {cf:checker_flags} {gc : GuardChecker} Σ : wf_ext_wk Σ -> wf Σ.
 Proof. intro H; apply H. Qed.
 
 #[global]
 Hint Resolve wf_ext_wk_wf : core.
 
-Lemma not_var_global_ext_levels {cf : checker_flags} Σ (hΣ : wf_ext_wk (Σ, Monomorphic_ctx)) :
+Lemma not_var_global_ext_levels {cf : checker_flags} {gc : GuardChecker} Σ (hΣ : wf_ext_wk (Σ, Monomorphic_ctx)) :
   LS.For_all (negb ∘ Level.is_var) (global_ext_levels (Σ, Monomorphic_ctx)).
 Proof. apply hΣ. Qed.
 
-Lemma levels_global_constraint {cf : checker_flags} Σ (hΣ : wf Σ) c :
+Lemma levels_global_constraint {cf : checker_flags} {gc : GuardChecker} Σ (hΣ : wf Σ) c :
   UCS.In c (global_constraints Σ)
   -> LS.Subset (levels c.1.1) (global_levels Σ)
     /\ LS.Subset (levels c.2) (global_levels Σ).
@@ -500,7 +500,7 @@ Proof.
   destruct c as [[l eq] r]; apply H.
 Qed.
 
-Lemma levels_global_ext_constraint {cf : checker_flags} Σ φ (hΣ : wf_ext_wk (Σ, φ)) c :
+Lemma levels_global_ext_constraint {cf : checker_flags} {gc : GuardChecker} Σ φ (hΣ : wf_ext_wk (Σ, φ)) c :
   UCS.In c (global_ext_constraints (Σ, φ))
   -> LS.Subset (levels c.1.1) (global_ext_levels (Σ, φ))
     /\ LS.Subset (levels c.2) (global_ext_levels (Σ, φ)).
@@ -521,7 +521,7 @@ Definition monomorphic_univ (ls : Universe.t) :=
 Definition is_monomorphic_cstr (c : UnivConstraint.t)
   := monomorphic_univ c.1.1 && monomorphic_univ c.2.
 
-Lemma monomorphic_global_constraint {cf : checker_flags} Σ (hΣ : wf Σ) c :
+Lemma monomorphic_global_constraint {cf : checker_flags} {gc : GuardChecker} Σ (hΣ : wf Σ) c :
   UCS.In c (global_constraints Σ)
   -> is_monomorphic_cstr c.
 Proof.
@@ -531,7 +531,7 @@ Proof.
   - now apply LevelSet.for_all_spec; tc => l /H2 /not_var_global_levels.
 Qed.
 
-Lemma monomorphic_global_constraint_ext {cf : checker_flags} Σ
+Lemma monomorphic_global_constraint_ext {cf : checker_flags} {gc : GuardChecker} Σ
       (hΣ : wf_ext_wk (Σ, Monomorphic_ctx)) c :
   UCS.In c (global_ext_constraints (Σ, Monomorphic_ctx))
   -> is_monomorphic_cstr c.
@@ -662,7 +662,7 @@ Proof.
   split; (etransitivity; [eapply H | eapply H0]).
 Qed.
 
-Lemma consistent_ext_trans_polymorphic_case_aux {cf : checker_flags} {Σ φ1 φ2 φ' udecl inst inst'} :
+Lemma consistent_ext_trans_polymorphic_case_aux {cf : checker_flags} {gc : GuardChecker} {Σ φ1 φ2 φ' udecl inst inst'} :
   wf_ext_wk (Σ, Polymorphic_ctx (φ1, φ2)) ->
   valid_constraints0 (global_ext_constraints (Σ, Polymorphic_ctx (φ1, φ2)))
                      (subst_instance_cstrs inst udecl) ->
@@ -682,7 +682,7 @@ Proof.
     apply satisfies_union in Hv. apply Hv.
 Qed.
 
-Lemma consistent_ext_trans_polymorphic_cases {cf : checker_flags} Σ φ φ' udecl inst inst' :
+Lemma consistent_ext_trans_polymorphic_cases {cf : checker_flags} {gc : GuardChecker} Σ φ φ' udecl inst inst' :
   wf_ext_wk (Σ, φ) ->
   consistent_instance_ext (Σ, φ) (Polymorphic_ctx udecl) inst ->
   consistent_instance_ext (Σ, φ') φ inst' ->
@@ -734,7 +734,7 @@ Proof.
       eapply consistent_ext_trans_polymorphic_case_aux; try eassumption.
 Qed.
 
-Lemma consistent_ext_trans {cf : checker_flags} Σ φ φ' udecl inst inst' :
+Lemma consistent_ext_trans {cf : checker_flags} {gc : GuardChecker} Σ φ φ' udecl inst inst' :
   wf_ext_wk (Σ, φ) ->
   consistent_instance_ext (Σ, φ) udecl inst ->
   consistent_instance_ext (Σ, φ') φ inst' ->
@@ -749,7 +749,7 @@ Qed.
 
 #[global] Hint Resolve consistent_ext_trans : univ_subst.
 
-Lemma consistent_instance_valid_constraints {cf : checker_flags} Σ φ u univs :
+Lemma consistent_instance_valid_constraints {cf : checker_flags} {gc : GuardChecker} Σ φ u univs :
   wf_ext_wk (Σ, φ) ->
   consistent_instance_ext (Σ, univs) φ u ->
   valid_constraints (global_ext_constraints (Σ, univs))
@@ -1337,7 +1337,7 @@ Qed.
     predicate context and records the sorts it puts on the nodes it builds, so
     the statement speaks through it rather than through [it_mkLambda_or_LetIn]
     directly. *)
-Lemma subst_instance_case_branch_type {cf : checker_flags} {Σ} {wfΣ : wf Σ} u (ci : case_info) mdecl idecl p predctx br i cdecl :
+Lemma subst_instance_case_branch_type {cf : checker_flags} {gc : GuardChecker} {Σ} {wfΣ : wf Σ} u (ci : case_info) mdecl idecl p predctx br i cdecl :
   case_branch_type ci mdecl idecl
      (subst_instance u p)
      (map_branch (subst_instance u) id br)
@@ -1527,7 +1527,7 @@ Proof.
   - apply hin.
 Qed.
 
-Lemma wf_universe_subst_instance {cf : checker_flags} (Σ : global_env_ext) univs ui u :
+Lemma wf_universe_subst_instance {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) univs ui u :
    wf Σ ->
    wf_universe Σ u ->
    consistent_instance_ext (Σ.1, univs) Σ.2 ui ->
@@ -1561,7 +1561,7 @@ Proof.
     now apply global_ext_levels_InSet.
 Qed.
 
-Lemma wf_sort_subst_instance {cf : checker_flags} (Σ : global_env_ext) univs ui s :
+Lemma wf_sort_subst_instance {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) univs ui s :
    wf Σ ->
    wf_sort Σ s ->
    consistent_instance_ext (Σ.1, univs) Σ.2 ui ->
@@ -1574,7 +1574,7 @@ Qed.
 
 Definition global_context_set Σ : ContextSet.t := universes Σ.
 
-Definition wf_global_ext {cf : checker_flags} Σ ext := wf_ext_wk (Σ, ext).
+Definition wf_global_ext {cf : checker_flags} {gc : GuardChecker} Σ ext := wf_ext_wk (Σ, ext).
 
 From Stdlib Require Import Morphisms.
 From Stdlib Require Import ssreflect.
@@ -1609,7 +1609,7 @@ Qed.
 
 
 Section SubstIdentity.
-  Context `{cf:checker_flags}.
+  Context `{cf:checker_flags} {gc : GuardChecker}.
 
   Lemma subst_instance_id_mdecl Σ u mdecl :
     consistent_instance_ext Σ (ind_universes mdecl) u ->

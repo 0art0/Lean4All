@@ -55,7 +55,7 @@ Proof.
 Qed.
 
 Section ValueInjectivity.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (injective : Property1 Σ).
 
 (** Conversion at any assigned type connects the principal types of the
@@ -96,7 +96,7 @@ Proof.
   intros positive atPositive atProduct.
   destruct (annotated_typing_boundary atPositive) as [s sortedPositive].
   destruct (annotated_typing_boundary atProduct) as [r sortedProduct].
-  pose proof (converted_types_agree (@cumul_Refl cf typing Σ Γ Conv t A atPositive)
+  pose proof (converted_types_agree (@cumul_Refl cf gc typing Σ Γ Conv t A atPositive)
     atProduct atPositive sortedProduct sortedPositive
     (dn_whnf_prod Σ Γ na sa sb X Y) (positive_type_whnf positive)) as agreement.
   destruct (deep_product_agreement_left agreement)
@@ -116,7 +116,7 @@ Proof.
   intros positive declared eta atPositive atRecord.
   destruct (annotated_typing_boundary atPositive) as [s sortedPositive].
   destruct (annotated_typing_boundary atRecord) as [r sortedRecord].
-  pose proof (converted_types_agree (@cumul_Refl cf typing Σ Γ Conv t A atPositive)
+  pose proof (converted_types_agree (@cumul_Refl cf gc typing Σ Γ Conv t A atPositive)
     atRecord atPositive sortedRecord sortedPositive
     (dn_whnf_ind Σ Γ i u args) (positive_type_whnf positive)) as agreement.
   destruct (deep_ind_agreement_left agreement)
@@ -190,7 +190,7 @@ Proof.
   destruct (annotated_typing_boundary typed) as [r sorted].
   destruct (annotated_typing_boundary scrutinee) as [r' sorted'].
   pose proof (converted_types_agree
-    (@cumul_Refl cf typing Σ Γ Conv c (tInd i u args) typed)
+    (@cumul_Refl cf gc typing Σ Γ Conv c (tInd i u args) typed)
     typed scrutinee sorted sorted'
     (dn_whnf_ind Σ Γ i u args) (dn_whnf_ind Σ Γ p.(proj_ind) v pars)) as agreement.
   destruct (deep_ind_agreement_left agreement)
@@ -231,7 +231,7 @@ Proof.
   destruct (annotated_typing_boundary typed) as [r sorted].
   destruct (annotated_typing_boundary scrutinee) as [r' sorted'].
   pose proof (converted_types_agree
-    (@cumul_Refl cf typing Σ Γ Conv c (tInd i u args) typed)
+    (@cumul_Refl cf gc typing Σ Γ Conv c (tInd i u args) typed)
     typed scrutinee sorted sorted'
     (dn_whnf_ind Σ Γ i u args)
     (dn_whnf_ind Σ Γ ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))) as agreement.

@@ -24,7 +24,7 @@ Module ComputationalSoundness.
 
 (** Inverting typing of an annotated node should retain a typing at its
     principal type, not merely the conversion chain to the assigned type. *)
-Lemma typing_principal {cf : checker_flags} {Σ : global_env_ext}
+Lemma typing_principal {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ t T} (ht : typing Σ Γ t T) :
   ∑ A, head_type Σ Γ t A × typing Σ Γ t A × Chain Σ Γ A T.
 Proof.
@@ -41,7 +41,7 @@ Qed.
 
 (** Heterogeneous conversion chains can be read at the source's sort.
     The conversion boundary and type uniqueness provide each retyping step. *)
-Lemma chain_comparison_at_sort {cf : checker_flags} {Σ : global_env_ext}
+Lemma chain_comparison_at_sort {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ A B s} :
   Chain Σ Γ A B -> typing Σ Γ A (tSort s) ->
   cumulSpec0 typing Σ Γ Conv A B (tSort s).
@@ -53,7 +53,7 @@ Proof.
     apply ih. exact (cumul_typing wfΣ _ _ _ _ _ hc').2.
 Qed.
 
-Lemma typing_types_comparison {cf : checker_flags} {Σ : global_env_ext}
+Lemma typing_types_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ t A B s} :
   typing Σ Γ t A -> typing Σ Γ t B -> typing Σ Γ A (tSort s) ->
   cumulSpec0 typing Σ Γ Conv A B (tSort s).
@@ -69,7 +69,7 @@ Definition atomic_whnf_origin (j : normalization_judgment) : Type :=
   | _ => unit
   end.
 
-Lemma normal_derivation_atomic_whnf_origin {cf : checker_flags}
+Lemma normal_derivation_atomic_whnf_origin {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} j (h : normal_derivation Σ j) : atomic_whnf_origin j.
 Proof.
   induction h; cbn [atomic_whnf_origin normal_atom] in *;
@@ -78,7 +78,7 @@ Proof.
   all: try (rw read_normal_instance_encode; intros a ea; now inversion ea).
 Qed.
 
-Theorem deep_normal_whnf_atomic_comparison_sound {cf : checker_flags}
+Theorem deep_normal_whnf_atomic_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ t u A B n m nA nB s s' T a b} :
   deep_normal_whnf Σ Γ t n A nA s ->
   deep_normal_whnf Σ Γ u m B nB s' ->
@@ -94,7 +94,7 @@ Qed.
 
 (** Proof erasure is semantically justified by the input typings and the
     proposition's sorting. It needs no typing information from normalization. *)
-Theorem deep_normal_proof_comparison_sound {cf : checker_flags}
+Theorem deep_normal_proof_comparison_sound {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} {Γ t u A n m nA nB} :
   typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort sSProp) ->
   deep_normal Σ Γ t n A nA sSProp ->
@@ -105,7 +105,7 @@ Proof.
   exists sSProp. split; [exact hA|reflexivity].
 Qed.
 
-Lemma let_step_comparison_sound {cf : checker_flags}
+Lemma let_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ na sA a A t B T} :
   typing Σ Γ (tLetIn na sA a A t B) T ->
   cumulSpec0 typing Σ Γ Conv (tLetIn na sA a A t B) (subst1 a 0 t) T.
@@ -116,7 +116,7 @@ Proof.
   eapply cumul_zeta; eassumption.
 Qed.
 
-Lemma rel_step_comparison_sound {cf : checker_flags}
+Lemma rel_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ i body T} :
   option_map decl_body (nth_error Γ i) = Some (Some body) ->
   typing Σ Γ (tRel i) T ->
@@ -129,7 +129,7 @@ Proof.
   eapply cumul_rel; [exact (typing_wf_local ht)|exact ed|exact eb].
 Qed.
 
-Lemma constant_step_comparison_sound {cf : checker_flags}
+Lemma constant_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ c decl body u T} :
   declared_constant Σ c decl -> decl.(cst_body) = Some body ->
   typing Σ Γ (tConst c u) T ->
@@ -146,13 +146,13 @@ Proof.
   eapply cumul_delta; [exact hd|apply type_Const; eassumption || exact (typing_wf_local ht)|exact eb].
 Qed.
 
-Lemma annotated_lambda_body {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_lambda_body {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ na sA sB A B t T} :
   typing Σ Γ (tLambda na sA sB A B t) T ->
   typing Σ (Γ ,, vass na sA A) t B.
 Proof. intro ht. depind ht; eauto. Qed.
 
-Lemma annotated_lambda_principal_typing {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_lambda_principal_typing {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ na sA sB A B t T} :
   typing Σ Γ (tLambda na sA sB A B t) T ->
   typing Σ Γ (tLambda na sA sB A B t) (tProd na sA sB A B).
@@ -160,7 +160,7 @@ Proof. intro ht. depind ht; [eapply type_Lambda; eassumption|eauto]. Qed.
 
 (** The source typing supplies the product comparison required for general
     beta. Extracting its component comparisons is the injectivity obligation. *)
-Lemma beta_annotations_product_comparison {cf : checker_flags}
+Lemma beta_annotations_product_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ na sA sB A B na' sA' sB' A' B' b a T} :
   typing Σ Γ (tApp na sA sB A B (tLambda na' sA' sB' A' B' b) a) T ->
@@ -173,7 +173,7 @@ Proof.
   eapply type_Prod; eassumption.
 Qed.
 
-Lemma annotated_lambda_parts {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_lambda_parts {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ na sA sB A B t T} :
   typing Σ Γ (tLambda na sA sB A B t) T ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ×
@@ -183,7 +183,7 @@ Proof.
   intro ht. depind ht; [exact (l, (ht1, ht2))|eauto].
 Qed.
 
-Lemma matching_beta_step_comparison_sound {cf : checker_flags}
+Lemma matching_beta_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ na sA sB A B b a T} :
   typing Σ Γ (tApp na sA sB A B (tLambda na sA sB A B b) a) T ->
   cumulSpec0 typing Σ Γ Conv
@@ -198,7 +198,7 @@ Qed.
 (** This isolates the missing agreement argument for unrestricted beta:
     once the two nodes' annotations have been compared, beta follows from
     application congruence and the matching-annotation beta rule. *)
-Lemma beta_step_comparison_from_annotations {cf : checker_flags}
+Lemma beta_step_comparison_from_annotations {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ na sA sB A B na' sA' sB' A' B' b a T} :
   typing Σ Γ (tApp na sA sB A B (tLambda na' sA' sB' A' B' b) a) T ->
@@ -226,7 +226,7 @@ Qed.
     application and the lambda each store their own, and typing makes the two
     products convertible rather than identical.  The component comparisons are
     the injectivity obligation, and [Property1] discharges it. *)
-Lemma beta_step_comparison_injective {cf : checker_flags}
+Lemma beta_step_comparison_injective {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
     {Γ na sA sB A B na' sA' sB' A' B' b a T} :
   typing Σ Γ (tApp na sA sB A B (tLambda na' sA' sB' A' B' b) a) T ->
@@ -246,7 +246,7 @@ Proof.
   exact (beta_step_comparison_from_annotations wfΣ ht en ca wa cb wb cA cB).
 Qed.
 
-Lemma app_head_comparison_sound {cf : checker_flags}
+Lemma app_head_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ na sA sB A B f f' a T} :
   typing Σ Γ (tApp na sA sB A B f a) T ->
   cumulSpec0 typing Σ Γ Conv f f' (tProd na sA sB A B) ->
@@ -265,7 +265,7 @@ Proof.
 Qed.
 
 (** A typed spine exposes the type and sort stored at each argument. *)
-Lemma annotated_mkApps_argument {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_mkApps_argument {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ f args T n a} :
   typing Σ Γ (mkApps f args) T -> nth_error args n = Some a ->
   typing Σ Γ a.(aa_arg) a.(aa_dom) ×
@@ -280,7 +280,7 @@ Proof.
   - eapply ih; eassumption.
 Qed.
 
-Lemma fix_step_comparison_sound {cf : checker_flags}
+Lemma fix_step_comparison_sound {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ mfix idx args narg fn a T} :
   typing Σ Γ (mkApps (tFix mfix idx) args) T ->
   unfold_fix mfix idx = Some (narg, fn) ->
@@ -294,7 +294,7 @@ Proof.
   exists a.(aa_sdom). exact (hA, er).
 Qed.
 
-Lemma app_argument_comparison_sound {cf : checker_flags}
+Lemma app_argument_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ na sA sB A B f a a' T} :
   typing Σ Γ (tApp na sA sB A B f a) T ->
   cumulSpec0 typing Σ Γ Conv a a' A ->
@@ -312,7 +312,7 @@ Proof.
   - now apply cumul_Refl.
 Qed.
 
-Lemma mkApps_head_comparison_sound {cf : checker_flags}
+Lemma mkApps_head_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ f g args :
   (forall A, typing Σ Γ f A -> cumulSpec0 typing Σ Γ Conv f g A) ->
   forall T, typing Σ Γ (mkApps f args) T ->
@@ -325,7 +325,7 @@ Proof.
     apply IHargs. exact (annotated_app_head ht).
 Qed.
 
-Lemma mkApps_argument_comparison_sound {cf : checker_flags}
+Lemma mkApps_argument_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ f pre a suffix a' T} :
   typing Σ Γ (mkApps f (pre ++ a :: suffix)) T ->
   (forall A, typing Σ Γ a.(aa_arg) A ->
@@ -340,7 +340,7 @@ Proof.
   apply ha. exact (annotated_app_argument hu).
 Qed.
 
-Lemma projection_scrutinee_comparison_sound {cf : checker_flags}
+Lemma projection_scrutinee_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ p u pars s c c' T} :
   typing Σ Γ (tProj p u pars s c) T ->
   (forall A, typing Σ Γ c A -> cumulSpec0 typing Σ Γ Conv c c' A) ->
@@ -357,7 +357,7 @@ Proof.
   - exact (cumul_ctx_inst_refl hi).
 Qed.
 
-Lemma case_predicate_comparison_refl {cf : checker_flags} {Σ : global_env_ext}
+Lemma case_predicate_comparison_refl {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ ci p ps md id indices} :
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices
     (case_predicate_context ci.(ci_ind) md id p) ->
@@ -373,7 +373,7 @@ Proof.
   - apply cumul_Refl. rw -(case_predicate_context_eq conv_pctx). exact hp.
 Qed.
 
-Lemma case_branches_comparison_refl {cf : checker_flags} {Σ : global_env_ext}
+Lemma case_branches_comparison_refl {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ ci p ps md id ptm brs} :
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id ptm brs ->
   ∑ typs, cumul_branches (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A)
@@ -389,7 +389,7 @@ Proof.
     exact hbody.
 Qed.
 
-Lemma annotated_case_parts {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_case_parts {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ ci p c brs T} : typing Σ Γ (tCase ci p c brs) T ->
   ∑ ps md id,
     declared_inductive Σ ci.(ci_ind) md id ×
@@ -406,7 +406,7 @@ Proof.
   - eauto.
 Qed.
 
-Lemma case_scrutinee_comparison_sound {cf : checker_flags}
+Lemma case_scrutinee_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ci p c c' brs T} :
   typing Σ Γ (tCase ci p c brs) T ->
   (forall A, typing Σ Γ c A -> cumulSpec0 typing Σ Γ Conv c c' A) ->
@@ -433,7 +433,7 @@ Qed.
 (** The walk over a constructor's arguments, read off its typing.  The iota
     and projection comparisons need that walk at the instance the ELIMINATOR
     records, while the reduction rules only compare the two instances. *)
-Lemma constructor_telescope_typing {cf : checker_flags}
+Lemma constructor_telescope_typing {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ind k u args T md id cd} :
   declared_constructor Σ (ind, k) md id cd ->
   typing Σ Γ (tConstruct ind k u args) T ->
@@ -450,7 +450,7 @@ Proof.
 Qed.
 
 (** Transport the recovered constructor telescope across compared instances. *)
-Lemma constructor_telescope_at_compared_instance {cf : checker_flags}
+Lemma constructor_telescope_at_compared_instance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ind k u v args T md id cd} :
   declared_constructor Σ (ind, k) md id cd ->
   typing Σ Γ (tConstruct ind k u args) T ->
@@ -471,7 +471,7 @@ Qed.
 (** The principal sort of an applied inductive node is the DECLARATION's own
     sort at the instance the node records, and it does not read the node's
     arguments. *)
-Lemma annotated_ind_node_sort {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_ind_node_sort {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ i u args mdecl idecl T} :
   declared_inductive Σ i mdecl idecl ->
   typing Σ Γ (tInd i u args) T ->
@@ -489,7 +489,7 @@ Qed.
     declared sort at the node's instance, substituting an instance does not
     change a sort's relevance ([relevance_subst_eq]), and the declaration's
     relevance agrees with its sort by [ind_relevance_compat]. *)
-Lemma annotated_ind_declared_relevance {cf : checker_flags}
+Lemma annotated_ind_declared_relevance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ i u args mdecl idecl T r} :
   declared_inductive Σ i mdecl idecl ->
   idecl.(ind_relevance) = r ->
@@ -502,7 +502,7 @@ Proof.
   exact (ind_relevance_compat (on_declared_inductive hd).2).
 Qed.
 
-Lemma annotated_ind_is_relevant {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_ind_is_relevant {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ i u args mdecl idecl T} :
   declared_inductive Σ i mdecl idecl ->
   idecl.(ind_relevance) = Relevant ->
@@ -510,7 +510,7 @@ Lemma annotated_ind_is_relevant {cf : checker_flags} {Σ : global_env_ext}
   is_relevant typing Σ Γ (tInd i u args).
 Proof. exact (annotated_ind_declared_relevance wfΣ). Qed.
 
-Lemma annotated_ind_is_irrelevant {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_ind_is_irrelevant {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ i u args mdecl idecl T} :
   declared_inductive Σ i mdecl idecl ->
   idecl.(ind_relevance) = Irrelevant ->
@@ -526,7 +526,7 @@ Proof. exact (annotated_ind_declared_relevance wfΣ). Qed.
     scrutinee is used at, which is what splits the arguments into the
     predicate's parameters and pins the motive's indices;
     [iota_step_comparison_injective] below discharges that too. *)
-Lemma iota_step_comparison_sound {cf : checker_flags}
+Lemma iota_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ ci k u args p brs br mdecl idecl cdecl T} :
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -570,7 +570,7 @@ Qed.
     the reduction rule already carries, the irrelevance of the scrutinee's TYPE
     included: [annotated_ind_is_irrelevant] reads it off the declared
     relevance the rule carries. *)
-Lemma irrelevant_iota_step_comparison_sound {cf : checker_flags}
+Lemma irrelevant_iota_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ci p c brs T}
     (d : irrelevant_case_data Σ Γ ci p c brs) :
   constructor_fields_are_proofs d.(ic_cdecl) = true ->
@@ -606,7 +606,7 @@ Qed.
     equation pinning the constructor node's declared type, and the typing of
     the projected argument at the node's type, are the two premises of
     [cumul_proj] that remain. *)
-Lemma proj_step_comparison_sound {cf : checker_flags}
+Lemma proj_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ p u pars s args u' arg mdecl idecl cdecl pdecl T} :
   nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
@@ -665,10 +665,10 @@ Qed.
     comparison of the two argument lists.  Each comparison is taken in the
     retypable form, so it can be read at the telescope's own type for that
     argument, which is the type the walk demands. *)
-Definition retypable_conv {cf : checker_flags} (Σ : global_env_ext) Γ t t' : Type :=
+Definition retypable_conv {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t t' : Type :=
   forall A, typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv t t' A.
 
-Lemma cumul_ctx_inst_of_All2 {cf : checker_flags} {Σ : global_env_ext}
+Lemma cumul_ctx_inst_of_All2 {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ args args' Ξ} :
   ctx_inst (typing Σ) Γ args Ξ ->
   All2 (retypable_conv Σ Γ) args args' ->
@@ -684,7 +684,7 @@ Qed.
 
 (** The converse reading: comparisons recovered from a walk come at the
     telescope's type, and are read at any type the left argument has. *)
-Lemma cumul_ctx_inst_All2_retypable {cf : checker_flags} {Σ : global_env_ext}
+Lemma cumul_ctx_inst_All2_retypable {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ args args' Ξ} :
   cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) Γ args args' Ξ ->
   All2 (retypable_conv Σ Γ) args args'.
@@ -693,7 +693,7 @@ Proof.
   intros t t' [A hc] B hB. exact (conversion_retype wfΣ hc hB).
 Qed.
 
-Lemma All2_retypable_refl {cf : checker_flags} {Σ : global_env_ext} {Γ} args :
+Lemma All2_retypable_refl {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ} args :
   All2 (retypable_conv Σ Γ) args args.
 Proof.
   induction args as [|a args ih]; constructor; [|exact ih].
@@ -738,11 +738,11 @@ Qed.
 
 (** The same walk with both endpoints typed, which is the form the
     substitution machinery of [cumul_ctx_inst_subslet] consumes. *)
-Lemma cumul_ctx_inst_typed_of_All2 {cf : checker_flags} {Σ : global_env_ext}
+Lemma cumul_ctx_inst_typed_of_All2 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ args args' Ξ} :
   ctx_inst (typing Σ) Γ args Ξ ->
   All2 (retypable_conv Σ Γ) args args' ->
-  cumul_ctx_inst (@typed_cumul cf Σ) Γ args args' Ξ.
+  cumul_ctx_inst (@typed_cumul cf gc Σ) Γ args args' Ξ.
 Proof.
   intro h.
   induction h as [|na sd t i inst Ξ' hi h ih|na sd b t inst Ξ' h ih] in args' |- *;
@@ -758,7 +758,7 @@ Qed.
 (** A projectable inductive has no indices, so a constructor of a record has
     none either and its node type is the inductive applied to the parameters
     alone. *)
-Lemma record_cstr_indices_nil {cf : checker_flags} {Σ : global_env_ext}
+Lemma record_cstr_indices_nil {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {p mdecl idecl cdecl pdecl} :
   declared_projection Σ p mdecl idecl cdecl pdecl -> cdecl.(cstr_indices) = [].
 Proof.
@@ -775,7 +775,7 @@ Qed.
 
 (** The equation [cumul_proj] asks for, once the constructor's parameters are
     the projection node's. *)
-Lemma cstr_node_type_record_aligned {cf : checker_flags} {Σ : global_env_ext}
+Lemma cstr_node_type_record_aligned {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {p mdecl idecl cdecl pdecl u pars rest} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   #|pars| = mdecl.(ind_npars) ->
@@ -801,7 +801,7 @@ Qed.
     field sits past the parameters, so the reduct is the SAME term on both
     sides.  This is why the equation in [cumul_proj] is a normal form of the
     rule and not a restriction on which terms reduce. *)
-Theorem proj_step_comparison_injective {cf : checker_flags}
+Theorem proj_step_comparison_injective {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
     {Γ p u pars s args u' arg T} :
   nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
@@ -876,7 +876,7 @@ Qed.
     [pparams] and [puinst] but never [pindices].  Changing [pindices] alone also
     leaves the predicate context and the motive alone, so every other premise of
     the case congruence is the one the original node carries. *)
-Theorem iota_step_comparison_injective {cf : checker_flags}
+Theorem iota_step_comparison_injective {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
     {Γ ci k u args p brs br mdecl idecl T} :
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -1056,7 +1056,7 @@ Proof.
     [exact (wf_local_closed_context hw)|exact ccase|rw -eiota; exact ciota].
 Qed.
 
-Lemma conv_subslet_head_comparison {cf : checker_flags} {Σ : global_env_ext}
+Lemma conv_subslet_head_comparison {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ a b ss ss' Δ} :
   conv_subslet (Σ := Σ) Γ (a :: ss) (b :: ss') Δ ->
   ∑ T, cumulSpec0 typing Σ Γ Conv a b T.
@@ -1068,7 +1068,7 @@ Proof. intro h. depelim h; eexists; eassumption. Qed.
     discharged by [cofix_projection_reduct_typing], so it needs no side
     condition at all. *)
 Section CofixProjections.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
   {pars : list term} {mfix : mfixpoint} {idx narg : nat} {fn : term}
@@ -1172,7 +1172,7 @@ End CofixProjections.
 
 (** Dependent cofix projection reduction preserves the caller's assigned
     type, including converted assignments and converted sort annotations. *)
-Theorem cofix_projection_reduct_typing {cf : checker_flags}
+Theorem cofix_projection_reduct_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ p u pars s mfix idx args narg fn T} :
   typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
   unfold_cofix mfix idx = Some (narg, fn) ->
@@ -1207,7 +1207,7 @@ Proof.
   eapply type_Proj; eassumption.
 Qed.
 
-Theorem cofix_projection_comparison_sound {cf : checker_flags}
+Theorem cofix_projection_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ p u pars s mfix idx args narg fn T} :
   typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
   unfold_cofix mfix idx = Some (narg, fn) ->
@@ -1317,7 +1317,7 @@ Qed.
 (** Peel one product off an arity, with [Property1].  A let is removed by zeta
     first, which is why the chain's LENGTH is the measure: the zeta step keeps
     the chain's shape and drops one binder. *)
-Lemma arity_concl_prod_peel {cf : checker_flags} {Σ : global_env_ext}
+Lemma arity_concl_prod_peel {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) {kn} n :
   forall Γ A' na sA sB A B r r' S,
   arity_concl kn n A' ->
@@ -1354,7 +1354,7 @@ Qed.
 
 (** The end of the walk: an arity convertible to an applied inductive is an
     application of that inductive's own block. *)
-Lemma arity_concl_ind_head {cf : checker_flags} {Σ : global_env_ext}
+Lemma arity_concl_ind_head {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) {kn} n :
   forall Γ A' j u l r r' S,
   arity_concl kn n A' ->
@@ -1382,7 +1382,7 @@ Qed.
 
 (** The walk itself: each argument of the spine consumes one binder of the
     arity, and the arity travels under the argument by substitution. *)
-Lemma mkApps_arity_concl {cf : checker_flags} {Σ : global_env_ext}
+Lemma mkApps_arity_concl {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) {kn} args :
   forall Γ f T A' n r,
   typing Σ Γ (mkApps f args) T ->
@@ -1417,7 +1417,7 @@ Proof.
       (cumul_typing wfΣ _ _ _ _ _ cBs).2 (arity_concl_subst hm [a.(aa_arg)] 0)).
 Qed.
 
-Lemma inversion_CoFix_decl {cf : checker_flags} {Σ : global_env_ext}
+Lemma inversion_CoFix_decl {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ mfix idx T} :
   typing Σ Γ (tCoFix mfix idx) T ->
   ∑ decl, nth_error mfix idx = Some decl × wf_cofixpoint Σ mfix.
@@ -1428,7 +1428,7 @@ Qed.
 (** A case on a cofixpoint application is never well typed: the eliminator
     demands a scrutinee family that is not CoFinite, the cofixpoint's declared
     arity concludes in one that is, and the walk above identifies the two. *)
-Theorem cofix_case_scrutinee_absurd {cf : checker_flags} {Σ : global_env_ext}
+Theorem cofix_case_scrutinee_absurd {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ ci p mfix idx args brs T} :
   typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs) T -> False.
 Proof.
@@ -1464,7 +1464,7 @@ Qed.
     eliminators it carries exactly the premises of the specification rule that
     neither the reduction nor the redex's typing supplies, which are listed at
     each case below.  The unrestricted computational relation is unchanged. *)
-Fixpoint elementary_reduction {cf : checker_flags} {Σ : global_env_ext}
+Fixpoint elementary_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {j} (h : normal_derivation Σ j) : Type :=
   match h with
   (* Beta needs no side condition.  The application and the lambda each store
@@ -1540,7 +1540,7 @@ Fixpoint elementary_reduction {cf : checker_flags} {Σ : global_env_ext}
     the guard be discharged by the same induction that proves comparison
     soundness: at an irrelevant iota node the two type derivations the guard
     speaks about are sub-derivations of that node. *)
-Fixpoint comp_residuals {cf : checker_flags} {Σ : global_env_ext}
+Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {j} (h : normal_derivation Σ j) : Type :=
   match h with
   | dn_beta _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
@@ -1650,7 +1650,7 @@ Fixpoint comp_residuals {cf : checker_flags} {Σ : global_env_ext}
   end.
 
 (** What the reduction layer consumes, read off the walk. *)
-Lemma comp_residuals_elementary {cf : checker_flags} {Σ : global_env_ext}
+Lemma comp_residuals_elementary {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {j} (h : normal_derivation Σ j) :
   comp_residuals h -> elementary_reduction h.
 Proof.
@@ -1662,14 +1662,14 @@ Proof.
   intros [ha hb]. exact (IHh1 ha, IHh2 hb).
 Qed.
 
-Definition reduction_comparison_sound {cf : checker_flags} Σ j : Type :=
+Definition reduction_comparison_sound {cf : checker_flags} {gc : GuardChecker} Σ j : Type :=
   match j with
   | nj_step Γ t u | nj_red Γ t u => forall T,
       typing Σ Γ t T -> cumulSpec0 typing Σ Γ Conv t u T
   | _ => unit
   end.
 
-Lemma normal_derivation_elementary_reduction_sound {cf : checker_flags}
+Lemma normal_derivation_elementary_reduction_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
     j (h : normal_derivation Σ j) :
   elementary_reduction h -> reduction_comparison_sound Σ j.
@@ -1707,7 +1707,7 @@ Proof.
     apply (IHh2 he2 Ty). exact (cumul_typing wfΣ _ _ _ _ _ hc).2.
 Qed.
 
-Theorem elementary_whred_sound {cf : checker_flags}
+Theorem elementary_whred_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ t u T}
     (hr : whred Σ Γ t u) :
   elementary_reduction hr -> typing Σ Γ t T ->
@@ -1727,7 +1727,7 @@ Qed.
     guard speaks about are sub-derivations of the node that performs the step.
     They stay as named statements for the consumers that are below those
     proofs. *)
-Definition IrrelevantIotaGuardConversion {cf : checker_flags}
+Definition IrrelevantIotaGuardConversion {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   forall Γ ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) nl nr,
     normal_derivation Σ (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
@@ -1741,7 +1741,7 @@ Definition IrrelevantIotaGuardConversion {cf : checker_flags}
       cumulSpec0 typing Σ (ic_context d) Conv (ic_left d) (ic_right d)
         (tSort p.(psort)).
 
-Definition ProjectedFieldRetyping {cf : checker_flags}
+Definition ProjectedFieldRetyping {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   forall Γ p u pars s args u' arg,
     nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
@@ -1760,7 +1760,7 @@ Definition ProjectedFieldRetyping {cf : checker_flags}
     [Property1] reads off the two types the scrutinee has, and the projected
     field sits past the parameters, so the field is the SAME term on both
     sides. *)
-Theorem projected_field_retyping {cf : checker_flags} {Σ : global_env_ext}
+Theorem projected_field_retyping {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) : ProjectedFieldRetyping Σ.
 Proof.
   intros Γ p u pars s args u' arg e eu T ht.
@@ -1829,7 +1829,7 @@ Qed.
 (** Once the environment has the guard, every reduction a derivation performs
     is elementary: the projected field's retyping is the theorem above, so no
     consumer carries it. *)
-Lemma normal_derivation_elementary {cf : checker_flags} {Σ : global_env_ext}
+Lemma normal_derivation_elementary {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
     (hGuard : IrrelevantIotaGuardConversion Σ)
     {j} (h : normal_derivation Σ j) : elementary_reduction h.
@@ -1844,7 +1844,7 @@ Proof.
 Qed.
 
 (** Weak-head reduction is sound for conversion, with no side condition. *)
-Theorem whred_comparison_sound {cf : checker_flags} {Σ : global_env_ext}
+Theorem whred_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
     (hGuard : IrrelevantIotaGuardConversion Σ) {Γ t u T}
     (hr : whred Σ Γ t u) :
@@ -1855,7 +1855,7 @@ Proof.
     (normal_derivation_elementary wfΣ hInj hGuard hr) ht).
 Qed.
 
-Theorem comp_residuals_whred_sound {cf : checker_flags} {Σ : global_env_ext}
+Theorem comp_residuals_whred_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ t u T} (hr : whred Σ Γ t u) :
   comp_residuals hr -> typing Σ Γ t T ->
   typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
@@ -1864,7 +1864,7 @@ Proof.
   exact (elementary_whred_sound wfΣ hInj hr (comp_residuals_elementary hr hres) ht).
 Qed.
 
-Fixpoint normal_reduction_check {cf : checker_flags} {Σ : global_env_ext}
+Fixpoint normal_reduction_check {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {j} (h : normal_derivation Σ j) : Type :=
   match h with
   | dn_red_term _ _ _ _ _ hr _ | dn_red_type _ _ _ _ hr _ => elementary_reduction hr
@@ -1875,7 +1875,7 @@ Fixpoint normal_reduction_check {cf : checker_flags} {Σ : global_env_ext}
 
 (** The same check, from the residuals a derivation carries rather than from
     the environment's two properties. *)
-Lemma comp_residuals_reduction_check {cf : checker_flags}
+Lemma comp_residuals_reduction_check {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} {j} (h : normal_derivation Σ j) :
   comp_residuals h -> normal_reduction_check h.
 Proof.
@@ -1886,7 +1886,7 @@ Proof.
   intros [r1 [r2 r3]]. exact (IHh2 r2).
 Qed.
 
-Lemma deep_type_atomic_trace_sound {cf : checker_flags}
+Lemma deep_type_atomic_trace_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ t n s T a}
     (hn : deep_type Σ Γ t n s) :
   normal_reduction_check hn -> typing Σ Γ t T -> normal_atom n = Some a ->
@@ -1908,7 +1908,7 @@ Proof.
   end.
 Qed.
 
-Theorem deep_type_atomic_comparison_sound {cf : checker_flags}
+Theorem deep_type_atomic_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ A B n m s s' T a b}
     (hn : deep_type Σ Γ A n s) (hm : deep_type Σ Γ B m s') :
   normal_reduction_check hn -> normal_reduction_check hm ->
@@ -1927,7 +1927,7 @@ Proof.
   - now apply cumul_Sym.
 Qed.
 
-Lemma deep_normal_atomic_trace_sound {cf : checker_flags}
+Lemma deep_normal_atomic_trace_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ t n A nA s T a}
     (hn : deep_normal Σ Γ t n A nA s) :
   normal_reduction_check hn -> typing Σ Γ t T -> normal_atom n = Some a ->
@@ -1952,7 +1952,7 @@ Qed.
 
 (** Atomic comparison, including the checked reductions to the atomic
     endpoints. Typing of the endpoints comes from declarative conversion. *)
-Theorem deep_normal_atomic_comparison_sound {cf : checker_flags}
+Theorem deep_normal_atomic_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
     {Γ t u A B n m nA nB s s' T a b}
     (hn : deep_normal Σ Γ t n A nA s)

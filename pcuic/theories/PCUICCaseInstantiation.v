@@ -77,7 +77,7 @@ Proof.
 Qed.
 
 Section Alpha.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker}.
 Context {Σ : global_env_ext}.
 
 Lemma ctx_inst_alpha {Γ args Δ Δ'} :
@@ -234,7 +234,7 @@ Qed.
 (* ========================================================================== *)
 
 Section CasePredicate.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The strengthened form: besides the substitution, the SPLIT of the predicate
@@ -265,7 +265,7 @@ Lemma predicate_spine_subst_split {Γ ci p indices mdecl idecl} :
               (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
     × (subst0 sind ty
        = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros predctx.
   intros wfΓ isdecl wfpred cu wfpctx convpctx indinst.
   pose proof wfpctx as wfpctx0.
@@ -365,7 +365,7 @@ Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
               (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
     × (subst0 sind ty
        = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros predctx hwΓ declared side typed.
   destruct side.
   eapply predicate_spine_subst_split; eassumption.
@@ -383,7 +383,7 @@ Lemma predicate_ctx_inst {Γ ci p c indices md id} :
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   ctx_inst (typing Σ) Γ (indices ++ [c])
     (List.rev (case_predicate_context ci.(ci_ind) md id p)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hw hd pred instance hwPredicate cache arguments hc.
   destruct (predicate_spine_subst_split hw hd pred instance hwPredicate cache arguments)
     as [na [sd [ty [Δ [s [he [hcs [hci [hs [ha hty]]]]]]]]]].
@@ -400,7 +400,7 @@ Lemma case_predicate_ctx_inst {Γ ci p c indices ps md id} :
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   ctx_inst (typing Σ) Γ (indices ++ [c])
     (List.rev (case_predicate_context ci.(ci_ind) md id p)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hw hd hside hc.
   destruct (case_predicate_spine_subst_split hw hd hside hc)
     as [na [sd [ty [Δ [s [he [hcs [hci [hs [ha hty]]]]]]]]]].

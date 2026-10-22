@@ -71,7 +71,7 @@ Definition direct_block_constructor declarations universes
       direct_abstract_constructor kn ninds #|params| u data.(direct_constructor_checked);
       direct_constructor_sorts := data.(direct_constructor_sorts) |})).
 
-Record direct_constructor_evidence {cf : checker_flags} (Σ : global_env_ext)
+Record direct_constructor_evidence {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     kn ninds i u params indices s raw data : Type := {
   constructor_source : constructor_body;
   constructor_source_shape : constructor_source.(cstr_type) =
@@ -88,7 +88,7 @@ Record direct_constructor_evidence {cf : checker_flags} (Σ : global_env_ext)
 }.
 
 Section Correctness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}
@@ -136,7 +136,7 @@ Qed.
 End Correctness.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 #[local] Instance block_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
@@ -181,7 +181,7 @@ Fixpoint direct_block_constructors declarations universes
   end.
 
 Section Lists.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}
@@ -222,7 +222,7 @@ Qed.
 End Lists.
 
 Section ListCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 #[local] Instance list_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).

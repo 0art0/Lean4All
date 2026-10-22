@@ -61,7 +61,7 @@ Proof.
  destruct h; cbn [template_origin_head trans AstUtils.decompose_app]; tauto.
 Qed.
 
-Lemma template_certified_neutral_type_head {cf : checker_flags} {Σ : global_env_ext} Γ t :
+Lemma template_certified_neutral_type_head {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t :
  C.whne Σ Γ t -> template_supported_type_head (trans t).
 Proof.
  intro neutral. apply template_supported_type_head_trans.
@@ -75,7 +75,7 @@ Proof.
  - unfold template_supported_source_type_head. now rw head_mkApps.
 Qed.
 
-Theorem template_certified_type_head_supported {cf : checker_flags} {Σ : global_env_ext}
+Theorem template_certified_type_head_supported {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) {Γ A s}
  (typed : typing Σ Γ A (tSort s)) (normal : C.whnf Σ Γ A) :
@@ -120,7 +120,7 @@ Import PCUICCumulativitySpec.
 
 
 Section TypedRecursiveHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations} (universes : template_universe_comparison).
 
 (** For a typed application the declared relevance is the relevance of the
@@ -236,7 +236,7 @@ Import PCUICNormalizationCompleteness.
 Import PCUICNormalStructuralComplete.
 
 Section Plans.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Record template_type_query (Γ : context) (A : term) (s : sort) : Type := {
  query_head : term;
@@ -293,13 +293,13 @@ Proof.
 Defined.
 
 End Plans.
-Arguments query_head {cf Σ Γ A s} _.
-Arguments query_form {cf Σ Γ A s} _.
-Arguments query_reduction {cf Σ Γ A s} _.
-Arguments query_normal {cf Σ Γ A s} _.
+Arguments query_head {cf gc Σ Γ A s} _.
+Arguments query_form {cf gc Σ Γ A s} _.
+Arguments query_reduction {cf gc Σ Γ A s} _.
+Arguments query_normal {cf gc Σ Γ A s} _.
 
 Section QueryProgress.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
 
@@ -318,7 +318,7 @@ End QueryProgress.
 
 Import PCUICCertifiedComparisonOrder.
 Section QueryOrder.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 (** Removing a head step keeps the endpoint normalization. This uses the
     original certificates, so it does not compare a freshly chosen witness
@@ -368,7 +368,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Lengths.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition template_reduction_length_statement (j : C.normalization_judgment) : Type :=
  match j with C.nj_red _ _ _ => nat | _ => unit end.
@@ -495,7 +495,7 @@ End Lengths.
 Import PCUICSafeConversionView.
 
 Section Calls.
-Context {cf : checker_flags} {Σ : global_env_ext} (Γ : context).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (Γ : context).
 
 Record template_ranked_head : Type := {
  ranked_head_term : term;
@@ -577,7 +577,7 @@ Definition template_ranked_nonproof_head (wfΣ : wf Σ) (hInj : Property1 Σ)
  (nonproof : Sort.is_sprop s = false) :
  {task : template_ranked_head & task.(ranked_head_term) = t}.
 Proof.
- destruct (@C.deep_type_normalization_in cf Σ hNorm Γ t A s typed sorted) as [nA [n normal]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s typed sorted) as [nA [n normal]].
  destruct (certified_deep_normal_head normal nonproof) as [endpoint [red stopped]].
  exists {| ranked_head_term := t; ranked_head_height := template_red_length red;
    ranked_head_bound := template_normal_trace_bounds_reductions wfΣ hInj hNorm _ red stopped |}.
@@ -585,15 +585,15 @@ Proof.
 Defined.
 End Calls.
 
-Arguments ranked_head_term {cf Σ Γ} _.
-Arguments ranked_head_height {cf Σ Γ} _.
-Arguments ranked_head_bound {cf Σ Γ} _.
+Arguments ranked_head_term {cf gc Σ Γ} _.
+Arguments ranked_head_height {cf gc Σ Γ} _.
+Arguments ranked_head_bound {cf gc Σ Γ} _.
 
 Import PCUICCertifiedHeadComputation PCUICCertifiedNormalComputation.
 Import PCUICComputationalNormalCertification.
 
 Section TypedCalls.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -644,7 +644,7 @@ End TypedCalls.
 Import TemplateConversionReaderPlan.
 
 Section Queries.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Definition template_type_query_head_task {Γ A s} (query : template_type_query (Σ := Σ) Γ A s) :
@@ -714,7 +714,7 @@ Ltac spine_absurd :=
   end.
 
 Section Rank.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Lemma certified_derivation_size_positive j (cert : C.certified_derivation Σ j) :
@@ -1288,7 +1288,7 @@ End Rank.
     is what keeps the spine from being stuck on an irrelevant argument
     instead. *)
 Section FixArgument.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -1429,7 +1429,7 @@ Qed.
 End FixArgument.
 
 Section Transport.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Definition template_head_task_transport {Γ t t'} (same : t = t') (task : template_head_task (Σ := Σ) Γ t) :
   template_head_task (Σ := Σ) Γ t' :=
@@ -1442,7 +1442,7 @@ End Transport.
 
 (** The evaluator reduces the recursive argument of a fixpoint spine once it
     knows the argument is relevant. *)
-Corollary template_fix_argument_smaller {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Corollary template_fix_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {Γ mfix idx narg fn pre suffix} (b : app_annot)
   (unfolded : unfold_fix mfix idx = Some (narg, fn)) (length_pre : #|pre| = narg)
@@ -1481,21 +1481,21 @@ Proof.
     destruct b; unfold annot_size; cbn. lia.
 Qed.
 
-Arguments head_task_end {cf Σ Γ t} _.
-Arguments head_task_red {cf Σ Γ t} _.
-Arguments head_task_stop {cf Σ Γ t} _.
-Arguments type_task_left_form {cf Σ Γ A B s} _.
-Arguments type_task_right_form {cf Σ Γ A B s} _.
-Arguments type_task_left {cf Σ Γ A B s} _.
-Arguments type_task_right {cf Σ Γ A B s} _.
-Arguments value_task_left {cf Σ Γ t u A s} _.
-Arguments value_task_right {cf Σ Γ t u A s} _.
+Arguments head_task_end {cf gc Σ Γ t} _.
+Arguments head_task_red {cf gc Σ Γ t} _.
+Arguments head_task_stop {cf gc Σ Γ t} _.
+Arguments type_task_left_form {cf gc Σ Γ A B s} _.
+Arguments type_task_right_form {cf gc Σ Γ A B s} _.
+Arguments type_task_left {cf gc Σ Γ A B s} _.
+Arguments type_task_right {cf gc Σ Γ A B s} _.
+Arguments value_task_left {cf gc Σ Γ t u A s} _.
+Arguments value_task_right {cf gc Σ Γ t u A s} _.
 
 (** Removing a forced reduction prefix retains the caller's actual tail.
     In particular it does not select a fresh normalization certificate for
     the partially evaluated application or fixpoint spine. *)
 Section Prefixes.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -1543,7 +1543,7 @@ Qed.
 End Prefixes.
 
 Section EndpointOrder.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 (** Rechecking the endpoint of a smaller head task is smaller too. A
@@ -1572,7 +1572,7 @@ Qed.
 End EndpointOrder.
 
 Section NonemptyHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 Lemma template_head_task_reduces Γ t u (step : C.whred1 Σ Γ t u)
   (task : template_head_task (Σ := Σ) Γ t) :
@@ -1711,7 +1711,7 @@ Proof.
 Qed.
 
 Section CacheMeasures.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -1735,7 +1735,7 @@ Defined.
 End CacheMeasures.
 
 Section InferredQueries.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -1775,7 +1775,7 @@ End InferredQueries.
     reduction prefixes at an unchanged form. Certificate padding cannot
     invalidate a strict decrease in the first component. *)
 Section QueryOrder.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Definition template_query_form_size (query : template_packed_query (Σ := Σ)) : nat :=
  let '(Γ; A; s; data) := query in nf_size (query_form data).
@@ -1806,7 +1806,7 @@ Proof. intros same smaller. right. split; [now cbn; rw same|exact smaller]. Qed.
 End QueryOrder.
 
 Section ReaderQueryDescent.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 

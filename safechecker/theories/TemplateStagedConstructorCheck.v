@@ -21,11 +21,11 @@ Definition staged_named_constructor ds levels constraints valid_sort guard kn i 
     (staged_direct_signatures ds) (staged_split_backend ds (template_constraint_universes constraints))
     valid_sort (direct_instanceb levels constraints) guard kn i u params indices raw.
 
-Inductive staged_constructor_certificate (ds : template_staged_declarations)
+Inductive staged_constructor_certificate {gc : GuardChecker} (ds : template_staged_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (kn : kername) (i : nat) (u : Instance.t) (params indices : Ast.Env.context) : Prop :=
-| certify_staged_constructor {cf : checker_flags} {Σ : global_env_ext} :
+| certify_staged_constructor {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} :
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds ∥ ->
@@ -38,11 +38,11 @@ Inductive staged_constructor_certificate (ds : template_staged_declarations)
       (trans_local id.(ind_indices)@[u] = indices) ∥ ->
     staged_constructor_certificate ds levels constraints valid_sort guard kn i u params indices.
 
-Lemma staged_named_constructor_domain ds levels constraints valid_sort guard kn i u params indices raw
+Lemma staged_named_constructor_domain {gc : GuardChecker} ds levels constraints valid_sort guard kn i u params indices raw
     (certificate : staged_constructor_certificate ds levels constraints valid_sort guard kn i u params indices) :
   defined (staged_named_constructor ds levels constraints valid_sort guard kn i u params indices raw).
 Proof.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [source]].
   destruct source as [md [id [[[declared consistent] parameters] arity_indices]]].
   subst levels constraints params indices.
@@ -59,13 +59,13 @@ Proof.
   destruct computed as [domain computed]. exact domain.
 Qed.
 
-Definition check_template_staged_named_constructor ds levels constraints valid_sort guard kn i u params indices raw
+Definition check_template_staged_named_constructor {gc : GuardChecker} ds levels constraints valid_sort guard kn i u params indices raw
     (certificate : staged_constructor_certificate ds levels constraints valid_sort guard kn i u params indices) :
     option direct_constructor_data :=
   value (staged_named_constructor ds levels constraints valid_sort guard kn i u params indices raw)
     (staged_named_constructor_domain ds levels constraints valid_sort guard kn i u params indices raw certificate).
 
-Theorem check_template_staged_named_constructor_sound ds levels constraints valid_sort guard kn i u params indices raw
+Theorem check_template_staged_named_constructor_sound {gc : GuardChecker} ds levels constraints valid_sort guard kn i u params indices raw
     certificate data :
   check_template_staged_named_constructor ds levels constraints valid_sort guard kn i u params indices raw certificate = Some data ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) (md : mutual_inductive_body) (id : one_inductive_body) (cd : constructor_body),
@@ -73,14 +73,14 @@ Theorem check_template_staged_named_constructor_sound ds levels constraints vali
     (trans_local md.(ind_params)@[u] = params) * (trans_local id.(ind_indices)@[u] = indices) *
     (cd.(cstr_type) = cstr_canonical u kn i md.(ind_params)@[u] cd.(cstr_args) cd.(cstr_indices) id.(ind_sort)@[u]) *
     (context_assumptions cd.(cstr_args) = cd.(cstr_arity)) *
-    @typing cf Σ [] cd.(cstr_type)
+    @typing cf gc Σ [] cd.(cstr_type)
       (tSort (it_sort_of_prod md.(ind_params)@[u] (it_sort_of_prod cd.(cstr_args) id.(ind_sort)@[u]))) *
     (direct_named_constructor_erasure cd = data.(direct_constructor_checked)) *
     (map decl_sort cd.(cstr_args) = data.(direct_constructor_sorts)) *
     constructor_adaptation template_adaptation raw data.(direct_constructor_checked) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [source]].
   destruct source as [md [id [[[declared consistent] parameters] arity_indices]]].
   subst levels constraints params indices.
@@ -103,7 +103,7 @@ Proof.
 Qed.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) ds
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)

@@ -30,7 +30,7 @@ Proof.
 Qed.
 
 Section Transport.
-Context {cf : checker_flags} {laws : GuardCheckerCorrect}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
 Lemma guard_annotation_checks kind Σ Γ Γ' ds out
     (contexts : conv_ctx Σ Γ' Γ)

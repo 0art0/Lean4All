@@ -19,7 +19,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Alias.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
   (settings : validation_settings Σ).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
@@ -83,7 +83,7 @@ Qed.
 End Alias.
 
 Section ArityAliases.
-Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
   (prefix_wf : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
   (settings : validation_settings (arities_env Σ kn block)).
 Local Abbreviation Ψ := (arities_env Σ kn block).
@@ -97,7 +97,6 @@ Local Abbreviation search := (infer_template (sq settings.(validation_environmen
     on that value. Argument absence is the kernel's constructor-conclusion rule. *)
 Theorem constructor_alias_recovery_uniform Γ na s A cache T i target args
     declared_block declared_body
-    (guard_annotations : @GuardCheckerCorrect cf)
     (declared : declared_inductive Ψ (mkInd kn i) declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -117,9 +116,9 @@ Theorem constructor_alias_recovery_uniform Γ na s A cache T i target args
         result.π1 T ∥ * positive_cstr Ψ kn target i Γ' result.π1)}).
 Proof.
   destruct (constructor_conclusion_recovery_uniform Σ kn block prefix_wf fresh settings
-    Γ i declared_block declared_body target args guard_annotations declared instance
+    Γ i declared_block declared_body target args declared instance
     arguments_typed arguments_absent) as [value_bound values].
-  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed)
+  destruct (typed_erasure_inference_complete_guard settings typed)
     as [term_bound terms].
   exists (Nat.max term_bound (S value_bound)). intros fuel enough Γ' contexts hw.
   destruct fuel as [|fuel]; [lia|].
@@ -136,7 +135,6 @@ Qed.
     constructor argument rather than the constructor's conclusion. *)
 Theorem argument_alias_recovery_uniform Γ na s A cache T ind target body args
     declared_block declared_body
-    (guard_annotations : @GuardCheckerCorrect cf)
     (declared : declared_inductive Ψ ind declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -158,9 +156,9 @@ Theorem argument_alias_recovery_uniform Γ na s A cache T ind target body args
         result.π1 T ∥ * positive_cstr_arg Ψ kn target Γ' result.π1)}).
 Proof.
   destruct (recursive_head_recovery_uniform Σ kn block prefix_wf fresh settings
-    Γ ind declared_block declared_body target body args guard_annotations declared instance
+    Γ ind declared_block declared_body target body args declared instance
     arguments_typed member count arguments_absent) as [value_bound values].
-  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed)
+  destruct (typed_erasure_inference_complete_guard settings typed)
     as [term_bound terms].
   exists (Nat.max term_bound (S value_bound)). intros fuel enough Γ' contexts hw.
   destruct fuel as [|fuel]; [lia|].

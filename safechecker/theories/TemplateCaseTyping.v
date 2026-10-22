@@ -23,13 +23,13 @@ Definition split_case_certificates {X : Type} {P : X -> Type} x xs (certificates
     match terms with [] => unit | head :: tail => P head * All P tail end
   with All_nil => tt | All_cons _ _ head tail => (head, tail) end.
 
-Definition constructor_context_certificate {cf : checker_flags} {Σ : global_env_ext}
+Definition constructor_context_certificate {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     Γ ind md p cd : Type :=
   forall br, eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd) ->
     wf_local Σ (Γ ,,, case_branch_context ind md p (forget_types br.(bcontext)) cd).
 
 Section DeclarationContexts.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Instantiating declared parameters is a typed substitution. Expanding
     parameter lets and substituting the assumption arguments computes the

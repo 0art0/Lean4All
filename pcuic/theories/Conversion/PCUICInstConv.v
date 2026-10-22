@@ -488,7 +488,7 @@ Proof.
   now apply closedn_ctx_expand_lets.
 Qed.
 
-Lemma inst_case_predicate_context {cf} {Σ : global_env_ext} {wfΣ : wf Σ} {ind mdecl idecl f p} :
+Lemma inst_case_predicate_context {cf} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} {ind mdecl idecl f p} :
   declared_inductive Σ ind mdecl idecl ->
   wf_predicate mdecl idecl p ->
   inst_context f (case_predicate_context ind mdecl idecl p) =
@@ -678,7 +678,7 @@ Proof.
   now rw !up_Upn Upn_Upn.
 Qed.
 
-Lemma closedn_ctx_cstr_branch_context {cf} {Σ : global_env_ext} {wfΣ : wf Σ} {c mdecl idecl cdecl} :
+Lemma closedn_ctx_cstr_branch_context {cf} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} {c mdecl idecl cdecl} :
   declared_constructor Σ c mdecl idecl cdecl ->
   closedn_ctx (context_assumptions (ind_params mdecl)) (cstr_branch_context c.1 mdecl cdecl).
 Proof.
@@ -692,7 +692,7 @@ Proof.
   exact (declared_constructor_closed_args cl).
 Qed.
 
-Lemma inst_case_branch_context_gen {cf} {Σ : global_env_ext} {wfΣ : wf Σ} {ind i idecl mdecl f p bctx cdecl} :
+Lemma inst_case_branch_context_gen {cf} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} {ind i idecl mdecl f p bctx cdecl} :
   declared_constructor Σ (ind, i) mdecl idecl cdecl ->
   #|bctx| = #|cstr_args cdecl| ->
   #|pparams p| = context_assumptions (ind_params mdecl) ->
@@ -860,7 +860,7 @@ Proof using Type.
   - apply map_ext => x. symmetry. apply rename_inst.
 Qed.
 
-Lemma inst_case_branch_type {cf} {Σ : global_env_ext} {wfΣ : wf Σ} f (ci : case_info) i mdecl idecl p br cdecl :
+Lemma inst_case_branch_type {cf} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} f (ci : case_info) i mdecl idecl p br cdecl :
   declared_constructor Σ (ci.(ci_ind), i) mdecl idecl cdecl ->
   wf_predicate mdecl idecl p ->
   wf_branch cdecl br ->
@@ -1348,7 +1348,7 @@ Qed.
 
 Section Sigma.
 
-Context `{cf: checker_flags}.
+Context `{cf: checker_flags} {gc : GuardChecker}.
 
 Lemma usubst_ext {Δ σ σ' Γ} :
   usubst Γ σ Δ ->

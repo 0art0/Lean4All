@@ -29,7 +29,7 @@ Proof.
   rw !map_map_compose in same. exact same.
 Qed.
 
-Lemma branch_context_conversion_from_parameters {cf : checker_flags} {Σ : global_env_ext}
+Lemma branch_context_conversion_from_parameters {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ind k md id cd u params params' cache}
     (hwΓ : wf_local Σ Γ) (declared : declared_constructor Σ (ind, k) md id cd)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
@@ -57,7 +57,7 @@ Proof.
     count count' sub sub' substitutions cached cached hw hw').
 Qed.
 
-Record recovery_case_source {cf : checker_flags} {Σ : global_env_ext}
+Record recovery_case_source {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     Γ ci (p : predicate term) c brs := {
   case_source_block : mutual_inductive_body;
   case_source_body : one_inductive_body;
@@ -76,22 +76,22 @@ Record recovery_case_source {cf : checker_flags} {Σ : global_env_ext}
     (case_motive (case_predicate_context ci.(ci_ind) case_source_block case_source_body p) p) brs
 }.
 
-Arguments case_source_block {cf Σ Γ ci p c brs} _.
-Arguments case_source_body {cf Σ Γ ci p c brs} _.
-Arguments case_source_sort {cf Σ Γ ci p c brs} _.
-Arguments case_source_indices {cf Σ Γ ci p c brs} _.
-Arguments case_source_declared {cf Σ Γ ci p c brs} _.
-Arguments case_source_scrutinee {cf Σ Γ ci p c brs} _.
-Arguments case_source_return {cf Σ Γ ci p c brs} _.
-Arguments case_source_conditions {cf Σ Γ ci p c brs} _.
-Arguments case_source_branches {cf Σ Γ ci p c brs} _.
+Arguments case_source_block {cf gc Σ Γ ci p c brs} _.
+Arguments case_source_body {cf gc Σ Γ ci p c brs} _.
+Arguments case_source_sort {cf gc Σ Γ ci p c brs} _.
+Arguments case_source_indices {cf gc Σ Γ ci p c brs} _.
+Arguments case_source_declared {cf gc Σ Γ ci p c brs} _.
+Arguments case_source_scrutinee {cf gc Σ Γ ci p c brs} _.
+Arguments case_source_return {cf gc Σ Γ ci p c brs} _.
+Arguments case_source_conditions {cf gc Σ Γ ci p c brs} _.
+Arguments case_source_branches {cf gc Σ Γ ci p c brs} _.
 
-Lemma typed_case_source {cf : checker_flags} {Σ : global_env_ext} {Γ ci p c brs T}
+Lemma typed_case_source {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ ci p c brs T}
     (typed : typing Σ Γ (tCase ci p c brs) T) : recovery_case_source (Σ := Σ) Γ ci p c brs.
 Proof. depind typed; eauto 12 using Build_recovery_case_source. Qed.
 
 Section Subjects.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ).
 Local Abbreviation wfΣ := settings.(validation_environment).
 Local Abbreviation hInj := settings.(validation_injectivity).
 Local Abbreviation hNorm := settings.(validation_normalization).
@@ -310,7 +310,7 @@ Proof.
 Qed.
 
 Section Recovery.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ)
   (recursive_compatibility : annotation_recursive_compatibility (Σ := Σ)).
 Local Abbreviation wfΣ := settings.(validation_environment).
 Local Abbreviation hInj := settings.(validation_injectivity).

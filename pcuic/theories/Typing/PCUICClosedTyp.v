@@ -14,7 +14,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICInduct
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 
-Lemma declared_projection_closed_ind {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ}{mdecl idecl cdecl p pdecl} :
+Lemma declared_projection_closed_ind {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ}{mdecl idecl cdecl p pdecl} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   on_global_env (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
   closedn (S (ind_npars mdecl)) pdecl.(proj_type).
@@ -84,7 +84,7 @@ Proof.
 Qed.
 
 
-Lemma declared_decl_closed_ind {cf : checker_flags} {Σ : global_env} {wfΣ : wf Σ} {cst decl} :
+Lemma declared_decl_closed_ind {cf : checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {cst decl} :
   lookup_env Σ cst = Some decl ->
   on_global_env (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
   on_global_decl (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
@@ -96,7 +96,7 @@ Proof.
   - exact weaken_arities_strictly_decls_prop_closed.
 Qed.
 
-Lemma declared_minductive_closed_ind {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ}{mdecl mind} :
+Lemma declared_minductive_closed_ind {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ}{mdecl mind} :
   on_global_env (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
   declared_minductive Σ mind mdecl ->
   closed_inductive_decl mdecl.
@@ -165,7 +165,7 @@ Qed.
 
 Arguments Nat.ltb : simpl never.
 
-Lemma typecheck_closed `{cf : checker_flags} :
+Lemma typecheck_closed `{cf : checker_flags} {gc : GuardChecker} :
   env_prop (fun Σ Γ t T =>
               closedn #|Γ| t && closedn #|Γ| T)
            (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
@@ -303,7 +303,7 @@ Proof.
 
 Qed.
 
-Lemma declared_minductive_closed {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind} :
+Lemma declared_minductive_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind} :
   declared_minductive Σ mind mdecl ->
   closed_inductive_decl mdecl.
 Proof.
@@ -311,7 +311,7 @@ Proof.
   now apply (env_prop_sigma typecheck_closed).
 Qed.
 
-Lemma declared_inductive_closed {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind idecl} :
+Lemma declared_inductive_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind idecl} :
   declared_inductive Σ mind mdecl idecl ->
   closed_inductive_body mdecl idecl.
 Proof.
@@ -322,7 +322,7 @@ Proof.
   now simpl in cli.
 Qed.
 
-Lemma declared_projection_closed {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ}{mdecl idecl p cdecl pdecl} :
+Lemma declared_projection_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ}{mdecl idecl p cdecl pdecl} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   closedn (S (ind_npars mdecl)) pdecl.(proj_type).
 Proof.
@@ -330,7 +330,7 @@ Proof.
   unshelve eapply (env_prop_sigma typecheck_closed); eauto.
 Qed.
 
-Lemma declared_inductive_closed_pars_indices {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind idecl} :
+Lemma declared_inductive_closed_pars_indices {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind idecl} :
   declared_inductive Σ mind mdecl idecl ->
   closed_ctx (ind_params mdecl ,,, ind_indices idecl).
 Proof.
@@ -343,7 +343,7 @@ Proof.
   now rw closedn_ctx_app clpars indpars.
 Qed.
 
-Lemma declared_constructor_closed {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} {mdecl idecl c cdecl} :
+Lemma declared_constructor_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {mdecl idecl c cdecl} :
   declared_constructor Σ c mdecl idecl cdecl ->
   closed_constructor_body mdecl cdecl.
 Proof.
@@ -365,14 +365,14 @@ Qed.
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
-Lemma subject_closed {cf} {Σ} {wfΣ : wf Σ.1} {Γ t T} :
+Lemma subject_closed {cf} {gc : GuardChecker} {Σ} {wfΣ : wf Σ.1} {Γ t T} :
   Σ ;;; Γ |- t : T ->
   closedn #|Γ| t.
 Proof.
   now move/(env_prop_typing typecheck_closed) => /andP [ct _].
 Qed.
 
-Lemma type_closed {cf} {Σ} {wfΣ : wf Σ.1} {Γ t T} :
+Lemma type_closed {cf} {gc : GuardChecker} {Σ} {wfΣ : wf Σ.1} {Γ t T} :
   Σ ;;; Γ |- t : T ->
   closedn #|Γ| T.
 Proof.
@@ -391,7 +391,7 @@ Qed.
 
 #[global] Hint Extern 10 => progress unfold PCUICTypingDef.typing in * : fvs.
 
-Lemma lift_typing_closed {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ j} :
+Lemma lift_typing_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ j} :
   lift_typing typing Σ Γ j ->
   lift_wf_term (closedn #|Γ|) j.
 Proof.
@@ -399,10 +399,10 @@ Proof.
   apply subject_closed.
 Qed.
 
-Lemma isTypeRel_closed {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T r} : isTypeRel Σ Γ T r -> closedn #|Γ| T.
+Lemma isTypeRel_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T r} : isTypeRel Σ Γ T r -> closedn #|Γ| T.
 Proof. move/lift_typing_closed => [] //. Qed.
 
-Lemma isType_closed {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T} : isType Σ Γ T -> closedn #|Γ| T.
+Lemma isType_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T} : isType Σ Γ T -> closedn #|Γ| T.
 Proof. move/lift_typing_closed => [] //. Qed.
 
 #[global] Hint Extern 4 (closedn #|?Γ| ?A = true) =>
@@ -429,7 +429,7 @@ Qed.
 Hint Rewrite is_open_term_closed is_closed_ctx_closed : fvs.
 #[global] Hint Extern 4 => progress autorewrite with fvs : fvs.
 
-Lemma subject_is_open_term {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ t T} :
+Lemma subject_is_open_term {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ t T} :
   Σ ;;; Γ |- t : T ->
   is_open_term Γ t.
 Proof.
@@ -437,28 +437,28 @@ Proof.
   now rw is_open_term_closed.
 Qed.
 
-Lemma type_is_open_term {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ t T} :
+Lemma type_is_open_term {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ t T} :
   Σ ;;; Γ |- t : T ->
   is_open_term Γ T.
 Proof.
   move/type_closed. now rw is_open_term_closed.
 Qed.
 
-Lemma isTypeRel_is_open_term {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T r} :
+Lemma isTypeRel_is_open_term {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T r} :
   isTypeRel Σ Γ T r ->
   is_open_term Γ T.
 Proof.
   move/isType_closed. now rw is_open_term_closed.
 Qed.
 
-Lemma isType_is_open_term {cf:checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T} :
+Lemma isType_is_open_term {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T} :
   isType Σ Γ T ->
   is_open_term Γ T.
 Proof.
   move/isType_closed. now rw is_open_term_closed.
 Qed.
 
-Lemma closed_wf_local `{checker_flags} {Σ Γ} :
+Lemma closed_wf_local `{checker_flags} {gc : GuardChecker} {Σ Γ} :
   wf Σ.1 ->
   wf_local Σ Γ ->
   closed_ctx Γ.
@@ -493,13 +493,13 @@ Proof.
   now rw -on_free_vars_ctx_on_ctx_free_vars shiftnP_closedP shiftnP_xpredT Nat.add_0_r.
 Qed.
 
-Lemma wf_local_closed_context `{checker_flags} {Σ Γ} {wfΣ : wf Σ} : wf_local Σ Γ -> on_free_vars_ctx xpred0 Γ.
+Lemma wf_local_closed_context `{checker_flags} {gc : GuardChecker} {Σ Γ} {wfΣ : wf Σ} : wf_local Σ Γ -> on_free_vars_ctx xpred0 Γ.
 Proof.
   move/(closed_wf_local wfΣ).
   now rw closed_ctx_on_ctx_free_vars on_free_vars_ctx_on_ctx_free_vars_closedP.
 Qed.
 
-Lemma typing_closed_context {cf} {Σ} {wfΣ : wf Σ} {Γ T U} :
+Lemma typing_closed_context {cf} {gc : GuardChecker} {Σ} {wfΣ : wf Σ} {Γ T U} :
   Σ ;;; Γ |- T : U ->
   is_closed_context Γ.
 Proof.
@@ -511,7 +511,7 @@ Qed.
   | [ H : _ ;;; Γ |- _ : _ |- _ ] => exact (typing_closed_context H)
   end : fvs.
 
-Lemma ctx_inst_closed {cf:checker_flags} (Σ : global_env_ext) Γ i Δ :
+Lemma ctx_inst_closed {cf:checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ i Δ :
   wf Σ.1 -> ctx_inst (typing Σ) Γ i Δ -> All (closedn #|Γ|) i.
 Proof.
   intros wfΣ; induction 1; auto; constructor; auto; fvs.
@@ -521,7 +521,7 @@ Qed.
 
 
 
-Lemma declared_constant_closed_type {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} {cst decl} :
+Lemma declared_constant_closed_type {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {cst decl} :
   declared_constant Σ cst decl ->
   closed decl.(cst_type).
 Proof.
@@ -533,7 +533,7 @@ Proof.
 Qed.
 
 
-Lemma declared_constant_closed_body {cf : checker_flags} :
+Lemma declared_constant_closed_body {cf : checker_flags} {gc : GuardChecker} :
   forall (Σ : global_env) cst decl body,
     wf Σ ->
     declared_constant Σ cst decl ->
@@ -551,7 +551,7 @@ Proof.
 Qed.
 
 
-Lemma declared_inductive_closed_type {cf:checker_flags} :
+Lemma declared_inductive_closed_type {cf:checker_flags} {gc : GuardChecker} :
   forall Σ mdecl ind idecl,
     wf Σ ->
     declared_inductive Σ ind mdecl idecl ->
@@ -572,7 +572,7 @@ Proof.
 Qed.
 
 
-Lemma declared_inductive_closed_params {cf:checker_flags} {Σ mdecl ind idecl} {wfΣ : wf Σ} :
+Lemma declared_inductive_closed_params {cf:checker_flags} {gc : GuardChecker} {Σ mdecl ind idecl} {wfΣ : wf Σ} :
   declared_inductive Σ ind mdecl idecl ->
   closed_ctx mdecl.(ind_params).
 Proof.
@@ -580,13 +580,13 @@ Proof.
   (* upstream used [on_declared_inductive], which rests on [weaken_env_prop_typing]
      and hence on [weakening_env]; we go through [declared_minductive_closed]
      instead, which only needs [weaken_env_prop_closed]. *)
-  pose proof (cl := @declared_minductive_closed cf Σ wfΣ mdecl (inductive_mind ind) hmdecl).
+  pose proof (cl := @declared_minductive_closed cf gc Σ wfΣ mdecl (inductive_mind ind) hmdecl).
   unfold closed_inductive_decl in cl.
   now move/andP: cl => [].
 Qed.
 
 
-Lemma declared_inductive_closed_constructors {cf:checker_flags} {Σ ind mdecl idecl} {wfΣ : wf Σ} :
+Lemma declared_inductive_closed_constructors {cf:checker_flags} {gc : GuardChecker} {Σ ind mdecl idecl} {wfΣ : wf Σ} :
   declared_inductive Σ ind mdecl idecl ->
   All (closed_constructor_body mdecl) idecl.(ind_ctors).
 Proof.
@@ -608,7 +608,7 @@ Qed.
    with it, and its content is now [declared_constructor_closed_type] below: the
    stored type is CLOSED. *)
 
-Lemma declared_constructor_closed_type {cf:checker_flags}
+Lemma declared_constructor_closed_type {cf:checker_flags} {gc : GuardChecker}
   {Σ mdecl idecl c cdecl u} {wfΣ : wf Σ} :
   declared_constructor Σ c mdecl idecl cdecl ->
   closed (type_of_constructor mdecl cdecl c u).
@@ -626,7 +626,7 @@ Proof.
   now rw closedn_subst_instance.
 Qed.
 
-Lemma declared_constructor_closed_args {cf:checker_flags}
+Lemma declared_constructor_closed_args {cf:checker_flags} {gc : GuardChecker}
   {Σ mdecl idecl c cdecl} {wfΣ : wf Σ} :
   declared_constructor Σ c mdecl idecl cdecl ->
   closedn_ctx #|ind_params mdecl| cdecl.(cstr_args).
@@ -640,7 +640,7 @@ Proof.
   apply hargs.
 Qed.
 
-Lemma declared_constructor_closed_indices {cf:checker_flags}
+Lemma declared_constructor_closed_indices {cf:checker_flags} {gc : GuardChecker}
   {Σ mdecl idecl c cdecl} {wfΣ : wf Σ} :
   declared_constructor Σ c mdecl idecl cdecl ->
   forallb (closedn (#|ind_params mdecl| + #|cstr_args cdecl|)) cdecl.(cstr_indices).
@@ -653,7 +653,7 @@ Proof.
   now move/andP: h => [/andP [hargs hindices]] hty.
 Qed.
 
-Lemma closed_cstr_branch_context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {ind i mdecl idecl cdecl} :
+Lemma closed_cstr_branch_context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} {ind i mdecl idecl cdecl} :
   declared_constructor Σ (ind, i) mdecl idecl cdecl ->
   closedn_ctx (context_assumptions mdecl.(ind_params)) (cstr_branch_context ind mdecl cdecl).
 Proof.
@@ -663,7 +663,7 @@ Proof.
   unshelve eapply declared_constructor_closed; tea. Unshelve. all: eauto. 
 Qed.
 
-Lemma closed_cstr_branch_context_npars {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {ind i mdecl idecl cdecl} :
+Lemma closed_cstr_branch_context_npars {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} {ind i mdecl idecl cdecl} :
   declared_constructor Σ (ind, i) mdecl idecl cdecl ->
   closedn_ctx (ind_npars mdecl) (cstr_branch_context ind mdecl cdecl).
 Proof.
@@ -672,7 +672,7 @@ Proof.
   now apply (closed_cstr_branch_context declc).
 Qed.
 
-Lemma declared_projection_closed_type {cf:checker_flags}
+Lemma declared_projection_closed_type {cf:checker_flags} {gc : GuardChecker}
   {Σ mdecl idecl p cdecl pdecl} {wfΣ : wf Σ} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   closedn (S (ind_npars mdecl)) pdecl.(proj_type).

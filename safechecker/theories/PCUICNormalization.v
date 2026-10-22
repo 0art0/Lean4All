@@ -21,7 +21,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section SyntaxNormalization.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 (** The well-formedness certificate is SQUASHED.  It is used twice, both
     times to prove an equality of declarations from the uniqueness of names,
     which is a proposition; nothing the evaluator computes depends on it.
@@ -1137,27 +1137,27 @@ Definition normalization_termination : Type :=
 
 End SyntaxNormalization.
 
-Arguments head_term {cf Σ Γ t} _.
-Arguments head_reduction {cf Σ Γ t} _.
-Arguments head_normal {cf Σ Γ t} _.
-Arguments head_source_neutral {cf Σ Γ t} _.
-Arguments neutral_form {cf Σ Γ t} _.
-Arguments neutral_type {cf Σ Γ t} _.
-Arguments neutral_sort {cf Σ Γ t} _.
-Arguments neutral_type_form {cf Σ Γ t} _.
-Arguments neutral_derivation {cf Σ Γ t} _.
-Arguments neutral_type_derivation {cf Σ Γ t} _.
-Arguments case_args_form {cf Σ Γ ci md id p brs} _.
-Arguments case_context_form {cf Σ Γ ci md id p brs} _.
-Arguments case_return_form {cf Σ Γ ci md id p brs} _.
-Arguments case_branches_form {cf Σ Γ ci md id p brs} _.
-Arguments case_args_derivation {cf Σ Γ ci md id p brs} _.
-Arguments case_context_derivation {cf Σ Γ ci md id p brs} _.
-Arguments case_return_derivation {cf Σ Γ ci md id p brs} _.
-Arguments case_branches_derivation {cf Σ Γ ci md id p brs} _.
+Arguments head_term {cf gc Σ Γ t} _.
+Arguments head_reduction {cf gc Σ Γ t} _.
+Arguments head_normal {cf gc Σ Γ t} _.
+Arguments head_source_neutral {cf gc Σ Γ t} _.
+Arguments neutral_form {cf gc Σ Γ t} _.
+Arguments neutral_type {cf gc Σ Γ t} _.
+Arguments neutral_sort {cf gc Σ Γ t} _.
+Arguments neutral_type_form {cf gc Σ Γ t} _.
+Arguments neutral_derivation {cf gc Σ Γ t} _.
+Arguments neutral_type_derivation {cf gc Σ Γ t} _.
+Arguments case_args_form {cf gc Σ Γ ci md id p brs} _.
+Arguments case_context_form {cf gc Σ Γ ci md id p brs} _.
+Arguments case_return_form {cf gc Σ Γ ci md id p brs} _.
+Arguments case_branches_form {cf gc Σ Γ ci md id p brs} _.
+Arguments case_args_derivation {cf gc Σ Γ ci md id p brs} _.
+Arguments case_context_derivation {cf gc Σ Γ ci md id p brs} _.
+Arguments case_return_derivation {cf gc Σ Γ ci md id p brs} _.
+Arguments case_branches_derivation {cf gc Σ Γ ci md id p brs} _.
 
 Section SyntaxConversion.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).

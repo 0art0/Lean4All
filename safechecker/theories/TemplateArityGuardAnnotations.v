@@ -42,8 +42,7 @@ Proof.
   unfold same_computational_annotations in types. now rw types.
 Qed.
 
-Lemma guard_arities_annotation_transport {cf : checker_flags}
-    (laws : @GuardCheckerCorrect cf) (Σ : global_env_ext) kn source target
+Lemma guard_arities_annotation_transport {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) kn source target
     (same : guard_block_skeleton (arities_decl source) =
       guard_block_skeleton (arities_decl target)) :
   forall kind Γ ds, guard kind (arities_env Σ kn source) Γ ds ->
@@ -59,8 +58,7 @@ Proof.
   - exists decl. split; [exact found|reflexivity].
 Qed.
 
-Lemma recovered_singleton_arity_guard_compatibility {cf : checker_flags}
-    (laws : @GuardCheckerCorrect cf) {Σ : global_env_ext} kn raw
+Lemma recovered_singleton_arity_guard_compatibility {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} kn raw
     (ar : checked_arities (Σ := Σ) kn raw) source body
     (one_body : source.(ind_bodies) = [body])
     (canonical : body.(ind_type) = ind_arity source.(ind_params) body.(ind_indices) body.(ind_sort))
@@ -88,7 +86,7 @@ Proof.
     - rw -sorts name relevance.
       exact (guard_arity_body_skeleton _ _ _ _ _ _ _ _ parameters indices). }
   unfold arity_guard_compatibility, recovered_arities_environment.
-  apply (guard_arities_annotation_transport laws Σ kn source (recovered_arities_block ar)).
+  apply (guard_arities_annotation_transport Σ kn source (recovered_arities_block ar)).
   pose proof (params_same := recursive_skeleton_context_fields _ _ parameters).
   unfold guard_block_skeleton, arities_decl, recovered_arities_block, arities_block.
   cbn -[recursive_skeleton_context guard_inductive_skeleton arity_body].

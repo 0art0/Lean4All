@@ -28,7 +28,7 @@ Example binder_relevance_distinct phi :
 Proof. reflexivity. Qed.
 
 Section CheckedSort.
-Context {cf : checker_flags} {Σ : global_env_ext} (Γ : context).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (Γ : context).
 Context (s : sort) (hs : wf_sort Σ s).
 Let S := Sort.super s.
 Let U := Sort.super S.
@@ -90,7 +90,7 @@ Example failed_verdict_computes (v w : Ast.term) :
 Proof. reflexivity. Qed.
 
 Section DistinctVariables.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (s : sort) (hs : wf_sort Σ s).
 Let sd := Sort.super s.
 Let hsd : wf_sort Σ sd := wf_sort_super' hs.

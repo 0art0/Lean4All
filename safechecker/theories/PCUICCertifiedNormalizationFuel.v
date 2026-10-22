@@ -22,7 +22,7 @@ Import ComputationalCertification.
 
 (** Proof erasure has no head-reduction premise. Every other certified
     normal derivation explicitly provides a reduction to a weak-head form. *)
-Lemma certified_normal_nonproof_head {cf : checker_flags} {Σ Γ t n A nA s}
+Lemma certified_normal_nonproof_head {cf : checker_flags} {gc : GuardChecker} {Σ Γ t n A nA s}
     (cert : C.deep_normal Σ Γ t n A nA s) :
   Sort.is_sprop s = false ->
   {u : term & C.whred Σ Γ t u * C.whnf Σ Γ u}.
@@ -34,7 +34,7 @@ Proof.
 Defined.
 
 Section CertifiedFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
@@ -59,7 +59,7 @@ Theorem certified_nonproof_head_termination Γ t A s :
   query_fuel_bound wfΣ guards (task_head Γ t).
 Proof.
   intros typed sorted relevant.
-  destruct (@C.deep_type_normalization_in cf Σ hNorm Γ t A s typed sorted)
+  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s typed sorted)
     as [nA [n cert]].
   destruct (certified_normal_nonproof_head cert relevant) as [u [red normal]].
   exact (certified_head_reduction_typed_fuel _ _ _ _ red normal typed).
@@ -68,12 +68,12 @@ End CertifiedFuel.
 
 (** Certified normalization supplies fuel bounds; the evaluator computes the forms. *)
 Theorem normalization_termination_from_deep_normalization
-    {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
     (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) : normalization_termination (sq wfΣ) guards.
 Proof.
   intros Γ t A s typed sorted.
-  destruct (@C.deep_type_normalization_in cf Σ hNorm Γ t A s typed sorted)
+  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s typed sorted)
     as [nA [n cert]].
   exact (computational_normal_typed_fuel wfΣ hInj guards _ _ _ _ _ _
     (certified_normal_computation wfΣ hNorm hInj hComparison _ _ _ _ _ _ cert)
@@ -89,7 +89,7 @@ Defined.
     mere proposition.  So the certified normalization assumption is still what
     justifies totality, and nothing computational passes through it. *)
 Definition normalization_from_deep_normalization
-    {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
     (hNorm : ∥ C.DeepNormalizationIn Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
     (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) :

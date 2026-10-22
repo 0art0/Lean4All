@@ -51,10 +51,10 @@ Local Open Scope type_scope.
     completeness: fresh observers give one direction, and normalization plus
     determinism turn general completeness back into neutral comparison. *)
 Theorem certified_application_contract_iff_completeness
-    {cf : checker_flags} {Σ : global_env_ext}
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hInj : Property1 Σ) :
-  CertifiedNeutralAppComparison Σ <~> @DeepNormalComparisonComplete cf Σ.
+  CertifiedNeutralAppComparison Σ <~> @DeepNormalComparisonComplete cf gc Σ.
 Proof.
   split.
   - exact (deep_normal_comparison_complete wfΣ hNorm hInj).
@@ -62,7 +62,7 @@ Proof.
 Qed.
 
 Section Equivalence.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 Context (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
@@ -116,7 +116,7 @@ End Equivalence.
     The combined declarative injectivity hypothesis includes nonrecord
     coinductive constructors, which have no case eliminator. *)
 Theorem certified_normal_comparison_iff_from_injectivity
-    {cf : checker_flags} {Σ : global_env_ext}
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (normalizes : TypingCertificates.DeepNormalizationIn Σ)
     (injective : Property1 Σ)
     (headInjectivity : DeclarativeComparisonInjectivity Σ)
@@ -131,7 +131,7 @@ Proof.
 Qed.
 
 Theorem normal_derivation_comparison_iff_from_injectivity
-    {cf : checker_flags} {Σ : global_env_ext}
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (normalizes : TypingCertificates.DeepNormalizationIn Σ)
     (injective : Property1 Σ)
     (headInjectivity : DeclarativeComparisonInjectivity Σ)
@@ -153,7 +153,7 @@ Qed.
 (** Computational reduction witnesses are certified from source typing;
     their common endpoints need no separately supplied typing evidence. *)
 Section ReductionEquivalence.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ).
 
@@ -220,7 +220,7 @@ End ReductionEquivalence.
 (** Source congruence closes comparisons beneath neutral heads without
     restricting argument, annotation, predicate, or branch normal forms. *)
 Section NeutralReductionCongruenceEquivalence.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ).
 
@@ -329,7 +329,7 @@ Proof.
 Qed.
 
 Section DeclarativeStructuralEquivalence.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 Context (hInj : Property1 Σ) (hNeutral : DeclarativeNeutralInjectivity Σ).
 
@@ -443,7 +443,7 @@ End DeclarativeStructuralEquivalence.
     convertible. The field's typing and the constructor telescope are recovered
     from the source. *)
 Theorem certify_computational_projection_step
-    {cf : checker_flags} {Σ : global_env_ext}
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
     {Γ p u pars s args u' arg T}
     (ht : typing Σ Γ
@@ -471,7 +471,7 @@ Qed.
 (** Empty SProp elimination, with arbitrary proof scrutinees. These
     equivalences do not use the certified comparison contract. *)
 Section EmptyCaseEquivalence.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 Context (hInj : Property1 Σ).
 
@@ -586,7 +586,7 @@ End EmptyCaseEquivalence.
 
 (** Relevant cases whose scrutinees are already weak-head neutral. *)
 Section RelevantCaseEquivalence.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 Context (hInj : Property1 Σ) (injective : DeclarativeNeutralInjectivity Σ).
 

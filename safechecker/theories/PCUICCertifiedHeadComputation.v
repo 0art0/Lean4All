@@ -23,7 +23,7 @@ Module C := TypingCertificates.
 Import ComputationalSoundness ComputationalCertification.
 
 Section HeadComputation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Lemma certified_argument_relevance Γ (a : app_annot) T r :

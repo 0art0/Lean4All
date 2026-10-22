@@ -16,21 +16,21 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 (** A branch body is reduced in its instantiated stored context. *)
-Definition branch_reduction_congruence {cf : checker_flags}
+Definition branch_reduction_congruence {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) (p : predicate term)
     (br br' : branch term) : Type :=
   eq_context_upto_names br.(bcontext) br'.(bcontext) ×
   whred_joinable (Σ := Σ) (Γ ,,, inst_case_branch_context p br)
     br.(bbody) br'.(bbody).
 
-Lemma branch_reduction_congruence_refl {cf : checker_flags} Σ Γ p br :
+Lemma branch_reduction_congruence_refl {cf : checker_flags} {gc : GuardChecker} Σ Γ p br :
   branch_reduction_congruence Σ Γ p br br.
 Proof. split; [reflexivity|apply whred_joinable_refl]. Qed.
 
 (** Shared annotations may contain arbitrary types and terms. Application
     binders may differ in name. Fixpoint spines have their own rule because
     their forms use a separate spine constructor. *)
-Inductive neutral_reduction_congruence {cf : checker_flags}
+Inductive neutral_reduction_congruence {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) : term -> term -> Type :=
 | nrc_refl t : neutral_reduction_congruence Σ Γ t t
 | nrc_app na na' sa sb A B f g a b :
@@ -56,7 +56,7 @@ Inductive neutral_reduction_congruence {cf : checker_flags}
       (mkApps (tFix defs idx) args) (mkApps (tFix defs' idx) args').
 
 Section CongruenceComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Theorem branches_reduction_congruence_comparison

@@ -17,7 +17,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section WorkerPreservation.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Definition worker_extends (w w' : normalization_worker (Σ := Σ)) : Prop :=
   forall q result, w q = Some result -> w' q = Some result.
@@ -382,7 +382,7 @@ Qed.
 End WorkerPreservation.
 
 Section ProofNormalization.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** At SProp, computing the type form suffices: the input proof is erased. *)
@@ -410,7 +410,7 @@ Qed.
 End ProofNormalization.
 
 Section FuelPreservation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** Increasing fuel preserves the result, including its certificate. *)
@@ -449,7 +449,7 @@ Qed.
 End FuelPreservation.
 
 Section TelescopeDefinitions.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** A telescope definition costs one traversal step. Its body is substituted
@@ -495,7 +495,7 @@ Proof. exact (empty_arguments_termination_certificate _ h eq_refl). Qed.
 End TelescopeDefinitions.
 
 Section CertificateAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** A successful head computation reaches the endpoint of any computational

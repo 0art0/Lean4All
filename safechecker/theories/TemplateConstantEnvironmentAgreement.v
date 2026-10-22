@@ -13,7 +13,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition constant_semantic_data {cf : checker_flags} (Σ : global_env_ext)
+Definition constant_semantic_data {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     (old new : constant_body) : Type :=
   {s : sort &
     cumulSpec0 typing Σ [] Conv old.(cst_type) new.(cst_type) (tSort s) *
@@ -23,7 +23,7 @@ Definition constant_semantic_data {cf : checker_flags} (Σ : global_env_ext)
     | _, _ => False
     end}.
 
-Lemma constant_semantic_data_from_agreement {cf : checker_flags} Σ old new :
+Lemma constant_semantic_data_from_agreement {cf : checker_flags} {gc : GuardChecker} Σ old new :
   constant_semantic_agreement Σ old new -> ∥ constant_semantic_data Σ old new ∥.
 Proof.
   intros [s [[types] bodies]]. unfold constant_semantic_data.
@@ -33,7 +33,7 @@ Proof.
   - apply sq. exists s. exact (types, tt).
 Qed.
 
-Lemma constant_empty_comparison_weaken {cf : checker_flags} {Σ : global_env_ext}
+Lemma constant_empty_comparison_weaken {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ pb t v A (base : wf_local Σ Γ)
     (compared : cumulSpec0 typing Σ [] pb t v A) :
   cumulSpec0 typing Σ Γ pb t v A.
@@ -48,7 +48,7 @@ Proof.
   exact extended.
 Qed.
 
-Lemma constant_instance_agreement_from_data {cf : checker_flags}
+Lemma constant_instance_agreement_from_data {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (Σ : global_env_ext) (wfΣ : wf Σ) kn old new
     (declared : declared_constant Σ kn new)
     (universes : new.(cst_universes) = old.(cst_universes))
@@ -74,7 +74,7 @@ Proof.
     exact (constant_empty_comparison_weaken wfΣ Γ _ _ _ _ base instantiated_body).
 Qed.
 
-Lemma constant_instance_agreement_from_recovery {cf : checker_flags}
+Lemma constant_instance_agreement_from_recovery {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (Σ : global_env_ext) (wfΣ : wf Σ) kn old new
     (declared : declared_constant Σ kn new)
     (universes : new.(cst_universes) = old.(cst_universes))
@@ -85,7 +85,7 @@ Proof.
   apply sq. exact (constant_instance_agreement_from_data Σ wfΣ kn old new declared universes data).
 Qed.
 
-Definition constant_declaration_agreement {cf : checker_flags} (Σ : global_env)
+Definition constant_declaration_agreement {cf : checker_flags} {gc : GuardChecker} (Σ : global_env)
     (old new : kername * global_decl) : Type :=
   (old.1 = new.1) *
   match old.2, new.2 with
@@ -96,7 +96,7 @@ Definition constant_declaration_agreement {cf : checker_flags} (Σ : global_env)
   | _, _ => False
   end.
 
-Lemma constant_declaration_agreement_lookup {cf : checker_flags} Σ source target
+Lemma constant_declaration_agreement_lookup {cf : checker_flags} {gc : GuardChecker} Σ source target
     (paired : All2 (constant_declaration_agreement Σ) source target) kn old
     (found : lookup_global source kn = Some (ConstantDecl old)) :
   {new : constant_body &
@@ -118,7 +118,7 @@ Proof.
     exists cb'. exact ((lookup, universes), agreement).
 Qed.
 
-Lemma constant_declaration_agreement_inductives {cf : checker_flags} Σ source target
+Lemma constant_declaration_agreement_inductives {cf : checker_flags} {gc : GuardChecker} Σ source target
     (paired : All2 (constant_declaration_agreement Σ) source target) kn block :
   In (kn, InductiveDecl block) source -> In (kn, InductiveDecl block) target.
 Proof.
@@ -130,7 +130,7 @@ Proof.
   destruct d' as [cb'|block']; [contradiction|]. cbn in data. subst block'. now left.
 Qed.
 
-Lemma constant_declaration_agreement_inductive_lookups {cf : checker_flags} Σ source target
+Lemma constant_declaration_agreement_inductive_lookups {cf : checker_flags} {gc : GuardChecker} Σ source target
     (paired : All2 (constant_declaration_agreement Σ) source target) kn :
   match lookup_global source kn with Some (InductiveDecl b) => Some b | _ => None end =
   match lookup_global target kn with Some (InductiveDecl b) => Some b | _ => None end.
@@ -142,7 +142,7 @@ Proof.
     [reflexivity|cbn in data; now subst block'].
 Qed.
 
-Lemma constant_semantic_data_weaken {cf : checker_flags} Σ Σ' old new
+Lemma constant_semantic_data_weaken {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} Σ Σ' old new
     (wfΣ' : wf Σ') (extends : extends Σ Σ')
     (data : constant_semantic_data (Σ, old.(cst_universes)) old new) :
   constant_semantic_data (Σ', old.(cst_universes)) old new.
@@ -154,7 +154,7 @@ Proof.
     exact (weakening_env_cumulSpec0 _ _ _ _ _ _ bodies Σ' wfΣ' extends).
 Qed.
 
-Theorem constant_environment_transport_from_recovery {cf : checker_flags}
+Theorem constant_environment_transport_from_recovery {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     univs retro source target ud
     (source_wf : wf (mk_global_env univs source retro))
     (target_wf : wf (mk_global_env univs target retro))
@@ -180,7 +180,7 @@ Proof.
       target_wf kn old new member universes data).
 Qed.
 
-Lemma constant_declaration_agreement_weaken {cf : checker_flags} Σ Σ'
+Lemma constant_declaration_agreement_weaken {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} Σ Σ'
     (wfΣ' : wf Σ') (extension : extends Σ Σ') old new :
   constant_declaration_agreement Σ old new -> constant_declaration_agreement Σ' old new.
 Proof.
@@ -191,7 +191,7 @@ Proof.
   exact (constant_semantic_data_weaken Σ Σ' cb cb' wfΣ' extension agreement).
 Qed.
 
-Lemma constant_declaration_agreement_fresh {cf : checker_flags} Σ source target kn
+Lemma constant_declaration_agreement_fresh {cf : checker_flags} {gc : GuardChecker} Σ source target kn
     (paired : All2 (constant_declaration_agreement Σ) source target) :
   fresh_global kn source -> fresh_global kn target.
 Proof.

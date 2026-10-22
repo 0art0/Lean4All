@@ -35,7 +35,7 @@ Proof.
   cbn in fresh. exact (fresh (eq_sym same)).
 Qed.
 
-Lemma ctx_inst_fresh_absent {cf : checker_flags} {Σ : global_env_ext}
+Lemma ctx_inst_fresh_absent {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn Γ args Δ (fresh : fresh_global kn Σ.1.(declarations))
     (inputs : ctx_inst (Prop_conj typing
       (fun Σ Γ t T => fresh_global kn Σ.1.(declarations) -> no_ind_occ kn t) Σ) Γ args Δ) :
@@ -56,7 +56,7 @@ Proof.
     cbn; [reflexivity| |]; rw ih; specialize (data fresh); exact data.
 Qed.
 
-Lemma typing_fresh_absence {cf : checker_flags} kn :
+Lemma typing_fresh_absence {cf : checker_flags} {gc : GuardChecker} kn :
   env_prop (fun Σ Γ t T => fresh_global kn Σ.1.(declarations) -> no_ind_occ kn t)
     (fun Σ Γ j => fresh_global kn Σ.1.(declarations) -> lift_wfb_term (no_ind_occ kn) j)
     (fun Σ Γ => fresh_global kn Σ.1.(declarations) -> test_context (no_ind_occ kn) Γ).
@@ -96,21 +96,21 @@ Proof.
     move/andP: b=> [body ty]; unfold test_def; apply/andP; split; assumption.
 Qed.
 
-Theorem typing_subject_fresh_absent {cf : checker_flags} {Σ : global_env_ext}
+Theorem typing_subject_fresh_absent {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn Γ t T (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (typed : typing Σ Γ t T) : no_ind_occ kn t.
 Proof.
   exact (env_prop_typing (typing_fresh_absence kn) Σ w Γ t T typed fresh).
 Qed.
 
-Theorem typing_context_fresh_absent {cf : checker_flags} {Σ : global_env_ext}
+Theorem typing_context_fresh_absent {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn Γ (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (local : wf_local Σ Γ) : test_context (no_ind_occ kn) Γ.
 Proof.
   exact (env_prop_wf_local (typing_fresh_absence kn) Σ w Γ local fresh).
 Qed.
 
-Theorem declared_constant_body_fresh_absent {cf : checker_flags} {Σ : global_env}
+Theorem declared_constant_body_fresh_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env}
     kn (w : wf Σ) (fresh : fresh_global kn Σ.(declarations)) c d b
     (declared : declared_constant Σ c d) (body : d.(cst_body) = Some b) :
   no_ind_occ kn b.
@@ -120,7 +120,7 @@ Proof.
   exact (typing_subject_fresh_absent (Σ := (Σ, cst_universes d)) kn [] b _ w fresh checked.1).
 Qed.
 
-Theorem inductive_extension_constant_bodies_absent {cf : checker_flags}
+Theorem inductive_extension_constant_bodies_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (Σ : global_env) kn md (w : wf Σ) (fresh : fresh_global kn Σ.(declarations)) :
   forall c d b, declared_constant (add_global_decl Σ (kn, InductiveDecl md)) c d ->
     d.(cst_body) = Some b -> no_ind_occ kn b.

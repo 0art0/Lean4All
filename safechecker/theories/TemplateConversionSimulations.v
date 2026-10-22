@@ -120,7 +120,7 @@ Proof.
 Qed.
 
 Section TelescopeTyping.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_telescope_empty_conversion tel : forall s T σ τ Γ,
   make_context_subst tel [] σ = Some τ ->
@@ -173,7 +173,7 @@ End TelescopeTyping.
 
 (** A typed telescope instance computes its result type, convertible to the
     substituted conclusion. *)
-Theorem template_source_telescope_typed {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Theorem template_source_telescope_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   Γ tel s T args (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
   (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
   {C : term & cumulSpec0 typing Σ Γ Conv C (subst0 (ctx_inst_sub arguments) T) (tSort s) *
@@ -209,7 +209,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section GlobalReaders.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -269,7 +269,7 @@ Proof.
 Qed.
 
 Section SourceTyping.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** The inferred instance and parameters may differ from the node's caches.
     Projection congruence transports the original subject to the read type. *)
@@ -425,7 +425,7 @@ Proof.
 Qed.
 
 Section SurfaceSoundness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Theorem template_source_surface_step_sound t :
   forall Γ A (typed : typing Σ Γ t A) u,
@@ -467,7 +467,7 @@ Inductive template_surface_steps : Ast.term -> Ast.term -> Type :=
     template_surface_steps t v.
 
 Section SurfaceTraces.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Theorem template_surface_steps_sound raw result (steps : template_surface_steps raw result) :
   forall Γ t A (typed : typing Σ Γ t A), trans t = raw ->
@@ -607,7 +607,7 @@ Proof.
 Qed.
 
 Section TypedOrigins.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_context_arguments_typed {Γ args tel}
   (walk : ctx_inst (typing Σ) Γ args tel) :
@@ -643,13 +643,13 @@ End TypedOrigins.
 
 (** The two subjects may initially have different assigned types. This is
     the invariant needed when annotations and intermediate types are erased. *)
-Definition template_heterogeneous_conversion {cf : checker_flags} (Σ : global_env_ext)
+Definition template_heterogeneous_conversion {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   Γ t u : Prop :=
   forall A B, typing Σ Γ t A -> typing Σ Γ u B ->
     ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 
 Section SpineCongruence.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** A genuine application cannot have a saturated inductive or constructor
     as its source head: its canonical result would have to be a product. *)
@@ -818,7 +818,7 @@ Qed.
 End SpineCongruence.
 
 Section GlobalCongruence.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Each argument is compared at the type obtained from the left telescope.
     The right-hand typing supplies an independent type for the recursive
@@ -955,7 +955,7 @@ Proof.
 Qed.
 
 Section GlobalSyntax.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_syntactic_arguments_sound fuel Γ args args'
   (smaller : forall Δ x y,
@@ -1053,7 +1053,7 @@ Proof.
 Qed.
 
 Section BinderCongruence.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Domain acceptance transports the right codomain into the left context
@@ -1172,12 +1172,11 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Coherence.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf).
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** A common successful inference run provides the same subject even
     when the two sources were assigned different types. This is a proof-only
@@ -1188,9 +1187,9 @@ Theorem typed_erasure_common_reconstruction {Γ t u A B}
 Proof.
   pose (hwΓ := sq (typing_wf_local ht)).
   destruct (infer_typed_template_annotations_complete wfΣ hInj hNorm hComparison
-    guards compatible ht hwΓ) as [nt complete_t].
+    guards ht hwΓ) as [nt complete_t].
   destruct (infer_typed_template_annotations_complete wfΣ hInj hNorm hComparison
-    guards compatible hu hwΓ) as [nu complete_u].
+    guards hu hwΓ) as [nu complete_u].
   destruct (complete_t (Nat.max nt nu) (Nat.le_max_l nt nu))
     as [left [found_left conv_left]].
   destruct (complete_u (Nat.max nt nu) (Nat.le_max_r nt nu))
@@ -1287,7 +1286,7 @@ Proof.
 Qed.
 
 Section ProjectionSoundness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Type uniqueness recovers the erased universe instances and parameter
     comparisons from the scrutinees, including dependent parameter lets. *)
@@ -1372,7 +1371,7 @@ Proof.
 Qed.
 
 Section CaseSoundness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_case_branch_heterogeneous {Γ ci md id p p' c c' brs brs' T U k cd br br'}
@@ -1504,7 +1503,7 @@ Qed.
 End CaseSoundness.
 
 Section RecursiveSoundness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Definition template_recursive_components Γ (d e : def sort term) : Prop :=
@@ -1693,7 +1692,7 @@ Proof.
 Qed.
 
 Section SourceShape.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma template_product_head_not_raw_global {Γ f na sa sb A B}
   (typed : typing Σ Γ f (tProd na sa sb A B)) :
@@ -1756,7 +1755,7 @@ Proof.
 Qed.
 
 Section StoppedSoundness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_source_supported {Γ t T} (typed : typing Σ Γ t T) :
@@ -1891,11 +1890,10 @@ Proof.
 Qed.
 
 Section SyntacticSoundness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf).
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** Every successful syntactic shortcut is sound. Normalization remains a
     logical hypothesis; guard annotation invariance supports exact erasure
@@ -1910,14 +1908,14 @@ Proof.
     destruct (eqb_template_term _ _) eqn:identical; [|discriminate].
     apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
     exact (typed_erasure_heterogeneous_conversion wfΣ hInj hNorm hComparison
-      guards compatible left right identical).
+      guards left right identical).
   - intros A B left right.
     pose proof (checked := accepted).
     cbn [TemplateSyntacticComparison.template_syntax_equal] in checked.
     destruct (eqb_template_term _ _) eqn:identical.
     + apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
       exact (typed_erasure_heterogeneous_conversion wfΣ hInj hNorm hComparison
-        guards compatible left right identical).
+        guards left right identical).
     + destruct (template_surface_step (trans t)) as [raw_left|] eqn:left_step.
       * destruct (template_surface_step_sound wfΣ hInj left left_step) as [v [erased converted]].
         rw -erased in checked.
@@ -1962,9 +1960,9 @@ Local Open Scope type_scope.
 
 (** These are proof-side origins of successful computations. They retain the
     original subject; inferred type annotations need not match its caches. *)
-Definition template_head_origin {cf : checker_flags} (Σ : global_env_ext) Γ t A raw : Type :=
+Definition template_head_origin {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t A raw : Type :=
   ∑ u, (trans u = raw) * cumulSpec0 typing Σ Γ Conv t u A.
-Definition template_reader_origin {cf : checker_flags} (Σ : global_env_ext) Γ t raw : Type :=
+Definition template_reader_origin {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t raw : Type :=
   ∑ A, (trans A = raw) * typing Σ Γ t A.
 
 Lemma template_trans_sort_inv t s : trans t = Ast.tSort s -> t = tSort s.
@@ -2000,7 +1998,7 @@ Proof.
 Qed.
 
 Section GlobalOrigins.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Saturated raw global spines have saturated typed source nodes. Typing
     excludes a source application whose function is such a global node. *)
@@ -2036,7 +2034,7 @@ Qed.
 End GlobalOrigins.
 
 Section HeadSteps.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison) (n : nat).
@@ -2067,7 +2065,7 @@ Proof.
 Qed.
 
 Section ConstructorIndex.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma template_projection_constructor_index {Γ p u pars s ind k inst args T}
  (typed : typing Σ Γ (tProj p u pars s (tConstruct ind k inst args)) T)
  (same : ind = p.(proj_ind)) : k = 0.
@@ -2161,7 +2159,7 @@ Proof.
 Qed.
 
 Section Replacement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma template_replace_spine_conversion {Γ f args n a value A T}
  (typed : typing Σ Γ (mkApps f args) T) (selected : nth_error args n = Some a)
  (converted : cumulSpec0 typing Σ Γ Conv a.(aa_arg) value A) :

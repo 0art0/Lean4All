@@ -19,7 +19,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 (** Conversion certificates retained for transport of later declarations. *)
-Definition constant_semantic_agreement {cf : checker_flags} (Σ : global_env_ext)
+Definition constant_semantic_agreement {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     (source recovered : constant_body) : Prop :=
   exists s, ∥ cumulSpec0 typing Σ [] Conv source.(cst_type) recovered.(cst_type)
       (tSort s) ∥ /\
@@ -30,11 +30,10 @@ Definition constant_semantic_agreement {cf : checker_flags} (Σ : global_env_ext
     end.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (guard_annotations : @GuardCheckerCorrect cf).
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Definition normalize := principal_head_exposure (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison).
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := wfΣ; validation_injectivity := hInj;
@@ -50,7 +49,7 @@ Lemma source_inference_complete {t A} (typed : typing Σ [] t A) :
         guards fuel [] (sq localenv_nil) (trans t) = Some result) *
       ∥ cumulSpec0 typing Σ [] Conv t result.π1 A ∥}).
 Proof.
-  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed) as [bound complete].
+  destruct (typed_erasure_inference_complete_guard settings typed) as [bound complete].
   exists bound. intros fuel enough. exact (complete fuel enough [] (sq (cumul_ctx_pb_refl localenv_nil)) _).
 Qed.
 

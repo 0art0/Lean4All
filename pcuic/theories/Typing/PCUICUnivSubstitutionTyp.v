@@ -26,7 +26,7 @@ Implicit Types (cf : checker_flags).
 
 Section SubstInstanceTyping.
 
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf_ext_wk Σ}.
 
 Local Definition wfΣ1 : wf Σ := wf_ext_wk_wf _ wfΣ.
@@ -45,7 +45,7 @@ Definition su_typing_pred (Γ : context) (t A : term) : Type :=
 
 Definition su_cumul_pred (Γ : context) pb (t v A : term) : Type :=
   forall u univs, consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-    @cumulSpec0 cf typing (Σ.1, univs) Γ@[u] pb t@[u] v@[u] A@[u].
+    @cumulSpec0 cf gc typing (Σ.1, univs) Γ@[u] pb t@[u] v@[u] A@[u].
 
 Abbreviation su_conj :=
   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × su_typing_pred Γ' t T)%type) (only parsing).
@@ -139,7 +139,7 @@ Lemma cumul_ctx_inst_su {Γ args args' Ξ u univs} :
                 (su_cumul_pred Δ Conv)) Γ args args' Ξ ->
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
   cumul_ctx_inst
-    (fun Δ t v A => @cumulSpec0 cf typing (Σ.1, univs) Δ Conv t v A) Γ@[u]
+    (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A) Γ@[u]
     (List.map (subst_instance u) args) (List.map (subst_instance u) args') Ξ@[u].
 Proof using All.
   intros X cu.
@@ -257,7 +257,7 @@ Lemma cumul_iota_irrel_subst_instance :
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    @cumulSpec0 cf typing Σ (Γ ,,, cbty.1) Conv
+    @cumulSpec0 cf gc typing Σ (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
     su_cumul_pred (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
@@ -420,7 +420,7 @@ Ltac su_fix_cumul rule guard_su wf_su :=
 
 Lemma typing_cumulSpec0_subst_instance :
   (forall Γ t A, Σ ;;; Γ |- t : A -> su_typing_pred Γ t A)
-  × (forall Γ pb t u A, @cumulSpec0 cf typing Σ Γ pb t u A -> su_cumul_pred Γ pb t u A).
+  × (forall Γ pb t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> su_cumul_pred Γ pb t u A).
 Proof using All.
   apply (typing_cumulSpec0_ind Σ su_typing_pred su_cumul_pred).
 
@@ -986,8 +986,8 @@ Qed.
 
 Lemma cumulSpec0_subst_instance {Γ pb t v A u univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-  @cumulSpec0 cf typing Σ Γ pb t v A ->
-  @cumulSpec0 cf typing (Σ.1, univs) Γ@[u] pb t@[u] v@[u] A@[u].
+  @cumulSpec0 cf gc typing Σ Γ pb t v A ->
+  @cumulSpec0 cf gc typing (Σ.1, univs) Γ@[u] pb t@[u] v@[u] A@[u].
 Proof using All.
   intros cu h. exact (snd typing_cumulSpec0_subst_instance _ _ _ _ _ h _ _ cu).
 Qed.
@@ -1012,7 +1012,7 @@ End SubstInstanceTyping.
 (* ------------------------------------------------------------------------ *)
 
 Section Decl.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
 Lemma typing_subst_instance' Σ φ Γ t T u univs :
   wf_ext_wk (Σ, univs) ->
@@ -1040,9 +1040,9 @@ Qed.
 Lemma cumulSpec0_subst_instance_decl Σ Γ pb t v A c decl u :
   wf Σ.1 ->
   lookup_env Σ.1 c = Some decl ->
-  @cumulSpec0 cf typing (Σ.1, universes_decl_of_decl decl) Γ pb t v A ->
+  @cumulSpec0 cf gc typing (Σ.1, universes_decl_of_decl decl) Γ pb t v A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
-  @cumulSpec0 cf typing Σ Γ@[u] pb t@[u] v@[u] A@[u].
+  @cumulSpec0 cf gc typing Σ Γ@[u] pb t@[u] v@[u] A@[u].
 Proof using All.
   destruct Σ as [Σ φ]. intros wfΣ look h cu.
   unshelve eapply (cumulSpec0_subst_instance

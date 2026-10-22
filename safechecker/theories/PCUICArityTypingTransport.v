@@ -14,7 +14,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ArityTransport.
-Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) (kn : kername)
   (m m' : mutual_inductive_body).
 Local Abbreviation Σs := (arities_env Σ kn m).
 Local Abbreviation Σt := (arities_env Σ kn m').
@@ -273,14 +273,14 @@ Local Abbreviation CPa pb := (fun Γ t u A =>
 
   Lemma arity_all3 Γ l1 l2 l3 :
     All3 (CPa Conv Γ) l1 l2 l3 ->
-    All3 (fun t u A => @cumulSpec0 cf typing Σt Γ Conv t u A) l1 l2 l3.
+    All3 (fun t u A => @cumulSpec0 cf gc typing Σt Γ Conv t u A) l1 l2 l3.
   Proof.
     induction 1; constructor; auto. now destruct r as [_ IH].
   Qed.
 
   Lemma arity_cumul_ctx_inst Γ inst inst' Δ :
     cumul_ctx_inst (CPa Conv) Γ inst inst' Δ ->
-    cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf typing Σt Γ Conv t u A)
+    cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf gc typing Σt Γ Conv t u A)
       Γ inst inst' Δ.
   Proof.
     intro h. refine (cumul_ctx_inst_impl h _).
@@ -290,7 +290,7 @@ Local Abbreviation CPa pb := (fun Γ t u A =>
 
   Lemma arity_cumpred Γ p p' ptel ps :
     cumul_predicate (CPa Conv) (compare_universe Σs Conv) Γ p p' ptel ps ->
-    cumul_predicate (fun Γ t u A => @cumulSpec0 cf typing Σt Γ Conv t u A)
+    cumul_predicate (fun Γ t u A => @cumulSpec0 cf gc typing Σt Γ Conv t u A)
       (compare_universe Σt Conv) Γ p p' ptel ps.
   Proof.
     intros [Hpars [Huniv [Hctx [_ Hret]]]].
@@ -302,7 +302,7 @@ Local Abbreviation CPa pb := (fun Γ t u A =>
 
   Lemma arity_cumbrs Γ p brs brs' typs :
     cumul_branches (CPa Conv) Γ p brs brs' typs ->
-    cumul_branches (fun Γ t u A => @cumulSpec0 cf typing Σt Γ Conv t u A)
+    cumul_branches (fun Γ t u A => @cumulSpec0 cf gc typing Σt Γ Conv t u A)
       Γ p brs brs' typs.
   Proof.
     unfold cumul_branches, cumul_branch.
@@ -317,8 +317,8 @@ Local Abbreviation CPa pb := (fun Γ t u A =>
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σs Conv d.(dsort) d'.(dsort)) mfix mfix' ->
     All2 (fun d d' =>
-      (@cumulSpec0 cf typing Σt Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
-      (@cumulSpec0 cf typing Σt (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
+      (@cumulSpec0 cf gc typing Σt Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
+      (@cumulSpec0 cf gc typing Σt (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σt Conv d.(dsort) d'.(dsort)) mfix mfix'.
   Proof.
@@ -332,7 +332,7 @@ Local Abbreviation CPa pb := (fun Γ t u A =>
 
   Lemma arity_cummfix Γ (mfix mfix' : mfixpoint) :
     cumul_mfixpoint (CPa Conv) (compare_sort Σs Conv) Γ mfix mfix' ->
-    cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf typing Σt Γ Conv t u A)
+    cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf gc typing Σt Γ Conv t u A)
       (compare_sort Σt Conv) Γ mfix mfix'.
   Proof.
     exact (arity_all2_mfix Γ (fix_context mfix) mfix mfix').

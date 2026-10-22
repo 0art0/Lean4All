@@ -122,7 +122,7 @@ Qed.
 (** * 4. The substitution a [ctx_inst] carries                                *)
 (* ========================================================================== *)
 
-Fixpoint ctx_inst_sub {cf : checker_flags} {Σ Γ Δ args}
+Fixpoint ctx_inst_sub {cf : checker_flags} {gc : GuardChecker} {Σ Γ Δ args}
   (c : ctx_inst (typing Σ) Γ args Δ) {struct c} : list term :=
   match c return _ with
   | ctx_inst_nil => []
@@ -131,7 +131,7 @@ Fixpoint ctx_inst_sub {cf : checker_flags} {Σ Γ Δ args}
   end.
 
 Section CtxInst.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma ctx_inst_sub_spec {Γ Δ args} (c : ctx_inst (typing Σ) Γ args Δ) :
@@ -287,7 +287,7 @@ Lemma ctx_inst_subslet {Γ Δ args} :
   wf_local Σ (Γ ,,, Δ) ->
   forall ci : ctx_inst (typing Σ) Γ args (List.rev Δ),
   subslet Σ Γ (ctx_inst_sub ci) Δ.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wfΔ ci.
   pose proof (ctx_inst_context_subst ci) as msub.
   move: ci msub.
@@ -335,7 +335,7 @@ Lemma ctx_inst_of_smash {Γ} {Δ : context} {args} :
   #|args| = context_assumptions Δ ->
   subslet Σ Γ (List.rev args) (smash_context [] Δ) ->
   ctx_inst (typing Σ) Γ args (List.rev Δ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   revert args. induction Δ using ctx_length_rev_ind; intros args hw hlen hs.
   1:{ destruct args; [constructor|discriminate hlen]. }
   rw context_assumptions_app in hlen.
@@ -384,7 +384,7 @@ Set Default Goal Selector "!".
 End CtxInst.
 
 Section CumulCtxInst.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Definition typed_cumul Γ t u A :=
   cumulSpec0 typing Σ Γ Conv t u A × (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
@@ -437,7 +437,7 @@ Lemma cumul_ctx_inst_subslet_aux Γ (tel : context) :
     ∑ ss ss', context_subst (Δ ,,, List.rev tel) (pars ++ args) ss ×
       context_subst (Δ ,,, List.rev tel) (pars' ++ args') ss' ×
       conv_subslet2 (Σ := Σ) Γ ss ss' (Δ ,,, List.rev tel) (Δ ,,, List.rev tel).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction tel as [|[na [b|] T sd] tel ih];
     intros Δ s s' pars pars' args args' hw hp hp' hsub hc.
   - cbn in hc. depelim hc. cbn. rw !app_nil_r.
@@ -498,7 +498,7 @@ Lemma cumul_ctx_inst_subslet {Γ Δ args args'} :
   ctx_inst (typing Σ) Γ args' (List.rev Δ) ×
   ∑ s s', context_subst Δ args s × context_subst Δ args' s' ×
     conv_subslet2 (Σ := Σ) Γ s s' Δ Δ.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hw hc.
   pose proof (h := cumul_ctx_inst_subslet_aux Γ (List.rev Δ)
     [] [] [] [] [] args args').
@@ -511,7 +511,7 @@ End CumulCtxInst.
 
 (** One declared telescope, walked at two universe instances. *)
 Section TelescopeAnnotations.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** ** One declared telescope, walked at two instances
 

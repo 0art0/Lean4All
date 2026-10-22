@@ -107,12 +107,12 @@ Proof.
   now apply (completes_check_recursivity_kind _ _ _ _ hc).
 Qed.
 
-Definition complete_ty {cf} (Σ : global_env_ext) (Γ : context) (t T : term) : Type :=
+Definition complete_ty {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) (t T : term) : Type :=
   forall Σ', completes Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
 
-Definition complete_cu {cf} (Σ : global_env_ext) (Γ : context) (pb : conv_pb)
+Definition complete_cu {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) (pb : conv_pb)
   (t u A : term) : Type :=
-  forall Σ', completes Σ.1 Σ' -> @cumulSpec0 cf typing (Σ', Σ.2) Γ pb t u A.
+  forall Σ', completes Σ.1 Σ' -> @cumulSpec0 cf gc typing (Σ', Σ.2) Γ pb t u A.
 
 (** The conjoined relations at which [typing_cumulSpec0_ind] hands over the
     nested premises. *)
@@ -122,7 +122,7 @@ Abbreviation TPcΣ Σ :=
   (fun (_ : global_env_ext) Δ t T =>
      ((Σ ;;; Δ |- t : T) × complete_ty Σ Δ t T)%type).
 Abbreviation CPc Σ pb :=
-  (fun Δ t u A => ((@cumulSpec0 _ typing Σ Δ pb t u A)
+  (fun Δ t u A => ((@cumulSpec0 _ _ typing Σ Δ pb t u A)
                    × complete_cu Σ Δ pb t u A)%type).
 
 (** ** Un-conjoining helpers.
@@ -130,40 +130,40 @@ Abbreviation CPc Σ pb :=
     Each nested premise arrives at the conjoined relation and has to be pushed
     back down to the plain relation over [Σ']. *)
 Section Helpers.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
   Context (Σ0 : global_env) (φ : universes_decl).
   Local Abbreviation Σ := ((Σ0, φ) : global_env_ext).
   Context (Σ' : global_env) (ext : completes Σ0 Σ').
   Local Abbreviation Σx := ((Σ', φ) : global_env_ext).
 
   Lemma lt_cp Γ j : lift_typing1 (TPc Σ) Γ j -> lift_typing typing Σx Γ j.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. apply lift_typing_impl with (1 := H).
     intros ?? [_ IH]. now apply IH.
   Qed.
 
   Lemma wfl_cp Γ : All_local_env (lift_typing1 (TPc Σ)) Γ -> wf_local Σx Γ.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. eapply All_local_env_impl; tea. intros ???. now apply lt_cp.
   Qed.
 
   Lemma odt_cp Γ mfix :
     All (on_def_type (lift_typing1 (TPc Σ)) Γ) mfix ->
     All (on_def_type (lift_typing typing Σx) Γ) mfix.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. eapply All_impl; tea. intros ??. now apply lt_cp.
   Qed.
 
   Lemma odb_cp types Γ mfix :
     All (on_def_body (lift_typing1 (TPc Σ)) types Γ) mfix ->
     All (on_def_body (lift_typing typing Σx) types Γ) mfix.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. eapply All_impl; tea. intros ??. now apply lt_cp.
   Qed.
 
   Lemma ctxi_cp Γ args Δ :
     ctx_inst (TPcΣ Σ Σ) Γ args Δ -> ctx_inst (typing Σx) Γ args Δ.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. eapply ctx_inst_impl; tea. intros ?? [_ IH]. now apply IH.
   Qed.
 
@@ -172,7 +172,7 @@ Section Helpers.
       (TPcΣ Σ) Σ Γ ci p ps mdecl idecl indices predctx ->
     case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σx Γ ci p ps
       mdecl idecl indices predctx.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros []. econstructor; tea.
     - destruct ext; assumption.
     - now apply wfl_cp.
@@ -184,7 +184,7 @@ Section Helpers.
       (TPcΣ Σ) Σ Γ ci p ps mdecl idecl ptm brs ->
     case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σx Γ ci p ps
       mdecl idecl ptm brs.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros [wf_brs brs_ty]. econstructor; tea.
     eapply All2i_impl; tea. cbn.
     intros i cdecl br [Hctx [Hwf [[_ Hbod] [_ Hty]]]].
@@ -195,7 +195,7 @@ Section Helpers.
 
   Lemma prim_cp Γ p :
     primitive_typing_hyps (TPcΣ Σ) Σ Γ p -> primitive_typing_hyps typing Σx Γ p.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro h. destruct h as [i|f|s|a wfl [_ hty] [_ hdef] hvalue].
     1-3: constructor.
     constructor.
@@ -206,27 +206,27 @@ Section Helpers.
   Qed.
 
   Lemma isrel_cp Γ A : is_relevant (TPcΣ Σ) Σ Γ A -> is_relevant typing Σx Γ A.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros [s [[_ IH] Hr]]. exists s. split; auto.
   Qed.
 
   Lemma isirrel_cp Γ A : is_irrelevant (TPcΣ Σ) Σ Γ A -> is_irrelevant typing Σx Γ A.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros [s [[_ IH] Hr]]. exists s. split; auto.
   Qed.
 
   Lemma all3_cp Γ l1 l2 l3 :
     All3 (CPc Σ Conv Γ) l1 l2 l3 ->
-    All3 (fun t u A => @cumulSpec0 cf typing Σx Γ Conv t u A) l1 l2 l3.
-  Proof using cf Σ0 φ Σ' ext.
+    All3 (fun t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A) l1 l2 l3.
+  Proof using cf gc Σ0 φ Σ' ext.
     induction 1; constructor; auto. now destruct r as [_ IH].
   Qed.
 
   Lemma cumul_ctx_inst_cp Γ inst inst' Δ :
     cumul_ctx_inst (CPc Σ Conv) Γ inst inst' Δ ->
-    cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+    cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       Γ inst inst' Δ.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro h. refine (cumul_ctx_inst_impl h _).
     intros t u A [_ ih]. exact (ih Σ' ext).
   Qed.
@@ -238,9 +238,9 @@ Section Helpers.
 
   Lemma cumpred_cp Γ p p' ptel ps :
     cumul_predicate (CPc Σ Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
-    cumul_predicate (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+    cumul_predicate (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       (compare_universe Σx Conv) Γ p p' ptel ps.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros [Hpars [Huniv [Hctx [_ Hret]]]].
     refine (_ , (_ , (Hctx , _))).
     - now apply cumul_ctx_inst_cp.
@@ -251,9 +251,9 @@ Section Helpers.
 
   Lemma cumbrs_cp Γ p brs brs' typs :
     cumul_branches (CPc Σ Conv) Γ p brs brs' typs ->
-    cumul_branches (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+    cumul_branches (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       Γ p brs brs' typs.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     unfold cumul_branches, cumul_branch.
     induction 1; constructor; auto.
     destruct r as [Hctx [_ IH]]. split; auto.
@@ -272,11 +272,11 @@ Section Helpers.
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
     All2 (fun d d' =>
-      (@cumulSpec0 cf typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
-      (@cumulSpec0 cf typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
+      (@cumulSpec0 cf gc typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
+      (@cumulSpec0 cf gc typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σx Conv d.(dsort) d'.(dsort)) mfix mfix'.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. induction H as [|x y l l' r rs IH]; constructor.
     - destruct r as [[_ Hty] [[_ Hbod] [Hrarg [Hname Hsort]]]].
       refine (_ , (_ , (Hrarg , (Hname , csort_cp Conv _ _ Hsort)))).
@@ -287,9 +287,9 @@ Section Helpers.
 
   Lemma cummfix_cp Γ (mfix mfix' : mfixpoint) :
     cumul_mfixpoint (CPc Σ Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
-    cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+    cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       (compare_sort Σx Conv) Γ mfix mfix'.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     exact (all2_mfix_cp Γ (fix_context mfix) mfix mfix').
   Qed.
 
@@ -319,10 +319,10 @@ Section Helpers.
   Proof using cf Σ0 φ Σ' ext. apply (completes_wf_cofixpoint Σ0 Σ' φ); tea. Qed.
 
   Lemma fixg_cp Γ mfix : fix_guard Σ Γ mfix -> fix_guard Σx Γ mfix.
-  Proof using cf Σ0 φ Σ' ext. destruct ext; exact (fix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
+  Proof using cf gc gcc Σ0 φ Σ' ext. destruct ext; exact (fix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
 
   Lemma cofixg_cp Γ mfix : cofix_guard Σ Γ mfix -> cofix_guard Σx Γ mfix.
-  Proof using cf Σ0 φ Σ' ext. destruct ext; exact (cofix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
+  Proof using cf gc gcc Σ0 φ Σ' ext. destruct ext; exact (cofix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
 
   Lemma dconst_cp c decl : declared_constant Σ c decl -> declared_constant Σx c decl.
   Proof using cf Σ0 φ Σ' ext. intro; eapply completes_constant; tea. Qed.
@@ -366,9 +366,9 @@ Ltac spec_ih :=
       specialize (H _ ltac:(eassumption))
   end.
 
-Theorem completion_all {cf : checker_flags} (Σ0 : global_env) (φ : universes_decl) :
+Theorem completion_all {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ0 : global_env) (φ : universes_decl) :
   (forall Γ t T, (Σ0, φ) ;;; Γ |- t : T -> complete_ty (Σ0, φ) Γ t T)
-  × (forall Γ pb t u A, @cumulSpec0 cf typing (Σ0, φ) Γ pb t u A ->
+  × (forall Γ pb t u A, @cumulSpec0 cf gc typing (Σ0, φ) Γ pb t u A ->
        complete_cu (Σ0, φ) Γ pb t u A).
 Proof.
   apply typing_cumulSpec0_ind; unfold complete_ty, complete_cu.
@@ -439,7 +439,7 @@ Proof.
 Qed.
 
 
-Lemma typing_complete {cf} {Σ : global_env_ext} {kn md Γ t T} :
+Lemma typing_complete {cf} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {kn md Γ t T} :
   wf Σ -> declared_minductive Σ kn md -> md.(ind_bodies) <> [] ->
   arities_env Σ kn md ;;; Γ |- t : T -> Σ ;;; Γ |- t : T.
 Proof.
@@ -450,7 +450,7 @@ Proof.
   exact ((completion_all _ _).1 _ _ _ ht Σ (completes_intro _ _ _ hd hl hn)).
 Qed.
 
-Lemma cumul_complete {cf} {Σ : global_env_ext} {kn md Γ pb t u T} :
+Lemma cumul_complete {cf} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {kn md Γ pb t u T} :
   wf Σ -> declared_minductive Σ kn md -> md.(ind_bodies) <> [] ->
   cumulSpec0 typing (arities_env Σ kn md) Γ pb t u T ->
   cumulSpec0 typing Σ Γ pb t u T.

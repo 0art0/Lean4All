@@ -40,7 +40,7 @@ Proof.
 Qed.
 
 Section FunctionHead.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma erased_function_head {Γ t T} (typed : typing Σ Γ t T) :
   forall na sA sB A B, typing Σ Γ t (tProd na sA sB A B) ->
@@ -59,7 +59,7 @@ Proof.
 Qed.
 End FunctionHead.
 
-Definition typed_erasure_reconstruction {cf : checker_flags} Σ Γ t A : Type :=
+Definition typed_erasure_reconstruction {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} Σ Γ t A : Type :=
   forall settings : validation_settings Σ,
     annotation_recursive_compatibility (Σ := Σ) ->
     uniform_reconstruction settings.(validation_environment) settings.(validation_injectivity)
@@ -67,12 +67,12 @@ Definition typed_erasure_reconstruction {cf : checker_flags} Σ Γ t A : Type :=
       settings.(validation_normalizer)
  settings.(validation_guard) Γ (trans t) t A.
 
-Definition typed_erasure_judgment {cf : checker_flags} Σ Γ (j : judgment) : Type :=
+Definition typed_erasure_judgment {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} Σ Γ (j : judgment) : Type :=
   {s : sort & typing Σ Γ j.(j_typ) (tSort s) *
     typed_erasure_reconstruction Σ Γ j.(j_typ) (tSort s)} *
   option_default (fun t => typed_erasure_reconstruction Σ Γ t j.(j_typ)) j.(j_term) unit.
 
-Lemma typed_erasure_judgment_intro {cf : checker_flags} {Σ Γ j} :
+Lemma typed_erasure_judgment_intro {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ j} :
   lift_typing_conj (typing Σ) (typed_erasure_reconstruction Σ) Γ j ->
   typed_erasure_judgment Σ Γ j.
 Proof.
@@ -81,7 +81,7 @@ Proof.
       exists u; exact type_info|exact tt].
 Qed.
 
-Lemma erased_arguments_complete {cf : checker_flags} {Σ Γ args Δ}
+Lemma erased_arguments_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ args Δ}
     (typed : ctx_inst (fun Γ t A => typing Σ Γ t A *
       typed_erasure_reconstruction Σ Γ t A) Γ args Δ)
     (settings : validation_settings Σ)
@@ -99,7 +99,7 @@ Proof.
 Qed.
 
 
-Definition erasure_branch_condition {cf : checker_flags} Σ Γ ci p ps md id ptm i cd br : Type :=
+Definition erasure_branch_condition {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} Σ Γ ci p ps md id ptm i cd br : Type :=
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) *
   let cbty := case_branch_type ci.(ci_ind) md id p br ptm i cd in
   (unit * ((typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 *
@@ -107,7 +107,7 @@ Definition erasure_branch_condition {cf : checker_flags} Σ Γ ci p ps md id ptm
     (typing Σ (Γ ,,, cbty.1) cbty.2 (tSort ps) *
       typed_erasure_reconstruction Σ (Γ ,,, cbty.1) cbty.2 (tSort ps)))).
 
-Lemma erased_branches_complete {cf : checker_flags} {Σ Γ ci p md id i cds brs}
+Lemma erased_branches_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ ci p md id i cds brs}
     (typed : All2i (erasure_branch_condition Σ Γ ci p p.(psort) md id
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) i cds brs)
     (declared : Alli (fun n cd => declared_constructor Σ (ci.(ci_ind), n) md id cd) i cds)
@@ -137,7 +137,7 @@ Proof.
     + constructor; [|exact typings]. exact (names, (typing_wf_local hb, (hb, hT))).
 Qed.
 
-Lemma erased_recursive_inputs {cf : checker_flags} {Σ Γ Ξ ds}
+Lemma erased_recursive_inputs {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ Ξ ds}
     (types : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
     (type_ready : All (on_def_type (typed_erasure_judgment Σ) Γ) ds)
     (body_ready : All (on_def_body (typed_erasure_judgment Σ) Ξ Γ) ds)
@@ -169,7 +169,7 @@ Proof.
   repeat split; apply adapt_refl.
 Qed.
 
-Lemma erased_case_parameters {cf : checker_flags} {Σ : global_env_ext} {Γ ci p md id indices}
+Lemma erased_case_parameters {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ ci p md id indices}
     (wfΣ : wf Σ) (declared : declared_inductive Σ ci.(ci_ind) md id)
     (shape : wf_predicate md id p)
     (typed : ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
@@ -196,7 +196,7 @@ Ltac erasure_settings :=
     validation_comparison_injectivity validation_normalizer
     validation_guard] in *.
 
-Lemma typed_erasure_complete_env {cf : checker_flags} :
+Lemma typed_erasure_complete_env {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} :
   env_prop (typed_erasure_reconstruction) typed_erasure_judgment (fun _ _ => unit).
 Proof.
   apply typing_ind_env.
@@ -280,7 +280,7 @@ Proof.
     erasure_settings.
     pose proof (selected_body := All_nth_error _ _ ds n decl bodies lookup).
     pose proof (hwΞ := typing_wf_local (unlift_TermTyp selected_body)).
-    eapply (@uniform_reconstruction_Recursive cf Σ wfΣ' hInj hNorm hComparison normalize
+    eapply (@uniform_reconstruction_Recursive cf gc gcc Σ wfΣ' hInj hNorm hComparison normalize
       guards rec_compat Fix Γ (sq hw) (map trans_definition ds) ds n decl).
     + exact (sq hwΞ).
     + apply sq. eapply type_Fix; eassumption.
@@ -291,7 +291,7 @@ Proof.
     erasure_settings.
     pose proof (selected_body := All_nth_error _ _ ds n decl bodies lookup).
     pose proof (hwΞ := typing_wf_local (unlift_TermTyp selected_body)).
-    eapply (@uniform_reconstruction_Recursive cf Σ wfΣ' hInj hNorm hComparison normalize
+    eapply (@uniform_reconstruction_Recursive cf gc gcc Σ wfΣ' hInj hNorm hComparison normalize
       guards rec_compat CoFix Γ (sq hw) (map trans_definition ds) ds n decl).
     + exact (sq hwΞ).
     + apply sq. eapply type_CoFix; eassumption.
@@ -303,7 +303,7 @@ Proof.
     apply sq. eapply type_Cumul; eassumption.
 Qed.
 
-Theorem typed_erasure_inference_complete {cf : checker_flags} {Σ Γ t A}
+Theorem typed_erasure_inference_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A}
     (settings : validation_settings Σ)
     (rec_compat : annotation_recursive_compatibility (Σ := Σ))
     (typed : typing Σ Γ t A) :

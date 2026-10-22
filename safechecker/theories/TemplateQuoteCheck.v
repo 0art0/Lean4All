@@ -31,6 +31,8 @@ From MetaRocq.Template Require Ast.
 Set Default Goal Selector "!".
 
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
 (** Metatheoretic hypotheses and the explicit unchecked-guard assumption. *)
 Axiom assumed_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ Property1 Σ ∥.
@@ -89,3 +91,5 @@ Proof. vm_compute. reflexivity. Qed.
 Theorem checked_two_is_well_formed result :
   checked_two = Some result -> ∥ wf result.π1 ∥.
 Proof. exact (check_template_environment_bounded_sound quoted_resources quoted_two.1 result). Qed.
+
+End GuardParameters.

@@ -9,6 +9,8 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICComponentR
   PCUICNormalizationTests PCUICCertifiedNormalizationFuel PCUICSafeConversionComplete.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Local Open Scope string_scope.
 
 Definition benchmark_other_name : aname := {| binder_name := nNamed "argument"; binder_relevance := Relevant |}.
@@ -208,3 +210,4 @@ Example concrete_view_beta_32
 Proof. idtac "concrete view beta 32". Time Timeout 20 vm_compute. reflexivity. Qed.
 
 End ConcreteBackend.
+End GuardParameters.

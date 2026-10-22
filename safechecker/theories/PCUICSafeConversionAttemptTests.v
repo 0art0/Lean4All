@@ -8,6 +8,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 
 Definition family_attempt_answer {Σ : global_env_ext} {Γ t u A s}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
@@ -1749,7 +1751,7 @@ Local Definition guarded_common_request : view_problem (Σ := component_singleto
     problem_type_sorted := hs |}.
 Local Definition guarded_origin_request : origin_view_problem (Σ := component_singleton_extra_env) :=
  {| origin_request := guarded_common_request;
-    request_origin := @Build_view_problem_origin _ component_singleton_extra_env guarded_common_request
+    request_origin := @Build_view_problem_origin _ gc component_singleton_extra_env guarded_common_request
       attempt_own_guard_context (component_I component_true) Sort.type0 own ownSort contexts |}.
 Example attempt_common_context_has_no_cached_guard :
  guarded_neutral_head_typed_using wfΣ hInj hNorm hComparison own_context_guards _ hu = None.
@@ -1760,3 +1762,5 @@ Example attempt_transports_original_right_neutral_head
  | Some _ => true | None => false end = true.
 Proof. reflexivity. Qed.
 End NeutralHeadContextTransport.
+
+End GuardParameters.

@@ -321,7 +321,7 @@ Qed.
    typed terms, contexts, and declaration data. [cumulSpec0_is_open] below
    instantiates these premises with the typing lemmas. *)
 
-Lemma cumulSpec0_is_open_gen {cf : checker_flags}
+Lemma cumulSpec0_is_open_gen {cf : checker_flags} {gc : GuardChecker}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext)
   (Hty : forall Δ v B, is_closed_context Δ -> typing Σ Δ v B ->
@@ -350,7 +350,7 @@ Lemma cumulSpec0_is_open_gen {cf : checker_flags}
                  declared_constructor Σ (ind, i) mdecl idecl cdecl ->
                  closedn_ctx (ind_npars mdecl) (cstr_branch_context ind mdecl cdecl))
   Γ pb t u A :
-  @cumulSpec0 cf typing Σ Γ pb t u A ->
+  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
   is_closed_context Γ ->
   is_open_term Γ t × is_open_term Γ u × is_open_term Γ A.
 Proof.
@@ -837,9 +837,9 @@ Qed.
 (* [cumulSpec0] is parameterised by the [typing] relation and the notation of
    PCUICCumulativitySpec.v leaves that parameter open; pin it here. *)
 #[warning="-notation-overridden"] Local Notation " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A " :=
-  (@cumulSpec0 _ typing Σ Γ pb t u A) (only parsing) : type_scope.
+  (@cumulSpec0 _ _ typing Σ Γ pb t u A) (only parsing) : type_scope.
 
-Lemma cumulSpec0_is_open {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
+Lemma cumulSpec0_is_open {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}
   {Γ pb t u A} :
   is_closed_context Γ ->
   Σ ;;; Γ ⊢ t ≤s[pb] u : A ->

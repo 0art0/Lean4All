@@ -23,12 +23,12 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition direct_inference_accepts {cf : checker_flags} Σ Γ t
+Definition direct_inference_accepts {cf : checker_flags} {gc : GuardChecker} Σ Γ t
     (inferred : partial (option Ast.term)) : Prop :=
   exists T, ∥ typing Σ Γ t T ∥ /\ inferred ↦ Some (trans T).
 
 Section Acceptance.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
@@ -84,7 +84,7 @@ Lemma direct_sort_accepts Γ t s inferred
 Proof using All.
   destruct accepted as [B [[inferred_type] executed]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred_type) as [sb sortedB].
-  destruct (@direct_model_head_complete cf Σ declarations backend conversion Γ B sb sortedB)
+  destruct (@direct_model_head_complete cf gc Σ declarations backend conversion Γ B sb sortedB)
     as [H [exposed [[[_ converted] normal]]]].
   pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred_type
     (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed))).

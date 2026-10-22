@@ -13,27 +13,27 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition recovered_arities_block {cf : checker_flags} {Σ : global_env_ext} {kn raw}
+Definition recovered_arities_block {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {kn raw}
     (ar : checked_arities (Σ := Σ) kn raw) :=
   arities_block raw ar.(ar_params)
     [arity_body ar.(ar_params) ar.(ar_shape).(cb_indices) ar.(ar_body).(Ast.Env.ind_sort)
       ar.(ar_body).(Ast.Env.ind_name) ar.(ar_body).(Ast.Env.ind_kelim)
       ar.(ar_body).(Ast.Env.ind_relevance)].
 
-Definition recovered_arities_environment {cf : checker_flags} {Σ : global_env_ext} {kn raw}
+Definition recovered_arities_environment {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {kn raw}
     (ar : checked_arities (Σ := Σ) kn raw) :=
   arities_env Σ kn (recovered_arities_block ar).
 
 (** The abstract guard's existing laws cover exact lookup agreement.
     Rebuilding arity annotations changes those lookups, so transport of the
     guard is a separate compatibility condition. *)
-Definition arity_guard_compatibility {cf : checker_flags} {Σ : global_env_ext}
+Definition arity_guard_compatibility {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {kn raw} (source : mutual_inductive_body)
     (ar : checked_arities (Σ := Σ) kn raw) : Prop :=
   forall kind Γ ds, guard kind (arities_env Σ kn source) Γ ds ->
     guard kind (recovered_arities_environment ar) Γ ds.
 
-Lemma recovered_arities_context_agreement {cf : checker_flags} {Σ : global_env_ext}
+Lemma recovered_arities_context_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     {kn raw params indices} (ar : checked_arities (Σ := Σ) kn raw)
     (agreement : ∥ conv_ctx Σ
       (ar.(ar_params) ,,, ar.(ar_shape).(cb_indices)) (params ,,, indices) ∥) :
@@ -49,7 +49,7 @@ Qed.
 (** The recovered telescope certificate supplies the data used by the
     simultaneous environment transport proof. Guard compatibility is the
     separate condition for the kernel's abstract recursive guard. *)
-Theorem recovered_arity_typing_conversion {cf : checker_flags} {Σ : global_env_ext}
+Theorem recovered_arity_typing_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     {kn raw} (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (one_body : source.(ind_bodies) = [body])
@@ -84,7 +84,7 @@ Qed.
 (** Constructor fields are typed in the temporary arity environment. The
     transport theorem therefore recovers their validity in the rebuilt
     environment before any annotation recovery is run. *)
-Lemma constructor_fields_environment_transport {cf : checker_flags}
+Lemma constructor_fields_environment_transport {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} {Σ' : global_env_ext} {kn m i body indices cd universes}
     (w : wf Σ')
     (transport : forall Γ t T, typing (arities_env Σ kn m) Γ t T -> typing Σ' Γ t T)
@@ -104,7 +104,7 @@ Proof.
     intros t A ht. exact (transport _ _ _ (unlift_TermTyp ht)).
 Qed.
 
-Corollary recovered_constructor_fields {cf : checker_flags} {Σ : global_env_ext}
+Corollary recovered_constructor_fields {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     {kn raw} (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (one_body : source.(ind_bodies) = [body])

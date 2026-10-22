@@ -12,7 +12,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Completeness.
-Context {cf : checker_flags} (adapt : Ast.term -> Ast.term -> Type)
+Context {cf : checker_flags} {gc : GuardChecker} (adapt : Ast.term -> Ast.term -> Type)
   (ind_read : inductive_readback)
   (ind_read_universes : forall kn a b, ind_read kn a b ->
     b.(ind_universes) = a.(Ast.Env.ind_universes))

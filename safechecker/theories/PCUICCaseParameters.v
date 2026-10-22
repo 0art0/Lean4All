@@ -31,7 +31,7 @@ Local Open Scope sigma_scope.
 (** The arguments of a canonical inductive or constructor application, typed:
     the parameters, which the instance types and weakening carries under a
     context, and the index variables, which the context itself types. *)
-Lemma lift_typed_certificates {cf : checker_flags} {Σ : global_env_ext}
+Lemma lift_typed_certificates {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ args} Δ (hwΔ : wf_local Σ (Γ ,,, Δ))
     (certificates : All (fun a => ∑ A, typing Σ Γ a A) args) :
     All (fun a => ∑ A, typing Σ (Γ ,,, Δ) a A) (map (lift0 #|Δ|) args).
@@ -41,7 +41,7 @@ Proof.
   exists (lift0 #|Δ| A). exact (weakening Σ Γ Δ _ _ wfΣ hwΔ ht).
 Qed.
 
-Lemma to_extended_list_typed {cf : checker_flags} {Σ : global_env_ext} {Γ}
+Lemma to_extended_list_typed {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ}
     (Δ Ξ : context) (size : #|Ξ| = #|Δ|) (hwΔ : wf_local Σ (Γ ,,, Δ)) :
     All (fun a => ∑ A, typing Σ (Γ ,,, Δ) a A) (to_extended_list Ξ).
 Proof.
@@ -58,7 +58,7 @@ Proof.
   exists (lift0 (S n) decl.(decl_type)). eapply type_Rel; [exact hwΔ|exact found].
 Qed.
 
-Lemma typed_constructor_arguments {cf : checker_flags} {Σ : global_env_ext}
+Lemma typed_constructor_arguments {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ind k u args T md id cd}
     (declared : declared_constructor Σ (ind, k) md id cd)
     (typed : typing Σ Γ (tConstruct ind k u args) T) :
@@ -76,7 +76,7 @@ Proof.
 Qed.
 
 Section CaseParameters.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma lift_instantiated_case_context n params u Ξ :
     closedn_ctx #|params| Ξ ->

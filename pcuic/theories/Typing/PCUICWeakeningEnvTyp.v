@@ -25,7 +25,7 @@ Ltac my_rename_hyp h th :=
 
 Ltac rename_hyp h ht ::= my_rename_hyp h ht.
 
-Lemma extends_wf_local_gen `{cf : checker_flags} R Σ Γ (wfΓ : wf_local Σ Γ) :
+Lemma extends_wf_local_gen `{cf : checker_flags} {gc : GuardChecker} R Σ Γ (wfΓ : wf_local Σ Γ) :
   All_local_env_over (typing Σ)
       (fun Γ0 wfΓ (t T : term) ty =>
          forall Σ' : global_env,
@@ -41,10 +41,10 @@ Proof.
   - apply lift_sorting_it_impl with tu => /=. all: intro; eauto.
 Qed.
 
-Definition extends_wf_local `{cf : checker_flags} := extends_wf_local_gen extends.
-Definition extends_decls_wf_local `{cf : checker_flags} := extends_wf_local_gen extends_decls.
-Definition extends_strictly_on_decls_wf_local `{cf : checker_flags} := extends_wf_local_gen extends_strictly_on_decls.
-Definition strictly_extends_decls_wf_local `{cf : checker_flags} := extends_wf_local_gen strictly_extends_decls.
+Definition extends_wf_local `{cf : checker_flags} {gc : GuardChecker} := extends_wf_local_gen extends.
+Definition extends_decls_wf_local `{cf : checker_flags} {gc : GuardChecker} := extends_wf_local_gen extends_decls.
+Definition extends_strictly_on_decls_wf_local `{cf : checker_flags} {gc : GuardChecker} := extends_wf_local_gen extends_strictly_on_decls.
+Definition strictly_extends_decls_wf_local `{cf : checker_flags} {gc : GuardChecker} := extends_wf_local_gen strictly_extends_decls.
 #[global]
 Hint Resolve extends_wf_local extends_decls_wf_local extends_strictly_on_decls_wf_local strictly_extends_decls_wf_local : extends.
 
@@ -155,7 +155,7 @@ Qed.
    [weaken_env_prop_gen].  Its shape is forced by the conclusion, whose
    [on_ctype] field is [P (arities_env (Σ', φ) kn mdecl) [] _], and it does not
    follow from the ambient weakening; see the comment on the property. *)
-Lemma weakening_on_global_decl_gen `{checker_flags} R P Σ Σ' φ kn decl :
+Lemma weakening_on_global_decl_gen `{checker_flags} {gc : GuardChecker} R P Σ Σ' φ kn decl :
   CRelationClasses.subrelation R extends ->
   weaken_env_prop_gen (lift_typing typing) R P ->
   weaken_arities_prop_gen (lift_typing typing) R P ->
@@ -177,7 +177,7 @@ Proof.
   - intros Γ t u. eapply weakening_env_positivity_reduction; tea. now apply HRext.
 Qed.
 
-Definition weakening_on_global_decl `{checker_flags} P Σ Σ' φ kn decl :
+Definition weakening_on_global_decl `{checker_flags} {gc : GuardChecker} P Σ Σ' φ kn decl :
   weaken_env_prop (lift_typing typing) P ->
   weaken_arities_prop (lift_typing typing) P ->
   wf Σ -> wf Σ' -> extends Σ Σ' ->
@@ -190,7 +190,7 @@ Proof.
 Qed.
 
 Import CRelationClasses CMorphisms.
-Lemma weakening_env_gen_lookup_on_global_env `{checker_flags} R P Σ Σ' c decl :
+Lemma weakening_env_gen_lookup_on_global_env `{checker_flags} {gc : GuardChecker} R P Σ Σ' c decl :
   subrelation R extends ->
   subrelation strictly_extends_decls R ->
   Transitive R ->
@@ -221,28 +221,28 @@ Proof.
     destruct wfΣ. split => //. now depelim o0.
 Qed.
 
-Lemma weakening_env_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
+Lemma weakening_env_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
   weaken_env_prop (lift_typing typing) P ->
   weaken_arities_prop (lift_typing typing) P ->
   wf Σ' -> wf Σ -> extends Σ Σ' -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
-Lemma weakening_env_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
+Lemma weakening_env_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
   weaken_env_decls_prop (lift_typing typing) P ->
   weaken_arities_decls_prop (lift_typing typing) P ->
   wf Σ' -> wf Σ -> extends_decls Σ Σ' -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
-Lemma weakening_env_strictly_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
+Lemma weakening_env_strictly_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
   weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ' -> wf Σ -> strictly_extends_decls Σ Σ' -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
-Lemma weakening_env_strictly_on_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
+Lemma weakening_env_strictly_on_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
   weaken_env_strictly_on_decls_prop (lift_typing typing) P ->
   weaken_arities_strictly_on_decls_prop (lift_typing typing) P ->
   wf Σ' -> wf Σ -> extends_strictly_on_decls Σ Σ' -> on_global_env P Σ ->
@@ -251,7 +251,7 @@ Lemma weakening_env_strictly_on_decls_lookup_on_global_env `{checker_flags} P Σ
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 
 (* we can fill weaken_env_strictly_decls_prop with any other weaken_env_*_prop, so we only include this version *)
-Lemma weaken_lookup_on_global_env `{checker_flags} P Σ c decl :
+Lemma weaken_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ c decl :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
   weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
@@ -261,7 +261,7 @@ Proof.
   intros. eapply weakening_env_strictly_decls_lookup_on_global_env; tea; tc; reflexivity.
 Qed.
 
-Lemma declared_constant_inv `{checker_flags} Σ P cst decl :
+Lemma declared_constant_inv `{checker_flags} {gc : GuardChecker} Σ P cst decl :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
   weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
@@ -273,7 +273,7 @@ Proof.
   eapply weaken_lookup_on_global_env in HΣ; eauto. apply HΣ.
 Qed.
 
-Lemma declared_minductive_inv `{checker_flags} {Σ P ind mdecl} :
+Lemma declared_minductive_inv `{checker_flags} {gc : GuardChecker} {Σ P ind mdecl} :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
   weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
@@ -285,7 +285,7 @@ Proof.
   eapply weaken_lookup_on_global_env in HΣ; eauto. apply HΣ.
 Qed.
 
-Lemma declared_inductive_inv `{checker_flags} {Σ P ind mdecl idecl} :
+Lemma declared_inductive_inv `{checker_flags} {gc : GuardChecker} {Σ P ind mdecl idecl} :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
   weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
@@ -300,7 +300,7 @@ Proof.
   apply Hidecl.
 Qed.
 
-Lemma declared_constructor_inv `{checker_flags} {Σ P mdecl idecl ref cdecl}
+Lemma declared_constructor_inv `{checker_flags} {gc : GuardChecker} {Σ P mdecl idecl ref cdecl}
   (HP : weaken_env_strictly_decls_prop (lift_typing typing) P)
   (HPar : weaken_arities_strictly_decls_prop (lift_typing typing) P)
   (wfΣ : wf Σ)
@@ -321,7 +321,7 @@ Proof.
   eapply All2_nth_error_Some in Hcdecl; tea.
 Defined.
 
-Lemma declared_projection_inv `{checker_flags} {Σ P mdecl idecl cdecl ref pdecl} :
+Lemma declared_projection_inv `{checker_flags} {gc : GuardChecker} {Σ P mdecl idecl cdecl ref pdecl} :
   forall (HP : weaken_env_strictly_decls_prop (lift_typing typing) P)
   (HPar : weaken_arities_strictly_decls_prop (lift_typing typing) P)
   (wfΣ : wf Σ)
@@ -380,12 +380,12 @@ Qed.
 (** Along LOOKUP AGREEMENT, and with NO well-formedness of the target: that is
     what lets the arities environments be the target, since the one of the target
     is never well formed, and it is all the proof ever needed. *)
-Definition weaken_ty {cf} (Σ : global_env_ext) (Γ : context) (t T : term) : Type :=
+Definition weaken_ty {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) (t T : term) : Type :=
   forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
 
-Definition weaken_cu {cf} (Σ : global_env_ext) (Γ : context) (pb : conv_pb)
+Definition weaken_cu {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) (pb : conv_pb)
   (t u A : term) : Type :=
-  forall Σ', lookup_agree Σ.1 Σ' -> @cumulSpec0 cf typing (Σ', Σ.2) Γ pb t u A.
+  forall Σ', lookup_agree Σ.1 Σ' -> @cumulSpec0 cf gc typing (Σ', Σ.2) Γ pb t u A.
 
 (** The conjoined relations at which [typing_cumulSpec0_ind] hands over the
     nested premises. *)
@@ -395,7 +395,7 @@ Abbreviation TPwΣ Σ :=
   (fun (_ : global_env_ext) Δ t T =>
      ((Σ ;;; Δ |- t : T) × weaken_ty Σ Δ t T)%type).
 Abbreviation CPw Σ pb :=
-  (fun Δ t u A => ((@cumulSpec0 _ typing Σ Δ pb t u A)
+  (fun Δ t u A => ((@cumulSpec0 _ _ typing Σ Δ pb t u A)
                    × weaken_cu Σ Δ pb t u A)%type).
 
 (** ** Un-conjoining helpers.
@@ -403,40 +403,40 @@ Abbreviation CPw Σ pb :=
     Each nested premise arrives at the conjoined relation and has to be pushed
     back down to the plain relation over [Σ']. *)
 Section Helpers.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
   Context (Σ0 : global_env) (φ : universes_decl).
   Local Abbreviation Σ := ((Σ0, φ) : global_env_ext).
   Context (Σ' : global_env) (ext : lookup_agree Σ0 Σ').
   Local Abbreviation Σx := ((Σ', φ) : global_env_ext).
 
   Lemma lt_wk Γ j : lift_typing1 (TPw Σ) Γ j -> lift_typing typing Σx Γ j.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. apply lift_typing_impl with (1 := H).
     intros ?? [_ IH]. now apply IH.
   Qed.
 
   Lemma wfl_wk Γ : All_local_env (lift_typing1 (TPw Σ)) Γ -> wf_local Σx Γ.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. eapply All_local_env_impl; tea. intros ???. now apply lt_wk.
   Qed.
 
   Lemma odt_wk Γ mfix :
     All (on_def_type (lift_typing1 (TPw Σ)) Γ) mfix ->
     All (on_def_type (lift_typing typing Σx) Γ) mfix.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. eapply All_impl; tea. intros ??. now apply lt_wk.
   Qed.
 
   Lemma odb_wk types Γ mfix :
     All (on_def_body (lift_typing1 (TPw Σ)) types Γ) mfix ->
     All (on_def_body (lift_typing typing Σx) types Γ) mfix.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. eapply All_impl; tea. intros ??. now apply lt_wk.
   Qed.
 
   Lemma ctxi_wk Γ args Δ :
     ctx_inst (TPwΣ Σ Σ) Γ args Δ -> ctx_inst (typing Σx) Γ args Δ.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. eapply ctx_inst_impl; tea. intros ?? [_ IH]. now apply IH.
   Qed.
 
@@ -445,7 +445,7 @@ Section Helpers.
       (TPwΣ Σ) Σ Γ ci p ps mdecl idecl indices predctx ->
     case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σx Γ ci p ps
       mdecl idecl indices predctx.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros []. econstructor; tea.
     - eapply (lookup_agree_consistent_instance φ); tea.
     - now apply wfl_wk.
@@ -457,7 +457,7 @@ Section Helpers.
       (TPwΣ Σ) Σ Γ ci p ps mdecl idecl ptm brs ->
     case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σx Γ ci p ps
       mdecl idecl ptm brs.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros [wf_brs brs_ty]. econstructor; tea.
     eapply All2i_impl; tea. cbn.
     intros i cdecl br [Hctx [Hwf [[_ Hbod] [_ Hty]]]].
@@ -468,7 +468,7 @@ Section Helpers.
 
   Lemma prim_wk Γ p :
     primitive_typing_hyps (TPwΣ Σ) Σ Γ p -> primitive_typing_hyps typing Σx Γ p.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro h. destruct h as [i|f|s|a wfl [_ hty] [_ hdef] hvalue].
     1-3: constructor.
     constructor.
@@ -479,27 +479,27 @@ Section Helpers.
   Qed.
 
   Lemma isrel_wk Γ A : is_relevant (TPwΣ Σ) Σ Γ A -> is_relevant typing Σx Γ A.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros [s [[_ IH] Hr]]. exists s. split; auto.
   Qed.
 
   Lemma isirrel_wk Γ A : is_irrelevant (TPwΣ Σ) Σ Γ A -> is_irrelevant typing Σx Γ A.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros [s [[_ IH] Hr]]. exists s. split; auto.
   Qed.
 
   Lemma all3_wk Γ l1 l2 l3 :
     All3 (CPw Σ Conv Γ) l1 l2 l3 ->
-    All3 (fun t u A => @cumulSpec0 cf typing Σx Γ Conv t u A) l1 l2 l3.
-  Proof using cf Σ0 φ Σ' ext.
+    All3 (fun t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A) l1 l2 l3.
+  Proof using cf gc Σ0 φ Σ' ext.
     induction 1; constructor; auto. now destruct r as [_ IH].
   Qed.
 
   Lemma cumul_ctx_inst_wk Γ inst inst' Δ :
     cumul_ctx_inst (CPw Σ Conv) Γ inst inst' Δ ->
-    cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+    cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       Γ inst inst' Δ.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro h. refine (cumul_ctx_inst_impl h _).
     intros t u A [_ ih]. exact (ih Σ' ext).
   Qed.
@@ -511,9 +511,9 @@ Section Helpers.
 
   Lemma cumpred_wk Γ p p' ptel ps :
     cumul_predicate (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
-    cumul_predicate (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+    cumul_predicate (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       (compare_universe Σx Conv) Γ p p' ptel ps.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intros [Hpars [Huniv [Hctx [_ Hret]]]].
     refine (_ , (_ , (Hctx , _))).
     - now apply cumul_ctx_inst_wk.
@@ -524,9 +524,9 @@ Section Helpers.
 
   Lemma cumbrs_wk Γ p brs brs' typs :
     cumul_branches (CPw Σ Conv) Γ p brs brs' typs ->
-    cumul_branches (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+    cumul_branches (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       Γ p brs brs' typs.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     unfold cumul_branches, cumul_branch.
     induction 1; constructor; auto.
     destruct r as [Hctx [_ IH]]. split; auto.
@@ -545,11 +545,11 @@ Section Helpers.
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
     All2 (fun d d' =>
-      (@cumulSpec0 cf typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
-      (@cumulSpec0 cf typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
+      (@cumulSpec0 cf gc typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
+      (@cumulSpec0 cf gc typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σx Conv d.(dsort) d'.(dsort)) mfix mfix'.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     intro H. induction H as [|x y l l' r rs IH]; constructor.
     - destruct r as [[_ Hty] [[_ Hbod] [Hrarg [Hname Hsort]]]].
       refine (_ , (_ , (Hrarg , (Hname , csort_wk Conv _ _ Hsort)))).
@@ -560,9 +560,9 @@ Section Helpers.
 
   Lemma cummfix_wk Γ (mfix mfix' : mfixpoint) :
     cumul_mfixpoint (CPw Σ Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
-    cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+    cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       (compare_sort Σx Conv) Γ mfix mfix'.
-  Proof using cf Σ0 φ Σ' ext.
+  Proof using cf gc Σ0 φ Σ' ext.
     exact (all2_mfix_wk Γ (fix_context mfix) mfix mfix').
   Qed.
 
@@ -606,10 +606,10 @@ Section Helpers.
   Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_wf_cofixpoint Σ Σx); tea. Qed.
 
   Lemma fixg_wk Γ mfix : fix_guard Σ Γ mfix -> fix_guard Σx Γ mfix.
-  Proof using cf Σ0 φ Σ' ext. apply fix_guard_extends; tea. Qed.
+  Proof using cf gc gcc Σ0 φ Σ' ext. apply fix_guard_extends; tea. Qed.
 
   Lemma cofixg_wk Γ mfix : cofix_guard Σ Γ mfix -> cofix_guard Σx Γ mfix.
-  Proof using cf Σ0 φ Σ' ext. apply cofix_guard_extends; tea. Qed.
+  Proof using cf gc gcc Σ0 φ Σ' ext. apply cofix_guard_extends; tea. Qed.
 
   Lemma dconst_wk c decl : declared_constant Σ c decl -> declared_constant Σx c decl.
   Proof using cf Σ0 φ Σ' ext. intro; eapply lookup_agree_declared_constant; tea. Qed.
@@ -650,9 +650,9 @@ Ltac spec_ih :=
       specialize (H _ ltac:(eassumption))
   end.
 
-Theorem weakening_env_all {cf : checker_flags} (Σ0 : global_env) (φ : universes_decl) :
+Theorem weakening_env_all {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ0 : global_env) (φ : universes_decl) :
   (forall Γ t T, (Σ0, φ) ;;; Γ |- t : T -> weaken_ty (Σ0, φ) Γ t T)
-  × (forall Γ pb t u A, @cumulSpec0 cf typing (Σ0, φ) Γ pb t u A ->
+  × (forall Γ pb t u A, @cumulSpec0 cf gc typing (Σ0, φ) Γ pb t u A ->
        weaken_cu (Σ0, φ) Γ pb t u A).
 Proof.
   apply typing_cumulSpec0_ind; unfold weaken_ty, weaken_cu.
@@ -708,19 +708,19 @@ Qed.
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)
 
 (** The core, along LOOKUP AGREEMENT and with nothing asked of the target. *)
-Lemma weakening_env_typing_lookup {cf : checker_flags} (Σ : global_env_ext) Γ t T :
+Lemma weakening_env_typing_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t T :
   Σ ;;; Γ |- t : T ->
   forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
 Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
 
-Lemma weakening_env_cumulSpec0_lookup {cf : checker_flags} (Σ : global_env_ext) Γ pb t u A :
-  @cumulSpec0 cf typing Σ Γ pb t u A ->
-  forall Σ', lookup_agree Σ.1 Σ' -> @cumulSpec0 cf typing (Σ', Σ.2) Γ pb t u A.
+Lemma weakening_env_cumulSpec0_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ pb t u A :
+  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
+  forall Σ', lookup_agree Σ.1 Σ' -> @cumulSpec0 cf gc typing (Σ', Σ.2) Γ pb t u A.
 Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
 
 (** The [extends] form, which is what the rest of the tree uses: a well formed
     target turns an extension into lookup agreement. *)
-Lemma weakening_env_typing {cf : checker_flags} (Σ : global_env_ext) Γ t T :
+Lemma weakening_env_typing {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t T :
   Σ ;;; Γ |- t : T ->
   forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
 Proof.
@@ -728,20 +728,20 @@ Proof.
   now eapply extends_lookup_agree.
 Qed.
 
-Lemma weakening_env_cumulSpec0 {cf : checker_flags} (Σ : global_env_ext) Γ pb t u A :
-  @cumulSpec0 cf typing Σ Γ pb t u A ->
-  forall Σ', wf Σ' -> extends Σ.1 Σ' -> @cumulSpec0 cf typing (Σ', Σ.2) Γ pb t u A.
+Lemma weakening_env_cumulSpec0 {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ pb t u A :
+  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
+  forall Σ', wf Σ' -> extends Σ.1 Σ' -> @cumulSpec0 cf gc typing (Σ', Σ.2) Γ pb t u A.
 Proof.
   intros h Σ' wfΣ' ext. eapply weakening_env_cumulSpec0_lookup; tea.
   now eapply extends_lookup_agree.
 Qed.
 
-Lemma weakening_env_cumulSpec {cf : checker_flags} (Σ : global_env_ext) Γ t u A :
+Lemma weakening_env_cumulSpec {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t u A :
   Σ ;;; Γ |- t <=s u : A ->
   forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t <=s u : A.
 Proof. apply weakening_env_cumulSpec0. Qed.
 
-Lemma weakening_env_lift_typing_lookup {cf : checker_flags} (Σ : global_env_ext) Γ j :
+Lemma weakening_env_lift_typing_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ j :
   lift_typing typing Σ Γ j ->
   forall Σ', lookup_agree Σ.1 Σ' -> lift_typing typing (Σ', Σ.2) Γ j.
 Proof.
@@ -750,7 +750,7 @@ Proof.
   now eapply weakening_env_typing_lookup.
 Qed.
 
-Lemma weakening_env_lift_typing {cf : checker_flags} (Σ : global_env_ext) Γ j :
+Lemma weakening_env_lift_typing {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ j :
   lift_typing typing Σ Γ j ->
   forall Σ', wf Σ' -> extends Σ.1 Σ' -> lift_typing typing (Σ', Σ.2) Γ j.
 Proof.
@@ -759,7 +759,7 @@ Proof.
   now eapply weakening_env_typing.
 Qed.
 
-Lemma weakening_env_wf_local {cf : checker_flags} (Σ : global_env_ext) Γ :
+Lemma weakening_env_wf_local {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ :
   wf_local Σ Γ ->
   forall Σ', wf Σ' -> extends Σ.1 Σ' -> wf_local (Σ', Σ.2) Γ.
 Proof.
@@ -769,7 +769,7 @@ Proof.
 Qed.
 
 (** ** [weakening_env] as an [env_prop], the statement upstream states. *)
-Lemma weakening_env {cf : checker_flags} :
+Lemma weakening_env {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
   env_prop (fun Σ Γ t T =>
               forall Σ', wf Σ -> wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T)
            (fun Σ Γ j =>
@@ -804,7 +804,7 @@ Qed.
     proving it needs a weakening of typing along lookup agreement rather than
     along [extends]. *)
 
-Lemma weaken_env_prop_typing {cf : checker_flags} :
+Lemma weaken_env_prop_typing {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
   weaken_env_prop (lift_typing typing) (lift_typing typing).
 Proof.
   do 2 red. intros Σ Σ' φ wfΣ wfΣ' Hext Γ j Hj.
@@ -824,7 +824,7 @@ Hint Unfold weaken_env_prop weaken_env_prop_gen : pcuic.
     does hold is LOOKUP AGREEMENT: the arities declaration shadows the block's
     own, so every lookup the source can make the target answers the same way.
     That is exactly what [weakening_env_lift_typing_lookup] runs on. *)
-Lemma weaken_arities_prop_typing {cf : checker_flags} :
+Lemma weaken_arities_prop_typing {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
   weaken_arities_prop (lift_typing typing) (lift_typing typing).
 Proof.
   intros Σ Σ' φ kn mdecl wfΣ wfΣ' ext Γ j Hj.
@@ -834,7 +834,7 @@ Proof.
 Qed.
 
 Section ArityWeakening.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
 (** The [declared_*_inv] family asks for the [extends_decls] and
     [strictly_extends_decls] variants; the one proof at [extends] serves both. *)

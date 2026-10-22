@@ -13,6 +13,8 @@ From MetaRocq.SafeChecker Require Import TemplateQuoteCheck TemplateIndCheck
 From MetaRocq.Template Require Import Loader.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 
 Definition sort_alias := Set.
 Definition sort_alias_identity (A : sort_alias) (x : A) : A := x.
@@ -31,3 +33,5 @@ Definition checked_sort_alias_identity :=
 Example sort_alias_is_accepted_without_shallow_fuel :
   accepted checked_sort_alias_identity = true.
 Proof. Timeout 60 vm_compute. reflexivity. Qed.
+
+End GuardParameters.

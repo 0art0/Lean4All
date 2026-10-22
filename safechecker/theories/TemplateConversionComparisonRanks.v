@@ -27,7 +27,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section ResidualQueries.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -133,7 +133,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section QueryComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -184,11 +184,10 @@ Module C := TypingCertificates.
 Import TemplateFixpointCompleteness PCUICNormalizationCompleteness TemplateConversionFoundations.TemplateConversionCorrectness PCUICCertifiedHeadComputation.
 
 Section GuardProgress.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
- (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
@@ -238,11 +237,10 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Progress.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation csize c := (certified_derivation_size _ c).
@@ -339,7 +337,7 @@ Lemma template_declared_head_application f na sa sb dom cod a : template_declare
 Proof. destruct f; cbn [template_declared_head]; intro atomic; try contradiction; reflexivity. Qed.
 
 Section RetainedInference.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Inductive template_declared_head_type (Γ : context) : term -> term -> Type :=
@@ -532,12 +530,12 @@ Qed.
 
 End RetainedInference.
 
-Arguments app_certificate_head {cf Σ Γ f a} _.
-Arguments app_certificate_argument {cf Σ Γ f a} _.
-Arguments app_certificate_product {cf Σ Γ f a} _.
+Arguments app_certificate_head {cf gc Σ Γ f a} _.
+Arguments app_certificate_argument {cf gc Σ Γ f a} _.
+Arguments app_certificate_product {cf gc Σ Γ f a} _.
 
 Section ExactReader.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -575,7 +573,7 @@ Set Default Goal Selector "!".
 Local Open Scope nat_scope.
 
 Section Size.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 (** Branch certificates need the same well-formedness metadata as renaming. *)
 Definition rename_size_goal Δ f j (source : certified_derivation Σ j)
  (renamed : nj_rename_goal (Σ := Σ) Δ f j) : Prop :=
@@ -626,7 +624,7 @@ Local Ltac refold_renamed_children :=
  | child : certified_derivation Σ ?j |- context[?F ?j ?c ?D ?g ?r] =>
    constr_eq child c;
    let old := constr:(@F j child D g r) in
-   let new := constr:(@certified_derivation_rename cf Σ wfΣ j child D g r) in
+   let new := constr:(@certified_derivation_rename cf gc gcc Σ wfΣ j child D g r) in
    tryif constr_eq old new then fail else change old with new
  end.
 
@@ -731,7 +729,7 @@ Proof.
   destruct h; exact I.
 Qed.
 
-Lemma template_certified_neutral_shape {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_certified_neutral_shape {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   j (cert : C.certified_derivation Σ j) : template_certified_neutral_shape_statement j.
 Proof.
   induction cert; cbn [template_certified_neutral_shape_statement] in *; try exact tt.
@@ -762,7 +760,7 @@ Definition template_certified_projection_statement (j : C.normalization_judgment
   | _ => unit
   end.
 
-Lemma template_certified_projection {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_certified_projection {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   j (cert : C.certified_derivation Σ j) : template_certified_projection_statement j.
 Proof.
   induction cert; cbn [template_certified_projection_statement] in *; try exact tt.
@@ -771,11 +769,11 @@ Proof.
     apply IHcert4; exact chain].
 Qed.
 
-Definition template_type_without_eta {cf : checker_flags} (Σ : global_env_ext) (A : term) : Prop :=
+Definition template_type_without_eta {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (A : term) : Prop :=
   (match A with tProd _ _ _ _ _ => False | _ => True end) /\
   (forall i u args md id, A = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false).
 
-Definition template_projection_value_type_statement {cf : checker_flags} (Σ : global_env_ext)
+Definition template_projection_value_type_statement {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (j : C.normalization_judgment) : Type :=
   match j with
   | C.nj_normal_whnf Γ _ n A nA s => template_projection_form n ->
@@ -783,7 +781,7 @@ Definition template_projection_value_type_statement {cf : checker_flags} (Σ : g
   | _ => unit
   end.
 
-Lemma template_projection_value_type {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_projection_value_type {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   j (cert : C.certified_derivation Σ j) : template_projection_value_type_statement Σ j.
 Proof.
   induction cert; cbn [template_projection_value_type_statement] in *; try exact tt.
@@ -792,7 +790,7 @@ Proof.
   - split; [exact cert1|]. split; assumption.
 Qed.
 
-Definition template_neutral_value_type_statement {cf : checker_flags} (Σ : global_env_ext)
+Definition template_neutral_value_type_statement {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (j : C.normalization_judgment) : Type :=
   match j with
   | C.nj_normal_whnf Γ _ n A nA s => neutral_nf n = true ->
@@ -800,7 +798,7 @@ Definition template_neutral_value_type_statement {cf : checker_flags} (Σ : glob
   | _ => unit
   end.
 
-Lemma template_neutral_value_type {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_neutral_value_type {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   j (cert : C.certified_derivation Σ j) : template_neutral_value_type_statement Σ j.
 Proof.
   induction cert; cbn [template_neutral_value_type_statement] in *; try exact tt.
@@ -808,7 +806,7 @@ Proof.
   split; [exact cert1|]. split; assumption.
 Qed.
 
-Definition template_certified_value_shape_statement {cf : checker_flags} (Σ : global_env_ext)
+Definition template_certified_value_shape_statement {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (j : C.normalization_judgment) : Type :=
   match j with
   | C.nj_normal_whnf _ t _ A _ _ =>
@@ -816,7 +814,7 @@ Definition template_certified_value_shape_statement {cf : checker_flags} (Σ : g
   | _ => unit
   end.
 
-Lemma template_certified_value_shape {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_certified_value_shape {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   j (cert : C.certified_derivation Σ j) : template_certified_value_shape_statement Σ j.
 Proof.
   induction cert; cbn [template_certified_value_shape_statement] in *; try exact tt.
@@ -848,7 +846,7 @@ Proof.
   destruct h; cbn [template_origin_head] in *; tauto.
 Qed.
 
-Lemma template_certified_neutral_type_head_only {cf : checker_flags} {Σ : global_env_ext} Γ t :
+Lemma template_certified_neutral_type_head_only {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t :
   C.whne Σ Γ t -> template_neutral_type_head (trans t).
 Proof.
   intro neutral. apply template_neutral_type_head_trans.
@@ -904,7 +902,7 @@ Definition template_certified_atomic_view_statement (j : C.normalization_judgmen
   end.
 
 Section RetainedComponents.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -934,11 +932,10 @@ Qed.
 End RetainedComponents.
 
 Section RankedComparisons.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).

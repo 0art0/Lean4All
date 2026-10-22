@@ -77,7 +77,7 @@ Proof. intros same complete success. subst input. exact (complete witness succes
 (** This fragment includes beta, zeta, local-definition, constant-unfolding
     iota, projection and fixpoint contraction steps, and closes them under
     application, projection, relevant case and recursive fixpoint argument congruence. *)
-Fixpoint elementary_reduction_certificate {cf : checker_flags} {Σ : global_env_ext}
+Fixpoint elementary_reduction_certificate {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {j} (cert : normal_derivation Σ j) : Type :=
   match cert with
   | dn_beta _ _ _ _ _ _ _ _ _ _ _ _ _
@@ -98,7 +98,7 @@ Fixpoint elementary_reduction_certificate {cf : checker_flags} {Σ : global_env_
 
 (** Values, applied cofixpoints and neutral heads whose recursive calls stay
     within weak-head evaluation need no guard-type normalization calls. *)
-Fixpoint simple_head_certificate {cf : checker_flags} {Σ : global_env_ext}
+Fixpoint simple_head_certificate {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {j} (cert : normal_derivation Σ j) : Type :=
   match cert with
   | dn_whne_rel _ _ _ | dn_whne_const _ _ _ _ _ _
@@ -126,7 +126,7 @@ Proof. intros complete. exact (complete input witness). Qed.
 (** Normality certificates do not affect whether application dispatch succeeds.
     Neutrality is transferred by [neutral_head_complete], without equating the
     certificates themselves. *)
-Lemma application_endpoint_normality {cf : checker_flags} {Σ : global_env_ext}
+Lemma application_endpoint_normality {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (worker : normalization_worker (Σ := Σ)) Γ na sa sb A B f a
     (normal normal' : whnf Σ Γ f) :
   normalize_application_endpoint worker Γ na sa sb A B f a normal <> None ->
@@ -155,7 +155,7 @@ Proof.
         [intro success; discriminate|exact (fun success => success)].
 Qed.
 
-Lemma continue_step_certificate {cf : checker_flags} {Σ : global_env_ext}
+Lemma continue_step_certificate {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (worker : normalization_worker (Σ := Σ)) Γ t u
     (step step' : whred1 Σ Γ t u) :
   continue_step worker Γ t u step <> None ->
@@ -165,7 +165,7 @@ Proof.
     [intro success; discriminate|exact (fun success => success)].
 Qed.
 
-Lemma projection_other_normality {cf : checker_flags} {Σ : global_env_ext}
+Lemma projection_other_normality {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (worker : normalization_worker (Σ := Σ)) Γ p u params s c
     (normal normal' : whnf Σ Γ c) :
   normalize_projection_other worker Γ p u params s c normal <> None ->
@@ -180,7 +180,7 @@ Proof.
       [intro success; discriminate|exact (fun success => success)].
 Qed.
 
-Lemma projection_endpoint_normality {cf : checker_flags} {Σ : global_env_ext}
+Lemma projection_endpoint_normality {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (worker : normalization_worker (Σ := Σ)) Γ p u params s c
     (normal normal' : whnf Σ Γ c) :
   normalize_projection_endpoint worker Γ p u params s c normal <> None ->
@@ -214,7 +214,7 @@ Lemma transport_not_none_transfer {I : Type} (P : I -> Type) x y
   eq_rect_r (fun i => option (P i)) right same <> None.
 Proof. destruct same. exact (fun complete => complete). Qed.
 
-Lemma case_other_certificates {cf : checker_flags} {Σ : global_env_ext}
+Lemma case_other_certificates {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (worker : normalization_worker (Σ := Σ)) Γ ci p c brs md id
     declared declared' relevance relevance' (normal normal' : whnf Σ Γ c) :
   normalize_case_other worker Γ ci p c brs md id declared relevance normal <> None ->
@@ -228,7 +228,7 @@ Proof.
   - intro success. exfalso. exact (success eq_refl).
 Qed.
 
-Lemma case_endpoint_certificates {cf : checker_flags} {Σ : global_env_ext}
+Lemma case_endpoint_certificates {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (worker : normalization_worker (Σ := Σ)) Γ ci p c brs md id
     declared declared' relevance relevance' (normal normal' : whnf Σ Γ c) :
   normalize_case_endpoint worker Γ ci p c brs md id declared relevance normal <> None ->
@@ -256,7 +256,7 @@ Proof.
 Qed.
 
 Section HeadFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Lemma head_fuel_after_direct_step Γ t u (step : shallow_step (Σ := Σ) Γ t u) :

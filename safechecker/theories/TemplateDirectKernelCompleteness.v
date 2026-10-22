@@ -15,7 +15,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Complete.
-Context {cf : checker_flags} guard (resources : direct_inductive_resources guard)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
   (complete : direct_inductive_guard_complete guard)
   univs (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
@@ -75,7 +75,7 @@ Proof.
 Qed.
 End Complete.
 
-Theorem direct_kernel_environment_complete {cf : checker_flags} guard
+Theorem direct_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
     Σ raw (valid : wf Σ) (erased : trans_global_env Σ = Some raw) :
   direct_kernel_environment use_sprop guard raw ↦ Some raw.
@@ -92,7 +92,7 @@ Proof.
   - apply hasdef_ret.
 Qed.
 
-Theorem check_template_kernel_environment_complete {cf : checker_flags}
+Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincides}
     (assumptions : direct_kernel_assumptions)
     Σ raw (valid : wf Σ) (erased : trans_global_env Σ = Some raw)
     (certificate : direct_kernel_environment_certificate use_sprop) :

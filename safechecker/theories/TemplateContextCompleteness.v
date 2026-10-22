@@ -32,11 +32,10 @@ Proof.
 Qed.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (guard_annotations : @GuardCheckerCorrect cf).
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Definition normalize := principal_head_exposure (sq w) (sq inj) (sq norm) (sq comparison).
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := w; validation_injectivity := inj;
@@ -61,7 +60,7 @@ Proof.
   - destruct available as [unused [s [sorted [same relevance]]]].
     cbn in same. subst s.
     destruct ih as [tail_bound tails].
-    destruct (typed_erasure_inference_complete_guard settings guard_annotations sorted)
+    destruct (typed_erasure_inference_complete_guard settings sorted)
       as [type_bound types].
     exists (Nat.max tail_bound type_bound). intros fuel enough Γ' contexts hwΓ'.
     destruct (tails fuel ltac:(lia) Γ' contexts hwΓ') as [[Δ' hΔ'] [found_tail new_contexts]].
@@ -82,9 +81,9 @@ Proof.
   - destruct available as [body [s [sorted [same relevance]]]].
     cbn in same. subst s.
     destruct ih as [tail_bound tails].
-    destruct (typed_erasure_inference_complete_guard settings guard_annotations sorted)
+    destruct (typed_erasure_inference_complete_guard settings sorted)
       as [type_bound types].
-    destruct (typed_erasure_inference_complete_guard settings guard_annotations body)
+    destruct (typed_erasure_inference_complete_guard settings body)
       as [body_bound bodies].
     exists (Nat.max tail_bound (Nat.max type_bound body_bound)).
     intros fuel enough Γ' contexts hwΓ'.

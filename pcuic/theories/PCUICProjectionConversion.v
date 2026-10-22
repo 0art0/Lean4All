@@ -18,13 +18,13 @@ Lemma projection_assumption_context_instance u (Δ : context) :
   assumption_context Δ -> assumption_context (subst_instance u Δ).
 Proof. induction 1; cbn; constructor; assumption. Qed.
 
-Lemma projection_conv_subslet2_diag {cf : checker_flags} {Σ : global_env_ext}
+Lemma projection_conv_subslet2_diag {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ s s' Δ} :
   conv_subslet (Σ := Σ) Γ s s' Δ -> conv_subslet2 (Σ := Σ) Γ s s' Δ Δ.
 Proof. induction 1; constructor; assumption. Qed.
 
 Section Fields.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_field_typing {Γ Δ u n na sd A} :
   wf_local Σ (Γ ,,, subst_instance u Δ) ->
@@ -76,7 +76,7 @@ Lemma projection_observations_subslet {Γ ind md id cd u pars pars' c c'} :
     (projection_arguments ind md id u pars c k)
     (projection_arguments ind md id u pars' c' k)
     (projection_prefix md cd u k).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd hps hu hc hc' hl hl' hi hi' hp hobs k hk.
   induction k as [|k ih].
   - unfold projection_arguments, projection_prefix. cbn [record_projections app].
@@ -118,7 +118,7 @@ Qed.
 End Fields.
 
 Section ProjectionConversionBoundary.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma projection_scrutinee_right {Γ p md id cd pd u args args' c c'} :
   declared_projection Σ p md id cd pd ->
@@ -128,7 +128,7 @@ Lemma projection_scrutinee_right {Γ p md id cd pd u args args' c c'} :
   Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
   Σ ;;; Γ |- c' : tInd p.(proj_ind) u args ->
   Σ ;;; Γ |- c' : tInd p.(proj_ind) u args'.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd hi' hargs hc hc'.
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
@@ -164,7 +164,7 @@ Lemma projection_type_conversion {Γ p md id cd pd u args args' c c'} :
     (subst0 (c :: List.rev args) pd.(proj_type)@[u])
     (subst0 (c' :: List.rev args') pd.(proj_type)@[u])
     (tSort (subst_instance_sort u pd.(proj_sort))).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd hc hc' hlen hlen' hi hi' hargs hpars hcc.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
@@ -247,7 +247,7 @@ Lemma projection_scrutinee_instance {Γ p md id cd pd u u' args args' c'} :
   (Σ ;;; Γ |- c' : tInd p.(proj_ind) u' args')
   × ctx_inst (typing Σ) Γ args'
       (List.rev (subst_instance u' md.(ind_params))).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd hui hu hu' hw hargs hc'.
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
@@ -293,7 +293,7 @@ Lemma conv_boundary_Proj {Γ p md id cd pd u u' args args' s s' c c'} :
   compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ->
   conv_boundary (Σ := Σ) Γ (tProj p u args s c) (tProj p u' args' s' c')
     (subst0 (c :: List.rev args) pd.(proj_type)@[u]).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd eqs ws' hui hu hu' hlen hs hargs hcc [hc hc0'] hsort.
   pose proof (hi := cumul_ctx_inst_left hargs).
   pose proof (hwpars := conv_boundary_cstr_telescope (typing_wf_local hc) (proj1 hd)
@@ -393,7 +393,7 @@ End ProjectionConversionBoundary.
     the type the steps before it have aligned. *)
 
 Section ProjectedFields.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
   {pars args : list term}.

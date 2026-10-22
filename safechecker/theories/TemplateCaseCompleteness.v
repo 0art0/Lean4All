@@ -22,7 +22,7 @@ From Stdlib Require Import ssreflect ssrbool Logic.Eqdep_dec.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma variable_certificates_complete {cf : checker_flags} {Σ : global_env_ext} Γ args
+Lemma variable_certificates_complete {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ args
     (hwΓ : ∥ wf_local Σ Γ ∥)
     (variables : Forall (fun a => match a with tRel n => n < #|Γ| | _ => False end) args) :
   {certificates & variable_certificates Γ hwΓ args = Some certificates}.
@@ -38,7 +38,7 @@ Proof.
   - apply nth_error_None in lookup. lia.
 Qed.
 
-Lemma index_variable_certificates_complete {cf : checker_flags} {Σ : global_env_ext}
+Lemma index_variable_certificates_complete {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     Γ params u indices
     (hw : ∥ wf_local Σ (Γ ,,, inst_case_context params u indices) ∥) :
   {certificates & variable_certificates (Γ ,,, inst_case_context params u indices)
@@ -64,7 +64,7 @@ Proof.
 Qed.
 
 Section Parameters.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -85,7 +85,7 @@ Qed.
 End Parameters.
 
 Section KnownArguments.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
@@ -148,7 +148,7 @@ Qed.
 
 
 Section PredicateCertificates.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** The reference predicate supplies its canonical inductive application.
     Comparing only the parameters transports that application to the new
@@ -220,7 +220,7 @@ Qed.
 End PredicateCertificates.
 
 Section PredicateCertificateChecking.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
@@ -286,7 +286,7 @@ Qed.
 End PredicateCertificateChecking.
 
 
-Lemma constructor_typing_from_motive_application {cf : checker_flags} {Σ : global_env_ext}
+Lemma constructor_typing_from_motive_application {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ci p md id indices c f s T U}
     (hwΓ : wf_local Σ Γ) (declared : declared_inductive Σ ci.(ci_ind) md id)
     (shape : wf_predicate md id p)
@@ -317,7 +317,7 @@ Proof.
   injection equal as <-. now rw head in typedArg.
 Qed.
 
-Lemma reconstructed_predicate_spine_substitutions {cf : checker_flags} {Σ : global_env_ext}
+Lemma reconstructed_predicate_spine_substitutions {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ci p p' mdecl idecl c c'} :
   wf_local Σ Γ ->
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -420,7 +420,7 @@ Qed.
 (** Comparing motive applications needs the predicate argument substitutions
     and the return comparison. It does not require typing of either case or
     of any branch body. *)
-Lemma annotated_motive_spine_conversion {cf : checker_flags} {Σ : global_env_ext}
+Lemma annotated_motive_spine_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ Δ Δ' args args' σ σ' t t' s s'}
     (hwΓ : wf_local Σ Γ)
     (ht : typing Σ (Γ ,,, Δ) t (tSort s))
@@ -473,7 +473,7 @@ Proof.
   now apply cumul_Sym.
 Qed.
 
-Lemma predicate_context_conversion_from_parameters {cf : checker_flags} {Σ : global_env_ext}
+Lemma predicate_context_conversion_from_parameters {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ind md id u params params' cache}
     (hwΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
@@ -504,7 +504,7 @@ Proof.
     count count' sub sub' substitutions terms cached cached hw hw').
 Qed.
 
-Lemma predicate_context_conversion_from_spines {cf : checker_flags} {Σ : global_env_ext}
+Lemma predicate_context_conversion_from_spines {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ci md id p p'}
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (pred : wf_predicate md id p) (pred' : wf_predicate md id p')
@@ -544,7 +544,7 @@ Proof.
     count count' sub sub' compared parameters cache cache' hw hw').
 Qed.
 
-Lemma reconstructed_motive_spine_conversion {cf : checker_flags} {Σ : global_env_ext}
+Lemma reconstructed_motive_spine_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     {Γ ci md id p p' c c'}
     (declared : declared_inductive Σ ci.(ci_ind) md id)
@@ -592,7 +592,7 @@ Proof.
 Qed.
 
 Section BranchCertificateChecking.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
@@ -964,7 +964,7 @@ Proof.
 Qed.
 End BranchCertificateChecking.
 
-Lemma context_conversion_extension {cf : checker_flags} {Σ : global_env_ext}
+Lemma context_conversion_extension {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ Γ' Ξ} (contexts : conv_ctx Σ Γ' Γ)
     (hwΓ' : wf_local Σ Γ') (hwΞ : wf_local Σ (Γ ,,, Ξ)) :
   wf_local Σ (Γ' ,,, Ξ) * conv_ctx Σ (Γ' ,,, Ξ) (Γ ,,, Ξ).
@@ -983,7 +983,7 @@ Proof.
 Qed.
 
 Section BranchResultTransport.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Branch result types compare under the reconstructed branch context. This
@@ -1102,7 +1102,7 @@ End BranchResultTransport.
 (** The scrutinee may expose a different annotation of each parameter.
     Case recovery keeps its freshly reconstructed parameters and the exposed
     indices; this mixed spine still instantiates the original telescope. *)
-Lemma reconstructed_case_argument_walk {cf : checker_flags} {Σ : global_env_ext}
+Lemma reconstructed_case_argument_walk {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ params indices params' exposed tel partel npars}
     (count : #|params| = npars)
     (arguments : ctx_inst (typing Σ) Γ (params ++ indices) tel)
@@ -1128,7 +1128,7 @@ Proof.
 Qed.
 
 Section Scrutinee.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (normalize : annotated_head_exposure (Σ)).
 
 (** Conversion fixes the inductive head of a reconstructed scrutinee. Its
@@ -1168,7 +1168,7 @@ Record case_branch_input := {
 }.
 
 Section Branches.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -1356,7 +1356,7 @@ Proof.
 Qed.
 
 Section EventualBranches.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (settings : validation_settings Σ)
   (infer : nat -> forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
 Local Abbreviation wfΣ := settings.(validation_environment).
@@ -1385,12 +1385,12 @@ Context {cf : checker_flags} {Σ : global_env_ext}.
 End BranchConversion.
 
 Section CaseBranchConversion.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 End CaseBranchConversion.
 
 Section PredicateTransport.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma reconstructed_predicate_context_conversion {Γ ci md id p p' ps ps'}
     (declared : declared_inductive Σ ci.(ci_ind) md id)

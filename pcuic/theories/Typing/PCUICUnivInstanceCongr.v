@@ -66,7 +66,7 @@ Implicit Types (cf : checker_flags).
 
 Section UnivInstanceCongr.
 
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf_ext_wk Σ}.
 
 Local Definition wfΣ1 : wf Σ := wf_ext_wk_wf _ wfΣ.
@@ -80,7 +80,7 @@ Definition uic_pred (Γ : context) (t A : term) : Type :=
     consistent_instance_ext (Σ.1, univs) Σ.2 u' ->
     cmp_universe_instance
       (compare_universe (global_ext_constraints (Σ.1, univs)) Conv) u u' ->
-    @cumulSpec0 cf typing (Σ.1, univs) Γ@[u] Conv t@[u] t@[u'] A@[u].
+    @cumulSpec0 cf gc typing (Σ.1, univs) Γ@[u] Conv t@[u] t@[u'] A@[u].
 
 Definition uic_cumul_pred (Γ : context) (pb : conv_pb) (t v A : term) : Type
   := unit.
@@ -125,7 +125,7 @@ Lemma wfl_ui {Ξ u univs} :
   wf_local (Σ.1, univs) Ξ@[u].
 Proof using All.
   intros X cu.
-  exact (@wf_local_subst_instance _ Σ wfΣ Ξ u univs cu (wfl_conj_fst X)).
+  exact (@wf_local_subst_instance _ _ _ Σ wfΣ Ξ u univs cu (wfl_conj_fst X)).
 Qed.
 
 (** ** Comparing the two annotations
@@ -163,7 +163,7 @@ Lemma ctx_inst_uic {Γ args Ξ u u' univs} :
   cmp_universe_instance
     (compare_universe (global_ext_constraints (Σ.1, univs)) Conv) u u' ->
   cumul_ctx_inst
-    (fun Δ t v A => @cumulSpec0 cf typing (Σ.1, univs) Δ Conv t v A) Γ@[u]
+    (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A) Γ@[u]
     (List.map (subst_instance u) args) (List.map (subst_instance u') args)
     Ξ@[u].
 Proof using All.
@@ -344,7 +344,7 @@ Lemma cumul_brs_ui {Γ ci p ps mdecl idecl brs ctors n u u' univs} :
      × uic_conj (Γ ,,, brctxty.1) br.(bbody) brctxty.2
      × uic_conj (Γ ,,, brctxty.1) brctxty.2 (tSort ps))) n ctors brs ->
   ∑ typs, cumul_branches
-    (fun Δ t v A => @cumulSpec0 cf typing (Σ.1, univs) Δ Conv t v A)
+    (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A)
     Γ@[u] p@[u]
     (List.map (map_branch (subst_instance u) id) brs)
     (List.map (map_branch (subst_instance u') id) brs) typs.
@@ -374,8 +374,8 @@ Qed.
 
 (** [Conv] into any problem, by two appeals to symmetry. *)
 Lemma cumul_conv_pb {Γ pb t v A} {Σ' : global_env_ext} :
-  @cumulSpec0 cf typing Σ' Γ Conv t v A ->
-  @cumulSpec0 cf typing Σ' Γ pb t v A.
+  @cumulSpec0 cf gc typing Σ' Γ Conv t v A ->
+  @cumulSpec0 cf gc typing Σ' Γ pb t v A.
 Proof using Type. intro h. now apply cumul_Sym, cumul_Sym. Qed.
 
 (** ** The ambient context at the two instances
@@ -407,7 +407,7 @@ Proof using All.
   destruct decl as [na [b|] ty sd]; cbn in X |- *; rename X into hj.
   - (* a let-bound declaration *)
     destruct hj as [hb (s & hty & es & rel)]. cbn in hb, hty, es. subst s.
-    assert (cty : @cumulSpec0 cf typing Σ' Γ@[u] Conv ty@[u] ty@[u']
+    assert (cty : @cumulSpec0 cf gc typing Σ' Γ@[u] Conv ty@[u] ty@[u']
                     (tSort sd@[u]))
       by exact (hty.2 _ _ _ cu cu' hcmp).
     assert (htyu' : Σ' ;;; Γ@[u] |- ty@[u'] : tSort sd@[u]).
@@ -500,7 +500,7 @@ Lemma mfix_uic :
   All (on_def_type (lift_typing1 uic_conj) Γ) mfix ->
   All (on_def_body (lift_typing1 uic_conj) (fix_context mfix) Γ) mfix ->
   cumul_mfixpoint
-    (fun Δ t v A => @cumulSpec0 cf typing (Σ.1, univs) Δ Conv t v A)
+    (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A)
     (compare_sort (global_ext_constraints (Σ.1, univs)) Conv) Γ@[u]
     mfix@[u] mfix@[u'].
 Proof using All.
@@ -568,7 +568,7 @@ Ltac uic_fix rule guard_ui wf_ui :=
 Lemma uic_all :
   (forall Γ t A, Σ ;;; Γ |- t : A -> uic_pred Γ t A)
   × (forall Γ pb t v A,
-       @cumulSpec0 cf typing Σ Γ pb t v A -> uic_cumul_pred Γ pb t v A).
+       @cumulSpec0 cf gc typing Σ Γ pb t v A -> uic_cumul_pred Γ pb t v A).
 Proof using All.
   apply (typing_cumulSpec0_ind Σ uic_pred uic_cumul_pred).
 
@@ -761,7 +761,7 @@ Proof using All.
       exact (context_cumulativity_typing hx wx h). }
     (* the predicate comparison *)
     assert (cpred : cumul_predicate
-              (fun Δ t v A => @cumulSpec0 cf typing (Σ.1, univs) Δ Conv t v A)
+              (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A)
               (compare_universe (global_ext_constraints (Σ.1, univs)) Conv)
               Γ@[u] p@[u] p@[u']
               (List.rev (ind_telescope mdecl idecl (p@[u]).(puinst))) ps@[u]).
@@ -870,7 +870,7 @@ Theorem typing_univ_instance_congr {Γ t A u u' univs} :
   cmp_universe_instance
     (compare_universe (global_ext_constraints (Σ.1, univs)) Conv) u u' ->
   Σ ;;; Γ |- t : A ->
-  @cumulSpec0 cf typing (Σ.1, univs) Γ@[u] Conv t@[u] t@[u'] A@[u].
+  @cumulSpec0 cf gc typing (Σ.1, univs) Γ@[u] Conv t@[u] t@[u'] A@[u].
 Proof using All.
   intros cu cu' hcmp h. exact (fst uic_all _ _ _ h _ _ _ cu cu' hcmp).
 Qed.
@@ -882,7 +882,7 @@ End UnivInstanceCongr.
     The form the consumers meet: the term is stored in a declaration, so it is
     typed at that declaration's OWN universe context, and [wf_ext_wk] for that
     context comes from the global environment rather than being assumed. *)
-Lemma typing_univ_instance_congr_decl {cf : checker_flags}
+Lemma typing_univ_instance_congr_decl {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
   (Σ : global_env_ext) Γ t A c decl u u' :
   wf Σ.1 ->
   lookup_env Σ.1 c = Some decl ->
@@ -890,7 +890,7 @@ Lemma typing_univ_instance_congr_decl {cf : checker_flags}
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  @cumulSpec0 cf typing Σ Γ@[u] Conv t@[u] t@[u'] A@[u].
+  @cumulSpec0 cf gc typing Σ Γ@[u] Conv t@[u] t@[u'] A@[u].
 Proof.
   destruct Σ as [Σ0 φ]. intros wfΣ look h cu cu' hcmp.
   unshelve eapply (typing_univ_instance_congr
@@ -910,14 +910,14 @@ Qed.
     available because the term is typed at the declaration's universes: it is
     closed over the declared context. *)
 Section SubstInstanceConv.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma wf_local_decl_instance {Δ c decl u} :
   lookup_env Σ.1 c = Some decl ->
   wf_local (Σ.1, universes_decl_of_decl decl) Δ ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   wf_local Σ Δ@[u].
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look hw cu.
   exact (wf_local_subst_instance_decl Σ Δ c decl u wfΣ look hw cu).
 Qed.
@@ -930,9 +930,9 @@ Theorem subst_instance_conv_decl {Γ Δ ss X A c decl u v} :
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   wf_local Σ Γ ->
   subslet Σ Γ ss Δ@[u] ->
-  @cumulSpec0 cf typing Σ Γ Conv
+  @cumulSpec0 cf gc typing Σ Γ Conv
     (subst0 ss X@[u]) (subst0 ss X@[v]) (subst0 ss A@[u]).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look hX cu cv hcmp wfΓ hsub.
   pose proof (hc := typing_univ_instance_congr_decl Σ Δ X A c decl u v
                       wfΣ look hX cu cv hcmp).
@@ -955,7 +955,7 @@ Lemma conv_boundary_decl_typing {Γ Δ t T c decl u} :
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   wf_local Σ Γ ->
   Σ ;;; Γ ,,, Δ@[u] |- t@[u] : T@[u].
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look ht cu wfΓ.
   exact (weaken_ctx (Γ := Δ@[u]) Γ wfΓ
            (typing_subst_instance_decl Σ Δ t T c decl u wfΣ look ht cu)).
@@ -966,7 +966,7 @@ Lemma wfsort_decl {Δ ty sd c decl u} :
   (Σ.1, universes_decl_of_decl decl) ;;; Δ |- ty : tSort sd ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   wf_sort Σ sd@[u].
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look ht cu.
   exact (typing_wf_sort wfΣ
            (typing_subst_instance_decl Σ Δ ty (tSort sd) c decl u wfΣ look ht cu)).
@@ -987,7 +987,7 @@ Lemma lt_ui_decl {Γ Δ j c decl u} :
            (subst_instance u j.(j_typ))
            (option_map (subst_instance_sort u) j.(j_univ))
            j.(j_rel)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look cu wfΓ X. destruct j as [tm ty univ rel]; cbn.
   eapply lift_typing_mapu
     with (f := subst_instance u) (fu := subst_instance_sort u).
@@ -1008,8 +1008,8 @@ Lemma instance_conv_decl_ctx {Γ Δ X A c decl u v} :
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   wf_local Σ Γ ->
-  @cumulSpec0 cf typing Σ (Γ ,,, Δ@[u]) Conv X@[u] X@[v] A@[u].
-Proof using wfΣ.
+  @cumulSpec0 cf gc typing Σ (Γ ,,, Δ@[u]) Conv X@[u] X@[v] A@[u].
+Proof using wfΣ gc gcc.
   intros look hX cu cv hcmp wfΓ.
   pose proof (hc := typing_univ_instance_congr_decl Σ Δ X A c decl u v
                       wfΣ look hX cu cv hcmp).
@@ -1039,7 +1039,7 @@ Lemma ctx_instances_cc {Γ Δ c decl u v} :
   wf_local Σ Γ ->
   (wf_local Σ (Γ ,,, Δ@[u])
    × cumul_ctx Σ (Γ ,,, Δ@[u]) (Γ ,,, Δ@[v]))%type.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look hw cu cv hcmp wfΓ.
   induction hw using All_local_env_ind1;
     [split; [exact wfΓ|exact (cumul_ctx_pb_refl wfΓ)]|].
@@ -1098,7 +1098,7 @@ Lemma decl_type_at_left {Γ Δ ty sd c decl u v} :
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   wf_local Σ Γ ->
   Σ ;;; Γ ,,, Δ@[u] |- ty@[v] : tSort sd@[u].
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look hty cu cv hcmp wfΓ.
   destruct (ctx_instances_cc look (typing_wf_local hty) cu cv hcmp wfΓ)
     as [w ih].
@@ -1120,7 +1120,7 @@ Lemma decl_term_at_left {Γ Δ b ty sd c decl u v} :
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   wf_local Σ Γ ->
   Σ ;;; Γ ,,, Δ@[u] |- b@[v] : ty@[u].
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look hb hty cu cv hcmp wfΓ.
   destruct (ctx_instances_cc look (typing_wf_local hty) cu cv hcmp wfΓ)
     as [w ih].
@@ -1152,9 +1152,9 @@ Theorem subst_instance_conv_decl2 {Γ Δ ss ss' X sd c decl u v} :
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   wf_local Σ Γ ->
   conv_subslet2 (Σ := Σ) Γ ss ss' Δ@[u] Δ@[v] ->
-  @cumulSpec0 cf typing Σ Γ Conv (subst0 ss X@[u]) (subst0 ss' X@[v])
+  @cumulSpec0 cf gc typing Σ Γ Conv (subst0 ss X@[u]) (subst0 ss' X@[v])
     (tSort sd@[u]).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look hX cu cv hcmp wfΓ hsub.
   pose proof (hcmpS := hcmp). symmetry in hcmpS.
   destruct (ctx_instances_cc look (typing_wf_local hX) cv cu hcmpS wfΓ)
@@ -1174,8 +1174,8 @@ Corollary instance_conv_decl {Γ X A c decl u v} :
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   wf_local Σ Γ ->
-  @cumulSpec0 cf typing Σ Γ Conv X@[u] X@[v] A@[u].
-Proof using wfΣ.
+  @cumulSpec0 cf gc typing Σ Γ Conv X@[u] X@[v] A@[u].
+Proof using wfΣ gc gcc.
   intros look hX cu cv hcmp wfΓ.
   pose proof (h := subst_instance_conv_decl (Γ := Γ) (ss := []) look hX cu cv
                      hcmp wfΓ (emptyslet _ _)).

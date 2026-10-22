@@ -35,13 +35,13 @@ Implicit Types (cf : checker_flags).
 (* ========================================================================= *)
 
 Section WellSubst.
-Context `{cf : checker_flags}.
+Context `{cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
 Lemma well_subst_Up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ na sA A} :
   wf_local Σ (Δ ,, vass na sA A.[σ]) ->
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Δ ,, vass na sA A.[σ] ⊢ ⇑ σ : Γ ,, vass na sA A.
-Proof using Type.
+Proof using Type gcc.
   intros hΔ h. split.
   - intros [|n] decl e.
     + simpl in *. inversion e. subst. clear e. simpl.
@@ -63,7 +63,7 @@ Lemma well_subst_Up' {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ na sA t A} :
   wf_local Σ (Δ ,, vdef na sA t.[σ] A.[σ]) ->
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Δ ,, vdef na sA t.[σ] A.[σ] ⊢ ⇑ σ : Γ ,, vdef na sA t A.
-Proof using Type.
+Proof using Type gcc.
   intros wf h. split.
   - intros [|n] decl e.
     * simpl in *. inversion e. subst. clear e. simpl.
@@ -89,7 +89,7 @@ Lemma well_subst_app {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
   wf_local Σ (Δ ,,, inst_context σ Δ') ->
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Δ ,,, inst_context σ Δ' ⊢ ⇑^#|Δ'| σ : Γ ,,, Δ'.
-Proof using Type.
+Proof using Type gcc.
   induction Δ' as [|[na [b|] ty] Δ']; simpl => hwf hsub.
   - eapply well_subst_ext; eauto.
     now rw Upn_0.
@@ -115,7 +115,7 @@ Lemma well_subst_app_up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
   wf_local Σ (Δ ,,, inst_context σ Δ') ->
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Δ ,,, inst_context σ Δ' ⊢ up #|Δ'| σ : Γ ,,, Δ'.
-Proof using Type.
+Proof using Type gcc.
   intros wf Hσ.
   eapply well_subst_ext.
   2:now rw up_Upn.
@@ -215,7 +215,7 @@ End Instantiation.
 
 Section InstTyping.
 
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The two motives.  [inst_cumul_pred] carries [is_closed_context Γ] for the
@@ -226,14 +226,14 @@ Definition inst_typing_pred (Γ : context) (t A : term) : Type :=
 
 Definition inst_cumul_pred (Γ : context) pb (t u A : term) : Type :=
   forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ -> is_closed_context Γ ->
-    @cumulSpec0 cf typing Σ Δ pb t.[σ] u.[σ] A.[σ].
+    @cumulSpec0 cf gc typing Σ Δ pb t.[σ] u.[σ] A.[σ].
 
 Lemma wf_local_app_inst_P Γ Ξ :
   All_local_rel (lift_typing1 inst_typing_pred) Γ Ξ ->
   forall Δ σ,
   wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros X Δ σ hΔ hσ.
   induction X using All_local_rel_ind1.
   1: assumption.
@@ -250,7 +250,7 @@ Lemma lt_inst {Γ j Δ σ} :
   lift_typing1 (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type) Γ j ->
   wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
   lift_typing0 (typing Σ Δ) (judgment_map (inst σ) j).
-Proof using wfΣ.
+Proof using wfΣ gc.
   intros X hΔ hσ.
   exact (lt_conj_map Σ _ (Δ := Δ) X (fun t T _ HT => HT _ _ hΔ hσ) (fun _ => eq_refl)).
 Qed.
@@ -263,7 +263,7 @@ Lemma wfl_inst {Γ Ξ Δ σ} :
     (Γ ,,, Ξ) ->
   wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros X hΔ hσ.
   eapply (wf_local_app_inst_P Γ Ξ); [|exact hΔ|exact hσ].
   refine (snd (All_local_env_app_inv (Γ := Γ) (Γ' := Ξ) _)).
@@ -298,7 +298,7 @@ Lemma inst_cstr_node_type {ind i mdecl idecl cdecl u args} σ :
   #|args| = context_assumptions (cstr_telescope ind mdecl cdecl u) ->
   (cstr_node_type ind mdecl cdecl u args).[σ]
   = cstr_node_type ind mdecl cdecl u (map (inst σ) args).
-Proof using wfΣ.
+Proof using wfΣ gc.
   intros declc hlen.
   assert (cltel : closed_ctx (cstr_telescope ind mdecl cdecl u)).
   { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
@@ -329,7 +329,7 @@ Lemma inst_case_motive {ci mdecl idecl p} σ :
   (case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p).[σ]
   = case_motive (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p))
       (inst_predicate σ p).
-Proof using wfΣ.
+Proof using wfΣ gc.
   intros decli wfp.
   rw /case_motive inst_it_mkLambda_or_LetIn.
   rw (inst_case_predicate_context (Σ := Σ) decli wfp).
@@ -343,7 +343,7 @@ Lemma inst_case_type {ci mdecl idecl p indices c} σ :
   (case_type (case_predicate_context ci.(ci_ind) mdecl idecl p) p indices c).[σ]
   = case_type (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p))
       (inst_predicate σ p) (map (inst σ) indices) c.[σ].
-Proof using wfΣ.
+Proof using wfΣ gc.
   intros decli wfp.
   rw /case_type inst_mkApps inst_app_spine /=.
   rw (inst_case_motive (ci := ci) σ decli wfp).
@@ -369,7 +369,7 @@ Lemma csc_inst {Γ ci p ps mdecl idecl indices Δ σ} :
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci
     (inst_predicate σ p) ps mdecl idecl (map (inst σ) indices)
     (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros isdecl Hside hΔ hσ.
   destruct Hside as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
   assert (epctx : inst_context σ (case_predicate_context ci.(ci_ind) mdecl idecl p)
@@ -410,7 +410,7 @@ Lemma cbt_inst {Γ ci p ps mdecl idecl brs Δ σ} :
        (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p))
        (inst_predicate σ p))
     (map (inst_branch σ) brs).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros isdecl wfp Hbrty hΔ hσ.
   destruct Hbrty as [wfbrs Hbrs].
   assert (epctx : inst_context σ (case_predicate_context ci.(ci_ind) mdecl idecl p)
@@ -501,7 +501,7 @@ Lemma cumul_branches_inst {Γ p brs brs' typs Δ σ} :
   cumul_branches (fun Γ' t u A => cumulSpec0 typing Σ Γ' Conv t u A) Δ
     (inst_predicate σ p) (map (inst_branch σ) brs) (map (inst_branch σ) brs')
     (map2 (fun br ty => inst (⇑^#|br.(bcontext)| σ) ty) brs typs).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hall h hΔ hσ.
   unfold cumul_branches, cumul_branch.
   induction h as [|br br' ty l l' l'' r rs ih] in hall |- *; [constructor|].
@@ -555,7 +555,7 @@ Lemma cumul_iota_irrel_inst :
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    @cumulSpec0 cf typing Σ (Γ ,,, cbty.1) Conv
+    @cumulSpec0 cf gc typing Σ (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
     inst_cumul_pred (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
@@ -768,7 +768,7 @@ Ltac inst_fix_cumul rule guard_inst wf_inst :=
 
 Lemma typing_cumulSpec0_inst :
   (forall Γ t A, Σ ;;; Γ |- t : A -> inst_typing_pred Γ t A)
-  × (forall Γ pb t u A, @cumulSpec0 cf typing Σ Γ pb t u A -> inst_cumul_pred Γ pb t u A).
+  × (forall Γ pb t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> inst_cumul_pred Γ pb t u A).
 Proof.
   apply (typing_cumulSpec0_ind Σ inst_typing_pred inst_cumul_pred).
 
@@ -1467,7 +1467,7 @@ Lemma type_inst {Γ Δ σ t A} :
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Γ |- t : A ->
   Σ ;;; Δ |- t.[σ] : A.[σ].
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hΔ hσ h. exact (fst typing_cumulSpec0_inst _ _ _ h _ _ hΔ hσ).
 Qed.
 
@@ -1475,9 +1475,9 @@ Lemma cumulSpec0_inst {Γ Δ σ pb t u A} :
   wf_local Σ Δ ->
   Σ ;;; Δ ⊢ σ : Γ ->
   is_closed_context Γ ->
-  @cumulSpec0 cf typing Σ Γ pb t u A ->
-  @cumulSpec0 cf typing Σ Δ pb t.[σ] u.[σ] A.[σ].
-Proof using wfΣ.
+  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
+  @cumulSpec0 cf gc typing Σ Δ pb t.[σ] u.[σ] A.[σ].
+Proof using wfΣ gc gcc.
   intros hΔ hσ hΓ h. exact (snd typing_cumulSpec0_inst _ _ _ _ _ h _ _ hΔ hσ hΓ).
 Qed.
 

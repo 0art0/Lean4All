@@ -48,13 +48,13 @@ Proof.
   - apply monomorphic_level_notin_AUContext.
 Qed.
 
-Lemma not_var_global_levels {cf : checker_flags} {Σ} (hΣ : wf Σ) :
+Lemma not_var_global_levels {cf : checker_flags} {gc : GuardChecker} {Σ} (hΣ : wf Σ) :
   LevelSet.For_all (negb ∘ Level.is_var) (global_levels Σ).
 Proof.
   destruct hΣ as [onu ond]. apply onu.
 Qed.
 
-Lemma in_var_global_ext {cf : checker_flags} n Σ :
+Lemma in_var_global_ext {cf : checker_flags} {gc : GuardChecker} n Σ :
   wf Σ.1 ->
   LevelSet.In (Level.lvar n) (global_ext_levels Σ) ->
   LevelSet.In (Level.lvar n) (levels_of_udecl Σ.2).
@@ -139,7 +139,7 @@ Proof.
 Qed.
 
 Section CheckerFlags.
-  Context {cf:checker_flags}.
+  Context {cf:checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 
   Lemma wf_sort_type0 Σ : wf_sort Σ Sort.type0.
   Proof using Type.
@@ -315,7 +315,7 @@ Section CheckerFlags.
     on_udecl_prop Σ (Monomorphic_ctx) ->
     Forall (wf_universe (Σ, Monomorphic_ctx)) u ->
     forallb (fun x => LevelSet.for_all (negb ∘ Level.is_var) (Universe.levels x)) u.
-  Proof using Type.
+  Proof using Type gcc.
     move=> wf onu hf.
     rw All_forallb => //. solve_all.
     apply/LevelSet.for_all_spec => l /Universe.levels_spec [k] /H //=.
@@ -325,7 +325,7 @@ Section CheckerFlags.
   Lemma wf_level_sub Σ univs u :
     wf_level (Σ, Monomorphic_ctx) u ->
     wf_level (Σ, univs) u.
-  Proof using cf.
+  Proof using cf gc gcc.
     intros wfx.
     red in wfx |- *.
     eapply LevelSet.union_spec in wfx; simpl in *.
@@ -336,7 +336,7 @@ Section CheckerFlags.
   Lemma wf_universe_sub Σ univs u :
     wf_universe (Σ, Monomorphic_ctx) u ->
     wf_universe (Σ, univs) u.
-  Proof using cf.
+  Proof using cf gc gcc.
     intros wfx.
     red in wfx |- *.
     move=> l /wfx /wf_level_sub. apply.
@@ -345,7 +345,7 @@ Section CheckerFlags.
   Lemma wf_instance_sub Σ univs u :
     wf_instance (Σ, Monomorphic_ctx) u ->
     wf_instance (Σ, univs) u.
-  Proof using cf.
+  Proof using cf gc gcc.
     intros wfu.
     red in wfu |- *.
     eapply Forall_impl; eauto.
@@ -375,7 +375,7 @@ Section CheckerFlags.
     wf_instance (Σ, univs) u' ->
     wf_instance (Σ, φ) u ->
     wf_instance (Σ, φ) (subst_instance u u').
-  Proof using Type.
+  Proof using Type gcc.
     intros wfΣ onup Hs cu.
     destruct univs.
     - red in Hs |- *.
@@ -585,7 +585,7 @@ Section CheckerFlags.
       formed at the instance, and so is an instance of them.  What is left is
       the traversal, and the nodes that carry a list of plain terms or a sort
       beside their subterms are then closed by [solve_all]. *)
-  Proof using Type.
+  Proof using Type gcc.
     intros wfΣ onudecl cu.
     destruct Σ as [Σ0 univs']. cbn in *.
     assert (hsort : forall s, on_sortb (wf_universeb (Σ0, univs)) s ->
@@ -932,7 +932,7 @@ Section CheckerFlags.
     wf_ctx_universes Σ Γ -> wf_universes Σ T -> wf_sortb Σ s ->
     wf_universes Σ t ->
     wf_universes Σ (it_mkLambda_or_LetIn Γ T s t).
-  Proof using cf.
+  Proof using cf gc gcc.
     induction Γ as [|d Γ ih] in T, s, t |- *; cbn; auto.
     rw /wf_ctx_universes /= => /andP[] hd hΓ hT hs ht.
     rw it_mkLambda_or_LetIn_cons. apply ih => //.
@@ -985,7 +985,7 @@ Section CheckerFlags.
     wf_instance Σ u ->
     wf_ctx_universes (Σ.1, univs) Δ ->
     wf_ctx_universes Σ (subst_instance u Δ).
-  Proof using Type.
+  Proof using Type gcc.
     intros wfΣ ond cu.
     rw /wf_ctx_universes /subst_instance /subst_instance_context /map_context_su
        forallb_map.
@@ -1049,7 +1049,7 @@ Section CheckerFlags.
     All (fun t => wf_universes Σ t) σ ->
     All (fun t => wf_universes Σ t) args ->
     forallb (wf_annot_universes Σ) (app_spine_tel Δt s T σ args).
-  Proof using cf.
+  Proof using cf gc gcc.
     induction Δt as [|d Δt ih] in T, s, σ, args |- *; cbn; auto.
     rw /wf_ctx_universes /= => /andP[] hd hΔ hs hT hσ hargs.
     move: hd; rw /wf_decl_universes /on_decl_universes.
@@ -1081,7 +1081,7 @@ Section CheckerFlags.
     wf_ctx_universes Σ Δ -> wf_sortb Σ s -> wf_universes Σ T ->
     All (fun t => wf_universes Σ t) args ->
     forallb (wf_annot_universes Σ) (app_spine Δ s T args).
-  Proof using cf.
+  Proof using cf gc gcc.
     intros hΔ hs hT hargs. rw /app_spine.
     apply wf_universes_app_spine_tel => //; try constructor.
     rw /wf_ctx_universes forallb_rev. exact hΔ.
@@ -1365,7 +1365,7 @@ Section CheckerFlags.
     env_prop (fun Σ Γ t T => wf_universes Σ t && wf_universes Σ T)
       (fun Σ _ j => lift_wfbu_term (wf_universes Σ) (wf_sortb Σ) j)
       (fun Σ Γ => wf_ctx_universes Σ Γ).
-  Proof using Type.
+  Proof using Type gcc.
     apply typing_ind_env; unfold lift_wfbu_term; intros; rename_all_hyps; cbn;
       rw -!/(wf_universes _ _); specIH; to_prop; cbn; auto.
     (* the judgement *)
@@ -1534,7 +1534,7 @@ Qed.
   Lemma typing_wf_universes {Σ : global_env_ext} {Γ t T} :
     wf Σ ->
     Σ ;;; Γ |- t : T -> wf_universes Σ t && wf_universes Σ T.
-  Proof using Type.
+  Proof using Type gcc.
     intros wfΣ Hty.
     exact (env_prop_typing wf_types _ wfΣ _ _ _ Hty).
   Qed.
@@ -1542,7 +1542,7 @@ Qed.
   Lemma typing_sort_wf {Σ : global_env_ext} {Γ s T} :
     wf Σ ->
     Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
-  Proof using Type.
+  Proof using Type gcc.
     intros wfΣ Hty.
     apply typing_wf_universes in Hty as [wfs _]%andb_and; auto.
     cbn in wfs. now to_wfu.
@@ -1554,7 +1554,7 @@ Qed.
     wf Σ ->
     Σ ;;; Γ |- tSort sProp : T ->
     Σ ;;; Δ |- tSort sSProp : U -> False.
-  Proof using Type.
+  Proof using Type gcc.
     intros wfΣ hProp hSProp.
     apply (wf_sort_propositional_exclusive Σ).
     split; eapply typing_sort_wf; eassumption.
@@ -1563,14 +1563,14 @@ Qed.
   Lemma typing_wf_sort {Σ : global_env_ext} {Γ t s} :
     wf Σ ->
     Σ ;;; Γ |- t : tSort s -> wf_sort Σ s.
-  Proof using Type.
+  Proof using Type gcc.
     intros wfΣ Hty.
     apply typing_wf_universes in Hty as [_ wfs]%andb_and; auto.
     cbn in wfs. now to_wfu.
   Qed.
 
   Lemma isType_wf_universes {Σ Γ T} : wf Σ.1 -> isType Σ Γ T -> wf_universes Σ T.
-  Proof using Type.
+  Proof using Type gcc.
     intros wfΣ (_ & s & Hs & _). now eapply typing_wf_universes in Hs as [HT _]%andb_and.
   Qed.
 

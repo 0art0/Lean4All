@@ -15,7 +15,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section NeutralFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A runtime cache exposes its inferred type at weak-head form. When a
     reference certificate already has a weak-head inferred type, the two

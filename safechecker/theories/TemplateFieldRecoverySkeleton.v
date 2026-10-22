@@ -23,11 +23,10 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (guard_annotations : @GuardCheckerCorrect cf).
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Definition normalize := principal_head_exposure (sq w) (sq inj) (sq norm) (sq comparison).
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := w; validation_injectivity := inj;
@@ -53,9 +52,9 @@ Proof.
   - destruct available as [unused [s [sorted [same relevance]]]].
     cbn in same. subst s.
     destruct ih as [tail_bound tails].
-    destruct (typed_erasure_inference_complete_guard settings guard_annotations sorted)
+    destruct (typed_erasure_inference_complete_guard settings sorted)
       as [type_bound types].
-    destruct (typed_recovery_skeleton_guard settings guard_annotations _ _ _ sorted)
+    destruct (typed_recovery_skeleton_guard settings _ _ _ sorted)
       as [type_shape_bound type_shapes].
     exists (Nat.max tail_bound (Nat.max type_bound type_shape_bound)). intros fuel enough Γ' contexts hwΓ'.
     destruct (tails fuel ltac:(lia) Γ' contexts hwΓ') as [[Δ' hΔ'] [found_tail [new_contexts tail_shapes]]].
@@ -81,13 +80,13 @@ Proof.
   - destruct available as [body [s [sorted [same relevance]]]].
     cbn in same. subst s.
     destruct ih as [tail_bound tails].
-    destruct (typed_erasure_inference_complete_guard settings guard_annotations sorted)
+    destruct (typed_erasure_inference_complete_guard settings sorted)
       as [type_bound types].
-    destruct (typed_recovery_skeleton_guard settings guard_annotations _ _ _ sorted)
+    destruct (typed_recovery_skeleton_guard settings _ _ _ sorted)
       as [type_shape_bound type_shapes].
-    destruct (typed_erasure_inference_complete_guard settings guard_annotations body)
+    destruct (typed_erasure_inference_complete_guard settings body)
       as [body_bound bodies].
-    destruct (typed_recovery_skeleton_guard settings guard_annotations _ _ _ body)
+    destruct (typed_recovery_skeleton_guard settings _ _ _ body)
       as [body_shape_bound body_shapes].
     exists (Nat.max tail_bound (Nat.max type_bound (Nat.max body_bound
       (Nat.max type_shape_bound body_shape_bound)))).
@@ -202,7 +201,7 @@ Proof.
   { clear typed. induction args as [|a args ih]; [constructor|].
     constructor; [|exact ih].
     intros Γ0 T typed_a.
-    exact (typed_recovery_skeleton_guard settings guard_annotations a Γ0 T typed_a). }
+    exact (typed_recovery_skeleton_guard settings a Γ0 T typed_a). }
   pose proof (shapes := arguments_uniform_skeleton settings Γ args Ξ typed inputs).
   destruct (eventually_all _ args shapes) as [bound ready].
   exists bound. intros fuel enough Γ' contexts hw Δ ss hss Ξ' hΞ' raws result same_raw found.

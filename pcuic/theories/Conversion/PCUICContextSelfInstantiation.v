@@ -19,7 +19,7 @@ Local Open Scope type_scope.
 Local Open Scope sigma_scope.
 
 Section SelfInstantiation.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma self_instantiation_subslet_lift {Γ Δ s Θ} :
   wf_local Σ (Γ ,,, Δ) -> subslet Σ Γ s Θ ->
@@ -94,9 +94,9 @@ Proof.
  exact (cumul_Refl typing Σ Γ Conv _ _ (type_Rel Σ Γ n d w lookup)).
 Qed.
 
-Local Arguments cs_left {cf Σ Γ Γ' σ σ' Δ Δ'} _.
-Local Arguments cs_conv {cf Σ Γ Γ' σ σ' Δ Δ'} _ _ _ _.
-Local Arguments cs_wf {cf Σ Γ Γ' σ σ' Δ Δ'} _.
+Local Arguments cs_left {cf gc Σ Γ Γ' σ σ' Δ Δ'} _.
+Local Arguments cs_conv {cf gc Σ Γ Γ' σ σ' Δ Δ'} _ _ _ _.
+Local Arguments cs_wf {cf gc Σ Γ Γ' σ σ' Δ Δ'} _.
 Lemma conv_subst_extend_expanded {Γ σ d t} :
  conv_subst (Σ := Σ) Γ Γ σ ids Γ Γ ->
  wf_local Σ (Γ ,, d) ->

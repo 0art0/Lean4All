@@ -28,7 +28,7 @@ Definition direct_test_type_context : context :=
   [vass direct_test_name (Sort.super Sort.type0) direct_test_type].
 
 Section Executions.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
@@ -43,7 +43,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}
 Definition direct_test_certificate Γ (wfΓ : wf_local Σ Γ) :
   direct_checking_certificate declarations (global_ext_levels Σ) UnivConstraintSet.empty valid_sort (trans_local Γ).
 Proof.
-  econstructor; [exact (sq wfΣ)|exact (sq hInj)|exact (sq hNorm)|exact (sq hComparison)|
+  econstructor; try exact gcc; [exact (sq wfΣ)|exact (sq hInj)|exact (sq hNorm)|exact (sq hComparison)|
     exact (sq translated)|reflexivity|exact constraints_empty|exact valid_sort_spec|].
   apply sq. exists Γ. split; [exact wfΓ|reflexivity].
 Qed.

@@ -46,7 +46,7 @@ Definition infer_template_backend_conversion declarations universes
  end).
 
 
-Class direct_conversion_contract {cf : checker_flags} (Σ : global_env_ext)
+Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     declarations (backend : template_split_backend declarations (template_constraint_universes Σ)) : Prop := {
   direct_model_head_complete : forall Γ A s, typing Σ Γ A (tSort s) ->
     exists H,
@@ -62,7 +62,7 @@ Class direct_conversion_contract {cf : checker_flags} (Σ : global_env_ext)
       (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥)
 }.
 
-Lemma direct_model_head_total {cf : checker_flags} {Σ : global_env_ext}
+Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
     Γ A s (sorted : typing Σ Γ A (tSort s)) :
   exists H,
@@ -70,12 +70,12 @@ Lemma direct_model_head_total {cf : checker_flags} {Σ : global_env_ext}
       (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
     ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
 Proof.
-  destruct (@direct_model_head_complete cf Σ declarations backend conversion Γ A s sorted)
+  destruct (@direct_model_head_complete cf gc Σ declarations backend conversion Γ A s sorted)
     as [H [computed [[[typed converted] normal]]]].
   exists H. split; [exact computed|]. apply sq. now split.
 Qed.
 
-Lemma direct_model_conversion_iff {cf : checker_flags} {Σ : global_env_ext}
+Lemma direct_model_conversion_iff {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
     {Γ t u A B s} (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
     (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
@@ -83,7 +83,7 @@ Lemma direct_model_conversion_iff {cf : checker_flags} {Σ : global_env_ext}
     (trans_local Γ) (trans t) (trans u) ↦ Some true <->
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
-  destruct (@direct_model_conversion_total cf Σ declarations backend conversion _ _ _ _ _ _
+  destruct (@direct_model_conversion_total cf gc Σ declarations backend conversion _ _ _ _ _ _
     left right sorted) as [answer [computed correct]].
   split.
   - intro accepted. apply correct. assert (same : Some answer = Some true).
@@ -92,7 +92,7 @@ Proof.
   - intro converted. apply correct in converted. now subst answer.
 Qed.
 
-Definition completed_direct_conversion_contract {cf : checker_flags} {Σ : global_env_ext}
+Definition completed_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations) :
@@ -112,7 +112,7 @@ Proof.
       left right sorted).
 Qed.
 
-Definition staged_direct_conversion_contract {cf : checker_flags} {Σ : global_env_ext}
+Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds) :
@@ -176,7 +176,7 @@ Proof.
   destruct (nth_error md.(Ast.Env.ind_bodies) ind.(inductive_ind)); reflexivity.
 Qed.
 
-Definition staged_direct_environment_contract {cf : checker_flags} {Σ : global_env_ext}
+Definition staged_direct_environment_contract {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : wf Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds) :
   direct_environment_contract Σ (staged_completed_view ds) (staged_direct_signatures ds).
@@ -195,7 +195,7 @@ Proof.
     apply declared_inductive_from_gen. split; assumption.
 Qed.
 
-Definition completed_direct_environment_contract {cf : checker_flags} {Σ : global_env_ext}
+Definition completed_direct_environment_contract {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : wf Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations) :
   direct_environment_contract Σ declarations (completed_direct_signatures declarations).

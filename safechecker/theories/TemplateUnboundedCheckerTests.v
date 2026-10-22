@@ -10,6 +10,8 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Definition unbounded_quoted_resources := resources_without_fuel quoted_resources.
 
 Lemma quoted_identity_search_defined :
@@ -48,3 +50,5 @@ Example unbounded_inductive_environment_is_well_formed :
   ∥ wf (value (check_template_environment unbounded_quoted_resources quoted_nat.1)
     quoted_nat_search_defined).π1 ∥.
 Proof. exact (check_template_environment_sound _ _ _). Qed.
+
+End GuardParameters.

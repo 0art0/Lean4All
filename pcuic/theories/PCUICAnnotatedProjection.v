@@ -103,7 +103,7 @@ Proof.
 Qed.
 
 Section ProjectionTyping.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
   {pars : list term} {c : term}.
@@ -245,7 +245,7 @@ Proof.
 Qed.
 
 Section RecordEtaWalk.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
   {pars : list term} {x : term}.
@@ -346,7 +346,7 @@ Qed.
 End RecordEtaWalk.
 
 Section ProjectionInversion.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_projection_inversion {Γ p u pars s c T} :
   Σ ;;; Γ |- tProj p u pars s c : T ->
@@ -376,7 +376,7 @@ Qed.
 Lemma annotated_ind_instance {Γ ind u args T md id} :
   declared_inductive Σ ind md id -> Σ ;;; Γ |- tInd ind u args : T ->
   consistent_instance_ext Σ md.(ind_universes) u.
-Proof using wfΣ.
+Proof using wfΣ gc.
   intros hd ht. depind ht.
   - assert (he : mdecl = md /\ idecl = id).
     { pose proof hd as hd1. pose proof d as hd2.
@@ -390,7 +390,7 @@ Qed.
 Lemma annotated_scrutinee_instance {Γ ind u args c md id} :
   declared_inductive Σ ind md id -> Σ ;;; Γ |- c : tInd ind u args ->
   consistent_instance_ext Σ md.(ind_universes) u.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd hc. destruct (annotated_typing_boundary hc) as [s hs].
   exact (annotated_ind_instance hd hs).
 Qed.
@@ -398,7 +398,7 @@ Qed.
 End ProjectionInversion.
 
 Section DeclaredProjectionTyping.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_subslet_head {Γ a s Δ} :
   subslet Σ Γ (a :: s) Δ -> ∑ T, Σ ;;; Γ |- a : T.
@@ -421,7 +421,7 @@ Lemma declared_projection_sorting {Γ p md id cd pd u pars c} :
   ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params))) ->
   Σ ;;; Γ |- subst0 (c :: List.rev pars) pd.(proj_type)@[u]
     : tSort (subst_instance_sort u pd.(proj_sort)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd hc hlen hi.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
@@ -449,7 +449,7 @@ Lemma declared_projection_typing {Γ p md id cd pd u pars c} :
   ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params))) ->
   Σ ;;; Γ |- tProj p u pars (subst_instance_sort u pd.(proj_sort)) c
     : subst0 (c :: List.rev pars) pd.(proj_type)@[u].
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd hc hlen hi.
   eapply type_Proj;
     [exact hd|exact (annotated_scrutinee_instance (proj1 (proj1 hd)) hc)
@@ -471,7 +471,7 @@ End DeclaredProjectionTyping.
     the relation between the two substitutions is built here, one field at a
     time, by the projection node's own congruence [cumul_Proj]. *)
 Section ProjectionInstances.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u v : Instance.t}
   {pars : list term} {c : term}.
@@ -508,7 +508,7 @@ Lemma projection_field_data {pd k} :
     (forall w, consistent_instance_ext Σ md.(ind_universes) w ->
       subst0 (c :: List.rev pars) pd.(proj_type)@[w] =
       subst0 (rprojs w k ++ List.rev pars) A@[w]).
-Proof using hd hlenpars hps wfΣ.
+Proof using hd hlenpars hps wfΣ gc gcc.
   intros hpd hk.
   pose proof (hp := nth_error_alli hpd (on_projs _ _ _ _ _ _ hps)).
   change (match nth_error fields (nfields - S k) with
@@ -639,7 +639,7 @@ End ProjectionInstances.
     field index's bound are what the global environment says about the block,
     so a consumer only has to supply the two nodes' scrutinee and parameter
     walks. *)
-Corollary declared_projection_instance_conv {cf : checker_flags}
+Corollary declared_projection_instance_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     {Σ : global_env_ext} {wfΣ : wf Σ} {Γ p md id cd pd u v pars c} :
   declared_projection Σ p md id cd pd ->
   consistent_instance_ext Σ md.(ind_universes) u ->

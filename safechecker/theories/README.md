@@ -191,10 +191,12 @@ declaration. Runtime prefixes and results contain only Template data; annotated
 well-formed prefixes occur only in squashed proof witnesses. Soundness includes
 readback up to the permitted adaptations. On typed erasures, completeness
 returns the original Template environment exactly. Recursive blocks are
-checked by the Template guard that
-[`TemplateGuardChecking.v`](TemplateGuardChecking.v) postulates, together with
-its coincidence with the PCUIC guard along the translation; soundness and
-completeness follow from that coincidence, without a guard hypothesis. Constant-only completeness
+checked by the Template guard the checker is given, a parameter
+(`TemplateGuardChecker`) of [`TemplateGuardChecking.v`](TemplateGuardChecking.v)
+like `checker_flags`. Its coincidence with the PCUIC guard along the
+translation is the class `TemplateGuardCoincides`; soundness and completeness
+follow from it. The certificate carries it, with `GuardCheckerCorrect`, next
+to the flags it depends on; completeness takes it as a class argument. Constant-only completeness
 needs no inductive-acceptance assumption and can use `direct_reject_inductive`.
 This generic interface retains explicit inductive-worker contracts. The concrete
 `check_template_kernel_environment` entry point above instantiates the walk with
@@ -2304,8 +2306,8 @@ sorts. `guard_annotation_checks` combines the core annotation law with context
 transport and proved syntactic-check transport.
 
 The separate `GuardAnnotationInvariant` class has been removed. Recovery APIs
-use `GuardCheckerCorrect`, whose existing `guard_checking_correct` postulate now
-supplies the stronger specification. There is no new standalone axiom; verifying
+use `GuardCheckerCorrect`, a class hypothesis that now states the stronger
+specification. There is no standalone axiom; verifying
 a concrete guard requires proving these fields as well as the existing laws.
 The temporary unchecked backend still uses `TemplateQuoteCheck.assumed_guarded`
 to justify its always-accepting decision procedure. Annotation transport no

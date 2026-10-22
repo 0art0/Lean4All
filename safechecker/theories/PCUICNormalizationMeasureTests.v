@@ -20,7 +20,7 @@ Lemma variable_inferred_cache_not_smaller i nT :
 Proof. pose proof (nf_size_pos nT). cbn [nf_size]. lia. Qed.
 
 Section CertificateSize.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition certified_reflexive_type_reduction Γ A s
     (sorted : typing Σ Γ A (tSort s)) (normal : TypingCertificates.whnf Σ Γ A) :

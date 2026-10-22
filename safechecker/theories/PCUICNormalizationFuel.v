@@ -22,7 +22,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section RecursiveFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Definition query_fuel_bound q : Type :=
@@ -60,7 +60,7 @@ Defined.
 End RecursiveFuel.
 
 Section TypeFromTerm.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Definition sort_form_shape_statement j : Type :=
@@ -142,7 +142,7 @@ Qed.
 End TypeFromTerm.
 
 Section NeutralBaseFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Lemma neutral_direct_step_none Γ t :
@@ -240,7 +240,7 @@ Defined.
 End NeutralBaseFuel.
 
 Section NeutralTermFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).

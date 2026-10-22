@@ -13,7 +13,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Record direct_inductive_resources {cf : checker_flags} (guard : direct_staged_guard) : Prop := {
+Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} (guard : direct_staged_guard) : Prop := {
   direct_inductive_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
   direct_inductive_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   direct_inductive_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
@@ -23,7 +23,7 @@ Record direct_inductive_resources {cf : checker_flags} (guard : direct_staged_gu
         (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds) ∥
 }.
 
-Theorem direct_inductive_sound {cf : checker_flags} guard
+Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (Σ : global_env_ext) decls
     (wfΣ : wf Σ) (translated : trans_global_decls Σ.1.(declarations) = Some decls)
     kn raw (own : raw.(Ast.Env.ind_universes) = Σ.2) :
@@ -69,35 +69,35 @@ Proof.
     + exact sameUniverses.
 Qed.
 
-Inductive direct_inductive_certificate sprop guard env raw : Prop :=
-| certify_direct_inductive {cf : checker_flags} (Σ : global_env_ext) decls :
+Inductive direct_inductive_certificate {gc : GuardChecker} sprop guard env raw : Prop :=
+| certify_direct_inductive {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) decls :
     sprop = use_sprop -> direct_inductive_resources guard -> ∥ wf Σ ∥ ->
     trans_global_decls Σ.1.(declarations) = Some decls ->
     env = direct_raw_ext Σ decls -> raw.(Ast.Env.ind_universes) = Σ.2 ->
     direct_inductive_certificate sprop guard env raw.
 
-Definition direct_inductive_domain sprop guard env kn raw
+Definition direct_inductive_domain {gc : GuardChecker} sprop guard env kn raw
     (certificate : direct_inductive_certificate sprop guard env raw) :
   defined (direct_inductive sprop guard env kn raw).
 Proof.
-  destruct certificate as [cf Σ decls -> resources [wfΣ] translated -> own].
+  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] translated -> own].
   destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own)
     as [result [[domain computed] sound]]. exact domain.
 Qed.
 
-Definition check_template_direct_inductive sprop guard env kn raw certificate :=
+Definition check_template_direct_inductive {gc : GuardChecker} sprop guard env kn raw certificate :=
   value (direct_inductive sprop guard env kn raw)
     (direct_inductive_domain sprop guard env kn raw certificate).
 
-Theorem check_template_direct_inductive_sound sprop guard env kn raw certificate checked :
+Theorem check_template_direct_inductive_sound {gc : GuardChecker} sprop guard env kn raw certificate checked :
   check_template_direct_inductive sprop guard env kn raw certificate = Some checked ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) decls completed,
       (env = direct_raw_ext Σ decls) * (trans_global_decls Σ.1.(declarations) = Some decls) *
-      on_inductive (lift_typing (@typing cf)) Σ kn completed *
+      on_inductive (lift_typing (@typing cf gc)) Σ kn completed *
       (trans_minductive_body kn completed = Some checked) * (completed.(ind_universes) = Σ.2) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf Σ decls -> resources [wfΣ] translated -> own].
+  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] translated -> own].
   destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own)
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.

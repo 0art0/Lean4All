@@ -39,12 +39,12 @@ Proof.
 Qed.
 
 Section Smash.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_wf_smash_gen {Γ Δ Δ'} :
   wf_local Σ (Δ' ,,, Γ) -> wf_local_rel Σ (Δ' ,,, Γ) Δ ->
   wf_local_rel Σ Δ' (smash_context Δ Γ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction Γ as [|[na [b|] A sd] Γ ih] in Δ |- *; intros hw hΔ; cbn; [exact hΔ| |].
   - pose proof (hj := (All_local_env_tip hw).2).
     apply ih; [exact (All_local_env_tip hw).1|].
@@ -63,7 +63,7 @@ Qed.
 
 Lemma annotated_wf_smash {Γ Δ} :
   wf_local Σ (Γ ,,, Δ) -> wf_local Σ (Γ ,,, smash_context [] Δ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intro hw. apply All_local_env_app; [exact (All_local_env_app_inv hw).1|].
   eapply annotated_wf_smash_gen; [exact hw|constructor].
 Qed.

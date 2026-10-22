@@ -21,7 +21,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma wf_tele_context {cf : checker_flags} {Σ : global_env_ext} {Γ Ξ}
+Lemma wf_tele_context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ Ξ}
     (typed : wf_tele (Σ := Σ) Γ Ξ) :
   wf_local Σ Γ -> wf_local Σ (Γ ,,, List.rev Ξ).
 Proof.
@@ -32,7 +32,7 @@ Proof.
 Qed.
 
 Section TelescopeTransport.
-Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ).
 
 (** Both the substitution entries and the declarations they instantiate may
     change. In particular, local definitions need two different substitutions. *)
@@ -318,7 +318,7 @@ Qed.
 End TelescopeTransport.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
@@ -431,7 +431,7 @@ Proof.
     exact compared0.
 Qed.
 
-Context (guard_annotations : @GuardCheckerCorrect cf).
+
 Local Definition settings : validation_settings Σ :=
   {| validation_environment := w; validation_injectivity := inj;
      validation_normalization := norm; validation_comparison_injectivity := comparison;
@@ -453,7 +453,7 @@ Proof.
     annotated_erasure_reconstruction Σ Γ t A) Γ args Ξ).
   { eapply ctx_inst_impl; [exact typed|].
     intros t A ht. split; [exact ht|].
-    intros config. exact (@annotated_erasure_inference_complete cf guard_annotations _ _ _ _ config ht). }
+    intros config. exact (@annotated_erasure_inference_complete cf gc gcc _ _ _ _ config ht). }
   destruct (annotated_arguments_complete children settings) as [bound complete].
   exists bound. intros fuel enough Γ' contexts Ξ' hwΓ' hΞ' arguments.
   pose proof (source_wf := sq2 (fun g h => wf_tele_context h g) hwΓ' hΞ').

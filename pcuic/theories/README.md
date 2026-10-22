@@ -26,9 +26,11 @@ used to decide conversion. The list of compiled files is
 - **Stage 0 ports.** Some files say "Stage 0 port of upstream ...": they are
   MetaRocq files carried over with the parts that need the dropped reduction
   theory removed. Their header lists what was dropped.
-- **Open assumptions** (normalization, injectivity, the guard condition) are
-  stated as named hypotheses or as axioms in one place, never re-assumed
-  where a proof exists. Open design questions are recorded in
+- **Open assumptions** (normalization, injectivity) are stated as named
+  hypotheses or as axioms in one place, never re-assumed where a proof
+  exists. The guard condition is a parameter of the development, like
+  `checker_flags`: the checker is a class argument `{gc : GuardChecker}` and
+  its correctness a class hypothesis `{gcc : GuardCheckerCorrect}`. Open design questions are recorded in
   [`TO_REVIEW.md`](../../TO_REVIEW.md).
 
 ## How the pieces fit
@@ -107,7 +109,7 @@ used to decide conversion. The list of compiled files is
 | File | Description
 |------|------------
 | [PCUICWeakeningEnv](PCUICWeakeningEnv.v) | Weakening of the global environment (Stage 0 port)
-| [PCUICGuardCondition](PCUICGuardCondition.v) | Axioms on the correctness and stability of the guard condition
+| [PCUICGuardCondition](PCUICGuardCondition.v) | The correctness and stability contract of the guard condition, a class hypothesis of the theorems that use it
 | [PCUICGlobalEnv](PCUICGlobalEnv.v) | Injectivity of `declared_*`, inversion of declared references, universe consistency
 | [PCUICUnfinishedInductives](PCUICUnfinishedInductives.v) | Unfinished inductives expose their types but no eliminators
 | [PCUICWfUniverses](PCUICWfUniverses.v) | The universe levels of a term are declared in the environment

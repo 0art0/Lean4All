@@ -32,7 +32,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section SafeConversion.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 (** An unannotated term together with its checked annotation source.  The
     source and the SORT its type lives at are data: the first is the term the
@@ -284,13 +284,13 @@ Theorem isconv_term_answer_independent
 Proof. apply conversion_result_answer_agrees. Qed.
 End SafeConversion.
 
-Arguments translation_source {cf Σ Γ A v} _.
-Arguments translation_sort {cf Σ Γ A v} _.
-Arguments translation_typing {cf Σ Γ A v} _.
-Arguments translation_sorted {cf Σ Γ A v} _.
-Arguments translation_erasure {cf Σ Γ A v} _.
-Arguments normalized_term {cf Σ Γ t A s} _.
-Arguments normalized_type {cf Σ Γ t A s} _.
-Arguments normalization_derivation {cf Σ Γ t A s} _.
+Arguments translation_source {cf gc Σ Γ A v} _.
+Arguments translation_sort {cf gc Σ Γ A v} _.
+Arguments translation_typing {cf gc Σ Γ A v} _.
+Arguments translation_sorted {cf gc Σ Γ A v} _.
+Arguments translation_erasure {cf gc Σ Γ A v} _.
+Arguments normalized_term {cf gc Σ Γ t A s} _.
+Arguments normalized_type {cf gc Σ Γ t A s} _.
+Arguments normalization_derivation {cf gc Σ Γ t A s} _.
 Arguments ConvSuccess {P} _.
 Arguments ConvError {P} _ _.

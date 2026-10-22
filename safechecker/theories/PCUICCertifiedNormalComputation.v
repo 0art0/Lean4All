@@ -33,11 +33,11 @@ Import ComputationalSoundness ComputationalComparison ComputationalCertification
 Definition computational_decl_relevance (d : context_decl) : Prop :=
   isSortRel d.(decl_sort) d.(decl_name).(binder_relevance).
 
-Lemma computational_lift_relevance {cf : checker_flags} {Σ Γ tm A s r} :
+Lemma computational_lift_relevance {cf : checker_flags} {gc : GuardChecker} {Σ Γ tm A s r} :
   lift_typing typing Σ Γ (Judge tm A (Some s) (Some r)) -> isSortRel s r.
 Proof. intros [_ [s' [typed [equal relevant]]]]. cbn in equal. now subst. Qed.
 
-Lemma computational_context_relevances {cf : checker_flags} {Σ Γ Δ} :
+Lemma computational_context_relevances {cf : checker_flags} {gc : GuardChecker} {Σ Γ Δ} :
   wf_local Σ (Γ ,,, Δ) -> All computational_decl_relevance Δ.
 Proof.
   induction Δ as [|[na [b|] A s] Δ IH]; intro local; constructor.
@@ -55,7 +55,7 @@ Proof.
 Qed.
 
 Section DeepComputation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Definition computational_branch_inputs Γ ci md id p k ctors brs : Type :=

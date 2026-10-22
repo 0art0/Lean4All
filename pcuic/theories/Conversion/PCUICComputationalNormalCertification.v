@@ -23,7 +23,7 @@ From Stdlib Require Import ssreflect ssrbool.
     Source typing and sorting are external premises of the computational
     relation. This contract does not assert normalization existence. *)
 Definition ComputationalNormalCertification
-    {cf : checker_flags} (Σ : global_env_ext) : Type :=
+    {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   forall Γ t A n nA s,
     typing Σ Γ t A ->
     typing Σ Γ A (tSort s) ->
@@ -37,7 +37,7 @@ Import ComputationalSoundness ComputationalComparison.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Certification.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Telescope entries retain their declared sorts, including local
     definitions, whose bodies may be substituted into later entries. *)
@@ -775,7 +775,7 @@ End Certification.
 End ComputationalCertification.
 
 Theorem computational_normal_certification
-    {cf : checker_flags} {Σ : global_env_ext}
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) :
   ComputationalNormalCertification Σ.
 Proof.

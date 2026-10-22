@@ -19,13 +19,13 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition rebuilt_type_result {cf : checker_flags} {Σ : global_env_ext} Γ raw candidate : Type :=
+Definition rebuilt_type_result {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ raw candidate : Type :=
   {s : sort & ∥ typing Σ Γ candidate (tSort s) *
     template_adaptation raw (trans candidate) ∥}.
 
 (** Check the declared arity while retaining readback assembled from the
     recovered fields. No independent inference of the complete type is used. *)
-Definition certify_constructor_readback {cf : checker_flags} {Σ : global_env_ext}
+Definition certify_constructor_readback {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) kn i u params args indices values s
     (hargs : ∥ wf_local Σ (params ,,, args) ∥)
     (hvalues : ∥ ctx_inst (typing Σ) (params ,,, args) values
@@ -55,7 +55,7 @@ Proof.
     arity_indices arguments values_typed).
 Defined.
 
-Theorem certify_constructor_readback_complete {cf : checker_flags} {Σ : global_env_ext}
+Theorem certify_constructor_readback_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) (environment : ∥ wf Σ ∥) {kn i u md body params args indices values s raw}
     (declared : declared_inductive Σ (mkInd kn i) md body)
     (consistent : consistent_instance_ext Σ md.(ind_universes) u)
@@ -88,7 +88,7 @@ Proof.
   eexists. reflexivity.
 Qed.
 
-Definition certify_constructor_shape {cf : checker_flags} {Σ : global_env_ext}
+Definition certify_constructor_shape {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) kn i u params args indices values s
     (hargs : ∥ wf_local Σ (params ,,, args) ∥)
     (hvalues : ∥ ctx_inst (typing Σ) (params ,,, args) values
@@ -110,7 +110,7 @@ Proof.
   exact (template_constructor_type_readback kn i u _ _ _ _ _ _ s parameters arguments values_read).
 Defined.
 
-Theorem certify_constructor_shape_complete {cf : checker_flags} {Σ : global_env_ext}
+Theorem certify_constructor_shape_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) (environment : ∥ wf Σ ∥)
     {kn i u md body params args indices values s rawparams rawargs rawvalues raw}
     (declared : declared_inductive Σ (mkInd kn i) md body)
@@ -137,7 +137,7 @@ Qed.
 
 (** Recovered fields already certify the constructor type when they belong
     to the declared arity. This check has no inference or validation fuel. *)
-Definition certify_constructor_from_fields {cf : checker_flags} {Σ : global_env_ext}
+Definition certify_constructor_from_fields {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) kn i u params args indices values s
     (hargs : ∥ wf_local Σ (params ,,, args) ∥)
     (hvalues : ∥ ctx_inst (typing Σ) (params ,,, args) values
@@ -171,7 +171,7 @@ Proof.
   - now rw -erased.
 Defined.
 
-Theorem certify_constructor_from_fields_complete {cf : checker_flags} {Σ : global_env_ext}
+Theorem certify_constructor_from_fields_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) (environment : ∥ wf Σ ∥) {kn i u md body params args indices values s raw}
     (declared : declared_inductive Σ (mkInd kn i) md body)
     (consistent : consistent_instance_ext Σ md.(ind_universes) u)
@@ -208,7 +208,7 @@ Proof.
 Qed.
 
 Section Certification.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
   (norm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (comparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -271,7 +271,7 @@ Qed.
 End Certification.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ).
 
 (** Certifying the rebuilt annotations cannot change the declaration's
     relevance, even when the certification infers a different sort. *)

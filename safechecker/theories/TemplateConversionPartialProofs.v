@@ -30,7 +30,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Order.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Inductive template_partial_obligation :=
 | partial_comparison (p : template_simulation_request (Σ := Σ))
@@ -68,7 +68,7 @@ Proof.
    value_task_right projT1 projT2]; lia.
 Qed.
 
-Definition template_partial_evidence := (list (@comparison_certificate cf Σ) * nat)%type.
+Definition template_partial_evidence := (list (@comparison_certificate cf gc Σ) * nat)%type.
 Definition template_partial_evidence_lt (child parent : template_partial_evidence) :=
  comparison_forest_size child.1 < comparison_forest_size parent.1 \/
  (comparison_forest_size child.1 = comparison_forest_size parent.1 /\ child.2 < parent.2).
@@ -257,7 +257,7 @@ Qed.
 End Order.
 
 Section Guards.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A guard compares two independently sorted types. The common context does
     not require their sorts to agree before the comparison has accepted. *)
@@ -1219,7 +1219,7 @@ Qed.
 End LocalSimulation.
 
 Section Delta.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
@@ -1302,7 +1302,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Reader.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
@@ -1362,7 +1362,7 @@ Definition template_partial_immediate_reader (t : Ast.term) : Prop :=
  end.
 
 Section Specifications.
-Context {cf : checker_flags} (Σ : global_env_ext)
+Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
  (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
 Let body := TemplatePartial.step declarations universes.
 
@@ -1611,7 +1611,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Products.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -1674,7 +1674,7 @@ Module D := PCUICDeepNormal.
 Module C := TypingCertificates.
 
 Section Simulation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
@@ -1818,7 +1818,7 @@ Qed.
 End Raw.
 
 Section Endpoints.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
@@ -2026,7 +2026,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Iota.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
@@ -2126,7 +2126,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Progress.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}

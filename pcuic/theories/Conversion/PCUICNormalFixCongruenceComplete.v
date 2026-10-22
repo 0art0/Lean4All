@@ -14,20 +14,20 @@ Import TypingCertificates.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition spine_entry_reduction_congruence {cf : checker_flags}
+Definition spine_entry_reduction_congruence {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) (a b : app_annot) : Type :=
   eq_binder_annot a.(aa_name) b.(aa_name) ×
   a.(aa_dom) = b.(aa_dom) × a.(aa_cod) = b.(aa_cod) ×
   a.(aa_sdom) = b.(aa_sdom) × a.(aa_scod) = b.(aa_scod) ×
   whred_joinable (Σ := Σ) Γ a.(aa_arg) b.(aa_arg).
 
-Definition mfix_entry_reduction_congruence {cf : checker_flags}
+Definition mfix_entry_reduction_congruence {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ Ξ : context) (d d' : def sort term) : Type :=
   eq_binder_annot d.(dname) d'.(dname) ×
   d.(dtype) = d'.(dtype) × d.(dsort) = d'.(dsort) × d.(rarg) = d'.(rarg) ×
   whred_joinable (Σ := Σ) (Γ ,,, Ξ) d.(dbody) d'.(dbody).
 
-Lemma reduction_mfix_context_alpha {cf : checker_flags} {Σ Γ Ξ defs defs'} :
+Lemma reduction_mfix_context_alpha {cf : checker_flags} {gc : GuardChecker} {Σ Γ Ξ defs defs'} :
   All2 (mfix_entry_reduction_congruence Σ Γ Ξ) defs defs' ->
   eq_context_upto_names (fix_context defs) (fix_context defs').
 Proof.
@@ -38,7 +38,7 @@ Proof.
 Qed.
 
 Section FixCongruenceComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Theorem spine_reduction_congruence_comparison {Γ args args'}

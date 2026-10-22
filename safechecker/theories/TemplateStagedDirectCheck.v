@@ -25,12 +25,12 @@ Definition template_direct_infer_staged ds universes valid_sort valid_instance g
 Definition template_direct_staged_view ds valid_instance raw :=
   @direct_cast_view (staged_completed_view ds) (staged_direct_signatures ds) valid_instance raw.
 
-Inductive staged_direct_certificate (ds : template_staged_declarations)
+Inductive staged_direct_certificate {gc : GuardChecker} (ds : template_staged_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
     (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (Γ : Ast.Env.context) : Prop :=
-| certify_staged_direct_context {cf : checker_flags} {Σ : global_env_ext} :
+| certify_staged_direct_context {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} :
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds ∥ ->
@@ -40,12 +40,12 @@ Inductive staged_direct_certificate (ds : template_staged_declarations)
     ∥ ∑ Δ, wf_local Σ Δ * (trans_local Δ = Γ) ∥ ->
     staged_direct_certificate ds levels constraints valid_sort guard Γ.
 
-Definition staged_direct_domain ds levels constraints valid_sort guard raw Γ
+Definition staged_direct_domain {gc : GuardChecker} ds levels constraints valid_sort guard raw Γ
     (certificate : staged_direct_certificate ds levels constraints valid_sort guard Γ) :
     defined (template_direct_infer_staged ds (template_constraint_universes constraints)
       valid_sort (direct_instanceb levels constraints) guard raw Γ).
 Proof.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
   exact (template_direct_infer_terms_total wfΣ hInj hNorm hComparison
@@ -55,20 +55,20 @@ Proof.
     (direct_instanceb_spec _ _) guard guarded raw Δ wfΔ).
 Qed.
 
-Definition infer_template_direct_staged ds levels constraints valid_sort guard raw Γ
+Definition infer_template_direct_staged {gc : GuardChecker} ds levels constraints valid_sort guard raw Γ
     (certificate : staged_direct_certificate ds levels constraints valid_sort guard Γ) : option Ast.term :=
   value (template_direct_infer_staged ds (template_constraint_universes constraints)
     valid_sort (direct_instanceb levels constraints) guard raw Γ)
     (staged_direct_domain ds levels constraints valid_sort guard raw Γ certificate).
 
-Theorem infer_template_direct_staged_sound ds levels constraints valid_sort guard raw Γ certificate A :
+Theorem infer_template_direct_staged_sound {gc : GuardChecker} ds levels constraints valid_sort guard raw Γ certificate A :
   infer_template_direct_staged ds levels constraints valid_sort guard raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
-      All_local_env (lift_typing1 (@typing cf Σ)) Δ * (trans_local Δ = Γ) * @typing cf Σ Δ t T *
+      All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *
       template_adaptation raw (trans t) * (trans T = A) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
   destruct (template_direct_infer_terms_sound wfΣ hInj hNorm hComparison
@@ -80,7 +80,7 @@ Proof.
 Qed.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) ds
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)

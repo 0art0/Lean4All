@@ -20,7 +20,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 (** These resources contain no inference fuel, and no other bound. *)
-Record environment_resources {cf : checker_flags} := {
+Record environment_resources {cf : checker_flags} {gc : GuardChecker} := {
   env_inj : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ Property1 Σ ∥;
   env_norm : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   env_comparison_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
@@ -28,34 +28,34 @@ Record environment_resources {cf : checker_flags} := {
   env_guard : forall (Σ : global_env_ext) kind Γ ds,
     {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}
 }.
-Arguments environment_resources : clear implicits.
+Arguments environment_resources cf {gc}.
 
-Definition resources_at_fuel {cf} (res : environment_resources cf) fuel : elaboration_resources cf :=
+Definition resources_at_fuel {cf} {gc : GuardChecker} (res : environment_resources cf) fuel : elaboration_resources cf :=
   {| res_inj := res.(env_inj); res_norm := res.(env_norm);
      res_comparison_injectivity := res.(env_comparison_injectivity);
      res_guard := res.(env_guard); res_fuel := fuel |}.
 
-Definition resources_without_fuel {cf} (res : elaboration_resources cf) : environment_resources cf :=
+Definition resources_without_fuel {cf} {gc : GuardChecker} (res : elaboration_resources cf) : environment_resources cf :=
   {| env_inj := res.(res_inj); env_norm := res.(res_norm);
      env_comparison_injectivity := res.(res_comparison_injectivity);
      env_guard := res.(res_guard) |}.
 
-Definition check_template_environment {cf} (res : environment_resources cf)
+Definition check_template_environment {cf} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (res : environment_resources cf)
     (raw : Ast.Env.global_env) : partial (checked_global_env template_adaptation block_readback raw) :=
   search_fuel (fun fuel => check_template_environment_bounded (resources_at_fuel res fuel) raw).
 
-Theorem check_template_environment_run {cf} (res : environment_resources cf) raw
+Theorem check_template_environment_run {cf} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (res : environment_resources cf) raw
     (h : defined (check_template_environment res raw)) :
   exists fuel, check_template_environment_bounded (resources_at_fuel res fuel) raw =
     Some (value (check_template_environment res raw) h).
 Proof. exact (search_fuel_run _ h). Qed.
 
-Theorem check_template_environment_defined {cf} (res : environment_resources cf) raw fuel result :
+Theorem check_template_environment_defined {cf} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (res : environment_resources cf) raw fuel result :
   check_template_environment_bounded (resources_at_fuel res fuel) raw = Some result ->
   defined (check_template_environment res raw).
 Proof. exact (search_fuel_defined_at _ fuel result). Qed.
 
-Theorem check_template_environment_sound {cf} (res : environment_resources cf) raw
+Theorem check_template_environment_sound {cf} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (res : environment_resources cf) raw
     (h : defined (check_template_environment res raw)) :
   ∥ wf (value (check_template_environment res raw) h).π1 ∥.
 Proof.
@@ -64,7 +64,7 @@ Proof.
 Qed.
 
 Section Terms.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
@@ -79,14 +79,13 @@ Definition check_template_annotations_unbounded {Γ} (hwΓ : ∥ wf_local Σ Γ 
   search_fuel (fun fuel => check_template_annotations wfΣ hInj hNorm hComparison
     guards fuel hwΓ raw expected).
 
-Context (guard_annotations : @GuardCheckerCorrect cf).
 
 Theorem infer_typed_template_unbounded_complete {Γ t A} (typed : typing Σ Γ t A)
     (hwΓ : ∥ wf_local Σ Γ ∥) :
   defined (infer_template_annotations_unbounded Γ hwΓ (trans t)).
 Proof.
   destruct (infer_typed_template_annotations_complete wfΣ hInj hNorm hComparison
-    guards guard_annotations typed hwΓ) as [bound complete].
+    guards typed hwΓ) as [bound complete].
   destruct (complete bound (Nat.le_refl bound)) as [result [found agreement]].
   exact (search_fuel_defined_at _ bound result found).
 Qed.
@@ -96,7 +95,7 @@ Theorem check_typed_template_unbounded_complete {Γ t A s} (typed : typing Σ Γ
   defined (check_template_annotations_unbounded hwΓ (trans t) expected).
 Proof.
   destruct (typed_annotation_recovery_complete wfΣ hInj hNorm hComparison
-    guards guard_annotations typed hwΓ expected) as [bound complete].
+    guards typed hwΓ expected) as [bound complete].
   destruct (complete bound (Nat.le_refl bound)) as [result [found agreement]].
   exact (search_fuel_defined_at _ bound result found).
 Qed.

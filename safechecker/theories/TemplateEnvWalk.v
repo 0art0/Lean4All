@@ -165,7 +165,7 @@ Qed.
     unsuccessful check and is not a certificate that the input is ill-formed,
     which is the same convention the term search uses. *)
 Section Walk.
-Context {cf : checker_flags} (adapt : Ast.term -> Ast.term -> Type).
+Context {cf : checker_flags} {gc : GuardChecker} (adapt : Ast.term -> Ast.term -> Type).
 
 (** Both checkers take the environment's well-formedness as a PROPOSITION and
     answer with a declaration, which is data, and its certificates, which are
@@ -273,7 +273,7 @@ End Walk.
     Success carries the PCUIC environment, its well-formedness, and the
     readback of every declaration.  The environment's own universes and
     retroknowledge are the input's: a check changes neither. *)
-Definition checked_global_env {cf : checker_flags}
+Definition checked_global_env {cf : checker_flags} {gc : GuardChecker}
     (adapt : Ast.term -> Ast.term -> Type) (ind_read : inductive_readback)
     (raw : Ast.Env.global_env) : Type :=
   ∑ Σ : global_env,
@@ -283,7 +283,7 @@ Definition checked_global_env {cf : checker_flags}
     All2 (kn_decl_adaptation adapt ind_read) raw.(Ast.Env.declarations)
       Σ.(declarations).
 
-Definition check_global_env {cf : checker_flags}
+Definition check_global_env {cf : checker_flags} {gc : GuardChecker}
     {adapt : Ast.term -> Ast.term -> Type} {ind_read : inductive_readback}
     (ind_read_universes : forall kn' a b, ind_read kn' a b ->
        b.(ind_universes) = a.(Ast.Env.ind_universes))

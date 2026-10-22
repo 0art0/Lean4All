@@ -163,7 +163,7 @@ Qed.
 
 Section Renaming.
 
-Context `{cf : checker_flags}.
+Context `{cf : checker_flags} {gc : GuardChecker}.
 
 Lemma urenaming_impl :
   forall (P P' : nat -> bool) Γ Δ f,

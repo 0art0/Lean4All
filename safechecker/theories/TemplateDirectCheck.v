@@ -205,7 +205,7 @@ Lemma direct_bind_none {X Y} (p : partial (option X)) (k : X -> partial (option 
 Proof. intro hp. unfold direct_bind. eapply hasdef_bind; [exact hp|apply hasdef_ret]. Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     {declarations : E.global_declarations}
@@ -234,8 +234,8 @@ Definition direct_inference_correct Γ raw (inferred : partial (option T.term)) 
 Lemma direct_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
   exists H, head (trans_local Γ) (trans A) ↦ Some (trans H) /\
     ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
-Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion.
-  exact (@direct_model_head_total cf Σ declarations backend conversion Γ A s sorted).
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc.
+  exact (@direct_model_head_total cf gc Σ declarations backend conversion Γ A s sorted).
 Qed.
 
 Lemma direct_sort_correct Γ raw inferred
@@ -270,12 +270,12 @@ Lemma direct_check_correct Γ raw inferred A s
     | None => True
     | Some _ => ∥ ∑ t, typing Σ Γ t A * (trans t = raw) ∥
     end.
-Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion.
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc gcc.
   destruct correct as [[B|] [computed sound]].
   - destruct sound as [[t [X [[typed erased] type_erased]]]]. subst B raw.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sx sortedX].
     destruct (annotated_typing_boundary (wfΣ := wfΣ) sortedX) as [ss sortedsX].
-    destruct (@direct_model_conversion_total cf Σ declarations backend conversion _ _ _ _ _ _
+    destruct (@direct_model_conversion_total cf gc Σ declarations backend conversion _ _ _ _ _ _
       (sq sortedX) (sq sorted) (sq sortedsX)) as [answer [compared agrees]].
     destruct answer.
     + exists (Some tt). split.
@@ -591,7 +591,7 @@ End Correctness.
     occur only in Prop. Its executable inputs are Template syntax and universe
     metadata. *)
 Section TotalInterface.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (declarations : E.global_declarations) (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
     (valid_sort : sort -> bool)
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
@@ -622,10 +622,10 @@ End TotalInterface.
 
 (** Packing the logical environment into Prop also removes its unused
     annotated environment and flag indices from the extracted signature. *)
-Inductive direct_checking_certificate (declarations : E.global_declarations)
+Inductive direct_checking_certificate {gc : GuardChecker} (declarations : E.global_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
     (valid_sort : sort -> bool) (Γ : E.context) : Prop :=
-| certify_direct_context {cf : checker_flags} {Σ : global_env_ext} :
+| certify_direct_context {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} :
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ∥ ->
@@ -634,31 +634,31 @@ Inductive direct_checking_certificate (declarations : E.global_declarations)
     ∥ ∑ Δ, wf_local Σ Δ * (trans_local Δ = Γ) ∥ ->
     direct_checking_certificate declarations levels constraints valid_sort Γ.
 
-Definition direct_certificate_domain declarations levels constraints valid_sort raw Γ
+Definition direct_certificate_domain {gc : GuardChecker} declarations levels constraints valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints valid_sort Γ) :
     defined (template_direct_infer declarations (template_constraint_universes constraints)
       valid_sort (direct_instanceb levels constraints) raw Γ).
 Proof.
-  destruct certificate as [cf Σ wfΣ hInj hNorm hComparison translated lvs agrees sorts context].
+  destruct certificate as [cf gcc Σ wfΣ hInj hNorm hComparison translated lvs agrees sorts context].
   exact (template_direct_infer_domain declarations levels constraints valid_sort wfΣ hInj hNorm
     hComparison translated lvs agrees sorts raw Γ context).
 Qed.
 
-Definition infer_template_direct declarations levels constraints valid_sort raw Γ
+Definition infer_template_direct {gc : GuardChecker} declarations levels constraints valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints valid_sort Γ) : option T.term :=
   value (template_direct_infer declarations (template_constraint_universes constraints)
     valid_sort (direct_instanceb levels constraints) raw Γ)
     (direct_certificate_domain declarations levels constraints valid_sort raw Γ certificate).
 
-Theorem infer_template_direct_sound declarations levels constraints valid_sort raw Γ certificate A :
+Theorem infer_template_direct_sound {gc : GuardChecker} declarations levels constraints valid_sort raw Γ certificate A :
   infer_template_direct declarations levels constraints valid_sort raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
-      All_local_env (lift_typing1 (@typing cf Σ)) Δ * (trans_local Δ = Γ) * @typing cf Σ Δ t T *
+      All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *
       (trans t = raw) * (trans T = A) ∥.
 Proof.
   intro accepted.
   pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
   destruct (template_direct_infer_sound wfΣ hInj hNorm hComparison

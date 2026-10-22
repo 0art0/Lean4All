@@ -15,7 +15,7 @@ Fail Check typing.
 Fail Check deep_normal_soundness.
 
 Section ConvertedApplication.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : PCUICCumulativitySpec.GuardChecker} {Σ : global_env_ext}.
 Definition test_na : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.
 Definition test_U := Sort.super sSProp.
 Definition test_PS := Sort.sort_of_product test_U test_U.

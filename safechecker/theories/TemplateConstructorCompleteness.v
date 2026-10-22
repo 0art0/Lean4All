@@ -19,7 +19,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 (** The declaration's sorted type supplies the full argument context,
     including local definitions. *)
-Lemma source_constructor_context {cf : checker_flags} {Σ : global_env_ext}
+Lemma source_constructor_context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {kn m i body indices constructor universes}
     (w : wf (arities_env Σ kn m))
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices constructor universes) :
@@ -33,12 +33,11 @@ Proof.
 Qed.
 
 Section TransportedFields.
-Context {cf : checker_flags} {Σ : global_env_ext} {params : context}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {params : context}
   (w : wf Σ) (inj : Property1 Σ)
   (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (guard_annotations : @GuardCheckerCorrect cf).
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Corollary named_constructor_arguments_typed_complete kn ninds u constructor
     (typed : wf_local Σ (params ,,, constructor.(cstr_args))) :
@@ -52,7 +51,7 @@ Corollary named_constructor_arguments_typed_complete kn ninds u constructor
       ∥ conv_ctx Σ (params' ,,, result.π1) (params ,,, constructor.(cstr_args)) ∥}).
 Proof.
   intro raw.
-  destruct (check_context_rel_complete w inj norm comparison guards guard_annotations
+  destruct (check_context_rel_complete w inj norm comparison guards
     (All_local_env_app_inv typed).2) as [bound complete].
   exists bound. intros fuel enough params' contexts hwparams'.
   assert (lengths : #|params'| = #|params|).
@@ -84,8 +83,7 @@ Proof.
       List.rev (List.rev (lift_context #|constructor.(cstr_args)| 0 indices)))).
   { rw List.rev_involutive.
     exact (weakening_wf_local (wfΣ := w) arity arguments_typed). }
-  destruct (check_ctx_inst_recovered_complete w inj norm comparison guards
-    guard_annotations typed source) as [bound complete].
+  destruct (check_ctx_inst_recovered_complete w inj norm comparison guards typed source) as [bound complete].
   exists bound. intros fuel enough Γ' contexts Ξ' hwΓ' hΞ' telescopes.
   apply (complete fuel enough Γ' contexts Ξ' hwΓ' hΞ').
   rw List.rev_involutive. exact telescopes.
@@ -166,7 +164,7 @@ Proof.
 Qed.
 End TransportedFields.
 
-Lemma source_constructor_indices_typing {cf : checker_flags} {Σ : global_env_ext}
+Lemma source_constructor_indices_typing {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {kn m i body indices constructor universes}
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices constructor universes) :
   ctx_inst (typing (arities_env Σ kn m)) (m.(ind_params) ,,, constructor.(cstr_args))
@@ -177,22 +175,21 @@ Proof.
 Qed.
 
 Section SourceFields.
-Context {cf : checker_flags} {Σ : global_env_ext} {kn m}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {kn m}
   (w : wf (arities_env Σ kn m))
   (inj : Property1 (arities_env Σ kn m))
   (norm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn m))
   (comparison : DeclarativeComparisonInjectivity (arities_env Σ kn m))
 
   (guards : forall kind Γ ds, {guard kind (arities_env Σ kn m) Γ ds} +
-    {~ guard kind (arities_env Σ kn m) Γ ds})
-  (guard_annotations : @GuardCheckerCorrect cf).
+    {~ guard kind (arities_env Σ kn m) Γ ds}).
 
 Corollary source_constructor_arguments_complete {i body indices constructor universes}
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices constructor universes) :
   uniform_context_reconstruction w inj norm comparison guards
     m.(ind_params) constructor.(cstr_args).
 Proof.
-  exact (check_context_rel_complete w inj norm comparison guards guard_annotations
+  exact (check_context_rel_complete w inj norm comparison guards
     (All_local_env_app_inv (source_constructor_context w typed)).2).
 Qed.
 
@@ -214,7 +211,7 @@ Corollary named_source_constructor_arguments_complete {ninds i body indices cons
         (m.(ind_params) ,,, constructor.(cstr_args)) ∥}).
 Proof.
   exact (named_constructor_arguments_typed_complete w inj norm comparison
-    guards guard_annotations kn ninds (abstract_ind_instance m) constructor
+    guards kn ninds (abstract_ind_instance m) constructor
     (source_constructor_context w typed)).
 Qed.
 (** The fixed-telescope specialization of index recovery has a single bound
@@ -232,7 +229,7 @@ Corollary source_constructor_indices_complete {i body indices constructor univer
         Γ' constructor.(cstr_indices) result.π1
         (List.rev (lift_context #|constructor.(cstr_args)| 0 indices)) ∥}).
 Proof.
-  apply (check_ctx_inst_complete w inj norm comparison guards guard_annotations).
+  apply (check_ctx_inst_complete w inj norm comparison guards).
   eapply ctx_inst_impl; [exact typed.(on_cindices)|].
   intros t A ht. exact (unlift_TermTyp ht).
 Qed.
@@ -257,7 +254,7 @@ Corollary source_constructor_indices_recovered_complete
         Γ' constructor.(cstr_indices) result.π1 Ξ' ∥}).
 Proof.
   exact (constructor_indices_typed_recovered_complete w inj norm comparison
-    guards guard_annotations (source_constructor_indices_typing typed)
+    guards (source_constructor_indices_typing typed)
     (source_constructor_context w typed) arity).
 Qed.
 
@@ -285,7 +282,7 @@ Corollary source_constructor_indices_fields_complete
         (List.rev (lift_context #|args'| 0 indices')) ∥}).
 Proof.
   exact (constructor_indices_typed_fields_complete w inj norm comparison
-    guards guard_annotations (source_constructor_indices_typing typed)
+    guards (source_constructor_indices_typing typed)
     (source_constructor_context w typed) arity).
 Qed.
 
@@ -313,13 +310,13 @@ Corollary named_source_constructor_indices_complete {ninds i body indices constr
         (List.rev (lift_context #|args'| 0 indices')) ∥}).
 Proof.
   exact (named_constructor_indices_typed_complete w inj norm comparison
-    guards guard_annotations (source_constructor_indices_typing typed)
+    guards (source_constructor_indices_typing typed)
     (source_constructor_context w typed) arity).
 Qed.
 End SourceFields.
 
 Section Certification.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ).
 
 (** This result applies to each reconstructed candidate, at the recovery
     fuel itself. There is no bound depending on its chosen annotations. *)
@@ -389,7 +386,7 @@ End Certification.
     Certification is therefore complete independently of which annotations
     inference chose for the same erased type. This is a certification-stage
     result; reconstruction of the arguments and indices is separate. *)
-Theorem source_constructor_certification_complete {cf : checker_flags}
+Theorem source_constructor_certification_complete {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     {Σ : global_env_ext} {kn m i body indices constructor universes}
     (settings : validation_settings (arities_env Σ kn m))
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices constructor universes) :

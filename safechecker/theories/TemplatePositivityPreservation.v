@@ -21,7 +21,7 @@ Derive Signature for positive_cstr_arg.
 
 (** Reconstructed annotations need no occurrence constraints: absence is
     determined by erasure, and the recovered typing certificate supplies closure. *)
-Theorem typed_erasure_preserves_block_absence {cf : checker_flags} {Σ : global_env_ext}
+Theorem typed_erasure_preserves_block_absence {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn Γ Γ' t t' T (w : wf Σ)
     (same : trans t = trans t') (typed : typing Σ Γ' t' T)
     (absent : no_block_occ kn Γ t) : no_block_occ kn Γ' t'.
@@ -34,7 +34,7 @@ Qed.
 (** Application caches can be chosen independently of positivity once the
     reconstructed application is well typed: positivity reduction reads no
     annotation, and the skeleton erases them. *)
-Theorem application_cache_positivity {cf : checker_flags} {Σ : global_env_ext}
+Theorem application_cache_positivity {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn md Γ na sA sB A B na' sA' sB' A' B' f a T
     (w : wf Σ) (typed : typing Σ Γ (tApp na' sA' sB' A' B' f a) T)
     (positive : positive_cstr_arg Σ kn md Γ (tApp na sA sB A B f a)) :
@@ -82,7 +82,7 @@ Proof.
     (context_readback_assumptions _ _ arguments).
 Qed.
 
-Lemma typed_prefix_values_no_block_occ {cf : checker_flags} {Σ : global_env_ext}
+Lemma typed_prefix_values_no_block_occ {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     kn Γ values (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (typed : All (fun v => {A : term & typing Σ Γ v A}) values) :
   forallb (no_block_occ kn Γ) values.
@@ -94,7 +94,7 @@ Proof.
 Qed.
 
 Section Recovery.
-Context {cf : checker_flags} {Σ : global_env_ext} {kn raw}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {kn raw}
   (ar : checked_arities (Σ := Σ) kn raw)
   (source : mutual_inductive_body) (body : one_inductive_body)
   (one_body : source.(ind_bodies) = [body])
@@ -132,7 +132,6 @@ Qed.
 Theorem rebuilt_constructor_recovery_uniform_positive
     i Γ t T ctors projs
     (settings : validation_settings (arities_env Σ kn source))
-    (guard_annotations : @GuardCheckerCorrect cf)
     (typed : typing (arities_env Σ kn source) Γ t T)
     (positive : positive_cstr (arities_env Σ kn source) kn source i Γ t) :
   let search := infer_template (sq settings.(validation_environment))
@@ -149,7 +148,6 @@ Theorem rebuilt_constructor_recovery_uniform_positive
 Proof.
   intro search.
   destruct (constructor_recovery_uniform_positive settings kn source i
-    guard_annotations
     Γ t T typed positive) as [bound complete].
   exists bound. intros fuel enough Γ' contexts hw.
   destruct (complete fuel enough Γ' contexts hw) as [result [found [compared recovered_positive]]].

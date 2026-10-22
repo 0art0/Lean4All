@@ -20,7 +20,7 @@ Set Default Goal Selector "!".
 
 Section Renaming.
 
-Context `{cf : checker_flags}.
+Context `{cf : checker_flags} {gc : GuardChecker}.
 
 
 (* Notion of valid renaming without typing information. *)

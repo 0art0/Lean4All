@@ -118,9 +118,9 @@ let run_partial sigma gamma t u a s =
       | Some (Some false) -> incr partial_false; Answer false in
     (answer, dt)
 
-let run_view cf sigma gamma t u a s =
+let run_view cf gc sigma gamma t u a s =
   let (result, dt) = timed (fun () ->
-    PCUICSafeConversionComplete.isconv_term_view cf sigma gamma t u a s) in
+    PCUICSafeConversionComplete.isconv_term_view cf gc sigma gamma t u a s) in
   view_time := !view_time +. dt;
   if dt > !view_max then view_max := dt;
   (match result with ConvSuccess _ -> incr view_true | ConvError _ -> incr view_false);
@@ -146,17 +146,17 @@ let record view (vt : float) partial (pt : float) =
       (match partial with Some a -> show a | None -> "-") pt;
     flush oc
 
-let isconv_term_view cf sigma gamma t u a s =
+let isconv_term_view cf gc sigma gamma t u a s =
   incr calls;
   (match log with
    | Some oc -> Printf.fprintf oc "start %d %.3f\n" !calls (Unix.gettimeofday ()); flush oc
    | None -> ());
   match mode with
   | View ->
-    let (result, vt) = run_view cf sigma gamma t u a s in
+    let (result, vt) = run_view cf gc sigma gamma t u a s in
     record (Some (verdict result)) vt None 0.; result
   | Both ->
-    let (result, vt) = run_view cf sigma gamma t u a s in
+    let (result, vt) = run_view cf gc sigma gamma t u a s in
     let (answer, pt) = run_partial sigma gamma t u a s in
     (match answer with
      | Answer b when b <> verdict result -> incr disagreements
@@ -168,7 +168,7 @@ let isconv_term_view cf sigma gamma t u a s =
     | Answer true -> record None 0. (Some answer) pt; ConvSuccess (Obj.magic ())
     | Answer false -> record None 0. (Some answer) pt; rejection t u
     | _ ->
-      let (result, vt) = run_view cf sigma gamma t u a s in
+      let (result, vt) = run_view cf gc sigma gamma t u a s in
       record (Some (verdict result)) vt (Some answer) pt; result
 
 let report () =

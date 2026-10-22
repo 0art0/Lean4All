@@ -63,7 +63,7 @@ Definition direct_constant_declaration (raw : Ast.Env.constant_body) : partial (
 End Algorithm.
 
 Section Correctness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
@@ -169,7 +169,7 @@ Qed.
 End Correctness.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 Local Instance declaration_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
@@ -244,12 +244,12 @@ End Completeness.
 
 (** Total entry points erase their certificates, including the annotated
     context and environment witnesses. *)
-Definition direct_declaration_domain declarations levels constraints valid_sort guard Γ relevance rawA rawb
+Definition direct_declaration_domain {gc : GuardChecker} declarations levels constraints valid_sort guard Γ relevance rawA rawb
     (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) :
     defined (direct_declaration declarations (template_constraint_universes constraints)
       valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb).
 Proof.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [[Δ [wfΔ erased]]]].
   subst Γ levels constraints.
   destruct (direct_declaration_correct wfΣ hInj hNorm hComparison
@@ -260,18 +260,18 @@ Proof.
   exact domain.
 Qed.
 
-Definition check_template_direct_declaration declarations levels constraints valid_sort guard Γ relevance rawA rawb
+Definition check_template_direct_declaration {gc : GuardChecker} declarations levels constraints valid_sort guard Γ relevance rawA rawb
     (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) : option sort :=
   value (direct_declaration declarations (template_constraint_universes constraints)
     valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb)
     (direct_declaration_domain declarations levels constraints valid_sort guard Γ relevance rawA rawb certificate).
 
-Definition direct_context_domain declarations levels constraints valid_sort guard Γ raw
+Definition direct_context_domain {gc : GuardChecker} declarations levels constraints valid_sort guard Γ raw
     (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) :
     defined (direct_context declarations (template_constraint_universes constraints)
       valid_sort (direct_instanceb levels constraints) guard Γ raw).
 Proof.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [[Δ [wfΔ erased]]]].
   subst Γ levels constraints.
   destruct (direct_context_correct wfΣ hInj hNorm hComparison
@@ -282,7 +282,7 @@ Proof.
   exact domain.
 Qed.
 
-Definition check_template_direct_context declarations levels constraints valid_sort guard Γ raw
+Definition check_template_direct_context {gc : GuardChecker} declarations levels constraints valid_sort guard Γ raw
     (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) : option (list sort) :=
   value (direct_context declarations (template_constraint_universes constraints)
     valid_sort (direct_instanceb levels constraints) guard Γ raw)

@@ -18,7 +18,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Transport.
-Context {cf : checker_flags} {Σs Σt : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σs Σt : global_env_ext}
   (source_wf : wf Σs) (target_wf : wf Σt)
   (source_injective : Property1 Σs) (target_injective : Property1 Σt)
   (source_normalizes : TypingCertificates.DeepNormalizationIn Σs)
@@ -51,7 +51,7 @@ Qed.
 End Transport.
 
 Section EqualErasure.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)

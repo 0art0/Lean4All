@@ -317,13 +317,13 @@ Proof.
   rw -map_rev. exact (template_context_values_outer_trans (List.rev Δ) args []).
 Qed.
 
-Lemma template_context_values_typed {cf : checker_flags} {Σ : global_env_ext} {Γ Δ args}
+Lemma template_context_values_typed {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ Δ args}
   (arguments : ctx_inst (typing Σ) Γ args (List.rev Δ)) :
   template_context_values (trans_local Δ) (map trans args) = Some (map trans (ctx_inst_sub arguments)).
 Proof. rw template_context_values_trans (ctx_inst_sub_spec arguments). reflexivity. Qed.
 
 Section TypedFixRelevance.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ).
 
 (** The direct evaluator's relevance read agrees with the sort of the
     recursive argument's type, for every typed fixpoint application. *)
@@ -413,7 +413,7 @@ Proof.
 Qed.
 
 Section Certified.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
@@ -462,7 +462,7 @@ Qed.
 Local Opaque TemplateSyntacticComparison.template_syntax_equal.
 
 Section Certified.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
@@ -516,7 +516,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ReaderLeaves.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A trailing type conversion does not prevent reading the canonical type
     fixed by the source node. Reversing its typed conversion chain retypes
@@ -534,7 +534,7 @@ Qed.
 End ReaderLeaves.
 
 Section Binders.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_product_retyping {Γ na sA sB readA readB A B}
@@ -606,7 +606,7 @@ Qed.
 End Binders.
 
 Section Applications.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Reading a different product for the same function changes the result
     type without changing the source application. Product injectivity supplies
@@ -630,7 +630,7 @@ Qed.
 End Applications.
 
 Section ReaderBounds.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_typed_rel_lookup {Γ i A} (typed : typing Σ Γ (tRel i) A) :
   {d : context_decl & nth_error Γ i = Some d}.
@@ -644,13 +644,13 @@ Context (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ
 End ReaderBounds.
 
 (** A head whose type is read without recursion has it read exactly. *)
-Definition template_immediate_complete {cf : checker_flags} (Σ : global_env_ext)
+Definition template_immediate_complete {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   declarations Γ t : Type :=
   {C : term & (typing Σ Γ t C) *
     (template_immediate_type declarations (trans_local Γ) (trans t) = Some (trans C))}.
 
 Section StableReaders.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Theorem template_rel_immediate_complete declarations {Γ i A}
   (typed : typing Σ Γ (tRel i) A) :
@@ -790,7 +790,7 @@ Proof.
 Qed.
 
 Section Constants.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -836,7 +836,7 @@ Proof.
 Qed.
 
 Section Inductives.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -1054,7 +1054,7 @@ Proof.
 Qed.
 
 Section ConstructorReader.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -1125,7 +1125,7 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
     Reductions needing argument inspection, congruence or singleton guards
     are left for their corresponding progress proofs. *)
 Section ExtractTrace.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 Definition template_primitive_step {Γ t u} (step : TypingCertificates.whred1 Σ Γ t u) :
  option (template_head_contraction Σ Γ t u).
 Proof.
@@ -1212,7 +1212,7 @@ Defined.
 End ExtractTrace.
 
 Section HeadSimulation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Projection typing forces agreement of the two universe instances. This
     check is not needed in the raw projection evaluator. *)
@@ -1334,7 +1334,7 @@ Proof.
 Qed.
 
 Section Instantiation.
-Context {cf : checker_flags} {Σ : global_env_ext} {Γ : context}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ : context}.
 
 (** The runtime materializes parameter lets. The kernel instead expands
     those lets before substituting the assumption arguments. The contexts
@@ -1504,7 +1504,7 @@ Qed.
 
 (** Constructor indices, as the runtime restores and instantiates them. *)
 Section TypedMotives.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_case_parameters {Γ ci p ps md id indices}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
@@ -1612,7 +1612,7 @@ Qed.
 End TypedMotives.
 
 Section CaseReaders.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   (universes : template_universe_comparison).
@@ -1652,7 +1652,7 @@ Proof.
 Qed.
 
 (** Well-typed iota redexes always pass the constraint-aware instance test. *)
-Lemma template_iota_instance_agreement {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ ci p brs k inst args T}
   (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
   (template_constraint_universes Σ).(template_instance_compare) inst p.(puinst) = Some true.
@@ -1674,7 +1674,7 @@ Proof.
   apply andb_true_iff. split; [now apply normal_universe_eqb_spec|exact IHinstances].
 Qed.
 
-Corollary template_iota_reduction_sound {cf : checker_flags} {Σ : global_env_ext}
+Corollary template_iota_reduction_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ ci p brs k inst args T md id br}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
   (relevant : id.(ind_relevance) = Relevant)
@@ -1693,7 +1693,7 @@ Qed.
 (** The declared type of a branch, as the runtime computes it: the
     motive at the constructor's own indices and at the constructor applied
     to the branch's fields. *)
-Lemma template_constructor_indices_trans {cf : checker_flags} {Σ : global_env_ext} {Γ}
+Lemma template_constructor_indices_trans {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ}
   ind inst md raw cd params
   (translated : trans_minductive_body ind.(inductive_mind) md = Some raw)
   (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
@@ -1735,7 +1735,7 @@ Proof.
 Qed.
 
 Section BranchTypeTrans.
-Context {cf : checker_flags} {Σ : global_env_ext} {Γ : context}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ : context}.
 
 (** A branch's type as the source rule states it: the motive [ptm] applied to
     the constructor's indices and to the constructor. *)
@@ -1811,7 +1811,7 @@ Local Open Scope type_scope.
 
 (** One specification covers acceptance and rejection. No claim is made
     about a call returning [None]. *)
-Definition template_verdict {cf : checker_flags} (Σ : global_env_ext)
+Definition template_verdict {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   Γ A t u (answer : bool) : Prop :=
   answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 
@@ -1916,7 +1916,7 @@ Lemma template_trans_eta na sa sb A B t :
 Proof. cbn [trans]. now rw trans_lift. Qed.
 
 Section Semantics.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_verdict_retype {Γ A B t u answer}
   (atA : typing Σ Γ t A) (atB : typing Σ Γ t B) :
@@ -1952,7 +1952,7 @@ Qed.
 End Semantics.
 
 Section Products.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Product components can have different assigned universe sorts. Thus a
@@ -1992,7 +1992,7 @@ Qed.
 End Products.
 
 Section RecursiveBlocks.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Definition template_recursive_types Γ (d e : def sort term) : Type :=
@@ -2097,7 +2097,7 @@ End RecursiveBlocks.
 Definition template_recursive_source is_cofix ds k :=
   if is_cofix then tCoFix ds k else tFix ds k.
 
-Lemma template_recursive_agreement_iff {cf : checker_flags} {Σ Γ} is_cofix ds es k l :
+Lemma template_recursive_agreement_iff {cf : checker_flags} {gc : GuardChecker} {Σ Γ} is_cofix ds es k l :
   ∥ declarative_neutral_agree Σ Γ (template_recursive_source is_cofix ds k)
       (template_recursive_source is_cofix es l) ∥ <->
   k = l /\ ∥ cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
@@ -2113,7 +2113,7 @@ Proof.
 Qed.
 
 Section Certified.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).

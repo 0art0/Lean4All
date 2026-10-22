@@ -10,7 +10,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Record direct_pending_body_metadata {cf : checker_flags} (Σ : global_env_ext) kn md i body := {
+Record direct_pending_body_metadata {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md i body := {
   pending_body_formed : on_ind_body (lift_typing typing) Σ kn (arities_decl md) i (arities_body body);
   pending_body_declared : declared_inductive (arities_env Σ kn md) (mkInd kn i) (arities_decl md) (arities_body body);
   pending_body_instance : consistent_instance_ext (arities_env Σ kn md) md.(ind_universes) (abstract_ind_instance md);
@@ -21,7 +21,7 @@ Record direct_pending_body_metadata {cf : checker_flags} (Σ : global_env_ext) k
   pending_indices_typed : wf_local (arities_env Σ kn md) (md.(ind_params) ,,, body.(ind_indices))
 }.
 
-Lemma direct_pending_metadata {cf : checker_flags} (Σ : global_env_ext) kn md
+Lemma direct_pending_metadata {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) kn md
     (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md)) (own : md.(ind_universes) = Σ.2)
     i body (found : nth_error md.(ind_bodies) i = Some body) :
   ∥ direct_pending_body_metadata Σ kn md i body ∥.

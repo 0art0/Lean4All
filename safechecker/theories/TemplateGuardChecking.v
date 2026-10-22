@@ -1,11 +1,15 @@
 (* Distributed under the terms of the MIT license. *)
 (** * The guard condition on Template recursive blocks
 
-    [PCUICCumulativitySpec] postulates the guard of PCUIC recursive blocks.
-    The direct checker works on Template syntax, so this file postulates a
-    decidable guard on Template recursive blocks, seen in a staged Template
-    environment, and assumes that it coincides with the PCUIC one along the
-    translation: a PCUIC block is accepted exactly when its erasure is.
+    The guard of PCUIC recursive blocks is a parameter of the development
+    ([GuardChecker] in [PCUICCumulativitySpec]), as [checker_flags]. The
+    direct checker works on Template syntax, so this file declares a class of
+    decidable guards on Template recursive blocks, seen in a staged Template
+    environment, and a class stating that such a guard coincides with the
+    PCUIC one along the translation: a PCUIC block is accepted exactly when
+    its erasure is. Both are passed as class arguments, [{tgc :
+    TemplateGuardChecker}] and [{tgco : TemplateGuardCoincides}]; the
+    coincidence is a hypothesis of the theorems that use it.
 
     As in the kernel's own guard check, acceptance covers the recursive
     argument of each definition ([wf_fixpoint], [wf_cofixpoint]) as well as
@@ -18,14 +22,11 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateS
   TemplateDirectInductiveCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers.
 Set Default Goal Selector "!".
 
-(* AXIOM Postulate a guard checker on Template recursive blocks *)
+(* A guard checker on Template recursive blocks, a parameter as [checker_flags] *)
 Class TemplateGuardChecker := { template_guard : direct_staged_guard }.
 
-Axiom template_guard_checking : TemplateGuardChecker.
-#[global] Existing Instance template_guard_checking.
-
-(* AXIOM The Template guard coincides with the PCUIC one along the translation *)
-Class TemplateGuardCoincides `{checker_flags} := {
+(* The Template guard coincides with the PCUIC one along the translation *)
+Class TemplateGuardCoincides `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
   template_guard_coincides (Σ : global_env_ext) ds is_cofix Γ mfix :
     staged_declarations_translation Σ.1.(declarations) ds ->
     template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds is_cofix
@@ -34,11 +35,9 @@ Class TemplateGuardCoincides `{checker_flags} := {
     else fix_guard Σ Γ mfix /\ wf_fixpoint Σ mfix
 }.
 
-Axiom template_guard_coincidence : forall `{checker_flags}, TemplateGuardCoincides.
-#[global] Existing Instance template_guard_coincidence.
-
 Section Consequences.
-Context {cf : checker_flags} (Σ : global_env_ext) ds
+Context {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker}
+  {tgco : TemplateGuardCoincides} (Σ : global_env_ext) ds
   (translated : staged_declarations_translation Σ.1.(declarations) ds).
 
 Lemma template_guard_sound :

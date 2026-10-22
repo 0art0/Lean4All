@@ -106,7 +106,7 @@ Qed.
 (** The pending-head reader executes against the genuine source arity
     environment. This lemma concerns reading its declared type; it does not
     replace the instance validation performed by checking mode. *)
-Lemma staged_split_inductive_reader {cf : checker_flags} (Σ : global_env_ext)
+Lemma staged_split_inductive_reader {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     (wfΣ : wf Σ) raw (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) raw)
     universes Γ ind inst md id (declared : declared_inductive Σ ind md id) :
   staged_split_run raw universes (split_local (request_infer Γ (Ast.tInd ind inst))) ↦
@@ -119,7 +119,7 @@ Proof.
   rw trans_subst_instance. constructor.
 Qed.
 
-Lemma staged_split_constant_reader {cf : checker_flags} (Σ : global_env_ext)
+Lemma staged_split_constant_reader {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     (wfΣ : wf Σ) raw (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) raw)
     universes Γ kn inst cb (declared : declared_constant Σ kn cb) :
   staged_split_run raw universes (split_local (request_infer Γ (Ast.tConst kn inst))) ↦

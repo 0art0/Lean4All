@@ -23,7 +23,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ComparedProductSorts.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** The two sorts the two products store.  They are comparable and distinct,
     which is what [cumul_Prod] allows and [dtca_Prod] cannot say. *)

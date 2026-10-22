@@ -36,7 +36,7 @@ Import TemplateConversionSimulations.TemplateConversionSimulation TemplateConver
 Import PCUICConversionCongruence TemplateConversionSimulations.TemplateConversionBinders TemplateConversionSimulations.TemplateConversionReadiness TemplateConversionAgreements.TemplateConversionPositive.
 
 Section CompareReadyHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 Variable compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool.
 Variable neutral : Ast.Env.context -> Ast.term -> Ast.term -> option bool.
@@ -96,7 +96,7 @@ Import TemplateConversionAgreements.TemplateConversionHeadAgreement PCUICSafeCon
 Import PCUICNormalComparisonInduction PCUICComputationalNormalCertification PCUICConstructorObserver.
 Module C := TypingCertificates.
 Section PositiveHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma template_positive_not_lambda {Γ t A s}
@@ -255,7 +255,7 @@ Import PCUICConversionCongruence TemplateConversionSimulations.TemplateConversio
 
 Import TemplateConversionWorkerPositive TemplateConversionAgreements.TemplateConversionGlobalAgreement.
 Section ReadyHeadAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 Variables (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool)
  (neutral : Ast.Env.context -> Ast.term -> Ast.term -> option bool).
@@ -343,7 +343,7 @@ Import PCUICToTemplate.
 Import TemplateConversionFoundations.TemplateConversionEnvironment.
 
 Section OpaqueSourceLeaves.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -422,11 +422,11 @@ Import TemplateConversionSimulations.TemplateConversionSimulation TemplateConver
 Import PCUICDeepNormal.
 Import TemplateConversionOpaqueHeads.
 
-Definition template_whnf_origin {cf : checker_flags} (Σ : global_env_ext) Γ t A raw : Type :=
+Definition template_whnf_origin {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t A raw : Type :=
  ∑ u, (trans u = raw) * (cumulSpec0 typing Σ Γ Conv t u A * PCUICDeepNormal.whnf Σ Γ u).
 
 Section WhnfHeadSteps.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison) (n : nat).
@@ -478,7 +478,7 @@ Module C := TypingCertificates.
 Import PCUICSafeConversionView PCUICCertifiedHeadComputation.
 
 Section IrrelevantCaseShape.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : C.DeepNormalizationIn Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Theorem template_relevant_irrelevant_case_shape {Γ ci p c brs T source_sort md id}
  (typed : typing Σ Γ (tCase ci p c brs) T)
@@ -486,7 +486,7 @@ Theorem template_relevant_irrelevant_case_shape {Γ ci p c brs T source_sort md 
  (declared : declared_inductive Σ ci.(ci_ind) md id) (irrelevant : id.(ind_relevance) = Irrelevant) :
  (id.(ind_ctors) = [] /\ brs = []) \/ ∥ D.irrelevant_case_data Σ Γ ci p c brs ∥.
 Proof.
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ typed sorted) as [nT [nt normalized]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ typed sorted) as [nT [nt normalized]].
  destruct (certified_deep_normal_head normalized nonproof) as [target [reduction normal]].
  unfold C.whred in reduction. depelim reduction.
  - depelim normal; try head_absurd. depelim normal; try head_absurd.
@@ -510,7 +510,7 @@ End IrrelevantCaseShape.
 
 Import PCUICConversionCongruence.
 Section RelevantCaseShape.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : C.DeepNormalizationIn Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Theorem template_relevant_case_scrutinee_shape {Γ ci p c brs T source_sort md id}
@@ -522,7 +522,7 @@ Theorem template_relevant_case_scrutinee_shape {Γ ci p c brs T source_sort md i
 Proof.
  destruct (case_node_data (sq wfΣ) declared (sq typed)) as [[returned [scrutinee [side branches]]]].
  pose proof (certified_c := ComputationalCertification.computational_derivation_certification wfΣ hInj normal_c _ scrutinee).
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ typed sorted) as [nT [nt normalized]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ typed sorted) as [nT [nt normalized]].
  destruct (certified_deep_normal_head normalized nonproof) as [target [reduction normal]].
  unfold C.whred in reduction. depelim reduction.
  - depelim normal; try head_absurd. depelim normal; try head_absurd.
@@ -567,7 +567,7 @@ Import PCUICSafeConversionView PCUICCertifiedHeadComputation PCUICCertifiedTypeC
 Module C := TypingCertificates.
 
 Section ApplicationRelevance.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 Lemma template_relevant_application_head {Γ na sa sb A B f a T s}
  (typed : typing Σ Γ (tApp na sa sb A B f a) T)
@@ -604,7 +604,7 @@ Qed.
 End ApplicationRelevance.
 
 Section FixWhnfShape.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 Lemma template_normalized_fix_argument_whnf {Γ ds idx args T s narg fn a}
@@ -618,7 +618,7 @@ Lemma template_normalized_fix_argument_whnf {Γ ds idx args T s narg fn a}
 Proof.
  destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [argument domain].
  pose proof (certified_arg := ComputationalCertification.computational_derivation_certification wfΣ hInj normal _ argument).
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ typed sorted) as [nT [nt normalized]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ typed sorted) as [nT [nt normalized]].
  destruct (certified_deep_normal_head normalized nonproof) as [target [reduction stopped]].
  unfold C.whred in reduction. depelim reduction.
  - sq. exact (certified_whnf_computation wfΣ hNorm hInj
@@ -633,7 +633,7 @@ Qed.
 End FixWhnfShape.
 
 Section FunctionHeadShape.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 Lemma template_product_head_not_sort_or_product {Γ f na sa sb A B}
  (typed : typing Σ Γ f (tProd na sa sb A B)) :
  match f with tSort _ | tProd _ _ _ _ _ => False | _ => True end.
@@ -652,7 +652,7 @@ Proof.
 Qed.
 End FunctionHeadShape.
 
-Lemma template_certified_spine_head_whnf {cf : checker_flags} {Σ : global_env_ext} Γ f args :
+Lemma template_certified_spine_head_whnf {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ f args :
  C.whnf Σ Γ (mkApps f args) -> C.whnf Σ Γ f.
 Proof.
  induction args as [|a args ih] in f |- *; intro normal; [exact normal|].
@@ -660,7 +660,7 @@ Proof.
  exact (PCUICNormalComplete.application_whnf_function _ _ _ _ _ _ _ _ ih).
 Qed.
 
-Lemma template_whne_spine {cf : checker_flags} {Σ : global_env_ext} Γ f args :
+Lemma template_whne_spine {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ f args :
  D.whne Σ Γ f -> isFixApp f = false -> D.whne Σ Γ (mkApps f args).
 Proof.
  intros neutral ordinary. induction args as [|a args ih] in f, neutral, ordinary |- *.
@@ -706,7 +706,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ErasedHeads.
-Context {cf : checker_flags} (Σ : global_env_ext) (Γ : context) (A : term).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) (Γ : context) (A : term).
 
 (** The witness is logical. The represented state contains only Template syntax. *)
 Record template_typed_head : Type := {
@@ -807,7 +807,7 @@ Module D := PCUICDeepNormal.
 Module C := TypingCertificates.
 
 Section SingletonRejection.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -822,8 +822,8 @@ Proof.
  pose proof (left := C.ic_left_typing certified).
  pose proof (right := C.ic_right_typing certified).
  pose proof (sorted := type_Sort Σ _ _ (typing_wf_local left) (typing_wf_sort wfΣ left)).
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ left sorted) as [nS [nl normal_left]].
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ right sorted) as [mS [nr normal_right]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ left sorted) as [nS [nl normal_left]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ right sorted) as [mS [nr normal_right]].
  pose (bridge := certified_type_computation wfΣ hNorm hInj hComparison).
  sq. eapply D.dn_whne_case_irrel with (d := d) (nl := nl) (nr := nr).
  - exact (bridge _ _ _ _ _ (PCUICNormalComplete.deep_normal_sort_type wfΣ normal_left) left).
@@ -848,8 +848,8 @@ Proof.
  pose proof (left_typed := C.ic_left_typing certified).
  pose proof (right_typed := C.ic_right_typing certified).
  pose proof (sorted := type_Sort Σ _ _ (typing_wf_local left_typed) (typing_wf_sort wfΣ left_typed)).
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ left_typed sorted) as [nS [nl normal_left]].
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ right_typed sorted) as [mS [nr normal_right]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ left_typed sorted) as [nS [nl normal_left]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ right_typed sorted) as [mS [nr normal_right]].
  assert (unequal : normal_form_eqb Σ nl nr = false).
  { destruct (normal_form_eqb Σ nl nr) eqn:equal; [|reflexivity].
    exfalso. apply different. sq. eapply deep_normal_comparison_sound; eassumption. }
@@ -917,8 +917,8 @@ Proof.
  pose proof (left_typed := C.ic_left_typing certified).
  pose proof (right_typed := C.ic_right_typing certified).
  pose proof (sorted := type_Sort Σ _ _ (typing_wf_local left_typed) (typing_wf_sort wfΣ left_typed)).
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ left_typed sorted) as [nS [nl normal_left]].
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ right_typed sorted) as [mS [nr normal_right]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ left_typed sorted) as [nS [nl normal_left]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ right_typed sorted) as [mS [nr normal_right]].
  pose proof (equal := (certified_normal_comparison_iff_from_injectivity wfΣ hNorm hInj hComparison
    normal_left normal_right).2 guard).
  sq. change (C.whred1 Σ Γ (tCase ci p c brs) (C.ic_reduct certified)).
@@ -1006,7 +1006,7 @@ Local Notation "'let*' x ':=' a 'in' b" :=
 Import TemplateConversionSingletonPreparation TemplateConversionWhnfSimulation PCUICCertifiedHeadComputation PCUICCertifiedNormalComputation TemplateConversionWhnfCaseShape.
 Import PCUICComputationalNormalComparison.
 
-Lemma template_certified_step_conversion {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_certified_step_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) {Γ t u T}
  (step : C.whred1 Σ Γ t u) (typed : typing Σ Γ t T) : cumulSpec0 typing Σ Γ Conv t u T.
@@ -1075,7 +1075,7 @@ Lemma template_assumption_sorts_length ctx :
  #|template_assumption_sorts ctx| = context_assumptions ctx.
 Proof. induction ctx as [|[na [b|] A s] ctx ih]; cbn; now try rw ih. Qed.
 
-Lemma template_sorts_local_ctx_assumptions {cf : checker_flags}
+Lemma template_sorts_local_ctx_assumptions {cf : checker_flags} {gc : GuardChecker}
  (Σ : global_env_ext) Γ ctx us :
  sorts_local_ctx (lift_typing typing) Σ Γ ctx us -> template_assumption_sorts ctx = us.
 Proof.
@@ -1086,7 +1086,7 @@ Proof.
  - intros [tail [typed ->]]. f_equal. now apply ih.
 Qed.
 
-Lemma template_sprop_projection_field {cf : checker_flags} (Σ : global_env_ext) Γ params args us k d
+Lemma template_sprop_projection_field {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ params args us k d
  (sorted : sorts_local_ctx (lift_typing typing) Σ Γ args us)
  (proofs : forallb Sort.is_sprop us = true)
  (bound : k < context_assumptions args)
@@ -1102,7 +1102,7 @@ Proof.
 Qed.
 
 Section ProjectionRelevance.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_sprop_record_projection_sort {p md id cd pd}
  (declared : declared_projection Σ p md id cd pd)
@@ -1189,7 +1189,7 @@ Import PCUICSafeConversionView PCUICCertifiedHeadComputation PCUICCertifiedTypeC
 Module C := TypingCertificates.
 
 Section ProjectionShape.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 Lemma template_projection_scrutinee_shape {Γ p u pars s c T source_sort}
@@ -1202,7 +1202,7 @@ Lemma template_projection_scrutinee_shape {Γ p u pars s c T source_sort}
 Proof.
  destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
  pose proof (certified_c := ComputationalCertification.computational_derivation_certification wfΣ hInj normal_c _ scrutinee).
- destruct (@C.deep_type_normalization_in cf Σ hNorm _ _ _ _ typed sorted) as [nT [nt normalized]].
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ typed sorted) as [nT [nt normalized]].
  destruct (certified_deep_normal_head normalized nonproof) as [target [reduction normal]].
  unfold C.whred in reduction. depelim reduction.
  - depelim normal; try head_absurd. depelim normal; try head_absurd.
@@ -1356,7 +1356,7 @@ Proof.
 Qed.
 
 Section Coherence.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma template_let_heterogeneous_conversion Γ na na' s s' value value' A A' body body' B B'

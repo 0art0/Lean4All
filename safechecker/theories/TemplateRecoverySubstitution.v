@@ -12,7 +12,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
 Section Bodies.
-Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
+Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
   (prefix_wf : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
   (settings : validation_settings (arities_env Σ kn block)).
 Local Abbreviation Ψ := (arities_env Σ kn block).

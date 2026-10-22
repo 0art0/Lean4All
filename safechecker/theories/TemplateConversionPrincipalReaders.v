@@ -34,7 +34,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Sources.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 (** Applications, including recursive spines, and projections follow the
     inferred type, independently of their cached annotations: an application
@@ -102,7 +102,7 @@ Qed.
 End Sources.
 
 Section Model.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 (** The normalization argument only needs these local execution rules.
     Both concrete implementations below discharge all fields; the record
@@ -134,7 +134,7 @@ Record template_reader_model := {
 End Model.
 
 Section Reader.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (model : template_reader_model (Σ := Σ)).
 Local Abbreviation csize c := (certified_derivation_size _ c).
@@ -356,7 +356,7 @@ Qed.
 End Reader.
 
 Section Reader.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
@@ -438,7 +438,7 @@ Qed.
 Definition template_principal_shape_statement (j : C.normalization_judgment) : Type :=
  match j with C.nj_neutral _ t _ _ _ => template_principal_shape t | _ => unit end.
 
-Lemma template_neutral_principal_shape {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_neutral_principal_shape {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
  j (cert : C.certified_derivation Σ j) : template_principal_shape_statement j.
 Proof.
  induction cert; cbn [template_principal_shape_statement] in *; try exact tt.
@@ -454,7 +454,7 @@ Proof.
 Qed.
 
 Section Exposure.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Lemma template_principal_product_exposure Γ f T na sa sb A B
@@ -507,7 +507,7 @@ Qed.
 End Exposure.
 
 Section Sources.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 (** Every typed term of this reader grammar is its own principal source: the
@@ -601,13 +601,13 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Definition template_certified_spine_source_statement
- {cf : checker_flags} {Σ : global_env_ext} (j : C.normalization_judgment) : Type :=
+ {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (j : C.normalization_judgment) : Type :=
  match j with
  | C.nj_spine Γ h T args n R => template_principal_spine (Σ := Σ) Γ T args R
  | _ => unit
  end.
 
-Lemma template_certified_spine_source {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_certified_spine_source {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
  j (cert : C.certified_derivation Σ j) : template_certified_spine_source_statement (Σ := Σ) j.
 Proof.
  induction cert; cbn [template_certified_spine_source_statement] in *; try exact tt.
@@ -636,7 +636,7 @@ Local Open Scope nat_scope.
 Module C := TypingCertificates.
 
 Section ContextOrder.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition template_context_entry_statement j (parent : C.certified_derivation Σ j) : Type :=
@@ -704,7 +704,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Prefixes.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 (** Logical prefixes may contain singleton guards. Their execution bounds
     must be supplied when connecting this relation to head evaluation. *)
@@ -729,18 +729,18 @@ Definition template_reflexive_prefix p : template_value_prefix p :=
      prefix_right_typed := p.(request_origin).(origin_right_typed);
      prefix_left_steps := sq (C.dn_red_refl Σ _ _); prefix_right_steps := sq (C.dn_red_refl Σ _ _) |}.
 End Prefixes.
-Arguments prefix_left {cf Σ p} _.
-Arguments prefix_right {cf Σ p} _.
-Arguments prefix_left_typed {cf Σ p} _.
-Arguments prefix_right_typed {cf Σ p} _.
-Arguments prefix_left_steps {cf Σ p} _.
-Arguments prefix_right_steps {cf Σ p} _.
+Arguments prefix_left {cf gc Σ p} _.
+Arguments prefix_right {cf gc Σ p} _.
+Arguments prefix_left_typed {cf gc Σ p} _.
+Arguments prefix_right_typed {cf gc Σ p} _.
+Arguments prefix_left_steps {cf gc Σ p} _.
+Arguments prefix_right_steps {cf gc Σ p} _.
 
 Definition template_eta_source na sa sb A B f :=
   tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0).
 
 Section Eta.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -812,7 +812,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Transport.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_principal_red_rename Γ Δ g t u (renaming : nren (Σ := Σ) Γ Δ g)
  (red : C.whred Σ Γ t u) : C.whred Σ Δ (rename g t) (rename g u).
@@ -857,7 +857,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Order.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Inductive template_principal_obligation :=
 | principal_core (request : template_partial_obligation (Σ := Σ))
@@ -880,7 +880,7 @@ Definition template_principal_obligation_lt :=
 End Order.
 
 Section Induction.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
@@ -926,7 +926,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section HeadCertificates.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Retained head evidence is replayed by the kernel's renaming construction.
     Its size is unchanged, including guards and forced recursive arguments. *)
@@ -934,13 +934,13 @@ Definition template_head_task_rename Γ Δ f
  (renaming : nren (Σ := Σ) Γ Δ f) t (head : template_head_task (Σ := Σ) Γ t) :
  template_head_task (Σ := Σ) Δ (rename f t) :=
  {| head_task_end := rename f head.(head_task_end);
-    head_task_red := @certified_derivation_rename cf Σ wfΣ _ head.(head_task_red) Δ f renaming;
-    head_task_stop := @certified_derivation_rename cf Σ wfΣ _ head.(head_task_stop) Δ f renaming |}.
+    head_task_red := @certified_derivation_rename cf gc gcc Σ wfΣ _ head.(head_task_red) Δ f renaming;
+    head_task_stop := @certified_derivation_rename cf gc gcc Σ wfΣ _ head.(head_task_stop) Δ f renaming |}.
 
 End HeadCertificates.
 
 Section Renaming.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_head_contraction_rename Γ Δ f (renaming : nren (Σ := Σ) Γ Δ f)
  t u (step : template_head_contraction Σ Γ t u) :
@@ -987,7 +987,7 @@ Definition template_primitive_red_result {cf : checker_flags} {Σ : global_env_e
  | _ => unit
  end.
 
-Definition template_primitive_red_extract {cf : checker_flags} {Σ : global_env_ext}
+Definition template_primitive_red_extract {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
  j (cert : C.certified_derivation Σ j) : template_primitive_red_result (Σ := Σ) j.
 Proof.
  induction cert; cbn [template_primitive_red_result] in *; try exact tt.
@@ -998,7 +998,7 @@ Proof.
 Defined.
 
 Section Lookup.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
@@ -1046,7 +1046,7 @@ Module C := TypingCertificates.
 
 Section Measure.
 Local Open Scope nat_scope.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Definition template_contextual_measure Γ nΓ (context : C.deep_context Σ [] Γ nΓ)
  (evidence : template_partial_evidence (Σ := Σ)) : template_partial_evidence (Σ := Σ) :=
@@ -1063,7 +1063,7 @@ Definition template_contextual_extend Γ nΓ na sa A nA
 End Measure.
 
 Section TypeOrigins.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Definition template_contextual_types Γ Δ A B s r
  (left : ∥ typing Σ Γ A (tSort s) ∥) (right : ∥ typing Σ Δ B (tSort r) ∥)

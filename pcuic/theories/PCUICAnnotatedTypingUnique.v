@@ -60,7 +60,7 @@ Inductive head_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
 Derive Signature for head_type.
 
 (** A head type is unique because lookups are functional. *)
-Lemma head_type_unique {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Lemma head_type_unique {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ t A B} : head_type Σ Γ t A -> head_type Σ Γ t B -> A = B.
 Proof.
   intros hA. depind hA; intro hB; depelim hB; try reflexivity.
@@ -90,7 +90,7 @@ Qed.
 
 (** Removing trailing cumulative rules yields a head type and records those
     rules as a heterogeneous chain, one sort index per step. *)
-Lemma typing_head_chain {cf : checker_flags} {Σ : global_env_ext} {Γ t T} :
+Lemma typing_head_chain {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
   Σ ;;; Γ |- t : T ->
   ∑ A, head_type Σ Γ t A * Chain Σ Γ A T.
 Proof.
@@ -106,7 +106,7 @@ Qed.
 (** Any two types assigned to the same annotated term are connected by typed
     conversion steps.  This is the heterogeneous form of uniqueness needed by
     clients: adjacent steps may inhabit different universes. *)
-Theorem typing_unique {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) :
+Theorem typing_unique {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) :
   forall Γ t A B, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B -> Chain Σ Γ A B.
 Proof.
   intros Γ t A B hA hB.
@@ -118,7 +118,7 @@ Qed.
 
 (** The conversion boundary decorates every edge of the uniqueness chain with the
     target sorting needed to retype along it. *)
-Lemma chain_target_sortings_of {cf : checker_flags} {Σ : global_env_ext}
+Lemma chain_target_sortings_of {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ A B} (ch : Chain Σ Γ A B) :
   chain_target_sortings ch.
 Proof.
@@ -126,7 +126,7 @@ Proof.
   exact ((cumul_typing wfΣ Γ Conv A B (tSort s) c).2, IH).
 Qed.
 
-Corollary typing_unique_path {cf : checker_flags} {Σ : global_env_ext}
+Corollary typing_unique_path {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ t A B :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B -> typed_cumul_path Σ Γ A B.
 Proof.

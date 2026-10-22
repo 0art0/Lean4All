@@ -95,7 +95,7 @@ Proof.
 Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
@@ -224,7 +224,7 @@ Qed.
 End Correctness.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (source_settings : direct_complete_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (source_settings : direct_complete_settings Σ)
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
     Some source_settings.(direct_complete_declarations)).
 (** Arity validation starts from a completed prefix. Its context checker uses
@@ -354,10 +354,10 @@ End Completeness.
 (** The public worker's certificate is erased. It records the checked prefix,
     at the declaration's own universes, and the same three theory assumptions
     as direct term inference. No annotated declaration is computed. *)
-Inductive direct_arity_certificate (declarations : Ast.Env.global_declarations)
+Inductive direct_arity_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
     (univs : ContextSet.t) (udecl : universes_decl) (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) : Prop :=
-| certify_direct_arities {cf : checker_flags} {Σ : global_env_ext} :
+| certify_direct_arities {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} :
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ∥ ->
@@ -372,11 +372,11 @@ Definition direct_arities_worker declarations univs valid_sort guard kn raw :=
     valid_sort (direct_instanceb (direct_ext_levels univs udecl) (direct_ext_constraints univs udecl))
     guard kn univs raw.
 
-Definition direct_arities_domain declarations univs valid_sort guard kn raw
+Definition direct_arities_domain {gc : GuardChecker} declarations univs valid_sort guard kn raw
     (certificate : direct_arity_certificate declarations univs raw.(Ast.Env.ind_universes) valid_sort guard) :
   defined (direct_arities_worker declarations univs valid_sort guard kn raw).
 Proof.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     univsEqual own sorts guarded].
   unfold direct_arities_worker. rw univsEqual own.
   destruct (direct_arities_correct wfΣ hInj hNorm hComparison translated valid_sort
@@ -385,21 +385,21 @@ Proof.
   exact domain.
 Qed.
 
-Definition check_template_direct_arities declarations univs valid_sort guard kn raw certificate :
+Definition check_template_direct_arities {gc : GuardChecker} declarations univs valid_sort guard kn raw certificate :
     option template_mutual_signature :=
   value (direct_arities_worker declarations univs valid_sort guard kn raw)
     (direct_arities_domain declarations univs valid_sort guard kn raw certificate).
 
-Theorem check_template_direct_arities_sound declarations univs valid_sort guard kn raw certificate signature :
+Theorem check_template_direct_arities_sound {gc : GuardChecker} declarations univs valid_sort guard kn raw certificate signature :
   check_template_direct_arities declarations univs valid_sort guard kn raw certificate = Some signature ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) m,
-      @wf cf (arities_env Σ kn m) * (trans_mutual_signature m = signature) *
+      @wf cf gc (arities_env Σ kn m) * (trans_mutual_signature m = signature) *
       (m.(ind_universes) = Σ.2) *
       staged_declarations_translation (arities_env Σ kn m).1.(PCUICEnvironment.declarations)
         (stage_arities declarations kn signature) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     univsEqual own sorts guarded].
   unfold direct_arities_worker in computed. rw univsEqual own in computed.
   destruct (direct_arities_correct wfΣ hInj hNorm hComparison translated valid_sort
@@ -411,7 +411,7 @@ Proof.
   rw -erased. exact (stage_arities_translation Σ declarations kn m translated).
 Qed.
 
-Theorem check_template_direct_arities_complete {cf : checker_flags} {Σ : global_env_ext}
+Theorem check_template_direct_arities_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (settings : direct_complete_settings Σ)
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
       Some settings.(direct_complete_declarations)) kn md raw certificate

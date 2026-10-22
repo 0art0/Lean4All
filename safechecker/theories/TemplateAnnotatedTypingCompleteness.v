@@ -23,7 +23,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition annotated_erasure_reconstruction {cf : checker_flags} Σ Γ t A : Type :=
+Definition annotated_erasure_reconstruction {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} Σ Γ t A : Type :=
   forall settings : validation_settings Σ,
     uniform_reconstruction settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_comparison_injectivity)
@@ -31,12 +31,12 @@ Definition annotated_erasure_reconstruction {cf : checker_flags} Σ Γ t A : Typ
  settings.(validation_guard) Γ (trans t) t A *
     uniform_recovery_skeleton settings Γ t.
 
-Definition annotated_erasure_judgment {cf : checker_flags} Σ Γ (j : judgment) : Type :=
+Definition annotated_erasure_judgment {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} Σ Γ (j : judgment) : Type :=
   {s : sort & typing Σ Γ j.(j_typ) (tSort s) *
     annotated_erasure_reconstruction Σ Γ j.(j_typ) (tSort s)} *
   option_default (fun t => annotated_erasure_reconstruction Σ Γ t j.(j_typ)) j.(j_term) unit.
 
-Lemma annotated_erasure_judgment_intro {cf : checker_flags} {Σ Γ j} :
+Lemma annotated_erasure_judgment_intro {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ j} :
   lift_typing_conj (typing Σ) (annotated_erasure_reconstruction Σ) Γ j ->
   annotated_erasure_judgment Σ Γ j.
 Proof.
@@ -45,7 +45,7 @@ Proof.
       exists u; exact type_info|exact tt].
 Qed.
 
-Lemma annotated_arguments_complete {cf : checker_flags} {Σ Γ args Δ}
+Lemma annotated_arguments_complete {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ args Δ}
     (typed : ctx_inst (fun Γ t A => typing Σ Γ t A *
       annotated_erasure_reconstruction Σ Γ t A) Γ args Δ)
     (settings : validation_settings Σ) :
@@ -62,7 +62,7 @@ Proof.
 Qed.
 
 
-Definition annotated_branch_condition {cf : checker_flags} Σ Γ ci p ps md id ptm i cd br : Type :=
+Definition annotated_branch_condition {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} Σ Γ ci p ps md id ptm i cd br : Type :=
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) *
   let cbty := case_branch_type ci.(ci_ind) md id p br ptm i cd in
   (unit * ((typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 *
@@ -70,7 +70,7 @@ Definition annotated_branch_condition {cf : checker_flags} Σ Γ ci p ps md id p
     (typing Σ (Γ ,,, cbty.1) cbty.2 (tSort ps) *
       annotated_erasure_reconstruction Σ (Γ ,,, cbty.1) cbty.2 (tSort ps)))).
 
-Lemma annotated_branches_complete {cf : checker_flags} {Σ Γ ci p md id i cds brs}
+Lemma annotated_branches_complete {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ ci p md id i cds brs}
     (typed : All2i (annotated_branch_condition Σ Γ ci p p.(psort) md id
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) i cds brs)
     (declared : Alli (fun n cd => declared_constructor Σ (ci.(ci_ind), n) md id cd) i cds)
@@ -99,7 +99,7 @@ Proof.
     + constructor; [|exact typings]. exact (names, (typing_wf_local hb, (hb, hT))).
 Qed.
 
-Lemma annotated_recursive_inputs {cf : checker_flags} {Σ Γ Ξ ds}
+Lemma annotated_recursive_inputs {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ Ξ ds}
     (types : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
     (type_ready : All (on_def_type (annotated_erasure_judgment Σ) Γ) ds)
     (body_ready : All (on_def_body (annotated_erasure_judgment Σ) Ξ Γ) ds)
@@ -124,7 +124,7 @@ Proof.
 Qed.
 
 
-Lemma annotated_arguments_shapes {cf : checker_flags} {Σ Γ args Δ}
+Lemma annotated_arguments_shapes {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ args Δ}
     (typed : ctx_inst (fun Γ t A => typing Σ Γ t A *
       annotated_erasure_reconstruction Σ Γ t A) Γ args Δ)
     (settings : validation_settings Σ) :
@@ -136,7 +136,7 @@ Proof.
   - exact ih.
 Qed.
 
-Lemma annotated_recursive_shapes {cf : checker_flags} {Σ Γ Ξ ds}
+Lemma annotated_recursive_shapes {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ Ξ ds}
     (type_ready : All (on_def_type (annotated_erasure_judgment Σ) Γ) ds)
     (body_ready : All (on_def_body (annotated_erasure_judgment Σ) Ξ Γ) ds)
     (settings : validation_settings Σ) :
@@ -150,7 +150,7 @@ Proof.
     intros d [unused complete]. exact (complete settings).2.
 Qed.
 
-Lemma annotated_branches_shapes {cf : checker_flags} {Σ Γ ci p md id i cds brs}
+Lemma annotated_branches_shapes {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ ci p md id i cds brs}
     (typed : All2i (annotated_branch_condition Σ Γ ci p p.(psort) md id
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) i cds brs)
     (declared : Alli (fun n cd => declared_constructor Σ (ci.(ci_ind), n) md id cd) i cds)
@@ -176,7 +176,7 @@ Ltac annotated_settings :=
   cbn [validation_environment validation_injectivity validation_normalization
     validation_comparison_injectivity validation_normalizer validation_guard] in *.
 
-Lemma annotated_erasure_complete_env {cf : checker_flags} {laws : @GuardCheckerCorrect cf} :
+Lemma annotated_erasure_complete_env {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
   env_prop (annotated_erasure_reconstruction) annotated_erasure_judgment (fun _ _ => unit).
 Proof.
   apply typing_ind_env.
@@ -338,7 +338,7 @@ Proof.
     annotated_settings. split.
     { pose proof (selected_body := All_nth_error _ _ ds n decl bodies lookup).
     pose proof (hwΞ := typing_wf_local (unlift_TermTyp selected_body)).
-    eapply (@uniform_reconstruction_Recursive_annotations cf laws Σ config Fix Γ (sq hw) ds n decl).
+    eapply (@uniform_reconstruction_Recursive_annotations cf gc gcc Σ config Fix Γ (sq hw) ds n decl).
     + exact (sq hwΞ).
     + apply sq. eapply type_Fix; eassumption.
     + exact lookup.
@@ -357,7 +357,7 @@ Proof.
     annotated_settings. split.
     { pose proof (selected_body := All_nth_error _ _ ds n decl bodies lookup).
     pose proof (hwΞ := typing_wf_local (unlift_TermTyp selected_body)).
-    eapply (@uniform_reconstruction_Recursive_annotations cf laws Σ config CoFix Γ (sq hw) ds n decl).
+    eapply (@uniform_reconstruction_Recursive_annotations cf gc gcc Σ config CoFix Γ (sq hw) ds n decl).
     + exact (sq hwΞ).
     + apply sq. eapply type_CoFix; eassumption.
     + exact lookup.
@@ -378,8 +378,7 @@ Proof.
     { exact (complete config).2. }
 Qed.
 
-Theorem annotated_erasure_inference_complete {cf : checker_flags}
-    {laws : @GuardCheckerCorrect cf} {Σ Γ t A}
+Theorem annotated_erasure_inference_complete {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ t A}
     (settings : validation_settings Σ) (typed : typing Σ Γ t A) :
   uniform_reconstruction settings.(validation_environment) settings.(validation_injectivity)
     settings.(validation_normalization) settings.(validation_comparison_injectivity)
@@ -390,18 +389,18 @@ Proof.
     Γ t A typed settings).
 Qed.
 
-Theorem typed_erasure_inference_complete_guard {cf : checker_flags} {Σ Γ t A}
-    (settings : validation_settings Σ) (laws : @GuardCheckerCorrect cf)
+Theorem typed_erasure_inference_complete_guard {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ Γ t A}
+    (settings : validation_settings Σ)
     (typed : typing Σ Γ t A) :
   uniform_reconstruction settings.(validation_environment) settings.(validation_injectivity)
     settings.(validation_normalization) settings.(validation_comparison_injectivity)
     settings.(validation_normalizer) settings.(validation_guard) Γ (trans t) t A.
-Proof. exact (@annotated_erasure_inference_complete cf laws Σ Γ t A settings typed).1. Qed.
+Proof. exact (@annotated_erasure_inference_complete cf gc gcc Σ Γ t A settings typed).1. Qed.
 
-Theorem typed_recovery_skeleton_guard {cf : checker_flags} {Σ : global_env_ext}
-    (settings : validation_settings Σ) (laws : @GuardCheckerCorrect cf) t :
+Theorem typed_recovery_skeleton_guard {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+    (settings : validation_settings Σ) t :
   forall Γ T, typing Σ Γ t T -> uniform_recovery_skeleton settings Γ t.
 Proof.
   intros Γ T typed.
-  exact (@annotated_erasure_inference_complete cf laws Σ Γ t T settings typed).2.
+  exact (@annotated_erasure_inference_complete cf gc gcc Σ Γ t T settings typed).2.
 Qed.

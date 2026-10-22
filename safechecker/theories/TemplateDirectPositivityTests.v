@@ -70,6 +70,9 @@ Example direct_positive_no_local_delta :
   direct_positivity_reduct direct_positive_test_decls (Ast.tRel 0) = None.
 Proof. reflexivity. Qed.
 
+Section GuardParameters.
+Context {gc : PCUICCumulativitySpec.GuardChecker}.
+
 (** The public entry point has no observation/fuel argument. These equalities
     hold for every proof that the input was checked before positivity runs. *)
 Definition direct_positive_total kind raw (certificate : direct_positivity_certificate direct_positive_test_decls raw) :=
@@ -95,3 +98,4 @@ Example direct_positive_total_alias certificate :
   direct_positive_total None
     (Ast.tLetIn test_anon (trans test_self) (Ast.tSort Sort.type0) (Ast.tRel 0)) certificate = true.
 Proof. apply direct_positive_total_from_execution. exact direct_positive_local_alias. Qed.
+End GuardParameters.

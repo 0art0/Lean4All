@@ -35,7 +35,7 @@ Implicit Types (cf : checker_flags).
 
 Section Renaming.
 
-Context `{cf : checker_flags}.
+Context `{cf : checker_flags} {gc : GuardChecker}.
 
 (** ** Renamings on extended contexts *)
 
@@ -434,7 +434,7 @@ End Renaming.
 
 Section RenameTyping.
 
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The two motives.  [rename_cumul_pred] carries [is_closed_context Γ] because
@@ -446,7 +446,7 @@ Definition rename_typing_pred (Γ : context) (t A : term) : Type :=
 
 Definition rename_cumul_pred (Γ : context) pb (t u A : term) : Type :=
   forall P Δ f, renaming (shiftnP #|Γ| P) Σ Γ Δ f -> is_closed_context Γ ->
-    @cumulSpec0 cf typing Σ Δ pb (rename f t) (rename f u) (rename f A).
+    @cumulSpec0 cf gc typing Σ Δ pb (rename f t) (rename f u) (rename f A).
 
 Lemma wf_local_app_renaming P Γ Δ :
   All_local_rel (lift_typing1 rename_typing_pred) Γ Δ ->
@@ -822,7 +822,7 @@ Lemma cumul_iota_irrel_rename :
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    @cumulSpec0 cf typing Σ (Γ ,,, cbty.1) Conv
+    @cumulSpec0 cf gc typing Σ (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
     rename_cumul_pred (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
@@ -1045,7 +1045,7 @@ Ltac rename_fix_cumul rule guard_rename wf_rename :=
 
 Lemma typing_cumulSpec0_rename :
   (forall Γ t A, Σ ;;; Γ |- t : A -> rename_typing_pred Γ t A)
-  × (forall Γ pb t u A, @cumulSpec0 cf typing Σ Γ pb t u A -> rename_cumul_pred Γ pb t u A).
+  × (forall Γ pb t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> rename_cumul_pred Γ pb t u A).
 Proof.
   apply (typing_cumulSpec0_ind Σ rename_typing_pred rename_cumul_pred).
 
@@ -1810,8 +1810,8 @@ Qed.
 Lemma cumulSpec0_rename {P Γ Δ f pb t u A} :
   renaming (shiftnP #|Γ| P) Σ Γ Δ f ->
   is_closed_context Γ ->
-  @cumulSpec0 cf typing Σ Γ pb t u A ->
-  @cumulSpec0 cf typing Σ Δ pb (rename f t) (rename f u) (rename f A).
+  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
+  @cumulSpec0 cf gc typing Σ Δ pb (rename f t) (rename f u) (rename f A).
 Proof.
   intros hf hΓ h. exact (snd typing_cumulSpec0_rename _ _ _ _ _ h _ _ _ hf hΓ).
 Qed.

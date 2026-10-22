@@ -14,7 +14,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section TypeFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** The evaluator exposes the inferred type at weak-head form. If another

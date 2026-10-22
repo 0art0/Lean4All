@@ -19,7 +19,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Recovery.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ)
   (recursive_compatibility : annotation_recursive_compatibility (Σ := Σ)).
 Local Abbreviation wfΣ := settings.(validation_environment).
 Local Abbreviation search := (infer_template (sq wfΣ)

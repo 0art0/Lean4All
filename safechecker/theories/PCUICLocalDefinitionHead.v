@@ -79,7 +79,7 @@ Proof.
   apply local_definition_head_fixed. exact (local_definition_head_ready Γ t).
 Qed.
 
-Theorem local_definition_head_sound {cf : checker_flags} {Σ : global_env_ext}
+Theorem local_definition_head_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) (inj : Property1 Σ) fuel Γ t A (typed : typing Σ Γ t A) :
   typing Σ Γ (local_definition_head fuel Γ t) A *
     cumulSpec0 typing Σ Γ Conv t (local_definition_head fuel Γ t) A.
@@ -88,7 +88,7 @@ Proof.
     (local_definition_head_reduction fuel Γ t) typed).
 Qed.
 
-Theorem reduced_principal_type_reading {cf : checker_flags} {Σ : global_env_ext}
+Theorem reduced_principal_type_reading {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥) Γ t A
     (typed : ∥ typing Σ Γ t A ∥) :
   principal_type Σ Γ (local_definition_head (S #|Γ|) Γ t) =

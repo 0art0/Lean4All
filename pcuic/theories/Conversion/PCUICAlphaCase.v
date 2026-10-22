@@ -37,7 +37,7 @@ Local Open Scope type_scope.
 Implicit Types (cf : checker_flags).
 
 Section AlphaCase.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** ** Three ways two contexts can be related without any conversion work
 
@@ -171,7 +171,7 @@ Lemma alpha_inst_ctx_rel {Γ Δ0 c decl u v} (Θ : context) :
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   wf_local Σ Γ ->
   conv_ctx_rel (Σ := Σ) (Γ ,,, Δ0@[u]) (Θ@[u]) (subst_instance_at u v Θ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look hw cu cv hcmp wfΓ.
   induction Θ as [|d Θ ih]; [constructor|].
   destruct (All_local_env_tip hw) as [hwΘ hjd].
@@ -231,7 +231,7 @@ Theorem alpha_inst_subst_ctx_cc {Γ Δ0 ss ss' c decl u v} (Θ : context) :
   conv_subslet2 (Σ := Σ) Γ ss ss' Δ0@[u] Δ0@[v] ->
   conv_ctx Σ (Γ ,,, subst_context ss 0 (Θ@[u]))
              (Γ ,,, subst_context ss' 0 (Θ@[v])).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros look hw cu cv hcmp wfΓ hsub.
   pose proof (hcmpS := hcmp). symmetry in hcmpS.
   pose proof (hwΔ0 := (All_local_env_app_inv hw).1).
@@ -257,9 +257,9 @@ Proof using wfΣ.
                          wfΓ hwΔ hwΔ' hwuΔ hwAt hccΔ' hsub hrel).
   (* the three contexts are well formed, which transitivity asks for *)
   pose proof (hwAt' := (context_cumulativity_wf_local hccΔ' hwΔ' hwAt).1).
-  pose proof (hwC := @substitution_wf_local _ _ wfΣ Γ Δ0@[u] ss (Θ@[u])
+  pose proof (hwC := @substitution_wf_local _ _ _ _ wfΣ Γ Δ0@[u] ss (Θ@[u])
                        (conv_subslet2_left hsub) hwuΔ).
-  pose proof (hwM := @substitution_wf_local _ _ wfΣ Γ Δ0@[v] ss'
+  pose proof (hwM := @substitution_wf_local _ _ _ _ wfΣ Γ Δ0@[v] ss'
                        (subst_instance_at u v Θ)
                        (conv_subslet2_right hsub) hwAt').
   eapply conv_ctx_trans; [exact hwC|exact hwM|
@@ -340,7 +340,7 @@ Lemma alpha_case_params_conv_subslet {Γ ind md id u v pars pars' pidx pidx'} :
     context_subst ((ind_params md)@[u]) pars sp ×
     context_subst ((ind_params md)@[v]) pars' sp' ×
     conv_subslet2 (Σ := Σ) Γ sp sp' ((ind_params md)@[u]) ((ind_params md)@[v]).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wfΓ hd cu cv hi hnp hnp' hargs.
   unfold ind_telescope in hargs.
   destruct (conv_subslet2_instances_decl (conv_boundary_ind_lookup hd) cu cv hi wfΓ
@@ -387,7 +387,7 @@ Lemma alpha_case_indices_ctx_cc {Γ ind md id u v pars pars' sp sp'} :
        ((expand_lets_ctx (ind_params md) (ind_indices id))@[u]))
     (Γ ,,, subst_context (List.rev pars') 0
        ((expand_lets_ctx (ind_params md) (ind_indices id))@[v])).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wfΓ hd cu cv hi hnp hnp' hsp hsp' hsub.
   rw -(subst_context_params_expand_lets u md id pars sp hnp hsp)
      -(subst_context_params_expand_lets v md id pars' sp' hnp' hsp').
@@ -431,7 +431,7 @@ Lemma cmp_at_lift {Γ Δ a a' A} :
   wf_local Σ (Γ ,,, Δ) ->
   Σ ;;; Γ |- a : A -> cumulSpec0 typing Σ Γ Conv a a' A ->
   cmp_at (Γ ,,, Δ) (lift0 #|Δ| a) (lift0 #|Δ| a').
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hw ha c pb A0 B0 hl hr.
   pose proof (cl := wf_local_closed_context (All_local_env_app_inv hw).1).
   exact (conv_retarget
@@ -468,7 +468,7 @@ Lemma alpha_predicate_ctx_cc {Γ ind md id u v pars pars' sp sp'} :
   wf_local Σ (Γ ,,, inst_case_context pars' v (ind_predicate_context ind md id)) ->
   conv_ctx Σ (Γ ,,, inst_case_context pars u (ind_predicate_context ind md id))
              (Γ ,,, inst_case_context pars' v (ind_predicate_context ind md id)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wfΓ hd cu cv hi hnp hnp' hsp hsp' hsub hpars hwP hwP'.
   pose proof (hidx := alpha_case_indices_ctx_cc wfΓ hd cu cv hi hnp hnp'
                         hsp hsp' hsub).
@@ -564,7 +564,7 @@ Lemma alpha_branch_ctx_cc {Γ ind k md id cd u v pars pars' sp sp'} :
   conv_subslet2 (Σ := Σ) Γ sp sp' ((ind_params md)@[u]) ((ind_params md)@[v]) ->
   conv_ctx Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd))
              (Γ ,,, inst_case_context pars' v (cstr_branch_context ind md cd)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wfΓ hd cu cv hi hnp hnp' hsp hsp' hsub.
   rw /inst_case_context /cstr_branch_context.
   rw -(subst_context_params_expand_lets_gen u md (cstr_args cd) pars sp hnp hsp)
@@ -613,7 +613,7 @@ Qed.
 
 Lemma wf_local_alpha_app {Γ Δ Δ'} :
   eq_context_upto_names Δ Δ' -> wf_local Σ (Γ ,,, Δ) -> wf_local Σ (Γ ,,, Δ').
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros h hw.
   refine (PCUICProofSubstitution.wf_local_alpha_context (Γ := Γ ,,, Δ) _ hw).
   apply All2_app; [exact h|apply eq_context_upto_names_refl].
@@ -639,7 +639,7 @@ Lemma alpha_predicate_ctx_cc_names
   wf_local Σ (Γ ,,, inst_case_context pars' v pctx') ->
   conv_ctx Σ (Γ ,,, inst_case_context pars u pctx)
              (Γ ,,, inst_case_context pars' v pctx').
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wfΓ hd cu cv hi hnp hnp' hsp hsp' hsub hpars hpc hpc' hwA hwA'.
   pose proof (h1 := inst_case_context_alpha pars u _ _ hpc).
   pose proof (h2 := inst_case_context_alpha pars' v _ _ hpc').
@@ -670,7 +670,7 @@ Lemma alpha_branch_ctx_cc_names
   wf_local Σ (Γ ,,, inst_case_context pars' v bctx') ->
   conv_ctx Σ (Γ ,,, inst_case_context pars u bctx)
              (Γ ,,, inst_case_context pars' v bctx').
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wfΓ hd cu cv hi hnp hnp' hsp hsp' hsub hbc hbc' hwA hwA'.
   pose proof (h1 := inst_case_context_alpha pars u _ _ hbc).
   pose proof (h2 := inst_case_context_alpha pars' v _ _ hbc').
@@ -733,7 +733,7 @@ Lemma alpha_branches {Γ ind md id p p' ps ps' ptm ptm' sp sp' n ctors brs brs'}
   eq_branches (fun x y => eq_term empty_global_env Σ x y) brs brs' ->
   ∑ typs, cumul_branches
     (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) Γ p brs brs' typs.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wfΓ cu cv hi hnp hnp' hsp hsp' hsub hdecl hbrs.
   induction hbrs as [|i cdecl br ctors0 brs0 hhead htail ih]
     in brs', hdecl |- *;
@@ -784,7 +784,7 @@ Lemma ctx_inst_cmp_at_typed {Δ args args' Ξ} :
   All (fun a => ∑ A, Σ ;;; Δ |- a : A) args' ->
   All2 (cmp_at Δ) args args' ->
   cumul_ctx_inst (typed_cumul (Σ := Σ)) Δ args args' Ξ.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intro h. revert args'.
   induction h as [|na s t i inst Δ0 hi hc ih|na s b t inst Δ0 hc ih];
     intros args' hall2 hih.
@@ -829,7 +829,7 @@ Qed.
     predicate contexts, and the two [cumul_ctx] it has to be flanked by are the
     predicate relation and its converse. *)
 Theorem alpha_case : AlphaCaseStatement (Σ := Σ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros Γ pb ci p p' c c' brs brs' T T'
     (ihpars & ihindices & ihpctx & ihret) ihc ihbrs
     (epars & eindices & esort & euinst & epctx & eret) ec ebrs hl hr.

@@ -8,7 +8,7 @@ From MetaRocq.Common Require config BasicAst Universes UnivConstraintType uGraph
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICReflect.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests TemplateConversion PCUICSafeConversionAttemptTests.
+From MetaRocq.SafeChecker Require PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests TemplateConversion PCUICSafeConversionAttemptTests PCUICUncheckedGuard.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 Module TemplateConversionParityTests.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -23,9 +23,10 @@ Import PCUICContextConversionTyp.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests.
 Import PCUICToTemplate.
-Import TemplateConversion PCUICSafeConversionAttemptTests.
+Import TemplateConversion PCUICSafeConversionAttemptTests PCUICUncheckedGuard.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+#[local] Existing Instances accept_all_guard accept_all_guard_correct.
 
 Example projection_parameter_annotations_have_identical_erasure :
   trans (view_par_proj [tInd view_record_ind [] []] (tRel 0)) =
@@ -53,12 +54,12 @@ Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
 
 Theorem projection_parameter_fixture_has_no_typed_pair
+  {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : wf view_record_env) (hInj : Property1 view_record_env)
   (hNorm : TypingCertificates.DeepNormalizationIn view_record_env)
   (hComparison : DeclarativeComparisonInjectivity view_record_env)
   (guards : forall kind Γ ds, {guard kind view_record_env Γ ds} +
     {~ guard kind view_record_env Γ ds})
-  (compatible : @PCUICGuardCondition.GuardCheckerCorrect sprop_checker_flags)
   (ht : ∥ typing view_record_env view_app_context
     (view_par_proj [tInd view_record_ind [] []] (tRel 0)) view_boxed_record ∥)
   (hu : ∥ typing view_record_env view_app_context
@@ -67,7 +68,7 @@ Theorem projection_parameter_fixture_has_no_typed_pair
   False.
 Proof.
   pose proof (accepted := certified_view_equal_erasure wfΣ hInj hNorm hComparison
-    guards compatible ht hu hAs projection_parameter_annotations_have_identical_erasure).
+    guards ht hu hAs projection_parameter_annotations_have_identical_erasure).
   assert (rejected : conversion_answer
     (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) ht hu hAs) = false).
   { reflexivity. }
@@ -437,7 +438,7 @@ Definition typed_test_decl := vass typed_test_name (Sort.super Sort.type0) (tSor
 Definition typed_test_context := [typed_test_decl;typed_test_decl].
 
 Section Typings.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Lemma typed_test_domain Γ (wfΓ : wf_local Σ Γ) :
   lift_typing typing Σ Γ (j_vass_s typed_test_name (tSort Sort.type0) (Sort.super Sort.type0)).
@@ -699,15 +700,14 @@ Example established_structural_shortcut_computes :
     (trans (typed_test_shortcut_product (tRel 0))) = true.
 Proof. split; reflexivity. Qed.
 
-Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf).
+Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Example established_structural_shortcut_sound :
   ∥ cumulSpec0 typing Σ typed_test_context Conv
     (typed_test_shortcut_product typed_test_beta) (typed_test_shortcut_product (tRel 0))
     (tSort typed_test_shortcut_sort) ∥.
 Proof.
-  exact (template_syntactic_sound wfΣ hInj hNorm hComparison guards compatible
+  exact (template_syntactic_sound wfΣ hInj hNorm hComparison guards
     2 typed_test_context (typed_test_shortcut_product typed_test_beta)
     (typed_test_shortcut_product (tRel 0)) eq_refl _ _
     (typed_test_shortcut_product_typed _ typed_test_beta_typed)
@@ -732,6 +732,7 @@ Import PCUICToTemplate.
 Import TemplateQuoteCheck TemplateIndCheck TemplateAnnotationSearch TemplateEnvWalk PCUICSafeConversionComplete PCUICUncheckedGuard TemplateConversion.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+#[local] Existing Instances accept_all_guard accept_all_guard_correct.
 
 Set Definitional UIP.
 Inductive ComparisonStrictEq (A : Set) (x : A) : A -> SProp :=
@@ -853,11 +854,10 @@ Definition typed_test_function_eta :=
    (tSort Sort.type0) (tSort Sort.type0) (typed_test_eta_body 0).
 
 Section Eta.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
- (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -873,3 +873,4 @@ End Eta.
 End TemplateConversionSoundnessTests.
 
 Export TemplateConversionParityTests TemplateConversionCoherenceTests TemplateConversionTests TemplateConversionTypedTests TemplateConversionIndexedProofTests TemplateConversionSoundnessTests.
+

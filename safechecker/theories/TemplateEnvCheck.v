@@ -40,7 +40,7 @@ Local Open Scope type_scope.
     Everything in this section is at a fixed environment: the walk supplies a
     different one for every declaration. *)
 Section Elaborate.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
@@ -229,7 +229,7 @@ End Elaborate.
     exists. The remaining resources provide normalization, type injectivity,
     and declarative comparison injectivity. Certified comparison completeness
     follows from these through [joint_steps_certified_neutral_app]. *)
-Record elaboration_resources {cf : checker_flags} := {
+Record elaboration_resources {cf : checker_flags} {gc : GuardChecker} := {
   res_inj : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ Property1 Σ ∥;
   res_norm : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
     ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
@@ -238,10 +238,10 @@ Record elaboration_resources {cf : checker_flags} := {
     {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds};
   res_fuel : nat;
 }.
-Arguments elaboration_resources : clear implicits.
+Arguments elaboration_resources cf {gc}.
 
 (** The constant checker the walk asks for. *)
-Definition template_constant_checker {cf : checker_flags}
+Definition template_constant_checker {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (res : elaboration_resources cf) : constant_checker template_adaptation :=
   fun Σ wfΣ raw =>
     check_constant wfΣ (res_inj res Σ wfΣ) (res_norm res Σ wfΣ)
@@ -253,7 +253,7 @@ Definition template_constant_checker {cf : checker_flags}
     Everything but the inductive declarations: the walk, the name clashes and
     the universe conditions are discharged here, constants are checked by
     elaboration, and a checker for inductive blocks is still an argument. *)
-Definition check_template_env {cf : checker_flags}
+Definition check_template_env {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (res : elaboration_resources cf) {ind_read : inductive_readback}
     (ind_read_universes : forall kn a b, ind_read kn a b ->
        b.(ind_universes) = a.(Ast.Env.ind_universes))
@@ -265,7 +265,7 @@ Definition check_template_env {cf : checker_flags}
 
 (** What success gives: the environment is well formed, which is what every
     consumer of the elaborator and the conversion checker asks for. *)
-Theorem check_template_env_sound {cf : checker_flags}
+Theorem check_template_env_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (res : elaboration_resources cf) {ind_read : inductive_readback}
     (ind_read_universes : forall kn a b, ind_read kn a b ->
        b.(ind_universes) = a.(Ast.Env.ind_universes))

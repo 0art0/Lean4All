@@ -99,12 +99,12 @@ Proof.
 Qed.
 
 Section Metadata.
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker}.
 
 Lemma checked_constructor_field_readback {Σ : global_env_ext}
     kn ninds i u (sourceparams : context) params indices s r cd
     (lengths : #|params| = #|sourceparams|)
-    (checked : @checked_constructor cf Σ kn ninds i u params indices s r
+    (checked : @checked_constructor cf gc Σ kn ninds i u params indices s r
       (trans_constructor_body kn ninds #|sourceparams| u cd)) :
   ∥ context_adaptation template_adaptation (trans_local cd.(cstr_args))
     (trans_local checked.(cc_args)) ∥.
@@ -119,7 +119,7 @@ Qed.
 Lemma checked_constructor_fields_readback {Σ : global_env_ext}
     kn ninds i u (sourceparams : context) params indices s r cds
     (lengths : #|params| = #|sourceparams|)
-    (checked : All (@checked_constructor cf Σ kn ninds i u params indices s r)
+    (checked : All (@checked_constructor cf gc Σ kn ninds i u params indices s r)
       (map (trans_constructor_body kn ninds #|sourceparams| u) cds)) :
   ∥ All2 (fun cd cd' => context_adaptation template_adaptation
       (trans_local cd.(cstr_args)) (trans_local cd'.(cstr_args)))

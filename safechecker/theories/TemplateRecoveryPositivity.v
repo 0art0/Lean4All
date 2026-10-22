@@ -19,7 +19,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Recovery.
-Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
   (prefix_wf : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
   (settings : validation_settings (arities_env Σ kn block)).
 Local Abbreviation Ψ := (arities_env Σ kn block).
@@ -47,7 +47,6 @@ Qed.
 (** The bound is uniform over converted contexts and supplies the actual
     inferred term, its conversion certificate, and its positivity certificate. *)
 Theorem nonrecursive_recovery_complete Γ t A target
-    (guard_annotations : @GuardCheckerCorrect cf)
     (typed : typing Ψ Γ t A) (absent : no_block_occ kn Γ t) :
   eventually (fun fuel => forall Γ', ∥ conv_ctx Ψ Γ' Γ ∥ -> forall hw,
     {result : inferred_term (Σ := Ψ) Γ' (trans t) &
@@ -55,7 +54,7 @@ Theorem nonrecursive_recovery_complete Γ t A target
       (∥ cumulSpec0 typing Ψ Γ' Conv t result.π1 A ∥ *
        positive_cstr_arg Ψ kn target Γ' result.π1)}).
 Proof.
-  destruct (typed_erasure_inference_complete_guard settings guard_annotations typed)
+  destruct (typed_erasure_inference_complete_guard settings typed)
     as [bound complete].
   exists bound. intros fuel enough Γ' contexts hw.
   destruct (complete fuel enough Γ' contexts hw) as [result [found subjects]].
@@ -218,7 +217,6 @@ Qed.
 (** Argument completeness supplies the bound: callers need no premise about
     the intermediate argument walk or equality of erased results. *)
 Theorem recursive_head_recovery_uniform Γ ind declared_block declared_body target body args
-    (guard_annotations : @GuardCheckerCorrect cf)
     (declared : declared_inductive Ψ ind declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -238,7 +236,7 @@ Proof.
       annotated_erasure_reconstruction Ψ Γ t A) Γ args
       (List.rev (ind_telescope declared_block declared_body (abstract_ind_instance target)))).
   { eapply ctx_inst_impl; [exact typed|]. intros t A ht. split; [exact ht|].
-    intros config. exact (@annotated_erasure_inference_complete cf guard_annotations _ _ _ _ config ht). }
+    intros config. exact (@annotated_erasure_inference_complete cf gc gcc _ _ _ _ config ht). }
   destruct (annotated_arguments_complete children settings)
     as [bound ready].
   exists (S bound). intros fuel enough Γ' contexts hw.
@@ -287,7 +285,6 @@ Proof.
     eexists. split; [reflexivity|]. exact (compared, positive).
 Qed.
 Theorem constructor_conclusion_recovery_uniform Γ i declared_block declared_body target args
-    (guard_annotations : @GuardCheckerCorrect cf)
     (declared : declared_inductive Ψ (mkInd kn i) declared_block declared_body)
     (instance : consistent_instance_ext Ψ declared_block.(ind_universes)
       (abstract_ind_instance target))
@@ -305,7 +302,7 @@ Proof.
       annotated_erasure_reconstruction Ψ Γ t A) Γ args
       (List.rev (ind_telescope declared_block declared_body (abstract_ind_instance target)))).
   { eapply ctx_inst_impl; [exact typed|]. intros t A ht. split; [exact ht|].
-    intros config. exact (@annotated_erasure_inference_complete cf guard_annotations _ _ _ _ config ht). }
+    intros config. exact (@annotated_erasure_inference_complete cf gc gcc _ _ _ _ config ht). }
   destruct (annotated_arguments_complete children settings)
     as [bound ready].
   exists (S bound). intros fuel enough Γ' contexts hw.

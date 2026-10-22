@@ -15,7 +15,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Shapes.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (settings : validation_settings Σ).
 Local Abbreviation search := (infer_template (sq settings.(validation_environment))
   (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
@@ -105,7 +105,7 @@ Qed.
 End Shapes.
 
 Section Positivity.
-Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
+Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (kn : kername) (block : mutual_inductive_body)
   (prefix_wf : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
   (settings : validation_settings (arities_env Σ kn block)).
 Local Abbreviation Ψ := (arities_env Σ kn block).

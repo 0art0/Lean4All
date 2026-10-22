@@ -32,13 +32,13 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 
-Definition template_split_sorted_value {cf : checker_flags} {Σ : global_env_ext}
+Definition template_split_sorted_value {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
  (p : origin_view_problem (Σ := Σ)) : bool :=
  match p.(origin_request).(problem_kind), p.(origin_request).(problem_type), p.(request_origin).(origin_type) with
  | CompareValue, tSort _, tSort _ => true | _, _, _ => false end.
 
 Section Coverage.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation guards := (complete_view_attempt
@@ -331,7 +331,7 @@ Proof.
 Qed.
 
 Section Exhaustive.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -440,7 +440,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Induction.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations)
@@ -506,7 +506,7 @@ Qed.
 End Induction.
 
 Section Joint.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -939,7 +939,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Totality.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1138,7 +1138,7 @@ Qed.
 End Operations.
 
 Section Totality.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1429,7 +1429,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Totality.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1494,7 +1494,7 @@ Proof.
    pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
      problem_type := X; problem_sort := rX; problem_kind := CompareValue;
      problem_left_typed := sq typedL; problem_right_typed := sq typedCommon; problem_type_sorted := sq ownX |}).
-   pose (ownOrigin := @Build_view_problem_origin cf Σ problem Γ Y rY (sq typedR) (sq ownY) contexts).
+   pose (ownOrigin := @Build_view_problem_origin cf gc Σ problem Γ Y rY (sq typedR) (sq ownY) contexts).
    pose (origin := {| origin_request := problem; request_origin := ownOrigin |}).
    destruct (template_split_value_total wfΣ hInj hNorm hComparison translated origin eq_refl)
      as [answer [valueGraph agrees]].

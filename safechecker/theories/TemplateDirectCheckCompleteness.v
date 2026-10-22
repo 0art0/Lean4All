@@ -21,7 +21,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Record direct_complete_settings {cf : checker_flags} (Σ : global_env_ext) := {
+Record direct_complete_settings {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) := {
   direct_complete_environment : wf Σ;
   direct_complete_injectivity : Property1 Σ;
   direct_complete_normalization : TypingCertificates.DeepNormalizationIn Σ;
@@ -40,24 +40,24 @@ Record direct_complete_settings {cf : checker_flags} (Σ : global_env_ext) := {
   direct_complete_guard_total : direct_recursive_guard_complete (Σ := Σ) direct_complete_guard
 }.
 
-Arguments direct_complete_environment {cf Σ} _.
-Arguments direct_complete_injectivity {cf Σ} _.
-Arguments direct_complete_normalization {cf Σ} _.
-Arguments direct_complete_comparison {cf Σ} _.
-Arguments direct_complete_declarations {cf Σ} _.
-Arguments direct_complete_signatures {cf Σ} _.
-Arguments direct_complete_backend {cf Σ} _.
-Arguments direct_complete_translation {cf Σ} _.
-Arguments direct_complete_conversion {cf Σ} _.
-Arguments direct_complete_sort {cf Σ} _.
-Arguments direct_complete_instance {cf Σ} _.
-Arguments direct_complete_sorts {cf Σ} _.
-Arguments direct_complete_instances {cf Σ} _.
-Arguments direct_complete_guard {cf Σ} _.
-Arguments direct_complete_guard_sound {cf Σ} _.
-Arguments direct_complete_guard_total {cf Σ} _.
+Arguments direct_complete_environment {cf gc Σ} _.
+Arguments direct_complete_injectivity {cf gc Σ} _.
+Arguments direct_complete_normalization {cf gc Σ} _.
+Arguments direct_complete_comparison {cf gc Σ} _.
+Arguments direct_complete_declarations {cf gc Σ} _.
+Arguments direct_complete_signatures {cf gc Σ} _.
+Arguments direct_complete_backend {cf gc Σ} _.
+Arguments direct_complete_translation {cf gc Σ} _.
+Arguments direct_complete_conversion {cf gc Σ} _.
+Arguments direct_complete_sort {cf gc Σ} _.
+Arguments direct_complete_instance {cf gc Σ} _.
+Arguments direct_complete_sorts {cf gc Σ} _.
+Arguments direct_complete_instances {cf gc Σ} _.
+Arguments direct_complete_guard {cf gc Σ} _.
+Arguments direct_complete_guard_sound {cf gc Σ} _.
+Arguments direct_complete_guard_total {cf gc Σ} _.
 
-Definition direct_ready {cf : checker_flags} {Σ} (settings : direct_complete_settings Σ) Γ t : Type :=
+Definition direct_ready {cf : checker_flags} {gc : GuardChecker} {Σ} (settings : direct_complete_settings Σ) Γ t : Type :=
   (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t) *
   direct_inference_accepts Σ Γ t
     (@template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
@@ -65,21 +65,21 @@ Definition direct_ready {cf : checker_flags} {Σ} (settings : direct_complete_se
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       (trans t) (trans_local Γ)).
 
-Definition direct_erasure_complete {cf : checker_flags} Σ Γ t (A : term) : Type :=
+Definition direct_erasure_complete {cf : checker_flags} {gc : GuardChecker} Σ Γ t (A : term) : Type :=
   forall settings : direct_complete_settings Σ, direct_ready settings Γ t.
 
-Definition direct_complete_judgment {cf : checker_flags} Σ Γ (j : judgment) : Type :=
+Definition direct_complete_judgment {cf : checker_flags} {gc : GuardChecker} Σ Γ (j : judgment) : Type :=
   {s : sort & typing Σ Γ j.(j_typ) (tSort s) * direct_erasure_complete Σ Γ j.(j_typ) (tSort s)} *
   option_default (fun t => direct_erasure_complete Σ Γ t j.(j_typ)) j.(j_term) unit.
 
-Lemma direct_complete_judgment_intro {cf : checker_flags} {Σ Γ j} :
+Lemma direct_complete_judgment_intro {cf : checker_flags} {gc : GuardChecker} {Σ Γ j} :
   lift_typing_conj (typing Σ) (direct_erasure_complete Σ) Γ j -> direct_complete_judgment Σ Γ j.
 Proof.
   destruct j as [[t|] A s rel]; intros [term_info [u [type_info conditions]]];
     split; [exists u; exact type_info|exact term_info.2|exists u; exact type_info|exact tt].
 Qed.
 
-Lemma direct_ready_success {cf : checker_flags} {Σ Γ t A} (settings : direct_complete_settings Σ)
+Lemma direct_ready_success {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A} (settings : direct_complete_settings Σ)
     (typed : typing Σ Γ t A)
     (view : @direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t)
     (success : exists T, @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
@@ -99,7 +99,7 @@ Proof.
   - exists T. split; assumption.
 Qed.
 
-Lemma direct_arguments_ready {cf : checker_flags} {Σ Γ args Δ}
+Lemma direct_arguments_ready {cf : checker_flags} {gc : GuardChecker} {Σ Γ args Δ}
     (typed : ctx_inst (fun Γ t A => typing Σ Γ t A * direct_erasure_complete Σ Γ t A) Γ args Δ)
     (settings : direct_complete_settings Σ) : All (direct_ready settings Γ) args.
 Proof.
@@ -109,12 +109,12 @@ Proof.
   - exact ih.
 Qed.
 
-Lemma direct_ready_views {cf : checker_flags} {Σ Γ args} (settings : direct_complete_settings Σ)
+Lemma direct_ready_views {cf : checker_flags} {gc : GuardChecker} {Σ Γ args} (settings : direct_complete_settings Σ)
     (ready : All (direct_ready settings Γ) args) :
   map (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance)) (map trans args) = map trans args.
 Proof. induction ready; cbn; [reflexivity|]. now rw p.1 IHready. Qed.
 
-Lemma direct_ready_arguments {cf : checker_flags} {Σ Γ args} (settings : direct_complete_settings Σ)
+Lemma direct_ready_arguments {cf : checker_flags} {gc : GuardChecker} {Σ Γ args} (settings : direct_complete_settings Σ)
     (ready : All (direct_ready settings Γ) args) :
   All2 (fun a input => trans a = input.1 /\ direct_inference_accepts Σ Γ a (input.2 tt)) args
     (map (fun a => (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) a,
@@ -126,13 +126,13 @@ Proof.
   induction ready; cbn; [constructor|]. constructor; [split; [symmetry; exact p.1|exact p.2]|exact IHready].
 Qed.
 
-Definition direct_complete_branch_condition {cf : checker_flags} Σ Γ ci p ps md id ptm i cd br : Type :=
+Definition direct_complete_branch_condition {cf : checker_flags} {gc : GuardChecker} Σ Γ ci p ps md id ptm i cd br : Type :=
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) *
   let cbty := case_branch_type ci.(ci_ind) md id p br ptm i cd in
   (unit * ((typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 * direct_erasure_complete Σ (Γ ,,, cbty.1) br.(bbody) cbty.2) *
     (typing Σ (Γ ,,, cbty.1) cbty.2 (tSort ps) * direct_erasure_complete Σ (Γ ,,, cbty.1) cbty.2 (tSort ps)))).
 
-Lemma direct_branches_ready {cf : checker_flags} {Σ Γ ci p md id k cds brs}
+Lemma direct_branches_ready {cf : checker_flags} {gc : GuardChecker} {Σ Γ ci p md id k cds brs}
     (typed : All2i (direct_complete_branch_condition Σ Γ ci p p.(psort) md id
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) k cds brs)
     (settings : direct_complete_settings Σ) :
@@ -148,7 +148,7 @@ Proof.
       rw case_branch_type_fst (case_branch_context_eq (p := p) cache) in one. exact one.
 Qed.
 
-Lemma direct_recursive_ready {cf : checker_flags} {Σ Γ Ξ ds}
+Lemma direct_recursive_ready {cf : checker_flags} {gc : GuardChecker} {Σ Γ Ξ ds}
     (types : All (on_def_type (direct_complete_judgment Σ) Γ) ds)
     (bodies : All (on_def_body (direct_complete_judgment Σ) Ξ Γ) ds)
     (settings : direct_complete_settings Σ) :
@@ -160,7 +160,7 @@ Proof.
   - eapply All_impl; [exact bodies|]. intros d [unused ready]. exact (ready settings).
 Qed.
 
-Definition direct_complete_recursive_inputs {cf : checker_flags} {Σ}
+Definition direct_complete_recursive_inputs {cf : checker_flags} {gc : GuardChecker} {Σ}
     (settings : direct_complete_settings Σ) Γ (ds : list (TemplateBasicAst.def Ast.term)) :=
   map (fun d => (TemplateBasicAst.map_def
       (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance))
@@ -174,7 +174,7 @@ Definition direct_complete_recursive_inputs {cf : checker_flags} {Σ}
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       d.(TemplateBasicAst.dbody) Ξ)))) ds.
 
-Lemma direct_recursive_inputs_ready {cf : checker_flags} {Σ Γ Ξ ds}
+Lemma direct_recursive_inputs_ready {cf : checker_flags} {gc : GuardChecker} {Σ Γ Ξ ds}
     (settings : direct_complete_settings Σ)
     (types : All (fun d => direct_ready settings Γ d.(dtype)) ds)
     (bodies : All (fun d => direct_ready settings (Γ ,,, Ξ) d.(dbody)) ds) :
@@ -201,7 +201,7 @@ Ltac direct_settings :=
   destruct settings as [wfΣ' hInj hNorm hComparison declarations signature_backend backend translated conversion valid_sort valid_instance sorts instances guard sound complete];
   cbv beta iota zeta delta [direct_ready direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard].
 
-Lemma direct_erasure_complete_env {cf : checker_flags} :
+Lemma direct_erasure_complete_env {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} :
   env_prop direct_erasure_complete direct_complete_judgment (fun _ _ => unit).
 Proof.
   apply typing_ind_env.
@@ -367,7 +367,7 @@ Proof.
   - intros Σ wfΣ Γ hw t A B s ready ht accepted hB types conv. exact accepted.
 Qed.
 
-Theorem template_direct_infer_terms_complete {cf : checker_flags} {Σ Γ t A}
+Theorem template_direct_infer_terms_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   direct_ready settings Γ t.
 Proof.
@@ -376,14 +376,14 @@ Proof.
 Qed.
 
 
-Corollary direct_cast_view_typed_erasure {cf : checker_flags} {Σ Γ t A}
+Corollary direct_cast_view_typed_erasure {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   @direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t.
 Proof. exact (template_direct_infer_terms_complete settings typed).1. Qed.
 
 (** The inferred type need not reproduce the source's annotations, but it is
     a type of that very source term, and is convertible to its assigned type. *)
-Corollary template_direct_infer_terms_complete_conversion {cf : checker_flags} {Σ Γ t A}
+Corollary template_direct_infer_terms_complete_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   exists T s,
     @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
@@ -399,7 +399,7 @@ Proof.
 Qed.
 
 Section PublicCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)

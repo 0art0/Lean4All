@@ -48,7 +48,7 @@ End CumulCtxInstSize.
 (** ** Sizes of the auxiliary judgement forms, parameterised by an abstract
        [typing] and a size function on it. *)
 Section AuxSizes.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker}.
   Context {typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type}.
   Context (tsize : forall Σ Γ t T, typing Σ Γ t T -> size).
 
@@ -88,7 +88,7 @@ End AuxSizes.
     inside" an abstract [typing] derivation otherwise.  This is exactly the
     device already used in the repo for [ctx_inst_size] / [branches_size]. *)
 Section CumulSize.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker}.
   Context {typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type}.
   Context (tsize : forall Σ Γ t T, typing Σ Γ t T -> size).
   Context {Σ : global_env_ext}.
@@ -225,85 +225,85 @@ End CumulSize.
 Abbreviation mx := Nat.max.
 
 (** Measure typing derivations through nested conversion premises. *)
-Fixpoint typing_size' {cf : checker_flags}
+Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
   (Σ : global_env_ext) (Γ : context) (t T : term) (d : Σ ;;; Γ |- t : T)
   {struct d} : size :=
   match d with
-  | type_Rel Σ Γ _ _ w _ => S (All_local_env_size (@typing_size' cf Σ) _ w)
-  | type_Sort Σ Γ _ w _ => S (All_local_env_size (@typing_size' cf Σ) _ w)
+  | type_Rel Σ Γ _ _ w _ => S (All_local_env_size (@typing_size' cf gc Σ) _ w)
+  | type_Sort Σ Γ _ w _ => S (All_local_env_size (@typing_size' cf gc Σ) _ w)
   | type_Prod Σ Γ _ _ _ _ _ lt h =>
-      S (mx (typing_size' _ _ _ _ h) (lift_typing_size (@typing_size' cf Σ Γ) _ lt))
+      S (mx (typing_size' _ _ _ _ h) (lift_typing_size (@typing_size' cf gc Σ Γ) _ lt))
   (* An annotated lambda sorts its codomain, so there is one more premise. *)
   | type_Lambda Σ Γ _ _ _ _ _ _ lt hB h =>
       S (mx (typing_size' _ _ _ _ h)
          (mx (typing_size' _ _ _ _ hB)
-             (lift_typing_size (@typing_size' cf Σ Γ) _ lt)))
+             (lift_typing_size (@typing_size' cf gc Σ Γ) _ lt)))
   (* An annotated let sorts the body's type, so there is one more premise. *)
   | type_LetIn Σ Γ _ _ _ _ _ _ _ lt hA h =>
       S (mx (typing_size' _ _ _ _ h)
          (mx (typing_size' _ _ _ _ hA)
-             (lift_typing_size (@typing_size' cf Σ Γ) _ lt)))
+             (lift_typing_size (@typing_size' cf gc Σ Γ) _ lt)))
   (* [type_App] sorts the domain and the codomain in place of the product, and
      the domain's premise is the binder's judgement. *)
   | type_App Σ Γ _ _ _ _ _ _ _ lt hB h1 h2 =>
-      S (mx (lift_typing_size (@typing_size' cf Σ Γ) _ lt)
+      S (mx (lift_typing_size (@typing_size' cf gc Σ Γ) _ lt)
          (mx (typing_size' _ _ _ _ hB)
          (mx (typing_size' _ _ _ _ h1) (typing_size' _ _ _ _ h2))))
-  | type_Const Σ Γ _ _ _ w _ _ => S (S (All_local_env_size (@typing_size' cf Σ) _ w))
+  | type_Const Σ Γ _ _ _ w _ _ => S (S (All_local_env_size (@typing_size' cf gc Σ) _ w))
   (* The two saturated nodes require their arguments to fill the declaration's
      telescope, so the walk over them is a premise to be dominated. *)
   | type_Ind Σ Γ _ _ _ _ _ w _ _ ci =>
-      S (S (mx (All_local_env_size (@typing_size' cf Σ) _ w)
-               (ctx_inst_size _ (@typing_size' cf) ci)))
+      S (S (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+               (ctx_inst_size _ (@typing_size' cf gc) ci)))
   | type_Construct Σ Γ _ _ _ _ _ _ _ w _ _ ci =>
-      S (S (mx (All_local_env_size (@typing_size' cf Σ) _ w)
-               (ctx_inst_size _ (@typing_size' cf) ci)))
+      S (S (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+               (ctx_inst_size _ (@typing_size' cf gc) ci)))
   | type_Case _ _ _ _ _ _ _ _ _ _ _ hret hc side brty hres =>
-      S (mx (csc_size (@typing_size' cf) side)
-         (mx (cbt_size (@typing_size' cf) brty)
+      S (mx (csc_size (@typing_size' cf gc) side)
+         (mx (cbt_size (@typing_size' cf gc) brty)
          (mx (typing_size' _ _ _ _ hret)
          (mx (typing_size' _ _ _ _ hc) (typing_size' _ _ _ _ hres)))))
   (* A projection node carries its parameters, so it walks them too. *)
   | type_Proj _ _ _ _ _ _ _ _ _ _ _ _ _ h _ ci hs _ =>
-      S (mx (ctx_inst_size _ (@typing_size' cf) ci)
+      S (mx (ctx_inst_size _ (@typing_size' cf gc) ci)
          (mx (typing_size' _ _ _ _ h) (typing_size' _ _ _ _ hs)))
   | type_Fix Σ Γ _ _ _ w _ _ a0 a1 _ =>
-      S (mx (mx (All_local_env_size (@typing_size' cf Σ) _ w)
-                (all_size _ (fun x p => on_def_type_size (@typing_size' cf Σ) _ _ p) a0))
-            (all_size _ (fun x p => on_def_body_size (@typing_size' cf Σ) _ _ _ p) a1))
+      S (mx (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+                (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
+            (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1))
   | type_CoFix Σ Γ _ _ _ w _ _ a0 a1 _ =>
-      S (mx (mx (All_local_env_size (@typing_size' cf Σ) _ w)
-                (all_size _ (fun x p => on_def_type_size (@typing_size' cf Σ) _ _ p) a0))
-            (all_size _ (fun x p => on_def_body_size (@typing_size' cf Σ) _ _ _ p) a1))
+      S (mx (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+                (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
+            (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1))
   (** the point of the whole exercise: the conversion derivation is measured *)
   | type_Cumul _ _ _ _ _ _ h1 h2 c =>
       S (mx (typing_size' _ _ _ _ h1)
-         (mx (typing_size' _ _ _ _ h2) (cumulSpec0_size (@typing_size' cf) c)))
+         (mx (typing_size' _ _ _ _ h2) (cumulSpec0_size (@typing_size' cf gc) c)))
   end.
 
-Arguments typing_size' {cf Σ Γ t T} d.
+Arguments typing_size' {cf gc Σ Γ t T} d.
 
 (** Abbreviation: the size on [cumulSpec0] derivations built over the real
     [typing] and [typing_size']. *)
-Abbreviation cumul_size c := (cumulSpec0_size (@typing_size' _) c).
+Abbreviation cumul_size c := (cumulSpec0_size (@typing_size' _ _) c).
 
-Lemma typing_size'_pos {cf : checker_flags} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : 0 < typing_size' d.
+Lemma typing_size'_pos {cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : 0 < typing_size' d.
 Proof. destruct d; cbn; lia. Qed.
 
-Lemma cumulSpec0_size_pos {cf : checker_flags} {Σ Γ pb t u A} (c : cumulSpec0 typing Σ Γ pb t u A) :
+Lemma cumulSpec0_size_pos {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb t u A} (c : cumulSpec0 typing Σ Γ pb t u A) :
   0 < cumul_size c.
 Proof. destruct c; cbn; lia. Qed.
 
 (** [PCUICTyping]'s [typing_wf_local_size] at [typing_size'].  Needed to hand
     the well-formedness of the fixpoint context over in the four fixpoint
     cases of [typing_cumulSpec0_ind], exactly as [typing_ind_env] does. *)
-Lemma typing_wf_local_size' {cf : checker_flags} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) :
-  All_local_env_size (@typing_size' cf Σ) _ (typing_wf_local d) < typing_size' d.
+Lemma typing_wf_local_size' {cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) :
+  All_local_env_size (@typing_size' cf gc Σ) _ (typing_wf_local d) < typing_size' d.
 Proof.
   revert Σ Γ t T d. fix f 5.
   induction d; try destruct c0, c1; simpl;
   change (fun Γ t T (Hty : Σ ;;; Γ |- t : T) => typing_size' Hty)
-    with (@typing_size' cf Σ); try lia.
+    with (@typing_size' cf gc Σ); try lia.
   all: try match goal with
     | l : lift_typing0 _ _ |- _ =>
         pose proof (f _ _ _ _ l.2.π2.1); unfold lift_sorting_size_gen; cbn in *; lia
@@ -325,7 +325,7 @@ Qed.
 
     Everything else (the constructor-shaped principle below) is derived from
     this by [destruct] plus the "premise is smaller" arithmetic. *)
-Lemma typing_cumulSpec0_size_ind {cf : checker_flags} (Σ : global_env_ext)
+Lemma typing_cumulSpec0_size_ind {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (Ptyping : context -> term -> term -> Type)
   (Pcumul  : context -> conv_pb -> term -> term -> term -> Type) :
 
@@ -379,7 +379,7 @@ Qed.
 Ltac szle H := eapply Nat.le_lt_trans; [|exact H]; cbn; lia.
 
 Section ConjHelpers.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker}.
   Context (Σ : global_env_ext).
   Context (Ptyping : context -> term -> term -> Type).
   Context (Pcumul : context -> conv_pb -> term -> term -> term -> Type).
@@ -388,7 +388,7 @@ Section ConjHelpers.
   Abbreviation TPΣ := (fun (_ : global_env_ext) Δ t T =>
                          ((Σ ;;; Δ |- t : T) × Ptyping Δ t T)%type).
   Abbreviation CP pb :=
-    (fun Δ t u A => ((@cumulSpec0 cf typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
+    (fun Δ t u A => ((@cumulSpec0 cf gc typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
 
   Context (n : nat).
   Context (Xt : forall Γ t T (d : Σ ;;; Γ |- t : T), typing_size' d < n -> Ptyping Γ t T).
@@ -396,11 +396,11 @@ Section ConjHelpers.
               cumul_size c < n -> Pcumul Γ pb t u A).
 
   Lemma lt_conj {Γ j} (l : lift_typing1 (typing Σ) Γ j) :
-    lift_typing_size (@typing_size' cf Σ Γ) j l < n -> lift_typing1 TP Γ j.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+    lift_typing_size (@typing_size' cf gc Σ Γ) j l < n -> lift_typing1 TP Γ j.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     intro Hle.
-    eapply (lift_sorting_size_gen_impl (@typing_size' cf Σ Γ)
-              (typing_sort_size (@typing_size' cf Σ Γ)) l).
+    eapply (lift_sorting_size_gen_impl (@typing_size' cf gc Σ Γ)
+              (typing_sort_size (@typing_size' cf gc Σ Γ)) l).
     - intros t T Hty Hs. split; [exact Hty|].
       eapply Xt. eapply Nat.le_lt_trans; [exact Hs|exact Hle].
     - intros t s Hty Hs. split; [exact Hty|].
@@ -408,8 +408,8 @@ Section ConjHelpers.
   Defined.
 
   Lemma wfl_conj {Γ} (w : All_local_env (lift_typing1 (typing Σ)) Γ) :
-    All_local_env_size (@typing_size' cf Σ) _ w < n -> All_local_env (lift_typing1 TP) Γ.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+    All_local_env_size (@typing_size' cf gc Σ) _ w < n -> All_local_env (lift_typing1 TP) Γ.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction w; intro Hle.
     - constructor.
     - constructor; [apply IHw; szle Hle|].
@@ -420,9 +420,9 @@ Section ConjHelpers.
 
   Lemma all_on_def_type_conj {Γ mfix}
     (a : All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix) :
-    all_size _ (fun x p => on_def_type_size (@typing_size' cf Σ) _ _ p) a < n ->
+    all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a < n ->
     All (on_def_type (lift_typing1 TP) Γ) mfix.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction a; intro Hle; constructor.
     - unshelve eapply lt_conj; [exact p|]. szle Hle.
     - apply IHa. szle Hle.
@@ -430,9 +430,9 @@ Section ConjHelpers.
 
   Lemma all_on_def_body_conj {types Γ mfix}
     (a : All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix) :
-    all_size _ (fun x p => on_def_body_size (@typing_size' cf Σ) _ _ _ p) a < n ->
+    all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a < n ->
     All (on_def_body (lift_typing1 TP) types Γ) mfix.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction a; intro Hle; constructor.
     - unshelve eapply lt_conj; [exact p|]. szle Hle.
     - apply IHa. szle Hle.
@@ -443,10 +443,10 @@ Section ConjHelpers.
     (w : All_local_env (lift_typing1 (typing Σ)) Γ)
     (a : All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix) :
     (mfix = [] -> types = []) ->
-    All_local_env_size (@typing_size' cf Σ) _ w < n ->
-    all_size _ (fun x p => on_def_body_size (@typing_size' cf Σ) _ _ _ p) a < n ->
+    All_local_env_size (@typing_size' cf gc Σ) _ w < n ->
+    all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a < n ->
     All_local_env (lift_typing1 TP) (Γ ,,, types).
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     intros hnil Hw Ha. destruct a as [|x l p a'].
     - specialize (hnil eq_refl). subst types. exact (wfl_conj w Hw).
     - unshelve eapply wfl_conj; [exact (typing_wf_local p.1)|].
@@ -457,8 +457,8 @@ Section ConjHelpers.
   Defined.
 
   Lemma ctx_inst_conj {Γ args Δ} (c : ctx_inst (typing Σ) Γ args Δ) :
-    ctx_inst_size _ (@typing_size' cf) c < n -> ctx_inst (TPΣ Σ) Γ args Δ.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+    ctx_inst_size _ (@typing_size' cf gc) c < n -> ctx_inst (TPΣ Σ) Γ args Δ.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction c; intro Hle.
     - constructor.
     - apply ctx_inst_ass; [split; [exact t0|apply (Xt _ _ _ t0); szle Hle]|].
@@ -467,15 +467,15 @@ Section ConjHelpers.
   Defined.
 
   Lemma is_relevant_conj {Γ A} (h : is_relevant typing Σ Γ A) :
-    is_relevant_size (@typing_size' cf) h < n -> is_relevant TPΣ Σ Γ A.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+    is_relevant_size (@typing_size' cf gc) h < n -> is_relevant TPΣ Σ Γ A.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     destruct h as [s [Hs Hr]]. intro Hle.
     exists s. split; [split; [exact Hs|apply (Xt _ _ _ Hs); szle Hle]|exact Hr].
   Defined.
 
   Lemma is_irrelevant_conj {Γ A} (h : is_irrelevant typing Σ Γ A) :
-    is_irrelevant_size (@typing_size' cf) h < n -> is_irrelevant TPΣ Σ Γ A.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+    is_irrelevant_size (@typing_size' cf gc) h < n -> is_irrelevant TPΣ Σ Γ A.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     destruct h as [s [Hs Hr]]. intro Hle.
     exists s. split; [split; [exact Hs|apply (Xt _ _ _ Hs); szle Hle]|exact Hr].
   Defined.
@@ -483,10 +483,10 @@ Section ConjHelpers.
   Lemma csc_conj {Γ ci p ps mdecl idecl indices predctx}
     (s : case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
            typing Σ Γ ci p ps mdecl idecl indices predctx) :
-    csc_size (@typing_size' cf) s < n ->
+    csc_size (@typing_size' cf gc) s < n ->
     case_side_conditions (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
       Σ Γ ci p ps mdecl idecl indices predctx.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     destruct s; intro Hle.
     econstructor; tea.
     - apply wfl_conj with (w := wf_pctx). szle Hle.
@@ -496,10 +496,10 @@ Section ConjHelpers.
   Lemma cbt_conj {Γ ci p ps mdecl idecl ptm brs}
     (b : case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
            typing Σ Γ ci p ps mdecl idecl ptm brs) :
-    cbt_size (@typing_size' cf) b < n ->
+    cbt_size (@typing_size' cf gc) b < n ->
     case_branch_typing (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
       Σ Γ ci p ps mdecl idecl ptm brs.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     destruct b as [wf_brs brs_ty]; intro Hle. cbn in Hle.
     econstructor; [exact wf_brs|]. clear wf_brs. revert Hle.
     induction brs_ty; intro Hle; constructor.
@@ -513,15 +513,15 @@ Section ConjHelpers.
   Defined.
 
   Lemma prim_hyps_conj {Γ p} (h : primitive_typing_hyps typing Σ Γ p) :
-    primitive_typing_hyps_size typing (@typing_size' cf) Σ Γ p h < n ->
+    primitive_typing_hyps_size typing (@typing_size' cf gc) Σ Γ p h < n ->
     primitive_typing_hyps TPΣ Σ Γ p.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     destruct h as [i|f|st|a wfl hty hdef hvalue]; intro Hle.
     1-3: constructor.
     constructor; tea.
     - split; [exact hty|apply (Xt _ _ _ hty); szle Hle].
     - split; [exact hdef|apply (Xt _ _ _ hdef); szle Hle].
-    - assert (Hv : all_size _ (fun x q => @typing_size' cf Σ Γ x a.(array_type) q) hvalue < n)
+    - assert (Hv : all_size _ (fun x q => @typing_size' cf gc Σ Γ x a.(array_type) q) hvalue < n)
         by szle Hle.
       clear Hle. revert Hv.
       induction hvalue as [|x l Hx Hl IH]; intro Hv; constructor.
@@ -532,7 +532,7 @@ Section ConjHelpers.
   Lemma all3_cumul_conj {Γ pb l1 l2 l3}
     (a : All3 (fun t u A => cumulSpec0 typing Σ Γ pb t u A) l1 l2 l3) :
     all3_size _ (fun _ _ _ c => cumul_size c) a < n -> All3 (CP pb Γ) l1 l2 l3.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction a as [|x y z l l' l'' r rs IH]; intro Hle; constructor.
     - split; [exact r|apply (Xc _ _ _ _ _ r); szle Hle].
     - apply IH. szle Hle.
@@ -543,7 +543,7 @@ Section ConjHelpers.
            Γ inst inst' Δ) :
     cumul_ctx_inst_size (fun _ _ _ _ c => cumul_size c) a < n ->
     cumul_ctx_inst (CP Conv) Γ inst inst' Δ.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction a as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
       intro Hle; econstructor.
     - split; [exact r|apply (Xc _ _ _ _ _ r); szle Hle].
@@ -560,7 +560,7 @@ Section ConjHelpers.
            Γ sp sp' Δ) :
     cumul_spine_inst_size (fun _ _ _ _ c => cumul_size c) a < n ->
     cumul_spine_inst (CP Conv) Γ sp sp' Δ.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction a as [|na na' sd scod ty dom dom' cod cod' arg arg' sp sp' Δ
                      eqna rd rc ra c ih
                    |na sd b ty sp sp' Δ c ih];
@@ -579,7 +579,7 @@ Section ConjHelpers.
     cumul_ctx_inst_size (fun _ _ _ _ c => cumul_size c) h.1
       + cumul_size ((h.2).2).2 < n ->
     cumul_predicate (CP Conv) (compare_universe Σ Conv) Γ p p' ptel ps.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     intro Hle. destruct h as [Hpars [Huniv [Hctx Hret]]].
     refine (_ , (Huniv , (Hctx , _))).
     - apply cumul_ctx_inst_conj with (a := Hpars). szle Hle.
@@ -590,7 +590,7 @@ Section ConjHelpers.
     (h : cumul_branches (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A) Γ p brs brs' typs) :
     all3_size _ (fun _ _ _ b => cumul_size b.2) h < n ->
     cumul_branches (CP Conv) Γ p brs brs' typs.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     unfold cumul_branches, cumul_branch in *.
     induction h as [|x y z l l' l'' r rs IH]; intro Hle; constructor.
     - destruct r as [Hctx Hbod]. split; [exact Hctx|].
@@ -614,7 +614,7 @@ Section ConjHelpers.
            (CP Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
            d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
            × cmp_sort d.(dsort) d'.(dsort)) mfix mfix'.
-  Proof using Σ Ptyping Pcumul n Xt Xc.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction h as [|x y l l' r rs IH]; intro Hle; constructor.
     - destruct r as [Hty [Hbod [Hrarg [Hname Hsort]]]].
       refine ((Hty , _) , ((Hbod , _) , (Hrarg , (Hname , Hsort)))).
@@ -639,7 +639,7 @@ End ConjHelpers.
    also transports them. *)
 
 Section ConjImplHelpers.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker}.
   Context (Σ : global_env_ext).
   Context (Ptyping : context -> term -> term -> Type).
   Context (Pcumul : context -> conv_pb -> term -> term -> term -> Type).
@@ -648,7 +648,7 @@ Section ConjImplHelpers.
   Abbreviation TPΣ := (fun (_ : global_env_ext) Δ t T =>
                          ((Σ ;;; Δ |- t : T) × Ptyping Δ t T)%type).
   Abbreviation CP pb :=
-    (fun Δ t u A => ((@cumulSpec0 cf typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
+    (fun Δ t u A => ((@cumulSpec0 cf gc typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
 
   (** The typing half.  [Q] is the target relation; the second argument is the
       pointwise implication out of the conjoined one. *)
@@ -657,7 +657,7 @@ Section ConjImplHelpers.
     lift_typing1 TP Γ j ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
     lift_typing1 Q Γ j.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros H h. apply lift_typing_impl with (1 := H).
     intros t T [Hty HP]. exact (h _ _ _ Hty HP).
   Qed.
@@ -666,40 +666,40 @@ Section ConjImplHelpers.
       judgement is stored existentially, with an equation. *)
 
   Lemma lt_conj_fst {Γ j} : lift_typing1 TP Γ j -> lift_typing1 (typing Σ) Γ j.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intro X. eapply lift_typing_impl; [exact X|]. intros ?? H. exact H.1.
   Qed.
 
   Lemma wfl_conj_fst {Γ} : All_local_env (lift_typing1 TP) Γ -> wf_local Σ Γ.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intro X. eapply All_local_env_impl; [exact X|]. intros ???. now apply lt_conj_fst.
   Qed.
 
   Lemma lt_conj_sort_pred {Γ tm ty s r} :
     lift_typing1 TP Γ (Judge tm ty (Some s) r) -> Ptyping Γ ty (tSort s).
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [_ (sX & hX & eX & _)]. cbn in eX. subst. exact hX.2.
   Qed.
 
   Lemma lt_conj_sort_typing {Γ tm ty s r} :
     lift_typing1 TP Γ (Judge tm ty (Some s) r) -> Σ ;;; Γ |- ty : tSort s.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [_ (sX & hX & eX & _)]. cbn in eX. subst. exact hX.1.
   Qed.
 
   Lemma lt_conj_term_pred {Γ tm ty ju r} :
     lift_typing1 TP Γ (Judge (Some tm) ty ju r) -> Ptyping Γ tm ty.
-  Proof using Σ Ptyping. intros [h _]. exact h.2. Qed.
+  Proof using Σ Ptyping gc. intros [h _]. exact h.2. Qed.
 
   Lemma lt_conj_term_typing {Γ tm ty ju r} :
     lift_typing1 TP Γ (Judge (Some tm) ty ju r) -> Σ ;;; Γ |- tm : ty.
-  Proof using Σ Ptyping. intros [h _]. exact h.1. Qed.
+  Proof using Σ Ptyping gc. intros [h _]. exact h.1. Qed.
 
   Lemma wfl_conj_impl {Γ} {Q : context -> term -> term -> Type} :
     All_local_env (lift_typing1 TP) Γ ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
     All_local_env (lift_typing1 Q) Γ.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros H h. eapply All_local_env_impl; tea.
     intros Δ j Hj. exact (lt_conj_impl Hj h).
   Qed.
@@ -708,7 +708,7 @@ Section ConjImplHelpers.
     All (on_def_type (lift_typing1 TP) Γ) mfix ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
     All (on_def_type (lift_typing1 Q) Γ) mfix.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros H h. eapply All_impl; tea. intros d Hd. exact (lt_conj_impl Hd h).
   Qed.
 
@@ -716,7 +716,7 @@ Section ConjImplHelpers.
     All (on_def_body (lift_typing1 TP) types Γ) mfix ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
     All (on_def_body (lift_typing1 Q) types Γ) mfix.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros H h. eapply All_impl; tea. intros d Hd. exact (lt_conj_impl Hd h).
   Qed.
 
@@ -724,7 +724,7 @@ Section ConjImplHelpers.
     ctx_inst (TPΣ Σ) Γ args Δ ->
     (forall Δ' t T, Σ ;;; Δ' |- t : T -> Ptyping Δ' t T -> Q Δ' t T) ->
     ctx_inst Q Γ args Δ.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros H h. eapply ctx_inst_impl; tea.
     intros t T [Hty HP]. exact (h _ _ _ Hty HP).
   Qed.
@@ -734,7 +734,7 @@ Section ConjImplHelpers.
     is_relevant TPΣ Σ Γ A ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     is_relevant Q Σ' Γ A.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [s [[Hty HP] Hr]] h. exists s. split; [exact (h _ _ _ Hty HP)|exact Hr].
   Qed.
 
@@ -743,7 +743,7 @@ Section ConjImplHelpers.
     is_irrelevant TPΣ Σ Γ A ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     is_irrelevant Q Σ' Γ A.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [s [[Hty HP] Hr]] h. exists s. split; [exact (h _ _ _ Hty HP)|exact Hr].
   Qed.
 
@@ -757,7 +757,7 @@ Section ConjImplHelpers.
     (forall Δ, All_local_env (lift_typing1 TP) Δ -> Qwfl Σ' Δ) ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     case_side_conditions Qwfl Q Σ' Γ ci p ps mdecl idecl indices predctx.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [] hcons hwfl h. econstructor; tea.
     - now apply hcons.
     - now apply hwfl.
@@ -772,7 +772,7 @@ Section ConjImplHelpers.
     (forall Δ, All_local_env (lift_typing1 TP) Δ -> Qwfl Σ' Δ) ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     case_branch_typing Qwfl Q Σ' Γ ci p ps mdecl idecl ptm brs.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [wf_brs brs_ty] hwfl h. econstructor; tea.
     eapply All2i_impl; tea. cbn.
     intros i cdecl br [Hctx [Hwf [[Hbod HPbod] [Hty HPty]]]].
@@ -787,7 +787,7 @@ Section ConjImplHelpers.
     (forall u, wf_universe Σ u -> wf_universe Σ' u) ->
     (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     primitive_typing_hyps Q Σ' Γ p.
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [i|f|st|a wfl [hty HPty] [hdef HPdef] hvalue] huniv h.
     1-3: constructor.
     constructor.
@@ -802,9 +802,9 @@ Section ConjImplHelpers.
   Lemma all3_cumul_conj_impl {Γ pb l1 l2 l3}
     {Q : context -> term -> term -> term -> Type} :
     All3 (CP pb Γ) l1 l2 l3 ->
-    (forall Δ t u A, @cumulSpec0 cf typing Σ Δ pb t u A -> Pcumul Δ pb t u A -> Q Δ t u A) ->
+    (forall Δ t u A, @cumulSpec0 cf gc typing Σ Δ pb t u A -> Pcumul Δ pb t u A -> Q Δ t u A) ->
     All3 (Q Γ) l1 l2 l3.
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     intros H h. induction H as [|x y z l l' l'' r rs IH]; constructor; [|exact IH].
     destruct r as [Hr HPr]. exact (h _ _ _ _ Hr HPr).
   Qed.
@@ -812,10 +812,10 @@ Section ConjImplHelpers.
   Lemma cumul_ctx_inst_conj_impl {Γ inst inst' Δ}
     {Q : context -> term -> term -> term -> Type} :
     cumul_ctx_inst (CP Conv) Γ inst inst' Δ ->
-    (forall Δ0 t u A, @cumulSpec0 cf typing Σ Δ0 Conv t u A ->
+    (forall Δ0 t u A, @cumulSpec0 cf gc typing Σ Δ0 Conv t u A ->
        Pcumul Δ0 Conv t u A -> Q Δ0 t u A) ->
     cumul_ctx_inst Q Γ inst inst' Δ.
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     intros H h.
     induction H as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
       econstructor; try exact ih.
@@ -825,10 +825,10 @@ Section ConjImplHelpers.
   Lemma cumul_spine_inst_conj_impl {Γ sp sp' Δ}
     {Q : context -> term -> term -> term -> Type} :
     cumul_spine_inst (CP Conv) Γ sp sp' Δ ->
-    (forall Δ0 t u A, @cumulSpec0 cf typing Σ Δ0 Conv t u A ->
+    (forall Δ0 t u A, @cumulSpec0 cf gc typing Σ Δ0 Conv t u A ->
        Pcumul Δ0 Conv t u A -> Q Δ0 t u A) ->
     cumul_spine_inst Q Γ sp sp' Δ.
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     intros H h.
     induction H as [|na na' sd scod ty dom dom' cod cod' arg arg' sp sp' Δ
                      eqna rd rc ra c ih
@@ -845,9 +845,9 @@ Section ConjImplHelpers.
     {Q : context -> term -> term -> term -> Type} :
     cumul_predicate (CP Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
     (forall x y, compare_universe Σ Conv x y -> cu' x y) ->
-    (forall Δ t u A, @cumulSpec0 cf typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
+    (forall Δ t u A, @cumulSpec0 cf gc typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
     cumul_predicate Q cu' Γ p p' ptel ps.
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     intros [Hpars [Huniv [Hctx [Hret HPret]]]] hu h.
     refine (_ , (_ , (Hctx , h _ _ _ _ Hret HPret))).
     - exact (cumul_ctx_inst_conj_impl Hpars h).
@@ -857,9 +857,9 @@ Section ConjImplHelpers.
   Lemma cumul_branches_conj_impl {Γ p brs brs' typs}
     {Q : context -> term -> term -> term -> Type} :
     cumul_branches (CP Conv) Γ p brs brs' typs ->
-    (forall Δ t u A, @cumulSpec0 cf typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
+    (forall Δ t u A, @cumulSpec0 cf gc typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
     cumul_branches Q Γ p brs brs' typs.
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     unfold cumul_branches, cumul_branch. intros H h.
     induction H as [|x y z l l' l'' r rs IH]; constructor; [|exact IH].
     destruct r as [Hctx [Hbod HPbod]].
@@ -875,13 +875,13 @@ Section ConjImplHelpers.
            (CP Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
            d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
            × cmp_sort d.(dsort) d'.(dsort)) mfix mfix' ->
-    (forall Δ' t u A, @cumulSpec0 cf typing Σ Δ' Conv t u A -> Pcumul Δ' Conv t u A -> Q Δ' t u A) ->
+    (forall Δ' t u A, @cumulSpec0 cf gc typing Σ Δ' Conv t u A -> Pcumul Δ' Conv t u A -> Q Δ' t u A) ->
     All2 (fun d d' =>
            (Q Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
            (Q (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
            d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
            × cmp_sort d.(dsort) d'.(dsort)) mfix mfix'.
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     intros H h. induction H as [|x y l l' r rs IH]; constructor; [|exact IH].
     destruct r as [[Hty HPty] [[Hbod HPbod] [Hrarg [Hname Hsort]]]].
     exact (h _ _ _ _ Hty HPty ,
@@ -891,27 +891,27 @@ Section ConjImplHelpers.
   Lemma cumul_mfixpoint_conj_impl {Γ cmp_sort} {mfix mfix' : mfixpoint}
     {Q : context -> term -> term -> term -> Type} :
     cumul_mfixpoint (CP Conv) cmp_sort Γ mfix mfix' ->
-    (forall Δ t u A, @cumulSpec0 cf typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
+    (forall Δ t u A, @cumulSpec0 cf gc typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
     cumul_mfixpoint Q cmp_sort Γ mfix mfix'.
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     exact (@all2_mfix_conj_impl Γ (fix_context mfix) cmp_sort mfix mfix' Q).
   Qed.
 
 End ConjImplHelpers.
 
-Arguments lt_conj_fst {cf Σ Ptyping Γ j}.
-Arguments wfl_conj_fst {cf Σ Ptyping Γ}.
-Arguments lt_conj_sort_pred {cf Σ Ptyping Γ tm ty s r}.
-Arguments lt_conj_sort_typing {cf Σ Ptyping Γ tm ty s r}.
-Arguments lt_conj_term_pred {cf Σ Ptyping Γ tm ty ju r}.
-Arguments lt_conj_term_typing {cf Σ Ptyping Γ tm ty ju r}.
+Arguments lt_conj_fst {cf gc Σ Ptyping Γ j}.
+Arguments wfl_conj_fst {cf gc Σ Ptyping Γ}.
+Arguments lt_conj_sort_pred {cf gc Σ Ptyping Γ tm ty s r}.
+Arguments lt_conj_sort_typing {cf gc Σ Ptyping Γ tm ty s r}.
+Arguments lt_conj_term_pred {cf gc Σ Ptyping Γ tm ty ju r}.
+Arguments lt_conj_term_typing {cf gc Σ Ptyping Γ tm ty ju r}.
 
 (* Transport paired derivations and induction hypotheses to a target context
    and mapped terms. The source context is fixed, and the term map must
    preserve sorts. *)
 
 Section ConjMapHelpers.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker}.
   Context (Σ : global_env_ext).
   Context (Ptyping : context -> term -> term -> Type).
   Context (Pcumul : context -> conv_pb -> term -> term -> term -> Type).
@@ -920,7 +920,7 @@ Section ConjMapHelpers.
   Abbreviation TPΣ := (fun (_ : global_env_ext) Δ t T =>
                          ((Σ ;;; Δ |- t : T) × Ptyping Δ t T)%type).
   Abbreviation CP pb :=
-    (fun Δ t u A => ((@cumulSpec0 cf typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
+    (fun Δ t u A => ((@cumulSpec0 cf gc typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
 
   (** The typing half. *)
 
@@ -929,7 +929,7 @@ Section ConjMapHelpers.
     (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     lift_typing1 Q Δ (judgment_map h j).
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros X impl hs.
     eapply lift_typing_map with (j := j); [|exact hs].
     eapply lift_typing_impl; [exact X|].
@@ -942,7 +942,7 @@ Section ConjMapHelpers.
     (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     All (on_def_type (lift_typing1 Q) Δ) (map (map_def h g) mfix).
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros X impl hs. apply All_map. eapply All_impl; [exact X|].
     intros d Hd. exact (lt_conj_map Hd impl hs).
   Qed.
@@ -962,7 +962,7 @@ Section ConjMapHelpers.
     (forall d Ξ', H (d :: Ξ') = map_decl h d :: H1 Ξ') ->
     (forall a Ξ', H (subst_telescope [a] 0 Ξ') = subst_telescope [h a] 0 (H1 Ξ')) ->
     ctx_inst Q Δ (map h args) (H Ξ).
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros X impl hnil hcons hsub.
     induction X as [|na s t i inst Ξ' Hty X ih|na s b t inst Ξ' X ih].
     - rw hnil. constructor.
@@ -979,7 +979,7 @@ Section ConjMapHelpers.
     (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     is_relevant Q Σ' Δ (h A).
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [s [[Hty HP] Hr]] impl hs. exists s. split; [|exact Hr].
     rw -(hs s). exact (impl _ _ Hty HP).
   Qed.
@@ -990,7 +990,7 @@ Section ConjMapHelpers.
     (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     is_irrelevant Q Σ' Δ (h A).
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [s [[Hty HP] Hr]] impl hs. exists s. split; [|exact Hr].
     rw -(hs s). exact (impl _ _ Hty HP).
   Qed.
@@ -1002,7 +1002,7 @@ Section ConjMapHelpers.
     (forall s, h (tSort s) = tSort s) ->
     (forall u, wf_universe Σ u -> wf_universe Σ' u) ->
     primitive_typing_hyps Q Σ' Δ (map_prim h p).
-  Proof using Σ Ptyping.
+  Proof using Σ Ptyping gc.
     intros [i|fl|st|a wfl [hty HPty] [hdef HPdef] hvalue] impl hs huniv.
     1-3: constructor.
     cbn. constructor; cbn.
@@ -1018,10 +1018,10 @@ Section ConjMapHelpers.
   Lemma all3_cumul_conj_map {Γ Δ pb l1 l2 l3} {h : term -> term}
     {Q : context -> term -> term -> term -> Type} :
     All3 (CP pb Γ) l1 l2 l3 ->
-    (forall t u A, @cumulSpec0 cf typing Σ Γ pb t u A -> Pcumul Γ pb t u A ->
+    (forall t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> Pcumul Γ pb t u A ->
                    Q Δ (h t) (h u) (h A)) ->
     All3 (Q Δ) (map h l1) (map h l2) (map h l3).
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     intros X impl. induction X as [|x y z l l' l'' r rs ih]; [constructor|].
     cbn. constructor; [|exact ih]. exact (impl _ _ _ r.1 r.2).
   Qed.
@@ -1033,13 +1033,13 @@ Section ConjMapHelpers.
     {H H1 : context -> context}
     {Q : context -> term -> term -> term -> Type} :
     cumul_ctx_inst (CP Conv) Γ inst inst' Ξ ->
-    (forall t u A, @cumulSpec0 cf typing Σ Γ Conv t u A -> Pcumul Γ Conv t u A ->
+    (forall t u A, @cumulSpec0 cf gc typing Σ Γ Conv t u A -> Pcumul Γ Conv t u A ->
                    Q Δ (h t) (h u) (h A)) ->
     H [] = [] ->
     (forall d Ξ', H (d :: Ξ') = map_decl h d :: H1 Ξ') ->
     (forall a Ξ', H (subst_telescope [a] 0 Ξ') = subst_telescope [h a] 0 (H1 Ξ')) ->
     cumul_ctx_inst Q Δ (map h inst) (map h inst') (H Ξ).
-  Proof using Σ Pcumul.
+  Proof using Σ Pcumul gc.
     intros X impl hnil hcons hsub.
     induction X as [|na s t i i' inst inst' Ξ' r c ih|na s b t inst inst' Ξ' c ih].
     - rw hnil. constructor.
@@ -1061,7 +1061,7 @@ Ltac unfold_lets :=
 Ltac sz := first [ solve [cbn; lia] | solve [cbn; unfold_lets; cbn; lia] ].
 
 Section CombinedInd.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker}.
   Context (Σ : global_env_ext).
   Context (Ptyping : context -> term -> term -> Type).
   Context (Pcumul : context -> conv_pb -> term -> term -> term -> Type).
@@ -1070,9 +1070,9 @@ Section CombinedInd.
   Abbreviation TPΣ := (fun (_ : global_env_ext) Δ t T =>
                          ((Σ ;;; Δ |- t : T) × Ptyping Δ t T)%type).
   Abbreviation wflP Δ := (All_local_env (lift_typing1 TP) Δ).
-  Abbreviation cumulT Δ pb t u A := (@cumulSpec0 cf typing Σ Δ pb t u A).
+  Abbreviation cumulT Δ pb t u A := (@cumulSpec0 cf gc typing Σ Δ pb t u A).
   Abbreviation cumulP pb :=
-    (fun Δ t u A => ((@cumulSpec0 cf typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
+    (fun Δ t u A => ((@cumulSpec0 cf gc typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
 
   (** Discharging one premise of a constructor hypothesis: either it is a side
       condition already in the context, or it is a (possibly nested) recursive

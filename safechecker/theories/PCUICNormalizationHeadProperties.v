@@ -17,7 +17,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section HeadCache.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Definition head_cache_complete {Γ t} (head : computed_head (Σ := Σ) Γ t) : Type :=
   whne Σ Γ t -> {neutral : whne Σ Γ t & head.(head_source_neutral) = Some neutral}.
@@ -64,7 +64,7 @@ Qed.
 End HeadCache.
 
 Section HeadCachePreservation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma verified_head_cache Γ t test (next : test = true -> option (computed_head (Σ := Σ) Γ t)) result :
   (forall witness head, next witness = Some head -> head_cache_complete head) ->
@@ -161,7 +161,7 @@ Qed.
 End HeadCachePreservation.
 
 Section EvaluatedHeadCache.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Lemma run_normalization_head_cache fuel Γ t result :

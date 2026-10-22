@@ -13,6 +13,8 @@ From MetaRocq.SafeChecker Require Import TemplateQuoteCheck TemplateIndCheck Tem
 From MetaRocq.Template Require Import Loader.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 
 (** ** Function eta in a dependent type
 
@@ -47,7 +49,10 @@ Proof. Timeout 60 vm_compute. reflexivity. Qed.
     Definitional UIP permits a strict singleton equality with large
     elimination in Rocq. The transport's result is computational data in
     [Set], although its equality argument is an irrelevant proof in [SProp]. *)
+End GuardParameters.
 Set Definitional UIP.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Inductive StrictEq (A : Set) (x : A) : A -> SProp :=
 | strict_refl : StrictEq A x x.
 
@@ -276,3 +281,5 @@ Example recovered_proof_index_aliases_are_positive_with_zero_head_budget :
   accepted (check_template_environment_bounded positivity_zero_head_resources
     quoted_proof_index_alias_positivity_cache.1) = true.
 Proof. Timeout 60 vm_compute. reflexivity. Qed.
+
+End GuardParameters.

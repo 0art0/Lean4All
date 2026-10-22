@@ -16,7 +16,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Validity.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 (** Validity of the sorts requested by the evaluator, throughout a
     computational certificate. Besides the certificate's own sort, these
@@ -127,7 +127,7 @@ Qed.
 End Validity.
 
 Section ReductionFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Lemma type_fuel_before_reduction Γ A B s (red : deep_red_type Σ Γ A B s) :
@@ -142,7 +142,7 @@ Defined.
 End ReductionFuel.
 
 Section TotalFuel.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Definition total_fuel_statement j : Type :=

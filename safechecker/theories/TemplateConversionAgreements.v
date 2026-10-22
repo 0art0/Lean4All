@@ -55,7 +55,7 @@ Lemma template_relevance_sort_of (s : sort) :
  Sort.is_sprop (template_relevance_sort (relevance_of_sort s)) = Sort.is_sprop s.
 Proof. now destruct s. Qed.
 
-Lemma template_binder_relevance_sort {cf : checker_flags} {Σ : global_env_ext} {Γ} {na : aname} {A s}
+Lemma template_binder_relevance_sort {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ} {na : aname} {A s}
  (binder : lift_typing typing Σ Γ (j_vass_s na A s)) :
  Sort.is_sprop (template_relevance_sort na.(binder_relevance)) = Sort.is_sprop s.
 Proof.
@@ -72,7 +72,7 @@ Lemma template_product_sort_relevance (sa sb : sort) :
 Proof. destruct sa, sb; reflexivity. Qed.
 
 (** A product is a proof exactly when its codomain is. *)
-Lemma template_product_relevance {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Lemma template_product_relevance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) {Γ na sa sb A B s}
  (sorted : typing Σ Γ (tProd na sa sb A B) (tSort s)) : Sort.is_sprop s = Sort.is_sprop sb.
 Proof.
@@ -83,7 +83,7 @@ Proof.
 Qed.
 
 Section ApplicationArguments.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma template_argument_retyping {Γ na na' sa sa' sb sb' A A' B B' f a}
  (old : typing Σ Γ f (tProd na sa sb A B)) (argument : typing Σ Γ a A)
@@ -182,7 +182,7 @@ Import TemplateConversionSimulations.TemplateConversionSimulation TemplateConver
 Import TemplateConversionPositive.
 
 Section ApplicationAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 Variables (head : Ast.Env.context -> Ast.term -> option Ast.term)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
@@ -281,7 +281,7 @@ Proof.
 Qed.
 
 Section TelescopeWalk.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 Variable compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool.
 
 Lemma prefix_head_relevance {Γ Δ tel} {na : aname} {sd T}
@@ -368,7 +368,7 @@ Local Notation "'let*' x ':=' a 'in' b" :=
  (match a with Some x => b | None => None end) (at level 10, x pattern, a at level 100, b at level 200).
 
 Section CaseTypes.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_translated_sort kn count npars inst id raw :
   trans_one_ind_body kn count npars inst id = Some raw ->
@@ -529,7 +529,7 @@ Qed.
 End SourceData.
 
 Section GuardSimulation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ ci p c brs).
 Let Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
 
@@ -683,7 +683,7 @@ Qed.
 End GuardSimulation.
 
 Section SingletonComputation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (universes : template_universe_comparison)
   {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ ci p c brs).
@@ -723,7 +723,7 @@ Local Open Scope type_scope.
 Import TemplateConversionSimulations.TemplateConversionSimulation TemplateConversionSingleton TemplateConversionFoundations.TemplateConversionComparison TemplateSyntaxEquality.
 
 Section RelevantCase.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison) (n : nat).
@@ -747,7 +747,7 @@ Qed.
 End RelevantCase.
 
 Section CaseConstraints.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma template_source_case_constraints {Γ ci p c brs T md id}
  (typed : typing Σ Γ (tCase ci p c brs) T)
  (declared : declared_inductive Σ ci.(ci_ind) md id) :
@@ -785,7 +785,7 @@ Local Open Scope type_scope.
 
 Import TemplateConversionSimulations.TemplateConversionSimulation TemplateConversionFoundations.TemplateConversionComparison TemplateConversionFoundations.TemplateConversionCorrectness TemplateElaborationCompleteness.
 
-Inductive template_argument_types {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
+Inductive template_argument_types {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) :
  term -> list term -> Type :=
 | template_argument_types_nil C s : typing Σ Γ C (tSort s) ->
     template_argument_types Σ Γ C []
@@ -796,7 +796,7 @@ Inductive template_argument_types {cf : checker_flags} (Σ : global_env_ext) (Γ
 Derive Signature for template_argument_types.
 
 Section ArgumentTypes.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_argument_types_sorted {Γ C args}
  (walk : template_argument_types Σ Γ C args) : ∑ s, typing Σ Γ C (tSort s).
@@ -854,7 +854,7 @@ Import PCUICSubstCongr.
 Import TemplateConversionPositive.
 
 Section ExposedArgumentTypes.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma template_argument_types_expose {Γ C a args na sa sb A B s}
  (walk : template_argument_types Σ Γ C (a::args))
@@ -925,7 +925,7 @@ Proof.
 Qed.
 End ExposedArgumentTypes.
 
-Theorem template_argument_types_of_telescope {cf : checker_flags} {Σ : global_env_ext}
+Theorem template_argument_types_of_telescope {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) Γ tel s T args
  (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
  (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
@@ -1015,7 +1015,7 @@ Import TemplateConversionArgumentTypes TemplateConversionPositive TemplateConver
 Import TemplateConversionGlobalPositive.
 Import PCUICSubstCongr.
 Section DeclaredArgumentAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 Variables (head : Ast.Env.context -> Ast.term -> option Ast.term)
  (compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool).
 Hypothesis heads : forall Γ t A raw, typing Σ Γ t A ->
@@ -1134,7 +1134,7 @@ Import TemplateConversionArgumentTypes TemplateConversionPositive TemplateConver
 Import TemplateConversionGlobalPositive.
 Import PCUICSubstCongr.
 
-Inductive template_declarative_head_agree {cf : checker_flags} (Σ : global_env_ext) Γ : term -> term -> Type :=
+Inductive template_declarative_head_agree {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ : term -> term -> Type :=
 | tdha_neutral t u : declarative_neutral_agree Σ Γ t u -> template_declarative_head_agree Σ Γ t u
 | tdha_ind ind u v args other :
  cmp_universe_instance (compare_universe Σ Conv) u v ->

@@ -33,7 +33,7 @@ Proof.
   - constructor; [exact I|exact IH].
 Qed.
 
-Lemma constant_resource_completion {cf : checker_flags} (res : environment_resources cf)
+Lemma constant_resource_completion {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (res : environment_resources cf)
     (Σ : global_env_ext) (wfΣ : ∥ wf Σ ∥) old
     (typed : on_constant_decl (lift_typing typing) Σ old)
     fuel
@@ -47,7 +47,7 @@ Proof.
   destruct (env_norm res Σ (sq w)) as [normalization] eqn:normalization_resource.
   destruct (env_comparison_injectivity res Σ (sq w)) as [comparison] eqn:comparison_resource.
   destruct (check_constant_typed_fixed w injection normalization comparison (env_guard res Σ)
-    (@guard_checking_correct cf) old typed)
+    old typed)
     as [result [ready agreement]].
   exists result. split; [|exact agreement].
   unfold template_constant_checker. cbn [resources_at_fuel res_inj res_norm res_comparison_injectivity res_guard res_fuel].
@@ -55,7 +55,7 @@ Proof.
 Qed.
 
 Section Prefix.
-Context {cf : checker_flags} (res : environment_resources cf)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (res : environment_resources cf)
   (accept_guard : forall (Σ : global_env_ext) kind Γ ds, guard kind Σ Γ ds)
   (univs : ContextSet.t) (retro : Retroknowledge.t) (huniv : on_global_univs univs).
 
@@ -126,7 +126,7 @@ Definition erase_constant_environment (Σ : global_env) : Ast.Env.global_env :=
      Ast.Env.declarations := erase_constant_prefix Σ.(declarations);
      Ast.Env.retroknowledge := Σ.(retroknowledge) |}.
 
-Theorem check_constant_environment_typed_complete {cf : checker_flags}
+Theorem check_constant_environment_typed_complete {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     (res : environment_resources cf) (Σ : global_env) (wfΣ : wf Σ)
     (only_constants : source_constant_prefix Σ.(declarations))
     (accept_guard : forall (Σ : global_env_ext) kind Γ ds, guard kind Σ Γ ds)
@@ -149,7 +149,7 @@ Proof.
   rw found. eexists. split; [reflexivity|exact agreement].
 Qed.
 
-Theorem check_constant_environment_unbounded_complete {cf : checker_flags}
+Theorem check_constant_environment_unbounded_complete {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     (res : environment_resources cf) (Σ : global_env) (wfΣ : wf Σ)
     (only_constants : source_constant_prefix Σ.(declarations))
     (accept_guard : forall (Σ : global_env_ext) kind Γ ds, guard kind Σ Γ ds) :

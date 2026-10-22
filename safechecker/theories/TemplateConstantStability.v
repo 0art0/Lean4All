@@ -20,7 +20,7 @@ Definition recovery_constant_depth (raw : Ast.Env.constant_body) :=
     (match raw.(Ast.Env.cst_body) with Some b => recovery_depth b | None => 0 end).
 
 Section Constant.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -65,12 +65,11 @@ Proof.
 Qed.
 End Constant.
 
-Theorem check_constant_typed_fixed {cf : checker_flags} {Σ : global_env_ext}
+Theorem check_constant_typed_fixed {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
-    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-    (guard_annotations : @GuardCheckerCorrect cf) d
+    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) d
     (typed : on_constant_decl (lift_typing typing) Σ d) :
   {result : checked_constant (Σ := Σ) (PCUICToTemplate.trans_constant_body d) &
     (forall fuel, recovery_constant_depth (PCUICToTemplate.trans_constant_body d) <= fuel ->
@@ -79,8 +78,7 @@ Theorem check_constant_typed_fixed {cf : checker_flags} {Σ : global_env_ext}
     constant_semantic_agreement Σ d result.π1}.
 Proof.
   apply check_constant_eventually_fixed.
-  exact (check_constant_complete_with_agreement wfΣ hInj hNorm hComparison guards
-    guard_annotations d typed).
+  exact (check_constant_complete_with_agreement wfΣ hInj hNorm hComparison guards d typed).
 Qed.
 
 Definition constant_prefix (raws : Ast.Env.global_declarations) : Type :=
@@ -93,7 +91,7 @@ Definition recovery_constant_prefix_depth (raws : Ast.Env.global_declarations) :
     | Ast.Env.InductiveDecl _ => 0 end) raws.
 
 Section Prefix.
-Context {cf : checker_flags} (res : environment_resources cf)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (res : environment_resources cf)
   (ind_read : inductive_readback)
   (ind_read_universes : forall kn a b, ind_read kn a b ->
     b.(ind_universes) = a.(Ast.Env.ind_universes)).
@@ -141,7 +139,7 @@ Proof.
 Qed.
 End Prefix.
 
-Theorem check_template_constant_environment_stable {cf : checker_flags}
+Theorem check_template_constant_environment_stable {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     (res : environment_resources cf) raw
     (constants : constant_prefix raw.(Ast.Env.declarations)) lower upper
     (low : recovery_constant_prefix_depth raw.(Ast.Env.declarations) <= lower)
@@ -155,7 +153,7 @@ Qed.
 
 (** Any eventual completeness result for a constant-only environment can use
     one recovered environment and its complete dependent certificate. *)
-Theorem check_template_constant_environment_eventually_fixed {cf : checker_flags}
+Theorem check_template_constant_environment_eventually_fixed {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     (res : environment_resources cf) raw
     (constants : constant_prefix raw.(Ast.Env.declarations))
     (P : checked_global_env template_adaptation block_readback raw -> Type)

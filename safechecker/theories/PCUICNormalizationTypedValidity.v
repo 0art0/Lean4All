@@ -24,7 +24,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section TypedValidity.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Definition source_sort_validity j (h : normal_derivation Σ j) : Prop :=
   match j with

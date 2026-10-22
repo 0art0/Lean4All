@@ -47,7 +47,7 @@ Proof. destruct n,m; cbn [normal_form_eqb form_head_tag] in *; try reflexivity; 
 Derive Signature for declarative_opaque_head.
 
 Section Views.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 (** The same accessibility can be obtained from the assumed certified
     normalization, without calling the computational normalizer. *)
@@ -2372,7 +2372,7 @@ Lemma view_problem_well_founded : well_founded view_problem_lt.
 Proof. exact (well_founded_ltof _ view_problem_size). Qed.
 
 Definition view_problem_represents (p : view_problem)
-    (certificate : @comparison_certificate cf Σ) : Prop :=
+    (certificate : @comparison_certificate cf gc Σ) : Prop :=
   match p.(problem_kind) with
   | CompareValue =>
   (exists ns n nA (normal : C.deep_normal Σ p.(problem_context)
@@ -2402,7 +2402,7 @@ Proof.
   intro kind.
   pose proof (problem_left_typed p) as typed.
   pose proof (problem_type_sorted p) as sorted. sq.
-  destruct (@C.deep_type_normalization_in cf Σ hNorm
+  destruct (@C.deep_type_normalization_in cf gc Σ hNorm
     p.(problem_context) p.(problem_left) p.(problem_type) p.(problem_sort)
     typed sorted) as [nA [n normal]].
   exists (pack_comparison_certificate normal).
@@ -3029,7 +3029,7 @@ Proof.
     (C.normal_derivation_type_sorting Σ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ normal)) sorted).
 Qed.
 
-Lemma comparison_certificate_size_positive (certificate : @comparison_certificate cf Σ) :
+Lemma comparison_certificate_size_positive (certificate : @comparison_certificate cf gc Σ) :
   0 < comparison_certificate_size certificate.
 Proof.
   destruct certificate as [j normal]. destruct normal.
@@ -3964,9 +3964,9 @@ Proof.
   destruct converted as [converted]. destruct hAs as [sorted].
   pose proof hl as typedl. destruct typedl as [typedl].
   pose proof hr as typedr. destruct typedr as [typedr].
-  destruct (@C.deep_type_normalization_in cf Σ normalizes Γ (tConstruct ind k inst args)
+  destruct (@C.deep_type_normalization_in cf gc Σ normalizes Γ (tConstruct ind k inst args)
     (tInd ind result_inst params) s typedl sorted) as [nA [n hn]].
-  destruct (@C.deep_type_normalization_in cf Σ normalizes Γ (tConstruct ind k' inst' args')
+  destruct (@C.deep_type_normalization_in cf gc Σ normalizes Γ (tConstruct ind k' inst' args')
     (tInd ind result_inst params) s typedr sorted) as [mA [m hm]].
   pose proof ((certified_normal_comparison_iff_from_injectivity wellformed normalizes
     injective headInjectivity hn hm).2 converted) as equal.
@@ -5915,8 +5915,8 @@ Proof.
     pose (certified := ComputationalCertification.certified_case_data raw parts).
     pose (left := C.ic_left_typing certified). pose (right := C.ic_right_typing certified).
     pose (sorted := type_Sort Σ _ _ (typing_wf_local left) (typing_wf_sort w left)).
-    destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ left sorted) as [nS [nl normal_left]].
-    destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ right sorted) as [mS [nr normal_right]].
+    destruct (@C.deep_type_normalization_in cf gc Σ normalizes _ _ _ _ left sorted) as [nS [nl normal_left]].
+    destruct (@C.deep_type_normalization_in cf gc Σ normalizes _ _ _ _ right sorted) as [mS [nr normal_right]].
     pose (hl := PCUICNormalComplete.deep_normal_sort_type w normal_left).
     pose (hr := PCUICNormalComplete.deep_normal_sort_type w normal_right).
     exact (C.dn_iota_irrel Σ Γ ci p c brs certified nl nr hl hr
@@ -6124,8 +6124,8 @@ Proof.
   pose (certified := ComputationalCertification.certified_case_data raw parts).
   pose (left := C.ic_left_typing certified). pose (right := C.ic_right_typing certified).
   pose (sorted := type_Sort Σ _ _ (typing_wf_local left) (typing_wf_sort w left)).
-  destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ left sorted) as [nS [nl normal_left]].
-  destruct (@C.deep_type_normalization_in cf Σ normalizes _ _ _ _ right sorted) as [mS [nr normal_right]].
+  destruct (@C.deep_type_normalization_in cf gc Σ normalizes _ _ _ _ left sorted) as [nS [nl normal_left]].
+  destruct (@C.deep_type_normalization_in cf gc Σ normalizes _ _ _ _ right sorted) as [mS [nr normal_right]].
   assert (unequal : normal_case_guard Σ (C.ic_cdecl certified) nl nr = false).
   { change (constructor_fields_are_proofs d.(sc_cdecl) && normal_form_eqb Σ nl nr = false).
     destruct (constructor_fields_are_proofs d.(sc_cdecl)) eqn:fields; [|reflexivity].
@@ -12344,7 +12344,7 @@ Lemma positive_neutral_context_conversion {Γ Δ t A s}
 Proof.
  pose proof (positive_type_head positive) as [type_value [nonfunction nonrecord]].
  pose proof hNorm as [normalizes]. pose proof typed as [source]. pose proof sorted as [source_type].
- destruct (@TypingCertificates.deep_type_normalization_in cf Σ normalizes Γ t A s source source_type)
+ destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ normalizes Γ t A s source source_type)
    as [nA [n normal]].
  destruct (retained_value_neutral_head Γ t t A s n nA normal nonproof
    type_value (sq (TypingCertificates.dn_red_refl Σ Γ t)) neutral nonfunction nonrecord)
@@ -13553,8 +13553,8 @@ Lemma positive_head_tags_agree Γ t u A s
 Proof.
  pose proof wfΣ as [w]. pose proof hInj as [inj]. pose proof hNorm as [norm]. pose proof hComparison as [comp].
  destruct typed as [typed], typed' as [typed'], sorted as [sorted], converted as [converted].
- destruct (@TypingCertificates.deep_type_normalization_in cf Σ norm Γ t A s typed sorted) as [nA [n normal]].
- destruct (@TypingCertificates.deep_type_normalization_in cf Σ norm Γ u A s typed' sorted) as [mA [m normal']].
+ destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ norm Γ t A s typed sorted) as [nA [n normal]].
+ destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ norm Γ u A s typed' sorted) as [mA [m normal']].
  pose proof (positive_type_head positive) as [typeHead _].
  destruct (retained_value_head _ _ _ _ _ _ _ normal nonproof typeHead (sq (TypingCertificates.dn_red_refl Σ Γ t)) head) as [endpoint below].
  destruct (retained_value_head _ _ _ _ _ _ _ normal' nonproof typeHead (sq (TypingCertificates.dn_red_refl Σ Γ u)) head') as [endpoint' below'].
@@ -13974,25 +13974,25 @@ Proof. apply conversion_result_answer_agrees. Qed.
 
 End Views.
 
-Arguments shallow_derivation {cf Σ Γ t u} _.
-Arguments shallow_elementary {cf Σ Γ t u} _.
-Arguments ViewReflexive {cf Σ Γ A t u} _.
-Arguments ViewProof {cf Σ Γ A t u} _.
-Arguments ViewProjLeft {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewProjRight {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewSort {cf Σ Γ A t u} _ _ _ _.
-Arguments ViewEta {cf Σ Γ A t u} _ _ _ _ _ _.
-Arguments ViewApp {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewProd {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewLetIn {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewRecord {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _.
-Arguments ViewInd {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewConstruct {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewCase {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewCaseFrame {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewCaseFrameBody {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewProjection {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
-Arguments ViewConst {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _.
-Arguments ViewFix {cf Σ Γ A t u} _ _ _ _ _ _ _ _.
-Arguments ViewCoFix {cf Σ Γ A t u} _ _ _ _ _ _ _ _.
-Arguments ViewDeep {cf Σ Γ A t u}.
+Arguments shallow_derivation {cf gc Σ Γ t u} _.
+Arguments shallow_elementary {cf gc Σ Γ t u} _.
+Arguments ViewReflexive {cf gc Σ Γ A t u} _.
+Arguments ViewProof {cf gc Σ Γ A t u} _.
+Arguments ViewProjLeft {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewProjRight {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewSort {cf gc Σ Γ A t u} _ _ _ _.
+Arguments ViewEta {cf gc Σ Γ A t u} _ _ _ _ _ _.
+Arguments ViewApp {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewProd {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewLetIn {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewRecord {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _.
+Arguments ViewInd {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewConstruct {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewCase {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewCaseFrame {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewCaseFrameBody {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewProjection {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewConst {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _ _ _.
+Arguments ViewFix {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _.
+Arguments ViewCoFix {cf gc Σ Γ A t u} _ _ _ _ _ _ _ _.
+Arguments ViewDeep {cf gc Σ Γ A t u}.

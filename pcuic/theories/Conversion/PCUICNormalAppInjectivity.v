@@ -40,7 +40,7 @@ Proof.
   apply snaf_proof.
 Qed.
 
-Lemma deep_normal_proof_sort {cf : checker_flags} {Σ Γ t p A nA s} :
+Lemma deep_normal_proof_sort {cf : checker_flags} {gc : GuardChecker} {Σ Γ t p A nA s} :
   deep_normal Σ Γ t (nfProof p) A nA s -> s = sSProp.
 Proof.
   intro cert. unfold deep_normal in cert. depelim cert.
@@ -94,7 +94,7 @@ Lemma structural_neutral_form_neutral n :
 Proof. intro shape. destruct shape; reflexivity. Qed.
 
 (** The supported spines have no fixpoint head. *)
-Lemma structural_neutral_certificate_not_fix {cf : checker_flags} Σ n :
+Lemma structural_neutral_certificate_not_fix {cf : checker_flags} {gc : GuardChecker} Σ n :
   structural_neutral_form n ->
   forall Γ t T s, deep_neutral Σ Γ t n T s -> isFixApp t = false.
 Proof.
@@ -114,7 +114,7 @@ Proof.
 Qed.
 
 Section DeclarativeAtomicComparison.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Context (injective : DeclarativeNeutralInjectivity Σ).
 
 (** Atomic heads need only the source agreement, including when reached
@@ -181,7 +181,7 @@ Qed.
 End DeclarativeAtomicComparison.
 
 Section DeclarativeApplicationInjectivity.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 (** A neutral type remains neutral when its certified type form is exposed. *)
@@ -252,7 +252,7 @@ Lemma neutral_app_comparison_from_declarative_agreement
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
   (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
-    @TypeComparisonCompleteAt cf Σ Γ A A') ->
+    @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
     cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ->
     forall nB mB,
@@ -322,7 +322,7 @@ Lemma neutral_app_comparison_from_full_injectivity
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
   (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
-    @TypeComparisonCompleteAt cf Σ Γ A A') ->
+    @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
     cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ->
     forall nB mB,
@@ -366,7 +366,7 @@ Lemma neutral_app_comparison_from_components
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
   (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
-    @TypeComparisonCompleteAt cf Σ Γ A A') ->
+    @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
     cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ->
     forall nB mB,
@@ -751,7 +751,7 @@ Qed.
     Normalization provides term certificates at their common universe;
     determinism identifies their forms with the supplied neutral forms. *)
 Theorem certified_neutral_universe_comparison_of_completeness
-    (complete : @DeepNormalComparisonComplete cf Σ)
+    (complete : @DeepNormalComparisonComplete cf gc Σ)
     {Γ x y r n m Tx Ty sx sy} :
   whne Σ Γ x -> whne Σ Γ y ->
   cumulSpec0 typing Σ Γ Conv x y (tSort r) ->
@@ -762,9 +762,9 @@ Proof.
   destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [typed typed'].
   pose proof (type_Sort Σ Γ r (typing_wf_local typed)
     (typing_wf_sort wfΣ typed)) as sorted.
-  destruct (@deep_type_normalization_in cf Σ hNorm Γ x (tSort r) (Sort.super r)
+  destruct (@deep_type_normalization_in cf gc Σ hNorm Γ x (tSort r) (Sort.super r)
     typed sorted) as [nS [n' termLeft]].
-  destruct (@deep_type_normalization_in cf Σ hNorm Γ y (tSort r) (Sort.super r)
+  destruct (@deep_type_normalization_in cf gc Σ hNorm Γ y (tSort r) (Sort.super r)
     typed' sorted) as [mS [m' termRight]].
   destruct (deep_type_whne_certificate neutral (deep_normal_sort_type wfΣ termLeft))
     as [T [S neutralLeft]].
@@ -779,7 +779,7 @@ Proof.
 Qed.
 
 Theorem certified_neutral_app_comparison_of_completeness
-    (complete : @DeepNormalComparisonComplete cf Σ) :
+    (complete : @DeepNormalComparisonComplete cf gc Σ) :
   CertifiedNeutralAppComparison Σ.
 Proof.
   intros Γ x y r n m Tx Ty sx sy app app' neutral neutral' converted

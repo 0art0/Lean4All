@@ -157,6 +157,7 @@ Fixpoint component_nested_iota n :=
 
 Section Refutations.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥)
@@ -507,6 +508,7 @@ Definition component_fix_argument_beta :=
 
 Section RecursiveRefutations.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_recursive_env ∥) (hInj : ∥ Property1 component_recursive_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_recursive_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_recursive_env ∥)
@@ -1031,6 +1033,7 @@ Definition component_projection_context := [vass component_name Sort.type0 compo
 
 Section ObservedCoFix.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_observed_env ∥) (hInj : ∥ Property1 component_observed_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_observed_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_observed_env ∥)
@@ -1153,6 +1156,7 @@ Definition component_zeta_identity :=
 
 Section SingletonGuardComparison.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_singleton_env ∥)
@@ -1790,6 +1794,7 @@ Definition component_failed_guard_two_values :=
 
 Section SingletonGuardEdges.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_singleton_extra_env ∥) (hInj : ∥ Property1 component_singleton_extra_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_extra_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_singleton_extra_env ∥)
@@ -1843,6 +1848,7 @@ End SingletonGuardEdges.
     tests. The alternative guard handler and comparison backend stay abstract. *)
 Section RetainedRejectedGuard.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_singleton_extra_env ∥) (hInj : ∥ Property1 component_singleton_extra_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_extra_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_singleton_extra_env ∥)
@@ -1892,6 +1898,7 @@ Definition component_head_unknown_right :=
 
 Section HeadComparisonWithoutNormalizer.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥).
@@ -1957,6 +1964,7 @@ End HeadComparisonWithoutNormalizer.
 
 Section GuardedComparisonWithoutNormalizer.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_singleton_env ∥).
@@ -1984,6 +1992,7 @@ End GuardedComparisonWithoutNormalizer.
 
 Section UndecidedGuardWithoutNormalizer.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_singleton_extra_env ∥) (hInj : ∥ Property1 component_singleton_extra_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_extra_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_singleton_extra_env ∥).
@@ -2015,6 +2024,7 @@ Definition component_abstract_type_app arg :=
 
 Section NeutralAssignedTypeComparison.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥).
@@ -2051,6 +2061,7 @@ Definition component_nested_apply b :=
 
 Section NestedHeadRefutation.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥).
@@ -2072,6 +2083,7 @@ Definition component_record_head b :=
 
 Section RecordHeadRefutation.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_observed_env ∥) (hInj : ∥ Property1 component_observed_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_observed_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_observed_env ∥).
@@ -2088,6 +2100,7 @@ End RecordHeadRefutation.
 
 Section TotalTelescopeComparison.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥)
   (compare : prefix_comparator (Σ := component_env) []).
 
@@ -2118,6 +2131,7 @@ Definition component_case_function_apply b :=
 
 Section CaseFunctionHeadRefutation.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥).
@@ -2140,6 +2154,7 @@ Definition component_case_function_on_apply c :=
 
 Section CaseFunctionHeadComparison.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥).
@@ -2177,6 +2192,7 @@ Definition component_case_record b :=
 
 Section CaseRecordHeadRefutation.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_observed_env ∥) (hInj : ∥ Property1 component_observed_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_observed_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_observed_env ∥).
@@ -2208,6 +2224,7 @@ Definition component_large_fix_apply :=
 
 Section ApplicationAnnotationRefutation.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥).
@@ -2235,6 +2252,7 @@ Definition origin_product_nested_left := tProd component_name Sort.type0 Sort.ty
 Definition origin_product_nested_right := tProd origin_other_name Sort.type0 Sort.type0 component_zeta_B origin_product_right.
 Section OriginsTests.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥)
@@ -2305,6 +2323,7 @@ Definition origin_dependent_right := tApp origin_other_name Sort.type0 Sort.type
   (tRel 0) component_zeta_false.
 Section OriginApplicationTests.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥)
@@ -2363,6 +2382,7 @@ Definition origin_guard_product_right :=
   tProd origin_other_name Sort.type0 Sort.type0 component_zeta_B (lift0 1 component_singleton_type_case).
 Section OriginGuardTests.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_singleton_env ∥)
@@ -2405,6 +2425,7 @@ End OriginGuardTests.
     mean undecided, never a guess. *)
 Section AttemptCongruence.
 #[local] Existing Instance sprop_checker_flags.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_env ∥).

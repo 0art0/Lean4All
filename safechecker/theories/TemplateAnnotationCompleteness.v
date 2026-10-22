@@ -21,7 +21,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section HeadCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (normalize : annotated_head_exposure (Σ)).
 
 (** Exposure now carries its own weak-head certificate: the result is the
@@ -34,7 +34,7 @@ Proof. intros _. exact (map_squash snd e). Qed.
 End HeadCompleteness.
 
 Section ConversionChains.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Conversion-only type changes let a heterogeneous uniqueness chain be
     compared at any assigned sort of its first endpoint. *)
@@ -51,7 +51,7 @@ Qed.
 End ConversionChains.
 
 Section SortCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (normalize : annotated_head_exposure (Σ)).
 
@@ -165,7 +165,7 @@ Lemma when_verified_success {X : Type} test next (enabled : test = true)
 Proof. destruct test; [exact (complete eq_refl)|discriminate enabled]. Qed.
 
 Section HeadAgreement.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (normalize : annotated_head_exposure (Σ)).
 
 (** Uniqueness aligns the two assigned types at the declared type's sort.
@@ -248,7 +248,7 @@ Qed.
 End HeadAgreement.
 
 Section CheckingCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
@@ -297,7 +297,7 @@ Qed.
 End CheckingCompleteness.
 
 Section MetadataCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
 Let reads := read_type_sort_total wfΣ hInj hNorm normalize.
@@ -530,7 +530,7 @@ Qed.
 End MetadataCompleteness.
 
 Section SearchCheckingCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -560,7 +560,7 @@ End SearchCheckingCompleteness.
     [read_argument_certificates] reads each argument's type with
     [principal_type], which answers for every well-typed term, so the reading
     cannot fail.  Nothing is assumed here. *)
-Lemma read_argument_certificates_complete {cf : checker_flags} {Σ : global_env_ext}
+Lemma read_argument_certificates_complete {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ args :
     forall justified : All (fun a => ∥ ∑ A : term, typing Σ Γ a A ∥) args,
     {result & read_argument_certificates (sq wfΣ) Γ args justified = Some result}.
@@ -576,7 +576,7 @@ Proof.
   eexists. reflexivity.
 Qed.
 
-Lemma argument_certificates_complete {cf : checker_flags} {Σ : global_env_ext}
+Lemma argument_certificates_complete {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ args Δ} (typed : ∥ ctx_inst (typing Σ) Γ args Δ ∥) :
     {result & argument_certificates (sq wfΣ) typed = Some result}.
 Proof. apply read_argument_certificates_complete. Qed.
@@ -603,14 +603,14 @@ Proof.
   - constructor; [|exact ih]. repeat split; try reflexivity; apply adapt_refl.
 Qed.
 
-Definition template_guard_compatibility {cf : checker_flags} (Σ : global_env_ext)
+Definition template_guard_compatibility {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     (source_guard : FixCoFix -> Ast.Env.context -> list (TemplateBasicAst.def Ast.term) -> Type) : Type :=
   forall kind rawΓ Γ raw ds,
     template_context_adaptation rawΓ (PCUICToTemplate.trans_local Γ) ->
     All2 definition_readback raw (map translate_definition ds) ->
     source_guard kind rawΓ raw -> guard kind Σ Γ ds.
 
-Lemma compatible_guard_decision_complete {cf : checker_flags} {Σ : global_env_ext}
+Lemma compatible_guard_decision_complete {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     source_guard (compatible : template_guard_compatibility Σ source_guard)
     (decide : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
     kind rawΓ Γ raw ds

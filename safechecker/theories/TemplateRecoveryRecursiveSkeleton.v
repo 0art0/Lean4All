@@ -35,7 +35,7 @@ Proof.
 Qed.
 
 Section Subjects.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ).
 Local Abbreviation wfΣ := settings.(validation_environment).
 Local Abbreviation hInj := settings.(validation_injectivity).
 Local Abbreviation hNorm := settings.(validation_normalization).
@@ -143,7 +143,7 @@ Qed.
 End Subjects.
 
 Section Recovery.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ)
   (recursive_compatibility : annotation_recursive_compatibility (Σ := Σ)).
 Local Abbreviation wfΣ := settings.(validation_environment).
 Local Abbreviation hInj := settings.(validation_injectivity).

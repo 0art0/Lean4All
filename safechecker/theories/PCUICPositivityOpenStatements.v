@@ -32,7 +32,7 @@ Definition context_bodies_absent (kn : kername) (Γ : context) :=
     rewritten term still reduces to a positive type is a confluence property
     of positivity reduction against the cache pass's typed head reductions,
     which the annotated syntax does not prove. *)
-Definition CacheChildrenReducedPositivityStatement {cf : checker_flags}
+Definition CacheChildrenReducedPositivityStatement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
     (Σ : global_env_ext) (kn : kername) (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (reduce : forall Γ t, typed_term (Σ := Σ) Γ t -> {u : term & PCUICDeepNormal.whred Σ Γ t u}) :=
   forall depth md Γ u (hu : typed_term (Σ := Σ) Γ u) T ty',

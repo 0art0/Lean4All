@@ -17,7 +17,7 @@ Definition recovered_identity := tLambda recovery_name (Sort.super Sort.type0) (
 Definition recovery_context := [vass recovery_name (Sort.super Sort.type0) (tSort Sort.type0)].
 
 Section Recovery.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Context (h0 : wf_sort Σ Sort.type0).

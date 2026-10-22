@@ -14,7 +14,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section AlphaTransport.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma deep_type_alpha {Γ Δ A n s} :
   wf_local Σ Δ -> eq_context_upto_names Γ Δ ->
@@ -42,7 +42,7 @@ Qed.
 End AlphaTransport.
 
 Section AlphaComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Lemma deep_type_alpha_unique {Γ Δ A n m s s'} :

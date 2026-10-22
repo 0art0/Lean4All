@@ -21,7 +21,7 @@ Local Open Scope type_scope.
 Definition ordinary_template_head (raw : Ast.term) :=
   match raw with Ast.tInd _ _ | Ast.tConstruct _ _ _ => false | _ => true end.
 
-Lemma typed_function_ordinary_head {cf : checker_flags} {Σ : global_env_ext}
+Lemma typed_function_ordinary_head {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ t T} (typed : typing Σ Γ t T) :
   forall na sA sB A B, typing Σ Γ t (tProd na sA sB A B) ->
     ordinary_template_head (application_head (trans t)).
@@ -39,7 +39,7 @@ Proof.
 Qed.
 
 Section Subjects.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ).
 Local Abbreviation wfΣ := settings.(validation_environment).
 Local Abbreviation hInj := settings.(validation_injectivity).
 Local Abbreviation hNorm := settings.(validation_normalization).
@@ -162,7 +162,7 @@ Proof.
 Qed.
 End Subjects.
 
-Lemma skeleton_inductive_data {cf : checker_flags} {Σ Γ ind u args T}
+Lemma skeleton_inductive_data {cf : checker_flags} {gc : GuardChecker} {Σ Γ ind u args T}
     (typed : typing Σ Γ (tInd ind u args) T) :
   {declared_block & {declared_body &
     declared_inductive Σ ind declared_block declared_body *
@@ -170,7 +170,7 @@ Lemma skeleton_inductive_data {cf : checker_flags} {Σ Γ ind u args T}
      ctx_inst (typing Σ) Γ args (List.rev (ind_telescope declared_block declared_body u)))}}.
 Proof. depind typed; eauto 8. Qed.
 
-Lemma skeleton_constructor_data {cf : checker_flags} {Σ : global_env_ext}
+Lemma skeleton_constructor_data {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ ind k u args T} (typed : typing Σ Γ (tConstruct ind k u args) T) :
   {md & {id & {cd & declared_constructor Σ (ind, k) md id cd *
     (consistent_instance_ext Σ md.(ind_universes) u *
@@ -178,7 +178,7 @@ Lemma skeleton_constructor_data {cf : checker_flags} {Σ : global_env_ext}
 Proof. depind typed; eauto 8. Qed.
 
 Section Recovery.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : validation_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ)
   (recursive_compatibility : annotation_recursive_compatibility (Σ := Σ)).
 Local Abbreviation wfΣ := settings.(validation_environment).
 Local Abbreviation hInj := settings.(validation_injectivity).

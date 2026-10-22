@@ -23,25 +23,25 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 (** Both endpoints are sorted at the index of the comparison. *)
-Definition sconv_pb {cf : checker_flags} (Σ : global_env_ext) Γ pb A B s : Type :=
+Definition sconv_pb {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ pb A B s : Type :=
   typing Σ Γ A (tSort s) × typing Σ Γ B (tSort s) ×
     cumulSpec0 typing Σ Γ pb A B (tSort s).
 
-Definition sconv {cf : checker_flags} (Σ : global_env_ext) Γ A B s : Type :=
+Definition sconv {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ A B s : Type :=
   sconv_pb Σ Γ Conv A B s.
 
-Definition sconv_left {cf : checker_flags} {Σ Γ pb A B s}
+Definition sconv_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb A B s}
     (h : sconv_pb Σ Γ pb A B s) : typing Σ Γ A (tSort s) := h.1.
-Definition sconv_right {cf : checker_flags} {Σ Γ pb A B s}
+Definition sconv_right {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb A B s}
     (h : sconv_pb Σ Γ pb A B s) : typing Σ Γ B (tSort s) := h.2.1.
-Definition sconv_conv {cf : checker_flags} {Σ Γ pb A B s}
+Definition sconv_conv {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb A B s}
     (h : sconv_pb Σ Γ pb A B s) :
     cumulSpec0 typing Σ Γ pb A B (tSort s) := h.2.2.
 
 (** Constructor agreement for sorts, products, inductives, and neutrals.
     Product sorts are compared, and inductive arguments are compared along
     the declared telescope. *)
-Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
+Inductive deep_type_ctor_agree {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     (Γ : context) (pb : conv_pb) : term -> term -> Type :=
 | dtca_Sort s s' :
     wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
@@ -69,7 +69,7 @@ Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
 Derive Signature for deep_type_ctor_agree.
 
 (** Related sorted weak-head normal types have constructor agreement. *)
-Definition DeepTypeCtorInjStatement {cf : checker_flags}
+Definition DeepTypeCtorInjStatement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   forall Γ pb A B s s' S,
     whnf Σ Γ A -> whnf Σ Γ B ->
@@ -77,13 +77,13 @@ Definition DeepTypeCtorInjStatement {cf : checker_flags}
     cumulSpec0 typing Σ Γ pb A B (tSort S) ->
     deep_type_ctor_agree Σ Γ pb A B.
 
-Definition Property1 {cf : checker_flags} (Σ : global_env_ext) : Type :=
+Definition Property1 {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   DeepTypeCtorInjStatement Σ.
 
 (** Convertible neutrals have equal certified forms when both inferred
     type sorts are relevant. The derivations may use different types.
     Relevance is read from their stored sorts; proof neutrals are excluded. *)
-Definition DeepNeutralInjStatement {cf : checker_flags}
+Definition DeepNeutralInjStatement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   forall Γ x y T n m Tx Ty sx sy,
     whne Σ Γ x -> whne Σ Γ y ->
@@ -93,14 +93,14 @@ Definition DeepNeutralInjStatement {cf : checker_flags}
     isSortRel sx Relevant -> isSortRel sy Relevant ->
     normal_form_eqb Σ n m = true.
 
-Definition Property2 {cf : checker_flags} (Σ : global_env_ext) : Type :=
+Definition Property2 {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   DeepNeutralInjStatement Σ.
 
 (** Declarative injectivity for neutral applications compared at a universe.
     Both heads are ordinary neutral heads, rather than stuck fixpoint spines.
     The inferred product on the left supplies the types of the components.
     Arguments may inhabit SProp; conversion of proofs remains admissible. *)
-Definition NeutralAppInjStatement {cf : checker_flags}
+Definition NeutralAppInjStatement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   forall Γ na na' sa sa' sb sb' A A' B B' f g a b r,
     isFixApp f = false -> isFixApp g = false ->
@@ -111,12 +111,12 @@ Definition NeutralAppInjStatement {cf : checker_flags}
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ×
     cumulSpec0 typing Σ Γ Conv a b A.
 
-Definition Property2App {cf : checker_flags} (Σ : global_env_ext) : Type :=
+Definition Property2App {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   NeutralAppInjStatement Σ.
 
 (** Positive types exclude function and record eta, and exclude proof
     irrelevance. A universe is positive, including the universe of SProp. *)
-Inductive declarative_positive_type {cf : checker_flags}
+Inductive declarative_positive_type {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) : term -> Type :=
 | dpt_sort s : declarative_positive_type Σ Γ (tSort s)
 | dpt_ind i u args mdecl idecl :
@@ -135,7 +135,7 @@ Derive Signature for declarative_positive_type.
     this relation. Applications include stuck
     fixpoint and cofixpoint spines, whose bare heads are covered by
     [dna_fix] and [dna_cofix]. *)
-Inductive declarative_neutral_agree {cf : checker_flags}
+Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) : term -> term -> Type :=
 | dna_rel i : declarative_neutral_agree Σ Γ (tRel i) (tRel i)
 | dna_const c u u' :
@@ -184,7 +184,7 @@ Derive Signature for declarative_neutral_agree.
 
 (** Opaque heads include weak-head neutrals and cofixpoint spines. CoFix
     belongs here for comparison even though it is a value in normalization. *)
-Inductive declarative_opaque_head {cf : checker_flags}
+Inductive declarative_opaque_head {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) : term -> Type :=
 | doh_neutral t : whne Σ Γ t -> declarative_opaque_head Σ Γ t
 | doh_cofix defs idx args :
@@ -194,7 +194,7 @@ Inductive declarative_opaque_head {cf : checker_flags}
     The domain includes opaque cofixpoint heads as well as neutrals. This
     hypothesis supplies cofixpoint block and spine injectivity; it does not
     assert any equality of computed normal forms. *)
-Definition DeclarativeNeutralInjectivity {cf : checker_flags}
+Definition DeclarativeNeutralInjectivity {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   forall Γ x y T,
     declarative_positive_type Σ Γ T ->
@@ -203,7 +203,7 @@ Definition DeclarativeNeutralInjectivity {cf : checker_flags}
     declarative_neutral_agree Σ Γ x y.
 
 (** Restriction of opaque-head injectivity to computational neutrals. *)
-Lemma declarative_neutral_injectivity {cf : checker_flags}
+Lemma declarative_neutral_injectivity {cf : checker_flags} {gc : GuardChecker}
     {Σ} (opaqueInjective : DeclarativeNeutralInjectivity Σ) Γ x y T :
   declarative_positive_type Σ Γ T ->
   whne Σ Γ x -> whne Σ Γ y ->
@@ -215,17 +215,17 @@ Proof.
     (doh_neutral Σ Γ x neutral) (doh_neutral Σ Γ y neutral') converted).
 Qed.
 
-Lemma declarative_neutral_rel_left {cf : checker_flags} {Σ Γ i y} :
+Lemma declarative_neutral_rel_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ i y} :
   declarative_neutral_agree Σ Γ (tRel i) y -> y = tRel i.
 Proof. intro h. dependent destruction h. reflexivity. Qed.
 
-Lemma declarative_neutral_const_left {cf : checker_flags} {Σ Γ c u y} :
+Lemma declarative_neutral_const_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ c u y} :
   declarative_neutral_agree Σ Γ (tConst c u) y ->
   ∑ u', (y = tConst c u') ×
     cmp_universe_instance (compare_universe Σ Conv) u u'.
 Proof. intro h. dependent destruction h. exists u'. split; [reflexivity|assumption]. Qed.
 
-Lemma declarative_neutral_app_left {cf : checker_flags}
+Lemma declarative_neutral_app_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ na sa sb A B f a y} :
   declarative_neutral_agree Σ Γ (tApp na sa sb A B f a) y ->
   ∑ na' sa' sb' A' B' g b,
@@ -256,14 +256,14 @@ Definition declarative_neutral_head (t : term) : nat :=
   | _ => 0
   end.
 
-Lemma declarative_neutral_head_agreement {cf : checker_flags} {Σ Γ x y} :
+Lemma declarative_neutral_head_agreement {cf : checker_flags} {gc : GuardChecker} {Σ Γ x y} :
   declarative_neutral_agree Σ Γ x y ->
   declarative_neutral_head x = declarative_neutral_head y.
 Proof. intro h. destruct h; reflexivity. Qed.
 
 (** Recursive application head agreement also distinguishes ordinary
     applications from stuck fixpoint spines. *)
-Lemma declarative_neutral_fix_head_agreement {cf : checker_flags} {Σ Γ x y} :
+Lemma declarative_neutral_fix_head_agreement {cf : checker_flags} {gc : GuardChecker} {Σ Γ x y} :
   declarative_neutral_agree Σ Γ x y -> isFixApp x = isFixApp y.
 Proof.
   intro h. induction h; try reflexivity.
@@ -271,7 +271,7 @@ Proof.
   cbn [decompose_app_rec]. rewrite !fst_decompose_app_rec. exact IHh.
 Qed.
 
-Lemma declarative_neutral_proj_left {cf : checker_flags}
+Lemma declarative_neutral_proj_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ p u args s c y} :
   declarative_neutral_agree Σ Γ (tProj p u args s c) y ->
   ∑ u' args' s' c' mdecl idecl cdecl pdecl,
@@ -290,14 +290,14 @@ Qed.
 
 (** Projection head agreement recurses through the neutral scrutinee,
     including when its record type admits eta expansion. *)
-Lemma declarative_neutral_proj_head_agreement {cf : checker_flags}
+Lemma declarative_neutral_proj_head_agreement {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ p u u' args args' s s' c c'} :
   declarative_neutral_agree Σ Γ
     (tProj p u args s c) (tProj p u' args' s' c') ->
   declarative_neutral_agree Σ Γ c c'.
 Proof. intro agreement. dependent destruction agreement. assumption. Qed.
 
-Lemma declarative_neutral_case_left {cf : checker_flags}
+Lemma declarative_neutral_case_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ ci p c brs y} :
   declarative_neutral_agree Σ Γ (tCase ci p c brs) y ->
   ∑ p' c' brs' typs indices mdecl idecl,
@@ -317,7 +317,7 @@ Proof.
   repeat first [assumption | reflexivity | split].
 Qed.
 
-Lemma declarative_neutral_fix_left {cf : checker_flags} {Σ Γ mfix idx y} :
+Lemma declarative_neutral_fix_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ mfix idx y} :
   declarative_neutral_agree Σ Γ (tFix mfix idx) y ->
   ∑ mfix', (y = tFix mfix' idx) ×
     cumul_mfixpoint (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
@@ -329,7 +329,7 @@ Qed.
 
 (** Cofixpoint agreement fixes the selected definition and compares the
     recursive block in the left context. *)
-Lemma declarative_neutral_cofix_left {cf : checker_flags} {Σ Γ mfix idx y} :
+Lemma declarative_neutral_cofix_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ mfix idx y} :
   declarative_neutral_agree Σ Γ (tCoFix mfix idx) y ->
   ∑ mfix', (y = tCoFix mfix' idx) ×
     cumul_mfixpoint (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
@@ -339,7 +339,7 @@ Proof.
   exists mfix'. split; [reflexivity|assumption].
 Qed.
 
-Lemma declarative_neutral_injectivity_no_confusion {cf : checker_flags}
+Lemma declarative_neutral_injectivity_no_confusion {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ x y T} (injective : DeclarativeNeutralInjectivity Σ) :
   declarative_positive_type Σ Γ T ->
   whne Σ Γ x -> whne Σ Γ y ->
@@ -351,7 +351,7 @@ Proof.
     (declarative_neutral_injectivity injective Γ x y T positive neutral neutral' converted)).
 Qed.
 
-Lemma declarative_neutral_injectivity_application {cf : checker_flags} Σ :
+Lemma declarative_neutral_injectivity_application {cf : checker_flags} {gc : GuardChecker} Σ :
   DeclarativeNeutralInjectivity Σ -> Property2App Σ.
 Proof.
   intros injective Γ na na' sa sa' sb sb' A A' B B' f g a b r
@@ -365,7 +365,7 @@ Qed.
     The two inferred types may differ, and both stored type sorts must be
     relevant. The comparison includes the heads, annotations, and argument
     forms, allowing a fresh neutral function to observe normalized arguments. *)
-Definition CertifiedNeutralAppComparisonStatement {cf : checker_flags}
+Definition CertifiedNeutralAppComparisonStatement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   forall Γ x y r n m Tx Ty sx sy,
     isApp x = true -> isApp y = true ->
@@ -376,10 +376,10 @@ Definition CertifiedNeutralAppComparisonStatement {cf : checker_flags}
     isSortRel sx Relevant -> isSortRel sy Relevant ->
     normal_form_eqb Σ n m = true.
 
-Definition CertifiedNeutralAppComparison {cf : checker_flags} (Σ : global_env_ext) : Type :=
+Definition CertifiedNeutralAppComparison {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   CertifiedNeutralAppComparisonStatement Σ.
 
-Lemma deep_whne_not_sort {cf : checker_flags} Σ Γ s :
+Lemma deep_whne_not_sort {cf : checker_flags} {gc : GuardChecker} Σ Γ s :
   whne Σ Γ (tSort s) -> False.
 Proof.
   intro h. dependent destruction h.
@@ -388,7 +388,7 @@ Proof.
   end.
 Qed.
 
-Lemma deep_whne_not_product {cf : checker_flags} Σ Γ na sA sB A B :
+Lemma deep_whne_not_product {cf : checker_flags} {gc : GuardChecker} Σ Γ na sA sB A B :
   whne Σ Γ (tProd na sA sB A B) -> False.
 Proof.
   intro h. dependent destruction h.
@@ -397,7 +397,7 @@ Proof.
   end.
 Qed.
 
-Lemma deep_whne_not_ind {cf : checker_flags} Σ Γ i u args :
+Lemma deep_whne_not_ind {cf : checker_flags} {gc : GuardChecker} Σ Γ i u args :
   whne Σ Γ (tInd i u args) -> False.
 Proof.
   intro h. dependent destruction h.
@@ -406,7 +406,7 @@ Proof.
   end.
 Qed.
 
-Lemma deep_sort_agreement {cf : checker_flags} {Σ Γ pb s s'} :
+Lemma deep_sort_agreement {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb s s'} :
   deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s') ->
   compare_sort Σ pb s s'.
 Proof.
@@ -415,7 +415,7 @@ Proof.
   - exfalso. now eapply deep_whne_not_sort.
 Qed.
 
-Lemma deep_product_agreement {cf : checker_flags}
+Lemma deep_product_agreement {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ pb na na' sA sA' sB sB' A A' B B'} :
   deep_type_ctor_agree Σ Γ pb
     (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
@@ -430,7 +430,7 @@ Proof.
   - exfalso. now eapply deep_whne_not_product.
 Qed.
 
-Lemma deep_product_agreement_left {cf : checker_flags}
+Lemma deep_product_agreement_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ pb na sA sB A B Y} :
   deep_type_ctor_agree Σ Γ pb (tProd na sA sB A B) Y ->
   ∑ na' sA' sB' A' B',
@@ -446,7 +446,7 @@ Proof.
   - exfalso. now eapply deep_whne_not_product.
 Qed.
 
-Lemma deep_ind_agreement_left {cf : checker_flags}
+Lemma deep_ind_agreement_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ pb i u args Y} :
   deep_type_ctor_agree Σ Γ pb (tInd i u args) Y ->
   ∑ u' args' mdecl idecl,
@@ -464,7 +464,7 @@ Proof.
 Qed.
 
 Section Property1Consequences.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Context (hInj : Property1 Σ).
 
 Lemma property1_sort Γ pb s s' r r' S :

@@ -7,13 +7,13 @@ From Stdlib Require Import Lia.
 Local Open Scope type_scope.
 
 Section ExecutableOrder.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 (** Follow a retained premise at each call. This checks kernel computation
     through the accessibility wrapper, rather than only its well-typedness. *)
-Definition retained_left_depth : @certified_comparison cf Σ unit -> nat.
+Definition retained_left_depth : @certified_comparison cf gc Σ unit -> nat.
 Proof.
-  refine (@certified_comparison_rec cf Σ unit (fun _ => nat) _).
+  refine (@certified_comparison_rec cf gc Σ unit (fun _ => nat) _).
   intros [[left right] []] recurse.
   destruct (comparison_certificate_children left) as [|child rest] eqn:selected.
   - exact 0.
@@ -42,7 +42,7 @@ Proof.
 Defined.
 
 Definition projection_comparison_task (n : nat) :
-    @certified_comparison cf Σ unit :=
+    @certified_comparison cf gc Σ unit :=
   let '(existT t cert) := nested_projection_certificate n in
   let packed := pack_comparison_certificate cert in ((packed, packed), tt).
 
@@ -52,7 +52,7 @@ Proof. reflexivity. Qed.
 
 (** Traversal may replace one request with several children, as a singleton
     guard does. The same accessibility prefix computes across those splits. *)
-Definition retained_forest_nodes : list (@comparison_certificate cf Σ) -> nat.
+Definition retained_forest_nodes : list (@comparison_certificate cf gc Σ) -> nat.
 Proof.
   refine (@Init.Wf.Fix _ comparison_forest_lt
     (Acc_intro_generator 1000 comparison_forest_well_founded) (fun _ => nat) _).
@@ -64,7 +64,7 @@ Proof.
     pose proof (comparison_certificate_children_size certificate). lia.
 Defined.
 
-Definition branching_certificate_forest : list (@comparison_certificate cf Σ) :=
+Definition branching_certificate_forest : list (@comparison_certificate cf gc Σ) :=
   [pack_comparison_certificate
     (CC.dn_red_step Σ [] _ (tRel 0) (tRel 0)
       (CC.dn_beta Σ [] order_test_binder Sort.type0 Sort.type0

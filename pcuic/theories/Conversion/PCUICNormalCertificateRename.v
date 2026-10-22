@@ -125,7 +125,7 @@ Lemma all2_cons_inv {A B} {R : A -> B -> Type} {x l y l'} :
 Proof. intro h. depelim h. split; assumption. Qed.
 
 Section Facts.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** A context form's length is the length of the context it normalizes, and a
     block's is the number of definitions.  The renaming preserves both, which
@@ -181,7 +181,7 @@ End Facts.
 (* ===================================================================== *)
 
 Section Commutations.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma rename_closed_type_of_constructor f c mdecl idecl cdecl u :
   declared_constructor Σ c mdecl idecl cdecl ->
@@ -363,7 +363,7 @@ End Commutations.
 (* ===================================================================== *)
 
 Section CaseData.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The two side-condition records of [type_Case] each carry a
     well-formedness fact outright; naming the projections keeps the inversion
@@ -690,7 +690,7 @@ End CaseData.
 (* ===================================================================== *)
 
 Section Cases.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ Δ : context} {g : nat -> nat} (hr : nren (Σ := Σ) Γ Δ g).
 
 (** Unfolding a constant: its body is closed, so the renaming is the identity
@@ -803,7 +803,7 @@ Defined.
 End Cases.
 
 Section Lengths.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 (** An argument walk consumes one argument per assumption of its telescope,
     which is what the node types read off it. *)
@@ -828,7 +828,7 @@ Proof. intro h. exact (certified_derivation_args_length h). Qed.
 End Lengths.
 
 Section More.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ Δ : context} {g : nat -> nat} (hr : nren (Σ := Σ) Γ Δ g).
 
 Corollary rename_ind_params_telescope {ind md id u} :
@@ -1209,7 +1209,7 @@ Lemma ren_iota_irrel {ci p c brs}
     (rename g (ic_reduct d))).
 Proof.
   intros hl hrr he.
-  rw (@rename_case_data_reduct cf Σ wfΣ Γ Δ g hr ci p c brs d).
+  rw (@rename_case_data_reduct cf gc gcc Σ wfΣ Γ Δ g hr ci p c brs d).
   cbn [rename].
   eapply (dn_iota_irrel Σ Δ ci _ _ _ (rename_case_data hr d)).
   - rw rename_case_data_left rename_case_data_sort. exact hl.
@@ -1777,7 +1777,7 @@ Defined.
     motive the induction of [PCUICRenameTyp] carries, and its second half is
     that induction's own conclusion, so the pair costs nothing here. *)
 Lemma ren_conj_of {TT t T} : Σ ;;; TT |- t : T ->
-  (Σ ;;; TT |- t : T) * @rename_typing_pred cf Σ TT t T.
+  (Σ ;;; TT |- t : T) * @rename_typing_pred cf gc Σ TT t T.
 Proof.
   intro h. split; [exact h|]. intros P TT' f hf. exact (typing_rename_P hf h).
 Defined.
@@ -2145,7 +2145,7 @@ End More.
 (** The rule constructions and this induction remain transparent so their
     constructor counts can be related to the original certificates. *)
 Section DerivationRename.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Definition nj_rename_goal (Δ : context) (f : nat -> nat)
     (j : normalization_judgment) : Type :=
@@ -2338,7 +2338,7 @@ End DerivationRename.
 (* ===================================================================== *)
 
 Section Weakening.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma lift_renaming_injective n : injective (lift_renaming n 0).
 Proof. intros i j. rw /lift_renaming /=. lia. Qed.

@@ -63,7 +63,7 @@ Example eliminating_the_cached_let_restores_positivity :
 Proof. reflexivity. Qed.
 
 Section Typing.
-Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ).
 
 (** Both choices of application caches are permitted by the typing rules.
     The source may use the codomain after zeta conversion; inference copies
@@ -149,7 +149,7 @@ Proof. reflexivity. Qed.
 End LetDomain.
 
 Section NeutralCacheReduction.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥).
 
 Definition neutral_cache_context :=
   [vass LetCodomain.na LetCodomain.level1 LetCodomain.function_type;
@@ -172,7 +172,7 @@ Proof. reflexivity. Qed.
 End NeutralCacheReduction.
 
 Section ProductExposure.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (w : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
   (norm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (comparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
@@ -276,7 +276,7 @@ Qed.
 End ProductExposure.
 
 Section ApplicationRecovery.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (w : ∥ wf Σ ∥) (inj : ∥ Property1 Σ ∥)
   (normalization : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (comparison : ∥ DeclarativeComparisonInjectivity Σ ∥)

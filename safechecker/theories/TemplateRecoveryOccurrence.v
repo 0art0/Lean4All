@@ -48,7 +48,7 @@ Qed.
 
 (** These contexts come from completed declarations in the fresh prefix,
     rather than from the type inferred for a term being reconstructed. *)
-Lemma prefix_inductive_telescope_absent {cf : checker_flags} {Σ : global_env_ext}
+Lemma prefix_inductive_telescope_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     kn ind md id u (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (declared : declared_inductive Σ ind md id) :
   test_context (no_ind_occ kn) (ind_telescope md id u).
@@ -58,7 +58,7 @@ Proof.
     (conv_boundary_ind_telescope_decl (wfΣ := w) declared)).
 Qed.
 
-Lemma prefix_constructor_telescope_absent {cf : checker_flags} {Σ : global_env_ext}
+Lemma prefix_constructor_telescope_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     kn ind k md id cd u (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (declared : declared_constructor Σ (ind, k) md id cd) :
   test_context (no_ind_occ kn) (cstr_telescope ind md cd u).
@@ -68,7 +68,7 @@ Proof.
     (conv_boundary_cstr_telescope_decl (wfΣ := w) declared)).
 Qed.
 
-Lemma extended_inductive_telescope_absent {cf : checker_flags} {Σ : global_env}
+Lemma extended_inductive_telescope_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env}
     kn block ind md id u (w : wf Σ) (fresh : fresh_global kn Σ.(declarations))
     (different : negb (kn == ind.(inductive_mind)))
     (declared : declared_inductive (add_global_decl Σ (kn, InductiveDecl block)) ind md id) :
@@ -80,7 +80,7 @@ Proof.
       kn ind md id u w fresh (conj old body)).
 Qed.
 
-Lemma extended_constructor_telescope_absent {cf : checker_flags} {Σ : global_env}
+Lemma extended_constructor_telescope_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env}
     kn block ind k md id cd u (w : wf Σ) (fresh : fresh_global kn Σ.(declarations))
     (different : negb (kn == ind.(inductive_mind)))
     (declared : declared_constructor (add_global_decl Σ (kn, InductiveDecl block)) (ind, k) md id cd) :
@@ -93,7 +93,7 @@ Proof.
 Qed.
 
 Section SearchOccurrences.
-Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (normalize : annotated_head_exposure (Σ)).
@@ -511,7 +511,7 @@ Definition recovery_telescopes_absent (Σ : global_env_ext) kn : Prop :=
     negb (kn == ind.(inductive_mind)) ->
     test_context (no_ind_occ kn) (cstr_telescope ind md cd u)).
 
-Lemma arities_recovery_telescopes_absent {cf : checker_flags} (Σ : global_env_ext)
+Lemma arities_recovery_telescopes_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext)
     kn block (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations)) :
   recovery_telescopes_absent (arities_env Σ kn block) kn.
 Proof.
@@ -525,7 +525,7 @@ Proof.
 Qed.
 
 Section InferenceOccurrences.
-Context {cf : checker_flags} {Σ : global_env_ext} (w : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ)
   (inj : Property1 Σ) (norm : TypingCertificates.DeepNormalizationIn Σ)
   (comparison : DeclarativeComparisonInjectivity Σ)
   (normalize : annotated_head_exposure (Σ))
@@ -654,7 +654,7 @@ End InferenceOccurrences.
 
 (** The block being reconstructed is present only as an arity declaration.
     All other global telescopes come from the fresh, checked prefix. *)
-Theorem inferred_arity_extension_absent {cf : checker_flags} (Σ : global_env_ext)
+Theorem inferred_arity_extension_absent {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext)
     kn block (prefix_wf : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (world : ∥ wf (arities_env Σ kn block) ∥)
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)
@@ -675,7 +675,7 @@ Proof.
     Γ hw raw result success absent).
 Qed.
 
-Theorem inferred_arity_extension_no_block_occ {cf : checker_flags} (Σ : global_env_ext)
+Theorem inferred_arity_extension_no_block_occ {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext)
     kn block (prefix_wf : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (world : ∥ wf (arities_env Σ kn block) ∥)
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)
@@ -699,7 +699,7 @@ Qed.
 
 (** This positivity certificate follows the executable inference result;
     it requires neither equal erasures nor equal reconstructed annotations. *)
-Corollary inferred_nonrecursive_argument_positive {cf : checker_flags} (Σ : global_env_ext)
+Corollary inferred_nonrecursive_argument_positive {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext)
     kn block target (prefix_wf : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
     (world : ∥ wf (arities_env Σ kn block) ∥)
     (inj : ∥ Property1 (arities_env Σ kn block) ∥)

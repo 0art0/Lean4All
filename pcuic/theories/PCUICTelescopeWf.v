@@ -21,7 +21,7 @@ Local Open Scope type_scope.
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
 Section TelescopeWfLocal.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The body of a well typed let is typed in its definition context, even
     when the last typing rule changes the type of the whole let. *)

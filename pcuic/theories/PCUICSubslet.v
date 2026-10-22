@@ -30,7 +30,7 @@ Local Open Scope sigma_scope.
 
 (** Well-typed substitution into a context with *no* let-ins *)
 
-Inductive subs {cf:checker_flags} (Σ : global_env_ext) (Γ : context) : list term -> context -> Type :=
+Inductive subs {cf:checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) : list term -> context -> Type :=
 | emptys : subs Σ Γ [] []
 (* A declaration records the sort of its type, which the substitution moves
      through unchanged, so each constructor carries it. *)
@@ -39,7 +39,7 @@ Inductive subs {cf:checker_flags} (Σ : global_env_ext) (Γ : context) : list te
 
 (** Well-typed substitution into a context with let-ins *)
 
-Inductive subslet {cf:checker_flags} Σ (Γ : context) : list term -> context -> Type :=
+Inductive subslet {cf:checker_flags} {gc : GuardChecker} Σ (Γ : context) : list term -> context -> Type :=
 | emptyslet : subslet Σ Γ [] []
 | cons_let_ass Δ s na sT t T : subslet Σ Γ s Δ ->
               Σ ;;; Γ |- t : subst0 s T ->
@@ -52,7 +52,7 @@ Inductive subslet {cf:checker_flags} Σ (Γ : context) : list term -> context ->
 Derive Signature for subslet.
 #[global] Hint Constructors subslet : pcuic.
 
-Lemma subslet_def {cf} {Σ : global_env_ext} {Γ Δ s na sT t T t'} :
+Lemma subslet_def {cf} {gc : GuardChecker} {Σ : global_env_ext} {Γ Δ s na sT t T t'} :
   subslet Σ Γ s Δ ->
   Σ;;; Γ |- subst0 s t : subst0 s T ->
   t' = subst0 s t ->
@@ -61,7 +61,7 @@ Proof.
   now intros sub Ht ->; constructor.
 Qed.
 
-Lemma subslet_ass_tip {cf} {Σ : global_env_ext} {Γ na sT t T} :
+Lemma subslet_ass_tip {cf} {gc : GuardChecker} {Σ : global_env_ext} {Γ na sT t T} :
   Σ;;; Γ |- t : T ->
   subslet Σ Γ [t] [vass na sT T].
 Proof.
@@ -69,7 +69,7 @@ Proof.
   now rw !subst_empty.
 Qed.
 
-Lemma subslet_def_tip {cf} {Σ : global_env_ext} {Γ na sT t T} :
+Lemma subslet_def_tip {cf} {gc : GuardChecker} {Σ : global_env_ext} {Γ na sT t T} :
   Σ;;; Γ |- t : T ->
   subslet Σ Γ [t] [vdef na sT t T].
 Proof.
@@ -79,7 +79,7 @@ Qed.
 
 #[global] Hint Resolve subslet_ass_tip subslet_def_tip : pcuic.
 
-Lemma subslet_nth_error {cf:checker_flags} {Σ Γ s Δ decl n} :
+Lemma subslet_nth_error {cf:checker_flags} {gc : GuardChecker} {Σ Γ s Δ decl n} :
   subslet Σ Γ s Δ ->
   nth_error Δ n = Some decl ->
   ∑ t, nth_error s n = Some t ×
@@ -103,7 +103,7 @@ Proof.
   - apply IHX.
 Qed.
 
-Lemma subslet_length {cf:checker_flags} {Σ Γ s Δ} : subslet Σ Γ s Δ -> #|s| = #|Δ|.
+Lemma subslet_length {cf:checker_flags} {gc : GuardChecker} {Σ Γ s Δ} : subslet Σ Γ s Δ -> #|s| = #|Δ|.
 Proof.
   induction 1; simpl; f_equal; auto.
 Qed.
@@ -138,7 +138,7 @@ Inductive untyped_subslet (Γ : context) : list term -> context -> Type :=
     untyped_subslet Γ s Δ ->
     untyped_subslet Γ (subst0 s t :: s) (Δ ,, vdef na sT t T).
 
-Lemma subslet_untyped_subslet {cf:checker_flags} Σ Γ s Γ' : subslet Σ Γ s Γ' -> untyped_subslet Γ s Γ'.
+Lemma subslet_untyped_subslet {cf:checker_flags} {gc : GuardChecker} Σ Γ s Γ' : subslet Σ Γ s Γ' -> untyped_subslet Γ s Γ'.
 Proof.
   induction 1; constructor; auto.
 Qed.
@@ -255,7 +255,7 @@ Qed.
     Upstream states these in [PCUICSpine.v] and [PCUICArities.v], but they are
     pure lemmas of this layer. *)
 
-Lemma subslet_app {cf:checker_flags} Σ Γ s s' Δ Δ' :
+Lemma subslet_app {cf:checker_flags} {gc : GuardChecker} Σ Γ s s' Δ Δ' :
   subslet Σ Γ s (subst_context s' 0 Δ) ->
   subslet Σ Γ s' Δ' ->
   subslet Σ Γ (s ++ s') (Δ' ,,, Δ).
@@ -276,7 +276,7 @@ Proof.
       simpl; constructor; eauto.
 Qed.
 
-Lemma subslet_app_inv {cf:checker_flags} {Σ Γ Δ Δ' s} :
+Lemma subslet_app_inv {cf:checker_flags} {gc : GuardChecker} {Σ Γ Δ Δ' s} :
   subslet Σ Γ s (Δ ,,, Δ') ->
   subslet Σ Γ (skipn #|Δ'| s) Δ *
   subslet Σ Γ (firstn #|Δ'| s) (subst_context (skipn #|Δ'| s) 0 Δ').
@@ -315,7 +315,7 @@ Proof.
       now rw - !subst_app_simpl firstn_skipn in X.
 Qed.
 
-Lemma subslet_skipn {cf:checker_flags} Σ Γ s Δ n :
+Lemma subslet_skipn {cf:checker_flags} {gc : GuardChecker} Σ Γ s Δ n :
   subslet Σ Γ s Δ ->
   subslet Σ Γ (skipn n s) (skipn n Δ).
 Proof.
@@ -393,7 +393,7 @@ Qed.
     assembled from.  That last lemma needs weakening for typing
     ([Typing/PCUICWeakeningTyp.shift_typing]), and is proved below. *)
 
-Lemma usubst_well_subst {cf:checker_flags} {Σ} {Γ σ Δ} :
+Lemma usubst_well_subst {cf:checker_flags} {gc : GuardChecker} {Σ} {Γ σ Δ} :
   usubst Γ σ Δ ->
   (forall x decl, nth_error Γ x = Some decl ->
     Σ ;;; Δ |- σ x : (decl.(decl_type)).[↑^(S x) ∘s σ]) ->
@@ -406,7 +406,7 @@ Qed.
 (** The bridge from a well-typed substitution list to a well-typed
     substitution.  Ported verbatim from upstream [PCUICSubstitution.v]; the one
     ingredient it was waiting for is [shift_typing]. *)
-Lemma subslet_well_subst {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' s Δ} :
+Lemma subslet_well_subst {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' s Δ} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, subst_context s 0 Δ) ->
   well_subst Σ (Γ ,,, Γ' ,,, Δ) (⇑^#|Δ| (s ⋅n ids)) (Γ ,,, subst_context s 0 Δ).

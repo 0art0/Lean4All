@@ -168,7 +168,7 @@ Proof.
     + eapply equal_constructor_bounds; eassumption.
 Qed.
 
-Lemma constructor_context_sorts {cf : checker_flags} (Σ : global_env_ext) Γ Δ us
+Lemma constructor_context_sorts {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ Δ us
     (typed : sorts_local_ctx (lift_typing typing) Σ Γ Δ us) :
   assumption_sorts Δ = us.
 Proof.
@@ -179,7 +179,7 @@ Proof.
     destruct typed as [tail [_ equal]]. now rw (ih _ tail) equal.
 Qed.
 
-Lemma converted_field_sorts {cf : checker_flags} (Σ : global_env_ext)
+Lemma converted_field_sorts {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     params params' args args'
     (parameters : conv_ctx Σ params params')
     (arguments : conv_ctx Σ (params ,,, args) (params' ,,, args')) :
@@ -201,9 +201,9 @@ Proof.
   - exfalso. exact (failed typed).
 Qed.
 
-Lemma checked_constructor_sorts {cf : checker_flags} {Σ : global_env_ext}
+Lemma checked_constructor_sorts {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {kn ninds i u params indices s r} raws
-    (checked : All (@checked_constructor cf Σ kn ninds i u params indices s r) raws) :
+    (checked : All (@checked_constructor cf gc Σ kn ninds i u params indices s r) raws) :
   cstrs_univs raws checked = map (fun cd => assumption_sorts cd.(cstr_args))
     (cstrs_bodies raws checked).
 Proof.
@@ -211,7 +211,7 @@ Proof.
   now rw IHraws.
 Qed.
 
-Lemma recovered_constructor_sorts {cf : checker_flags} (Σ : global_env_ext)
+Lemma recovered_constructor_sorts {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     params sourceparams rebuilt original
     (parameters : conv_ctx Σ params sourceparams)
     (arguments : All2 (fun cd cd' =>
@@ -226,7 +226,7 @@ Proof.
   exact (converted_field_sorts Σ params sourceparams _ _ parameters related).
 Qed.
 
-Lemma source_constructor_sorts {cf : checker_flags} (Σ : global_env_ext)
+Lemma source_constructor_sorts {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     kn m i body indices cds us
     (typed : All2 (on_constructor (lift_typing typing) Σ kn m i body indices) cds us) :
   map (fun cd => assumption_sorts cd.(cstr_args)) cds = us.
@@ -237,10 +237,10 @@ Qed.
 
 (** Apply the preservation theorem to the exact universe list assembled by
     the constructor checker. *)
-Theorem checked_constructor_sort_check {cf : checker_flags} (Σ : global_env_ext)
+Theorem checked_constructor_sort_check {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     kn source target i body indices sourcectors sourceus
     ninds u params recoveredindices s r raws
-    (checked : All (@checked_constructor cf (arities_env Σ kn target)
+    (checked : All (@checked_constructor cf gc (arities_env Σ kn target)
       kn ninds i u params recoveredindices s r) raws)
     (typed : All2 (on_constructor (lift_typing typing) Σ kn source i body indices)
       sourcectors sourceus)

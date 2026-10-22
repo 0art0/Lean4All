@@ -28,7 +28,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Recovery.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
@@ -50,7 +50,6 @@ Definition check_template_annotations fuel {Γ} (hwΓ : ∥ wf_local Σ Γ ∥) 
   check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
     guards fuel hwΓ raw expected.
 
-Context (compatible : @GuardCheckerCorrect cf).
 
 Local Definition recovery_settings : validation_settings Σ :=
   {| validation_environment := wfΣ;
@@ -71,7 +70,7 @@ Theorem infer_typed_template_annotations_complete {Γ t A}
       (infer_template_annotations fuel Γ hwΓ (trans t) = Some result) *
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
-  destruct (typed_erasure_inference_complete_guard recovery_settings compatible typed)
+  destruct (typed_erasure_inference_complete_guard recovery_settings typed)
     as [bound complete].
   exists bound. intros fuel enough.
   exact (complete fuel enough Γ (map_squash (fun h => cumul_ctx_pb_refl h) hwΓ) hwΓ).

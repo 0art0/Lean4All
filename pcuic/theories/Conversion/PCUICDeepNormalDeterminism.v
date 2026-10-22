@@ -45,7 +45,7 @@ Local Open Scope type_scope.
     the same: the congruence asks a subterm to step, and the subterm the
     contraction matched on is a value. *)
 Section StepValues.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Lemma step_not_value_former Γ t u :
   whred1 Σ Γ t u -> value_former t = false.
@@ -292,7 +292,7 @@ Ltac step_absurd :=
   end.
 
 Section Determinism.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** The two case contractions fix opposite relevances for the inductive they
     eliminate, so identifying the two declarations rules one of them out. *)

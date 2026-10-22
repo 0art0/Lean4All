@@ -5,14 +5,17 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
      PCUICEquality PCUICTyping PCUICSigmaCalculus PCUICAnnotationSkeleton
      PCUICNamelessDef PCUICRenameDef PCUICInstDef PCUICWeakeningEnv.
 
-(* AXIOM postulate correctness of the guard condition checker *)
+(* The correctness of the guard condition checker is a hypothesis of the
+   theorems that use it: they take an instance [{gcc : GuardCheckerCorrect}]
+   as a class argument, next to [{cf : checker_flags}] and
+   [{gc : GuardChecker}]. *)
 
 Definition tFixCoFix (b:FixCoFix) := match b with Fix => tFix | CoFix => tCoFix end.
 
 Definition nl_mfix (mfix : mfixpoint) := map (map_def_anon nl nl) mfix.
 
 (* A definition's recorded sort moves under a universe instance, as it does in
-   [subst_instance_constr] at [tFix], so this is [map_def_su]: the axiom below
+   [subst_instance_constr] at [tFix], so this is [map_def_su]: the class below
    has to speak about the mfixpoint the instantiation of a [tFix] node actually
    contains. *)
 Definition subst_instance_mfix (mfix : mfixpoint) u :=
@@ -26,7 +29,7 @@ Definition rename_mfix (mfix : mfixpoint) f := map (map_def (rename f) (rename (
    it is stated with [red1], which lives in the legacy [PCUICReduction.v].
    Nothing in the build uses it, and [PCUICWeakeningEnvConv.v] already drops
    [weakening_env_red1] for the same reason. *)
-Class GuardCheckerCorrect `{checker_flags} :=
+Class GuardCheckerCorrect `{checker_flags} {gc : GuardChecker} :=
 {
   (* Reconstructing typing annotations preserves guard acceptance. The term
      view retains saturation and computational syntax; the environment view
@@ -50,7 +53,7 @@ Class GuardCheckerCorrect `{checker_flags} :=
      declares at least as much; every concrete checker satisfies that.  The
      weaker relation is what the ARITIES environments satisfy, and a constructor's
      type, its arguments and its indices are typed there, so weakening an
-     [on_global_decl] needs the axiom at this shape.  [extends] does not do: its
+     [on_global_decl] needs the hypothesis at this shape.  [extends] does not do: its
      declaration component compares whole [lookup_globals] lists, and putting the
      same declaration in front of both sides makes the target's list at that name
      gain an entry. *)
@@ -90,21 +93,18 @@ Class GuardCheckerCorrect `{checker_flags} :=
 
 }.
 
-Axiom guard_checking_correct : forall `{checker_flags}, GuardCheckerCorrect.
-#[global] Existing Instance guard_checking_correct.
+Definition fix_guard_eq_term `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_eq_term Fix.
+Definition fix_guard_subst_instance `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_subst_instance Fix.
+Definition fix_guard_complete `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_complete Fix.
+Definition fix_guard_extends `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_extends Fix.
+Definition fix_guard_context_cumulativity `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_cumulativity Fix.
+Definition fix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_inst Fix.
+Definition fix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_rename Fix.
 
-Definition fix_guard_eq_term `{checker_flags} := guard_eq_term Fix.
-Definition fix_guard_subst_instance `{checker_flags} := guard_subst_instance Fix.
-Definition fix_guard_complete `{checker_flags} := guard_complete Fix.
-Definition fix_guard_extends `{checker_flags} := guard_extends Fix.
-Definition fix_guard_context_cumulativity `{checker_flags} := guard_context_cumulativity Fix.
-Definition fix_guard_inst `{checker_flags} := guard_inst Fix.
-Definition fix_guard_rename `{checker_flags} := guard_rename Fix.
-
-Definition cofix_guard_eq_term `{checker_flags} := guard_eq_term CoFix.
-Definition cofix_guard_subst_instance `{checker_flags} := guard_subst_instance CoFix.
-Definition cofix_guard_complete `{checker_flags} := guard_complete CoFix.
-Definition cofix_guard_extends `{checker_flags} := guard_extends CoFix.
-Definition cofix_guard_context_cumulativity `{checker_flags} := guard_context_cumulativity CoFix.
-Definition cofix_guard_inst `{checker_flags} := guard_inst CoFix.
-Definition cofix_guard_rename `{checker_flags} := guard_rename CoFix.
+Definition cofix_guard_eq_term `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_eq_term CoFix.
+Definition cofix_guard_subst_instance `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_subst_instance CoFix.
+Definition cofix_guard_complete `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_complete CoFix.
+Definition cofix_guard_extends `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_extends CoFix.
+Definition cofix_guard_context_cumulativity `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_cumulativity CoFix.
+Definition cofix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_inst CoFix.
+Definition cofix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_rename CoFix.

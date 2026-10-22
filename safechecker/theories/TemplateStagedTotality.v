@@ -114,7 +114,7 @@ Definition infer_template_conversion_staged ds universes Γ t u : partial (optio
 
 
 Section Totality.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (ds : template_staged_declarations)
@@ -536,7 +536,7 @@ Proof.
    pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
      problem_type := X; problem_sort := rX; problem_kind := CompareValue;
      problem_left_typed := sq typedL; problem_right_typed := sq typedCommon; problem_type_sorted := sq ownX |}).
-   pose (ownOrigin := @Build_view_problem_origin cf Σ problem Γ Y rY (sq typedR) (sq ownY) contexts).
+   pose (ownOrigin := @Build_view_problem_origin cf gc Σ problem Γ Y rY (sq typedR) (sq ownY) contexts).
    pose (origin := {| origin_request := problem; request_origin := ownOrigin |}).
    destruct (staged_value_total origin eq_refl)
      as [answer [valueGraph agrees]].

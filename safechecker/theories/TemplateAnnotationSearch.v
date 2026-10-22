@@ -112,7 +112,7 @@ Definition principal_type (Σ : global_env_ext) (Γ : context) (t : term) : opti
   end.
 
 Section Principal.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma principal_type_complete {Γ t A} (ht : typing Σ Γ t A) :
   { T : term & (principal_type Σ Γ t = Some T) * typing Σ Γ t T }.
@@ -156,13 +156,13 @@ End Principal.
 (** The same at squashed certificates, which is the form the elaborator
     carries: the type [T] is READ from syntax by [principal_type], and the
     certificate only says that the reading is correct. *)
-Definition principal_type_typing_sq {cf : checker_flags} {Σ : global_env_ext}
+Definition principal_type_typing_sq {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) {Γ t A T} (ht : ∥ typing Σ Γ t A ∥)
     (computed : principal_type Σ Γ t = Some T) : ∥ typing Σ Γ t T ∥.
 Proof. sq. exact (principal_type_typing wfΣ ht computed). Defined.
 
 Section HeadReduction.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Fixpoint reduce_head (fuel : nat) (Γ : context) (t : term) :
   { u : term & whred Σ Γ t u } :=
@@ -189,16 +189,16 @@ End HeadReduction.
     reduces a cache term with the shallow head steps of [reduce_head], run to
     the end. Neither is bounded: both terminate by accessibility from
     [DeepNormalizationIn], and neither uses a normalization function. *)
-Record annotated_head_exposure {cf : checker_flags} (Σ : global_env_ext) : Type := {
+Record annotated_head_exposure {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type := {
   expose_annotated_head : forall Γ A, ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥ ->
     { u : term & ∥ exposed_head Σ Γ A u ∥ };
   reduce_cache_head : forall Γ t, typed_term (Σ := Σ) Γ t -> { u : term & whred Σ Γ t u } }.
-Arguments expose_annotated_head {cf Σ} _ _ _ _.
-Arguments reduce_cache_head {cf Σ} _ _ _ _.
+Arguments expose_annotated_head {cf gc Σ} _ _ _ _.
+Arguments reduce_cache_head {cf gc Σ} _ _ _ _.
 Coercion expose_annotated_head : annotated_head_exposure >-> Funclass.
 
 Section PrincipalHeads.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
@@ -384,7 +384,7 @@ Fixpoint local_definition_head (fuel : nat) (Γ : context) (t : term) : term :=
   | _, _ => t
   end.
 
-Lemma local_definition_head_reduction {cf : checker_flags} {Σ : global_env_ext}
+Lemma local_definition_head_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     fuel Γ t : whred Σ Γ t (local_definition_head fuel Γ t).
 Proof.
   induction fuel as [|fuel ih] in t |- *; [apply dn_red_refl|].
@@ -395,7 +395,7 @@ Proof.
   apply dn_rel. rw lookup. cbn. now rw body.
 Qed.
 
-Definition expose_local_definition {cf : checker_flags} {Σ : global_env_ext}
+Definition expose_local_definition {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     fuel Γ t : {u : term & whred Σ Γ t u} :=
   existT _ (local_definition_head fuel Γ t) (local_definition_head_reduction fuel Γ t).
 
@@ -409,7 +409,7 @@ Definition definition_principal_type Σ Γ t A :=
   | None => A
   end.
 
-Definition reduced_principal_type {cf : checker_flags} {Σ : global_env_ext}
+Definition reduced_principal_type {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) Γ t A
     (typed : ∥ typing Σ Γ t A ∥) :
     { B : term & ∥ typing Σ Γ t B ∥ }.
@@ -431,7 +431,7 @@ Proof.
 Defined.
 
 Section HeadCertification.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition normal_head {Γ t n A nA s}
     (h : normal_derivation Σ (nj_normal Γ t n A nA s))
@@ -465,7 +465,7 @@ End HeadCertification.
 (** Retyping along a head reduction, in certified form: with real
     certificates it produces a real derivation, which is what the theory
     files reason with.  The elaborator uses the squashed form below. *)
-Definition transport_reduced_type_cert {cf : checker_flags} {Σ : global_env_ext}
+Definition transport_reduced_type_cert {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ t A A'}
     (ht : typing Σ Γ t A) (red : whred Σ Γ A A') : typing Σ Γ t A'.
 Proof.
@@ -476,7 +476,7 @@ Proof.
 Defined.
 
 Section Exposure.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (normalize : annotated_head_exposure Σ).
 
@@ -781,7 +781,7 @@ Qed.
 End Exposure.
 
 Section Checking.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -898,7 +898,7 @@ Defined.
 End Instances.
 
 Section Telescopes.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma reverse_subst_telescope σ Δ :
   List.rev (subst_telescope σ 0 Δ) = subst_context σ 0 (List.rev Δ).
@@ -939,7 +939,7 @@ End Telescopes.
     only form the elaborator uses; the certified lemmas keep their shape for
     the theory. *)
 Section TelescopesSq.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
 
 Definition telescope_head_sq {Γ d Δ}
     (hw : ∥ wf_local Σ (Γ ,,, List.rev (d :: Δ)) ∥) : ∥ wf_local Σ (Γ ,, d) ∥.
@@ -975,7 +975,7 @@ Proof. sq. exact (telescope_definition_context wfΣ hw). Defined.
 End TelescopesSq.
 
 Section ArgumentSearch.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -1016,7 +1016,7 @@ Defined.
 End ArgumentSearch.
 
 Section ApplicationSearch.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -1053,7 +1053,7 @@ Defined.
 End ApplicationSearch.
 
 Section GlobalHeadSearch.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -1186,7 +1186,7 @@ Defined.
 End GlobalHeadSearch.
 
 Section MetadataChecking.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -1291,7 +1291,7 @@ End MetadataChecking.
     out.  The type is read from syntax by [principal_type] instead, and the
     derivation only justifies the reading.  [All] over the arguments is data,
     so the squash distributes over it. *)
-Definition argument_certificates_typed {cf : checker_flags} {Σ Γ args Δ}
+Definition argument_certificates_typed {cf : checker_flags} {gc : GuardChecker} {Σ Γ args Δ}
     (typed : ctx_inst (typing Σ) Γ args Δ) :
     All (fun a => ∑ A : term, typing Σ Γ a A) args.
 Proof.
@@ -1323,7 +1323,7 @@ Fixpoint distribute_squash {A} {P : A -> Type} (l : list A) :
       (distribute_squash l (map_squash (fun hs => All_tl hs) h))
   end.
 
-Fixpoint read_argument_certificates {cf : checker_flags} {Σ : global_env_ext}
+Fixpoint read_argument_certificates {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) Γ (args : list term)
     (justified : All (fun a => ∥ ∑ A : term, typing Σ Γ a A ∥) args) :
     option (All (metadata_result (Σ := Σ) Γ) args).
@@ -1331,14 +1331,14 @@ Proof.
   destruct args as [|arg args].
   - exact (Some All_nil).
   - refine (from_some (principal_type Σ Γ arg) _). intros T reading.
-    destruct (read_argument_certificates cf Σ wfΣ Γ args (All_tl justified))
+    destruct (read_argument_certificates cf gc Σ wfΣ Γ args (All_tl justified))
       as [tail|]; [|exact None].
     refine (Some (All_cons (existT _ T _) tail)).
     destruct wfΣ as [wfΣ']. destruct (All_hd justified) as [[A hA]].
     exact (sq (principal_type_typing wfΣ' hA reading)).
 Defined.
 
-Definition argument_certificates {cf : checker_flags} {Σ : global_env_ext}
+Definition argument_certificates {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) {Γ args Δ} (typed : ∥ ctx_inst (typing Σ) Γ args Δ ∥) :
     option (All (metadata_result (Σ := Σ) Γ) args) :=
   read_argument_certificates wfΣ Γ args
@@ -1361,7 +1361,7 @@ Proof.
   exact (drop_prefix_certificates A P prefix suffix (All_tl certificates)).
 Defined.
 
-Lemma typed_inductive_arguments {cf : checker_flags} {Σ : global_env_ext}
+Lemma typed_inductive_arguments {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ind u args T md id}
     (declared : declared_inductive Σ ind md id) (typed : typing Σ Γ (tInd ind u args) T) :
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u)).
@@ -1377,7 +1377,7 @@ Proof.
 Qed.
 
 Section KnownArguments.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
@@ -1423,7 +1423,7 @@ End KnownArguments.
 
 (** Canonical variables are certified by lookup, without examining the types
     stored in their declarations. *)
-Fixpoint variable_certificates {cf : checker_flags} {Σ : global_env_ext}
+Fixpoint variable_certificates {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     Γ (hwΓ : ∥ wf_local Σ Γ ∥) args :
     option (All (metadata_result (Σ := Σ) Γ) args).
 Proof.
@@ -1431,12 +1431,12 @@ Proof.
   refine (match arg as a return option (All (metadata_result (Σ := Σ) Γ) (a :: args)) with
     | tRel n => _ | _ => None end).
   refine (from_some (nth_error Γ n) _). intros d lookup.
-  destruct (@variable_certificates cf Σ Γ hwΓ args) as [tail|]; [|exact None].
+  destruct (@variable_certificates cf gc Σ Γ hwΓ args) as [tail|]; [|exact None].
   refine (Some _). constructor; [|exact tail].
   exists (lift0 (S n) d.(decl_type)). sq. now eapply type_Rel.
 Defined.
 
-Definition lift_argument_certificates {cf : checker_flags} {Σ : global_env_ext}
+Definition lift_argument_certificates {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) {Γ args} Δ (hwΔ : ∥ wf_local Σ (Γ ,,, Δ) ∥)
     (certificates : All (metadata_result (Σ := Σ) Γ) args) :
     All (metadata_result (Σ := Σ) (Γ ,,, Δ)) (map (lift0 #|Δ|) args).
@@ -1447,7 +1447,7 @@ Proof.
     exists (lift0 #|Δ| A). sq. exact (weakening Σ Γ Δ arg A wfΣ hwΔ typed).
 Defined.
 
-Definition lift_argument_certificates_at {cf : checker_flags} {Σ : global_env_ext}
+Definition lift_argument_certificates_at {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) {Γ args} Δ (hwΔ : ∥ wf_local Σ (Γ ,,, Δ) ∥)
     n (length : #|Δ| = n)
     (certificates : All (metadata_result (Σ := Σ) Γ) args) :
@@ -1461,7 +1461,7 @@ Proof.
 Defined.
 
 Section PredicateCertificates.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
@@ -1508,7 +1508,7 @@ Defined.
 End PredicateCertificates.
 
 Section BranchCertificates.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
@@ -1618,7 +1618,7 @@ Proof.
 Defined.
 End BranchCertificates.
 
-Definition branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
+Definition branch_type_checker {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     Γ ind md id p ptm : Type :=
   forall i cd br,
     eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd) ->
@@ -1626,7 +1626,7 @@ Definition branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
     option (∥ typing Σ (Γ ,,, (case_branch_type ind md id p br ptm i cd).1)
       (case_branch_type ind md id p br ptm i cd).2 (tSort p.(psort)) ∥).
 
-Definition metadata_branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
+Definition metadata_branch_type_checker {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (normalize : annotated_head_exposure Σ)
     (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
@@ -1635,7 +1635,7 @@ Definition metadata_branch_type_checker {cf : checker_flags} {Σ : global_env_ex
   fun i cd br _ hw => sort_metadata_at wfΣ normalize validate _ hw
     (case_branch_type ind md id p br ptm i cd).2 p.(psort).
 
-Definition declared_branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
+Definition declared_branch_type_checker {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -1711,7 +1711,7 @@ Defined.
 End CaseShapeChecking.
 
 Section MetadataFamilies.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -1772,7 +1772,7 @@ Defined.
 End MetadataFamilies.
 
 Section ParameterContext.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Definition inductive_parameters_wf {Γ ind md id u}
     (hwΓ : wf_local Σ Γ) (hd : declared_inductive Σ ind md id)
     (hu : consistent_instance_ext Σ md.(ind_universes) u) :
@@ -1787,7 +1787,7 @@ Defined.
 End ParameterContext.
 
 Section KernelMetadataSearch.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -1980,7 +1980,7 @@ Defined.
 End KernelMetadataSearch.
 
 Section ProjectionSearch.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -2030,7 +2030,7 @@ Defined.
 End ProjectionSearch.
 
 Section CompoundSearch.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -2333,7 +2333,7 @@ Defined.
 End CompoundSearch.
 
 Section TemplateSearch.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -2452,7 +2452,7 @@ Defined.
 End TemplateSearch.
 
 Section SearchInterface.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)

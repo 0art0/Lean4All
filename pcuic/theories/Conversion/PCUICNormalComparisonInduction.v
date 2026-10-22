@@ -24,7 +24,7 @@ Local Open Scope type_scope.
 
 (** The nonrecord coinductive fragment has no case eliminator. Its
     constructor injectivity is a declarative hypothesis at relevant types. *)
-Record CoinductiveConstructorInjectivity {cf : checker_flags} (Σ : global_env_ext) : Type := {
+Record CoinductiveConstructorInjectivity {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type := {
   coinductive_constructor_arguments :
     forall Γ i k k' u u' args args' md id cd T,
       declared_constructor Σ (i, k) md id cd ->
@@ -42,16 +42,16 @@ Record CoinductiveConstructorInjectivity {cf : checker_flags} (Σ : global_env_e
 
 (** Declarative injectivity needed by general comparison: neutral and opaque
     heads, together with constructors of nonrecord coinductive families. *)
-Record DeclarativeComparisonInjectivity {cf : checker_flags} (Σ : global_env_ext) : Type := {
+Record DeclarativeComparisonInjectivity {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type := {
   comparison_neutral_injectivity : DeclarativeNeutralInjectivity Σ;
   comparison_coinductive_constructor_injectivity : CoinductiveConstructorInjectivity Σ
 }.
 
-Arguments comparison_neutral_injectivity {cf Σ} _.
-Arguments comparison_coinductive_constructor_injectivity {cf Σ} _.
+Arguments comparison_neutral_injectivity {cf gc Σ} _.
+Arguments comparison_coinductive_constructor_injectivity {cf gc Σ} _.
 
 Section ComparisonInduction.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ).
 
 Lemma declared_constructor_self_elimination {i k md id cd} :
@@ -335,7 +335,7 @@ Proof.
   intro typed.
   pose proof (type_Sort Σ Γ s (typing_wf_local typed)
     (typing_wf_sort wfΣ typed)) as sorted.
-  destruct (@deep_type_normalization_in cf Σ normalizes Γ A (tSort s) (Sort.super s)
+  destruct (@deep_type_normalization_in cf gc Σ normalizes Γ A (tSort s) (Sort.super s)
     typed sorted) as [nS [n normalized]].
   exists n. exact (deep_normal_sort_type wfΣ normalized).
 Qed.
@@ -2459,7 +2459,7 @@ Qed.
 (** General completeness follows from declarative head injectivity. *)
 Theorem deep_normal_comparison_complete_from_injectivity
     (headInjectivity : DeclarativeComparisonInjectivity Σ) :
-  @DeepNormalComparisonComplete cf Σ.
+  @DeepNormalComparisonComplete cf gc Σ.
 Proof.
   exact (deep_normal_comparison_complete wfΣ normalizes injective
     (joint_steps_certified_neutral_app headInjectivity)).

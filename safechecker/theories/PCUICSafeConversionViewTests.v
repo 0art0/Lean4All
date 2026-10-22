@@ -45,7 +45,7 @@ Definition view_duplicating_type_at (binder : aname) (index : nat) :=
 Definition view_duplicating_type binder := view_duplicating_type_at binder 0.
 
 Section ComputationalViews.
-Context {cf : checker_flags} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Definition head_target Γ t := option_map (fun r => r.π1) (shallow_head_step (Σ := Σ) Γ t).
 Example beta_head_target Γ : head_target Γ view_beta = Some (tRel 0).
 Proof. reflexivity. Qed.
@@ -92,7 +92,7 @@ Proof. reflexivity. Qed.
 End ComputationalViews.
 
 Section FastBranches.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
@@ -159,7 +159,7 @@ Proof. reflexivity. Qed.
 End FastBranches.
 
 Section SortComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥).
 Example sort_comparison_uses_universe_constraints {Γ sl sr A}
     (ht : ∥ typing Σ Γ (tSort sl) A ∥)
@@ -185,7 +185,7 @@ Qed.
 End SortComparison.
 
 Section SortComparisonWithoutFallback.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -219,7 +219,7 @@ Definition view_prop_type := tInd
   {| inductive_mind := (MPfile [], "ViewProp"); inductive_ind := 0 |} [] [].
 
 Section RelevanceViews.
-Context {cf : checker_flags} {Σ : global_env_ext} {A : term}.
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {A : term}.
 Example prop_proofs_do_not_use_irrelevance
     (hAs : ∥ typing view_env [] view_prop_type (tSort sProp) ∥) :
   conversion_viewc hAs (tRel 0) (tRel 1) = ViewDeep.
@@ -317,7 +317,7 @@ Definition view_proj_redex := tProj view_projection [] [tSort Sort.type0] Sort.t
 (** Eta needs nothing of the environment: the branch is taken on the shape of
     the TYPE alone, and the two expansions meet after one beta step. *)
 Section EtaBranch.
-Context {cf : checker_flags} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
@@ -525,7 +525,7 @@ Definition view_record_value :=
   tConstruct view_record_ind 0 [] [view_record_proj (tRel 0)].
 
 Section RecordBranch.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_record_env ∥) (hInj : ∥ Property1 view_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_record_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_record_env ∥).
@@ -1387,7 +1387,7 @@ Definition view_dependent_record_value :=
      view_dependent_record_projection1 (tRel 0)].
 
 Section DependentRecordBranch.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_dependent_record_env ∥)
   (hInj : ∥ Property1 view_dependent_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_dependent_record_env ∥)
@@ -1431,7 +1431,7 @@ Definition view_empty_record_env : global_env_ext := empty_ext
 Definition view_empty_record_type := tInd view_empty_record_ind [] [].
 
 Section EmptyRecordBranch.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_empty_record_env ∥)
   (hInj : ∥ Property1 view_empty_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_empty_record_env ∥)
@@ -1492,7 +1492,7 @@ Proof. reflexivity. Qed.
 End EmptyRecordBranch.
 
 Section CongruenceBranch.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_env ∥) (hInj : ∥ Property1 view_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_env ∥).
@@ -1610,7 +1610,7 @@ Definition view_empty_sprop_case (c : term) :=
        pcontext := []; preturn := tSort Sort.type0 |} c [].
 
 Section EmptySPropCases.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_empty_sprop_env ∥) (hInj : ∥ Property1 view_empty_sprop_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_empty_sprop_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_empty_sprop_env ∥)
@@ -1665,7 +1665,7 @@ Definition view_cofix_growth_block binder : mfixpoint :=
         (tConstruct view_coind 0 [] [view_duplicating_type binder]) |}].
 
 Section OpaqueCoFixComparison.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_coind_env ∥) (hInj : ∥ Property1 view_coind_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_coind_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_coind_env ∥)
@@ -1794,7 +1794,7 @@ End OpaqueCoFixComparison.
     These tests distinguish recognition failure from a conversion rejection.
     [None] asks the caller to use its complete fallback. *)
 Section RetainedHeadRecognition.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker}
   (wf_empty : ∥ wf view_env ∥) (inj_empty : ∥ Property1 view_env ∥)
   (norm_empty : ∥ TypingCertificates.DeepNormalizationIn view_env ∥)
   (cmp_empty : ∥ DeclarativeComparisonInjectivity view_env ∥)
@@ -1878,7 +1878,7 @@ Definition view_stuck_type := tApp view_name Sort.type1 Sort.type1
   (tSort Sort.type0) (tSort Sort.type0) (tRel 0) (tRel 1).
 
 Section StuckTypeHead.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_env ∥) (hInj : ∥ Property1 view_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_env ∥).
@@ -1946,7 +1946,7 @@ Definition view_function_alias_chain_context :=
     (tSort view_duplicating_function_sort)].
 
 Section RetainedTypeAliases.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_type_alias_env ∥) (hInj : ∥ Property1 view_type_alias_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_type_alias_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_type_alias_env ∥)
@@ -1986,7 +1986,7 @@ End RetainedTypeAliases.
 (** Record eta in the normalizer-free attempt. No normalization function is in
     scope here. *)
 Section AttemptRecordEta.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_record_env ∥) (hInj : ∥ Property1 view_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_record_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_record_env ∥).

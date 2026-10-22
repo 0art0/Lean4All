@@ -2140,7 +2140,13 @@ Module Type ConversionParSig (T : Term) (E : EnvironmentSig T) (TU : TermUtils T
 
   Import T E TU ET.
 
-  Parameter Inline cumul_gen : forall {cf : checker_flags}, (forall (Σ:global_env_ext) (Γ : context), term -> term -> Type) -> 
+  (** The guard condition on recursive blocks is a parameter of the
+      development, as [checker_flags]: the conversion and typing relations
+      take an instance of it as a class argument. *)
+  Parameter Inline guard_checker : Type.
+  Existing Class guard_checker.
+
+  Parameter Inline cumul_gen : forall {cf : checker_flags} {gc : guard_checker}, (forall (Σ:global_env_ext) (Γ : context), term -> term -> Type) -> 
     global_env_ext -> context -> conv_pb -> term -> term -> term -> Type.
 
 End ConversionParSig.
@@ -2150,7 +2156,7 @@ Module Type Typing (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : 
 
   Import T E TU ET CT CS.
 
-  Parameter Inline typing : forall `{checker_flags}, global_env_ext -> context -> term -> term -> Type.
+  Parameter Inline typing : forall `{checker_flags} {gc : guard_checker}, global_env_ext -> context -> term -> term -> Type.
 
   Notation " Σ ;;; Γ |- t : T " :=
     (typing Σ Γ t T) (at level 50, Γ, t, T at next level) : type_scope.
@@ -2166,13 +2172,13 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   Import T E L TU ET CT GM CS Ty.
 
-  Definition isTypeRel `{checker_flags} (Σ : global_env_ext) (Γ : context) (t : term) (rel : relevance) :=
+  Definition isTypeRel `{checker_flags} {gc : guard_checker} (Σ : global_env_ext) (Γ : context) (t : term) (rel : relevance) :=
     on_type_rel (lift_typing typing) Σ Γ t rel.
 
-  Definition isType `{checker_flags} (Σ : global_env_ext) (Γ : context) (t : term) :=
+  Definition isType `{checker_flags} {gc : guard_checker} (Σ : global_env_ext) (Γ : context) (t : term) :=
     on_type (lift_typing typing) Σ Γ t.
 
-  Lemma isTypeRel_isType `{checker_flags} (Σ : global_env_ext) (Γ : context) (t : term) (r : relevance) : isTypeRel Σ Γ t r -> isType Σ Γ t.
+  Lemma isTypeRel_isType `{checker_flags} {gc : guard_checker} (Σ : global_env_ext) (Γ : context) (t : term) (r : relevance) : isTypeRel Σ Γ t r -> isType Σ Γ t.
   Proof. apply lift_sorting_forget_rel. Defined.
 
   Coercion isTypeRel_isType : isTypeRel >-> isType.
@@ -2185,7 +2191,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   (** *** Typing of local environments *)
 
-  Definition type_local_decl `{checker_flags} Σ Γ (d : context_decl) :=
+  Definition type_local_decl `{checker_flags} {gc : guard_checker} Σ Γ (d : context_decl) :=
     match d.(decl_body) with
     | None => isType Σ Γ d.(decl_type)
     | Some body => Σ ;;; Γ |- body : d.(decl_type)
@@ -2193,16 +2199,16 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   (** ** Induction principle for typing up-to a global environment *)
 
-  Lemma refine_type `{checker_flags} Σ Γ t T U : Σ ;;; Γ |- t : T -> T = U -> Σ ;;; Γ |- t : U.
+  Lemma refine_type `{checker_flags} {gc : guard_checker} Σ Γ t T U : Σ ;;; Γ |- t : T -> T = U -> Σ ;;; Γ |- t : U.
   Proof. now intros Ht ->. Qed.
 
-  Definition wf_local_rel `{checker_flags} Σ := All_local_rel (lift_typing1 (typing Σ)).
+  Definition wf_local_rel `{checker_flags} {gc : guard_checker} Σ := All_local_rel (lift_typing1 (typing Σ)).
 
   (** Functoriality of global environment typing derivations + folding of the well-formed
     environment assumption. *)
-  Lemma on_wf_global_env_impl_config {positivity_reduction : PositivityReduction} {cf1 : checker_flags} {Σ : global_env} 
-    {wfΣ : @on_global_env _ (lift_typing (@typing cf1)) Σ} P Q :
-    (forall Σ Γ j, @on_global_env _ (lift_typing (@typing cf1)) Σ.1 ->
+  Lemma on_wf_global_env_impl_config {positivity_reduction : PositivityReduction} {cf1 : checker_flags} {gc : guard_checker} {Σ : global_env} 
+    {wfΣ : @on_global_env _ (lift_typing (@typing cf1 gc)) Σ} P Q :
+    (forall Σ Γ j, @on_global_env _ (lift_typing (@typing cf1 gc)) Σ.1 ->
         @on_global_env _ (lift_typing P) Σ.1 ->
         @on_global_env _ (lift_typing Q) Σ.1 ->
         lift_typing P Σ Γ j -> lift_typing Q Σ Γ j) ->
@@ -2233,7 +2239,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
       intros Γ' j' h. eapply X; [split; tea|split; tea|split; tea|exact h].
   Qed.
 
-  Lemma on_wf_global_env_impl {positivity_reduction : PositivityReduction} `{checker_flags} {Σ : global_env} {wfΣ : on_global_env (lift_typing typing) Σ} P Q :
+  Lemma on_wf_global_env_impl {positivity_reduction : PositivityReduction} `{checker_flags} {gc : guard_checker} {Σ : global_env} {wfΣ : on_global_env (lift_typing typing) Σ} P Q :
     (forall Σ Γ j, on_global_env (lift_typing typing) Σ.1 ->
         on_global_env (lift_typing P) Σ.1 ->
         on_global_env (lift_typing Q) Σ.1 ->

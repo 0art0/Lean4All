@@ -9,6 +9,8 @@ From MetaRocq.SafeChecker Require Import PCUICPositivityCheck TemplateAnnotation
 From MetaRocq.Template Require Ast.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 
 Definition alias_name : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.
 
@@ -95,3 +97,5 @@ Proof. Timeout 60 vm_compute. reflexivity. Qed.
 Example unused_recursive_alias_has_a_nonrecursive_positive_body :
   recursive_binder_test false true = (false, true).
 Proof. Timeout 60 vm_compute. reflexivity. Qed.
+
+End GuardParameters.

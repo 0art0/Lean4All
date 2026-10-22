@@ -22,12 +22,11 @@ From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
-Corollary check_recovered_constructor_complete_with_skeleton {cf : checker_flags}
+Corollary check_recovered_constructor_complete_with_skeleton {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     {Σ : global_env_ext} {kn raw}
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (guard_annotations : @GuardCheckerCorrect cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -85,12 +84,11 @@ Proof.
   - cbn in sorted |- *. rw -same_sort. exact sorted.
 Qed.
 
-Corollary check_recovered_constructors_complete_with_skeleton {cf : checker_flags}
+Corollary check_recovered_constructors_complete_with_skeleton {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     {Σ : global_env_ext} {kn raw}
     (ar : checked_arities (Σ := Σ) kn raw)
     (source : mutual_inductive_body) (body : one_inductive_body)
     (res : elaboration_resources cf)
-    (guard_annotations : @GuardCheckerCorrect cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -125,7 +123,7 @@ Corollary check_recovered_constructors_complete_with_skeleton {cf : checker_flag
 Proof.
   induction typed as [|cd cds [universes typed] tail ih].
   - exists 0. intros fuel enough. eexists. split; [reflexivity|exact (sq All2_nil)].
-  - destruct (check_recovered_constructor_complete_with_skeleton ar source body res guard_annotations
+  - destruct (check_recovered_constructor_complete_with_skeleton ar source body res
       one_body fresh source_universes target_universes valid source_context same_sort
       parameters_related arity_related compatible typed relevant ninds hp hi readparams)
       as [head_bound head_complete].

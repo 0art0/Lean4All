@@ -67,7 +67,7 @@ Definition closed_subst (Γ : context) σ (Δ : context) :=
 
 (* Well-typedness of a substitution *)
 
-Definition well_subst {cf} Σ (Γ : context) σ (Δ : context) :=
+Definition well_subst {cf} {gc : GuardChecker} Σ (Γ : context) σ (Δ : context) :=
   (forall x decl,
     nth_error Γ x = Some decl ->
     Σ ;;; Δ |- σ x : ((lift0 (S x)) (decl_type decl)).[ σ ]) ×

@@ -23,20 +23,20 @@ Local Open Scope type_scope.
 
 (** Inverting a squashed instance.  The shape of the telescope is data and
     stays outside; the typings it carries are propositions. *)
-Definition ctx_inst_def_squashed {cf : checker_flags} {Σ : global_env_ext}
+Definition ctx_inst_def_squashed {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ args na sd b T Δ}
     (h : ∥ ctx_inst (typing Σ) Γ args (vdef na sd b T :: Δ) ∥) :
     ∥ ctx_inst (typing Σ) Γ args (subst_telescope [b] 0 Δ) ∥.
 Proof. destruct h as [h]. depelim h. exact (sq h). Defined.
 
-Definition ctx_inst_ass_squashed {cf : checker_flags} {Σ : global_env_ext}
+Definition ctx_inst_ass_squashed {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ i args na sd T Δ}
     (h : ∥ ctx_inst (typing Σ) Γ (i :: args) (vass na sd T :: Δ) ∥) :
     ∥ typing Σ Γ i T * ctx_inst (typing Σ) Γ args (subst_telescope [i] 0 Δ) ∥.
 Proof. destruct h as [h]. depelim h. apply sq. split; assumption. Defined.
 
 Section ExactArguments.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -97,7 +97,7 @@ Qed.
 End ExactArguments.
 
 Section TelescopeAbstractions.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Changing the base type or its universe changes cached codomains throughout
@@ -153,7 +153,7 @@ Qed.
 
 (** The arguments are data, so the list the instance covers is known; each
     one's typing is a proposition. *)
-Lemma ctx_inst_argument_typings {cf : checker_flags} {Σ : global_env_ext} {Γ args Δ}
+Lemma ctx_inst_argument_typings {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ args Δ}
     (typed : ∥ ctx_inst (typing Σ) Γ args Δ ∥) :
     All (fun a => ∥ ∑ A, typing Σ Γ a A ∥) args.
 Proof. exact (sq_All (map_squash argument_certificates_typed typed)). Qed.
@@ -162,7 +162,7 @@ Definition is_variable (t : term) : bool :=
   match t with tRel _ => true | _ => false end.
 
 Section CanonicalVariables.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -209,7 +209,7 @@ Qed.
 End CanonicalVariables.
 
 Section EtaHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -282,7 +282,7 @@ Qed.
 End EtaHeads.
 
 Section ConvertedArguments.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -437,7 +437,7 @@ Qed.
 End ConvertedArguments.
 
 Section SaturatedHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -510,7 +510,7 @@ End SaturatedHeads.
 
 
 Section GlobalSearch.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -615,7 +615,7 @@ Qed.
 End GlobalSearch.
 
 Section DeclaredHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -698,7 +698,7 @@ Proof.
   exists value, eq_refl. exact success.
 Qed.
 
-Lemma empty_argument_result {cf : checker_flags} {Σ : global_env_ext} {Γ Δ}
+Lemma empty_argument_result {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ Δ}
     (result : argument_result (Σ := Σ) Γ [] Δ) : result.π1 = [].
 Proof.
   destruct result as [args hpf]. cbn.
@@ -715,7 +715,7 @@ Proof.
 Qed.
 
 Section EmptyEta.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma empty_telescope_eta_conversion {Γ Δ t T s t0}
     (empty : ctx_inst (typing Σ) Γ [] (List.rev Δ))
@@ -750,7 +750,7 @@ Qed.
 End EmptyEta.
 
 Section EmptySaturation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -808,7 +808,7 @@ Qed.
 End EmptySaturation.
 
 Section BareHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
@@ -975,7 +975,7 @@ End BareHeads.
 
 
 Section DeclaredEtaHeads.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 

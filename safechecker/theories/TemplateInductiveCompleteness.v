@@ -21,7 +21,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
 Section Assembly.
-Context {cf : checker_flags}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) {kn raw}
   (ar : checked_arities (Σ := Σ) kn raw).
 Let params := ar.(ar_params).
@@ -36,7 +36,7 @@ Let hi := sq2 (fun h w => weakening_env_wf_local Σ (params ,,, indices) h _ w
 (** Once the decisions accept, the implementation constructs the result and
     its typing/readback certificate without another fallible operation. *)
 Lemma check_block_second_finish (res : elaboration_resources cf)
-    (ccs : All (@checked_constructor cf (recovered_arities_environment ar)
+    (ccs : All (@checked_constructor cf gc (recovered_arities_environment ar)
       kn 1 0 u params indices rawb.(Ast.Env.ind_sort) rawb.(Ast.Env.ind_relevance))
       rawb.(Ast.Env.ind_ctors))
     (constructors : check_constructors res ar.(ar_wf) kn 1 0 u params indices
@@ -85,7 +85,7 @@ Lemma recovered_block_metadata_complete source body
     (raw_constructors : rawb.(Ast.Env.ind_ctors) =
       map (trans_constructor_body kn 1 #|source.(ind_params)| u) body.(ind_ctors))
     (raw_projections : rawb.(Ast.Env.ind_projs) = map trans_projection_body body.(ind_projs))
-    (ccs : All (@checked_constructor cf (recovered_arities_environment ar)
+    (ccs : All (@checked_constructor cf gc (recovered_arities_environment ar)
       kn 1 0 u params indices rawb.(Ast.Env.ind_sort) rawb.(Ast.Env.ind_relevance))
       rawb.(Ast.Env.ind_ctors))
     (arguments : ∥ All2 (fun rebuilt original =>
@@ -141,7 +141,6 @@ Qed.
 (** All second-stage checks succeed at one bound in a fixed recovered arity
     environment. The compatibility hypotheses are those of field recovery. *)
 Theorem check_inductive_at_complete_from_fixed_arities (res : elaboration_resources cf) source body
-    (guard_annotations : @GuardCheckerCorrect cf)
     (one_body : source.(ind_bodies) = [body])
     (fresh : fresh_global kn Σ.1.(declarations))
     (source_universes : source.(ind_universes) = Σ.2)
@@ -200,11 +199,10 @@ Proof.
       (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs) = Some accepted).
   { generalize ar.(ar_params_read). rw raw_parameters. intros readparams.
     rw raw_constructors instance_same -same_sort -same_relevance.
-    destruct (check_recovered_constructors_complete_with_agreement ar source body res
-      guard_annotations one_body fresh source_universes target_universes valid source_context
+    destruct (check_recovered_constructors_complete_with_agreement ar source body res one_body fresh source_universes target_universes valid source_context
       same_sort parameters_related arity_related compatible typed_constructors
       typed.(ind_relevance_compat) 1 hp hi readparams) as [first agreement].
-    destruct (check_rebuilt_block_positivity_complete ar source body res guard_annotations
+    destruct (check_rebuilt_block_positivity_complete ar source body res
       one_body fresh source_universes target_universes valid source_context same_sort
       parameters_related arity_related parameter_shapes compatible typed_constructors
       typed.(ind_relevance_compat) typed.(ind_arity_eq) indices_read 1 hp hi readparams)
@@ -233,7 +231,7 @@ End Assembly.
 (** Completeness for the singleton blocks supported by the implementation.
     Recursive recovery and abstract guard transport remain explicit, as in
     the component completeness theorems. *)
-Theorem check_inductive_at_typed_complete {cf : checker_flags}
+Theorem check_inductive_at_typed_complete {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     (res : environment_resources cf) {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
     kn source body kelim raw
     (typed : on_inductive (lift_typing typing) Σ kn source)
@@ -242,8 +240,7 @@ Theorem check_inductive_at_typed_complete {cf : checker_flags}
     (translated : trans_minductive_body kn source = Some raw)
     (same_universes : Σ.2 = source.(ind_universes))
     (fresh : fresh_global kn Σ.1.(declarations))
-    (valid_universes : on_udecl Σ.1.(universes) source.(ind_universes))
-    (guard_annotations : @GuardCheckerCorrect cf) :
+    (valid_universes : on_udecl Σ.1.(universes) source.(ind_universes)) :
   exists bound, forall fuel, bound <= fuel -> exists result,
     check_inductive_at (resources_at_fuel res fuel) wfΣ kn raw = Some result.
 Proof.
@@ -252,7 +249,7 @@ Proof.
   destruct (env_norm res Σ (sq w)) as [norm] eqn:normalization_resource.
   destruct (env_comparison_injectivity res Σ (sq w)) as [comparison] eqn:comparison_resource.
   destruct (check_arities_typed_skeleton_fixed w inj norm comparison
-    (env_guard res Σ) guard_annotations kn source body kelim raw typed one_body completed
+    (env_guard res Σ) kn source body kelim raw typed one_body completed
     translated same_universes fresh valid_universes)
     as [ar [found [[parameters [sorts contexts]] [parameter_shapes index_shapes]]]].
   pose proof (bodies := typed.(onInductives)). rw one_body in bodies.
@@ -290,7 +287,6 @@ Proof.
   { rw (translated_block_universes kn source raw translated). symmetry. exact same_universes. }
   eapply (check_inductive_at_complete_from_fixed_arities (sq w) ar
     (resources_at_fuel res 0) source body).
-  - exact guard_annotations.
   - exact one_body.
   - exact fresh.
   - symmetry. exact same_universes.
@@ -304,7 +300,7 @@ Proof.
   - exact parameters.
   - exact contexts.
   - exact parameter_shapes.
-  - exact (recovered_singleton_arity_guard_compatibility guard_annotations kn raw ar source body
+  - exact (recovered_singleton_arity_guard_compatibility kn raw ar source body
       one_body body_typed.(ind_arity_eq) parameter_shapes index_shapes sorts raw_finite raw_npars
       (translated_block_universes kn source raw translated) raw_variance raw_name raw_relevance).
   - exact body_typed.

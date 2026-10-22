@@ -45,21 +45,21 @@ Proof.
     assumption.
 Qed.
 
-Lemma weaken_env_prop_closed {cf} :
+Lemma weaken_env_prop_closed {cf} {gc : GuardChecker} :
   weaken_env_prop (lift_typing typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)).
 Proof. intros ?. auto. Qed.
 
 (** Closedness does not read the environment, so it is weakenable between the
     ARITIES environments for the same reason it is weakenable at all. *)
-Lemma weaken_arities_prop_gen_closed {cf} R :
+Lemma weaken_arities_prop_gen_closed {cf} {gc : GuardChecker} R :
   weaken_arities_prop_gen (lift_typing typing) R
     (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)).
 Proof. intros ?. auto. Qed.
 
-Definition weaken_arities_prop_closed {cf} := weaken_arities_prop_gen_closed extends.
-Definition weaken_arities_decls_prop_closed {cf} :=
+Definition weaken_arities_prop_closed {cf} {gc : GuardChecker} := weaken_arities_prop_gen_closed extends.
+Definition weaken_arities_decls_prop_closed {cf} {gc : GuardChecker} :=
   weaken_arities_prop_gen_closed extends_decls.
-Definition weaken_arities_strictly_decls_prop_closed {cf} :=
+Definition weaken_arities_strictly_decls_prop_closed {cf} {gc : GuardChecker} :=
   weaken_arities_prop_gen_closed strictly_extends_decls.
 
 
@@ -87,7 +87,7 @@ Qed.
    its arguments, so no substitution can produce one: a constructor's type NAMES
    its block instead, and there is no such substitution left to be closed. *)
 
-Lemma closed_cstr_branch_context_gen {cf : checker_flags} {Σ} {wfΣ : wf Σ} {c mdecl cdecl} :
+Lemma closed_cstr_branch_context_gen {cf : checker_flags} {gc : GuardChecker} {Σ} {wfΣ : wf Σ} {c mdecl cdecl} :
   closed_inductive_decl mdecl ->
   closed_constructor_body mdecl cdecl ->
   closedn_ctx (context_assumptions mdecl.(ind_params)) (cstr_branch_context c mdecl cdecl).
@@ -107,7 +107,7 @@ Qed.
     exactly as many, and substituting them closes it in the ambient context. *)
 (** The arguments of a saturated node are closed, read straight off the walk the
     rule carries: [type_Ind] and [type_Construct] both need exactly this. *)
-Lemma closedn_args_of_ctx_inst {cf : checker_flags} {Σ : global_env_ext}
+Lemma closedn_args_of_ctx_inst {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   {Γ args Δ} :
   ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × (closedn #|Γ| t && closedn #|Γ| T))
     Γ args Δ ->
@@ -152,11 +152,11 @@ Proof.
 Qed.
 
 Lemma closedn_All_local_closed:
-  forall (cf : checker_flags) (Σ : global_env_ext) (Γ : context) (wfΓ : wf_local Σ Γ),
+  forall (cf : checker_flags) (gc : GuardChecker) (Σ : global_env_ext) (Γ : context) (wfΓ : wf_local Σ Γ),
     All_local_env_over (typing Σ) (fun Γ _ t T _ => closedn #|Γ| t && closedn #|Γ| T) Γ wfΓ ->
     closed_ctx Γ.
 Proof.
-  intros cf Σ Γ wfΓ al.
+  intros cf gc Σ Γ wfΓ al.
   induction al; try constructor;
   rw closedn_ctx_cons IHal /= /test_decl //; cbn.
   now move/andP: Hs => [] /= -> _.

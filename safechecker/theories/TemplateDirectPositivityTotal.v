@@ -36,7 +36,7 @@ Definition direct_positive_request (kind : option nat) t :=
   end.
 
 Section Total.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
   (hNorm : C.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (u : Instance.t) (arities : list nat).
@@ -123,31 +123,31 @@ End Total.
 
 (** This certificate is a proposition. No source term or normalization
     certificate is inspected by the extracted positivity checker. *)
-Inductive direct_positivity_certificate (declarations : Ast.Env.global_declarations)
+Inductive direct_positivity_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
     (raw : Ast.term) : Prop :=
-| certify_direct_positivity {cf : checker_flags} {Σ : global_env_ext} :
+| certify_direct_positivity {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} :
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ C.DeepNormalizationIn Σ ∥ ->
     ∥ template_environment_view Σ declarations ∥ ->
     ∥ ∑ Γ t s, typing Σ Γ t (tSort s) * (trans t = raw) ∥ ->
     direct_positivity_certificate declarations raw.
 
-Lemma direct_positivity_domain declarations kn u arities kind raw
+Lemma direct_positivity_domain {gc : GuardChecker} declarations kn u arities kind raw
   (certificate : direct_positivity_certificate declarations raw) :
   defined (direct_positivity declarations kn u arities (direct_positive_request kind raw)).
 Proof.
-  destruct certificate as [cf Σ [wfΣ] [hInj] [hNorm] [view] [[Γ [t [s [typed erased]]]]]].
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [view] [[Γ [t [s [typed erased]]]]]].
   subst raw.
   destruct (direct_positivity_typed_total wfΣ hInj hNorm view kn u arities Γ t s kind typed)
     as [answer execution].
   exact (proj1 (direct_positivity_graph_value _ _ _ _ _ _ execution)).
 Qed.
 
-Definition check_template_direct_positivity declarations kn u arities kind raw
+Definition check_template_direct_positivity {gc : GuardChecker} declarations kn u arities kind raw
   (certificate : direct_positivity_certificate declarations raw) : bool :=
   value (direct_positivity declarations kn u arities (direct_positive_request kind raw))
     (direct_positivity_domain declarations kn u arities kind raw certificate).
 
-Lemma check_template_direct_positivity_graph declarations kn u arities kind raw certificate :
+Lemma check_template_direct_positivity_graph {gc : GuardChecker} declarations kn u arities kind raw certificate :
   graph (direct_positivity_body declarations kn u arities) (direct_positive_request kind raw)
     (check_template_direct_positivity declarations kn u arities kind raw certificate).
 Proof. apply computational_pfix_graph. Qed.

@@ -10,12 +10,12 @@ From Equations Require Import Equations.
 Set Default Goal Selector "!".
 
 Section Spines.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma type_annotated_prod {Γ Δ T s} :
   Σ ;;; Γ ,,, Δ |- T : tSort s ->
   Σ ;;; Γ |- it_mkProd_or_LetIn Δ s T : tSort (it_sort_of_prod Δ s).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction Δ as [|[na [b|] A sd] Δ ih] in T, s |- *; cbn.
   - trivial.
   - intro hT. apply ih.
@@ -33,7 +33,7 @@ Lemma type_annotated_lambda {Γ Δ t T s} :
     : (it_type_of_lambda_or_LetIn Δ (T,s)).1) ×
   (Σ ;;; Γ |- (it_type_of_lambda_or_LetIn Δ (T,s)).1
     : tSort (it_type_of_lambda_or_LetIn Δ (T,s)).2).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction Δ as [|[na [b|] A sd] Δ ih] in t, T, s |- *; cbn.
   - auto.
   - intros ht hT. apply ih.
@@ -50,7 +50,7 @@ Lemma cumul_annotated_prod {Γ Δ T T' s} :
   cumulSpec0 typing Σ (Γ ,,, Δ) Conv T T' (tSort s) ->
   cumulSpec0 typing Σ Γ Conv (it_mkProd_or_LetIn Δ s T)
     (it_mkProd_or_LetIn Δ s T') (tSort (it_sort_of_prod Δ s)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction Δ as [|[na [b|] A sd] Δ ih] in T, T', s |- *; cbn.
   - auto.
   - intros hT hT' hc.
@@ -94,7 +94,7 @@ Lemma annotated_lambda_type_prod {Γ Δ T s} :
   Σ ;;; Γ ,,, Δ |- T : tSort s ->
   cumulSpec0 typing Σ Γ Conv (it_type_of_lambda_or_LetIn Δ (T,s)).1
     (it_mkProd_or_LetIn Δ s T) (tSort (it_sort_of_prod Δ s)).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction Δ as [|[na [b|] A sd] Δ ih] in T, s |- *; cbn.
   - intro ht. now apply cumul_Refl.
   - intro hT.
@@ -117,7 +117,7 @@ Qed.
 Lemma type_annotated_lambda_prod {Γ Δ t T s} :
   Σ ;;; Γ ,,, Δ |- t : T -> Σ ;;; Γ ,,, Δ |- T : tSort s ->
   Σ ;;; Γ |- it_mkLambda_or_LetIn Δ T s t : it_mkProd_or_LetIn Δ s T.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros ht hT.
   eapply type_Cumul; [exact (type_annotated_lambda ht hT).1| |].
   - exact (type_annotated_prod hT).
@@ -193,7 +193,7 @@ Lemma type_app_spine_tel Γ tel :
   Σ ;;; Γ |- subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) : U ->
   ∑ τ, make_context_subst tel args σ = Some τ ×
     (Σ ;;; Γ |- mkApps f (app_spine_tel tel s T σ args) : subst0 τ T).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction tel as [|[na [b|] A sd] tel ih]; intros s T σ args f U hc hf hP.
   - cbn in hc. depelim hc. exists σ. split; [reflexivity|exact hf].
   - rw subst_telescope_cons in hc. cbn in hc. depelim hc.
@@ -249,7 +249,7 @@ Lemma cumul_app_spine_tel Γ tel :
     cumulSpec0 typing Σ Γ Conv
       (mkApps f (app_spine_tel tel s T σ args))
       (mkApps f' (app_spine_tel tel s T σ args)) (subst0 τ T).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   induction tel as [|[na [b|] A sd] tel ih]; intros s T σ args f f' U hc hf hf' hP he.
   - cbn in hc. depelim hc. exists σ. split; [reflexivity|exact he].
   - rw subst_telescope_cons in hc. cbn in hc. depelim hc.
@@ -316,7 +316,7 @@ Lemma type_app_spine_sort {Γ Δ args f s ps U} :
   Σ ;;; Γ |- f : it_mkProd_or_LetIn Δ s (tSort ps) ->
   Σ ;;; Γ |- it_mkProd_or_LetIn Δ s (tSort ps) : U ->
   Σ ;;; Γ |- mkApps f (app_spine Δ s (tSort ps) args) : tSort ps.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hc hf hP.
   pose proof (h := type_app_spine_tel Γ (List.rev Δ) s (tSort ps) [] args f U).
   rw List.rev_involutive subst_telescope_empty !subst_empty in h.
@@ -331,7 +331,7 @@ Lemma type_app_spine_constant {Γ Δ args f X s U} :
   Σ ;;; Γ |- f : it_mkProd_or_LetIn Δ s (lift0 #|Δ| X) ->
   Σ ;;; Γ |- it_mkProd_or_LetIn Δ s (lift0 #|Δ| X) : U ->
   Σ ;;; Γ |- mkApps f (app_spine Δ s (lift0 #|Δ| X) args) : X.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros walk typed sorted.
   pose proof (type_app_spine_tel Γ (List.rev Δ) s (lift0 #|Δ| X) [] args f U) as applySpine.
   rw List.rev_involutive subst_telescope_empty !subst_empty in applySpine.
@@ -348,7 +348,7 @@ Lemma case_type_sorting {Γ ci p c indices ps md id} :
     (case_predicate_context ci.(ci_ind) md id p) ->
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   Σ ;;; Γ |- case_type (case_predicate_context ci.(ci_ind) md id p) p indices c : tSort ps.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hd hret hside hc.
   pose proof (hci := case_predicate_ctx_inst (typing_wf_local hc) hd hside hc).
   assert (he : p.(psort) = ps) by (destruct hside; assumption).

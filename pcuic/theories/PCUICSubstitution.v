@@ -24,7 +24,7 @@ Local Open Scope sigma_scope.
 
 Section Substitution.
 
-Context {cf : checker_flags}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** ** Instantiating a whole local context extension
@@ -36,7 +36,7 @@ Lemma inst_wf_local {Γ Ξ Δ σ} :
   wf_local Σ Δ ->
   Σ ;;; Δ ⊢ σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros wf hΔ hσ.
   eapply (wf_local_app_inst_P (Σ := Σ) Γ Ξ); [|exact hΔ|exact hσ].
   eapply All_local_env_impl.
@@ -52,7 +52,7 @@ Lemma substitution_wf_local {Γ Γ' s Δ} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, Γ' ,,, Δ) ->
   wf_local Σ (Γ ,,, subst_context s 0 Δ).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hs wf.
   assert (wfΓ : wf_local Σ Γ).
   { apply All_local_env_app_inv in wf as [wf' _].
@@ -71,7 +71,7 @@ Lemma substitution_prop {Γ Γ' Δ s t T} :
   wf_local Σ (Γ ,,, subst_context s 0 Δ) ->
   Σ ;;; Γ ,,, Γ' ,,, Δ |- t : T ->
   Σ ;;; Γ ,,, subst_context s 0 Δ |- subst s #|Δ| t : subst s #|Δ| T.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hs wf ht.
   rw !subst_inst.
   eapply type_inst; [exact wf| |exact ht].
@@ -82,7 +82,7 @@ Corollary substitution {Γ Γ' s Δ t T} :
   subslet Σ Γ s Γ' ->
   Σ ;;; Γ ,,, Γ' ,,, Δ |- t : T ->
   Σ ;;; Γ ,,, subst_context s 0 Δ |- subst s #|Δ| t : subst s #|Δ| T.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hs ht.
   eapply substitution_prop; [exact hs| |exact ht].
   eapply substitution_wf_local; [exact hs|].
@@ -93,7 +93,7 @@ Corollary lift_typing_substitution {Γ Γ' s Δ} j :
   subslet Σ Γ s Γ' ->
   lift_typing typing Σ (Γ ,,, Γ' ,,, Δ) j ->
   lift_typing typing Σ (Γ ,,, subst_context s 0 Δ) (judgment_map (subst s #|Δ|) j).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros Hs HT.
   apply lift_typing_f_impl with (1 := HT) => // ?? Ht.
   eapply substitution in Ht; tea.
@@ -103,14 +103,14 @@ Corollary lift_typing_subst {Γ Γ' s} j :
   subslet Σ Γ s Γ' ->
   lift_typing typing Σ (Γ ,,, Γ') j ->
   lift_typing typing Σ Γ (judgment_map (subst0 s) j).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   now apply @lift_typing_substitution with (Δ := []).
 Qed.
 
 Lemma substitution0 {Γ n sU u U t T} :
   Σ ;;; Γ ,, vass n sU U |- t : T -> Σ ;;; Γ |- u : U ->
   Σ ;;; Γ |- t {0 := u} : T {0 := u}.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros Ht Hu.
   assert (wfΓ : wf_local Σ Γ).
   { apply typing_wf_local in Hu; eauto. }
@@ -121,7 +121,7 @@ Qed.
 Lemma substitution_let {Γ n sU u U t T} :
   Σ ;;; Γ ,, vdef n sU u U |- t : T ->
   Σ ;;; Γ |- t {0 := u} : T {0 := u}.
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros Ht.
   assert ((wf_local Σ Γ) * (Σ ;;; Γ |- u : U)%type) as [wfΓ tyu].
   { apply typing_wf_local in Ht; eauto with wf.
@@ -137,10 +137,10 @@ Qed.
 Lemma substitution_cumulSpec0 {Γ Γ' Δ s pb M N A} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, Γ' ,,, Δ) ->
-  @cumulSpec0 cf typing Σ (Γ ,,, Γ' ,,, Δ) pb M N A ->
-  @cumulSpec0 cf typing Σ (Γ ,,, subst_context s 0 Δ) pb
+  @cumulSpec0 cf gc typing Σ (Γ ,,, Γ' ,,, Δ) pb M N A ->
+  @cumulSpec0 cf gc typing Σ (Γ ,,, subst_context s 0 Δ) pb
     (subst s #|Δ| M) (subst s #|Δ| N) (subst s #|Δ| A).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hs wf h.
   rw !subst_inst.
   eapply cumulSpec0_inst; [| |exact (wf_local_closed_context wf)|exact h].
@@ -152,9 +152,9 @@ Qed.
 Corollary substitution_cumulSpec0_0 {Γ Γ' s pb M N A} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, Γ') ->
-  @cumulSpec0 cf typing Σ (Γ ,,, Γ') pb M N A ->
-  @cumulSpec0 cf typing Σ Γ pb (subst0 s M) (subst0 s N) (subst0 s A).
-Proof using wfΣ.
+  @cumulSpec0 cf gc typing Σ (Γ ,,, Γ') pb M N A ->
+  @cumulSpec0 cf gc typing Σ Γ pb (subst0 s M) (subst0 s N) (subst0 s A).
+Proof using wfΣ gc gcc.
   intros hs wf h.
   exact (substitution_cumulSpec0 (Δ := []) hs wf h).
 Qed.

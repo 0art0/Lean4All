@@ -14,7 +14,7 @@ From Equations Require Import Equations.
 Set Default Goal Selector "!".
 
 Section Iota.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_constant_application {Γ Δ args X s} :
   wf_local Σ (Γ ,,, Δ) ->
@@ -25,7 +25,7 @@ Lemma annotated_constant_application {Γ Δ args X s} :
     (app_spine Δ (Sort.super s) (tSort s) args) in
   (Σ ;;; Γ |- app : tSort s) ×
   cumulSpec0 typing Σ Γ Conv app X (tSort s).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros hw hi hX app.
   assert (hm : Σ ;;; Γ ,,, Δ |- lift0 #|Δ| X : tSort s).
   { exact (weakening Σ Γ Δ X (tSort s) wfΣ hw hX). }
@@ -44,7 +44,7 @@ Qed.
 Lemma declared_constructor_indices_length {ind k md id cd} :
   declared_constructor Σ (ind, k) md id cd ->
   #|cd.(cstr_indices)| = context_assumptions id.(ind_indices).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intro hd. destruct (on_declared_constructor hd) as [[_ _] [us [_ hc]]].
   pose proof (ctx_inst_length (on_cindices hc)) as h.
   now rw context_assumptions_rev context_assumptions_lift_context in h.
@@ -277,7 +277,7 @@ Lemma iota_irrel_conv_boundary {Γ ci md id cd indices c p ps brs br s} :
     p.(pcontext) (cstr_branch_context ci.(ci_ind) md cd) cbty.1 cbty.1 in
   conv_boundary (Σ := Σ) Γ (tCase ci p c brs) (iota_red 0 p (List.rev projs) br)
     (case_type predctx p indices c).
-Proof using wfΣ.
+Proof using wfΣ gc gcc.
   intros predctx ptm cbty hd hr hel hfields hc hp hside hbranches hcase hcd hbr hguardsort hguard ci_br projs.
   split; [now eapply type_Case|].
   destruct hbranches as [wfbrs hb].

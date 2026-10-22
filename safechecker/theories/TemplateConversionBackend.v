@@ -76,7 +76,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionFoundations.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 
-Lemma template_backend_constructor_reader {cf : checker_flags} {Σ : global_env_ext}
+Lemma template_backend_constructor_reader {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     (wfΣ : wf Σ) declarations (view : template_environment_view Σ declarations)
     universes `{backend : template_split_backend declarations universes}
     Γ ind k inst md id cd

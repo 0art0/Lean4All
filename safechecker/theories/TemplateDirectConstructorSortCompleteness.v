@@ -20,7 +20,7 @@ Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck TemplateDirectBlockConstructors.
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 #[local] Instance constructor_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
@@ -66,7 +66,7 @@ Proof.
   pose proof (args_view := proj1 (direct_context_complete settings params args wfargs)).
   destruct (direct_context_complete_sorts params args wfargs) as [ss [contexts same]].
   assert (ready : All (direct_ready settings (params ,,, args)) xs).
-  { clear -settings inst.
+  { clear -gcc settings inst.
     induction inst as [|na sort A a ts Δ ha tail ih|na sort b A ts Δ tail ih].
     - constructor.
     - constructor; [exact (template_direct_infer_terms_complete settings ha)|exact ih].
@@ -106,7 +106,7 @@ Qed.
 End Completeness.
 
 Section Completeness.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 #[local] Instance block_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
@@ -139,7 +139,7 @@ Qed.
 End Completeness.
 
 Section ListCompleteness.
-Context {cf : checker_flags} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 #[local] Instance list_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).

@@ -23,28 +23,28 @@ Import TypingCertificates.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition type_comparison_below {cf : checker_flags} (Σ : global_env_ext) k : Type :=
+Definition type_comparison_below {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) k : Type :=
   forall n, nf_size n < k -> forall Γ Δ A B m s s' R,
     normal_ctx_bridge Σ Γ Δ ->
     deep_type Σ Γ A n s -> deep_type Σ Δ B m s' ->
     cumulSpec0 typing Σ Γ Conv A B (tSort R) ->
     normal_form_eqb Σ n m = true.
 
-Definition term_comparison_below {cf : checker_flags} (Σ : global_env_ext) k : Type :=
+Definition term_comparison_below {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) k : Type :=
   forall n, nf_size n < k -> forall Γ Δ t u A B m nA mA s s' T,
     normal_ctx_bridge Σ Γ Δ ->
     deep_normal Σ Γ t n A nA s -> deep_normal Σ Δ u m B mA s' ->
     cumulSpec0 typing Σ Γ Conv t u T ->
     normal_form_eqb Σ n m = true.
 
-Definition neutral_comparison_below {cf : checker_flags} (Σ : global_env_ext) k : Type :=
+Definition neutral_comparison_below {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) k : Type :=
   forall n, nf_size n < k -> forall Γ Δ t u A B m s s',
     normal_ctx_bridge Σ Γ Δ ->
     deep_neutral Σ Γ t n A s -> deep_neutral Σ Δ u m B s' ->
     declarative_neutral_agree Σ Γ t u ->
     normal_form_eqb Σ n m = true.
 
-Definition spine_entry_declarative_agreement {cf : checker_flags}
+Definition spine_entry_declarative_agreement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) (a b : app_annot) : Type :=
   eq_binder_annot a.(aa_name) b.(aa_name) ×
   compare_sort Σ Conv a.(aa_sdom) b.(aa_sdom) ×
@@ -57,7 +57,7 @@ Definition spine_entry_declarative_agreement {cf : checker_flags}
 
 (** Decomposing source agreement retains conversions of the annotations in
     each application, as well as agreement of the unapplied heads. *)
-Lemma declarative_agreement_decompose_app_rec {cf : checker_flags} {Σ Γ t u} :
+Lemma declarative_agreement_decompose_app_rec {cf : checker_flags} {gc : GuardChecker} {Σ Γ t u} :
   declarative_neutral_agree Σ Γ t u ->
   forall args args', All2 (spine_entry_declarative_agreement Σ Γ) args args' ->
     declarative_neutral_agree Σ Γ
@@ -83,7 +83,7 @@ Proof.
     intro count. cbn in count. cbn. f_equal. apply ih. lia.
 Qed.
 
-Lemma observer_whne_mkApps {cf : checker_flags} {Σ : global_env_ext} {Γ f} :
+Lemma observer_whne_mkApps {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ f} :
   whne Σ Γ f -> isFixApp f = false -> forall args, whne Σ Γ (mkApps f args).
 Proof.
   intros neutral ordinary args. induction args using rev_ind.
@@ -93,7 +93,7 @@ Proof.
     unfold isFixApp in ordinary |- *. now rw head_mkApps.
 Qed.
 
-Lemma observer_declarative_spine_arguments {cf : checker_flags} {Σ : global_env_ext} {Γ f g args args'} :
+Lemma observer_declarative_spine_arguments {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ f g args args'} :
   isApp f = false -> isApp g = false ->
   declarative_neutral_agree Σ Γ (mkApps f args) (mkApps g args') ->
   All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T)
@@ -111,7 +111,7 @@ Proof.
   intros a b agreementEntry. exact agreementEntry.2.2.2.2.2.
 Qed.
 
-Lemma declarative_fix_spine_agreement {cf : checker_flags}
+Lemma declarative_fix_spine_agreement {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ defs defs' idx args args'} :
   declarative_neutral_agree Σ Γ
     (mkApps (tFix defs idx) args) (mkApps (tFix defs' idx) args') ->
@@ -134,7 +134,7 @@ Proof.
   noconf node. exact (blocks, spines).
 Qed.
 
-Lemma declarative_fix_spine_left {cf : checker_flags}
+Lemma declarative_fix_spine_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ defs idx args u} :
   declarative_neutral_agree Σ Γ (mkApps (tFix defs idx) args) u ->
   ∑ defs' args', u = mkApps (tFix defs' idx) args' ×
@@ -160,7 +160,7 @@ Qed.
 
 (** Cofixpoint application agreement exposes the selected definition,
     the recursive block, and every application annotation. *)
-Lemma declarative_cofix_spine_left {cf : checker_flags}
+Lemma declarative_cofix_spine_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ defs idx args u} :
   declarative_neutral_agree Σ Γ (mkApps (tCoFix defs idx) args) u ->
   ∑ defs' args', u = mkApps (tCoFix defs' idx) args' ×
@@ -186,12 +186,12 @@ Qed.
 
 (** Declaration conversion in the left ambient context, following each
     telescope from its oldest declaration to its newest declaration. *)
-Definition context_declarative_agreement {cf : checker_flags}
+Definition context_declarative_agreement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) : context -> context -> Type :=
   All2_fold (fun Θ Θ' => All_decls_alpha_pb Conv (compare_sort Σ Conv)
     (fun pb t u T => cumulSpec0 typing Σ (Γ ,,, Θ) pb t u T)).
 
-Lemma context_declarative_agreement_of_conv_ctx {cf : checker_flags}
+Lemma context_declarative_agreement_of_conv_ctx {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ Θ Θ'} :
   conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ->
   context_declarative_agreement Σ Γ Θ Θ'.
@@ -203,7 +203,7 @@ Proof.
   exact extension.
 Qed.
 
-Definition branches_declarative_agreement {cf : checker_flags}
+Definition branches_declarative_agreement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) ci md p p' :=
   All3 (fun cd br br' =>
     let Θ := case_branch_context ci md p (forget_types br.(bcontext)) cd in
@@ -212,7 +212,7 @@ Definition branches_declarative_agreement {cf : checker_flags}
     (∑ T, cumulSpec0 typing Σ (Γ ,,, Θ) Conv br.(bbody) br'.(bbody) T)).
 
 Section RecursiveComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Context conversion follows from the declaration conversions; equality
     of the normalized declaration types is not needed to build this bridge. *)

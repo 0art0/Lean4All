@@ -74,7 +74,7 @@ Proof.
   lia.
 Qed.
 
-Lemma direct_signature_realargs_trans {cf : checker_flags} (Σ : global_env_ext) kn md i body
+Lemma direct_signature_realargs_trans {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md i body
   (formed : on_ind_body (lift_typing typing) Σ kn md i body) :
   direct_signature_realargs (trans_local md.(ind_params)) (trans_inductive_signature body) = ind_realargs body.
 Proof.
@@ -101,7 +101,7 @@ Proof.
   cbn. now rw constructors projections.
 Qed.
 
-Lemma direct_arities_formation {cf : checker_flags} (Σ : global_env_ext) kn md
+Lemma direct_arities_formation {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md
     (own : md.(ind_universes) = Σ.2) (formed : wf (arities_env Σ kn md)) :
   on_inductive (lift_typing typing) Σ kn (arities_decl md).
 Proof.
@@ -112,7 +112,7 @@ Proof.
     destruct valid as [fresh own valid declaration]; exact declaration end.
 Qed.
 
-Lemma direct_arities_signature_counts {cf : checker_flags} (Σ : global_env_ext) kn md
+Lemma direct_arities_signature_counts {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md
   (formed : on_inductive (lift_typing typing) Σ kn (arities_decl md)) :
   map (direct_signature_realargs (trans_local md.(ind_params)))
     (map trans_inductive_signature md.(ind_bodies)) = map ind_realargs md.(ind_bodies).
@@ -124,7 +124,7 @@ Proof.
   exact (direct_signature_realargs_trans Σ kn (arities_decl md) i (arities_body body) o).
 Qed.
 
-Lemma direct_constructor_signature_transport {cf : checker_flags} (Σ : global_env_ext) kn md i body target indices cd ss
+Lemma direct_constructor_signature_transport {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md i body target indices cd ss
     (same : direct_same_signature body target)
     (formed : on_constructor (lift_typing typing) Σ kn md i body indices cd ss) :
   on_constructor (lift_typing typing) Σ kn md i target indices cd ss.
@@ -134,7 +134,7 @@ Proof.
 Qed.
 
 Section FinishBody.
-Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername) (md : mutual_inductive_body)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) (kn : kername) (md : mutual_inductive_body)
   (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md))
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (ds : template_staged_declarations)
@@ -200,7 +200,7 @@ Proof.
 Qed.
 End FinishBody.
 
-Lemma direct_finished_constructor_transport {cf : checker_flags} (Σ : global_env_ext) kn md bodies
+Lemma direct_finished_constructor_transport {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md bodies
     (same : All2 direct_same_signature md.(ind_bodies) bodies) i body indices cd ss
     (formed : on_constructor (lift_typing typing) Σ kn md i body indices cd ss) :
   on_constructor (lift_typing typing) Σ kn (direct_source_finished_block md bodies) i body indices cd ss.
@@ -233,7 +233,7 @@ Proof.
   destruct valid. constructor; assumption.
 Qed.
 
-Lemma direct_finished_body_transport {cf : checker_flags} (Σ : global_env_ext) kn md bodies
+Lemma direct_finished_body_transport {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md bodies
     (same : All2 direct_same_signature md.(ind_bodies) bodies) i body
     (formed : on_ind_body (lift_typing typing) Σ kn md i body) :
   on_ind_body (lift_typing typing) Σ kn (direct_source_finished_block md bodies) i body.
@@ -252,7 +252,7 @@ Proof.
   - exact relevant.
 Qed.
 
-Lemma direct_finished_block_correct {cf : checker_flags} (Σ : global_env_ext) kn md bodies
+Lemma direct_finished_block_correct {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md bodies
     (same : All2 direct_same_signature md.(ind_bodies) bodies)
     (arities : on_inductive (lift_typing typing) Σ kn (arities_decl md))
     (formed : Alli (on_ind_body (lift_typing typing) Σ kn md) 0 bodies) :

@@ -426,7 +426,7 @@ Proof.
 Qed.
 
 Section ObserverTyping.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma observer_subslet_lift {Γ Δ s Θ} :
   wf_local Σ (Γ ,,, Δ) -> subslet Σ Γ s Θ ->

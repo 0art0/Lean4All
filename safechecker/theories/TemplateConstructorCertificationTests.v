@@ -12,6 +12,8 @@ From MetaRocq.SafeChecker Require Import PCUICEqualityDec TemplateAnnotationSear
 From MetaRocq.Template Require Ast.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
+Section GuardParameters.
+Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
 
 Definition rebuilt_name : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.
 Definition rebuilt_sort_alias : term :=
@@ -113,3 +115,5 @@ Proof. Timeout 60 vm_compute. reflexivity. Qed.
 Example invalid_rebuilt_annotations_are_rejected :
   rebuilt_type_test rebuilt_type_with_invalid_cache = (true, true, false).
 Proof. Timeout 60 vm_compute. reflexivity. Qed.
+
+End GuardParameters.

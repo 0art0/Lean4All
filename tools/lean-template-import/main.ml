@@ -20,7 +20,7 @@ let () =
     let check env=
       if bounded then Bounded.check !fuel env
       else MC.TemplateDirectKernelEnvironment.check_template_kernel_environment
-        true env<>None in
+        MC.PCUICCumulativitySpec.Build_GuardChecker MC.Extract.unchecked_template_guard true env<>None in
     let result=check env in
     Printf.printf "Direct Template: %d declarations imported in %.3fs, checked in %.3fs\n%!"
       (List.length env.MC.Ast.Env.declarations) (imported-.start) (Unix.gettimeofday()-.imported);

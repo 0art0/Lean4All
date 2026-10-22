@@ -105,7 +105,7 @@ Scheme All for sigT.
 Scheme All for All. 
 Scheme All for All_local_env. 
 
-Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type :=
+Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type :=
 | type_Rel : forall Σ Γ n decl,
     wf_local Σ Γ ->
     nth_error Γ n = Some decl ->
@@ -324,10 +324,10 @@ Derive Signature for typing.
 
 (* ** Syntactic cumulativity up-to universes *)
 
-Notation " Σ ;;; Γ |- t <=s u : A " := (@cumulSpec _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
-Notation " Σ ;;; Γ |- t =s u : A " := (@convSpec _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
+Notation " Σ ;;; Γ |- t <=s u : A " := (@cumulSpec _ _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
+Notation " Σ ;;; Γ |- t =s u : A " := (@convSpec _ _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
 
-Lemma meta_conv {cf} {Σ Γ t A B} :
+Lemma meta_conv {cf} {gc : GuardChecker} {Σ Γ t A B} :
     Σ ;;; Γ |- t : A ->
     A = B ->
     Σ ;;; Γ |- t : B.
@@ -335,7 +335,7 @@ Proof.
   intros h []; assumption.
 Qed.
 
-Lemma meta_conv_all {cf} {Σ Γ t A Γ' t' A'} :
+Lemma meta_conv_all {cf} {gc : GuardChecker} {Σ Γ t A Γ' t' A'} :
     Σ ;;; Γ |- t : A ->
     Γ = Γ' -> t = t' -> A = A' ->
     Σ ;;; Γ' |- t' : A'.
@@ -371,43 +371,43 @@ Module PCUICDeclarationTyping :=
     PCUICGlobalMaps.
 Include PCUICDeclarationTyping.
 
-Inductive welltyped {cf} Σ Γ t : Prop :=
+Inductive welltyped {cf} {gc : GuardChecker} Σ Γ t : Prop :=
 | iswelltyped A : Σ ;;; Γ |- t : A -> welltyped Σ Γ t.
 
-Arguments iswelltyped {cf Σ Γ t A} h.
+Arguments iswelltyped {cf gc Σ Γ t A} h.
 
-Definition isType_welltyped {cf Σ} {Γ T}
+Definition isType_welltyped {cf} {gc : GuardChecker} {Σ} {Γ T}
   : isType Σ Γ T -> welltyped Σ Γ T.
 Proof.
   intros [_ [s []]]. now econstructor.
 Qed.
 Global Hint Resolve isType_welltyped : pcuic.
 
-Definition isTypeRel_welltyped {cf Σ} {Γ T r}
+Definition isTypeRel_welltyped {cf} {gc : GuardChecker} {Σ} {Γ T r}
   : isTypeRel Σ Γ T r -> welltyped Σ Γ T.
 Proof.
   intros [_ [s []]]. now econstructor.
 Qed.
 Global Hint Resolve isTypeRel_welltyped : pcuic.
 
-Definition has_sort_isType {cf Σ} {Γ T} s
+Definition has_sort_isType {cf} {gc : GuardChecker} {Σ} {Γ T} s
   : Σ ;;; Γ |- T : tSort s -> isType Σ Γ T.
 Proof.
   repeat (eexists; tea).
 Defined.
 Global Hint Resolve has_sort_isType : pcuic.
 
-Definition has_sort_isTypeRel {cf Σ} {Γ T} s r
+Definition has_sort_isTypeRel {cf} {gc : GuardChecker} {Σ} {Γ T} s r
   : isSortRel s r -> Σ ;;; Γ |- T : tSort s -> isTypeRel Σ Γ T r.
 Proof.
   repeat (eexists; tea).
 Defined.
 Global Hint Resolve has_sort_isTypeRel : pcuic.
 
-Definition isWfArity {cf:checker_flags} Σ (Γ : context) T :=
+Definition isWfArity {cf:checker_flags} {gc : GuardChecker} Σ (Γ : context) T :=
   (isType Σ Γ T × { ctx & { s & (destArity [] T = Some (ctx, s)) } }).
 
-Definition tybranches {cf} Σ Γ ci mdecl idecl p ps ptm n ctors brs :=
+Definition tybranches {cf} {gc : GuardChecker} Σ Γ ci mdecl idecl p ps ptm n ctors brs :=
   All2i
   (fun (i : nat) (cdecl : constructor_body) (br : branch term) =>
    (eq_context_upto_names br.(bcontext) (cstr_branch_context ci mdecl cdecl)) *
@@ -416,7 +416,7 @@ Definition tybranches {cf} Σ Γ ci mdecl idecl p ps ptm n ctors brs :=
     × Σ;;; Γ,,, brctxty.1 |- bbody br : brctxty.2
       × Σ;;; Γ,,, brctxty.1 |- brctxty.2 : tSort ps)) n ctors brs.
 
-Definition branches_size {cf} {Σ Γ ci mdecl idecl p ps ptm brs}
+Definition branches_size {cf} {gc : GuardChecker} {Σ Γ ci mdecl idecl p ps ptm brs}
    (typing_size : forall Σ Γ t T, Σ ;;; Γ |- t : T -> size)
   {n ctors}
   (a : tybranches Σ Γ ci mdecl idecl p ps ptm n ctors brs) : size :=
@@ -439,7 +439,7 @@ Proof.
 Qed.
 
 Section CtxInstSize.
-  Context {cf} (typing : global_env_ext -> context -> term -> term -> Type)
+  Context {cf} {gc : GuardChecker} (typing : global_env_ext -> context -> term -> term -> Type)
   (typing_size : forall {Σ Γ t T}, typing Σ Γ t T -> size).
 
   Fixpoint ctx_inst_size {Σ Γ args Δ} (c : ctx_inst (typing Σ) Γ args Δ) : size :=
@@ -451,7 +451,7 @@ Section CtxInstSize.
 End CtxInstSize.
 
 Section PrimitiveSize.
-  Context {cf} (typing : global_env_ext -> context -> term -> term -> Type)
+  Context {cf} {gc : GuardChecker} (typing : global_env_ext -> context -> term -> term -> Type)
   (typing_size : forall {Σ Γ t T}, typing Σ Γ t T -> size).
 
   Definition primitive_typing_hyps_size Σ Γ p (h : primitive_typing_hyps typing Σ Γ p) : size.
@@ -465,7 +465,7 @@ Section PrimitiveSize.
   Defined.
 End PrimitiveSize.
 
-Definition typing_size `{cf : checker_flags} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : size.
+Definition typing_size `{cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : size.
 Proof.
   revert Σ Γ t T d.
   fix typing_size 5.
@@ -524,7 +524,7 @@ Proof.
   - exact (S (Nat.max d1 d2)).
 Defined.
 
-Lemma typing_size_pos `{checker_flags} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : typing_size d > 0.
+Lemma typing_size_pos `{checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : typing_size d > 0.
 Proof.
   induction d; try destruct c0, c1; simpl; try lia.
 Qed.
@@ -615,21 +615,21 @@ Arguments lexprod [A B].
 
 (** We make these well-formedness conditions type-classes as they are genrally
     globally available. *)
-Definition wf `{checker_flags} := on_global_env (lift_typing typing).
+Definition wf `{checker_flags} {gc : GuardChecker} := on_global_env (lift_typing typing).
 Existing Class wf.
 
 #[global]
-Hint Mode wf + + : typeclass_instances.
+Hint Mode wf + + + : typeclass_instances.
 
-Lemma wf_env_non_var_levels (Σ : global_env) `{checker_flags} (hΣ : ∥ wf Σ ∥) :
+Lemma wf_env_non_var_levels (Σ : global_env) `{checker_flags} {gc : GuardChecker} (hΣ : ∥ wf Σ ∥) :
   LS.For_all (negb ∘ Level.is_var) (PCUICLookup.global_levels Σ).
 Proof. now destruct hΣ as [[[_ [? _]] _]]. Qed.
 
-Definition wf_ext `{checker_flags} := on_global_env_ext (lift_typing typing).
+Definition wf_ext `{checker_flags} {gc : GuardChecker} := on_global_env_ext (lift_typing typing).
 Existing Class wf_ext.
 #[global]
-Hint Mode wf_ext + + : typeclass_instances.
-Lemma wf_ext_wf {cf:checker_flags} Σ : wf_ext Σ -> wf Σ.
+Hint Mode wf_ext + + + : typeclass_instances.
+Lemma wf_ext_wf {cf:checker_flags} {gc : GuardChecker} Σ : wf_ext Σ -> wf Σ.
 
 Proof. intro H; apply H. Qed.
 #[global]
@@ -638,7 +638,7 @@ Coercion wf_ext_wf : wf_ext >-> wf.
 #[global]
 Hint Resolve wf_ext_wf : core.
 
-Lemma wf_ext_consistent {cf:checker_flags} Σ :
+Lemma wf_ext_consistent {cf:checker_flags} {gc : GuardChecker} Σ :
   wf_ext Σ -> consistent Σ.
 Proof. intros [_ [_ [_ ?]]]. assumption. Qed.
 #[global]
@@ -657,7 +657,7 @@ Hint Resolve wf_ext_consistent : core.
     speaks of data that [arities_body] keeps unchanged, or is about the
     constructors and projections, which it removes. Absent metadata forbids
     elimination without introducing an additional elimination class. *)
-Lemma on_ind_body_arities `{cf : checker_flags} {Σ mind mdecl i idecl} :
+Lemma on_ind_body_arities `{cf : checker_flags} {gc : GuardChecker} {Σ mind mdecl i idecl} :
   on_ind_body (lift_typing typing) Σ mind mdecl i idecl ->
   on_ind_body (lift_typing typing) Σ mind (arities_decl mdecl) i
     (arities_body idecl).
@@ -680,7 +680,7 @@ Proof.
   - exact X.(ind_relevance_compat).
 Qed.
 
-Lemma on_inductive_arities `{cf : checker_flags} {Σ mind mdecl} :
+Lemma on_inductive_arities `{cf : checker_flags} {gc : GuardChecker} {Σ mind mdecl} :
   on_inductive (lift_typing typing) Σ mind mdecl ->
   on_inductive (lift_typing typing) Σ mind (arities_decl mdecl).
 Proof.
@@ -693,7 +693,7 @@ Proof.
   exact (on_ind_body_arities (Alli_nth_error _ _ _ _ _ _ onI e)).
 Qed.
 
-Lemma wf_arities_env `{cf : checker_flags} {univs retro Σdecls kn mdecl} :
+Lemma wf_arities_env `{cf : checker_flags} {gc : GuardChecker} {univs retro Σdecls kn mdecl} :
   on_global_univs univs ->
   on_global_decls (lift_typing typing) univs retro Σdecls ->
   fresh_global kn Σdecls ->
@@ -710,14 +710,14 @@ Proof.
   - exact (on_inductive_arities X).
 Qed.
 
-Lemma wf_local_app_l `{checker_flags} Σ (Γ Γ' : context) : wf_local Σ (Γ ,,, Γ') -> wf_local Σ Γ.
+Lemma wf_local_app_l `{checker_flags} {gc : GuardChecker} Σ (Γ Γ' : context) : wf_local Σ (Γ ,,, Γ') -> wf_local Σ Γ.
 Proof.
   induction Γ'. auto.
   simpl. intros H'; inv H'; eauto.
 Defined.
 #[global] Hint Immediate wf_local_app_l : wf.
 
-Lemma typing_wf_local `{cf : checker_flags} {Σ} {Γ t T} :
+Lemma typing_wf_local `{cf : checker_flags} {gc : GuardChecker} {Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> wf_local Σ Γ.
 Proof.
   revert Σ Γ t T.
@@ -726,7 +726,7 @@ Proof.
   all: exact (f _ _ _ _ l.2.π2.1).
 Defined.
 
-Lemma lift_typing_wf_local `{cf : checker_flags} {Σ} {Γ j} :
+Lemma lift_typing_wf_local `{cf : checker_flags} {gc : GuardChecker} {Σ} {Γ j} :
   lift_typing typing Σ Γ j -> wf_local Σ Γ.
 Proof.
   destruct 1 as (_ & s & Hs & _).
@@ -748,16 +748,16 @@ Hint Resolve typing_wf_local : wf.
 #[global]
 Hint Resolve lift_typing_wf_local : wf.
 
-Definition env_prop `{checker_flags} (P : forall Σ Γ t T, Type) (Pj : forall Σ Γ j, Type) (PΓ : forall Σ Γ, Type) :=
+Definition env_prop `{checker_flags} {gc : GuardChecker} (P : forall Σ Γ t T, Type) (Pj : forall Σ Γ j, Type) (PΓ : forall Σ Γ, Type) :=
   forall Σ (wfΣ : wf Σ.1) Γ t T (ty : Σ ;;; Γ |- t : T),
   on_global_env Pj Σ.1 * (PΓ Σ Γ * P Σ Γ t T).
 
-Lemma env_prop_typing `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
+Lemma env_prop_typing `{checker_flags} {gc : GuardChecker} {P Pj PΓ} : env_prop P Pj PΓ ->
   forall Σ (wfΣ : wf Σ.1) (Γ : context) (t T : term),
     Σ ;;; Γ |- t : T -> P Σ Γ t T.
 Proof. intros. now apply X. Qed.
 
-Lemma type_Type0_wf `{checker_flags} Σ Γ : wf_local Σ Γ ->
+Lemma type_Type0_wf `{checker_flags} {gc : GuardChecker} Σ Γ : wf_local Σ Γ ->
   Σ ;;; Γ |- tSort Sort.type0 : tSort (Sort.super Sort.type0).
 Proof.
   intro wfΓ. apply type_Sort; [exact wfΓ|].
@@ -765,20 +765,20 @@ Proof.
   apply global_ext_levels_InSet.
 Defined.
 
-Lemma env_prop_wf_local `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
+Lemma env_prop_wf_local `{checker_flags} {gc : GuardChecker} {P Pj PΓ} : env_prop P Pj PΓ ->
   forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ), PΓ Σ Γ.
 Proof. intros.
   pose (type_Type0_wf _ _ wfΓ).
   now destruct (X _ wfΣ _ _ _ t) as [? [? ?]].
 Qed.
 
-Lemma type_Type0 `{checker_flags} Σ :
+Lemma type_Type0 `{checker_flags} {gc : GuardChecker} Σ :
   Σ ;;; [] |- tSort Sort.type0 : tSort (Sort.super Sort.type0).
 Proof.
   apply type_Type0_wf. constructor.
 Defined.
 
-Lemma env_prop_sigma `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
+Lemma env_prop_sigma `{checker_flags} {gc : GuardChecker} {P Pj PΓ} : env_prop P Pj PΓ ->
   forall (Σ : global_env) (wfΣ : wf Σ), on_global_env Pj Σ.
 Proof.
   intros. red in X. eapply (X (empty_ext Σ)).
@@ -786,35 +786,35 @@ Proof.
   apply type_Type0.
 Defined.
 
-Lemma typing_wf_local_size `{cf : checker_flags} {Σ} {Γ t T}
+Lemma typing_wf_local_size `{cf : checker_flags} {gc : GuardChecker} {Σ} {Γ t T}
       (d :Σ ;;; Γ |- t : T) :
-  All_local_env_size (@typing_size _ _) _ (typing_wf_local d) < typing_size d.
+  All_local_env_size (@typing_size _ _ _) _ (typing_wf_local d) < typing_size d.
 Proof.
   revert Σ Γ t T d. fix f 5.
   induction d; try destruct c0, c1; simpl;
-  change (fun Γ t T (Hty : Σ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf Σ); try lia.
+  change (fun Γ t T (Hty : Σ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf gc Σ); try lia.
   all: try match goal with
     | l : lift_typing0 _ _ |- _ =>
         pose proof (f _ _ _ _ l.2.π2.1); unfold lift_sorting_size; cbn in *; lia
     end.
   pose proof (f _ _ _ _ d4) as IHd4; cbn in *.
-  pose proof (Nat.le_max_r (branches_size (@typing_size cf) brs_ty) (typing_size d4)) as h1.
+  pose proof (Nat.le_max_r (branches_size (@typing_size cf gc) brs_ty) (typing_size d4)) as h1.
   pose proof (Nat.le_max_r (typing_size d3)
-    (Nat.max (branches_size (@typing_size cf) brs_ty) (typing_size d4))) as h2.
+    (Nat.max (branches_size (@typing_size cf gc) brs_ty) (typing_size d4))) as h2.
   pose proof (Nat.le_max_r (typing_size d2)
     (Nat.max (typing_size d3)
-      (Nat.max (branches_size (@typing_size cf) brs_ty) (typing_size d4)))) as h3.
-  pose proof (Nat.le_max_r (ctx_inst_size typing (@typing_size cf) ind_inst)
+      (Nat.max (branches_size (@typing_size cf gc) brs_ty) (typing_size d4)))) as h3.
+  pose proof (Nat.le_max_r (ctx_inst_size typing (@typing_size cf gc) ind_inst)
     (Nat.max (typing_size d2)
       (Nat.max (typing_size d3)
-        (Nat.max (branches_size (@typing_size cf) brs_ty) (typing_size d4))))) as h4.
+        (Nat.max (branches_size (@typing_size cf gc) brs_ty) (typing_size d4))))) as h4.
   pose proof (Nat.le_max_r
-    (All_local_env_size (@typing_size cf Σ)
+    (All_local_env_size (@typing_size cf gc Σ)
       (Γ,,, case_predicate_context ci mdecl idecl p) wf_pctx)
-    (Nat.max (ctx_inst_size typing (@typing_size cf) ind_inst)
+    (Nat.max (ctx_inst_size typing (@typing_size cf gc) ind_inst)
       (Nat.max (typing_size d2)
         (Nat.max (typing_size d3)
-          (Nat.max (branches_size (@typing_size cf) brs_ty) (typing_size d4)))))) as h5.
+          (Nat.max (branches_size (@typing_size cf gc) brs_ty) (typing_size d4)))))) as h5.
   apply Nat.lt_succ_r.
   etransitivity; [exact (Nat.lt_le_incl _ _ IHd4)|].
   etransitivity; [exact h1|].
@@ -829,10 +829,10 @@ Qed.
     saturated premises need exactly this: [type_Ind]'s and [type_Construct]'s
     walks over the node's arguments, and [ind_inst] of [case_side_conditions],
     which is the same walk for the scrutinee's type. *)
-Lemma ctx_inst_Prop_conj `{cf : checker_flags} {Σ : global_env_ext} {P Γ args Δ}
+Lemma ctx_inst_Prop_conj `{cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {P Γ args Δ}
   (c : ctx_inst (typing Σ) Γ args Δ) :
   (forall Γ' t T (Hty : Σ ;;; Γ' |- t : T),
-      typing_size Hty <= ctx_inst_size _ (@typing_size cf) c ->
+      typing_size Hty <= ctx_inst_size _ (@typing_size cf gc) c ->
       P Σ Γ' t T) ->
   ctx_inst (Prop_conj typing P Σ) Γ args Δ.
 Proof.
@@ -848,7 +848,7 @@ Qed.
    local contexts, and application spines. Use the specialized
    [typing_ind_env] below when application heads need no separate treatment. *)
 
-Lemma typing_ind_env_app_size `{cf : checker_flags} :
+Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
  forall (P : global_env_ext -> context -> term -> term -> Type)
         (Pj : global_env_ext -> context -> judgment -> Type)
         (Pdecl := fun Σ Γ wfΓ t T tyT => P Σ Γ t T)
@@ -923,7 +923,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        (forall t' T' (Ht' : Σ ;;; Γ |- t' : T'),
           typing_size Ht' <=
             max (typing_size Ht)
-              (max (lift_typing_size (@typing_size _ _ _) _ HA) (typing_size HB)) ->
+              (max (lift_typing_size (@typing_size _ _ _ _) _ HA) (typing_size HB)) ->
           P Σ Γ t' T') ->
 
        Σ ;;; Γ |- u : A -> P Σ Γ u A ->
@@ -1175,17 +1175,17 @@ Proof.
       cbn in X14. intros Hle. apply X14. lia. }
 
     assert (Hjudg : forall Γ j (Hj : lift_typing typing Σ Γ j),
-        lift_typing_size (fun t T H => @typing_size cf Σ Γ t T H) _ Hj < typing_size H ->
+        lift_typing_size (fun t T H => @typing_size cf gc Σ Γ t T H) _ Hj < typing_size H ->
         Pj Σ Γ j).
     { intros ?? Hj Hlt.
       apply Xj; tas.
-      eapply lift_typing_size_impl with (Psize := fun t T H => @typing_size _ _ _ t T H) (tu := Hj).
+      eapply lift_typing_size_impl with (Psize := fun t T H => @typing_size _ _ _ _ t T H) (tu := Hj).
       intros ?? Hty Hlt'; split; tas.
       apply X14 with (Hty := Hty). set (size_mid := lift_typing_size _ _ Hj) in *. lia. }
     clear Xj.
 
     assert (Hwf : forall Γ' (Hwf : wf_local Σ Γ'),
-      All_local_env_size (@typing_size _ _) _ Hwf < typing_size H ->
+      All_local_env_size (@typing_size _ _ _) _ Hwf < typing_size H ->
       PΓ Σ Γ').
     { intros. eapply (XΓ _ _ _ Hwf); auto.
     + clear -Pdecl wfΣ X14 H0.
@@ -1262,7 +1262,7 @@ Proof.
                    (ctx_inst_Prop_conj ci _)); eauto;
          [ apply Hdecls; simpl; lia
          | intros Γ' t' T' Hty Hle; eapply (X14 _ _ _ Hty); simpl;
-           change (fun _ _ _ _ H => typing_size H) with (@typing_size cf); lia ]
+           change (fun _ _ _ _ H => typing_size H) with (@typing_size cf gc); lia ]
        end.
 
     -- match goal with ci : ctx_inst _ _ _ _ |- _ =>
@@ -1270,7 +1270,7 @@ Proof.
                    (ctx_inst_Prop_conj ci _)); eauto;
          [ apply Hdecls; simpl; lia
          | intros Γ' t' T' Hty Hle; eapply (X14 _ _ _ Hty); simpl;
-           change (fun _ _ _ _ H => typing_size H) with (@typing_size cf); lia ]
+           change (fun _ _ _ _ H => typing_size H) with (@typing_size cf gc); lia ]
        end.
 
     -- simpl in pΓ. destruct c0, c1.
@@ -1278,11 +1278,11 @@ Proof.
         ++ eapply (X14 _ _ _ H); eauto. rw /predctx; simpl; lia.
         ++ eapply (X14 _ _ _ H); eauto. rw /predctx; simpl; lia.
         ++ eapply (Hwf _ wf_pctx). rw /predctx; simpl.
-          change (fun Γ t T (Hty : Σ ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf Σ).
+          change (fun Γ t T (Hty : Σ ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf gc Σ).
           lia.
         ++ refine (ctx_inst_Prop_conj ind_inst _).
           intros Γ' t' T' Hty Hle. eapply (X14 _ _ _ Hty). simpl.
-          change (fun _ _ _ _ H => typing_size H) with (@typing_size cf).
+          change (fun _ _ _ _ H => typing_size H) with (@typing_size cf gc).
           lia.
 
         ++ eapply (X14 _ _ _ H0); simpl. lia.
@@ -1294,8 +1294,8 @@ Proof.
               --- split; auto. intros brctxty.
                   repeat split.
                   +++ eapply (Hwf _ wfcbc); eauto. simpl.
-                    change (fun _ _ _ _ H => typing_size H) with (@typing_size cf).
-                    change (fun _ _ _ H => typing_size H) with (@typing_size cf Σ).
+                    change (fun _ _ _ _ H => typing_size H) with (@typing_size cf gc).
+                    change (fun _ _ _ H => typing_size H) with (@typing_size cf gc Σ).
                     lia.
                   +++ exact t.
                   +++ unshelve eapply (X14 _ _ _ t _); eauto.
@@ -1318,7 +1318,7 @@ Proof.
          pose proof (ciP := ctx_inst_Prop_conj (P := P) ci
            (fun Γ' t' T' Hty Hle =>
               ltac:(eapply (X14 _ _ _ Hty); simpl;
-                    change (fun _ _ _ _ H => typing_size H) with (@typing_size cf);
+                    change (fun _ _ _ _ H => typing_size H) with (@typing_size cf gc);
                     lia)))
        end.
        eapply X9; eauto. apply Hdecls; simpl.
@@ -1330,15 +1330,15 @@ Proof.
         eapply X10; eauto; clear X10. simpl in *.
         * assert(forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
                   typing_size Hty <
-                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (@typing_size _ Σ) _ _ _ p) a1) ->
+                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (@typing_size _ _ Σ) _ _ _ p) a1) ->
                   PΓ Σ Γ0).
           {intros. eapply (Htywf _ _ _ Hty); eauto. lia. }
           destruct mfix. now rw nth_error_nil in e.
           depelim a1. destruct o as (t & ?).
           eapply (X _ _ _ t). unfold on_def_body_sorting_size at 1. simpl. lia.
         * assert(forall j Hj,
-                    lift_typing_size (fun t T H => @typing_size _ Σ Γ t T H) j Hj <
-                    S (all_size _ (fun x p => on_def_type_size (@typing_size _ Σ) _ _ p) a0) ->
+                    lift_typing_size (fun t T H => @typing_size _ _ Σ Γ t T H) j Hj <
+                    S (all_size _ (fun x p => on_def_type_size (@typing_size _ _ Σ) _ _ p) a0) ->
                     Pj Σ Γ j).
           { intros. eapply Hjudg with (Hj := Hj); eauto. simpl. change (typing Σ Γ) with (fun t T => typing Σ Γ t T). lia. }
           clear -a0 X.
@@ -1351,12 +1351,12 @@ Proof.
         * simpl in X14.
           assert (forall Γ, wf_local Σ Γ ->
                   forall j Hj,
-                  lift_typing_size (fun t T H => @typing_size _ Σ Γ t T H) j Hj <
-                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (fun Γ t T H => @typing_size cf Σ Γ t T H) _ _ _ p) a1) ->
+                  lift_typing_size (fun t T H => @typing_size _ _ Σ Γ t T H) j Hj <
+                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (fun Γ t T H => @typing_size cf gc Σ Γ t T H) _ _ _ p) a1) ->
                   Pj Σ Γ j).
           { intros. eapply Hjudg with (Hj := Hj); eauto. simpl.
-            change (@typing_size cf Σ) with (fun Γ t T tu => @typing_size cf Σ Γ t T tu) at 5.
-            change (@typing cf Σ Γ0) with (fun t T => @typing cf Σ Γ0 t T) at 1.
+            change (@typing_size cf gc Σ) with (fun Γ t T tu => @typing_size cf gc Σ Γ t T tu) at 5.
+            change (@typing cf gc Σ Γ0) with (fun t T => @typing cf gc Σ Γ0 t T) at 1.
             lia. }
           clear -a1 X.
           remember (fix_context mfix) as mfixcontext eqn:e. clear e.
@@ -1369,15 +1369,15 @@ Proof.
         eapply X11; eauto; clear X11. simpl in *.
         * assert(forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
                   typing_size Hty <
-                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (@typing_size _ Σ) _ _ _ p) a1) ->
+                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (@typing_size _ _ Σ) _ _ _ p) a1) ->
                   PΓ Σ Γ0).
           {intros. eapply (Htywf _ _ _ Hty); eauto. lia. }
           destruct mfix. now rw nth_error_nil in e.
           depelim a1. destruct o as (t & ?).
           eapply (X _ _ _ t). unfold on_def_body_sorting_size at 1. simpl. lia.
         * assert(forall j Hj,
-                    lift_typing_size (fun t T H => @typing_size _ Σ Γ t T H) j Hj <
-                    S (all_size _ (fun x p => on_def_type_size (@typing_size _ Σ) _ _ p) a0) ->
+                    lift_typing_size (fun t T H => @typing_size _ _ Σ Γ t T H) j Hj <
+                    S (all_size _ (fun x p => on_def_type_size (@typing_size _ _ Σ) _ _ p) a0) ->
                     Pj Σ Γ j).
           { intros. eapply Hjudg with (Hj := Hj); eauto. simpl. change (typing Σ Γ) with (fun t T => typing Σ Γ t T). lia. }
           clear -a0 X.
@@ -1390,12 +1390,12 @@ Proof.
         * simpl in X14.
           assert (forall Γ, wf_local Σ Γ ->
                   forall j Hj,
-                  lift_typing_size (fun t T H => @typing_size _ Σ Γ t T H) j Hj <
-                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (fun Γ t T H => @typing_size cf Σ Γ t T H) _ _ _ p) a1) ->
+                  lift_typing_size (fun t T H => @typing_size _ _ Σ Γ t T H) j Hj <
+                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (fun Γ t T H => @typing_size cf gc Σ Γ t T H) _ _ _ p) a1) ->
                   Pj Σ Γ j).
           { intros. eapply Hjudg with (Hj := Hj); eauto. simpl.
             change (typing Σ Γ0) with (fun t T => typing Σ Γ0 t T) at 1.
-            change (@typing_size cf Σ) with (fun Γ t T tu => @typing_size cf Σ Γ t T tu) at 5.
+            change (@typing_size cf gc Σ) with (fun Γ t T tu => @typing_size cf gc Σ Γ t T tu) at 5.
             lia. }
           clear -a1 X.
           remember (fix_context mfix) as mfixcontext eqn:e. clear e.
@@ -1406,7 +1406,7 @@ Proof.
 
 Qed.
 
-Lemma typing_ind_env `{cf : checker_flags} :
+Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
   forall (P : global_env_ext -> context -> term -> term -> Type)
          (Pj : global_env_ext -> context -> judgment -> Type)
          (Pdecl := fun Σ Γ wfΓ t T tyT => P Σ Γ t T)
@@ -1596,10 +1596,10 @@ Ltac my_rename_hyp h th :=
   | (wf _) => fresh "wf"
   | consistent_instance_ext _ _ ?cu => fresh "cu" cu
   | (typing _ _ ?t _) => fresh "type" t
-  | (@cumulSpec _ _ _ ?t _) => fresh "cumul" t
-  | (@convSpec _ _ ?t _) => fresh "conv" t
-  | (All_local_env (lift_sorting (@typing _) _ _) ?G) => fresh "wf" G
-  | (All_local_env (lift_sorting (@typing _) _) _) => fresh "wf"
+  | (@cumulSpec _ _ _ _ ?t _) => fresh "cumul" t
+  | (@convSpec _ _ _ ?t _) => fresh "conv" t
+  | (All_local_env (lift_sorting (@typing _ _) _ _) ?G) => fresh "wf" G
+  | (All_local_env (lift_sorting (@typing _ _) _) _) => fresh "wf"
   | (All_local_env _ _ ?G) => fresh "H" G
   | context [typing _ _ (_ ?t) _] => fresh "IH" t
   end.

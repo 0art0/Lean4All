@@ -11,7 +11,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICConversionCongruence.
 From Stdlib Require Import Arith.Peano_dec Lia.
 Section StepProgress.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Lemma guard_position_under_application Γ na sa sb A B f a q
@@ -384,7 +384,7 @@ Theorem guarded_head_failure_whnf (guards : typed_view_attempt (Σ := Σ)) Γ t 
  ∥ TypingCertificates.whnf Σ Γ t ∥.
 Proof.
  pose proof hNorm as [normalizes]. pose proof typed as [source]. pose proof sorted as [sourceType].
- destruct (@TypingCertificates.deep_type_normalization_in cf Σ normalizes Γ t T s source sourceType)
+ destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ normalizes Γ t T s source sourceType)
    as [nT [n normal]].
  destruct (certified_deep_normal_head normal nonproof) as [u [red head]].
  unfold TypingCertificates.whred in red. depelim red.
@@ -457,7 +457,7 @@ Lemma certified_head_no_step_whnf Γ t T s
  ∥ TypingCertificates.whnf Σ Γ t ∥.
 Proof.
  pose proof hNorm as [normalizes]. pose proof typed as [source]. pose proof sorted as [sourceType].
- destruct (@TypingCertificates.deep_type_normalization_in cf Σ normalizes Γ t T s source sourceType)
+ destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ normalizes Γ t T s source sourceType)
    as [nT [n normal]].
  destruct (certified_deep_normal_head normal nonproof) as [u [red head]].
  unfold TypingCertificates.whred in red. depelim red.
@@ -677,7 +677,7 @@ Lemma typed_stable_normal Γ t A s
  ∥ ∑ n nA, TypingCertificates.deep_normal_whnf Σ Γ t n A nA s ∥.
 Proof.
  pose proof hNorm as [norm]. pose proof typed as [source]. pose proof sorted as [sourceType].
- destruct (@TypingCertificates.deep_type_normalization_in cf Σ norm Γ t A s source sourceType)
+ destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ norm Γ t A s source sourceType)
    as [nA [n normal]].
  destruct (retained_value_head wfΣ hInj hNorm hComparison Γ t t A s n nA normal nonproof
    type_head (sq (TypingCertificates.dn_red_refl Σ Γ t)) head) as [endpoint below].
