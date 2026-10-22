@@ -8,7 +8,7 @@
     environment, and a class stating that such a guard coincides with the
     PCUIC one along the translation: a PCUIC block is accepted exactly when
     its erasure is. Both are passed as class arguments, [{tgc :
-    TemplateGuardChecker}] and [{tgco : TemplateGuardCoincides}]; the
+    TemplateGuardChecker}] and [{tgco : TemplateGuardCoincide}]; the
     coincidence is a hypothesis of the theorems that use it.
 
     As in the kernel's own guard check, acceptance covers the recursive
@@ -25,19 +25,49 @@ Set Default Goal Selector "!".
 (* A guard checker on Template recursive blocks, a parameter as [checker_flags] *)
 Class TemplateGuardChecker := { template_guard : direct_staged_guard }.
 
-(* The Template guard coincides with the PCUIC one along the translation *)
-Class TemplateGuardCoincides `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
-  template_guard_coincides (Σ : global_env_ext) ds is_cofix Γ mfix :
+(** Fix and CoFix correspondence can be supplied independently. Each retains
+    the same translation hypothesis and recursive-block well-formedness check. *)
+Record TemplateFixGuardCoincide `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
+  template_fix_guard_coincides (Σ : global_env_ext) ds Γ mfix :
     staged_declarations_translation Σ.1.(declarations) ds ->
-    template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds is_cofix
+    template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds false
       (trans_local Γ) (map template_erased_definition mfix) = true <->
-    if is_cofix then cofix_guard Σ Γ mfix /\ wf_cofixpoint Σ mfix
-    else fix_guard Σ Γ mfix /\ wf_fixpoint Σ mfix
+    fix_guard Σ Γ mfix /\ wf_fixpoint Σ mfix
 }.
+
+Record TemplateCofixGuardCoincide `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
+  template_cofix_guard_coincides (Σ : global_env_ext) ds Γ mfix :
+    staged_declarations_translation Σ.1.(declarations) ds ->
+    template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds true
+      (trans_local Γ) (map template_erased_definition mfix) = true <->
+    cofix_guard Σ Γ mfix /\ wf_cofixpoint Σ mfix
+}.
+
+(** The public correspondence packages evidence for both kinds. *)
+Class TemplateGuardCoincide `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
+  template_fix_guard_coincide : TemplateFixGuardCoincide;
+  template_cofix_guard_coincide : TemplateCofixGuardCoincide
+}.
+
+(** Preserve the combined interface used by checker soundness and completeness. *)
+Lemma template_guard_coincides `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker}
+    {tgco : TemplateGuardCoincide} (Σ : global_env_ext) ds is_cofix Γ mfix :
+  staged_declarations_translation Σ.1.(declarations) ds ->
+  template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds is_cofix
+    (trans_local Γ) (map template_erased_definition mfix) = true <->
+  if is_cofix then cofix_guard Σ Γ mfix /\ wf_cofixpoint Σ mfix
+  else fix_guard Σ Γ mfix /\ wf_fixpoint Σ mfix.
+Proof.
+  destruct is_cofix.
+  - exact (@template_cofix_guard_coincides H gc tgc
+      (@template_cofix_guard_coincide H gc tgc tgco) Σ ds Γ mfix).
+  - exact (@template_fix_guard_coincides H gc tgc
+      (@template_fix_guard_coincide H gc tgc tgco) Σ ds Γ mfix).
+Qed.
 
 Section Consequences.
 Context {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker}
-  {tgco : TemplateGuardCoincides} (Σ : global_env_ext) ds
+  {tgco : TemplateGuardCoincide} (Σ : global_env_ext) ds
   (translated : staged_declarations_translation Σ.1.(declarations) ds).
 
 Lemma template_guard_sound :

@@ -175,7 +175,7 @@ The axiom `guard_red1` (guard preserved by a one-step reduction) was dropped.
 `TemplateGuardChecking.v` declares a decidable guard on Template recursive
 blocks (the class `TemplateGuardChecker`, a parameter `{tgc}` like
 `checker_flags`), seen in a staged Template environment, and states as the
-class `TemplateGuardCoincides` (a hypothesis `{tgco}`) that for every PCUIC
+class `TemplateGuardCoincide` (a hypothesis `{tgco}`) that for every PCUIC
 block `mfix` in `Γ` over `Σ`, and every staged translation `ds` of `Σ`'s
 declarations:
 
@@ -185,7 +185,7 @@ declarations:
 `check_template_kernel_environment` runs the Template guard `tgc` it is
 given. Its certificate `direct_kernel_environment_certificate` has the two
 guard checkers as parameters and carries the flags, `GuardCheckerCorrect` and
-`TemplateGuardCoincides` (which depend on the flags) as fields. Soundness
+`TemplateGuardCoincide` (which depend on the flags) as fields. Soundness
 yields `∑ cf Σ, @wf cf gc Σ * ...`; completeness takes all four classes as
 arguments. Two choices to check:
 
@@ -544,7 +544,7 @@ Normalization is assumed, not proved.
 
 - The guard checkers are parameters, not assumptions: `GuardChecker` and
   `TemplateGuardChecker` are class arguments like `checker_flags`. Their
-  contracts `GuardCheckerCorrect` (1.8) and `TemplateGuardCoincides` (1.9) are
+  contracts `GuardCheckerCorrect` (1.8) and `TemplateGuardCoincide` (1.9) are
   class hypotheses of the theorems that use them. `assumed_guarded` is used by
   the accept-all backend only.
 - `CacheChildrenReducedPositivityStatement` and

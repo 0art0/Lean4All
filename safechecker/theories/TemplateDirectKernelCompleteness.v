@@ -92,7 +92,7 @@ Proof.
   - apply hasdef_ret.
 Qed.
 
-Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincides}
+Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide}
     (assumptions : direct_kernel_assumptions)
     Σ raw (valid : wf Σ) (erased : trans_global_env Σ = Some raw)
     (certificate : direct_kernel_environment_certificate use_sprop) :

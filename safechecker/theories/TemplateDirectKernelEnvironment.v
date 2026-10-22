@@ -131,7 +131,7 @@ Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop
   kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
 }.
 
-Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincides} (assumptions : direct_kernel_assumptions) :
+Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} (assumptions : direct_kernel_assumptions) :
   direct_inductive_resources template_guard.
 Proof.
   destruct assumptions as [injectivity normalization comparison].
@@ -143,7 +143,7 @@ Qed.
     correctness of the PCUIC guard and the coincidence of the Template guard
     with it are part of the certificate, since they depend on the flags. *)
 Inductive direct_kernel_environment_certificate {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop : Prop :=
-| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgco : TemplateGuardCoincides} :
+| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgco : TemplateGuardCoincide} :
     sprop = use_sprop -> direct_kernel_assumptions -> direct_kernel_environment_certificate sprop.
 
 Definition direct_kernel_environment_domain {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw
