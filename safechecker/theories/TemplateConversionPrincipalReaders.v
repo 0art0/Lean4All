@@ -404,7 +404,8 @@ Proof.
  - intros Γ na sa sb A B f a T nb sc sd D E inferred exposed.
    cbn [trans]. rw trans_subst.
    eapply template_partial_infer_mkApp; eassumption.
- - intros. eapply template_partial_infer_projection; eassumption.
+ - intros. eapply (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection (TemplateConversionEnvironmentModel.template_completed_environment_view wfΣ declarations translated) universes
+     (model := TemplateConversionVerdicts.TemplateConversionLocalModel.template_partial_local_model declarations universes)); eassumption.
  - intros. eapply template_principal_case_reader; eassumption.
  - intros Γ ds idx decl selected.
    apply (template_partial_immediate_inference declarations universes (trans_local Γ)

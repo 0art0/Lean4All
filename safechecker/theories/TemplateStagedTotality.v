@@ -77,7 +77,6 @@ Import utils config BasicAst Universes Reflect PCUICAst PCUICAstUtils PCUICTypin
   TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress
   TemplateConversionPartialProofs.TemplateConversionPartialReduction
   TemplateConversionPartialProofs.TemplateConversionPartialGraph
-  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsInference
   TemplateConversionTwoContextsTotal ssrbool PCUICContextConversionTyp
   TemplateConversionTwoContextsReaderTotal.
 Set Default Goal Selector "!".
@@ -333,7 +332,8 @@ Proof.
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
  - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
- - cbn [trans]. eapply (template_split_infer_mkApps declarations universes (backend := staged_backend)).
+ - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
+     (model := template_backend_local_model declarations universes (backend := staged_backend))).
    + eapply template_view_inductive_reader. exact declared.
    + rw (template_inductive_arity wfΣ declared).
      pose proof (applied := template_generic_apply_telescope declarations universes
@@ -355,7 +355,8 @@ Proof.
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
  - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
- - cbn [trans]. eapply (template_split_infer_mkApps declarations universes (backend := staged_backend)).
+ - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
+     (model := template_backend_local_model declarations universes (backend := staged_backend))).
    + exact (template_backend_constructor_reader wfΣ declarations environment universes _ _ _ _ _ _ _ declared consistent).
    + rw (template_constructor_arity wfΣ declared).
      pose proof (applied := template_generic_apply_telescope declarations universes
@@ -422,7 +423,9 @@ Proof.
      as [X [na' [sa' [sb' [A' [B' [[newFunction read] exposed]]]]]]].
    exists (subst0 [a] B'). split.
    + exact (template_application_retyping wfΣ hInj function argument newFunction).
-   + cbn [trans]. rw trans_subst. eapply (template_split_infer_mkApp declarations universes (backend := staged_backend)); eassumption.
+   + cbn [trans]. rw trans_subst. exact (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApp declarations universes
+     (model := template_backend_local_model declarations universes (backend := staged_backend))
+     _ _ _ _ _ _ _ read exposed).
  - destruct (inversion_tConst typed) as [cb [wfΓ [declared consistent]]].
    exists (subst_instance inst cb.(cst_type)). split.
    + eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor.
@@ -440,7 +443,9 @@ Proof.
      as [X [v [args [[newScrutinee read] exposed]]]].
    destruct (template_projection_retyping wfΣ hInj typed declared newScrutinee) as [count inferred].
    exists (subst0 (c :: List.rev args) pd.(proj_type)@[v]). split; [exact inferred|].
-   eapply (template_split_infer_projection environment universes (backend := staged_backend)); eassumption.
+   exact (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection environment universes
+     (model := template_backend_local_model _ universes (backend := staged_backend))
+     _ _ _ _ _ _ _ _ _ _ _ _ _ declared count read exposed).
  - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_fix_reader_complete wfΣ declarations universes typed)].
  - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_cofix_reader_complete wfΣ declarations universes typed)].
 Qed.

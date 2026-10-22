@@ -1039,7 +1039,7 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICSize PCUICCumulativitySpec PCUICA
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComparisonInduction PCUICNormalComplete PCUICComputationalNormalSound.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder PartialFixpointGraph TemplateConversionFoundations.TemplateConversionBlock TemplateConversionHeadRanks.TemplateConversionReaderPlan TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionSimulations.TemplateConversionSyntactic TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionTelescope TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress TemplateConversionPartialProofs.TemplateConversionPartialReduction TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsInference TemplateConversionSplitNeutrals.TemplateConversionTwoContextsReader TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsJoint TemplateConversionTwoContextsTotal.
+Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder PartialFixpointGraph TemplateConversionFoundations.TemplateConversionBlock TemplateConversionHeadRanks.TemplateConversionReaderPlan TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionSimulations.TemplateConversionSyntactic TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionTelescope TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress TemplateConversionPartialProofs.TemplateConversionPartialReduction TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsReader TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsJoint TemplateConversionTwoContextsTotal.
 Import Util Partial PFix.
 Import Equations.
 Import ssreflect ssrbool Lia.
@@ -1106,7 +1106,8 @@ Proof.
      exact (ih s T (subst0 σ value :: σ) (a :: args) C Γ computed).
  - rw template_telescope_product_cons.
    cbn [mkProd_or_LetIn subst0 subst trans map].
-   eapply (template_split_apply_type_cons declarations universes (backend := completed_operations_backend)).
+   eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_apply_type_cons declarations universes
+     (model := template_backend_local_model declarations universes (backend := completed_operations_backend))).
    + apply (template_generic_whnf_leaf declarations universes
        (model := template_split_local_model declarations universes)); exact I.
    + rw -(trans_subst (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) [a] 0).
@@ -1278,7 +1279,8 @@ Proof.
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
  - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
- - cbn [trans]. eapply (template_split_infer_mkApps declarations universes (backend := completed_backend)).
+ - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
+     (model := template_backend_local_model declarations universes (backend := completed_backend))).
    + apply (template_completed_immediate_inference declarations universes (trans_local Γ)
        (trans (tInd ind inst [])) _ 2 I).
      exact (template_infer_inductive_spine wfΣ translated universes 0 Γ ind inst [] md id declared).
@@ -1301,7 +1303,8 @@ Proof.
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
  - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
- - cbn [trans]. eapply (template_split_infer_mkApps declarations universes (backend := completed_backend)).
+ - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
+     (model := template_backend_local_model declarations universes (backend := completed_backend))).
    + apply (template_completed_immediate_inference declarations universes (trans_local Γ)
        (trans (tConstruct ind k inst [])) _ 2 I).
      exact (template_infer_constructor_arguments wfΣ translated universes 0 Γ ind k inst [] md id cd declared consistent).
@@ -1369,7 +1372,9 @@ Proof.
      as [X [na' [sa' [sb' [A' [B' [[newFunction read] exposed]]]]]]].
    exists (subst0 [a] B'). split.
    + exact (template_application_retyping wfΣ hInj function argument newFunction).
-   + cbn [trans]. rw trans_subst. eapply (template_split_infer_mkApp declarations universes (backend := completed_backend)); eassumption.
+   + cbn [trans]. rw trans_subst. exact (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApp declarations universes
+     (model := template_backend_local_model declarations universes (backend := completed_backend))
+     _ _ _ _ _ _ _ read exposed).
  - apply template_split_reader_immediate; [exact I|exact (template_constant_reader_complete wfΣ translated universes typed)].
  - exact (template_split_inductive_reader_total _ _ _ _ _ typed).
  - exact (template_split_constructor_reader_total _ _ _ _ _ _ typed).
@@ -1379,7 +1384,9 @@ Proof.
      as [X [v [args [[newScrutinee read] exposed]]]].
    destruct (template_projection_retyping wfΣ hInj typed declared newScrutinee) as [count inferred].
    exists (subst0 (c :: List.rev args) pd.(proj_type)@[v]). split; [exact inferred|].
-   eapply (template_split_infer_projection completed_view universes (backend := completed_backend)); eassumption.
+   exact (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection completed_view universes
+     (model := template_backend_local_model _ universes (backend := completed_backend))
+     _ _ _ _ _ _ _ _ _ _ _ _ _ declared count read exposed).
  - apply template_split_reader_immediate; [exact I|exact (template_fix_reader_complete wfΣ declarations universes typed)].
  - apply template_split_reader_immediate; [exact I|exact (template_cofix_reader_complete wfΣ declarations universes typed)].
 Qed.

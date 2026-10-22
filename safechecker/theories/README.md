@@ -491,9 +491,6 @@ well-typed inputs; they do not replace the type checker. Results are partial
 
 [`TemplateConversionTwoContextsGraph (in TemplateConversionOrigins.v)`](TemplateConversionOrigins.v)
 proves compositional execution rules and the inferred-entry-point trace.
-[`TemplateConversionTwoContextsInference (in TemplateConversionSplitNeutrals.v)`](TemplateConversionSplitNeutrals.v)
-proves inference through flattened application spines, preserving their actual
-intermediate types.
 [`TemplateConversionPrincipalReaderOrder (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v)
 factors the certificate descent through a local execution model shared by the
 original partial checker and the new checker.

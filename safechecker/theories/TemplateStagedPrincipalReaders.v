@@ -68,49 +68,6 @@ Proof.
  rw trans_subst_instance. template_local_constructor.
 Qed.
 
-Lemma staged_infer_projection Γ p u pars s c X md id cd pd v args
- (declared : declared_projection Σ p md id cd pd)
- (count : #|args| = md.(ind_npars))
- (read : template_local_call (request_infer (trans_local Γ) (trans c)) (Some (trans X)))
- (exposed : template_local_call (request_whnf (trans_local Γ) (trans X))
-   (Some (trans (tInd p.(proj_ind) v args)))) :
- template_local_call (request_infer (trans_local Γ) (trans (tProj p u pars s c)))
-   (Some (trans (subst0 (c :: List.rev args) pd.(proj_type)@[v]))).
-Proof.
- apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tProj p u pars s c))) eq_refl).
- change (template_local_exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
-     TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (Ast.tProj p (trans c)))
-   (Some (trans (subst0 (c :: List.rev args) pd.(proj_type)@[v])))).
- cbn [TemplatePartial.p_infer_step].
- eapply template_generic_bind; [apply template_generic_infer; exact read|].
- eapply template_generic_bind; [apply template_generic_head; exact exposed|].
- destruct (staged_declared_constructor_inductive wfΣ ds translated _ _ _ _ _ (proj1 declared))
-   as [rawmd [rawid [[block metadata] lookup]]].
- change (template_local_exec
-   (let '(head,arguments) := AstUtils.decompose_app
-      (Ast.mkApps (Ast.tInd p.(proj_ind) v) (map trans args)) in
-    match head with
-    | Ast.tInd ind inst => if eqb ind p.(proj_ind) then
-        TemplatePartial.action_bind (TemplatePartial.lift_option (template_inductive declarations ind))
-          (fun pair => let '(md,id) := pair in
-          TemplatePartial.action_bind
-            (TemplatePartial.lift_option (nth_error id.(Ast.Env.ind_projs) p.(proj_arg)))
-            (fun pd => TemplatePartial.lift_option
-              (Some (template_projection_type inst pd (trans c) (firstn p.(proj_npars) arguments)))))
-      else TemplatePartial.lift_option None
-    | _ => TemplatePartial.lift_option None end)
-   (Some (trans (subst0 (c :: List.rev args) pd.(proj_type)@[v])))).
- rw (AstUtils.decompose_app_mkApps (Ast.tInd p.(proj_ind) v) _ eq_refl)
-   ReflectEq.eqb_refl lookup.
- cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
- rw (template_translated_projections _ _ _ _ _ _ metadata)
-   nth_error_map (proj1 (proj2 declared)).
- cbn [option_map TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
- rw firstn_map -(proj2 (proj2 declared)) -count firstn_all.
- unfold template_projection_type. cbn [trans_projection_body Ast.Env.proj_type].
- rw -trans_subst_instance trans_subst /= map_rev. template_local_constructor.
-Qed.
 Lemma staged_principal_case_reader Γ ci p c brs md id T
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (typed : typing Σ Γ (tCase ci p c brs) T) :
@@ -156,7 +113,7 @@ Proof.
  - intros Γ na sa sb A B f a T nb sc sd D E inferred exposed.
    cbn [trans]. rw trans_subst.
    eapply template_generic_infer_mkApp; eassumption.
- - intros. eapply staged_infer_projection; eassumption.
+ - intros. eapply (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection (staged_environment_view wfΣ ds translated) universes); eassumption.
  - intros. eapply staged_principal_case_reader; eassumption.
  - intros Γ defs idx decl selected.
    apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tFix defs idx))) eq_refl).

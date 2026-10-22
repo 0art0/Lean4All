@@ -1614,7 +1614,7 @@ End TemplateConversionPartialProgress.
 (** * [TemplateConversionPartialReaderProgress] *)
 From MetaRocq.PCUIC Require PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionBoundary PCUICWfUniverses PCUICClosedTyp PCUICCases PCUICInduction PCUICSize PCUICAnnotatedProjection PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICNormalComplete PCUICComputationalNormalSound.
-From MetaRocq.SafeChecker Require TemplateConversionSimulations.
+From MetaRocq.SafeChecker Require TemplateConversionSimulations TemplateConversionEnvironmentModel.
 From Stdlib Require ssrbool.
 Module TemplateConversionPartialReaderProgress.
 Arguments existT {A P}.
@@ -1626,7 +1626,8 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTy
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete PCUICComputationalNormalSound.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionCase TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionPartial TemplateConversionPartialGraph TemplateConversionPartialProgress TemplateConversionPartialInference TemplateConversionPartialSimulation PartialFixpointGraph.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionCase TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionPartial TemplateConversionPartialGraph TemplateConversionPartialProgress TemplateConversionPartialInference TemplateConversionPartialSimulation PartialFixpointGraph
+ TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionEnvironmentModel.
 Import Partial PFix.
 Import ssreflect ssrbool Lia.
 Import Equations.
@@ -1683,32 +1684,33 @@ Definition template_partial_reader_complete Γ t : Type :=
 End Specifications.
 
 Section SourceOperations.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {Σ : global_env_ext}
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+ (translated : template_environment_view Σ declarations)
  (universes : template_universe_comparison).
-Let body := TemplatePartial.step declarations universes.
+Context `{model : template_local_model declarations universes}.
+Local Abbreviation exec := (template_local_exec).
 
-Lemma template_partial_infer_projection Γ p u pars s c X md id cd pd v args
+Lemma template_generic_infer_projection Γ p u pars s c X md id cd pd v args
  (declared : declared_projection Σ p md id cd pd)
  (count : #|args| = md.(ind_npars))
- (read : graph body (request_infer (trans_local Γ) (trans c)) (Some (trans X)))
- (exposed : graph body (request_whnf (trans_local Γ) (trans X))
+ (read : template_local_call (request_infer (trans_local Γ) (trans c)) (Some (trans X)))
+ (exposed : template_local_call (request_whnf (trans_local Γ) (trans X))
    (Some (trans (tInd p.(proj_ind) v args)))) :
- graph body (request_infer (trans_local Γ) (trans (tProj p u pars s c)))
+ template_local_call (request_infer (trans_local Γ) (trans (tProj p u pars s c)))
    (Some (trans (subst0 (c :: List.rev args) pd.(proj_type)@[v]))).
 Proof.
- apply (orec_returns_graph body (request_infer (trans_local Γ) (trans (tProj p u pars s c)))).
- change (orec_returns body
+ apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tProj p u pars s c))) eq_refl).
+ change (exec
    (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
      TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (Ast.tProj p (trans c)))
    (Some (trans (subst0 (c :: List.rev args) pd.(proj_type)@[v])))).
  cbn [TemplatePartial.p_infer_step].
- eapply template_partial_bind; [apply template_partial_infer; exact read|].
- eapply template_partial_bind; [apply template_partial_head; exact exposed|].
- destruct (template_declared_inductive wfΣ translated (proj1 (proj1 declared)))
+ eapply template_generic_bind; [apply template_generic_infer; exact read|].
+ eapply template_generic_bind; [apply template_generic_head; exact exposed|].
+ destruct (template_view_constructor _ _ translated _ _ _ _ _ (proj1 declared))
    as [rawmd [rawid [[block metadata] lookup]]].
- change (orec_returns body
+ change (exec
    (let '(head,arguments) := AstUtils.decompose_app
       (Ast.mkApps (Ast.tInd p.(proj_ind) v) (map trans args)) in
     match head with
@@ -1730,7 +1732,7 @@ Proof.
  cbn [option_map TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
  rw firstn_map -(proj2 (proj2 declared)) -count firstn_all.
  unfold template_projection_type. cbn [trans_projection_body Ast.Env.proj_type].
- rw -trans_subst_instance trans_subst /= map_rev. constructor.
+ rw -trans_subst_instance trans_subst /= map_rev. template_local_constructor.
 Qed.
 End SourceOperations.
 End TemplateConversionPartialReaderProgress.
