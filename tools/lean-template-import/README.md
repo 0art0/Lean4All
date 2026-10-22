@@ -1,10 +1,8 @@
 # Direct Lean export to Template import
 
 This executable reads Lean 4's NDJSON export (format 3.1.0), builds a Template
-environment, and runs the extracted Rocq4All environment checker. It does not
-declare the input in ordinary Rocq, invoke `Lean Import`, or repair proof bodies
-to satisfy Rocq's conversion. In particular, an original `rfl` proof using unit
-eta reaches Rocq4All directly.
+environment, and runs the extracted Rocq4All environment checker. Proof bodies
+reach the checker as exported; an `rfl` proof using unit eta is checked as is.
 
 ```text
 Lean NDJSON → Template environment → extracted Rocq4All environment checker
@@ -35,8 +33,8 @@ selects the fuel-bounded elaborating checker instead, for which
 `--fuel`/`METALEAN_FUEL` bounds annotation recovery depth. Translation has a
 separate operation budget.
 
-The local arena runner also supports `METALEAN_IMPORT=direct`; its default
-remains the existing host importer path. For example, from the pipeline:
+The local arena runner uses this importer with `METALEAN_IMPORT=direct`. For
+example, from the pipeline:
 
 ```sh
 METALEAN_IMPORT=direct METALEAN_CONVERSION=both \
@@ -74,14 +72,14 @@ METALEAN_IMPORT=direct METALEAN_CONVERSION=both \
   are supported, including the nonuniform SProp translation that first obtains
   a proof-valued representative. Each primitive's exported type is checked
   against the canonical interface. Quotient representative projections are
-  rejected in source terms; Template has no host `Private Inductive` marker.
+  rejected in source terms.
   `Quot.sound` remains an axiom when the export declares it as an axiom; the
   wrapper does not prove it or generate an additional axiom for it.
 
 Only the environment checker can produce acceptance. Translation and relevance
 discovery are unverified OCaml code and can refuse inputs; this is not a proved
 translation from Lean typing. The executable retains the pipeline's temporary
-guard checker that always answers guarded. It adds no Rocq axioms or proof
+guard checker that always answers guarded. It adds no axioms or proof
 assumptions. The kernel's ban on unfolding fixpoints over proofs is unchanged.
 
 ## Current coverage
@@ -91,9 +89,8 @@ recursors, recursive data, records, unit eta, SProp elimination, quotients, and 
 literals up to 100000. Mutually defined inductives, nested inductive encodings,
 and string literals are explicitly declined. Legacy text exports are not read.
 
-Kernel restrictions still apply: reduction of recursive `Acc` over proofs is not changed here. Source
-declarations with proof fields in Type can also be rejected by the current
-constructor sort rule. The existing Rule K policy differs from Lean's.
+Kernel restrictions still apply: reduction of recursive `Acc` over proofs is not
+changed here, and the Rule K policy differs from Lean's.
 
 ## Tests
 
@@ -112,8 +109,8 @@ python3 tools/lean-template-import/tests/test_import.py \
 ```
 
 Add `--tutorial PATH/TO/_build/tests/tutorial` to report the full arena tutorial
-comparison. The three existing unit eta tests are `075_typeSingletonRecReduction`,
-`108_unitEta1`, and `109_unitEta2`; all run on their original exports.
+comparison, including the unit eta tests `075_typeSingletonRecReduction`,
+`108_unitEta1`, and `109_unitEta2`.
 
 The full run agrees with Lean on **139/141** tutorial verdicts, with
 zero disagreements between the two Rocq4All conversion backends. The differences

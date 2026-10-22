@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run checked-in Lean exports and adversarial mutations without invoking Rocq."""
+"""Run checked-in Lean exports and adversarial mutations through the direct importer."""
 import argparse
 import copy
 import json
@@ -79,7 +79,7 @@ decl["levelParams"] = [next(r["in"] for r in bad if "in" in r)] * 2
 check("duplicate universe parameters", bad, False)
 
 # Distinct Lean names can print alike. Sparse ids and strings containing dots
-# must also survive import without going through Rocq identifier sanitisation.
+# must also survive import with their components intact.
 names = [
     records[0],
     {"in": 101, "str": {"pre": 0, "str": "7"}},
