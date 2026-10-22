@@ -9,7 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversionPartial TemplateConversion TemplateConversionTwoContexts
-  TemplateConversionPartialTestSuite TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckCasts.
+  TemplateConversionTestFixtures TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckCasts.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.

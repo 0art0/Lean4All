@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
-  TemplateConversionPartialTestSuite TemplateDirectCheck TemplateDirectCheckHeads
+  TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheckHeads
   TemplateDirectCheckRecursive TemplateDirectCheckCasts TemplateDirectCheckHeadTests.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.

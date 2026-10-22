@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionTwoContexts TemplateConversionPartialTestSuite
+  TemplateConversionTwoContexts TemplateConversionTestFixtures
   TemplateDirectCheckHeadTests TemplateDirectCheckCaseTests TemplateDirectCheckProjectionTests
   TemplateStagedEnvironment TemplateStagedEnvironmentTests TemplateStagedConversion
   TemplateStagedConversionTests TemplateStagedReductionTests
@@ -22,7 +22,7 @@ Ltac staged_inferred_exec :=
   | |- p_ret _ ↦ _ => apply hasdef_ret
   | |- staged_split_run _ _ _ ↦ _ =>
       apply staged_split_graph_value;
-      eapply (@TemplateConversionPartialTests.observe_graph
+      eapply (@TemplateConversionObservation.observe_graph
         template_split_request template_split_response _ 128 _ _);
       vm_compute; reflexivity
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [staged_inferred_exec|staged_inferred_exec]

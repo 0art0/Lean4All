@@ -110,110 +110,13 @@ Definition compare Γ A s t u : action bool := o_rec (request_compare Γ A s t u
 Definition neutral Γ t u : action bool := o_rec (request_neutral Γ t u) o_ret.
 (** Only the total shortcut runs before proof irrelevance. *)
 Definition syntax t u : action bool := o_ret (Some (template_partial_shortcut t u)).
-(** Structural walks sequence recursive calls and stop at the first rejection. *)
-Fixpoint p_compare_list {X : Type} (compare : X -> X -> action bool) (xs ys : list X) : action bool :=
- match xs,ys with
- | [],[] => o_ret (Some true)
- | x::xs,y::ys => compare x y &&? p_compare_list compare xs ys
- | _,_ => o_ret (Some false) end.
-
-Definition p_compare_block
- (compare_type : T.term -> T.term -> action bool)
- (compare_body : B.def T.term -> T.term -> T.term -> action bool)
- (ds es : B.mfixpoint T.term) : action bool :=
- p_compare_list (fun d e =>
-   if Nat.eqb d.(B.rarg) e.(B.rarg) &&
-       eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance) then
-     compare_type d.(B.dtype) e.(B.dtype) else o_ret (Some false)) ds es &&?
- p_compare_list (fun d e => compare_body d d.(B.dbody) e.(B.dbody)) ds es.
-
 Definition p_compare_types
  (compare : E.context -> T.term -> sort -> T.term -> T.term -> action bool)
  Γ A B : action bool :=
  compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B.
 
-Definition p_compare_recursive_block
- (compare : E.context -> T.term -> sort -> T.term -> T.term -> action bool)
- Γ (ds es : B.mfixpoint T.term) : action bool :=
- let bodyΓ := template_fix_context ds ++ Γ in
- p_compare_block (p_compare_types compare Γ)
-   (fun d => compare bodyΓ (T.lift (List.length ds) 0 d.(B.dtype))
-     (template_relevance_sort d.(B.dname).(binder_relevance))) ds es.
-
-Fixpoint p_compare_telescope
- (compare : T.term -> sort -> T.term -> T.term -> action bool)
- (values : list T.term) (tel : E.context) (xs ys : list T.term) : action bool :=
- match tel with
- | [] => match xs,ys with [],[] => o_ret (Some true) | _,_ => o_ret (Some false) end
- | d :: tel =>
-   match d.(B.decl_body) with
-   | Some body => p_compare_telescope compare (T.subst0 values body :: values) tel xs ys
-   | None =>
-     match xs,ys with
-     | x :: xs,y :: ys =>
-       compare (T.subst values 0 d.(B.decl_type))
-         (template_relevance_sort d.(B.decl_name).(binder_relevance)) x y &&?
-       p_compare_telescope compare (x :: values) tel xs ys
-     | _,_ => o_ret (Some false)
-     end
-   end
- end.
-
-Definition p_compare_typed
- (infer : E.context -> T.term -> action T.term)
- (sort_of : E.context -> T.term -> action sort)
- (compare : E.context -> T.term -> sort -> T.term -> T.term -> action bool)
- Γ t u : action bool :=
- let* equal := syntax t u in if equal then o_ret (Some true) else
- let* A := infer Γ t in let* s := sort_of Γ A in let* B := infer Γ u in
- compare Γ (T.tSort s) (Sort.super s) A B &&? compare Γ A s t u.
-
 Section Algorithm.
 Context (Σ : E.global_declarations) (universes : template_universe_comparison).
-(** Type-directed comparison: function eta precedes subject reduction; record
-    eta walks the declared constructor telescope after exposing the subjects. *)
-Definition p_compare_step
- (head : E.context -> T.term -> action T.term)
- (compare : E.context -> T.term -> sort -> T.term -> T.term -> action bool)
- (neutral : E.context -> T.term -> T.term -> action bool)
- (Γ : E.context) (A : T.term) (s : sort) (t u : T.term) : action bool :=
-   let* A' := head Γ A in
-   match A' with
-   | T.tProd na dom cod =>
-
-     let Γ' := E.vass na dom :: Γ in
-     compare Γ' cod s
-       (T.mkApps (T.lift 1 0 t) [T.tRel 0]) (T.mkApps (T.lift 1 0 u) [T.tRel 0])
-   | _ =>
-     let* t' := head Γ t in let* u' := head Γ u in
-     let '(head,args) := AstUtils.decompose_app A' in
-     let compare_heads := fun _ =>
-       match t',u' with
-       | T.tSort x,T.tSort y => universes.(template_sort_compare) x y
-       | T.tProd na dom cod,T.tProd na' dom' cod' =>
-         if eqb na.(binder_relevance) na'.(binder_relevance) then
-           p_compare_types compare Γ dom dom' &&?
-           p_compare_types compare (E.vass na dom :: Γ) cod cod'
-         else o_ret (Some false)
-       | _,_ => neutral Γ t' u'
-       end in
-     match head with
-     | T.tInd ind inst =>
-       let* (md,id) := template_inductive Σ ind in
-       if template_eta_record id then
-
-         let* cd := nth_error id.(E.ind_ctors) 0 in
-         let projections := template_record_projections ind md.(E.ind_npars) id.(E.ind_projs) in
-         p_compare_telescope (compare Γ) [] (template_constructor_telescope ind inst md cd)
-           (args ++ projections t') (args ++ projections u')
-       else compare_heads tt
-     | T.tSort _ => compare_heads tt
-     | T.tRel _ | T.tConst _ _ | T.tApp _ _ | T.tCase _ _ _ _ | T.tProj _ _
-     | T.tFix _ _ => compare_heads tt
-     | _ => None
-     end
-   end.
-
 Fixpoint p_apply_type
  (head : E.context -> T.term -> action T.term) (Γ : E.context)
  (A : T.term) (args : list T.term) : action T.term :=
@@ -426,84 +329,6 @@ Definition whnf_step Γ t : action T.term :=
  | _ => Some t
  end.
 
-Definition neutral_step Γ t u : action bool :=
- let* equal := syntax t u in if equal then o_ret (Some true) else
- let compare_typed := p_compare_typed infer sort_of compare in
-   match t,u return action bool with
-   | T.tRel k,T.tRel l => Some (Nat.eqb k l)
-   | T.tConst c inst,T.tConst c' inst' =>
-     if eqb c c' then lift_option (universes.(template_instance_compare) inst inst') else o_ret (Some false)
-   | T.tInd i inst,T.tInd j inst' =>
-     if eqb i j then lift_option (universes.(template_instance_compare) inst inst') else o_ret (Some false)
-   | T.tConstruct i k inst,T.tConstruct j l inst' =>
-     if eqb i j && Nat.eqb k l then lift_option (universes.(template_instance_compare) inst inst') else o_ret (Some false)
-   | T.tApp f xs,T.tApp g ys =>
-     neutral Γ f g &&?
-     (let* ftype := infer Γ f in
-      let fix arguments ftype xs ys := match xs,ys with
-       | [],[] => o_ret (Some true)
-       | x::xs,y::ys =>
-         let* ty := call_whnf Γ ftype in
-         match ty with T.tProd na dom cod =>
-           compare Γ dom (template_relevance_sort na.(binder_relevance)) x y &&?
-           arguments (T.subst0 [x] cod) xs ys
-         | _ => None end
-       | _,_ => o_ret (Some false) end in arguments ftype xs ys)
-   | T.tProj pr c,T.tProj pr' c' =>
-     if eqb pr pr' then neutral Γ c c' else o_ret (Some false)
-   | T.tCase ci p c brs,T.tCase ci' p' c' brs' =>
-     if eqb ci ci' then
-       let* (md,id) := template_inductive Σ ci.(ci_ind) in
-       match p.(T.pinvert),p'.(T.pinvert) with
-       | Some indices,Some indices' =>
-
-         universes.(template_instance_compare) p.(T.puinst) p'.(T.puinst) &&?
-         p_compare_telescope (compare Γ) []
-           (template_inductive_telescope p.(T.puinst) md id)
-           (p.(T.pparams) ++ indices) (p'.(T.pparams) ++ indices') &&?
-         compare Γ (T.mkApps (T.tInd ci.(ci_ind) p.(T.puinst)) (p.(T.pparams) ++ indices))
-           (subst_instance p.(T.puinst) id.(E.ind_sort)) c c' &&?
-         (let* predctx := template_predicate_context ci md id p in
-          p_compare_types compare (predctx ++ Γ) p.(T.preturn) p'.(T.preturn) &&?
-          (let fix branches k xs ys := match xs,ys with
-           | [],[] => o_ret (Some true)
-           | x::xs,y::ys =>
-             let* cd := nth_error id.(E.ind_ctors) k in
-             let* (fields,result) := template_branch_application ci md id p cd k x.(T.bcontext) in
-             let* _ := template_context_names y.(T.bcontext) fields in
-             compare (fields ++ Γ) result (template_relevance_sort ci.(ci_relevance))
-               x.(T.bbody) y.(T.bbody) &&? branches (S k) xs ys
-           | _,_ => o_ret (Some false) end in branches 0 brs brs'))
-       | _,_ =>
-
-         universes.(template_instance_compare) p.(T.puinst) p'.(T.puinst) &&?
-         p_compare_list (compare_typed Γ) p.(T.pparams) p'.(T.pparams) &&?
-         compare_typed Γ c c' &&?
-         (let* predctx := template_predicate_context ci md id p in
-          compare_typed (predctx ++ Γ) p.(T.preturn) p'.(T.preturn) &&?
-          (let fix branches k xs ys := match xs,ys with
-           | [],[] => o_ret (Some true)
-           | x::xs,y::ys =>
-             let* cd := nth_error id.(E.ind_ctors) k in
-             let* (fields,_) := template_branch_application ci md id p cd k x.(T.bcontext) in
-             let* _ := template_context_names y.(T.bcontext) fields in
-             compare_typed (fields ++ Γ) x.(T.bbody) y.(T.bbody) &&? branches (S k) xs ys
-           | _,_ => o_ret (Some false) end in branches 0 brs brs'))
-       end
-     else o_ret (Some false)
-   | T.tFix ds k,T.tFix es l | T.tCoFix ds k,T.tCoFix es l =>
-     if Nat.eqb k l then p_compare_recursive_block compare Γ ds es
-     else o_ret (Some false)
-   | T.tLambda _ _ _,_ | _,T.tLambda _ _ _
-   | T.tCast _ _ _,_ | _,T.tCast _ _ _
-   | T.tLetIn _ _ _ _,_ | _,T.tLetIn _ _ _ _
-   | T.tEvar _ _,_ | _,T.tEvar _ _
-   | T.tVar _,_ | _,T.tVar _
-   | T.tInt _,_ | _,T.tInt _ | T.tFloat _,_ | _,T.tFloat _
-   | T.tString _,_ | _,T.tString _ | T.tArray _ _ _ _,_ | _,T.tArray _ _ _ _ => None
-   | _,_ => o_ret (Some false)
-   end.
-
 End Algorithm.
 
 Definition step Σ universes (q : template_request) :
@@ -514,45 +339,6 @@ Definition step Σ universes (q : template_request) :
  | request_sort Γ A =>
    let* sortType := infer Γ A in let* sortHead := call_whnf Γ sortType in
    match sortHead with T.tSort s => Some s | _ => None end
- | request_compare Γ A s t u =>
-   let* equal := syntax t u in
-   if equal then o_ret (Some true) else if Sort.is_sprop s then o_ret (Some true) else
-   p_compare_step Σ universes call_whnf compare neutral Γ A s t u
- | request_neutral Γ t u => neutral_step Σ universes Γ t u
+ | request_compare _ _ _ _ _ | request_neutral _ _ _ => o_ret None
  end.
 End TemplatePartial.
-
-Definition template_partial_run Σ universes q :=
- computational_pfix (TemplatePartial.step Σ universes) q.
-Definition isconv_template_partial Σ universes Γ A s t u : partial (option bool) :=
- template_partial_run Σ universes (request_compare Γ A s t u).
-
-Lemma template_partial_run_graph Σ universes q
- (h : defined (template_partial_run Σ universes q)) :
- graph (TemplatePartial.step Σ universes) q (value (template_partial_run Σ universes q) h).
-Proof. apply computational_pfix_graph. Qed.
-
-Lemma template_partial_graph_value Σ universes q result :
- graph (TemplatePartial.step Σ universes) q result ->
- template_partial_run Σ universes q ↦ result.
-Proof.
- intro hg. split.
- - exists result. exact hg.
- - intro h. eapply graph_functional.
-   + exact (template_partial_run_graph Σ universes q h).
-   + exact hg.
-Qed.
-
-(** Infer a bare Template type and sort, then compare at that type. As for
-    the typed entry point, the right term is assumed to have the same type. *)
-Definition infer_template_conversion_partial Σ universes Γ t u : partial (option bool) :=
- p_bind (template_partial_run Σ universes (request_infer Γ t)) (fun inferred =>
-   match inferred with
-   | None => p_ret None
-   | Some A =>
-     p_bind (template_partial_run Σ universes (request_sort Γ A)) (fun sorted =>
-       match sorted with
-       | None => p_ret None
-       | Some s => isconv_template_partial Σ universes Γ A s t u
-       end)
-   end).

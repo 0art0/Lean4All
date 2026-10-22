@@ -466,27 +466,6 @@ Lemma template_generic_and_none first next :
  exec first None -> exec (TemplatePartial.action_and first next) None.
 Proof. intro failed. apply template_generic_bind_none. exact failed. Qed.
 
-Lemma template_generic_list_accepts {X} (compare : X -> X -> TemplatePartial.action bool) xs ys :
- Forall2 (fun x y => exec (compare x y) (Some true)) xs ys ->
- exec (TemplatePartial.p_compare_list compare xs ys) (Some true).
-Proof.
- intro comparisons. induction comparisons; cbn [TemplatePartial.p_compare_list].
- - template_local_constructor.
- - apply template_generic_and_true; assumption.
-Qed.
-
-Lemma template_generic_list_progress {X} (compare : X -> X -> TemplatePartial.action bool) xs ys :
- Forall2 (fun x y => exists answer, exec (compare x y) (Some answer)) xs ys ->
- exists answer, exec (TemplatePartial.p_compare_list compare xs ys) (Some answer).
-Proof.
- intro comparisons. induction comparisons as [|x y xs ys [answer first] rest ih].
- - exists true. template_local_constructor.
- - cbn [TemplatePartial.p_compare_list]. destruct answer.
-   + destruct ih as [last complete]. exists last.
-     apply template_generic_and_true; assumption.
-   + exists false. apply template_generic_and_false. exact first.
-Qed.
-
 Lemma template_generic_whnf_cast Γ t kind A result :
  template_local_call (request_whnf Γ t) result ->
  template_local_call (request_whnf Γ (Ast.tCast t kind A)) result.
@@ -552,66 +531,10 @@ Context (Σ : Ast.Env.global_declarations) (universes : template_universe_compar
 Let body := TemplatePartial.step Σ universes.
 Local Abbreviation exec := (orec_returns body).
 
-Lemma template_partial_call_inv q result :
- exec (o_rec q o_ret) result -> graph body q result.
-Proof. intros; eapply (template_generic_call_inv Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_head Γ t result :
- graph body (request_whnf Γ t) result ->
- exec (TemplatePartial.call_whnf Γ t) result.
-Proof. intros; eapply (template_generic_head Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_infer Γ t result :
- graph body (request_infer Γ t) result -> exec (TemplatePartial.infer Γ t) result.
-Proof. intros; eapply (template_generic_infer Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_compare Γ A s t u result :
- graph body (request_compare Γ A s t u) result -> exec (TemplatePartial.compare Γ A s t u) result.
-Proof. intros; eapply (template_generic_compare Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_neutral Γ t u result :
- graph body (request_neutral Γ t u) result -> exec (TemplatePartial.neutral Γ t u) result.
-Proof. intros; eapply (template_generic_neutral Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
 Lemma template_partial_step_execution q result :
  graph body q result <-> exec (body q) result.
 Proof. split; [apply orec_graph_returns|apply orec_returns_graph]. Qed.
 
-Lemma template_partial_bind {X Y} (tree : TemplatePartial.action X)
- (k : X -> TemplatePartial.action Y) x result :
- exec tree (Some x) -> exec (k x) result ->
- exec (TemplatePartial.action_bind tree k) result.
-Proof. intros; eapply (template_generic_bind Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_bind_inv {X Y} (tree : TemplatePartial.action X)
- (k : X -> TemplatePartial.action Y) result :
- exec (TemplatePartial.action_bind tree k) result ->
- (exec tree None /\ result = None) \/
- exists x, exec tree (Some x) /\ exec (k x) result.
-Proof. intros; eapply (template_generic_bind_inv Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_and_true first next result :
- exec first (Some true) -> exec (next tt) result ->
- exec (TemplatePartial.action_and first next) result.
-Proof. intros; eapply (template_generic_and_true Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_and_false first next :
- exec first (Some false) -> exec (TemplatePartial.action_and first next) (Some false).
-Proof. intros; eapply (template_generic_and_false Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_whnf_application Γ f args head prefix h result :
- graph body (request_whnf Γ f) (Some h) ->
- AstUtils.decompose_app h = (head, prefix) ->
- exec (TemplatePartial.p_application_step Γ head (prefix ++ args)) result ->
- graph body (request_whnf Γ (Ast.tApp f args)) result.
-Proof. intros; eapply (template_generic_whnf_application Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_projection_constructor Γ pr ind k inst args c result :
- eqb ind pr.(proj_ind) = true ->
- nth_error args (pr.(proj_npars) + pr.(proj_arg)) = Some c ->
- graph body (request_whnf Γ c) result ->
- exec (TemplatePartial.p_projection_step Γ pr (Ast.mkApps (Ast.tConstruct ind k inst) args)) result.
-Proof. intros; eapply (template_generic_projection_constructor Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
 End Graph.
 End TemplateConversionPartialGraph.
 
@@ -746,51 +669,6 @@ Let body := TemplatePartial.step Σ universes.
 Local Abbreviation exec := (orec_returns body).
 Local Abbreviation apply_type := (TemplatePartial.p_apply_type TemplatePartial.call_whnf).
 
-Lemma template_partial_apply_type_nil Γ A : exec (apply_type Γ A []) (Some A).
-Proof. intros; eapply (template_generic_apply_type_nil Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_apply_type_cons Γ A na dom cod arg args (result : option T.term) :
- graph body (request_whnf Γ A) (Some (T.tProd na dom cod)) ->
- exec (apply_type Γ (T.subst0 [arg] cod) args) result ->
- exec (apply_type Γ A (arg :: args)) result.
-Proof. intros; eapply (template_generic_apply_type_cons Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_apply_type_append Γ A args rest U V :
- exec (apply_type Γ A args) (Some U) ->
- exec (apply_type Γ U rest) (Some V) ->
- exec (apply_type Γ A (args ++ rest)) (Some V).
-Proof. intros; eapply (template_generic_apply_type_append Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_apply_type_append_inv Γ A args rest V :
- exec (apply_type Γ A (args ++ rest)) (Some V) ->
- exists U, exec (apply_type Γ A args) (Some U) /\ exec (apply_type Γ U rest) (Some V).
-Proof. intros; eapply (template_generic_apply_type_append_inv Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_infer_application Γ f args A (result : option T.term) :
- graph body (request_infer Γ f) (Some A) ->
- exec (apply_type Γ A args) result ->
- graph body (request_infer Γ (T.tApp f args)) result.
-Proof. intros; eapply (template_generic_infer_application Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_infer_application_inv Γ f args T :
- graph body (request_infer Γ (Ast.tApp f args)) (Some T) ->
- exists A, graph body (request_infer Γ f) (Some A) /\ exec (apply_type Γ A args) (Some T).
-Proof. intros; eapply (template_generic_infer_application_inv Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-(** The input may already be an application. In that case its stored spine
-    is extended, while the reader reuses the inferred incoming head type. *)
-Lemma template_partial_infer_mkApp Γ f arg A na dom cod :
- graph body (request_infer Γ f) (Some A) ->
- graph body (request_whnf Γ A) (Some (T.tProd na dom cod)) ->
- graph body (request_infer Γ (T.mkApps f [arg])) (Some (T.subst0 [arg] cod)).
-Proof. intros; eapply (template_generic_infer_mkApp Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-(** Flattening a pending spine preserves its principal intermediate type. *)
-Lemma template_partial_infer_mkApps Γ f args A R :
- graph body (request_infer Γ f) (Some A) ->
- exec (apply_type Γ A args) (Some R) ->
- graph body (request_infer Γ (T.mkApps f args)) (Some R).
-Proof. intros; eapply (template_generic_infer_mkApps Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
 End Inference.
 End TemplateConversionPartialInference.
 
@@ -1086,121 +964,10 @@ Context (Σ : E.global_declarations) (universes : template_universe_comparison).
 Let body := TemplatePartial.step Σ universes.
 Local Abbreviation exec := (orec_returns body).
 
-Lemma template_partial_whnf_leaf Γ t :
- (match t with
-  | T.tRel _ | T.tConst _ _ | T.tApp _ _ | T.tCase _ _ _ _ | T.tProj _ _
-  | T.tLetIn _ _ _ _ | T.tCast _ _ _ => False
-  | _ => True end) ->
- graph body (request_whnf Γ t) (Some t).
-Proof. intros; eapply (template_generic_whnf_leaf Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_whnf_assumption Γ k d :
- nth_error Γ k = Some d -> d.(B.decl_body) = None ->
- graph body (request_whnf Γ (T.tRel k)) (Some (T.tRel k)).
-Proof. intros; eapply (template_generic_whnf_assumption Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_application_blocked Γ f args :
- (match f,args with
-  | T.tLambda _ _ _,_ :: _ | T.tFix _ _,_ => False
-  | _,_ => True end) ->
- exec (TemplatePartial.p_application_step Γ f args) (Some (T.mkApps f args)).
-Proof. intros; eapply (template_generic_application_blocked Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_application_fix_irrelevant Γ ds idx args rarg value arg :
- template_unfold false ds idx = Some (rarg,value) ->
- nth_error args rarg = Some arg ->
- template_fix_relevance ds idx = Some Irrelevant ->
- exec (TemplatePartial.p_application_step Γ (T.tFix ds idx) args)
-   (Some (T.mkApps (T.tFix ds idx) args)).
-Proof. intros; eapply (template_generic_application_fix_irrelevant Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_application_fix Γ ds idx args rarg value arg arg' ind k inst fields (result : option T.term) :
- template_unfold false ds idx = Some (rarg,value) ->
- nth_error args rarg = Some arg -> template_fix_relevance ds idx = Some Relevant ->
- graph body (request_whnf Γ arg) (Some arg') ->
- AstUtils.decompose_app arg' = (T.tConstruct ind k inst,fields) ->
- graph body (request_whnf Γ
-   (T.mkApps value (firstn rarg args ++ arg' :: skipn (S rarg) args))) result ->
- exec (TemplatePartial.p_application_step Γ (T.tFix ds idx) args) result.
-Proof. intros; eapply (template_generic_application_fix Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_application_fix_stuck Γ ds idx args rarg value arg arg' head fields :
- template_unfold false ds idx = Some (rarg,value) ->
- nth_error args rarg = Some arg -> template_fix_relevance ds idx = Some Relevant ->
- graph body (request_whnf Γ arg) (Some arg') ->
- AstUtils.decompose_app arg' = (head,fields) ->
- (match head with T.tConstruct _ _ _ => False | _ => True end) ->
- exec (TemplatePartial.p_application_step Γ (T.tFix ds idx) args)
-   (Some (T.mkApps (T.tFix ds idx) (firstn rarg args ++ arg' :: skipn (S rarg) args))).
-Proof. intros; eapply (template_generic_application_fix_stuck Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
 Local Abbreviation case_step :=
  (TemplatePartial.p_case_step Σ universes TemplatePartial.call_whnf
    TemplatePartial.sort_of TemplatePartial.compare).
 
-Lemma template_partial_case_stuck Γ ci p c brs md id c' head args :
- template_inductive Σ ci.(ci_ind) = Some (md,id) -> id.(E.ind_relevance) = Relevant ->
- graph body (request_whnf Γ c) (Some c') ->
- AstUtils.decompose_app c' = (head,args) ->
- (match head with T.tConstruct _ _ _ | T.tCoFix _ _ => False | _ => True end) ->
- exec (case_step Γ ci p c brs) (Some (T.tCase ci p c' brs)).
-Proof. intros; eapply (template_generic_case_stuck Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_case_iota Γ ci p c brs md id c' ind k inst args br cd fields values
- (result : option T.term) :
- template_inductive Σ ci.(ci_ind) = Some (md,id) -> id.(E.ind_relevance) = Relevant ->
- graph body (request_whnf Γ c) (Some c') ->
- AstUtils.decompose_app c' = (T.tConstruct ind k inst,args) ->
- eqb ind ci.(ci_ind) = true ->
- universes.(template_instance_compare) inst p.(T.puinst) = Some true ->
- nth_error brs k = Some br -> nth_error id.(E.ind_ctors) k = Some cd ->
- template_fields_context ci.(ci_ind) p.(T.puinst) md cd p.(T.pparams) br.(T.bcontext) = Some fields ->
- template_context_values fields (skipn ci.(ci_npar) args) = Some values ->
- graph body (request_whnf Γ (T.subst0 values br.(T.bbody))) result ->
- exec (case_step Γ ci p c brs) result.
-Proof. intros; eapply (template_generic_case_iota Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_case_irrelevant Γ ci p c brs md id :
- template_inductive Σ ci.(ci_ind) = Some (md,id) -> id.(E.ind_relevance) = Irrelevant ->
- (match id.(E.ind_ctors),brs,id.(E.ind_kelim) with
-  | [_],[_],IntoAny => False | _,_,_ => True end) ->
- exec (case_step Γ ci p c brs) (Some (T.tCase ci p c brs)).
-Proof. intros; eapply (template_generic_case_irrelevant Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-(** The guard and its continuation are independent recursive executions.
-    In particular, rejecting the guard does not evaluate the scrutinee. *)
-Lemma template_partial_case_singleton Γ ci p c md id cd br indices result_type fields branch_type
- guard (result : option T.term) :
- template_inductive Σ ci.(ci_ind) = Some (md,id) -> id.(E.ind_relevance) = Irrelevant ->
- id.(E.ind_ctors) = [cd] -> id.(E.ind_kelim) = IntoAny -> p.(T.pinvert) = Some indices ->
- template_motive_application ci md id p indices c = Some result_type ->
- template_branch_application ci md id p cd 0 br.(T.bcontext) = Some (fields,branch_type) ->
- graph body (request_compare (fields ++ Γ) (T.tSort Sort.type0) (Sort.super Sort.type0)
-   (T.lift (List.length fields) 0 result_type) branch_type) (Some guard) ->
- exec (if template_constructor_fields_are_proofs cd && guard then
-   TemplatePartial.p_singleton_finish TemplatePartial.call_whnf Γ ci p c [br] cd br fields
-   else TemplatePartial.lift_option (Some (T.tCase ci p c [br]))) result ->
- exec (case_step Γ ci p c [br]) result.
-Proof. intros; eapply (template_generic_case_singleton Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_singleton_finish Γ ci p c brs cd br fields values
- (result : option T.term) :
- template_context_values fields
-   (List.rev (template_make_projections ci p c (List.map B.decl_name cd.(E.cstr_args))
-     (List.length fields) fields)) = Some values ->
- eqb_template_term (T.subst0 values br.(T.bbody)) (T.tCase ci p c brs) = false ->
- graph body (request_whnf Γ (T.subst0 values br.(T.bbody))) result ->
- exec (TemplatePartial.p_singleton_finish TemplatePartial.call_whnf Γ ci p c brs cd br fields) result.
-Proof. intros; eapply (template_generic_singleton_finish Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
-
-Lemma template_partial_singleton_self Γ ci p c brs cd br fields values :
- template_context_values fields
-   (List.rev (template_make_projections ci p c (List.map B.decl_name cd.(E.cstr_args))
-     (List.length fields) fields)) = Some values ->
- eqb_template_term (T.subst0 values br.(T.bbody)) (T.tCase ci p c brs) = true ->
- exec (TemplatePartial.p_singleton_finish TemplatePartial.call_whnf Γ ci p c brs cd br fields)
-   (Some (T.tCase ci p c brs)).
-Proof. intros; eapply (template_generic_singleton_self Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
 End Reduction.
 End TemplateConversionPartialReduction.
 
@@ -1340,13 +1107,6 @@ Local Abbreviation exec := (orec_returns body).
 
 Definition template_partial_prefix Γ t u : Prop :=
  forall result, graph body (request_whnf Γ u) result -> graph body (request_whnf Γ t) result.
-
-Lemma template_partial_prefix_bind {X} Γ t u
- (k : Ast.term -> TemplatePartial.action X) result :
- template_partial_prefix Γ t u ->
- exec (TemplatePartial.action_bind (TemplatePartial.call_whnf Γ u) k) result ->
- exec (TemplatePartial.action_bind (TemplatePartial.call_whnf Γ t) k) result.
-Proof. intros; eapply (template_generic_prefix_bind Σ universes (model := template_partial_local_model Σ universes)); eassumption. Qed.
 
 End Prefixes.
 End TemplateConversionPartialPrefixes.
@@ -1567,15 +1327,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (universes : template_universe_comparison).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Let body := TemplatePartial.step declarations universes.
-
-Lemma template_partial_declared_head_reader Γ f T
- (declared : template_declared_head_type (Σ := Σ) Γ f T) :
- graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T)).
-Proof.
- destruct declared.
- - apply (template_partial_infer_source_rel declarations universes (model := template_partial_local_model declarations universes)). exact e.
- - exact (template_partial_infer_source_constant wfΣ translated universes (model := template_partial_local_model declarations universes) Γ kn cb inst d).
-Qed.
 
 Definition template_partial_declared_spine_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
@@ -1899,48 +1650,6 @@ Definition template_partial_head_equal Γ t u : Prop :=
  template_partial_prefix declarations universes Γ t u /\
  template_partial_prefix declarations universes Γ u t.
 
-Lemma template_partial_head_equal_case Γ ci p t u brs md id
- (declared : template_inductive declarations ci.(ci_ind) = Some (md,id))
- (relevant : id.(Ast.Env.ind_relevance) = Relevant) :
- template_partial_head_equal Γ t u ->
- template_partial_head_equal Γ (Ast.tCase ci p t brs) (Ast.tCase ci p u brs).
-Proof. intros; eapply (template_generic_head_equal_case declarations universes (model := template_partial_local_model declarations universes)); eassumption. Qed.
-
-(** Invert a finite application execution at an independently established
-    head result. Functionality identifies the head used by its dispatch. *)
-Lemma template_partial_application_dispatch Γ f args h head prefix result
- (exposed : graph body (request_whnf Γ f) (Some h))
- (parts : AstUtils.decompose_app h = (head,prefix))
- (execution : graph body (request_whnf Γ (Ast.tApp f args)) result) :
- exec (TemplatePartial.p_application_step Γ head (prefix ++ args)) result.
-Proof. intros; eapply (template_generic_application_dispatch declarations universes (model := template_partial_local_model declarations universes)); eassumption. Qed.
-
-Lemma template_partial_flat_application Γ source h prefix args result
- (source_atom : Ast.isApp source = false) (head_atom : Ast.isApp h = false)
- (nonempty : args <> [])
- (source_ready : graph body (request_whnf Γ source) (Some (Ast.mkApps h prefix)))
- (atom_ready : graph body (request_whnf Γ h) (Some h))
- (continued : graph body (request_whnf Γ (Ast.mkApps h (prefix ++ args))) result) :
- graph body (request_whnf Γ (Ast.mkApps source args)) result.
-Proof. intros; eapply (template_generic_flat_application declarations universes (model := template_partial_local_model declarations universes)); eassumption. Qed.
-
-Lemma template_partial_fix_argument_prefix Γ ds idx pre arg suffix arg' fn
- (unfolded : template_unfold false ds idx = Some (#|pre|,fn))
- (relevant : template_fix_relevance ds idx = Some Relevant)
- (equal : template_partial_prefix declarations universes Γ arg arg') :
- template_partial_prefix declarations universes Γ
-   (Ast.mkApps (Ast.tFix ds idx) (pre ++ arg :: suffix))
-   (Ast.mkApps (Ast.tFix ds idx) (pre ++ arg' :: suffix)).
-Proof. intros; eapply (template_generic_fix_argument_prefix declarations universes (model := template_partial_local_model declarations universes)); eassumption. Qed.
-
-Lemma template_partial_head_equal_fix_argument Γ ds idx pre arg suffix arg' fn
- (unfolded : template_unfold false ds idx = Some (#|pre|,fn))
- (relevant : template_fix_relevance ds idx = Some Relevant) :
- template_partial_head_equal Γ arg arg' ->
- template_partial_head_equal Γ
-   (Ast.mkApps (Ast.tFix ds idx) (pre ++ arg :: suffix))
-   (Ast.mkApps (Ast.tFix ds idx) (pre ++ arg' :: suffix)).
-Proof. intros; eapply (template_generic_head_equal_fix_argument declarations universes (model := template_partial_local_model declarations universes)); eassumption. Qed.
 End Congruence.
 End TemplateConversionPartialCongruence.
 

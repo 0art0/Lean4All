@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion
-  TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpointGraph TemplateConversionPartialTestSuite
+  TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpointGraph TemplateConversionTestFixtures
   TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckArguments TemplateDirectCheckCasts.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From Partial Require Import Util Partial PFix.

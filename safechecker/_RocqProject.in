@@ -185,7 +185,7 @@ theories/TemplateConversionEnvironmentModel.v
 theories/TemplateConversionBackend.v
 theories/TemplateConversionPartialProofs.v
 theories/TemplateConversionPrincipalReaders.v
-theories/TemplateConversionPartialTestSuite.v
+theories/TemplateConversionTestFixtures.v
 theories/TemplateConversionSplitNeutrals.v
 theories/TemplateConversionSplitTypes.v
 theories/TemplateConversionSplitValues.v

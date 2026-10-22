@@ -12,7 +12,7 @@ From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionDirectTests TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionPartialTestSuite TemplateConversionHeadRanks TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder PartialFixpointGraph.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionDirectTests TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionTestFixtures TemplateConversionHeadRanks TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder PartialFixpointGraph.
 From Partial Require Partial PFix.
 From Stdlib Require ssreflect ssrbool Lia.
 From Equations Require Equations.
@@ -27,7 +27,7 @@ Import PCUICContextConversionTyp PCUICClosedTyp.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionDirectTests.TemplateConversionTypedTests TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress TemplateConversionPartialTestSuite.TemplateConversionPartialTests TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionHeadRanks.TemplateConversionHeadOrder TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionContextOrder PCUICCertifiedComparisonOrder PartialFixpointGraph.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionDirectTests.TemplateConversionTypedTests TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress TemplateConversionTestFixtures.TemplateConversionObservation TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionHeadRanks.TemplateConversionHeadOrder TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionContextOrder PCUICCertifiedComparisonOrder PartialFixpointGraph.
 Import Partial PFix.
 Import ssreflect ssrbool Lia.
 Import Equations.
@@ -318,26 +318,6 @@ Proof.
 Qed.
 End RawReaders.
 
-(** Both comparisons have constructed source typings above. The additional
-    reductions belong to the inferred function type, not to the subjects. *)
-Example transport_reader_application_plain :
- graph (TemplatePartial.step [] template_exact_universes)
-   (request_neutral (trans_local (transport_reader_context 0))
-     (trans (transport_reader_application 0)) (trans (transport_reader_application 1))) (Some false).
-Proof. unfold graph. template_graph. Qed.
-
-Example transport_reader_application_wrapped :
- graph (TemplatePartial.step [] template_exact_universes)
-   (request_neutral (trans_local (transport_reader_context 3))
-     (trans (transport_reader_application 0)) (trans (transport_reader_application 1))) (Some false).
-Proof. unfold graph. template_graph. Qed.
-
-Example transport_reader_application_computes :
- value (template_partial_run [] template_exact_universes
-   (request_neutral (trans_local (transport_reader_context 3))
-     (trans (transport_reader_application 0)) (trans (transport_reader_application 1))))
-   (ex_intro _ _ transport_reader_application_wrapped) = Some false.
-Proof. vm_compute. reflexivity. Qed.
 End TemplateConversionContextTransportTests.
 
 (** * [TemplateConversionTwoContextsTotalTests] *)
@@ -353,7 +333,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitTotality.TemplateConversionTwoContextsTotal TemplateConversionDirectTests.TemplateConversionTypedTests TemplateConversionPartialTestSuite.TemplateConversionPartialTransportTests.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitTotality.TemplateConversionTwoContextsTotal TemplateConversionDirectTests.TemplateConversionTypedTests TemplateConversionTestFixtures.TemplateConversionTransportFixtures.
 Import Util Partial.
 Import ssreflect.
 Set Default Goal Selector "!".
@@ -410,7 +390,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICWfUniverses.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitTotality.TemplateConversionTwoContextsInferredTotal TemplateConversionTwoContextsTotalTests TemplateConversionDirectTests.TemplateConversionTypedTests TemplateConversionPartialTestSuite.TemplateConversionPartialTransportTests.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitTotality.TemplateConversionTwoContextsInferredTotal TemplateConversionTwoContextsTotalTests TemplateConversionDirectTests.TemplateConversionTypedTests TemplateConversionTestFixtures.TemplateConversionTransportFixtures.
 Import Util Partial.
 Import ssreflect.
 Set Default Goal Selector "!".
@@ -485,7 +465,7 @@ Arguments existT {A P}.
 Import utils.
 Import BasicAst Universes.
 Import Ast.
-Import TemplateConversion TemplateConversionDirectTests.TemplateConversionTests TemplateConversionPartial TemplateConversionPartialTestSuite.TemplateConversionPartialTests TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph.
+Import TemplateConversion TemplateConversionDirectTests.TemplateConversionTests TemplateConversionPartial TemplateConversionTestFixtures.TemplateConversionObservation TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph.
 Import Partial PFix.
 Import ssreflect.
 Set Default Goal Selector "!".
@@ -703,8 +683,7 @@ From MetaRocq.PCUIC Require PCUICReflect.
 From MetaRocq.SafeChecker Require PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests PCUICSafeConversionAttemptTests.
 Module TemplateConversionTwoContextsParityTests.
 Arguments existT {A P}.
-(** Generated by tests/generate_template_conversion_parity.py.
-    The two-context partial checker on the same certified fixtures. Each proof constructs
+(** The two-context partial checker on the same certified fixtures. Each proof constructs
     its finite recursive call graph using the test observer.
     Supplied typing witnesses are retained to share fixtures; the raw checker
     does not inspect them. One annotation-erasure collision is asserted as an
@@ -716,7 +695,7 @@ Import PCUICContextConversionTyp.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionPartialTestSuite.TemplateConversionPartialTests TemplateConversionTwoContexts TemplateConversionTwoContextsTests PCUICSafeConversionAttemptTests.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTestFixtures.TemplateConversionObservation TemplateConversionTwoContexts TemplateConversionTwoContextsTests PCUICSafeConversionAttemptTests.
 Import Partial PFix.
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.

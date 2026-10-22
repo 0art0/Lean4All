@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues
-  PartialFixpointGraph TemplateConversionPartialTestSuite TemplateDirectCheck
+  PartialFixpointGraph TemplateConversionTestFixtures TemplateDirectCheck
   TemplateDirectCheckArguments TemplateDirectCheckSpines TemplateDirectCheckHeads
   TemplateDirectCheckCaseShape TemplateDirectCheckCase TemplateDirectCheckCasts TemplateDirectCheckHeadTests.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.

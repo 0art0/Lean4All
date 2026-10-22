@@ -3448,24 +3448,6 @@ Lemma template_local_graph_returns q (local : template_local_request q = true) r
 Proof. apply (proj1 (template_local_step q result local)). Qed.
 End Steps.
 
-#[global] Instance template_partial_local_model declarations universes :
- template_local_model declarations universes.
-Proof.
- refine {| template_local_call := graph (TemplatePartial.step declarations universes);
-   template_local_exec := fun X => @orec_returns _ _ (TemplatePartial.step declarations universes) X;
-   template_local_run := template_partial_run declarations universes |}.
- - apply graph_functional.
- - intros. constructor.
- - intros. eapply orec_returns_ret_inv; eassumption.
- - intros. econstructor; eassumption.
- - intros. eapply orec_returns_call_inv; eassumption.
- - intros. eapply orec_returns_bind; eassumption.
- - intros. eapply orec_returns_bind_inv; eassumption.
- - intros q result local. split; [apply orec_graph_returns|apply orec_returns_graph].
- - apply template_partial_run_graph.
- - apply template_partial_graph_value.
-Defined.
-
 (** Constructors for intermediate executions after selecting a local model. *)
 Ltac template_local_constructor := first [apply template_local_ret | constructor].
 

@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionTwoContexts TemplateConversionPartialTestSuite TemplateConversionVerdicts
+  TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionVerdicts
   TemplateConversionPartialProofs TemplateConversionSimulations
   TemplateDirectCheckHeadTests TemplateStagedEnvironment TemplateStagedEnvironmentTests
   TemplateStagedConversion TemplateStagedConversionTests TemplateStagedReaders.

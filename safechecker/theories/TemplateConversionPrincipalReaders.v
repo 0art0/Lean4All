@@ -385,36 +385,6 @@ Proof.
    exact (template_case_motive_application wfΣ declared' scrutinee side block body').
 Qed.
 
-Definition template_partial_reader_model : template_reader_model (Σ := Σ).
-Proof.
- refine {| reader_head := fun Γ t h => graph body
-     (request_whnf (trans_local Γ) (trans t)) (Some (trans h));
-   reader_infer := fun Γ f T => graph body
-     (request_infer (trans_local Γ) (trans f)) (Some (trans T));
-   reader_spine := fun Γ T args R => orec_returns body
-     (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ) (trans T)
-       (map (fun a => trans a.(aa_arg)) args)) (Some (trans R)) |}.
- - intros Γ f T declared.
-   exact (template_partial_declared_head_reader wfΣ translated universes Γ f T declared).
- - intros Γ T. constructor.
- - intros Γ T nb sc sd D E a args R exposed rest.
-   apply template_partial_apply_type_cons with (na := nb) (dom := trans D) (cod := trans E).
-   + exact exposed.
-   + rw -(trans_subst E [a.(aa_arg)] 0). exact rest.
- - intros Γ na sa sb A B f a T nb sc sd D E inferred exposed.
-   cbn [trans]. rw trans_subst.
-   eapply template_partial_infer_mkApp; eassumption.
- - intros. eapply (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection (TemplateConversionEnvironmentModel.template_completed_environment_view wfΣ declarations translated) universes
-     (model := TemplateConversionVerdicts.TemplateConversionLocalModel.template_partial_local_model declarations universes)); eassumption.
- - intros. eapply template_principal_case_reader; eassumption.
- - intros Γ ds idx decl selected.
-   apply (template_partial_immediate_inference declarations universes (trans_local Γ)
-     (trans (tFix ds idx)) _ 1 I).
-   exact (template_infer_trans_fix declarations universes 0 Γ ds idx decl selected).
- - intros Γ h T args R inferred applied.
-   rw trans_mkApps. eapply template_partial_infer_mkApps; eassumption.
-Defined.
-
 Definition template_principal_spine_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
  | C.nj_spine Γ h T args _ A => fun cert => forall R,
@@ -428,42 +398,6 @@ Definition template_principal_spine_statement j (cert : C.certified_derivation �
          (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args)) (Some (trans R)))
  | _ => fun _ => unit
  end cert.
-
-Lemma template_principal_spine_reader j (cert : C.certified_derivation Σ j) :
- template_principal_spine_statement j cert.
-Proof.
- induction cert; cbn [template_principal_spine_statement] in *; try exact tt.
- - intros R source. depelim source. split; [reflexivity|]. intros budget bounded earlier. constructor.
- - intros R source. depelim source.
-   (* the certificate and the source read the same product: both are the
-      weak-head form of the incoming type *)
-   pose proof cert4 as exposure. depelim exposure.
-   match goal with
-   | r : C.certified_derivation _ (C.nj_red _ T _), n : C.certified_derivation _ (C.nj_whnf _ _) |- _ =>
-     pose proof (read := whnf_reduct_unique wfΣ hNorm hInj r n
-       w (C.dn_whnf_prod Σ Γ nb sc sd D E))
-   end.
-   injection read as names domsort codsort domains codomains. subst na' sA' sB' A' B'.
-   destruct (IHcert7 _ source) as [same rest]. subst R. split; [reflexivity|].
-   intros budget bounded earlier.
-   destruct (template_retained_type_head _ cert8) as [query smaller].
-   assert (lower : template_head_task_size query < budget).
-   { eapply Nat.lt_le_trans; [|exact bounded].
-     change (template_head_task_size query < Datatypes.S
-       (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6
-        + csize cert7 + csize cert8)). lia. }
-   pose proof (exposed := earlier Γ T query lower _ (C.deep_type_has_type Σ _ _ _ _ cert8)).
-   pose proof (same := whnf_reduct_unique wfΣ hNorm hInj query.(head_task_red) query.(head_task_stop)
-     w (C.dn_whnf_prod Σ Γ nb sc sd D E)).
-   rw same in exposed.
-   apply template_partial_apply_type_cons with (na := nb) (dom := trans D) (cod := trans E).
-   + exact exposed.
-   + rw -(trans_subst E [a.(aa_arg)] 0). apply (rest budget); [|exact earlier].
-     eapply Nat.le_trans; [|exact bounded].
-     change (csize cert7 <= Datatypes.S
-       (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6
-        + csize cert7 + csize cert8)). lia.
-Qed.
 
 Definition template_principal_reader_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
@@ -479,33 +413,6 @@ Definition template_principal_reader_statement j (cert : C.certified_derivation 
         graph body (request_infer (trans_local Γ) (trans f)) (Some (trans T)))}
  | _ => fun _ => unit
  end cert.
-
-(** The projection and application queries below select strictly smaller
-    evidence in the existing shared order. No normal-form-size reset occurs. *)
-Theorem template_principal_reader j (cert : C.certified_derivation Σ j) :
- template_principal_reader_statement j cert.
-Proof. exact (template_model_reader wfΣ hNorm hInj template_partial_reader_model j cert). Qed.
-
-(** A recursive head's declaration is read once; its entire remaining spine
-    uses retained queries in the same order. This includes cofixpoint spines. *)
-Corollary template_principal_spine_shared Γ h T args n A R
- (cert : C.deep_spine Σ Γ h T args n A)
- (source : template_principal_spine (Σ := Σ) Γ T args R)
- (inferred : graph body (request_infer (trans_local Γ) (trans h)) (Some (trans T)))
- (evidence : template_partial_evidence (Σ := Σ))
- (bounded : csize cert <= comparison_forest_size evidence.1)
- (earlier : forall Δ U (query : template_head_task (Σ := Σ) Δ U),
-   template_partial_evidence_lt
-     (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query)) evidence ->
-   forall u, typing Σ Δ U (tSort u) ->
-   graph body (request_whnf (trans_local Δ) (trans U)) (Some (trans query.(head_task_end)))) :
- graph body (request_infer (trans_local Γ) (trans (mkApps h args))) (Some (trans R)).
-Proof.
- destruct (template_principal_spine_reader _ cert _ source) as [same run].
- rw trans_mkApps. eapply template_partial_infer_mkApps; [exact inferred|].
- apply (run _ bounded). intros Δ U query lower.
- apply earlier. left. cbn [fst]. rw template_task_forest_size. exact lower.
-Qed.
 
 End Reader.
 End TemplateConversionPrincipalReaderOrder.
@@ -1046,55 +953,6 @@ Definition template_principal_progress (request : template_principal_obligation 
 End Induction.
 End TemplateConversionPrincipalOrder.
 
-(** * [TemplateConversionPartialJoint] *)
-From MetaRocq.PCUIC Require PCUICSize.
-From MetaRocq.SafeChecker Require TemplateConversionVerdicts.
-Module TemplateConversionPartialJoint.
-Arguments existT {A P}.
-(** Joint induction with head evaluation and type readers discharged.
-    The remaining premises are local comparison steps under the same
-    strictly smaller-certificate hypothesis. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICSize.
-Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
-
-Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPrincipalOrder TemplateConversionPartialProofs.TemplateConversionPartialTypes TemplateConversionOrigins.TemplateConversionTypeOrigins PCUICCertifiedComparisonOrder PartialFixpointGraph.
-Import TemplateConversionVerdicts.TemplateConversionLocalModel.
-Import Partial PFix.
-Import ssreflect Lia.
-Set Default Goal Selector "!".
-Local Open Scope type_scope.
-Module C := TypingCertificates.
-
-Section Joint.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
-
-Variable comparison_progress : template_partial_obligation (Σ := Σ) -> Prop.
-
-Definition template_partial_joint_core (request : template_partial_obligation (Σ := Σ)) : Prop :=
- match request with
- | partial_evaluation task => template_partial_head_call_progress (declarations := declarations) (model := template_partial_local_model declarations universes) task
- | partial_comparison (simulation_types p) =>
-     template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p
- | _ => comparison_progress request
- end.
-
-Definition template_partial_comparison_branch (request : template_partial_obligation (Σ := Σ)) : Prop :=
- match request with
- | partial_evaluation _ => False
- | _ => True
- end.
-
-End Joint.
-End TemplateConversionPartialJoint.
-
 (** * [TemplateConversionPartialTransport] *)
 From MetaRocq.SafeChecker Require TemplateSyntaxEquality.
 Module TemplateConversionPartialTransport.
@@ -1197,24 +1055,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (universes : template_universe_comparison).
 Let body := TemplatePartial.step declarations universes.
 
-Theorem template_partial_contractions_rename_prefix Γ Δ f
- (renaming : nren (Σ := Σ) Γ Δ f) t u
- (trace : template_head_contractions Σ Γ t u) :
- template_partial_prefix declarations universes (trans_local Δ) (trans (rename f t)) (trans (rename f u)).
-Proof.
- apply (template_partial_contractions_prefix wfΣ translated universes (model := template_partial_local_model declarations universes)).
- exact (template_head_contractions_rename wfΣ _ _ _ renaming _ _ trace).
-Qed.
-
-Theorem template_partial_product_rename Γ Δ f
- (renaming : nren (Σ := Σ) Γ Δ f) T na sa sb A B
- (trace : template_head_contractions Σ Γ T (tProd na sa sb A B)) :
- graph body (request_whnf (trans_local Δ) (trans (rename f T)))
-   (Some (trans (rename f (tProd na sa sb A B)))).
-Proof.
- apply (template_partial_contractions_rename_prefix Γ Δ f renaming _ _ trace).
- apply template_partial_whnf_leaf. exact I.
-Qed.
 End Execution.
 
 Section Lookup.
@@ -1238,89 +1078,6 @@ Proof.
  rw /app_context firstn_skipn length in weakened. exact weakened.
 Qed.
 
-(** This is the query made after inferring a variable's type. Its result is
-    the lifted product, including the shift beneath its binder. The trace is
-    replayed in the runtime context rather than replaced by a fresh one. *)
-Theorem template_partial_declared_product_exposure Γ (wfΓ : wf_local Σ Γ) i decl
- (selected : nth_error Γ i = Some decl) na sa sb A B
- (trace : template_head_contractions Σ (skipn (S i) Γ) decl.(decl_type) (tProd na sa sb A B)) :
- graph body (request_whnf (trans_local Γ) (trans (lift (S i) 0 decl.(decl_type))))
-   (Some (trans (tProd na sa sb (lift (S i) 0 A) (lift (S i) 1 B)))).
-Proof.
- pose proof (exposed := template_partial_product_rename wfΣ translated universes _ _ _
-   (template_declaration_prefix_renaming Γ wfΓ i decl selected) _ _ _ _ _ _ trace).
- rw -!lift_rename in exposed. exact exposed.
-Qed.
-
-Corollary template_partial_certified_declaration_exposure Γ (wfΓ : wf_local Σ Γ) i decl
- (selected : nth_error Γ i = Some decl)
- (head : template_head_task (Σ := Σ) (skipn (S i) Γ) decl.(decl_type)) na sa sb A B
- (product : head.(head_task_end) = tProd na sa sb A B)
- (primitive : (match template_primitive_red_extract _ head.(head_task_red) with
-   | Some _ => true | None => false end) = true) :
- graph body (request_whnf (trans_local Γ) (trans (lift (S i) 0 decl.(decl_type))))
-   (Some (trans (tProd na sa sb (lift (S i) 0 A) (lift (S i) 1 B)))).
-Proof.
- destruct (template_primitive_red_extract _ head.(head_task_red)) as [trace|]; [|discriminate primitive].
- rw product in trace.
- exact (template_partial_declared_product_exposure Γ wfΓ i decl selected na sa sb A B trace).
-Qed.
-
-(** The actual application reader consumes the inferred declaration type.
-    Neither its source caches nor a reconstructed annotated term is used. *)
-Theorem template_partial_declared_application_reader Γ (wfΓ : wf_local Σ Γ) i decl
- (selected : nth_error Γ i = Some decl) na sa sb A B
- (trace : template_head_contractions Σ (skipn (S i) Γ) decl.(decl_type) (tProd na sa sb A B))
- cache_name cache_dom_sort cache_cod_sort cache_domain cache_codomain arg :
- graph body (request_infer (trans_local Γ)
-   (trans (tApp cache_name cache_dom_sort cache_cod_sort cache_domain cache_codomain (tRel i) arg)))
-   (Some (trans (subst0 [arg] (lift (S i) 1 B)))).
-Proof.
- rw trans_subst.
- apply template_partial_infer_mkApp with (A := trans (lift (S i) 0 decl.(decl_type)))
-   (na := na) (dom := trans (lift (S i) 0 A)).
- - exact (template_partial_infer_source_rel declarations universes (model := template_partial_local_model declarations universes) Γ i decl selected).
- - exact (template_partial_declared_product_exposure Γ wfΓ i decl selected _ _ _ _ _ trace).
-Qed.
-
-(** Neutral application comparison uses the runtime declaration's exposed
-    domain, even if the right operand was certified in another presentation
-    of the context. Its only remaining call compares the two arguments. *)
-Theorem template_partial_declared_neutral_application Γ (wfΓ : wf_local Σ Γ) i decl
- (selected : nth_error Γ i = Some decl) na sa sb A B
- (trace : template_head_contractions Σ (skipn (S i) Γ) decl.(decl_type) (tProd na sa sb A B))
- a b answer
- (shortcut : template_partial_shortcut (Ast.tApp (Ast.tRel i) [trans a])
-   (Ast.tApp (Ast.tRel i) [trans b]) = false)
- (arguments : graph body (request_compare (trans_local Γ) (trans (lift (S i) 0 A))
-   (template_relevance_sort na.(binder_relevance)) (trans a) (trans b)) (Some answer)) :
- graph body (request_neutral (trans_local Γ)
-   (Ast.tApp (Ast.tRel i) [trans a]) (Ast.tApp (Ast.tRel i) [trans b])) (Some answer).
-Proof.
- assert (head_equal : graph body (request_neutral (trans_local Γ) (Ast.tRel i) (Ast.tRel i)) (Some true)).
- { assert (same : eqb_template_term (Ast.tRel i) (Ast.tRel i) = true).
-   { destruct (eqb_template_term_spec (Ast.tRel i) (Ast.tRel i)); congruence. }
-   apply orec_returns_graph.
-   change (orec_returns body (TemplatePartial.neutral_step declarations universes
-     (trans_local Γ) (Ast.tRel i) (Ast.tRel i)) (Some true)).
-   cbn [TemplatePartial.neutral_step TemplatePartial.syntax TemplatePartial.action_bind orec_bind
-     template_partial_shortcut].
-   rw same. constructor. }
- apply orec_returns_graph.
- change (orec_returns body (TemplatePartial.neutral_step declarations universes (trans_local Γ)
-   (Ast.tApp (Ast.tRel i) [trans a]) (Ast.tApp (Ast.tRel i) [trans b])) (Some answer)).
- cbn [TemplatePartial.neutral_step TemplatePartial.syntax TemplatePartial.action_bind orec_bind].
- rw shortcut. apply template_partial_and_true.
- - apply template_partial_neutral. exact head_equal.
- - eapply template_partial_bind.
-   + apply template_partial_infer. exact (template_partial_infer_source_rel declarations universes (model := template_partial_local_model declarations universes) Γ i decl selected).
-   + eapply template_partial_bind.
-     * apply template_partial_head.
-       exact (template_partial_declared_product_exposure Γ wfΓ i decl selected _ _ _ _ _ trace).
-     * destruct answer.
-       -- apply template_partial_and_true; [apply template_partial_compare; exact arguments|constructor].
-       -- apply template_partial_and_false, template_partial_compare. exact arguments.
-Qed.
 End Lookup.
 End TemplateConversionPartialTransport.
 
@@ -1339,7 +1096,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduct
 Import PCUICContextConversionTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPrincipalOrder TemplateConversionPartialProofs.TemplateConversionPartialTypes TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionContextOrder TemplateConversionPartialJoint TemplateConversionCertifiedReader TemplateConversionPartialTransport TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionPartialProofs.TemplateConversionPartialProgress TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionOriginProgress TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionComparison PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder PartialFixpointGraph.
+Import TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPrincipalOrder TemplateConversionPartialProofs.TemplateConversionPartialTypes TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionContextOrder TemplateConversionCertifiedReader TemplateConversionPartialTransport TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionPartialProofs.TemplateConversionPartialProgress TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionOriginProgress TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionComparison PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder PartialFixpointGraph.
 Import TemplateConversionVerdicts.TemplateConversionLocalModel.
 Import Partial PFix.
 Import ssreflect ssrbool Lia.
@@ -1364,26 +1121,6 @@ Definition template_contextual_extend Γ nΓ na sa A nA
      (eq_sym (app_context_nil_l Γ))).
 
 End Measure.
-
-Section ContextualJoint.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
-
-Variable comparison_progress : context -> template_partial_obligation (Σ := Σ) -> Prop.
-
-Definition template_contextual_joint_core (reserve : context) (request : template_partial_obligation (Σ := Σ)) : Prop :=
- match request with
- | partial_evaluation task => template_partial_head_call_progress (declarations := declarations) (model := template_partial_local_model declarations universes) task
- | partial_comparison (simulation_types p) =>
-     template_partial_type_agreement wfΣ hInj hNorm hComparison declarations p
- | _ => comparison_progress reserve request
- end.
-
-End ContextualJoint.
 
 Section TypeOrigins.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
@@ -1442,4 +1179,4 @@ Let parent :=
 End Products.
 End TemplateConversionContextualJoint.
 
-Export TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalSources TemplateConversionCertifiedReader TemplateConversionContextOrder TemplateConversionOriginPrefixes TemplateConversionPrincipalEta TemplateConversionPrincipalOrder TemplateConversionPartialJoint TemplateConversionPartialTransport TemplateConversionContextualJoint.
+Export TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalSources TemplateConversionCertifiedReader TemplateConversionContextOrder TemplateConversionOriginPrefixes TemplateConversionPrincipalEta TemplateConversionPrincipalOrder TemplateConversionPartialTransport TemplateConversionContextualJoint.

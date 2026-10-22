@@ -833,16 +833,16 @@ typing witnesses rather than constructing them, and their parity is a regression
 check, not a correctness theorem. Six tests of certified internal readers and
 head recognition do not call the comparison entry point.
 
-Regenerate the shared-fixture suite with
-`python3 safechecker/tests/generate_template_conversion_parity.py`; use `--check`
-to detect drift. The generated comparison suites are included in `_RocqProject.in` and the normal
+The comparison suites are included in `_RocqProject.in` and the normal
 SafeChecker build.
 
-### Single-context partial proof development
+### Local step of the partial checkers
 
-[`TemplateConversionPartial.v`](TemplateConversionPartial.v) defines
-`isconv_template_partial` with `rocq-partial`. It computes directly on Template
-syntax and has no recursive fuel argument. Its execution graphs are defined in
+[`TemplateConversionPartial.v`](TemplateConversionPartial.v) defines the
+single-context requests (`whnf`, `infer`, `sort`) and their step function on
+Template syntax, with no fuel argument. The two-context checker runs these
+local requests through this step and answers every comparison itself; the
+step returns `None` on comparison requests. Execution graphs are defined in
 [`PartialFixpointGraph.v`](PartialFixpointGraph.v).
 
 [`TemplateConversionPartialHeadProgress (in TemplateConversionPartialProofs.v)`](TemplateConversionPartialProofs.v)
@@ -854,14 +854,6 @@ recursive arguments use the execution agreement proved in
 iota from translated constructor and branch metadata. Singleton guards reuse the
 two type certificates retained by their reduction or stopping certificate.
 
-[`TemplateConversionPartialJoint (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v) discharges
-head evaluation, principal type reading, application of inferred types, and the
-bridge from saved singleton guards to type comparison in one induction. Its
-remaining premise is the local comparison step under the strictly smaller
-certificate hypothesis. General comparison progress, including execution in the
-common context after descending through different convertible binder domains,
-remains to be proved before this version has a global termination theorem.
-
 [`TemplateConversionContextOrder (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v) constructs
 normalization certificates for well-formed contexts from `DeepNormalizationIn`.
 Declaration lookup retains both the selected type certificate and its prefix
@@ -870,20 +862,10 @@ the extended context certificate and still strictly decrease the shared forest,
 including when other context evidence is carried along.
 
 [`TemplateConversionContextualJoint (in TemplateConversionPrincipalReaders.v)`](TemplateConversionPrincipalReaders.v)
-adds this evidence to the joint induction's measure. Initial context certificates
-come from well-formedness and `DeepNormalizationIn`; ordinary head, reader and
-guard calls keep them unchanged. The recursive hypothesis also permits changing
-the context when the combined forest decreases. The product step uses this
-hypothesis for both domains and codomains, retaining the left domain in the
-extended context. For literal product certificates it proves definedness,
-including shortcut acceptance, and agreement with declarative conversion in the
-branch that performs recursive comparison. Declaration lookup spends the context evidence on a smaller head query for
-its lifted type in the full runtime context, retaining the prefix evidence for
-nested queries. The declaration-head progress lemma
-uses this decrease to obtain the actual checker graph from the joint induction
-hypothesis. These results introduce no executable normalization or annotation
-reconstruction. The general comparison step remains open: the retained context
-must still be related to each nested call's runtime context.
+defines the measure that adds this context evidence to a query, and proves its
+decrease for product domains and codomains (retaining the left domain in the
+extended context) and for declaration lookup, which spends the context evidence
+on a smaller head query for the lifted type in the full runtime context.
 
 [`TemplateConversionContextTransportTests (in TemplateConversionSplitTests.v)`](TemplateConversionSplitTests.v)
 checks the inferred-type transport needed by this induction. It constructs
@@ -894,7 +876,7 @@ the inferred type with `n` wrappers has size at least `2n + 2`; the original
 unwrapped query has size two. Thus a transport bound depending only on the
 original source query is impossible. The file also proves that retaining the
 target declaration's own type certificate supplies the strict decrease needed
-for this family in the shared forest order. The contextual joint induction now
+for this family in the shared forest order. The two-context joint induction now
 retains that evidence across recursive comparisons. Weakening the retained
 declaration query into its runtime context now preserves its size; transport
 between contexts with merely convertible declaration types remains open.
@@ -918,13 +900,10 @@ certified declaration-type reduction, without a primitive-trace restriction.
 This is weakening along `nren`; it does not assume a size bound for transport
 between contexts whose declaration types are only convertible.
 
-[`TemplateConversionPartialTransportTests (in TemplateConversionPartialTestSuite.v)`](TemplateConversionPartialTestSuite.v)
-constructs a well-formed context with `f : let T := A in (T -> T)` and `x : A`.
-It proves typings for `f x` and an application whose argument contains two nested
-identity lets. Their syntax shortcut fails. The regression uses the transported
-query in both inference and neutral comparison, then checks that the public
-partial comparison computes `Some true`. The expected product preserves the
-reference to `A` beneath its binder after crossing both newer declarations.
+[`TemplateConversionTransportFixtures (in TemplateConversionTestFixtures.v)`](TemplateConversionTestFixtures.v)
+constructs a well-formed context with `f : let T := A in (T -> T)` and `x : A`,
+with typings for `f x` and an application whose argument contains two nested
+identity lets. The split and staged test files reuse it.
 
 ### Bridges for the bounded reference implementation
 

@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionTwoContexts TemplateConversionPartialTestSuite
+  TemplateConversionTwoContexts TemplateConversionTestFixtures
   TemplateDirectCheckHeadTests TemplateStagedEnvironment TemplateStagedEnvironmentTests
   TemplateStagedConversion.
 From Partial Require Import Util Partial PFix.
@@ -21,7 +21,7 @@ Definition staged_conversion_test_beta :=
 
 Ltac staged_conversion_exec :=
   apply staged_split_graph_value;
-  eapply (TemplateConversionPartialTests.observe_graph _ 128);
+  eapply (TemplateConversionObservation.observe_graph _ 128);
   apply eqb_eq; vm_compute; reflexivity.
 
 Example staged_reader_pending_head :
