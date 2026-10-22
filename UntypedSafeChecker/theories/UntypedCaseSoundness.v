@@ -14,7 +14,7 @@ From Partial Require Import Util Partial PFix.
 Set Default Goal Selector "!".
 
 Section Facts.
-Context {cf : checker_flags} {Σ : global_env_ext} {declarations : Ast.Env.global_declarations}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {declarations : Ast.Env.global_declarations}.
 Local Abbreviation universes := (template_constraint_universes Σ).
 Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ))).
 Definition accepted Γ' x y : Prop := sound_request (Σ := Σ) (untyped_conv Γ' x y) (Some true).

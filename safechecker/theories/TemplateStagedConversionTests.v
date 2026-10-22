@@ -19,9 +19,24 @@ Definition staged_conversion_test_box := Ast.mkApps (Ast.tInd heads_box []) [Ast
 Definition staged_conversion_test_beta :=
   Ast.tApp (Ast.tLambda heads_name (Ast.tSort Sort.type0) (Ast.tRel 0)) [Ast.tRel 0].
 
+Ltac staged_conversion_graph :=
+ lazymatch goal with
+ | |- @graph ?Q ?R ?body ?q ?r =>
+     let query := eval vm_compute in q in
+     let certificate := partial_graph_certificate Q R body query (body query) in
+     lazymatch certificate with @existT _ _ ?answer ?proof =>
+       first [exact proof |
+         let result_eq := fresh "execution_result" in
+         assert (result_eq : answer = r) by
+           (apply ReflectEq.eqb_eq; vm_compute; reflexivity);
+         exact (@eq_ind (R q) answer (fun result => @graph Q R body q result)
+           proof r result_eq)]
+     end
+ end.
+
 Ltac staged_conversion_exec :=
   apply staged_split_graph_value;
-  solve_partial_graph.
+  staged_conversion_graph.
 
 Example staged_reader_pending_head :
   staged_conversion_test_run (split_local (request_infer [] (Ast.tInd heads_box []))) ↦

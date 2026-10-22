@@ -14,6 +14,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp PCUICSubstCongr PCUICRenameTyp
   PCUICWeakeningTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.SafeChecker Require Import TemplateCaseContextTransport.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
   TemplateCaseCompleteness PCUICConversionCongruence PartialFixpoint PartialFixpointGraph.

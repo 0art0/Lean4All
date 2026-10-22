@@ -46,8 +46,8 @@ Proof.
   assert (inputs : ∥ All2 (direct_positive_constructor_input (arities_env Σ kn md)
     kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)) body.(ind_ctors) datas ∥).
   { clear -typed same. induction same as [|cd data cds datas [encoded sorts] same ih]; [apply sq; constructor|].
-    destruct (ih (TemplateIndCheck.All_tl typed)) as [tail]. apply sq. constructor; [|exact tail].
-    split; [exact (TemplateIndCheck.All_hd typed)|exact encoded]. }
+    destruct (ih (TemplateDirectBlockPositivity.All_tl typed)) as [tail]. apply sq. constructor; [|exact tail].
+    split; [exact (TemplateDirectBlockPositivity.All_hd typed)|exact encoded]. }
   destruct inputs as [inputs].
   assert (positive : All (fun cd => positive_cstr (arities_env Σ kn md) kn md i [] cd.(cstr_type)) body.(ind_ctors)).
   { pose proof (constructors := onConstructors valid). clear -constructors wfAr.

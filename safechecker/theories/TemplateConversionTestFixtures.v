@@ -9,27 +9,85 @@ From MetaRocq.Common Require BasicAst Universes.
 From MetaRocq.Template Require Ast.
 From Partial Require Partial PFix.
 (** Direct construction of finite rocq-partial call graphs for regression tests.
-    This proof tactic unfolds one step per call and has no observation budget. *)
+    The tactic builds a finite call-tree witness. Its structural verifier is
+    proved sound below; no observation budget or untrusted proof cast is used. *)
 From Partial Require Import Util Partial PFix.
 
-Ltac partial_graph_certificate Q R body q tree :=
- let reduced := eval hnf in tree in
- lazymatch reduced with
- | o_ret ?a =>
-     let answer := eval vm_compute in a in
-     let proof := constr:(@ret_graph Q R body q answer) in
-     constr:(@existT (R q) (fun v => @orec_graph Q R body q tree v) answer proof)
- | o_rec ?call ?next =>
-     let query := eval vm_compute in call in
-     let called := partial_graph_certificate Q R body query (body query) in
-     lazymatch called with @existT _ _ ?answer ?called_proof =>
-       let rest := partial_graph_certificate Q R body q (next answer) in
-       lazymatch rest with @existT _ _ ?result ?rest_proof =>
-         let proof := constr:(@rec_graph Q R body q query next answer result called_proof rest_proof) in
-         constr:(@existT (R q) (fun v => @orec_graph Q R body q tree v) result proof)
-       end
-     end
+From MetaRocq.SafeChecker Require Import PartialFixpointGraph.
+Inductive test_trace := trace_ret | trace_call (called rest : test_trace).
+Fixpoint trace_run {Q R} (body : forall q : Q, orec Q R (R q))
+ (trace : test_trace) {C} (tree : orec Q R C) : option C :=
+ match trace, tree with
+ | trace_ret, o_ret a => Some a
+ | trace_call called rest, o_rec q next =>
+   match trace_run body called (body q) with
+   | Some answer => trace_run body rest (next answer)
+   | None => None
+   end
+ | _, _ => None
  end.
+Lemma trace_run_sound {Q R} (body : forall q : Q, orec Q R (R q)) trace :
+ forall C (tree : orec Q R C) r,
+ trace_run body trace tree = Some r -> orec_returns body tree r.
+Proof.
+ induction trace as [|called ihcalled rest ihrest]; intros C tree r h;
+ destruct tree as [a|P next|q next]; cbn in h; try discriminate.
+ - injection h as <-. constructor.
+ - destruct (trace_run body called (body q)) as [answer|] eqn:ha; try discriminate.
+   econstructor.
+   + apply orec_returns_graph. exact (ihcalled _ _ _ ha).
+   + exact (ihrest _ _ _ h).
+Qed.
+(** Witness search records the next outstanding call and its position in the
+    tree. VM reduction computes only data, avoiding normalization of recursive
+    continuations in Ltac. Search itself is untrusted: [trace_run_sound] checks
+    the completed witness before it is used as a graph proof. *)
+Inductive trace_progress (Q C : Type) :=
+| trace_done (answer : C)
+| trace_need (query : Q) (plug : test_trace -> test_trace)
+| trace_blocked.
+Arguments trace_done {Q C} answer.
+Arguments trace_need {Q C} query plug.
+Arguments trace_blocked {Q C}.
+Fixpoint trace_probe {Q R} (body : forall q : Q, orec Q R (R q))
+ (trace : test_trace) {C} (tree : orec Q R C) : trace_progress Q C :=
+ match tree with
+ | o_ret a => trace_done a
+ | o_grd _ _ => trace_blocked
+ | o_rec q next =>
+   match trace with
+   | trace_ret => trace_need q (fun called => trace_call called trace_ret)
+   | trace_call called rest =>
+     match trace_probe body called (body q) with
+     | trace_done answer =>
+       match trace_probe body rest (next answer) with
+       | trace_done result => trace_done result
+       | trace_need query plug => trace_need query (fun t => trace_call called (plug t))
+       | trace_blocked => trace_blocked
+       end
+     | trace_need query plug => trace_need query (fun t => trace_call (plug t) rest)
+     | trace_blocked => trace_blocked
+     end
+   end
+ end.
+Ltac trace_search body tree trace finish :=
+ let outcome := eval vm_compute in (trace_probe body trace tree) in
+ lazymatch outcome with
+ | trace_done ?answer => finish answer trace
+ | trace_need ?query ?plug =>
+   trace_search body (body query) constr:(trace_ret) ltac:(fun answer called =>
+     let extended := eval vm_compute in (plug called) in
+     trace_search body tree extended finish)
+ end.
+Ltac trace_certificate body tree finish :=
+ trace_search body tree constr:(trace_ret) finish.
+Ltac partial_graph_certificate Q R body q tree :=
+ trace_certificate body tree ltac:(fun answer trace =>
+   let proof := constr:(ltac:(
+     apply orec_returns_graph;
+     apply (trace_run_sound body trace);
+     vm_compute; reflexivity) : @orec_graph Q R body q tree answer) in
+   constr:(@existT (R q) (fun v => @orec_graph Q R body q tree v) answer proof)).
 Ltac solve_partial_graph :=
  lazymatch goal with
  | |- @graph ?Q ?R ?body ?q ?r =>

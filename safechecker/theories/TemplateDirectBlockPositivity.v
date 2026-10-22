@@ -26,6 +26,16 @@ Fixpoint direct_block_positivity declarations kn ninds npars u arities i
         else p_ret false)
   end.
 
+Definition All_uncons {A} {P : A -> Type} {x l} (h : All P (x :: l)) :
+  P x × All P l.
+Proof. depelim h. split; assumption. Defined.
+
+Definition All_hd {A} {P : A -> Type} {x l} (h : All P (x :: l)) : P x :=
+  (All_uncons h).1.
+Definition All_tl {A} {P : A -> Type} {x l} (h : All P (x :: l)) : All P l :=
+  (All_uncons h).2.
+
+
 Definition direct_positive_constructor_input {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     kn ninds npars u (cd : constructor_body) (data : direct_constructor_data) : Type :=
   (∑ s, typing Σ [] cd.(cstr_type) (tSort s)) *
@@ -144,7 +154,7 @@ Proof.
       * exact (constructor_source_erasure _ _ _ _ _ _ _ _ _ _ head).
     + constructor; [apply direct_constructor_encoding_evidence|exact encoded].
     + intro positive. constructor.
-      * exact (direct_evidence_on_constructor Σ kn md ninds i body raw data wfAr head relevant (TemplateIndCheck.All_hd positive)).
-      * exact (formed (TemplateIndCheck.All_tl positive)).
+      * exact (direct_evidence_on_constructor Σ kn md ninds i body raw data wfAr head relevant (All_hd positive)).
+      * exact (formed (All_tl positive)).
     + constructor; [exact (constructor_source_readback _ _ _ _ _ _ _ _ _ _ head)|exact readback].
 Qed.

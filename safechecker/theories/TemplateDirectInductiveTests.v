@@ -3,8 +3,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
-From MetaRocq.PCUIC Require Import PCUICAst.
-From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCheck TemplateDirectInductiveCorrectness
+From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec.
+From MetaRocq.SafeChecker Require Import TemplateGuardChecking TemplateDirectInductiveCheck TemplateDirectInductiveCorrectness
   TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectArityTests
   TemplateDirectDeclarationTests TemplateDirectBlockConstructors TemplateConstructorReadback
   TemplateStagedEnvironment TemplateConversion TemplateDirectCheck.
@@ -55,3 +55,19 @@ Proof. apply hasdef_ret. Qed.
 Example direct_mutual_rejects_extra_raw_body ds levels constraints sort guard kn signature i raw :
   direct_inductive_bodies ds levels constraints sort guard kn signature i [] [raw] ↦ None.
 Proof. apply hasdef_ret. Qed.
+
+(** Public entry points for extraction. The certificate remains a proof
+    argument of the public checker; extraction erases it. These fixtures
+    contain no recursive term blocks, so their Template guard rejects all
+    such blocks. The sort flag selects ordinary Prop, used by the record
+    fixture, rather than SProp. *)
+Definition inductive_test_kernel_guard : GuardChecker :=
+  {| PCUICCumulativitySpec.guard := fun _ _ _ _ => False |}.
+Definition inductive_test_template_guard : TemplateGuardChecker :=
+  {| TemplateGuardChecking.template_guard := inductive_test_guard |}.
+Definition inductive_test_run_environment :=
+  @check_template_kernel_environment inductive_test_kernel_guard
+    inductive_test_template_guard false.
+Definition inductive_test_run bodies :=
+  inductive_test_run_environment (inductive_test_environment
+    [(inductive_test_kn, Ast.Env.InductiveDecl (inductive_test_block bodies))]).
