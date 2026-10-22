@@ -1,7 +1,7 @@
-From f8d6f9f72fd77c9f9a829f19f77e5effd602879b Mon Sep 17 00:00:00 2001
+From 34ecb8698568573d118ca741dbf94965beafe0f5 Mon Sep 17 00:00:00 2001
 From: tristan <tristan@galileilabs.ai>
 Date: Thu, 22 Oct 2026 06:16:56 +0000
-Subject: [PATCH 5/5] Reject projections Lean forbids out of propositions
+Subject: [PATCH] Reject projections Lean forbids out of propositions
 
 Lean only projects proofs out of a structure in Prop, and only those that
 no earlier data field is needed to state. Check this before translating a
@@ -13,7 +13,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 22 insertions(+)
 
 diff --git a/src/lean.ml b/src/lean.ml
-index 17227fd..13a1e30 100644
+index 152fad2..413255b 100644
 --- a/src/lean.ml
 +++ b/src/lean.ml
 @@ -1128,6 +1128,27 @@ let mk_string char string_of_chars list char_uinst mkChar s =
