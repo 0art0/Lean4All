@@ -156,6 +156,31 @@ stronger:
 The axiom `guard_red1` (guard preserved by a one-step reduction) was dropped.
 **Please confirm** that these are acceptable shapes for the guard contract.
 
+### 1.9 The Template guard and its coincidence with PCUIC's (2026-10-22)
+
+`TemplateGuardChecking.v` postulates a decidable guard on Template recursive
+blocks (`template_guard_checking`), seen in a staged Template environment, and
+assumes (`template_guard_coincidence`) that for every PCUIC block `mfix` in
+`Γ` over `Σ`, and every staged translation `ds` of `Σ`'s declarations:
+
+    template_guard ... ds is_cofix (trans_local Γ) (map template_erased_definition mfix) = true
+    <-> fix_guard Σ Γ mfix /\ wf_fixpoint Σ mfix      (cofix_guard, wf_cofixpoint for cofixpoints)
+
+`check_template_kernel_environment` now runs this guard instead of taking one
+as an argument, and its soundness and completeness no longer carry a guard
+hypothesis. Two choices to check:
+
+- The coincidence includes `wf_fixpoint`/`wf_cofixpoint` (each recursive
+  argument is an inductive of the right finiteness), as the kernel's own
+  guard check does. Otherwise the checker would need a separate Template
+  decision for `wf_fixpoint`, which does not exist.
+- The coincidence is stated for every block, typed or not. The previous
+  interface (`direct_recursive_guard_spec`) only asked it of well-typed
+  blocks, which is weaker and would suffice.
+
+Extraction realizes `template_guard_checking` by accepting every block, as
+before, since no Template guard checker is implemented.
+
 ---
 
 ## 2. Decisions taken without you
@@ -453,9 +478,9 @@ it at `8571bf412`.
   `check_template_kernel_environment` runs on Template syntax only, with
   annotated witnesses only in proofs. It is total, sound, and complete on
   erased well-formed environments. Positivity, projections, universe and
-  elimination checks are included. The concrete guard is a parameter; the
-  temporary accept-all backend uses the assumption `assumed_guarded`
-  (`TemplateQuoteCheck`).
+  elimination checks are included. The guard is the Template guard postulated
+  in `TemplateGuardChecking` (1.9); the bounded checker's accept-all backend
+  uses the assumption `assumed_guarded` (`TemplateQuoteCheck`).
 
 ---
 
@@ -499,6 +524,8 @@ Normalization is assumed, not proved.
 
 - `guard_checking_correct`: the guard contract (1.8). `assumed_guarded` is used
   by the accept-all backend only.
+- `template_guard_checking` and `template_guard_coincidence`: the Template
+  guard and its coincidence with the PCUIC one (1.9).
 - `CacheChildrenReducedPositivityStatement` and
   `SaturatedValueReplacementStatement`
   (`safechecker/theories/{PCUIC,Template}PositivityOpenStatements.v`). Checker

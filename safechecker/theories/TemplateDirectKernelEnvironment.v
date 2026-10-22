@@ -3,8 +3,9 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
+From MetaRocq.SafeChecker Require Import TemplateGuardChecking TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
   TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck
   TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel TemplateStagedEnvironment
   TemplateEnvUniverses TemplateEnvCheck TemplateEnvWalk TemplateDirectArityCheck PCUICEqualityDec.
@@ -122,28 +123,47 @@ Proof.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
-Inductive direct_kernel_environment_certificate sprop guard : Prop :=
-| certify_direct_kernel_environment {cf : checker_flags} :
-    sprop = use_sprop -> direct_inductive_resources guard -> direct_kernel_environment_certificate sprop guard.
+(** What the checker assumes besides the guard, which [TemplateGuardChecking]
+    postulates once for all. *)
+Record direct_kernel_assumptions {cf : checker_flags} : Prop := {
+  kernel_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
+  kernel_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
+  kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
+}.
 
-Definition direct_kernel_environment_domain sprop guard raw
-    (certificate : direct_kernel_environment_certificate sprop guard) :
-  defined (direct_kernel_environment sprop guard raw).
+Lemma template_guard_resources {cf : checker_flags} (assumptions : direct_kernel_assumptions) :
+  direct_inductive_resources template_guard.
 Proof.
-  destruct certificate as [cf -> resources].
-  destruct (direct_kernel_environment_correct guard resources raw) as [r [[domain computed] sound]]. exact domain.
+  destruct assumptions as [injectivity normalization comparison].
+  constructor; [exact injectivity|exact normalization|exact comparison|].
+  intros Σ ds _ translated. exact (sq (template_guard_sound Σ ds translated)).
 Qed.
 
-Definition check_template_kernel_environment sprop guard raw certificate :=
-  value (direct_kernel_environment sprop guard raw) (direct_kernel_environment_domain sprop guard raw certificate).
+Inductive direct_kernel_environment_certificate sprop : Prop :=
+| certify_direct_kernel_environment {cf : checker_flags} :
+    sprop = use_sprop -> direct_kernel_assumptions -> direct_kernel_environment_certificate sprop.
 
-Theorem check_template_kernel_environment_sound sprop guard raw certificate checked :
-  check_template_kernel_environment sprop guard raw certificate = Some checked ->
+Definition direct_kernel_environment_domain sprop raw
+    (certificate : direct_kernel_environment_certificate sprop) :
+  defined (direct_kernel_environment sprop template_guard raw).
+Proof.
+  destruct certificate as [cf -> assumptions].
+  destruct (direct_kernel_environment_correct template_guard (template_guard_resources assumptions) raw)
+    as [r [[domain computed] sound]]. exact domain.
+Qed.
+
+(** The checker the pipeline extracts, running the postulated Template guard. *)
+Definition check_template_kernel_environment sprop raw certificate :=
+  value (direct_kernel_environment sprop template_guard raw) (direct_kernel_environment_domain sprop raw certificate).
+
+Theorem check_template_kernel_environment_sound sprop raw certificate checked :
+  check_template_kernel_environment sprop raw certificate = Some checked ->
   ∥ ∑ (cf : checker_flags) Σ, @wf cf Σ * (trans_global_env Σ = Some checked) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf -> resources].
-  destruct (direct_kernel_environment_correct guard resources raw) as [result [actual sound]].
+  destruct certificate as [cf -> assumptions].
+  destruct (direct_kernel_environment_correct template_guard (template_guard_resources assumptions) raw)
+    as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
   destruct sound as [[Σ sound]]. apply sq. exists cf, Σ. exact sound.
 Qed.

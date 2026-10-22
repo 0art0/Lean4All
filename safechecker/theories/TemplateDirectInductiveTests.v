@@ -43,11 +43,6 @@ Definition inductive_test_record := inductive_test_body_sort (Sort.super Sort.sP
 Definition inductive_test_block bodies := arity_test_block [] 0 bodies.
 Definition inductive_test_environment declarations :=
   direct_prefix declaration_test_univs Retroknowledge.empty declarations.
-Definition inductive_test_run bodies certificate :=
-  check_template_kernel_environment false inductive_test_guard
-    (inductive_test_environment [(inductive_test_kn, Ast.Env.InductiveDecl (inductive_test_block bodies))]) certificate.
-Definition inductive_test_run_environment raw certificate :=
-  check_template_kernel_environment false inductive_test_guard raw certificate.
 Definition inductive_test_user_constant : Ast.Env.constant_body :=
   {| Ast.Env.cst_type := inductive_test_ref 0;
      Ast.Env.cst_body := Some (Ast.tConstruct (mkInd inductive_test_kn 0) 0 []);

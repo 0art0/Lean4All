@@ -190,7 +190,11 @@ name freshness and decides universe metadata constraints before checking each
 declaration. Runtime prefixes and results contain only Template data; annotated
 well-formed prefixes occur only in squashed proof witnesses. Soundness includes
 readback up to the permitted adaptations. On typed erasures, completeness
-returns the original Template environment exactly. Constant-only completeness
+returns the original Template environment exactly. Recursive blocks are
+checked by the Template guard that
+[`TemplateGuardChecking.v`](TemplateGuardChecking.v) postulates, together with
+its coincidence with the PCUIC guard along the translation; soundness and
+completeness follow from that coincidence, without a guard hypothesis. Constant-only completeness
 needs no inductive-acceptance assumption and can use `direct_reject_inductive`.
 This generic interface retains explicit inductive-worker contracts. The concrete
 `check_template_kernel_environment` entry point above instantiates the walk with

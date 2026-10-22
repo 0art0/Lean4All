@@ -241,6 +241,7 @@ theories/TemplateDirectInductiveCheck.v
 theories/TemplateDirectInductiveAssembly.v
 theories/TemplateDirectInductiveMetadata.v
 theories/TemplateDirectInductiveTyping.v
+theories/TemplateGuardChecking.v
 theories/TemplateDirectInductiveCorrectness.v
 theories/TemplateDirectKernelEnvironment.v
 theories/TemplateDirectInductiveCompleteness.v

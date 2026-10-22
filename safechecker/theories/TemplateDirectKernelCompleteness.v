@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
+From MetaRocq.SafeChecker Require Import TemplateGuardChecking TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
   TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck TemplateDirectEnvCheck
   TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateDirectCheckCompleteness
   TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel
@@ -92,13 +92,14 @@ Proof.
   - apply hasdef_ret.
 Qed.
 
-Theorem check_template_kernel_environment_complete {cf : checker_flags} guard
-    (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
+Theorem check_template_kernel_environment_complete {cf : checker_flags}
+    (assumptions : direct_kernel_assumptions)
     Σ raw (valid : wf Σ) (erased : trans_global_env Σ = Some raw)
-    (certificate : direct_kernel_environment_certificate use_sprop guard) :
-  check_template_kernel_environment use_sprop guard raw certificate = Some raw.
+    (certificate : direct_kernel_environment_certificate use_sprop) :
+  check_template_kernel_environment use_sprop raw certificate = Some raw.
 Proof.
   unfold check_template_kernel_environment.
   apply (proj1 (hasdef_equiv _ _ _)).
-  exact (direct_kernel_environment_complete guard resources complete Σ raw valid erased).
+  exact (direct_kernel_environment_complete template_guard (template_guard_resources assumptions)
+    (fun Σ ds _ translated => sq (template_guard_complete Σ ds translated)) Σ raw valid erased).
 Qed.
