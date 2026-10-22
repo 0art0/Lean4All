@@ -3,7 +3,7 @@
     normal forms with the same rigid head and pairwise related components are
     convertible at any of their types. Variables, constants, projections and
     ordinary applications are proved here; saturated global nodes, matches and
-    recursive blocks are collected in [untyped_neutral_obligations]. *)
+    recursive blocks are proved in [UntypedCaseAssembly] and [UntypedFixSoundness]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -16,7 +16,10 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateConversionSplitNeutrals TemplateElaborationCompleteness PCUICConversionCongruence
   PartialFixpointGraph.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionSoundness.
+  UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness.
+From MetaRocq.PCUIC Require Import PCUICGlobalEnv PCUICEquality PCUICConversionBoundary PCUICCtxInst.
+From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From Partial Require Import Util Partial PFix.
 Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionSimulations.TemplateConversionSyntactic
@@ -136,25 +139,153 @@ Definition global_application (t : Ast.term) : bool :=
  | _ => false
  end.
 
-(** The neutral shapes not treated here. *)
-Record untyped_neutral_obligations := {
- obligation_global : forall Γ t u r, global_application t || global_application u = true ->
-   under (Untyped.neutral_step declarations universes Γ t u) r -> neutral_sound (Σ := Σ) Γ t u r;
- obligation_case : forall Γ ci p c brs ci' p' c' brs' r,
-   under (Untyped.neutral_step declarations universes Γ (Ast.tCase ci p c brs) (Ast.tCase ci' p' c' brs')) r ->
-   neutral_sound (Σ := Σ) Γ (Ast.tCase ci p c brs) (Ast.tCase ci' p' c' brs') r;
- obligation_fix : forall Γ ds k es l r,
-   under (Untyped.neutral_step declarations universes Γ (Ast.tFix ds k) (Ast.tFix es l)) r ->
-   neutral_sound (Σ := Σ) Γ (Ast.tFix ds k) (Ast.tFix es l) r;
- obligation_cofix : forall Γ ds k es l r,
-   under (Untyped.neutral_step declarations universes Γ (Ast.tCoFix ds k) (Ast.tCoFix es l)) r ->
-   neutral_sound (Σ := Σ) Γ (Ast.tCoFix ds k) (Ast.tCoFix es l) r }.
+(** ** Global applications
 
-Theorem neutral_step_sound (ob : untyped_neutral_obligations) Γ' t' u' r :
+    An inductive or a constructor applied to arguments is a saturated node of
+    the specification: the heads are compared by name and instance, the
+    arguments pairwise, and the telescope walk [cumul_Ind] and
+    [cumul_Construct] ask for is rebuilt from the pairwise conversions. *)
+
+Lemma global_heads_none f g : template_global_head f = false -> template_global_head g = false ->
+ Untyped.global_heads universes f g = None.
+Proof. intros nf ng. destruct f; try discriminate nf; destruct g; try discriminate ng; reflexivity. Qed.
+
+Lemma cmp_instance_sym v v' :
+ cmp_universe_instance (compare_universe Σ Conv) v v' -> cmp_universe_instance (compare_universe Σ Conv) v' v.
+Proof.
+ intro h. apply Forall2_sym in h. eapply Forall2_impl; [exact h|].
+ intros x y e. cbn in e |- *. symmetry. exact e.
+Qed.
+
+Lemma inductive_nodes_conversion Γ i v v' args args' A B
+ (instances : cmp_universe_instance (compare_universe Σ Conv) v v')
+ (pairs : All2 (untyped_convertible (Σ := Σ) Γ) args args')
+ (left : typing Σ Γ (tInd i v args) A) (right : typing Σ Γ (tInd i v' args') B) :
+ ∥ cumulSpec0 typing Σ Γ Conv (tInd i v args) (tInd i v' args') A ∥.
+Proof.
+ destruct (inversion_tInd (wfΣ := wfΣ) left) as [mdecl [idecl [local [declared [consistent walkL]]]]].
+ destruct (inversion_tInd (wfΣ := wfΣ) right) as [mdecl' [idecl' [_ [declared' [consistent' walkR]]]]].
+ destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
+   (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
+ pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
+ pose proof (walkR' := ctx_inst_instances (wfΣ := wfΣ) look consistent' consistent
+   (cmp_instance_sym _ _ instances) local (conv_boundary_ind_telescope_decl (wfΣ := wfΣ) declared) walkR).
+ destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) local declared consistent) as [hw _].
+ assert (hw' : wf_local Σ (Γ ,,, [] ,,, List.rev (List.rev (ind_telescope mdecl idecl v))))
+   by (rewrite List.rev_involutive; exact hw).
+ destruct (untyped_telescope_walk wfΣ Γ (List.rev (ind_telescope mdecl idecl v)) [] [] [] args args' hw'
+   (conv_subslet2_nil Γ) ltac:(rewrite subst_telescope_empty; exact walkL)
+   ltac:(rewrite subst_telescope_empty; exact walkR') pairs) as [walk].
+ rewrite subst_telescope_empty in walk.
+ apply sq. refine (conversion_retype wfΣ _ left).
+ eapply cumul_Ind; [exact local|exact declared|exact consistent|exact consistent'|exact instances|].
+ exact (cumul_ctx_inst_impl walk (fun _ _ _ c => c.1)).
+Qed.
+
+Lemma constructor_nodes_conversion Γ i k v v' args args' A B
+ (instances : cmp_universe_instance (compare_universe Σ Conv) v v')
+ (pairs : All2 (untyped_convertible (Σ := Σ) Γ) args args')
+ (left : typing Σ Γ (tConstruct i k v args) A) (right : typing Σ Γ (tConstruct i k v' args') B) :
+ ∥ cumulSpec0 typing Σ Γ Conv (tConstruct i k v args) (tConstruct i k v' args') A ∥.
+Proof.
+ destruct (inversion_tConstruct (wfΣ := wfΣ) left) as [mdecl [idecl [cdecl [local [declared [consistent walkL]]]]]].
+ destruct (inversion_tConstruct (wfΣ := wfΣ) right) as [mdecl' [idecl' [cdecl' [_ [declared' [consistent' walkR]]]]]].
+ destruct (declared_constructor_inj (declared_constructor_to_gen (wfΣ := wfΣ) declared')
+   (declared_constructor_to_gen (wfΣ := wfΣ) declared)) as [<- [<- ->]].
+ pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 (proj1 declared))).
+ unfold cstr_telescope in walkR. rewrite <- subst_instance_app_ctx in walkR.
+ pose proof (walkR' := ctx_inst_instances (wfΣ := wfΣ) look consistent' consistent
+   (cmp_instance_sym _ _ instances) local (conv_boundary_cstr_telescope_decl (wfΣ := wfΣ) declared) walkR).
+ rewrite subst_instance_app_ctx in walkR'.
+ pose proof (hw := conv_boundary_cstr_telescope (wfΣ := wfΣ) local declared consistent).
+ assert (hw' : wf_local Σ (Γ ,,, [] ,,, List.rev (List.rev (cstr_telescope i mdecl cdecl v))))
+   by (rewrite List.rev_involutive; exact hw).
+ destruct (untyped_telescope_walk wfΣ Γ (List.rev (cstr_telescope i mdecl cdecl v)) [] [] [] args args' hw'
+   (conv_subslet2_nil Γ) ltac:(rewrite subst_telescope_empty; exact walkL)
+   ltac:(rewrite subst_telescope_empty; exact walkR') pairs) as [walk].
+ rewrite subst_telescope_empty in walk.
+ apply sq. refine (conversion_retype wfΣ _ left).
+ eapply cumul_Construct; [exact local|exact declared|exact consistent|exact consistent'|exact instances|].
+ exact (cumul_ctx_inst_impl walk (fun _ _ _ c => c.1)).
+Qed.
+
+Lemma global_application_sound Γ' t' u' r :
+ global_application t' || global_application u' = true ->
+ under (Untyped.neutral_step declarations universes Γ' t' u') r -> neutral_sound (Σ := Σ) Γ' t' u' r.
+Proof.
+ intros global execution same Γ t u -> -> -> A B left right. subst r.
+ unfold Untyped.neutral_step in execution.
+ destruct (template_partial_shortcut (trans t) (trans u)) eqn:shortcut.
+ { exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.template_partial_shortcut_sound
+     wfΣ hInj hNorm t u Γ shortcut A B left right). }
+ destruct (trans t) eqn:et; destruct (trans u) eqn:eu;
+   try (apply under_ret_inv in execution; discriminate execution);
+   try (cbn [global_application template_global_head orb] in global; discriminate global);
+   cbn beta iota match in execution.
+ - (* applications *)
+   match type of execution with context [Nat.eqb ?a ?b] => destruct (Nat.eqb a b) eqn:lengths end;
+     [|apply under_ret_inv in execution; discriminate execution].
+   destruct t0; destruct t1; cbn [Untyped.global_heads] in execution;
+     try (apply under_ret_inv in execution; discriminate execution);
+     try (cbn [global_application template_global_head orb] in global; discriminate global).
+   + (* inductives *)
+     match type of execution with context [eqb ?a ?b] => destruct (eqb a b) eqn:names end;
+       [|apply under_ret_inv in execution; discriminate execution].
+     apply ReflectEq.eqb_eq in names. subst.
+     match type of execution with context [template_instance_compare _ ?a ?b] =>
+       destruct (template_instance_compare universes a b) as [[|]|] eqn:instances end;
+       try (apply under_ret_inv in execution; discriminate execution).
+     apply template_constraint_instance_accepts in instances.
+     apply under_all_conv_true in execution.
+     destruct (template_trans_inductive_inv wfΣ hInj left ltac:(rewrite et; reflexivity)) as [pargs [-> eargs]].
+     destruct (template_trans_inductive_inv wfΣ hInj right ltac:(rewrite eu; reflexivity)) as [pargs' [-> eargs']].
+     rewrite <- eargs, <- eargs' in execution. apply Forall2_map_inv in execution.
+     refine (inductive_nodes_conversion Γ _ _ _ _ _ A B instances _ left right).
+     apply Forall2_All2. eapply Forall2_impl; [exact execution|]. cbn. intros a b sound.
+     exact (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl).
+   + (* constructors *)
+     match type of execution with context [eqb ?a ?b && Nat.eqb ?k ?l] =>
+       destruct (eqb a b) eqn:names; destruct (Nat.eqb k l) eqn:ks end;
+       cbn [andb] in execution; try (apply under_ret_inv in execution; discriminate execution).
+     apply ReflectEq.eqb_eq in names. apply Nat.eqb_eq in ks. subst.
+     match type of execution with context [template_instance_compare _ ?a ?b] =>
+       destruct (template_instance_compare universes a b) as [[|]|] eqn:instances end;
+       try (apply under_ret_inv in execution; discriminate execution).
+     apply template_constraint_instance_accepts in instances.
+     apply under_all_conv_true in execution.
+     destruct (template_trans_constructor_inv wfΣ hInj left ltac:(rewrite et; reflexivity)) as [pargs [-> eargs]].
+     destruct (template_trans_constructor_inv wfΣ hInj right ltac:(rewrite eu; reflexivity)) as [pargs' [-> eargs']].
+     rewrite <- eargs, <- eargs' in execution. apply Forall2_map_inv in execution.
+     refine (constructor_nodes_conversion Γ _ _ _ _ _ _ A B instances _ left right).
+     apply Forall2_All2. eapply Forall2_impl; [exact execution|]. cbn. intros a b sound.
+     exact (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl).
+ - (* bare inductives *)
+   apply under_ret_inv in execution.
+   match type of execution with context [eqb ?a ?b] => destruct (eqb a b) eqn:names end; [|discriminate execution].
+   apply ReflectEq.eqb_eq in names. subst. apply template_constraint_instance_accepts in execution.
+   destruct (template_trans_inductive_inv wfΣ hInj left ltac:(rewrite et; reflexivity)) as [pargs [-> eargs]].
+   destruct (template_trans_inductive_inv wfΣ hInj right ltac:(rewrite eu; reflexivity)) as [pargs' [-> eargs']].
+   destruct pargs; [|discriminate eargs]. destruct pargs'; [|discriminate eargs'].
+   exact (inductive_nodes_conversion Γ _ _ _ [] [] A B execution All2_nil left right).
+ - (* bare constructors *)
+   apply under_ret_inv in execution.
+   match type of execution with context [eqb ?a ?b && Nat.eqb ?k ?l] =>
+     destruct (eqb a b) eqn:names; destruct (Nat.eqb k l) eqn:ks end;
+     cbn [andb] in execution; try discriminate execution.
+   apply ReflectEq.eqb_eq in names. apply Nat.eqb_eq in ks. subst.
+   apply template_constraint_instance_accepts in execution.
+   destruct (template_trans_constructor_inv wfΣ hInj left ltac:(rewrite et; reflexivity)) as [pargs [-> eargs]].
+   destruct (template_trans_constructor_inv wfΣ hInj right ltac:(rewrite eu; reflexivity)) as [pargs' [-> eargs']].
+   destruct pargs; [|discriminate eargs]. destruct pargs'; [|discriminate eargs'].
+   exact (constructor_nodes_conversion Γ _ _ _ _ [] [] A B execution All2_nil left right).
+Qed.
+
+Theorem neutral_step_sound
+ (cases : untyped_case_soundness (Σ := Σ) (declarations := declarations)) Γ' t' u' r :
  under (Untyped.neutral_step declarations universes Γ' t' u') r -> neutral_sound (Σ := Σ) Γ' t' u' r.
 Proof.
  intro execution. destruct (global_application t' || global_application u') eqn:global.
- { exact (ob.(obligation_global) _ _ _ _ global execution). }
+ { exact (global_application_sound _ _ _ _ global execution). }
  apply orb_false_iff in global. destruct global as [global global'].
  (* [global'] matters only for applications; keep it opaque until then. *)
  intros -> Γ t u -> -> ->.
@@ -172,6 +303,7 @@ Proof.
    apply (template_erasure_structural_coherence wfΣ hInj hNorm t). congruence.
  - (* ordinary applications *)
    cbn in global, global'.
+   rewrite (global_heads_none _ _ global global') in execution.
    match type of execution with context [Nat.eqb ?a ?b] => destruct (Nat.eqb a b) eqn:lengths end;
      [|apply under_ret_inv in execution; discriminate execution].
    apply under_and_then_true in execution as [heads arguments].
@@ -197,7 +329,11 @@ Proof.
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
    eapply cumul_Const; [exact local|exact declared|exact consistent|exact consistent'|exact execution].
  - (* matches *)
-   exact (ob.(obligation_case) _ _ _ _ _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
+   match type of execution with context [eqb ?a ?b] => destruct (eqb a b) eqn:names end;
+     [|apply under_ret_inv in execution; discriminate execution].
+   apply ReflectEq.eqb_eq in names. subst.
+   destruct (case_step_facts _ _ _ _ _ _ _ _ execution) as [md [id facts]].
+   exact (cases _ _ _ _ _ _ _ _ _ _ facts eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
  - (* projections *)
    match type of execution with context [eqb ?a ?b] => destruct (eqb a b) eqn:names end;
      [|apply under_ret_inv in execution; discriminate execution].
@@ -208,8 +344,8 @@ Proof.
    apply (template_projection_heterogeneous_conversion wfΣ hInj).
    exact (execution eq_refl Γ _ _ eq_refl eq_refl eq_refl).
  - (* fixpoints *)
-   exact (ob.(obligation_fix) _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
+   exact (fix_sound wfΣ hInj hNorm _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
  - (* cofixpoints *)
-   exact (ob.(obligation_cofix) _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
+   exact (cofix_sound wfΣ hInj hNorm _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
 Qed.
 End Neutral.

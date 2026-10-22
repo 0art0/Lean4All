@@ -112,6 +112,26 @@ Definition recursive_block Γ (ds es : B.mfixpoint T.term) : action bool :=
      conv (template_fix_context ds ++ Γ) d.(B.dbody) e.(B.dbody)) ds es)
  else pure (Some false).
 
+(** The branches, in order: each body is compared under the left branch's
+    fields, the right body being typed there by context conversion. *)
+Fixpoint case_branches Γ ci md id (p : T.predicate T.term) k (xs ys : list (T.branch T.term)) : action bool :=
+ match xs,ys with
+ | [],[] => pure (Some true)
+ | x::xs,y::ys =>
+   if context_relevances x.(T.bcontext) y.(T.bcontext) then
+     match nth_error id.(E.ind_ctors) k with
+     | None => pure None
+     | Some cd =>
+       match template_branch_application ci md id p cd k x.(T.bcontext) with
+       | None => pure None
+       | Some (fields,_) =>
+         and_then (conv (fields ++ Γ) x.(T.bbody) y.(T.bbody)) (fun _ => case_branches Γ ci md id p (S k) xs ys)
+       end
+     end
+   else pure (Some false)
+ | _,_ => pure (Some false)
+ end.
+
 Definition case_step Γ ci (p p' : T.predicate T.term) c c' (brs brs' : list (T.branch T.term)) : action bool :=
  match template_inductive Σ ci.(ci_ind) with
  | None => pure None
@@ -129,25 +149,23 @@ Definition case_step Γ ci (p p' : T.predicate T.term) c c' (brs brs' : list (T.
    | None => pure None
    | Some predctx =>
    and_then (conv (predctx ++ Γ) p.(T.preturn) p'.(T.preturn)) (fun _ =>
-     let fix branches k xs ys :=
-       match xs,ys with
-       | [],[] => pure (Some true)
-       | x::xs,y::ys =>
-         if context_relevances x.(T.bcontext) y.(T.bcontext) then
-           match nth_error id.(E.ind_ctors) k with
-           | None => pure None
-           | Some cd =>
-             match template_branch_application ci md id p cd k x.(T.bcontext) with
-             | None => pure None
-             | Some (fields,_) =>
-               and_then (conv (fields ++ Γ) x.(T.bbody) y.(T.bbody)) (fun _ => branches (S k) xs ys)
-             end
-           end
-         else pure (Some false)
-       | _,_ => pure (Some false)
-       end in branches 0 brs brs')
+     case_branches Γ ci md id p 0 brs brs')
    end
  else pure (Some false)))))
+ end.
+
+(** The heads of two applications when one is an inductive or a constructor:
+    they are compared by name and universe instance, with no recursive call,
+    so that the comparison of the arguments is a comparison of saturated
+    nodes. [None] when neither head is global. *)
+Definition global_heads (f g : T.term) : option (option bool) :=
+ match f, g with
+ | T.tInd ind inst, T.tInd ind' inst' =>
+   Some (if eqb ind ind' then universes.(template_instance_compare) inst inst' else Some false)
+ | T.tConstruct ind k inst, T.tConstruct ind' k' inst' =>
+   Some (if eqb ind ind' && Nat.eqb k k' then universes.(template_instance_compare) inst inst' else Some false)
+ | T.tInd _ _, _ | T.tConstruct _ _ _, _ | _, T.tInd _ _ | _, T.tConstruct _ _ _ => Some (Some false)
+ | _, _ => None
  end.
 
 Definition neutral_step Γ t u : action bool :=
@@ -163,7 +181,12 @@ Definition neutral_step Γ t u : action bool :=
  | T.tProj p c,T.tProj p' c' =>
    if eqb p p' then neutral Γ c c' else pure (Some false)
  | T.tApp f xs,T.tApp g ys =>
-   if Nat.eqb #|xs| #|ys| then and_then (neutral Γ f g) (fun _ => all_conv Γ xs ys)
+   if Nat.eqb #|xs| #|ys| then
+     match global_heads f g with
+     | Some (Some true) => all_conv Γ xs ys
+     | Some verdict => pure verdict
+     | None => and_then (neutral Γ f g) (fun _ => all_conv Γ xs ys)
+     end
    else pure (Some false)
  | T.tCase ci p c brs,T.tCase ci' p' c' brs' =>
    if eqb ci ci' then case_step Γ ci p p' c c' brs brs' else pure (Some false)

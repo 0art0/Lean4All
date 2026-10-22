@@ -644,9 +644,18 @@ may differ from the old one up to universes. The order uses derivations only.
    `UntypedNeutralSoundness.v`, the neutral step (`neutral_step_sound`) for
    variables, constants, projections and ordinary applications (head
    conversion plus argument conversions assembled by `property1_product_injective`
-   and `reconstructed_application_conversion`); its own record
-   `untyped_neutral_obligations` keeps the global applications (`tInd`,
-   `tConstruct`), matches and (co)fixpoints open. The conversion step is
+   and `reconstructed_application_conversion`) and for global applications
+   (`global_application_sound`: an inductive or constructor head is compared
+   by name and instance inline, `global_heads`, with no recursive call, so
+   that the arguments are those of a saturated node; the right arguments are
+   moved to the left instance by `ctx_inst_instances` and the telescope walk
+   of `cumul_Ind`/`cumul_Construct` comes from `untyped_telescope_walk`);
+   matches are in `UntypedCaseSoundness.v`/`UntypedCaseAssembly.v` and
+   (co)fixpoints in `UntypedFixSoundness.v` (`recursive_block_sound`: the
+   types compared as sorts give `recursive_contexts_conv`, the right bodies
+   are read under the left block by `def_body_moved`, and `cumul_Fix`/
+   `cumul_CoFix` take each side's guard and well-formedness from its own
+   inversion). The conversion step is
    split into `conv_step` (shortcut, proof check, weak head normalisation of
    both sides) and `head_step` (the comparison of the two heads);
    `UntypedConversionStepSoundness.v` proves `conv_step_sound` (chaining
@@ -669,15 +678,54 @@ may differ from the old one up to universes. The order uses derivations only.
    (`irrelevant_sort_absurd`: a term typed at a sort has `super s` for the
    sort of its type, never `SProp`). `untyped_sound_from_steps` assembles
    the theorem from what is still assumed: `untyped_local_obligations` (the
-   shared weak head, type and sort inference requests) and
-   `untyped_neutral_obligations` (global applications, matches and
-   fixpoints, the heads that need a telescope walk). The convertibility premise on the operand
-   types is `comparable_types`: convertible at some sort, or both operands
-   are sorts (needed for the domains of products, whose sorts may differ).
-   The remaining obligations are the open work of this step: whnf and
-   inference reuse the generic lemmas through the local model, which is
-   entangled with the singleton guard served by this checker's comparison
-   (`template_partial_head_body` needs progress on child type comparisons).
+   shared weak head, type and sort inference requests).
+
+   Matches, step one (done): `case_branches` is a top-level loop and
+   `UntypedCaseSoundness.v` reads an accepting run off into `case_facts`
+   (instance verdict, pairwise accepted parameters, inversion indices,
+   scrutinee, returns under the left `template_predicate_context`, and per
+   branch the constructor, the left `template_branch_application` fields
+   and the accepted bodies); `obligation_case` is now stated on
+   `case_facts` only.
+
+   Matches, step two (done): `UntypedCaseAssembly.v` proves
+   `case_facts_sound`: the Template match is inverted (`trans_case_inv`),
+   both sides' `inversion_tCase` data is identified by
+   `declared_inductive_inj`, the parameter and index walk comes from
+   `untyped_telescope_walk` after `ctx_inst_instances`, the scrutinees'
+   types from `inductive_nodes_conversion`, the returns are compared at two
+   sorts in the left predicate context (`template_predicate_context_source`,
+   `predicate_context_conversion_from_spines`, `context_conversion_typing`),
+   the sorts by `property1_sort`, and `case_comparison_assembled` closes.
+   The one remaining obligation is `obligation_branches`
+   (`untyped_case_obligations`): from the two `case_branch_typing`s, the
+   walk, the instance and return conversions and `branch_facts`, produce
+   `cumul_branches`; this is the branch-context conversion
+   (`template_case_branch_application`, `case_branch_context_eq`,
+   `reconstructed_branch_context_conversion`) and the branch-type
+   conversion (`case_branch_type_params_conv`) described below.
+
+   Matches, step three (done): `branches_sound` walks the two
+   `case_branch_typing`s with `branch_facts` (`translated_constructor`
+   identifies the constructor behind the Template block,
+   `template_case_branch_application` the fields with
+   `inst_case_branch_context`, `reconstructed_branch_context_conversion`
+   and `case_branch_context_eq` retype the right body in the left branch
+   context). The two branch types are convertible in the left branch
+   context by `branch_types_conv`: `case_branch_spine_params`
+   (`PCUICConversionCongruence.v`) derives the spine hypotheses `ccp` and
+   `hsub` from the two match typings, the predicate walk and the branch
+   sortings, and `case_branch_type_params_conv` concludes. The match case
+   is closed: `untyped_case_sound` has no obligation left (the facts carry
+   both match typings and the sort comparison from `case_facts_sound`).
+   The convertibility premise on the operand types is `comparable_types`:
+   convertible at some sort, or both operands are sorts (needed for the
+   domains of products, whose sorts may differ). What is still assumed:
+   `untyped_local_obligations` (whnf and inference reuse the generic
+   lemmas through the local model, which is entangled with the singleton
+   guard served by this checker's comparison: `template_partial_head_body`
+   needs progress on child type comparisons). Every comparison step is
+   proved.
 3. **Termination and completeness**, by 5.2 and 5.3.
 4. **Lazy delta.** Lean compares `c a` with `c b` before unfolding `c`. The
    certificate of `c a` need not cover `a`, so speculative comparisons are not
