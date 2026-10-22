@@ -21,14 +21,14 @@ Definition field_test_first := field_test_projection "field_type" field_test_typ
 Definition field_test_second npars := field_test_projection "field_value"
   (Ast.tProj (mkProjection heads_box npars 0) (Ast.tRel 0)).
 Definition field_test_run params args npars projections :=
-  direct_projections heads_box.(inductive_mind) 0 npars params [] (Some IntoAny)
+  direct_projections heads_box.(inductive_mind) 0 npars params [] (Some IntoAny) BiFinite
     [field_test_ctor args] projections.
 
 Example projection_fields_dependent :
   field_test_run [] field_test_args 0 [field_test_first; field_test_second 0] = true.
 Proof. vm_compute. reflexivity. Qed.
 Example projection_fields_empty :
-  direct_projections heads_box.(inductive_mind) 0 0 [] [] None [] [] = true.
+  direct_projections heads_box.(inductive_mind) 0 0 [] [] None BiFinite [] [] = true.
 Proof. vm_compute. reflexivity. Qed.
 Example projection_fields_wrong_name :
   field_test_run [] field_test_args 0
@@ -49,19 +49,23 @@ Example projection_fields_extra_field :
   field_test_run [] field_test_args 0 [field_test_first; field_test_second 0; field_test_second 0] = false.
 Proof. vm_compute. reflexivity. Qed.
 Example projection_fields_missing_constructor :
-  direct_projections heads_box.(inductive_mind) 0 0 [] [] (Some IntoAny) [] [field_test_first] = false.
+  direct_projections heads_box.(inductive_mind) 0 0 [] [] (Some IntoAny) BiFinite [] [field_test_first] = false.
 Proof. vm_compute. reflexivity. Qed.
 Example projection_fields_multiple_constructors :
-  direct_projections heads_box.(inductive_mind) 0 0 [] [] (Some IntoAny)
+  direct_projections heads_box.(inductive_mind) 0 0 [] [] (Some IntoAny) BiFinite
     [field_test_ctor field_test_args; field_test_ctor field_test_args]
     [field_test_first; field_test_second 0] = false.
 Proof. vm_compute. reflexivity. Qed.
 Example projection_fields_indexed_record :
-  direct_projections heads_box.(inductive_mind) 0 0 [] constructor_test_params (Some IntoAny)
+  direct_projections heads_box.(inductive_mind) 0 0 [] constructor_test_params (Some IntoAny) BiFinite
     [field_test_ctor field_test_args] [field_test_first; field_test_second 0] = false.
 Proof. vm_compute. reflexivity. Qed.
 Example projection_fields_restricted_elimination :
-  direct_projections heads_box.(inductive_mind) 0 0 [] [] (Some IntoProp)
+  direct_projections heads_box.(inductive_mind) 0 0 [] [] (Some IntoProp) BiFinite
+    [field_test_ctor field_test_args] [field_test_first; field_test_second 0] = false.
+Proof. vm_compute. reflexivity. Qed.
+Example projection_fields_recursive_record :
+  direct_projections heads_box.(inductive_mind) 0 0 [] [] (Some IntoAny) Finite
     [field_test_ctor field_test_args] [field_test_first; field_test_second 0] = false.
 Proof. vm_compute. reflexivity. Qed.
 Definition field_test_let_args :=
@@ -90,11 +94,11 @@ Definition field_test_encoded args :=
        TemplateDirectBlockConstructors.direct_abstract_constructor heads_box.(inductive_mind) 1 0 [] (field_test_ctor args);
      TemplateDirectConstructorCheck.direct_constructor_sorts := [Sort.type0; Sort.super Sort.type0] |}.
 Example projection_fields_encoded :
-  direct_block_projections heads_box.(inductive_mind) 1 0 [] 0 [] [] (Some IntoAny)
+  direct_block_projections heads_box.(inductive_mind) 1 0 [] 0 [] [] (Some IntoAny) BiFinite
     [field_test_encoded field_test_args] [field_test_first; field_test_second 0] = true.
 Proof. vm_compute. reflexivity. Qed.
 Example projection_fields_encoded_later_failure :
-  direct_block_projections heads_box.(inductive_mind) 1 0 [] 0 [] [] (Some IntoAny)
+  direct_block_projections heads_box.(inductive_mind) 1 0 [] 0 [] [] (Some IntoAny) BiFinite
     [field_test_encoded field_test_args] [field_test_first; field_test_projection "field_value" (Ast.tRel 0)] = false.
 Proof. vm_compute. reflexivity. Qed.
 Example projection_fields_anonymous_field :

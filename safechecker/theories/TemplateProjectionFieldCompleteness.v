@@ -162,6 +162,7 @@ Theorem generated_projections_correct m body cd kn i indices raws
     (single_constructor : #|body.(ind_ctors)| = 1)
     (no_indices : #|indices| = 0)
     (elimination : body.(ind_kelim) = Some IntoAny)
+    (finite : m.(ind_finite) = BiFinite)
     (count : #|raws| = context_assumptions cd.(cstr_args))
     (projections : body.(ind_projs) = proj_bodies kn i (abstract_ind_instance m)
       m.(ind_params) cd.(cstr_args) m.(ind_npars) raws)
@@ -224,14 +225,16 @@ Theorem recovered_record_projections m body cd kn i indices m' body' cd' indices
       (trans_local indices) (trans_local indices'))
     (single_constructor : #|body'.(ind_ctors)| = 1)
     (permission : body'.(ind_kelim) = body.(ind_kelim))
+    (finite : m'.(ind_finite) = m.(ind_finite))
     (projections : body'.(ind_projs) = proj_bodies kn i (abstract_ind_instance m')
       m'.(ind_params) cd'.(cstr_args) m'.(ind_npars)
       (map trans_projection_body body.(ind_projs))) :
   on_projections m' kn i body' indices' cd'.
 Proof.
-  eapply generated_projections_correct; [exact single_constructor| | | |exact projections|].
+  eapply generated_projections_correct; [exact single_constructor| | | | |exact projections|].
   - rw -(context_readback_length _ _ index_read). exact (on_projs_noidx _ _ _ _ _ _ source).
   - rw permission. exact (on_projs_elim _ _ _ _ _ _ source).
+  - rw finite. exact (on_projs_bifinite _ _ _ _ _ _ source).
   - rw length_map -(context_readback_assumptions _ _ arguments).
     exact (on_projs_all _ _ _ _ _ _ source).
   - exact (recovered_projection_field_names m body cd kn i indices _ _ source parameters arguments).
@@ -261,6 +264,7 @@ Theorem recovered_projection_pass m body kn indices m' body' indices'
     (index_read : context_adaptation template_adaptation
       (trans_local indices) (trans_local indices'))
     (permission : body'.(ind_kelim) = body.(ind_kelim))
+    (finite : m'.(ind_finite) = m.(ind_finite))
     (projections : body'.(ind_projs) = match body'.(ind_ctors) with
       | [cd] => proj_bodies kn 0 (abstract_ind_instance m') m'.(ind_params)
           cd.(cstr_args) m'.(ind_npars) (map trans_projection_body body.(ind_projs))

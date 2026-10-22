@@ -80,6 +80,8 @@ Proof.
     [|right; intros []; contradiction].
   destruct (computable_eq_dec idecl.(ind_kelim) (Some IntoAny)) as [e3|n3];
     [|right; intros []; contradiction].
+  destruct (computable_eq_dec mdecl.(ind_finite) BiFinite) as [e5|n5];
+    [|right; intros []; contradiction].
   destruct (computable_eq_dec #|idecl.(ind_projs)|
     (context_assumptions cdecl.(cstr_args))) as [e4|n4];
     [|right; intros []; contradiction].
@@ -87,7 +89,7 @@ Proof.
     (fun n x => on_projection_dec mdecl idecl mind i cdecl n x)
     idecl.(ind_projs) 0) as [yes|no]; [|right; intros []; contradiction].
   left. exact {| on_projs_record := e1; on_projs_noidx := e2;
-                 on_projs_elim := e3; on_projs_all := e4; on_projs := yes |}.
+                 on_projs_elim := e3; on_projs_bifinite := e5; on_projs_all := e4; on_projs := yes |}.
 Defined.
 
 (** The field as [on_ind_body] states it: nothing to check when the block

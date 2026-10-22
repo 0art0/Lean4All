@@ -132,7 +132,7 @@ Proof.
     pose (target := arities_block raw params [full]).
     destruct (recovered_projection_pass source body kn body.(ind_indices) target full indices
       typed.(onProjections) parameters_read field_reads indices_read
-      (eq_sym same_permission) eq_refl) as [[result [generated same]] [accepted fields]].
+      (eq_sym same_permission) (eq_sym same_finite) eq_refl) as [[result [generated same]] [accepted fields]].
     exists result. split.
     + exact generated.
     + rw same. exists accepted. exact fields.

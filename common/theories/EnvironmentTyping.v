@@ -1619,6 +1619,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         on_projs_elim : idecl.(ind_kelim) = Some IntoAny;
         (** This ensures that all projections are definable *)
 
+        on_projs_bifinite : mdecl.(ind_finite) = BiFinite;
+        (** As in Rocq and Lean, a recursive record has no projections, hence
+            no eta *)
+
         on_projs_all : #|idecl.(ind_projs)| = context_assumptions (cstr_args cdecl);
         (** There are as many projections as (non-let) constructor arguments *)
 

@@ -67,12 +67,12 @@ Fixpoint direct_projection_fields kn i npars params args k (raws : list Ast.Env.
       direct_projection_fields kn i npars params args (S k) rest
   end.
 
-Definition direct_projections kn i npars params (indices : Ast.Env.context) permission
+Definition direct_projections kn i npars params (indices : Ast.Env.context) permission finite
     (ctors : list Ast.Env.constructor_body) (raws : list Ast.Env.projection_body) : bool :=
   match raws with
   | [] => true
   | _ => match ctors with
-    | [cd] => eqb #|indices| 0 && eqb permission (Some IntoAny) &&
+    | [cd] => eqb #|indices| 0 && eqb permission (Some IntoAny) && eqb finite BiFinite &&
         eqb #|raws| (template_assumptions cd.(Ast.Env.cstr_args)) &&
         direct_projection_fields kn i npars params cd.(Ast.Env.cstr_args) 0 raws
     | _ => false
@@ -193,7 +193,7 @@ Definition direct_source_projections m kn i ctors raws : list projection_body :=
 Lemma direct_projections_sound m body kn i indices raws
     (generated : body.(ind_projs) = direct_source_projections m kn i body.(ind_ctors) raws)
     (checked : direct_projections kn i m.(ind_npars) (trans_local m.(ind_params))
-      (trans_local indices) body.(ind_kelim)
+      (trans_local indices) body.(ind_kelim) m.(ind_finite)
       (map direct_named_constructor_erasure body.(ind_ctors)) raws = true) :
   ∥ (match body.(ind_projs), body.(ind_ctors) return Type with
       | [], _ => True
@@ -209,8 +209,10 @@ Proof.
       cbn [map direct_projections] in checked; try discriminate checked.
     apply andb_true_iff in checked as [checks fields].
     apply andb_true_iff in checks as [checks count].
+    apply andb_true_iff in checks as [checks finite].
     apply andb_true_iff in checks as [no_indices permission].
     apply eqb_eq in no_indices. apply eqb_eq in permission. apply eqb_eq in count.
+    apply eqb_eq in finite.
     rw trans_local_length in no_indices.
     change (#|raw :: raws| = direct_context_assumptions (trans_local cd.(cstr_args))) in count.
     rw direct_context_assumptions_trans in count.
@@ -240,14 +242,14 @@ Lemma direct_projections_complete m body kn i indices
       | _, _ => False
       end) :
   direct_projections kn i m.(ind_npars) (trans_local m.(ind_params)) (trans_local indices)
-    body.(ind_kelim) (map direct_named_constructor_erasure body.(ind_ctors))
+    body.(ind_kelim) m.(ind_finite) (map direct_named_constructor_erasure body.(ind_ctors))
     (map trans_projection_body body.(ind_projs)) = true.
 Proof.
   destruct body.(ind_projs) as [|p ps] eqn:projs; [reflexivity|].
   destruct body.(ind_ctors) as [|cd [|cd' cds]] eqn:ctors; try contradiction.
-  destruct checked as [one no_indices permission count fields].
+  destruct checked as [one no_indices permission finite count fields].
   cbn [map direct_projections].
-  rw trans_local_length no_indices permission !eqb_refl.
+  rw trans_local_length no_indices permission finite !eqb_refl.
   change ((#|map trans_projection_body (p :: ps)| == direct_context_assumptions (trans_local cd.(cstr_args))) &&
     direct_projection_fields kn i m.(ind_npars) (trans_local m.(ind_params))
       (trans_local cd.(cstr_args)) 0 (map trans_projection_body (p :: ps)) = true).
@@ -260,16 +262,16 @@ Proof.
   rw projs in fields. exact (Alli_nth_error _ _ 0 _ k src fields position).
 Qed.
 
-Definition direct_block_projections kn ninds i u npars params indices permission
+Definition direct_block_projections kn ninds i u npars params indices permission finite
     (datas : list direct_constructor_data) raws : bool :=
-  direct_projections kn i npars params indices permission
+  direct_projections kn i npars params indices permission finite
     (map (fun data => direct_name_constructor kn ninds #|params| u data.(direct_constructor_checked)) datas) raws.
 
 Lemma direct_block_projections_sound m body kn ninds i u indices datas raws
     (encoded : All2 (direct_constructor_encoding kn ninds #|m.(ind_params)| u) body.(ind_ctors) datas)
     (generated : body.(ind_projs) = direct_source_projections m kn i body.(ind_ctors) raws)
     (checked : direct_block_projections kn ninds i u m.(ind_npars) (trans_local m.(ind_params))
-      (trans_local indices) body.(ind_kelim) datas raws = true) :
+      (trans_local indices) body.(ind_kelim) m.(ind_finite) datas raws = true) :
   ∥ (match body.(ind_projs), body.(ind_ctors) return Type with
       | [], _ => True
       | _, [cd] => on_projections m kn i body indices cd
@@ -289,7 +291,7 @@ Lemma direct_block_projections_complete m body kn ninds i u indices datas
       | _, _ => False
       end) :
   direct_block_projections kn ninds i u m.(ind_npars) (trans_local m.(ind_params))
-    (trans_local indices) body.(ind_kelim) datas (map trans_projection_body body.(ind_projs)) = true.
+    (trans_local indices) body.(ind_kelim) m.(ind_finite) datas (map trans_projection_body body.(ind_projs)) = true.
 Proof.
   unfold direct_block_projections. rw trans_local_length.
   rw (direct_constructor_names_trans kn ninds #|m.(ind_params)| u _ _ encoded).

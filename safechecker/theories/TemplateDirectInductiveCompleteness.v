@@ -66,7 +66,7 @@ Proof.
   { clear -same. induction same as [|cd data cds datas [encoded _] same ih]; cbn; [reflexivity|].
     now rw -encoded direct_name_constructor_trans ih. }
   assert (projections : direct_block_projections kn #|md.(ind_bodies)| i (abstract_ind_instance md) md.(ind_npars)
-    (trans_local md.(ind_params)) (trans_local body.(ind_indices)) body.(ind_kelim) datas
+    (trans_local md.(ind_params)) (trans_local body.(ind_indices)) body.(ind_kelim) md.(ind_finite) datas
     (map trans_projection_body body.(ind_projs)) = true).
   { unfold direct_block_projections. rw trans_local_length names.
     exact (direct_projections_complete md body kn i body.(ind_indices) (onProjections valid)). }

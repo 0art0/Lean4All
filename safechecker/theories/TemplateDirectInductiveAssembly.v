@@ -175,7 +175,7 @@ Proof.
   2: { exists None. split; [eapply hasdef_bind; [exact execution|apply hasdef_ret]|exact I]. }
   destruct (direct_block_projections kn #|md.(ind_bodies)| i (abstract_ind_instance md) md.(ind_npars)
     (trans_local md.(ind_params)) (trans_local body.(ind_indices)) (Some raw.(Ast.Env.ind_kelim))
-    datas raw.(Ast.Env.ind_projs)) eqn:projections.
+    md.(ind_finite) datas raw.(Ast.Env.ind_projs)) eqn:projections.
   2: { exists None. split; [eapply hasdef_bind; [exact execution|apply hasdef_ret]|exact I]. }
   exists (Some (direct_finished_body (trans_inductive_signature body) raw datas)).
   split; [eapply hasdef_bind; [exact execution|apply hasdef_ret]|].
@@ -224,8 +224,8 @@ Lemma direct_finished_projections_transport md bodies kn i body indices cd
     (formed : on_projections md kn i body indices cd) :
   on_projections (direct_source_finished_block md bodies) kn i body indices cd.
 Proof.
-  destruct formed as [record noidx elim count fields].
-  constructor; [exact record|exact noidx|exact elim|exact count|].
+  destruct formed as [record noidx elim finite count fields].
+  constructor; [exact record|exact noidx|exact elim|exact finite|exact count|].
   eapply Alli_impl; [exact fields|]. intros k p valid.
   unfold on_projection in *. cbn.
   destruct (nth_error (smash_context [] (cstr_args cd ++ ind_params md))

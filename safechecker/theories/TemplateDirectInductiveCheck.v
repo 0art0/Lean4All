@@ -56,7 +56,8 @@ Definition direct_finish_constructor_checks i body raw datas : partial (option A
         direct_block_sorts kn ninds #|params| u constraints (Some raw.(Ast.Env.ind_kelim))
           datas signature.(signature_finite) body.(signature_sort) &&
         direct_block_projections kn ninds i u signature.(signature_npars) params
-          body.(signature_indices) (Some raw.(Ast.Env.ind_kelim)) datas raw.(Ast.Env.ind_projs)
+          body.(signature_indices) (Some raw.(Ast.Env.ind_kelim)) signature.(signature_finite)
+          datas raw.(Ast.Env.ind_projs)
       then p_ret (Some (direct_finished_body body raw datas)) else p_ret None).
 
 Definition direct_inductive_body i body raw : partial (option Ast.Env.one_inductive_body) :=
