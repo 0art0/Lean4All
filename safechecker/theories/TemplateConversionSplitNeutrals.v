@@ -1182,7 +1182,7 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTy
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete PCUICComputationalNormalSound.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionCase TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionPartialProofs.TemplateConversionPartialProgress TemplateConversionPartialProofs.TemplateConversionPartialInference TemplateConversionPartialProofs.TemplateConversionPartialSimulation PartialFixpointGraph TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalSources TemplateConversionPrincipalReaders.TemplateConversionCertifiedReader TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionCase TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionPartialProofs.TemplateConversionPartialInference TemplateConversionPartialProofs.TemplateConversionPartialSimulation PartialFixpointGraph TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalSources TemplateConversionPrincipalReaders.TemplateConversionCertifiedReader TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder.
 Import Partial PFix.
 Import ssreflect ssrbool Lia.
 Import Equations.
@@ -1196,13 +1196,12 @@ Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
 
-Lemma template_split_immediate_inference Γ t A fuel
+Lemma template_split_immediate_inference Γ t A
  (immediate : template_partial_immediate_reader t)
  (shared : template_split_shared_request (split_local (request_infer Γ t)) = true)
- (computed : template_infer declarations universes fuel Γ t = Some A) :
+ (computed : template_immediate_type declarations Γ t = Some A) :
  graph body (split_local (request_infer Γ t)) (Some A).
 Proof.
- destruct fuel as [|fuel]; [discriminate computed|].
  apply (orec_returns_graph body (split_local (request_infer Γ t))); try template_split_unfold backend.
  change (orec_returns body (@template_split_body declarations universes backend (split_local (request_infer Γ t))) (Some A)).
  rw (@template_split_body_step declarations universes backend _ shared).
@@ -1211,7 +1210,7 @@ Proof.
      TemplatePartial.sort_of TemplatePartial.infer Γ t) (Some A)).
  destruct t; cbn [template_partial_immediate_reader] in immediate; try contradiction.
  all: try match type of immediate with ex _ => destruct immediate as [indices indices_ready] end.
- all: cbn [template_infer template_infer_step] in computed.
+ all: cbn [template_immediate_type] in computed.
  all: cbn [TemplatePartial.p_infer_step TemplatePartial.action_bind
    TemplatePartial.lift_option orec_bind].
  all: try (rw indices_ready in computed |- *).
@@ -1280,10 +1279,10 @@ Proof.
    (template_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed declared'))
    as [rawmd [rawid [[block body'] lookup]]].
  apply (template_split_immediate_inference declarations universes (trans_local Γ)
-   (trans (tCase ci p c brs)) _ 1).
+   (trans (tCase ci p c brs)) _).
  - eexists. reflexivity.
  - reflexivity.
- - rw template_infer_next /template_infer_step /= lookup.
+ - rw /template_immediate_type /= lookup.
    exact (template_case_motive_application wfΣ declared' scrutinee side block body').
 Qed.
 
@@ -1317,8 +1316,8 @@ Proof.
  - intros. eapply template_split_case_reader; eassumption.
  - intros Γ ds idx decl selected.
    apply (template_split_immediate_inference declarations universes (trans_local Γ)
-     (trans (tFix ds idx)) _ 1 I eq_refl).
-   exact (template_infer_trans_fix declarations universes 0 Γ ds idx decl selected).
+     (trans (tFix ds idx)) _ I eq_refl).
+   exact (template_immediate_trans_fix declarations Γ ds idx decl selected).
  - intros Γ h T args R inferred applied.
    rw trans_mkApps.
    exact (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes (model := template_backend_local_model declarations universes)

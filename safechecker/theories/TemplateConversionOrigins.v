@@ -24,51 +24,13 @@ Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUI
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionVerdicts.TemplateConversionCompleteness TemplateConversionComparisonRanks.TemplateConversionComparisonProgress TemplateConversionComparisonRanks.TemplateConversionApplicationProgress TemplateMetadataCompleteness TemplateFixpointCompleteness PCUICSafeConversionComplete PCUICConversionCongruence.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionComparisonRanks.TemplateConversionComparisonProgress TemplateConversionComparisonRanks.TemplateConversionApplicationProgress TemplateMetadataCompleteness TemplateFixpointCompleteness PCUICSafeConversionComplete PCUICConversionCongruence.
 Import ssreflect ssrbool Lia.
 Import Equations.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
 
-Section Requests.
-Context {cf : checker_flags} {Σ : global_env_ext}
-  (declarations : Ast.Env.global_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
-
-Definition template_origin_run (p : origin_view_problem (Σ := Σ)) fuel : option bool :=
-  let q := p.(origin_request) in
-  match q.(problem_kind) with
-  | CompareValue => isconv_template_direct declarations universes fuel
-      (trans_local q.(problem_context)) (trans q.(problem_type)) q.(problem_sort)
-      (trans q.(problem_left)) (trans q.(problem_right))
-  | CompareNeutral => template_compare_neutral declarations universes fuel
-      (trans_local q.(problem_context)) (trans q.(problem_left)) (trans q.(problem_right))
-  end.
-
-Definition template_origin_progress (p : origin_view_problem (Σ := Σ)) : Type :=
-  eventually (fun fuel => ∑ answer, template_origin_run p fuel = Some answer).
-End Requests.
-
-Section Products.
-Context (declarations : Ast.Env.global_declarations) (constraints : UnivConstraintSet.t).
-Local Abbreviation universes := (template_constraint_universes constraints).
-
-End Products.
-
-Section Simulation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (compatible : @PCUICGuardCondition.GuardCheckerCorrect cf)
-  {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
-Local Abbreviation progress := (template_origin_progress declarations).
-
-
-End Simulation.
 End TemplateConversionOriginProgress.
 
 (** * [TemplateConversionTypeOrigins] *)
@@ -86,7 +48,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduct
 Import PCUICContextConversionTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionVerdicts.TemplateConversionCompleteness TemplateConversionVerdicts.TemplateConversionPositiveSoundness TemplateConversionComparisonRanks.TemplateConversionComparisonProgress TemplateConversionOriginProgress TemplateMetadataCompleteness TemplateFixpointCompleteness PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionComparisonRanks.TemplateConversionComparisonProgress TemplateConversionOriginProgress TemplateMetadataCompleteness TemplateFixpointCompleteness PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder.
 Import ssreflect ssrbool Lia.
 Import Equations.
 Set Default Goal Selector "!".
@@ -146,16 +108,6 @@ Proof.
   cbn [comparison_forest_size]. lia.
 Qed.
 
-Definition template_simulation_run declarations p fuel : option bool :=
-  match p with
-  | simulation_value q => template_origin_run declarations q fuel
-  | simulation_types q => template_compare_types
-      (template_compare_with fuel (template_compare_worker declarations (template_constraint_universes Σ) fuel))
-      (trans_local q.(types_left).(problem_context))
-      (trans q.(types_left).(problem_left)) (trans q.(types_right).(problem_left))
-  end.
-Definition template_simulation_progress declarations p : Type :=
-  eventually (fun fuel => ∑ answer, template_simulation_run declarations p fuel = Some answer).
 End Requests.
 
 Section Typing.
@@ -295,11 +247,6 @@ Definition template_retained_application_statement j (cert : C.certified_derivat
 
 End Readers.
 
-Section Descent.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
-
-End Descent.
 End TemplateConversionTwoContextsOrder.
 
 (** * [TemplateConversionTwoContextsGraph] *)
@@ -642,7 +589,6 @@ Proof.
  apply template_backend_and_true; apply template_backend_compare; assumption.
 Qed.
 
-
 End Execution.
 
 (** Compatibility specializations for completed environments. *)
@@ -701,7 +647,6 @@ Definition template_split_compare_sort_product declarations universes :=
   @template_backend_compare_sort_product declarations universes (template_completed_backend declarations universes).
 Definition template_split_products declarations universes :=
   @template_backend_products declarations universes (template_completed_backend declarations universes).
-
 
 Section Entry.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).

@@ -364,27 +364,6 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Let body := TemplatePartial.step declarations universes.
 
-Lemma template_principal_case_reader Γ ci p c brs md id T
- (declared : declared_inductive Σ ci.(ci_ind) md id)
- (typed : typing Σ Γ (tCase ci p c brs) T) :
- graph body (request_infer (trans_local Γ) (trans (tCase ci p c brs)))
-   (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c))).
-Proof.
- destruct (ComputationalSoundness.annotated_case_parts typed)
-   as [ps [md' [id' [declared' [returned [scrutinee [side branches]]]]]]].
- pose proof (same := declared_inductive_inj
-   (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
-   (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared')).
- destruct same as [-> ->].
- destruct (template_declared_inductive wfΣ translated declared')
-   as [rawmd [rawid [[block body'] lookup]]].
- apply (template_partial_immediate_inference declarations universes (trans_local Γ)
-   (trans (tCase ci p c brs)) _ 1).
- - eexists. reflexivity.
- - rw template_infer_next /template_infer_step /= lookup.
-   exact (template_case_motive_application wfΣ declared' scrutinee side block body').
-Qed.
-
 Definition template_principal_spine_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
  | C.nj_spine Γ h T args _ A => fun cert => forall R,
@@ -636,16 +615,6 @@ Proof.
  - depelim cert4. econstructor; eassumption.
 Qed.
 
-Section Readers.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- (universes : template_universe_comparison).
-Local Abbreviation csize c := (certified_derivation_size _ c).
-Let body := TemplatePartial.step declarations universes.
-
-End Readers.
 End TemplateConversionCertifiedReader.
 
 (** * [TemplateConversionContextOrder] *)
@@ -698,7 +667,6 @@ Proof.
    + destruct (IHparent1 i decl selected) as [n [entry lower]]. exists n, entry.
      change (csize entry < Datatypes.S (csize parent1 + csize parent2 + csize parent3)). lia.
 Qed.
-
 
 Definition template_context_entry_prefix_statement j (parent : C.certified_derivation Σ j) : Type :=
  match j as j' return C.certified_derivation Σ j' -> Type with
@@ -754,13 +722,6 @@ Arguments prefix_left_typed {p} _.
 Arguments prefix_right_typed {p} _.
 Arguments prefix_left_steps {p} _.
 Arguments prefix_right_steps {p} _.
-
-Definition template_prefix_run declarations p (prefix : template_value_prefix p) fuel :=
-  isconv_template_direct declarations (template_constraint_universes Σ) fuel
-    (trans_local p.(origin_request).(problem_context)) (trans p.(origin_request).(problem_type))
-    p.(origin_request).(problem_sort) (trans prefix.(prefix_left)) (trans prefix.(prefix_right)).
-Definition template_prefix_progress declarations p (prefix : template_value_prefix p) :=
-  eventually (fun fuel => ∑ answer, template_prefix_run declarations p prefix fuel = Some answer).
 
 Definition template_reflexive_prefix p : template_value_prefix p :=
   {| prefix_left := p.(origin_request).(problem_left); prefix_right := p.(origin_request).(problem_right);
@@ -875,11 +836,6 @@ Qed.
 
 End Transport.
 
-Section Eta.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
-
-End Eta.
 End TemplateConversionPrincipalEta.
 
 (** * [TemplateConversionPrincipalOrder] *)
@@ -922,12 +878,6 @@ Definition template_principal_obligation_lt :=
  supported_measured_request_lt template_principal_represents template_partial_evidence_lt.
 
 End Order.
-
-Section EtaSelection.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
-
-End EtaSelection.
 
 Section Induction.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -1027,7 +977,6 @@ Proof.
 Qed.
 End Renaming.
 
-
 (** Extraction reads the retained reduction. It recognizes primitive
     contractions; iota, fixpoint inspection and congruence remain outside this
     fragment. This operation is used only in proofs. *)
@@ -1047,15 +996,6 @@ Proof.
    destruct IHcert2 as [trace|]; [|exact None].
    exact (Some (template_head_next Σ Γ t u v step trace)).
 Defined.
-
-Section Execution.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- (universes : template_universe_comparison).
-Let body := TemplatePartial.step declarations universes.
-
-End Execution.
 
 Section Lookup.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -1096,7 +1036,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduct
 Import PCUICContextConversionTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPrincipalOrder TemplateConversionPartialProofs.TemplateConversionPartialTypes TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionContextOrder TemplateConversionCertifiedReader TemplateConversionPartialTransport TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionPartialProofs.TemplateConversionPartialProgress TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionOriginProgress TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionComparison PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder PartialFixpointGraph.
+Import TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPrincipalOrder TemplateConversionPartialProofs.TemplateConversionPartialTypes TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionContextOrder TemplateConversionCertifiedReader TemplateConversionPartialTransport TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionOriginProgress TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionComparison PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder PartialFixpointGraph.
 Import TemplateConversionVerdicts.TemplateConversionLocalModel.
 Import Partial PFix.
 Import ssreflect ssrbool Lia.
@@ -1151,32 +1091,6 @@ Proof.
 Qed.
 End TypeOrigins.
 
-Section Products.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
- (hComparison : DeclarativeComparisonInjectivity Σ)
- (declarations : Ast.Env.global_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
-Let body := TemplatePartial.step declarations universes.
-
-Context Γ nΓ Δ na sa sb A B S nA nB nb sc sd D E T nD nE
- (context : C.deep_context Σ [] Γ nΓ)
- (left_typed : typing Σ Γ (tProd na sa sb A B) (tSort S))
- (left_sort : normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true)
- (left_domain : C.deep_type Σ Γ A nA sa)
- (left_body : C.deep_type Σ (Γ ,, vass na sa A) B nB sb)
- (right_typed : typing Σ Δ (tProd nb sc sd D E) (tSort T))
- (right_sort : normal_sort_eqb Σ T (Sort.sort_of_product sc sd) = true)
- (right_domain : C.deep_type Σ Δ D nD sc)
- (right_body : C.deep_type Σ (Δ ,, vass nb sc D) E nE sd).
-
-Let parent :=
- ([pack_comparison_certificate (C.dn_type_prod Σ Γ na sa sb A B S nA nB
-      left_typed left_sort left_domain left_body);
-   pack_comparison_certificate (C.dn_type_prod Σ Δ nb sc sd D E T nD nE
-      right_typed right_sort right_domain right_body)], 0).
-
-End Products.
 End TemplateConversionContextualJoint.
 
 Export TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalSources TemplateConversionCertifiedReader TemplateConversionContextOrder TemplateConversionOriginPrefixes TemplateConversionPrincipalEta TemplateConversionPrincipalOrder TemplateConversionPartialTransport TemplateConversionContextualJoint.

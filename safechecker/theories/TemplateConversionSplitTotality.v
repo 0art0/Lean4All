@@ -1114,19 +1114,18 @@ Proof.
      rw /subst1 -(subst_app_simpl [a] σ 0).
      exact (ih s T (a :: σ) args C Γ computed).
 Qed.
-Lemma template_completed_immediate_inference Γ t A fuel
+Lemma template_completed_immediate_inference Γ t A
  (immediate : template_partial_immediate_reader t)
- (computed : template_infer declarations universes fuel Γ t = Some A) :
+ (computed : template_immediate_type declarations Γ t = Some A) :
  graph body (split_local (request_infer Γ t)) (Some A).
 Proof.
- destruct fuel as [|fuel]; [discriminate computed|].
  apply (orec_returns_graph body (split_local (request_infer Γ t))).
  change (exec
    (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
      TemplatePartial.sort_of TemplatePartial.infer Γ t) (Some A)).
  destruct t; cbn [template_partial_immediate_reader] in immediate; try contradiction.
  all: try match type of immediate with ex _ => destruct immediate as [indices indices_ready] end.
- all: cbn [template_infer template_infer_step] in computed.
+ all: cbn [template_immediate_type] in computed.
  all: cbn [TemplatePartial.p_infer_step TemplatePartial.action_bind
    TemplatePartial.lift_option orec_bind].
  all: try (rw indices_ready in computed |- *).
@@ -1256,11 +1255,10 @@ Qed.
 
 Lemma template_split_reader_immediate Γ t
  (immediate : template_partial_immediate_reader (trans t))
- (reader : template_reader_complete Σ declarations universes Γ t) : template_split_reader_complete Γ t.
+ (reader : template_immediate_complete Σ declarations Γ t) : template_split_reader_complete Γ t.
 Proof.
- destruct reader as [X [typed [bound complete]]]. exists X. split; [exact typed|].
- exact (template_completed_immediate_inference declarations universes _ _ _ bound immediate
-   (complete bound (Nat.le_refl bound))).
+ destruct reader as [X [typed computed]]. exists X. split; [exact typed|].
+ exact (template_completed_immediate_inference declarations universes _ _ _ immediate computed).
 Qed.
 
 Lemma template_split_inductive_reader_total Γ ind inst args A
@@ -1271,8 +1269,8 @@ Proof.
  pose proof (bodySorted := type_Sort Σ (Γ ,,, ind_telescope md id inst)
    (subst_instance inst id.(ind_sort)) telescopeWf sortWf).
  pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
- destruct (template_apply_type_typed_with_result wfΣ declarations universes Γ _ _ _ args instances aritySorted)
-   as [X [types [computed rest]]].
+ destruct (template_source_telescope_typed wfΣ Γ _ _ _ args instances aritySorted)
+   as [X [types computed]].
  change (cumulSpec0 typing Σ Γ Conv X (tSort (subst_instance inst id.(ind_sort)))
    (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
  assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
@@ -1282,8 +1280,8 @@ Proof.
  - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
      (model := template_backend_local_model declarations universes (backend := completed_backend))).
    + apply (template_completed_immediate_inference declarations universes (trans_local Γ)
-       (trans (tInd ind inst [])) _ 2 I).
-     exact (template_infer_inductive_spine wfΣ translated universes 0 Γ ind inst [] md id declared).
+       (trans (tInd ind inst [])) _ I).
+     exact (template_immediate_bare_inductive wfΣ translated Γ ind inst md id declared).
    + rw (template_inductive_arity wfΣ declared).
      pose proof (applied := template_split_apply_telescope declarations universes
        (List.rev (ind_telescope md id inst)) _ _ [] args X Γ computed).
@@ -1296,8 +1294,8 @@ Proof.
  destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
  pose proof (bodySorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
  pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
- destruct (template_apply_type_typed_with_result wfΣ declarations universes Γ _ _ _ args instances aritySorted)
-   as [X [types [computed rest]]].
+ destruct (template_source_telescope_typed wfΣ Γ _ _ _ args instances aritySorted)
+   as [X [types computed]].
  rw (cstr_concl_subst consistent (ctx_inst_context_subst instances)) in types.
  assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
@@ -1306,8 +1304,8 @@ Proof.
  - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
      (model := template_backend_local_model declarations universes (backend := completed_backend))).
    + apply (template_completed_immediate_inference declarations universes (trans_local Γ)
-       (trans (tConstruct ind k inst [])) _ 2 I).
-     exact (template_infer_constructor_arguments wfΣ translated universes 0 Γ ind k inst [] md id cd declared consistent).
+       (trans (tConstruct ind k inst [])) _ I).
+     exact (template_immediate_constructor_type wfΣ translated Γ ind k inst md id cd declared consistent).
    + rw (template_constructor_arity wfΣ declared).
      pose proof (applied := template_split_apply_telescope declarations universes
        (List.rev (cstr_telescope ind md cd inst)) _ _ [] args X Γ computed).
@@ -1323,8 +1321,8 @@ Proof.
  destruct t as [i|ident|i es|s|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
    ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim]; try contradiction.
- - apply template_split_reader_immediate; [exact I|exact (template_rel_reader_complete wfΣ declarations universes typed)].
- - apply template_split_reader_immediate; [exact I|exact (template_sort_reader_complete wfΣ declarations universes typed)].
+ - apply template_split_reader_immediate; [exact I|exact (template_rel_immediate_complete wfΣ declarations typed)].
+ - apply template_split_reader_immediate; [exact I|exact (template_sort_immediate_complete wfΣ declarations typed)].
  - destruct (inversion_tProd typed) as [judge codomain].
    destruct judge as [_ [sx [domain [same relevance]]]]. cbn in same. subst sx.
    destruct (template_split_reader_sort domain (ih A ltac:(unfold ltof; cbn; lia) Γ _ domain))
@@ -1375,10 +1373,10 @@ Proof.
    + cbn [trans]. rw trans_subst. exact (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApp declarations universes
      (model := template_backend_local_model declarations universes (backend := completed_backend))
      _ _ _ _ _ _ _ read exposed).
- - apply template_split_reader_immediate; [exact I|exact (template_constant_reader_complete wfΣ translated universes typed)].
+ - apply template_split_reader_immediate; [exact I|exact (template_constant_immediate_complete wfΣ translated typed)].
  - exact (template_split_inductive_reader_total _ _ _ _ _ typed).
  - exact (template_split_constructor_reader_total _ _ _ _ _ _ typed).
- - apply template_split_reader_immediate; [eexists; reflexivity|exact (template_case_reader_complete wfΣ translated universes typed)].
+ - apply template_split_reader_immediate; [eexists; reflexivity|exact (template_case_immediate_complete wfΣ translated typed)].
  - destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
    destruct (template_split_reader_inductive scrutinee (ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee))
      as [X [v [args [[newScrutinee read] exposed]]]].
@@ -1387,8 +1385,8 @@ Proof.
    exact (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection completed_view universes
      (model := template_backend_local_model _ universes (backend := completed_backend))
      _ _ _ _ _ _ _ _ _ _ _ _ _ declared count read exposed).
- - apply template_split_reader_immediate; [exact I|exact (template_fix_reader_complete wfΣ declarations universes typed)].
- - apply template_split_reader_immediate; [exact I|exact (template_cofix_reader_complete wfΣ declarations universes typed)].
+ - apply template_split_reader_immediate; [exact I|exact (template_fix_immediate_complete wfΣ declarations typed)].
+ - apply template_split_reader_immediate; [exact I|exact (template_cofix_immediate_complete wfΣ declarations typed)].
 Qed.
 
 Theorem template_split_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :

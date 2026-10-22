@@ -952,11 +952,11 @@ Proof.
  - rw (template_trans_application_spine (tFix es idx') bs eq_refl eq_refl nonempty'). reflexivity.
  - exact heads.
  - apply (template_split_immediate_inference declarations (template_constraint_universes Σ)
-     (trans_local Γ) (trans (tFix ds idx)) _ 1 I eq_refl).
-   exact (template_infer_trans_fix declarations (template_constraint_universes Σ) 0 Γ ds idx decl selectedL).
+     (trans_local Γ) (trans (tFix ds idx)) _ I eq_refl).
+   exact (template_immediate_trans_fix declarations Γ ds idx decl selectedL).
  - apply (template_split_immediate_inference declarations (template_constraint_universes Σ)
-     (trans_local Δ) (trans (tFix es idx')) _ 1 I eq_refl).
-   exact (template_infer_trans_fix declarations (template_constraint_universes Σ) 0 Δ es idx' decl' selectedR).
+     (trans_local Δ) (trans (tFix es idx')) _ I eq_refl).
+   exact (template_immediate_trans_fix declarations Δ es idx' decl' selectedR).
  - exact contexts.
 Qed.
 End FixSpines.
@@ -1203,11 +1203,11 @@ Proof.
    - rw (template_trans_application_spine (tCoFix es idx') bs eq_refl eq_refl nonempty'). reflexivity.
    - exact heads.
    - apply (template_split_immediate_inference declarations (template_constraint_universes Σ)
-       (trans_local parent.(origin_request).(problem_context)) (trans (tCoFix ds idx)) _ 1 I eq_refl).
-     exact (template_infer_trans_cofix declarations (template_constraint_universes Σ) 0 _ ds idx decl selectedL).
+       (trans_local parent.(origin_request).(problem_context)) (trans (tCoFix ds idx)) _ I eq_refl).
+     exact (template_immediate_trans_cofix declarations _ ds idx decl selectedL).
    - apply (template_split_immediate_inference declarations (template_constraint_universes Σ)
-       (trans_local parent.(request_origin).(origin_context)) (trans (tCoFix es idx')) _ 1 I eq_refl).
-     exact (template_infer_trans_cofix declarations (template_constraint_universes Σ) 0 _ es idx' decl' selectedR). }
+       (trans_local parent.(request_origin).(origin_context)) (trans (tCoFix es idx')) _ I eq_refl).
+     exact (template_immediate_trans_cofix declarations _ es idx' decl' selectedR). }
  destruct (neutral contexts) as [answer [computed [accepts rejects]]].
  exists answer. split.
  - rw shape right_shape.

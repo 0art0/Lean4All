@@ -662,14 +662,6 @@ Proof.
 Qed.
 End Inference.
 
-(** Specialization to the original evaluator. *)
-Section Inference.
-Context (Σ : E.global_declarations) (universes : template_universe_comparison).
-Let body := TemplatePartial.step Σ universes.
-Local Abbreviation exec := (orec_returns body).
-Local Abbreviation apply_type := (TemplatePartial.p_apply_type TemplatePartial.call_whnf).
-
-End Inference.
 End TemplateConversionPartialInference.
 
 (** * [TemplateConversionPartialReduction] *)
@@ -958,17 +950,6 @@ Proof.
 Qed.
 End Reduction.
 
-(** The original checker instantiates the same local execution rules. *)
-Section Reduction.
-Context (Σ : E.global_declarations) (universes : template_universe_comparison).
-Let body := TemplatePartial.step Σ universes.
-Local Abbreviation exec := (orec_returns body).
-
-Local Abbreviation case_step :=
- (TemplatePartial.p_case_step Σ universes TemplatePartial.call_whnf
-   TemplatePartial.sort_of TemplatePartial.compare).
-
-End Reduction.
 End TemplateConversionPartialReduction.
 
 (** * [TemplateConversionPartialPrefixes] *)
@@ -1346,22 +1327,6 @@ Definition template_partial_declared_spine_statement j (cert : C.certified_deriv
 End Reader.
 End TemplateConversionPartialReader.
 
-(** * [TemplateConversionPartialProgress] *)
-Module TemplateConversionPartialProgress.
-Arguments existT {A P}.
-(** Local termination steps for the direct partial checker. Each premise
-    describes a recursive call, with no common execution budget. *)
-Import TemplateConversion TemplateConversionPartial TemplateSyntaxEquality PartialFixpointGraph TemplateConversionPartialGraph TemplateConversionPartialReduction.
-Import utils.
-Import BasicAst Universes.
-Import Ast AstUtils TemplateBasicAst.
-Import Partial PFix.
-Import ssreflect.
-Local Open Scope type_scope.
-Set Default Goal Selector "!".
-
-End TemplateConversionPartialProgress.
-
 (** * [TemplateConversionPartialReaderProgress] *)
 From MetaRocq.PCUIC Require PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionBoundary PCUICWfUniverses PCUICClosedTyp PCUICCases PCUICInduction PCUICSize PCUICAnnotatedProjection PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICNormalComplete PCUICComputationalNormalSound.
@@ -1377,7 +1342,7 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTy
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete PCUICComputationalNormalSound.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionCase TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionPartial TemplateConversionPartialGraph TemplateConversionPartialProgress TemplateConversionPartialInference TemplateConversionPartialSimulation PartialFixpointGraph
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionCase TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionPartial TemplateConversionPartialGraph TemplateConversionPartialInference TemplateConversionPartialSimulation PartialFixpointGraph
  TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionEnvironmentModel.
 Import Partial PFix.
 Import ssreflect ssrbool Lia.
@@ -1395,34 +1360,6 @@ Definition template_partial_immediate_reader (t : Ast.term) : Prop :=
  | Ast.tCase _ p _ _ => exists indices, p.(Ast.pinvert) = Some indices
  | _ => False
  end.
-
-Section Immediate.
-Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
-Let body := TemplatePartial.step declarations universes.
-
-Lemma template_partial_immediate_inference Γ t A fuel
- (immediate : template_partial_immediate_reader t)
- (computed : template_infer declarations universes fuel Γ t = Some A) :
- graph body (request_infer Γ t) (Some A).
-Proof.
- destruct fuel as [|fuel]; [discriminate computed|].
- apply (orec_returns_graph body (request_infer Γ t)).
- change (orec_returns body
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
-     TemplatePartial.sort_of TemplatePartial.infer Γ t) (Some A)).
- destruct t; cbn [template_partial_immediate_reader] in immediate; try contradiction.
- all: try match type of immediate with ex _ => destruct immediate as [indices indices_ready] end.
- all: cbn [template_infer template_infer_step] in computed.
- all: cbn [TemplatePartial.p_infer_step TemplatePartial.action_bind
-   TemplatePartial.lift_option orec_bind].
- all: try (rw indices_ready in computed |- *).
- all: repeat match type of computed with
-   | context [match ?x with _ => _ end] => destruct x eqn:?; try discriminate computed
-   end.
- all: try (rw computed; constructor).
- all: try (injection computed as <-); constructor.
-Qed.
-End Immediate.
 
 Section Specifications.
 Context {cf : checker_flags} (Σ : global_env_ext)
@@ -1667,7 +1604,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduct
 Import PCUICContextConversionTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionOrigins.TemplateConversionOriginProgress TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialOrder TemplateConversionComparisonRanks.TemplateConversionSingletonProgress TemplateConversionPartial PartialFixpointGraph TemplateConversionPartialGraph TemplateConversionPartialProgress PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionOrigins.TemplateConversionOriginProgress TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialOrder TemplateConversionComparisonRanks.TemplateConversionSingletonProgress TemplateConversionPartial PartialFixpointGraph TemplateConversionPartialGraph PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder.
 Import Partial PFix.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -2180,7 +2117,7 @@ Import PCUICAst PCUICTyping PCUICAstUtils PCUICAnnotatedSpine PCUICAnnotatedProj
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComplete.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts PCUICCertifiedComparisonOrder TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionHeadRanks.TemplateConversionHeadOrder TemplateConversionComparisonRanks.TemplateConversionSingletonProgress TemplateConversionHeadRanks.TemplateConversionReaderPlan TemplateConversionVerdicts.TemplateConversionReaderProgress TemplateConversionHeadRanks.TemplateConversionHeadProgress TemplateConversionHeadRanks.TemplateConversionFixProgress TemplateConversionFoundations.TemplateConversionHeadReduction TemplateConversionFoundations.TemplateConversionEnvironment PCUICFixArgumentRelevance TemplateConversionSimulations.TemplateConversionSpine TemplateConversionVerdicts.TemplateConversionWhnfApplication TemplateConversionHeadRanks.TemplateConversionCongruenceProgress TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionApplication TemplateMetadataCompleteness TemplateFixpointCompleteness TemplateConversionComparisonRanks.TemplateConversionRankProgress TemplateConversionPartial TemplateConversionPartialGraph TemplateConversionPartialCongruence TemplateConversionPartialEndpoint TemplateConversionPartialOrder TemplateConversionPartialReduction TemplateConversionPartialSimulation TemplateConversionPartialIota TemplateConversionPartialSingleton PartialFixpointGraph TemplateConversionVerdicts.TemplateConversionLocalModel.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts PCUICCertifiedComparisonOrder TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionHeadRanks.TemplateConversionHeadOrder TemplateConversionComparisonRanks.TemplateConversionSingletonProgress TemplateConversionHeadRanks.TemplateConversionReaderPlan TemplateConversionHeadRanks.TemplateConversionHeadProgress TemplateConversionHeadRanks.TemplateConversionFixProgress TemplateConversionFoundations.TemplateConversionHeadReduction TemplateConversionFoundations.TemplateConversionEnvironment PCUICFixArgumentRelevance TemplateConversionSimulations.TemplateConversionSpine TemplateConversionVerdicts.TemplateConversionWhnfApplication TemplateConversionHeadRanks.TemplateConversionCongruenceProgress TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionApplication TemplateMetadataCompleteness TemplateFixpointCompleteness TemplateConversionComparisonRanks.TemplateConversionRankProgress TemplateConversionPartial TemplateConversionPartialGraph TemplateConversionPartialCongruence TemplateConversionPartialEndpoint TemplateConversionPartialOrder TemplateConversionPartialReduction TemplateConversionPartialSimulation TemplateConversionPartialIota TemplateConversionPartialSingleton PartialFixpointGraph TemplateConversionVerdicts.TemplateConversionLocalModel.
 Import Partial PFix.
 Import ssreflect ssrbool Lia.
 Import Equations.
@@ -2668,4 +2605,4 @@ Qed.
 End Progress.
 End TemplateConversionPartialHeadProgress.
 
-Export TemplateConversionPartialOrder TemplateConversionPartialGraph TemplateConversionPartialInference TemplateConversionPartialReduction TemplateConversionPartialPrefixes TemplateConversionPartialSimulation TemplateConversionPartialReader TemplateConversionPartialProgress TemplateConversionPartialReaderProgress TemplateConversionPartialCongruence TemplateConversionPartialTypes TemplateConversionPartialSingleton TemplateConversionPartialEndpoint TemplateConversionPartialIota TemplateConversionPartialHeadProgress.
+Export TemplateConversionPartialOrder TemplateConversionPartialGraph TemplateConversionPartialInference TemplateConversionPartialReduction TemplateConversionPartialPrefixes TemplateConversionPartialSimulation TemplateConversionPartialReader TemplateConversionPartialReaderProgress TemplateConversionPartialCongruence TemplateConversionPartialTypes TemplateConversionPartialSingleton TemplateConversionPartialEndpoint TemplateConversionPartialIota TemplateConversionPartialHeadProgress.

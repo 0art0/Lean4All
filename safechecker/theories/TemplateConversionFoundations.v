@@ -358,164 +358,17 @@ Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma template_apply_type_append head Γ A xs ys :
-  template_apply_type head Γ A (xs ++ ys) =
-  match template_apply_type head Γ A xs with
-  | Some B => template_apply_type head Γ B ys
-  | None => None
-  end.
-Proof.
-  induction xs as [|a xs ih] in A |- *; [reflexivity|].
-  cbn [app template_apply_type]. destruct (head Γ A) as [B|]; [|reflexivity].
-  destruct B; try reflexivity. apply ih.
-Qed.
-
-Section Reader.
-Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
-Local Abbreviation infer := (template_infer declarations universes).
-Local Abbreviation head := (template_whnf declarations universes).
-Local Abbreviation sort_of := (template_sort declarations universes).
-
-(** Flattening preserves the intermediate inferred type. When the source
-    already has an application spine its prefix is read at the same budget;
-    all head exposures still use the smaller budget. *)
-Lemma template_infer_append n Γ f args : args <> [] ->
-  infer (S n) Γ (Ast.mkApps f args) =
-  match (if Ast.isApp f then infer (S n) Γ f else infer n Γ f) with
-  | Some A => template_apply_type (head n) Γ A args
-  | None => None
-  end.
-Proof.
-  intros nonempty. destruct args as [|a args]; [contradiction|].
-  destruct f; try reflexivity.
-  cbn [Ast.mkApps Ast.isApp].
-  rw !template_infer_next /template_infer_step.
-  cbn -[template_apply_type template_infer template_whnf].
-  destruct (infer n Γ f); [apply template_apply_type_append|reflexivity].
-Qed.
-
-Lemma template_infer_trans_application n Γ na sA sB A B f a C
-    na' sA' sB' A' B' :
-  infer (if Ast.isApp (trans f) then S n else n) (trans_local Γ) (trans f) = Some (trans C) ->
-  head n (trans_local Γ) (trans C) = Some (trans (tProd na' sA' sB' A' B')) ->
-  infer (S n) (trans_local Γ) (trans (tApp na sA sB A B f a)) =
-    Some (trans (subst0 [a] B')).
-Proof.
-  intros read exposed. change (infer (S n) (trans_local Γ)
-    (Ast.mkApps (trans f) [trans a]) = Some (trans (subst0 [a] B'))).
-  rw (template_infer_append n (trans_local Γ) (trans f) [trans a] ltac:(discriminate)).
-  destruct (Ast.isApp (trans f)); rw read; cbn [template_apply_type];
-    rw exposed; cbn; now rw trans_subst.
-Qed.
-
-Lemma template_infer_trans_sort n Γ s :
-  infer (S n) (trans_local Γ) (trans (tSort s)) = Some (trans (tSort (Sort.super s))).
-Proof. reflexivity. Qed.
-
-Lemma template_infer_trans_lambda n Γ na sA sB A cached body C sC :
-  infer n (trans_local (Γ ,, vass na sA A)) (trans body) = Some (trans C) ->
-  infer (S n) (trans_local Γ) (trans (tLambda na sA sB A cached body)) =
-    Some (trans (tProd na sA sC A C)).
-Proof.
-  intro found. rw trans_local_assumption in found.
-  rw template_infer_next /template_infer_step /= found. reflexivity.
-Qed.
-
-Lemma template_infer_trans_let n Γ na sA a A body cached C :
-  infer n (trans_local (Γ ,, vdef na sA a A)) (trans body) = Some (trans C) ->
-  infer (S n) (trans_local Γ) (trans (tLetIn na sA a A body cached)) =
-    Some (trans (subst0 [a] C)).
-Proof.
-  intro found. rw trans_local_definition in found.
-  rw template_infer_next /template_infer_step /= found /= trans_subst. reflexivity.
-Qed.
-
-Lemma template_infer_trans_product n Γ na sA sB A B readA readB :
-  sort_of n (trans_local Γ) (trans A) = Some readA ->
-  sort_of n (trans_local (Γ ,, vass na sA A)) (trans B) = Some readB ->
-  infer (S n) (trans_local Γ) (trans (tProd na sA sB A B)) =
-    Some (trans (tSort (Sort.sort_of_product readA readB))).
-Proof.
-  intros domain codomain. rw trans_local_assumption in codomain.
-  rw template_infer_next /template_infer_step /= domain codomain. reflexivity.
-Qed.
-
-Lemma template_infer_trans_fix n Γ ds idx d :
+(** A recursive block's type is the selected declaration's. *)
+Lemma template_immediate_trans_fix declarations Γ ds idx d :
   nth_error ds idx = Some d ->
-  infer (S n) (trans_local Γ) (trans (tFix ds idx)) = Some (trans d.(dtype)).
-Proof.
-  intro selected. rw template_infer_next /template_infer_step /= nth_error_map selected. reflexivity.
-Qed.
+  template_immediate_type declarations (trans_local Γ) (trans (tFix ds idx)) = Some (trans d.(dtype)).
+Proof. intro selected. rw /template_immediate_type /= nth_error_map selected. reflexivity. Qed.
 
-Lemma template_infer_trans_cofix n Γ ds idx d :
+Lemma template_immediate_trans_cofix declarations Γ ds idx d :
   nth_error ds idx = Some d ->
-  infer (S n) (trans_local Γ) (trans (tCoFix ds idx)) = Some (trans d.(dtype)).
-Proof.
-  intro selected. rw template_infer_next /template_infer_step /= nth_error_map selected. reflexivity.
-Qed.
+  template_immediate_type declarations (trans_local Γ) (trans (tCoFix ds idx)) = Some (trans d.(dtype)).
+Proof. intro selected. rw /template_immediate_type /= nth_error_map selected. reflexivity. Qed.
 
-Lemma template_sort_from_inferred_sort n Γ A s :
-  infer (S n) (trans_local Γ) (trans A) = Some (trans (tSort s)) ->
-  sort_of (S (S n)) (trans_local Γ) (trans A) = Some s.
-Proof. intro found. rw template_sort_next found. reflexivity. Qed.
-
-Lemma template_whnf_trans_local_definition n Γ i d body :
-  nth_error Γ i = Some d -> d.(decl_body) = Some body ->
-  head (S n) (trans_local Γ) (trans (tRel i)) =
-    head n (trans_local Γ) (trans (lift (S i) 0 body)).
-Proof.
-  intros found definition.
-  change (match nth_error (trans_local Γ) i with
-    | Some d => match d.(TemplateBasicAst.decl_body) with
-      | Some b => head n (trans_local Γ) (Ast.lift (S i) 0 b)
-      | None => Some (Ast.tRel i) end
-    | None => None end = head n (trans_local Γ) (trans (lift (S i) 0 body))).
-  rw /trans_local nth_error_map found /= /trans_decl /= definition /= trans_lift. reflexivity.
-Qed.
-
-Lemma template_whnf_trans_let n Γ na sA a A body cached :
-  head (S n) (trans_local Γ) (trans (tLetIn na sA a A body cached)) =
-    head n (trans_local Γ) (trans (subst0 [a] body)).
-Proof. rw trans_subst. reflexivity. Qed.
-
-Lemma template_whnf_trans_beta n Γ na sA sB A B body a :
-  head (S (S n)) (trans_local Γ)
-    (trans (tApp na sA sB A B (tLambda na sA sB A B body) a)) =
-  head (S n) (trans_local Γ) (trans (subst0 [a] body)).
-Proof. rw trans_subst. reflexivity. Qed.
-
-(** The bound for a binder is obtained from the bound for its body. It is
-    uniform for every larger fuel value, rather than a successful sample run. *)
-Lemma template_infer_lambda_eventually Γ na sA sB A cached body C sC :
-  eventually (fun n => infer n (trans_local (Γ ,, vass na sA A)) (trans body) = Some (trans C)) ->
-  eventually (fun n => infer n (trans_local Γ) (trans (tLambda na sA sB A cached body)) =
-    Some (trans (tProd na sA sC A C))).
-Proof.
-  intros [bound complete]. exists (S bound). intros [|n] enough; [lia|].
-  apply template_infer_trans_lambda. apply complete. lia.
-Qed.
-
-Lemma template_infer_let_eventually Γ na sA a A body cached C :
-  eventually (fun n => infer n (trans_local (Γ ,, vdef na sA a A)) (trans body) = Some (trans C)) ->
-  eventually (fun n => infer n (trans_local Γ) (trans (tLetIn na sA a A body cached)) =
-    Some (trans (subst0 [a] C))).
-Proof.
-  intros [bound complete]. exists (S bound). intros [|n] enough; [lia|].
-  apply template_infer_trans_let. apply complete. lia.
-Qed.
-
-Lemma template_infer_product_eventually Γ na sA sB A B readA readB :
-  eventually (fun n => sort_of n (trans_local Γ) (trans A) = Some readA) ->
-  eventually (fun n => sort_of n (trans_local (Γ ,, vass na sA A)) (trans B) = Some readB) ->
-  eventually (fun n => infer n (trans_local Γ) (trans (tProd na sA sB A B)) =
-    Some (trans (tSort (Sort.sort_of_product readA readB)))).
-Proof.
-  intros domain codomain. destruct (eventually_pair _ _ domain codomain) as [bound complete].
-  exists (S bound). intros [|n] enough; [lia|].
-  destruct (complete n ltac:(lia)) as [left right]. now apply template_infer_trans_product.
-Qed.
-
-End Reader.
 End TemplateConversionInference.
 
 (** * [TemplateConversionCorrectness] *)
@@ -543,20 +396,6 @@ Proof.
   destruct fuel; cbn [TemplateSyntacticComparison.template_syntax_equal]; now rw same.
 Qed.
 
-Lemma template_compare_reflexive Σ universes fuel Γ A s t :
-  isconv_template_direct Σ universes fuel Γ A s t t = Some true.
-Proof.
-  unfold isconv_template_direct, template_compare, template_compare_with.
-  now rw template_syntax_equal_refl.
-Qed.
-
-Lemma template_compare_irrelevant Σ universes fuel Γ A t u :
-  isconv_template_direct Σ universes fuel Γ A Sort.sSProp t u = Some true.
-Proof.
-  unfold isconv_template_direct, template_compare, template_compare_with.
-  destruct (TemplateSyntacticComparison.template_syntax_equal fuel t u); reflexivity.
-Qed.
-
 Lemma template_syntax_equal_surface_step fuel t u :
   template_surface_step t = Some u ->
   TemplateSyntacticComparison.template_syntax_equal (S fuel) t u = true.
@@ -566,14 +405,6 @@ Proof.
   rw step. apply template_syntax_equal_refl.
 Qed.
 
-Lemma template_compare_surface_step Σ universes fuel Γ A s t u :
-  template_surface_step t = Some u ->
-  isconv_template_direct Σ universes (S fuel) Γ A s t u = Some true.
-Proof.
-  intro step. unfold isconv_template_direct, template_compare, template_compare_with.
-  now rw (template_syntax_equal_surface_step fuel t u step).
-Qed.
-
 Lemma template_syntax_equal_sorts fuel sl sr :
   TemplateSyntacticComparison.template_syntax_equal fuel (Ast.tSort sl) (Ast.tSort sr) = eqb sl sr.
 Proof.
@@ -581,60 +412,11 @@ Proof.
     destruct (eqb sl sr); reflexivity.
 Qed.
 
-Lemma template_compare_sorts declarations constraints fuel Γ assigned sl sr :
-  isconv_template_direct declarations (template_constraint_universes constraints)
-    (S (S fuel)) Γ (Ast.tSort assigned) (Sort.super assigned) (Ast.tSort sl) (Ast.tSort sr) =
-  Some (normal_sort_eqb constraints sl sr).
-Proof.
-  unfold isconv_template_direct, template_compare, template_compare_with.
-  rw template_syntax_equal_sorts.
-  destruct (eqb sl sr) eqn:same.
-  - apply eqb_eq in same. subst sr. now rw normal_sort_eqb_refl.
-  - destruct assigned; reflexivity.
-Qed.
-
 Section Certified.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
-
-Theorem template_reflexivity_agrees declarations universes fuel {Γ t A s}
-  (ht hu : ∥ typing Σ Γ t A ∥) (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-  isconv_template_direct declarations universes fuel (trans_local Γ)
-    (trans A) s (trans t) (trans t) =
-  Some (conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs)).
-Proof. rw template_compare_reflexive isconv_term_view_reflexive. reflexivity. Qed.
-
-Theorem template_proof_irrelevance_agrees declarations universes fuel {Γ t u A}
-  (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-  (hAs : ∥ typing Σ Γ A (tSort Sort.sSProp) ∥) :
-  isconv_template_direct declarations universes fuel (trans_local Γ)
-    (trans A) Sort.sSProp (trans t) (trans u) =
-  Some (conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs)).
-Proof. rw template_compare_irrelevant isconv_term_view_proof. reflexivity. Qed.
-
-(** Source typing suffices even when the application and lambda carry
-    different annotations. The kernel's product injectivity justifies beta
-    contraction at the caller's assigned type. *)
-Theorem template_beta_agrees declarations universes fuel
-  {Γ na sA sB A B na' sA' sB' A' B' body a T s}
-  (ht : ∥ typing Σ Γ (tApp na sA sB A B (tLambda na' sA' sB' A' B' body) a) T ∥)
-  (hu : ∥ typing Σ Γ (subst0 [a] body) T ∥)
-  (hAs : ∥ typing Σ Γ T (tSort s) ∥) :
-  isconv_template_direct declarations universes (S fuel) (trans_local Γ)
-    (trans T) s (trans (tApp na sA sB A B (tLambda na' sA' sB' A' B' body) a))
-    (trans (subst0 [a] body)) =
-  Some (conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs)).
-Proof.
-  rw (template_compare_surface_step _ _ _ _ _ _ _ _
-    (trans_surface_beta na sA sB A B na' sA' sB' A' B' body a)).
-  assert (accepted : conversion_answer
-    (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs) = true).
-  { apply isconv_term_view_iff. destruct wfΣ as [w], hInj as [injective], ht as [typed].
-    apply sq. exact (ComputationalSoundness.beta_step_comparison_injective w injective typed). }
-  now rw accepted.
-Qed.
 
 Theorem certified_sort_answer {Γ sl sr A s}
   (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥)
@@ -648,18 +430,6 @@ Proof.
   - destruct (normal_sort_eqb Σ sl sr) eqn:equal; [|reflexivity].
     exfalso. exact (rejected (sort_conversion wfΣ hInj ht hu equal)).
 Qed.
-
-(** Agreement includes rejection, with the same constraint-aware universe
-    decision as the certified checker. Two units of budget suffice. *)
-Theorem template_sorts_agree declarations fuel {Γ sl sr assigned}
-  (ht : ∥ typing Σ Γ (tSort sl) (tSort assigned) ∥)
-  (hu : ∥ typing Σ Γ (tSort sr) (tSort assigned) ∥)
-  (hAs : ∥ typing Σ Γ (tSort assigned) (tSort (Sort.super assigned)) ∥) :
-  isconv_template_direct declarations (template_constraint_universes Σ)
-    (S (S fuel)) (trans_local Γ) (trans (tSort assigned)) (Sort.super assigned)
-    (trans (tSort sl)) (trans (tSort sr)) =
-  Some (conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs)).
-Proof. rw certified_sort_answer. apply template_compare_sorts. Qed.
 
 End Certified.
 End TemplateConversionCorrectness.
@@ -678,30 +448,6 @@ Import PCUICSafeConversionComplete TemplateConversion TemplateConversionCorrectn
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
-Lemma template_whnf_trans_assumption declarations universes fuel Γ i d :
-  nth_error Γ i = Some d -> d.(decl_body) = None ->
-  template_whnf declarations universes (S fuel) (trans_local Γ) (Ast.tRel i) = Some (Ast.tRel i).
-Proof.
-  intros found assumption.
-  change (match nth_error (trans_local Γ) i with
-    | Some d => match d.(TemplateBasicAst.decl_body) with
-      | Some b => template_whnf declarations universes fuel (trans_local Γ) (Ast.lift (S i) 0 b)
-      | None => Some (Ast.tRel i) end
-    | None => None end = Some (Ast.tRel i)).
-  rw /trans_local nth_error_map found /= /trans_decl /= assumption. reflexivity.
-Qed.
-
-Lemma template_infer_trans_rel declarations universes fuel Γ i d :
-  nth_error Γ i = Some d ->
-  template_infer declarations universes (S fuel) (trans_local Γ) (Ast.tRel i) =
-    Some (trans (lift (S i) 0 d.(decl_type))).
-Proof.
-  intro found.
-  change (option_map (fun d => Ast.lift (S i) 0 d.(TemplateBasicAst.decl_type))
-    (nth_error (trans_local Γ) i) = Some (trans (lift (S i) 0 d.(decl_type)))).
-  rw /trans_local nth_error_map found /= /trans_decl /= trans_lift. reflexivity.
-Qed.
-
 Lemma template_syntax_equal_rels fuel i j :
   TemplateSyntacticComparison.template_syntax_equal fuel (Ast.tRel i) (Ast.tRel j) = Nat.eqb i j.
 Proof.
@@ -714,37 +460,6 @@ Proof.
 Qed.
 
 Local Opaque TemplateSyntacticComparison.template_syntax_equal.
-
-Lemma template_compare_neutral_rels declarations universes fuel Γ i j :
-  template_compare_neutral declarations universes (S fuel) Γ (Ast.tRel i) (Ast.tRel j) = Some (Nat.eqb i j).
-Proof.
-  change ((if TemplateSyntacticComparison.template_syntax_equal (S fuel) (Ast.tRel i) (Ast.tRel j)
-    then Some true else Some (Nat.eqb i j)) = Some (Nat.eqb i j)).
-  rw template_syntax_equal_rels. now destruct (Nat.eqb i j).
-Qed.
-
-Local Opaque template_compare_neutral.
-Lemma template_compare_assumptions declarations universes fuel Γ i j di dj assigned :
-  nth_error Γ i = Some di -> di.(decl_body) = None ->
-  nth_error Γ j = Some dj -> dj.(decl_body) = None ->
-  isconv_template_direct declarations universes (S (S fuel)) (trans_local Γ)
-    (Ast.tSort assigned) (Sort.super assigned) (Ast.tRel i) (Ast.tRel j) = Some (Nat.eqb i j).
-Proof.
-  intros left_lookup left_assumption right_lookup right_assumption.
-  destruct (Nat.eqb i j) eqn:same.
-  - apply Nat.eqb_eq in same. subst j. apply template_compare_reflexive.
-  - unfold isconv_template_direct, template_compare, template_compare_with.
-    rw template_syntax_equal_rels same.
-    assert (relevant : Sort.is_sprop (Sort.super assigned) = false)
-      by (destruct assigned; reflexivity).
-    rw relevant.
-    rw template_compare_worker_step /template_compare_step.
-    rw (template_whnf_trans_assumption _ _ _ _ _ _ left_lookup left_assumption).
-    rw (template_whnf_trans_assumption _ _ _ _ _ _ right_lookup right_assumption).
-    change (template_compare_neutral declarations universes (S fuel) (trans_local Γ)
-      (Ast.tRel i) (Ast.tRel j) = Some false).
-    rw template_compare_neutral_rels same. reflexivity.
-Qed.
 
 Section Certified.
 Context {cf : checker_flags} {Σ : global_env_ext}
@@ -774,21 +489,6 @@ Proof.
       (dpt_sort Σ Γ assigned) left_neutral right_neutral converted).
     pose proof (equal := declarative_neutral_rel_left agreement).
     injection equal as indices. subst j. now rw Nat.eqb_refl in same.
-Qed.
-
-Theorem template_assumptions_agree declarations universes fuel {Γ i j di dj assigned}
-  (left_lookup : nth_error Γ i = Some di) (left_assumption : di.(decl_body) = None)
-  (right_lookup : nth_error Γ j = Some dj) (right_assumption : dj.(decl_body) = None)
-  (ht : ∥ typing Σ Γ (tRel i) (tSort assigned) ∥)
-  (hu : ∥ typing Σ Γ (tRel j) (tSort assigned) ∥)
-  (hAs : ∥ typing Σ Γ (tSort assigned) (tSort (Sort.super assigned)) ∥) :
-  isconv_template_direct declarations universes (S (S fuel)) (trans_local Γ)
-    (trans (tSort assigned)) (Sort.super assigned) (trans (tRel i)) (trans (tRel j)) =
-  Some (conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison ht hu hAs)).
-Proof.
-  rw (certified_assumption_answer left_lookup left_assumption right_lookup right_assumption ht hu hAs).
-  exact (template_compare_assumptions _ _ _ _ _ _ _ _ _
-    left_lookup left_assumption right_lookup right_assumption).
 Qed.
 
 End Certified.
@@ -829,67 +529,6 @@ Proof.
   pose proof (head_type_unique wfΣ source canonical) as same. subst C.
   exact (type_chain_with_sortings (chain_sym chain)
     (chain_target_sortings_of wfΣ (chain_sym chain)) t typed).
-Qed.
-
-Theorem template_rel_reader_sound declarations universes n {Γ i d A}
-  (typed : typing Σ Γ (tRel i) A) (selected : nth_error Γ i = Some d) :
-  (template_infer declarations universes (S n) (trans_local Γ) (trans (tRel i)) =
-    Some (trans (lift (S i) 0 d.(decl_type)))) *
-  typing Σ Γ (tRel i) (lift (S i) 0 d.(decl_type)).
-Proof.
-  split; [now apply template_infer_trans_rel|].
-  eapply template_source_head_typing; [exact typed|]. now constructor.
-Qed.
-
-Theorem template_sort_reader_sound declarations universes n {Γ s A}
-  (typed : typing Σ Γ (tSort s) A) :
-  (template_infer declarations universes (S n) (trans_local Γ) (trans (tSort s)) =
-    Some (trans (tSort (Sort.super s)))) *
-  typing Σ Γ (tSort s) (tSort (Sort.super s)).
-Proof.
-  split; [apply template_infer_trans_sort|].
-  eapply template_source_head_typing; [exact typed|constructor].
-Qed.
-
-Theorem template_fix_reader_sound declarations universes n {Γ ds idx d A}
-  (typed : typing Σ Γ (tFix ds idx) A) (selected : nth_error ds idx = Some d) :
-  (template_infer declarations universes (S n) (trans_local Γ) (trans (tFix ds idx)) =
-    Some (trans d.(dtype))) * typing Σ Γ (tFix ds idx) d.(dtype).
-Proof.
-  split; [now apply template_infer_trans_fix|].
-  eapply template_source_head_typing; [exact typed|]. now constructor.
-Qed.
-
-Theorem template_cofix_reader_sound declarations universes n {Γ ds idx d A}
-  (typed : typing Σ Γ (tCoFix ds idx) A) (selected : nth_error ds idx = Some d) :
-  (template_infer declarations universes (S n) (trans_local Γ) (trans (tCoFix ds idx)) =
-    Some (trans d.(dtype))) * typing Σ Γ (tCoFix ds idx) d.(dtype).
-Proof.
-  split; [now apply template_infer_trans_cofix|].
-  eapply template_source_head_typing; [exact typed|]. now constructor.
-Qed.
-
-(** At recursive heads, one reader step suffices for every typed source.
-    The selected declaration is recovered from typing, not supplied as an
-    extra successful-lookup assumption. No body normalization is required. *)
-Theorem template_fix_reader_total declarations universes {Γ ds idx A}
-  (typed : typing Σ Γ (tFix ds idx) A) :
-  {d : def sort term & (nth_error ds idx = Some d) *
-    (forall n, (template_infer declarations universes (S n) (trans_local Γ) (trans (tFix ds idx)) =
-      Some (trans d.(dtype))) * typing Σ Γ (tFix ds idx) d.(dtype))}.
-Proof.
-  destruct (inversion_tFix typed) as [d [context [guard [selected rest]]]].
-  exists d. split; [exact selected|]. intro n. exact (template_fix_reader_sound declarations universes n typed selected).
-Qed.
-
-Theorem template_cofix_reader_total declarations universes {Γ ds idx A}
-  (typed : typing Σ Γ (tCoFix ds idx) A) :
-  {d : def sort term & (nth_error ds idx = Some d) *
-    (forall n, (template_infer declarations universes (S n) (trans_local Γ) (trans (tCoFix ds idx)) =
-      Some (trans d.(dtype))) * typing Σ Γ (tCoFix ds idx) d.(dtype))}.
-Proof.
-  destruct (inversion_tCoFix typed) as [d [context [guard [selected rest]]]].
-  exists d. split; [exact selected|]. intro n. exact (template_cofix_reader_sound declarations universes n typed selected).
 Qed.
 
 End ReaderLeaves.
@@ -964,60 +603,6 @@ Proof.
   - exact (type_LetIn Σ Γ na a A body B sA sB judge cached typed_body).
 Qed.
 
-(** The runtime result and its typing are proved together, from the smaller
-    body's computation and typing. No equality with the cached type is needed. *)
-Theorem template_product_reader_sound_step declarations universes n {Γ na sA sB readA readB A B}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (codomain : typing Σ (Γ ,, vass na sA A) B (tSort sB))
-  (read_domain : typing Σ Γ A (tSort readA))
-  (read_codomain : typing Σ (Γ ,, vass na sA A) B (tSort readB))
-  (found_domain : template_sort declarations universes n (trans_local Γ) (trans A) = Some readA)
-  (found_codomain : template_sort declarations universes n (trans_local (Γ ,, vass na sA A))
-    (trans B) = Some readB) :
-  (template_infer declarations universes (S n) (trans_local Γ) (trans (tProd na sA sB A B)) =
-    Some (trans (tSort (Sort.sort_of_product readA readB)))) *
-  typing Σ Γ (tProd na sA sB A B) (tSort (Sort.sort_of_product readA readB)).
-Proof.
-  split.
-  - now apply template_infer_trans_product.
-  - exact (template_product_retyping domain relevance codomain read_domain read_codomain).
-Qed.
-
-Theorem template_lambda_reader_sound_step declarations universes n {Γ na sA sB sC A B C body}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (cached : typing Σ (Γ ,, vass na sA A) B (tSort sB))
-  (typed_body : typing Σ (Γ ,, vass na sA A) body B)
-  (inferred : typing Σ (Γ ,, vass na sA A) C (tSort sC))
-  (inferred_body : typing Σ (Γ ,, vass na sA A) body C)
-  (found : template_infer declarations universes n (trans_local (Γ ,, vass na sA A))
-    (trans body) = Some (trans C)) :
-  (template_infer declarations universes (S n) (trans_local Γ)
-    (trans (tLambda na sA sB A B body)) = Some (trans (tProd na sA sC A C))) *
-  typing Σ Γ (tLambda na sA sB A B body) (tProd na sA sC A C).
-Proof.
-  split.
-  - now apply template_infer_trans_lambda.
-  - exact (template_lambda_retyping domain relevance cached typed_body inferred inferred_body).
-Qed.
-
-Theorem template_let_reader_sound_step declarations universes n {Γ na sA sB sC A B C a body}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (value : typing Σ Γ a A)
-  (cached : typing Σ (Γ ,, vdef na sA a A) B (tSort sB))
-  (typed_body : typing Σ (Γ ,, vdef na sA a A) body B)
-  (inferred : typing Σ (Γ ,, vdef na sA a A) C (tSort sC))
-  (inferred_body : typing Σ (Γ ,, vdef na sA a A) body C)
-  (found : template_infer declarations universes n (trans_local (Γ ,, vdef na sA a A))
-    (trans body) = Some (trans C)) :
-  (template_infer declarations universes (S n) (trans_local Γ)
-    (trans (tLetIn na sA a A body B)) = Some (trans (subst0 [a] C))) *
-  typing Σ Γ (tLetIn na sA a A body B) (subst0 [a] C).
-Proof.
-  split.
-  - now apply template_infer_trans_let.
-  - exact (template_let_retyping domain relevance value cached typed_body inferred inferred_body).
-Qed.
-
 End Binders.
 
 Section Applications.
@@ -1042,49 +627,10 @@ Proof.
   eapply typing_along_cumul_path; [|exact old_at_old].
   exact (typing_unique_path wfΣ _ _ _ _ new_at_old new_at_new).
 Qed.
-Theorem template_application_reader_sound_step declarations universes n
-  {Γ na na' sA sA' sB sB' A A' B B' f a C}
-  (old_head : typing Σ Γ f (tProd na sA sB A B))
-  (argument : typing Σ Γ a A)
-  (new_head : typing Σ Γ f (tProd na' sA' sB' A' B'))
-  (read : template_infer declarations universes
-    (if Ast.isApp (trans f) then S n else n) (trans_local Γ) (trans f) = Some (trans C))
-  (exposed : template_whnf declarations universes n (trans_local Γ) (trans C) =
-    Some (trans (tProd na' sA' sB' A' B'))) :
-  (template_infer declarations universes (S n) (trans_local Γ)
-    (trans (tApp na sA sB A B f a)) = Some (trans (subst0 [a] B'))) *
-  typing Σ Γ (tApp na sA sB A B f a) (subst0 [a] B').
-Proof.
-  split.
-  - now eapply template_infer_trans_application.
-  - exact (template_application_retyping old_head argument new_head).
-Qed.
 End Applications.
-
-(** The reader invariant includes the sort needed by later type-directed
-    comparisons. Its witness is logical data used by this proof, not a value
-    constructed by the executable bare reader. *)
-Definition template_reader_success {cf : checker_flags} (Σ : global_env_ext)
-  declarations universes Γ t fuel : Type :=
-  {C : term & {s : sort &
-    (template_infer declarations universes fuel (trans_local Γ) (trans t) = Some (trans C)) *
-    (typing Σ Γ t C * typing Σ Γ C (tSort s))}}.
-
-Definition template_sort_success {cf : checker_flags} (Σ : global_env_ext)
-  declarations universes Γ A fuel : Type :=
-  {s : sort & (template_sort declarations universes fuel (trans_local Γ) (trans A) = Some s) *
-    typing Σ Γ A (tSort s)}.
 
 Section ReaderBounds.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
-
-Lemma template_reader_success_intro declarations universes fuel {Γ t C} :
-  template_infer declarations universes fuel (trans_local Γ) (trans t) = Some (trans C) ->
-  typing Σ Γ t C -> template_reader_success Σ declarations universes Γ t fuel.
-Proof.
-  intros found typed. destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s sorted].
-  exists C, s. exact (found, (typed, sorted)).
-Qed.
 
 Lemma template_typed_rel_lookup {Γ i A} (typed : typing Σ Γ (tRel i) A) :
   {d : context_decl & nth_error Γ i = Some d}.
@@ -1093,190 +639,59 @@ Proof.
   depelim head. eexists; eassumption.
 Qed.
 
-Theorem template_rel_reader_eventually declarations universes {Γ i A}
-  (typed : typing Σ Γ (tRel i) A) :
-  eventually (template_reader_success Σ declarations universes Γ (tRel i)).
-Proof.
-  destruct (template_typed_rel_lookup typed) as [d selected].
-  exists 1. intros [|n] enough; [lia|].
-  destruct (template_rel_reader_sound wfΣ declarations universes n typed selected) as [found result].
-  exact (template_reader_success_intro declarations universes (S n) found result).
-Qed.
-
 Context (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
-
-Theorem template_lambda_reader_eventually declarations universes {Γ na sA sB A B body}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (cached : typing Σ (Γ ,, vass na sA A) B (tSort sB))
-  (typed_body : typing Σ (Γ ,, vass na sA A) body B) :
-  eventually (template_reader_success Σ declarations universes (Γ ,, vass na sA A) body) ->
-  eventually (template_reader_success Σ declarations universes Γ (tLambda na sA sB A B body)).
-Proof.
-  intros [bound complete]. exists (S bound). intros [|n] enough; [lia|].
-  destruct (complete n ltac:(lia)) as [C [sC [found [body_typed inferred]]]].
-  destruct (template_lambda_reader_sound_step wfΣ hInj hNorm declarations universes n
-    domain relevance cached typed_body inferred body_typed found) as [read result].
-  exact (template_reader_success_intro declarations universes (S n) read result).
-Qed.
 
 End ReaderBounds.
 
-(** Completeness fixes the inferred type before choosing a budget. A witness
-    allowed to vary with the budget would not provide a uniform normalization
-    bound for the subsequent sort reader. *)
-Definition template_reader_complete {cf : checker_flags} (Σ : global_env_ext)
-  declarations universes Γ t : Type :=
+(** A head whose type is read without recursion has it read exactly. *)
+Definition template_immediate_complete {cf : checker_flags} (Σ : global_env_ext)
+  declarations Γ t : Type :=
   {C : term & (typing Σ Γ t C) *
-    eventually (fun fuel => template_infer declarations universes fuel
-      (trans_local Γ) (trans t) = Some (trans C))}.
-
-Definition template_sort_complete {cf : checker_flags} (Σ : global_env_ext)
-  declarations universes Γ A : Type :=
-  {s : sort & (typing Σ Γ A (tSort s)) *
-    eventually (fun fuel => template_sort declarations universes fuel
-      (trans_local Γ) (trans A) = Some s)}.
+    (template_immediate_type declarations (trans_local Γ) (trans t) = Some (trans C))}.
 
 Section StableReaders.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Lemma template_reader_complete_success declarations universes Γ t :
-  template_reader_complete Σ declarations universes Γ t ->
-  eventually (template_reader_success Σ declarations universes Γ t).
-Proof.
-  intros [C [typed [bound complete]]]. exists bound. intros fuel enough.
-  exact (template_reader_success_intro wfΣ declarations universes fuel (complete fuel enough) typed).
-Qed.
-
-Lemma template_sort_complete_success declarations universes Γ A :
-  template_sort_complete Σ declarations universes Γ A ->
-  eventually (template_sort_success Σ declarations universes Γ A).
-Proof.
-  intros [s [typed [bound complete]]]. exists bound. intros fuel enough.
-  exists s. exact (complete fuel enough, typed).
-Qed.
-
-(** The head evaluator's recursive simulation supplies both its computation
-    and the conversion of the fixed inferred type to a sort. Neither witness
-    depends on the budget subsequently chosen by the caller. *)
-Lemma template_sort_complete_from_reader declarations universes Γ A C s r
-  (typed : typing Σ Γ A C)
-  (converted : cumulSpec0 typing Σ Γ Conv C (tSort s) (tSort r)) :
-  eventually (fun fuel => template_infer declarations universes fuel
-    (trans_local Γ) (trans A) = Some (trans C)) ->
-  eventually (fun fuel => template_whnf declarations universes fuel
-    (trans_local Γ) (trans C) = Some (trans (tSort s))) ->
-  template_sort_complete Σ declarations universes Γ A.
-Proof.
-  intros reader head. exists s. split.
-  - eapply type_Cumul; [exact typed| |exact converted].
-    exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
-  - destruct (eventually_pair _ _ reader head) as [bound complete].
-    exists (S bound). intros [|fuel] enough; [lia|].
-    destruct (complete fuel ltac:(lia)) as [read exposed].
-    rw template_sort_next read exposed. reflexivity.
-Qed.
-
-Theorem template_rel_reader_complete declarations universes {Γ i A}
+Theorem template_rel_immediate_complete declarations {Γ i A}
   (typed : typing Σ Γ (tRel i) A) :
-  template_reader_complete Σ declarations universes Γ (tRel i).
+  template_immediate_complete Σ declarations Γ (tRel i).
 Proof.
   destruct (template_typed_rel_lookup typed) as [d selected].
   exists (lift (S i) 0 d.(decl_type)). split.
-  - exact (template_rel_reader_sound wfΣ declarations universes 0 typed selected).2.
-  - exists 1. intros [|n] enough; [lia|]. now apply template_infer_trans_rel.
+  - eapply template_source_head_typing; [exact wfΣ|exact typed|]. now constructor.
+  - change (option_map (fun d => Ast.lift (S i) 0 d.(TemplateBasicAst.decl_type))
+      (nth_error (trans_local Γ) i) = Some (trans (lift (S i) 0 d.(decl_type)))).
+    rw /trans_local nth_error_map selected /= /trans_decl /= TemplateConversionTranslation.trans_lift. reflexivity.
 Qed.
 
-Theorem template_sort_reader_complete declarations universes {Γ s A}
+Theorem template_sort_immediate_complete declarations {Γ s A}
   (typed : typing Σ Γ (tSort s) A) :
-  template_reader_complete Σ declarations universes Γ (tSort s).
+  template_immediate_complete Σ declarations Γ (tSort s).
 Proof.
-  exists (tSort (Sort.super s)). split.
-  - exact (template_sort_reader_sound wfΣ declarations universes 0 typed).2.
-  - exists 1. intros [|n] enough; [lia|]. reflexivity.
+  exists (tSort (Sort.super s)). split; [|reflexivity].
+  eapply template_source_head_typing; [exact wfΣ|exact typed|constructor].
 Qed.
 
-Theorem template_fix_reader_complete declarations universes {Γ ds idx A}
+Theorem template_fix_immediate_complete declarations {Γ ds idx A}
   (typed : typing Σ Γ (tFix ds idx) A) :
-  template_reader_complete Σ declarations universes Γ (tFix ds idx).
+  template_immediate_complete Σ declarations Γ (tFix ds idx).
 Proof.
-  destruct (template_fix_reader_total wfΣ declarations universes typed) as [d [selected complete]].
-  exists d.(dtype). split; [exact (complete 0).2|].
-  exists 1. intros [|n] enough; [lia|]. exact (complete n).1.
+  destruct (inversion_tFix typed) as [d [context [guard [selected rest]]]].
+  exists d.(dtype). split; [|exact (template_immediate_trans_fix declarations Γ ds idx d selected)].
+  eapply template_source_head_typing; [exact wfΣ|exact typed|]. now constructor.
 Qed.
 
-Theorem template_cofix_reader_complete declarations universes {Γ ds idx A}
+Theorem template_cofix_immediate_complete declarations {Γ ds idx A}
   (typed : typing Σ Γ (tCoFix ds idx) A) :
-  template_reader_complete Σ declarations universes Γ (tCoFix ds idx).
+  template_immediate_complete Σ declarations Γ (tCoFix ds idx).
 Proof.
-  destruct (template_cofix_reader_total wfΣ declarations universes typed) as [d [selected complete]].
-  exists d.(dtype). split; [exact (complete 0).2|].
-  exists 1. intros [|n] enough; [lia|]. exact (complete n).1.
+  destruct (inversion_tCoFix typed) as [d [context [guard [selected rest]]]].
+  exists d.(dtype). split; [|exact (template_immediate_trans_cofix declarations Γ ds idx d selected)].
+  eapply template_source_head_typing; [exact wfΣ|exact typed|]. now constructor.
 Qed.
 
 Context (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
-Theorem template_application_reader_complete declarations universes
-  {Γ na na' sA sA' sB sB' A A' B B' f a C}
-  (old_head : typing Σ Γ f (tProd na sA sB A B))
-  (argument : typing Σ Γ a A)
-  (new_head : typing Σ Γ f (tProd na' sA' sB' A' B')) :
-  eventually (fun fuel => template_infer declarations universes fuel
-    (trans_local Γ) (trans f) = Some (trans C)) ->
-  eventually (fun fuel => template_whnf declarations universes fuel
-    (trans_local Γ) (trans C) = Some (trans (tProd na' sA' sB' A' B'))) ->
-  template_reader_complete Σ declarations universes Γ (tApp na sA sB A B f a).
-Proof.
-  intros [reader_bound reader] [head_bound head].
-  exists (subst0 [a] B'). split.
-  - exact (template_application_retyping wfΣ hInj old_head argument new_head).
-  - exists (S (Nat.max reader_bound head_bound)). intros [|fuel] enough; [lia|].
-    apply (@template_infer_trans_application declarations universes fuel
-      Γ na sA sB A B f a C na' sA' sB' A' B').
-    + apply reader. destruct (Ast.isApp (trans f)); lia.
-    + apply head. lia.
-Qed.
-
-Theorem template_lambda_reader_complete declarations universes {Γ na sA sB A B body}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (cached : typing Σ (Γ ,, vass na sA A) B (tSort sB))
-  (typed_body : typing Σ (Γ ,, vass na sA A) body B) :
-  template_reader_complete Σ declarations universes (Γ ,, vass na sA A) body ->
-  template_reader_complete Σ declarations universes Γ (tLambda na sA sB A B body).
-Proof.
-  intros [C [body_typed complete]].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) body_typed) as [sC inferred].
-  exists (tProd na sA sC A C). split.
-  - exact (template_lambda_retyping wfΣ hInj hNorm domain relevance cached typed_body inferred body_typed).
-  - now apply template_infer_lambda_eventually.
-Qed.
-
-Theorem template_let_reader_complete declarations universes {Γ na sA sB A B a body}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (value : typing Σ Γ a A)
-  (cached : typing Σ (Γ ,, vdef na sA a A) B (tSort sB))
-  (typed_body : typing Σ (Γ ,, vdef na sA a A) body B) :
-  template_reader_complete Σ declarations universes (Γ ,, vdef na sA a A) body ->
-  template_reader_complete Σ declarations universes Γ (tLetIn na sA a A body B).
-Proof.
-  intros [C [body_typed complete]].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) body_typed) as [sC inferred].
-  exists (subst0 [a] C). split.
-  - exact (template_let_retyping wfΣ hInj hNorm domain relevance value cached typed_body inferred body_typed).
-  - now apply template_infer_let_eventually.
-Qed.
-
-Theorem template_product_reader_complete declarations universes {Γ na sA sB A B}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (codomain : typing Σ (Γ ,, vass na sA A) B (tSort sB)) :
-  template_sort_complete Σ declarations universes Γ A ->
-  template_sort_complete Σ declarations universes (Γ ,, vass na sA A) B ->
-  template_reader_complete Σ declarations universes Γ (tProd na sA sB A B).
-Proof.
-  intros [readA [typedA completeA]] [readB [typedB completeB]].
-  exists (tSort (Sort.sort_of_product readA readB)). split.
-  - exact (template_product_retyping wfΣ hInj hNorm domain relevance codomain typedA typedB).
-  - now apply template_infer_product_eventually.
-Qed.
 End StableReaders.
 End TemplateConversionInferenceSoundness.
 
@@ -1315,7 +730,6 @@ Proof.
       { destruct (ReflectEq.eqb_spec kn name); [congruence|reflexivity]. }
       rw other. exact (ih rest tail).
 Qed.
-
 
 Lemma template_lookup_translated_some ds raw kn d :
   trans_global_decls ds = Some raw -> lookup_global ds kn = Some d ->
@@ -1390,68 +804,19 @@ Proof.
   rw found. reflexivity.
 Qed.
 
-Lemma template_infer_trans_constant universes n Γ kn inst cb :
-  declared_constant Σ kn cb ->
-  template_infer declarations universes (S n) (trans_local Γ) (trans (tConst kn inst)) =
-    Some (trans (subst_instance inst cb.(cst_type))).
-Proof.
-  intro declared. rw template_infer_next /template_infer_step /=
-    (template_declared_constant _ _ declared).
-  cbn. now rw trans_subst_instance.
-Qed.
-
-Theorem template_constant_reader_sound universes n {Γ kn inst cb A}
-  (typed : typing Σ Γ (tConst kn inst) A) (declared : declared_constant Σ kn cb) :
-  (template_infer declarations universes (S n) (trans_local Γ) (trans (tConst kn inst)) =
-    Some (trans (subst_instance inst cb.(cst_type)))) *
-  typing Σ Γ (tConst kn inst) (subst_instance inst cb.(cst_type)).
-Proof.
-  split; [now apply template_infer_trans_constant|].
-  eapply template_source_head_typing; [exact wfΣ|exact typed|]. now constructor.
-Qed.
-
-Theorem template_constant_reader_complete universes {Γ kn inst A}
+Theorem template_constant_immediate_complete {Γ kn inst A}
   (typed : typing Σ Γ (tConst kn inst) A) :
-  template_reader_complete Σ declarations universes Γ (tConst kn inst).
+  template_immediate_complete Σ declarations Γ (tConst kn inst).
 Proof.
   destruct (typing_head_chain typed) as [C [head chain]]. depelim head.
   match goal with declared : declared_constant _ _ ?cb |- _ =>
     exists (subst_instance inst cb.(cst_type)); split;
-      [exact (template_constant_reader_sound universes 0 typed declared).2|]
+      [eapply template_source_head_typing; [exact wfΣ|exact typed|]; now constructor|];
+    rw /template_immediate_type /= (template_declared_constant _ _ declared); cbn;
+    now rw trans_subst_instance
   end.
-  exists 1. intros [|n] enough; [lia|]. now apply template_infer_trans_constant.
 Qed.
 
-Lemma template_whnf_trans_constant universes n Γ kn inst cb body :
-  declared_constant Σ kn cb -> cb.(cst_body) = Some body ->
-  template_whnf declarations universes (S n) (trans_local Γ) (trans (tConst kn inst)) =
-    template_whnf declarations universes n (trans_local Γ) (trans (subst_instance inst body)).
-Proof.
-  intros declared defined.
-  change ((match template_lookup declarations kn with
-    | Some (Ast.Env.ConstantDecl raw) => match raw.(Ast.Env.cst_body) with
-      | Some b => template_whnf declarations universes n (trans_local Γ) (subst_instance inst b)
-      | None => Some (Ast.tConst kn inst) end
-    | _ => None end) =
-    template_whnf declarations universes n (trans_local Γ) (trans (subst_instance inst body))).
-  rw (template_declared_constant _ _ declared).
-  unfold trans_constant_body. cbn. rw defined /= trans_subst_instance. reflexivity.
-Qed.
-
-Lemma template_whnf_trans_axiom universes n Γ kn inst cb :
-  declared_constant Σ kn cb -> cb.(cst_body) = None ->
-  template_whnf declarations universes (S n) (trans_local Γ) (trans (tConst kn inst)) =
-    Some (trans (tConst kn inst)).
-Proof.
-  intros declared opaque.
-  change ((match template_lookup declarations kn with
-    | Some (Ast.Env.ConstantDecl raw) => match raw.(Ast.Env.cst_body) with
-      | Some b => template_whnf declarations universes n (trans_local Γ) (subst_instance inst b)
-      | None => Some (Ast.tConst kn inst) end
-    | _ => None end) = Some (trans (tConst kn inst))).
-  rw (template_declared_constant _ _ declared).
-  unfold trans_constant_body. cbn. now rw opaque.
-Qed.
 End Constants.
 
 Lemma template_translated_inductive_type kn count params instance id rid :
@@ -1502,74 +867,14 @@ Proof.
   reflexivity.
 Qed.
 
-(** The bare head has the full declaration type, rather than the saturated
-    node's type. Applying its spine is a separate operation in the reader. *)
-Lemma template_infer_bare_inductive universes n Γ ind inst md id :
+Lemma template_immediate_bare_inductive Γ ind inst md id :
   declared_inductive Σ ind md id ->
-  template_infer declarations universes (S n) (trans_local Γ) (Ast.tInd ind inst) =
+  template_immediate_type declarations (trans_local Γ) (Ast.tInd ind inst) =
     Some (trans (subst_instance inst id.(ind_type))).
 Proof.
   intro declared. destruct (template_declared_inductive declared) as [rmd [rid [[block body] lookup]]].
-  rw template_infer_next /template_infer_step /= lookup /=.
+  rw /template_immediate_type /= lookup /=.
   rw (template_translated_inductive_type _ _ _ _ _ _ body) trans_subst_instance. reflexivity.
-Qed.
-
-Lemma template_infer_inductive_spine universes n Γ ind inst args md id :
-  declared_inductive Σ ind md id ->
-  template_infer declarations universes (S (S n)) (trans_local Γ) (trans (tInd ind inst args)) =
-    template_apply_type (template_whnf declarations universes (S n)) (trans_local Γ)
-      (trans (subst_instance inst id.(ind_type))) (map trans args).
-Proof.
-  intro declared. destruct args as [|a args].
-  - cbn [trans map Ast.mkApps template_apply_type].
-    exact (template_infer_bare_inductive universes (S n) Γ ind inst md id declared).
-  - change (template_infer declarations universes (S (S n)) (trans_local Γ)
-      (Ast.mkApps (Ast.tInd ind inst) (map trans (a :: args))) =
-      template_apply_type (template_whnf declarations universes (S n)) (trans_local Γ)
-        (trans (subst_instance inst id.(ind_type))) (map trans (a :: args))).
-    rw (template_infer_append declarations universes (S n) (trans_local Γ)
-      (Ast.tInd ind inst) (map trans (a :: args)) ltac:(discriminate)).
-    cbn [Ast.isApp]. rw (template_infer_bare_inductive universes n Γ ind inst md id declared).
-    reflexivity.
-Qed.
-
-Lemma template_infer_bare_constructor universes n Γ ind k inst md id cd :
-  declared_constructor Σ (ind, k) md id cd ->
-  {rmd : Ast.Env.mutual_inductive_body &
-    (trans_minductive_body ind.(inductive_mind) md = Some rmd) *
-    (template_infer declarations universes (S n) (trans_local Γ) (Ast.tConstruct ind k inst) =
-      Some (TemplateConversion.template_constructor_type ind inst rmd
-        (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
-          (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd)))}.
-Proof.
-  intro declared. destruct (template_declared_constructor declared) as [rmd [block lookup]].
-  exists rmd. split; [exact block|]. rw template_infer_next /template_infer_step /= lookup.
-  reflexivity.
-Qed.
-Lemma template_infer_constructor_spine universes n Γ ind k inst args md id cd :
-  declared_constructor Σ (ind, k) md id cd ->
-  {rmd : Ast.Env.mutual_inductive_body &
-    (trans_minductive_body ind.(inductive_mind) md = Some rmd) *
-    (template_infer declarations universes (S (S n)) (trans_local Γ)
-      (trans (tConstruct ind k inst args)) =
-      template_apply_type (template_whnf declarations universes (S n)) (trans_local Γ)
-        (TemplateConversion.template_constructor_type ind inst rmd
-          (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
-            (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd)) (map trans args))}.
-Proof.
-  intro declared. destruct (template_declared_constructor declared) as [rmd [block lookup]].
-  exists rmd. split; [exact block|]. destruct args as [|a args].
-  - cbn [trans map Ast.mkApps template_apply_type].
-    rw template_infer_next /template_infer_step /= lookup. reflexivity.
-  - change (template_infer declarations universes (S (S n)) (trans_local Γ)
-      (Ast.mkApps (Ast.tConstruct ind k inst) (map trans (a :: args))) =
-      template_apply_type (template_whnf declarations universes (S n)) (trans_local Γ)
-        (TemplateConversion.template_constructor_type ind inst rmd
-          (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
-            (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd)) (map trans (a :: args))).
-    rw (template_infer_append declarations universes (S n) (trans_local Γ)
-      (Ast.tConstruct ind k inst) (map trans (a :: args)) ltac:(discriminate)).
-    cbn [Ast.isApp]. rw template_infer_next /template_infer_step /= lookup. reflexivity.
 Qed.
 
 End Inductives.
@@ -1753,29 +1058,16 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
-Theorem template_infer_constructor_type universes n Γ ind k inst md id cd :
+Theorem template_immediate_constructor_type Γ ind k inst md id cd :
   declared_constructor Σ (ind,k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) inst ->
-  template_infer declarations universes (S n) (trans_local Γ) (Ast.tConstruct ind k inst) =
+  template_immediate_type declarations (trans_local Γ) (Ast.tConstruct ind k inst) =
     Some (trans (subst_instance inst cd.(cstr_type))).
 Proof.
   intros declared consistent.
-  destruct (template_infer_bare_constructor wfΣ translated universes n Γ ind k inst md id cd declared)
-    as [raw [block read]].
-  rw (template_constructor_type_restored ind inst md raw cd block consistent) in read. exact read.
-Qed.
-
-Theorem template_infer_constructor_arguments universes n Γ ind k inst args md id cd :
-  declared_constructor Σ (ind,k) md id cd ->
-  consistent_instance_ext Σ md.(ind_universes) inst ->
-  template_infer declarations universes (S (S n)) (trans_local Γ) (trans (tConstruct ind k inst args)) =
-    template_apply_type (template_whnf declarations universes (S n)) (trans_local Γ)
-      (trans (subst_instance inst cd.(cstr_type))) (map trans args).
-Proof.
-  intros declared consistent.
-  destruct (template_infer_constructor_spine wfΣ translated universes n Γ ind k inst args md id cd declared)
-    as [raw [block read]].
-  rw (template_constructor_type_restored ind inst md raw cd block consistent) in read. exact read.
+  destruct (template_declared_constructor wfΣ translated declared) as [raw [block lookup]].
+  rw /template_immediate_type /= lookup.
+  rw (template_constructor_type_restored ind inst md raw cd block consistent). reflexivity.
 Qed.
 End ConstructorReader.
 End TemplateConversionBlock.
@@ -1977,136 +1269,6 @@ Qed.
 Context {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   (universes : template_universe_comparison).
-
-Lemma template_whnf_cofix_spine n Γ ds idx args :
-  template_whnf declarations universes (S (S n)) (trans_local Γ)
-    (trans (mkApps (tCoFix ds idx) args)) = Some (trans (mkApps (tCoFix ds idx) args)).
-Proof. rw trans_mkApps. destruct args; reflexivity. Qed.
-
-Lemma template_whnf_projection_next fuel Γ p c :
-  template_whnf declarations universes (S fuel) Γ (Ast.tProj p c) =
-  match template_whnf declarations universes fuel Γ c with
-  | Some c' => let '(head, args) := AstUtils.decompose_app c' in
-    match head with
-    | Ast.tConstruct ind _ _ =>
-      if eqb ind p.(proj_ind) then
-        match nth_error args (p.(proj_npars) + p.(proj_arg)) with
-        | Some field => template_whnf declarations universes fuel Γ field
-        | None => None end else None
-    | Ast.tCoFix defs k =>
-      match template_unfold true defs k with
-      | Some (_, body) => template_whnf declarations universes fuel Γ (Ast.tProj p (Ast.mkApps body args))
-      | None => None end
-    | _ => Some (Ast.tProj p c') end
-  | None => None end.
-Proof. reflexivity. Qed.
-
-Lemma template_constructor_projection_compute {Γ p u pars s args inst arg}
-  (selected : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg) n :
-  template_whnf declarations universes (S (S (S n))) (trans_local Γ)
-    (trans (tProj p u pars s (tConstruct p.(proj_ind) 0 inst args))) =
-  template_whnf declarations universes (S (S n)) (trans_local Γ) (trans arg).
-Proof.
-  change (template_whnf declarations universes (S (S (S n))) (trans_local Γ)
-    (Ast.tProj p (trans (tConstruct p.(proj_ind) 0 inst args))) =
-    template_whnf declarations universes (S (S n)) (trans_local Γ) (trans arg)).
-  rw template_whnf_projection_next.
-  assert (exposed : template_whnf declarations universes (S (S n)) (trans_local Γ)
-    (trans (tConstruct p.(proj_ind) 0 inst args)) = Some (trans (tConstruct p.(proj_ind) 0 inst args))).
-  { destruct args; reflexivity. }
-  rw exposed. cbn [trans].
-  rw (AstUtils.decompose_app_mkApps (Ast.tConstruct _ _ _) _ eq_refl).
-  rw ReflectEq.eqb_refl nth_error_map selected. reflexivity.
-Qed.
-
-Lemma template_cofix_projection_compute {Γ p u pars s ds idx args narg fn}
-  (unfolded : unfold_cofix ds idx = Some (narg, fn)) n :
-  template_whnf declarations universes (S (S (S n))) (trans_local Γ)
-    (trans (tProj p u pars s (mkApps (tCoFix ds idx) args))) =
-  template_whnf declarations universes (S (S n)) (trans_local Γ)
-    (trans (tProj p u pars s (mkApps fn args))).
-Proof.
-  change (template_whnf declarations universes (S (S (S n))) (trans_local Γ)
-    (Ast.tProj p (trans (mkApps (tCoFix ds idx) args))) =
-    template_whnf declarations universes (S (S n)) (trans_local Γ)
-      (Ast.tProj p (trans (mkApps fn args)))).
-  rw template_whnf_projection_next.
-  rw template_whnf_cofix_spine trans_mkApps.
-  cbn [trans]. rw (AstUtils.decompose_app_mkApps (Ast.tCoFix _ _) _ eq_refl).
-  rw trans_unfold_cofix unfolded /= trans_mkApps. reflexivity.
-Qed.
-
-(** Exposing a cofixpoint application needs two units of fuel. Every
-    contraction then consumes one unit before reducing its result. *)
-Lemma template_head_contraction_compute {Γ t u}
-  (step : template_head_contraction Σ Γ t u) n :
-  template_whnf declarations universes (S (S (S n))) (trans_local Γ) (trans t) =
-  template_whnf declarations universes (S (S n)) (trans_local Γ) (trans u).
-Proof.
-  destruct step.
-  - exact (template_whnf_trans_local_definition declarations universes (S (S n)) Γ i d body e e0).
-  - exact (template_whnf_trans_constant wfΣ translated universes (S (S n)) Γ kn inst cb body d e).
-  - exact (template_whnf_trans_let declarations universes (S (S n)) Γ na sA a A body B).
-  - rw trans_subst. reflexivity.
-  - exact (template_cofix_projection_compute e n).
-  - exact (template_constructor_projection_compute e n).
-Qed.
-
-Theorem template_head_contractions_eventually {Γ t u}
-  (steps : template_head_contractions Σ Γ t u) raw :
-  eventually (fun fuel => template_whnf declarations universes fuel
-    (trans_local Γ) (trans u) = Some raw) ->
-  eventually (fun fuel => template_whnf declarations universes fuel
-    (trans_local Γ) (trans t) = Some raw).
-Proof.
-  induction steps as [t|t u v step steps ih]; intro complete; [exact complete|].
-  destruct (ih complete) as [bound exposed].
-  exists (S (Nat.max 2 bound)). intros [|[|[|n]]] enough; try lia.
-  rw (template_head_contraction_compute step n). apply exposed. lia.
-Qed.
-
-Corollary template_head_contractions_sort {Γ C s}
-  (steps : template_head_contractions Σ Γ C (tSort s)) :
-  eventually (fun fuel => template_whnf declarations universes fuel
-    (trans_local Γ) (trans C) = Some (trans (tSort s))).
-Proof.
-  apply (template_head_contractions_eventually steps).
-  exists 1. intros [|fuel] enough; [lia|reflexivity].
-Qed.
-
-Lemma template_whnf_inductive n Γ ind inst args :
-  template_whnf declarations universes (S (S n)) (trans_local Γ) (trans (tInd ind inst args)) =
-    Some (trans (tInd ind inst args)).
-Proof. destruct args; reflexivity. Qed.
-
-Lemma template_whnf_constructor n Γ ind k inst args :
-  template_whnf declarations universes (S (S n)) (trans_local Γ) (trans (tConstruct ind k inst args)) =
-    Some (trans (tConstruct ind k inst args)).
-Proof. destruct args; reflexivity. Qed.
-
-Corollary template_head_contractions_inductive {Γ C ind inst args}
-  (steps : template_head_contractions Σ Γ C (tInd ind inst args)) :
-  eventually (fun fuel => template_whnf declarations universes fuel
-    (trans_local Γ) (trans C) = Some (trans (tInd ind inst args))).
-Proof.
-  apply (template_head_contractions_eventually steps).
-  exists 2. intros [|[|fuel]] enough; try lia. apply template_whnf_inductive.
-Qed.
-
-(** These corollaries discharge the semantic and computational exposure
-    premises together, at the fixed type returned by the reader. *)
-Theorem template_sort_reader_from_head_contractions {Γ A C s}
-  (typed : typing Σ Γ A C)
-  (steps : template_head_contractions Σ Γ C (tSort s)) :
-  eventually (fun fuel => template_infer declarations universes fuel
-    (trans_local Γ) (trans A) = Some (trans C)) ->
-  template_sort_complete Σ declarations universes Γ A.
-Proof.
-  intro complete.
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [r sorted].
-  exact (template_sort_complete_from_reader wfΣ declarations universes Γ A C s r typed
-    (template_head_contractions_sound steps _ sorted) complete (template_head_contractions_sort steps)).
-Qed.
 
 End HeadSimulation.
 End TemplateConversionHeadReduction.
@@ -2457,9 +1619,9 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 
 (** The reader instantiates the motive at the indices the match stores, so a
     typed match is read in one step with no recursive premise. *)
-Theorem template_case_reader_complete {Γ ci p c brs T}
+Theorem template_case_immediate_complete {Γ ci p c brs T}
   (typed : typing Σ Γ (tCase ci p c brs) T) :
-  template_reader_complete Σ declarations universes Γ (tCase ci p c brs).
+  template_immediate_complete Σ declarations Γ (tCase ci p c brs).
 Proof.
   destruct (ComputationalSoundness.annotated_case_parts typed)
     as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
@@ -2472,11 +1634,11 @@ Proof.
     + exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id declared returned scrutinee side branches sorted).
     + exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
     + exact converted.
-  - exists 1. intros [|fuel] enough; [lia|].
-    rw template_infer_next /template_infer_step /=.
+  - rw /template_immediate_type /=.
     try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))).
     rw lookup. exact computed.
 Qed.
+
 End CaseReaders.
 
 Lemma template_constraint_instance_eqb constraints inst inst' :
@@ -2526,140 +1688,6 @@ Proof.
   rw template_constraint_instance_eqb in instances. injection instances as instances.
   exact (ComputationalSoundness.iota_step_comparison_injective wfΣ hInj
     declared relevant branch arity instances typed).
-Qed.
-
-Section IotaSimulation.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
-  (universes : template_universe_comparison).
-
-Theorem template_case_step_iota reduce sort_of compare
-  {Γ ci p c brs md id cd br k inst args}
-  (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (relevant : id.(ind_relevance) = Relevant)
-  (constructor : nth_error id.(ind_ctors) k = Some cd)
-  (branch : nth_error brs k = Some br)
-  (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
-  (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
-  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
-  (instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
-  (exposed : reduce (trans_local Γ) (trans c) = Some (trans (tConstruct ci.(ci_ind) k inst args))) :
-  template_case_step declarations universes reduce sort_of compare (trans_local Γ)
-    ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) =
-  reduce (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br)).
-Proof.
-  destruct (template_declared_inductive wfΣ translated declared) as [rawmd [rawid [[block body] lookup]]].
-  unfold template_case_step. rw lookup /= (template_translated_relevance _ _ _ _ _ _ body) relevant.
-  rw exposed. cbn [trans].
-  rw (AstUtils.decompose_app_mkApps (Ast.tConstruct _ _ _) _ eq_refl).
-  cbn [template_erased_predicate]. rw ReflectEq.eqb_refl instances nth_error_map branch /=.
-  rw (template_translated_inductive_constructors _ _ _ _ _ _ body) nth_error_map constructor /=.
-  change (match template_fields_context ci.(ci_ind) p.(puinst) rawmd
-    (trans_constructor_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
-      (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd)
-    (map trans p.(pparams)) (map decl_name br.(bcontext)) with
-  | Some fields => match template_context_values fields (skipn ci.(ci_npar) (map trans args)) with
-    | Some values => reduce (trans_local Γ) (Ast.subst0 values (trans br.(bbody)))
-    | None => None end
-  | None => None end = reduce (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br))).
-  rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters shape) -map_skipn.
-  destruct (template_iota_substitution ci.(ci_npar) p br args arity) as [values [computed reduct]].
-  now rw computed /= reduct.
-Qed.
-
-Corollary template_iota_eventually
-  {Γ ci p c brs md id cd br k inst args} result
-  (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (relevant : id.(ind_relevance) = Relevant)
-  (constructor : nth_error id.(ind_ctors) k = Some cd)
-  (branch : nth_error brs k = Some br)
-  (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
-  (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
-  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
-  (instances : universes.(template_instance_compare) inst p.(puinst) = Some true) :
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans c) = Some (trans (tConstruct ci.(ci_ind) k inst args))) ->
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans (iota_red ci.(ci_npar) p args br)) = Some result) ->
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans (tCase ci p c brs)) = Some result).
-Proof.
-  intros exposed reduced.
-  destruct (eventually_pair _ _ exposed reduced) as [bound complete].
-  exists (S bound). intros [|fuel] enough; [lia|].
-  destruct (complete fuel ltac:(lia)) as [head continuation].
-  change (template_whnf declarations universes (S fuel) (trans_local Γ)
-    (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)) = Some result).
-  rw template_whnf_case_next.
-  rw (template_case_step_iota _ _ _ declared relevant constructor branch shape consistent parameters arity instances head).
-  exact continuation.
-Qed.
-End IotaSimulation.
-
-(** The case typing supplies the parameter substitution, constructor lookup
-    and branch cache used above. Only normalization of the reduct remains. *)
-Theorem template_typed_iota_with_instances_eventually {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ) {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
-  (universes : template_universe_comparison)
-  {Γ ci p brs md id br k inst args T} result
-  (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (relevant : id.(ind_relevance) = Relevant)
-  (branch : nth_error brs k = Some br)
-  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
-  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T)
-  (instances : universes.(template_instance_compare) inst p.(puinst) = Some true) :
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans (iota_red ci.(ci_npar) p args br)) = Some result) ->
-  eventually (fun fuel => template_whnf declarations universes fuel (trans_local Γ)
-    (trans (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs)) = Some result).
-Proof.
-  intro reduced.
-  destruct (ComputationalSoundness.annotated_case_parts typed)
-    as [ps [md0 [id0 [actual [returned [scrutinee [side branches]]]]]]].
-  assert (same : md0 = md /\ id0 = id).
-  { pose proof actual as left. pose proof declared as right.
-    unshelve eapply declared_inductive_to_gen in left; tea.
-    unshelve eapply declared_inductive_to_gen in right; tea.
-    exact (declared_inductive_inj right left). }
-  destruct same as [-> ->].
-  destruct (inversion_tConstruct_decl scrutinee) as [md0 [id0 [cd [constructor consistent0]]]].
-  assert (same : md0 = md /\ id0 = id).
-  { pose proof (proj1 constructor) as left. pose proof declared as right.
-    unshelve eapply declared_inductive_to_gen in left; tea.
-    unshelve eapply declared_inductive_to_gen in right; tea.
-    exact (declared_inductive_inj right left). }
-  destruct same as [-> ->].
-  pose proof (parameters := template_case_parameters wfΣ declared side).
-  assert (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst)).
-  { destruct side. assumption. }
-  destruct branches as [size branches].
-  pose proof (shape := (All2i_nth_error branches (proj2 constructor) branch).1).
-  refine (template_iota_eventually wfΣ translated universes result declared relevant
-    (proj2 constructor) branch shape consistent parameters arity instances _ reduced).
-  exists 2. intros [|[|fuel]] enough; try lia. apply template_whnf_constructor.
-Qed.
-
-Theorem template_typed_iota_eventually {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ) {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
-  {Γ ci p brs md id br k inst args T} result
-  (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (relevant : id.(ind_relevance) = Relevant)
-  (branch : nth_error brs k = Some br)
-  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
-  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
-  eventually (fun fuel => template_whnf declarations (template_constraint_universes Σ) fuel (trans_local Γ)
-    (trans (iota_red ci.(ci_npar) p args br)) = Some result) ->
-  eventually (fun fuel => template_whnf declarations (template_constraint_universes Σ) fuel (trans_local Γ)
-    (trans (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs)) = Some result).
-Proof.
-  exact (template_typed_iota_with_instances_eventually wfΣ hInj translated
-    (template_constraint_universes Σ) result declared relevant branch arity typed
-    (template_iota_instance_agreement wfΣ hInj typed)).
 Qed.
 
 (** The declared type of a branch, as the runtime computes it: the
@@ -2862,28 +1890,6 @@ Proof.
   now rw !template_syntax_equal_refl !ReflectEq.eqb_refl.
 Qed.
 
-Lemma template_compare_block_syntactic fuel later Γ ds es :
-  forallb2 (template_definition_syntax fuel) ds es = true ->
-  template_compare_recursive_block (template_compare_with fuel later) Γ ds es = Some true.
-Proof.
-  intro checked. unfold template_compare_recursive_block, template_compare_block, template_compare_types.
-  assert (types : template_compare_list (fun d e =>
-    if Nat.eqb d.(TemplateBasicAst.rarg) e.(TemplateBasicAst.rarg) &&
-      eqb d.(TemplateBasicAst.dname).(binder_relevance) e.(TemplateBasicAst.dname).(binder_relevance)
-    then template_compare_with fuel later Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-      d.(TemplateBasicAst.dtype) e.(TemplateBasicAst.dtype) else Some false) ds es = Some true).
-  { refine (template_compare_list_accepts (template_definition_syntax fuel) _ ds es _ checked).
-    intros d e accepted. unfold template_definition_syntax in accepted.
-    repeat rw andb_true_iff in accepted. destruct accepted as [[[type_agrees body_agrees] rarg] annots].
-    apply ReflectEq.eqb_eq in rarg. rw rarg Nat.eqb_refl annots /=.
-    unfold template_compare_with. now rw type_agrees. }
-  rw types /template_and.
-  refine (template_compare_list_accepts (template_definition_syntax fuel) _ ds es _ checked).
-  intros d e accepted. unfold template_definition_syntax in accepted.
-  repeat rw andb_true_iff in accepted. destruct accepted as [[[type_agrees body_agrees] rarg] annots].
-  unfold template_compare_with. now rw body_agrees.
-Qed.
-
 Lemma template_recursive_syntax_components fuel is_cofix ds es k l :
   TemplateSyntacticComparison.template_syntax_equal (S fuel)
     (if is_cofix then Ast.tCoFix ds k else Ast.tFix ds k)
@@ -2943,88 +1949,6 @@ Proof.
     exact (eta_fun_conversion (sq wfΣ) sorted left right converted).
 Qed.
 
-(** The parent may be compared at a type different from the exposed product.
-    Typing of the left term at both types suffices for retargeting; no equality
-    of its original annotation caches is required. *)
-Theorem template_compare_step_eta_correct declarations universes head compare neutral
-  {Γ T t u na sa sb A B s answer}
-  (atT : typing Σ Γ t T)
-  (sorted : ∥ typing Σ Γ (tProd na sa sb A B) (tSort s) ∥)
-  (left : ∥ typing Σ Γ t (tProd na sa sb A B) ∥)
-  (right : ∥ typing Σ Γ u (tProd na sa sb A B) ∥)
-  (exposed : head (trans_local Γ) (trans T) = Some (trans (tProd na sa sb A B)))
-  parent_sort
-  (recursive : forall b,
-    compare (trans_local (Γ ,, vass na sa A)) (trans B) parent_sort
-      (trans (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0)))
-      (trans (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0))) = Some b ->
-    template_verdict Σ (Γ ,, vass na sa A) B
-      (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
-      (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) b) :
-  template_compare_step declarations universes head compare neutral
-    (trans_local Γ) (trans T) parent_sort (trans t) (trans u) = Some answer ->
-  template_verdict Σ Γ T t u answer.
-Proof.
-  unfold template_compare_step. rw exposed.
-  change (compare (trans_local (Γ ,, vass na sa A)) (trans B) parent_sort
-    (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0])
-    (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0]) = Some answer ->
-    template_verdict Σ Γ T t u answer).
-  intro computed.
-  assert (body : template_verdict Σ (Γ ,, vass na sa A) B
-    (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
-    (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) answer).
-  { apply recursive. now rw !template_trans_eta. }
-  pose proof (parent := (proj1 (template_verdict_eta sorted left right)) body).
-  destruct left as [left].
-  exact ((proj2 (template_verdict_retype atT left)) parent).
-Qed.
-(** This operation admits independently typed inputs. Conversion of their
-    inferred types establishes the common typing needed by term comparison,
-    including when that comparison uses proof irrelevance. *)
-Theorem template_compare_typed_correct fuel infer sort_of compare
-  {Γ t u T A B s answer}
-  (atT : typing Σ Γ t T)
-  (left_type : typing Σ Γ t A) (right_type : typing Σ Γ u B)
-  (sorted : typing Σ Γ A (tSort s))
-  (inferred_left : infer (trans_local Γ) (trans t) = Some (trans A))
-  (inferred_right : infer (trans_local Γ) (trans u) = Some (trans B))
-  (read_sort : sort_of (trans_local Γ) (trans A) = Some s)
-  (shortcut : TemplateSyntacticComparison.template_syntax_equal fuel (trans t) (trans u) = true ->
-    ∥ cumulSpec0 typing Σ Γ Conv t u T ∥)
-  (types : forall b,
-    compare (trans_local Γ) (Ast.tSort s) (Sort.super s) (trans A) (trans B) = Some b ->
-    template_verdict Σ Γ (tSort s) A B b)
-  (terms : typing Σ Γ u A -> forall b,
-    compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some b ->
-    template_verdict Σ Γ A t u b) :
-  template_compare_typed fuel infer sort_of compare (trans_local Γ) (trans t) (trans u) = Some answer ->
-  template_verdict Σ Γ T t u answer.
-Proof.
-  unfold template_compare_typed.
-  destruct (TemplateSyntacticComparison.template_syntax_equal fuel (trans t) (trans u)) eqn:syntactic.
-  - intro computed. injection computed as <-. split; [intro; exact (shortcut eq_refl)|intros; reflexivity].
-  - rw inferred_left read_sort inferred_right. intro computed.
-    assert (next_correct : ∥ cumulSpec0 typing Σ Γ Conv A B (tSort s) ∥ -> forall b,
-      compare (trans_local Γ) (trans A) s (trans t) (trans u) = Some b ->
-      (b = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥)).
-    { intros [converted] b successful.
-      assert (right_at_A : typing Σ Γ u A).
-      { eapply type_Cumul; [exact right_type|exact sorted|now apply cumul_Sym]. }
-      exact (terms right_at_A b successful). }
-    pose proof (components := template_and_spec
-      (∥ cumulSpec0 typing Σ Γ Conv A B (tSort s) ∥)
-      (∥ cumulSpec0 typing Σ Γ Conv t u A ∥) _ _ types next_correct answer computed).
-    unfold template_verdict. split.
-    + intro accepted. destruct ((proj1 components) accepted) as [_ [converted]].
-      exact (sq (conversion_retype wfΣ converted atT)).
-    + intros [converted]. apply (proj2 components).
-      pose proof (at_A := conversion_retype wfΣ converted left_type).
-      split; [apply sq|exact (sq at_A)].
-      exact (chain_conversion_at_sort wfΣ
-        (typing_unique wfΣ Γ u A B (cumul_typing wfΣ _ Conv _ _ _ at_A).2 right_type) sorted).
-Qed.
-
 End Semantics.
 
 Section Products.
@@ -3065,54 +1989,6 @@ Proof.
       (typing_wf_sort wfΣ domain_right) sortsB (typing_wf_sort wfΣ inv_right.2)
       (sq domains) (sq codomains)).
 Qed.
-Theorem template_compare_step_products_correct declarations universes head compare neutral
-  {Γ na na' sa sa' sb sb' A A' B B' T U assigned answer}
-  (left : typing Σ Γ (tProd na sa sb A B) T)
-  (right : typing Σ Γ (tProd na' sa' sb' A' B') U)
-  (exposed_type : head (trans_local Γ) (trans T) = Some (Ast.tSort assigned))
-  (exposed_left : head (trans_local Γ) (trans (tProd na sa sb A B)) = Some (trans (tProd na sa sb A B)))
-  (exposed_right : head (trans_local Γ) (trans (tProd na' sa' sb' A' B')) = Some (trans (tProd na' sa' sb' A' B')))
-  (domains : forall b,
-    template_compare_types compare (trans_local Γ) (trans A) (trans A') = Some b ->
-    template_verdict Σ Γ (tSort sa) A A' b)
-  (codomains : eq_binder_annot na na' ->
-    ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ -> forall b,
-    template_compare_types compare (trans_local (Γ ,, vass na sa A)) (trans B) (trans B') = Some b ->
-    template_verdict Σ (Γ ,, vass na sa A) (tSort sb) B B' b)
-  parent_sort :
-  template_compare_step declarations universes head compare neutral
-    (trans_local Γ) (trans T) parent_sort
-    (trans (tProd na sa sb A B)) (trans (tProd na' sa' sb' A' B')) = Some answer ->
-  template_verdict Σ Γ T (tProd na sa sb A B) (tProd na' sa' sb' A' B') answer.
-Proof.
-  unfold template_compare_step. rw exposed_type exposed_left exposed_right.
-  change ((if eqb na.(binder_relevance) na'.(binder_relevance) then
-    template_and (template_compare_types compare (trans_local Γ) (trans A) (trans A'))
-      (fun _ => template_compare_types compare (trans_local (Γ ,, vass na sa A)) (trans B) (trans B'))
-    else Some false) = Some answer ->
-    template_verdict Σ Γ T (tProd na sa sb A B) (tProd na' sa' sb' A' B') answer).
-  destruct (eqb na.(binder_relevance) na'.(binder_relevance)) eqn:annotations.
-  - apply ReflectEq.eqb_eq in annotations.
-    intro computed.
-    assert (next_correct : ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ -> forall b,
-      template_compare_types compare (trans_local (Γ ,, vass na sa A)) (trans B) (trans B') = Some b ->
-      (b = true <-> ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥)).
-    { intros converted b accepted. exact (codomains annotations converted b accepted). }
-    pose proof (components := template_and_spec
-      (∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥)
-      (∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥)
-      _ _ domains next_correct answer computed).
-    unfold template_verdict. split.
-    + intro accepted. apply (proj2 (template_products_conversion_iff left right)).
-      exact (conj annotations ((proj1 components) accepted)).
-    + intro converted. apply (proj2 components).
-      exact (proj2 ((proj1 (template_products_conversion_iff left right)) converted)).
-  - intro computed. injection computed as <-. unfold template_verdict. split; [discriminate|].
-    intro converted.
-    pose proof (annots := (proj1 ((proj1 (template_products_conversion_iff left right)) converted))).
-    unfold eq_binder_annot in annots. rw annots ReflectEq.eqb_refl in annotations. discriminate.
-Qed.
-
 End Products.
 
 Section RecursiveBlocks.
@@ -3236,113 +2112,6 @@ Proof.
   - intros [<- [blocks]]. apply sq. now constructor.
 Qed.
 
-Definition template_recursive_block declarations universes fuel Γ ds es :=
-  template_compare_recursive_block
-    (template_compare_with fuel (template_compare_worker declarations universes fuel)) Γ ds es.
-
-(** The neutral recursion asks for head agreement, including at a function
-    type. Conversion injectivity at a positive result type is used at the
-    parent application, rather than asserted for these bare recursive heads. *)
-Theorem template_compare_recursive_agreement_correct declarations universes fuel
-  {cf : checker_flags} {Σ Γ} is_cofix ds es k l
-  (blocks : forall b,
-    template_recursive_block declarations universes fuel (trans_local Γ)
-      (map template_erased_definition ds) (map template_erased_definition es) = Some b ->
-    (b = true <-> ∥ cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-      (compare_sort Σ Conv) Γ ds es ∥)) :
-  forall b,
-  template_compare_neutral declarations universes (S fuel) (trans_local Γ)
-    (trans (template_recursive_source is_cofix ds k))
-    (trans (template_recursive_source is_cofix es l)) = Some b ->
-  (b = true <-> ∥ declarative_neutral_agree Σ Γ (template_recursive_source is_cofix ds k)
-    (template_recursive_source is_cofix es l) ∥).
-Proof.
-  intros b.
-  assert (step : template_compare_neutral declarations universes (S fuel) (trans_local Γ)
-    (trans (template_recursive_source is_cofix ds k))
-    (trans (template_recursive_source is_cofix es l)) =
-    if TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (template_recursive_source is_cofix ds k)) (trans (template_recursive_source is_cofix es l))
-    then Some true else if Nat.eqb k l then
-      template_recursive_block declarations universes fuel (trans_local Γ)
-        (map template_erased_definition ds) (map template_erased_definition es)
-    else Some false).
-  { destruct is_cofix; reflexivity. }
-  rw step.
-  destruct (TemplateSyntacticComparison.template_syntax_equal (S fuel)
-    (trans (template_recursive_source is_cofix ds k)) (trans (template_recursive_source is_cofix es l))) eqn:syntactic.
-  - intro computed. injection computed as <-. split; [intro accepted|intros; reflexivity].
-    assert (fields : k = l /\ forallb2 (template_definition_syntax fuel)
-      (map template_erased_definition ds) (map template_erased_definition es) = true).
-    { apply (template_recursive_syntax_components fuel is_cofix).
-      destruct is_cofix; exact syntactic. }
-    apply (proj2 (template_recursive_agreement_iff is_cofix ds es k l)).
-    split; [exact (proj1 fields)|].
-    refine ((proj1 (blocks true _)) eq_refl).
-    unfold template_recursive_block. apply template_compare_block_syntactic. exact (proj2 fields).
-
-  - destruct (Nat.eqb k l) eqn:indices.
-    + apply Nat.eqb_eq in indices. intro computed.
-      pose proof (compared := blocks b computed). split.
-      * intro accepted. apply (proj2 (template_recursive_agreement_iff is_cofix ds es k l)).
-        exact (conj indices ((proj1 compared) accepted)).
-      * intro agreed. apply (proj2 compared).
-        exact (proj2 ((proj1 (template_recursive_agreement_iff is_cofix ds es k l)) agreed)).
-    + intro computed. injection computed as <-. split; [discriminate|].
-      intro agreed. pose proof (same := proj1 ((proj1 (template_recursive_agreement_iff is_cofix ds es k l)) agreed)).
-      subst l. now rw Nat.eqb_refl in indices.
-Qed.
-
-Section RecursiveAlgorithm.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison) (fuel : nat).
-
-Local Abbreviation compare := (template_compare_with fuel (template_compare_worker declarations universes fuel)).
-
-Theorem template_compare_recursive_correct {Γ ds es k l T U} is_cofix
-  (left : ∥ typing Σ Γ (template_recursive_source is_cofix ds k) T ∥)
-  (right : ∥ typing Σ Γ (template_recursive_source is_cofix es l) U ∥)
-  (types_correct : forall n d e, nth_error ds n = Some d -> nth_error es n = Some e -> forall b,
-    template_compare_types compare (trans_local Γ) (trans d.(dtype)) (trans e.(dtype)) = Some b ->
-    template_verdict Σ Γ (tSort d.(dsort)) d.(dtype) e.(dtype) b)
-  (bodies_correct : forall n d e, nth_error ds n = Some d -> nth_error es n = Some e ->
-    ∥ typing Σ (Γ ,,, fix_context ds) e.(dbody) (lift0 #|fix_context ds| d.(dtype)) ∥ -> forall b,
-    compare (trans_local (Γ ,,, fix_context ds)) (trans (lift0 #|fix_context ds| d.(dtype)))
-      (template_relevance_sort d.(dname).(binder_relevance)) (trans d.(dbody)) (trans e.(dbody)) = Some b ->
-    template_verdict Σ (Γ ,,, fix_context ds) (lift0 #|fix_context ds| d.(dtype)) d.(dbody) e.(dbody) b) :
-  forall b,
-  template_compare_neutral declarations universes (S fuel) (trans_local Γ)
-    (trans (template_recursive_source is_cofix ds k))
-    (trans (template_recursive_source is_cofix es l)) = Some b ->
-  (b = true <-> ∥ declarative_neutral_agree Σ Γ (template_recursive_source is_cofix ds k)
-    (template_recursive_source is_cofix es l) ∥).
-Proof.
-  assert (left_context : ∥ wf_local Σ (Γ ,,, fix_context ds) ∥).
-  { destruct is_cofix; [exact (cofix_block_context_wf (sq wfΣ) left)|exact (fix_block_context_wf (sq wfΣ) left)]. }
-  assert (left_data : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ×
-    All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds ∥).
-  { destruct is_cofix; [exact (cofix_block_data (sq wfΣ) left)|exact (fix_block_data (sq wfΣ) left)]. }
-  assert (right_data : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) es ×
-    All (on_def_body (lift_typing1 (typing Σ)) (fix_context es) Γ) es ∥).
-  { destruct is_cofix; [exact (cofix_block_data (sq wfΣ) right)|exact (fix_block_data (sq wfΣ) right)]. }
-  assert (context_trans : trans_local (Γ ,,, fix_context ds) =
-    template_fix_context (map template_erased_definition ds) ++ trans_local Γ).
-  { change (map trans_decl (fix_context ds ++ Γ) =
-      template_fix_context (map template_erased_definition ds) ++ trans_local Γ). rw map_app.
-    change (trans_local (fix_context ds) ++ trans_local Γ =
-      template_fix_context (map template_erased_definition ds) ++ trans_local Γ). now rw trans_fix_context. }
-  apply template_compare_recursive_agreement_correct.
-  intros b computed.
-  refine (template_compare_block_correct wfΣ hInj hNorm _ _ left_context
-    (map_squash fst left_data) (map_squash fst right_data)
-    (map_squash snd left_data) (map_squash snd right_data) types_correct _ computed).
-  intros n d e at_left at_right typed b0 successful.
-  apply (bodies_correct n d e at_left at_right typed b0).
-  rw context_trans trans_lift fix_context_length. rw length_map in successful. exact successful.
-Qed.
-End RecursiveAlgorithm.
-
 Section Certified.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
@@ -3367,34 +2136,6 @@ Proof.
 Qed.
 End Certified.
 
-Lemma template_compare_neutral_recursive_step declarations universes fuel Γ is_cofix ds es k l :
-  template_compare_neutral declarations universes (S fuel) Γ
-    (if is_cofix then Ast.tCoFix ds k else Ast.tFix ds k)
-    (if is_cofix then Ast.tCoFix es l else Ast.tFix es l) =
-  if TemplateSyntacticComparison.template_syntax_equal (S fuel)
-      (if is_cofix then Ast.tCoFix ds k else Ast.tFix ds k)
-      (if is_cofix then Ast.tCoFix es l else Ast.tFix es l) then Some true
-  else if Nat.eqb k l then template_recursive_block declarations universes fuel Γ ds es else Some false.
-Proof. destruct is_cofix; reflexivity. Qed.
-
-(** An early syntactic acceptance cannot upset an eventual block verdict:
-    its field comparisons make the block itself accept at the same fuel. *)
-Lemma template_compare_recursive_eventually declarations universes Γ is_cofix ds es k l answer :
-  eventually (fun fuel => template_recursive_block declarations universes fuel Γ ds es = Some answer) ->
-  eventually (fun fuel => template_compare_neutral declarations universes fuel Γ
-    (if is_cofix then Ast.tCoFix ds k else Ast.tFix ds k)
-    (if is_cofix then Ast.tCoFix es l else Ast.tFix es l) = Some (Nat.eqb k l && answer)).
-Proof.
-  intros [bound complete]. exists (S bound). intros [|fuel] enough; [lia|].
-  rw template_compare_neutral_recursive_step.
-  destruct (TemplateSyntacticComparison.template_syntax_equal (S fuel) _ _) eqn:syntactic.
-  - destruct (template_recursive_syntax_components fuel is_cofix ds es k l syntactic) as [indices fields].
-    subst l. rw Nat.eqb_refl /=.
-    assert (accepted : template_recursive_block declarations universes fuel Γ ds es = Some true).
-    { unfold template_recursive_block. now apply template_compare_block_syntactic. }
-    rw (complete fuel ltac:(lia)) in accepted. now injection accepted as ->.
-  - destruct (Nat.eqb k l); [exact (complete fuel ltac:(lia))|reflexivity].
-Qed.
 End TemplateConversionComparison.
 
 Export TemplateConversionTranslation TemplateConversionContexts TemplateConversionInference TemplateConversionCorrectness TemplateConversionVariables TemplateConversionInferenceSoundness TemplateConversionEnvironment TemplateConversionBlock TemplateConversionHeadReduction TemplateConversionCase TemplateConversionComparison.

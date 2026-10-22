@@ -309,11 +309,10 @@ Qed.
 Lemma staged_structural_reader_immediate Γ t
  (immediate : template_partial_immediate_reader (trans t))
  (shared : template_split_shared_request (split_local (request_infer (trans_local Γ) (trans t))) = true)
- (reader : template_reader_complete Σ declarations universes Γ t) : staged_structural_reader_complete Γ t.
+ (reader : template_immediate_complete Σ declarations Γ t) : staged_structural_reader_complete Γ t.
 Proof.
- destruct reader as [X [typed [bound complete]]]. exists X. split; [exact typed|].
- exact (template_split_immediate_inference declarations universes _ _ _ bound immediate shared
-   (complete bound (Nat.le_refl bound))).
+ destruct reader as [X [typed computed]]. exists X. split; [exact typed|].
+ exact (template_split_immediate_inference declarations universes _ _ _ immediate shared computed).
 Qed.
 
 Lemma staged_structural_inductive_reader_total Γ ind inst args A
@@ -324,8 +323,8 @@ Proof.
  pose proof (bodySorted := type_Sort Σ (Γ ,,, ind_telescope md id inst)
    (subst_instance inst id.(ind_sort)) telescopeWf sortWf).
  pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
- destruct (template_apply_type_typed_with_result wfΣ declarations universes Γ _ _ _ args instances aritySorted)
-   as [X [types [computed rest]]].
+ destruct (template_source_telescope_typed wfΣ Γ _ _ _ args instances aritySorted)
+   as [X [types computed]].
  change (cumulSpec0 typing Σ Γ Conv X (tSort (subst_instance inst id.(ind_sort)))
    (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
  assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
@@ -348,8 +347,8 @@ Proof.
  destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
  pose proof (bodySorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
  pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
- destruct (template_apply_type_typed_with_result wfΣ declarations universes Γ _ _ _ args instances aritySorted)
-   as [X [types [computed rest]]].
+ destruct (template_source_telescope_typed wfΣ Γ _ _ _ args instances aritySorted)
+   as [X [types computed]].
  rw (cstr_concl_subst consistent (ctx_inst_context_subst instances)) in types.
  assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
@@ -374,8 +373,8 @@ Proof.
  destruct t as [i|ident|i es|s|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
    ind k inst args|ci p c brs|p inst pars s c|defs k|defs k|prim]; try contradiction.
- - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_rel_reader_complete wfΣ declarations universes typed)].
- - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_sort_reader_complete wfΣ declarations universes typed)].
+ - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_rel_immediate_complete wfΣ declarations typed)].
+ - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_sort_immediate_complete wfΣ declarations typed)].
  - destruct (inversion_tProd typed) as [judge codomain].
    destruct judge as [_ [sx [domain [same relevance]]]]. cbn in same. subst sx.
    destruct (staged_structural_reader_sort domain (ih A ltac:(unfold ltof; cbn; lia) Γ _ domain))
@@ -446,8 +445,8 @@ Proof.
    exact (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection environment universes
      (model := template_backend_local_model _ universes (backend := staged_backend))
      _ _ _ _ _ _ _ _ _ _ _ _ _ declared count read exposed).
- - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_fix_reader_complete wfΣ declarations universes typed)].
- - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_cofix_reader_complete wfΣ declarations universes typed)].
+ - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_fix_immediate_complete wfΣ declarations typed)].
+ - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_cofix_immediate_complete wfΣ declarations typed)].
 Qed.
 
 Theorem staged_structural_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :

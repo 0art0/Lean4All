@@ -298,11 +298,12 @@ Several design choices made this possible:
   a sort determined by relevance; matches, records and recursive blocks
   compare along their declared telescopes and types.
 
-Two earlier direct checkers remain because the proof builds on them: the
-fuelled `isconv_template_direct` of `TemplateConversion.v`, with its verdict
-theorems (`template_direct_verdict`, `template_direct_certified_agreement`),
-and the one-context `isconv_template_partial`, whose step function the
-two-context checker delegates local requests to.
+The fuelled single-context checker and its verdict theorems have been
+removed; `TemplateConversion.v` now holds only the shared Template operations
+and `template_immediate_type`. The one-context step function of
+`TemplateConversionPartial.v` remains as the local engine of the two-context
+checker: `isconv_template_split` delegates its whnf, infer and sort requests
+to it.
 
 The arena pipeline extracts `isconv_template_split` and can run it next to,
 or instead of, `isconv_term_view`. `tools/lean-template-import` translates
