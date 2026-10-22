@@ -70,7 +70,7 @@ Proof.
 Qed.
 
 Section Soundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {declarations : template_staged_declarations}
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) declarations)
     (valid_instance : universes_decl -> Instance.t -> bool)
@@ -157,7 +157,7 @@ Lemma infer_staged_pending_constructor ds valid ind k inst s :
 Proof. intro found. unfold infer_staged_constructor_head. now rw (staged_pending_no_constructor _ _ _ _ found). Qed.
 
 Section GlobalSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {declarations : template_staged_declarations}
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) declarations)
     (valid_instance : universes_decl -> Instance.t -> bool)
@@ -252,7 +252,7 @@ End GlobalCompleteness.
 (** The constructor-checking stage obtains its translation witness directly
     from the completed prefix; it needs no translation of a completed version
     of the pending block. *)
-Theorem infer_arities_global_head_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem infer_arities_global_head_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     kn md raw valid_instance
     (wfstage : wf (arities_env Σ kn md))
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some raw)

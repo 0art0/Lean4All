@@ -21,7 +21,7 @@ Definition cstr_canonical (u : Instance.t) (kn : kername) (i : nat)
 
 
 Section Formation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ).
 
 (** A generic inductive head is typable in its complete telescope, including
     parameter and index definitions. *)

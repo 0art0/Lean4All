@@ -55,7 +55,7 @@ Proof.
 Qed.
 
 Section ValueInjectivity.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (injective : Property1 Σ).
 
 (** Conversion at any assigned type connects the principal types of the

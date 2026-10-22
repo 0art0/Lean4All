@@ -17,7 +17,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ProjectionRetyping.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma projection_inductive_telescope {p md id cd pd}
     (declared : declared_projection Σ p md id cd pd) u :

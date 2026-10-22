@@ -298,7 +298,7 @@ Qed.
 End Lookup.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {declarations : Ast.Env.global_declarations}
     `{signatures : direct_signature_backend declarations}
     (translated : direct_environment_contract Σ declarations signatures)
@@ -409,7 +409,7 @@ Definition direct_global_view declarations
   end.
 
 Section Interface.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {declarations : Ast.Env.global_declarations}
     `{signatures : direct_signature_backend declarations}
     (translated : direct_environment_contract Σ declarations signatures)

@@ -142,7 +142,7 @@ Fixpoint template_direct_infer_terms declarations universes
   end.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     {declarations : Ast.Env.global_declarations}
@@ -422,7 +422,7 @@ Definition template_direct_infer_casts declarations universes
     `{backend : template_split_backend declarations universes} valid_sort valid_instance :=
   template_direct_infer_terms declarations universes valid_sort valid_instance (fun _ _ _ => false).
 
-Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -431,7 +431,7 @@ Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : G
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
 Arguments template_direct_infer_casts_view_correct {cf gc gcc Σ} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
-Definition template_direct_infer_casts_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_direct_infer_casts_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -441,7 +441,7 @@ Definition template_direct_infer_casts_correct {cf : checker_flags} {gc : GuardC
     (direct_reject_recursive_guard_spec (Σ := Σ)).
 Arguments template_direct_infer_casts_correct {cf gc gcc Σ} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
 
-Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -449,7 +449,7 @@ Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChe
   @template_direct_infer_terms_total cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Definition template_direct_infer_casts_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_direct_infer_casts_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -506,7 +506,7 @@ Inductive direct_guarded_certificate {gc : GuardChecker} (declarations : Ast.Env
     (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (Γ : Ast.Env.context) : Prop :=
-| certify_direct_guarded_context {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} :
+| certify_direct_guarded_context {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ∥ ->

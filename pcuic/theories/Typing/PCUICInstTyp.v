@@ -12,7 +12,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
      of this branch, and nothing here needs it. *)
   PCUICTyping PCUICGlobalEnv PCUICClosed PCUICEquality
   PCUICRenameDef PCUICInstDef
-  PCUICSigmaCalculus PCUICOnFreeVars PCUICOnFreeVarsConv PCUICGuardCondition
+  PCUICSigmaCalculus PCUICOnFreeVars PCUICOnFreeVarsConv PCUICGuardSpecification
   PCUICCumulativitySpec PCUICCumulSize
   PCUICWeakeningEnvConv PCUICWeakeningEnvTyp PCUICClosedConv PCUICClosedTyp
   PCUICRenameConv PCUICInstConv PCUICOnFreeVarsSpec

@@ -9,7 +9,7 @@
     [] derives annotation-invariance obligations
     from the same acceptance assumption. *)
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICGuardCondition.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICGuardSpecification.
 
 Definition unchecked_guard_checker {gc : GuardChecker}
     (assume_guarded : forall (Σ : global_env_ext) kind Γ ds,

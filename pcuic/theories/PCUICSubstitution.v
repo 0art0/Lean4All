@@ -24,7 +24,7 @@ Local Open Scope sigma_scope.
 
 Section Substitution.
 
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** ** Instantiating a whole local context extension

@@ -118,7 +118,7 @@ Qed.
 
 (** The conversion boundary decorates every edge of the uniqueness chain with the
     target sorting needed to retype along it. *)
-Lemma chain_target_sortings_of {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma chain_target_sortings_of {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ A B} (ch : Chain Σ Γ A B) :
   chain_target_sortings ch.
 Proof.
@@ -126,7 +126,7 @@ Proof.
   exact ((cumul_typing wfΣ Γ Conv A B (tSort s) c).2, IH).
 Qed.
 
-Corollary typing_unique_path {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Corollary typing_unique_path {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ t A B :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B -> typed_cumul_path Σ Γ A B.
 Proof.

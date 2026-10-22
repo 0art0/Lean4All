@@ -18,7 +18,7 @@ Definition direct_kernel_environment sprop guard :=
   direct_global_environment sprop (direct_completed_guard guard) (direct_inductive sprop guard).
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
   (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
 Lemma direct_kernel_declaration_correct ds decls
@@ -102,7 +102,7 @@ Proof.
 Qed.
 End Correctness.
 
-Theorem direct_kernel_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard
+Theorem direct_kernel_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) raw :
   exists result, direct_kernel_environment use_sprop guard raw ↦ result /\
     match result with
@@ -143,7 +143,7 @@ Qed.
     correctness of the PCUIC guard and the coincidence of the Template guard
     with it are part of the certificate, since they depend on the flags. *)
 Inductive direct_kernel_environment_certificate {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop : Prop :=
-| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {tgco : TemplateGuardCoincides} :
+| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgco : TemplateGuardCoincides} :
     sprop = use_sprop -> direct_kernel_assumptions -> direct_kernel_environment_certificate sprop.
 
 Definition direct_kernel_environment_domain {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw

@@ -78,7 +78,7 @@ Qed.
 
 (** The typed telescope theorem has no search bound. Its annotated result is
     hidden in [Prop], and the actual reader executes directly on the erasure. *)
-Lemma template_generic_typed_telescope {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma template_generic_typed_telescope {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ tel s T args
     (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
     (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
@@ -101,7 +101,7 @@ Qed.
 End LocalTelescope.
 
 Section StagedReaders.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
   (universes : template_universe_comparison).
@@ -232,7 +232,7 @@ End StagedReaders.
 (** Constructor checking uses this exact provisional environment: only the
     completed prefix needs an ordinary erasure. The new block is represented
     by signatures, with no manufactured elimination permissions. *)
-Corollary arities_inductive_reader_value {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Corollary arities_inductive_reader_value {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     (Σ : global_env_ext) raw kn md
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some raw)
     (wfAr : wf (arities_env Σ kn md)) universes Γ ind inst args A

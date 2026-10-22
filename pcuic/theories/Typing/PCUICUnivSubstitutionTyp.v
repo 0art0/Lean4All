@@ -11,7 +11,7 @@ From MetaRocq.Common Require Import config Universes uGraph.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases
   PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICEquality
   PCUICTyping PCUICGlobalEnv PCUICClosed
-  PCUICOnFreeVars PCUICGuardCondition
+  PCUICOnFreeVars PCUICGuardSpecification
   PCUICCumulativitySpec PCUICCumulSize
   PCUICWeakeningEnv PCUICWeakeningEnvConv PCUICWeakeningEnvTyp
   PCUICClosedConv PCUICClosedTyp PCUICOnFreeVarsSpec

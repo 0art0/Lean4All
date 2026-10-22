@@ -7,7 +7,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICCtxInst
-  PCUICGlobalEnv PCUICEquality PCUICGuardCondition.
+  PCUICGlobalEnv PCUICEquality PCUICGuardSpecification.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalSound PCUICComputationalNormalSound PCUICAlphaCase.
 From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.

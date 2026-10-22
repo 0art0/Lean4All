@@ -31,7 +31,7 @@ Local Open Scope sigma_scope.
 (** The arguments of a canonical inductive or constructor application, typed:
     the parameters, which the instance types and weakening carries under a
     context, and the index variables, which the context itself types. *)
-Lemma lift_typed_certificates {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma lift_typed_certificates {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ args} Δ (hwΔ : wf_local Σ (Γ ,,, Δ))
     (certificates : All (fun a => ∑ A, typing Σ Γ a A) args) :
     All (fun a => ∑ A, typing Σ (Γ ,,, Δ) a A) (map (lift0 #|Δ|) args).
@@ -76,7 +76,7 @@ Proof.
 Qed.
 
 Section CaseParameters.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma lift_instantiated_case_context n params u Ξ :
     closedn_ctx #|params| Ξ ->

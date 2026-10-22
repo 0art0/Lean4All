@@ -14,7 +14,7 @@ From Equations Require Import Equations.
 Set Default Goal Selector "!".
 
 Section Iota.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_constant_application {Γ Δ args X s} :
   wf_local Σ (Γ ,,, Δ) ->

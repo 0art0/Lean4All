@@ -265,7 +265,7 @@ computational path converted:
 - `Print Assumptions` reports the primitive axioms of Int63, floats and
   strings, `ProofIrrelevance.proof_irrelevance`, plus
   `PCUICCumulativitySpec.guard_checking` and
-  `PCUICGuardCondition.guard_checking_correct`. Nothing else: no
+  `PCUICGuardSpecification.guard_checking_correct`. Nothing else: no
   `Property1`, no `DeepNormalizationIn`, no
   `CertifiedNeutralAppComparison`, and no `SortReaderComplete`.
 

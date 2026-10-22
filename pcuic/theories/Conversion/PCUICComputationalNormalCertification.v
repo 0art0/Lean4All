@@ -37,7 +37,7 @@ Import ComputationalSoundness ComputationalComparison.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Certification.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Telescope entries retain their declared sorts, including local
     definitions, whose bodies may be substituted into later entries. *)
@@ -775,7 +775,7 @@ End Certification.
 End ComputationalCertification.
 
 Theorem computational_normal_certification
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) :
   ComputationalNormalCertification Σ.
 Proof.

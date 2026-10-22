@@ -151,9 +151,9 @@ mismatch, which turns a syntactic function into one that tests sorts.
 ### 1.8 Two strengthenings of the guard contract (`ef2dfeb4e`, `4c7a14c16`)
 
 The guard condition is abstract. Like `checker_flags`, the guard checker
-(`PCUICCumulativitySpec.GuardChecker`) is a parameter of the whole
+(`PCUICGuard.GuardChecker`) is a parameter of the whole
 development, passed as a class argument `{gc : GuardChecker}`, and its
-contract (`PCUICGuardCondition.GuardCheckerCorrect`) is a hypothesis
+contract (`PCUICGuardSpecification.GuardCheckerCorrect`) is a hypothesis
 `{gcc : GuardCheckerCorrect}` of the theorems that use it. Nothing about the
 guard is postulated. Two fields make the contract stronger:
 

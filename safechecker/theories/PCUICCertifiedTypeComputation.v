@@ -27,7 +27,7 @@ Definition CertifiedTypeComputation {cf : checker_flags} {gc : GuardChecker} (Σ
 
 (** Reindex a single computed certificate using its certified source typing. *)
 Definition certified_type_computation_at_sort
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
     Γ A n s requested (cert : TypingCertificates.deep_type Σ Γ A n s)
     (normal : deep_type Σ Γ A n s) (sorted : typing Σ Γ A (tSort requested)) :
@@ -43,7 +43,7 @@ Defined.
 (** Sort coherence handles reindexing separately from computational
     normalization at the sort already recorded in the certificate. *)
 Lemma certified_type_computation_reindexing
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) :
   CertifiedTypeComputationAtIndex Σ -> CertifiedTypeComputation Σ.
 Proof.

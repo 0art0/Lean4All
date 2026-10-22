@@ -91,7 +91,7 @@ Proof.
 Qed.
 
 Section FixArgumentRelevance.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma annotated_let_inversion {Γ na s b B t A U} :
   typing Σ Γ (tLetIn na s b B t A) U ->

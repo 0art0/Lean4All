@@ -18,7 +18,7 @@ Local Open Scope type_scope.
 Local Open Scope sigma_scope.
 
 Section DeclarationContexts.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Instantiating declared parameters is a typed substitution. Expanding
     parameter lets and substituting the assumption arguments computes the

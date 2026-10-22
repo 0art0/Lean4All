@@ -11,7 +11,7 @@ From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
-Theorem annotated_typing_boundary {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem annotated_typing_boundary {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     {wfΣ : wf Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.
 Proof.

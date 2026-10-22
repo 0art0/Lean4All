@@ -21,7 +21,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section CacheComparison.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -183,7 +183,7 @@ Tactic Notation "observe_not_none" constr(X) uconstr(V) :=
   end.
 
 Section NeutralResultCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -239,7 +239,7 @@ Qed.
 End NeutralResultCompleteness.
 
 Section NeutralHeadCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).

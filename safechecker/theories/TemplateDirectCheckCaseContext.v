@@ -28,7 +28,7 @@ Proof.
 Qed.
 
 Section CaseContexts.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma direct_inductive_parameter_head Γ ind md id u params
     (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)

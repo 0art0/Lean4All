@@ -23,7 +23,7 @@ Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} (guar
         (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds) ∥
 }.
 
-Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard
+Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (Σ : global_env_ext) decls
     (wfΣ : wf Σ) (translated : trans_global_decls Σ.1.(declarations) = Some decls)
     kn raw (own : raw.(Ast.Env.ind_universes) = Σ.2) :
@@ -70,7 +70,7 @@ Proof.
 Qed.
 
 Inductive direct_inductive_certificate {gc : GuardChecker} sprop guard env raw : Prop :=
-| certify_direct_inductive {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) decls :
+| certify_direct_inductive {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) decls :
     sprop = use_sprop -> direct_inductive_resources guard -> ∥ wf Σ ∥ ->
     trans_global_decls Σ.1.(declarations) = Some decls ->
     env = direct_raw_ext Σ decls -> raw.(Ast.Env.ind_universes) = Σ.2 ->

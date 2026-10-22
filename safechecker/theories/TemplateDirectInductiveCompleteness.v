@@ -21,7 +21,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Bodies.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) kn md
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
   (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md))
   (own : md.(ind_universes) = Σ.2)
   (hInj : Property1 (arities_env Σ kn md))
@@ -155,7 +155,7 @@ Proof.
   exact (All2_map_left' _ _ _ _ (map_option_Some _ _ _ translated)).
 Qed.
 
-Theorem direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard
+Theorem direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (guards_complete : direct_inductive_guard_complete guard)
     (Σ : global_env_ext) decls (wfΣ : wf Σ)
     (translated : trans_global_decls Σ.1.(declarations) = Some decls)

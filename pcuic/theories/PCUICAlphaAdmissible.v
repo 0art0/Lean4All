@@ -46,7 +46,7 @@ Local Open Scope type_scope.
 Implicit Types (cf : checker_flags).
 
 Section AlphaAdmissible.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** A conversion may be read at ANY type of its left endpoint: the conversion
     boundary types that endpoint at the conversion's own type, and uniqueness of typing

@@ -6,7 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases
   PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICGlobalEnv
-  PCUICClosed PCUICEquality PCUICOnFreeVars PCUICGuardCondition
+  PCUICClosed PCUICEquality PCUICOnFreeVars PCUICGuardSpecification
   PCUICCumulativitySpec PCUICCumulSize PCUICWfUniverses
   PCUICWeakeningEnvConv PCUICWeakeningEnvTyp PCUICClosedConv PCUICClosedTyp
   PCUICRenameConv PCUICRenameTyp PCUICWeakeningConv PCUICWeakeningTyp.
@@ -37,7 +37,7 @@ Context {cf : checker_flags} {gc : GuardChecker}.
 Context {Σ : global_env_ext}.
 
 (** Forgetting the typing decoration; this is the relation
-    [PCUICGuardCondition.guard_context_cumulativity] asks for. *)
+    [PCUICGuardSpecification.guard_context_cumulativity] asks for. *)
 Lemma cumul_ctx_pb_undec {pb Γ' Γ} :
   cumul_ctx_pb pb Σ Γ' Γ -> cumul_pb_context (@cumulSpec0 cf gc typing) cmp_decl_sort pb Σ Γ' Γ.
 Proof using Type.

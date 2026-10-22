@@ -73,7 +73,7 @@ Proof.
 Qed.
 
 Section TelescopeTyping.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_telescope_empty_conversion tel : forall s T σ τ Γ,
   make_context_subst tel [] σ = Some τ ->
@@ -126,7 +126,7 @@ End TelescopeTyping.
 
 (** A typed telescope instance computes its result type, convertible to the
     substituted conclusion. *)
-Theorem template_source_telescope_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Theorem template_source_telescope_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   Γ tel s T args (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
   (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
   {C : term & cumulSpec0 typing Σ Γ Conv C (subst0 (ctx_inst_sub arguments) T) (tSort s) *
@@ -162,7 +162,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section GlobalReaders.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -222,7 +222,7 @@ Proof.
 Qed.
 
 Section SourceTyping.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** The inferred instance and parameters may differ from the node's caches.
     Projection congruence transports the original subject to the read type. *)
@@ -378,7 +378,7 @@ Proof.
 Qed.
 
 Section SurfaceSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Theorem template_source_surface_step_sound t :
   forall Γ A (typed : typing Σ Γ t A) u,
@@ -490,7 +490,7 @@ Proof.
 Qed.
 
 Section TypedOrigins.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_context_arguments_typed {Γ args tel}
   (walk : ctx_inst (typing Σ) Γ args tel) :
@@ -532,7 +532,7 @@ Definition template_heterogeneous_conversion {cf : checker_flags} {gc : GuardChe
     ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 
 Section SpineCongruence.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** A genuine application cannot have a saturated inductive or constructor
     as its source head: its canonical result would have to be a product. *)
@@ -601,7 +601,7 @@ Qed.
 End SpineCongruence.
 
 Section GlobalCongruence.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Each argument is compared at the type obtained from the left telescope.
     The right-hand typing supplies an independent type for the recursive
@@ -689,7 +689,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section BinderCongruence.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Domain acceptance transports the right codomain into the left context
@@ -780,7 +780,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ProjectionSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Type uniqueness recovers the erased universe instances and parameter
     comparisons from the scrutinees, including dependent parameter lets. *)
@@ -822,7 +822,7 @@ Qed.
 End ProjectionSoundness.
 
 Section CaseSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_case_branch_heterogeneous {Γ ci md id p p' c c' brs brs' T U k cd br br'}
@@ -935,7 +935,7 @@ Qed.
 End CaseSoundness.
 
 Section RecursiveSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Definition template_recursive_components Γ (d e : def sort term) : Prop :=
@@ -1030,7 +1030,7 @@ Definition template_ordinary_application (t : Ast.term) : bool :=
   match t with Ast.tApp h _ => negb (template_global_head h) | _ => false end.
 
 Section SourceShape.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma template_product_head_not_raw_global {Γ f na sa sb A B}
   (typed : typing Σ Γ f (tProd na sa sb A B)) :
@@ -1073,7 +1073,7 @@ Qed.
 End SourceShape.
 
 Section StoppedSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_source_supported {Γ t T} (typed : typing Σ Γ t T) :
@@ -1135,7 +1135,7 @@ Proof.
 Qed.
 
 Section GlobalOrigins.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Saturated raw global spines have saturated typed source nodes. Typing
     excludes a source application whose function is such a global node. *)

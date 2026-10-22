@@ -312,7 +312,7 @@ Lemma template_context_values_typed {cf : checker_flags} {gc : GuardChecker} {Σ
 Proof. rw template_context_values_trans (ctx_inst_sub_spec arguments). reflexivity. Qed.
 
 Section TypedFixRelevance.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ).
 
 (** The direct evaluator's relevance read agrees with the sort of the
     recursive argument's type, for every typed fixpoint application. *)
@@ -393,7 +393,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ReaderLeaves.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A trailing type conversion does not prevent reading the canonical type
     fixed by the source node. Reversing its typed conversion chain retypes
@@ -411,7 +411,7 @@ Qed.
 End ReaderLeaves.
 
 Section Binders.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_product_retyping {Γ na sA sB readA readB A B}
@@ -483,7 +483,7 @@ Qed.
 End Binders.
 
 Section Applications.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Reading a different product for the same function changes the result
     type without changing the source application. Product injectivity supplies
@@ -527,7 +527,7 @@ Definition template_immediate_complete {cf : checker_flags} {gc : GuardChecker} 
     (template_immediate_type declarations (trans_local Γ) (trans t) = Some (trans C))}.
 
 Section StableReaders.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Theorem template_rel_immediate_complete declarations {Γ i A}
   (typed : typing Σ Γ (tRel i) A) :
@@ -667,7 +667,7 @@ Proof.
 Qed.
 
 Section Constants.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -999,7 +999,7 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
     template_head_contractions Σ Γ u v -> template_head_contractions Σ Γ t v.
 
 Section HeadSimulation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 (** Projection typing forces agreement of the two universe instances. This
     check is not needed in the raw projection evaluator. *)
@@ -1263,7 +1263,7 @@ Qed.
 
 (** Constructor indices, as the runtime restores and instantiates them. *)
 Section TypedMotives.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_case_parameters {Γ ci p ps md id indices}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
@@ -1371,7 +1371,7 @@ Qed.
 End TypedMotives.
 
 Section CaseReaders.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   (universes : template_universe_comparison).
@@ -1411,7 +1411,7 @@ Proof.
 Qed.
 
 (** Well-typed iota redexes always pass the constraint-aware instance test. *)
-Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ ci p brs k inst args T}
   (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
   (template_constraint_universes Σ).(template_instance_compare) inst p.(puinst) = Some true.
@@ -1564,7 +1564,7 @@ Lemma template_trans_eta na sa sb A B t :
 Proof. cbn [trans]. now rw trans_lift. Qed.
 
 Section Products.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Product components can have different assigned universe sorts. Thus a

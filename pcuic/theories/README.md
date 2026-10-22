@@ -109,7 +109,7 @@ used to decide conversion. The list of compiled files is
 | File | Description
 |------|------------
 | [PCUICWeakeningEnv](PCUICWeakeningEnv.v) | Weakening of the global environment (Stage 0 port)
-| [PCUICGuardCondition](PCUICGuardCondition.v) | The correctness and stability contract of the guard condition, a class hypothesis of the theorems that use it
+| [PCUICGuardSpecification](PCUICGuardSpecification.v) | The correctness and stability contract of the guard condition, a class hypothesis of the theorems that use it
 | [PCUICGlobalEnv](PCUICGlobalEnv.v) | Injectivity of `declared_*`, inversion of declared references, universe consistency
 | [PCUICUnfinishedInductives](PCUICUnfinishedInductives.v) | Unfinished inductives expose their types but no eliminators
 | [PCUICWfUniverses](PCUICWfUniverses.v) | The universe levels of a term are declared in the environment

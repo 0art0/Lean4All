@@ -14,7 +14,7 @@ let () =
       | None | Some "direct" -> ()
       | Some c -> raise (Lean_export.Error ("unknown METALEAN_CHECKER "^c)));
     let check env = MC.TemplateDirectKernelEnvironment.check_template_kernel_environment
-      MC.PCUICCumulativitySpec.Build_GuardChecker MC.Extract.unchecked_template_guard true env<>None in
+      MC.PCUICGuard.Build_GuardChecker MC.Extract.unchecked_template_guard true env<>None in
     let result=check env in
     Printf.printf "Direct Template: %d declarations imported in %.3fs, checked in %.3fs\n%!"
       (List.length env.MC.Ast.Env.declarations) (imported-.start) (Unix.gettimeofday()-.imported);

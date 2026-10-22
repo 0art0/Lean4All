@@ -75,7 +75,7 @@ Inductive template_adaptation : Ast.term -> Ast.term -> Type :=
       (trans (it_mkLambda_or_LetIn Δ T s (tConstruct ind k inst (to_extended_list Δ)))).
 
 Section Bidirectional.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hInj : Property1 Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 

@@ -20,7 +20,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ConversionChains.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Conversion-only type changes let a heterogeneous uniqueness chain be
     compared at any assigned sort of its first endpoint. *)
@@ -37,7 +37,7 @@ Qed.
 End ConversionChains.
 
 Section SortCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (normalize : annotated_head_exposure (Σ)).
 
@@ -60,7 +60,7 @@ Qed.
 End SortCompleteness.
 
 Section HeadAgreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (normalize : annotated_head_exposure (Σ)).
 
 (** Uniqueness aligns the two assigned types at the declared type's sort.

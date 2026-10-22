@@ -8,7 +8,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Import Universe.NES.
 
 Section Identity.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 
 Definition declaration_instance (Σ : global_env_ext) :=
   Instance.of_level_instance (abstract_instance Σ.2).

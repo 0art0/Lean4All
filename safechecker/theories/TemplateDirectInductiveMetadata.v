@@ -21,7 +21,7 @@ Record direct_pending_body_metadata {cf : checker_flags} {gc : GuardChecker} (Σ
   pending_indices_typed : wf_local (arities_env Σ kn md) (md.(ind_params) ,,, body.(ind_indices))
 }.
 
-Lemma direct_pending_metadata {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) kn md
+Lemma direct_pending_metadata {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
     (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md)) (own : md.(ind_universes) = Σ.2)
     i body (found : nth_error md.(ind_bodies) i = Some body) :
   ∥ direct_pending_body_metadata Σ kn md i body ∥.

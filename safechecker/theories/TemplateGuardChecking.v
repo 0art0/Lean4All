@@ -2,7 +2,7 @@
 (** * The guard condition on Template recursive blocks
 
     The guard of PCUIC recursive blocks is a parameter of the development
-    ([GuardChecker] in [PCUICCumulativitySpec]), as [checker_flags]. The
+    ([GuardChecker] in [PCUICGuard]), as [checker_flags]. The
     direct checker works on Template syntax, so this file declares a class of
     decidable guards on Template recursive blocks, seen in a staged Template
     environment, and a class stating that such a guard coincides with the

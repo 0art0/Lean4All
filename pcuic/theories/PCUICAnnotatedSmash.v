@@ -39,7 +39,7 @@ Proof.
 Qed.
 
 Section Smash.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_wf_smash_gen {Γ Δ Δ'} :
   wf_local Σ (Δ' ,,, Γ) -> wf_local_rel Σ (Δ' ,,, Γ) Δ ->

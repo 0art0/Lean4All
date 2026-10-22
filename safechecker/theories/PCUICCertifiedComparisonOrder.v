@@ -35,7 +35,7 @@ Proof.
 Defined.
 
 Section CertificateOrder.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition comparison_certificate :=
   { j : CC.normalization_judgment & CC.certified_derivation Σ j }.

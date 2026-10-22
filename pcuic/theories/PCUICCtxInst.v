@@ -131,7 +131,7 @@ Fixpoint ctx_inst_sub {cf : checker_flags} {gc : GuardChecker} {Σ Γ Δ args}
   end.
 
 Section CtxInst.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma ctx_inst_sub_spec {Γ Δ args} (c : ctx_inst (typing Σ) Γ args Δ) :
@@ -384,7 +384,7 @@ Set Default Goal Selector "!".
 End CtxInst.
 
 Section CumulCtxInst.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Definition typed_cumul Γ t u A :=
   cumulSpec0 typing Σ Γ Conv t u A × (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
@@ -511,7 +511,7 @@ End CumulCtxInst.
 
 (** One declared telescope, walked at two universe instances. *)
 Section TelescopeAnnotations.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** ** One declared telescope, walked at two instances
 
