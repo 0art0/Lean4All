@@ -141,6 +141,11 @@ bad = copy.deepcopy(applied)
 next(r["proj"] for r in reversed(bad) if "proj" in r)["idx"] = 1
 check("an applied projection must yield a function", bad, False)
 
+# A Type structure whose fields are all proofs has eta, as in Lean:
+# `structure PR : Type where p : True; q : 1 = 1` with `x = PR.mk y.p y.q := rfl`.
+proof_record = [json.loads(line) for line in (HERE / "ProofRecordEta.ndjson").read_text().splitlines()]
+check("eta for a structure of proofs", proof_record, True)
+
 if args.tutorial:
     # 055 declares its constructor parameter as `id Type`, convertible to the
     # arity's `Type`. Replacing it by `Type 1` must be rejected even though the

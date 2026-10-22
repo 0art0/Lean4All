@@ -386,9 +386,6 @@ and build_inductive st env uctx mask i =
   let projs=match ctors with
     | [c] when indices=[] && not i.E.recursive &&
        (not(S.is_sprop sort) || List.for_all(fun d->d.T.decl_name.B.binder_relevance=B.Irrelevant)c.Env.cstr_args) ->
-       (* Type records containing only proofs have no eta in this kernel. *)
-       if c.Env.cstr_args<>[] && not(S.is_sprop sort) &&
-          List.for_all(fun d->d.T.decl_name.B.binder_relevance=B.Irrelevant)c.Env.cstr_args then [] else
        (* Projection types live under the parameters and the record itself,
           earlier fields being its projections. *)
        let proj j=Rocq_tProj({MC.Kernames.proj_ind=ind k;proj_npars=nat i.E.nparams;proj_arg=nat j},rel 0) in
