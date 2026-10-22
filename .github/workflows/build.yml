@@ -1,6 +1,7 @@
 name: Rocq4All CI
 
 on:
+  workflow_dispatch:
   push:
   pull_request:
     types: [opened, reopened, ready_for_review]
@@ -46,7 +47,7 @@ jobs:
           install: |
             startGroup "Install dependencies"
               opam pin add -n -y rocq-equations git+https://github.com/mattam82/Coq-Equations.git#main
-              opam repo add rocq-released https://rocq-prover.org/opam/released
+              opam repo add rocq-released https://rocq-prover.org/opam/released || opam repo set-url rocq-released https://rocq-prover.org/opam/released
               opam install -y rocq-equations
               opam install -y rocq-partial --ignore-constraints-on=rocq-equations
               opam list
