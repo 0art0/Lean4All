@@ -150,8 +150,6 @@ Proof.
   exact (compare _ _).
 Defined.
 
-Definition leq_sort_dec φ := prepared_leq_sort_dec (prepare_universes φ).
-
 Definition prepared_constructors_smaller_dec p : forall cunivss ind_sort,
   {check_constructors_smaller (prepared_constraints p) cunivss ind_sort} +
   {~ check_constructors_smaller (prepared_constraints p) cunivss ind_sort}.
@@ -173,6 +171,3 @@ Proof.
   - destruct u, u'; cbn in same, prop |- *; easy.
   - eapply leq_sort_trans; [apply eq_leq_sort; symmetry; exact same|exact small].
 Qed.
-
-Definition check_constructors_smaller_dec φ :=
-  prepared_constructors_smaller_dec (prepare_universes φ).

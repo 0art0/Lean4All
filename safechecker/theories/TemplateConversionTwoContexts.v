@@ -421,23 +421,7 @@ Proof.
 Qed.
 End Execution.
 
-(** Compatibility specializations for completed environments. *)
-Definition template_split_call declarations universes :=
-  @template_backend_call declarations universes (template_completed_backend declarations universes).
-Definition template_split_head declarations universes :=
-  @template_backend_head declarations universes (template_completed_backend declarations universes).
-Definition template_split_infer declarations universes :=
-  @template_backend_infer declarations universes (template_completed_backend declarations universes).
-Definition template_split_compare declarations universes :=
-  @template_backend_compare declarations universes (template_completed_backend declarations universes).
-Definition template_split_neutral declarations universes :=
-  @template_backend_neutral declarations universes (template_completed_backend declarations universes).
+(** Completed-environment specialization used by split conversion proofs. *)
 Definition template_split_bind declarations universes :=
   @template_backend_bind declarations universes (template_completed_backend declarations universes).
 Arguments template_split_bind _ _ {X Y}.
-Definition template_split_arguments_cons declarations universes :=
-  @template_backend_arguments_cons declarations universes (template_completed_backend declarations universes).
-Definition template_split_application declarations universes :=
-  @template_backend_application declarations universes (template_completed_backend declarations universes).
-Definition template_split_projection declarations universes :=
-  @template_backend_projection declarations universes (template_completed_backend declarations universes).

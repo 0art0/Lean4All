@@ -233,7 +233,9 @@ constant (`constType`).
   (`vm_compute`) and in the extraction alike.
 - **Historical bounded verdicts.** The retired annotated checker reported
   exhaustion as rejection. The direct checker has no algorithmic budget.
-- The guard condition is not checked (`unchecked_guard_checker`).
+- The executable uses `accept_all_guard` with
+  `direct_unguarded_template_guard`: recursive-block shape is checked, but
+  termination and productivity are not.
 - Sort polymorphic universes cannot be quoted; such inputs are declined.
 
 ## Results on `tutorial`

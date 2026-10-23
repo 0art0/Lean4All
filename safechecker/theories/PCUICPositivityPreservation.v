@@ -67,12 +67,6 @@ Proof.
   exists body'. split; [exact counts|now split].
 Qed.
 
-(** Names and cached sorts may be rebuilt independently. This relation keeps
-    the declaration's type and optional value, which positivity inspects. *)
-Definition same_context_terms :=
-  All2 (fun d d' : context_decl =>
-    (d.(decl_body) = d'.(decl_body)) * (d.(decl_type) = d'.(decl_type))).
-
 (** Positivity substitutes local definitions, discarding their type
     annotations. Only assumption types and definition values must agree. *)
 Definition same_positivity_fields :=

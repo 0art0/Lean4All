@@ -186,31 +186,6 @@ Proof.
   cbn [In]. auto.
 Qed.
 
-Record retained_normalizations (Γ : context) (t u A : term) (s : sort) : Type := {
-  retained_left_form : normal_form;
-  retained_left_type_form : normal_form;
-  retained_right_form : normal_form;
-  retained_right_type_form : normal_form;
-  retained_left_derivation : CC.deep_normal Σ Γ t
-    retained_left_form A retained_left_type_form s;
-  retained_right_derivation : CC.deep_normal Σ Γ u
-    retained_right_form A retained_right_type_form s
-}.
-
-Definition retain_typed_normalizations (normalizes : CC.DeepNormalizationIn Σ)
-    {Γ t u A s} (left : typing Σ Γ t A) (right : typing Σ Γ u A)
-    (sorted : typing Σ Γ A (tSort s)) : retained_normalizations Γ t u A s.
-Proof.
-  destruct (@CC.deep_type_normalization_in cf gc Σ normalizes Γ t A s left sorted)
-    as [nA [n left_cert]].
-  destruct (@CC.deep_type_normalization_in cf gc Σ normalizes Γ u A s right sorted)
-    as [nA' [n' right_cert]].
-  exact {| retained_left_form := n; retained_left_type_form := nA;
-    retained_right_form := n'; retained_right_type_form := nA';
-    retained_left_derivation := left_cert;
-    retained_right_derivation := right_cert |}.
-Defined.
-
 (** The left certificate decreases on congruence descent. A step confined to
     the right side retains the left certificate and decreases the right one.
     Metadata may carry the common comparison type and transported typings. *)
@@ -276,31 +251,6 @@ Proof.
   constructor. intros child selected.
   exact (ih child (retained_comparison_step_decreases child c selected)).
 Qed.
-
-Definition retained_normalizations_task {Γ t u A s}
-    (normal : retained_normalizations Γ t u A s) (m : metadata) :
-    certified_comparison :=
-  ((pack_comparison_certificate (retained_left_derivation _ _ _ _ _ normal),
-    pack_comparison_certificate (retained_right_derivation _ _ _ _ _ normal)), m).
-
-Definition typed_retained_comparison_accessible
-    (normalizes : CC.DeepNormalizationIn Σ) {Γ t u A s}
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A)
-    (sorted : typing Σ Γ A (tSort s)) (m : metadata) :
-    { normal : retained_normalizations Γ t u A s &
-      Acc retained_comparison_step (retained_normalizations_task normal m) } :=
-  let normal := retain_typed_normalizations normalizes left right sorted in
-  existT _ normal
-    (retained_comparison_step_well_founded (retained_normalizations_task normal m)).
-
-(** A recursion principle with no fuel parameter. The transparent prefix is
-    a computation optimization; its tail is the proved accessibility. *)
-Definition certified_comparison_rec (P : certified_comparison -> Type)
-    (body : forall c,
-      (forall child, certified_comparison_lt child c -> P child) -> P c) :
-    forall c, P c :=
-  @Fix _ certified_comparison_lt
-    (Acc_intro_generator 1000 certified_comparison_well_founded) P body.
 
 (** Retargeting a guard's outer sort changes only typing evidence and
     cached universe equalities. Its retained size is unchanged. *)
@@ -401,7 +351,6 @@ Section RepresentedRequests.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {request : Type}
   (represents : request -> @comparison_certificate cf gc Σ -> Prop).
 
-Definition retained_request_lt := measured_request_lt represents comparison_certificate_lt.
 Definition supported_retained_request_lt :=
   supported_measured_request_lt represents comparison_certificate_lt.
 Lemma supported_retained_request_well_founded : well_founded supported_retained_request_lt.
@@ -417,7 +366,6 @@ Section RepresentedForestRequests.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {request : Type}
   (represents : request -> list (@comparison_certificate cf gc Σ) -> Prop).
 
-Definition retained_forest_request_lt := measured_request_lt represents comparison_forest_lt.
 Definition supported_retained_forest_request_lt :=
   supported_measured_request_lt represents comparison_forest_lt.
 Lemma supported_retained_forest_request_well_founded :

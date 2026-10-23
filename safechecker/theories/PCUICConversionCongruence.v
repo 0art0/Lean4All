@@ -407,16 +407,6 @@ Definition instance_comparison_refl {inst inst'} (e : inst' = inst) :
     cmp_universe_instance (compare_universe Σ Conv) inst inst'.
 Proof. subst inst'. reflexivity. Qed.
 
-(** The right node names the same block, which the view decides; the identity
-    is carried rather than rewritten with, since the proof of a decided
-    equality does not compute, and spent here, behind [Qed]. *)
-Definition ind_right_data {Γ ind ind' inst args md id T}
-    (family : ind' = ind) (hd : declared_inductive Σ ind md id)
-    (hu : ∥ typing Σ Γ (tInd ind' inst args) T ∥) :
-    ∥ consistent_instance_ext Σ md.(ind_universes) inst
-      × ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id inst)) ∥.
-Proof. subst ind'. exact (ind_node_data hd hu). Qed.
-
 (** The certificate. Its own conclusion is at the block's sort, and
     [conv_retarget] reads it at the type the caller asked about. *)
 Definition ind_conversion {Γ ind ind' inst inst' args args' md id T}
@@ -3376,15 +3366,6 @@ Proof.
 Qed.
 
 
-Definition construct_right_data {Γ ind ind' k k' inst args md id cd T}
-    (family : ind' = ind) (index : k' = k)
-    (hd : declared_constructor Σ (ind, k) md id cd)
-    (hu : ∥ typing Σ Γ (tConstruct ind' k' inst args) T ∥) :
-    ∥ consistent_instance_ext Σ md.(ind_universes) inst
-      × ctx_inst (typing Σ) Γ args
-          (List.rev (cstr_telescope ind md cd inst)) ∥.
-Proof. subst ind' k'. exact (construct_node_data hd hu). Qed.
-
 Definition construct_conversion {Γ ind ind' k k' inst inst' args args' md id cd T}
     (family : ind' = ind) (index : k' = k)
     (hd : declared_constructor Σ (ind, k) md id cd)
@@ -3422,15 +3403,6 @@ Definition ctx_inst_ass_tail {Γ na sd T Δ a args}
     (h : ∥ ctx_inst (typing Σ) Γ (a :: args) (vass na sd T :: Δ) ∥) :
     ∥ ctx_inst (typing Σ) Γ args (subst_telescope [a] 0 Δ) ∥.
 Proof. destruct h as [h]. depelim h. apply sq. assumption. Qed.
-
-(** The right endpoint's walk, read at the LEFT endpoint's telescope. The two
-    differ only when a later declaration's type depends on this argument, and
-    then the caller has decided they agree. *)
-Definition ctx_inst_move {Γ args Δ Δ'} (e : Δ = Δ')
-    (h : ∥ ctx_inst (typing Σ) Γ args Δ' ∥) :
-    ∥ ctx_inst (typing Σ) Γ args Δ ∥.
-Proof. subst Δ'. exact h. Qed.
-
 
 (** Both lists are empty once the telescope is. *)
 Definition cumul_ctx_inst_done {R} {Γ args args'}

@@ -186,26 +186,10 @@ Definition plug_frame (frame : shallow_frame) (t : term) : term :=
   | ShallowCase ci p brs => tCase ci p t brs
   end.
 
-(** The reducer's focus is a position in each surrounding frame.  Keeping
-    this correspondence explicit lets the eventual comparison order use the
-    same positions for reduction under a spine and for congruence descent. *)
-Definition shallow_frame_choice (frame : shallow_frame) : choice :=
-  match frame with
-  | ShallowApp _ _ _ _ _ _ => app_l
-  | ShallowProj _ _ _ _ => proj_c
-  | ShallowCase _ _ _ => case_c
-  end.
-
 Fixpoint plug_frames (frames : list shallow_frame) (t : term) : term :=
   match frames with
   | [] => t
   | frame :: rest => plug_frames rest (plug_frame frame t)
-  end.
-
-Fixpoint shallow_frames_position (frames : list shallow_frame) : position :=
-  match frames with
-  | [] => []
-  | frame :: rest => shallow_frames_position rest ++ [shallow_frame_choice frame]
   end.
 
 Definition lift_frame_step Γ (frame : shallow_frame) {t u}
@@ -845,29 +829,6 @@ Defined.
 Definition typed_head_step_rel Γ A (x y : term) : Prop :=
   inhabited (C.whred1 Σ Γ y x) /\ inhabited (typing Σ Γ x A).
 
-Fixpoint shallow_head_closure_certified {Γ t A}
-    (typed : ∥ typing Σ Γ t A ∥)
-    (accessible : Acc (typed_head_step_rel Γ A) t)
-    {struct accessible} :
-    { u : term & whred Σ Γ t u * ∥ typing Σ Γ u A ∥ *
-      (shallow_head_step Γ u = None) }.
-Proof.
-  destruct accessible as [later].
-  destruct (shallow_head_step Γ t) as [[u step]|] eqn:computed.
-  - pose (next_typed := map_squash fst (shallow_step_sound step typed)).
-    assert (certified : typed_head_step_rel Γ A u t).
-    { split.
-      - sq. constructor. exact
-        (ComputationalCertification.computational_derivation_certification
-          wfΣ hInj step.(shallow_derivation) A typed).
-      - destruct next_typed as [next]. constructor. exact next. }
-    destruct (@shallow_head_closure_certified Γ u A next_typed (later u certified))
-      as [v [[red typed_v] stopped]].
-    exists v. split; [split|]; [|exact typed_v|exact stopped].
-    exact (dn_red_step Σ Γ t u v step.(shallow_derivation) red).
-  - exists t. split; [split|]; [apply dn_red_refl|exact typed|exact computed].
-Defined.
-
 (** The universe decision does not inspect the assigned type. Conversion
     transport justifies reading the result at any common type of the sorts. *)
 Definition sort_conversion {Γ sl sr A}
@@ -901,14 +862,6 @@ Proof.
       pose proof (PCUICNormalComplete.whne_not_value_former _ _ neutral) as invalid end.
     discriminate invalid.
 Qed.
-
-Definition check_sort_conversion {Γ sl sr A}
-    (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥) :
-    option (∥ cumulSpec0 typing Σ Γ Conv (tSort sl) (tSort sr) A ∥).
-Proof.
-  destruct (normal_sort_eqb Σ sl sr) eqn:equal; [|exact None].
-  exact (Some (sort_conversion ht hu equal)).
-Defined.
 
 Definition compare_sort_conversion {Γ sl sr A}
     (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥) :
@@ -1142,11 +1095,6 @@ Definition isconv_telescope_result (compare : prefix_comparator)
 
 (** The same walk for an attempt: an undecided component leaves the walk
     undecided, a refuted one refutes it exactly as above. *)
-Definition attempt_prefix_comparator : Type :=
-  forall a b B sB, ∥ typing Σ Γ a B ∥ -> ∥ typing Σ Γ b B ∥ ->
-    ∥ typing Σ Γ B (tSort sB) ∥ ->
-    option (conversion_result (∥ cumulSpec0 typing Σ Γ Conv a b B ∥)).
-
 Definition attempt_supported_prefix_comparator (support : telescope_walk_support) : Type :=
   forall na a b B sB args tel,
     support.(telescope_covered) (a :: args) (vass na sB B :: tel) ->
@@ -1241,16 +1189,6 @@ Proof.
       conv_subslet2_empty hwf (ctx_inst_empty_move hleft) (ctx_inst_empty_move hright) _)).
   rewrite subst_telescope_empty. exact covered.
 Defined.
-
-Definition try_telescope_result (compare : attempt_prefix_comparator)
-    (tel : context) (args args' : list term)
-    (hwf : ∥ wf_local Σ (Γ ,,, List.rev tel) ∥)
-    (hleft : ∥ ctx_inst (typing Σ) Γ args tel ∥)
-    (hright : ∥ ctx_inst (typing Σ) Γ args' tel ∥) :
-    option (conversion_result (∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args' tel ∥)) :=
-  try_supported_telescope_result unrestricted_telescope_support
-    (fun _ a b B sB _ _ _ ha hb hBs => compare a b B sB ha hb hBs)
-    tel args args' hwf hleft hright I.
 
 End PrefixWalk.
 
@@ -3271,13 +3209,6 @@ Proof.
   exact (later q eq_refl (retained_branch_lower parent Γ ci md id pred k (cd :: ctors) (br :: brs)
     supported covered q (retained_branch_here Γ ci md id pred k cd ctors br brs q eq_refl))).
 Defined.
-
-Definition retained_branch_compare parent Γ ci md id pred
-    (later : forall q, view_problem_retained_lt q parent -> view_problem_result q)
-    (supported : view_problem_supported parent) :
-    supported_branch_comparator Γ ci md id pred (retained_branch_support parent Γ ci md id pred) :=
-  retained_value_branch_compare parent Γ ci md id pred
-    (fun q _ lower => later q lower) supported.
 
 Definition recursive_definition_component Γ Ξ ds (q : view_problem) : Prop :=
   exists d, List.In d ds /\
@@ -6198,9 +6129,6 @@ Definition guarded_neutral_head_typed_using (compare_guard : typed_view_attempt)
       (guarded_neutral_result Γ) (guarded_neutral_body_using compare_guard Γ) t T typed
   end.
 
-Definition guarded_neutral_reader_using (compare_guard : typed_view_attempt) : typed_neutral_head_reader :=
-  fun Γ t T typed => guarded_neutral_head_typed_using compare_guard t typed.
-
 Definition guarded_whnf_head_using (compare_guard : typed_view_attempt)
     {T} Γ t (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whnf Σ Γ t ∥) :=
   match retained_whnf_head Γ t typed with
@@ -6685,9 +6613,6 @@ Definition finish_retained_view_result_with_guards_using (complete : typed_view_
   | Some decision => decision
   | None => complete _ _ _ _ _ p.(problem_left_typed) p.(problem_right_typed) p.(problem_type_sorted)
   end.
-
-Definition finish_retained_view_result_using (complete : typed_view_comparator) :=
-  finish_retained_view_result_with_guards_using complete (structural_guard_attempt complete).
 
 Definition retained_mfix_covered parent Γ Ξ ds : Prop :=
   forall certificate, view_problem_represents parent certificate ->
@@ -7346,9 +7271,6 @@ Definition compare_retained_neutral_with_guards
     type_value nonfunction nonrecord p.(problem_left_typed) p.(problem_right_typed)
     (sq (C.dn_red_refl Σ p.(problem_context) p.(problem_left))).
 
-Definition compare_retained_neutral_using (complete : typed_view_comparator) :=
-  compare_retained_neutral_with_guards (structural_guard_attempt complete).
-
 Definition isconv_retained_neutral_step_with_guards_using
     (complete : typed_view_comparator) (compare_guard : typed_view_attempt) (p : view_problem)
     (later : forall q, view_problem_retained_lt q p -> view_problem_result q)
@@ -7975,9 +7897,6 @@ Proof.
 
 Defined.
 
-Definition retained_view_problem_body_using (complete : typed_view_comparator) :=
-  retained_view_problem_body_with_guards_using complete (structural_guard_attempt complete).
-
 Definition view_problem_after_left_step (parent : view_problem) u
     (typed : ∥ typing Σ parent.(problem_context) u parent.(problem_type) ∥) : view_problem :=
   {| problem_context := parent.(problem_context); problem_left := u;
@@ -8097,16 +8016,6 @@ Proof.
   - exact (Some (inl (compare_retained_left_step parent later supported nonproof u step judgement))).
   - exact (Some (inr guards)).
 Defined.
-
-Definition compare_retained_guard_source (parent : view_problem)
-    (later : forall q, view_problem_retained_lt q parent -> retained_view_result q)
-    (supported : view_problem_supported parent)
-    (nonproof : Sort.is_sprop parent.(problem_sort) = false) : option (view_problem_result parent) :=
-  match inspect_retained_guard_source try_isconv_head parent later supported nonproof with
-  | Some (inl answer) => Some answer
-  | _ => None
-  end.
-
 
 (** Type guards descend through the source's retained type normalization.
     Reducing the assigned type preserves the terms being compared. *)
@@ -8283,18 +8192,12 @@ Proof.
         p later supported nonproof).
 Defined.
 
-Definition retained_view_problem_body_with_heads_using (complete : typed_view_comparator) :=
-  retained_view_problem_body_with_heads_and_guards_using complete (structural_guard_attempt complete).
-
 Definition solve_retained_view_problem_with_guards_using (complete : typed_view_comparator)
     (compare_guard : typed_view_attempt) : forall p, view_problem_supported p -> retained_view_result p :=
   @Fix _ view_problem_retained_lt
     (Acc_intro_generator 1000 view_problem_retained_well_founded)
     (fun p => view_problem_supported p -> retained_view_result p)
     (retained_view_problem_body_with_heads_and_guards_using complete compare_guard).
-
-Definition solve_retained_view_problem_using (complete : typed_view_comparator) :=
-  solve_retained_view_problem_with_guards_using complete (structural_guard_attempt complete).
 
 Definition isconv_view_retained_with_guards_using (complete : typed_view_comparator)
     (compare_guard : typed_view_attempt) : typed_view_comparator :=
