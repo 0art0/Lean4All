@@ -808,7 +808,7 @@ Definition reflexivity_conversion {Γ t u A}
     ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof. subst u. sq. now apply cumul_Refl. Defined.
 
-Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥).
+Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥).
 
 (** The step itself stays computational: it is built from syntax and costs no
     assumption.  What it JUSTIFIES is a proposition, which is where the
@@ -1563,7 +1563,7 @@ Proof.
     pose proof (hsort := (branch_body_typing hjudge).2.1).
     pose proof (hcontext := (branch_body_typing hjudge).2.2).
     destruct (compare n cdecl ctors br brs br' covered hbody
-      (branch_body_moved_dep wfΣ hInj einst esorts hdecl ht hu indices returns
+      (branch_body_moved_dep wfΣ hInj hQuot einst esorts hdecl ht hu indices returns
         hjudge (all2i_head_squash hright).1
         (branch_body_typing (all2i_head_squash hright).1).1)
       hsort) as [bodies|e no].
@@ -2019,6 +2019,96 @@ Proof.
     apply Nat.min_l. pose proof (nth_error_Some_length selected). lia.
 Defined.
 
+(** A Quot.mk spine is recognised syntactically: a constant of kind QuotMk
+    applied to exactly three nodes. The view is transparent so that the
+    reduct of a quotient step computes. *)
+Definition quot_mk_spine_view (h : term) (margs : list app_annot) :
+  option (∑ mk u' decl' m1 m2 m3,
+    (lookup_constant Σ mk = Some decl') × (decl'.(cst_quot) = Some QuotMk) ×
+    (h = tConst mk u') × (margs = [m1; m2; m3])).
+Proof.
+  destruct h.
+  all: tryif lazymatch goal with
+    | |- context [tConst _ _ = tConst _ _] => idtac
+    | _ => fail end then idtac else exact None.
+  destruct (lookup_constant Σ k) as [decl'|] eqn:lookup; [|exact None].
+  destruct (cst_quot decl') as [[]|] eqn:kind; [exact None| |exact None|exact None|exact None].
+  destruct margs as [|m1 [|m2 [|m3 [|m4 margs]]]]; [exact None|exact None|exact None| |exact None].
+  refine (Some _). exists k, ui, decl', m1, m2, m3.
+  exact (lookup, (kind, (eq_refl, eq_refl))).
+Defined.
+
+(** A quotient eliminator spine (Quot.lift with six nodes, Quot.ind with
+    five) contracts when its matched argument is a Quot.mk spine and the
+    schema instance exposes the function's domain; otherwise the weak head
+    search continues in the matched argument, which must be relevant. *)
+Definition quot_computational_step Γ t
+    (later : forall u, size u < size t -> computational_head_step_result Γ u) :
+    computational_head_step_result Γ t.
+Proof.
+  destruct (decompose_app t) as [h args] eqn:spine.
+  destruct h.
+  all: tryif lazymatch goal with
+    | [ spine : decompose_app ?source = (tConst _ _, _) |- _ ] => idtac
+    | _ => fail end then idtac else exact None.
+  destruct (lookup_constant Σ k) as [decl|] eqn:lookup; [|exact None].
+  assert (declared : declared_constant Σ k decl).
+  { apply declared_constant_from_gen. exact (lookup_constant_declared_gen lookup). }
+  assert (shape : t = mkApps (tConst k ui) args).
+  { pose proof (mkApps_decompose_app t) as shape. now rewrite spine in shape. }
+  destruct (cst_quot decl) as [[]|] eqn:kind; [exact None|exact None| | |exact None].
+  - destruct args as [|n1 [|n2 [|n3 [|n4 [|n5 [|n6 [|n7 args]]]]]]];
+      [exact None|exact None|exact None|exact None|exact None|exact None| |exact None].
+    destruct (Classes.eq_dec (relevance_of_sort n6.(aa_sdom)) Relevant) as [rel|]; [|exact None].
+    assert (smaller : size n6.(aa_arg) < size t).
+    { rewrite shape, size_mkApps. cbn. unfold annot_size. lia. }
+    destruct (quot_mk_spine_view (decompose_app n6.(aa_arg)).1 (decompose_app n6.(aa_arg)).2)
+      as [(mk & u' & decl' & m1 & m2 & m3 & lookup' & kind' & eh & em)|].
+    + destruct (quot_function_domain decl.(cst_type) ui n1 n2 n3) as [D|] eqn:domain; [|exact None].
+      destruct D.
+      all: tryif lazymatch goal with
+        | [ domain : quot_function_domain _ _ _ _ _ = Some (tProd _ _ _ _ _) |- _ ] => idtac
+        | _ => fail end then idtac else exact None.
+      assert (mkSpine : n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3]).
+      { pose proof (mkApps_decompose_app n6.(aa_arg)) as mkSpine. rewrite eh, em in mkSpine. exact mkSpine. }
+      lazymatch goal with
+      | [ domain : quot_function_domain _ _ _ _ _ = Some (tProd ?na ?sA ?sB ?A ?B) |- _ ] =>
+          refine (Some (existT _ (tApp na sA sB A B n4.(aa_arg) m3.(aa_arg)) _))
+      end.
+      rewrite shape.
+      exact (dn_quot_lift Σ Γ k ui decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 _ _ _ _ _ declared kind
+        (declared_constant_from_gen (lookup_constant_declared_gen lookup')) kind' mkSpine rel domain).
+    + destruct (later n6.(aa_arg) smaller) as [[a' step]|]; [|exact None].
+      refine (Some (existT _ (mkApps (tConst k ui)
+        [n1; n2; n3; n4; n5; mk_app_annot n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) n6.(aa_dom) n6.(aa_cod) a']) _)).
+      rewrite shape. exact (dn_quot_lift_arg Σ Γ k ui decl n1 n2 n3 n4 n5 n6 a' declared kind rel step).
+  - destruct args as [|n1 [|n2 [|n3 [|n4 [|n5 [|n6 args]]]]]];
+      [exact None|exact None|exact None|exact None|exact None| |exact None].
+    destruct (Classes.eq_dec (relevance_of_sort n5.(aa_sdom)) Relevant) as [rel|]; [|exact None].
+    assert (smaller : size n5.(aa_arg) < size t).
+    { rewrite shape, size_mkApps. cbn. unfold annot_size. lia. }
+    destruct (quot_mk_spine_view (decompose_app n5.(aa_arg)).1 (decompose_app n5.(aa_arg)).2)
+      as [(mk & u' & decl' & m1 & m2 & m3 & lookup' & kind' & eh & em)|].
+    + destruct (quot_function_domain decl.(cst_type) ui n1 n2 n3) as [D|] eqn:domain; [|exact None].
+      destruct D.
+      all: tryif lazymatch goal with
+        | [ domain : quot_function_domain _ _ _ _ _ = Some (tProd _ _ _ _ _) |- _ ] => idtac
+        | _ => fail end then idtac else exact None.
+      assert (mkSpine : n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3]).
+      { pose proof (mkApps_decompose_app n5.(aa_arg)) as mkSpine. rewrite eh, em in mkSpine. exact mkSpine. }
+      lazymatch goal with
+      | [ domain : quot_function_domain _ _ _ _ _ = Some (tProd ?na ?sA ?sB ?A ?B) |- _ ] =>
+          refine (Some (existT _ (tApp na sA sB A B n4.(aa_arg) m3.(aa_arg)) _))
+      end.
+      rewrite shape.
+      exact (dn_quot_ind Σ Γ k ui decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 _ _ _ _ _ declared kind
+        (declared_constant_from_gen (lookup_constant_declared_gen lookup')) kind' mkSpine rel domain).
+    + destruct (later n5.(aa_arg) smaller) as [[a' step]|]; [|exact None].
+      refine (Some (existT _ (mkApps (tConst k ui)
+        [n1; n2; n3; n4; mk_app_annot n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) n5.(aa_dom) n5.(aa_cod) a']) _)).
+      rewrite shape. exact (dn_quot_ind_arg Σ Γ k ui decl n1 n2 n3 n4 n5 a' declared kind rel step).
+Defined.
+
 Definition cofix_projection_step Γ p inst pars s c :
     computational_head_step_result Γ (tProj p inst pars s c).
 Proof.
@@ -2041,6 +2131,7 @@ Proof.
   - destruct (direct_eliminator_step Γ t) as [[u step]|].
     + exact (Some (existT _ u step)).
     + destruct (fix_computational_step Γ t later) as [step|]; [exact (Some step)|].
+      destruct (quot_computational_step Γ t later) as [step|]; [exact (Some step)|].
       destruct t.
       all: tryif lazymatch goal with
         | |- computational_head_step_result _ (tApp _ _ _ _ _ _ _) => idtac
@@ -2081,9 +2172,9 @@ Definition computational_head_certificate {Γ t u A}
     ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
   split.
-  - sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj step A typed).
-  - destruct wfΣ as [w], hInj as [inj], typed as [typed]. apply sq.
-    exact (ComputationalCertification.computation_step_sound w inj step typed).
+  - sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hQuot step A typed).
+  - destruct wfΣ as [w], hInj as [inj], hQuot as [quot], typed as [typed]. apply sq.
+    exact (ComputationalCertification.computation_step_sound w inj quot step typed).
 Defined.
 
 Lemma constructor_instance_at_family Γ ind k inst args inst' indices
@@ -2338,7 +2429,8 @@ Proof.
     exact (Some (sq (dn_whne_rel Σ Γ n found))).
   - destruct (retained_neutral_head Γ t1) as [head|]; [|exact None].
     destruct (PCUICNormalSyntax.isFixApp t1) eqn:nonfix; [exact None|].
-    refine (Some _). sq. exact (dn_whne_app Σ Γ a s s0 t t0 t1 t2 head nonfix).
+    destruct (quot_eliminator_headb Σ t1) eqn:plain; [exact None|].
+    refine (Some _). sq. exact (dn_whne_app Σ Γ a s s0 t t0 t1 t2 head nonfix plain).
   - destruct (lookup_env Σ k) as [[decl|decl]|] eqn:found; [|exact None|exact None].
     destruct decl.(cst_body) as [body|] eqn:opaque; [exact None|].
     refine (Some _). sq. eapply dn_whne_const; [|exact opaque].
@@ -2362,7 +2454,7 @@ Definition retained_neutral_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A �
 Proof.
   refine (option_map (fun head => _) (retained_neutral_head Γ t)).
   sq. exact (ComputationalCertification.computational_derivation_certification
-    wfΣ hInj head A typed).
+    wfΣ hInj hQuot head A typed).
 Defined.
 
 Definition computational_fix_head Γ (t : term) : option (∥ whne Σ Γ t ∥).
@@ -2395,7 +2487,7 @@ Definition retained_fix_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :
     option (∥ C.whne Σ Γ t ∥).
 Proof.
   refine (option_map (fun head => _) (computational_fix_head Γ t)).
-  sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj head A typed).
+  sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hQuot head A typed).
 Defined.
 
 Definition retained_cofix_head Γ t : option (∥ C.whnf Σ Γ t ∥).
@@ -5087,7 +5179,7 @@ Proof.
   - apply ConvSuccess. sq. apply cumul_PI; assumption.
   - (* the projected field, on the left *)
     subst t.
-      pose proof (hstep := proj_iota_reduct wfΣ hInj family selected instances ht).
+      pose proof (hstep := proj_iota_reduct wfΣ hInj hQuot family selected instances ht).
       destruct (compare _ _ _ _ _
         (map_squash fst hstep) hu hAs) as [yes|e no].
       * apply ConvSuccess. sq.
@@ -5101,7 +5193,7 @@ Proof.
         now apply cumul_Sym.
   - (* the projected field, on the right *)
     subst u.
-      pose proof (hstep := proj_iota_reduct wfΣ hInj family selected instances hu).
+      pose proof (hstep := proj_iota_reduct wfΣ hInj hQuot family selected instances hu).
       destruct (compare _ _ _ _ _
         ht (map_squash fst hstep) hAs) as [yes|e no].
       * apply ConvSuccess. sq.
@@ -5191,7 +5283,7 @@ Proof.
         (map_squash snd (ind_node_data wfΣ declared ht))
         (ind_right_arguments wfΣ family declared instances ht hu)) as [walk|e no];
         [|refine (ConvError (original_error (tInd ind inst args) (tInd ind' inst' args') e) _);
-          intro converted; exact (no (ind_node_arguments_moved wfΣ hInj family declared
+          intro converted; exact (no (ind_node_arguments_moved wfΣ hInj hQuot family declared
             ht hu converted))
          ].
       exact (ConvSuccess
@@ -5215,7 +5307,7 @@ Proof.
       refine (ConvError (original_error
         (tConstruct ind k inst args) (tConstruct ind' k' inst' args') e) _).
       intro converted. apply no.
-      exact (construct_arguments_conversion_inverse wfΣ hInj hNorm hComparison
+      exact (construct_arguments_conversion_inverse wfΣ hInj hQuot hNorm hComparison
         family index declared nonrecord nonproof ht hu hAs converted).
   - (* congruence: the two lets' definitions, rather than a step that would
        copy them into every occurrence of the bound variable *)
@@ -5958,6 +6050,73 @@ Proof.
     exact ((cumul_typing w _ _ _ _ _ conv).2, conv).
 Defined.
 
+(** The guarded search descends into the relevant matched argument of a
+    quotient eliminator spine, as it does into the recursive argument of a
+    fixpoint; the contraction itself is performed by the ordinary step. *)
+Definition guarded_quot_argument_step Γ t
+    (later : forall u, size u < size t -> guarded_search_result Γ u) : guarded_search_result Γ t.
+Proof.
+  intros T typed.
+  destruct (decompose_app t) as [h args] eqn:spine. destruct h.
+  all: tryif lazymatch goal with
+    | [ spine : decompose_app ?source = (tConst _ _, _) |- _ ] => idtac
+    | _ => fail end then idtac else exact None.
+  destruct (lookup_constant Σ k) as [decl|] eqn:lookup; [|exact None].
+  assert (declared : declared_constant Σ k decl).
+  { apply declared_constant_from_gen. exact (lookup_constant_declared_gen lookup). }
+  assert (shape : t = mkApps (tConst k ui) args).
+  { pose proof (mkApps_decompose_app t) as shape. now rewrite spine in shape. }
+  destruct (cst_quot decl) as [[]|] eqn:kind; [exact None|exact None| | |exact None].
+  - destruct args as [|n1 [|n2 [|n3 [|n4 [|n5 [|n6 [|n7 args]]]]]]];
+      [exact None|exact None|exact None|exact None|exact None|exact None| |exact None].
+    destruct (Classes.eq_dec (relevance_of_sort n6.(aa_sdom)) Relevant) as [rel|]; [|exact None].
+    assert (argument : ∥ typing Σ Γ n6.(aa_arg) n6.(aa_dom) * typing Σ Γ n6.(aa_dom) (tSort n6.(aa_sdom)) ∥).
+    { destruct typed as [typed]. apply sq. rewrite shape in typed.
+      exact (ComputationalSoundness.annotated_mkApps_argument typed (n := 5) eq_refl). }
+    assert (smaller : size n6.(aa_arg) < size t).
+    { rewrite shape, size_mkApps. cbn. unfold annot_size. lia. }
+    destruct (later n6.(aa_arg) smaller n6.(aa_dom) (map_squash fst argument)) as [[a' [step judgement]]|];
+      [|exact None].
+    refine (Some (existT _ (mkApps (tConst k ui)
+      [n1; n2; n3; n4; n5; mk_app_annot n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) n6.(aa_dom) n6.(aa_cod) a']) (_, _))).
+    + destruct step as [step], argument as [[ha hA]]. apply sq. rewrite shape.
+      refine (C.dn_quot_lift_arg Σ Γ k ui decl n1 n2 n3 n4 n5 n6 a' n6.(aa_dom) declared kind ha _ step).
+      exists n6.(aa_sdom). exact (hA, rel).
+    + destruct wfΣ as [w], typed as [typed], judgement as [[ha' converted]]. apply sq.
+      rewrite shape in typed |- *.
+      assert (conv : cumulSpec0 typing Σ Γ Conv (mkApps (tConst k ui) [n1; n2; n3; n4; n5; n6])
+        (mkApps (tConst k ui)
+          [n1; n2; n3; n4; n5; mk_app_annot n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) n6.(aa_dom) n6.(aa_cod) a']) T).
+      { apply (ComputationalSoundness.mkApps_argument_comparison_sound w
+          (pre := [n1; n2; n3; n4; n5]) (suffix := []) typed).
+        intros A ha. exact (conversion_retype w converted ha). }
+      exact ((cumul_typing w _ _ _ _ _ conv).2, conv).
+  - destruct args as [|n1 [|n2 [|n3 [|n4 [|n5 [|n6 args]]]]]];
+      [exact None|exact None|exact None|exact None|exact None| |exact None].
+    destruct (Classes.eq_dec (relevance_of_sort n5.(aa_sdom)) Relevant) as [rel|]; [|exact None].
+    assert (argument : ∥ typing Σ Γ n5.(aa_arg) n5.(aa_dom) * typing Σ Γ n5.(aa_dom) (tSort n5.(aa_sdom)) ∥).
+    { destruct typed as [typed]. apply sq. rewrite shape in typed.
+      exact (ComputationalSoundness.annotated_mkApps_argument typed (n := 4) eq_refl). }
+    assert (smaller : size n5.(aa_arg) < size t).
+    { rewrite shape, size_mkApps. cbn. unfold annot_size. lia. }
+    destruct (later n5.(aa_arg) smaller n5.(aa_dom) (map_squash fst argument)) as [[a' [step judgement]]|];
+      [|exact None].
+    refine (Some (existT _ (mkApps (tConst k ui)
+      [n1; n2; n3; n4; mk_app_annot n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) n5.(aa_dom) n5.(aa_cod) a']) (_, _))).
+    + destruct step as [step], argument as [[ha hA]]. apply sq. rewrite shape.
+      refine (C.dn_quot_ind_arg Σ Γ k ui decl n1 n2 n3 n4 n5 a' n5.(aa_dom) declared kind ha _ step).
+      exists n5.(aa_sdom). exact (hA, rel).
+    + destruct wfΣ as [w], typed as [typed], judgement as [[ha' converted]]. apply sq.
+      rewrite shape in typed |- *.
+      assert (conv : cumulSpec0 typing Σ Γ Conv (mkApps (tConst k ui) [n1; n2; n3; n4; n5])
+        (mkApps (tConst k ui)
+          [n1; n2; n3; n4; mk_app_annot n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) n5.(aa_dom) n5.(aa_cod) a']) T).
+      { apply (ComputationalSoundness.mkApps_argument_comparison_sound w
+          (pre := [n1; n2; n3; n4]) (suffix := []) typed).
+        intros A ha. exact (conversion_retype w converted ha). }
+      exact ((cumul_typing w _ _ _ _ _ conv).2, conv).
+Defined.
+
 Definition head_frame_allows_step (frame : shallow_frame) : bool :=
   match frame with
   | ShallowCase ci _ _ =>
@@ -5974,6 +6133,7 @@ Proof.
   intros T typed.
   destruct (guarded_case_head_step_using compare_guard Γ t T typed) as [step|]; [exact (Some step)|].
   destruct (guarded_fix_argument_step Γ t later T typed) as [step|]; [exact (Some step)|].
+  destruct (guarded_quot_argument_step Γ t later T typed) as [step|]; [exact (Some step)|].
   destruct t.
   all: tryif lazymatch type of typed with
     | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
@@ -6077,6 +6237,113 @@ Proof.
   rewrite nth_error_map, selected. reflexivity.
 Defined.
 
+(** The matched argument of a quotient eliminator is a neutral position: the
+    eliminator head is a constant spine of five (four) nodes, which has no
+    position of its own, so a guard under the argument is found there. *)
+Lemma quot_eliminator_headb_head f :
+  quot_eliminator_headb Σ f = true -> exists c u, head f = tConst c u.
+Proof.
+  unfold quot_eliminator_headb, head. destruct (decompose_app f) as [h l]. cbn.
+  destruct h; cbn; try discriminate. intros _. eexists _, _. reflexivity.
+Qed.
+Lemma quot_eliminator_headb_nonfix f :
+  quot_eliminator_headb Σ f = true -> PCUICNormalSyntax.isFixApp f = false.
+Proof.
+  intro elim. destruct (quot_eliminator_headb_head f elim) as [c [u heads]].
+  unfold PCUICNormalSyntax.isFixApp. rewrite heads. reflexivity.
+Qed.
+Lemma quot_eliminator_headb_mkApps c u l :
+  quot_eliminator_headb Σ (mkApps (tConst c u) l) =
+  match quot_kind_of Σ (tConst c u) with
+  | Some QuotLift => #|l| =? 5 | Some QuotInd => #|l| =? 4 | _ => false end.
+Proof. unfold quot_eliminator_headb. rewrite decompose_app_mkApps; reflexivity. Qed.
+Lemma mkApps_tApp_inv h args na sa sb A B f a :
+  isApp h = false -> mkApps h args = tApp na sa sb A B f a ->
+  exists args', args = args' ++ [mk_app_annot na sa sb A B a] /\ f = mkApps h args'.
+Proof.
+  intros nonapp. destruct args as [|x args _] using rev_ind.
+  - cbn. intro same. subst h. discriminate nonapp.
+  - rewrite mkApps_app. cbn. unfold mkApp. intro same.
+    injection same as e1 e2 e3 e4 e5 e6 e7. subst.
+    exists args. split; [|reflexivity]. destruct x. reflexivity.
+Qed.
+Lemma quot_eliminator_whne_irrel Γ f na sa sb A B a Tq :
+  quot_eliminator_headb Σ f = true -> typing Σ Γ a Tq -> is_irrelevant typing Σ Γ Tq ->
+  C.whne Σ Γ (tApp na sa sb A B f a).
+Proof.
+  intros elim ha irr.
+  destruct (quot_eliminator_headb_inv f elim)
+    as [c [u [decl [d [[n1 [n2 [n3 [n4 [n5 [ef k]]]]]]|[n1 [n2 [n3 [n4 [ef k]]]]]]]]]]; subst f.
+  - exact (C.dn_whne_quot_lift_irrel Σ Γ c u decl n1 n2 n3 n4 n5 (mk_app_annot na sa sb A B a) Tq d k ha irr).
+  - exact (C.dn_whne_quot_ind_irrel Σ Γ c u decl n1 n2 n3 n4 (mk_app_annot na sa sb A B a) Tq d k ha irr).
+Qed.
+Lemma eliminator_head_no_step Γ f f' :
+  quot_eliminator_headb Σ f = true -> C.certified_derivation Σ (C.nj_step Γ f f') -> False.
+Proof.
+  intros elim step. destruct wfΣ as [w].
+  destruct (quot_eliminator_headb_inv f elim)
+    as [c [u [decl [d [[n1 [n2 [n3 [n4 [n5 [ef k]]]]]]|[n1 [n2 [n3 [n4 [ef k]]]]]]]]]]; subst f.
+  all: destruct (PCUICNormalComplete.normal_derivation_step_quot _ step c u _ decl eq_refl d
+    (fun d' hd' => PCUICNormalComplete.declared_constant_unique w d hd')
+    (PCUICNormalComplete.quot_constant_body w d k))
+    as [m [[[hk hm]|[hk hm]] [arg [[hnth _] _]]]]; subst m; cbn in hnth; first [discriminate hnth|congruence].
+Qed.
+(** A Quot.mk spine is stuck: a bodyless constant spine steps only through
+    the quotient eliminator rules, whose kinds differ from QuotMk. *)
+Lemma quot_mk_spine_no_step Γ a a' :
+  C.certified_derivation Σ (C.nj_step Γ a a') -> quot_mk_spineb Σ a = false.
+Proof.
+  intro step. destruct (quot_mk_spineb Σ a) eqn:spine; [exfalso|reflexivity].
+  destruct wfΣ as [w]. unfold quot_mk_spineb in spine.
+  pose proof (mkApps_decompose_app a) as shape.
+  destruct (decompose_app a) as [h l]. cbn in shape.
+  destruct h; try discriminate spine. unfold quot_kind_of in spine.
+  destruct (lookup_constant Σ k) as [decl|] eqn:lookup; [|discriminate spine].
+  destruct (cst_quot decl) as [[]|] eqn:kind; try discriminate spine.
+  assert (d : declared_constant Σ k decl).
+  { apply declared_constant_from_gen. exact (lookup_constant_declared_gen lookup). }
+  rewrite shape in step.
+  destruct (PCUICNormalComplete.normal_derivation_step_quot _ step k ui l decl eq_refl d
+    (fun d' hd' => PCUICNormalComplete.declared_constant_unique w d hd')
+    (PCUICNormalComplete.quot_constant_body w d kind))
+    as [m [[[hk hm]|[hk hm]] _]]; congruence.
+Qed.
+
+Lemma relevant_argument_nonproof Γ a A sA Targ :
+  typing Σ Γ a A -> typing Σ Γ A (tSort sA) -> typing Σ Γ a Targ ->
+  is_relevant typing Σ Γ Targ -> Sort.is_sprop sA = false.
+Proof.
+  intros argument sorted inferred [s [sortedT relevance]].
+  destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
+  pose proof (PCUICNormalComplete.chain_sort_indices w norm inj
+    (typing_unique w Γ _ _ _ inferred argument) sortedT sorted) as sorts.
+  destruct s, sA; cbn in sorts; try contradiction; try reflexivity; cbv in relevance; discriminate.
+Qed.
+Lemma sprop_irrelevant (s : sort) : Sort.is_sprop s = true -> isSortRel s Irrelevant.
+Proof. destruct s; intro proof; [reflexivity|discriminate proof|discriminate proof]. Qed.
+
+(** A quotient eliminator applied to its matched argument is neutral when the
+    argument is a proof, or when the argument is neutral and not a [Quot.mk]
+    spine; the argument is searched by the measured recursion. *)
+Definition guarded_quot_neutral Γ na sa sb A B f a
+    (elim : quot_eliminator_headb Σ f = true)
+    (later : forall u, size u < size (tApp na sa sb A B f a) -> guarded_neutral_result Γ u) :
+    guarded_neutral_result Γ (tApp na sa sb A B f a).
+Proof.
+  intros T typed.
+  assert (argument : ∥ typing Σ Γ a A * typing Σ Γ A (tSort sa) ∥).
+  { destruct typed as [typed]. apply sq.
+    exact (ComputationalSoundness.annotated_mkApps_argument
+      (f := f) (args := [mk_app_annot na sa sb A B a]) (n := 0) typed eq_refl). }
+  destruct (Sort.is_sprop sa) eqn:sprop.
+  { refine (Some _). destruct argument as [[ha hA]]. apply sq.
+    exact (quot_eliminator_whne_irrel Γ f na sa sb A B a A elim ha (existT _ sa (hA, sprop_irrelevant sa sprop))). }
+  destruct (quot_mk_spineb Σ a) eqn:mk; [exact None|].
+  destruct (later a ltac:(cbn; lia) A (map_squash fst argument)) as [head|]; [|exact None].
+  refine (Some _). destruct head as [head]. apply sq.
+  exact (quot_eliminator_whne_stuck Γ f na sa sb A B a elim head mk).
+Defined.
+
 Definition guarded_neutral_body_using (compare_guard : typed_view_attempt) Γ t
     (later : forall u, size u < size t -> guarded_neutral_result Γ u) : guarded_neutral_result Γ t.
 Proof.
@@ -6093,9 +6360,11 @@ Proof.
     | _ => fail end then idtac else
       first [exact (retained_neutral_head_typed _ typed)|exact None].
   - destruct (PCUICNormalSyntax.isFixApp t3) eqn:nonfix; [exact None|].
+    destruct (quot_eliminator_headb Σ t3) eqn:elim.
+    { exact (guarded_quot_neutral Γ na sA sB t1 t2 t3 t4 elim later T typed). }
     destruct (later t3 ltac:(cbn; lia) _ (app_head wfΣ typed)) as [head|]; [|exact None].
     refine (Some _). destruct head as [head]. apply sq.
-    exact (C.dn_whne_app Σ Γ na sA sB t1 t2 t3 t4 head nonfix).
+    exact (C.dn_whne_app Σ Γ na sA sB t1 t2 t3 t4 head nonfix elim).
   - match type of typed with
     | ∥ typing _ _ (tCase ?ci ?p ?c ?brs) _ ∥ =>
       pose (info := ci); pose (pred := p); pose (branches := brs);
@@ -6214,22 +6483,66 @@ Inductive retained_guard_position (Γ : context) : term -> term -> Prop :=
     decompose_app t = (tFix ds idx, args) ->
     unfold_fix ds idx = Some (narg, fn) -> nth_error args narg = Some a ->
     ∥ typing Σ Γ a.(aa_arg) Targ * is_relevant typing Σ Γ Targ ∥ ->
-    retained_guard_position Γ a.(aa_arg) q -> retained_guard_position Γ t q.
+    retained_guard_position Γ a.(aa_arg) q -> retained_guard_position Γ t q
+| rgp_quot na sa sb A B f a Targ q : quot_eliminator_headb Σ f = true ->
+    ∥ typing Σ Γ a Targ * is_relevant typing Σ Γ Targ ∥ ->
+    retained_guard_position Γ a q -> retained_guard_position Γ (tApp na sa sb A B f a) q.
 Derive Signature for retained_guard_position.
 
 Lemma retained_guard_position_head Γ t q (located : retained_guard_position Γ t q) :
-  match head t with tCase _ _ _ _ | tProj _ _ _ _ _ | tFix _ _ => True | _ => False end.
+  match head t with tCase _ _ _ _ | tProj _ _ _ _ _ | tFix _ _ | tConst _ _ => True | _ => False end.
 Proof.
   induction located; try exact I.
   - pose proof (head_tapp (mk_app_annot na sa sb A B a) f) as heads.
     change (head (tApp na sa sb A B f a) = head f) in heads. now rewrite heads.
   - unfold head. match goal with E : decompose_app _ = _ |- _ => rewrite E end. exact I.
+  - pose proof (head_tapp (mk_app_annot na sa sb A B a) f) as heads.
+    change (head (tApp na sa sb A B f a) = head f) in heads. rewrite heads.
+    destruct (quot_eliminator_headb_head f H) as [c [u hf]]. rewrite hf. exact I.
+Qed.
+Lemma retained_guard_position_const_spine Γ t q (located : retained_guard_position Γ t q) :
+  forall cq uq argsq, t = mkApps (tConst cq uq) argsq ->
+  exists j, j < #|argsq| /\ quot_eliminator_headb Σ (mkApps (tConst cq uq) (firstn j argsq)) = true.
+Proof.
+  induction located; intros cq uq argsq shape.
+  all: try solve [destruct argsq as [|x argsq _] using rev_ind; [discriminate shape|];
+    rewrite mkApps_app in shape; cbn in shape; unfold mkApp in shape; discriminate shape].
+  - destruct (mkApps_tApp_inv (tConst cq uq) _ _ _ _ _ _ _ _ eq_refl (eq_sym shape)) as [args' [-> ->]].
+    destruct (IHlocated cq uq args' eq_refl) as [j [lower prefix]].
+    exists j. split; [rewrite length_app; cbn; lia|].
+    rewrite firstn_app, (proj2 (Nat.sub_0_le j #|args'|)) by lia. cbn. rewrite app_nil_r. exact prefix.
+  - exfalso. rewrite shape, decompose_app_mkApps in H by reflexivity. discriminate H.
+  - destruct (mkApps_tApp_inv (tConst cq uq) _ _ _ _ _ _ _ _ eq_refl (eq_sym shape)) as [args' [-> ->]].
+    exists #|args'|. split; [rewrite length_app; cbn; lia|].
+    rewrite firstn_app, firstn_all, Nat.sub_diag. cbn. rewrite app_nil_r. exact H.
+Qed.
+Lemma no_position_in_eliminator_head Γ f q :
+  quot_eliminator_headb Σ f = true -> retained_guard_position Γ f q -> False.
+Proof.
+  intros elim located.
+  pose proof (mkApps_decompose_app f) as shape.
+  destruct (decompose_app f) as [h l] eqn:spine. cbn in shape. subst f.
+  unfold quot_eliminator_headb in elim. rewrite spine in elim.
+  destruct h; try discriminate elim.
+  destruct (retained_guard_position_const_spine _ _ _ located k ui l eq_refl) as [j [lower prefix]].
+  rewrite quot_eliminator_headb_mkApps in prefix.
+  destruct (quot_kind_of Σ (tConst k ui)) as [[]|]; try discriminate elim.
+  all: apply Nat.eqb_eq in elim, prefix; rewrite firstn_length_le in prefix by lia; lia.
+Qed.
+Lemma no_position_in_quot_mk Γ mk u decl l q :
+  declared_constant Σ mk decl -> decl.(cst_quot) = Some QuotMk ->
+  retained_guard_position Γ (mkApps (tConst mk u) l) q -> False.
+Proof.
+  intros d k located. destruct wfΣ as [w].
+  destruct (retained_guard_position_const_spine _ _ _ located mk u l eq_refl) as [j [_ prefix]].
+  rewrite quot_eliminator_headb_mkApps, (PCUICNormalComplete.quot_kind_of_declared w d), k in prefix.
+  discriminate prefix.
 Qed.
 
 (** Avoid the measured search on spines with no possible guard position. *)
 Fixpoint retained_guard_candidate t : bool :=
   match t with
-  | tCase _ _ _ _ | tFix _ _ => true
+  | tCase _ _ _ _ | tFix _ _ | tConst _ _ => true
   | tApp _ _ _ _ _ f _ => retained_guard_candidate f
   | tProj _ _ _ _ c => retained_guard_candidate c
   | _ => false
@@ -6244,7 +6557,9 @@ Lemma retained_guard_position_candidate Γ t query
   retained_guard_candidate t = true.
 Proof.
   induction located; try exact eq_refl; try assumption.
-  rewrite (decompose_app_inv H), retained_guard_candidate_mkApps. reflexivity.
+  - rewrite (decompose_app_inv H), retained_guard_candidate_mkApps. reflexivity.
+  - cbn. destruct (quot_eliminator_headb_head f H) as [c [u hf]]. unfold head in hf.
+    rewrite (mkApps_decompose_app f), retained_guard_candidate_mkApps, hf. reflexivity.
 Qed.
 Lemma retained_guard_position_fix Γ t q (located : retained_guard_position Γ t q) :
   forall ds idx args, decompose_app t = (tFix ds idx, args) ->
@@ -6262,6 +6577,12 @@ Proof.
     rewrite <- heads in nonfix. discriminate nonfix.
   - rewrite H in spine. inversion spine; subst.
     exists narg, fn, a, Targ. auto.
+  - exfalso. pose proof (quot_eliminator_headb_nonfix f H) as nonfix.
+    unfold PCUICNormalSyntax.isFixApp in nonfix.
+    pose proof (head_tapp (mk_app_annot na sa sb A B a) f) as heads.
+    change (head (tApp na sa sb A B f a) = head f) in heads.
+    unfold head at 1 in heads. rewrite spine in heads. cbn in heads.
+    rewrite <- heads in nonfix. discriminate nonfix.
 Qed.
 
 Definition singleton_spine_bound Γ t bound : Prop :=
@@ -6320,6 +6641,32 @@ Proof.
       end)
     else depelim located.
   all: try exact root.
+  all: try solve [exfalso; destruct wfΣ as [w]; multimatch goal with
+    | d : declared_constant _ _ ?decl, e : cst_quot ?decl = Some QuotLift, located : retained_guard_position _ _ _ |- _ =>
+      exact (no_position_in_eliminator_head _ _ _ (PCUICNormalComplete.quot_eliminator_headb_lift w d e) located)
+    | d : declared_constant _ _ ?decl, e : cst_quot ?decl = Some QuotInd, located : retained_guard_position _ _ _ |- _ =>
+      exact (no_position_in_eliminator_head _ _ _ (PCUICNormalComplete.quot_eliminator_headb_ind w d e) located)
+    | elim : quot_eliminator_headb _ _ = true, located : retained_guard_position _ _ _ |- _ =>
+      exact (no_position_in_eliminator_head _ _ _ elim located)
+    | elim : quot_eliminator_headb _ ?f = true, step : C.certified_derivation _ (C.nj_step _ ?f _) |- _ =>
+      exact (eliminator_head_no_step _ _ _ elim step)
+    | spine : aa_arg ?n = mkApps (tConst ?mk _) _, d : declared_constant _ ?mk ?decl, k : cst_quot ?decl = Some QuotMk,
+      located : retained_guard_position _ (aa_arg ?n) _ |- _ =>
+      rewrite spine in located; exact (no_position_in_quot_mk _ _ _ _ _ _ d k located)
+    end].
+  all: try solve [exfalso; destruct wfΣ as [w], hNorm as [hn], hInj as [hi]; match goal with
+    rel : ∥ typing _ _ ?a ?Targ * is_relevant _ _ _ ?Targ ∥, inferred : typing _ _ ?a ?Tq, irr : is_irrelevant _ _ _ ?Tq |- _ =>
+      destruct rel as [[ha relevant]];
+      exact (PCUICNormalComplete.term_relevance_unique w hn hi ha inferred relevant irr) end].
+  all: try solve [match goal with
+    located : retained_guard_position _ ?a ?q, rel : ∥ typing _ _ ?a ?Targ * is_relevant _ _ _ ?Targ ∥,
+    ih : Sort.is_sprop ?sA = false -> singleton_spine_bound _ ?a _,
+    argument : C.certified_derivation _ (C.nj_normal _ ?a _ ?A _ ?sA),
+    domain : C.certified_derivation _ (C.nj_type _ ?A _ ?sA) |- _ =>
+      destruct rel as [[inferred relevant]];
+      eapply singleton_guard_bound_weaken;
+        [exact (ih (relevant_argument_nonproof _ _ _ _ _ (normal_derivation_typing _ _ argument)
+          (normal_derivation_type_sorting _ _ domain) inferred relevant) q located)|guard_spine_size] end].
   all: try solve [match goal with located : retained_guard_position _ _ _ |- _ =>
     pose proof (retained_guard_position_head _ _ _ located) as impossible;
     rewrite ?head_mkApps in impossible; cbn in impossible; contradiction end].
@@ -6464,11 +6811,22 @@ Proof.
     end later typed).
   - destruct (PCUICNormalSyntax.isFixApp f) eqn:nonfix.
     + exact (find_fix_argument_query Γ _ later T typed).
-    + refine (option_map (lift_retained_guard_query Γ _ f
-        (fun query pos => rgp_app Γ na sa sb A B f a query nonfix pos))
-        (later f _ (head_frame_type (ShallowApp na sa sb A B a))
-          (head_frame_focus_typing (frame := ShallowApp na sa sb A B a) typed))).
-      cbn. lia.
+    + destruct (quot_eliminator_headb Σ f) eqn:elim.
+      * destruct (Classes.eq_dec (relevance_of_sort sa) Relevant) as [rel|]; [|exact None].
+        assert (smaller : size a < size (tApp na sa sb A B f a)) by (cbn; lia).
+        assert (relevant : ∥ typing Σ Γ a A * is_relevant typing Σ Γ A ∥).
+        { destruct typed as [typed]. apply sq.
+          destruct (ComputationalSoundness.annotated_mkApps_argument
+            (f := f) (args := [mk_app_annot na sa sb A B a]) (n := 0) typed eq_refl) as [ha hA].
+          exact (ha, existT _ sa (hA, rel)). }
+        exact (option_map (lift_retained_guard_query Γ _ a
+          (fun query pos => rgp_quot Γ na sa sb A B f a A query elim relevant pos))
+          (later a smaller A (map_squash fst relevant))).
+      * refine (option_map (lift_retained_guard_query Γ _ f
+          (fun query pos => rgp_app Γ na sa sb A B f a query nonfix pos))
+          (later f _ (head_frame_type (ShallowApp na sa sb A B a))
+            (head_frame_focus_typing (frame := ShallowApp na sa sb A B a) typed))).
+        cbn. lia.
   - destruct (singleton_case_dec ci p brs) as [selected|].
     + exact (Some {| rq_ci := ci; rq_predicate := p; rq_scrutinee := c;
         rq_branches := brs; rq_view := selected; rq_type := T; rq_typed := typed;
@@ -7376,7 +7734,7 @@ Proof.
       (tConstruct v_ind v_k v_inst v_args)
       (tConstruct v_ind' v_k' v_inst' v_args') e) _).
     intro converted. apply no.
-    exact (construct_arguments_conversion_inverse wfΣ hInj hNorm hComparison
+    exact (construct_arguments_conversion_inverse wfΣ hInj hQuot hNorm hComparison
       v_family v_index v_declared nonrecord nonproof hl hr hAs converted).
 Defined.
 
@@ -7769,7 +8127,7 @@ Proof.
               former agreement IS the walk over the arguments *)
            refine (ConvError (original_error (tInd ind inst args)
              (tInd ind' inst' args') e) _); intro converted;
-           exact (no (ind_node_arguments_moved wfΣ hInj family declared
+           exact (no (ind_node_arguments_moved wfΣ hInj hQuot family declared
              ht' hu' converted))
          ].
       exact (ConvSuccess (ind_conversion wfΣ family declared ht' hu' instances
@@ -10018,7 +10376,7 @@ Proof.
     pose proof (hsort := (branch_body_typing hjudge).2.1).
     pose proof (hcontext := (branch_body_typing hjudge).2.2).
     destruct (compare n cdecl ctors br brs br' covered hbody
-      (branch_body_moved_dep wfΣ hInj einst esorts hdecl ht hu indices returns
+      (branch_body_moved_dep wfΣ hInj hQuot einst esorts hdecl ht hu indices returns
         hjudge (all2i_head_squash hright).1
         (branch_body_typing (all2i_head_squash hright).1).1)
       hsort) as [attempt_component_0|]; [|exact None].
@@ -10839,7 +11197,7 @@ Proof.
       (tConstruct v_ind v_k v_inst v_args)
       (tConstruct v_ind' v_k' v_inst' v_args') e) _)).
     intro converted. apply no.
-    exact (construct_arguments_conversion_inverse wfΣ hInj hNorm hComparison
+    exact (construct_arguments_conversion_inverse wfΣ hInj hQuot hNorm hComparison
       v_family v_index v_declared nonrecord nonproof hl hr hAs converted).
 Defined.
 
@@ -11029,7 +11387,7 @@ Proof.
   - exact (Some (ConvSuccess (ind_conversion wfΣ family declared hl hr instances
       (map_squash (fun w => cumul_ctx_inst_impl w (fun _ _ _ d => d.1)) walk)))).
   - exact (Some (ConvError (original_error (tInd ind inst args) (tInd ind' inst' args') e)
-      (fun converted => no (ind_node_arguments_moved wfΣ hInj family declared hl hr converted)))).
+      (fun converted => no (ind_node_arguments_moved wfΣ hInj hQuot family declared hl hr converted)))).
 Defined.
 
 Definition try_compare_retained_left_step (parent : view_problem)
@@ -11958,7 +12316,7 @@ Proof.
  - refine (Some (ConvError (original_error parent.(origin_request).(problem_left)
      parent.(origin_request).(problem_right) error) _)).
    intro converted. apply no. rewrite shape, right_shape in converted.
-   exact (construct_arguments_conversion_inverse wfΣ hInj hNorm hComparison eq_refl eq_refl
+   exact (construct_arguments_conversion_inverse wfΣ hInj hQuot hNorm hComparison eq_refl eq_refl
      declared nonrecord nonproof ht hu parent.(origin_request).(problem_type_sorted) converted).
 Defined.
 
@@ -12054,7 +12412,7 @@ Proof.
  - refine (Some (ConvError (original_error parent.(origin_request).(problem_left)
      parent.(origin_request).(problem_right) error) _)).
    intro converted. apply no. rewrite shape, right_shape in converted.
-   exact (ind_node_arguments_moved wfΣ hInj eq_refl declared ht hu converted).
+   exact (ind_node_arguments_moved wfΣ hInj hQuot eq_refl declared ht hu converted).
 Defined.
 
 Definition try_origin_inductive_optional (parent : origin_view_problem)
@@ -12140,7 +12498,7 @@ Proof.
    pose proof (origin_sorted_common parent.(request_origin)) as [ownSorted]. rewrite own_shape in ownSorted.
    pose proof (origin_assigned_type_conversion parent.(request_origin)) as [converted].
    rewrite shape, own_shape in converted. destruct wfΣ as [w].
-   exact (ind_node_conv_walk_at hInj w (proj1 declared) sorted ownSorted converted). }
+   exact (ind_node_conv_walk_at hInj hQuot w (proj1 declared) sorted ownSorted converted). }
  pose (annotations := record_eta_annotations wfΣ declared record hu commonOwn instances parameters).
  pose (commonWalk := record_eta_walk wfΣ declared record hu).
  pose (ownCommonWalk := telescope_change_right wfΣ _ rightArgs rightArgs ownArgs _
@@ -12331,7 +12689,7 @@ Proof.
    pose (q := {| problem_context := Γ ,,, cbty.1; problem_left := br.(bbody);
      problem_right := br'.(bbody); problem_type := cbty.2; problem_sort := p.(psort);
      problem_kind := CompareValue; problem_left_typed := (branch_body_typing judgeL).1;
-     problem_right_typed := branch_body_moved_dep wfΣ hInj instances sorts declared ht hu indices returns
+     problem_right_typed := branch_body_moved_dep wfΣ hInj hQuot instances sorts declared ht hu indices returns
        judgeL judgeR (branch_body_typing judgeR).1;
      problem_type_sorted := (branch_body_typing judgeL).2.1 |}).
    assert (contexts : ∥ conv_ctx Σ (Γ ,,, cbty.1) (Δ ,,, ownCbty.1) ∥).

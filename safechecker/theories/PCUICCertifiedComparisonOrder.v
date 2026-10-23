@@ -17,11 +17,18 @@ Local Open Scope type_scope.
 Module CC := TypingCertificates.
 
 (** Count normalization constructors, excluding their typing and conversion
-    evidence. *)
+    evidence. The quotient rules match a spine of six (five) nodes at once;
+    they count the neutrality certificate of the function spine they subsume,
+    seven (six) constructors, so that the stuck function of such an
+    application is ranked below the rule consuming it. *)
 Definition certified_derivation_size {cf : checker_flags} {gc : GuardChecker} {Σ} j
     (cert : CC.certified_derivation Σ j) : nat.
 Proof.
   induction cert.
+  all: try lazymatch goal with
+    | _ : cst_quot _ = Some QuotLift |- _ => first [exact (Datatypes.S (7 + IHcert)) | exact (Datatypes.S 7)]
+    | _ : cst_quot _ = Some QuotInd |- _ => first [exact (Datatypes.S (6 + IHcert)) | exact (Datatypes.S 6)]
+    end.
   all: first
     [ exact (Datatypes.S (IHcert1 + IHcert2 + IHcert3 + IHcert4 + IHcert5 + IHcert6 + IHcert7 + IHcert8))
     | exact (Datatypes.S (IHcert1 + IHcert2 + IHcert3 + IHcert4 + IHcert5 + IHcert6 + IHcert7))

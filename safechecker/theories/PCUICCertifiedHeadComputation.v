@@ -24,7 +24,7 @@ Import ComputationalSoundness ComputationalCertification.
 
 Section HeadComputation.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 
 Lemma certified_argument_relevance Γ (a : app_annot) T r :
   typing Σ Γ a.(aa_arg) T ->
@@ -136,6 +136,20 @@ Proof.
     eapply dn_fix_arg; try eassumption.
     + exact (certified_argument_relevance _ _ _ _ t argument sorted i).
     + exact (IHcert _ argument).
+  - destruct (annotated_mkApps_argument source (n := 5) (a := n6) eq_refl) as [argument sorted].
+    eapply dn_quot_lift; try eassumption.
+    exact (certified_argument_relevance _ _ _ _ t argument sorted i).
+  - destruct (annotated_mkApps_argument source (n := 5) (a := n6) eq_refl) as [argument sorted].
+    eapply dn_quot_lift_arg; try eassumption.
+    + exact (certified_argument_relevance _ _ _ _ t argument sorted i).
+    + exact (IHcert _ argument).
+  - destruct (annotated_mkApps_argument source (n := 4) (a := n5) eq_refl) as [argument sorted].
+    eapply dn_quot_ind; try eassumption.
+    exact (certified_argument_relevance _ _ _ _ t argument sorted i).
+  - destruct (annotated_mkApps_argument source (n := 4) (a := n5) eq_refl) as [argument sorted].
+    eapply dn_quot_ind_arg; try eassumption.
+    + exact (certified_argument_relevance _ _ _ _ t argument sorted i).
+    + exact (IHcert _ argument).
   - destruct (inversion_App_parts source) as [binder [body [function argument]]].
     apply dn_step_app. exact (IHcert _ function).
   - eapply dn_step_case; [exact d|exact e|exact (IHcert _ t)].
@@ -143,9 +157,9 @@ Proof.
     apply dn_step_proj. exact (IHcert _ scrutinee).
   - pose proof (IHcert1 _ source) as step.
     apply (dn_red_step Σ Γ t u v step).
-    exact (IHcert2 _ (computation_step_sound wfΣ hInj step source).1).
+    exact (IHcert2 _ (computation_step_sound wfΣ hInj hQuot step source).1).
   - destruct (inversion_App_parts source) as [binder [body [function argument]]].
-    apply dn_whne_app; [exact (IHcert _ function)|exact e].
+    apply dn_whne_app; [exact (IHcert _ function)|exact e|exact e0].
   - eapply dn_whne_case; [exact d|exact e|exact (IHcert _ t)].
   - set (data := computational_case_data _ _ _ _ _ d).
     pose proof (certification_case_data_typing_from_source wfΣ data d.(C.ic_case_typing)) as sorted.
@@ -164,11 +178,21 @@ Proof.
   - destruct (annotated_mkApps_argument source e0) as [argument sorted].
     eapply dn_whne_fix_irrel; try eassumption.
     exact (certified_argument_relevance _ _ _ _ t argument sorted i).
+  - destruct (annotated_mkApps_argument source (n := 5) (a := n6) eq_refl) as [argument sorted].
+    eapply dn_whne_quot_lift_stuck; [exact d|exact e|exact (IHcert _ argument)|exact e0].
+  - destruct (annotated_mkApps_argument source (n := 5) (a := n6) eq_refl) as [argument sorted].
+    eapply dn_whne_quot_lift_irrel; [exact d|exact e|].
+    exact (certified_argument_relevance _ _ _ _ t argument sorted i).
+  - destruct (annotated_mkApps_argument source (n := 4) (a := n5) eq_refl) as [argument sorted].
+    eapply dn_whne_quot_ind_stuck; [exact d|exact e|exact (IHcert _ argument)|exact e0].
+  - destruct (annotated_mkApps_argument source (n := 4) (a := n5) eq_refl) as [argument sorted].
+    eapply dn_whne_quot_ind_irrel; [exact d|exact e|].
+    exact (certified_argument_relevance _ _ _ _ t argument sorted i).
   - apply dn_whnf_ne. exact (IHcert _ source).
   - apply dn_red_type; [exact (IHcert1 _ t)|].
-    exact (IHcert2 _ (computation_red_sound wfΣ hInj (IHcert1 _ t) t).1).
+    exact (IHcert2 _ (computation_red_sound wfΣ hInj hQuot (IHcert1 _ t) t).1).
   - apply dn_red_term; [exact (IHcert1 _ t1)|].
-    exact (IHcert2 _ (computation_red_sound wfΣ hInj (IHcert1 _ t1) t1).1).
+    exact (IHcert2 _ (computation_red_sound wfΣ hInj hQuot (IHcert1 _ t1) t1).1).
 Qed.
 Corollary certified_whred_computation Γ t u T
     (cert : C.whred Σ Γ t u) (typed : typing Σ Γ t T) : whred Σ Γ t u.
