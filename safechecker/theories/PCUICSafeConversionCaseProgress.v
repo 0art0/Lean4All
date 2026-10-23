@@ -6,6 +6,20 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxInst PCUICEquality.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComplete PCUICNormalComparisonInduction.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICConversionCongruence.
+(** Analyze each result through a small opaque lemma. Destructing the
+    entire dependent computation repeatedly copies its typing evidence. *)
+Local Lemma option_case_total {A B} (input : option A) (next : A -> option B) :
+  input <> None -> (forall answer, next answer <> None) ->
+  (match input with Some answer => next answer | None => None end) <> None.
+Proof. destruct input; [intros _ total; apply total|intros no; contradiction]. Qed.
+Local Lemma option_map_total {A B} (f : A -> B) input :
+ input <> None -> option_map f input <> None.
+Proof. destruct input; [discriminate|intros no; contradiction]. Qed.
+Local Lemma conversion_case_total {P A} (result : conversion_result P)
+    (yes : P -> option A) (no : conversion_error -> (P -> False) -> option A) :
+ (forall answer, yes answer <> None) -> (forall error rejected, no error rejected <> None) ->
+ (match result with ConvSuccess answer => yes answer | ConvError error rejected => no error rejected end) <> None.
+Proof. destruct result; auto. Qed.
 Section CaseCore.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
@@ -31,35 +45,41 @@ Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (p
  try_compare_origin_cases wfΣ hInj hNorm hComparison guards parent ci p c brs p' c' brs' md id
   shape right_shape declared instances sorts lengths nonproof positive own_positive neutralL neutralOwn supported later <> None.
 Proof.
- unfold try_compare_origin_cases. cbn beta iota zeta.
+ cbv delta [try_compare_origin_cases]. cbn beta iota zeta.
  lazymatch goal with
  | |- context [try_supported_telescope_result ?w ?g ?support
      (try_origin_prefix_comparator ?w0 ?p ?ownTel ?ownArgs ?ownWf ?ownTyped ?ownCover ?sup ?next)
      ?tel ?leftArgs ?rightArgs ?local ?hl ?hr ?cover] =>
-   let answer := fresh "answer" in let computed := fresh "computed" in
-   destruct (try_supported_telescope_result w g support
-     (try_origin_prefix_comparator w0 p ownTel ownArgs ownWf ownTyped ownCover sup next)
-     tel leftArgs rightArgs local hl hr cover) as [answer|] eqn:computed;
-   [destruct answer as [indices|error no]; [|discriminate]|exfalso;
-    exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
-      tel leftArgs rightArgs local hl hr cover (fun _ member => member) computed)]
+   eapply option_case_total;
+   [exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
+      tel leftArgs rightArgs local hl hr cover (fun _ member => member))
+   |intros [indices|error no]; [|discriminate]]
  end.
  repeat (cbn beta iota zeta; first
  [ solve [discriminate]
+ | lazymatch goal with |- context [option_map ?f (later ?child ?lower)] =>
+     let result := fresh "result" in
+     eapply (option_case_total (option_map f (later child lower)));
+     [apply option_map_total; exact (later_total child lower)
+     |intro result; destruct result] end
  | lazymatch goal with |- context [later ?child ?lower] =>
-     let answer := fresh "answer" in let computed := fresh "computed" in
-     destruct (later child lower) as [answer|] eqn:computed;
-     [|exfalso; exact (later_total child lower computed)] end
+     let answer := fresh "answer" in
+     eapply option_case_total;
+     [exact (later_total child lower)|intro answer] end
  | lazymatch goal with |- context [finish_origin_retained_result ?w ?inj ?norm ?comp ?parent ?np ?pos ?op ?sup ?answer] =>
-     destruct (finish_origin_retained_result w inj norm comp parent np pos op sup answer) end
+     let yes := fresh "success" in let err := fresh "error" in let no := fresh "rejected" in
+     eapply (conversion_case_total (finish_origin_retained_result w inj norm comp parent np pos op sup answer));
+     [intro yes|intros err no] end
  | lazymatch goal with |- context [retained_value_decision ?q ?value ?answer] =>
-     destruct (retained_value_decision q value answer) end
+     let yes := fresh "success" in let err := fresh "error" in let no := fresh "rejected" in
+     eapply (conversion_case_total (retained_value_decision q value answer));
+     [intro yes|intros err no] end
  | lazymatch goal with
    | |- context [try_origin_case_branches ?w ?inj ?norm ?parent ?info ?md ?id ?p ?p' ?c ?c' ?src ?src' ?inst ?sorts ?ht ?hu ?indices ?returns ?support ?next ?n ?ctors ?xs ?ys ?len ?hl ?hr ?ho ?cl ?cr] =>
-     let answer := fresh "answer" in let computed := fresh "computed" in
-     destruct (try_origin_case_branches w inj norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next n ctors xs ys len hl hr ho cl cr)
-       as [answer|] eqn:computed;
-     [destruct answer|exfalso; exact (try_origin_case_branches_total w inj norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next later_total n ctors xs ys len hl hr ho cl cr computed)] end
+     let answer := fresh "answer" in
+     eapply option_case_total;
+     [exact (try_origin_case_branches_total w inj norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next later_total n ctors xs ys len hl hr ho cl cr)
+     |intro answer; destruct answer] end
  | progress cbn [option_map]
  ]); discriminate.
 Qed.
