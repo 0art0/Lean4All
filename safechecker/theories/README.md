@@ -91,7 +91,9 @@ introduce no assumptions beyond the existing audit baseline.
 Template environments, including constants, mutual inductive blocks, constructor
 formation, positivity, universe and elimination constraints, and projections.
 [`TemplateDirectKernelCompleteness.v`](TemplateDirectKernelCompleteness.v)
-proves acceptance of erasures of well-formed environments.
+proves acceptance of erasures of well-formed environments satisfying
+`direct_environment_ordinary_positivity`. PCUIC typing also admits container
+nesting, which the executable positivity checker does not yet implement.
 
 [`TemplateDirectInductiveCheck.v`](TemplateDirectInductiveCheck.v) checks
 parameters and indices in the completed prefix, checks constructors against
@@ -117,7 +119,9 @@ to pending inductive signatures. Structural erasure coherence is proved in
 
 [`TemplateDirectPositivity.v`](TemplateDirectPositivity.v) implements partial
 positivity checking with `computational_pfix`; its correctness, reflection, and
-completeness companions relate successful answers to kernel positivity.
+completeness companions characterize ordinary `positive_cstr`. Its embedding
+into the container-aware typing condition supplies constructor soundness;
+inductive and environment completeness explicitly require ordinary positivity.
 
 The separate [`UntypedSafeChecker`](../../UntypedSafeChecker) development reuses
 these conversion libraries for its one-context checker.

@@ -122,7 +122,7 @@ Proof.
   destruct evidence as [cd shape arity context indices typed readback erased sorts]. cbn in positive |- *.
   refine {| cstr_args_length := arity; cstr_eq := shape; on_ctype := _;
     on_cargs := sorts_local_ctx_of_wf_local _ context; on_cindices := _;
-    on_ctype_positive := positive; on_lets_in_type := I |}.
+    on_ctype_positive := positive_constructor_is_nested _ _ _ _ _ _ positive; on_lets_in_type := I |}.
   - split; [exact tt|]. eexists. split; [exact typed|]. split; [exact I|].
     now rw !relevance_it_sort_of_prod.
   - eapply ctx_inst_impl; [exact indices|]. intros t A termTyped.

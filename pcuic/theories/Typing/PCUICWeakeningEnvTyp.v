@@ -175,6 +175,13 @@ Proof.
     eapply leq_sort_subset; tea.
     apply weakening_env_global_ext_constraints; tea. now apply HRext.
   - intros Γ t u. eapply weakening_env_positivity_reduction; tea. now apply HRext.
+  - intros ind md body declared. eapply weakening_env_declared_inductive; tea.
+    now apply HRext.
+  - intros name fresh. change (lookup_env Σ name = None).
+    change (lookup_env Σ' name = None) in fresh.
+    destruct (lookup_env Σ name) as [declared|] eqn:found; [|reflexivity].
+    exfalso. pose proof (kept := extends_lookup Σ Σ' name declared wfΣ' (HRext _ _ Hext) found).
+    now rewrite fresh in kept.
   - now apply HRext.
   - intros c d. eapply extends_lookup; [exact wfΣ'|now apply HRext].
 Qed.

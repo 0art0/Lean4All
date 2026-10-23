@@ -220,3 +220,47 @@ used to decide conversion. The list of compiled files is
 | [PCUICSubstCongr](Typing/PCUICSubstCongr.v) | Substitution congruence for typed conversion
 | [PCUICUnivSubstitutionTyp](Typing/PCUICUnivSubstitutionTyp.v) | Universe substitution for typing and typed conversion
 | [PCUICUnivInstanceCongr](Typing/PCUICUnivInstanceCongr.v) | One typed term at two equal universe instances is convertible
+
+## Nested inductive positivity
+
+[PCUICNestedPositivity](PCUICNestedPositivity.v) exports
+`nested_positive_cstr_arg` and `nested_positive_constructor`, a declarative
+extension of ordinary constructor positivity. Both ordinary positivity
+judgments embed in the new condition.
+
+Nesting uses Rocq's constructor-inspection approach, restricted to container
+style inductives: inspect a previously declared single-body container, verify a uniform recursive parameter prefix in its
+original constructors, abstract its recursive head with a fresh marker, and
+then substitute the actual parameters. The instantiated constructor fields
+must be positive; non-uniform parameters must contain no occurrence
+of the block being defined. This accepts `list I`, `list (list I)`, and unused
+phantom parameters without treating arbitrary type constructors as covariant.
+Parameter lets are eliminated before checking uniformity and index domains.
+After actual parameters are substituted, every index type and local index definition must
+be free of the recursive block. This permits indexed proof containers such as
+`All`, whose list index is independent of its recursive predicate, but rejects
+`eq I x y`, whose index has type `I`. Actual index values must still be free
+of the recursive block. These restrictions apply only to the nesting
+container: ordinary inductive definitions, including indexed and mutually
+recursive types, keep their original positivity rules.
+
+The judgment is intended under a well-formed prefix environment and separate
+constructor typing checks. It covers inductive containers; primitive positive
+containers such as arrays are outside its scope. The constructor
+well-formedness field `on_ctype_positive` uses this condition. Its definition
+lives in the shared environment-typing layer to avoid a typing import cycle.
+Fresh markers are quantified universally so positivity transports to larger
+well-formed environments. The executable checker still implements ordinary
+`positive_cstr`; its soundness uses the embedding, and its completeness
+theorems explicitly require the ordinary-positivity fragment. No equivalence
+theorem with the entire Rocq kernel is claimed. [PCUICNestedPositivityTests](PCUICNestedPositivityTests.v) supplies
+checked nested-constructor witnesses, rejection properties, and native Rocq
+acceptance/rejection examples.
+
+[PCUICNestedPositivityIndexedTests](PCUICNestedPositivityIndexedTests.v) proves
+an `All`-shaped indexed container witness and checks index domains, local
+index definitions, and parameter lets. The Template bridge's
+`PCUICNestedTypingTests.v` quotes the actual indexed helpers of native PCUIC
+`typing` and checks their parameter-independent index schemas, alongside
+rejection of equality's recursive carrier. This compatibility audit is not a
+full reified positivity certificate or a quotation-correctness theorem.

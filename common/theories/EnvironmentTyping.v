@@ -1525,6 +1525,169 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         (to_extended_list_k mdecl.(ind_params) #|cstr_args cdecl|
          ++ cstr_indices cdecl).
 
+    (** Abstraction checks a candidate uniform prefix in the ORIGINAL constructor,
+        before actual parameters can hide a non-uniform recursive call. The list
+        [parameters] is expressed in [Γ], and lifted under each product. *)
+    Inductive abstract_nested_constructor (Σ : global_env_ext)
+        (owner marker : inductive) (u : Instance.t) (nrec : nat) :
+        list term -> context -> term -> term -> Type :=
+    | anc_closed parameters Γ t :
+        no_ind_occ owner.(inductive_mind) t ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ t t
+    | anc_recursive parameters Γ args :
+        All2 (positivity_red Σ Γ) (firstn nrec args) parameters ->
+        All (no_ind_occ owner.(inductive_mind)) args ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tInd owner u args) (tInd marker u (skipn nrec args))
+    | anc_inductive parameters Γ ind v args args' :
+        ind.(inductive_mind) <> owner.(inductive_mind) ->
+        All2 (abstract_nested_constructor Σ owner marker u nrec parameters Γ) args args' ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tInd ind v args) (tInd ind v args')
+    | anc_product parameters Γ na sA sB A B A' B' :
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
+        abstract_nested_constructor Σ owner marker u nrec
+          (map (lift 1 0) parameters) (vass na sA A :: Γ) B B' ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tProd na sA sB A B) (tProd na sA sB A' B')
+    | anc_reduction parameters Γ t reduct abstracted :
+        positivity_red Σ Γ t reduct ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ reduct abstracted ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ t abstracted.
+
+    (** Eliminate parameter lets once, retaining only parameter assumptions. *)
+    Definition nested_constructor_source kn md body cd :=
+      expand_lets md.(ind_params)
+        (it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort)
+          (cstr_concl kn md 0 cd)).
+
+    Definition nested_constructor_instance u (parameters : list term) abstracted :=
+      subst (List.rev parameters) 0 (subst_instance u abstracted).
+
+    (** Index domains and local definitions are inspected after parameter
+        instantiation. They may depend on data parameters, but not on the
+        recursive block: this admits indexed proof containers such as [All]
+        while excluding equality at the recursive type. *)
+    Definition nested_indices_nonrecursive kn u parameter_context parameters body :=
+      test_context (no_ind_occ kn)
+        (subst_context (List.rev parameters) 0
+          (subst_instance u (expand_lets_ctx parameter_context body.(ind_indices)))).
+
+    (** Markers are not declarations: their heads stand for recursive positions
+        of containers currently being inspected. They carry no actual parameters,
+        since those were removed by [anc_recursive]. *)
+    Definition nesting_head := (inductive * Instance.t)%type.
+
+    Inductive nested_positive_argument (Σ : global_env_ext) (kn : kername)
+        (md : mutual_inductive_body) : list nesting_head -> context -> term -> Type :=
+    | npa_closed heads Γ t :
+        no_block_occ kn Γ t -> nested_positive_argument Σ kn md heads Γ t
+    | npa_recursive heads Γ args ind body :
+        #|args| = ind_realargs body -> All (no_block_occ kn Γ) args ->
+        mdecl_at_i kn md body ind ->
+        nested_positive_argument Σ kn md heads Γ
+          (tInd ind (abstract_ind_instance md) args)
+    | npa_product heads Γ na sA sB A B :
+        no_block_occ kn Γ A ->
+        nested_positive_argument Σ kn md heads (vass na sA A :: Γ) B ->
+        nested_positive_argument Σ kn md heads Γ (tProd na sA sB A B)
+    | npa_let heads Γ na s b A B T :
+        nested_positive_argument Σ kn md heads Γ (subst [b] 0 B) ->
+        nested_positive_argument Σ kn md heads Γ (tLetIn na s b A B T)
+    | npa_reduction heads Γ t reduct :
+        positivity_red Σ Γ t reduct ->
+        nested_positive_argument Σ kn md heads Γ reduct ->
+        nested_positive_argument Σ kn md heads Γ t
+    | npa_head heads Γ ind u args :
+        In (ind, u) heads -> All (no_block_occ kn Γ) args ->
+        nested_positive_argument Σ kn md heads Γ (tInd ind u args)
+    | npa_nested heads Γ ind u args container body nrec :
+        declared_inductive Σ ind container body ->
+        container.(ind_bodies) = [body] ->
+        nested_indices_nonrecursive kn u container.(ind_params) (firstn container.(ind_npars) args) body ->
+        ind.(inductive_ind) = 0 ->
+        ind.(inductive_mind) <> kn ->
+        container.(ind_npars) = context_assumptions container.(ind_params) ->
+        nrec <= container.(ind_npars) ->
+        #|args| = ind_realargs body ->
+        All (no_block_occ kn Γ) (skipn nrec args) ->
+        closedn #|Γ| (tInd ind u args) ->
+        (** Quantifying over fresh markers makes the witness independent of the
+            fresh name chosen by an environment extension. *)
+        (forall marker,
+          lookup_env Σ marker.(inductive_mind) = None ->
+          marker.(inductive_mind) <> kn -> marker.(inductive_ind) = 0 ->
+          All (fun head => marker.(inductive_mind) <> (fst head).(inductive_mind)) heads ->
+          All (no_ind_occ marker.(inductive_mind)) args ->
+          All (fun cd => no_ind_occ marker.(inductive_mind)
+            (nested_constructor_source ind.(inductive_mind) container body cd)) body.(ind_ctors) ->
+          All (fun cd => ∑ abstracted,
+            abstract_nested_constructor Σ ind marker (abstract_ind_instance container) nrec
+              (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
+              (smash_context [] container.(ind_params))
+              (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
+            nested_positive_container Σ kn md ((marker, u) :: heads) Γ marker u
+              (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))
+            body.(ind_ctors)) ->
+        nested_positive_argument Σ kn md heads Γ (tInd ind u args)
+    with nested_positive_container (Σ : global_env_ext) (kn : kername)
+        (md : mutual_inductive_body) :
+        list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
+    | npc_conclusion heads Γ marker u args :
+        All (no_block_occ kn Γ) args ->
+        nested_positive_container Σ kn md heads Γ marker u (tInd marker u args)
+    | npc_product heads Γ marker u na sA sB A B :
+        nested_positive_argument Σ kn md heads Γ A ->
+        nested_positive_container Σ kn md heads (vass na sA A :: Γ) marker u B ->
+        nested_positive_container Σ kn md heads Γ marker u (tProd na sA sB A B)
+    | npc_let heads Γ marker u na s b A B T :
+        nested_positive_container Σ kn md heads Γ marker u (subst [b] 0 B) ->
+        nested_positive_container Σ kn md heads Γ marker u (tLetIn na s b A B T)
+    | npc_reduction heads Γ marker u t reduct :
+        positivity_red Σ Γ t reduct ->
+        nested_positive_container Σ kn md heads Γ marker u reduct ->
+        nested_positive_container Σ kn md heads Γ marker u t.
+
+    (** Public argument condition: temporary heads are introduced only by
+        the nesting rule, never supplied by a caller. *)
+    Definition nested_positive_cstr_arg Σ kn md Γ t :=
+      nested_positive_argument Σ kn md [] Γ t.
+
+    (** The public constructor condition starts with no temporary heads. *)
+    Inductive nested_positive_constructor Σ kn md i Γ : term -> Type :=
+    | npc_outer_conclusion args :
+        All (no_block_occ kn Γ) args ->
+        nested_positive_constructor Σ kn md i Γ
+          (tInd (mkInd kn i) (abstract_ind_instance md) args)
+    | npc_outer_product na sA sB A B :
+        nested_positive_argument Σ kn md [] Γ A ->
+        nested_positive_constructor Σ kn md i (vass na sA A :: Γ) B ->
+        nested_positive_constructor Σ kn md i Γ (tProd na sA sB A B)
+    | npc_outer_let na s b A B T :
+        nested_positive_constructor Σ kn md i Γ (subst [b] 0 B) ->
+        nested_positive_constructor Σ kn md i Γ (tLetIn na s b A B T).
+
+    Theorem positive_argument_is_nested Σ kn md Γ t :
+      positive_cstr_arg Σ kn md Γ t ->
+      forall heads, nested_positive_argument Σ kn md heads Γ t.
+    Proof.
+      induction 1; intro heads.
+      - now apply npa_closed.
+      - eapply npa_recursive; eassumption.
+      - now apply npa_let.
+      - eapply npa_product; [eassumption|apply IHX].
+      - eapply npa_reduction; [eassumption|apply IHX].
+    Qed.
+
+    Theorem positive_constructor_is_nested Σ kn md i Γ t :
+      positive_cstr Σ kn md i Γ t -> nested_positive_constructor Σ kn md i Γ t.
+    Proof.
+      induction 1.
+      - now apply npc_outer_conclusion.
+      - now apply npc_outer_let.
+      - eapply npc_outer_product; [now apply positive_argument_is_nested|assumption].
+    Qed.
+
     Record on_constructor Σ kn mdecl i idecl ind_indices cdecl cunivs := {
       (* cdecl.1 fresh ?? *)
       cstr_args_length : context_assumptions (cstr_args cdecl) = cstr_arity cdecl;
@@ -1556,7 +1719,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                       (List.rev (lift_context #|cdecl.(cstr_args)| 0 ind_indices));
 
       on_ctype_positive : (* The constructor type is positive *)
-        positive_cstr Σ kn mdecl i [] (cstr_type cdecl);
+        nested_positive_constructor Σ kn mdecl i [] (cstr_type cdecl);
 
       on_lets_in_type : True
     }.
@@ -2066,6 +2229,93 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     - apply pos_ass; [|assumption]. eapply positive_cstr_arg_red_impl; eassumption.
   Qed.
 
+  Section NestedPositivityTransport.
+    Context {positivity_reduction : PositivityReduction}.
+    Context (Σ Σ' : global_env_ext).
+    Context (hr : forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u).
+
+    Lemma abstract_nested_constructor_red_impl owner marker u nrec :
+      forall parameters Γ t abstracted,
+      abstract_nested_constructor Σ owner marker u nrec parameters Γ t abstracted ->
+      abstract_nested_constructor Σ' owner marker u nrec parameters Γ t abstracted.
+    Proof.
+      fix transport 5. intros parameters Γ t abstracted positive.
+      destruct positive as [parameters Γ t absent |
+        parameters Γ args uniform absent |
+        parameters Γ ind v args args' different children |
+        parameters Γ na sA sB A B A' B' domain codomain |
+        parameters Γ t reduct abstracted reduced rest].
+      - now apply anc_closed.
+      - apply anc_recursive; [|exact absent].
+        eapply All2_impl; [exact uniform|]. intros x y red. now apply hr.
+      - apply anc_inductive; [exact different|].
+        revert args args' children. fix pairs 3. intros xs ys children. destruct children.
+        + constructor.
+        + constructor; [eapply transport; eassumption|eapply pairs; eassumption].
+      - apply anc_product; [eapply transport; exact domain|eapply transport; exact codomain].
+      - eapply anc_reduction; [apply hr; exact reduced|eapply transport; exact rest].
+    Qed.
+
+    Context (hd : forall ind container body, declared_inductive Σ ind container body ->
+      declared_inductive Σ' ind container body).
+    Context (hf : forall name, lookup_env Σ' name = None -> lookup_env Σ name = None).
+    Context (kn : kername) (md : mutual_inductive_body).
+
+    Fixpoint nested_positive_argument_impl heads Γ t
+        (positive : nested_positive_argument Σ kn md heads Γ t) {struct positive} :
+        nested_positive_argument Σ' kn md heads Γ t
+    with nested_positive_container_impl heads Γ marker u t
+        (positive : nested_positive_container Σ kn md heads Γ marker u t) {struct positive} :
+        nested_positive_container Σ' kn md heads Γ marker u t.
+    Proof.
+      - destruct positive as [heads Γ t absent |
+          heads Γ args ind body count absent current |
+          heads Γ na sA sB A B absent codomain |
+          heads Γ na s b A B T rest |
+          heads Γ t reduct reduced rest |
+          heads Γ ind u args active absent |
+          heads Γ ind u args container body nrec declared single independent zero foreign
+            parameters prefix count absent closed constructors].
+        + now apply npa_closed.
+        + eapply npa_recursive; eassumption.
+        + apply npa_product; [exact absent|eapply nested_positive_argument_impl; exact codomain].
+        + apply npa_let. eapply nested_positive_argument_impl; exact rest.
+        + eapply npa_reduction; [apply hr; exact reduced|eapply nested_positive_argument_impl; exact rest].
+        + now apply npa_head.
+        + eapply npa_nested; try eassumption.
+          * now apply hd.
+          * intros marker fresh different index freshheads freshargs freshsources.
+            specialize (constructors marker (hf _ fresh) different index freshheads freshargs freshsources).
+            revert constructors. generalize (ind_ctors body).
+            fix fields 2. intros cds constructors. destruct constructors as [|cd cds payload rest].
+            -- constructor.
+            -- constructor; [|eapply fields; eassumption].
+               destruct payload as [abstracted [abstracted_ok checked]]. exists abstracted. split.
+               ++ eapply abstract_nested_constructor_red_impl; eassumption.
+               ++ eapply nested_positive_container_impl; exact checked.
+      - destruct positive as [heads Γ marker u args absent |
+          heads Γ marker u na sA sB A B domain codomain |
+          heads Γ marker u na s b A B T rest |
+          heads Γ marker u t reduct reduced rest].
+        + now apply npc_conclusion.
+        + apply npc_product.
+          * eapply nested_positive_argument_impl; exact domain.
+          * eapply nested_positive_container_impl; exact codomain.
+        + apply npc_let. eapply nested_positive_container_impl; exact rest.
+        + eapply npc_reduction; [apply hr; exact reduced|eapply nested_positive_container_impl; exact rest].
+    Defined.
+
+    Lemma nested_positive_constructor_impl i Γ t :
+      nested_positive_constructor Σ kn md i Γ t ->
+      nested_positive_constructor Σ' kn md i Γ t.
+    Proof.
+      induction 1.
+      - now apply npc_outer_conclusion.
+      - eapply npc_outer_product; [eapply nested_positive_argument_impl; eassumption|assumption].
+      - now apply npc_outer_let.
+    Qed.
+  End NestedPositivityTransport.
+
   Lemma on_global_decl_impl_full {positivity_reduction : PositivityReduction} {cf : checker_flags} P1 P2 (Σ Σ':global_env_ext) kn d :
     (forall Γ j, P1 Σ Γ j -> P2 Σ' Γ j) ->
     (forall mdecl Γ j, d = InductiveDecl mdecl ->
@@ -2075,11 +2325,13 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ') l s) ->
     (forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u) ->
+    (forall ind md body, declared_inductive Σ ind md body -> declared_inductive Σ' ind md body) ->
+    (forall name, lookup_env Σ' name = None -> lookup_env Σ name = None) ->
     Retroknowledge.extends Σ.1.(retroknowledge) Σ'.1.(retroknowledge) ->
     (forall c decl, lookup_env Σ.1 c = Some decl -> lookup_env Σ'.1 c = Some decl) ->
     @on_global_decl _ P1 Σ kn d -> @on_global_decl _ P2 Σ' kn d.
   Proof.
-    intros XP XPar Xu Xc Xr Xretro Xlookup Xv.
+    intros XP XPar Xu Xc Xr Xd Xf Xretro Xlookup Xv.
     destruct d; simpl.
     - destruct Xv as [Xv Xq]. split; [apply XP => //|].
       move: Xq. rw /on_quot_decl. destruct c.(cst_quot) as [k|] => //.
@@ -2125,7 +2377,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           intros; apply XPar => //.
         * eapply ctx_inst_impl with (1 := on_cindices0).
           intros; apply XPar => //.
-        * eapply positive_cstr_red_impl; eassumption.
+        * eapply nested_positive_constructor_impl; eassumption.
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
         destruct X1 as [permissions bounds]. split; [exact permissions|].
@@ -2144,9 +2396,18 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     @on_global_decl _ P Σ kn d -> @on_global_decl _ Q Σ kn d.
   Proof.
     destruct Σ as [Σ u]. cbn.
-    intros ??? H.
-    eapply (on_global_decl_impl_full (cf := default_checker_flags)) => //. 8: eauto.
-    6: apply Retroknowledge.extends_refl. 6: intros; assumption. all: eauto.
+    intros HP HPar wfΣ valid.
+    eapply (on_global_decl_impl_full (cf := default_checker_flags)).
+    - intros Γ j positive. eapply HP; eassumption.
+    - intros mdecl Γ j same positive. eapply HPar; eassumption.
+    - intros. assumption.
+    - intros l s positive _. exact positive.
+    - intros. assumption.
+    - intros ind md body declared. exact declared.
+    - intros name fresh. exact fresh.
+    - apply Retroknowledge.extends_refl.
+    - intros; assumption.
+    - exact valid.
   Qed.
 
   Lemma on_global_decl_impl_simple {positivity_reduction : PositivityReduction} P Q Σ kn d :

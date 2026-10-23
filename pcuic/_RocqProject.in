@@ -35,6 +35,9 @@ theories/PCUICGuard.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICPositivityReduction.v
 theories/PCUICTyping.v
+theories/PCUICNestedPositivity.v
+theories/PCUICNestedPositivityTests.v
+theories/PCUICNestedPositivityIndexedTests.v
 theories/PCUICIndexedSingletonTests.v
 theories/PCUICConversionChain.v
 theories/PCUICCumulSize.v

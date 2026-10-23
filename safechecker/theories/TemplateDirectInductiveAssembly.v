@@ -3,7 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
-  PCUICGlobalEnv PCUICUnivSubst.
+  PCUICGlobalEnv PCUICUnivSubst PCUICNestedPositivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateStagedEnvironment TemplateDirectInductiveCheck
   TemplateDirectBlockConstructors TemplateDirectBlockPositivity TemplateDirectProjectionFields
@@ -216,8 +216,8 @@ Proof.
   - now rw env.
   - now rw env.
   - now rw env.
-  - exact (positive_constructor_block_transport Σ kn md (direct_source_finished_block md bodies)
-      eq_refl arities i [] _ positive [] eq_refl).
+  - exact (nested_positive_constructor_block_transport Σ kn md (direct_source_finished_block md bodies)
+      eq_refl arities i [] _ positive).
   - exact lets.
 Qed.
 

@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
-(** Completed typed declarations are accepted without recovering annotations. *)
+(** Completed declarations in the ordinary-positivity fragment are accepted
+    without recovering annotations. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -21,6 +22,13 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+(** The executable positivity checker still implements ordinary positivity.
+    Its completeness statement therefore names that supported fragment; typing
+    itself also admits nested containers. *)
+Definition direct_ordinary_positivity (Σ : global_env_ext) kn md :=
+  Alli (fun i body => All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies).
+
 Section Bodies.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
   (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ} (wfAr : wf (arities_env Σ kn md))
@@ -33,6 +41,7 @@ Local Definition view := @direct_environment_view _ _ _ _ (staged_direct_environ
 
 Lemma direct_finish_constructor_checks_complete i body raw datas
     (valid : on_ind_body (lift_typing typing) Σ kn md i body)
+    (ordinary : All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) body.(ind_ctors))
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
     (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
         (abstract_ind_instance md) cd = data.(direct_constructor_checked) /\
@@ -51,9 +60,9 @@ Proof.
     split; [exact (TemplateDirectBlockPositivity.All_hd typed)|exact encoded]. }
   destruct inputs as [inputs].
   assert (positive : All (fun cd => positive_cstr (arities_env Σ kn md) kn md i [] cd.(cstr_type)) body.(ind_ctors)).
-  { pose proof (constructors := onConstructors valid). clear -constructors wfAr.
-    induction constructors as [|cd us cds sortss formed rest ih]; [constructor|].
-    constructor; [|exact ih]. eapply positive_cstr_red_impl; [|exact (on_ctype_positive formed)].
+  { clear -ordinary wfAr.
+    induction ordinary as [|cd cds positive rest ih]; [constructor|].
+    constructor; [|exact ih]. eapply positive_cstr_red_impl; [|exact positive].
     intros Γ t u reduction. destruct Σ as [env universes]. eapply weakening_env_positivity_reduction;
       [exact wfAr|apply extends_add_global_decl|exact reduction]. }
   pose proof (positivity := direct_block_positivity_complete wfAr hInj hHeads view kn md
@@ -96,6 +105,7 @@ Local Definition settings := TemplateStagedDirectCheck.staged_direct_settings wf
 Theorem direct_inductive_body_complete i body raw
     (selected : nth_error md.(ind_bodies) i = Some body)
     (valid : on_ind_body (lift_typing typing) Σ kn md i body)
+    (ordinary : All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) body.(ind_ctors))
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw) :
   direct_inductive_body ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
     valid_sort guard kn (trans_mutual_signature md) i (trans_inductive_signature body) raw ↦ Some raw.
@@ -116,7 +126,7 @@ Proof.
   destruct (direct_block_constructors_complete_sorts settings kn #|md.(ind_bodies)| i (abstract_ind_instance md)
     md.(ind_params) body.(ind_indices) body.(ind_sort) body.(ind_ctors)
     (pending_indices_typed _ _ _ _ _ metadata) ready) as [datas [checked same]].
-  pose proof (finished := direct_finish_constructor_checks_complete i body raw datas valid erased same).
+  pose proof (finished := direct_finish_constructor_checks_complete i body raw datas valid ordinary erased same).
   assert (rawctors : raw.(Ast.Env.ind_ctors) = map (trans_constructor_body kn #|md.(ind_bodies)|
     #|md.(ind_params)| (abstract_ind_instance md)) body.(ind_ctors)).
   { unfold trans_one_ind_body in erased. destruct body.(ind_kelim); [|discriminate].
@@ -131,14 +141,15 @@ Qed.
 Theorem direct_inductive_bodies_complete i bodies raws
     (selected : Alli (fun i body => nth_error md.(ind_bodies) i = Some body) i bodies)
     (valid : Alli (on_ind_body (lift_typing typing) Σ kn md) i bodies)
+    (ordinary : Alli (fun i body => All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) body.(ind_ctors)) i bodies)
     (erased : All2 (fun body raw => trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
       (abstract_ind_instance md) body = Some raw) bodies raws) :
   direct_inductive_bodies ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
     valid_sort guard kn (trans_mutual_signature md) i (map trans_inductive_signature bodies) raws ↦ Some raws.
 Proof.
-  induction erased as [|body raw bodies raws erased rest ih] in i, selected, valid |- *.
+  induction erased as [|body raw bodies raws erased rest ih] in i, selected, valid, ordinary |- *.
   - apply hasdef_ret.
-  - inversion selected; subst. inversion valid; subst. cbn [map direct_inductive_bodies].
+  - inversion selected; subst. inversion valid; subst. inversion ordinary; subst. cbn [map direct_inductive_bodies].
     eapply direct_bind_some; [eapply direct_inductive_body_complete; eassumption|].
     eapply direct_bind_some; [apply ih; assumption|apply hasdef_ret].
 Qed.
@@ -164,6 +175,7 @@ Theorem direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} {gcc 
     kn md raw (own : md.(ind_universes) = Σ.2)
     (fresh : fresh_global kn Σ.1.(declarations)) (universesValid : on_udecl Σ.1.(universes) md.(ind_universes))
     (valid : on_inductive (lift_typing typing) Σ kn md)
+    (ordinary : direct_ordinary_positivity Σ kn md)
     (erased : trans_minductive_body kn md = Some raw) :
   direct_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ Some raw.
 Proof.
@@ -188,7 +200,7 @@ Proof.
   pose proof (bodies := direct_inductive_bodies_complete Σ kn md wfΣ wfAr own hInjAr hQuotAr hNormAr hComparisonAr _ pending
     (direct_sortb use_sprop (global_ext_levels (arities_env Σ kn md))) (direct_sortb_spec (arities_env Σ kn md))
     _ guardPending completePending 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies)
-    (direct_all_bodies_selected md.(ind_bodies)) (onInductives valid) (direct_translated_bodies kn md raw erased)).
+    (direct_all_bodies_selected md.(ind_bodies)) (onInductives valid) ordinary (direct_translated_bodies kn md raw erased)).
   unfold direct_inductive, direct_raw_ext, direct_prefix. cbn. rw rawown.
   unfold direct_arities_worker, direct_prepared_arities_worker. rw rawown. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
   eapply direct_bind_some; [exact arity|]. eapply direct_bind_some; [exact bodies|].
