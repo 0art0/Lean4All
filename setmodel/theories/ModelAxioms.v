@@ -9,13 +9,16 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp M
 
 (** * Axioms in the model
 
-    An axiom, a constant without a body, denotes [∅] ([const_of]), the
-    proof of every true proposition.  It is therefore sound when [∅]
-    belongs to the interpretation of its type, that is when its type is a
-    proposition true in the model ([axiom_valid]). *)
+    An axiom, a constant without a body, denotes the element [ZFchoice]
+    chooses in its type ([const_val]).  It is therefore sound when that
+    element belongs to the interpretation of its type ([axiom_ok]): when
+    its type is a proposition true in the model ([axiom_valid]), whose
+    proof [∅] is chosen ([ZFchoice_empty]), or, under global choice
+    ([ac_hyp]), when its type has an element ([axiom_inhabited]), as the
+    type of the axiom of choice does. *)
 
-Module ModelAxioms (Import Z : IZFU).
-Include ModelRelBlock.ModelRelBlock Z.
+Module ModelAxioms (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelRelBlock.ModelRelBlock Z C.
 Import L.
 
 Set Default Goal Selector "!".
@@ -26,9 +29,30 @@ Definition axiom_valid {cf : checker_flags} (Σr : global_env) (φ : universes_d
   forall v, satisfies v (global_ext_constraints (Σr, φ)) ->
     ∅ ∈ interp (genv_of Σr.(declarations)) v (fun _ => ∅) T.
 
+(** The element chosen in the type [T] of an axiom belongs to it. *)
+Definition axiom_ok {cf : checker_flags} (Σr : global_env) (φ : universes_decl) (T : term) : SProp :=
+  forall v, satisfies v (global_ext_constraints (Σr, φ)) ->
+    ZFchoice (interp (genv_of Σr.(declarations)) v (fun _ => ∅) T) ∈
+      interp (genv_of Σr.(declarations)) v (fun _ => ∅) T.
+
+(** The type [T] of an axiom has an element. *)
+Definition axiom_inhabited {cf : checker_flags} (Σr : global_env) (φ : universes_decl) (T : term) : SProp :=
+  forall v, satisfies v (global_ext_constraints (Σr, φ)) ->
+    exS ZFSet (fun x => x ∈ interp (genv_of Σr.(declarations)) v (fun _ => ∅) T).
+
 (** Excluded middle on membership, the one classical principle the model
     uses, for excluded middle in the theory. *)
 Definition em_hyp : SProp := forall a A : ZFSet, a ∈ A ∨ ¬ (a ∈ A).
+
+(** Global choice, for the axiom of choice in the theory. *)
+Definition ac_hyp : SProp := forall X : ZFSet, exS ZFSet (fun y => y ∈ X) -> ZFchoice X ∈ X.
+
+Lemma axiom_valid_ok {cf : checker_flags} Σr φ T : axiom_valid Σr φ T -> axiom_ok Σr φ T.
+Proof. intros h v hv. exact (ZFchoice_empty _ (h v hv)). Qed.
+
+Lemma axiom_inhabited_ok {cf : checker_flags} (hac : ac_hyp) Σr φ T :
+  axiom_inhabited Σr φ T -> axiom_ok Σr φ T.
+Proof. intros h v hv. exact (hac _ (h v hv)). Qed.
 
 (** The axioms of [decls] have types satisfying [P], each read in the
     declarations before it. *)
@@ -42,8 +66,8 @@ Fixpoint axioms_ok (P : global_declarations -> term -> Prop) (decls : global_dec
 Lemma axioms_ok_tail P kn d rest : axioms_ok P ((kn, d) :: rest) -> axioms_ok P rest.
 Proof. destruct d; cbn; [intros [_ h]; exact h|exact id]. Qed.
 
-Lemma safe_axioms_ok em decls :
-  safe_axioms_decls em decls -> axioms_ok (fun rest T => safe_axiom_type em rest T) decls.
+Lemma safe_axioms_ok em ac decls :
+  safe_axioms_decls em ac decls -> axioms_ok (fun rest T => safe_axiom_type em ac rest T) decls.
 Proof.
   induction decls as [|[kn [cb|mdecl]] rest IH]; cbn; [easy| |exact IH].
   intros [h1 h2]. exact (conj h1 (IH h2)).
@@ -347,6 +371,25 @@ Proof.
   split; [exact hγ|]. split; [exact ha|exact ttS].
 Qed.
 
+(** A relevant product in a modelled context contains [lam ⟦A⟧ f] when [f a]
+    belongs to its codomain at every value [a] of its domain. *)
+Lemma prod_step_rel φ Γ γ v na sA sB A B T f :
+  (Σr, φ) ;;; Γ |- tProd na sA sB A B : T -> Sort.is_propositional sB = false ->
+  satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
+  (forall a, a ∈ interp g v γ A -> sat_ctx g v (scons a γ) (Γ ,, vass na sA A) ->
+     (Σr, φ) ;;; Γ ,, vass na sA A |- B : tSort sB -> f a ∈ interp g v (scons a γ) B) ->
+  lam (interp g v γ A) f ∈ interp g v γ (tProd na sA sB A B).
+Proof.
+  intros ht hs hv hγ h. cbn [interp]. rw hs. have hB := inversion_Prod_codom ht.
+  destruct (sound_in Σr φ Σr hm wfr eq_refl) as [snd _].
+  destruct (snd _ _ _ hB) as [_ [hsem]].
+  apply lam_in_pi; intros a ha.
+  all: assert (hγ' : sat_ctx g v (scons a γ) (Γ ,, vass na sA A))
+         by (split; [exact hγ|]; split; [exact ha|exact ttS]).
+  - exact (lvl_product_cod v sA sB _ hs (hsem v _ hv hγ')).
+  - exact (h a ha hγ' hB).
+Qed.
+
 (** The domain of a well typed product is typed by its annotation. *)
 Lemma typing_Prod_dom φ Γ na sA sB A B T :
   (Σr, φ) ;;; Γ |- tProd na sA sB A B : T -> (Σr, φ) ;;; Γ |- A : tSort sA.
@@ -579,12 +622,78 @@ Proof.
     exact (not_sem _ _ _ _ ltac:(eassumption) hP key).
 Qed.
 
-(** Every safe axiom type, well typed in a modelled environment, is a
-    true proposition; excluded middle needs excluded middle on membership. *)
-Theorem safe_axiom_valid em (hem : em = true -> em_hyp) φ T s :
-  safe_axiom_type em Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+(** *** The axiom of choice *)
+
+Lemma nonempty_shape_inv mdecl :
+  nonempty_shape mdecl ->
+  ∑ dA sA idecl cdecl da,
+    (mdecl.(ind_npars) = 1) × (mdecl.(ind_params) = [dA]) ×
+    (dA.(decl_body) = None) × (dA.(decl_type) = tSort sA) ×
+    (mdecl.(ind_bodies) = [idecl]) × (Sort.is_propositional idecl.(ind_sort)) ×
+    (idecl.(ind_ctors) = [cdecl]) × (cdecl.(cstr_args) = [da]) ×
+    (da.(decl_body) = None) × (da.(decl_type) = tRel 0) × (cdecl.(cstr_indices) = []).
 Proof.
-  unfold safe_axiom_type. intros h hty.
+  intros h. unfold nonempty_shape in h. dmatch h.
+  do 5 eexists. repeat split; try reflexivity. exact h.
+Qed.
+
+(** A proof of [Nonempty A] has a field in [A]. *)
+Lemma nonempty_elim ind u v A x :
+  ind_shaped nonempty_shape Σr.(declarations) ind -> x ∈ g.(g_ind) ind u v [A] ->
+  exS ZFSet (fun a => a ∈ A).
+Proof.
+  intros hne hx. destruct (ind_shaped_inv _ _ hne) as [mdecl [hdm [hi hsh]]].
+  destruct (nonempty_shape_inv _ hsh)
+    as [dA [sA [idecl [cdecl [da [hn [hp [hbA [htA [hb [hprop [hc [hargs [hba [hta hidx]]]]]]]]]]]]]]].
+  have hd := declared_ind0 _ _ _ hdm hi hb.
+  have hinf : ind_informative idecl by (left; rw hc; discriminate).
+  destruct (em_sub _ hm _ _ _ u v _ _ hd hinf hx) as [[_ [hx' _]]].
+  have hc' := ind_sem_elim g mdecl idecl u v [A] [] x (eq_sym hn) hx'. clear hx'.
+  destruct hc' as [k [bs [_ hfit]]].
+  unfold ctor_fits in hfit. rw hc in hfit.
+  destruct k as [|k]; [|destruct k; destruct hfit].
+  destruct hfit as [_ [hbs _]]. unfold ctel, penv, ptel in hbs. rw hargs hp in hbs. cbn in hbs.
+  rw hbA hba hta in hbs. cbn in hbs.
+  destruct hbs as [h0 _]. exact (exS_intro _ _ _ h0).
+Qed.
+
+(** The instance in [Type] denotes the choice function [α ↦ (h ↦ ZFchoice
+    α)], which needs global choice; the instance in a propositional sort is
+    a true proposition, since a proposition with an element contains
+    [∅]. *)
+Lemma choice_valid (hac : ac_hyp) φ T s :
+  choice_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+Proof.
+  intros h hty. unfold choice_type in h. dmatch h. rtoProp.
+  match goal with h : is_true (ind_shaped nonempty_shape _ ?n) |- _ => rename h into hne end.
+  match goal with h : is_true (orb _ _) |- _ => destruct (orb_prop _ _ h) as [hrel|hprop] end.
+  - apply andb_prop in hrel as [hs1 hs3]. apply negb_true_iff in hs1, hs3.
+    apply axiom_inhabited_ok; [exact hac|]. intros v hv.
+    match goal with |- context [tProd _ _ _ (tSort ?sA) (tProd _ _ _ ?N _)] =>
+      refine (exS_intro _ _ (lam (interp g v (fun _ => ∅) (tSort sA))
+                (fun α => lam (interp g v (scons α (fun _ => ∅)) N) (fun _ => ZFchoice α))) _) end.
+    apply (prod_step_rel φ [] _ v _ _ _ _ _ _ _ hty); [assumption|exact hv|exact ttS|].
+    intros α hα hγ1 ht1.
+    apply (prod_step_rel φ _ _ v _ _ _ _ _ _ _ ht1); [assumption|exact hv|exact hγ1|].
+    intros k hk hγ2 ht2. cbn in hk |- *. apply hac.
+    exact (nonempty_elim _ _ _ _ _ hne hk).
+  - apply andb_prop in hprop as [hprop hs3]. apply andb_prop in hprop as [hsA hs1].
+    unfold prop_sort in *.
+    apply axiom_valid_ok. intros v hv.
+    apply (prod_step _ _ _ _ _ _ _ _ _ _ hty); [assumption|exact ttS|]. intros A hA hγ1 ht1.
+    apply (prod_step _ _ _ _ _ _ _ _ _ _ ht1); [assumption|exact hγ1|]. intros k hk hγ2 ht2.
+    cbn in hA, hk |- *. rw interp_sort_prop in hA; [assumption|].
+    destruct (nonempty_elim _ _ _ _ _ hne hk) as [a ha].
+    exact (transpS (fun z => z ∈ A) (in_prop_empty A a hA ha) ha).
+Qed.
+
+(** Every safe axiom type of a proposition, well typed in a modelled
+    environment, is a true proposition; excluded middle needs excluded
+    middle on membership. *)
+Theorem safe_axiom_valid em (hem : em = true -> em_hyp) φ T s :
+  safe_axiom_type em false Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+Proof.
+  unfold safe_axiom_type. cbn [andb]. rw orb_false_r. intros h hty.
   destruct (proof_irrelevance_type _ T) eqn:e1; [exact (pi_valid φ T s e1 hty)|].
   destruct (uip_type _ T) eqn:e2; [exact (uip_valid φ T s e2 hty)|].
   destruct (uip_refl_type _ T) eqn:e3; [exact (uip_refl_valid φ T s e3 hty)|].
@@ -593,6 +702,19 @@ Proof.
   destruct (funext_type _ T) eqn:e6; [exact (funext_valid φ T s e6 hty)|].
   destruct em; [|discriminate h].
   exact (classic_valid (hem eq_refl) φ T s h hty).
+Qed.
+
+(** Every safe axiom type, well typed in a modelled environment, contains
+    the element chosen in it; the axiom of choice needs global choice. *)
+Theorem safe_axiom_ok em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_hyp) φ T s :
+  safe_axiom_type em ac Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+Proof.
+  intros h hty.
+  destruct ac; [destruct (choice_type Σr.(declarations) T) eqn:ec|].
+  - exact (choice_valid (hac eq_refl) φ T s ec hty).
+  - apply axiom_valid_ok. refine (safe_axiom_valid em hem φ T s _ hty).
+    unfold safe_axiom_type in h |- *. rw ec in h. exact h.
+  - exact (axiom_valid_ok _ _ _ (safe_axiom_valid em hem φ T s h hty)).
 Qed.
 
 End Axioms.

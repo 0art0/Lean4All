@@ -21,8 +21,8 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLem
     paths.  The small sets come from the typing of the constructors'
     arguments, read in the arities with the block's types made trivial. *)
 
-Module ModelRelBlock (Import Z : IZFU).
-Include ModelGlobal.ModelGlobal Z.
+Module ModelRelBlock (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelGlobal.ModelGlobal Z C.
 Import L.
 
 Set Default Goal Selector "!".

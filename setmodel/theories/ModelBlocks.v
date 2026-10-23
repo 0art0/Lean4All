@@ -15,8 +15,8 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp M
     environment with supported blocks whose axioms are true propositions,
     its interpretation is a model. *)
 
-Module ModelBlocks (Import Z : IZFU).
-Include ModelAxioms.ModelAxioms Z.
+Module ModelBlocks (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelAxioms.ModelAxioms Z C.
 Import L.
 
 Set Default Goal Selector "!".
@@ -429,10 +429,10 @@ Proof. intros h. now inversion h. Qed.
 
 (** By induction on a well-formed environment with supported blocks whose
     axioms have types satisfying [P], its interpretation is a model, provided
-    those types are true propositions in it. *)
+    those types contain the element chosen in them. *)
 Theorem env_model_wf_gen {cf : checker_flags} (P : global_declarations -> term -> Prop) univs retro decls :
   (forall Σr φ T s, env_model Σr -> wf Σr -> P Σr.(declarations) T ->
-     (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T) ->
+     (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T) ->
   on_global_univs univs ->
   on_global_decls (lift_typing typing) univs retro decls ->
   only_supported (mk_global_env univs decls retro) ->
@@ -452,7 +452,7 @@ Proof.
     destruct (sound_in _ (cst_universes cb) _ IH wfr eq_refl) as [snd _].
     destruct (snd [] _ _ hty) as [hwty _].
     split; [exact hud|]. split; [exact hwty|].
-    cbn in hna. destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'.
+    cbn in hna. unfold const_val. destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'.
     + destruct (snd [] _ _ hbody') as [hwb [hsem]].
       split; [intros b' e; injection e as <-; exact hwb|].
       constructor. intros v hv. exact (hsem v (fun _ => ∅) hv ttS).
@@ -465,17 +465,18 @@ Qed.
 
 (** By induction on a well-formed environment with supported blocks and
     safe axioms, its interpretation is a model. *)
-Theorem env_model_wf {cf : checker_flags} em (hem : em = true -> em_hyp) univs retro decls :
+Theorem env_model_wf {cf : checker_flags} em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_hyp)
+    univs retro decls :
   on_global_univs univs ->
   on_global_decls (lift_typing typing) univs retro decls ->
   only_supported (mk_global_env univs decls retro) ->
-  safe_axioms_decls em decls ->
+  safe_axioms_decls em ac decls ->
   env_model (mk_global_env univs decls retro).
 Proof.
   intros hu hdecls hov hsa.
-  refine (env_model_wf_gen (fun rest T => safe_axiom_type em rest T) univs retro decls _ hu hdecls hov
-            (safe_axioms_ok _ _ hsa)).
-  intros Σr φ T s hm wfr hT hty. exact (safe_axiom_valid Σr hm wfr em hem φ T s hT hty).
+  refine (env_model_wf_gen (fun rest T => safe_axiom_type em ac rest T) univs retro decls _ hu hdecls hov
+            (safe_axioms_ok _ _ _ hsa)).
+  intros Σr φ T s hm wfr hT hty. exact (safe_axiom_ok Σr hm wfr em ac hem hac φ T s hT hty).
 Qed.
 
 End ModelBlocks.

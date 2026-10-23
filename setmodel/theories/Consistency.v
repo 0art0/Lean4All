@@ -9,25 +9,31 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelBlocks Consistency
 
     A closed proof of [forall P, P] would denote an element of the
     interpretation of its type, which holds only if [∅], the proof of every
-    true proposition, belongs to every proposition, [∅] included.  The safe
-    axioms denote [∅] too, which their types contain ([safe_axiom_valid]);
-    for excluded middle, this needs excluded middle on membership, so the
-    classical statement is proved in every model of [IZFU_EM]. *)
+    true proposition, belongs to every proposition, [∅] included.  A safe
+    axiom denotes the element [ZFchoice] chooses in its type, which
+    contains it ([safe_axiom_ok]): [∅] for the propositions, a choice
+    function for the axiom of choice.  For excluded middle, this needs
+    excluded middle on membership, so the classical statement is proved in
+    every model of [IZFU_EM]; for the axiom of choice, a global choice
+    operator, so that statement is proved in every model of [IZFU_AC].
+    The model is built with a [ChoiceOp], which [NoChoice] and
+    [ChoiceOf] provide. *)
 
-Module ConsistencyCore (Z : IZFU).
+Module ConsistencyCore (Z : IZFU) (C : ChoiceOp Z).
 Import Z.
-Module Import M := ModelBlocks.ModelBlocks Z.
+Module Import M := ModelBlocks.ModelBlocks Z C.
 Import L.
 
-Lemma consistency_gen {cf : checker_flags} em (hem : em = true -> em_hyp) (Σ : global_env_ext) na s t :
-  wf_ext Σ -> only_supported Σ.1 -> safe_axioms_decls em Σ.1.(declarations) ->
+Lemma consistency_gen {cf : checker_flags} em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_hyp)
+    (Σ : global_env_ext) na s t :
+  wf_ext Σ -> only_supported Σ.1 -> safe_axioms_decls em ac Σ.1.(declarations) ->
   Sort.is_propositional s = true ->
   Σ ;;; [] |- t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
 Proof.
   destruct Σ as [[univs decls retro] φ].
   intros [hwf hud] hov hna hs ht.
   have hwf' := hwf. destruct hwf' as [hu hdecls].
-  pose proof (env_model_wf em hem univs retro decls hu hdecls hov hna) as hm.
+  pose proof (env_model_wf em ac hem hac univs retro decls hu hdecls hov hna) as hm.
   destruct (sound_in _ φ _ hm hwf eq_refl) as [snd _].
   destruct (snd [] _ _ ht) as [_ [hsem]].
   destruct hud as [_ [_ [v hv]]].
@@ -40,16 +46,16 @@ Qed.
 
 (** A closed inhabitant of an inductive type without constructors would
     denote an element of the type's interpretation, which has none. *)
-Lemma empty_inductive_gen {cf : checker_flags} em (hem : em = true -> em_hyp)
+Lemma empty_inductive_gen {cf : checker_flags} em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_hyp)
     (Σ : global_env_ext) ind u args t mdecl idecl :
-  wf_ext Σ -> only_supported Σ.1 -> safe_axioms_decls em Σ.1.(declarations) ->
+  wf_ext Σ -> only_supported Σ.1 -> safe_axioms_decls em ac Σ.1.(declarations) ->
   declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
   Σ ;;; [] |- t : tInd ind u args -> False.
 Proof.
   destruct Σ as [[univs decls retro] φ].
   intros [hwf hud] hov hna hd hc ht.
   have hwf' := hwf. destruct hwf' as [hu hdecls].
-  pose proof (env_model_wf em hem univs retro decls hu hdecls hov hna) as hm.
+  pose proof (env_model_wf em ac hem hac univs retro decls hu hdecls hov hna) as hm.
   destruct (sound_in _ φ _ hm hwf eq_refl) as [snd _].
   destruct (snd [] _ _ ht) as [_ [hsem]].
   destruct hud as [_ [_ [v hv]]].
@@ -61,32 +67,56 @@ Qed.
 End ConsistencyCore.
 
 Module Consistency (Z : IZFU) : ConsistencySig.
-Module Import C := ConsistencyCore Z.
+Module ZC := NoChoice Z.
+Module Import C := ConsistencyCore Z ZC.
 
 Definition no_em : false = true -> M.em_hyp := fun e => match diff_false_true e with end.
+Definition no_ac : false = true -> M.ac_hyp := fun e => match diff_false_true e with end.
 
 Definition sprop_consistency Σ na t hwf hni hna ht :=
-  @consistency_gen sprop_checker_flags false no_em Σ na sSProp t hwf hni hna eq_refl ht.
+  @consistency_gen sprop_checker_flags false false no_em no_ac Σ na sSProp t hwf hni hna eq_refl ht.
 
 Definition prop_consistency Σ na t hwf hni hna ht :=
-  @consistency_gen prop_checker_flags false no_em Σ na sProp t hwf hni hna eq_refl ht.
+  @consistency_gen prop_checker_flags false false no_em no_ac Σ na sProp t hwf hni hna eq_refl ht.
 
 Definition empty_inductive {cf : checker_flags} Σ ind u args t mdecl idecl :=
-  @empty_inductive_gen cf false no_em Σ ind u args t mdecl idecl.
+  @empty_inductive_gen cf false false no_em no_ac Σ ind u args t mdecl idecl.
 
 End Consistency.
 
 (** In a model of [IZFU_EM], with excluded middle among the axioms. *)
 Module ConsistencyEM (Z : IZFU_EM) : ConsistencyEMSig.
-Module Import C := ConsistencyCore Z.
+Module ZC := NoChoice Z.
+Module Import C := ConsistencyCore Z ZC.
+
+Definition no_ac : false = true -> M.ac_hyp := fun e => match diff_false_true e with end.
 
 Definition sprop_consistency Σ na t hwf hni hna ht :=
-  @consistency_gen sprop_checker_flags true (fun _ => Z.ZFem) Σ na sSProp t hwf hni hna eq_refl ht.
+  @consistency_gen sprop_checker_flags true false (fun _ => Z.ZFem) no_ac Σ na sSProp t hwf hni hna eq_refl ht.
 
 Definition prop_consistency Σ na t hwf hni hna ht :=
-  @consistency_gen prop_checker_flags true (fun _ => Z.ZFem) Σ na sProp t hwf hni hna eq_refl ht.
+  @consistency_gen prop_checker_flags true false (fun _ => Z.ZFem) no_ac Σ na sProp t hwf hni hna eq_refl ht.
 
 Definition empty_inductive {cf : checker_flags} Σ ind u args t mdecl idecl :=
-  @empty_inductive_gen cf true (fun _ => Z.ZFem) Σ ind u args t mdecl idecl.
+  @empty_inductive_gen cf true false (fun _ => Z.ZFem) no_ac Σ ind u args t mdecl idecl.
 
 End ConsistencyEM.
+
+(** In a model of [IZFU_AC], with excluded middle and the axiom of choice
+    among the axioms. *)
+Module ConsistencyAC (Z : IZFU_AC) : ConsistencyACSig.
+Module ZC := ChoiceOf Z.
+Module Import C := ConsistencyCore Z ZC.
+
+Definition sprop_consistency Σ na t hwf hni hna ht :=
+  @consistency_gen sprop_checker_flags true true (fun _ => Z.ZFem) (fun _ => Z.ZFchoice_spec)
+    Σ na sSProp t hwf hni hna eq_refl ht.
+
+Definition prop_consistency Σ na t hwf hni hna ht :=
+  @consistency_gen prop_checker_flags true true (fun _ => Z.ZFem) (fun _ => Z.ZFchoice_spec)
+    Σ na sProp t hwf hni hna eq_refl ht.
+
+Definition empty_inductive {cf : checker_flags} Σ ind u args t mdecl idecl :=
+  @empty_inductive_gen cf true true (fun _ => Z.ZFem) (fun _ => Z.ZFchoice_spec) Σ ind u args t mdecl idecl.
+
+End ConsistencyAC.

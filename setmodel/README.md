@@ -36,13 +36,17 @@ Both are stated for typing at the recursor-shaped guard
 statements have no premise about the guard. Each theorem also has a classical
 twin (`ConsistencyEMSig`, `CheckerConsistencyEMSig`): in every model of
 `IZFU_EM`, the same holds with excluded middle among the admitted axioms
-(`classical_safe_axioms`).
+(`classical_safe_axioms`); and a twin with choice (`ConsistencyACSig`,
+`CheckerConsistencyACSig`, proved by `ConsistencyAC` and
+`CheckerConsistencyAC`): in every model of `IZFU_AC`, the same holds with
+excluded middle and the axiom of choice among the admitted axioms
+(`choice_safe_axioms`).
 
 ### The side conditions
 
 These are syntactic and decidable: [`theories/SupportedDec.v`](theories/SupportedDec.v)
-gives `only_supportedb`, `safe_axiomsb` and `classical_safe_axiomsb` with
-reflection lemmas.
+gives `only_supportedb`, `safe_axiomsb`, `classical_safe_axiomsb` and
+`choice_safe_axiomsb` with reflection lemmas.
 
 - `only_supported`: every inductive block is a `variant_decl` (no constructor
   mentions the block), a `prop_block` (all types propositions, possibly
@@ -58,9 +62,20 @@ reflection lemmas.
   before it, a type of one of the shapes of `safe_axiom_type`: proof
   irrelevance, UIP, `UIP_refl`, Streicher's K, propositional extensionality,
   functional extensionality (and excluded middle for
-  `classical_safe_axioms`). The inductive types and constants these types
-  mention (`eq`, `and`, `iff`, Lean's `Iff`, `or`, `False`, `not`) are
-  recognised by the shape of their declarations, never by name.
+  `classical_safe_axioms` and `choice_safe_axioms`; and, for
+  `choice_safe_axioms`, the axiom of choice `choice_type`:
+  `forall (A : Sort u), Nonempty A -> A`, Lean's `Classical.choice` at a
+  universe in `Type` or at `SProp`, and Rocq's
+  `forall A : Type, inhabited A -> A`). The inductive types and constants
+  these types mention (`eq`, `and`, `iff`, Lean's `Iff`, `or`, `False`,
+  `not`, Lean's `Nonempty`, Rocq's `inhabited`) are recognised by the shape
+  of their declarations, never by name.
+- An axiom denotes the element a choice operator picks in its type: `∅`,
+  the proof of every true proposition, for the propositions, and a choice
+  function for `choice_type`, which needs global choice in the set theory.
+  The model is built over a model `Z` of `IZFU` and a `ChoiceOp Z`
+  (`SetTheory.v`, not review surface), provided by `NoChoice Z` (choosing
+  `∅`) for `IZFU` and `IZFU_EM`, and by `ChoiceOf Z` for `IZFU_AC`.
 
 Fixpoints over the supported inductive types are covered, including fixpoints
 into `Type` over a recursive proposition with singleton elimination (the
@@ -71,8 +86,11 @@ recursion of `Acc_rect`; the guard reads non-uniform parameters as indices).
 - The set theory: the module type `IZFU` of
   [`theories/SetTheory.v`](theories/SetTheory.v) (IZF with an ω-sequence of
   Grothendieck universes, closed under W-types), resp. `IZFU_EM` (adds
-  excluded middle on membership). It is a module type, not global axioms; the
-  theorems are functors over it.
+  excluded middle on membership), resp. `IZFU_AC` (`IZFU_EM` with a global
+  choice operator `ZFchoice` and `ZFchoice_spec`: every inhabited set
+  contains its chosen element; it holds in `V_θ` for ZFC, whose choice
+  function on `V_θ \ {∅}` interprets it). These are module types, not
+  global axioms; the theorems are functors over them.
 - The axioms of Rocq's primitive types (`PrimInt63`, `PrimFloat`,
   `PrimString` and their specifications), which the PCUIC syntax mentions.
 - The definition of the guard, `structural_guard_checker` in
@@ -88,9 +106,10 @@ subproject outside the module types.
 
 [`theories/Assumptions.v`](theories/Assumptions.v), part of the build, runs
 `Print Assumptions` on the five theorems of both module types, at an arbitrary
-model `Z : IZFU` and at `ZE : IZFU_EM`. The output lists only the parameters
-and axioms of the model (`Z.*`; `ZE.*` adds `ZE.ZFem`) and the primitive-type
-axioms. To see it:
+model `Z : IZFU`, at `ZE : IZFU_EM` and at `ZA : IZFU_AC`. The output lists
+only the parameters and axioms of the model (`Z.*`, 27 entries; `ZE.*` adds
+`ZE.ZFem`; `ZA.*` adds `ZA.ZFem`, `ZA.ZFchoice` and `ZA.ZFchoice_spec`) and
+the 33 primitive-type axioms: 60, 61 and 63 entries. To see it:
 
 ```sh
 cd setmodel && rocq compile $(grep -- '^-R' _RocqProject | tr '\n' ' ') theories/Assumptions.v
@@ -106,7 +125,7 @@ or read the output of `make setmodel`. The guard side is printed at the end of
 | File | Content |
 |---|---|
 | `SetLogic.v`, `ZFLibrary.v`, `ZFNat.v`, `ZFAcc.v` | Vendored ZF library (see below), as functors over `IZFU` |
-| `SetTheory.v` | The module types `IZFU`, `IZFU_EM` (review surface) |
+| `SetTheory.v` | The module types `IZFU`, `IZFU_EM`, `IZFU_AC` (review surface); the choice operator `ChoiceOp` of the model, `NoChoice`, `ChoiceOf` |
 | `ModelSets.v` | Set-theoretic constructions: graphs, dependent and impredicative products, pairs, lists |
 | `ModelPCUICLemmas.v` | PCUIC lemmas the model uses; the global guard instances |
 | `ModelInterp.v` | Interpretation of raw terms |
@@ -137,8 +156,17 @@ for the source and the changes.
   propositions with data fields determined by indices (`plain_decl`);
   cofixpoints (the structural guard rejects them); primitive values (the
   kernel has no typing rule for them); axioms outside `safe_axiom_type`, in
-  particular Lean's `Quot.sound` and `Classical.choice` and Rocq's
-  `eq_rect_eq` and `JMeq_eq`.
+  particular Lean's `Quot.sound` and Rocq's `eq_rect_eq` and `JMeq_eq`.
+- Choice is covered in the form `forall A, Nonempty A -> A` only. Rocq's
+  standard library states it differently, as
+  `constructive_indefinite_description`, `epsilon_statement` and
+  `constructive_definite_description` (types of the form
+  `forall A P, ... -> {x | P x}`), and as the propositional principles
+  `relational_choice` and `dependent_unique_choice`; these are not covered.
+  All are true in a model of `IZFU_AC`; only their shapes are missing.
+- The `choice_type` examples of `AxiomExamples.v` follow the importer's
+  annotation rules; no exported Lean fixture with `Classical.choice` has
+  been checked against the shape.
 - The theorems are about PCUIC typing at `structural_guard_checker`. The
   extracted checker runs at `accept_all_guard` (no guard condition), so its
   verdicts are not covered; a corollary for the checker's runs needs a

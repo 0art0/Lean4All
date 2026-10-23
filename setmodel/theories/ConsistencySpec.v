@@ -20,8 +20,8 @@ From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
     types are among the propositions of [safe_axiom_type] (see
     [safe_axioms]): proof irrelevance, uniqueness of identity proofs,
     propositional and functional extensionality.  Other axioms are not
-    covered, in particular not Lean's [Quot.sound] and [Classical.choice]
-    nor Rocq's [eq_rect_eq] and [JMeq_eq].  Two features of the kernel are
+    covered, in particular not Lean's [Quot.sound] nor Rocq's [eq_rect_eq]
+    and [JMeq_eq].  Two features of the kernel are
     excluded ([plain_decl]): positivity that needs reducing a constructor
     argument's type, and large elimination of a strict proposition with
     data fields determined by its indices.  The inductive types may be
@@ -31,7 +31,9 @@ From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
     declared inductive type without constructors, in any sort.  For every
     model of [SetTheory.IZFU_EM], IZFU with excluded middle on membership,
     the same holds with excluded middle among the axioms
-    ([ConsistencyEMSig]).
+    ([ConsistencyEMSig]), and for every model of [SetTheory.IZFU_AC],
+    IZFU_EM with a global choice operator, with excluded middle and the
+    axiom of choice ([choice_type]) among the axioms ([ConsistencyACSig]).
 
     The statement depends on the guard condition of fixpoints.  Typing is
     taken with the recursor-shaped guard [structural_guard_checker]
@@ -56,8 +58,8 @@ From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
     sorts and fixing them loses no generality.
 
     [only_supported] and [safe_axioms] are decidable: [SupportedDec.v]
-    gives [only_supportedb], [safe_axiomsb] and [classical_safe_axiomsb]
-    with their reflection lemmas. *)
+    gives [only_supportedb], [safe_axiomsb], [classical_safe_axiomsb] and
+    [choice_safe_axiomsb] with their reflection lemmas. *)
 
 (** ** Safe axioms
 
@@ -65,10 +67,13 @@ From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
     the propositions of [safe_axiom_type], all true in the set model: proof
     irrelevance, uniqueness of identity proofs (as [UIP], [UIP_refl] and
     Streicher's [K]), propositional extensionality, functional
-    extensionality and, for [classical_safe_axioms] only, excluded
-    middle.  The type is matched against the declarations BEFORE the axiom,
+    extensionality, for [classical_safe_axioms] and [choice_safe_axioms]
+    excluded middle, and for [choice_safe_axioms] only the axiom of choice,
+    which is not a proposition: it denotes an element of its type chosen
+    in the model.  The type is matched against the declarations BEFORE the axiom,
     and the inductive types and constants it mentions ([eq], [and], [iff],
-    Lean's [Iff], [or], [False], [not]) are recognised by the shape of their
+    Lean's [Iff], [or], [False], [not], Lean's [Nonempty], Rocq's
+    [inhabited]) are recognised by the shape of their
     declarations, never by name.  Binder names and universe levels and
     instances are not matched.  The sorts that decide whether a product, an
     application or a function is a proposition or a proof are matched; the
@@ -111,6 +116,21 @@ Definition eq_shape (mdecl : mutual_inductive_body) : bool :=
                       {| decl_body := None; decl_type := tSort _ |}];
        ind_bodies := [{| ind_sort := s; ind_indices := [{| decl_body := None; decl_type := tRel 1 |}];
                         ind_ctors := [{| cstr_args := []; cstr_indices := [tRel 0] |}] |}] |} =>
+    prop_sort s
+  | _ => false
+  end.
+
+(** [Inductive Nonempty (A : Sort u) : Prop := intro : A -> Nonempty A]
+    (Lean) or [Inductive inhabited (A : Type) : Prop := inhabits : A ->
+    inhabited A] (Rocq), [A] in any sort.  Parameter [A]; the field under
+    [A]. *)
+Definition nonempty_shape (mdecl : mutual_inductive_body) : bool :=
+  match mdecl with
+  | {| ind_npars := 1;
+       ind_params := [{| decl_body := None; decl_type := tSort _ |}];
+       ind_bodies := [{| ind_sort := s; ind_indices := [];
+                        ind_ctors := [{| cstr_args := [{| decl_body := None; decl_type := tRel 0 |}];
+                                         cstr_indices := [] |}] |}] |} =>
     prop_sort s
   | _ => false
   end.
@@ -292,24 +312,43 @@ Definition classic_type (decls : global_declarations) (T : term) : bool :=
   | _ => false
   end.
 
-Definition safe_axiom_type (em : bool) (decls : global_declarations) (T : term) : bool :=
+(** The axiom of choice [forall (A : Sort u), Nonempty A -> A] (Lean's
+    [Classical.choice]; Rocq's [forall A : Type, inhabited A -> A]),
+    admitted only when [ac] is [true].  Either the instance in [Type]
+    ([A : Type@{u}], both codomains relevant), whose value in the model is
+    a choice function, or the instance in a propositional sort ([A :
+    SProp] in Lean's [Classical.choice.{0}]), a true proposition.  The
+    premise [Nonempty A] is annotated as a proposition.  Contexts [], [A],
+    [h; A] ([h] the premise). *)
+Definition choice_type (decls : global_declarations) (T : term) : bool :=
+  match T with
+  | tProd _ _ s1 (tSort sA) (tProd _ s2 s3 (tInd n _ [tRel 0]) (tRel 1)) =>
+    prop_sort s2 && ind_shaped nonempty_shape decls n &&
+    ((type_sort s1 && type_sort s3) || (prop_sort sA && prop_sort s1 && prop_sort s3))
+  | _ => false
+  end.
+
+Definition safe_axiom_type (em ac : bool) (decls : global_declarations) (T : term) : bool :=
   proof_irrelevance_type decls T || uip_type decls T || uip_refl_type decls T ||
   streicher_k_type decls T || propext_type decls T || funext_type decls T ||
-  (em && classic_type decls T).
+  (em && classic_type decls T) || (ac && choice_type decls T).
 
 (** Every axiom has a safe type, read in the declarations before it. *)
-Fixpoint safe_axioms_decls (em : bool) (decls : global_declarations) : Prop :=
+Fixpoint safe_axioms_decls (em ac : bool) (decls : global_declarations) : Prop :=
   match decls with
   | [] => True
   | (_, ConstantDecl cb) :: rest =>
-    (cb.(cst_body) = None -> safe_axiom_type em rest cb.(cst_type)) /\ safe_axioms_decls em rest
-  | (_, InductiveDecl _) :: rest => safe_axioms_decls em rest
+    (cb.(cst_body) = None -> safe_axiom_type em ac rest cb.(cst_type)) /\ safe_axioms_decls em ac rest
+  | (_, InductiveDecl _) :: rest => safe_axioms_decls em ac rest
   end.
 
-Definition safe_axioms (Σ : global_env) : Prop := safe_axioms_decls false Σ.(declarations).
+Definition safe_axioms (Σ : global_env) : Prop := safe_axioms_decls false false Σ.(declarations).
 
 (** Safe axioms, excluded middle included. *)
-Definition classical_safe_axioms (Σ : global_env) : Prop := safe_axioms_decls true Σ.(declarations).
+Definition classical_safe_axioms (Σ : global_env) : Prop := safe_axioms_decls true false Σ.(declarations).
+
+(** Safe axioms, excluded middle and the axiom of choice included. *)
+Definition choice_safe_axioms (Σ : global_env) : Prop := safe_axioms_decls true true Σ.(declarations).
 
 (** Inductive blocks that are variants: no constructor argument or index
     mentions the block, so no type is recursive and no two types of a block
@@ -460,3 +499,24 @@ Module Type ConsistencyEMSig.
     @typing cf structural_guard_checker Σ [] t (tInd ind u args) -> False.
 
 End ConsistencyEMSig.
+
+Module Type ConsistencyACSig.
+
+  Axiom sprop_consistency : forall (Σ : global_env_ext) na t,
+    @wf_ext sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
+    @typing sprop_checker_flags structural_guard_checker Σ []
+      t (tProd na (Sort.super sSProp) sSProp (tSort sSProp) (tRel 0)) ->
+    False.
+
+  Axiom prop_consistency : forall (Σ : global_env_ext) na t,
+    @wf_ext prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
+    @typing prop_checker_flags structural_guard_checker Σ []
+      t (tProd na (Sort.super sProp) sProp (tSort sProp) (tRel 0)) ->
+    False.
+
+  Axiom empty_inductive : forall {cf : checker_flags} (Σ : global_env_ext) ind u args t mdecl idecl,
+    @wf_ext cf structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
+    declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
+    @typing cf structural_guard_checker Σ [] t (tInd ind u args) -> False.
+
+End ConsistencyACSig.

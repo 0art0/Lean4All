@@ -12,7 +12,8 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLem
 (** * The interpretation of a global environment
 
     A constant denotes its body, interpreted in the environment before it, at
-    the valuation its universe instance determines; a block denotes the
+    the valuation its universe instance determines, and an axiom the element
+    the choice operator [ChoiceOp] chooses in its type; a block denotes the
     constructions of [ModelInductive], or the least fixed point of
     [ModelRecursive] when it is recursive.  Extending a modelled environment
     by a declaration that provides what [decl_ok] asks keeps it modelled
@@ -20,21 +21,24 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLem
     ([sound_in]); [ModelBlocks] shows that every supported block provides
     it. *)
 
-Module ModelGlobal (Import Z : IZFU).
+Module ModelGlobal (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelFixType.ModelFixType Z.
 Import L.
 
 Set Default Goal Selector "!".
 
+(** A constant denotes its body, an axiom the element [ZFchoice] chooses in
+    its type: [∅] when the type is a true proposition ([ZFchoice_empty]),
+    and in a model of [IZFU_AC] an element of any inhabited type. *)
+Definition const_val (g : genv) (v : valuation) (cb : constant_body) : ZFSet :=
+  match cb.(cst_body) with
+  | Some b => interp g v (fun _ => ∅) b
+  | None => ZFchoice (interp g v (fun _ => ∅) cb.(cst_type))
+  end.
+
 Definition const_of (g : genv) (kn : kername) (cb : constant_body) :
     kername -> Instance.t -> valuation -> ZFSet :=
-  fun c u v =>
-    if c == kn then
-      match cb.(cst_body) with
-      | Some b => interp g (subst_instance_valuation u v) (fun _ => ∅) b
-      | None => ∅
-      end
-    else g.(g_const) c u v.
+  fun c u v => if c == kn then const_val g (subst_instance_valuation u v) cb else g.(g_const) c u v.
 
 (** A block's constructors and branches denote the constructions of
     [ModelInductive] over the declarations before it. *)
@@ -188,10 +192,10 @@ Proof.
   - split; [|split; [|split]]; intros; reflexivity.
   - pose proof IH as IH'. destruct IH' as [hc [hi [hk hb]]].
     split; [|split; [|split]]; [|exact hi|exact hk|exact hb].
-    intros c u1 u2 v1 v2 [hm hp]. unfold const_of. cbn.
+    intros c u1 u2 v1 v2 [hm hp]. unfold const_of, const_val. cbn.
     destruct (c == kn); [|now apply hc; split].
-    destruct cst_body; [|reflexivity].
-    apply interp_agree; [exact IH|]. split; [exact hm|exact hp].
+    destruct cst_body; [|apply (fequal ZFchoice)].
+    all: apply interp_agree; [exact IH|]; split; [exact hm|exact hp].
   - have hbase := block_base_ok _ kn mdecl IH.
     pose proof hbase as hbase'. destruct hbase' as [hc [_ [hk hb]]].
     pose proof IH as IH'. destruct IH' as [_ [hi _]].
@@ -223,10 +227,7 @@ Qed.
 
 Lemma genv_of_head kn cb rest u v :
   (genv_of ((kn, ConstantDecl cb) :: rest)).(g_const) kn u v =
-  match cb.(cst_body) with
-  | Some b => interp (genv_of rest) (subst_instance_valuation u v) (fun _ => ∅) b
-  | None => ∅
-  end.
+  const_val (genv_of rest) (subst_instance_valuation u v) cb.
 Proof. cbn. unfold const_of. now rw eqb_refl. Qed.
 
 Lemma declared_name_fresh univs retro kn rest c :
@@ -728,9 +729,9 @@ Record block_ok {cf : checker_flags} (Σr : global_env) (kn : kername)
 }.
 
 (** What a declaration, checked against the environment before it, provides:
-    a definition's body inhabits its type, an axiom's type contains [∅] (it
-    is a true proposition), an inductive block is supported and satisfies
-    [block_ok]. *)
+    a constant's value inhabits its type (for an axiom, the type contains
+    the element [ZFchoice] chooses), an inductive block is supported and
+    satisfies [block_ok]. *)
 Definition decl_ok {cf : checker_flags} (Σr : global_env) (kn : kername) (d : global_decl) : Type :=
   match d with
   | ConstantDecl cb =>
@@ -738,10 +739,7 @@ Definition decl_ok {cf : checker_flags} (Σr : global_env) (kn : kername) (d : g
     wfm (declared_name Σr) 0 cb.(cst_type) ×
     (forall b, cb.(cst_body) = Some b -> wfm (declared_name Σr) 0 b) ×
     Box (forall v, satisfies v (global_ext_constraints (Σr, cst_universes cb)) ->
-           match cb.(cst_body) with
-           | Some b => interp (genv_of Σr.(declarations)) v (fun _ => ∅) b
-           | None => ∅
-           end ∈ interp (genv_of Σr.(declarations)) v (fun _ => ∅) cb.(cst_type))
+           const_val (genv_of Σr.(declarations)) v cb ∈ interp (genv_of Σr.(declarations)) v (fun _ => ∅) cb.(cst_type))
   | InductiveDecl mdecl => supported_decl kn mdecl × block_ok Σr kn mdecl
   end.
 
@@ -1461,7 +1459,7 @@ Proof.
   - intros c cb b u v γ hc hb. constructor.
     destruct (declared_cons_inv _ _ _ _ _ _ _ hfresh hc) as [[-> ->]|[hne hc']].
     + destruct hdecl as [_ [_ [hwb _]]]. have hwb' := hwb b hb.
-      rw genv_of_head hb.
+      rw genv_of_head. unfold const_val. rw hb.
       refine (trans _ (sym (interp_subst_instance _ _ _ _ _ (genv_of_ok _)))).
       refine (trans _ (sym (interp_genv_fresh univs retro kn _ rest _ γ 0 _ hfresh hwb'))).
       apply (interp_closed _ _ 0 _ _ _ _ hwb'). intros n hn. lia.

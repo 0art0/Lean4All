@@ -8,9 +8,9 @@ From MetaRocq.SetModel Require Import ConsistencySpec.
     [safe_axiom_type] admits
 
     Not part of the theorem.  Hand-written declarations of Rocq's [eq],
-    [and], [iff] and of Lean's [Eq] (Lean's [Prop] read as [SProp]) and
-    [Iff], and the types of the admitted axioms over them, as an exporter
-    produces them.  [safe_axiom_type] accepts each of them and rejects
+    [and], [iff], [or], [False], [not], [inhabited] and of Lean's [Eq]
+    (Lean's [Prop] read as [SProp]), [Iff] and [Nonempty], and the types of
+    the admitted axioms over them, as an exporter produces them.  [safe_axiom_type] accepts each of them and rejects
     false or unsupported statements, statements over blocks of the wrong
     shape and statements read before the declarations they mention.
     Typing (the [wf_ext] of these environments) is not checked here. *)
@@ -127,17 +127,17 @@ Definition funext_ty k :=
        (prod s0 sProp (tRel 3) (eqT k (app s1 (tRel 3) (tRel 0)) (app s0 (tRel 2) (tRel 0)) (app s0 (tRel 1) (tRel 0))))
        (eqT k (prod s0 s0 (tRel 4) (app s1 (tRel 4) (tRel 0))) (tRel 2) (tRel 1)))))).
 
-Example rocq_proof_irrelevance : safe_axiom_type false rocq_decls (proof_irrelevance_ty eq_kn).
+Example rocq_proof_irrelevance : safe_axiom_type false false rocq_decls (proof_irrelevance_ty eq_kn).
 Proof. reflexivity. Qed.
-Example rocq_uip : safe_axiom_type false rocq_decls (uip_ty eq_kn).
+Example rocq_uip : safe_axiom_type false false rocq_decls (uip_ty eq_kn).
 Proof. reflexivity. Qed.
-Example rocq_uip_refl : safe_axiom_type false rocq_decls (uip_refl_ty eq_kn).
+Example rocq_uip_refl : safe_axiom_type false false rocq_decls (uip_refl_ty eq_kn).
 Proof. reflexivity. Qed.
-Example rocq_streicher_k : safe_axiom_type false rocq_decls (streicher_k_ty eq_kn).
+Example rocq_streicher_k : safe_axiom_type false false rocq_decls (streicher_k_ty eq_kn).
 Proof. reflexivity. Qed.
-Example rocq_propext : safe_axiom_type false rocq_decls propext_ty.
+Example rocq_propext : safe_axiom_type false false rocq_decls propext_ty.
 Proof. reflexivity. Qed.
-Example rocq_funext : safe_axiom_type false rocq_decls (funext_ty eq_kn).
+Example rocq_funext : safe_axiom_type false false rocq_decls (funext_ty eq_kn).
 Proof. reflexivity. Qed.
 
 (** ** Axiom types (Lean) *)
@@ -149,28 +149,28 @@ Definition lean_propext_ty :=
     (prod sSProp sSProp (tInd (mkInd Iff_kn 0) [] [tRel 1; tRel 0])
       (eqT Eq_kn (tSort sSProp) (tRel 2) (tRel 1)))).
 
-Example lean_propext : safe_axiom_type false lean_decls lean_propext_ty.
+Example lean_propext : safe_axiom_type false false lean_decls lean_propext_ty.
 Proof. reflexivity. Qed.
-Example lean_proof_irrelevance : safe_axiom_type false lean_decls (proof_irrelevance_ty Eq_kn).
+Example lean_proof_irrelevance : safe_axiom_type false false lean_decls (proof_irrelevance_ty Eq_kn).
 Proof. reflexivity. Qed.
 
 (** ** Rejected types *)
 
 (** [forall P : Prop, P] *)
-Example reject_false : safe_axiom_type false rocq_decls (prod s1 sProp Prop_ (tRel 0)) = false.
+Example reject_false : safe_axiom_type false false rocq_decls (prod s1 sProp Prop_ (tRel 0)) = false.
 Proof. reflexivity. Qed.
 
 (** [forall (U : Type) (x y : U), x = y], the shape a [Quot.sound] over a
     total relation would have once its quotient is read as a wrapper. *)
 Example reject_all_equal :
-  safe_axiom_type false rocq_decls
+  safe_axiom_type false false rocq_decls
     (prod s1 sProp Type_ (prod s0 sProp (tRel 0) (prod s0 sProp (tRel 1) (eqT eq_kn (tRel 2) (tRel 1) (tRel 0)))))
   = false.
 Proof. reflexivity. Qed.
 
 (** Proof irrelevance for a type: [forall (P : Type) (p q : P), p = q]. *)
 Example reject_type_irrelevance :
-  safe_axiom_type false rocq_decls
+  safe_axiom_type false false rocq_decls
     (prod s1 sProp Type_ (prod s0 sProp (tRel 0) (prod s0 sProp (tRel 1) (eqT eq_kn (tRel 2) (tRel 1) (tRel 0)))))
   = false.
 Proof. reflexivity. Qed.
@@ -178,18 +178,18 @@ Proof. reflexivity. Qed.
 (** UIP over an equality in [Type] (a type of paths). *)
 Definition paths_kn := kn "paths".
 Example reject_paths_uip :
-  safe_axiom_type false ((paths_kn, InductiveDecl (eq_block s0)) :: rocq_decls) (uip_ty paths_kn) = false.
+  safe_axiom_type false false ((paths_kn, InductiveDecl (eq_block s0)) :: rocq_decls) (uip_ty paths_kn) = false.
 Proof. reflexivity. Qed.
 
 (** Functional extensionality over an equality in [Type]. *)
 Example reject_paths_funext :
-  safe_axiom_type false ((paths_kn, InductiveDecl (eq_block s0)) :: rocq_decls) (funext_ty paths_kn) = false.
+  safe_axiom_type false false ((paths_kn, InductiveDecl (eq_block s0)) :: rocq_decls) (funext_ty paths_kn) = false.
 Proof. reflexivity. Qed.
 
 (** Functional extensionality with [f] and [g] annotated in different
     universes. *)
 Example reject_funext_annotations :
-  safe_axiom_type false rocq_decls
+  safe_axiom_type false false rocq_decls
     (prod s1 sProp Type_ (prod s1 sProp (prod s0 s1 (tRel 0) Type_)
       (prod s0 sProp (prod s0 s0 (tRel 1) (app s1 (tRel 1) (tRel 0)))
       (prod s0 sProp (prod s1 s0 (tRel 2) (app s1 (tRel 2) (tRel 0)))
@@ -201,24 +201,24 @@ Proof. reflexivity. Qed.
 
 (** A product read as a function space, not as a proposition. *)
 Example reject_relevant_product :
-  safe_axiom_type false rocq_decls
+  safe_axiom_type false false rocq_decls
     (prod s1 s0 Prop_ (prod sProp sProp (tRel 0) (prod sProp sProp (tRel 1) (eqT eq_kn (tRel 2) (tRel 1) (tRel 0)))))
   = false.
 Proof. reflexivity. Qed.
 
 (** A block named [eq] of another shape (here [and]). *)
 Example reject_wrong_eq :
-  safe_axiom_type false [(eq_kn, InductiveDecl and_block)] (proof_irrelevance_ty eq_kn) = false.
+  safe_axiom_type false false [(eq_kn, InductiveDecl and_block)] (proof_irrelevance_ty eq_kn) = false.
 Proof. reflexivity. Qed.
 
 (** The name does not matter: [eq] declared as [foo]. *)
 Example accept_renamed :
-  safe_axiom_type false [(kn "foo", InductiveDecl (eq_block sProp))] (proof_irrelevance_ty (kn "foo")).
+  safe_axiom_type false false [(kn "foo", InductiveDecl (eq_block sProp))] (proof_irrelevance_ty (kn "foo")).
 Proof. reflexivity. Qed.
 
 (** Propositional extensionality with [iff] replaced by [and]. *)
 Example reject_propext_and :
-  safe_axiom_type false rocq_decls
+  safe_axiom_type false false rocq_decls
     (prod s1 sProp Prop_ (prod s1 sProp Prop_
       (prod sProp sProp (tInd (mkInd and_kn 0) [] [tRel 1; tRel 0]) (eqT eq_kn Prop_ (tRel 2) (tRel 1)))))
   = false.
@@ -269,15 +269,124 @@ Definition classical_decls : global_declarations :=
 Definition classic_ty N := prod s1 sProp Prop_ (tInd (mkInd or_kn 0) [] [tRel 0; N]).
 Definition notP := app s1 (tConst not_kn []) (tRel 0).
 
-Example classic_em : safe_axiom_type true classical_decls (classic_ty notP).
+Example classic_em : safe_axiom_type true false classical_decls (classic_ty notP).
 Proof. reflexivity. Qed.
-Example classic_em_unfolded : safe_axiom_type true classical_decls (classic_ty (prod sProp sProp (tRel 0) FalseT)).
+Example classic_em_unfolded : safe_axiom_type true false classical_decls (classic_ty (prod sProp sProp (tRel 0) FalseT)).
 Proof. reflexivity. Qed.
-Example reject_classic_intuitionistic : safe_axiom_type false classical_decls (classic_ty notP) = false.
+Example reject_classic_intuitionistic : safe_axiom_type false false classical_decls (classic_ty notP) = false.
 Proof. reflexivity. Qed.
 
 (** [forall P : Prop, P \/ P] is rejected. *)
-Example reject_classic_or_self : safe_axiom_type true classical_decls (classic_ty (tRel 0)) = false.
+Example reject_classic_or_self : safe_axiom_type true false classical_decls (classic_ty (tRel 0)) = false.
+Proof. reflexivity. Qed.
+
+(** ** The axiom of choice *)
+
+Definition Nonempty_kn := kn "Nonempty".
+Definition inhabited_kn := kn "inhabited".
+
+(** [Nonempty (A : Sort u) : s := intro : A -> Nonempty A] at a parameter
+    of type [tSort sA], with the field annotated [sA]: Lean's [Nonempty]
+    at a universe parameter in [Type] ([s] is [SProp], elimination into
+    [SProp] only), Rocq's [inhabited] ([s] is [Prop]), or Lean's
+    [Nonempty.{0}] ([sA] is [SProp], any elimination).  [args] are the
+    constructor's fields, [idx] the indices: one field [A], no index, for
+    the real declarations. *)
+Definition nonempty_block_gen (s sA : sort) (kelim : allowed_eliminations) (args : context) (idx : context)
+    (ctors_extra : list constructor_body) :=
+  {| ind_finite := Finite; ind_npars := 1;
+     ind_params := [vass g_name s1 (tSort sA)];
+     ind_bodies :=
+       [{| ind_name := "Nonempty"; ind_indices := idx; ind_sort := s;
+           ind_type := g_dummy; ind_type_sort := s1; ind_kelim := Some kelim;
+           ind_ctors :=
+             {| cstr_name := "intro"; cstr_args := args; cstr_indices := [];
+                cstr_type := g_dummy; cstr_arity := #|args| |} :: ctors_extra;
+           ind_projs := []; ind_relevance := Relevant |}];
+     ind_universes := Monomorphic_ctx; ind_variance := None |}.
+
+Definition nonempty_block (s sA : sort) (kelim : allowed_eliminations) :=
+  nonempty_block_gen s sA kelim [vass g_name sA (tRel 0)] [] [].
+
+Definition choice_decls : global_declarations :=
+  [(Nonempty_kn, InductiveDecl (nonempty_block sSProp s0 IntoSProp));
+   (inhabited_kn, InductiveDecl (nonempty_block sProp s0 IntoProp))] ++ classical_decls.
+
+(** [forall (A : Sort sA), N A -> A], the binder of [A] annotated [sA1],
+    the premise [sN], the codomains [sB1] (outer) and [sB2] (inner), as
+    the exporter annotates it: [Classical.choice : forall {α : Sort u},
+    Nonempty α -> α] at [u] in [Type] is [choice_ty Nonempty_kn s1 s0
+    s0 sSProp s0]. *)
+Definition choice_ty k sA1 sA sB1 sN sB2 :=
+  prod sA1 sB1 (tSort sA) (prod sN sB2 (tInd (mkInd k 0) [] [tRel 0]) (tRel 1)).
+
+(** Lean's [Classical.choice], and Rocq's [forall A : Type, inhabited A -> A]. *)
+Example lean_choice : safe_axiom_type true true choice_decls (choice_ty Nonempty_kn s1 s0 s0 sSProp s0).
+Proof. reflexivity. Qed.
+Example rocq_choice : safe_axiom_type true true choice_decls (choice_ty inhabited_kn s1 s0 s0 sProp s0).
+Proof. reflexivity. Qed.
+
+(** Lean's [Classical.choice.{0} : forall α : SProp, Nonempty α -> α], a
+    true proposition over [Nonempty.{0}]. *)
+Definition Nonempty0_kn := kn "Nonempty0".
+Definition choice0_decls : global_declarations :=
+  (Nonempty0_kn, InductiveDecl (nonempty_block sSProp sSProp IntoAny)) :: choice_decls.
+
+Example lean_choice0 :
+  safe_axiom_type true true choice0_decls (choice_ty Nonempty0_kn s1 sSProp sSProp sSProp sSProp).
+Proof. reflexivity. Qed.
+
+(** Choice is admitted only with [ac]. *)
+Example reject_choice_classical :
+  safe_axiom_type true false choice_decls (choice_ty Nonempty_kn s1 s0 s0 sSProp s0) = false.
+Proof. reflexivity. Qed.
+Example reject_choice_intuitionistic :
+  safe_axiom_type false false choice_decls (choice_ty Nonempty_kn s1 s0 s0 sSProp s0) = false.
+Proof. reflexivity. Qed.
+
+(** Near misses, rejected with [ac]: a premise without the field ([forall
+    A : Type, True -> A]), with two constructors, with an index, or in
+    [Type]; the premise annotated as relevant; a relevant codomain under a
+    propositional one; the premise returned instead of [A]; and [forall A
+    : Type, A]. *)
+Definition bad_kn := kn "bad".
+Definition with_bad (mdecl : mutual_inductive_body) : global_declarations :=
+  (bad_kn, InductiveDecl mdecl) :: choice_decls.
+Definition bad_choice_ty := choice_ty bad_kn s1 s0 s0 sProp s0.
+
+Example reject_choice_no_field :
+  safe_axiom_type true true (with_bad (nonempty_block_gen sProp s0 IntoProp [] [] [])) bad_choice_ty = false.
+Proof. reflexivity. Qed.
+Example reject_choice_two_ctors :
+  safe_axiom_type true true
+    (with_bad (nonempty_block_gen sProp s0 IntoProp [vass g_name s0 (tRel 0)] []
+       [{| cstr_name := "intro2"; cstr_args := [vass g_name s0 (tRel 0)]; cstr_indices := [];
+           cstr_type := g_dummy; cstr_arity := 1 |}]))
+    bad_choice_ty = false.
+Proof. reflexivity. Qed.
+Example reject_choice_index :
+  safe_axiom_type true true
+    (with_bad (nonempty_block_gen sProp s0 IntoProp [vass g_name s0 (tRel 0)] [vass g_name s0 (tRel 0)] []))
+    bad_choice_ty = false.
+Proof. reflexivity. Qed.
+Example reject_choice_type_wrapper :
+  safe_axiom_type true true (with_bad (nonempty_block s0 s0 IntoAny)) (choice_ty bad_kn s1 s0 s0 s0 s0) = false.
+Proof. reflexivity. Qed.
+Example reject_choice_relevant_premise :
+  safe_axiom_type true true choice_decls (choice_ty inhabited_kn s1 s0 s0 s0 s0) = false.
+Proof. reflexivity. Qed.
+Example reject_choice_mixed_sorts :
+  safe_axiom_type true true choice_decls (choice_ty inhabited_kn s1 s0 sProp sProp s0) = false.
+Proof. reflexivity. Qed.
+Example reject_choice_prop_of_type :
+  safe_axiom_type true true choice_decls (choice_ty inhabited_kn s1 s0 sProp sProp sProp) = false.
+Proof. reflexivity. Qed.
+Example reject_choice_returns_premise :
+  safe_axiom_type true true choice_decls
+    (prod s1 s0 Type_ (prod sProp sProp (tInd (mkInd inhabited_kn 0) [] [tRel 0]) (tRel 0))) = false.
+Proof. reflexivity. Qed.
+Example reject_choice_any :
+  safe_axiom_type true true choice_decls (prod s1 s0 Type_ (tRel 0)) = false.
 Proof. reflexivity. Qed.
 
 (** ** Whole environments *)
@@ -313,4 +422,16 @@ Example classical_env_safe : classical_safe_axioms classical_env.
 Proof. repeat split; intros h; first [discriminate h|vm_compute; reflexivity]. Qed.
 
 Example classical_env_not_safe : ~ safe_axioms classical_env.
+Proof. intros [h _]. specialize (h eq_refl). vm_compute in h. discriminate h. Qed.
+
+Definition choice_env : global_env :=
+  {| universes := ContextSet.empty; retroknowledge := Retroknowledge.empty;
+     declarations :=
+       [(kn "choice", ConstantDecl (ax (choice_ty Nonempty_kn s1 s0 s0 sSProp s0)));
+        (kn "classic", ConstantDecl (ax (classic_ty notP)))] ++ choice_decls |}.
+
+Example choice_env_safe : choice_safe_axioms choice_env.
+Proof. repeat split; intros h; first [discriminate h|vm_compute; reflexivity]. Qed.
+
+Example choice_env_not_classical : ~ classical_safe_axioms choice_env.
 Proof. intros [h _]. specialize (h eq_refl). vm_compute in h. discriminate h. Qed.

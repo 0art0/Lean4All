@@ -17,29 +17,33 @@ Proof.
   intros h. symmetry. apply reflect_iff, forallbP. intros x. apply iff_reflect. symmetry. exact (h x).
 Qed.
 
-Fixpoint safe_axioms_declsb (em : bool) (decls : global_declarations) : bool :=
+Fixpoint safe_axioms_declsb (em ac : bool) (decls : global_declarations) : bool :=
   match decls with
   | [] => true
   | (_, ConstantDecl cb) :: rest =>
-    option_default (fun _ => true) cb.(cst_body) (safe_axiom_type em rest cb.(cst_type)) &&
-    safe_axioms_declsb em rest
-  | (_, InductiveDecl _) :: rest => safe_axioms_declsb em rest
+    option_default (fun _ => true) cb.(cst_body) (safe_axiom_type em ac rest cb.(cst_type)) &&
+    safe_axioms_declsb em ac rest
+  | (_, InductiveDecl _) :: rest => safe_axioms_declsb em ac rest
   end.
 
-Lemma safe_axioms_declsb_spec em decls : safe_axioms_declsb em decls <-> safe_axioms_decls em decls.
+Lemma safe_axioms_declsb_spec em ac decls : safe_axioms_declsb em ac decls <-> safe_axioms_decls em ac decls.
 Proof.
   induction decls as [|[kn [cb|mdecl]] rest IH]; cbn; [easy| |exact IH].
   rw andb_and IH. destruct (cst_body cb); cbn; [|intuition congruence].
   split; intros [h1 h2]; split; try exact h2; [discriminate|reflexivity].
 Qed.
 
-Definition safe_axiomsb (Σ : global_env) : bool := safe_axioms_declsb false Σ.(declarations).
-Definition classical_safe_axiomsb (Σ : global_env) : bool := safe_axioms_declsb true Σ.(declarations).
+Definition safe_axiomsb (Σ : global_env) : bool := safe_axioms_declsb false false Σ.(declarations).
+Definition classical_safe_axiomsb (Σ : global_env) : bool := safe_axioms_declsb true false Σ.(declarations).
+Definition choice_safe_axiomsb (Σ : global_env) : bool := safe_axioms_declsb true true Σ.(declarations).
 
 Lemma safe_axiomsb_spec Σ : safe_axiomsb Σ <-> safe_axioms Σ.
 Proof. apply safe_axioms_declsb_spec. Qed.
 
 Lemma classical_safe_axiomsb_spec Σ : classical_safe_axiomsb Σ <-> classical_safe_axioms Σ.
+Proof. apply safe_axioms_declsb_spec. Qed.
+
+Lemma choice_safe_axiomsb_spec Σ : choice_safe_axiomsb Σ <-> choice_safe_axioms Σ.
 Proof. apply safe_axioms_declsb_spec. Qed.
 
 Definition variant_ctorb (kn : kername) (cdecl : constructor_body) : bool :=
@@ -189,6 +193,9 @@ Proof. apply iff_reflect. symmetry. apply safe_axiomsb_spec. Qed.
 
 Lemma classical_safe_axiomsP Σ : reflect (classical_safe_axioms Σ) (classical_safe_axiomsb Σ).
 Proof. apply iff_reflect. symmetry. apply classical_safe_axiomsb_spec. Qed.
+
+Lemma choice_safe_axiomsP Σ : reflect (choice_safe_axioms Σ) (choice_safe_axiomsb Σ).
+Proof. apply iff_reflect. symmetry. apply choice_safe_axiomsb_spec. Qed.
 
 Lemma only_supportedP Σ : reflect (only_supported Σ) (only_supportedb Σ).
 Proof. apply iff_reflect. symmetry. apply only_supportedb_spec. Qed.
