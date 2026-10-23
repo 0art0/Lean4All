@@ -3,6 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
   TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck TemplateDirectEnvCheck
@@ -40,15 +41,16 @@ Proof.
   2: { exfalso. apply bad. now rw universes. }
   pose (Σ := (mk_global_env univs ds retro, universes_decl_of_decl d) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
-  destruct resources as [injectivity retyping normalization comparison guardCorrect].
-  destruct (injectivity Σ wfΣ) as [hInj], (retyping Σ wfΣ) as [hQuot], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
+  destruct resources as [injectivity normalization comparison guardCorrect].
+  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
+  pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guardCorrect Σ _ wfΣ prefix) as [guarded], (complete Σ _ wfΣ prefix) as [completeGuard].
-  pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hQuot hNorm hComparison translated
+  pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guarded completeGuard).
   destruct d as [cd|md].
   - cbn in erased. injection erased as <-. cbn [raw_universes_decl].
-    destruct (direct_constant_declaration_complete settings cd plain valid) as [view [s computed]].
+    destruct (direct_constant_declaration_complete settings kn cd plain valid) as [view [s computed]].
     eapply direct_bind_some; [exact computed|]. rw view. apply hasdef_ret.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].

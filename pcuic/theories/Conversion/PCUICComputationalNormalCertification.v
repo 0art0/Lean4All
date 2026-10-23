@@ -16,6 +16,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate PCUICProjectionRetyping
  PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICNormalInjectivity
+  PCUICQuotReductRetyping
  PCUICComputationalNormalSound PCUICComputationalNormalComparison
  PCUICComputationalReductionTyping.
 From Stdlib Require Import ssreflect ssrbool.
@@ -38,7 +39,8 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Certification.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hQuot : QuotReductRetyping Σ).
+  (hHeads : DeclarativeNeutralInjectivity Σ).
+Let hQuot : QuotReductRetyping Σ := quot_reduct_retyping wfΣ hInj hHeads.
 
 (** Telescope entries retain their declared sorts, including local
     definitions, whose bodies may be substituted into later entries. *)
@@ -139,7 +141,7 @@ Lemma computation_red_sound {Γ t u T} (hr : whred Σ Γ t u) :
   typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
   exact (comp_residuals_whred_sound wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hQuot hr)).
+    (normal_derivation_comp_residuals wfΣ hInj hHeads hr)).
 Qed.
 
 Lemma computation_step_sound {Γ t u T} (hr : whred1 Σ Γ t u) :
@@ -152,7 +154,7 @@ Lemma computation_type_red_sound {Γ A B s s0}
   typing Σ Γ B (tSort s0) × cumulSpec0 typing Σ Γ Conv A B (tSort s0).
 Proof.
   exact (comp_deep_red_type_conv wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hQuot hr)).
+    (normal_derivation_comp_residuals wfΣ hInj hHeads hr)).
 Qed.
 
 Lemma computation_term_red_sound {Γ t u A s T}
@@ -160,7 +162,7 @@ Lemma computation_term_red_sound {Γ t u A s T}
   typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
   exact (comp_deep_red_term_conv wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hQuot hr)).
+    (normal_derivation_comp_residuals wfΣ hInj hHeads hr)).
 Qed.
 
 Lemma certification_ind_args {Γ i u args md id T} :
@@ -820,10 +822,10 @@ End ComputationalCertification.
 
 Theorem computational_normal_certification
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) :
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) :
   ComputationalNormalCertification Σ.
 Proof.
   intros Γ t A n nA s ht hA hn.
   exact (ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hQuot hn hA ht).
+    wfΣ hInj hHeads hn hA ht).
 Qed.

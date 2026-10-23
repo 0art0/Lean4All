@@ -56,7 +56,7 @@ Qed.
 
 Section DeepComputation.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Definition computational_branch_inputs Γ ci md id p k ctors brs : Type :=
   All2i (fun i cd br =>
@@ -169,7 +169,7 @@ Proof.
     apply dn_step_proj. exact (IHcert _ scrutinee).
   - pose proof (IHcert1 _ source) as step.
     apply (dn_red_step Σ Γ t u v step).
-    exact (IHcert2 _ (computation_step_sound wfΣ hInj hQuot step source).1).
+    exact (IHcert2 _ (computation_step_sound wfΣ hInj hHeads step source).1).
   - destruct (inversion_App_parts source) as [binder [body [function argument]]].
     apply dn_whne_app; [exact (IHcert _ function)|exact e|exact e0].
   - eapply dn_whne_case; [exact d|exact e|exact (IHcert _ t)].
@@ -202,9 +202,9 @@ Proof.
     exact (certified_argument_relevance wfΣ hNorm hInj _ _ _ _ t argument sorted i).
   - apply dn_whnf_ne. exact (IHcert _ source).
   - apply dn_red_type; [exact (IHcert1 _ t)|].
-    exact (IHcert2 _ (computation_red_sound wfΣ hInj hQuot (IHcert1 _ t) t).1).
+    exact (IHcert2 _ (computation_red_sound wfΣ hInj hHeads (IHcert1 _ t) t).1).
   - apply dn_red_term; [exact (IHcert1 _ t1)|].
-    exact (IHcert2 _ (computation_red_sound wfΣ hInj hQuot (IHcert1 _ t1) t1).1).
+    exact (IHcert2 _ (computation_red_sound wfΣ hInj hHeads (IHcert1 _ t1) t1).1).
   - eapply dn_type_red.
     + exact IHcert1.
     + exact IHcert2.

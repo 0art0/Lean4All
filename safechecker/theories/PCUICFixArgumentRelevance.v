@@ -91,28 +91,28 @@ Proof.
 Qed.
 
 Section FixArgumentRelevance.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma annotated_let_inversion {Γ na s b B t A U} :
   typing Σ Γ (tLetIn na s b B t A) U ->
   lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ×
   (∑ sA, typing Σ (Γ ,, vdef na s b B) A (tSort sA)) ×
   typing Σ (Γ ,, vdef na s b B) t A.
-Proof using Type. clear wfΣ hInj hQuot. intro h. depind h; eauto. Qed.
+Proof using Type. clear wfΣ hInj hHeads. intro h. depind h; eauto. Qed.
 
 Lemma annotated_app_inversion {Γ na sA sB A B f a U} :
   typing Σ Γ (tApp na sA sB A B f a) U ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ×
   typing Σ (Γ ,, vass na sA A) B (tSort sB) ×
   typing Σ Γ f (tProd na sA sB A B) × typing Σ Γ a A.
-Proof using Type. clear wfΣ hInj hQuot. intro h. depind h; eauto. Qed.
+Proof using Type. clear wfΣ hInj hHeads. intro h. depind h; eauto. Qed.
 
 Lemma annotated_fix_inversion {Γ mfix idx U} :
   typing Σ Γ (tFix mfix idx) U ->
   ∑ d s, (nth_error mfix idx = Some d) × typing Σ Γ (tFix mfix idx) d.(dtype) ×
     typing Σ Γ d.(dtype) (tSort s) × wf_fixpoint Σ mfix.
 Proof using Type.
-  clear wfΣ hInj hQuot. intro h. depind h; try solve [eauto].
+  clear wfΣ hInj hHeads. intro h. depind h; try solve [eauto].
   match goal with
   | hn : nth_error mfix _ = Some ?decl, hall : All (on_def_type _ _) mfix |- _ =>
     exists decl, decl.(dsort); split; [exact hn|]; split; [now eapply type_Fix|];

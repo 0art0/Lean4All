@@ -334,12 +334,12 @@ Proof.
    guard result compared continued).
 Qed.
 Section Ranked.
-Context (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Let local_type_agreement (p : template_type_origin (Σ := Σ)) : Prop :=
  template_local_call (template_partial_type_request p)
-   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison p))).
+   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p))).
 
 Theorem staged_ranked_singleton_step Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
@@ -365,7 +365,7 @@ Proof.
  pose proof (compared := earlier_comparisons _
    (template_partial_step_guard_lower wfΣ Γ ci p c brs d nl nr left right equal w rest stop)).
  unfold local_type_agreement in compared.
- rw (template_partial_guard_answer wfΣ hInj hQuot hNorm hComparison _ _ _ _ _ _ _ left right)
+ rw (template_partial_guard_answer wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _ _ left right)
    (normal_case_guard_comparison _ _ _ _ equal) in compared.
  replace (Some (trans w)) with
    (if constructor_fields_are_proofs d.(C.ic_cdecl) && true then Some (trans w)
@@ -377,7 +377,7 @@ Proof.
    : template_head_task (Σ := Σ) Γ (C.ic_reduct d))).
  eapply (earlier_heads Γ (C.ic_reduct d) query).
  - apply template_partial_evaluation_lower, template_head_reduct_smaller.
- - exact (template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison d.(C.ic_case_typing)
+ - exact (template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison d.(C.ic_case_typing)
      (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)).
 Qed.
 
@@ -401,7 +401,7 @@ Proof.
  pose proof (compared := earlier _
    (template_partial_stuck_guard_lower wfΣ Γ ci p c brs d nl nr left right different red)).
  unfold local_type_agreement in compared.
- rw (template_partial_guard_answer wfΣ hInj hQuot hNorm hComparison _ _ _ _ _ _ _ left right) in compared.
+ rw (template_partial_guard_answer wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _ _ left right) in compared.
  pose proof (run := staged_certified_singleton Γ ci p c brs d
    (normal_form_eqb Σ nl nr) (trans (tCase ci p c brs)) compared
    ltac:(intro accepted; change (normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) in accepted;
@@ -412,7 +412,7 @@ End Ranked.
 End StagedReduction.
 
 Section StagedEndpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
 Let declarations := staged_completed_view ds.

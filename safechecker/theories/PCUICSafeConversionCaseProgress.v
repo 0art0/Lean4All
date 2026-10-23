@@ -37,7 +37,7 @@ Local Ltac retain_case_lets :=
 
 Section CaseCore.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
- (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+ (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
 Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ)) ci p c brs p' c' brs' md id
@@ -57,7 +57,7 @@ Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (p
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
     (later_total : forall child lower, later child lower <> None) :
- try_compare_origin_cases wfΣ hInj hQuot hNorm hComparison guards parent ci p c brs p' c' brs' md id
+ try_compare_origin_cases wfΣ hInj hHeads hNorm hComparison guards parent ci p c brs p' c' brs' md id
   shape right_shape declared instances sorts lengths nonproof positive own_positive neutralL neutralOwn supported later <> None.
 Proof.
  cbv delta [try_compare_origin_cases]. retain_case_lets.

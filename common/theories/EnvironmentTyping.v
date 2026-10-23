@@ -1781,32 +1781,42 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       | None => False
       end.
 
-    Definition quot_names_kinds (Σ : global_env) (k : quot_kind) : Prop :=
+    (** Conversely, the quotient type and its constructor are the recorded
+        constants: a constant of kind [QuotType] is the one [retro_quot]
+        names and a constant of kind [QuotMk] is the one [retro_quot_mk]
+        names, as in Lean where there is exactly one [Quot] and one
+        [Quot.mk].  This ties the [Quot.mk] spine an eliminator step matches
+        (keyed on the kind) to the [Quot.mk] spine the eliminator's schema
+        mentions (keyed on the recorded name); see TO_REVIEW.md, ruling
+        1.11.  The eliminators need no such tie. *)
+    Definition quot_names_kinds (Σ : global_env) (kn : kername) (k : quot_kind) : Prop :=
       match k with
-      | QuotType => True
-      | QuotMk => quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot) QuotType
+      | QuotType => Σ.(retroknowledge).(Retroknowledge.retro_quot) = Some kn
+      | QuotMk =>
+        Σ.(retroknowledge).(Retroknowledge.retro_quot_mk) = Some kn /\
+        quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot) QuotType
       | QuotLift | QuotInd =>
         quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot) QuotType /\
         quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot_mk) QuotMk
       end.
 
-    Definition on_quot_decl (Σ : global_env_ext) d : Prop :=
+    Definition on_quot_decl (Σ : global_env_ext) (kn : kername) d : Prop :=
       match d.(cst_quot) with
       | None => True
       | Some k =>
         d.(cst_body) = None /\
         quot_universes k d.(cst_universes) /\
         quot_schema Σ.1.(retroknowledge) k = Some d.(cst_type) /\
-        quot_names_kinds Σ.1 k
+        quot_names_kinds Σ.1 kn k
       end.
 
-    Definition on_constant_decl Σ d :=
+    Definition on_constant_decl Σ kn d :=
       P Σ [] (TermoptTypRel d.(cst_body) d.(cst_type) d.(cst_relevance))
-      × on_quot_decl Σ d.
+      × on_quot_decl Σ kn d.
 
     Definition on_global_decl Σ kn decl :=
       match decl with
-      | ConstantDecl d => on_constant_decl Σ d
+      | ConstantDecl d => on_constant_decl Σ kn d
       | InductiveDecl inds => on_inductive Σ kn inds
       end.
 
@@ -2040,9 +2050,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         depelim ext. cbn in hn' |- *.
         destruct (lookup_env Σ.1 c') as [[d'|]|] eqn:hl => //.
         rw (Xlookup _ _ hl). exact hn'. }
+      assert (Xsame : forall name name', name = Some kn -> option_extends name name' -> name' = Some kn).
+      { intros name name' -> ext. now depelim ext. }
       destruct Xretro as [_ [_ [_ [_ [hq [hm _]]]]]].
       destruct k; cbn in hn |- * => //.
-      + exact (Xname _ _ hn _ hq).
+      + exact (Xsame _ _ hn hq).
+      + exact (conj (Xsame _ _ (proj1 hn) hm) (Xname _ _ (proj2 hn) _ hq)).
       + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
       + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
     - revert Xv.  intros [onI onP onNP].

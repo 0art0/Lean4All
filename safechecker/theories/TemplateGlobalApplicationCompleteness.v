@@ -27,7 +27,7 @@ Proof. destruct raw, args; reflexivity. Qed.
 
 Section ApplicationOrigin.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
 
 Lemma sort_assigned_not_product {Γ t s na sA sB A B}
@@ -49,7 +49,7 @@ End ApplicationOrigin.
 
 Section ApplicationCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ))
 
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).

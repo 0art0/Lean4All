@@ -124,7 +124,7 @@ Arguments ConvError {P} _ _.
 Definition conversion_answer {P} (r : conversion_result P) : bool :=
   match r with ConvSuccess _ => true | ConvError _ _ => false end.
 
-Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥).
+Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥).
 
 (** Acceptance only needs well-formedness and constructor injectivity, and
     needs them only propositionally. *)
@@ -138,7 +138,7 @@ Theorem compare_normalizations_sound {Γ t u A s s'}
 Proof.
   intro e. sq.
   eapply (ComputationalComparison.comp_deep_normal_comparison_sound
-    wfΣ hInj hQuot left.(normalization_derivation) right.(normalization_derivation) e).
+    wfΣ hInj hHeads left.(normalization_derivation) right.(normalization_derivation) e).
   - exact (ComputationalComparison.comp_sorted_at_here hAs).
   - exact (ComputationalComparison.comp_sorted_at_here hAs').
   - exact ht.
@@ -157,7 +157,7 @@ Theorem compare_normalizations_complete {Γ t u A s s'}
   compare_normalizations left right = true.
 Proof.
   intro hc. sq.
-  exact ((normal_derivation_comparison_iff_from_injectivity wfΣ hNorm hInj hQuot hComparison
+  exact ((normal_derivation_comparison_iff_from_injectivity wfΣ hNorm hInj hHeads hComparison
     ht hu hAs hAs' left.(normalization_derivation)
     right.(normalization_derivation)).2 hc).
 Qed.

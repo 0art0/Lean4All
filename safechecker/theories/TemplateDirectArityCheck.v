@@ -96,7 +96,7 @@ Qed.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
@@ -125,7 +125,7 @@ Proof.
   apply andb_true_iff in valid as [valid shape]. apply andb_true_iff in valid as [sorted relevant].
   destruct (direct_context_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
-    (completed_direct_conversion_contract wfΣ hInj hQuot hNorm hComparison declarations translated) valid_sort valid_instance
+    (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) valid_sort valid_instance
     sorts instances guard guard_sound params wfparams raw.(Ast.Env.ind_indices))
     as [[ss|] [checked sound]].
   2: { exists None. split; [rw -params_view; now apply direct_bind_none|exact I]. }
@@ -192,7 +192,7 @@ Proof.
   apply Nat.eqb_eq in npars.
   destruct (direct_context_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
-    (completed_direct_conversion_contract wfΣ hInj hQuot hNorm hComparison declarations translated) valid_sort valid_instance
+    (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) valid_sort valid_instance
     sorts instances guard guard_sound [] localenv_nil raw.(Ast.Env.ind_params))
     as [[ss|] [checked sound]].
   2: { exists None. split; [now apply direct_bind_none|exact I]. }
@@ -232,7 +232,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     a later provisional environment. *)
 Local Definition settings : direct_complete_settings Σ := {|
   direct_complete_model := completed_direct_check_model
-    source_settings.(direct_complete_environment) source_settings.(direct_complete_injectivity) source_settings.(direct_complete_quot_retyping)
+    source_settings.(direct_complete_environment) source_settings.(direct_complete_injectivity) (direct_complete_heads source_settings)
     source_settings.(direct_complete_normalization) source_settings.(direct_complete_comparison)
     source_settings.(direct_complete_declarations) translated;
   direct_complete_sort := source_settings.(direct_complete_sort);
@@ -349,7 +349,7 @@ Inductive direct_arity_certificate {gc : GuardChecker} (declarations : Ast.Env.g
     (univs : ContextSet.t) (udecl : universes_decl) (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) : Prop :=
 | certify_direct_arities {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
-    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ QuotReductRetyping Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
+    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ DeclarativeNeutralInjectivity Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ∥ ->
     univs = Σ.1.(PCUICEnvironment.universes) -> udecl = Σ.2 ->
@@ -370,10 +370,10 @@ Definition direct_arities_domain {gc : GuardChecker} declarations univs valid_so
     (certificate : direct_arity_certificate declarations univs raw.(Ast.Env.ind_universes) valid_sort guard) :
   defined (direct_arities_worker declarations univs valid_sort guard kn raw).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hQuot] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hNorm] [hComparison] [translated]
     univsEqual own sorts guarded].
   unfold direct_arities_worker, direct_prepared_arities_worker. rw univsEqual own.
-  destruct (direct_arities_correct wfΣ hInj hQuot hNorm hComparison translated valid_sort
+  destruct (direct_arities_correct wfΣ hInj hHeads hNorm hComparison translated valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _) guard guarded kn raw own)
     as [result [[domain computed] sound]].
   exact domain.
@@ -393,10 +393,10 @@ Theorem check_template_direct_arities_sound {gc : GuardChecker} declarations uni
         (stage_arities declarations kn signature) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hQuot] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hNorm] [hComparison] [translated]
     univsEqual own sorts guarded].
   unfold direct_arities_worker, direct_prepared_arities_worker in computed. rw univsEqual own in computed.
-  destruct (direct_arities_correct wfΣ hInj hQuot hNorm hComparison translated valid_sort
+  destruct (direct_arities_correct wfΣ hInj hHeads hNorm hComparison translated valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _) guard guarded kn raw own)
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.

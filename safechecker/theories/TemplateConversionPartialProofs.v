@@ -1412,7 +1412,7 @@ Local Open Scope type_scope.
 
 Section Products.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
@@ -1428,14 +1428,14 @@ Definition template_partial_type_request (p : template_type_origin (Σ := Σ)) :
     where the singleton certificate records that answer. *)
 Lemma template_partial_guard_answer Γ A B n m s r
  (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Γ B m r) :
- conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison
+ conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison
    (template_partial_guard_origin wfΣ Γ A B s r
      (sq (C.deep_type_has_type Σ _ _ _ _ left))
      (sq (C.deep_type_has_type Σ _ _ _ _ right)))) = normal_form_eqb Σ n m.
 Proof.
  pose proof (template_type_forms_verdict wfΣ hInj hNorm hComparison
    Γ A B n m s r left right) as verdict.
- destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison
+ destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison
    (template_partial_guard_origin wfΣ Γ A B s r
      (sq (C.deep_type_has_type Σ _ _ _ _ left))
      (sq (C.deep_type_has_type Σ _ _ _ _ right)))) as [yes|error no]; cbn.
@@ -1719,7 +1719,7 @@ Qed.
 End QuotSpines.
 
 Section Endpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
@@ -2239,7 +2239,7 @@ Module C := TypingCertificates.
 
 Section Progress.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -2279,13 +2279,13 @@ Proof.
   intros A typed.
   pose proof (child_ready := earlier _ inner_smaller T typed_child).
   pose proof (endpoint_smaller := template_head_endpoint_smaller Γ t inner _ inner_smaller).
-  pose proof (endpoint_typed := template_retained_red_typing wfΣ hInj hQuot hNorm hComparison _ inner.(head_task_red) T typed_child).
+  pose proof (endpoint_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ inner.(head_task_red) T typed_child).
   pose proof (endpoint_ready := earlier _ endpoint_smaller T endpoint_typed).
   pose proof (same := template_generic_head_equal_value declarations universes (trans_local Γ)
     _ _ (trans inner.(head_task_end)) child_ready endpoint_ready).
   destruct (template_head_after_nonempty_prefix wfΣ hNorm hInj Γ _ _ prefix reduces parent)
     as [residual [endpoint residual_smaller]].
-  pose proof (residual_typed := template_retained_red_typing wfΣ hInj hQuot hNorm hComparison _ prefix A typed).
+  pose proof (residual_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ prefix A typed).
   pose proof (continued := earlier _ residual_smaller A residual_typed).
   rw endpoint in continued.
   exact (template_generic_head_equal_progress declarations universes (trans_local Γ)
@@ -2315,7 +2315,7 @@ Proof.
     as [residual [[endpoint bounded] strict]].
   assert (smaller : template_head_task_size residual < template_head_task_size parent).
   { apply strict. now rw same_length. }
-  pose proof (residual_typed := template_retained_red_typing wfΣ hInj hQuot hNorm hComparison _ prefix A typed).
+  pose proof (residual_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ prefix A typed).
   assert (residual_lower : template_task_lt
     (task_head Γ _ residual) (task_head Γ (mkApps h args) parent)) by (now left).
   pose proof (continued := earlier _ residual_lower A residual_typed).
@@ -2397,7 +2397,7 @@ Theorem template_partial_reducing_case Γ ci p c brs T md id
 Proof.
   destruct (template_map_invariant_head_reduction _ inner.(head_task_red)
     (fun c => typing Σ Γ c T) (fun c => tCase ci p c brs) typed_child
-    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison typed step)
+    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed step)
     (fun x y typed step => C.dn_step_case Σ Γ ci p x y brs T md id declared relevant typed step))
     as [prefix same_length].
   eapply (template_partial_head_context_progress Γ c T (fun c => tCase ci p c brs)
@@ -2452,7 +2452,7 @@ Proof.
   change (typing Σ Γ arg Targ) in typed_child.
   destruct (template_map_invariant_head_reduction _ inner.(head_task_red)
     (fun x => typing Σ Γ x Targ) F typed_child
-    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison typed step)
+    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed step)
     (fun x y typed step => C.dn_fix_arg Σ Γ ds idx pre
       (mk_app_annot na sa sb dom cod x) suffix y #|pre| fn Targ
       unfolded eq_refl typed relevant step)) as [prefix same_length].
@@ -2521,7 +2521,7 @@ Proof.
   change (typing Σ Γ arg Targ) in typed_child.
   destruct (template_map_invariant_head_reduction _ inner.(head_task_red)
     (fun x => typing Σ Γ x Targ) F typed_child
-    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison typed step)
+    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed step)
     (fun x y typed step => steps x y typed step)) as [prefix same_length].
   intros A typed.
   assert (context_equal :
@@ -2548,7 +2548,7 @@ Proof.
   assert (reduces : 0 < template_red_length prefix) by (change (0 < 1); lia).
   destruct (template_head_after_nonempty_prefix wfΣ hNorm hInj Γ t u prefix reduces parent)
     as [residual [endpoint smaller]].
-  pose proof (reduct_typed := template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison typed step).
+  pose proof (reduct_typed := template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed step).
   pose proof (ready := earlier _ smaller A reduct_typed). now rw endpoint in ready.
 Qed.
 
@@ -2777,7 +2777,7 @@ Proof.
     pose (flat_parent := template_head_task_transport flattened parent).
     destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback].
     apply readback.
-    destruct (template_fix_argument_smaller wfΣ hInj hQuot hNorm hComparison a e eq_refl
+    destruct (template_fix_argument_smaller wfΣ hInj hHeads hNorm hComparison a e eq_refl
       (Targ; (t, i)) flat_parent) as [inner smaller].
     exact (template_partial_reducing_fix_argument Γ mfix idx pre a (suffix ++ outer) fn Targ
       e t i flat_parent inner smaller
@@ -2820,7 +2820,7 @@ Proof.
       pose (flat_parent := template_head_task_transport flattened parent);
       destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback];
       apply readback;
-      destruct (template_quot_argument_smaller wfΣ hInj hQuot hNorm hComparison (pre := [n1; n2; n3; n4; n5]) (suffix := outer) n6 d kd eq_refl
+      destruct (template_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison (pre := [n1; n2; n3; n4; n5]) (suffix := outer) n6 d kd eq_refl
         (Tq; (targ, rel)) flat_parent) as [inner smaller];
       exact (template_partial_reducing_quot_argument (template_constants_of_translation wfΣ translated) Γ c u decl QuotLift [n1; n2; n3; n4; n5] n6 outer Tq
         d kd eq_refl targ rel
@@ -2864,7 +2864,7 @@ Proof.
       pose (flat_parent := template_head_task_transport flattened parent);
       destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback];
       apply readback;
-      destruct (template_quot_argument_smaller wfΣ hInj hQuot hNorm hComparison (pre := [n1; n2; n3; n4]) (suffix := outer) n5 d kd eq_refl
+      destruct (template_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison (pre := [n1; n2; n3; n4]) (suffix := outer) n5 d kd eq_refl
         (Tq; (targ, rel)) flat_parent) as [inner smaller];
       exact (template_partial_reducing_quot_argument (template_constants_of_translation wfΣ translated) Γ c u decl QuotInd [n1; n2; n3; n4] n5 outer Tq
         d kd eq_refl targ rel

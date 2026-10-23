@@ -211,7 +211,7 @@ Definition view_record_value :=
 
 Section RecordBranch.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  (wfΣ : ∥ wf view_record_env ∥) (hInj : ∥ Property1 view_record_env ∥) (hQuot : ∥ QuotReductRetyping view_record_env ∥)
+  (wfΣ : ∥ wf view_record_env ∥) (hInj : ∥ Property1 view_record_env ∥) (hHeads : ∥ DeclarativeNeutralInjectivity view_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_record_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_record_env ∥).
 Context (normalize : normalization_function (Σ := view_record_env)).

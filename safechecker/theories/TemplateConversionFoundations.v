@@ -412,7 +412,7 @@ End ReaderLeaves.
 
 Section Binders.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_product_retyping {Γ na sA sB readA readB A B}
   (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
@@ -483,7 +483,7 @@ Qed.
 End Binders.
 
 Section Applications.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 (** Reading a different product for the same function changes the result
     type without changing the source application. Product injectivity supplies
@@ -516,7 +516,7 @@ Proof.
   depelim head. eexists; eassumption.
 Qed.
 
-Context (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 End ReaderBounds.
 
@@ -567,7 +567,7 @@ Proof.
   eapply template_source_head_typing; [exact wfΣ|exact typed|]. now constructor.
 Qed.
 
-Context (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 End StableReaders.
 End TemplateConversionInferenceSoundness.
@@ -1020,7 +1020,7 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
     template_head_contractions Σ Γ u v -> template_head_contractions Σ Γ t v.
 
 Section HeadSimulation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 (** Projection typing forces agreement of the two universe instances. This
     check is not needed in the raw projection evaluator. *)
@@ -1586,7 +1586,7 @@ Proof. cbn [trans]. now rw trans_lift. Qed.
 
 Section Products.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Product components can have different assigned universe sorts. Thus a
     component comparison must not assume the right component already has

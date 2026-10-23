@@ -24,7 +24,7 @@ Section Bodies.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
   (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md))
   (own : md.(ind_universes) = Σ.2)
-  (hInj : Property1 (arities_env Σ kn md)) (hQuot : QuotReductRetyping (arities_env Σ kn md))
+  (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
   ds (translated : staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds).
@@ -55,7 +55,7 @@ Proof.
     constructor; [|exact ih]. eapply positive_cstr_red_impl; [|exact (on_ctype_positive formed)].
     intros Γ t u reduction. destruct Σ as [env universes]. eapply weakening_env_positivity_reduction;
       [exact wfAr|apply extends_add_global_decl|exact reduction]. }
-  pose proof (positivity := direct_block_positivity_complete wfAr hInj hQuot view kn md
+  pose proof (positivity := direct_block_positivity_complete wfAr hInj hHeads view kn md
     #|md.(ind_bodies)| #|md.(ind_params)| i _ _ inputs positive).
   assert (sorts : direct_block_sorts kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)
       Σ body.(ind_kelim) datas md.(ind_finite) body.(ind_sort) = true).
@@ -90,7 +90,7 @@ Context (valid_sort : sort -> bool)
   (sorts : forall s, valid_sort s = true <-> wf_sort (arities_env Σ kn md) s)
   guard (guarded : direct_recursive_guard_spec (Σ := arities_env Σ kn md) guard)
   (complete_guard : direct_recursive_guard_complete (Σ := arities_env Σ kn md) guard).
-Local Definition settings := TemplateStagedDirectCheck.staged_direct_settings wfAr hInj hQuot hNorm hComparison ds translated valid_sort sorts guard guarded complete_guard.
+Local Definition settings := TemplateStagedDirectCheck.staged_direct_settings wfAr hInj hHeads hNorm hComparison ds translated valid_sort sorts guard guarded complete_guard.
 
 Theorem direct_inductive_body_complete i body raw
     (selected : nth_error md.(ind_bodies) i = Some body)
@@ -172,16 +172,18 @@ Proof.
   pose proof (signature := completed_mutual_signature_trans kn md raw erased).
   assert (rawown : raw.(Ast.Env.ind_universes) = Σ.2).
   { pose proof (equal := f_equal signature_universes signature). cbn in equal. now rw equal. }
-  destruct resources as [injectivity retyping normalization comparison guarded].
-  destruct (injectivity Σ wfΣ) as [hInj], (retyping Σ wfΣ) as [hQuot], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
+  destruct resources as [injectivity normalization comparison guarded].
+  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
+  pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guarded Σ _ wfΣ prefix) as [guardPrefix], (guards_complete Σ _ wfΣ prefix) as [completePrefix].
-  pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hQuot hNorm hComparison translated
+  pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guardPrefix completePrefix).
   pose proof (arity := direct_arities_complete settings translated kn md raw valid fresh ltac:(now rw rawown -own) signature).
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
-  destruct (injectivity _ wfAr) as [hInjAr], (retyping _ wfAr) as [hQuotAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr],
+  destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr],
     (guarded _ _ wfAr pending) as [guardPending], (guards_complete _ _ wfAr pending) as [completePending].
+  pose proof (hQuotAr := comparison_neutral_injectivity hComparisonAr).
   pose proof (bodies := direct_inductive_bodies_complete Σ kn md wfΣ wfAr own hInjAr hQuotAr hNormAr hComparisonAr _ pending
     (direct_sortb use_sprop (global_ext_levels (arities_env Σ kn md))) (direct_sortb_spec (arities_env Σ kn md))
     _ guardPending completePending 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies)

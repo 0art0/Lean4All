@@ -122,7 +122,7 @@ End Typing.
 
 Section Decisions.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   {declarations : Ast.Env.global_declarations}
@@ -145,7 +145,7 @@ Proof.
   { destruct left as [left]. exact (typing_wf_sort wfΣ left). }
   destruct (normal_sort_eqb Σ p.(types_left_sort) p.(types_right_sort)) eqn:sorts.
   - apply normal_sort_eqb_spec in sorts.
-    exact (isconv_term_view (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) left
+    exact (isconv_term_view (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) left
       (retarget_sort (sq wfΣ) right sorts ws) (sort_of_sort_typing (typing_context left) ws)).
   - refine (ConvError (shape_rejection_error p.(types_left).(problem_left) p.(types_right).(problem_left)) _).
     intros [converted]. destruct right as [right].
@@ -176,12 +176,12 @@ Proof.
   assert (right_supported : view_problem_supported parent.(types_right)).
   { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
   apply (template_simulation_components_lower _ _ supported).
-  - unshelve eapply (retained_product_component_lower (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
+  - unshelve eapply (retained_product_component_lower (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
       parent.(types_left) na sa sb dom cod parent.(types_left_sort) parent.(types_left_kind)
       parent.(types_left_shape) (template_sorted_problem_nonproof _ _ parent.(types_left_shape))
       _ left_supported child.(types_left) left).
     rw left_shape. exact (sq (C.dn_red_refl Σ _ _)).
-  - unshelve eapply (retained_product_component_lower (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
+  - unshelve eapply (retained_product_component_lower (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
       parent.(types_right) nb sa' sb' dom' cod' parent.(types_right_sort) parent.(types_right_kind)
       parent.(types_right_shape) (template_sorted_problem_nonproof _ _ parent.(types_right_shape))
       _ right_supported child.(types_right) right).

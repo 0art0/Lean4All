@@ -24,7 +24,7 @@ Import ComputationalSoundness ComputationalCertification.
 
 Section HeadComputation.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma certified_argument_relevance Γ (a : app_annot) T r :
   typing Σ Γ a.(aa_arg) T ->
@@ -157,7 +157,7 @@ Proof.
     apply dn_step_proj. exact (IHcert _ scrutinee).
   - pose proof (IHcert1 _ source) as step.
     apply (dn_red_step Σ Γ t u v step).
-    exact (IHcert2 _ (computation_step_sound wfΣ hInj hQuot step source).1).
+    exact (IHcert2 _ (computation_step_sound wfΣ hInj hHeads step source).1).
   - destruct (inversion_App_parts source) as [binder [body [function argument]]].
     apply dn_whne_app; [exact (IHcert _ function)|exact e|exact e0].
   - eapply dn_whne_case; [exact d|exact e|exact (IHcert _ t)].
@@ -190,9 +190,9 @@ Proof.
     exact (certified_argument_relevance _ _ _ _ t argument sorted i).
   - apply dn_whnf_ne. exact (IHcert _ source).
   - apply dn_red_type; [exact (IHcert1 _ t)|].
-    exact (IHcert2 _ (computation_red_sound wfΣ hInj hQuot (IHcert1 _ t) t).1).
+    exact (IHcert2 _ (computation_red_sound wfΣ hInj hHeads (IHcert1 _ t) t).1).
   - apply dn_red_term; [exact (IHcert1 _ t1)|].
-    exact (IHcert2 _ (computation_red_sound wfΣ hInj hQuot (IHcert1 _ t1) t1).1).
+    exact (IHcert2 _ (computation_red_sound wfΣ hInj hHeads (IHcert1 _ t1) t1).1).
 Qed.
 Corollary certified_whred_computation Γ t u T
     (cert : C.whred Σ Γ t u) (typed : typing Σ Γ t T) : whred Σ Γ t u.

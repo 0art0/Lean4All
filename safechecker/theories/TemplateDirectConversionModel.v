@@ -70,7 +70,7 @@ Proof.
 Qed.
 
 Definition completed_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations):
   direct_conversion_contract Σ declarations
@@ -78,19 +78,19 @@ Definition completed_direct_conversion_contract {cf : checker_flags} {gc : Guard
 Proof.
   constructor.
   - intros Γ A s typed.
-    destruct (template_split_type_head_total wfΣ hInj hQuot hNorm hComparison translated Γ A s typed)
+    destruct (template_split_type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ A s typed)
       as [H [[converted normal] computed]].
     exists H. split.
     + exact (template_split_graph_value _ _ _ _ computed).
     + apply sq. split; [split; [|exact converted]|exact normal].
       exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
   - intros Γ t u A B s left right sorted.
-    exact (infer_template_conversion_split_independent_total wfΣ hInj hQuot hNorm hComparison translated
+    exact (infer_template_conversion_split_independent_total wfΣ hInj hHeads hNorm hComparison translated
       left right sorted).
 Qed.
 
 Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds):
   direct_conversion_contract Σ (staged_completed_view ds)
@@ -98,14 +98,14 @@ Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChe
 Proof.
   constructor.
   - intros Γ A s typed.
-    destruct (staged_type_head_total wfΣ hInj hQuot hNorm hComparison ds translated Γ A s typed)
+    destruct (staged_type_head_total wfΣ hInj hHeads hNorm hComparison ds translated Γ A s typed)
       as [H [[converted normal] computed]].
     exists H. split.
     + exact (staged_split_graph_value _ _ _ _ computed).
     + apply sq. split; [split; [|exact converted]|exact normal].
       exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
   - intros Γ t u A B s left right sorted.
-    exact (infer_template_conversion_staged_independent_total wfΣ hInj hQuot hNorm hComparison ds translated
+    exact (infer_template_conversion_staged_independent_total wfΣ hInj hHeads hNorm hComparison ds translated
       left right sorted).
 Qed.
 
@@ -214,7 +214,6 @@ Qed.
 Record direct_check_model {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) := {
   direct_model_environment : wf Σ;
   direct_model_injectivity : Property1 Σ;
-  direct_model_quot_retyping : QuotReductRetyping Σ;
   direct_model_normalization : TypingCertificates.DeepNormalizationIn Σ;
   direct_model_comparison : DeclarativeComparisonInjectivity Σ;
   direct_model_declarations : Ast.Env.global_declarations;
@@ -226,7 +225,6 @@ Record direct_check_model {cf : checker_flags} {gc : GuardChecker} (Σ : global_
 
 Arguments direct_model_environment {cf gc Σ} _.
 Arguments direct_model_injectivity {cf gc Σ} _.
-Arguments direct_model_quot_retyping {cf gc Σ} _.
 Arguments direct_model_normalization {cf gc Σ} _.
 Arguments direct_model_comparison {cf gc Σ} _.
 Arguments direct_model_declarations {cf gc Σ} _.
@@ -235,36 +233,39 @@ Arguments direct_model_backend {cf gc Σ} _.
 Arguments direct_model_translation {cf gc Σ} _.
 Arguments direct_model_conversion {cf gc Σ} _.
 
+(** The neutral injectivity is the comparison's first component. *)
+Definition direct_model_heads {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+    (model : direct_check_model Σ) : DeclarativeNeutralInjectivity Σ :=
+  comparison_neutral_injectivity model.(direct_model_comparison).
+
 Definition completed_direct_check_model {cf : checker_flags} {gc : GuardChecker}
     {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations): direct_check_model Σ := {|
   direct_model_environment := wfΣ;
   direct_model_injectivity := hInj;
-  direct_model_quot_retyping := hQuot;
   direct_model_normalization := hNorm;
   direct_model_comparison := hComparison;
   direct_model_declarations := declarations;
   direct_model_signatures := completed_direct_signatures declarations;
   direct_model_backend := template_completed_backend declarations (template_constraint_universes Σ);
   direct_model_translation := completed_direct_environment_contract wfΣ declarations translated;
-  direct_model_conversion := completed_direct_conversion_contract wfΣ hInj hQuot hNorm hComparison declarations translated
+  direct_model_conversion := completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated
 |}.
 
 Definition staged_direct_check_model {cf : checker_flags} {gc : GuardChecker}
     {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds): direct_check_model Σ := {|
   direct_model_environment := wfΣ;
   direct_model_injectivity := hInj;
-  direct_model_quot_retyping := hQuot;
   direct_model_normalization := hNorm;
   direct_model_comparison := hComparison;
   direct_model_declarations := staged_completed_view ds;
   direct_model_signatures := staged_direct_signatures ds;
   direct_model_backend := staged_split_backend ds (template_constraint_universes Σ);
   direct_model_translation := staged_direct_environment_contract wfΣ ds translated;
-  direct_model_conversion := staged_direct_conversion_contract wfΣ hInj hQuot hNorm hComparison ds translated
+  direct_model_conversion := staged_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison ds translated
 |}.

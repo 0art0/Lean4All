@@ -15,7 +15,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICAstUtils PCUICCas
   PCUICProjectionConversion.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv
   PCUICDeepNormal PCUICNormalFormEquality PCUICNormalSound
-  PCUICNormalInjectivity.
+  PCUICNormalInjectivity PCUICQuotReductRetyping.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -1524,7 +1524,7 @@ Fixpoint elementary_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : glo
   (* The quotient reductions: the reduct's typing at the redex's type, the
      premise [cumul_quot_lift] and [cumul_quot_ind] carry, which from the
      redex's typing alone is the injectivity of the [Quot] spine,
-     [QuotReductRetyping]. *)
+     [quot_reduct_retyping]. *)
   | dn_quot_lift Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B
       _ _ _ _ _ _ _ =>
       forall T, typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
@@ -1876,15 +1876,17 @@ Proof.
     hargpars (proj1 (proj2 hd)) e').1).
 Qed.
 
-(** Once the environment has the guard and the quotient retyping, every
+(** Once the environment has the guard and the neutral injectivity, every
     reduction a derivation performs is elementary: the projected field's
-    retyping is the theorem above, so no consumer carries it. *)
+    retyping is the theorem above and the quotient retyping is
+    [quot_reduct_retyping], so no consumer carries either. *)
 Lemma normal_derivation_elementary {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
     (hGuard : IrrelevantIotaGuardConversion Σ)
-    (hQuot : QuotReductRetyping Σ)
+    (hHeads : DeclarativeNeutralInjectivity Σ)
     {j} (h : normal_derivation Σ j) : elementary_reduction h.
 Proof.
+  pose proof (quot_reduct_retyping wfΣ hInj hHeads) as hQuot.
   induction h; cbn [elementary_reduction]; try exact tt.
   all: try solve [intros T ht; eapply hGuard; try eassumption;
     eapply normal_case_guard_comparison; eassumption].
@@ -1902,13 +1904,13 @@ Qed.
 Theorem whred_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
     (hGuard : IrrelevantIotaGuardConversion Σ)
-    (hQuot : QuotReductRetyping Σ) {Γ t u T}
+    (hHeads : DeclarativeNeutralInjectivity Σ) {Γ t u T}
     (hr : whred Σ Γ t u) :
   typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
   intro ht.
   exact (elementary_whred_sound wfΣ hInj hr
-    (normal_derivation_elementary wfΣ hInj hGuard hQuot hr) ht).
+    (normal_derivation_elementary wfΣ hInj hGuard hHeads hr) ht).
 Qed.
 
 Theorem comp_residuals_whred_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}

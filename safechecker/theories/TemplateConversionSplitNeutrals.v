@@ -52,7 +52,7 @@ Definition template_partial_probe (x y : Ast.term) : bool :=
 
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_erasure_reducts_coherent Γ t u a b A B
  (left : cumulSpec0 typing Σ Γ Conv t a A)
@@ -361,7 +361,7 @@ Proof.
 Qed.
 
 Definition template_split_type_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) (declarations : Ast.Env.global_declarations)
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
  (p : template_type_origin (Σ := Σ)) : Prop :=
@@ -371,20 +371,20 @@ Definition template_split_type_agreement {cf : checker_flags} {gc : GuardChecker
      (trans_local p.(types_right).(problem_context))
      (Ast.tSort Sort.type0) (Sort.super Sort.type0)
      (trans p.(types_left).(problem_left)) (trans p.(types_right).(problem_left)))
-   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison p))).
+   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p))).
 
 Lemma template_split_type_shortcut_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
  (p : template_type_origin (Σ := Σ))
- (agreement : template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations p)
+ (agreement : template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p)
  (shortcut : template_partial_shortcut (trans p.(types_left).(problem_left))
    (trans p.(types_right).(problem_left)) = true) :
  template_type_origin_conversion p.
 Proof.
  unfold template_split_type_agreement in agreement.
- destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison p) as [yes|error no];
+ destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no];
    [exact yes|].
  pose proof (accepted := template_backend_compare_shortcut declarations (template_constraint_universes Σ)
    (trans_local p.(types_left).(problem_context)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
@@ -402,7 +402,7 @@ Qed.
 
 Section RetainedProducts.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
@@ -418,8 +418,8 @@ Theorem template_split_type_products_agreement (parent : template_type_origin (�
  (right_shape : parent.(types_right).(problem_left) = tProd nb sc sd D E)
  (supported : template_simulation_supported (simulation_types parent))
  (earlier : forall child, template_simulation_lt (simulation_types child) (simulation_types parent) ->
-   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child) :
- template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations parent.
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations child) :
+ template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations parent.
 Proof.
  pose proof (template_type_origin_left parent) as [left_typed].
  pose proof (template_type_origin_right parent) as [right_typed].
@@ -435,7 +435,7 @@ Proof.
    (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (trans_local parent.(types_right).(problem_context)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (trans parent.(types_left).(problem_left)) (trans parent.(types_right).(problem_left)))
-   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent)))).
+   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent)))).
  rw left_shape right_shape.
  destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:binders.
  2: {
@@ -445,8 +445,8 @@ Proof.
      destruct (template_partial_shortcut_product_components _ _ _ _ _ _ checked) as [annots _].
      change (na.(binder_relevance) = nb.(binder_relevance)) in annots.
      rw annots ReflectEq.eqb_refl in binders. discriminate. }
-   assert (rejected : conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent) = false).
-   { destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent) as [yes|error no]; [|reflexivity].
+   assert (rejected : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) = false).
+   { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|error no]; [|reflexivity].
      destruct (proj1 parent_parts yes) as [annots _].
      change (na.(binder_relevance) = nb.(binder_relevance)) in annots.
      rw annots ReflectEq.eqb_refl in binders. discriminate. }
@@ -455,21 +455,21 @@ Proof.
  pose (domain_request := template_contextual_types wfΣ
    parent.(types_left).(problem_context) parent.(types_right).(problem_context) A D sa sc
    (prod_domain (sq wfΣ) (sq left_typed)) (prod_domain (sq wfΣ) (sq right_typed)) parent.(types_contexts)).
- pose (domain_lower := template_type_product_select wfΣ hInj hQuot hNorm hComparison
+ pose (domain_lower := template_type_product_select wfΣ hInj hHeads hNorm hComparison
    parent domain_request na sa sb A B nb sc sd D E left_shape right_shape supported
    (or_introl eq_refl) (or_introl eq_refl)).
  pose proof (domain_graph := earlier domain_request domain_lower).
- destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison domain_request)
+ destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison domain_request)
    as [domains|error rejected] eqn:domain_decision.
  2: {
    assert (shortcut : template_partial_shortcut (trans (tProd na sa sb A B))
      (trans (tProd nb sc sd D E)) = false).
    { destruct (template_partial_shortcut _ _) eqn:checked; [|reflexivity].
      destruct (template_partial_shortcut_product_components _ _ _ _ _ _ checked) as [_ [domain_shortcut _]].
-     exfalso. apply rejected. exact (template_split_type_shortcut_conversion wfΣ hInj hQuot hNorm hComparison
+     exfalso. apply rejected. exact (template_split_type_shortcut_conversion wfΣ hInj hHeads hNorm hComparison
        declarations domain_request domain_graph domain_shortcut). }
-   assert (rejected_product : conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent) = false).
-   { destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent) as [yes|err no]; [|reflexivity].
+   assert (rejected_product : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) = false).
+   { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|err no]; [|reflexivity].
      exfalso. apply rejected. exact (proj1 (proj2 (proj1 parent_parts yes))). }
    rw rejected_product. apply template_backend_compare_products; [exact shortcut|]. rw binders.
    apply template_backend_and_false, template_backend_compare.
@@ -487,14 +487,14 @@ Proof.
    (parent.(types_left).(problem_context) ,, vass na sa A)
    (parent.(types_right).(problem_context) ,, vass nb sc D) B E sb sd
    (prod_codomain (sq wfΣ) (sq left_typed)) (prod_codomain (sq wfΣ) (sq right_typed)) body_contexts).
- pose (body_lower := template_type_product_select wfΣ hInj hQuot hNorm hComparison
+ pose (body_lower := template_type_product_select wfΣ hInj hHeads hNorm hComparison
    parent body_request na sa sb A B nb sc sd D E left_shape right_shape supported
    (or_intror eq_refl) (or_intror eq_refl)).
  pose proof (body_graph := earlier body_request body_lower).
- assert (same_answer : conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent) =
-   conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison body_request)).
- { destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent) as [yes|error no];
-   destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison body_request) as [body_yes|err body_no];
+ assert (same_answer : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) =
+   conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison body_request)).
+ { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|error no];
+   destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison body_request) as [body_yes|err body_no];
      try reflexivity.
    - exfalso. apply body_no. exact (proj2 (proj2 (proj1 parent_parts yes))).
    - exfalso. apply no, (proj2 parent_parts). exact (conj annots (conj domains body_yes)). }
@@ -502,9 +502,9 @@ Proof.
  destruct (template_partial_shortcut (trans (tProd na sa sb A B))
    (trans (tProd nb sc sd D E))) eqn:shortcut.
  - destruct (template_partial_shortcut_product_components _ _ _ _ _ _ shortcut) as [_ [_ body_shortcut]].
-   pose proof (converted := template_split_type_shortcut_conversion wfΣ hInj hQuot hNorm hComparison
+   pose proof (converted := template_split_type_shortcut_conversion wfΣ hInj hHeads hNorm hComparison
      declarations body_request body_graph body_shortcut).
-   destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison body_request) as [yes|error no];
+   destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison body_request) as [yes|error no];
      [now apply template_backend_compare_shortcut|contradiction].
  - apply template_backend_compare_products; [exact shortcut|]. rw binders.
    apply template_backend_and_true.
@@ -518,7 +518,7 @@ End RetainedProducts.
 
 Section Sorts.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -543,7 +543,7 @@ Qed.
 Theorem template_split_sorts_agreement (p : template_type_origin (Σ := Σ)) x y
  (left_shape : p.(types_left).(problem_left) = tSort x)
  (right_shape : p.(types_right).(problem_left) = tSort y) :
- template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations p.
+ template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p.
 Proof.
  pose proof (template_type_origin_left p) as [left].
  pose proof (template_type_origin_right_common wfΣ p) as [right].
@@ -562,9 +562,9 @@ Proof.
      exact (property1_sort hInj _ Conv x y _ _ _
        (C.dn_whnf_sort Σ _ x) (C.dn_whnf_sort Σ _ y) left right converted). }
  unfold template_split_type_agreement. rw left_shape right_shape.
- assert (answer : conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison p) =
+ assert (answer : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) =
    normal_sort_eqb Σ x y).
- { destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison p) as [yes|error no].
+ { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no].
    - symmetry. exact (proj2 verdict yes).
    - destruct (normal_sort_eqb Σ x y) eqn:equal; [|reflexivity].
      exfalso. exact (no (proj1 verdict eq_refl)). }
@@ -574,7 +574,7 @@ End Sorts.
 
 Section SortProduct.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -585,7 +585,7 @@ Theorem template_split_sort_product_agreement (parent : template_type_origin (Σ
    if product_left then tProd na sa sb A B else tSort x)
  (right_shape : parent.(types_right).(problem_left) =
    if product_left then tSort x else tProd na sa sb A B) :
- template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations parent.
+ template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations parent.
 Proof.
  pose proof (template_type_origin_left parent) as [left_typed].
  pose proof (template_type_origin_right_common wfΣ parent) as [right_typed].
@@ -601,8 +601,8 @@ Proof.
        (C.dn_whnf_prod Σ _ _ _ _ _ _) (C.dn_whnf_sort Σ _ _)
        right_typed left_typed (cumul_Sym typing Σ _ Conv _ _ _ converted))
        as [name [domSort [codSort [dom [cod [same _]]]]]]. discriminate same. }
- assert (answer : conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent) = false).
- { destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison parent) as [yes|error no];
+ assert (answer : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) = false).
+ { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|error no];
      [contradiction|reflexivity]. }
  unfold template_split_type_agreement. rw answer left_shape right_shape.
  destruct product_left.
@@ -622,7 +622,7 @@ Definition template_split_type_heads (t u : term) : bool :=
  end.
 
 Theorem template_split_type_heads_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
  (parent : template_type_origin (Σ := Σ))
@@ -630,8 +630,8 @@ Theorem template_split_type_heads_agreement {cf : checker_flags} {gc : GuardChec
    parent.(types_right).(problem_left) = true)
  (supported : template_simulation_supported (simulation_types parent))
  (earlier : forall child, template_simulation_lt (simulation_types child) (simulation_types parent) ->
-   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child) :
- template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations parent.
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations child) :
+ template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations parent.
 Proof.
  unfold template_split_type_heads in heads.
  destruct parent.(types_left).(problem_left) eqn:left_shape; try discriminate heads;
@@ -900,7 +900,7 @@ Local Open Scope type_scope.
 
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_partial_product_global reverse Γ f na sa sb A B g
  (typed : typing Σ Γ f (tProd na sa sb A B)) (global : template_global_head g = true)
@@ -1259,7 +1259,7 @@ End Sources.
 
 Section CertifiedReaders.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+ (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations)
  (universes : template_universe_comparison).
@@ -1801,7 +1801,7 @@ Module C := TypingCertificates.
 
 Section Functions.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
@@ -2022,7 +2022,7 @@ Proof. destruct x, y; cbn; congruence. Qed.
 
 Section PrefixWalk.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
  (contexts : ∥ conv_ctx Σ Γ Δ ∥)
  (evidence : template_partial_evidence (Σ := Σ)).
@@ -2249,7 +2249,7 @@ Definition template_split_atomic_neutral_tag (t : term) : option nat :=
  match t with tRel _ => Some 0 | tConst _ _ => Some 1 | tProj _ _ _ _ _ => Some 2 | _ => None end.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Local Abbreviation universes := (template_constraint_universes Σ).
 Context `{backend : template_split_backend declarations universes}.
@@ -2512,7 +2512,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Typing.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma template_split_conversion_heterogeneous Γ t u A
  (converted : ∥ cumulSpec0 typing Σ Γ Conv t u A ∥) :
@@ -2551,7 +2551,7 @@ Definition template_split_spine_arguments_agree {cf : checker_flags} {gc : Guard
  ∥ All2 (fun a b => template_heterogeneous_conversion Σ Γ a.(aa_arg) b.(aa_arg)) args bs ∥.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
  (contexts : ∥ conv_ctx Σ Γ Δ ∥) (evidence : template_partial_evidence (Σ := Σ)).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -2705,7 +2705,7 @@ Proof.
 Qed.
 
 Section Applications.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
  (contexts : ∥ conv_ctx Σ Γ Δ ∥) (evidence : template_partial_evidence (Σ := Σ)).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -2833,7 +2833,7 @@ End Retained.
 
 Section Agreement.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.

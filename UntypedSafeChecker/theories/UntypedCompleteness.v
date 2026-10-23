@@ -29,7 +29,7 @@ Derive NoConfusion NoConfusionHom for orec.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -69,7 +69,7 @@ Proof. exact (transfer_split_tree (split_local q) _ _). Qed.
 
 Lemma whnf_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A) :
  graph body (untyped_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
-Proof. apply transfer_local. exact (template_split_head_task_total wfΣ hInj hQuot hNorm hComparison translated Γ t task A typed). Qed.
+Proof. apply transfer_local. exact (template_split_head_task_total wfΣ hInj hHeads hNorm hComparison translated Γ t task A typed). Qed.
 
 (** A type reduces to a weak head normal form convertible to it. *)
 Lemma type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
@@ -83,14 +83,14 @@ Qed.
 Lemma infer_total Γ t A (typed : typing Σ Γ t A) :
  {X & typing Σ Γ t X * graph body (untyped_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
 Proof.
- destruct (template_split_reader_total wfΣ hInj hQuot hNorm hComparison translated t Γ A typed) as [X [typedX derivation]].
+ destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated t Γ A typed) as [X [typedX derivation]].
  exists X. split; [exact typedX|]. apply transfer_local. exact derivation.
 Qed.
 
 Lemma sort_total Γ A s (typed : typing Σ Γ A (tSort s)) :
  {s' & typing Σ Γ A (tSort s') * graph body (untyped_local (request_sort (trans_local Γ) (trans A))) (Some s')}.
 Proof.
- destruct (template_split_sort_total wfΣ hInj hQuot hNorm hComparison translated typed) as [s' [sorted derivation]].
+ destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated typed) as [s' [sorted derivation]].
  exists s'. split; [exact sorted|]. apply transfer_local. exact derivation.
 Qed.
 

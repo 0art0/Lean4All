@@ -89,7 +89,7 @@ End Algorithm.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}
   `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -284,12 +284,12 @@ Proof.
   { rw subst_telescope_empty List.rev_involutive.
     exact (weakening_wf_local (wfΣ := settings.(direct_complete_environment)) wfindices wfargs). }
   pose proof (arguments := direct_arguments_accepts settings.(direct_complete_environment)
-    settings.(direct_complete_injectivity) settings.(direct_complete_quot_retyping) settings.(direct_complete_normalization)
+    settings.(direct_complete_injectivity) (direct_complete_heads settings) settings.(direct_complete_normalization)
     settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
     _ _ [] _ _ wfcheck ltac:(now rw subst_telescope_empty)
     (direct_ready_arguments settings ready)).
   destruct (direct_sort_accepts settings.(direct_complete_environment)
-    settings.(direct_complete_injectivity) settings.(direct_complete_quot_retyping) settings.(direct_complete_normalization)
+    settings.(direct_complete_injectivity) (direct_complete_heads settings) settings.(direct_complete_normalization)
     settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
     _ _ _ _ typed (template_direct_infer_terms_complete settings typed).2)
     as [sort [sorted rest]].

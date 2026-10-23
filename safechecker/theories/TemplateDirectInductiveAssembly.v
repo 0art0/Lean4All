@@ -135,7 +135,7 @@ Qed.
 
 Section FinishBody.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) (kn : kername) (md : mutual_inductive_body)
-  (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md)) (hQuot : QuotReductRetyping (arities_env Σ kn md))
+  (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (ds : template_staged_declarations)
   (view : template_environment_view (arities_env Σ kn md) (staged_completed_view ds))
@@ -161,7 +161,7 @@ Proof.
   destruct (direct_constructor_evidence_list Σ kn md #|md.(ind_bodies)| i body _ _ wfAr
     (ind_relevance_compat bodyValid) evidence) as [cds [[[inputs encoded] constructors] readback]].
   destruct (direct_block_positivity_prefix Σ kn md #|md.(ind_bodies)| #|md.(ind_params)| i datas cds
-    (staged_completed_view ds) wfAr hInj hQuot hNorm view inputs) as [positive [execution positiveSound]].
+    (staged_completed_view ds) wfAr hInj hHeads hNorm view inputs) as [positive [execution positiveSound]].
   unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks.
   cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params TemplateDirectInductiveCheck.u
     TemplateDirectInductiveCheck.arities trans_mutual_signature trans_inductive_signature signature_bodies signature_params signature_universes

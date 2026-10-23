@@ -808,7 +808,7 @@ Definition reflexivity_conversion {Γ t u A}
     ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof. subst u. sq. now apply cumul_Refl. Defined.
 
-Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥).
+Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥).
 
 (** The step itself stays computational: it is built from syntax and costs no
     assumption.  What it JUSTIFIES is a proposition, which is where the
@@ -1563,7 +1563,7 @@ Proof.
     pose proof (hsort := (branch_body_typing hjudge).2.1).
     pose proof (hcontext := (branch_body_typing hjudge).2.2).
     destruct (compare n cdecl ctors br brs br' covered hbody
-      (branch_body_moved_dep wfΣ hInj hQuot einst esorts hdecl ht hu indices returns
+      (branch_body_moved_dep wfΣ hInj hHeads einst esorts hdecl ht hu indices returns
         hjudge (all2i_head_squash hright).1
         (branch_body_typing (all2i_head_squash hright).1).1)
       hsort) as [bodies|e no].
@@ -2172,8 +2172,8 @@ Definition computational_head_certificate {Γ t u A}
     ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
   split.
-  - sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hQuot step A typed).
-  - destruct wfΣ as [w], hInj as [inj], hQuot as [quot], typed as [typed]. apply sq.
+  - sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hHeads step A typed).
+  - destruct wfΣ as [w], hInj as [inj], hHeads as [quot], typed as [typed]. apply sq.
     exact (ComputationalCertification.computation_step_sound w inj quot step typed).
 Defined.
 
@@ -2454,7 +2454,7 @@ Definition retained_neutral_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A �
 Proof.
   refine (option_map (fun head => _) (retained_neutral_head Γ t)).
   sq. exact (ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hQuot head A typed).
+    wfΣ hInj hHeads head A typed).
 Defined.
 
 Definition computational_fix_head Γ (t : term) : option (∥ whne Σ Γ t ∥).
@@ -2487,7 +2487,7 @@ Definition retained_fix_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :
     option (∥ C.whne Σ Γ t ∥).
 Proof.
   refine (option_map (fun head => _) (computational_fix_head Γ t)).
-  sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hQuot head A typed).
+  sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hHeads head A typed).
 Defined.
 
 Definition retained_cofix_head Γ t : option (∥ C.whnf Σ Γ t ∥).
@@ -5179,7 +5179,7 @@ Proof.
   - apply ConvSuccess. sq. apply cumul_PI; assumption.
   - (* the projected field, on the left *)
     subst t.
-      pose proof (hstep := proj_iota_reduct wfΣ hInj hQuot family selected instances ht).
+      pose proof (hstep := proj_iota_reduct wfΣ hInj hHeads family selected instances ht).
       destruct (compare _ _ _ _ _
         (map_squash fst hstep) hu hAs) as [yes|e no].
       * apply ConvSuccess. sq.
@@ -5193,7 +5193,7 @@ Proof.
         now apply cumul_Sym.
   - (* the projected field, on the right *)
     subst u.
-      pose proof (hstep := proj_iota_reduct wfΣ hInj hQuot family selected instances hu).
+      pose proof (hstep := proj_iota_reduct wfΣ hInj hHeads family selected instances hu).
       destruct (compare _ _ _ _ _
         ht (map_squash fst hstep) hAs) as [yes|e no].
       * apply ConvSuccess. sq.
@@ -5283,7 +5283,7 @@ Proof.
         (map_squash snd (ind_node_data wfΣ declared ht))
         (ind_right_arguments wfΣ family declared instances ht hu)) as [walk|e no];
         [|refine (ConvError (original_error (tInd ind inst args) (tInd ind' inst' args') e) _);
-          intro converted; exact (no (ind_node_arguments_moved wfΣ hInj hQuot family declared
+          intro converted; exact (no (ind_node_arguments_moved wfΣ hInj hHeads family declared
             ht hu converted))
          ].
       exact (ConvSuccess
@@ -5307,7 +5307,7 @@ Proof.
       refine (ConvError (original_error
         (tConstruct ind k inst args) (tConstruct ind' k' inst' args') e) _).
       intro converted. apply no.
-      exact (construct_arguments_conversion_inverse wfΣ hInj hQuot hNorm hComparison
+      exact (construct_arguments_conversion_inverse wfΣ hInj hHeads hNorm hComparison
         family index declared nonrecord nonproof ht hu hAs converted).
   - (* congruence: the two lets' definitions, rather than a step that would
        copy them into every occurrence of the bound variable *)
@@ -7734,7 +7734,7 @@ Proof.
       (tConstruct v_ind v_k v_inst v_args)
       (tConstruct v_ind' v_k' v_inst' v_args') e) _).
     intro converted. apply no.
-    exact (construct_arguments_conversion_inverse wfΣ hInj hQuot hNorm hComparison
+    exact (construct_arguments_conversion_inverse wfΣ hInj hHeads hNorm hComparison
       v_family v_index v_declared nonrecord nonproof hl hr hAs converted).
 Defined.
 
@@ -8127,7 +8127,7 @@ Proof.
               former agreement IS the walk over the arguments *)
            refine (ConvError (original_error (tInd ind inst args)
              (tInd ind' inst' args') e) _); intro converted;
-           exact (no (ind_node_arguments_moved wfΣ hInj hQuot family declared
+           exact (no (ind_node_arguments_moved wfΣ hInj hHeads family declared
              ht' hu' converted))
          ].
       exact (ConvSuccess (ind_conversion wfΣ family declared ht' hu' instances
@@ -10376,7 +10376,7 @@ Proof.
     pose proof (hsort := (branch_body_typing hjudge).2.1).
     pose proof (hcontext := (branch_body_typing hjudge).2.2).
     destruct (compare n cdecl ctors br brs br' covered hbody
-      (branch_body_moved_dep wfΣ hInj hQuot einst esorts hdecl ht hu indices returns
+      (branch_body_moved_dep wfΣ hInj hHeads einst esorts hdecl ht hu indices returns
         hjudge (all2i_head_squash hright).1
         (branch_body_typing (all2i_head_squash hright).1).1)
       hsort) as [attempt_component_0|]; [|exact None].
@@ -11197,7 +11197,7 @@ Proof.
       (tConstruct v_ind v_k v_inst v_args)
       (tConstruct v_ind' v_k' v_inst' v_args') e) _)).
     intro converted. apply no.
-    exact (construct_arguments_conversion_inverse wfΣ hInj hQuot hNorm hComparison
+    exact (construct_arguments_conversion_inverse wfΣ hInj hHeads hNorm hComparison
       v_family v_index v_declared nonrecord nonproof hl hr hAs converted).
 Defined.
 
@@ -11387,7 +11387,7 @@ Proof.
   - exact (Some (ConvSuccess (ind_conversion wfΣ family declared hl hr instances
       (map_squash (fun w => cumul_ctx_inst_impl w (fun _ _ _ d => d.1)) walk)))).
   - exact (Some (ConvError (original_error (tInd ind inst args) (tInd ind' inst' args') e)
-      (fun converted => no (ind_node_arguments_moved wfΣ hInj hQuot family declared hl hr converted)))).
+      (fun converted => no (ind_node_arguments_moved wfΣ hInj hHeads family declared hl hr converted)))).
 Defined.
 
 Definition try_compare_retained_left_step (parent : view_problem)
@@ -12316,7 +12316,7 @@ Proof.
  - refine (Some (ConvError (original_error parent.(origin_request).(problem_left)
      parent.(origin_request).(problem_right) error) _)).
    intro converted. apply no. rewrite shape, right_shape in converted.
-   exact (construct_arguments_conversion_inverse wfΣ hInj hQuot hNorm hComparison eq_refl eq_refl
+   exact (construct_arguments_conversion_inverse wfΣ hInj hHeads hNorm hComparison eq_refl eq_refl
      declared nonrecord nonproof ht hu parent.(origin_request).(problem_type_sorted) converted).
 Defined.
 
@@ -12412,7 +12412,7 @@ Proof.
  - refine (Some (ConvError (original_error parent.(origin_request).(problem_left)
      parent.(origin_request).(problem_right) error) _)).
    intro converted. apply no. rewrite shape, right_shape in converted.
-   exact (ind_node_arguments_moved wfΣ hInj hQuot eq_refl declared ht hu converted).
+   exact (ind_node_arguments_moved wfΣ hInj hHeads eq_refl declared ht hu converted).
 Defined.
 
 Definition try_origin_inductive_optional (parent : origin_view_problem)
@@ -12498,7 +12498,7 @@ Proof.
    pose proof (origin_sorted_common parent.(request_origin)) as [ownSorted]. rewrite own_shape in ownSorted.
    pose proof (origin_assigned_type_conversion parent.(request_origin)) as [converted].
    rewrite shape, own_shape in converted. destruct wfΣ as [w].
-   exact (ind_node_conv_walk_at hInj hQuot w (proj1 declared) sorted ownSorted converted). }
+   exact (ind_node_conv_walk_at hInj hHeads w (proj1 declared) sorted ownSorted converted). }
  pose (annotations := record_eta_annotations wfΣ declared record hu commonOwn instances parameters).
  pose (commonWalk := record_eta_walk wfΣ declared record hu).
  pose (ownCommonWalk := telescope_change_right wfΣ _ rightArgs rightArgs ownArgs _
@@ -12689,7 +12689,7 @@ Proof.
    pose (q := {| problem_context := Γ ,,, cbty.1; problem_left := br.(bbody);
      problem_right := br'.(bbody); problem_type := cbty.2; problem_sort := p.(psort);
      problem_kind := CompareValue; problem_left_typed := (branch_body_typing judgeL).1;
-     problem_right_typed := branch_body_moved_dep wfΣ hInj hQuot instances sorts declared ht hu indices returns
+     problem_right_typed := branch_body_moved_dep wfΣ hInj hHeads instances sorts declared ht hu indices returns
        judgeL judgeR (branch_body_typing judgeR).1;
      problem_type_sorted := (branch_body_typing judgeL).2.1 |}).
    assert (contexts : ∥ conv_ctx Σ (Γ ,,, cbty.1) (Δ ,,, ownCbty.1) ∥).

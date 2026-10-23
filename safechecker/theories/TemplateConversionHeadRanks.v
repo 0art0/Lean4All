@@ -95,7 +95,7 @@ Import PCUICCumulativitySpec.
 
 
 Section TypedRecursiveHeads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations} (universes : template_universe_comparison).
 
 (** For a typed application the declared relevance is the relevance of the
@@ -172,7 +172,7 @@ Lemma template_query_head_normal {Γ A s} (q : template_type_query Γ A s) :
  C.whnf Σ Γ q.(query_head).
 Proof. exact (deep_type_red_whnf q.(query_reduction)). Qed.
 
-Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ).
+Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 Lemma template_query_of_typing Γ A s (typed : typing Σ Γ A (tSort s)) : template_type_query Γ A s.
 Proof.
  destruct (certified_type_normalization wfΣ hNorm Γ A s typed) as [n cert].
@@ -274,7 +274,7 @@ Proof.
    change (S (template_red_length tail) = S (template_red_length cert2)). now rw length.
 Qed.
 
-Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ).
+Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Definition template_normal_trace_bound_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
@@ -307,15 +307,15 @@ Import PCUICComputationalNormalCertification.
 
 Section TypedCalls.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma template_head_step_preserves_typing {Γ t u A}
  (typed : typing Σ Γ t A) (step : C.whred1 Σ Γ t u) : typing Σ Γ u A.
 Proof.
- pose proof (computed := certified_head_derivation_computation wfΣ hNorm hInj hQuot
-   (certified_type_computation wfΣ hNorm hInj hQuot hComparison) _ step A typed).
- exact (ComputationalCertification.computation_step_sound wfΣ hInj hQuot computed typed).1.
+ pose proof (computed := certified_head_derivation_computation wfΣ hNorm hInj hHeads
+   (certified_type_computation wfΣ hNorm hInj hHeads hComparison) _ step A typed).
+ exact (ComputationalCertification.computation_step_sound wfΣ hInj hHeads computed typed).1.
 Qed.
 
 End TypedCalls.
@@ -921,7 +921,7 @@ End Rank.
     is what keeps the spine from being stuck on an irrelevant argument
     instead. *)
 Section FixArgument.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -943,7 +943,7 @@ Lemma template_relevant_argument_step {Γ x x'} (relevant : template_relevant_ar
   (step : C.whred1 Σ Γ x x') : template_relevant_argument Γ x'.
 Proof.
   destruct relevant as [T [typed rel]]. exists T. split; [|exact rel].
-  exact (template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison typed step).
+  exact (template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed step).
 Qed.
 
 Context {Γ : context} {mfix : mfixpoint} {idx narg : nat} {fn : term} {pre : list app_annot}
@@ -1076,7 +1076,7 @@ End FixArgument.
     it reduces the recursive argument of a fixpoint, so the same frame
     lemmas are needed for the five (four) node spine. *)
 Section QuotArgument.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -1223,7 +1223,7 @@ Proof.
   intros x y relevant step.
   destruct (template_quot_argument_step _ step eq_refl na sA sB A B x eq_refl)
     as [[x' [inner [same small]]]|done].
-  - left. exists x', inner. exact (same, template_relevant_argument_step wfΣ hInj hQuot hNorm hComparison relevant inner, small).
+  - left. exists x', inner. exact (same, template_relevant_argument_step wfΣ hInj hHeads hNorm hComparison relevant inner, small).
   - now right.
 Qed.
 
@@ -1250,7 +1250,7 @@ End Transport.
 (** The evaluator reduces the recursive argument of a fixpoint spine once it
     knows the argument is relevant. *)
 Corollary template_fix_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {Γ mfix idx narg fn pre suffix} (b : app_annot)
   (unfolded : unfold_fix mfix idx = Some (narg, fn)) (length_pre : #|pre| = narg)
   (relevant : template_relevant_argument (Σ := Σ) Γ b.(aa_arg))
@@ -1265,7 +1265,7 @@ Proof.
   pose (spine' := template_head_task_transport (mkApps_app (tFix mfix idx) pre [b]) spine).
   destruct spine' as [w red stop] eqn:spine_shape.
   destruct (template_forced_reduction _ red _ _
-    (template_fix_argument_frame_steps wfΣ hInj hQuot hNorm hComparison unfolded length_pre
+    (template_fix_argument_frame_steps wfΣ hInj hHeads hNorm hComparison unfolded length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
     (template_fix_argument_frame_stops wfΣ hInj unfolded length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
@@ -1291,7 +1291,7 @@ Qed.
 (** The matched node of an eliminator is a smaller head task, as the
     recursive argument of a fixpoint is. *)
 Corollary template_quot_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {Γ c u decl k pre suffix} (b : app_annot)
   (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
   (length_pre : match k with QuotLift => #|pre| = 5 | QuotInd => #|pre| = 4 | _ => False end)
@@ -1307,7 +1307,7 @@ Proof.
   pose (spine' := template_head_task_transport (mkApps_app (tConst c u) pre [b]) spine).
   destruct spine' as [w red stop] eqn:spine_shape.
   destruct (template_forced_reduction _ red _ _
-    (template_quot_argument_frame_steps wfΣ hInj hQuot hNorm hComparison declared kind length_pre
+    (template_quot_argument_frame_steps wfΣ hInj hHeads hNorm hComparison declared kind length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
     (template_quot_argument_frame_stops wfΣ hInj declared kind length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
@@ -1345,7 +1345,7 @@ Arguments value_task_right {cf gc Σ Γ t u A s} _.
     the partially evaluated application or fixpoint spine. *)
 Section Prefixes.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition template_head_prefix_statement j (prefix : C.certified_derivation Σ j) : Type :=
@@ -1422,7 +1422,7 @@ End EndpointOrder.
 
 Section NonemptyHeads.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Lemma template_head_task_reduces Γ t u (step : C.whred1 Σ Γ t u)
   (task : template_head_task (Σ := Σ) Γ t) :
   0 < template_red_length task.(head_task_red).

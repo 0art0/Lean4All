@@ -287,10 +287,11 @@ with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
   shape of `Eq` is not checked beyond what typing the schema forces (`Eq` at
   one level, an implicit type and two terms, in `Prop`); Lean's
   `check_eq_type` also asks for one constructor `Eq.refl`.
-- The retroknowledge names are not checked against the declared constants
-  (no requirement that `retro_quot` names the constant with kind
-  `QuotType`). The conversion rules key on the kinds, so a mismatch only
-  makes `Quot.mk`'s and `Quot.lift`'s types mention another constant.
+- The retroknowledge names are tied to the declared constants (2026-10-23):
+  `quot_names_kinds` asks that a constant of kind `QuotType` be the one
+  `retro_quot` names and a constant of kind `QuotMk` the one `retro_quot_mk`
+  names, so there is exactly one `Quot` and one `Quot.mk`, as in Lean. The
+  conversion rules still key on the kinds. See 1.11 for why.
 - The four constants are not required to be declared in order; the typing
   of the schema already forces `Quot` to be declared before `Quot.mk`, and
   `Quot.mk` and `Eq` before `Quot.lift` and `Quot.ind`.
@@ -360,25 +361,39 @@ eliminator spine is stuck only on a stuck argument. Choices to check:
   than Property 1: the matched argument is typed at `Quot α' r'` by
   `Quot.mk`'s schema and at `Quot α r` by the eliminator's, and `f a`
   needs `α' ≡ α`, which is the injectivity of a neutral spine. The
-  statement is `QuotReductRetyping` in `PCUICNormalInjectivity.v` and is
-  carried as a hypothesis `hQuot` by the certification of computational
-  derivations (`computational_derivation_certification`,
-  `computational_normal_certification`), the computational comparison
-  soundness (`ComputationalComparison`, `comp_whred_comparison_sound`) and
-  `normal_derivation_comparison_iff_from_injectivity`. It should follow from
-  `DeclarativeNeutralInjectivity` (`declarative_neutral_app_left` gives the
-  argument conversions); the proof is not written.
+  statement is `QuotReductRetyping` in `PCUICNormalInjectivity.v`, proved
+  (2026-10-23) as `quot_reduct_retyping` in
+  `PCUICQuotReductRetyping.v` from `wf Σ`, `Property1 Σ` and
+  `DeclarativeNeutralInjectivity Σ`: the eliminator spine is walked node by
+  node (`spine_step_subst`, Property 1 relates each stored annotation to
+  the schema binder), the two `Quot` spines are compared by
+  `declarative_neutral_app_left` (`quot_spine_injective`), and for
+  `Quot.ind` the schema's `Quot.mk` spine is converted to the matched one
+  (`cumul_Const` on the instance, `conv_app_step` on the nodes, `cumul_App`
+  on the motive). The consumers (`computational_derivation_certification`,
+  `computational_normal_certification`, `ComputationalComparison`,
+  `normal_derivation_elementary`) now take `hHeads :
+  DeclarativeNeutralInjectivity Σ` and derive the retyping.
+- The `Quot.ind` half needs `Quot.mk` to be unique: the reduct's type
+  mentions the schema's `Quot.mk`, the one `retro_quot_mk` names, while the
+  redex matched a spine on any constant of kind `QuotMk`; with two such
+  constants the two types are distinct neutrals and the statement is false.
+  Hence well-formedness now ties the kinds `QuotType` and `QuotMk` to the
+  retroknowledge names (`quot_names_kinds Σ kn k`, `on_quot_decl` and
+  `on_constant_decl` take the kername). This matches Lean, which has
+  exactly one `Quot` and one `Quot.mk`; the eliminators are not made
+  unique, nothing needs it.
 - `observer_whne_mkApps` and the observer field lemmas of
   `PCUICNormalComparisonSteps.v` take `quot_kind_of Σ (head handler) = None`:
   a spine on a handler is neutral for every argument list only when the
   handler is not a quotient eliminator. The handlers used are `tRel 0`.
-- The safechecker carries `hQuot` next to `hInj` everywhere the
-  computational certification or comparison soundness is used, and the
-  assumption bundles gained a field for it: `kernel_quot_retyping` in
-  `direct_kernel_assumptions`, `direct_env_quot_retyping`,
-  `direct_inductive_quot_retyping` and `direct_model_quot_retyping`. It is
-  a new open assumption of the pipeline until it is proved from
-  `DeclarativeNeutralInjectivity`.
+- The safechecker carries `hHeads : DeclarativeNeutralInjectivity Σ` next
+  to `hInj` everywhere the computational certification or comparison
+  soundness is used; the assumption bundles have no field for it, the
+  value is the `comparison_neutral_injectivity` component of their
+  comparison field (`direct_model_heads` for `direct_check_model`). No
+  theorem, record field, certificate or section assumes
+  `QuotReductRetyping`.
 - The typed checker performs the quot reductions: `quot_computational_step`
   (contraction when the matched argument is a `Quot.mk` spine
   (`quot_mk_spine_view`), otherwise a step of the matched argument) in the

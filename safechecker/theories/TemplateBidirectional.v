@@ -76,7 +76,7 @@ Inductive template_adaptation : Ast.term -> Ast.term -> Type :=
 
 Section Bidirectional.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
-Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 (** Structural case constraints carry no typing evidence. *)
@@ -254,7 +254,7 @@ Inductive annotation_derivation : elaboration_judgment -> Type :=
     (hinferred : typing Σ Γ inferred (tSort s))
     (hexpected : typing Σ Γ expected (tSort s)) :
     annotation_derivation (ej_infer Γ rawt t inferred) ->
-    conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
+    conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
       (sq hinferred) (sq hexpected)
       (sort_sorting hinferred)) = true ->
     annotation_derivation (ej_check Γ rawt t expected)
@@ -329,5 +329,5 @@ Defined.
 Lemma recovered_product_codom {Γ na sA sB A B U}
     (ht : typing Σ Γ (tProd na sA sB A B) U) :
   typing Σ (Γ ,, vass na sA A) B (tSort sB).
-Proof using Type. clear wfΣ hInj hQuot hNorm hComparison. depind ht; eauto. Qed.
+Proof using Type. clear wfΣ hInj hHeads hNorm hComparison. depind ht; eauto. Qed.
 End Bidirectional.

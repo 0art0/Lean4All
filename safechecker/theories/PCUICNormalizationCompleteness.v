@@ -23,7 +23,7 @@ Local Open Scope type_scope.
 Section CacheComparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma certified_type_normalization Γ A s :
   typing Σ Γ A (tSort s) ->
@@ -83,9 +83,9 @@ Lemma computed_type_cache_agreement Γ t A B n m s s' r r'
 Proof.
   intros typedA typedB sortedA sortedB.
   destruct (PCUICComputationalNormalCertification.ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hQuot left r sortedA) as [actualA certifiedA].
+    wfΣ hInj hHeads left r sortedA) as [actualA certifiedA].
   destruct (PCUICComputationalNormalCertification.ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hQuot right r' sortedB) as [actualB certifiedB].
+    wfΣ hInj hHeads right r' sortedB) as [actualB certifiedB].
   pose proof (typing_unique wfΣ Γ t A B typedA typedB) as chain.
   split.
   - exact (certified_type_chain_agreement Γ A B chain n m s s' certifiedA certifiedB).
@@ -102,7 +102,7 @@ Lemma neutral_result_cache_constraints Γ t A nA s
 Proof.
   intros typed sorted.
   destruct (PCUICComputationalNormalCertification.ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hQuot head.(neutral_derivation) _ typed) as [inferred [inferredSorted certified]].
+    wfΣ hInj hHeads head.(neutral_derivation) _ typed) as [inferred [inferredSorted certified]].
   destruct (computed_type_cache_agreement Γ t _ _ _ _ _ _ _ _
     (lift_computed_type Γ _ _ _ hA)
     (lift_computed_type Γ _ _ _ head.(neutral_type_derivation))
@@ -185,7 +185,7 @@ Tactic Notation "observe_not_none" constr(X) uconstr(V) :=
 Section NeutralResultCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma non_eta_type_complete Γ A nA s (hA : deep_type_whnf Σ Γ A nA s) :
   (match A with tProd _ _ _ _ _ => False | _ => True end) ->
@@ -225,7 +225,7 @@ Lemma normalize_term_neutral_typed_success
 Proof.
   intros typed sorted nonproduct nonrecord neutral.
   pose proof (non_eta_type_complete Γ A nA s hA nonproduct nonrecord) as noneta.
-  destruct (neutral_result_cache_constraints wfΣ hNorm hInj hQuot hComparison
+  destruct (neutral_result_cache_constraints wfΣ hNorm hInj hHeads hComparison
     Γ t A nA s hA head typed sorted) as [sorts types].
   destruct head as [n T S nT hn hT]. cbn in sorts, types.
   unfold normalize_term_neutral.
@@ -242,7 +242,7 @@ Section NeutralHeadCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma transport_option_not_none {I : Type} (P : I -> Type) x y
     (same : x = y) (input : option (P y)) :
@@ -312,7 +312,7 @@ End NeutralHeadCompleteness.
 
 Section ComputationalTypeTerms.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma computational_type_whnf_at_sort Γ A n s
     (cert : deep_type_whnf Σ Γ A n s) requested :

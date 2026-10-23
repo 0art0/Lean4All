@@ -268,7 +268,7 @@ Lemma declared_constant_inv `{checker_flags} {gc : GuardChecker} Σ P cst decl :
   weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
   declared_constant Σ cst decl ->
-  on_constant_decl P (Σ, cst_universes decl) decl.
+  on_constant_decl P (Σ, cst_universes decl) cst decl.
 Proof.
   intros HP HPar wfΣ HΣ Hd.
   unshelve eapply declared_constant_to_gen in Hd; tea.
@@ -856,7 +856,7 @@ Definition arities_wk_of R {sub : CRelationClasses.subrelation R extends} :
 
 Lemma on_declared_constant {Σ cst decl} :
   wf Σ -> declared_constant Σ cst decl ->
-  on_constant_decl (lift_typing typing) (Σ, cst_universes decl) decl.
+  on_constant_decl (lift_typing typing) (Σ, cst_universes decl) cst decl.
 Proof.
   intros wfΣ Hd.
   eapply declared_constant_inv; tea.

@@ -21,7 +21,7 @@ Local Transparent relevance_of_family.
 
 Section ConstructorComparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
@@ -40,7 +40,7 @@ Lemma construct_arguments_conversion_inverse
       (List.rev (cstr_telescope ind md cd inst)) ∥.
 Proof.
   subst ind' k'.
-  destruct wfΣ as [wellformed]. destruct hInj as [injective]. destruct hQuot as [quotRetyping].
+  destruct wfΣ as [wellformed]. destruct hInj as [injective]. destruct hHeads as [quotRetyping].
   destruct hNorm as [normalizes]. destruct hComparison as [comparison].
   destruct hl as [hl]. destruct hr as [hr]. destruct sorted as [sorted].
   destruct converted as [converted].

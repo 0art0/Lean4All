@@ -22,7 +22,7 @@ Definition ordinary_template_head (raw : Ast.term) :=
   match raw with Ast.tInd _ _ | Ast.tConstruct _ _ _ => false | _ => true end.
 
 Lemma typed_function_ordinary_head {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) {Γ t T} (typed : typing Σ Γ t T) :
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {Γ t T} (typed : typing Σ Γ t T) :
   forall na sA sB A B, typing Σ Γ t (tProd na sA sB A B) ->
     ordinary_template_head (application_head (trans t)).
 Proof.
