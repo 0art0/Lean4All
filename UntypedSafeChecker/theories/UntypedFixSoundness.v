@@ -186,12 +186,12 @@ Proof.
  cbn beta iota match in execution.
  destruct (Nat.eqb k l) eqn:indices; [|apply under_ret_inv in execution; discriminate execution].
  apply Nat.eqb_eq in indices. subst l.
- destruct (inversion_tFix (wfΣ := wfΣ) left) as [decl [wfΓ [guard [nth [types [bodies wff]]]]]].
- destruct (inversion_tFix (wfΣ := wfΣ) right) as [decl' [_ [guard' [_ [types' [bodies' wff']]]]]].
+ destruct (inversion_tFix (wfΣ := wfΣ) left) as [decl [wfΓ [guard [nth [types [bodies [wff obs]]]]]]].
+ destruct (inversion_tFix (wfΣ := wfΣ) right) as [decl' [_ [guard' [_ [types' [bodies' [wff' obs']]]]]]].
  destruct (recursive_block_sound Γ ds0 es0 execution wfΓ types bodies types' bodies') as [defs].
  apply sq. refine (conversion_retype wfΣ _ left).
  eapply cumul_Fix; [exact nth|exact wfΓ|exact guard|exact guard'|exact types|exact bodies
-   |exact types'|exact bodies'|exact wff|exact wff'|exact defs].
+   |exact types'|exact bodies'|exact wff|exact wff'|exact defs|exact obs|exact obs'].
 Qed.
 
 Lemma cofix_sound Γ' ds k es l r :

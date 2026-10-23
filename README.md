@@ -27,6 +27,7 @@ Exit codes: 0 accept, 1 reject, 2 declined, parse error or unvalidated, 3 usage.
 | `pcuic` | Annotated syntax, typing, typed conversion and the normal-form developments |
 | `template-pcuic` | Translation between Template and PCUIC |
 | `safechecker` | Executable conversion and type checking with soundness and completeness proofs; see its [README](safechecker/theories/README.md) |
+| `setmodel` | A set model of the kernel: consistency for the structural guard; see its [README](setmodel/README.md) and [NOTICE](setmodel/NOTICE) for the vendored ZF library (CC-BY-4.0) |
 | `export` | The NDJSON export format: verified JSON layer, `rocq4all` dialect, Lean reader and translation; see [FORMAT.md](export/FORMAT.md) |
 | `pipeline` | The extracted import, check, print executable and its tests |
 | `tools` | The Lean importer and build helpers |

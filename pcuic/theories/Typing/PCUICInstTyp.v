@@ -12,7 +12,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
      of this branch, and nothing here needs it. *)
   PCUICTyping PCUICGlobalEnv PCUICClosed PCUICEquality
   PCUICRenameDef PCUICInstDef
-  PCUICSigmaCalculus PCUICOnFreeVars PCUICOnFreeVarsConv PCUICGuardSpecification
+  PCUICSigmaCalculus PCUICOnFreeVars PCUICOnFreeVarsConv PCUICGuardSpecification PCUICFixObligationSubst
   PCUICCumulativitySpec PCUICCumulSize
   PCUICWeakeningEnvConv PCUICWeakeningEnvTyp PCUICClosedConv PCUICClosedTyp
   PCUICRenameConv PCUICInstConv PCUICOnFreeVarsSpec
@@ -939,8 +939,34 @@ Proof.
       * exact hcompat.
     + exact (eq_sym e0).
 
-  (* T12, T13. type_Fix, type_CoFix *)
-  - inst_fix_typing type_Fix fix_guard_inst inst_wf_fixpoint.
+  (* T12. type_Fix *)
+  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix hobs Δ σ hΔ hσ.
+    assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
+      by exact (wfl_inst wffixctx hΔ hσ).
+    assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
+                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
+    { rw -(fix_context_length mfix).
+      eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
+    cbn. eapply meta_conv.
+    + eapply type_Fix.
+      * exact hΔ.
+      * now eapply (guard_inst Fix _ (wfΣ := wfΣ)).
+      * rw nth_error_map hdecl //.
+      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+                 (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
+      * apply All_map. eapply All_impl; [exact hmfixb|].
+        intros x Hx. unfold on_def_body in *.
+        rw fix_context_length length_map /=. rw inst_fix_context_up.
+        relativize (lift0 _ _).
+        1: exact (lt_inst Hx wffc hsubf).
+        len. rw lift0_inst. now sigma.
+      * now eapply inst_wf_fixpoint.
+      * eapply (fix_obligations_All_inst Σ wfΣ Γ mfix σ guard hobs); [|obligations_typed].
+        intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_inst ob_pi_inst ob_pi_sort_inst.
+        exact (ih _ _ hΔ hσ, ihs _ _ hΔ hσ).
+    + reflexivity.
+
+  (* T13. type_CoFix *)
   - inst_fix_typing type_CoFix cofix_guard_inst inst_wf_cofixpoint.
 
   (* T14. type_Cumul *)
@@ -1236,8 +1262,76 @@ Proof.
                          (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
     + exact (icc _ _ hΔ hσ hΓ).
 
-  (* C15, C16. cumul_Fix, cumul_CoFix *)
-  - inst_fix_cumul cumul_Fix fix_guard_inst inst_wf_fixpoint.
+  (* C15. cumul_Fix *)
+  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+      wf1 wf2 hmf hob1 hob2 Δ σ hΔ hσ hΓ.
+    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf)).
+    assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix).
+    { eapply All_impl; [exact hty1|]. intros d hd.
+      destruct hd as [_ (s & hs & _)]. exact (subject_is_open_term hs.1). }
+    assert (hfc : is_closed_context (Γ ,,, fix_context mfix))
+      by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype).
+    assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
+      by exact (wfl_inst wfc1 hΔ hσ).
+    assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
+                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
+    { rw -(fix_context_length mfix).
+      eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
+    assert (wffc' : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix')))
+      by exact (wfl_inst wfc2 hΔ hσ).
+    assert (hsubf' : Σ ;;; Δ ,,, inst_context σ (fix_context mfix')
+                       ⊢ up #|mfix'| σ : Γ ,,, fix_context mfix').
+    { rw -(fix_context_length mfix').
+      eapply (well_subst_app_up (Δ' := fix_context mfix')); tea. }
+    cbn. change ((dtype decl).[σ])
+      with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
+    eapply cumul_Fix.
+    + rw nth_error_map hnth //.
+    + exact hΔ.
+    + now eapply (guard_inst Fix _ (wfΣ := wfΣ)).
+    + now eapply (guard_inst Fix _ (wfΣ := wfΣ)).
+    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
+               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
+    + apply All_map. eapply All_impl; [exact hbod1|].
+      intros x Hx. unfold on_def_body in *.
+      rw fix_context_length length_map /=. rw inst_fix_context_up.
+      relativize (lift0 _ _).
+      1: exact (lt_inst Hx wffc hsubf).
+      len. rw lift0_inst. now sigma.
+    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
+               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
+    + apply All_map. eapply All_impl; [exact hbod2|].
+      intros x Hx. unfold on_def_body in *.
+      rw fix_context_length length_map /=. rw inst_fix_context_up.
+      relativize (lift0 _ _).
+      1: exact (lt_inst Hx wffc' hsubf').
+      len. rw lift0_inst. now sigma.
+    + now eapply inst_wf_fixpoint.
+    + now eapply inst_wf_fixpoint.
+    + unfold cumul_mfixpoint. apply All2_map.
+      eapply All2_impl; [exact hmf|].
+      (* a definition records the sort of its type, so the comparison shares
+         that sort instead of quantifying one *)
+      cbn. intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]].
+      repeat split.
+      * exact (icty _ _ hΔ hσ hΓ).
+      * rw hlen inst_fix_context_up.
+        assert (hsubf2 : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
+                           ⊢ ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
+          by now apply well_subst_app.
+        specialize (icbod _ _ wffc hsubf2 hfc).
+        rw fix_context_length in icbod.
+        relativize (lift0 _ _); [rw !inst_up_Upn; exact icbod|].
+        len. rw lift0_inst. now sigma.
+      * exact hrarg.
+      * exact hname.
+      * exact hsort.
+    + eapply (fix_obligations_All_inst Σ wfΣ Γ mfix σ g1 hob1); [|obligations_typed].
+      intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_inst ob_pi_inst ob_pi_sort_inst. exact (ih _ _ hΔ hσ, ihs _ _ hΔ hσ).
+    + eapply (fix_obligations_All_inst Σ wfΣ Γ mfix' σ g2 hob2); [|obligations_typed].
+      intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_inst ob_pi_inst ob_pi_sort_inst. exact (ih _ _ hΔ hσ, ihs _ _ hΔ hσ).
+
+  (* C16. cumul_CoFix *)
   - inst_fix_cumul cumul_CoFix cofix_guard_inst inst_wf_cofixpoint.
 
   (* C17. cumul_beta *)

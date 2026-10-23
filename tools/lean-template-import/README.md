@@ -67,8 +67,9 @@ without checking anything.
 The environment is checked by the direct kernel checker
 (`check_template_kernel_environment`), which needs every match to carry its
 scrutinee's indices; the translation supplies them.  The guard checkers are
-parameters of the checker; the executable passes one that accepts every
-recursive block (the guard condition is not checked, `pipeline/Driver.v`).
+parameters of the checker. The executable uses `accept_all_guard` and
+`direct_unguarded_template_guard`: it checks `wf_fixpoint`/`wf_cofixpoint`
+restrictions but not termination or productivity (`pipeline/Driver.v`).
 The checker and the translation have no step budget and run until they
 finish.  A run that does not terminate gives no verdict; the test drivers wrap every run in a timeout
 (`R4A_TIMEOUT` seconds, 300 by default) and count a timeout as a failure.
@@ -147,7 +148,8 @@ exactly the axioms of the checker's `check_template_kernel_environment_sound`:
 these and `proof_irrelevance`. Like it, they take the guard checkers as
 parameters and the checker's certificate as a hypothesis (checker flags
 with the given `sprop`, the correctness of the PCUIC guard, the coincidence
-of the Template guard with it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), and `direct_kernel_assumptions`: `Property1`,
+of the Template guard with it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
+obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `Property1`,
 `DeepNormalizationIn` and `DeclarativeComparisonInjectivity` of every
 well-formed environment). `export/FORMAT.md` (section 13) lists the format
 theorems in full.
@@ -281,11 +283,16 @@ What the executable trusts beyond these theorems is listed in the header of
 `pipeline/Driver.v`: the checker's certificate, which the theorems assume
 and the executable never builds (checker flags with the given `sprop`, the
 correctness of the PCUIC guard, the coincidence of the Template guard with
-it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), and `direct_kernel_assumptions`: `Property1`, `DeepNormalizationIn` and
+it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
+obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `Property1`, `DeepNormalizationIn` and
 `DeclarativeComparisonInjectivity` of every well-formed environment), and
-the guard parameter: the executable runs `unchecked_template_guard`, which
-accepts every recursive block, as upstream's extraction does, so the guard
-condition is not checked.
+the guard parameters: the executable uses `accept_all_guard` with
+`direct_unguarded_template_guard`. The latter checks the syntactic recursive-block
+restrictions, with typed soundness `direct_unguarded_guard_spec`, but does not
+check termination or productivity. The separate certificate premises are still
+assumed; no closed normalization certificate for this unguarded kernel is
+claimed. The consistency results in `setmodel/` instead concern
+`structural_guard_checker`, and do not cover these executable verdicts.
 
 ## Current coverage
 

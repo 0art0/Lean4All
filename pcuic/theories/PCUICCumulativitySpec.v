@@ -963,6 +963,8 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
     wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
     cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A )
       (compare_sort Σ Conv) Γ mfix mfix' ->
+    All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
+    All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix') ->
     Σ ;;; Γ ⊢ tFix mfix idx ≤s[pb] tFix mfix' idx : decl.(dtype)
 
 | cumul_CoFix : forall mfix mfix' idx decl,
@@ -1437,6 +1439,8 @@ Section CumulSpec0IndAll.
         All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
         wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
         cumul_mfixpoint (cumulP Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
+        All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
+        All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix') ->
         P Γ pb (tFix mfix idx) (tFix mfix' idx) decl.(dtype)) ->
 
     (* 16. cumul_CoFix *)
@@ -1654,7 +1658,7 @@ Section CumulSpec0IndAll.
       | pr c c' ui ui' mdecl idecl cdecl pdecl args args' s s'
           Hdecl Hss Hws Hui Hcu Hcu' Hnpars Hs Hargs Hc Hsort   (* 14 Proj    *)
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
-          Hwff Hwff' Hmfix                                      (* 15 Fix     *)
+          Hwff Hwff' Hmfix Hob Hob'                             (* 15 Fix     *)
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix                                      (* 16 CoFix   *)
       | na A t a B sA sB Hj HB Hbod Ha                          (* 17 beta    *)
@@ -1781,7 +1785,7 @@ Section CumulSpec0IndAll.
                  { exact (cumul_ctx_inst_def _ _ na sd b ty inst inst' _
                             (aux' _ _ _ cc)). } }
     (* 15 *) - refine (Xfix Γ pb mfix mfix' idx d Hnth Hwf Hg Hg'
-                         Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff' _).
+                         Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff' _ Hob Hob').
                clear -Hmfix aux.
                unfold cumul_mfixpoint in *.
                set (Δ := fix_context mfix) in *. clearbody Δ.
@@ -2028,6 +2032,8 @@ Section ConvSpec0IndAll.
         All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
         wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
         cumul_mfixpoint convP (compare_sort Σ Conv) Γ mfix mfix' ->
+        All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
+        All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix') ->
         P Γ (tFix mfix idx) (tFix mfix' idx) decl.(dtype)) ->
 
     (* 16. cumul_CoFix *)
@@ -2279,9 +2285,9 @@ Section ConvSpec0IndAll.
         refine (cumul_ctx_inst_impl Hargs _).
         intros x y B [h ih]. exact (h, ih eq_refl).
       - intros Γ pb mfix mfix' idx decl Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
-               Hwff Hwff' Hmfix e; subst pb.
+               Hwff Hwff' Hmfix Hob Hob' e; subst pb.
         refine (Xfix Γ mfix mfix' idx decl Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
-                  Hwff Hwff' _).
+                  Hwff Hwff' _ Hob Hob').
         refine (cumul_mfixpoint_impl Hmfix _).
         intros Δ x y B [h ih]. exact (h, ih eq_refl).
       - intros Γ pb mfix mfix' idx decl Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
@@ -2551,11 +2557,13 @@ Section CumulSpec0Rect.
                             (fix_context mfix') Γ) mfix')
             (Hwff : wf_fixpoint Σ mfix) (Hwff' : wf_fixpoint Σ mfix')
             (Hmfix : cumul_mfixpoint (fun Δ t u A => cumulS Δ Conv t u A)
-                       (compare_sort Σ Conv) Γ mfix mfix'),
+                       (compare_sort Σ Conv) Γ mfix mfix')
+            (Hob : All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix))
+            (Hob' : All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix')),
         cumul_mfixpoint_dep Hmfix PConv ->
         P _ _ _ _ _ (@cumul_Fix cf gc typing Σ Γ pb mfix mfix' idx decl
                        Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff'
-                       Hmfix)) ->
+                       Hmfix Hob Hob')) ->
 
     (* 16. cumul_CoFix *)
     (forall Γ pb mfix mfix' idx decl
@@ -2776,7 +2784,7 @@ Section CumulSpec0Rect.
       | pr c c' ui ui' mdecl idecl cdecl pdecl args args' s s'
           Hdecl Hss Hws Hui Hcu Hcu' Hnpars Hs Hargs Hc Hsort
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
-          Hwff Hwff' Hmfix
+          Hwff Hwff' Hmfix Hob Hob'
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix
       | na A t a B sA sB Hj HB Hbod Ha
@@ -2902,7 +2910,7 @@ Section CumulSpec0Rect.
                  { exact (cumul_ctx_inst_dep_def _ na sd b ty inst inst' _ cc
                             (aux' _ _ _ cc)). } }
     (* 15 *) - refine (Xfix Γ pb mfix mfix' idx d Hnth Hwf Hg Hg'
-                         Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff' Hmfix _).
+                         Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff' Hmfix Hob Hob' _).
                clear -Hmfix aux.
                unfold cumul_mfixpoint_dep, cumul_mfixpoint in *.
                set (Δ := fix_context mfix) in *. clearbody Δ.

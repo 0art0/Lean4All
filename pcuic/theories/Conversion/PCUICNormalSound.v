@@ -4288,13 +4288,14 @@ Lemma normal_derivation_neutral_fix_inv {cf : checker_flags} {gc : GuardChecker}
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
     wf_fixpoint Σ mfix ×
+    All (fun ob => typing Σ Γ (ob_lambda ob) (ob_pi ob) × typing Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ×
     deep_mfix Σ Γ (fix_context mfix) mfix nds ×
     deep_spine Σ Γ (tFix mfix idx) decl.(dtype) args nargs A'.
 Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H; intros; subst.
   exists mfix, decl, args, A.
-  refine (eq_refl, (_, (_, (_, (_, (_, (_, (_, _))))))));
+  refine (eq_refl, (_, (_, (_, (_, (_, (_, (_, (_, _)))))))));
     eassumption.
 Qed.
 
@@ -5155,10 +5156,11 @@ Lemma typing_fix_block {cf : checker_flags} {gc : GuardChecker} {Σ : global_env
   fix_guard Σ Γ mfix ×
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
-  wf_fixpoint Σ mfix.
+  wf_fixpoint Σ mfix ×
+  All (fun ob => typing Σ Γ (ob_lambda ob) (ob_pi ob) × typing Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix).
 Proof.
   intro h. depind h.
-  - refine (_, (_, (_, _))); eassumption.
+  - refine (_, (_, (_, (_, _)))); eassumption.
   - exact IHh1.
 Qed.
 
@@ -5178,17 +5180,17 @@ Proof.
   apply eqb_eq in eIdx. subst index.
   destruct (normal_derivation_neutral_fix_inv ht) as
     [mfix [decl [args [AL [-> [hnth [htL
-      [hgL [htyL [hbodL [hwfL [hmfL hspL]]]]]]]]]]]].
+      [hgL [htyL [hbodL [hwfL [hobL [hmfL hspL]]]]]]]]]]]]].
   destruct (normal_derivation_neutral_fix_inv hw) as
     [mfix' [decl' [args' [AR [-> [hnth' [htR
-      [hgR [htyR [hbodR [hwfR [hmfR hspR]]]]]]]]]]]].
+      [hgR [htyR [hbodR [hwfR [hobR [hmfR hspR]]]]]]]]]]]]].
   pose proof (hwΓ := typing_wf_local htL).
   pose proof (hwΔ := typing_wf_local htR).
   (* the right block's premises, read in the left context *)
   pose proof (hFixR := type_Fix Σ Δ mfix' idx decl'
-    hwΔ hgR hnth' htyR hbodR hwfR).
+    hwΔ hgR hnth' htyR hbodR hwfR hobR).
   pose proof (hFixRΓ := normal_ctx_bridge_typing wfΣ hm hFixR).
-  destruct (typing_fix_block hFixRΓ) as [hgRΓ [htyRΓ [hbodRΓ hwfRΓ]]].
+  destruct (typing_fix_block hFixRΓ) as [hgRΓ [htyRΓ [hbodRΓ [hwfRΓ hobRΓ]]]].
   (* the two blocks, definition by definition *)
   pose proof (htypes := deep_mfix_types_comparison wfΣ Γ Δ _ _
     mfix mfix' nds m1 hm hmfL hmfR eDefs hdefsS).
@@ -5199,12 +5201,12 @@ Proof.
     (fix_context mfix) (fix_context mfix') mfix mfix' nds m1
     hm hbridge hmfL hmfR eDefs hdefsS).
   pose proof (cFix := cumul_Fix typing Σ Γ Conv mfix mfix' idx decl
-    hnth hwΓ hgL hgRΓ htyL hbodL htyRΓ hbodRΓ hwfL hwfRΓ hblock).
+    hnth hwΓ hgL hgRΓ htyL hbodL htyRΓ hbodRΓ hwfL hwfRΓ hblock hobL hobRΓ).
   (* and the congruence is carried along the two spines *)
   pose proof (hHeadL := type_Fix Σ Γ mfix idx decl
-    hwΓ hgL hnth htyL hbodL hwfL).
+    hwΓ hgL hnth htyL hbodL hwfL hobL).
   pose proof (hHeadR := type_Fix Σ Δ mfix' idx decl'
-    hwΔ hgR hnth' htyR hbodR hwfR).
+    hwΔ hgR hnth' htyR hbodR hwfR hobR).
   pose proof (cSpine := deep_spine_comparison wfΣ Γ Δ nargs m2
     decl.(dtype) decl'.(dtype) AL AR args args'
     (tFix mfix idx) (tFix mfix' idx)

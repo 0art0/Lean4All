@@ -17,7 +17,7 @@ From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases
   PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICEquality
   PCUICTyping PCUICGlobalEnv PCUICClosed
-  PCUICOnFreeVars PCUICGuardSpecification PCUICSigmaCalculus
+  PCUICOnFreeVars PCUICGuardSpecification PCUICFixObligationSubst PCUICSigmaCalculus
   PCUICCumulativitySpec PCUICCumulSize PCUICWfUniverses
   PCUICWeakeningEnv PCUICWeakeningEnvConv PCUICWeakeningEnvTyp
   PCUICClosedConv PCUICClosedTyp PCUICOnFreeVarsSpec
@@ -449,9 +449,9 @@ Ltac subst_fix_congr rule guard_inst guard_cc wf_inst :=
   eapply rule;
   [ rw nth_error_map hdecl //
   | exact (cs_wf h)
-  | exact (guard_inst _ _ _ _ _ (cs_left h) guard)
+  | exact (guard_inst _ _ _ _ _ _ (cs_left h) guard)
   | eapply guard_cc; [exact (cumul_ctx_pb_undec (cs_cc h))|];
-    eapply guard_inst; [exact (cs_right h)|];
+    eapply guard_inst; try exact wfΣ; [exact (cs_right h)|];
     eapply guard_cc; [exact (cumul_ctx_pb_undec (cs_src h))|exact guard]
   | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
              (fun t T ht _ => type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) ht)
@@ -824,8 +824,79 @@ Proof using All.
      premises are established at [Δ'] by ordinary substitution and moved over
      by [context_cumulativity_typing], and the pointwise congruence is the
      induction hypotheses at [conv_subst_app] of the fix context. *)
-  - subst_fix_congr cumul_Fix fix_guard_inst fix_guard_context_cumulativity
-      inst_wf_fixpoint.
+  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix hobs
+      Γ' Δ Δ' σ σ' h.
+    pose proof (hfc := conv_subst_app (Ξ := fix_context mfix) h wffixctx).
+    pose proof (wfcL := cs_wf hfc).
+    pose proof (wfcR' := cs_wf' hfc).
+    destruct (context_cumulativity_wf_local (cs_cc h) (cs_wf h) wfcR') as [wfcR ccR].
+    assert (hsubL : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
+                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
+    { rw -(fix_context_length mfix).
+      exact (well_subst_app_up (Σ := Σ) (wfΣ := wfΣ) wfcL (cs_left h)). }
+    assert (hsubR : Σ ;;; Δ' ,,, inst_context σ' (fix_context mfix)
+                      ⊢ up #|mfix| σ' : Γ' ,,, fix_context mfix).
+    { rw -(fix_context_length mfix).
+      exact (well_subst_app_up (Σ := Σ) (wfΣ := wfΣ) wfcR' (cs_right h)). }
+    destruct (context_cumulativity_wf_local (cs_src h) (cs_srcwf h)
+                (wfl_conj_fst wffixctx)) as [wffixS ccS].
+    cbn.
+    change ((dtype decl).[σ])
+      with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
+    eapply cumul_Fix.
+    + rw nth_error_map hdecl //.
+    + exact (cs_wf h).
+    + exact (guard_inst Fix _ (wfΣ := wfΣ) _ _ _ _ (cs_left h) guard).
+    + eapply fix_guard_context_cumulativity;
+        [exact (cumul_ctx_pb_undec (cs_cc h))|].
+      eapply (guard_inst Fix _ (wfΣ := wfΣ)); [exact (cs_right h)|].
+      eapply fix_guard_context_cumulativity;
+        [exact (cumul_ctx_pb_undec (cs_src h))|exact guard].
+    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+               (fun t T ht _ => type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) ht)
+               (fun _ => eq_refl)).
+    + apply All_map. eapply All_impl; [exact hmfixb|].
+      intros x Hx. unfold on_def_body in *.
+      rw fix_context_length length_map /=. rw inst_fix_context_up.
+      relativize (lift0 _ _).
+      1: exact (lt_sc_inst (lt_conj_fst Hx) wfcL hsubL).
+      len. rw lift0_inst. now sigma.
+    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+               (fun t T ht _ => cs_prime h ht) (fun _ => eq_refl)).
+    + apply All_map. eapply All_impl; [exact hmfixb|].
+      intros x Hx. unfold on_def_body in *.
+      rw fix_context_length length_map /=. rw inst_fix_context_up.
+      relativize (lift0 _ _).
+      1: exact (lift_typing_impl
+                  (lt_sc_inst (lift_typing_impl (lt_conj_fst Hx)
+                     (fun t T ht => context_cumulativity_typing ccS wffixS ht))
+                     wfcR' hsubR)
+                  (fun t T ht => context_cumulativity_typing ccR wfcR ht)).
+      len. rw lift0_inst. now sigma.
+    + now eapply inst_wf_fixpoint.
+    + now eapply inst_wf_fixpoint.
+    + unfold cumul_mfixpoint. apply All2_map.
+      eapply All_All2; [exact (All_prod _ _ _ _ hmfixt hmfixb)|].
+      intros d [Hdt Hdb]. unfold on_def_type, on_def_body in Hdt, Hdb.
+      destruct Hdt as [_ (sd & hdt & edt & _)]; cbn in hdt, edt. subst sd.
+      repeat split.
+      * exact (hdt.2 _ _ _ _ _ h).
+      * rw inst_fix_context_up.
+        pose proof (hb := lt_conj_term_pred Hdb _ _ _ _ _ hfc). cbn in hb.
+        rw fix_context_length in hb.
+        cbn [dbody dtype map_def]. rw !inst_up_Upn.
+        relativize (lift0 _ _); [exact hb|].
+        len. rw lift0_inst. now sigma.
+      (* the recorded sort is untouched by the substitution, and the
+         congruence now COMPARES it *)
+      * reflexivity.
+    + eapply (fix_obligations_All_inst Σ wfΣ Γ mfix σ guard hobs); [|obligations_typed].
+      intros ob [[ht _] [hs _]]. cbv beta delta [on_obligation]. rw ob_lambda_inst ob_pi_inst ob_pi_sort_inst.
+      exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) ht,
+             type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hs).
+    + eapply (fix_obligations_All_inst Σ wfΣ Γ mfix σ' guard hobs); [|obligations_typed].
+      intros ob [[ht _] [hs _]]. cbv beta delta [on_obligation]. rw ob_lambda_inst ob_pi_inst ob_pi_sort_inst.
+      exact (cs_prime h ht, cs_prime h hs).
 
   (* T13. type_CoFix.  As T12. *)
   - subst_fix_congr cumul_CoFix cofix_guard_inst cofix_guard_context_cumulativity

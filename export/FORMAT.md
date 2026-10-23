@@ -614,10 +614,12 @@ normalisation was needed. Theorem: `TemplateExportPipeline.unified_roundtrip_roc
 the checker's soundness theorem (`check_template_kernel_environment_sound`), the pipeline
 theorems take the guard checkers as parameters, assume the checker's certificate (checker
 flags with the given `sprop`, the correctness of the PCUIC guard, the coincidence of the
-Template guard with it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), and `direct_kernel_assumptions`: `Property1`,
+Template guard with it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
+obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `Property1`,
 `DeepNormalizationIn`, `DeclarativeComparisonInjectivity` of every well-formed
 environment), and rely on its axioms (`proof_irrelevance` and the primitive types); the
-executable runs a Template guard that accepts every recursive block
+executable uses `accept_all_guard` with `direct_unguarded_template_guard`,
+which checks recursive-block shape but not termination or productivity
 (`pipeline/Driver.v`).
 
 Lean input is validated too (`DialectSpec.lean_spec`; theorem

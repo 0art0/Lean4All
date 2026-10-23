@@ -30,8 +30,11 @@ Lean export (NDJSON)
 current library declared, quotes them and everything they depend on with
 MetaRocq's recursive quoter instantiated at the extracted syntax
 (`plugin/src/ast_quoter.ml`), and calls `check_template_kernel_environment`
-with the direct Template guard. The current temporary guard accepts every block;
-providing a verified concrete guard remains a separate obligation. The bounded
+at the guard checker `accept_all_guard` (no guard condition, no obligations)
+with the Template guard `direct_unguarded_template_guard`
+(`safechecker/theories/TemplateDirectUnguardedGuard.v`), which checks only the
+syntactic restrictions `wf_fixpoint`/`wf_cofixpoint`; providing a verified
+structural Template guard remains a separate obligation. The bounded
 annotated checker and `METALEAN_CHECKER=bounded` have been retired. The current
 entry point is documented in `safechecker/theories/README.md`.
 

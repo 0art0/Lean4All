@@ -1,5 +1,5 @@
 
-all: printconf pcuic export safechecker template-pcuic untyped-safechecker
+all: printconf pcuic export safechecker template-pcuic untyped-safechecker setmodel
 
 -include Makefile.conf
 
@@ -12,7 +12,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-.PHONY: printconf all utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure
+.PHONY: printconf all utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
 
 printconf:
 ifeq '$(METAROCQ_CONFIG)' 'local'
@@ -65,6 +65,7 @@ clean:
 	$(MAKE) -C common clean
 	$(MAKE) -C pcuic clean
 	$(MAKE) -C safechecker clean
+	$(MAKE) -C setmodel clean
 	$(MAKE) -C template-rocq clean
 	$(MAKE) -C template-pcuic clean
 	$(MAKE) -C export clean
@@ -92,6 +93,7 @@ mrproper:
 	$(MAKE) -C common mrproper
 	$(MAKE) -C pcuic mrproper
 	$(MAKE) -C safechecker mrproper
+	$(MAKE) -C setmodel mrproper
 	$(MAKE) -C template-rocq mrproper
 	$(MAKE) -C template-pcuic mrproper
 	$(MAKE) -C export mrproper
@@ -125,6 +127,9 @@ export: template-rocq
 
 safechecker: pcuic template-pcuic export
 	$(MAKE) -C safechecker
+
+setmodel: pcuic safechecker
+	$(MAKE) -C setmodel
 
 untyped-safechecker: safechecker
 	$(MAKE) -C UntypedSafeChecker

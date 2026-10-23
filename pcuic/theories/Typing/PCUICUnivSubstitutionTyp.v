@@ -15,7 +15,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICCumulativitySpec PCUICCumulSize
   PCUICWeakeningEnv PCUICWeakeningEnvConv PCUICWeakeningEnvTyp
   PCUICClosedConv PCUICClosedTyp PCUICOnFreeVarsSpec
-  PCUICWfUniverses PCUICUnivSubstitutionConv.
+  PCUICWfUniverses PCUICUnivSubstitutionConv PCUICFixObligationSubst.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -553,8 +553,35 @@ Proof using All.
       eapply eq_sort_subst_instance; [|exact hcompat].
       exact (consistent_instance_valid_constraints Σ.1 Σ.2 u univs wfΣ cu).
 
-  (* T12, T13. type_Fix, type_CoFix *)
-  - su_fix_typing type_Fix fix_guard_subst_instance @wf_fixpoint_ui.
+  (* T12. type_Fix *)
+  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix hobs u univs cu.
+    cbn. eapply meta_conv.
+    + eapply type_Fix.
+      * exact (wfl_su wfΓ cu).
+      * eapply fix_guard_subst_instance; tea.
+      * rw nth_error_map hdecl //.
+      * apply All_map. eapply All_impl; [exact hmfixt|].
+        intros d Hd. unfold on_def_type in *.
+        (* a definition records the sort of its type, so the judgement
+           [on_def_type] reads carries it *)
+        exact (lt_su (j := TypUnivRel d.(dtype) d.(dsort)
+                             d.(dname).(binder_relevance)) Hd cu).
+      * apply All_map. eapply All_impl; [exact hmfixb|].
+        intros d Hd. unfold on_def_body in *.
+        pose proof (lt_su Hd cu) as h.
+        cbn [j_term j_typ j_univ j_rel option_map] in h.
+        rw subst_instance_app_ctx fix_context_subst_instance in h.
+        rw subst_instance_lift fix_context_length in h.
+        rw fix_context_length length_map. exact h.
+      * red. rw -wffix. unfold wf_fixpoint, wf_fixpoint_gen.
+        f_equal.
+        { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+        rw map_map_compose. now rw subst_instance_check_one_fix.
+      * eapply (fix_obligations_All_si Σ Γ mfix u univs guard hobs); [|obligations_typed].
+        intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_si ob_pi_si ob_pi_sort_si. exact (ih _ _ cu, ihs _ _ cu).
+    + reflexivity.
+
+  (* T13. type_CoFix *)
   - su_fix_typing type_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
 
   (* T14. type_Cumul *)
@@ -798,8 +825,69 @@ Proof using All.
       eapply eq_sort_subst_instance; [|exact hcompat].
       exact (consistent_instance_valid_constraints Σ.1 Σ.2 u univs wfΣ cu).
 
-  (* C15, C16. cumul_Fix, cumul_CoFix *)
-  - su_fix_cumul cumul_Fix fix_guard_subst_instance @wf_fixpoint_ui.
+  (* C15. cumul_Fix *)
+  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+      wf1 wf2 hmf hob1 hob2 u univs cu.
+    cbn. change ((dtype decl)@[u])
+      with (dtype (map_def_su (subst_instance u) (subst_instance u)
+                     (subst_instance u) decl)).
+    eapply cumul_Fix.
+    + rw nth_error_map hnth //.
+    + exact (wfl_su wfΓ cu).
+    + eapply fix_guard_subst_instance; tea.
+    + eapply fix_guard_subst_instance; tea.
+    + apply All_map. eapply All_impl; [exact hty1|].
+      intros d Hd. unfold on_def_type in *.
+      exact (lt_su (j := TypUnivRel d.(dtype) d.(dsort)
+                           d.(dname).(binder_relevance)) Hd cu).
+    + apply All_map. eapply All_impl; [exact hbod1|].
+      intros d Hd. unfold on_def_body in *.
+      pose proof (lt_su Hd cu) as h.
+      cbn [j_term j_typ j_univ j_rel option_map] in h.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
+    + apply All_map. eapply All_impl; [exact hty2|].
+      intros d Hd. unfold on_def_type in *.
+      exact (lt_su (j := TypUnivRel d.(dtype) d.(dsort)
+                           d.(dname).(binder_relevance)) Hd cu).
+    + apply All_map. eapply All_impl; [exact hbod2|].
+      intros d Hd. unfold on_def_body in *.
+      pose proof (lt_su Hd cu) as h.
+      cbn [j_term j_typ j_univ j_rel option_map] in h.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
+    + red. rw -wf1. unfold wf_fixpoint, wf_fixpoint_gen.
+      f_equal.
+      { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+      rw map_map_compose. now rw subst_instance_check_one_fix.
+    + red. rw -wf2. unfold wf_fixpoint, wf_fixpoint_gen.
+      f_equal.
+      { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+      rw map_map_compose. now rw subst_instance_check_one_fix.
+    + unfold cumul_mfixpoint. apply All2_map.
+      eapply All2_impl; [exact hmf|].
+      (* a definition RECORDS the sort its type is compared at, so nothing is
+         existentially quantified here any more *)
+      cbn. intros d d' [cty [cbod [hrarg [hname hsort]]]].
+      repeat split.
+      * exact (cty.2 _ _ cu).
+      * specialize (cbod.2 _ _ cu) as h.
+        rw subst_instance_app_ctx fix_context_subst_instance in h.
+        rw subst_instance_lift fix_context_length in h.
+        rw fix_context_length length_map. exact h.
+      * exact hrarg.
+      * exact hname.
+      * cbn. refine (compare_sort_subst_instance Conv _ _ u _ _ _ hsort).
+        now eapply consistent_instance_valid_constraints
+          with (Σ := Σ.1) (φ := Σ.2).
+    + eapply (fix_obligations_All_si Σ Γ mfix u univs g1 hob1); [|obligations_typed].
+      intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_si ob_pi_si ob_pi_sort_si. exact (ih _ _ cu, ihs _ _ cu).
+    + eapply (fix_obligations_All_si Σ Γ mfix' u univs g2 hob2); [|obligations_typed].
+      intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_si ob_pi_si ob_pi_sort_si. exact (ih _ _ cu, ihs _ _ cu).
+
+  (* C16. cumul_CoFix *)
   - su_fix_cumul cumul_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
 
   (* C17. cumul_beta *)

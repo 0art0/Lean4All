@@ -43,7 +43,7 @@ def mutate(rng, recs):
     i = rng.randrange(1, len(recs))
     r = recs[i]
     kind = rng.random()
-    def pick(table): 
+    def pick(table):
         ids = earlier(recs, table, i)
         return rng.choice(ids) if ids else None
     if "ie" in r:

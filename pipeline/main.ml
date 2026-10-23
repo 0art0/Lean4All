@@ -8,10 +8,10 @@
    [TemplateExportPipeline.unified_main] with the direct kernel checker
    ([check_template_kernel_environment]) at sprop = true (--sprop, the
    default: SProp and no Prop) or false (--prop: Prop and no SProp), and the
-   guard checkers [Build_GuardChecker] and [Driver.unchecked_template_guard]
-   (which accepts every recursive block: the guard condition is not
-   checked), and, on acceptance, writes the printed environment to OUTPUT
-   if given, in the rocq4all dialect.  INPUT is accepted only if the checked environment,
+   guard checkers [Driver.executable_guard] and [Driver.executable_template_guard]
+   (which check recursive-block shape, not termination or productivity), and,
+   on acceptance, writes the printed environment to OUTPUT if given, in the
+   rocq4all dialect. INPUT is accepted only if the checked environment,
    read back in the dialect of INPUT, is INPUT up to the normal form of
    that dialect (the round-trip check of
    [TemplateExportPipeline.validated]: TemplateContract for rocq4all,
@@ -131,8 +131,8 @@ let run o input output =
     | None -> verdict "PARSE ERROR" 2
   end;
   let sprop = o.prop <> Some true in
-  let gc = PCUICGuard.Build_GuardChecker
-  and tgc = Driver.unchecked_template_guard in
+  let gc = Driver.executable_guard
+  and tgc = Driver.executable_template_guard in
   match unified_main gc tgc sprop s with
   | CheckAccepted out ->
     write output (Shell.of_bytestring out);

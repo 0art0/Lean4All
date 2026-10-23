@@ -55,7 +55,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICClosedConv PCUICClosedTyp PCUICOnFreeVarsSpec
   PCUICWfUniverses PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
   PCUICContextConversionTyp PCUICRenameTyp PCUICSubslet PCUICSubstitution
-  PCUICSubstCongr PCUICWeakeningTyp.
+  PCUICSubstCongr PCUICWeakeningTyp PCUICFixObligationSubst.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -844,7 +844,42 @@ Proof using All.
      for the right-hand block from [guard_context_cumulativity] over the same
      context relation.  Neither the guard nor [wf_fixpoint] travels along
      conversion, which is why the rule asks for them twice. *)
-  - uic_fix cumul_Fix fix_guard_subst_instance @wf_fixpoint_ui.
+  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix hobs
+      u u' univs cu cu' hcmp.
+    destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
+    cbn.
+    change ((dtype decl)@[u])
+      with (dtype (map_def_su (subst_instance_sort u) (subst_instance u)
+                     (subst_instance u) decl)).
+    eapply cumul_Fix.
+    + rw nth_error_map hdecl //.
+    + exact w.
+    + eapply fix_guard_subst_instance; tea.
+    + eapply guard_context_cumulativity; [exact (cumul_ctx_pb_undec hctx)|].
+      eapply fix_guard_subst_instance; tea.
+    + apply All_map. eapply All_impl; [exact hmfixt|].
+      intros d Hd. unfold on_def_type in *.
+      exact (lt_ui (j := TypUnivRel d.(dtype) d.(dsort)
+                          d.(dname).(binder_relevance)) (lt_conj_fst Hd) cu).
+    + apply All_map. eapply All_impl; [exact hmfixb|].
+      intros d Hd. unfold on_def_body in *.
+      pose proof (h := lt_ui (lt_conj_fst Hd) cu).
+      cbn [j_term j_typ j_univ j_rel option_map] in h.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
+    + exact (on_def_type_ui cu cu' hcmp wfΓ hmfixt).
+    + exact (on_def_body_ui cu cu' hcmp wfΓ wffixctx hmfixb).
+    + exact (wf_fixpoint_ui wffix).
+    + exact (wf_fixpoint_ui wffix).
+    + exact (mfix_uic cu cu' hcmp wfΓ hmfixt hmfixb).
+    + eapply (fix_obligations_All_si Σ Γ mfix u univs guard hobs); [|obligations_typed].
+      intros ob [[ht _] [hs _]]. cbv beta delta [on_obligation]. rw ob_lambda_si ob_pi_si ob_pi_sort_si.
+      exact (typing_subst_instance (wfΣ := wfΣ) cu ht, typing_subst_instance (wfΣ := wfΣ) cu hs).
+    + eapply (fix_obligations_All_si Σ Γ mfix u' univs guard hobs); [|obligations_typed].
+      intros ob [[ht _] [hs _]]. cbv beta delta [on_obligation]. rw ob_lambda_si ob_pi_si ob_pi_sort_si.
+      exact (context_cumulativity_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' ht),
+             context_cumulativity_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' hs)).
 
   (* T13. type_CoFix, the same. *)
   - uic_fix cumul_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.

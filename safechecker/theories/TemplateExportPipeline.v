@@ -14,8 +14,8 @@
       checker, it takes the guard checkers ([gc], the PCUIC guard, and
       [tgc], the Template guard the checker runs), the [sprop] flag and the
       checker's certificate (a proposition: the checker flags, the
-      correctness of the guard, the coincidence of the two guards and
-      [direct_kernel_assumptions]), and the definedness of the import
+      correctness of the guard, the coincidence of the two guards,
+      [TemplateGuardObligations] and [direct_kernel_assumptions]), and the definedness of the import
       ([import_env] is partial because the translation of a Lean export
       may not terminate);
     - [unified_main_sound] states what an accepted file means: the input

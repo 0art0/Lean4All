@@ -1,0 +1,191 @@
+# A set model of the kernel: consistency
+
+This subproject proves that the kernel of `pcuic/` is consistent, by
+interpreting well-formed environments and typed terms in every model of an
+intuitionistic set theory with universes. It depends on `pcuic/` and on the
+structural guard in `safechecker/theories/guard/`, not on the checker. Build it
+with `make setmodel` from the repository root (which builds `safechecker`
+first); `make` (`make all`) builds it too.
+
+## What is proved
+
+The two review-surface files state the theorems as module types; the files
+proving them implement those module types for every model of the set theory.
+
+- [`theories/ConsistencySpec.v`](theories/ConsistencySpec.v), proved in
+  `Consistency.v`. `ConsistencySig` (`Consistency`): for `wf_ext Σ`,
+  `only_supported Σ` and `axiom_free Σ` (no constant without a body), there is
+  no closed term of type `forall P : SProp, P` (`sprop_consistency`, with
+  `sprop_checker_flags`) nor of type `forall P : Prop, P` (`prop_consistency`,
+  with `prop_checker_flags`), and no closed term inhabits a declared inductive
+  type without constructors (`empty_inductive`, any flags).
+- [`theories/CheckerConsistencySpec.v`](theories/CheckerConsistencySpec.v),
+  proved in `CheckerConsistency.v`. `CheckerConsistencySig`
+  (`CheckerConsistency`): the corollary for global environments, at the
+  judgement a checker establishes (`wf Σ`). In a well-formed global
+  environment satisfying the same side conditions, no declared constant has
+  type `forall P : s, P` for a propositional sort `s`, whatever the
+  annotations of the product (`wf_env_no_forall_P_P`), nor a declared
+  inductive type without constructors as its type
+  (`wf_env_no_empty_constant`).
+
+Both are stated for typing at the recursor-shaped guard
+`structural_guard_checker`
+(`safechecker/theories/guard/PCUICStructuralGuard.v`), whose contract
+`GuardCheckerCorrect` is proved
+(`PCUICStructuralGuardCorrect.structural_guard_checker_correct`). The
+statements have no premise about the guard.
+
+Each theorem has three variants with axioms, stated after the axiom shapes:
+`ConsistencyAxiomsSig`/`CheckerConsistencyAxiomsSig` (`ConsistencyAxioms`,
+`CheckerConsistencyAxioms`; every model of `IZFU`, `safe_axioms`),
+`ConsistencyEMSig`/`CheckerConsistencyEMSig` (every model of `IZFU_EM`,
+`classical_safe_axioms`, adding excluded middle) and
+`ConsistencyACSig`/`CheckerConsistencyACSig` (every model of `IZFU_AC`,
+`choice_safe_axioms`, adding excluded middle and the axiom of choice).
+
+### The side conditions
+
+These are syntactic and decidable: [`theories/SupportedDec.v`](theories/SupportedDec.v)
+gives `only_supportedb`, `axiom_freeb`, `safe_axiomsb`, `classical_safe_axiomsb`
+and `choice_safe_axiomsb` with reflection lemmas.
+
+- `only_supported` ([`theories/SupportedSpec.v`](theories/SupportedSpec.v)):
+  every inductive block is a `variant_decl` (no constructor mentions the
+  block), a `prop_block` (all types propositions, possibly
+  recursive, `Finite` allowed, large elimination of singletons allowed) or a
+  `rel_block` (all types in `Type`, in any universes, recursive arguments of
+  the form `forall Δ, I pars idx` with block-free, possibly non-uniform
+  parameters, no later argument depending on a recursive one), and satisfies
+  `plain_decl`: positivity without reduction (`plain_positivity`) and, for a
+  strict proposition with non-propositional elimination, only proofs as
+  fields (`sprop_elim_proofs`). The kernel accepts more: these two features
+  are not covered by the model.
+- `axiom_free`: no constant without a body. It implies `safe_axioms`.
+- `safe_axioms`: every constant without a body has, read in the declarations
+  before it, a type of one of the shapes of `safe_axiom_type`: proof
+  irrelevance, UIP, `UIP_refl`, Streicher's K, propositional extensionality,
+  functional extensionality (and excluded middle for
+  `classical_safe_axioms` and `choice_safe_axioms`; and, for
+  `choice_safe_axioms`, the forms of the axiom of choice of
+  `choice_axiom_type`: `choice_type`,
+  `forall (A : Sort u), Nonempty A -> A`, which is Lean's `Classical.choice`
+  at a universe in `Type` or at `SProp` and Rocq's
+  `forall A : Type, inhabited A -> A`; `indefinite_description_type`,
+  Rocq's `constructive_indefinite_description`
+  (`forall A (P : A -> Prop), (exists x, P x) -> {x : A | P x}`); and
+  `epsilon_type`, Rocq's `epsilon_statement`
+  (`forall A (P : A -> Prop), inhabited A -> {x : A | (exists x, P x) -> P x}`)).
+  The inductive types and constants these types mention (`eq`, `and`, `iff`,
+  Lean's `Iff`, `or`, `False`, `not`, Lean's `Nonempty`, Rocq's `inhabited`,
+  `ex`, `sig`) are recognised by the shape of their declarations, never by
+  name.
+- An axiom denotes the element a choice operator picks in its type: `∅`,
+  the proof of every true proposition, for the propositions, and a choice
+  function for the forms of choice, which needs global choice in the set
+  theory.
+  The model is built over a model `Z` of `IZFU` and a `ChoiceOp Z`
+  (`SetTheory.v`, not review surface), provided by `NoChoice Z` (choosing
+  `∅`) for `IZFU` and `IZFU_EM`, and by `ChoiceOf Z` for `IZFU_AC`.
+
+Fixpoints over the supported inductive types are covered, including fixpoints
+into `Type` over a recursive proposition with singleton elimination (the
+recursion of `Acc_rect`; the guard reads non-uniform parameters as indices).
+
+## Trust surface
+
+- The set theory: the module type `IZFU` of
+  [`theories/SetTheory.v`](theories/SetTheory.v) (IZF with an ω-sequence of
+  Grothendieck universes, closed under W-types), resp. `IZFU_EM` (adds
+  excluded middle on membership), resp. `IZFU_AC` (`IZFU_EM` with a global
+  choice operator `ZFchoice` and `ZFchoice_spec`: every inhabited set
+  contains its chosen element; it holds in `V_θ` for ZFC, whose choice
+  function on `V_θ \ {∅}` interprets it). These are module types, not
+  global axioms; the theorems are functors over them.
+- The axioms of Rocq's primitive types (`PrimInt63`, `PrimFloat`,
+  `PrimString` and their specifications), which the PCUIC syntax mentions.
+- The definition of the guard, `structural_guard_checker` in
+  `safechecker/theories/guard/PCUICStructuralGuard.v` (review surface), and the
+  definitions the statements use: `wf_ext`/`wf`, `typing`, and the side
+  conditions `only_supported` and `plain_decl` of `SupportedSpec.v` and
+  `axiom_free` and `safe_axioms` of `ConsistencySpec.v`.
+
+There is no `Admitted`, and no global `Axiom` or `Parameter` in this
+subproject outside the module types.
+
+### Reproducing the assumptions
+
+[`theories/Assumptions.v`](theories/Assumptions.v), part of the build, runs
+`Print Assumptions` on the five theorems of the axiom-free and the
+safe-axioms module types at an arbitrary model `Z : IZFU`, and of the
+classical and choice ones at `ZE : IZFU_EM` and `ZA : IZFU_AC`. The output lists
+only the parameters and axioms of the model (`Z.*`, 27 entries; `ZE.*` adds
+`ZE.ZFem`; `ZA.*` adds `ZA.ZFem`, `ZA.ZFchoice` and `ZA.ZFchoice_spec`) and
+the 33 primitive-type axioms: 60 entries for each theorem at `Z` (with or
+without axioms), 61 at `ZE` and 63 at `ZA`. To see it:
+
+```sh
+cd setmodel && rocq compile $(grep -- '^-R' _RocqProject | tr '\n' ' ') theories/Assumptions.v
+```
+
+or read the output of `make setmodel`. The guard side is printed at the end of
+`safechecker/theories/guard/PCUICStructuralGuardTests.v`
+(`structural_guard_checker_correct`, `fix_obligations_skeleton`,
+`fix_guard_premises`: primitive-type axioms only).
+
+## File map
+
+| File | Content |
+|---|---|
+| `SetLogic.v`, `ZFLibrary.v`, `ZFNat.v`, `ZFAcc.v` | Vendored ZF library (see below), as functors over `IZFU` |
+| `SetTheory.v` | The module types `IZFU`, `IZFU_EM`, `IZFU_AC` (review surface); the choice operator `ChoiceOp` of the model, `NoChoice`, `ChoiceOf` |
+| `ModelSets.v` | Set-theoretic constructions: graphs, dependent and impredicative products, pairs, lists |
+| `ModelPCUICLemmas.v` | PCUIC lemmas the model uses; the global guard instances |
+| `ModelInterp.v` | Interpretation of raw terms |
+| `ModelTelescope.v`, `ModelCase.v` | Telescopes; the contexts of a match |
+| `ModelInductive.v`, `ModelRecursive.v`, `ModelW.v`, `ModelRel.v`, `ModelRelBlock.v` | Inductive types: variants, least fixed points, smallness of recursive blocks in `Type` |
+| `ModelFix.v`, `ModelFixOk.v`, `ModelFixSol.v`, `ModelFixType.v` | Fixpoints: well-founded recursion, the shapes the guard accepts, their unique solutions |
+| `ModelAbsSyntax.v`, `ModelAbsSem.v`, `ModelAbsTyped.v` | Replacing recursive calls by induction hypotheses |
+| `ModelSound.v` | Soundness of typing and conversion in the model |
+| `ModelGlobal.v`, `ModelAxioms.v`, `ModelBlocks.v` | Global environments, axioms, and the model of a well-formed environment |
+| `SupportedSpec.v` | The supported inductive types `only_supported` (review surface) |
+| `ConsistencySpec.v`, `Consistency.v` | The consistency theorems and the admitted axioms (review surface) and their proofs |
+| `CheckerConsistencySpec.v`, `CheckerConsistency.v` | The corollary for well-formed global environments (review surface) and its proof |
+| `SupportedDec.v` | Decision procedures for the side conditions |
+| `AccNExample.v`, `AxiomExamples.v` | Examples: an `Acc_rect`-style environment and the admitted axiom types satisfy the side conditions (they check the spec predicates, not `wf_ext`) |
+| `Assumptions.v` | `Print Assumptions` of the theorems |
+
+## Vendored ZF library
+
+`SetLogic.v`, `ZFLibrary.v`, `ZFNat.v`, `ZFAcc.v` and the axioms restated in
+`SetTheory.v` are taken from the formalisation accompanying Felicissimo, Leray,
+Pujet, Tabareau, Tanter and Winterhalter, "Definitional Proof Irrelevance Made
+Accessible" (LICS 2026), distributed under CC-BY-4.0. See [`NOTICE`](NOTICE)
+for the source and the changes.
+
+## Known limits
+
+- Not covered: recursive mutual blocks mixing propositions and types in
+  `Type`; positivity up to reduction and large elimination of strict
+  propositions with data fields determined by indices (`plain_decl`);
+  cofixpoints (the structural guard rejects them); primitive values (the
+  kernel has no typing rule for them); axioms outside `safe_axiom_type`, in
+  particular Lean's `Quot.sound` and Rocq's `eq_rect_eq` and `JMeq_eq`.
+- Of the choice axioms of Rocq's standard library,
+  `constructive_indefinite_description` (`IndefiniteDescription`,
+  `ClassicalEpsilon`) and `epsilon_statement` (`Epsilon`) are covered;
+  `constructive_definite_description` (`Description`, its premise
+  `exists! x, P x` goes through the constant `unique`) and the propositional
+  principles `relational_choice` (`RelationalChoice`) and
+  `dependent_unique_choice` (`ClassicalUniqueChoice`) are not. All are true
+  in a model of `IZFU_AC` (the last two and the definite description in
+  every model of `IZFU`); only their shapes are missing.
+- The choice examples of `AxiomExamples.v` follow the exporters' annotation
+  rules; no exported environment with `Classical.choice` or the Rocq
+  statements has been checked against the shapes.
+- The theorems are about PCUIC typing at `structural_guard_checker`. The
+  extracted checker runs at `accept_all_guard` (no guard condition), so its
+  verdicts are not covered; a corollary for the checker's runs needs a
+  structural Template guard coinciding with `structural_guard_checker` and is
+  a follow-up.
+- `funext_type` requires the types of `f` and `g` to carry equal annotations.

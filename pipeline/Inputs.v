@@ -103,6 +103,24 @@ Definition env_ill_typed : Ast.Env.global_env :=
     (Some (Ast.tApp (Ast.tConstruct nat_ind 0 []) [Ast.tConstruct nat_ind 0 []])).
 Definition env_unbound : Ast.Env.global_env := nat_with "unbound" (Ast.tRel 0) None.
 
+(** The executable must retain the PR's recursive-block checks when moving
+    from the retired importer to the unified pipeline. *)
+Definition env_fix_shape (rarg : nat) : Ast.Env.global_env :=
+  let na := mkBindAnn (nNamed "n") Relevant in
+  let ty := Ast.tProd na (Ast.tInd nat_ind []) (Ast.tInd nat_ind []) in
+  nat_with "fix_shape" ty (Some (Ast.tFix
+    [{| TemplateBasicAst.dname := mkBindAnn (nNamed "f") Relevant;
+        TemplateBasicAst.dtype := ty;
+        TemplateBasicAst.dbody := Ast.tLambda na (Ast.tInd nat_ind []) (Ast.tRel 0);
+        TemplateBasicAst.rarg := rarg |}] 0)).
+
+Definition env_cofix_finite : Ast.Env.global_env :=
+  nat_with "cofix_finite" (Ast.tInd nat_ind []) (Some (Ast.tCoFix
+    [{| TemplateBasicAst.dname := mkBindAnn (nNamed "f") Relevant;
+        TemplateBasicAst.dtype := Ast.tInd nat_ind [];
+        TemplateBasicAst.dbody := Ast.tConstruct nat_ind 0 [];
+        TemplateBasicAst.rarg := 0 |}] 0)).
+
 (** Proof-relevant propositions, checked with [prop_checker_flags]: [and],
     [or], [eq], and an equality over a [Set] with its symmetry,
     transitivity and a use of conversion.  Lemmas about [@eq nat] itself
@@ -198,6 +216,9 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
    ("positivity_cache", sprop, ACCEPT, quoted_positivity_cache.1);
    ("nested_positivity_cache", sprop, ACCEPT, quoted_nested_positivity_cache.1);
    ("add", sprop, ACCEPT, ExportTests.quoted_add.1);
+   ("fix_shape", sprop, ACCEPT, env_fix_shape 0);
+   ("fix_bad_rarg", sprop, REJECT, env_fix_shape 1);
+   ("cofix_finite", sprop, REJECT, env_cofix_finite);
    (* Template inductives at their default universes; an indexed family *)
    ("list", sprop, ACCEPT, quoted_list.1);
    ("prod", sprop, ACCEPT, quoted_prod.1);
@@ -228,10 +249,10 @@ Definition export_tests : list (string * string * string * string) :=
     test_environments.
 
 Set Extraction Output Directory "extracted".
-(* [TemplateExportPipeline.unified_main] (with [Driver.unchecked_template_guard],
+(* [TemplateExportPipeline.unified_main] (with [Driver.executable_template_guard],
    [reprint], [detect_dialect], [Driver.bisect], [Driver.explain] and
    [Driver.back_of]) are the executable's entry points, [export_tests] the
    test generator's. *)
-Separate Extraction TemplateExportPipeline.unified_main unchecked_template_guard
+Separate Extraction TemplateExportPipeline.unified_main executable_guard executable_template_guard
   ImportUnified.reprint ImportUnified.detect_dialect
   bisect explain back_of export_tests.

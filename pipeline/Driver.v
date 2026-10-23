@@ -5,8 +5,8 @@
     checker is the direct kernel checker
     ([TemplateDirectKernelEnvironment.check_template_kernel_environment]).
     Like that checker, [unified_main] takes the guard checkers as
-    parameters, [gc : GuardChecker] (the PCUIC guard condition, a
-    proposition) and [tgc : TemplateGuardChecker] (the Template guard the
+    parameters, [gc : GuardChecker] (the PCUIC guard condition and fixpoint
+    obligations) and [tgc : TemplateGuardChecker] (the Template guard the
     checker runs), the flag [sprop] (the shell's [--sprop], the default:
     [true], SProp and no Prop; [--prop]: [false], Prop and no SProp), the
     certificate [direct_kernel_environment_certificate sprop], and the
@@ -26,15 +26,18 @@
       [cf] with [use_sprop = sprop], the correctness of the PCUIC guard
       ([PCUICGuardSpecification.GuardCheckerCorrect]), the coincidence of the
       Template guard with it ([TemplateGuardCoincide], for fixpoints and
-      cofixpoints), and
+      cofixpoints), its fixpoint obligation soundness
+      ([TemplateGuardObligations]), and
       [direct_kernel_assumptions]: [Property1], [DeepNormalizationIn] and
       [DeclarativeComparisonInjectivity] of every well-formed environment;
-    - the guard: the shell passes [PCUICGuard.Build_GuardChecker]
-      and [unchecked_template_guard] below, which accepts every recursive
-      block, as upstream's extraction does
-      ([tools/lean-arena-pipeline/extraction/Extract.v]): the guard
-      condition is not checked, and [TemplateGuardCoincide] does not hold
-      of this guard;
+    - the guard: the shell passes [accept_all_guard] and
+      [direct_unguarded_template_guard], as the arena extraction does.
+      This checks the syntactic [wf_fixpoint]/[wf_cofixpoint] restrictions,
+      with typed soundness [direct_unguarded_guard_spec], but does not check
+      termination or productivity. The certificate above is still assumed:
+      no closed normalization certificate for this unguarded kernel is
+      claimed. The set-model consistency theorems apply to
+      [structural_guard_checker], not to these executable verdicts;
     - Rocq's extraction, the OCaml realizations of [bool], [list], [option],
       [byte] (as [char]) and of the primitive integers, floats and strings,
       and the shell [main.ml], which converts OCaml strings to bytestrings.
@@ -54,7 +57,7 @@ From MetaRocq.Common Require Import config Kernames.
 From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateExportPipeline.
+  TemplateExportPipeline PCUICUncheckedGuard TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec.
 Import LeanTranslate(import_result(..)).
 Import ImportUnified(dialect(..), detect_dialect, import_env, reprint).
@@ -63,10 +66,11 @@ From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63
 
 (** ** The executable *)
 
-(** The Template guard the executable runs: it accepts every recursive
-    block (no Template guard checker is implemented upstream). *)
-Definition unchecked_template_guard : TemplateGuardChecker :=
-  {| template_guard := fun _ _ _ _ _ _ _ => true |}.
+(** The same guard pair as the arena extraction. Recursive-block shape is
+    checked; termination and productivity remain unchecked. *)
+Definition executable_guard : GuardChecker := accept_all_guard.
+Definition executable_template_guard : TemplateGuardChecker :=
+  direct_unguarded_template_guard.
 
 (** ** Bisection (diagnostics only)
 

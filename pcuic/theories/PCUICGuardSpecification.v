@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
      PCUICEquality PCUICTyping PCUICSigmaCalculus PCUICAnnotationSkeleton
      PCUICNamelessDef PCUICRenameDef PCUICInstDef PCUICWeakeningEnv.
 
-From MetaRocq.PCUIC Require Export PCUICGuard.
+From MetaRocq.PCUIC Require Export PCUICGuard PCUICGuardObligations.
 
 (** Required preservation properties for a Fix or CoFix acceptance predicate.
     The predicate parameter lets each implementation prove its own correctness,
@@ -17,16 +17,8 @@ Definition tFixCoFix (b:FixCoFix) := match b with Fix => tFix | CoFix => tCoFix 
 
 Definition nl_mfix (mfix : mfixpoint) := map (map_def_anon nl nl) mfix.
 
-(* A definition's recorded sort moves under a universe instance, as it does in
-   [subst_instance_constr] at [tFix], so this is [map_def_su]: the specification below
-   has to speak about the mfixpoint the instantiation of a [tFix] node actually
-   contains. *)
-Definition subst_instance_mfix (mfix : mfixpoint) u :=
-  map (map_def_su (subst_instance_sort u) (subst_instance u) (subst_instance u)) mfix.
-
-Definition inst_mfix (mfix : mfixpoint) σ := map (map_def (inst σ) (inst (up (List.length mfix) σ))) mfix.
-
-Definition rename_mfix (mfix : mfixpoint) f := map (map_def (rename f) (rename (shiftn (List.length mfix) f))) mfix.
+(* [subst_instance_mfix], [inst_mfix] and [rename_mfix] are defined in
+   [PCUICGuardCorrectSpec.v], which [PCUICGuardObligations.v] exports. *)
 
 (* [guard_red1] is DROPPED while the reduction theory is out of this branch:
    it is stated with [red1], which lives in the legacy [PCUICReduction.v].
@@ -86,12 +78,12 @@ Record GuardFixCofixCorrect {cf : checker_flags} {gc : GuardChecker}
     guard_predicate Σ Γ mfix ->
     guard_predicate (Σ.1, univs) (subst_instance u Γ) (subst_instance_mfix mfix u) ;
 
-  guard_inst_condition `{checker_flags} Σ Γ Δ mfix σ :
+  guard_inst_condition `{checker_flags} (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix σ :
     Σ ;;; Γ ⊢ σ : Δ ->
     guard_predicate Σ Δ mfix ->
     guard_predicate Σ Γ (inst_mfix mfix σ) ;
 
-  guard_rename_condition `{checker_flags} P Σ Γ Δ mfix f :
+  guard_rename_condition `{checker_flags} P (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix f :
     urenaming P Γ Δ f ->
     guard_predicate Σ Γ mfix ->
     guard_predicate Σ Δ (rename_mfix mfix f) ;
@@ -99,10 +91,13 @@ Record GuardFixCofixCorrect {cf : checker_flags} {gc : GuardChecker}
 }.
 
 (** The full specification packages separate Fix and CoFix evidence for the
-    same guard parameter used by typing. No implementation is selected here. *)
+    same guard parameter used by typing, and the laws of the obligations of
+    guarded blocks ([PCUICGuardObligations.v]). No implementation is selected
+    here. *)
 Class GuardCheckerCorrect {cf : checker_flags} {gc : GuardChecker} := {
   fix_guard_correct : GuardFixCofixCorrect Fix (guard Fix);
-  cofix_guard_correct : GuardFixCofixCorrect CoFix (guard CoFix)
+  cofix_guard_correct : GuardFixCofixCorrect CoFix (guard CoFix);
+  guard_obligations_correct :: GuardObligationsCorrect
 }.
 
 Definition guard_correct_kind {cf : checker_flags} {gc : GuardChecker}
@@ -152,12 +147,12 @@ Arguments guard_subst_instance {cf gc gcc H} b.
 Definition guard_inst {cf : checker_flags} {gc : GuardChecker}
     {gcc : GuardCheckerCorrect} {H : checker_flags} (b : FixCoFix) :=
   @guard_inst_condition cf gc b (guard b) (guard_correct_kind b) H.
-Arguments guard_inst {cf gc gcc H} b.
+Arguments guard_inst {cf gc gcc H} b Σ {wfΣ}.
 
 Definition guard_rename {cf : checker_flags} {gc : GuardChecker}
     {gcc : GuardCheckerCorrect} {H : checker_flags} (b : FixCoFix) :=
   @guard_rename_condition cf gc b (guard b) (guard_correct_kind b) H.
-Arguments guard_rename {cf gc gcc H} b.
+Arguments guard_rename {cf gc gcc H} b P Σ {wfΣ}.
 
 Definition fix_guard_eq_term `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_eq_term Fix.
 Definition fix_guard_subst_instance `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_subst_instance Fix.

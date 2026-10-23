@@ -1,0 +1,809 @@
+(* Distributed under the terms of the MIT license. *)
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping
+  PCUICSigmaCalculus PCUICLiftSubst PCUICCtxInst.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope
+  ModelInductive ModelCase ModelSound ConsistencySpec.
+
+(** * Recursive inductive types in the model
+
+    A block whose constructors mention it denotes the least fixed point of
+    the operator that sends an interpretation of the block's types to the
+    sets of constructor values their telescopes admit under it.  The fixed
+    point is taken impredicatively over predicates on (valuation, body,
+    arguments, value), so no set of all arguments is needed; a fibre is cut
+    out of a bound by comprehension.  The operator is monotone because the
+    block occurs strictly positively in the types of its constructors. *)
+
+Module ModelRecursive (Import Z : IZFU).
+Include ModelSound.ModelSound Z.
+Import L.
+
+Set Default Goal Selector "!".
+
+(** ** Least fixed points of monotone operators on families *)
+
+Definition fam : Type := nat -> list ZFSet -> ZFSet -> SProp.
+
+Definition fam_le (R R' : fam) : SProp := forall j args x, R j args x -> R' j args x.
+
+Section Lfp.
+  Context (Φ : fam -> fam).
+
+  Definition lfp_fam : fam :=
+    fun j args x => forall R : fam, fam_le (Φ R) R -> R j args x.
+
+  Lemma lfp_least R : fam_le (Φ R) R -> fam_le lfp_fam R.
+  Proof. intros hR j args x h. exact (h R hR). Qed.
+
+  Context (hmono : forall R R', fam_le R R' -> fam_le (Φ R) (Φ R')).
+
+  Lemma lfp_closed : fam_le (Φ lfp_fam) lfp_fam.
+  Proof.
+    intros j args x h R hR. apply hR.
+    exact (hmono lfp_fam R (lfp_least R hR) j args x h).
+  Qed.
+
+  Lemma lfp_unfold : fam_le lfp_fam (Φ lfp_fam).
+  Proof.
+    apply lfp_least. apply hmono. exact lfp_closed.
+  Qed.
+
+  (** Induction: a predicate closed under the operator, given the least
+      fixed point at the recursive positions, holds of the fixed point. *)
+  Lemma lfp_ind (P : fam) :
+    fam_le (Φ (fun j args x => lfp_fam j args x ∧ P j args x)) P ->
+    fam_le lfp_fam P.
+  Proof.
+    intros hP.
+    assert (h : fam_le lfp_fam (fun j args x => lfp_fam j args x ∧ P j args x)).
+    { apply lfp_least. intros j args x hx. split.
+      - apply lfp_closed. refine (hmono _ _ _ j args x hx). intros ? ? ? [h _]; exact h.
+      - exact (hP j args x hx). }
+    intros j args x hx. exact (sndS (h j args x hx)).
+  Qed.
+End Lfp.
+
+(** ** Positivity without reduction
+
+    The kernel reads a constructor argument's type up to weak-head reduction
+    ([pos_arg_red]).  The model reads it as it is written: [mpos_arg] is
+    positivity without that rule, and with the block's non-occurrence only
+    (not the closedness) in its closed cases.  A kernel positivity
+    derivation gives one for a type that does not mention the block or that
+    is a telescope of products ending in an inductive type, as no step
+    reduces such a type ([SupportedSpec.plain_positivity]). *)
+
+Inductive mpos_arg (kn : kername) (mdecl : mutual_inductive_body) (Γ : context) : term -> Type :=
+| mpos_closed ty : no_ind_occ kn ty -> mpos_arg kn mdecl Γ ty
+| mpos_concl l ind idecl :
+    #|l| = ind_realargs idecl -> All (fun t => is_true (no_ind_occ kn t)) l ->
+    mdecl_at_i kn mdecl idecl ind ->
+    mpos_arg kn mdecl Γ (tInd ind (abstract_ind_instance mdecl) l)
+| mpos_let na s b ty ty' T :
+    mpos_arg kn mdecl Γ (subst [b] 0 ty') ->
+    mpos_arg kn mdecl Γ (tLetIn na s b ty ty' T)
+| mpos_ass na sA sB ty ty' :
+    no_ind_occ kn ty ->
+    mpos_arg kn mdecl (vass na sA ty :: Γ) ty' ->
+    mpos_arg kn mdecl Γ (tProd na sA sB ty ty').
+
+Lemma prod_ind_shape_mkApps_app f l :
+  l <> [] -> prod_ind_shape (mkApps f l) = false.
+Proof.
+  induction l as [|a l IH] in f |- *; [congruence|]. intros _. cbn.
+  destruct l as [|a' l]; [reflexivity|]. apply IH. discriminate.
+Qed.
+
+Lemma prod_ind_shape_mkApps_fix mfix idx l :
+  prod_ind_shape (mkApps (tFix mfix idx) l) = false.
+Proof. destruct l as [|a l]; [reflexivity|]. apply prod_ind_shape_mkApps_app. discriminate. Qed.
+
+Lemma positivity_step_shape Σ Γ t u :
+  positivity_step Σ Γ t u -> prod_ind_shape t = false.
+Proof.
+  destruct 1; cbn; try reflexivity; apply prod_ind_shape_mkApps_fix.
+Qed.
+
+Lemma mpos_of_positive {Σ kn mdecl Γ t} :
+  positive_cstr_arg Σ kn mdecl Γ t ->
+  no_ind_occ kn t || prod_ind_shape t -> mpos_arg kn mdecl Γ t.
+Proof.
+  induction 1 as [Γ ty hty|Γ l ind idecl hl hall hat|Γ na s b ty ty' T _ IH
+                 |Γ na sA sB ty ty' hty _ IH|Γ ty ty' hr _ IH]; intros hpre.
+  - apply mpos_closed. unfold no_block_occ in hty. now rtoProp.
+  - apply (mpos_concl _ _ _ _ _ idecl); [exact hl| |exact hat].
+    eapply All_impl; [exact hall|]. intros x hx. unfold no_block_occ in hx. now rtoProp.
+  - destruct (no_ind_occ kn (tLetIn na s b ty ty' T)) eqn:h; [exact (mpos_closed _ _ _ _ h)|discriminate hpre].
+  - destruct (no_ind_occ kn (tProd na sA sB ty ty')) eqn:h; [exact (mpos_closed _ _ _ _ h)|].
+    apply mpos_ass; [unfold no_block_occ in hty; now rtoProp|]. apply IH.
+    cbn in hpre. now rw hpre orb_true_r.
+  - destruct (no_ind_occ kn ty) eqn:h; [exact (mpos_closed _ _ _ _ h)|]. cbn in hpre.
+    change (positivity_reduction Σ Γ ty ty') in hr.
+    destruct hr as [t0|t0 u0 v0 hs _].
+    + apply IH. now rw h.
+    + exfalso. rw (positivity_step_shape _ _ _ _ hs) in hpre. discriminate hpre.
+Qed.
+
+(** ** Positive occurrences are monotone
+
+    The genv a block's constructors are interpreted in, with the block's
+    types read off a family [R].  Everything else is the genv [g0]. *)
+
+Section Positive.
+  Context (g0 : genv) (kn : kername) (bnd : nat -> ZFSet).
+
+  Definition fib (R : fam) (j : nat) (args : list ZFSet) : ZFSet :=
+    { x ϵ bnd j ∣ R j args x }.
+
+  Definition gfam (R : fam) : genv :=
+    mk_genv g0.(g_const)
+      (fun ind u v args =>
+         if ind.(inductive_mind) == kn
+         then fib R ind.(inductive_ind) args
+         else g0.(g_ind) ind u v args)
+      g0.(g_ctor) g0.(g_branch).
+
+  Lemma fib_mono R R' j args : fam_le R R' -> fib R j args ⊂ fib R' j args.
+  Proof.
+    intros hR x hx. apply ZFincomp in hx. destruct hx as [hb hx].
+    apply ZFincomp. split; [exact hb|exact (hR j args x hx)].
+  Qed.
+
+  Lemma gfam_agree R R' : genv_agree (fun c => negb (kn == c)) (gfam R) (gfam R').
+  Proof.
+    have fr : forall c, negb (kn == c) -> (c == kn) = false.
+    { intros c h. destruct (eqb_spec c kn) as [->|]; [now rw eqb_refl in h|reflexivity]. }
+    split; [|split; [|split]]; intros *; cbn; try (intros; reflexivity).
+    intros h. now rw (fr _ h).
+  Qed.
+
+  Lemma interp_gfam_noocc R R' v γ t :
+    no_ind_occ kn t -> interp (gfam R) v γ t ≡ interp (gfam R') v γ t.
+  Proof.
+    intros h. apply (interp_genv_noocc (gfam R) (gfam R') v t γ kn); [|exact (gfam_agree R R')|exact h].
+    intros; reflexivity.
+  Qed.
+
+  Lemma map_interp_gfam_noocc R R' v γ l :
+    All (fun t => no_ind_occ kn t) l -> map (interp (gfam R) v γ) l ≡ map (interp (gfam R') v γ) l.
+  Proof.
+    induction 1 as [|t l ht _ IH]; [reflexivity|].
+    exact (fequal2 (fun x y => x :: y) (interp_gfam_noocc R R' v γ t ht) IH).
+  Qed.
+
+  Lemma no_block_occ_noocc Γ t : is_true (no_block_occ kn Γ t) -> no_ind_occ kn t.
+  Proof. unfold no_block_occ. intros h. rtoProp. assumption. Qed.
+
+  (** A strictly positive argument type grows with the family. *)
+  Lemma pos_arg_mono mdecl Γ t :
+    mpos_arg kn mdecl Γ t ->
+    forall R R', fam_le R R' -> forall v γ, interp (gfam R) v γ t ⊂ interp (gfam R') v γ t.
+  Proof.
+    induction 1 as [Γ ty hty|Γ l ind idecl hl hall hat|Γ na s b ty ty' T _ IH|Γ na sA sB ty ty' hty _ IH];
+      intros R R' hR v γ x hx.
+    - refine (transpS (fun X => x ∈ X) (interp_gfam_noocc R R' v γ ty _) hx).
+      exact hty.
+    - destruct hat as [hkn _]. cbn in hx |- *. rw hkn eqb_refl in hx |- *.
+      apply (fib_mono R R' _ _ hR).
+      refine (transpS (fun a => x ∈ fib R _ a) (map_interp_gfam_noocc R R' v γ l _) hx).
+      eapply All_impl; [exact hall|]. intros t ht. exact ht.
+    - cbn in hx |- *.
+      refine (transpS (fun X => x ∈ X) (interp_subst0 _ _ _ _ _) _).
+      apply (IH R R' hR v γ).
+      exact (transpS (fun X => x ∈ X) (sym (interp_subst0 _ _ _ _ _)) hx).
+    - have hA := interp_gfam_noocc R R' v γ ty hty.
+      cbn in hx |- *. destruct (Sort.is_propositional sB).
+      + apply ZFincomp in hx. destruct hx as [h1 h2]. apply ZFincomp. split; [exact h1|].
+        intros a ha. apply (IH R R' hR v (scons a γ)).
+        exact (h2 a (transpS (fun X => a ∈ X) (sym hA) ha)).
+      + apply ZFincomp in hx. destruct hx as [h1 h2]. apply ZFincomp. split.
+        * exact (transpS (fun X => x ∈ X ⇒ 𝕍 _) hA h1).
+        * intros a ha. have ha' := transpS (fun X => a ∈ X) (sym hA) ha.
+          refine (transpS (fun X => setAppArr X (𝕍 _) x a ∈ _) hA _).
+          exact (IH R R' hR v (scons a γ) _ (h2 a ha')).
+  Qed.
+End Positive.
+
+(** ** Positivity of a telescope
+
+    The positivity of a constructor's type, read off as a telescope: every
+    assumption's type is strictly positive once the [let]s before it are
+    substituted, and so is the conclusion. *)
+
+Inductive postel (kn : kername) (mdecl : mutual_inductive_body) (i : nat) :
+    list context_decl -> term -> Type :=
+| pt_nil Σ Γ t : positive_cstr Σ kn mdecl i Γ t -> postel kn mdecl i [] t
+| pt_ass Γ d T t : d.(decl_body) = None -> mpos_arg kn mdecl Γ d.(decl_type) ->
+    postel kn mdecl i T t -> postel kn mdecl i (d :: T) t
+| pt_def d b T t : d.(decl_body) = Some b ->
+    postel kn mdecl i (subst_telescope [b] 0 T) (subst [b] #|T| t) -> postel kn mdecl i (d :: T) t.
+
+Lemma no_ind_occ_lift kn n k t : no_ind_occ kn t -> no_ind_occ kn (lift n k t).
+Proof.
+  induction t using term_forall_list_ind in k |- *; cbn; intros h; rtoProp;
+    unfold test_def in *; rw ?forallb_map; try now (repeat split; eauto).
+  all: try (destruct (Nat.leb k n); reflexivity).
+  all: solve [repeat split; eauto; solve_all].
+Qed.
+
+Lemma no_ind_occ_subst kn s k t :
+  forallb (no_ind_occ kn) s -> no_ind_occ kn t -> no_ind_occ kn (subst s k t).
+Proof.
+  intros hs.
+  induction t using term_forall_list_ind in k |- *; cbn; intros h; rtoProp;
+    unfold test_def in *; rw ?forallb_map; try now (repeat split; eauto).
+  1:{ destruct (k <=? n); [|reflexivity].
+       destruct (nth_error s (n - k)) as [b|] eqn:e; [|reflexivity].
+       apply no_ind_occ_lift. eapply forallb_forall in hs; [exact hs|].
+       eapply nth_error_In; exact e. }
+  all: solve [repeat split; eauto; solve_all].
+Qed.
+
+Lemma prod_ind_shape_subst s k t : prod_ind_shape t -> prod_ind_shape (subst s k t).
+Proof. induction t in k |- *; cbn; try discriminate; [apply IHt2|reflexivity]. Qed.
+
+Lemma plain_tel_subst kn b k Δ :
+  no_ind_occ kn b -> plain_tel kn Δ -> plain_tel kn (subst_context [b] k Δ).
+Proof.
+  intros hb. induction Δ as [|d Δ IH]; intros h; [constructor|].
+  inversion h as [|? ? [h1 h2] ht]; subst.
+  rw subst_context_snoc. constructor; [|exact (IH ht)].
+  destruct d as [na [bd|] ty sd]; cbn in *;
+    (assert (hs : forallb (no_ind_occ kn) [b]) by (cbn; now rw hb)); split.
+  - exact (no_ind_occ_subst _ _ _ _ hs h1).
+  - discriminate.
+  - reflexivity.
+  - intros _. have h0 := h2 eq_refl. apply orb_true_iff in h0 as [h0|h0]; apply orb_true_iff.
+    + left. exact (no_ind_occ_subst _ _ _ _ hs h0).
+    + right. exact (prod_ind_shape_subst _ _ _ h0).
+Qed.
+
+Lemma postel_of Σ kn mdecl i n : forall Γ Δ s t, #|Δ| = n -> plain_tel kn Δ ->
+  positive_cstr Σ kn mdecl i Γ (it_mkProd_or_LetIn Δ s t) -> postel kn mdecl i (List.rev Δ) t.
+Proof.
+  induction n as [n IH] using (well_founded_induction_type Wf_nat.lt_wf). intros Γ Δ s t hn hpl h.
+  destruct Δ as [|d Δ'] using rev_ind; [exact (pt_nil _ _ _ Σ Γ t h)|].
+  rw List.rev_app_distr. cbn [List.rev app].
+  rw it_mkProd_or_LetIn_app in h. cbn in h. unfold mkProd_or_LetIn in h.
+  rw length_app in hn. cbn in hn.
+  pose proof (proj1 (Forall_app _ _ _ hpl)) as hpl'.
+  pose proof (Forall_inv (proj2 (Forall_app _ _ _ hpl))) as hpd.
+  pose proof (proj1 hpd) as hd1. pose proof (proj2 hpd) as hd2. cbv beta in hd1, hd2.
+  destruct (decl_body d) as [b|] eqn:hb.
+  - inversion h as [| ? ? ? ? ? ? h' |]; subst.
+    rw subst_it_mkProd_or_LetIn in h'. cbn in h'.
+    apply (pt_def _ _ _ d b); [exact hb|].
+    rw subst_telescope_subst_context List.length_rev. rw Nat.add_0_r in h'.
+    exact (IH #|Δ'| ltac:(lia) Γ _ _ _ (subst_context_length _ _ _)
+             (plain_tel_subst _ _ _ _ hd1 hpl') h').
+  - inversion h as [| | ? ? ? ? ? ha h']; subst.
+    exact (pt_ass _ _ _ _ _ _ _ hb (mpos_of_positive ha (hd2 eq_refl))
+             (IH #|Δ'| ltac:(lia) _ Δ' _ t eq_refl hpl' h')).
+Qed.
+
+Section PosSem.
+  Context (g0 : genv) (kn : kername) (bnd : nat -> ZFSet).
+  Context (mdecl : mutual_inductive_body) (i : nat).
+
+  Lemma subst_env0 g v b E : forall n, subst_env g v [b] 0 E n ≡ scons (interp g v E b) E n.
+  Proof.
+    intros n. refine (trans (subst_env_single g v b 0 E n) _). refine (trans (ins_0 _ _ n) _).
+    apply scons_ext; [|intros; reflexivity]. apply interp_ext. intros m. reflexivity.
+  Qed.
+
+  Lemma tsat_subst_tel g v b T E bs :
+    tsat g v (subst_telescope [b] 0 T) E bs ↔ tsat g v T (scons (interp g v E b) E) bs.
+  Proof.
+    have e : subst_telescope [b] 0 T = map_tel (fun j => subst [b] (j + 0)) T by reflexivity.
+    rw e. refine (bi_trans (fstS (map_tel_sem g v _ T _ _ bs (sem_shift_subst g v [b] 0 E))) _).
+    split; apply tsat_ext; intros n; [|apply sym]; apply subst_env0.
+  Qed.
+
+  (** The values of the conclusion's arguments, past the [let]s substituted
+      away, are the same as before. *)
+  Lemma interp_subst_tel_concl g v b T E bs t :
+    interp g v (tenv g v (subst_telescope [b] 0 T) E bs) (subst [b] #|T| t) ≡
+    interp g v (tenv g v T (scons (interp g v E b) E) bs) t.
+  Proof.
+    have e : subst_telescope [b] 0 T = map_tel (fun j => subst [b] (j + 0)) T by reflexivity.
+    refine (trans (interp_subst g v _ _ _ _) _). apply interp_ext. intros m.
+    unfold subst_env. destruct (Nat.ltb_spec m #|T|) as [hm|hm].
+    - rw e. refine (trans (sndS (map_tel_sem g v _ T _ _ bs (sem_shift_subst g v [b] 0 E)) m hm) _).
+      apply tenv_ext. apply subst_env0.
+    - cbn [length]. destruct (Nat.ltb_spec (m - #|T|) 1) as [h1|h1].
+      + replace m with (#|T| + 0) by lia. replace (#|T| + 0 - #|T|) with 0 by lia.
+        refine (trans _ (sym (tenv_shift g v T _ bs 0))). cbn.
+        apply interp_ext. intros n.
+        have hl : #|subst_telescope [b] 0 T| = #|T| by (rw e; unfold map_tel; now rw mapi_length).
+        rw -hl. exact (tenv_shift g v _ E bs n).
+      + replace m with (#|T| + S (m - #|T| - 1)) by lia.
+        refine (trans _ (sym (tenv_shift g v T _ bs _))). cbn.
+        replace (#|T| + S (m - #|T| - 1) - 1) with (#|T| + (m - #|T| - 1)) by lia.
+        have hl : #|subst_telescope [b] 0 T| = #|T| by (rw e; unfold map_tel; now rw mapi_length).
+        rw -{1}hl. exact (tenv_shift g v _ E bs _).
+  Qed.
+
+  Lemma postel_mono T t :
+    postel kn mdecl i T t -> forall ind u l, t = tInd ind u l ->
+    forall R R', fam_le R R' -> forall v γ bs,
+      (tsat (gfam g0 kn bnd R) v T γ bs -> tsat (gfam g0 kn bnd R') v T γ bs) ∧
+      map (interp (gfam g0 kn bnd R) v (tenv (gfam g0 kn bnd R) v T γ bs)) l ≡
+      map (interp (gfam g0 kn bnd R') v (tenv (gfam g0 kn bnd R') v T γ bs)) l.
+  Proof.
+    induction 1 as [Σ0 Γ t hp|Γ d T t hb ha _ IH|d b T t hb _ IH];
+      intros ind u l -> R R' hR v γ bs.
+    - split; [easy|]. cbn.
+      inversion hp as [l' hl| |]; subst.
+      apply map_interp_gfam_noocc.
+      eapply All_impl; [exact hl|]. intros t ht. exact (no_block_occ_noocc _ _ _ ht).
+    - cbn. rw hb. destruct (IH ind u l eq_refl R R' hR v (scons (hd ∅ bs) γ) (tl bs)) as [h1 h2].
+      split; [|exact h2]. intros [hx hs]. split; [|exact (h1 hs)].
+      exact (pos_arg_mono g0 kn bnd mdecl Γ _ ha R R' hR v γ _ hx).
+    - cbn. rw hb.
+      destruct (IH ind u (map (subst [b] #|T|) l) eq_refl R R' hR v γ bs) as [h1 h2]. split.
+      + intros h. apply (tsat_subst_tel _ v b T γ bs).
+        apply h1. apply (tsat_subst_tel _ v b T γ bs). exact h.
+      + assert (hc : forall g, map (interp g v (tenv g v (subst_telescope [b] 0 T) γ bs))
+                                 (map (subst [b] #|T|) l) ≡
+                            map (interp g v (tenv g v T (scons (interp g v γ b) γ) bs)) l).
+        { intros g. rw map_map. clear h1 h2 IH. induction l as [|t l IHl]; [reflexivity|].
+          exact (fequal2 (fun x y => x :: y) (interp_subst_tel_concl _ _ _ _ _ _ _) IHl). }
+        exact (trans (sym (hc _)) (trans h2 (hc _))).
+  Qed.
+End PosSem.
+
+(** ** Two interpretations of a block
+
+    The same reasoning, for two global interpretations that agree on
+    everything but the block, where the first's types of the block, at the
+    block's own instance, are included in the second's.  This covers both a
+    growing family and the comparison of the fixed point with the global
+    interpretation it ends up in. *)
+
+Section Pos2.
+  Context (kn : kername) (mdecl : mutual_inductive_body) (g1 g2 : genv) (v : valuation).
+  Context (hc : forall c u v', g1.(g_const) c u v' ≡ g2.(g_const) c u v').
+  Context (ha : genv_agree (fun c => negb (kn == c)) g1 g2).
+  Context (hk : forall ind args, ind.(inductive_mind) = kn ->
+    g1.(g_ind) ind (abstract_ind_instance mdecl) v args ⊂
+    g2.(g_ind) ind (abstract_ind_instance mdecl) v args).
+
+  Lemma noocc_eq2 γ t : no_ind_occ kn t -> interp g1 v γ t ≡ interp g2 v γ t.
+  Proof. intros h. exact (interp_genv_noocc g1 g2 v t γ kn hc ha h). Qed.
+
+  Lemma map_noocc_eq2 γ l : All (fun t => no_ind_occ kn t) l ->
+    map (interp g1 v γ) l ≡ map (interp g2 v γ) l.
+  Proof.
+    induction 1 as [|t l ht _ IH]; [reflexivity|].
+    exact (fequal2 (fun x y => x :: y) (noocc_eq2 γ t ht) IH).
+  Qed.
+
+  Lemma pos_arg_sub2 Γ t :
+    mpos_arg kn mdecl Γ t -> forall γ, interp g1 v γ t ⊂ interp g2 v γ t.
+  Proof.
+    induction 1 as [Γ ty hty|Γ l ind idecl hl hall hat|Γ na s b ty ty' T _ IH|Γ na sA sB ty ty' hty _ IH];
+      intros γ x hx.
+    - exact (transpS (fun X => x ∈ X) (noocc_eq2 γ ty hty) hx).
+    - destruct hat as [hkn _]. cbn in hx |- *.
+      apply (hk ind _ hkn).
+      refine (transpS (fun a => x ∈ g_ind g1 ind _ v a) (map_noocc_eq2 γ l _) hx).
+      eapply All_impl; [exact hall|]. intros t ht. exact ht.
+    - cbn in hx |- *.
+      refine (transpS (fun X => x ∈ X) (interp_subst0 _ _ _ _ _) _).
+      apply (IH γ).
+      exact (transpS (fun X => x ∈ X) (sym (interp_subst0 _ _ _ _ _)) hx).
+    - have hA := noocc_eq2 γ ty hty.
+      cbn in hx |- *. destruct (Sort.is_propositional sB).
+      + apply ZFincomp in hx. destruct hx as [h1 h2]. apply ZFincomp. split; [exact h1|].
+        intros a ha'. apply (IH (scons a γ)).
+        exact (h2 a (transpS (fun X => a ∈ X) (sym hA) ha')).
+      + apply ZFincomp in hx. destruct hx as [h1 h2]. apply ZFincomp. split.
+        * exact (transpS (fun X => x ∈ X ⇒ 𝕍 _) hA h1).
+        * intros a ha'. have ha'' := transpS (fun X => a ∈ X) (sym hA) ha'.
+          refine (transpS (fun X => setAppArr X (𝕍 _) x a ∈ _) hA _).
+          exact (IH (scons a γ) _ (h2 a ha'')).
+  Qed.
+
+  Lemma postel_sub2 i T t :
+    postel kn mdecl i T t -> forall ind u l, t = tInd ind u l -> forall γ bs,
+      (tsat g1 v T γ bs -> tsat g2 v T γ bs) ∧
+      map (interp g1 v (tenv g1 v T γ bs)) l ≡ map (interp g2 v (tenv g2 v T γ bs)) l.
+  Proof.
+    induction 1 as [Σ0 Γ t hp|Γ d T t hb hpa _ IH|d b T t hb _ IH]; intros ind u l -> γ bs.
+    - split; [easy|]. cbn.
+      inversion hp as [l' hl| |]; subst.
+      apply map_noocc_eq2.
+      eapply All_impl; [exact hl|]. intros t ht. exact (no_block_occ_noocc _ _ _ ht).
+    - cbn. rw hb. destruct (IH ind u l eq_refl (scons (hd ∅ bs) γ) (tl bs)) as [h1 h2].
+      split; [|exact h2]. intros [hx hs]. split; [|exact (h1 hs)].
+      exact (pos_arg_sub2 Γ _ hpa γ _ hx).
+    - cbn. rw hb.
+      destruct (IH ind u (map (subst [b] #|T|) l) eq_refl γ bs) as [h1 h2]. split.
+      + intros h. apply (tsat_subst_tel _ v b T γ bs).
+        apply h1. apply (tsat_subst_tel _ v b T γ bs). exact h.
+      + assert (hcc : forall g, map (interp g v (tenv g v (subst_telescope [b] 0 T) γ bs))
+                                 (map (subst [b] #|T|) l) ≡
+                            map (interp g v (tenv g v T (scons (interp g v γ b) γ) bs)) l).
+        { intros g. rw map_map. clear h1 h2 IH. induction l as [|t l IHl]; [reflexivity|].
+          exact (fequal2 (fun x y => x :: y) (interp_subst_tel_concl (fun _ => ∅) _ _ _ _ _ _ _) IHl). }
+        exact (trans (sym (hcc _)) (trans h2 (hcc _))).
+  Qed.
+End Pos2.
+
+(** ** Pointwise equal global interpretations *)
+
+Definition genv_eq (g g' : genv) : SProp :=
+  (forall c u v, g.(g_const) c u v ≡ g'.(g_const) c u v) ∧
+  (forall ind u v args, g.(g_ind) ind u v args ≡ g'.(g_ind) ind u v args) ∧
+  (forall ind k u v args, g.(g_ctor) ind k u v args ≡ g'.(g_ctor) ind k u v args) ∧
+  (forall ind k u v pv cv, g.(g_branch) ind k u v pv cv ≡ g'.(g_branch) ind k u v pv cv).
+
+Lemma map_interp_box g g' v γ l :
+  All (fun t => Box (forall γ, interp g v γ t ≡ interp g' v γ t)) l ->
+  map (interp g v γ) l ≡ map (interp g' v γ) l.
+Proof.
+  induction 1 as [|t l [h] _ IH]; [reflexivity|].
+  exact (fequal2 (fun x y => x :: y) (h γ) IH).
+Qed.
+
+Lemma interp_genv_eq_box g g' v t : genv_eq g g' -> Box (forall γ, interp g v γ t ≡ interp g' v γ t).
+Proof.
+  intros hg.
+  induction t using term_forall_list_ind; constructor; intros γ;
+    destruct hg as [hc [hi [hk hb]]]; cbn in *; try reflexivity.
+  - destruct IHt1 as [IHt1], IHt2 as [IHt2].
+    destruct Sort.is_propositional.
+    + apply propPi_ext; [now apply IHt1|intros a _; now apply IHt2].
+    + apply setPi_ext; [now apply IHt1|intros a _; now apply IHt2].
+  - destruct IHt1 as [IHt1], IHt3 as [IHt3].
+    destruct Sort.is_propositional; [reflexivity|].
+    apply lam_ext; [now apply IHt1|intros a _; now apply IHt3].
+  - destruct IHt1 as [IHt1], IHt3 as [IHt3].
+    refine (trans (IHt3 _) _). apply interp_ext.
+    intros [|j0]; [now apply IHt1|reflexivity].
+  - destruct IHt3 as [IHt3], IHt4 as [IHt4].
+    destruct Sort.is_propositional; [reflexivity|].
+    exact (fequal2 app (IHt3 γ) (IHt4 γ)).
+  - now apply hc.
+  - refine (trans (fequal (g_ind g i u v) _) (hi i u v _)).
+    apply map_interp_box. exact X.
+  - refine (trans (fequal (g_ctor g i n u v) _) (hk i n u v _)).
+    apply map_interp_box. exact X.
+  - destruct X as [hpars _]. destruct IHt as [IHt].
+    destruct Sort.is_propositional; [reflexivity|].
+    change (case_val g v γ ind p l (map (interp g v γ) (pparams p)) (interp g v γ t) ≡
+            case_val g' v γ ind p l (map (interp g' v γ) (pparams p)) (interp g' v γ t)).
+    refine (trans (case_val_args _ _ _ _ _ _ _ _ _ _ _ _) _).
+    + apply map_interp_box. exact hpars.
+    + now apply IHt.
+    + unfold case_val. apply fequal. apply mapi_eqS. solve_all.
+      match goal with hb : Box _ |- _ => destruct hb as [h] end.
+      constructor. intros j.
+      refine (trans (h _) _). apply interp_ext.
+      intros j0. unfold ctx_env. destruct (j0 <? _); [|reflexivity].
+      exact (fequal (fun l => nth j0 l ∅) (hb (ci_ind ind) _ _ _ _ _)).
+  - destruct IHt as [IHt].
+    destruct Sort.is_propositional; [reflexivity|].
+    exact (fequal (fun x => dnth (proj_arg s) (psnd x)) (IHt γ)).
+  - apply fix_val_ext.
+    + apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. apply h.
+    + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. apply h.
+Qed.
+
+Lemma tagree_trans g1 v1 g2 v2 g3 v3 T :
+  tagree g1 v1 g2 v2 T -> tagree g2 v2 g3 v3 T -> tagree g1 v1 g3 v3 T.
+Proof.
+  induction T as [|d T IH]; cbn; [intros; exact ttS|].
+  destruct (decl_body d).
+  - intros [h1 [h2 h3]] [h1' [h2' h3']]. split; [intros γ; exact (trans (h1 γ) (h1' γ))|].
+    split; [intros γ; exact (trans (h2 γ) (h2' γ))|exact (IH h3 h3')].
+  - intros [h1 h3] [h1' h3']. split; [intros γ; exact (trans (h1 γ) (h1' γ))|exact (IH h3 h3')].
+Qed.
+
+Lemma tagree_genv_eq g g' v T : genv_eq g g' -> tagree g v g' v T.
+Proof.
+  intros hg. induction T as [|d T IH]; cbn; [exact ttS|].
+  split; [intros γ; destruct (interp_genv_eq_box g g' v (decl_type d) hg) as [h]; exact (h γ)|].
+  destruct (decl_body d) as [b|]; [|exact IH].
+  split; [intros γ; destruct (interp_genv_eq_box g g' v b hg) as [h]; exact (h γ)|exact IH].
+Qed.
+
+Lemma ind_agree_genv_eq g g' v mdecl idecl : genv_eq g g' -> ind_agree g v g' v mdecl idecl.
+Proof.
+  intros hg. split; [exact (tagree_genv_eq _ _ _ _ hg)|].
+  intros k cdecl _. split; [exact (tagree_genv_eq _ _ _ _ hg)|].
+  intros γ. induction (cstr_indices cdecl) as [|t l IH]; [reflexivity|].
+  destruct (interp_genv_eq_box g g' v t hg) as [h].
+  exact (fequal2 (fun x y => x :: y) (h γ) IH).
+Qed.
+
+(** ** An inductive type at a valuation *)
+
+Definition ind_sem_v (g : genv) mdecl idecl (w : valuation) (args : list ZFSet) : ZFSet :=
+  let pv := firstn mdecl.(ind_npars) args in
+  { x ϵ ind_carrier g w mdecl idecl pv ∣ is_ctor_val g w mdecl idecl pv (skipn mdecl.(ind_npars) args) x }.
+
+Lemma ind_sem_v_eq g mdecl idecl u v args :
+  ind_sem g mdecl idecl u v args = ind_sem_v g mdecl idecl (subst_instance_valuation u v) args.
+Proof. reflexivity. Qed.
+
+Lemma ctor_in_carrier g w mdecl idecl pv iv k bs :
+  ctor_fits g w mdecl idecl pv iv k bs -> ctor_val idecl k bs ∈ ind_carrier g w mdecl idecl pv.
+Proof.
+  intros hfit. unfold ind_carrier, ctor_val.
+  destruct (Sort.is_propositional (ind_sort idecl)); [exact empty_in_oneS|].
+  unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk;
+    [|destruct hfit].
+  destruct hfit as [hl [hs _]].
+  apply (in_union_list_mapi_rec _ _ k cdecl _ 0 hk). cbn.
+  apply in_repl. exists (enc bs). split; [|reflexivity].
+  apply in_tset. exists bs. split; [reflexivity|]. split; [|exact hs].
+  refine (trans hl _). unfold ctel. now rw context_assumptions_rev.
+Qed.
+
+Lemma in_ind_sem_v g mdecl idecl w args x :
+  x ∈ ind_sem_v g mdecl idecl w args ↔
+  is_ctor_val g w mdecl idecl (firstn mdecl.(ind_npars) args) (skipn mdecl.(ind_npars) args) x.
+Proof.
+  unfold ind_sem_v. split.
+  - intros h. apply ZFincomp in h. exact (sndS h).
+  - intros h. apply ZFincomp. split; [|exact h].
+    destruct h as [k [bs [e hfit]]].
+    exact (transpS (fun y => y ∈ _) (sym e) (ctor_in_carrier _ _ _ _ _ _ _ _ hfit)).
+Qed.
+
+Lemma map_interp_ext g v γ γ' l :
+  (forall i, γ i ≡ γ' i) -> map (interp g v γ) l ≡ map (interp g v γ') l.
+Proof.
+  intros e. induction l as [|t l IH]; [reflexivity|].
+  exact (fequal2 (fun x y => x :: y) (interp_ext g v t γ γ' e) IH).
+Qed.
+
+Lemma app_eqS_skip (a1 a2 b1 b2 : list ZFSet) :
+  #|a1| = #|b1| -> a1 ++ a2 ≡ b1 ++ b2 -> a2 ≡ b2.
+Proof.
+  intros hl e. pose proof (fequal (skipn #|a1|) e) as e'.
+  have e1 : skipn #|a1| (a1 ++ a2) = a2 by apply skipn_all_app.
+  have e2 : skipn #|a1| (b1 ++ b2) = b2 by (rw hl; apply skipn_all_app).
+  rw e1 e2 in e'. exact e'.
+Qed.
+
+(** ** The operator of a block
+
+    A family of the block's types is indexed by the valuation, the body and
+    its arguments.  At a valuation, body [j] of the block holds at [args] the
+    constructor values its telescopes admit when the block is read off the
+    family, provided the parameters among [args] fit the parameters'
+    telescope.  The values are cut out of [𝕍 n] for a type in [Type@{n}], and
+    out of [oneS] for a proposition.  The least fixed point is taken over the
+    families that only depend on the values of the universes, so that the
+    global interpretation the block ends up in is instance invariant. *)
+
+Definition vfam : Type := valuation -> fam.
+
+Definition vfam_le (R R' : vfam) : SProp := forall w, fam_le (R w) (R' w).
+
+Definition vfam_inv (R : vfam) : SProp := forall w w', vagree w w' -> fam_le (R w) (R w').
+
+Lemma vagree_sym' v v' : vagree v v' -> vagree v' v.
+Proof. intros [h1 h2]. split; intros; [now rw h1|now rw h2]. Qed.
+
+Lemma vagree_inst' u1 u2 v1 v2 :
+  inst_agree u1 u2 v1 v2 -> vagree (subst_instance_valuation u1 v1) (subst_instance_valuation u2 v2).
+Proof. intros [hm hp]. split; [exact hm|intros n; exact (hp n)]. Qed.
+
+Section Block.
+  Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body).
+
+  Definition bbnd (w : valuation) (j : nat) : ZFSet :=
+    match nth_error mdecl.(ind_bodies) j with
+    | Some idecl => if Sort.is_propositional idecl.(ind_sort) then oneS else 𝕍 (lvl w idecl.(ind_sort))
+    | None => ∅
+    end.
+
+  Definition gV (R : vfam) : genv :=
+    mk_genv g0.(g_const)
+      (fun ind u v args =>
+         if ind.(inductive_mind) == kn
+         then fib (bbnd (subst_instance_valuation u v)) (R (subst_instance_valuation u v))
+                ind.(inductive_ind) args
+         else g0.(g_ind) ind u v args)
+      g0.(g_ctor) g0.(g_branch).
+
+  Definition blockΨ (R : vfam) : vfam :=
+    fun w j args x =>
+      match nth_error mdecl.(ind_bodies) j with
+      | Some idecl =>
+        (if mdecl.(ind_npars) <=? #|args| then TrueS else FalseS) ∧
+        tsat (gV R) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ∧
+        x ∈ ind_sem_v (gV R) mdecl idecl w args ∧ projs_ok idecl x
+      | None => FalseS
+      end.
+
+  Definition block_lfp : vfam :=
+    fun w j args x => forall R, vfam_inv R -> vfam_le (blockΨ R) R -> R w j args x.
+
+  Lemma block_lfp_least R : vfam_inv R -> vfam_le (blockΨ R) R -> vfam_le block_lfp R.
+  Proof. intros hi hR w j args x h. exact (h R hi hR). Qed.
+
+  Lemma block_lfp_inv : vfam_inv block_lfp.
+  Proof. intros w w' hw j args x h R hi hR. exact (hi w w' hw j args x (h R hi hR)). Qed.
+
+  Lemma lvl_vagree w w' (s : sort) : vagree w w' -> lvl w s = lvl w' s.
+  Proof. intros h. unfold lvl. now rw (to_csort_agree w w' s h). Qed.
+
+  Lemma bbnd_vagree w w' j : vagree w w' -> bbnd w j = bbnd w' j.
+  Proof.
+    intros h. unfold bbnd. destruct (nth_error (ind_bodies mdecl) j); [|reflexivity].
+    destruct Sort.is_propositional; [reflexivity|]. now rw (lvl_vagree w w' _ h).
+  Qed.
+
+  Lemma fib_vagree R w w' j args :
+    vfam_inv R -> vagree w w' -> fib (bbnd w) (R w) j args ≡ fib (bbnd w') (R w') j args.
+  Proof.
+    intros hi hw. unfold fib. rw (bbnd_vagree w w' j hw).
+    apply ZFext; intros x hx; apply ZFincomp in hx; apply ZFincomp; destruct hx as [h1 h2];
+      (split; [exact h1|]).
+    - exact (hi w w' hw j args x h2).
+    - exact (hi w' w (vagree_sym' _ _ hw) j args x h2).
+  Qed.
+
+  Context (hg0 : genv_ok g0).
+
+  Lemma gV_ok R : vfam_inv R -> genv_ok (gV R).
+  Proof.
+    intros hi. destruct hg0 as [hc [hind [hk hb]]].
+    split; [|split; [|split]]; intros *; cbn; intros h.
+    - exact (hc _ _ _ _ _ h).
+    - destruct (inductive_mind ind == kn); [|exact (hind _ _ _ _ _ _ h)].
+      exact (fib_vagree R _ _ _ _ hi (vagree_inst' _ _ _ _ h)).
+    - exact (hk _ _ _ _ _ _ _ h).
+    - exact (hb _ _ _ _ _ _ _ _ h).
+  Qed.
+
+  Lemma blockΨ_inv R : vfam_inv R -> vfam_inv (blockΨ R).
+  Proof.
+    intros hi w w' hw j args x. unfold blockΨ.
+    destruct (nth_error (ind_bodies mdecl) j) as [idecl|]; [|intros hf; exact hf].
+    have ha := ind_agree_vagree (gV R) w w' mdecl idecl (gV_ok R hi) hw.
+    intros [hle [hp [hx hpo]]]. split; [exact hle|split; [|split; [|exact hpo]]].
+    - exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) hp).
+    - apply in_ind_sem_v in hx. apply in_ind_sem_v.
+      exact (is_ctor_val_agree _ _ _ _ _ _ _ _ _ ha hx).
+  Qed.
+
+  Context (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params)).
+  Context (hpar : forall R R' w, tagree (gV R) w (gV R') w (ptel mdecl)).
+  Context (hpos : forall j idecl k cdecl, nth_error mdecl.(ind_bodies) j = Some idecl ->
+    nth_error idecl.(ind_ctors) k = Some cdecl ->
+    postel kn mdecl j (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)).
+
+  Lemma gV_agree R R' : genv_agree (fun c => negb (kn == c)) (gV R) (gV R').
+  Proof.
+    have fr : forall c, negb (kn == c) -> (c == kn) = false.
+    { intros c h. destruct (eqb_spec c kn) as [->|]; [now rw eqb_refl in h|reflexivity]. }
+    split; [|split; [|split]]; intros *; cbn; try (intros; reflexivity).
+    intros h. now rw (fr _ h).
+  Qed.
+
+  Lemma gV_sub R R' w : vfam_le R R' -> forall ind args, ind.(inductive_mind) = kn ->
+    (gV R).(g_ind) ind (abstract_ind_instance mdecl) w args ⊂
+    (gV R').(g_ind) ind (abstract_ind_instance mdecl) w args.
+  Proof.
+    intros hR ind args hk. cbn. rw hk eqb_refl. apply fib_mono. apply hR.
+  Qed.
+
+  Lemma ctor_fits_vmono R R' w j idecl pv iv k bs :
+    vfam_le R R' -> nth_error mdecl.(ind_bodies) j = Some idecl ->
+    #|pv| = mdecl.(ind_npars) ->
+    tsat (gV R) w (ptel mdecl) junk pv ->
+    ctor_fits (gV R) w mdecl idecl pv iv k bs -> ctor_fits (gV R') w mdecl idecl pv iv k bs.
+  Proof.
+    intros hR hj hpv hp hfit. unfold ctor_fits in hfit |- *.
+    destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
+    destruct hfit as [hl [hs hi]].
+    have hca : context_assumptions (ptel mdecl) = #|pv|
+      by (unfold ptel; rw context_assumptions_rev; lia).
+    have hskip : skipn (context_assumptions (ptel mdecl)) (pv ++ bs) = bs
+      by (rw hca; apply skipn_all_app).
+    assert (htot : tsat (gV R) w (ptel mdecl ++ ctel cdecl) junk (pv ++ bs)).
+    { apply tsat_app. split.
+      - exact (sndS (tsat_args_app_iff _ _ _ _ _ _ (Nat.eq_le_incl _ _ hca)) hp).
+      - rw hskip. refine (tsat_ext _ _ _ _ _ _ _ hs). intros n.
+        unfold penv. apply sym. exact (tenv_args_app _ _ _ _ _ _ (Nat.eq_le_incl _ _ hca) n). }
+    destruct (postel_sub2 kn mdecl (gV R) (gV R') w (fun _ _ _ => eqS_refl _) (gV_agree R R')
+                (gV_sub R R' w hR) j _ _ (hpos j idecl k cdecl hj hk) _ _ _ eq_refl junk (pv ++ bs))
+      as [hm he].
+    pose proof (hm htot) as htot'. apply tsat_app in htot'. destruct htot' as [hp' hs'].
+    rw hskip in hs'.
+    assert (hpe : forall n, tenv (gV R') w (ptel mdecl) junk (pv ++ bs) n ≡ penv (gV R') w mdecl pv n).
+    { intros n. unfold penv. exact (tenv_args_app _ _ _ _ _ _ (Nat.eq_le_incl _ _ hca) n). }
+    split; [exact hl|split].
+    - exact (tsat_ext _ _ _ _ _ _ hpe hs').
+    - refine (trans _ hi). unfold cindices.
+      assert (hen : forall g n, tenv g w (ptel mdecl ++ ctel cdecl) junk (pv ++ bs) n ≡
+                             tenv g w (ctel cdecl) (penv g w mdecl pv) bs n).
+      { intros g n. refine (trans (tenv_app _ _ _ _ _ _ n) _). rw hskip.
+        apply tenv_ext. intros m. unfold penv. exact (tenv_args_app _ _ _ _ _ _ (Nat.eq_le_incl _ _ hca) m). }
+      unfold cstr_concl in he. rw !map_app in he.
+      unshelve epose proof (app_eqS_skip _ _ _ _ _ he) as he'; [now rw !length_map|].
+      refine (trans (map_interp_ext _ _ _ _ _ (fun n => sym (hen (gV R') n))) _).
+      refine (trans (sym he') _).
+      exact (map_interp_ext _ _ _ _ _ (hen (gV R))).
+  Qed.
+
+  Lemma blockΨ_mono R R' : vfam_le R R' -> vfam_le (blockΨ R) (blockΨ R').
+  Proof.
+    intros hR w j args x. unfold blockΨ.
+    destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|intros h; exact h].
+    intros [hle [hp [hx hpo]]]. split; [exact hle|split; [|split; [|exact hpo]]].
+    - exact (tsat_agree _ _ _ _ _ _ _ _ (hpar R R' w) (fun _ => eqS_refl _) hp).
+    - apply in_ind_sem_v in hx. apply in_ind_sem_v.
+      destruct hx as [k [bs [e hfit]]]. exists k. exists bs. split; [exact e|].
+      destruct (Nat.leb_spec mdecl.(ind_npars) #|args|) as [hl|hl]; [|destruct hle].
+      apply (ctor_fits_vmono R R' w j idecl _ _ k bs hR hj); [rw length_firstn; lia|exact hp|exact hfit].
+  Qed.
+
+  Lemma block_lfp_closed : vfam_le (blockΨ block_lfp) block_lfp.
+  Proof.
+    intros w j args x h R hi hR. apply hR.
+    exact (blockΨ_mono block_lfp R (block_lfp_least R hi hR) w j args x h).
+  Qed.
+
+  Lemma block_lfp_unfold : vfam_le block_lfp (blockΨ block_lfp).
+  Proof.
+    apply block_lfp_least.
+    - exact (blockΨ_inv _ block_lfp_inv).
+    - apply blockΨ_mono. exact block_lfp_closed.
+  Qed.
+
+  (** The fixed point equation: where the parameters fit, the constructor
+      values are within the bound and their fields that are proofs hold the
+      one proof, a type of the block is the set of the constructor values
+      its telescopes admit, read in the block itself. *)
+  Lemma fib_lfp w j idecl args :
+    nth_error mdecl.(ind_bodies) j = Some idecl -> mdecl.(ind_npars) <= #|args| ->
+    tsat (gV block_lfp) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ->
+    ind_sem_v (gV block_lfp) mdecl idecl w args ⊂ bbnd w j ->
+    (forall x, x ∈ ind_sem_v (gV block_lfp) mdecl idecl w args -> projs_ok idecl x) ->
+    fib (bbnd w) (block_lfp w) j args ≡ ind_sem_v (gV block_lfp) mdecl idecl w args.
+  Proof.
+    intros hj hle hp hb hpo. apply ZFext.
+    - intros x hx. apply ZFincomp in hx. destruct hx as [_ hx].
+      pose proof (block_lfp_unfold w j args x hx) as h.
+      unfold blockΨ in h. rw hj in h. exact (fstS (sndS (sndS h))).
+    - intros x hx. apply ZFincomp. split; [exact (hb x hx)|].
+      apply block_lfp_closed. unfold blockΨ. rw hj.
+      split; [|split; [exact hp|split; [exact hx|exact (hpo x hx)]]].
+      destruct (Nat.leb_spec mdecl.(ind_npars) #|args|); [exact ttS|lia].
+  Qed.
+
+  (** A nonempty fibre has parameters that fit. *)
+  Lemma fib_lfp_params w j idecl args x :
+    nth_error mdecl.(ind_bodies) j = Some idecl ->
+    x ∈ fib (bbnd w) (block_lfp w) j args ->
+    (if mdecl.(ind_npars) <=? #|args| then TrueS else FalseS) ∧
+    tsat (gV block_lfp) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ∧
+    x ∈ ind_sem_v (gV block_lfp) mdecl idecl w args ∧ projs_ok idecl x.
+  Proof.
+
+    intros hj hx. apply ZFincomp in hx. destruct hx as [_ hx].
+    pose proof (block_lfp_unfold w j args x hx) as h.
+    unfold blockΨ in h. rw hj in h. exact h.
+  Qed.
+End Block.
+
+Lemma ind_sem_v_prop_sub g mdecl w j idecl args :
+  nth_error mdecl.(ind_bodies) j = Some idecl ->
+  Sort.is_propositional idecl.(ind_sort) ->
+  ind_sem_v g mdecl idecl w args ⊂ bbnd mdecl w j.
+Proof.
+  intros hj hprop x hx. unfold bbnd. rw hj hprop.
+  apply ZFincomp in hx. destruct hx as [hx _]. unfold ind_carrier in hx. now rw hprop in hx.
+Qed.
+
+End ModelRecursive.

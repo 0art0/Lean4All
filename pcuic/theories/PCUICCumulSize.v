@@ -156,15 +156,17 @@ Section CumulSize.
                     (mx (cumul_ctx_inst_size
                            (fun _ _ _ _ c => cumulSpec0_size c) hpars)
                         (cumulSpec0_size c)))
-    (* 15 *) | cumul_Fix _ _ _ _ _ w _ _ a1 a2 a3 a4 _ _ hm =>
+    (* 15 *) | cumul_Fix _ _ _ _ _ w _ _ a1 a2 a3 a4 _ _ hm ob ob' =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
                     (mx (all_size _ (fun x p => on_def_type_size (tsize Σ) _ _ p) a1)
                     (mx (all_size _ (fun x p => on_def_body_size (tsize Σ) _ _ _ p) a2)
                     (mx (all_size _ (fun x p => on_def_type_size (tsize Σ) _ _ p) a3)
                     (mx (all_size _ (fun x p => on_def_body_size (tsize Σ) _ _ _ p) a4)
+                    (mx (all_size _ (fun x p => mx (tsize _ _ _ _ p.1) (tsize _ _ _ _ p.2)) ob)
+                    (mx (all_size _ (fun x p => mx (tsize _ _ _ _ p.1) (tsize _ _ _ _ p.2)) ob')
                         (all2_size _ (fun _ _ h =>
                            mx (cumulSpec0_size h.1)
-                              (cumulSpec0_size (h.2).1)) hm))))))
+                              (cumulSpec0_size (h.2).1)) hm))))))))
     (* 16 *) | cumul_CoFix _ _ _ _ _ w _ _ a1 a2 a3 a4 _ _ hm =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
                     (mx (all_size _ (fun x p => on_def_type_size (tsize Σ) _ _ p) a1)
@@ -267,10 +269,11 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
   | type_Proj _ _ _ _ _ _ _ _ _ _ _ _ _ h _ ci hs _ =>
       S (mx (ctx_inst_size _ (@typing_size' cf gc) ci)
          (mx (typing_size' _ _ _ _ h) (typing_size' _ _ _ _ hs)))
-  | type_Fix Σ Γ _ _ _ w _ _ a0 a1 _ =>
+  | type_Fix Σ Γ _ _ _ w _ _ a0 a1 _ obs =>
       S (mx (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
                 (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
-            (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1))
+            (mx (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1)
+                (all_size _ (fun x p => mx (typing_size' _ _ _ _ p.1) (typing_size' _ _ _ _ p.2)) obs)))
   | type_CoFix Σ Γ _ _ _ w _ _ a0 a1 _ =>
       S (mx (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
                 (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
@@ -435,6 +438,18 @@ Section ConjHelpers.
   Proof using Σ Ptyping Pcumul n Xt Xc gc.
     induction a; intro Hle; constructor.
     - unshelve eapply lt_conj; [exact p|]. szle Hle.
+    - apply IHa. szle Hle.
+  Defined.
+
+  Lemma all_obligations_conj {Γ l}
+    (a : All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) l) :
+    all_size _ (fun x p => mx (@typing_size' cf gc Σ _ _ _ p.1) (@typing_size' cf gc Σ _ _ _ p.2)) a < n ->
+    All (fun ob => TP Γ (ob_lambda ob) (ob_pi ob) × TP Γ (ob_pi ob) (tSort (ob_pi_sort ob))) l.
+  Proof using Σ Ptyping Pcumul n Xt Xc.
+    induction a; intro Hle; constructor.
+    - split; split; [exact p.1| |exact p.2|].
+      + apply (Xt _ _ _ p.1). szle Hle.
+      + apply (Xt _ _ _ p.2). szle Hle.
     - apply IHa. szle Hle.
   Defined.
 
@@ -1095,6 +1110,8 @@ Section CombinedInd.
           apply (fix_wfl_conj _ _ _ _ IHt IHc Hw Hb);
             [ intros ->; reflexivity | sz | sz ]
       end
+    | match goal with H : All _ (guard_obligations _ _) |- _ =>
+        apply (all_obligations_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : lift_typing0 _ _ |- _ =>
         apply (lt_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : All (on_def_type _ _) _ |- _ =>
@@ -1249,6 +1266,7 @@ Section CombinedInd.
         All (on_def_body (lift_typing1 TP) (fix_context mfix) Γ) mfix ->
         wflP (Γ ,,, fix_context mfix) ->
         wf_fixpoint Σ mfix ->
+        All (fun ob => TP Γ (ob_lambda ob) (ob_pi ob) × TP Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
         Ptyping Γ (tFix mfix n) decl.(dtype)) ->
 
     (* T13. type_CoFix *)
@@ -1452,6 +1470,8 @@ Section CombinedInd.
         wflP (Γ ,,, fix_context mfix') ->
         wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
         cumul_mfixpoint (cumulP Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
+        All (fun ob => TP Γ (ob_lambda ob) (ob_pi ob) × TP Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
+        All (fun ob => TP Γ (ob_lambda ob) (ob_pi ob) × TP Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix') ->
         Pcumul Γ pb (tFix mfix idx) (tFix mfix' idx) decl.(dtype)) ->
 
     (* C16. cumul_CoFix *)

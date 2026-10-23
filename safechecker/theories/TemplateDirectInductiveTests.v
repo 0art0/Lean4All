@@ -62,7 +62,8 @@ Proof. apply hasdef_ret. Qed.
     such blocks. The sort flag selects ordinary Prop, used by the record
     fixture, rather than SProp. *)
 Definition inductive_test_kernel_guard : GuardChecker :=
-  {| PCUICGuard.guard := fun _ _ _ _ => False |}.
+  {| PCUICGuard.guard := fun _ _ _ _ => False;
+     PCUICGuard.guard_obligations := fun _ _ => nil |}.
 Definition inductive_test_template_guard : TemplateGuardChecker :=
   {| TemplateGuardSpecification.template_guard := inductive_test_guard |}.
 Definition inductive_test_run_environment :=
