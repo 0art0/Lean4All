@@ -1,0 +1,580 @@
+(* Distributed under the terms of the MIT license. *)
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ZFLibrary.
+
+(** * Set-theoretic constructions the model is built from
+
+    Graphs of meta-level functions, dependent and impredicative products,
+    projections of pairs, encoded lists, and the selection of one of finitely
+    many guarded values, which is how a match picks its branch. *)
+
+(** A proposition, packed in [Prop] so that it can be the motive of an
+    induction principle over [Type]. *)
+Inductive Box (P : SProp) : Prop := box : P -> Box P.
+Arguments box {P}.
+
+(** Two propositions, packed the same way; destructing it with one name
+    gives the first. *)
+Inductive Box2 (P Q : SProp) : Prop := box2 : P -> Q -> Box2 P Q.
+Arguments box2 {P Q}.
+
+Lemma bi_trans {A B C : SProp} : (A ↔ B) -> (B ↔ C) -> (A ↔ C).
+Proof. intros [h1 h2] [h3 h4]. split; intros h; [exact (h3 (h1 h))|exact (h2 (h4 h))]. Qed.
+
+Lemma and_iff {A A' B B' : SProp} : (A ↔ A') -> (B ↔ B') -> (A ∧ B ↔ A' ∧ B').
+Proof.
+  intros [h1 h2] [h3 h4]. split; intros [ha hb]; split;
+    [exact (h1 ha)|exact (h3 hb)|exact (h2 ha)|exact (h4 hb)].
+Qed.
+
+Module ModelSets (Import Z : IZFU).
+Module Import L := ZFLibrary.ZFLibrary Z.
+
+Set Default Goal Selector "!".
+
+(** ** Sets *)
+
+Definition oneS : ZFSet := setSingl ∅.
+
+Lemma in_oneS x : x ∈ oneS ↔ x ≡ ∅.
+Proof. apply inSetSingl. Qed.
+
+Lemma empty_in_oneS : ∅ ∈ oneS.
+Proof. apply in_oneS. reflexivity. Qed.
+
+Lemma oneS_unique A x y : A ⊂ oneS -> x ∈ A -> y ∈ A -> x ≡ y.
+Proof.
+  intros hA hx hy.
+  apply hA, in_oneS in hx. apply hA, in_oneS in hy.
+  exact (trans hx (sym hy)).
+Qed.
+
+Lemma oneS_in_univ n : oneS ∈ 𝕍 n.
+Proof. apply setSingl_sorting, empty_in_univ. Qed.
+
+Lemma prop_in_univ n : 𝒫 oneS ∈ 𝕍 n.
+Proof. apply ZFuniv_power, oneS_in_univ. Qed.
+
+Lemma sub_oneS_in_univ n A : A ⊂ oneS -> A ∈ 𝕍 n.
+Proof.
+  intros h. apply (ZFuniv_trans _ _ (𝒫 oneS)); [|apply prop_in_univ].
+  now apply ZFinpower.
+Qed.
+
+Lemma empty_sub A : ∅ ⊂ A.
+Proof. intros x hx. destruct (ZFinempty x hx). Qed.
+
+Lemma empty_in_power A : ∅ ∈ 𝒫 A.
+Proof. apply ZFinpower, empty_sub. Qed.
+
+(** Kuratowski pairs are injective. *)
+Lemma pair_inj a b c d : ⟨ a ; b ⟩ ≡ ⟨ c ; d ⟩ -> a ≡ c ∧ b ≡ d.
+Proof.
+  intros e.
+  assert (ha : a ∈ (ZFpairing a c)) by (apply ZFinpairing; now left).
+  assert (hc : c ∈ (ZFpairing a c)) by (apply ZFinpairing; now right).
+  assert (hb : b ∈ (ZFpairing b d)) by (apply ZFinpairing; now left).
+  assert (hd : d ∈ (ZFpairing b d)) by (apply ZFinpairing; now right).
+  split.
+  - refine (trans (sym (setPairβ1 ha hb)) _).
+    refine (trans _ (setPairβ1 hc hd)).
+    exact (fequal (setFstPair (ZFpairing a c) (ZFpairing b d)) e).
+  - refine (trans (sym (setPairβ2 ha hb)) _).
+    refine (trans _ (setPairβ2 hc hd)).
+    exact (fequal (setSndPair (ZFpairing a c) (ZFpairing b d)) e).
+Qed.
+
+Lemma snd_in_union_union a b F : ⟨ a ; b ⟩ ∈ F -> b ∈ ⋃ (⋃ F).
+Proof.
+  intros h. apply ZFinunion. exists (ZFpairing a b). split.
+  - apply ZFinunion. exists ⟨ a ; b ⟩. split; [exact h|].
+    apply ZFinpairing. now right.
+  - apply ZFinpairing. now right.
+Qed.
+
+(** *** Graphs of functions, given by a meta-level function *)
+
+Definition lam (A : ZFSet) (f : ZFSet -> ZFSet) : ZFSet :=
+  ZFreplacement A (fun x y => y ≡ ⟨ x ; f x ⟩).
+
+Lemma in_lam A f p : p ∈ lam A f ↔ ∃ x ∈ A, p ≡ ⟨ x ; f x ⟩.
+Proof.
+  apply ZFinreplacement. intros x _. exists ⟨ x ; f x ⟩. split; [reflexivity|].
+  intros y e. exact (sym e).
+Qed.
+
+Lemma pair_in_lam A f a : a ∈ A -> ⟨ a ; f a ⟩ ∈ lam A f.
+Proof. intros ha. apply in_lam. exists a. now split. Qed.
+
+Lemma union_singl x : ⋃ (setSingl x) ≡ x.
+Proof.
+  apply ZFext.
+  - intros y hy. apply ZFinunion in hy. destruct hy as [z [hz hy]].
+    apply inSetSingl in hz. exact (transpS (fun X => y ∈ X) hz hy).
+  - intros y hy. apply ZFinunion. exists x. split; [apply inSetSingl; reflexivity|exact hy].
+Qed.
+
+(** Application of a graph, which does not need to know its codomain.  It
+    is the union of the values the graph gives its argument, so that it is
+    [∅] outside of the graph's domain. *)
+Definition app (F a : ZFSet) : ZFSet := ⋃ (ZFcomp (⋃ (⋃ F)) (fun b => ⟨ a ; b ⟩ ∈ F)).
+
+Lemma app_unique F a b :
+  ⟨ a ; b ⟩ ∈ F -> (forall b', ⟨ a ; b' ⟩ ∈ F -> b' ≡ b) -> app F a ≡ b.
+Proof.
+  intros hb huniq.
+  assert (h : ZFcomp (⋃ (⋃ F)) (fun b => ⟨ a ; b ⟩ ∈ F) ≡ setSingl b).
+  { apply ZFext.
+    - intros b' hb'. apply ZFincomp in hb'. apply inSetSingl. exact (huniq b' (sndS hb')).
+    - intros b' hb'. apply inSetSingl in hb'. apply ZFincomp.
+      refine (transpS (fun y => y ∈ _ ∧ _) (sym hb') _).
+      split; [exact (snd_in_union_union _ _ _ hb)|exact hb]. }
+  unfold app. refine (trans (fequal ⋃ h) _). apply union_singl.
+Qed.
+
+(** Outside of the domain, [app] is [∅]. *)
+Lemma app_out F a : (forall b, ⟨ a ; b ⟩ ∈ F -> FalseS) -> app F a ≡ ∅.
+Proof.
+  intros h. apply ZFext; [|apply empty_sub].
+  intros y hy. apply ZFinunion in hy. destruct hy as [b [hb _]].
+  apply ZFincomp in hb. destruct (h b (sndS hb)).
+Qed.
+
+Lemma app_empty a : app ∅ a ≡ ∅.
+Proof. apply app_out. intros b hb. exact (ZFinempty _ hb). Qed.
+
+Lemma app_lam A f a : a ∈ A -> app (lam A f) a ≡ f a.
+Proof.
+  intros ha. apply app_unique; [now apply pair_in_lam|].
+  intros b' hb'. apply in_lam in hb'. destruct hb' as [x [hx e]].
+  destruct (pair_inj _ _ _ _ e) as [e1 e2].
+  refine (trans e2 _). exact (fequal f (sym e1)).
+Qed.
+
+Lemma lam_ext A A' f f' :
+  A ≡ A' -> (∀ a ∈ A, f a ≡ f' a) -> lam A f ≡ lam A' f'.
+Proof.
+  intros eA ef. destruct eA. apply ZFext.
+  - intros p hp. apply in_lam in hp. destruct hp as [x [hx e]].
+    apply in_lam. exists x. split; [exact hx|].
+    refine (trans e _). exact (fequal (setMkPair x) (ef x hx)).
+  - intros p hp. apply in_lam in hp. destruct hp as [x [hx e]].
+    apply in_lam. exists x. split; [exact hx|].
+    refine (trans e _). exact (fequal (setMkPair x) (sym (ef x hx))).
+Qed.
+
+(** On a graph of a function, [app] is the library's application. *)
+Lemma app_graph A B F a : F ∈ setArr A B -> a ∈ A -> app F a ≡ setAppArr A B F a.
+Proof.
+  intros hF ha. apply app_unique; [exact (setAppArr_inRel hF ha)|].
+  pose proof hF as hF'. apply ZFincomp in hF'. destruct hF' as [hsub _].
+  apply ZFinpower in hsub.
+  intros b' hb'.
+  exact (funRel_unique (graphToRel_typing hF) ha (sndS (setMkPair_detyping (hsub _ hb')))
+           (setAppArr_typing hF ha) hb' (setAppArr_inRel hF ha)).
+Qed.
+
+Lemma lam_in_arr n A f : (∀ a ∈ A, f a ∈ 𝕍 n) -> lam A f ∈ setArr A (𝕍 n).
+Proof.
+  intros hf. apply ZFincomp. split.
+  - apply ZFinpower. intros p hp. apply in_lam in hp. destruct hp as [x [hx e]].
+    refine (transpS (fun p => p ∈ setProd A (𝕍 n)) (sym e) _).
+    apply setMkPair_typing; [exact hx|exact (hf x hx)].
+  - intros a ha. exists (f a). split.
+    + split; [exact (hf a ha)|]. exact (pair_in_lam A f a ha).
+    + intros b' [_ hb']. unfold graphToRel in hb'.
+      apply in_lam in hb'. destruct hb' as [x [hx e]].
+      destruct (pair_inj _ _ _ _ e) as [e1 e2].
+      refine (trans (fequal f e1) (sym e2)).
+Qed.
+
+(** *** Dependent products *)
+
+Lemma lam_in_pi n A B f :
+  (∀ a ∈ A, B a ∈ 𝕍 n) -> (∀ a ∈ A, f a ∈ B a) -> lam A f ∈ setPi n A B.
+Proof.
+  intros hB hf.
+  assert (hV : ∀ a ∈ A, f a ∈ 𝕍 n).
+  { intros a ha. exact (ZFuniv_trans _ _ _ (hf a ha) (hB a ha)). }
+  pose proof (lam_in_arr n A f hV) as harr.
+  apply ZFincomp. split; [exact harr|].
+  intros a ha.
+  refine (transpS (fun x => x ∈ B a) _ (hf a ha)).
+  refine (trans (sym (app_lam A f a ha)) _).
+  exact (app_graph _ _ _ _ harr ha).
+Qed.
+
+Lemma app_in_pi n A B F a : F ∈ setPi n A B -> a ∈ A -> app F a ∈ B a.
+Proof.
+  intros hF ha. apply ZFincomp in hF. destruct hF as [harr happ].
+  refine (transpS (fun x => x ∈ B a) (sym (app_graph _ _ _ _ harr ha)) _).
+  exact (happ a ha).
+Qed.
+
+Lemma pi_funext n A B F G :
+  F ∈ setPi n A B -> G ∈ setPi n A B -> (∀ a ∈ A, app F a ≡ app G a) -> F ≡ G.
+Proof.
+  intros hF hG e. apply ZFincomp in hF, hG.
+  destruct hF as [hF _], hG as [hG _].
+  apply (setArr_funext hF hG). intros a ha.
+  refine (trans (sym (app_graph _ _ _ _ hF ha)) _).
+  refine (trans (e a ha) _).
+  exact (app_graph _ _ _ _ hG ha).
+Qed.
+
+Lemma setPi_ext n A A' B B' :
+  A ≡ A' -> (∀ a ∈ A, B a ≡ B' a) -> setPi n A B ≡ setPi n A' B'.
+Proof. intros eA eB. destruct eA. now apply setPi_cong. Qed.
+
+(** *** Impredicative products *)
+
+Definition propPi (A : ZFSet) (B : ZFSet -> ZFSet) : ZFSet :=
+  ZFcomp oneS (fun x => ∀ a ∈ A, ∅ ∈ B a).
+
+Lemma propPi_sub A B : propPi A B ⊂ oneS.
+Proof. intros x hx. apply ZFincomp in hx. exact (fstS hx). Qed.
+
+Lemma propPi_in_prop A B : propPi A B ∈ 𝒫 oneS.
+Proof. apply ZFinpower, propPi_sub. Qed.
+
+Lemma empty_in_propPi A B : (∀ a ∈ A, ∅ ∈ B a) -> ∅ ∈ propPi A B.
+Proof. intros h. apply ZFincomp. split; [exact empty_in_oneS|exact h]. Qed.
+
+Lemma propPi_app A B x a : x ∈ propPi A B -> a ∈ A -> ∅ ∈ B a.
+Proof. intros hx ha. apply ZFincomp in hx. exact (sndS hx a ha). Qed.
+
+Lemma propPi_ext A A' B B' :
+  A ≡ A' -> (∀ a ∈ A, B a ≡ B' a) -> propPi A B ≡ propPi A' B'.
+Proof.
+  intros eA eB. destruct eA. apply ZFext.
+  - intros x hx. apply ZFincomp in hx. destruct hx as [hx h].
+    apply ZFincomp. split; [exact hx|].
+    intros a ha. exact (transpS (fun X => ∅ ∈ X) (eB a ha) (h a ha)).
+  - intros x hx. apply ZFincomp in hx. destruct hx as [hx h].
+    apply ZFincomp. split; [exact hx|].
+    intros a ha. exact (transpS (fun X => ∅ ∈ X) (sym (eB a ha)) (h a ha)).
+Qed.
+
+(** A proposition has at most one element, [∅]. *)
+Lemma in_prop_empty P x : P ∈ 𝒫 oneS -> x ∈ P -> x ≡ ∅.
+Proof. intros hP hx. apply ZFinpower in hP. apply in_oneS. exact (hP x hx). Qed.
+
+(** *** Images of a set under a meta-level function *)
+
+Definition repl (A : ZFSet) (f : ZFSet -> ZFSet) : ZFSet :=
+  ZFreplacement A (fun x y => y ≡ f x).
+
+Lemma in_repl A f y : y ∈ repl A f ↔ ∃ x ∈ A, y ≡ f x.
+Proof.
+  apply ZFinreplacement. intros x _. exists (f x). split; [reflexivity|].
+  intros y' e. exact (sym e).
+Qed.
+
+Lemma repl_in A f a : a ∈ A -> f a ∈ repl A f.
+Proof. intros ha. apply in_repl. exists a. now split. Qed.
+
+Lemma repl_in_univ n A f : A ∈ 𝕍 n -> (∀ a ∈ A, f a ∈ 𝕍 n) -> repl A f ∈ 𝕍 n.
+Proof.
+  intros hA hf.
+  assert (h : repl A f ≡ ⋃ { x ϵ 𝕍 n ∣ ∃ i ∈ A, x ≡ setSingl (f i) }).
+  { apply ZFext.
+    - intros y hy. apply in_repl in hy. destruct hy as [a [ha e]].
+      apply ZFinunion. exists (setSingl (f a)). split.
+      + apply ZFincomp. split; [exact (setSingl_sorting (hf a ha))|].
+        exists a. split; [exact ha|reflexivity].
+      + apply inSetSingl. exact e.
+    - intros y hy. apply ZFinunion in hy. destruct hy as [x [hx hy]].
+      apply ZFincomp in hx. destruct hx as [_ [a [ha e]]].
+      apply in_repl. exists a. split; [exact ha|].
+      apply inSetSingl. exact (transpS (fun X => y ∈ X) e hy). }
+  refine (transpS (fun X => X ∈ 𝕍 n) (sym h) _).
+  apply ZFuniv_union; [exact hA|].
+  intros i hi. exists (setSingl (f i)). split.
+  - split; [exact (setSingl_sorting (hf i hi))|reflexivity].
+  - intros x' [_ e]. exact (sym e).
+Qed.
+
+Lemma union_in_univ n A : A ∈ 𝕍 n -> (∀ a ∈ A, a ∈ 𝕍 n) -> ⋃ A ∈ 𝕍 n.
+Proof.
+  intros hA hsub.
+  assert (h : ⋃ A ≡ ⋃ { x ϵ 𝕍 n ∣ ∃ i ∈ A, x ≡ i }).
+  { apply fequal. apply ZFext.
+    - intros x hx. apply ZFincomp. split; [exact (hsub x hx)|]. exists x. now split.
+    - intros x hx. apply ZFincomp in hx. destruct hx as [_ [i [hi e]]].
+      exact (transpS (fun X => X ∈ A) (sym e) hi). }
+  refine (transpS (fun X => X ∈ 𝕍 n) (sym h) _).
+  apply ZFuniv_union; [exact hA|].
+  intros i hi. exists i. split; [split; [exact (hsub i hi)|reflexivity]|].
+  intros x' [_ e]. exact (sym e).
+Qed.
+
+(** *** Projections of pairs *)
+
+Lemma fst_in_union a b : a ∈ ⋃ ⟨ a ; b ⟩.
+Proof.
+  apply ZFinunion. exists (setSingl a). split.
+  - apply ZFinpairing. now left.
+  - apply inSetSingl. reflexivity.
+Qed.
+
+Lemma snd_in_union a b : b ∈ ⋃ ⟨ a ; b ⟩.
+Proof.
+  apply ZFinunion. exists (ZFpairing a b). split.
+  - apply ZFinpairing. now right.
+  - apply ZFinpairing. now right.
+Qed.
+
+Definition pfst (x : ZFSet) : ZFSet := ι { a ϵ ⋃ x ∣ exS ZFSet (fun b => x ≡ ⟨ a ; b ⟩) }.
+Definition psnd (x : ZFSet) : ZFSet := ι { b ϵ ⋃ x ∣ exS ZFSet (fun a => x ≡ ⟨ a ; b ⟩) }.
+
+Lemma pfst_pair a b : pfst ⟨ a ; b ⟩ ≡ a.
+Proof.
+  assert (h : pfst ⟨ a ; b ⟩ ∈ { a' ϵ ⋃ ⟨ a ; b ⟩ ∣ exS ZFSet (fun b' => ⟨ a ; b ⟩ ≡ ⟨ a' ; b' ⟩) }).
+  { apply ZFindescr. exists a. split.
+    - apply ZFincomp. split; [apply fst_in_union|]. exists b. reflexivity.
+    - intros a' ha'. apply ZFincomp in ha'. destruct ha' as [_ [b' e]].
+      exact (fstS (pair_inj _ _ _ _ e)). }
+  apply ZFincomp in h. destruct h as [_ [b' e]]. exact (sym (fstS (pair_inj _ _ _ _ e))).
+Qed.
+
+Lemma psnd_pair a b : psnd ⟨ a ; b ⟩ ≡ b.
+Proof.
+  assert (h : psnd ⟨ a ; b ⟩ ∈ { b' ϵ ⋃ ⟨ a ; b ⟩ ∣ exS ZFSet (fun a' => ⟨ a ; b ⟩ ≡ ⟨ a' ; b' ⟩) }).
+  { apply ZFindescr. exists b. split.
+    - apply ZFincomp. split; [apply snd_in_union|]. exists a. reflexivity.
+    - intros b' hb'. apply ZFincomp in hb'. destruct hb' as [_ [a' e]].
+      exact (sndS (pair_inj _ _ _ _ e)). }
+  apply ZFincomp in h. destruct h as [_ [a' e]]. exact (sym (sndS (pair_inj _ _ _ _ e))).
+Qed.
+
+Lemma pair_not_empty a b : ⟨ a ; b ⟩ ≡ ∅ -> FalseS.
+Proof.
+  intros e. apply (ZFinempty (setSingl a)).
+  refine (transpS (fun X => setSingl a ∈ X) e _).
+  apply ZFinpairing. now left.
+Qed.
+
+(** *** Tags: distinct sets for the constructors of a block *)
+
+Fixpoint tag (k : nat) : ZFSet :=
+  match k with
+  | 0 => ∅
+  | S k => setSingl (tag k)
+  end.
+
+Lemma singl_not_empty x : setSingl x ≡ ∅ -> FalseS.
+Proof.
+  intros e. apply (ZFinempty x). refine (transpS (fun X => x ∈ X) e _).
+  apply inSetSingl. reflexivity.
+Qed.
+
+Lemma singl_inj x y : setSingl x ≡ setSingl y -> x ≡ y.
+Proof.
+  intros e. apply inSetSingl. refine (transpS (fun X => x ∈ X) e _).
+  apply inSetSingl. reflexivity.
+Qed.
+
+Lemma tag_inj k m : tag k ≡ tag m -> k ≡ m.
+Proof.
+  induction k as [|k IH] in m |- *; destruct m as [|m]; cbn; intros e.
+  - reflexivity.
+  - destruct (singl_not_empty _ (sym e)).
+  - destruct (singl_not_empty _ e).
+  - exact (fequal S (IH m (singl_inj _ _ e))).
+Qed.
+
+Lemma tag_in_univ n k : tag k ∈ 𝕍 n.
+Proof. induction k; cbn; [apply empty_in_univ|now apply setSingl_sorting]. Qed.
+
+(** *** Lists of sets *)
+
+Fixpoint all_in (P : ZFSet -> SProp) (l : list ZFSet) : SProp :=
+  match l with
+  | [] => TrueS
+  | a :: l => P a ∧ all_in P l
+  end.
+
+Fixpoint enc (l : list ZFSet) : ZFSet :=
+  match l with
+  | [] => ∅
+  | a :: l => ⟨ a ; enc l ⟩
+  end.
+
+Fixpoint dec (n : nat) (x : ZFSet) : list ZFSet :=
+  match n with
+  | 0 => []
+  | S n => pfst x :: dec n (psnd x)
+  end.
+
+Lemma dec_enc l : dec #|l| (enc l) ≡ l.
+Proof.
+  induction l as [|a l IH]; [reflexivity|]. cbn.
+  refine (trans (fequal2 (fun x y => x :: y) (pfst_pair _ _) _) _); [|reflexivity].
+  refine (trans (fequal (dec #|l|) (psnd_pair _ _)) IH).
+Qed.
+
+Lemma enc_inj l l' : #|l| = #|l'| -> enc l ≡ enc l' -> l ≡ l'.
+Proof.
+  intros hl e. refine (trans (sym (dec_enc l)) _). rw hl.
+  refine (trans (fequal (dec #|l'|) e) (dec_enc l')).
+Qed.
+
+Lemma enc_in_univ n l : all_in (fun a => a ∈ 𝕍 n) l -> enc l ∈ 𝕍 n.
+Proof.
+  induction l as [|a l IH]; cbn; intros h; [apply empty_in_univ|].
+  apply setMkPair_sorting; [exact (fstS h)|exact (IH (sndS h))].
+Qed.
+
+(** *** Selecting one of finitely many guarded values *)
+
+Fixpoint union_list (l : list ZFSet) : ZFSet :=
+  match l with
+  | [] => ∅
+  | a :: l => a ∪ union_list l
+  end.
+
+Definition guard_set (P : SProp) (x : ZFSet) : ZFSet := { y ϵ setSingl x ∣ P }.
+
+(** The value of the first guard that holds, provided every guard that holds
+    agrees with it. *)
+Fixpoint select (cs : list (SProp * ZFSet)) : ZFSet :=
+  match cs with
+  | [] => ∅
+  | (P, x) :: cs => guard_set P x ∪ select cs
+  end.
+
+Fixpoint some_guard (cs : list (SProp * ZFSet)) (x : ZFSet) : SProp :=
+  match cs with
+  | [] => FalseS
+  | (P, y) :: cs => (P ∧ y ≡ x) ∨ some_guard cs x
+  end.
+
+Fixpoint guards_agree (cs : list (SProp * ZFSet)) (x : ZFSet) : SProp :=
+  match cs with
+  | [] => TrueS
+  | (P, y) :: cs => (P -> y ≡ x) ∧ guards_agree cs x
+  end.
+
+Lemma in_select cs x y :
+  guards_agree cs x -> some_guard cs x -> (y ∈ select cs ↔ y ≡ x).
+Proof.
+  intros hag hsome. split.
+  - induction cs as [|[P z] cs IH]; cbn in *; intros hy; [destruct (ZFinempty _ hy)|].
+    destruct hag as [hz hag]. apply inSetUnion in hy. destruct hy as [hy|hy].
+    + apply ZFincomp in hy. destruct hy as [hy hP].
+      apply inSetSingl in hy. exact (trans hy (hz hP)).
+    + destruct hsome as [[hP e]|hsome].
+      * clear IH. induction cs as [|[Q w] cs IH']; cbn in *; [destruct (ZFinempty _ hy)|].
+        destruct hag as [hw hag]. apply inSetUnion in hy. destruct hy as [hy|hy].
+        -- apply ZFincomp in hy. destruct hy as [hy hQ]. apply inSetSingl in hy.
+           exact (trans hy (hw hQ)).
+        -- exact (IH' hag hy).
+      * exact (IH hag hsome hy).
+  - intros e. induction cs as [|[P z] cs IH]; cbn in *; [destruct hsome|].
+    destruct hag as [hz hag]. apply inSetUnion.
+    destruct hsome as [[hP e']|hsome].
+    + left. apply ZFincomp. split; [|exact hP]. apply inSetSingl. exact (trans e (sym e')).
+    + right. exact (IH hag hsome).
+Qed.
+
+(** The selected value itself, as the union of the selection. *)
+Definition choose (cs : list (SProp * ZFSet)) : ZFSet := ⋃ (select cs).
+
+Lemma choose_eq cs x : guards_agree cs x -> some_guard cs x -> choose cs ≡ x.
+Proof.
+  intros hag hsome. unfold choose.
+  refine (trans (fequal ZFunion _) (union_singl x)).
+  apply ZFext.
+  - intros y hy. apply inSetSingl. exact (fstS (in_select cs x y hag hsome) hy).
+  - intros y hy. apply inSetSingl in hy. exact (sndS (in_select cs x y hag hsome) hy).
+Qed.
+
+Fixpoint dnth (i : nat) (x : ZFSet) : ZFSet :=
+  match i with
+  | 0 => pfst x
+  | S i => dnth i (psnd x)
+  end.
+
+Lemma dnth_enc i l : i < #|l| -> dnth i (enc l) ≡ nth i l ∅.
+Proof.
+  induction l as [|a l IH] in i |- *; cbn; [lia|]. intros h.
+  destruct i as [|i]; cbn.
+  - apply pfst_pair.
+  - refine (trans (fequal (dnth i) (psnd_pair _ _)) _). apply IH. lia.
+Qed.
+
+(** *** The branch a match takes
+
+    A value of an inductive type in [Type] is [⟨ tag k ; e ⟩], [k] its
+    constructor and [e] the encoded arguments; a proof is [∅], and a match on
+    a proof can only take a branch when there is one constructor. *)
+
+Definition ctor_guard (k : nat) (cv : ZFSet) : SProp :=
+  exS ZFSet (fun e => cv ≡ ⟨ tag k ; e ⟩) ∨ match k with 0 => cv ≡ ∅ | S _ => FalseS end.
+
+Definition case_sel (cv : ZFSet) (vals : list ZFSet) : ZFSet :=
+  choose (mapi (fun k x => (ctor_guard k cv, x)) vals).
+
+Lemma ctor_guard_pair k j e : ctor_guard j ⟨ tag k ; e ⟩ -> j ≡ k.
+Proof.
+  intros [[e' h]|h].
+  - exact (sym (tag_inj _ _ (fstS (pair_inj _ _ _ _ h)))).
+  - destruct j; [destruct (pair_not_empty _ _ h)|destruct h].
+Qed.
+
+Lemma ctor_guard_empty j : ctor_guard j ∅ -> j ≡ 0.
+Proof.
+  intros [[e h]|h].
+  - destruct (pair_not_empty _ _ (sym h)).
+  - destruct j; [reflexivity|destruct h].
+Qed.
+
+Lemma mapi_rec_guards (P : nat -> SProp) cv vals x n :
+  (forall j, ctor_guard j cv -> P j) ->
+  (forall j, P j -> n <= j -> j < n + #|vals| -> nth (j - n) vals ∅ ≡ x) ->
+  guards_agree (mapi_rec (fun k y => (ctor_guard k cv, y)) vals n) x.
+Proof.
+  induction vals as [|y vals IH] in n |- *; cbn; intros hP hval; [exact ttS|].
+  split.
+  - intros hg. refine (trans _ (hval n (hP n hg) (le_n n) ltac:(lia))).
+    now rw Nat.sub_diag.
+  - apply IH; [exact hP|]. intros j hj h1 h2.
+    refine (trans _ (hval j hj ltac:(lia) ltac:(lia))).
+    destruct (j - n) as [|m] eqn:e; [lia|]. now replace (j - S n) with m by lia.
+Qed.
+
+Lemma mapi_rec_some cv vals x n k :
+  ctor_guard k cv -> n <= k -> k < n + #|vals| -> nth (k - n) vals ∅ ≡ x ->
+  some_guard (mapi_rec (fun k y => (ctor_guard k cv, y)) vals n) x.
+Proof.
+  induction vals as [|y vals IH] in n |- *; cbn; intros hk h1 h2 hx; [lia|].
+  destruct (Nat.eq_dec k n) as [->|hne].
+  - left. split; [exact hk|]. now rw Nat.sub_diag in hx.
+  - right. apply IH; [exact hk|lia|lia|].
+    destruct (k - n) as [|m] eqn:e; [lia|]. now replace (k - S n) with m by lia.
+Qed.
+
+Lemma case_sel_ctor k e vals :
+  k < #|vals| -> case_sel ⟨ tag k ; e ⟩ vals ≡ nth k vals ∅.
+Proof.
+  intros hk. unfold case_sel, mapi. apply choose_eq.
+  - apply (mapi_rec_guards (fun j => j ≡ k)).
+    + intros j hj. exact (ctor_guard_pair _ _ _ hj).
+    + intros j hj _ _. rw Nat.sub_0_r. destruct hj. reflexivity.
+  - apply (mapi_rec_some _ _ _ 0 k); [|lia|lia|now rw Nat.sub_0_r].
+    left. exists e. reflexivity.
+Qed.
+
+Lemma case_sel_empty x vals : case_sel ∅ (x :: vals) ≡ x.
+Proof.
+  unfold case_sel, mapi. apply choose_eq.
+  - apply (mapi_rec_guards (fun j => j ≡ 0)).
+    + intros j hj. exact (ctor_guard_empty _ hj).
+    + intros j hj _ _.
+      refine (transpS (fun j => nth (j - 0) (x :: vals) ∅ ≡ x) (sym hj) _). reflexivity.
+  - apply (mapi_rec_some _ _ _ 0 0); [|lia|cbn; lia|reflexivity].
+    right. reflexivity.
+Qed.
+
+End ModelSets.
