@@ -172,6 +172,54 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (mkApps (tFix mfix idx)
         (pre ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod)
           a.(aa_dom) a.(aa_cod) a' :: suffix)))
+(** Lean's quotient reductions, as [cumul_quot_lift] and [cumul_quot_ind]
+    with no further nodes: both sides are typed as wholes, and the node the
+    reductions match on is typed relevant, as the fixpoint rules ask of the
+    matched node.  The node of the reduct is read off the schema. *)
+| dn_quot_lift Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B Tq T :
+    declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+    declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
+    n6.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
+    typing Σ Γ n6.(aa_arg) Tq ->
+    is_relevant typing Σ Γ Tq ->
+    quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
+    typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
+    typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T ->
+    certified_derivation (nj_step Γ
+      (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6])
+      (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)))
+| dn_quot_lift_arg Γ lift u decl n1 n2 n3 n4 n5 n6 q' Tq :
+    declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+    typing Σ Γ n6.(aa_arg) Tq ->
+    is_relevant typing Σ Γ Tq ->
+    certified_derivation (nj_step Γ n6.(aa_arg) q') ->
+    certified_derivation (nj_step Γ
+      (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6])
+      (mkApps (tConst lift u)
+        [n1; n2; n3; n4; n5; mk_app_annot n6.(aa_name) n6.(aa_sdom) n6.(aa_scod)
+          n6.(aa_dom) n6.(aa_cod) q']))
+| dn_quot_ind Γ ind u decl mk u' decl' n1 n2 n3 n4 n5 mk1 mk2 mk3 na sA sB A B Tq T :
+    declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+    declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
+    n5.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
+    typing Σ Γ n5.(aa_arg) Tq ->
+    is_relevant typing Σ Γ Tq ->
+    quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
+    typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
+    typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T ->
+    certified_derivation (nj_step Γ
+      (mkApps (tConst ind u) [n1; n2; n3; n4; n5])
+      (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)))
+| dn_quot_ind_arg Γ ind u decl n1 n2 n3 n4 n5 q' Tq :
+    declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+    typing Σ Γ n5.(aa_arg) Tq ->
+    is_relevant typing Σ Γ Tq ->
+    certified_derivation (nj_step Γ n5.(aa_arg) q') ->
+    certified_derivation (nj_step Γ
+      (mkApps (tConst ind u) [n1; n2; n3; n4; n5])
+      (mkApps (tConst ind u)
+        [n1; n2; n3; n4; mk_app_annot n5.(aa_name) n5.(aa_sdom) n5.(aa_scod)
+          n5.(aa_dom) n5.(aa_cod) q']))
 | dn_step_app Γ na sA sB A B f f' a :
     certified_derivation (nj_step Γ f f') ->
     certified_derivation (nj_step Γ (tApp na sA sB A B f a)
@@ -198,6 +246,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_whne Γ (tConst c u))
 | dn_whne_app Γ na sA sB A B f a :
     certified_derivation (nj_whne Γ f) -> isFixApp f = false ->
+    quot_eliminator_headb Σ f = false ->
     certified_derivation (nj_whne Γ (tApp na sA sB A B f a))
 | dn_whne_case Γ ci p c brs T mdecl idecl :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -237,6 +286,29 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     typing Σ Γ a.(aa_arg) Targ ->
     is_irrelevant typing Σ Γ Targ ->
     certified_derivation (nj_whne Γ (mkApps (tFix mfix idx) args))
+(** An eliminator applied to all the nodes its schema binds is stuck when the
+    node the reductions match on is neutral but not a [Quot.mk] spine, or is
+    irrelevant; a [Quot.mk] spine is itself neutral. *)
+| dn_whne_quot_lift_stuck Γ lift u decl n1 n2 n3 n4 n5 n6 :
+    declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+    certified_derivation (nj_whne Γ n6.(aa_arg)) ->
+    quot_mk_spineb Σ n6.(aa_arg) = false ->
+    certified_derivation (nj_whne Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))
+| dn_whne_quot_lift_irrel Γ lift u decl n1 n2 n3 n4 n5 n6 Tq :
+    declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+    typing Σ Γ n6.(aa_arg) Tq ->
+    is_irrelevant typing Σ Γ Tq ->
+    certified_derivation (nj_whne Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))
+| dn_whne_quot_ind_stuck Γ ind u decl n1 n2 n3 n4 n5 :
+    declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+    certified_derivation (nj_whne Γ n5.(aa_arg)) ->
+    quot_mk_spineb Σ n5.(aa_arg) = false ->
+    certified_derivation (nj_whne Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))
+| dn_whne_quot_ind_irrel Γ ind u decl n1 n2 n3 n4 n5 Tq :
+    declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+    typing Σ Γ n5.(aa_arg) Tq ->
+    is_irrelevant typing Σ Γ Tq ->
+    certified_derivation (nj_whne Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))
 
 | dn_whnf_ne Γ t : certified_derivation (nj_whne Γ t) -> certified_derivation (nj_whnf Γ t)
 | dn_whnf_sort Γ s : certified_derivation (nj_whnf Γ (tSort s))

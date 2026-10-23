@@ -114,6 +114,32 @@ Definition NeutralAppInjStatement {cf : checker_flags} {gc : GuardChecker}
 Definition Property2App {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   NeutralAppInjStatement Σ.
 
+(** Retyping of the quotient reducts.  [cumul_quot_lift] and [cumul_quot_ind]
+    carry the reduct's typing as a premise, and the computational relation,
+    whose step rules carry no typing, has to recover it from the redex's: the
+    matched node is typed at a [Quot] application that the [Quot.mk] node's
+    own type is convertible to, and reading the element's type off that
+    conversion is the injectivity of the neutral [Quot] spine,
+    [Property2App], instantiated at the schema.  Stated once here in the form
+    the residuals of [PCUICComputationalNormalSound] ask for; its reduction to
+    [Property2App] is open, see [TO_REVIEW.md]. *)
+Definition QuotReductRetyping {cf : checker_flags} {gc : GuardChecker}
+    (Σ : global_env_ext) : Type :=
+  (forall Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B T,
+    declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+    declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
+    n6.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
+    quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
+    typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
+    typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T)
+  × (forall Γ ind u decl mk u' decl' n1 n2 n3 n4 n5 mk1 mk2 mk3 na sA sB A B T,
+    declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+    declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
+    n5.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
+    quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
+    typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
+    typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T).
+
 (** Positive types exclude function and record eta, and exclude proof
     irrelevance. A universe is positive, including the universe of SProp. *)
 Inductive declarative_positive_type {cf : checker_flags} {gc : GuardChecker}

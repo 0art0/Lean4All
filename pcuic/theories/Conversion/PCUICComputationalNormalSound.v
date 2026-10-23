@@ -1521,6 +1521,20 @@ Fixpoint elementary_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : glo
         typing Σ Γ (tProj p u pars s (tConstruct p.(proj_ind) 0 u' args)) T ->
         typing Σ Γ arg T
   | dn_fix_arg _ _ _ _ _ _ _ _ _ _ _ _ ha => elementary_reduction ha
+  (* The quotient reductions: the reduct's typing at the redex's type, the
+     premise [cumul_quot_lift] and [cumul_quot_ind] carry, which from the
+     redex's typing alone is the injectivity of the [Quot] spine,
+     [QuotReductRetyping]. *)
+  | dn_quot_lift Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B
+      _ _ _ _ _ _ _ =>
+      forall T, typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
+        typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
+  | dn_quot_lift_arg _ _ _ _ _ _ _ _ _ _ _ _ _ _ hq => elementary_reduction hq
+  | dn_quot_ind Γ ind u decl mk u' decl' n1 n2 n3 n4 n5 mk1 mk2 mk3 na sA sB A B
+      _ _ _ _ _ _ _ =>
+      forall T, typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
+        typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
+  | dn_quot_ind_arg _ _ _ _ _ _ _ _ _ _ _ _ _ hq => elementary_reduction hq
   | dn_step_app _ _ _ _ _ _ _ _ _ hf => elementary_reduction hf
   | dn_step_proj _ _ _ _ _ _ _ hc => elementary_reduction hc
   | dn_step_case _ _ _ _ _ _ _ _ _ _ hc => elementary_reduction hc
@@ -1560,6 +1574,16 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
         typing Σ Γ arg T
   | dn_fix _ _ _ _ _ _ _ _ _ _ _ => unit
   | dn_fix_arg _ _ _ _ _ _ _ _ _ _ _ _ h4 => comp_residuals h4
+  | dn_quot_lift Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B
+      _ _ _ _ _ _ _ =>
+      forall T, typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
+        typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
+  | dn_quot_lift_arg _ _ _ _ _ _ _ _ _ _ _ _ _ _ hq => comp_residuals hq
+  | dn_quot_ind Γ ind u decl mk u' decl' n1 n2 n3 n4 n5 mk1 mk2 mk3 na sA sB A B
+      _ _ _ _ _ _ _ =>
+      forall T, typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
+        typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
+  | dn_quot_ind_arg _ _ _ _ _ _ _ _ _ _ _ _ _ hq => comp_residuals hq
   | dn_step_app _ _ _ _ _ _ _ _ _ h1 => comp_residuals h1
   | dn_step_case _ _ _ _ _ _ _ _ _ _ h3 => comp_residuals h3
   | dn_step_proj _ _ _ _ _ _ _ h1 => comp_residuals h1
@@ -1567,7 +1591,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_red_step _ _ _ _ h1 h2 => comp_residuals h1 × comp_residuals h2
   | dn_whne_rel _ _ _ => unit
   | dn_whne_const _ _ _ _ _ _ => unit
-  | dn_whne_app _ _ _ _ _ _ _ _ h1 _ => comp_residuals h1
+  | dn_whne_app _ _ _ _ _ _ _ _ h1 _ _ => comp_residuals h1
   | dn_whne_case _ _ _ _ _ _ _ _ _ h3 => comp_residuals h3
   | dn_whne_case_irrel _ _ _ _ _ _ _ _ h1 h2 _ =>
       comp_residuals h1 × comp_residuals h2
@@ -1577,6 +1601,10 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_whne_fix_short _ _ _ _ _ _ _ _ => unit
   | dn_whne_fix_stuck _ _ _ _ _ _ _ _ _ h3 => comp_residuals h3
   | dn_whne_fix_irrel _ _ _ _ _ _ _ _ _ _ => unit
+  | dn_whne_quot_lift_stuck _ _ _ _ _ _ _ _ _ _ _ _ h3 _ => comp_residuals h3
+  | dn_whne_quot_lift_irrel _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
+  | dn_whne_quot_ind_stuck _ _ _ _ _ _ _ _ _ _ _ h3 _ => comp_residuals h3
+  | dn_whne_quot_ind_irrel _ _ _ _ _ _ _ _ _ _ _ _ => unit
   | dn_whnf_ne _ _ h1 => comp_residuals h1
   | dn_whnf_sort _ _ => unit
   | dn_whnf_prod _ _ _ _ _ _ => unit
@@ -1694,6 +1722,28 @@ Proof.
       [eassumption|eassumption|exact ht|exact (hre Ty ht)].
   - intros _ Ty ht. eapply fix_step_comparison_sound; eassumption.
   - intros he Ty ht. apply (mkApps_argument_comparison_sound wfΣ ht).
+    exact (IHh he).
+  - intros hre Ty ht.
+    destruct (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl) as [ha hA].
+    eapply cumul_quot_lift with (fa := mk_app_annot na sA sB A B mk3.(aa_arg))
+      (args := []);
+      [| | | |eassumption|reflexivity|exact ha| |exact ht|exact (hre Ty ht)];
+      [eassumption|eassumption|eassumption|eassumption|].
+    exists n6.(aa_sdom). split; assumption.
+  - intros he Ty ht.
+    apply (mkApps_argument_comparison_sound wfΣ (pre := [n1; n2; n3; n4; n5])
+      (suffix := []) ht).
+    exact (IHh he).
+  - intros hre Ty ht.
+    destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
+    eapply cumul_quot_ind with (fa := mk_app_annot na sA sB A B mk3.(aa_arg))
+      (args := []);
+      [| | | |eassumption|reflexivity|exact ha| |exact ht|exact (hre Ty ht)];
+      [eassumption|eassumption|eassumption|eassumption|].
+    exists n5.(aa_sdom). split; assumption.
+  - intros he Ty ht.
+    apply (mkApps_argument_comparison_sound wfΣ (pre := [n1; n2; n3; n4])
+      (suffix := []) ht).
     exact (IHh he).
   - intros he Ty ht. apply (app_head_comparison_sound wfΣ ht).
     exact (IHh he _ (annotated_app_head ht)).
@@ -1826,12 +1876,13 @@ Proof.
     hargpars (proj1 (proj2 hd)) e').1).
 Qed.
 
-(** Once the environment has the guard, every reduction a derivation performs
-    is elementary: the projected field's retyping is the theorem above, so no
-    consumer carries it. *)
+(** Once the environment has the guard and the quotient retyping, every
+    reduction a derivation performs is elementary: the projected field's
+    retyping is the theorem above, so no consumer carries it. *)
 Lemma normal_derivation_elementary {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
     (hGuard : IrrelevantIotaGuardConversion Σ)
+    (hQuot : QuotReductRetyping Σ)
     {j} (h : normal_derivation Σ j) : elementary_reduction h.
 Proof.
   induction h; cbn [elementary_reduction]; try exact tt.
@@ -1839,6 +1890,10 @@ Proof.
     eapply normal_case_guard_comparison; eassumption].
   all: try solve [intros T ht;
     eapply (projected_field_retyping wfΣ hInj); eassumption].
+  all: try solve [intros T ht; eapply (fst hQuot); [| | | | | |exact ht];
+    [| | | |eassumption|]; eassumption].
+  all: try solve [intros T ht; eapply (snd hQuot); [| | | | | |exact ht];
+    [| | | |eassumption|]; eassumption].
   all: try solve [split; assumption].
   all: assumption.
 Qed.
@@ -1846,13 +1901,14 @@ Qed.
 (** Weak-head reduction is sound for conversion, with no side condition. *)
 Theorem whred_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ)
-    (hGuard : IrrelevantIotaGuardConversion Σ) {Γ t u T}
+    (hGuard : IrrelevantIotaGuardConversion Σ)
+    (hQuot : QuotReductRetyping Σ) {Γ t u T}
     (hr : whred Σ Γ t u) :
   typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
   intro ht.
   exact (elementary_whred_sound wfΣ hInj hr
-    (normal_derivation_elementary wfΣ hInj hGuard hr) ht).
+    (normal_derivation_elementary wfΣ hInj hGuard hQuot hr) ht).
 Qed.
 
 Theorem comp_residuals_whred_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}

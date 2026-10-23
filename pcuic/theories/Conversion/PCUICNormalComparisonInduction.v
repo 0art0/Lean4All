@@ -17,6 +17,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalStructuralComplete PCUICNormalValueInjectivity PCUICConstructorObserver
   PCUICNormalCertificateRename PCUICWeakeningConv PCUICRenameConv.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
+From MetaRocq.PCUIC Require PCUICWeakeningEnv.
 From Stdlib Require Import ssreflect ssrbool Lia Arith.Wf_nat.
 Import TypingCertificates.
 Set Default Goal Selector "!".
@@ -826,11 +827,256 @@ Proof.
       (normal_ctx_bridge_cumul_app bridge bodies, rest)).
 Qed.
 
+(** * Types assigned to constant spines
+
+    A neutral derivation of [mkApps (tConst c u) args] types the spine by
+    instantiating the declared type along the arguments; [dn_neutral_red]
+    may weak head reduce the type at any point. The relation records such a
+    path from a starting type: each argument consumes a product reached by
+    weak head reduction. *)
+Inductive whred_instantiate (Γ : context) : term -> list app_annot -> term -> Type :=
+| wi_nil ty T : whred Σ Γ ty T -> whred_instantiate Γ ty [] T
+| wi_cons ty na sA sB A B a args T :
+    whred Σ Γ ty (tProd na sA sB A B) ->
+    whred_instantiate Γ (B {0 := a.(aa_arg)}) args T ->
+    whred_instantiate Γ ty (a :: args) T.
+Derive Signature for whred_instantiate.
+
+Lemma whred_instantiate_red {Γ ty args T T'} :
+  whred_instantiate Γ ty args T -> whred Σ Γ T T' -> whred_instantiate Γ ty args T'.
+Proof.
+  intros h hr. induction h.
+  - apply wi_nil. exact (whred_trans w hr).
+  - exact (wi_cons _ _ _ _ _ _ _ _ _ _ w (IHh hr)).
+Qed.
+
+Lemma whred_instantiate_snoc {Γ ty args T na sA sB A B a} :
+  whred_instantiate Γ ty args T -> T = tProd na sA sB A B ->
+  whred_instantiate Γ ty (args ++ [a]) (B {0 := a.(aa_arg)}).
+Proof.
+  intro h. revert na sA sB A B. induction h; intros na' sA' sB' A' B' ->.
+  - cbn. exact (wi_cons _ _ _ _ _ _ _ _ _ _ w (wi_nil _ _ _ (dn_red_refl _ _ _))).
+  - cbn. exact (wi_cons _ _ _ _ _ _ _ _ _ _ w (IHh _ _ _ _ _ eq_refl)).
+Qed.
+
+Definition constant_spine_type_property (j : normalization_judgment) : Type :=
+  match j with
+  | nj_neutral Γ t _ T _ =>
+      forall c u args, t = mkApps (tConst c u) args ->
+      ∑ decl, declared_constant Σ c decl ×
+        whred_instantiate Γ decl.(cst_type)@[u] args T
+  | _ => unit
+  end.
+
+Lemma certified_constant_spine_type {j} (h : certified_derivation Σ j) :
+  constant_spine_type_property j.
+Proof.
+  induction h; cbn [constant_spine_type_property] in *; try exact tt.
+  all: intros cq uq argsq hargs.
+  all: try (apply (f_equal head) in hargs; rw ?head_mkApps in hargs; cbn in hargs; discriminate hargs).
+  - change (mkApps (tConst c u) [] = mkApps (tConst cq uq) argsq) in hargs.
+    apply mkApps_notApp_inj in hargs as [he <-]; [|reflexivity|reflexivity]. noconf he.
+    exists decl. split; [assumption|]. apply wi_nil. apply dn_red_refl.
+  - destruct argsq as [|x argsq _] using rev_ind; [discriminate hargs|].
+    rw mkApps_app in hargs. cbn in hargs. unfold mkApp in hargs. noconf hargs.
+    destruct (IHh2 cq uq argsq eq_refl) as [decl [hd hw]].
+    exists decl. split; [exact hd|]. exact (whred_instantiate_snoc hw eq_refl).
+  - destruct (IHh1 cq uq argsq hargs) as [decl [hd hw]].
+    exists decl. split; [exact hd|].
+    eapply whred_instantiate_red; [exact hw|]. depelim h2. assumption.
+Qed.
+
+(** The declared type of a quotient eliminator is the schema, and the
+    schema's quotient former is a declared constant of kind [QuotType]. *)
+Lemma quot_eliminator_schema {c decl k} :
+  declared_constant Σ c decl -> decl.(cst_quot) = Some k ->
+  match k with QuotLift | QuotInd => True | _ => False end ->
+  ∑ quot mk eq declq, declared_constant Σ quot declq × declq.(cst_quot) = Some QuotType
+    × decl.(cst_type) = quot_type quot mk eq k.
+Proof.
+  intros d hk hkind.
+  unshelve eapply declared_constant_to_gen in d; tea.
+  destruct (lookup_on_global_env wfΣ d) as [Σ' [wfΣ' [ext [_ hq]]]].
+  unfold on_quot_decl in hq. rw hk in hq. destruct hq as [_ [_ [hs hn]]].
+  unfold quot_schema in hs.
+  assert (look : forall q dq, lookup_env Σ' q = Some (ConstantDecl dq) -> declared_constant Σ q dq).
+  { intros q dq lq. apply declared_constant_from_gen.
+    exact (PCUICWeakeningEnv.extends_lookup Σ' Σ q _ wfΣ
+      ltac:(now apply extends_decls_extends, strictly_extends_decls_extends_decls) lq). }
+  destruct k; try contradiction; destruct hn as [hquot _]; unfold quot_name_kind in hquot.
+  all: destruct (Retroknowledge.retro_quot _) as [quot|]; [|contradiction].
+  all: destruct (Retroknowledge.retro_quot_mk _) as [mk|]; [|discriminate hs].
+  all: destruct (Retroknowledge.retro_eq _) as [eq|]; [|discriminate hs].
+  all: destruct (lookup_env Σ'.1 quot) as [[declq|]|] eqn:lq; try contradiction.
+  all: exists quot, mk, eq, declq; split; [exact (look _ _ lq)|split; [exact hquot|congruence]].
+Qed.
+
+Lemma quot_type_app2_whne Γ q ι declq na sA sB A B x na' sA' sB' A' B' y :
+  declared_constant Σ q declq -> declq.(cst_quot) = Some QuotType ->
+  whne Σ Γ (tApp na' sA' sB' A' B' (tApp na sA sB A B (tConst q ι) x) y).
+Proof.
+  intros d hq.
+  exact (quot_spine_whne wfΣ Γ q ι declq QuotType
+    [mk_app_annot na sA sB A B x; mk_app_annot na' sA' sB' A' B' y] d hq I).
+Qed.
+
+Lemma quot_lift_spine_domain Γ lift u decl n1 n2 n3 n4 n5 n na sA sB A B s :
+  declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+  deep_neutral Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5]) n (tProd na sA sB A B) s ->
+  whne Σ Γ A × Sort.is_sprop sA = false.
+Proof.
+  intros d hk h.
+  destruct (certified_constant_spine_type h _ _ _ eq_refl) as [decl' [d' hw]].
+  rw (declared_constant_unique wfΣ d d') in hw.
+  destruct (quot_eliminator_schema d hk I) as [quot [mk [eq [declq [dq [hq hty]]]]]].
+  rw hty in hw. unfold quot_type in hw. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w.
+  split; [|reflexivity].
+  eapply quot_type_app2_whne; [exact dq|exact hq].
+Qed.
+
+
+Lemma quot_ind_spine_domain Γ ind u decl n1 n2 n3 n4 n na sA sB A B s :
+  declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+  deep_neutral Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4]) n (tProd na sA sB A B) s ->
+  whne Σ Γ A × Sort.is_sprop sA = false.
+Proof.
+  intros d hk h.
+  destruct (certified_constant_spine_type h _ _ _ eq_refl) as [decl' [d' hw]].
+  rw (declared_constant_unique wfΣ d d') in hw.
+  destruct (quot_eliminator_schema d hk I) as [quot [mk [eq [declq [dq [hq hty]]]]]].
+  rw hty in hw. unfold quot_type in hw. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w. cbn in hw.
+  depelim hw. apply red_from_value_former in w; [|reflexivity]. noconf w.
+  split; [|reflexivity].
+  eapply quot_type_app2_whne; [exact dq|exact hq].
+Qed.
+
+(** A quotient eliminator head is a constant spine of the matching length. *)
+Lemma quot_eliminator_headb_inv f :
+  quot_eliminator_headb Σ f = true ->
+  ∑ c u decl, declared_constant Σ c decl ×
+    ((∑ n1 n2 n3 n4 n5, f = mkApps (tConst c u) [n1; n2; n3; n4; n5]
+        × decl.(cst_quot) = Some QuotLift)
+     + (∑ n1 n2 n3 n4, f = mkApps (tConst c u) [n1; n2; n3; n4]
+        × decl.(cst_quot) = Some QuotInd)).
+Proof.
+  unfold quot_eliminator_headb. destruct (decompose_app f) as [h args] eqn:df.
+  apply decompose_app_inv in df. subst f.
+  unfold quot_kind_of. destruct h; try discriminate.
+  destruct (lookup_constant Σ k) as [decl|] eqn:hl; [|discriminate].
+  destruct (cst_quot decl) as [[]|] eqn:hq; try discriminate.
+  all: intro hlen; apply Nat.eqb_eq in hlen.
+  all: exists k, ui, decl; split;
+    [apply declared_constant_from_gen; exact (lookup_constant_declared_gen hl)|].
+  - left. destruct args as [|n1 [|n2 [|n3 [|n4 [|n5 [|n6 args]]]]]];
+      try (cbn in hlen; discriminate hlen).
+    exists n1, n2, n3, n4, n5. split; [reflexivity|exact hq].
+  - right. destruct args as [|n1 [|n2 [|n3 [|n4 [|n5 args]]]]];
+      try (cbn in hlen; discriminate hlen).
+    exists n1, n2, n3, n4. split; [reflexivity|exact hq].
+Qed.
+
+(** An application of a quotient eliminator to its matched argument is
+    neutral when that argument is neutral and not a [Quot.mk] spine. *)
+Lemma quot_eliminator_whne_stuck Γ f na sA sB A B a :
+  quot_eliminator_headb Σ f = true ->
+  whne Σ Γ a -> quot_mk_spineb Σ a = false ->
+  whne Σ Γ (tApp na sA sB A B f a).
+Proof.
+  intros hf ha hmk.
+  destruct (quot_eliminator_headb_inv f hf)
+    as [c [u [decl [d [[n1 [n2 [n3 [n4 [n5 [ef hk]]]]]]|[n1 [n2 [n3 [n4 [ef hk]]]]]]]]]]; subst f.
+  - exact (dn_whne_quot_lift_stuck Σ Γ c u decl n1 n2 n3 n4 n5
+      (mk_app_annot na sA sB A B a) d hk ha hmk).
+  - exact (dn_whne_quot_ind_stuck Σ Γ c u decl n1 n2 n3 n4
+      (mk_app_annot na sA sB A B a) d hk ha hmk).
+Qed.
+
+(** Inversion of neutrality at a quotient eliminator application. *)
+Lemma quot_eliminator_app_whne_inv Γ f na sA sB A B a :
+  whne Σ Γ (tApp na sA sB A B f a) -> quot_eliminator_headb Σ f = true ->
+  (whne Σ Γ a × quot_mk_spineb Σ a = false)
+  + (∑ Tq, typing Σ Γ a Tq × is_irrelevant typing Σ Γ Tq).
+Proof.
+  intros h hf. unfold whne in h. depelim h.
+  1: congruence.
+  all: try (apply (f_equal head) in H;
+    rw head_mkApps (head_tapp (mk_app_annot na sA sB A B a) f) in H;
+    unfold quot_eliminator_headb in hf; unfold head in H;
+    destruct (decompose_app f) as [hd l]; cbn in H; subst hd; discriminate hf).
+  all: try (left; split; assumption).
+  all: right; eexists; split; eassumption.
+Qed.
+
+Lemma relevant_sort_not_sprop (s : sort) : relevance_of_sort s = Relevant -> Sort.is_sprop s = false.
+Proof. intro h. destruct s; cbn in *; try reflexivity; discriminate h. Qed.
+
+
+Lemma compared_sort_relevant (s s' : sort) :
+  compare_sort Σ Conv s s' -> Sort.is_sprop s = false -> relevance_of_sort s' = Relevant.
+Proof.
+  intros h hs. pose proof (compare_sort_relevance Conv _ _ h) as r.
+  destruct s, s'; cbn in *; try reflexivity; try discriminate; congruence.
+Qed.
+
+(** The matched argument of a typed quotient eliminator application has a
+    type whose weak head normal form is neutral, at a relevant sort: the
+    eliminator's domain is a [Quot] spine, convertible to the stored domain. *)
+Lemma eliminator_argument_domain_whne Γ f na sA sB A B na' sA' sB' A' B' nf S nA :
+  quot_eliminator_headb Σ f = true ->
+  cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B') (tProd na sA sB A B)
+    (tSort (Sort.sort_of_product sA sB)) ->
+  deep_neutral Σ Γ f nf (tProd na' sA' sB' A' B') S ->
+  deep_type Σ Γ A nA sA ->
+  ∑ A0, whred Σ Γ A A0 × whne Σ Γ A0 × relevance_of_sort sA = Relevant.
+Proof.
+  intros eliminator converted headCert domainCert.
+  assert (domain : whne Σ Γ A' × Sort.is_sprop sA' = false).
+  { destruct (quot_eliminator_headb_inv f eliminator)
+      as [c [u [decl [d [[n1 [n2 [n3 [n4 [n5 [ef hk]]]]]]|[n1 [n2 [n3 [n4 [ef hk]]]]]]]]]]; subst f.
+    - exact (quot_lift_spine_domain Γ c u decl n1 n2 n3 n4 n5 _ _ _ _ _ _ _ d hk headCert).
+    - exact (quot_ind_spine_domain Γ c u decl n1 n2 n3 n4 _ _ _ _ _ _ _ d hk headCert). }
+  destruct domain as [opaque' relevant'].
+  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [sortedLeft sortedRight].
+  destruct (property1_product_injective injective Γ na' na sA' sA sB' sB A' A B' B _ _ _
+    sortedLeft sortedRight converted) as [_ [sorts [_ [_ [_ [domains _]]]]]].
+  destruct (deep_type_reduction_certificate Σ Γ A nA sA domainCert) as [A0 [redA headA]].
+  pose proof (deep_type_red_whnf redA) as whnfA0.
+  pose proof (normal_derivation_type_sorting Σ _ headA) as sortedA0.
+  assert (reduced : whred Σ Γ A A0 × cumulSpec0 typing Σ Γ Conv A A0 (tSort sA)).
+  { unfold deep_red_type in redA. depelim redA. split; assumption. }
+  destruct reduced as [redA' convA].
+  pose proof (cumul_typing wfΣ _ _ _ _ _ domains).2 as sortedA'.
+  pose proof (conversion_retype wfΣ convA sortedA') as convA'.
+  assert (converted0 : cumulSpec0 typing Σ Γ Conv A' A0 (tSort sA')).
+  { eapply cumul_Trans; [exact (@typing_closed_context _ _ _ wfΣ _ _ _ sortedA')|exact domains|exact convA']. }
+  pose proof (injective Γ Conv A' A0 sA' sA sA' (dn_whnf_ne Σ Γ A' opaque') whnfA0
+    (cumul_typing wfΣ _ _ _ _ _ domains).1 sortedA0 converted0) as agreement.
+  exists A0. split; [exact redA'|]. split; [|exact (compared_sort_relevant _ _ sorts relevant')].
+  depelim agreement.
+  - exfalso. exact (deep_whne_not_sort Σ _ _ opaque').
+  - exfalso. exact (deep_whne_not_product Σ _ _ _ _ _ _ opaque').
+  - exfalso. exact (deep_whne_not_ind Σ _ _ _ _ opaque').
+  - assumption.
+Qed.
+
 (** These neutral spines have no reduction guards. Their domains, arguments,
     and projection parameters may have arbitrary normal forms. *)
 Inductive unguarded_neutral_form : normal_form -> Type :=
 | unf_rel i : unguarded_neutral_form (nfRel i)
-| unf_const c u : unguarded_neutral_form (nfConst c (normal_instance u))
+| unf_const c u :
+    match quot_kind_of Σ (tConst c u) with
+    | Some QuotLift | Some QuotInd => False | _ => True end ->
+    unguarded_neutral_form (nfConst c (normal_instance u))
 | unf_app r sa sb nf nA nB na :
     unguarded_neutral_form nf ->
     unguarded_neutral_form (nfApp r sa sb nf nA nB na)
@@ -864,6 +1110,40 @@ Proof.
     subst t. reflexivity.
 Qed.
 
+(** Unguarded spines are not headed by a quotient eliminator. *)
+Lemma unguarded_neutral_plain_head {n} :
+  unguarded_neutral_form n ->
+  forall Γ t A s, deep_neutral Σ Γ t n A s ->
+    match quot_kind_of Σ (head t) with
+    | Some QuotLift | Some QuotInd => False | _ => True end.
+Proof.
+  intro shape. induction shape; intros Γ t A sort cert.
+  - pose proof (normal_derivation_neutral_atom Σ _ cert (tRel i) eq_refl) as <-. exact I.
+  - assert (atom : normal_atom (nfConst c (normal_instance u)) = Some (tConst c u)).
+    { cbn [normal_atom]. now rw read_normal_instance_encode. }
+    pose proof (normal_derivation_neutral_atom Σ _ cert _ atom) as <-. cbn. assumption.
+  - destruct (normal_derivation_neutral_app_inv cert)
+      as (na0 & X & Y & f & a & S0 & Tf & node & relevance & binder
+        & function & headCert & domain & codomain & argument).
+    subst t. rw (head_tapp (mk_app_annot na0 sa sb X Y a) f).
+    eapply IHshape. exact headCert.
+  - destruct (normal_derivation_neutral_proj_inv cert)
+      as (u0 & params & c & md & id & cd & pd & sr & nI & nfield & Tc & src
+        & node & instance & declared & npars & recordType & parameters
+        & scrutineeType & scrutinee & fieldType & fieldSort).
+    subst t. exact I.
+Qed.
+
+Lemma plain_head_not_eliminator t :
+  match quot_kind_of Σ (head t) with
+  | Some QuotLift | Some QuotInd => False | _ => True end ->
+  quot_eliminator_headb Σ t = false.
+Proof.
+  unfold quot_eliminator_headb, head. intro plain.
+  destruct (decompose_app t) as [h l]. cbn in plain.
+  destruct (quot_kind_of Σ h) as [[]|]; try reflexivity; contradiction.
+Qed.
+
 Lemma unguarded_neutral_whne_bridge {n} :
   unguarded_neutral_form n ->
   forall Γ Δ t A s, normal_ctx_bridge Σ Γ Δ ->
@@ -892,6 +1172,7 @@ Proof.
     subst t. eapply dn_whne_app.
     + eapply IHshape; [exact bridge|exact headCert].
     + exact (unguarded_neutral_not_fix shape _ _ _ _ headCert).
+    + exact (plain_head_not_eliminator _ (unguarded_neutral_plain_head shape _ _ _ _ headCert)).
   - destruct (normal_derivation_neutral_proj_inv cert)
       as (u0 & params & c & md & id & cd & pd & sr & nI & nfield & Tc & src
         & node & instance & declared & npars & recordType & parameters
@@ -1006,6 +1287,15 @@ Definition inductive_argument_whne_bridge (Γ : context) (t : term) (n : normal_
   id.(ind_relevance) = Relevant -> eta_record id = false ->
   typing Σ Γ t (tInd i u params) -> whne Σ Γ t -> nf_size n <= bound -> whne Σ Δ t.
 
+(** Arguments of quotient eliminators are typed at a quotient, a neutral
+    type at a relevant sort. Neutral forms transport at such types. *)
+Definition neutral_argument_whne_bridge (Γ : context) (t : term) (n : normal_form)
+    (A : term) (s : sort) : Type :=
+  forall bound, type_comparison_below Σ bound ->
+  forall Δ, normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ ->
+  forall A0, whred Σ Γ A A0 -> whne Σ Γ A0 -> Sort.is_sprop s = false ->
+  whne Σ Γ t -> nf_size n <= bound -> whne Σ Δ t.
+
 Definition neutral_whne_bridge_property (j : normalization_judgment) : Type :=
   match j with
   | nj_neutral Γ t n A s =>
@@ -1013,7 +1303,7 @@ Definition neutral_whne_bridge_property (j : normalization_judgment) : Type :=
       forall Δ, normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ ->
       nf_size n <= bound -> whne Σ Δ t
   | nj_normal Γ t n A nA s | nj_normal_whnf Γ t n A nA s =>
-      inductive_argument_whne_bridge Γ t n
+      inductive_argument_whne_bridge Γ t n × neutral_argument_whne_bridge Γ t n A s
   | nj_spine Γ h T args n A =>
       forall k selected, nth_error args k = Some selected ->
         inductive_argument_whne_bridge Γ selected.(aa_arg) n
@@ -1027,45 +1317,111 @@ Theorem certified_neutral_whne_bridge {j} (h : certified_derivation Σ j) :
 Proof.
   induction h; cbn [neutral_whne_bridge_property inductive_argument_whne_bridge] in *;
     try exact tt.
-  - intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
-    pose proof (comparison_whne_red_identity opaque (deep_red_term_parts h2).1) as <-.
-    exact (IHh3 bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller).
-  - intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
-    pose proof (comparison_relevant_ind_normal_sort declared relevant typed
-      (dn_normal_proof Σ Γ t A nA t0 h)) as impossible.
-    discriminate impossible.
-  - intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
-    exfalso. exact (deep_whne_not_sort Σ _ _ opaque).
-  - intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
-    exfalso. exact (deep_whne_not_product Σ _ _ _ _ _ _ opaque).
-  - intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
-    destruct (comparison_assigned_inductive_head t typed t0 (dn_whnf_prod Σ Γ na sA sB A B))
-      as [u' [params' impossible]]. discriminate impossible.
-  - intros bound types Δ bridge wfΔ j u' params md id declared relevant nonrecord typed opaque smaller.
-    exfalso. exact (deep_whne_not_ind Σ _ _ _ _ opaque).
-  - intros bound types Δ bridge wfΔ j u' pars md id declared relevant nonrecord typed opaque smaller.
-    exfalso. pose proof (whne_not_value_former _ _ opaque) as impossible. discriminate impossible.
-  - intros bound types Δ bridge wfΔ i u' pars md id declared relevant nonrecord typed opaque smaller.
-    destruct (comparison_assigned_inductive_head t0 typed
-      (normal_derivation_type_sorting Σ _ h1) (dn_whnf_ind Σ Γ ind u params))
-      as [v [params' same]]. noconf same.
-    pose proof (proj1 d) as recordDeclared.
-    unshelve eapply declared_inductive_to_gen in recordDeclared, declared; tea.
-    destruct (declared_inductive_inj recordDeclared declared) as [<- <-].
-    congruence.
-  - intros bound types Δ bridge wfΔ j u' pars md id declared relevant nonrecord typed opaque smaller.
-    exfalso. exact (whne_not_mkApps_cofix _ _ _ _ opaque).
-  - intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
-    exact (IHh2 bound types Δ bridge wfΔ smaller).
+
+  - split.
+    + intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
+      pose proof (comparison_whne_red_identity opaque (deep_red_term_parts h2).1) as <-.
+      exact ((fst IHh3) bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller).
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      pose proof (comparison_whne_red_identity opaque (deep_red_term_parts h2).1) as <-.
+      assert (reduced : whred Σ Γ A A' × whnf Σ Γ A').
+      { unfold deep_red_type in h1. depelim h1. split; assumption. }
+      destruct reduced as [redA' whnfA'].
+      pose proof (red_whnf_unique wfΣ (fun Γ t u => deep_whnf_nostep wfΣ normalizes injective)
+        Γ A A0 A' redA (dn_whnf_ne Σ Γ A0 opaqueA) redA' whnfA') as <-.
+      exact ((snd IHh3) bound types Δ bridge wfΔ A0 (dn_red_refl Σ Γ A0) opaqueA sprop opaque smaller).
+
+  - split.
+    + intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
+      pose proof (comparison_relevant_ind_normal_sort declared relevant typed
+        (dn_normal_proof Σ Γ t A nA t0 h)) as impossible.
+      discriminate impossible.
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      discriminate sprop.
+
+  - split.
+    + intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
+      exfalso. exact (deep_whne_not_sort Σ _ _ opaque).
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exfalso. exact (deep_whne_not_sort Σ _ _ opaque).
+
+  - split.
+    + intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
+      exfalso. exact (deep_whne_not_product Σ _ _ _ _ _ _ opaque).
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exfalso. exact (deep_whne_not_product Σ _ _ _ _ _ _ opaque).
+
+  - split.
+    + intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
+      destruct (comparison_assigned_inductive_head t typed t0 (dn_whnf_prod Σ Γ na sA sB A B))
+        as [u' [params' impossible]]. discriminate impossible.
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exfalso. apply red_from_value_former in redA; [|reflexivity]. subst A0.
+      exact (deep_whne_not_product Σ _ _ _ _ _ _ opaqueA).
+
+  - split.
+    + intros bound types Δ bridge wfΔ j u' params md id declared relevant nonrecord typed opaque smaller.
+      exfalso. exact (deep_whne_not_ind Σ _ _ _ _ opaque).
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exfalso. exact (deep_whne_not_ind Σ _ _ _ _ opaque).
+
+  - split.
+    + intros bound types Δ bridge wfΔ j u' pars md id declared relevant nonrecord typed opaque smaller.
+      exfalso. pose proof (whne_not_value_former _ _ opaque) as impossible. discriminate impossible.
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exfalso. pose proof (whne_not_value_former _ _ opaque) as impossible. discriminate impossible.
+
+  - split.
+    + intros bound types Δ bridge wfΔ i u' pars md id declared relevant nonrecord typed opaque smaller.
+      destruct (comparison_assigned_inductive_head t0 typed
+        (normal_derivation_type_sorting Σ _ h1) (dn_whnf_ind Σ Γ ind u params))
+        as [v [params' same]]. noconf same.
+      pose proof (proj1 d) as recordDeclared.
+      unshelve eapply declared_inductive_to_gen in recordDeclared, declared; tea.
+      destruct (declared_inductive_inj recordDeclared declared) as [<- <-].
+      congruence.
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exfalso. apply red_from_value_former in redA; [|reflexivity]. subst A0.
+      exact (deep_whne_not_ind Σ _ _ _ _ opaqueA).
+
+  - split.
+    + intros bound types Δ bridge wfΔ j u' pars md id declared relevant nonrecord typed opaque smaller.
+      exfalso. exact (whne_not_mkApps_cofix _ _ _ _ opaque).
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exfalso. exact (whne_not_mkApps_cofix _ _ _ _ opaque).
+
+  - split.
+    + intros bound types Δ bridge wfΔ i u params md id declared relevant nonrecord typed opaque smaller.
+      exact (IHh2 bound types Δ bridge wfΔ smaller).
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exact (IHh2 bound types Δ bridge wfΔ smaller).
+
   - intros bound types Δ bridge wfΔ smaller.
     eapply (unguarded_neutral_whne_bridge (unf_rel i)); [exact bridge|].
     eapply dn_neutral_rel; eassumption.
   - intros bound types Δ bridge wfΔ smaller.
-    eapply (unguarded_neutral_whne_bridge (unf_const c u)); [exact bridge|].
-    eapply dn_neutral_const; eassumption.
+    match goal with opaque : certified_derivation _ (nj_whne _ (tConst _ _)) |- _ =>
+      unfold whne; depelim opaque end.
+    { eapply dn_whne_const; eassumption. }
+    all: match goal with H : _ = mkApps _ _ |- _ =>
+      destruct (mkApps_nisApp (eq_sym H) eq_refl) as [ehead _]; discriminate ehead
+    end.
   - intros bound types Δ bridge wfΔ smaller.
-    eapply dn_whne_app; [|eassumption].
-    eapply IHh2; try eassumption. cbn [nf_size] in smaller. lia.
+    destruct (quot_eliminator_headb Σ f) eqn:eliminator.
+    2:{ eapply dn_whne_app; [|eassumption|exact eliminator].
+        eapply IHh2; try eassumption. cbn [nf_size] in smaller. lia. }
+    destruct (eliminator_argument_domain_whne Γ f na sA sB A B na' sA' sB' A' B' nf S nA
+      eliminator ltac:(eassumption) h2 h3) as [A0 [redA [opaqueA relevant]]].
+    destruct (quot_eliminator_app_whne_inv Γ f na sA sB A B a h1 eliminator)
+      as [[opaque notMk]|[Tq [argTq irrelevant]]].
+    2:{ exfalso.
+        exact (term_relevance_unique wfΣ normalizes injective
+          (normal_derivation_typing Σ _ h5) argTq
+          (sA; (normal_derivation_type_sorting Σ _ h3, relevant)) irrelevant). }
+    apply (quot_eliminator_whne_stuck Δ f na sA sB A B a eliminator); [|exact notMk].
+    eapply (snd IHh5); try eassumption.
+    + exact (relevant_sort_not_sprop sA relevant).
+    + cbn [nf_size] in smaller. lia.
   - intros bound types Δ bridge wfΔ smaller.
     apply dn_whne_proj.
     eapply IHh4; try eassumption. cbn [nf_size] in smaller. lia.
@@ -1124,7 +1480,7 @@ Proof.
       relevant nonrecord typed opaque smaller.
     destruct k as [|k]; cbn in lookup.
     + injection lookup as <-.
-      eapply IHh3; try eassumption. cbn [nf_size] in smaller. lia.
+      eapply (fst IHh3); try eassumption. cbn [nf_size] in smaller. lia.
     + eapply (IHh7 _ _ lookup); try eassumption. cbn [nf_size] in smaller. lia.
 Qed.
 

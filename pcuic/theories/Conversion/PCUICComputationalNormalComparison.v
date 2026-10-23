@@ -32,7 +32,7 @@ Import ComputationalSoundness.
 
 Section Comparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
-Context (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 (** Neither residual premise of the reduction layer is assumed here.  The
     irrelevant iota guard is discharged by the same induction that proves
     comparison soundness, since the two types it compares are normalized by the
@@ -3337,7 +3337,8 @@ Proof.
   exact (normal_derivation_comp_neutral_nf h2).
 Qed.
 
-(** Every residual premise a derivation collects is a theorem.  The
+(** Every residual premise a derivation collects is a theorem or the quotient
+    retyping statement.  The
     projection's is the named statement about a projected field's type, which
     speaks of no normalization; the irrelevant iota guard's is the comparison
     of the two types that node normalizes, which comparison soundness proves,
@@ -3355,8 +3356,12 @@ Proof.
       exact (comp_irrelevant_iota_guard d h1 h2
         (normal_derivation_comp_comparison_sound h1) IHh1 IHh2
         (normal_case_guard_comparison _ _ _ _ e)). }
+  all: intros T ht.
   (* a projected field: the constructor's own walk types it *)
-  intros T ht. eapply (projected_field_retyping wfΣ hInj); eassumption.
+  1: eapply (projected_field_retyping wfΣ hInj); eassumption.
+  (* the quotient reducts: the retyping statement *)
+  1: eapply (fst hQuot); [| | | | | |exact ht]; [| | | |eassumption|]; eassumption.
+  eapply (snd hQuot); [| | | | | |exact ht]; [| | | |eassumption|]; eassumption.
 Qed.
 
 (** Equal computational forms imply conversion at the common assigned

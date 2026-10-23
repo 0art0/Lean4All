@@ -83,14 +83,20 @@ Proof.
     intro count. cbn in count. cbn. f_equal. apply ih. lia.
 Qed.
 
+(** A neutral head that is not a quotient constant stays neutral under any
+    arguments; a quotient eliminator would reduce at its matched argument. *)
 Lemma observer_whne_mkApps {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ f} :
-  whne Σ Γ f -> isFixApp f = false -> forall args, whne Σ Γ (mkApps f args).
+  whne Σ Γ f -> isFixApp f = false -> quot_kind_of Σ (head f) = None ->
+  forall args, whne Σ Γ (mkApps f args).
 Proof.
-  intros neutral ordinary args. induction args using rev_ind.
+  intros neutral ordinary plain args. induction args using rev_ind.
   - exact neutral.
   - rw mkApps_app. destruct x as [na sa sb A B a]. cbn.
-    apply dn_whne_app; [exact IHargs|].
-    unfold isFixApp in ordinary |- *. now rw head_mkApps.
+    apply dn_whne_app; [exact IHargs| |].
+    + unfold isFixApp in ordinary |- *. now rw head_mkApps.
+    + unfold quot_eliminator_headb. pose proof (head_mkApps f args) as hd.
+      unfold head in hd. destruct (decompose_app (mkApps f args)) as [h l].
+      cbn in hd. subst h. rw plain. reflexivity.
 Qed.
 
 Lemma observer_declarative_spine_arguments {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ f g args args'} :
@@ -1509,14 +1515,15 @@ Theorem constructor_spine_observer_fields_convert
   typing Σ Γ handler (it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd))
     (Sort.super observer_tag_sort) (tSort observer_tag_sort)) ->
-  isApp handler = false -> isFixApp handler = false -> whne Σ Γ handler ->
+  isApp handler = false -> isFixApp handler = false ->
+  quot_kind_of Σ (head handler) = None -> whne Σ Γ handler ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
   All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant consistent parameterCount indicesAssumptions fields
-    finite noEta allowed typedConstructor typedHandler head ordinary neutral converted.
+    finite noEta allowed typedConstructor typedHandler head ordinary plain neutral converted.
   pose proof (constructor_spine_observer_typing_parameter_lets declared consistent parameterCount
     indicesAssumptions fields finite noEta allowed typedConstructor typedHandler) as observed.
   set (Δ := inst_case_context pars u (cstr_branch_context ind md cd)) in *.
@@ -1562,8 +1569,8 @@ Proof.
   rw (constructor_spine_observer_branch_iota_parameter_lets fieldAssumptions count)
     (constructor_spine_observer_branch_iota_parameter_lets fieldAssumptions count') in results.
   pose proof (headInjective Γ _ _ _ (dpt_sort Σ Γ observer_tag_sort)
-    (doh_neutral Σ Γ _ (observer_whne_mkApps neutral ordinary _))
-    (doh_neutral Σ Γ _ (observer_whne_mkApps neutral ordinary _)) results) as agreement.
+    (doh_neutral Σ Γ _ (observer_whne_mkApps neutral ordinary plain _))
+    (doh_neutral Σ Γ _ (observer_whne_mkApps neutral ordinary plain _)) results) as agreement.
   pose proof (observer_declarative_spine_arguments head head agreement) as arguments.
   assert (assumptions : context_assumptions (List.rev Δ) = #|cd.(cstr_args)|).
   { unfold Δ. now rw context_assumptions_rev inst_case_context_assumptions cache. }
@@ -1590,13 +1597,14 @@ Theorem constant_spine_observer_fields_convert_with_lets
   typing Σ Γ handler (it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd))
     sx (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X)) ->
-  isApp handler = false -> isFixApp handler = false -> whne Σ Γ handler ->
+  isApp handler = false -> isFixApp handler = false ->
+  quot_kind_of Σ (head handler) = None -> whne Σ Γ handler ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
   All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
-  intros declared relevant consistent parameterCount finite noEta allowed typedConstructor typedX typedFallback positive typedHandler head ordinary neutral converted.
+  intros declared relevant consistent parameterCount finite noEta allowed typedConstructor typedX typedFallback positive typedHandler head ordinary plain neutral converted.
   pose proof (constant_spine_observer_typing_with_lets declared consistent parameterCount
     finite noEta allowed typedConstructor typedX typedFallback typedHandler) as observed.
   set (Δ := inst_case_context pars u (cstr_branch_context ind md cd)) in *.
@@ -1640,8 +1648,8 @@ Proof.
   rw (constant_spine_observer_branch_iota_with_lets count)
     (constant_spine_observer_branch_iota_with_lets count') in results.
   pose proof (headInjective Γ _ _ _ positive
-    (doh_neutral Σ Γ _ (observer_whne_mkApps neutral ordinary _))
-    (doh_neutral Σ Γ _ (observer_whne_mkApps neutral ordinary _)) results) as agreement.
+    (doh_neutral Σ Γ _ (observer_whne_mkApps neutral ordinary plain _))
+    (doh_neutral Σ Γ _ (observer_whne_mkApps neutral ordinary plain _)) results) as agreement.
   pose proof (observer_declarative_spine_arguments head head agreement) as arguments.
   assert (assumptions : context_assumptions (List.rev Δ) = context_assumptions cd.(cstr_args)).
   { unfold Δ. now rw context_assumptions_rev inst_case_context_assumptions cache. }
@@ -1666,18 +1674,19 @@ Theorem prop_spine_observer_fields_convert_with_lets
   typing Σ Γ handler (it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd))
     sProp (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X)) ->
-  isApp handler = false -> isFixApp handler = false -> whne Σ Γ handler ->
+  isApp handler = false -> isFixApp handler = false ->
+  quot_kind_of Σ (head handler) = None -> whne Σ Γ handler ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
   All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant consistent parameterCount finite noEta allowed typedConstructor typedX typedFallback neutralX
-    typedHandler head ordinary neutral converted.
+    typedHandler head ordinary plain neutral converted.
   exact (constant_spine_observer_fields_convert_with_lets injective headInjective
     declared relevant consistent parameterCount finite noEta allowed typedConstructor typedX typedFallback
     (dpt_neutral Σ Γ X sProp neutralX typedX eq_refl)
-    typedHandler head ordinary neutral converted).
+    typedHandler head ordinary plain neutral converted).
 Qed.
 
 Definition observer_proposition_name : binder_annot name :=
@@ -1740,14 +1749,15 @@ Theorem constructor_spine_observer_fields_convert_with_lets
   typing Σ Γ handler (it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd))
     (Sort.super observer_tag_sort) (tSort observer_tag_sort)) ->
-  isApp handler = false -> isFixApp handler = false -> whne Σ Γ handler ->
+  isApp handler = false -> isFixApp handler = false ->
+  quot_kind_of Σ (head handler) = None -> whne Σ Γ handler ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
   All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant consistent parameterCount finite noEta allowed
-    typedConstructor typedHandler head ordinary neutral converted.
+    typedConstructor typedHandler head ordinary plain neutral converted.
   pose proof (typing_wf_local typedConstructor) as wfΓ.
   pose proof (type_Sort Σ Γ observer_tag_sort wfΓ
     (wf_sort_super (wf_sort_type0 Σ))) as typedX.
@@ -1755,7 +1765,7 @@ Proof.
   exact (constant_spine_observer_fields_convert_with_lets injective headInjective
     declared relevant consistent parameterCount finite noEta allowed typedConstructor
     typedX typedFallback (dpt_sort Σ Γ observer_tag_sort)
-    typedHandler head ordinary neutral converted).
+    typedHandler head ordinary plain neutral converted).
 Qed.
 
 Theorem parameterized_constructor_arguments_convert_with_lets
@@ -1820,7 +1830,7 @@ Proof.
   pose proof (constructor_spine_observer_fields_convert_with_lets injective headInjective
     (pars := map (lift0 1) pars) (indices := map (lift0 1) indices) declared relevant
     consistent ltac:(now rw length_map) finite noEta allowed
-    liftedConstructor typedHandler eq_refl eq_refl
+    liftedConstructor typedHandler eq_refl eq_refl eq_refl
     (dn_whne_rel Σ Γh 0 eq_refl) liftedConversion) as observedFields.
   rw -!map_skipn in observedFields.
   apply All2_map_inv in observedFields.
@@ -1935,7 +1945,7 @@ Proof.
     (pars := map (lift0 1) pars) (indices := map (lift0 1) indices) declared relevant
     consistent ltac:(now rw length_map) finite noEta allowed
     liftedConstructor liftedProposition handlerFallback
-    (dn_whne_rel Σ Γh (S proposition) propositionAssumption) typedHandler eq_refl eq_refl
+    (dn_whne_rel Σ Γh (S proposition) propositionAssumption) typedHandler eq_refl eq_refl eq_refl
     (dn_whne_rel Σ Γh 0 eq_refl) liftedConversion) as observedFields.
   rw -!map_skipn in observedFields.
   apply All2_map_inv in observedFields.

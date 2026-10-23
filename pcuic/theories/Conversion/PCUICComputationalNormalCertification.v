@@ -37,7 +37,8 @@ Import ComputationalSoundness ComputationalComparison.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Certification.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+  (hQuot : QuotReductRetyping Σ).
 
 (** Telescope entries retain their declared sorts, including local
     definitions, whose bodies may be substituted into later entries. *)
@@ -138,7 +139,7 @@ Lemma computation_red_sound {Γ t u T} (hr : whred Σ Γ t u) :
   typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
   exact (comp_residuals_whred_sound wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hr)).
+    (normal_derivation_comp_residuals wfΣ hInj hQuot hr)).
 Qed.
 
 Lemma computation_step_sound {Γ t u T} (hr : whred1 Σ Γ t u) :
@@ -151,7 +152,7 @@ Lemma computation_type_red_sound {Γ A B s s0}
   typing Σ Γ B (tSort s0) × cumulSpec0 typing Σ Γ Conv A B (tSort s0).
 Proof.
   exact (comp_deep_red_type_conv wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hr)).
+    (normal_derivation_comp_residuals wfΣ hInj hQuot hr)).
 Qed.
 
 Lemma computation_term_red_sound {Γ t u A s T}
@@ -159,7 +160,7 @@ Lemma computation_term_red_sound {Γ t u A s T}
   typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
   exact (comp_deep_red_term_conv wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hr)).
+    (normal_derivation_comp_residuals wfΣ hInj hQuot hr)).
 Qed.
 
 Lemma certification_ind_args {Γ i u args md id T} :
@@ -323,6 +324,32 @@ Proof.
     eapply C.dn_fix_arg; try eassumption.
     - exists a.(aa_sdom). split; assumption.
     - exact (IHh _ ha). }
+  (* the quotient reductions: the matched node's typing is read off the spine
+     and the reduct's off the retyping statement *)
+  1:{ intros T ht.
+    destruct (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl) as [ha hA].
+    eapply C.dn_quot_lift with (Tq := n6.(aa_dom));
+      [| | | | |exact ha| | |exact ht|]; [| | | |eassumption| |eassumption|];
+      [eassumption|eassumption|eassumption|eassumption| |].
+    - exists n6.(aa_sdom). split; assumption.
+    - eapply (fst hQuot); [| | | | | |exact ht]; [| | | |eassumption|]; eassumption. }
+  1:{ intros T ht.
+    destruct (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl) as [ha hA].
+    eapply C.dn_quot_lift_arg with (Tq := n6.(aa_dom));
+      [eassumption|eassumption|exact ha| |exact (IHh _ ha)].
+    exists n6.(aa_sdom). split; assumption. }
+  1:{ intros T ht.
+    destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
+    eapply C.dn_quot_ind with (Tq := n5.(aa_dom));
+      [| | | | |exact ha| | |exact ht|]; [| | | |eassumption| |eassumption|];
+      [eassumption|eassumption|eassumption|eassumption| |].
+    - exists n5.(aa_sdom). split; assumption.
+    - eapply (snd hQuot); [| | | | | |exact ht]; [| | | |eassumption|]; eassumption. }
+  1:{ intros T ht.
+    destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
+    eapply C.dn_quot_ind_arg with (Tq := n5.(aa_dom));
+      [eassumption|eassumption|exact ha| |exact (IHh _ ha)].
+    exists n5.(aa_sdom). split; assumption. }
   1:{ intros T ht.
     destruct (inversion_App_parts ht) as [hj [hB [hf ha]]].
     apply C.dn_step_app. exact (IHh _ hf). }
@@ -337,7 +364,7 @@ Proof.
     - exact (IHh2 _ (computation_step_sound h1 ht).1). }
   1:{ intros T ht.
     destruct (inversion_App_parts ht) as [hj [hB [hf ha]]].
-    apply C.dn_whne_app; [exact (IHh _ hf)|exact e]. }
+    apply C.dn_whne_app; [exact (IHh _ hf)|exact e|exact e0]. }
   1:{ intros T ht.
     destruct (annotated_case_parts ht) as [ps [md [id [hd [hp [hc [hs hb]]]]]]].
     eapply C.dn_whne_case; [exact d|exact e|exact hc|exact (IHh _ hc)]. }
@@ -365,6 +392,22 @@ Proof.
     destruct (annotated_mkApps_argument ht e0) as [ha hA].
     eapply C.dn_whne_fix_irrel; try eassumption.
     exists a.(aa_sdom). split; assumption. }
+  1:{ intros T ht.
+    pose proof (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl).1 as ha.
+    eapply C.dn_whne_quot_lift_stuck; [eassumption|eassumption|exact (IHh _ ha)|eassumption]. }
+  1:{ intros T ht.
+    destruct (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl) as [ha hA].
+    eapply C.dn_whne_quot_lift_irrel with (Tq := n6.(aa_dom));
+      [eassumption|eassumption|exact ha|].
+    exists n6.(aa_sdom). split; assumption. }
+  1:{ intros T ht.
+    pose proof (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl).1 as ha.
+    eapply C.dn_whne_quot_ind_stuck; [eassumption|eassumption|exact (IHh _ ha)|eassumption]. }
+  1:{ intros T ht.
+    destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
+    eapply C.dn_whne_quot_ind_irrel with (Tq := n5.(aa_dom));
+      [eassumption|eassumption|exact ha|].
+    exists n5.(aa_sdom). split; assumption. }
   1:{ intros T ht. apply C.dn_whnf_ne. exact (IHh _ ht). }
   1:{ intros hA.
     destruct (computation_red_sound h1 hA) as [hA' hc].
@@ -777,10 +820,10 @@ End ComputationalCertification.
 
 Theorem computational_normal_certification
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) :
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) :
   ComputationalNormalCertification Σ.
 Proof.
   intros Γ t A n nA s ht hA hn.
   exact (ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hn hA ht).
+    wfΣ hInj hQuot hn hA ht).
 Qed.

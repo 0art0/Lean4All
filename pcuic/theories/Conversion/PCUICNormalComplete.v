@@ -282,6 +282,75 @@ Proof.
     rw map_app nth_error_app_lt; [len; lia|]. exact hc.
 Qed.
 
+(** * A bodyless constant applied to a spine steps only by a quotient rule
+
+    The counterpart of the three fixpoint lemmas for the two quotient
+    eliminators, in one statement: a step of a spine on a constant without a
+    body happens at a [Quot.lift] spine of six nodes or a [Quot.ind] spine of
+    five, and either the matched node is a [Quot.mk] spine, so the contraction
+    fired, or that node steps; the matched node's relevance is the typed one
+    of the certified rules.  The declaration is identified through the
+    uniqueness hypothesis, which [wf] discharges in the determinism section;
+    here everything stays syntactic.  A constant with a body never reaches the
+    conclusion, which is what rules [dn_delta] out below. *)
+Definition quot_step_property (j : normalization_judgment) : Type :=
+  match j with
+  | nj_step Γ t _ =>
+      forall c u args decl,
+        t = mkApps (tConst c u) args ->
+        declared_constant Σ c decl ->
+        (forall decl', declared_constant Σ c decl' -> decl' = decl) ->
+        decl.(cst_body) = None ->
+        ∑ m, (((decl.(cst_quot) = Some QuotLift) * (m = 5))
+              + ((decl.(cst_quot) = Some QuotInd) * (m = 4)))
+          * ∑ a, (nth_error args m = Some a)
+            * (∑ Tq, typing Σ Γ a.(aa_arg) Tq × is_relevant typing Σ Γ Tq)
+            * ((∑ mk u' decl' m1 m2 m3,
+                  declared_constant Σ mk decl' * (decl'.(cst_quot) = Some QuotMk)
+                  * (a.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3]))
+               + (∑ a', whred1 Σ Γ a.(aa_arg) a'))
+  | _ => unit
+  end.
+
+Lemma normal_derivation_step_quot j (h : certified_derivation Σ j) :
+  quot_step_property j.
+Proof.
+  induction h; cbn [quot_step_property] in *; try exact tt.
+  all: intros cq uq argsq declq hargs hdecl huniq hbody.
+  all: try (apply (f_equal head) in hargs; rw ?head_mkApps in hargs;
+            cbn in hargs; discriminate hargs).
+  all: try (apply mkApps_notApp_inj in hargs as [he <-];
+            [| reflexivity | reflexivity]; noconf he).
+  - (* a constant with a body never satisfies the hypotheses *)
+    exfalso.
+    change (mkApps (tConst c u) [] = mkApps (tConst cq uq) argsq) in hargs.
+    apply mkApps_notApp_inj in hargs as [he _]; [| reflexivity | reflexivity].
+    noconf he. rw (huniq _ d) in e. rw hbody in e. discriminate e.
+  - (* the lift contraction *)
+    exists 5. split; [left; split; [now rw -(huniq _ d)|reflexivity]|].
+    exists n6. split; [split; [reflexivity|eexists; split; eassumption]|].
+    left. exists mk, u', decl', mk1, mk2, mk3. repeat split; eassumption.
+  - (* the lift argument step *)
+    exists 5. split; [left; split; [now rw -(huniq _ d)|reflexivity]|].
+    exists n6. split; [split; [reflexivity|eexists; split; eassumption]|].
+    right. exists q'. exact h.
+  - (* the ind contraction *)
+    exists 4. split; [right; split; [now rw -(huniq _ d)|reflexivity]|].
+    exists n5. split; [split; [reflexivity|eexists; split; eassumption]|].
+    left. exists mk, u', decl', mk1, mk2, mk3. repeat split; eassumption.
+  - (* the ind argument step *)
+    exists 4. split; [right; split; [now rw -(huniq _ d)|reflexivity]|].
+    exists n5. split; [split; [reflexivity|eexists; split; eassumption]|].
+    right. exists q'. exact h.
+  - (* the congruence: the shorter spine already carries the matched node *)
+    destruct argsq as [|x argsq] using rev_ind; [discriminate hargs|clear IHargsq].
+    rw mkApps_app in hargs. cbn in hargs. unfold mkApp in hargs. noconf hargs.
+    destruct (IHh _ _ _ _ eq_refl hdecl huniq hbody) as [m [hm [a [[hnth hrel] hcase]]]].
+    exists m. split; [exact hm|].
+    exists a. split; [split; [|exact hrel]|exact hcase].
+    rw nth_error_app_lt; [|exact hnth].
+    apply nth_error_Some_length in hnth. exact hnth.
+Qed.
 End StepValues.
 
 (** A contraction and the congruence below it never both apply: the
@@ -398,6 +467,188 @@ Ltac relevance_clash :=
       exact (relevance_absurd Hd (ic_declared D) Hr (ic_relevance D))
   end.
 
+(** Two declarations of one constant are the same, and a quotient constant has
+    no body: this is what turns the syntactic quotient analysis above into
+    statements about the constants a derivation names. *)
+Lemma declared_constant_unique {c decl decl'} :
+  declared_constant Σ c decl -> declared_constant Σ c decl' -> decl' = decl.
+Proof.
+  intros d d'. pose proof d as dg. pose proof d' as dg'.
+  unshelve eapply declared_constant_to_gen in dg, dg'; tea.
+  exact (declared_constant_inj _ _ dg' dg).
+Qed.
+
+Lemma quot_constant_body {c decl k} :
+  declared_constant Σ c decl -> decl.(cst_quot) = Some k -> decl.(cst_body) = None.
+Proof.
+  intros d hk.
+  unshelve eapply declared_constant_to_gen in d; tea.
+  destruct (lookup_on_global_env wfΣ d) as [Σ' [_ [_ [_ hq]]]].
+  unfold on_quot_decl in hq. rw hk in hq. exact (proj1 hq).
+Qed.
+
+(** The boolean tests of the neutral rules agree with the declarations the
+    step rules name. *)
+Lemma quot_kind_of_declared {c u decl} :
+  declared_constant Σ c decl -> quot_kind_of Σ (tConst c u) = decl.(cst_quot).
+Proof.
+  intro d. unshelve eapply declared_constant_to_gen in d; tea.
+  unfold quot_kind_of, lookup_constant, lookup_constant_gen.
+  unfold declared_constant_gen in d. rw d. reflexivity.
+Qed.
+
+Lemma quot_eliminator_headb_lift {lift u decl n1 n2 n3 n4 n5} :
+  declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+  quot_eliminator_headb Σ (mkApps (tConst lift u) [n1; n2; n3; n4; n5]) = true.
+Proof.
+  intros d hk. unfold quot_eliminator_headb.
+  rw decompose_app_mkApps; [reflexivity|].
+  rw (quot_kind_of_declared d) hk. reflexivity.
+Qed.
+
+Lemma quot_eliminator_headb_ind {ind u decl n1 n2 n3 n4} :
+  declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+  quot_eliminator_headb Σ (mkApps (tConst ind u) [n1; n2; n3; n4]) = true.
+Proof.
+  intros d hk. unfold quot_eliminator_headb.
+  rw decompose_app_mkApps; [reflexivity|].
+  rw (quot_kind_of_declared d) hk. reflexivity.
+Qed.
+
+Lemma quot_mk_spineb_true {mk u decl m1 m2 m3} :
+  declared_constant Σ mk decl -> decl.(cst_quot) = Some QuotMk ->
+  quot_mk_spineb Σ (mkApps (tConst mk u) [m1; m2; m3]) = true.
+Proof.
+  intros d hk. unfold quot_mk_spineb.
+  rw decompose_app_mkApps; [reflexivity|].
+  rw (quot_kind_of_declared d) hk. reflexivity.
+Qed.
+
+(** The application congruence for neutrals stops at an eliminator waiting
+    for its node: the side condition clashes with the declaration. *)
+Ltac quot_eliminator_absurd :=
+  exfalso;
+  match goal with
+  | E : quot_eliminator_headb _ _ = false,
+    D : declared_constant _ _ ?decl, K : cst_quot ?decl = Some QuotLift |- _ =>
+      rw (quot_eliminator_headb_lift D K) in E; discriminate E
+  | E : quot_eliminator_headb _ _ = false,
+    D : declared_constant _ _ ?decl, K : cst_quot ?decl = Some QuotInd |- _ =>
+      rw (quot_eliminator_headb_ind D K) in E; discriminate E
+  end.
+
+(** A quotient constant applied to fewer nodes than its reductions match on
+    is neutral: the eliminator waiting for its node included. *)
+Lemma quot_spine_whne Γ c u decl k args :
+  declared_constant Σ c decl -> decl.(cst_quot) = Some k ->
+  match k with QuotLift => #|args| <= 5 | QuotInd => #|args| <= 4 | _ => True end ->
+  whne Σ Γ (mkApps (tConst c u) args).
+Proof.
+  intros d hk hlen.
+  induction args as [|x args IH] using rev_ind.
+  - exact (dn_whne_const Σ Γ c u decl d (quot_constant_body d hk)).
+  - rw mkApps_app. cbn. unfold mkApp. apply dn_whne_app.
+    + apply IH. destruct k; cbn in *; rw ?length_app in hlen; cbn in hlen; lia.
+    + unfold isFixApp. rw head_mkApps. reflexivity.
+    + unfold quot_eliminator_headb. rw decompose_app_mkApps; [reflexivity|].
+      rw (quot_kind_of_declared d) hk.
+      destruct k; [reflexivity| reflexivity| |]; rw length_app in hlen; cbn in hlen;
+        apply Nat.eqb_neq; lia.
+Qed.
+
+(** Identify every pair of declarations of one constant in the context. *)
+Ltac quot_decls_unique :=
+  repeat match goal with
+  | d : declared_constant _ ?c ?decl, d' : declared_constant _ ?c ?decl' |- _ =>
+      tryif constr_eq decl decl' then fail
+      else (pose proof (declared_constant_unique d d'); subst decl')
+  end.
+
+(** [depelim] splits two quotient spines on one constant into equalities of
+    the six fields of each pair of nodes; this puts the nodes back together.
+    Two [Quot.mk] spines read off one node are the same spine. *)
+Ltac annot_eta :=
+  repeat match goal with
+  | Hn : aa_name ?x = aa_name ?y, Hs : aa_sdom ?x = aa_sdom ?y,
+    Hc : aa_scod ?x = aa_scod ?y, Hd : aa_dom ?x = aa_dom ?y,
+    Hco : aa_cod ?x = aa_cod ?y, Ha : aa_arg ?x = aa_arg ?y |- _ =>
+      tryif constr_eq x y then fail
+      else (assert (y = x) by (destruct x, y; cbn in *; congruence); subst y)
+  end.
+
+Ltac quot_mk_spine_inj :=
+  match goal with
+  | E : ?t = mkApps (tConst _ _) _, E' : ?t = mkApps (tConst _ _) _ |- _ =>
+      tryif constr_eq E E' then fail
+      else (rw E in E'; apply mkApps_notApp_inj in E' as [he hl];
+            [| reflexivity | reflexivity]; noconf he; noconf hl)
+  end.
+
+(** Read a constant spine off the nested applications [depelim] leaves. *)
+Ltac spine_of t :=
+  lazymatch t with
+  | mkApps (tConst ?c ?u) ?l => constr:((c, u, l))
+  | mkApp ?a ?f =>
+      let r := spine_of f in
+      lazymatch r with (?c, ?u, ?l) => constr:((c, u, l ++ [a])) end
+  | tApp ?na ?sA ?sB ?A ?B ?f ?a =>
+      let r := spine_of f in
+      lazymatch r with
+      | (?c, ?u, ?l) => constr:((c, u, l ++ [mk_app_annot na sA sB A B a]))
+      end
+  | tConst ?c ?u => constr:((c, u, @nil app_annot))
+  end.
+
+Ltac quot_spine_in H :=
+  lazymatch type of H with
+  | certified_derivation ?S (nj_step ?G ?t ?v) =>
+      let r := spine_of t in
+      lazymatch r with
+      | (?c, ?u, ?l) =>
+          let l' := eval cbv [app] in l in
+          change (certified_derivation S (nj_step G (mkApps (tConst c u) l') v)) in H
+      end
+  end.
+
+(** A step of an under-applied eliminator spine, or of a [Quot.mk] spine, is
+    impossible: [normal_derivation_step_quot] places the matched node where
+    the spine has none, or asks [Quot.mk] to be an eliminator. *)
+(** Put the goal's spine in [mkApps] form and close it as an under-applied
+    quotient constant. *)
+Ltac quot_spine_whnf :=
+  apply dn_whnf_ne;
+  match goal with
+  | D : declared_constant _ ?c ?decl, K : cst_quot ?decl = Some _
+    |- certified_derivation ?S (nj_whne ?G ?t) =>
+      let r := spine_of t in
+      lazymatch r with
+      | (c, ?u, ?l) =>
+          let l' := eval cbv [app] in l in
+          change (certified_derivation S (nj_whne G (mkApps (tConst c u) l')));
+          exact (quot_spine_whne G c u decl _ l' D K ltac:(cbn; lia))
+      end
+  end.
+
+Ltac quot_stuck_absurd :=
+  exfalso;
+  repeat match goal with
+  | H : certified_derivation _ (nj_step _ ?t _), E : ?t = mkApps (tConst _ _) _ |- _ =>
+      rw E in H
+  end;
+  match goal with
+  | H : certified_derivation _ (nj_step _ _ _),
+    d : declared_constant _ ?c ?decl, e : cst_quot ?decl = Some _ |- _ =>
+      quot_spine_in H;
+      lazymatch type of H with
+      | certified_derivation _ (nj_step _ (mkApps (tConst c ?u) ?l) _) =>
+          destruct (normal_derivation_step_quot _ H c u l decl eq_refl d
+                      (fun d' hd' => declared_constant_unique d hd')
+                      (quot_constant_body d e))
+            as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]];
+          subst m; cbn in hnth; first [discriminate hnth | congruence]
+      end
+  end.
+(** * A weak head step is deterministic *)
 Definition step_unique_property (j : normalization_judgment) : Type :=
   match j with
   | nj_step Γ t u => forall v, whred1 Σ Γ t v -> u = v
@@ -426,6 +677,10 @@ Proof.
   all: try (now f_equal; eauto).
   all: try (now apply ic_reduct_unique).
   all: try (now cofix_spine_inj; f_equal; congruence).
+  all: annot_eta.
+  all: try quot_stuck_absurd.
+  all: try (now quot_mk_spine_inj; quot_decls_unique; f_equal; congruence).
+  all: try (now repeat f_equal; eauto).
   - (* two unfoldings of one constant *)
     pose proof d as dg. pose proof d0 as dg0.
     unshelve eapply declared_constant_to_gen in dg, dg0; tea.
@@ -958,6 +1213,7 @@ Proof.
         (mk_app_annot na sa sb A B a) f eq_refl (eq_sym H)) as [-> _].
       apply dn_whnf_cofix_app. }
   depelim hw.
+  all: try quot_spine_whnf.
   - exact (dn_whnf_ne Σ Γ f hw).
   - pose proof (mkApps_tApp_inj (tFix mfix idx) args
       (mk_app_annot na sa sb A B a) f eq_refl (eq_sym H)) as [-> _].
@@ -1091,6 +1347,64 @@ Proof.
     noconf e0. exact (term_relevance_unique harg t hrel i).
 Qed.
 
+(** The quotient counterparts: a weak head normal form of the redex would be
+    a neutral by the application congruence, which the side condition stops,
+    or by one of the quotient neutral rules, which hold the matched node stuck
+    or irrelevant where the step has it a [Quot.mk] spine, or stepping, and
+    relevant. *)
+Ltac quot_spine_not_whnf hw :=
+  depelim hw; try (depelim hw); try head_absurd; try discriminate;
+  annot_eta; try quot_eliminator_absurd; try congruence;
+  try (exfalso; match goal with
+    | Harg : typing _ _ ?a ?Tq, Hrel : is_relevant _ _ _ ?Tq,
+      T : typing _ _ ?a ?Tq', I : is_irrelevant _ _ _ ?Tq' |- _ =>
+        exact (term_relevance_unique Harg T Hrel I)
+    end).
+
+Lemma quot_lift_contraction_not_whnf Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6
+    m1 m2 m3 Tq :
+  declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+  declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
+  n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+  typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  whnf Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) -> False.
+Proof.
+  intros d hk dmk hmk hspine harg hrel hw. quot_spine_not_whnf hw.
+  rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0.
+Qed.
+
+Lemma quot_lift_argument_not_whnf Γ lift u decl n1 n2 n3 n4 n5 n6 Tq :
+  declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+  typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  (whnf Σ Γ n6.(aa_arg) -> False) ->
+  whnf Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) -> False.
+Proof.
+  intros d hk harg hrel hstep hw. quot_spine_not_whnf hw.
+  exact (hstep (dn_whnf_ne _ _ _ hw)).
+Qed.
+
+Lemma quot_ind_contraction_not_whnf Γ ind u decl mk u' decl' n1 n2 n3 n4 n5
+    m1 m2 m3 Tq :
+  declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+  declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
+  n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+  typing Σ Γ n5.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  whnf Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) -> False.
+Proof.
+  intros d hk dmk hmk hspine harg hrel hw. quot_spine_not_whnf hw.
+  rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0.
+Qed.
+
+Lemma quot_ind_argument_not_whnf Γ ind u decl n1 n2 n3 n4 n5 Tq :
+  declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+  typing Σ Γ n5.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  (whnf Σ Γ n5.(aa_arg) -> False) ->
+  whnf Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) -> False.
+Proof.
+  intros d hk harg hrel hstep hw. quot_spine_not_whnf hw.
+  exact (hstep (dn_whnf_ne _ _ _ hw)).
+Qed.
+
 Definition whne_step_property (j : normalization_judgment) : Type :=
   match j with
   | nj_whne Γ t => forall u, whred1 Σ Γ t u -> False
@@ -1121,7 +1435,43 @@ Proof.
         as [a0 [hnth [[Targ' [hT' hrel]] _]]].
       rw e0 in hnth. noconf hnth.
       exact (term_relevance_unique hT' t hrel i). }
+  (* the four quotient neutrals likewise: the step names the matched node,
+     which is then a [Quot.mk] spine where the neutral has it stuck, steps
+     where the neutral has it neutral, or is relevant where it is irrelevant *)
+  9:{ exfalso.
+      destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
+                  (fun d' hd' => declared_constant_unique d hd')
+                  (quot_constant_body d e))
+        as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]]; subst m; cbn in hnth;
+        [noconf hnth|congruence].
+      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[dmk hmk] hspine]]]]]]]|[a' hstep]];
+        [|exact (IHh _ hstep)].
+      rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0. }
+  9:{ exfalso.
+      destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
+                  (fun d' hd' => declared_constant_unique d hd')
+                  (quot_constant_body d e))
+        as [m [[[hk hm]|[hk hm]] [a [[hnth [Tq' [hT' hrel]]] hcase]]]]; subst m;
+        cbn in hnth; [noconf hnth|congruence].
+      exact (term_relevance_unique hT' t hrel i). }
+  9:{ exfalso.
+      destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
+                  (fun d' hd' => declared_constant_unique d hd')
+                  (quot_constant_body d e))
+        as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]]; subst m; cbn in hnth;
+        [congruence|noconf hnth].
+      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[dmk hmk] hspine]]]]]]]|[a' hstep]];
+        [|exact (IHh _ hstep)].
+      rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0. }
+  9:{ exfalso.
+      destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
+                  (fun d' hd' => declared_constant_unique d hd')
+                  (quot_constant_body d e))
+        as [m [[[hk hm]|[hk hm]] [a [[hnth [Tq' [hT' hrel]]] hcase]]]]; subst m;
+        cbn in hnth; [congruence|noconf hnth].
+      exact (term_relevance_unique hT' t hrel i). }
   all: depelim hu.
+  all: try quot_eliminator_absurd.
   all: try (exfalso; match goal with
     | W : certified_derivation Σ (nj_whne _ _) |- _ =>
         pose proof (whne_not_value_former _ _ W) as hw; discriminate hw
@@ -2617,6 +2967,19 @@ Section Det.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
+(** The eliminator side condition against a declaration, outside the section
+    that identifies them. *)
+Ltac quot_eliminator_absurd_det :=
+  exfalso;
+  match goal with
+  | E : quot_eliminator_headb _ _ = false,
+    D : declared_constant _ _ ?decl, K : cst_quot ?decl = Some QuotLift |- _ =>
+      rw (quot_eliminator_headb_lift wfΣ D K) in E; discriminate E
+  | E : quot_eliminator_headb _ _ = false,
+    D : declared_constant _ _ ?decl, K : cst_quot ?decl = Some QuotInd |- _ =>
+      rw (quot_eliminator_headb_ind wfΣ D K) in E; discriminate E
+  end.
+
 Theorem normal_derivation_determinism j
     (h : certified_derivation Σ j) : @determinism_property cf gc Σ j.
 Proof.
@@ -2628,6 +2991,14 @@ Proof.
     eassumption].
   all: try solve [intro hw; eapply (fix_argument_not_whnf wfΣ hNorm hInj);
     eassumption].
+  all: try solve [intro hw; eapply (quot_lift_contraction_not_whnf wfΣ hNorm hInj);
+    [| | | | | | |exact hw]; [| | | |eassumption| |]; eassumption].
+  all: try solve [intro hw; eapply (quot_ind_contraction_not_whnf wfΣ hNorm hInj);
+    [| | | | | | |exact hw]; [| | | |eassumption| |]; eassumption].
+  all: try solve [intro hw; eapply (quot_lift_argument_not_whnf wfΣ hNorm hInj);
+    [eassumption|eassumption|eassumption|eassumption|exact IHh|exact hw]].
+  all: try solve [intro hw; eapply (quot_ind_argument_not_whnf wfΣ hNorm hInj);
+    [eassumption|eassumption|eassumption|eassumption|exact IHh|exact hw]].
   all: try solve [intro hw; eapply relevant_iota_not_whnf; eassumption].
   all: try solve [intro hw; eapply (irrelevant_iota_not_whnf_local wfΣ);
     eassumption].
@@ -2639,7 +3010,7 @@ Proof.
   all: try solve [intro hw; eapply relevant_cofix_case_not_whnf; eassumption].
   all: try solve [intro hw; eapply cofix_projection_not_whnf; exact hw].
   all: try solve [intro hw; eapply constructor_projection_not_whnf; exact hw].
-  all: try solve [intro hw; eapply application_not_whnf_of_function;
+  all: try solve [intro hw; eapply (application_not_whnf_of_function wfΣ);
     [exact IHh|exact hw]].
   all: try solve [intro hw; eapply relevant_case_not_whnf_of_scrutinee;
     eassumption].
@@ -2686,6 +3057,7 @@ Proof.
       try (exfalso; eapply IHh; eassumption).
       all: try (pose proof (whne_not_value_former _ _ h) as hv;
         discriminate hv).
+      all: try quot_eliminator_absurd_det.
       all: apply (f_equal head) in H;
         rw (head_tapp (mk_app_annot na sA sB A B a) f) head_mkApps in H;
         unfold isFixApp in e; rw H in e; discriminate e. }
@@ -2741,6 +3113,39 @@ Proof.
       destruct (normal_derivation_step_fix_cases _ hu _ _ _ _ _ eq_refl e)
         as [a0 [hnth [[Targ' [hT' hrel]] _]]].
       rw e0 in hnth. noconf hnth.
+      exact (term_relevance_unique wfΣ hNorm hInj hT' t hrel i). }
+  (* the four quotient neutrals, as in [normal_derivation_whne_no_step] *)
+  1:{ intros w hu. exfalso.
+      destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
+                  (fun d' hd' => declared_constant_unique wfΣ d hd')
+                  (quot_constant_body wfΣ d e))
+        as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]]; subst m; cbn in hnth;
+        [noconf hnth|congruence].
+      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[dmk hmk] hspine]]]]]]]|[a' hstep]];
+        [|exact (IHh _ hstep)].
+      rw hspine (quot_mk_spineb_true wfΣ dmk hmk) in e0. discriminate e0. }
+  1:{ intros w hu. exfalso.
+      destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
+                  (fun d' hd' => declared_constant_unique wfΣ d hd')
+                  (quot_constant_body wfΣ d e))
+        as [m [[[hk hm]|[hk hm]] [a [[hnth [Tq' [hT' hrel]]] hcase]]]]; subst m;
+        cbn in hnth; [noconf hnth|congruence].
+      exact (term_relevance_unique wfΣ hNorm hInj hT' t hrel i). }
+  1:{ intros w hu. exfalso.
+      destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
+                  (fun d' hd' => declared_constant_unique wfΣ d hd')
+                  (quot_constant_body wfΣ d e))
+        as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]]; subst m; cbn in hnth;
+        [congruence|noconf hnth].
+      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[dmk hmk] hspine]]]]]]]|[a' hstep]];
+        [|exact (IHh _ hstep)].
+      rw hspine (quot_mk_spineb_true wfΣ dmk hmk) in e0. discriminate e0. }
+  1:{ intros w hu. exfalso.
+      destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
+                  (fun d' hd' => declared_constant_unique wfΣ d hd')
+                  (quot_constant_body wfΣ d e))
+        as [m [[[hk hm]|[hk hm]] [a [[hnth [Tq' [hT' hrel]]] hcase]]]]; subst m;
+        cbn in hnth; [congruence|noconf hnth].
       exact (term_relevance_unique wfΣ hNorm hInj hT' t hrel i). }
   1: exact IHh.
   1:{ intros A'' s' hr. depelim hr.
@@ -3711,10 +4116,10 @@ Proof.
     - eapply dn_type_sort; [exact hProp'l|apply normal_sort_eqb_refl]. }
   assert (hneL : whne Σ (Γ ,, dd)
     (tApp na s U (lift0 1 A) (tSort Sort.type0) (tRel 0) (lift0 1 t))).
-  { apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity]. }
+  { apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity|reflexivity]. }
   assert (hneR : whne Σ (Γ ,, dd)
     (tApp na s' U (lift0 1 B) (tSort Sort.type0) (tRel 0) (lift0 1 u))).
-  { apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity]. }
+  { apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity|reflexivity]. }
   assert (hPn : deep_type Σ (Γ ,, dd) (lift0 1 P)
     (nfProd na.(binder_relevance) s U (rename_nf (lift_renaming 1 0) nA)
       (nfSort Sort.type0)) S).

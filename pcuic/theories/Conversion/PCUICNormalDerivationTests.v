@@ -104,7 +104,7 @@ Lemma converted_application_neutral :
 Proof.
   unfold test_app, test_napp. change test_Z with (test_Z {0 := tRel 0}).
   eapply dn_neutral_app with (S := test_PS) (nTf := test_nP).
-  - apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity].
+  - apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity|reflexivity].
   - reflexivity.
   - reflexivity.
   (* the head's type IS a product, and its sort IS the product sort the
@@ -127,7 +127,7 @@ Proof.
   - apply dn_red_type; [apply dn_red_refl|apply dn_whnf_sort].
   - apply dn_red_term; [apply dn_red_refl|].
     apply dn_whnf_ne. apply dn_whne_app;
-      [apply dn_whne_rel; reflexivity|reflexivity].
+      [apply dn_whne_rel; reflexivity|reflexivity|reflexivity].
   - eapply dn_normal_neutral.
     + apply normal_sort_eqb_refl.
     + apply test_domain_whnf.

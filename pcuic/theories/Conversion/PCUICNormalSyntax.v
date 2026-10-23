@@ -7,7 +7,8 @@
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICCumulativitySpec.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICUnivSubst
+  PCUICCases PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Export PCUICNormalForms.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -68,6 +69,49 @@ Qed.
 
 Definition head_cofix (t : term) : bool :=
   match head t with tCoFix _ _ => true | _ => false end.
+
+(** * Lean's quotient reductions
+
+    A quotient constant is known by the kind its declaration records, never by
+    its name.  The side conditions below are booleans over the environment so
+    that the computational relation can mention them; the rules themselves
+    speak of [declared_constant], and well-formedness identifies the two. *)
+Definition quot_kind_of (Σ : global_env) (t : term) : option quot_kind :=
+  match t with
+  | tConst c _ =>
+      match lookup_constant Σ c with Some d => d.(cst_quot) | None => None end
+  | _ => None
+  end.
+
+(** The stuck value of the quotient reductions: [Quot.mk] with three nodes. *)
+Definition quot_mk_spineb (Σ : global_env) (t : term) : bool :=
+  let '(h, args) := decompose_app t in
+  match quot_kind_of Σ h with Some QuotMk => #|args| =? 3 | _ => false end.
+
+(** An eliminator waiting for the node the reductions match on: [Quot.lift]
+    with five nodes or [Quot.ind] with four.  Applying it to one more node is
+    the business of the quotient rules alone, so the application congruence
+    for neutrals stops here. *)
+Definition quot_eliminator_headb (Σ : global_env) (f : term) : bool :=
+  let '(h, args) := decompose_app f in
+  match quot_kind_of Σ h with
+  | Some QuotLift => #|args| =? 5
+  | Some QuotInd => #|args| =? 4
+  | _ => false
+  end.
+
+(** The reduct applies the eliminator's function [f] to the element [a] of the
+    [Quot.mk] node.  The node of that application is read off the schema: the
+    domain of the function binder of the constant's type, which is the fourth
+    binder of both schemas, instantiated by the three leading nodes.  It is a
+    product syntactically, and the premise of the rule names its parts. *)
+Definition quot_function_domain (ty : term) (u : Instance.t) (n1 n2 n3 : app_annot) :
+    option term :=
+  match ty@[u] with
+  | tProd _ _ _ _ (tProd _ _ _ _ (tProd _ _ _ _ (tProd _ _ _ D _))) =>
+      Some (subst0 [n3.(aa_arg); n2.(aa_arg); n1.(aa_arg)] D)
+  | _ => None
+  end.
 
 (** A node whose head is a fixpoint or a cofixpoint block is not one of the
     nodes the other rules match on, and with a nonempty spine that cannot be

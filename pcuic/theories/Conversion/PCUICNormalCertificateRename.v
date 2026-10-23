@@ -175,6 +175,44 @@ Proof.
   unfold isFixApp. induction t; cbn [rename]; rw ?head_tApp; auto.
 Qed.
 
+(** The quotient side conditions read the head's declaration and count the
+    spine, and a renaming changes neither. *)
+Lemma quot_kind_of_rename f t : quot_kind_of Σ (rename f t) = quot_kind_of Σ t.
+Proof. destruct t; reflexivity. Qed.
+
+Lemma quot_mk_spineb_rename f t : quot_mk_spineb Σ (rename f t) = quot_mk_spineb Σ t.
+Proof.
+  unfold quot_mk_spineb. destruct (decompose_app t) as [hd args] eqn:e.
+  rw (decompose_app_rename e) quot_kind_of_rename length_map. reflexivity.
+Qed.
+
+Lemma quot_eliminator_headb_rename f t :
+  quot_eliminator_headb Σ (rename f t) = quot_eliminator_headb Σ t.
+Proof.
+  unfold quot_eliminator_headb. destruct (decompose_app t) as [hd args] eqn:e.
+  rw (decompose_app_rename e) quot_kind_of_rename length_map. reflexivity.
+Qed.
+
+(** The node of a quotient reduct is read off a closed declared type, so a
+    renaming only reaches the three nodes it is instantiated by. *)
+Lemma quot_function_domain_rename f {ty u n1 n2 n3 D} :
+  closed ty ->
+  quot_function_domain ty u n1 n2 n3 = Some D ->
+  quot_function_domain ty u (map_annot_shift rename shiftn f n1)
+    (map_annot_shift rename shiftn f n2) (map_annot_shift rename shiftn f n3)
+  = Some (rename f D).
+Proof.
+  intros hc hD. unfold quot_function_domain in *.
+  assert (hcu : closedn 0 (ty@[u])) by (rw closedn_subst_instance; exact hc).
+  destruct (ty@[u]) as [| | | | ? ? ? A1 B1| | | | | | | | | | |]; try discriminate hD.
+  destruct B1 as [| | | | ? ? ? A2 B2| | | | | | | | | | |]; try discriminate hD.
+  destruct B2 as [| | | | ? ? ? A3 B3| | | | | | | | | | |]; try discriminate hD.
+  destruct B3 as [| | | | ? ? ? A4 B4| | | | | | | | | | |]; try discriminate hD.
+  injection hD as <-. cbn in hcu. rtoProp.
+  cbn [map_annot_shift aa_arg]. rw rename_subst0. cbn [map length].
+  rw (rename_closedn f 3 A4). 2: reflexivity. assumption.
+Qed.
+
 End Facts.
 
 (* ===================================================================== *)
@@ -1543,10 +1581,147 @@ Defined.
 Lemma ren_whne_app {na sA sB A B f a} :
   certified_derivation Σ (nj_whne Δ (rename g f)) ->
   isFixApp f = false ->
+  quot_eliminator_headb Σ f = false ->
   certified_derivation Σ (nj_whne Δ (rename g (tApp na sA sB A B f a))).
 Proof.
-  intros hne he. cbn [rename].
-  apply dn_whne_app; [exact hne|rw isFixApp_rename; exact he].
+  intros hne he hq. cbn [rename].
+  apply dn_whne_app; [exact hne|rw isFixApp_rename; exact he|].
+  rw quot_eliminator_headb_rename. exact hq.
+Defined.
+
+(** The quotient reductions: the stuck node is renamed with the spine, and the
+    node of the reduct is read off the closed declared type. *)
+Lemma ren_quot_lift {lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B Tq T} :
+  declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+  declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
+  n6.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
+  typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
+  typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
+  typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T ->
+  certified_derivation Σ (nj_step Δ
+    (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))
+    (rename g (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)))).
+Proof.
+  intros hd hk dmk hmk hspine hq hrel hdom ht hu.
+  rw rename_mkApps. cbn [rename map].
+  eapply dn_quot_lift with (mk1 := map_annot_shift rename shiftn g mk1)
+    (mk2 := map_annot_shift rename shiftn g mk2)
+    (mk3 := map_annot_shift rename shiftn g mk3);
+    [exact hd|exact hk|exact dmk|exact hmk| | | | | |].
+  - cbn [map_annot_shift aa_arg]. rw hspine rename_mkApps. reflexivity.
+  - exact (nren_typing hr hq).
+  - exact (is_relevant_nren hr hrel).
+  - exact (quot_function_domain_rename g (declared_constant_closed_type hd) hdom).
+  - pose proof (h := nren_typing hr ht). rw rename_mkApps in h. cbn in h. exact h.
+  - pose proof (h := nren_typing hr hu). cbn in h. exact h.
+Defined.
+
+Lemma ren_quot_lift_arg {lift u decl n1 n2 n3 n4 n5 n6 q' Tq} :
+  declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+  typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  certified_derivation Σ (nj_step Δ (rename g n6.(aa_arg)) (rename g q')) ->
+  certified_derivation Σ (nj_step Δ
+    (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))
+    (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5;
+       mk_app_annot n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) n6.(aa_dom) n6.(aa_cod) q']))).
+Proof.
+  intros hd hk hq hrel hstep. rw !rename_mkApps. cbn [rename map].
+  eapply dn_quot_lift_arg with (n6 := map_annot_shift rename shiftn g n6)
+    (q' := rename g q'); [exact hd|exact hk| | |exact hstep].
+  - exact (nren_typing hr hq).
+  - exact (is_relevant_nren hr hrel).
+Defined.
+
+Lemma ren_quot_ind {ind u decl mk u' decl' n1 n2 n3 n4 n5 mk1 mk2 mk3 na sA sB A B Tq T} :
+  declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+  declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
+  n5.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
+  typing Σ Γ n5.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
+  typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
+  typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T ->
+  certified_derivation Σ (nj_step Δ
+    (rename g (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))
+    (rename g (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)))).
+Proof.
+  intros hd hk dmk hmk hspine hq hrel hdom ht hu.
+  rw rename_mkApps. cbn [rename map].
+  eapply dn_quot_ind with (mk1 := map_annot_shift rename shiftn g mk1)
+    (mk2 := map_annot_shift rename shiftn g mk2)
+    (mk3 := map_annot_shift rename shiftn g mk3);
+    [exact hd|exact hk|exact dmk|exact hmk| | | | | |].
+  - cbn [map_annot_shift aa_arg]. rw hspine rename_mkApps. reflexivity.
+  - exact (nren_typing hr hq).
+  - exact (is_relevant_nren hr hrel).
+  - exact (quot_function_domain_rename g (declared_constant_closed_type hd) hdom).
+  - pose proof (h := nren_typing hr ht). rw rename_mkApps in h. cbn in h. exact h.
+  - pose proof (h := nren_typing hr hu). cbn in h. exact h.
+Defined.
+
+Lemma ren_quot_ind_arg {ind u decl n1 n2 n3 n4 n5 q' Tq} :
+  declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+  typing Σ Γ n5.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  certified_derivation Σ (nj_step Δ (rename g n5.(aa_arg)) (rename g q')) ->
+  certified_derivation Σ (nj_step Δ
+    (rename g (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))
+    (rename g (mkApps (tConst ind u) [n1; n2; n3; n4;
+       mk_app_annot n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) n5.(aa_dom) n5.(aa_cod) q']))).
+Proof.
+  intros hd hk hq hrel hstep. rw !rename_mkApps. cbn [rename map].
+  eapply dn_quot_ind_arg with (n5 := map_annot_shift rename shiftn g n5)
+    (q' := rename g q'); [exact hd|exact hk| | |exact hstep].
+  - exact (nren_typing hr hq).
+  - exact (is_relevant_nren hr hrel).
+Defined.
+
+(** The quotient neutrals: a stuck or an irrelevant matched node. *)
+Lemma ren_whne_quot_lift_stuck {lift u decl n1 n2 n3 n4 n5 n6} :
+  declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+  certified_derivation Σ (nj_whne Δ (rename g n6.(aa_arg))) ->
+  quot_mk_spineb Σ n6.(aa_arg) = false ->
+  certified_derivation Σ
+    (nj_whne Δ (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))).
+Proof.
+  intros hd hk hne hb. rw rename_mkApps. cbn [rename map].
+  eapply dn_whne_quot_lift_stuck; [exact hd|exact hk|exact hne|].
+  cbn [map_annot_shift aa_arg]. rw quot_mk_spineb_rename. exact hb.
+Defined.
+
+Lemma ren_whne_quot_lift_irrel {lift u decl n1 n2 n3 n4 n5 n6 Tq} :
+  declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
+  typing Σ Γ n6.(aa_arg) Tq -> is_irrelevant typing Σ Γ Tq ->
+  certified_derivation Σ
+    (nj_whne Δ (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))).
+Proof.
+  intros hd hk ht hirr. rw rename_mkApps. cbn [rename map].
+  eapply dn_whne_quot_lift_irrel; [exact hd|exact hk| |].
+  - exact (nren_typing hr ht).
+  - exact (is_irrelevant_nren hr hirr).
+Defined.
+
+Lemma ren_whne_quot_ind_stuck {ind u decl n1 n2 n3 n4 n5} :
+  declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+  certified_derivation Σ (nj_whne Δ (rename g n5.(aa_arg))) ->
+  quot_mk_spineb Σ n5.(aa_arg) = false ->
+  certified_derivation Σ
+    (nj_whne Δ (rename g (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))).
+Proof.
+  intros hd hk hne hb. rw rename_mkApps. cbn [rename map].
+  eapply dn_whne_quot_ind_stuck; [exact hd|exact hk|exact hne|].
+  cbn [map_annot_shift aa_arg]. rw quot_mk_spineb_rename. exact hb.
+Defined.
+
+Lemma ren_whne_quot_ind_irrel {ind u decl n1 n2 n3 n4 n5 Tq} :
+  declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
+  typing Σ Γ n5.(aa_arg) Tq -> is_irrelevant typing Σ Γ Tq ->
+  certified_derivation Σ
+    (nj_whne Δ (rename g (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))).
+Proof.
+  intros hd hk ht hirr. rw rename_mkApps. cbn [rename map].
+  eapply dn_whne_quot_ind_irrel; [exact hd|exact hk| |].
+  - exact (nren_typing hr ht).
+  - exact (is_irrelevant_nren hr hirr).
 Defined.
 
 (** A fixpoint block with no unfolding: renaming a block maps its definitions,
@@ -2201,6 +2376,14 @@ Create HintDb certrename.
   ren_whne_rel
   ren_whne_app
   ren_whne_fix_undef
+  ren_quot_lift
+  ren_quot_lift_arg
+  ren_quot_ind
+  ren_quot_ind_arg
+  ren_whne_quot_lift_stuck
+  ren_whne_quot_lift_irrel
+  ren_whne_quot_ind_stuck
+  ren_whne_quot_ind_irrel
   ren_branches_cons
   ren_neutral_fix
   ren_normal_cofix
@@ -2252,6 +2435,14 @@ Proof.
   all: try solve [eapply (ren_whne_fix_short hr); eauto 6 with certnren].
   all: try solve [eapply (ren_whne_fix_stuck hr); eauto 6 with certnren].
   all: try solve [eapply (ren_whne_fix_irrel hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_quot_lift hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_quot_lift_arg hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_quot_ind hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_quot_ind_arg hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_whne_quot_lift_stuck hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_whne_quot_lift_irrel hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_whne_quot_ind_stuck hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_whne_quot_ind_irrel hr); eauto 6 with certnren].
   all: try solve [eapply (ren_type_prod hr); eauto 6 with certnren].
   all: try solve [eapply (ren_type_ind hr); eauto 6 with certnren].
   all: try solve [eapply (ren_type_neutral hr); eauto 6 with certnren].
