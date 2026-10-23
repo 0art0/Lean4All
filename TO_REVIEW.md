@@ -784,17 +784,39 @@ may differ from the old one up to universes. The order uses derivations only.
    `untyped_complete_from_neutral` assembles completeness from the neutral
    case alone.
 
-   Plan for the neutral case (`case_neutral`, a new
-   `UntypedNeutralCompleteness.v`): the left operand's fresh certificate at
-   the weak head normal type `H` is a `dn_normal_neutral` node (the other
-   shapes are excluded as in `record_complete`), whose `nj_neutral`
-   certificate drives an inner induction: `Untyped.neutral_step` recurses on
+   The neutral case (`case_neutral`, `UntypedNeutralCompleteness.v`) is
+   proved up to two obligation records. At a product the left operand's
+   fresh certificate is an eta node (`dn_normal_fun`), not a neutral one, so
+   the outer lemma (`eta_descent`) descends through the eta expansions in an
+   extended context `Γ,,,Δ`, working on the spine
+   `mkApps (lift0 #|Δ| t) extra`; it ends either at a `dn_normal_neutral`
+   node (`db_neutral`: positive type by `comparison_neutral_whnf_positive`,
+   the right operand neutral too since the forms agree by
+   `comparison_complete_observe`, agreement by
+   `declarative_neutral_injectivity`) or at an eta record under products
+   (`db_record`, the eta record gap: `cumul_η_record` makes two distinct
+   neutrals at `A -> unit` convertible while `neutral_step` answers
+   `false`; left as the field `top_record_gap`). The inner lemma
+   (`neutral_complete`, strong induction on the size of the neutral
+   certificate of the expanded spine) handles variables, constants,
+   projections and ordinary application spines (`applied_complete`: head
+   compared recursively through `untyped_neutral`, its soundness
+   `neutral_answer_sound` plus `property1_product_injective` typing the next
+   argument, arguments walked by `spine_walk` as value tasks whose
+   certificates are brought back from `Γ,,,Δ` to `Γ` by
+   `certificate_strengthening` and whose conversions are transported by
+   `conversion_strengthening`, both via `certified_derivation_rename` and
+   `rename_nf_eqb`). Open fields: `shape_case`, `shape_fix`
+   (`untyped_neutral_shape_obligations`: case data and fixpoint blocks
+   inside neutrals) and `top_ind`, `top_construct`, `top_cofix`,
+   `top_record_gap` (`untyped_neutral_top_obligations`: left operands that
+   are inductive types, constructors or cofixpoint spines, and the gap).
+   `untyped_complete_from_obligations` assembles completeness from them.
+   Design notes kept from the plan: `Untyped.neutral_step` recurses on
    the head of a projection or of an application spine (a smaller
    `nj_neutral`) and compares arguments, case data and fixpoint blocks as
    values (`untyped_conv`, bounded by `hi_ih` since their forms are
-   sub-forms). Existence of an answer needs both operands to be neutral
-   Template terms of the same shape, which `head_plain` and the right
-   operand's own certificate give; the completeness direction uses
+   sub-forms); the completeness direction uses
    `declarative_neutral_injectivity hComparison.(comparison_neutral_injectivity)`
    on `t ≡ u` with both `whne`, yielding `declarative_neutral_agree`
    (`dna_rel`, `dna_const` with instance comparison, `dna_app` with
