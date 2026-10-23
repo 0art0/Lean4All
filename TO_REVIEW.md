@@ -806,12 +806,24 @@ may differ from the old one up to universes. The order uses derivations only.
    certificates are brought back from `Γ,,,Δ` to `Γ` by
    `certificate_strengthening` and whose conversions are transported by
    `conversion_strengthening`, both via `certified_derivation_rename` and
-   `rename_nf_eqb`). Open fields: `shape_case`, `shape_fix`
-   (`untyped_neutral_shape_obligations`: case data and fixpoint blocks
-   inside neutrals) and `top_ind`, `top_construct`, `top_cofix`,
-   `top_record_gap` (`untyped_neutral_top_obligations`: left operands that
-   are inductive types, constructors or cofixpoint spines, and the gap).
-   `untyped_complete_from_obligations` assembles completeness from them.
+   `rename_nf_eqb`). The shape fields `shape_case` and `shape_fix`
+   (`untyped_neutral_shape_obligations`) are discharged:
+   `UntypedFixCompleteness.v` (`fix_shape_complete`: the two blocks through
+   `Untyped.recursive_block`, types and bodies as value tasks with the
+   right body retyped by `def_body_moved`, bodies strengthened under the
+   fixpoint context by `certificate_strengthening_ctx`) and
+   `UntypedCaseCompleteness.v` (`case_shape_complete`: `case_heads_complete`
+   mirrors the soundness assembly `case_facts_sound`/`branches_sound`:
+   instance, parameters and indices by `telescope_walk`, scrutinee as a
+   value task from a certificate rebuilt with `dn_normal_neutral`, return
+   under the left predicate context by `type_certificate_strengthening_ctx`,
+   branches by `branches_walk`; the lifted predicate/branch contexts are
+   identified with lifted contexts by `rename_case_predicate_context` and
+   `rename_case_branch_type`). `neutral_shapes_complete` packs them and
+   `untyped_complete_from_tops` states completeness from the remaining
+   `untyped_neutral_top_obligations` only: `top_ind`, `top_construct`,
+   `top_cofix` (left operands that are inductive types, constructors or
+   cofixpoint spines) and `top_record_gap` (the eta record gap).
    Design notes kept from the plan: `Untyped.neutral_step` recurses on
    the head of a projection or of an application spine (a smaller
    `nj_neutral`) and compares arguments, case data and fixpoint blocks as
