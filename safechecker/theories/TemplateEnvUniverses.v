@@ -140,20 +140,23 @@ Defined.
     a type sort it asks that every constructor argument's sort be below the
     inductive's, which [leq_universe_dec] decides one sort at a time. *)
 
-Definition leq_sort_dec φ : forall s s', {leq_sort φ s s'} + {~ leq_sort φ s s'}.
+Definition prepared_leq_sort_dec p : forall s s',
+  {leq_sort (prepared_constraints p) s s'} + {~ leq_sort (prepared_constraints p) s s'}.
 Proof.
-  pose (compare := leq_universe_dec φ). intros s s'.
+  pose (compare := prepared_universe_leq_dec p). intros s s'.
   destruct s, s'; cbn.
   all: try (left; exact Logic.I).
   all: try (right; exact (fun h => h)).
   exact (compare _ _).
 Defined.
 
-Definition check_constructors_smaller_dec φ : forall cunivss ind_sort,
-  {check_constructors_smaller φ cunivss ind_sort} +
-  {~ check_constructors_smaller φ cunivss ind_sort}.
+Definition leq_sort_dec φ := prepared_leq_sort_dec (prepare_universes φ).
+
+Definition prepared_constructors_smaller_dec p : forall cunivss ind_sort,
+  {check_constructors_smaller (prepared_constraints p) cunivss ind_sort} +
+  {~ check_constructors_smaller (prepared_constraints p) cunivss ind_sort}.
 Proof.
-  pose (compare := leq_sort_dec φ). intros cunivss ind_sort.
+  pose (compare := prepared_leq_sort_dec p). intros cunivss ind_sort.
   unfold check_constructors_smaller.
   apply Forall_dec. intro cunivs.
   apply Forall_dec. intro argsort.
@@ -170,3 +173,6 @@ Proof.
   - destruct u, u'; cbn in same, prop |- *; easy.
   - eapply leq_sort_trans; [apply eq_leq_sort; symmetry; exact same|exact small].
 Qed.
+
+Definition check_constructors_smaller_dec φ :=
+  prepared_constructors_smaller_dec (prepare_universes φ).

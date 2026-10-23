@@ -1,6 +1,6 @@
 (** Total checking of named constructor fields against a staged signature. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICSubstitution PCUICConversionBoundary PCUICUnivSubst PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
@@ -16,10 +16,14 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+Definition staged_prepared_named_constructor ds levels prepared valid_sort guard kn i u params indices raw :=
+  @direct_named_constructor (staged_completed_view ds) (template_prepared_universes prepared)
+    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared))
+    valid_sort (direct_prepared_instanceb levels prepared) guard kn i u params indices raw.
+
 Definition staged_named_constructor ds levels constraints valid_sort guard kn i u params indices raw :=
-  @direct_named_constructor (staged_completed_view ds) (template_constraint_universes constraints)
-    (staged_direct_signatures ds) (staged_split_backend ds (template_constraint_universes constraints))
-    valid_sort (direct_instanceb levels constraints) guard kn i u params indices raw.
+  let prepared := prepare_universes constraints in
+  staged_prepared_named_constructor ds levels prepared valid_sort guard kn i u params indices raw.
 
 Inductive staged_constructor_certificate {gc : GuardChecker} (ds : template_staged_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (valid_sort : sort -> bool)

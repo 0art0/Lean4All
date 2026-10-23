@@ -2,6 +2,14 @@
 
 ## Persistent algebraic universe states (`efficient-algebraic-universe`)
 
+The second pass shares one prepared checking model across each constant or
+mutual block's conversion, instance, arity, constructor, and sort-bound checks.
+Declaration admissibility retains its independently extended global model.
+Complete-check benchmarks and their limitations are recorded in the safechecker
+README and `tools/benchmarks/universe-environments.json`. The branch integrates
+`fully-annotated-syntax` through `2e4dbc319`; both checker builds and the universe
+and environment extraction suites pass without new theorem assumptions.
+
 Added a certified persistent model interface in `common/theories/UniverseState.v`
 and wired it into the curried universe decisions, Template comparison callbacks,
 instance checking, constructor bounds and declaration-universe validation.

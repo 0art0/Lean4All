@@ -22,6 +22,14 @@ polymorphic declaration extends the same global model independently, so local
 constraints cannot escape into sibling declarations. This is persistent model
 reuse; query-result memoization is not implemented.
 
+`UniversesDec.prepared_universes` bundles the model and its correctness proof.
+A constant's conversion and instance checks share one bundle. An inductive block
+passes one bundle through arity checking, all constructor lists and mutual bodies,
+and the final constructor-sort bounds. Standalone staged-constructor and arity
+entry points prepare the same bundle once. Declaration-universe admissibility
+continues to use its independently extended global state; it does not leak local
+constraints between declarations.
+
 All operations retain their existing specifications. The new state and decision
 proofs are closed under the global context. The general algebraic solver is retained,
 including constraints involving maxima; no atomic-graph approximation is used.
@@ -38,6 +46,40 @@ On a synthetic 32-constraint chain with
 consistency checks, including preparation in the reused-state timings. These are
 solver microbenchmarks, not whole-checker speedups; `--size` and `--iterations`
 control the workload.
+
+Complete-check benchmarks can be run with
+`python3 tools/benchmark-universe-environments.py --baseline /path/to/built/baseline
+--workdir /tmp/universe-benchmark --repeat 100 export.ndjson ...`.
+Both trees must already be built. The runner extracts and builds only in the
+chosen working directory, uses the same importer and existing guard for both
+versions, imports each input once, and measures repeated complete environment
+checks. Its JSON records verdicts, CPU/wall time, allocation, source revision/diff
+hashes and input hashes. Unsupported imports and timeouts are recorded separately
+and are not counted as accepted-library checks. The existing accepting guard is
+still a parameter; these benchmarks do not certify a concrete guard checker.
+
+
+Measured against first-pass commit `fc8dd08ac`, 100 complete native checks per
+export gave the following medians. Both variants accepted every listed input;
+imports run once outside the measured checks.
+
+| Export | Declarations | Baseline CPU | Shared CPU | Allocation reduction |
+| --- | ---: | ---: | ---: | ---: |
+| List | 6 | 0.721 ms | 0.700 ms | 3.8% |
+| Binary tree | 2 | 0.685 ms | 0.655 ms | 3.5% |
+| ULift | 12 | 2.043 ms | 1.877 ms | 10.8% |
+| Projection example | 36 | 15.920 ms | 15.885 ms | 5.6% |
+
+The projection timing is effectively unchanged on this shared host. These are
+small real exports, not a large-library performance claim: the core export
+stops in the importer at unsupported nested inductives, before checking.
+Input hashes and measurement provenance are in
+[`tools/benchmarks/universe-environments.json`](../../tools/benchmarks/universe-environments.json).
+The full safechecker and `UntypedSafeChecker` builds pass after integrating
+`fully-annotated-syntax` through `2e4dbc319`. The 17 state regressions, 343
+differential cases, and 13 extracted environment tests pass; prepared decisions
+are closed under the global context, and environment soundness/completeness
+introduce no assumptions beyond the existing audit baseline.
 
 ## Environment checking
 

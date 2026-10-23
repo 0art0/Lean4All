@@ -6,7 +6,7 @@
     worker is an explicit parameter, with separate correctness and acceptance
     contracts; constants use the structural direct checker. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
@@ -82,11 +82,12 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
       let udecl := raw_universes_decl raw in
       let levels := direct_ext_levels univs udecl in
       let constraints := direct_ext_constraints univs udecl in
-      let valid_instance := direct_instanceb levels constraints in
       let Σ := (direct_prefix decls, udecl) in
       match raw with
       | Ast.Env.ConstantDecl c =>
-          direct_bind (direct_constant_declaration decls (template_constraint_universes constraints)
+          let prepared := prepare_universes constraints in
+          let valid_instance := direct_prepared_instanceb levels prepared in
+          direct_bind (direct_constant_declaration decls (template_prepared_universes prepared)
             (direct_sortb sprop levels) valid_instance (guard Σ) c)
             (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
       | Ast.Env.InductiveDecl m =>

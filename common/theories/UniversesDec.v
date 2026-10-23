@@ -95,6 +95,47 @@ Proof.
   intros l; rw univ_constraints_levels_spec. exists cl; split => //.
 Qed.
 
+(** A declaration owns one prepared model. All of its decision procedures
+    borrow this record; the correctness field disappears during extraction. *)
+Record prepared_universes := {
+  prepared_state : universe_state;
+  prepared_state_correct : universe_state_correct prepared_state
+}.
+
+Definition prepare_universes constraints : prepared_universes :=
+  {| prepared_state := prepare_universe_state LevelSet.empty constraints;
+     prepared_state_correct := prepare_universe_state_correct _ _ |}.
+
+Definition prepared_constraints p := p.(prepared_state).(universe_context).2.
+
+Definition prepared_universe_leq_dec p : forall u v,
+  {leq_universe (prepared_constraints p) u v} + {~ leq_universe (prepared_constraints p) u v}.
+Proof.
+  intros u v. pose proof (universe_state_leqb_spec _ u v p.(prepared_state_correct)) as spec.
+  destruct (universe_state_leqb p.(prepared_state) u v).
+  - left. now apply spec.
+  - right. intro valid. apply spec in valid. discriminate.
+Defined.
+
+Definition prepared_universe_eq_dec p : forall u v,
+  {eq_universe (prepared_constraints p) u v} + {~ eq_universe (prepared_constraints p) u v}.
+Proof.
+  intros u v. pose proof (universe_state_eqb_spec _ u v p.(prepared_state_correct)) as spec.
+  destruct (universe_state_eqb p.(prepared_state) u v).
+  - left. now apply spec.
+  - right. intro valid. apply spec in valid. discriminate.
+Defined.
+
+Definition prepared_constraints_dec p : forall constraints,
+  {valid_constraints (prepared_constraints p) constraints} +
+  {~ valid_constraints (prepared_constraints p) constraints}.
+Proof.
+  intro constraints. pose proof (universe_state_constraintsb_spec _ constraints p.(prepared_state_correct)) as spec.
+  destruct (universe_state_constraintsb p.(prepared_state) constraints).
+  - left. now apply spec.
+  - right. intro valid. apply spec in valid. discriminate.
+Defined.
+
 (** The boolean computation is separate from its correctness proof so that
     evaluating a decision never unfolds the universe graph metatheory. *)
 Definition leq0_universe_check (ϕ : UnivConstraintSet.t) : Universe.t -> Universe.t -> bool :=
@@ -108,27 +149,9 @@ Proof.
 Qed.
 
 (** Partial application prepares the model once, before receiving queries. *)
-Definition leq0_universe_dec ϕ : forall u u',
-    {@leq0_universe ϕ u u'} + {~@leq0_universe ϕ u u'}.
-Proof.
-  pose (check := leq0_universe_check ϕ). intros u u'.
-  destruct (check u u') eqn:checked.
-  - left. now apply leq0_universe_check_spec.
-  - right. intro leq. apply leq0_universe_check_spec in leq. unfold check in checked. congruence.
-Defined.
-
+Definition leq0_universe_dec ϕ := prepared_universe_leq_dec (prepare_universes ϕ).
 Definition leq_universe_dec ϕ := leq0_universe_dec ϕ.
-
-Definition eq0_universe_dec ϕ : forall u u',
-    {@eq0_universe ϕ u u'} + {~@eq0_universe ϕ u u'}.
-Proof.
-  pose (state := prepare_universe_state LevelSet.empty ϕ). intros u u'.
-  pose proof (universe_state_eqb_spec state u u' (prepare_universe_state_correct _ _)) as spec.
-  destruct (universe_state_eqb state u u') eqn:checked.
-  - left. now apply spec.
-  - right. intro eq. apply spec in eq. discriminate.
-Defined.
-
+Definition eq0_universe_dec ϕ := prepared_universe_eq_dec (prepare_universes ϕ).
 Definition eq_universe_dec ϕ := eq0_universe_dec ϕ.
 
 Definition eq_sort__dec {univ eq_universe}
@@ -142,15 +165,7 @@ Defined.
 Definition eq_sort_dec {ϕ} : forall s s', {@eq_sort ϕ s s'} + {~@eq_sort ϕ s s'} :=
   eq_sort__dec (eq_universe_dec ϕ).
 
-Definition valid_constraints_dec ϕ : forall cstrs,
-    {@valid_constraints ϕ cstrs} + {~@valid_constraints ϕ cstrs}.
-Proof.
-  pose (state := prepare_universe_state LevelSet.empty ϕ). intro cstrs.
-  pose proof (universe_state_constraintsb_spec state cstrs (prepare_universe_state_correct _ _)) as spec.
-  destruct (universe_state_constraintsb state cstrs) eqn:checked.
-  - left. now apply spec.
-  - right. intro valid. apply spec in valid. discriminate.
-Defined.
+Definition valid_constraints_dec ϕ := prepared_constraints_dec (prepare_universes ϕ).
 
 Definition valid_constraints0_dec ϕ ctrs : {@valid_constraints0 ϕ ctrs} + {~@valid_constraints0 ϕ ctrs}
   := @valid_constraints_dec ϕ ctrs.

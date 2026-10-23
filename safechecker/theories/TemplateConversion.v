@@ -34,12 +34,15 @@ Definition template_exact_universes : template_universe_comparison :=
 (** Reuse the universe decisions of the certified checker. These operations
     consume only universe constraints, sorts and instances; they construct no
     annotated terms or computational term normal forms. *)
-Definition template_constraint_universes (constraints : UnivConstraintSet.t) : template_universe_comparison :=
-  let compare := eq_universe_dec constraints in
+Definition template_prepared_universes (prepared : prepared_universes) : template_universe_comparison :=
+  let compare := prepared_universe_eq_dec prepared in
   let compare_sort := eq_sort__dec compare in
   {| template_sort_compare := fun s t => Some (if compare_sort s t then true else false);
      template_instance_compare := fun u v =>
        Some (forallb2 (fun x y => if compare x y then true else false) u v) |}.
+Definition template_constraint_universes constraints :=
+  template_prepared_universes (prepare_universes constraints).
+
 
 Definition template_and (first : option bool) (next : unit -> option bool) : option bool :=
  match first with Some true => next tt | Some false => Some false | None => None end.

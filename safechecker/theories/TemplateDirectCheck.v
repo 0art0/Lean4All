@@ -11,7 +11,7 @@
     Unsupported constructors are rejected by this fragment; this is not yet
     the replacement for the environment checker. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes Reflect.
+From MetaRocq.Common Require Import config BasicAst UniversesDec Universes Reflect.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAlphaAdmissible
@@ -49,9 +49,9 @@ Definition direct_head declarations universes
 (** Instance checking consumes universe metadata only. The graph decision
     already used by annotation search is independent of recovery and returns
     a definite answer, including for inconsistent ambient constraints. *)
-Definition direct_instanceb (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
+Definition direct_prepared_instanceb (levels : LevelSet.t) (prepared : prepared_universes)
     : universes_decl -> Instance.t -> bool :=
-  let check_constraints := computational_constraints_dec constraints in
+  let check_constraints := prepared_constraints_dec prepared in
   fun univs u => match univs with
   | Monomorphic_ctx => Nat.eqb #|u| 0
   | Polymorphic_ctx (names, required) =>
@@ -61,14 +61,17 @@ Definition direct_instanceb (levels : LevelSet.t) (constraints : UnivConstraintS
        then true else false)
   end.
 
+Definition direct_instanceb levels constraints :=
+  direct_prepared_instanceb levels (prepare_universes constraints).
+
 Lemma direct_instanceb_spec {cf : checker_flags} levels constraints univs u :
   direct_instanceb levels constraints univs u = true <->
     @consistent_instance cf levels constraints univs u.
 Proof.
-  unfold direct_instanceb, consistent_instance. destruct univs as [|[names required]].
+  unfold direct_instanceb, direct_prepared_instanceb, consistent_instance. destruct univs as [|[names required]].
   - apply Nat.eqb_eq.
   - rw !Bool.andb_true_iff Nat.eqb_eq.
-    destruct (computational_constraints_dec constraints (subst_instance_cstrs u required));
+    destruct (prepared_constraints_dec (prepare_universes constraints) (subst_instance_cstrs u required));
       cbn; intuition congruence.
 Qed.
 

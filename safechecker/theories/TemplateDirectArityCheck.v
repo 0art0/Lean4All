@@ -2,7 +2,7 @@
 (** Direct validation of the provisional signatures used while checking
     constructors. Only Template contexts and signatures survive extraction. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTelescopeWf PCUICConversionBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
@@ -357,11 +357,14 @@ Inductive direct_arity_certificate {gc : GuardChecker} (declarations : Ast.Env.g
     direct_recursive_guard_spec (Σ := Σ) guard ->
     direct_arity_certificate declarations univs udecl valid_sort guard.
 
-Definition direct_arities_worker declarations univs valid_sort guard kn raw :=
-  let udecl := raw.(Ast.Env.ind_universes) in
-  direct_arities declarations (template_constraint_universes (direct_ext_constraints univs udecl))
-    valid_sort (direct_instanceb (direct_ext_levels univs udecl) (direct_ext_constraints univs udecl))
+Definition direct_prepared_arities_worker declarations univs prepared valid_sort guard kn raw :=
+  direct_arities declarations (template_prepared_universes prepared)
+    valid_sort (direct_prepared_instanceb (direct_ext_levels univs raw.(Ast.Env.ind_universes)) prepared)
     guard kn univs raw.
+
+Definition direct_arities_worker declarations univs valid_sort guard kn raw :=
+  let prepared := prepare_universes (direct_ext_constraints univs raw.(Ast.Env.ind_universes)) in
+  direct_prepared_arities_worker declarations univs prepared valid_sort guard kn raw.
 
 Definition direct_arities_domain {gc : GuardChecker} declarations univs valid_sort guard kn raw
     (certificate : direct_arity_certificate declarations univs raw.(Ast.Env.ind_universes) valid_sort guard) :
@@ -369,7 +372,7 @@ Definition direct_arities_domain {gc : GuardChecker} declarations univs valid_so
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     univsEqual own sorts guarded].
-  unfold direct_arities_worker. rw univsEqual own.
+  unfold direct_arities_worker, direct_prepared_arities_worker. rw univsEqual own.
   destruct (direct_arities_correct wfΣ hInj hNorm hComparison translated valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _) guard guarded kn raw own)
     as [result [[domain computed] sound]].
@@ -392,7 +395,7 @@ Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     univsEqual own sorts guarded].
-  unfold direct_arities_worker in computed. rw univsEqual own in computed.
+  unfold direct_arities_worker, direct_prepared_arities_worker in computed. rw univsEqual own in computed.
   destruct (direct_arities_correct wfΣ hInj hNorm hComparison translated valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _) guard guarded kn raw own)
     as [result [actual sound]].
@@ -415,7 +418,7 @@ Theorem check_template_direct_arities_complete {cf : checker_flags} {gc : GuardC
   check_template_direct_arities settings.(direct_complete_declarations) Σ.1.(PCUICEnvironment.universes)
     settings.(direct_complete_sort) settings.(direct_complete_guard) kn raw certificate = Some (trans_mutual_signature md).
 Proof.
-  apply (proj1 (hasdef_equiv _ _ _)). unfold direct_arities_worker. rw own.
+  apply (proj1 (hasdef_equiv _ _ _)). unfold direct_arities_worker, direct_prepared_arities_worker. rw own.
   pose proof (complete := direct_arities_complete settings translated kn md raw typed fresh udecl erased).
   rw valid_instance in complete. exact complete.
 Qed.
