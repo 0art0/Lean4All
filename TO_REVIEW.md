@@ -773,8 +773,41 @@ may differ from the old one up to universes. The order uses derivations only.
    `UntypedHeadCompleteness.v` dispatches the head step on the shape of the
    two Template heads (`head_step_complete`), proving the sort case
    (`sorts_complete`, by `property1_sort`). Open, as the fields of
-   `untyped_head_case_obligations`: the default branch (`case_default`: record eta and
-   neutrals). There is no type task: a type is compared as a value at its
+   `untyped_head_case_obligations`: only the neutral branch
+   (`case_neutral`, `untyped_neutral_case_obligations`); the eta-record
+   branch is proved (`record_complete` in `UntypedRecordCompleteness.v`:
+   a fresh certificate of the left operand at the inductive is a record
+   node whose argument certificates bound the projections, compared by the
+   telescope walk `record_walk_complete`), and the dispatch between them
+   (`default_complete`) runs the record probe by totality and uses
+   `Property1` to relate the probe's inductive to the certificate's.
+   `untyped_complete_from_neutral` assembles completeness from the neutral
+   case alone.
+
+   Plan for the neutral case (`case_neutral`, a new
+   `UntypedNeutralCompleteness.v`): the left operand's fresh certificate at
+   the weak head normal type `H` is a `dn_normal_neutral` node (the other
+   shapes are excluded as in `record_complete`), whose `nj_neutral`
+   certificate drives an inner induction: `Untyped.neutral_step` recurses on
+   the head of a projection or of an application spine (a smaller
+   `nj_neutral`) and compares arguments, case data and fixpoint blocks as
+   values (`untyped_conv`, bounded by `hi_ih` since their forms are
+   sub-forms). Existence of an answer needs both operands to be neutral
+   Template terms of the same shape, which `head_plain` and the right
+   operand's own certificate give; the completeness direction uses
+   `declarative_neutral_injectivity hComparison.(comparison_neutral_injectivity)`
+   on `t ≡ u` with both `whne`, yielding `declarative_neutral_agree`
+   (`dna_rel`, `dna_const` with instance comparison, `dna_app` with
+   convertible domains/codomains/heads/arguments, projections, cases,
+   fixpoints), which supplies the recursive calls' premises. Application
+   spines: `trans (mkApps h args) = T.tApp (trans h) (map trans args)`
+   (`spine`, `ordinary_application_origin` in `UntypedNeutralSoundness.v`),
+   nested `dn_neutral_app` nodes give each argument's certificate at the
+   domain of the head's product; the argument walk is the product-telescope
+   analogue of `record_walk_complete`. Global heads (`global_heads`) compare
+   inductive/constructor names and instances inline. `pure None` answers
+   (casts, lets, evars, primitives) cannot arise from `trans` of a typed
+   term. There is no type task: a type is compared as a value at its
    sort, with `deep_normal_typed_at_sort` relating the certificates, and a
    value task only requires comparable types (convertible, or two sorts),
    as soundness does. Products and
