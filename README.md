@@ -16,6 +16,7 @@ reads Lean exports directly through the
 | `pcuic` | Annotated syntax, typing, typed conversion and the normal-form developments |
 | `template-pcuic` | Translation between Template and PCUIC |
 | `safechecker` | Executable conversion and type checking with soundness and completeness proofs; see its [README](safechecker/theories/README.md) |
+| `setmodel` | A set model of the kernel: consistency for the structural guard; see its [README](setmodel/README.md) and [NOTICE](setmodel/NOTICE) for the vendored ZF library (CC-BY-4.0) |
 | `tools` | The Lean importer and build helpers |
 
 ## Building
