@@ -14,6 +14,8 @@ theories/ModelCase.v
 theories/ModelAbsSyntax.v
 theories/ModelAbsSem.v
 theories/ConsistencySpec.v
+theories/AccNExample.v
+theories/AxiomExamples.v
 theories/ModelSound.v
 theories/ModelRecursive.v
 theories/ModelW.v
@@ -31,3 +33,4 @@ theories/Consistency.v
 theories/SupportedDec.v
 theories/CheckerConsistencySpec.v
 theories/CheckerConsistency.v
+theories/Assumptions.v
