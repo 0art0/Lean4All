@@ -264,3 +264,14 @@ index definitions, and parameter lets. The Template bridge's
 `typing` and checks their parameter-independent index schemas, alongside
 rejection of equality's recursive carrier. This compatibility audit is not a
 full reified positivity certificate or a quotation-correctness theorem.
+
+The SafeChecker regression module `PCUICNativeTypingPositivityTests.v` goes
+beyond that index-schema audit: `native_typing_all_constructors_positive`
+collects a `nested_positive_constructor` witness for every constructor in the
+quoted native `typing` declaration. Its individual proofs inspect uniform
+recursive parameters and all instantiated nested constructor fields, including
+`cumulSpec0`. Native kernel readback checks identify all fourteen reified
+constructor types with the actual types of `PCUICTyping.type_*`, and separately
+check reconstructed container telescopes. The representatives supply synthetic
+typing caches; this is a syntactic positivity certificate, not a certificate
+that those caches or the quoted environment satisfy PCUIC typing.

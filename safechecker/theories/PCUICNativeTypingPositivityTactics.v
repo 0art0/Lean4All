@@ -1,0 +1,215 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICPositivityReduction.
+From MetaRocq.Template Require Import TemplateMonad.Common.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativeTypingLookup PCUICNativeTypingAbstraction.
+Fixpoint recursive_prefix kn (ps : list NP.term) : nat :=
+ match ps with [] => 0 | p :: ps =>
+ match recursive_prefix kn ps with
+ | 0 => if NP.no_ind_occ kn p then 0 else 1
+ | S n => S (S n)
+ end end.
+Lemma reflexive_arguments env ctx xs : All2 (positivity_red env ctx) xs xs.
+Proof. induction xs; constructor; auto. apply pos_red_refl. Qed.
+
+Ltac absent_compute := vm_compute; reflexivity.
+(** Stop immediately on a computed negative result. Structural absence
+    proofs are reserved for expressions containing symbolic fresh markers. *)
+Ltac no_block_compute :=
+ lazymatch goal with |- is_true (no_block_occ ?kn ?ctx ?t) =>
+ let b := eval vm_compute in (no_block_occ kn ctx t) in
+ lazymatch b with
+ | true => vm_compute; reflexivity
+ | false => fail 0
+ | _ => unfold no_block_occ; apply andb_and; split; [absent_compute|absent_compute]
+ end end.
+Ltac all_absent :=
+ lazymatch goal with |- All ?p ?xs => let ys := eval vm_compute in xs in change (All p ys) end;
+ lazymatch goal with
+ | |- All _ [] => apply All_nil
+ | |- All _ (_ :: _) => apply All_cons; [absent_compute|all_absent]
+ end.
+Ltac all_blocks :=
+ lazymatch goal with |- All ?p ?xs => let ys := eval vm_compute in xs in change (All p ys) end;
+ lazymatch goal with
+ | |- All _ [] => apply All_nil
+ | |- All _ (_ :: _) => apply All_cons; [no_block_compute|all_blocks]
+ end.
+Ltac marker_inequality :=
+ first [assumption |
+   lazymatch goal with |- ?a <> ?b =>
+     let e := fresh "names_equal" in intro e;
+     lazymatch goal with h : b <> a |- False => apply h; symmetry; exact e end
+   end | vm_compute; discriminate].
+(** Computation handles closed names; symbolic fresh markers use their explicit
+    inequalities. No marker is assumed globally absent without a proof. *)
+Ltac absent_compute ::=
+ first [solve [vm_compute; reflexivity] |
+ lazymatch goal with |- is_true (?test ?kn ?t) =>
+ let t0 := eval vm_compute in t in
+ change (is_true (NP.no_ind_occ kn t0));
+ lazymatch t0 with
+ | NP.tInd ?i ?u ?xs =>
+   change (is_true (negb (eqb kn i.(inductive_mind)) && forallb (NP.no_ind_occ kn) xs));
+   apply andb_and; split;
+   [apply ReflectEq.neqb; marker_inequality|apply All_forallb;all_absent]
+ | NP.tConstruct ?i ?c ?u ?xs =>
+   change (is_true (negb (eqb kn i.(inductive_mind)) && forallb (NP.no_ind_occ kn) xs));
+   apply andb_and; split;
+   [apply ReflectEq.neqb; marker_inequality|apply All_forallb;all_absent]
+ | NP.tProd _ _ _ ?a ?b =>
+   change (is_true (NP.no_ind_occ kn a && NP.no_ind_occ kn b));
+   apply andb_and; split; absent_compute
+ | NP.tLambda _ _ _ ?a _ ?b =>
+   change (is_true (NP.no_ind_occ kn a && NP.no_ind_occ kn b));
+   apply andb_and; split; absent_compute
+ | NP.tApp _ _ _ _ _ ?a ?b =>
+   change (is_true (NP.no_ind_occ kn a && NP.no_ind_occ kn b));
+   apply andb_and; split; absent_compute
+ | NP.tLetIn _ _ ?a ?b ?c _ =>
+   change (is_true ((NP.no_ind_occ kn a && NP.no_ind_occ kn b) && NP.no_ind_occ kn c));
+   apply andb_and; split; [apply andb_and;split;absent_compute|absent_compute]
+ | NP.tProj ?p _ _ _ ?c =>
+   change (is_true (negb (eqb kn p.(proj_ind).(inductive_mind)) && NP.no_ind_occ kn c));
+   apply andb_and; split;
+   [apply ReflectEq.neqb;marker_inequality|absent_compute]
+ end end].
+Ltac witness_step := fail.
+Ltac witness_abstract := fail.
+Ltac witness_abstract_slow :=
+ lazymatch goal with |- abstract_nested_constructor ?env ?owner ?marker ?u ?n ?ps ?ctx ?src ?dst =>
+ let src0 := eval vm_compute in src in
+ let ps0 := eval vm_compute in ps in
+ change (abstract_nested_constructor env owner marker u n ps0 ctx src0 dst)
+ end;
+ first [solve [apply anc_closed; vm_compute; reflexivity]
+ | solve [apply anc_recursive; [apply reflexive_arguments|all_absent]]
+ | eapply anc_product; [witness_abstract|witness_abstract]
+ | eapply anc_lambda; [witness_abstract|witness_abstract]
+ | eapply anc_inductive; [vm_compute; discriminate|
+   let rec children unused :=
+    lazymatch goal with
+    | |- All2 _ [] _ => apply All2_nil
+    | |- All2 _ (_ :: _) _ => eapply All2_cons; [witness_abstract|children tt]
+    end in children tt]
+ | eapply anc_reduction;
+   [lazymatch goal with |- positivity_red ?e ?c ?a ?b => change (positivity_reduction e c a b) end;
+    eapply pos_red_step; [witness_step|apply pos_red_refl]
+   |witness_abstract]
+ | fail 1 "abstraction shape unsupported" ].
+(** The structural checker proves original uniformity and every transformed
+    field by its soundness theorem. Aliases use explicit reduction witnesses. *)
+Ltac witness_abstract ::=
+ first [solve [eapply checked_native_abstraction_sound; vm_compute; reflexivity]
+       |witness_abstract_slow].
+Ltac witness_lookup := first
+ [apply native_cached_lookup; vm_compute; reflexivity
+ |eapply native_cached_inductive; vm_compute; reflexivity
+ |lazy; reflexivity].
+Ltac witness_positive := fail.
+Ltac witness_abs_fields :=
+ lazymatch goal with
+ | |- All _ [] => constructor
+ | |- All _ (_ :: _) => constructor;
+   [lazymatch goal with |- {a : _ & (abstract_nested_constructor ?e ?o ?m ?u ?n ?ps ?ctx ?src a * _)%type} =>
+      let output := eval vm_compute in (checked_native_abstraction o m u n src ps) in
+      lazymatch output with Some ?t => exists t | None => eexists end
+    end;
+    split; [witness_abstract|witness_positive]
+   |witness_abs_fields]
+ end.
+Ltac witness_local_model :=
+ lazymatch goal with |- nested_positive_argument ?env ?owner ?md ?heads ?ctx (NP.tInd ?ind ?inst ?args) =>
+ let found := eval lazy in (PCUICAst.lookup_inductive env ind) in
+ lazymatch found with Some (?container, ?body) =>
+ let count := eval vm_compute in (recursive_prefix owner (firstn container.(NEP.ind_npars) args)) in
+ eapply (npa_nested env owner md heads ctx ind inst args container body count);
+ [ apply PCUICTyping.declared_inductive_from_gen; apply NP.lookup_inductive_declared_gen; witness_lookup
+ | reflexivity
+ | absent_compute
+ | reflexivity
+ | vm_compute; discriminate
+ | reflexivity
+ | cbv; repeat constructor
+ | reflexivity
+ | all_blocks
+ | absent_compute
+ | let marker := fresh "marker" in let missing := fresh "marker_missing" in
+   let different := fresh "marker_owner" in let index := fresh "marker_index" in
+   let heads_fresh := fresh "marker_heads" in let args_fresh := fresh "marker_args" in
+   let sources_fresh := fresh "marker_sources" in
+   intros marker missing different index heads_fresh args_fresh sources_fresh;
+   let cstrs := eval vm_compute in (body.(NEP.ind_ctors)) in
+   lazymatch goal with |- All ?p _ => change (All p cstrs) end;
+   witness_abs_fields
+ ]
+ end end.
+
+Ltac witness_shape t :=
+ lazymatch t with
+ | NP.tApp _ _ _ _ _ ?f _ => witness_shape f
+ | NP.tConst ?c _ => idtac "constant" c
+ | NP.tCase ?ci _ ?c _ => idtac "case" ci; witness_shape c
+ | NP.tProj ?p _ _ _ ?c => idtac "projection" p; witness_shape c
+ | NP.tInd ?i _ _ => idtac "inductive" i
+ | NP.tRel ?n => idtac "variable" n
+ | _ => idtac "other head"
+ end.
+Ltac witness_step ::=
+ lazymatch goal with |- positivity_step ?env ?ctx ?src ?dst =>
+ first [apply pos_beta | apply pos_zeta
+ | lazymatch src with NP.tConst ?c ?u =>
+   let found := eval lazy in (NEP.lookup_env env c) in
+   lazymatch found with Some (NEP.ConstantDecl ?cb) =>
+   let body := eval lazy in (cb.(NEP.cst_body)) in
+   lazymatch body with Some ?b =>
+   eapply (pos_delta env ctx c cb b u); [witness_lookup|reflexivity|vm_compute; reflexivity]
+   end end
+   end
+ | lazymatch src with NP.tCase ?ci ?p (NP.tConstruct _ ?k ?u ?args) ?bs =>
+   let found := eval lazy in (NP.lookup_inductive env ci.(ci_ind)) in
+   lazymatch found with Some (?md, ?body) =>
+   let cd0 := eval lazy in (nth_error body.(NEP.ind_ctors) k) in
+   let br0 := eval lazy in (nth_error bs k) in
+   lazymatch cd0 with Some ?cd => lazymatch br0 with Some ?br =>
+   eapply (pos_iota env ctx ci k u args p bs br md body cd);
+     [witness_lookup|reflexivity|reflexivity|reflexivity|vm_compute;reflexivity|vm_compute;reflexivity|vm_compute;reflexivity|vm_compute;reflexivity]
+   end end end end
+ | lazymatch src with NP.tCase ?ci ?p ?c ?bs =>
+   let found := eval lazy in (NP.lookup_inductive env ci.(ci_ind)) in
+   lazymatch found with Some (?md, ?body) =>
+   eapply (pos_step_case env ctx ci p c _ bs md body); [witness_lookup|reflexivity|witness_step]
+   end end
+ | eapply pos_step_app; [vm_compute;reflexivity|witness_step]
+ | eapply pos_proj; vm_compute; reflexivity
+ | eapply pos_step_proj; witness_step
+ ] end.
+Ltac witness_normalize :=
+ lazymatch goal with
+ | |- nested_positive_argument ?env ?owner ?md ?heads ?ctx ?t =>
+    let t0 := eval vm_compute in t in change (nested_positive_argument env owner md heads ctx t0)
+ | |- nested_positive_container ?env ?owner ?md ?heads ?ctx ?marker ?u ?t =>
+    let t0 := eval vm_compute in t in change (nested_positive_container env owner md heads ctx marker u t0)
+ end.
+Ltac witness_positive ::= witness_normalize; first [solve [apply npa_closed; no_block_compute]
+ | apply npc_product; [witness_positive|witness_positive]
+ | apply npc_conclusion; all_blocks
+ | apply npc_let; witness_positive
+ | apply npa_product; [no_block_compute|witness_positive]
+ | apply npa_let; witness_positive
+ | solve [eapply npa_head; [simpl;auto|all_blocks]]
+ | solve [eapply npa_recursive with (body := List.hd (NEP.Build_one_inductive_body "" [] witness_sort witness_type witness_sort None [] [] Relevant) (NEP.ind_bodies typing_block));
+     [vm_compute;reflexivity|all_blocks|split;vm_compute;reflexivity]]
+ | witness_local_model
+ | eapply npa_reduction; [lazymatch goal with |- positivity_red ?e ?c ?a ?b => change (positivity_reduction e c a b) end; eapply pos_red_step; [witness_step|apply pos_red_refl]|witness_positive]
+ | eapply npc_reduction; [lazymatch goal with |- positivity_red ?e ?c ?a ?b => change (positivity_reduction e c a b) end; eapply pos_red_step; [witness_step|apply pos_red_refl]|witness_positive]
+ | lazymatch goal with |- nested_positive_argument _ _ _ _ _ ?t => witness_shape t | |- nested_positive_container _ _ _ _ _ _ _ ?t => witness_shape t end; fail 1 "positive shape unsupported"
+ ].
+Ltac typing_constructor_witness :=
+ lazymatch goal with |- nested_positive_constructor ?e ?kn ?md ?i ?ctx ?t =>
+ let t0 := eval vm_compute in t in change (nested_positive_constructor e kn md i ctx t0)
+ end;
+ first [apply npc_outer_product; [witness_positive|typing_constructor_witness]
+ | apply npc_outer_let; typing_constructor_witness
+ | apply npc_outer_conclusion; all_blocks].

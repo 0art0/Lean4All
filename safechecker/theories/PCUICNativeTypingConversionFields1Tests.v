@@ -1,0 +1,40 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import BasicAst.
+From MetaRocq.PCUIC Require Import PCUICNestedPositivity.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativeTypingPositivityTactics PCUICNativeTypingConversionFields.
+
+Lemma native_cumul_Sym_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 1).
+Proof. native_conversion_constructor_witness. Qed.
+
+Lemma native_cumul_Construct_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 5).
+Proof. native_conversion_constructor_witness. Qed.
+
+Lemma native_cumul_Lambda_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 9).
+Proof. native_conversion_constructor_witness. Qed.
+
+Lemma native_cumul_Proj_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 13).
+Proof. native_conversion_constructor_witness. Qed.
+
+Lemma native_cumul_zeta_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 17).
+Proof. native_conversion_constructor_witness. Qed.
+
+Lemma native_cumul_fix_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 21).
+Proof. native_conversion_constructor_witness. Qed.
+
+Lemma native_cumul_PI_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 25).
+Proof. native_conversion_constructor_witness. Qed.

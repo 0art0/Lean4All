@@ -240,3 +240,12 @@ Both SafeChecker and UntypedSafeChecker rebuild successfully. The 13 extracted
 environment checks and the 17/343 universe regression/differential checks pass.
 Eight assumption audits, including public environment soundness and completeness,
 add no assumption names to the existing baseline.
+The `PCUICNativeTyping*` regression modules quote the actual native PCUIC
+`typing` declaration, verify constructor-type readback in the Rocq kernel, and
+build nested-positivity witnesses for every constructor. The aggregate theorem
+`native_typing_all_constructors_positive` ranges over the actual quoted
+constructor list, so coverage cannot silently omit an added constructor.
+Container witnesses check their original uniform parameters before
+instantiation and inspect every instantiated field. `anc_lambda` permits the
+required syntactic abstraction underneath higher-order container parameters;
+it does not introduce a positivity rule accepting arbitrary lambdas.

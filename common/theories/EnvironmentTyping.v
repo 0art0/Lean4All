@@ -1550,6 +1550,16 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           (map (lift 1 0) parameters) (vass na sA A :: Γ) B B' ->
         abstract_nested_constructor Σ owner marker u nrec parameters Γ
           (tProd na sA sB A B) (tProd na sA sB A' B')
+    (** Higher-order container parameters can hide the original recursive head
+        under lambdas (e.g. [cumul_ctx_inst (fun Γ t u A => cumulSpec0 ...)]).
+        This is syntactic head abstraction, not a positivity rule for lambdas.
+        The instantiated container fields are still checked separately. *)
+    | anc_lambda parameters Γ na sA sB A B b A' b' :
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
+        abstract_nested_constructor Σ owner marker u nrec
+          (map (lift 1 0) parameters) (vass na sA A :: Γ) b b' ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tLambda na sA sB A B b) (tLambda na sA sB A' B b')
     | anc_reduction parameters Γ t reduct abstracted :
         positivity_red Σ Γ t reduct ->
         abstract_nested_constructor Σ owner marker u nrec parameters Γ reduct abstracted ->
@@ -2244,6 +2254,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         parameters Γ args uniform absent |
         parameters Γ ind v args args' different children |
         parameters Γ na sA sB A B A' B' domain codomain |
+        parameters Γ na sA sB A B b A' b' domain body |
         parameters Γ t reduct abstracted reduced rest].
       - now apply anc_closed.
       - apply anc_recursive; [|exact absent].
@@ -2253,6 +2264,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         + constructor.
         + constructor; [eapply transport; eassumption|eapply pairs; eassumption].
       - apply anc_product; [eapply transport; exact domain|eapply transport; exact codomain].
+      - apply anc_lambda; [eapply transport; exact domain|eapply transport; exact body].
       - eapply anc_reduction; [apply hr; exact reduced|eapply transport; exact rest].
     Qed.
 
