@@ -515,6 +515,12 @@ Corollary template_direct_constant_complete Γ kn inst cb
 Proof. now apply direct_constant_complete. Qed.
 
 
+(** Keep the application-shape split separate from the recursive correctness
+    proof: splitting here would copy its induction hypothesis and witnesses. *)
+Local Lemma direct_mkApps_nonapp f a args :
+  T.isApp f = false -> T.mkApps f (a :: args) = T.tApp f (a :: args).
+Proof. destruct f; cbn; intros; congruence. Qed.
+
 (** One induction proves both definedness on arbitrary raw input and
     soundness of success. The context is certified, but the input term is not. *)
 Theorem template_direct_infer_correct raw : forall Γ,
@@ -568,7 +574,7 @@ Proof.
     pose proof (complete := direct_spine_correct Γ raw _ _ (ih raw Γ wfΓ) arguments_correct).
     cbn [map fst] in complete. rw map_map in complete. cbn in complete.
     rw map_id in complete.
-    destruct raw; try exact complete; discriminate canonical.
+    rw -(direct_mkApps_nonapp raw a args canonical). exact complete.
   - now apply direct_constant_correct.
 Qed.
 

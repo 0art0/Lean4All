@@ -140,3 +140,39 @@ includes the direct, staged, conversion, and positivity regression modules.
 Then run `python3 tools/test-direct-environment.py` to extract the public direct
 environment checker and exercise it as OCaml. Use `--switch NAME` when a different
 opam switch contains the repository's Rocq compiler.
+
+### Proof compilation times
+
+After a build, `python3 tools/report-proof-times.py --files` ranks proof
+construction and kernel-checking times from Rocq's `.aux` files. Stale sources,
+incomplete builds, and orphaned timing files are skipped. Use `--json --limit 0`
+to save all timings for comparison; file totals also include imports and
+definition elaboration.
+
+Profiling the universe branch identified repeated expansion of large dependent
+proofs. Application-shape reasoning now has a small separate lemma, certificate
+children use a generic forest-membership bound, positivity of certificate sizes
+uses the successor rule directly, and case/relevance proofs preserve shared
+definitions or reuse bind transport. The theorem statements and checking
+algorithms are unchanged.
+
+Indicative local samples on Rocq 9.4+alpha, in seconds of proof construction plus
+kernel checking:
+
+| Proof | Before | After |
+| --- | ---: | ---: |
+| `template_direct_infer_correct` | 55.252 | 0.308 |
+| `comparison_certificate_child_smaller` | 28.385 | 0.002 |
+| `certified_derivation_size_positive` | 30.190 | 1.312 |
+| `try_compare_origin_cases_total` | 52.966 | 33.084 |
+| `template_split_relevance_accessible` | 29.667 | 14.422 |
+
+The samples and unchanged-statement hashes are recorded in
+`tools/benchmarks/proof-compilation.json`. These are individual-proof timings,
+not a measurement of total parallel-build speedup. Other conversion proofs
+remain visible in the report for subsequent profiling.
+
+Both SafeChecker and UntypedSafeChecker rebuild successfully. The 13 extracted
+environment checks and the 17/343 universe regression/differential checks pass.
+Eight assumption audits, including public environment soundness and completeness,
+add no assumption names to the existing baseline.

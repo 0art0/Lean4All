@@ -379,7 +379,7 @@ Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Lemma certified_derivation_size_positive j (cert : C.certified_derivation Σ j) :
   0 < certified_derivation_size j cert.
-Proof. destruct cert; cbn; lia. Qed.
+Proof. destruct cert; apply Nat.lt_0_succ. Qed.
 
 Lemma size_red_refl Γ t : csize (C.dn_red_refl Σ Γ t) = 1.
 Proof. reflexivity. Qed.

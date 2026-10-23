@@ -1,0 +1,82 @@
+{
+  "baseline_revision": "1551e41dddc1fc99ab463844921879a5774b0921",
+  "compiler": "Rocq 9.4+alpha, OCaml 4.14.2 (rocq-dev)",
+  "measurement": "Rocq .aux proof_build_time + proof_check_time, excluding imports and other file overhead. Single local samples; not a whole-build benchmark. Direct-checker baseline uses its previous successful build; other pairs were compiled separately with rocq compile -time. The same theorem statements are retained.",
+  "proofs": [
+    {
+      "file": "safechecker/theories/TemplateDirectCheck.v",
+      "proof": "template_direct_infer_correct",
+      "statement_sha256": "8c2eda80f7afdeda8ecdce41ac1c14c0e6cb511b464ff10768c4d441c5bec79d",
+      "before": {
+        "build_seconds": 42.518,
+        "check_seconds": 12.734,
+        "total_seconds": 55.252
+      },
+      "after": {
+        "build_seconds": 0.163,
+        "check_seconds": 0.145,
+        "total_seconds": 0.308
+      }
+    },
+    {
+      "file": "safechecker/theories/PCUICCertifiedComparisonOrder.v",
+      "proof": "comparison_certificate_child_smaller",
+      "statement_sha256": "cb087ac1274c9a03c6f8f3f3993a82dd6b65bed18ff5b36f4bfa081b941aef82",
+      "before": {
+        "build_seconds": 13.725,
+        "check_seconds": 14.66,
+        "total_seconds": 28.385
+      },
+      "after": {
+        "build_seconds": 0.001,
+        "check_seconds": 0.001,
+        "total_seconds": 0.002
+      }
+    },
+    {
+      "file": "safechecker/theories/TemplateConversionHeadRanks.v",
+      "proof": "certified_derivation_size_positive",
+      "statement_sha256": "7a89417003366816f6fb1e206615d3932427089ec8d6f1847aa45ab06e073675",
+      "before": {
+        "build_seconds": 25.969,
+        "check_seconds": 4.221,
+        "total_seconds": 30.19
+      },
+      "after": {
+        "build_seconds": 0.988,
+        "check_seconds": 0.324,
+        "total_seconds": 1.312
+      }
+    },
+    {
+      "file": "safechecker/theories/PCUICSafeConversionCaseProgress.v",
+      "proof": "try_compare_origin_cases_total",
+      "statement_sha256": "39cd4f3c656a4ede463df3df884059ab3114186d8392cf6acb95e13f2b87d520",
+      "before": {
+        "build_seconds": 35.883,
+        "check_seconds": 17.083,
+        "total_seconds": 52.966
+      },
+      "after": {
+        "build_seconds": 24.021,
+        "check_seconds": 9.063,
+        "total_seconds": 33.084
+      }
+    },
+    {
+      "file": "safechecker/theories/TemplateConversionSplitNeutrals.v",
+      "proof": "template_split_relevance_accessible",
+      "statement_sha256": "9b48c59076a0b572a024f80bc95f94f66463d31104e3149a8ea7acfab0dd496a",
+      "before": {
+        "build_seconds": 17.705,
+        "check_seconds": 11.962,
+        "total_seconds": 29.667
+      },
+      "after": {
+        "build_seconds": 9.884,
+        "check_seconds": 4.538,
+        "total_seconds": 14.422
+      }
+    }
+  ]
+}
