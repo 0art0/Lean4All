@@ -131,7 +131,7 @@ Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop
   kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
 }.
 
-Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} (assumptions : direct_kernel_assumptions) :
+Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations} (assumptions : direct_kernel_assumptions) :
   direct_inductive_resources template_guard.
 Proof.
   destruct assumptions as [injectivity normalization comparison].
@@ -143,14 +143,14 @@ Qed.
     correctness of the PCUIC guard and the coincidence of the Template guard
     with it are part of the certificate, since they depend on the flags. *)
 Inductive direct_kernel_environment_certificate {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop : Prop :=
-| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgco : TemplateGuardCoincide} :
+| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations} :
     sprop = use_sprop -> direct_kernel_assumptions -> direct_kernel_environment_certificate sprop.
 
 Definition direct_kernel_environment_domain {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw
     (certificate : direct_kernel_environment_certificate sprop) :
   defined (direct_kernel_environment sprop template_guard raw).
 Proof.
-  destruct certificate as [cf gcc tgco -> assumptions].
+  destruct certificate as [cf gcc tgco tgob -> assumptions].
   destruct (direct_kernel_environment_correct template_guard (template_guard_resources assumptions) raw)
     as [r [[domain computed] sound]]. exact domain.
 Qed.
@@ -164,7 +164,7 @@ Theorem check_template_kernel_environment_sound {gc : GuardChecker} {tgc : Templ
   ∥ ∑ (cf : checker_flags) Σ, @wf cf gc Σ * (trans_global_env Σ = Some checked) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf gcc tgco -> assumptions].
+  destruct certificate as [cf gcc tgco tgob -> assumptions].
   destruct (direct_kernel_environment_correct template_guard (template_guard_resources assumptions) raw)
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.

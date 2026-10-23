@@ -1854,9 +1854,9 @@ Proof.
   destruct (normal_derivation_neutral_fix_form _ h' _ _ _ eq_refl)
     as (nds' & nargs' & ->).
   destruct (normal_derivation_neutral_fix_inv h)
-    as (mf & decl & ar & T & he & hdecl & ht & hg & hty & hbody & hw & hdefs & hargs).
+    as (mf & decl & ar & T & he & hdecl & ht & hg & hty & hbody & hw & hob & hdefs & hargs).
   destruct (normal_derivation_neutral_fix_inv h')
-    as (mf' & decl' & ar' & T' & he' & hdecl' & ht' & hg' & hty' & hbody' & hw' & hdefs' & hargs').
+    as (mf' & decl' & ar' & T' & he' & hdecl' & ht' & hg' & hty' & hbody' & hw' & hob' & hdefs' & hargs').
   apply mkApps_notApp_inj in he as [eh ea]; [|reflexivity|reflexivity].
   apply mkApps_notApp_inj in he' as [eh' ea']; [|reflexivity|reflexivity].
   noconf eh. noconf eh'. subst ar ar'.
@@ -3163,7 +3163,7 @@ Proof.
       induction hm; intros m2 B2 sB2 ej'; noconf ej';
         try (exfalso; head_absurd).
       - exfalso. apply (f_equal head) in H.
-        rw (head_tapp (mk_app_annot na sA sB A0 B a1) f0)
+        rw (head_tapp (mk_app_annot na sA sB A0 B a2) f0)
           head_mkApps in H.
         unfold isFixApp in e0. rw H in e0. discriminate e0.
       - apply mkApps_notApp_inj in H as [he ha];

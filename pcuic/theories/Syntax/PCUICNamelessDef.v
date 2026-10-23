@@ -2,9 +2,7 @@
 From Stdlib Require Import RelationClasses.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
-     PCUICLiftSubst PCUICEquality PCUICTyping PCUICPosition PCUICUnivSubst
-     PCUICSigmaCalculus (* for context manipulations *).
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect.
 

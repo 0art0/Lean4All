@@ -1006,9 +1006,9 @@ Proof.
     eapply conversion_retype; [exact wfΣ| |exact left].
     eapply cumul_CoFix; eassumption.
   - destruct (inversion_tFix (wfΣ := wfΣ) left)
-      as [decl [local [guard [selected [types [bodies wf_block]]]]]].
+      as [decl [local [guard [selected [types [bodies [wf_block obs]]]]]]].
     destruct (inversion_tFix (wfΣ := wfΣ) right)
-      as [decl' [local' [guard' [selected' [types' [bodies' wf_block']]]]]].
+      as [decl' [local' [guard' [selected' [types' [bodies' [wf_block' obs']]]]]]].
     eapply conversion_retype; [exact wfΣ| |exact left].
     eapply cumul_Fix; eassumption.
 Qed.

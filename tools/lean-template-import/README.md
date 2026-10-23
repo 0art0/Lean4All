@@ -75,8 +75,13 @@ METALEAN_IMPORT=direct lean-kernel-arena/checkers/metalean/run.sh input.ndjson
 
 Only the environment checker can produce acceptance. Translation and relevance
 discovery are unverified OCaml code and can refuse inputs; this is not a proved
-translation from Lean typing. The executable retains the pipeline's temporary
-guard checker that always answers guarded. It adds no axioms or proof
+translation from Lean typing. The checker runs the kernel without a guard
+condition (the guard checker `accept_all_guard`), with the Template guard
+`direct_unguarded_template_guard`, which checks the kernel's syntactic
+restrictions on recursive blocks (`wf_fixpoint`, `wf_cofixpoint`) and is
+specified by `direct_unguarded_guard_spec`. The soundness theorem covers this
+run (`direct_unguarded_environment_correct`), under the injectivity,
+normalization and comparison properties. It adds no axioms or proof
 assumptions. The kernel's ban on unfolding fixpoints over proofs is unchanged.
 
 ## Current coverage

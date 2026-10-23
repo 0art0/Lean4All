@@ -30,6 +30,7 @@ theories/Syntax/PCUICViews.v
 theories/PCUICEquality.v
 theories/PCUICContextSubst.v
 theories/PCUICSigmaCalculus.v
+theories/PCUICFixObligation.v
 theories/PCUICGuard.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICPositivityReduction.v
@@ -45,6 +46,8 @@ theories/Conversion/PCUICClosedConv.v
 theories/Typing/PCUICClosedTyp.v
 theories/Conversion/PCUICOnFreeVarsConv.v
 theories/Conversion/PCUICOnFreeVarsSpec.v
+theories/PCUICGuardCorrectSpec.v
+theories/PCUICGuardObligations.v
 theories/PCUICGuardSpecification.v
 theories/PCUICGlobalEnv.v
 theories/PCUICUnfinishedInductives.v
@@ -52,6 +55,7 @@ theories/Typing/PCUICCompletion.v
 
 theories/Conversion/PCUICRenameConv.v
 theories/Conversion/PCUICInstConv.v
+theories/PCUICFixObligationSubst.v
 theories/Conversion/PCUICWeakeningConv.v
 theories/Typing/PCUICRenameTyp.v
 theories/Typing/PCUICWeakeningTyp.v

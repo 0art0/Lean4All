@@ -590,7 +590,7 @@ Proof.
         apply closedn_on_free_vars. exact (Hprojty _ _ _ _ _ hdecl).
 
   (* --- 15. cumul_Fix ------------------------------------------ proved -- *)
-  - intros Γ pb mfix mfix' idx decl hnth _ _ _ hty1 hbod1 hty2 hbod2 _ _ _ hΓ.
+  - intros Γ pb mfix mfix' idx decl hnth _ _ _ hty1 hbod1 hty2 hbod2 _ _ _ _ _ hΓ.
     assert (hdtype : forall m, All (on_def_type (lift_typing1 (typing Σ)) Γ) m ->
               All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) m).
     { intros m hm. eapply All_impl; tea.

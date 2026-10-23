@@ -43,11 +43,12 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICCases PCUICSigmaCalculus PCUICRenameDef PCUICTyping PCUICCumulativitySpec
   PCUICGlobalEnv PCUICOnFreeVars PCUICClosed PCUICClosedTyp PCUICEquality
-  PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICCtxInst PCUICGuardSpecification
+  PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICCtxInst PCUICGuardSpecification PCUICFixObligationSubst
   PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Conversion Require Import PCUICRenameConv PCUICWeakeningConv
   PCUICInstConv PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
+From MetaRocq.PCUIC Require Import PCUICFixObligationSubst.
 Import TypingCertificates.
 
 Set Default Goal Selector "!".
@@ -1684,6 +1685,7 @@ Lemma ren_neutral_fix {mfix idx decl args A nds nargs s} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
   wf_fixpoint Σ mfix ->
+  All (fun ob => typing Σ Γ (ob_lambda ob) (ob_pi ob) × typing Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
   certified_derivation Σ (nj_whne Δ
     (rename g (mkApps (tFix mfix idx) args))) ->
   certified_derivation Σ (nj_mfix Δ (rename_context g (fix_context mfix))
@@ -1696,7 +1698,7 @@ Lemma ren_neutral_fix {mfix idx decl args A nds nargs s} :
     (rename g (mkApps (tFix mfix idx) args))
     (rename_nf g (nfFix idx nds nargs)) (rename g A) s).
 Proof.
-  intros hw hnth ht hA hguard hdty hdbo hwff hne hmfix hsp.
+  intros hw hnth ht hA hguard hdty hdbo hwff hobs hne hmfix hsp.
   assert (elen : nf_len nds = #|mfix|).
   { pose proof (h := nf_len_mfix hmfix).
     rw nf_len_rename_mfix length_map in h. exact h. }
@@ -1706,10 +1708,13 @@ Proof.
   - rw nth_error_map hnth //.
   - pose proof (h := nren_typing hr ht). rw rename_mkApps in h. cbn in h. exact h.
   - pose proof (h := nren_typing hr hA). cbn in h. exact h.
-  - exact (fix_guard_rename _ _ _ _ _ _ (snd (fst hr)) hguard).
+  - exact (guard_rename Fix _ _ (wfΣ := wfΣ) _ _ _ _ (snd (fst hr)) hguard).
   - exact (nren_on_def_type hw hdty).
   - exact (nren_on_def_body hw hdbo).
   - now eapply rename_wf_fixpoint.
+  - eapply (fix_obligations_All_rename Σ wfΣ Γ mfix g hguard hobs); [|obligations_typed].
+    intros ob [ht1 ht2]. cbv beta delta [on_obligation]. rw ob_lambda_rename ob_pi_rename ob_pi_sort_inst.
+    exact (nren_typing hr ht1, nren_typing hr ht2).
   - exact hne.
   - rw (fix_context_length mfix) in hmfix.
     rw /rename_mfix rename_fix_context. exact hmfix.
@@ -1755,7 +1760,7 @@ Proof.
   - exact hd.
   - exact heta.
   - pose proof (h := nren_typing hr ht). rw rename_mkApps in h. cbn in h. exact h.
-  - exact (cofix_guard_rename _ _ _ _ _ _ (snd (fst hr)) hguard).
+  - exact (cofix_guard_rename _ _ _ _ _ _ _ (snd (fst hr)) hguard).
   - exact (nren_on_def_type hw hdty).
   - exact (nren_on_def_body hw hdbo).
   - now eapply rename_wf_cofixpoint.

@@ -62,7 +62,7 @@ Qed.
 End BranchCertificateChecking.
 
 Section EventualBranches.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (settings : validation_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ)
   (infer : nat -> forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
 Local Abbreviation hInj := settings.(validation_injectivity).

@@ -759,9 +759,9 @@ Proof.
    apply sq. eapply conversion_retype; [exact wfΣ| |exact left].
    eapply cumul_CoFix; eassumption.
  - destruct (inversion_tFix (wfΣ := wfΣ) left)
-     as [decl [local [guard [selected [types [bodies wf_block]]]]]].
+     as [decl [local [guard [selected [types [bodies [wf_block obs]]]]]]].
    destruct (inversion_tFix (wfΣ := wfΣ) right)
-     as [decl' [local' [guard' [selected' [types' [bodies' wf_block']]]]]].
+     as [decl' [local' [guard' [selected' [types' [bodies' [wf_block' obs']]]]]]].
    apply sq. eapply conversion_retype; [exact wfΣ| |exact left].
    eapply cumul_Fix; eassumption.
 Qed.
@@ -2541,9 +2541,9 @@ Lemma template_split_fix_block_conversion Γ ds es idx
 Proof.
  intros A B left right. destruct block as [block].
  destruct (inversion_tFix (wfΣ := wfΣ) left)
-   as [decl [local [guard [selected [types [bodies wf_block]]]]]].
+   as [decl [local [guard [selected [types [bodies [wf_block obs]]]]]]].
  destruct (inversion_tFix (wfΣ := wfΣ) right)
-   as [decl' [local' [guard' [selected' [types' [bodies' wf_block']]]]]].
+   as [decl' [local' [guard' [selected' [types' [bodies' [wf_block' obs']]]]]]].
  apply sq. eapply conversion_retype; [exact wfΣ| |exact left].
  eapply cumul_Fix; eassumption.
 Qed.

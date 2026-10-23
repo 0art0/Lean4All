@@ -507,8 +507,19 @@ Proof using wfΣ gc gcc.
     exact (type_Proj Σ Γ' pr c u mdecl idecl cdecl pdecl args sp isdecl cu
              (ihc _ h w) e (ctx_inst_cc hpars h w) (ihs _ h w) hcompat).
 
-  (* T12, T13. type_Fix, type_CoFix *)
-  - cc_fix_typing type_Fix fix_guard_context_cumulativity.
+  (* T12. type_Fix *)
+  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix hobs Γ' h w.
+    destruct (wfl_cc wffixctx h w) as [wf' h'].
+    eapply type_Fix.
+    + exact w.
+    + eapply fix_guard_context_cumulativity; [exact (cumul_ctx_pb_undec h)|exact guard].
+    + exact hdecl.
+    + exact (all_on_def_type_cc hmfixt h w).
+    + exact (all_on_def_body_cc hmfixb h' wf').
+    + exact wffix.
+    + eapply All_impl; [exact hobs|]. intros ob [[_ ih] [_ ihs]]. exact (ih _ h w, ihs _ h w).
+
+  (* T13. type_CoFix *)
   - cc_fix_typing type_CoFix cofix_guard_context_cumulativity.
 
   (* T14. type_Cumul *)
@@ -673,8 +684,27 @@ Proof using wfΣ gc gcc.
       |exact (ihps _ h w)|exact (cumul_ctx_inst_cc hargs h w)|exact (icc _ h w)
       |exact hcompat].
 
-  (* C15, C16. cumul_Fix, cumul_CoFix *)
-  - cc_fix_cumul cumul_Fix fix_guard_context_cumulativity.
+  (* C15. cumul_Fix *)
+  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+      wf1 wf2 hmf hob1 hob2 Γ' h w.
+    destruct (wfl_cc wfc1 h w) as [w1 h1].
+    destruct (wfl_cc wfc2 h w) as [w2 h2].
+    eapply cumul_Fix.
+    + exact hnth.
+    + exact w.
+    + eapply fix_guard_context_cumulativity; [exact (cumul_ctx_pb_undec h)|exact g1].
+    + eapply fix_guard_context_cumulativity; [exact (cumul_ctx_pb_undec h)|exact g2].
+    + exact (all_on_def_type_cc hty1 h w).
+    + exact (all_on_def_body_cc hbod1 h1 w1).
+    + exact (all_on_def_type_cc hty2 h w).
+    + exact (all_on_def_body_cc hbod2 h2 w2).
+    + exact wf1.
+    + exact wf2.
+    + exact (cumul_mfixpoint_cc wfc1 hmf h w).
+    + eapply All_impl; [exact hob1|]. intros ob [[_ ih] [_ ihs]]. exact (ih _ h w, ihs _ h w).
+    + eapply All_impl; [exact hob2|]. intros ob [[_ ih] [_ ihs]]. exact (ih _ h w, ihs _ h w).
+
+  (* C16. cumul_CoFix *)
   - cc_fix_cumul cumul_CoFix cofix_guard_context_cumulativity.
 
   (* C17. cumul_beta *)

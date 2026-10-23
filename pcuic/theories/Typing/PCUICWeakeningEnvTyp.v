@@ -611,6 +611,14 @@ Section Helpers.
   Lemma cofixg_wk Γ mfix : cofix_guard Σ Γ mfix -> cofix_guard Σx Γ mfix.
   Proof using cf gc gcc Σ0 φ Σ' ext. apply cofix_guard_extends; tea. Qed.
 
+  Lemma obs_wk Γ mfix : fix_guard Σ Γ mfix ->
+    All (fun ob => TPw Σ Γ (ob_lambda ob) (ob_pi ob) × TPw Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
+    All (fun ob => (Σx ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σx ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σx mfix).
+  Proof using cf gc gcc Σ0 φ Σ' ext.
+    intros hg H. rw (PCUICGuardObligations.fix_obligation_list_agree Σ Σx Γ mfix ext hg).
+    eapply All_impl; tea. intros ob [[_ IH1] [_ IH2]]. split; [now apply IH1|now apply IH2].
+  Qed.
+
   Lemma dconst_wk c decl : declared_constant Σ c decl -> declared_constant Σx c decl.
   Proof using cf Σ0 φ Σ' ext. intro; eapply lookup_agree_declared_constant; tea. Qed.
 
@@ -638,7 +646,7 @@ Create HintDb wk.
   prim_wk isrel_wk isirrel_wk all3_wk cumul_ctx_inst_wk
   cumpred_wk cumbrs_wk cummfix_wk
   wfsort_wk wfuniv_wk cie_wk csort_wk cui_wk cindu_wk cctru_wk
-  wffix_wk wfcofix_wk fixg_wk cofixg_wk
+  wffix_wk wfcofix_wk fixg_wk cofixg_wk obs_wk
   dconst_wk dind_wk dctor_wk dproj_wk primc_wk : wk.
 
 (** Every direct recursive premise arrives as an implication

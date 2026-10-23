@@ -321,6 +321,15 @@ Section Helpers.
   Lemma fixg_cp Γ mfix : fix_guard Σ Γ mfix -> fix_guard Σx Γ mfix.
   Proof using cf gc gcc Σ0 φ Σ' ext. destruct ext; exact (fix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
 
+  Lemma obs_cp Γ mfix : fix_guard Σ Γ mfix ->
+    All (fun ob => TPc Σ Γ (ob_lambda ob) (ob_pi ob) × TPc Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
+    All (fun ob => (Σx ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σx ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σx mfix).
+  Proof using cf gc gcc Σ0 φ Σ' ext.
+    destruct ext. intros hg H.
+    eapply (PCUICGuardObligations.fix_obligations_All_arities (Σ, φ) kn md Γ mfix d hg).
+    eapply All_impl; [exact H|]. intros ob [[_ IH1] [_ IH2]]. split; [now apply IH1|now apply IH2].
+  Qed.
+
   Lemma cofixg_cp Γ mfix : cofix_guard Σ Γ mfix -> cofix_guard Σx Γ mfix.
   Proof using cf gc gcc Σ0 φ Σ' ext. destruct ext; exact (cofix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
 
@@ -356,7 +365,7 @@ Create HintDb cp.
   prim_cp isrel_cp isirrel_cp all3_cp cumul_ctx_inst_cp
   cumpred_cp cumbrs_cp cummfix_cp
   wfsort_cp wfuniv_cp cie_cp csort_cp cui_cp
-  wffix_cp wfcofix_cp fixg_cp cofixg_cp
+  wffix_cp wfcofix_cp fixg_cp cofixg_cp obs_cp
   dcase_cp dconst_cp dctor_cp dproj_cp primc_cp : cp.
 
 (** Specialize recursive transport hypotheses at the completed environment. *)
