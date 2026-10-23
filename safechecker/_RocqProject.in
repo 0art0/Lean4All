@@ -4,6 +4,7 @@
 -R ../pcuic/theories MetaRocq.PCUIC
 -R ../template-rocq/theories MetaRocq.Template
 -R ../template-pcuic/theories MetaRocq.TemplatePCUIC
+-R ../export/theories MetaRocq.Export
 
 theories/PCUICEqualityDec.v
 theories/TemplateSyntaxEquality.v
@@ -189,3 +190,8 @@ theories/TemplateDirectCheckRecursiveTests.v
 theories/TemplateDirectCheckCaseTests.v
 theories/TemplateConversionSplitTests.v
 theories/TemplateDirectInductiveTests.v
+
+# The import, check, print pipeline over the NDJSON export format (../export)
+theories/TemplateExportSupport.v
+theories/TemplateExportPipeline.v
+theories/TemplateExportPipelineTests.v

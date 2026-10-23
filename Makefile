@@ -1,5 +1,5 @@
 
-all: printconf pcuic safechecker template-pcuic untyped-safechecker setmodel
+all: printconf pcuic export safechecker template-pcuic untyped-safechecker setmodel
 
 -include Makefile.conf
 
@@ -12,7 +12,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-.PHONY: printconf all utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker setmodel install uninstall html clean mrproper .merlin checktodos checkclosure
+.PHONY: printconf all utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
 
 printconf:
 ifeq '$(METAROCQ_CONFIG)' 'local'
@@ -33,6 +33,7 @@ install: all
 	$(MAKE) -C safechecker install
 	$(MAKE) -C template-rocq install
 	$(MAKE) -C template-pcuic install
+	$(MAKE) -C export install
 
 uninstall:
 	$(MAKE) -C utils uninstall
@@ -41,6 +42,7 @@ uninstall:
 	$(MAKE) -C safechecker uninstall
 	$(MAKE) -C template-rocq uninstall
 	$(MAKE) -C template-pcuic uninstall
+	$(MAKE) -C export uninstall
 
 html: all
 	"rocq doc" --multi-index -toc -utf8 -html \
@@ -53,6 +55,7 @@ html: all
 		-R safechecker/theories MetaRocq.SafeChecker \
 		-R template-rocq/theories MetaRocq.Template \
 		-R template-pcuic/theories MetaRocq.TemplatePCUIC \
+		-R export/theories MetaRocq.Export \
 		-d html */theories/*.v */theories/*/*.v
 	# Overwritten by rocq doc
 	git checkout -- html/coqdoc.css
@@ -65,6 +68,7 @@ clean:
 	$(MAKE) -C setmodel clean
 	$(MAKE) -C template-rocq clean
 	$(MAKE) -C template-pcuic clean
+	$(MAKE) -C export clean
 
 vos:
 	$(MAKE) -C utils
@@ -73,6 +77,7 @@ vos:
 	$(MAKE) -C safechecker vos
 	$(MAKE) -C template-rocq vos
 	$(MAKE) -C template-pcuic vos
+	$(MAKE) -C export vos
 
 quick:
 	$(MAKE) -C utils
@@ -81,6 +86,7 @@ quick:
 	$(MAKE) -C safechecker quick
 	$(MAKE) -C template-rocq quick
 	$(MAKE) -C template-pcuic quick
+	$(MAKE) -C export quick
 
 mrproper:
 	$(MAKE) -C utils mrproper
@@ -90,6 +96,7 @@ mrproper:
 	$(MAKE) -C setmodel mrproper
 	$(MAKE) -C template-rocq mrproper
 	$(MAKE) -C template-pcuic mrproper
+	$(MAKE) -C export mrproper
 
 .merlin:
 	$(MAKE) -C utils .merlin
@@ -98,6 +105,7 @@ mrproper:
 	$(MAKE) -C safechecker .merlin
 	$(MAKE) -C template-rocq .merlin
 	$(MAKE) -C template-pcuic .merlin
+	$(MAKE) -C export .merlin
 
 utils:
 	$(MAKE) -C utils
@@ -114,7 +122,10 @@ template-rocq: common
 template-pcuic: pcuic template-rocq
 	$(MAKE) -C template-pcuic
 
-safechecker: pcuic template-pcuic
+export: template-rocq
+	$(MAKE) -C export
+
+safechecker: pcuic template-pcuic export
 	$(MAKE) -C safechecker
 
 setmodel: pcuic safechecker
@@ -122,6 +133,10 @@ setmodel: pcuic safechecker
 
 untyped-safechecker: safechecker
 	$(MAKE) -C UntypedSafeChecker
+
+# The extracted export -> check -> print executable; needs OCaml, not in `all`.
+pipeline: safechecker
+	$(MAKE) -C pipeline
 
 ci:
 	./configure.sh local
