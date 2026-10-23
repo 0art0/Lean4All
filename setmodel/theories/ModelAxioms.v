@@ -47,6 +47,37 @@ Definition em_hyp : SProp := forall a A : ZFSet, a ∈ A ∨ ¬ (a ∈ A).
 (** Global choice, for the axiom of choice in the theory. *)
 Definition ac_hyp : SProp := forall X : ZFSet, exS ZFSet (fun y => y ∈ X) -> ZFchoice X ∈ X.
 
+(** Excluded middle on a strict proposition, from excluded middle on
+    membership. *)
+Lemma em_prop (hem : em_hyp) (Q : SProp) : Q ∨ ¬ Q.
+Proof.
+  destruct (hem ∅ (ZFcomp oneS (fun _ => Q))) as [h|h].
+  - left. apply ZFincomp in h. exact (sndS h).
+  - right. intros q. apply h. apply ZFincomp. split; [exact empty_in_oneS|exact q].
+Qed.
+
+(** Global choice proves excluded middle (Diaconescu): the elements chosen
+    in [{x ∈ {∅, 1} | x = ∅ ∨ φ}] and [{x ∈ {∅, 1} | x = 1 ∨ φ}] decide
+    [φ]. *)
+Lemma ac_em (hac : ac_hyp) : em_hyp.
+Proof.
+  intros a A.
+  set (B := ZFpairing ∅ oneS).
+  set (U := ZFcomp B (fun x => x ≡ ∅ ∨ a ∈ A)). set (V := ZFcomp B (fun x => x ≡ oneS ∨ a ∈ A)).
+  assert (hU : ZFchoice U ∈ U).
+  { apply hac. exists ∅. apply ZFincomp. split; [apply ZFinpairing; left; reflexivity|left; reflexivity]. }
+  assert (hV : ZFchoice V ∈ V).
+  { apply hac. exists oneS. apply ZFincomp. split; [apply ZFinpairing; right; reflexivity|left; reflexivity]. }
+  apply ZFincomp in hU. destruct hU as [_ [hu|hφ]]; [|left; exact hφ].
+  apply ZFincomp in hV. destruct hV as [_ [hv|hφ]]; [|left; exact hφ].
+  right. intros hφ.
+  assert (e : U ≡ V).
+  { apply ZFext; intros z hz; apply ZFincomp in hz; apply ZFincomp;
+      (split; [exact (fstS hz)|right; exact hφ]). }
+  pose proof (trans (sym hu) (trans (fequal ZFchoice e) hv)) as e01.
+  exact (ZFinempty _ (transpS (fun z => ∅ ∈ z) (sym e01) empty_in_oneS)).
+Qed.
+
 Lemma axiom_valid_ok {cf : checker_flags} Σr φ T : axiom_valid Σr φ T -> axiom_ok Σr φ T.
 Proof. intros h v hv. exact (ZFchoice_empty _ (h v hv)). Qed.
 
@@ -687,6 +718,177 @@ Proof.
     exact (transpS (fun z => z ∈ A) (in_prop_empty A a hA ha) ha).
 Qed.
 
+(** *** Indefinite description *)
+
+Record sigma_fields (ps : sort -> bool) (mdecl : mutual_inductive_body) : Type := {
+  sg_dP : context_decl; sg_dA : context_decl; sg_idecl : one_inductive_body; sg_cdecl : constructor_body;
+  sg_dp : context_decl; sg_dx : context_decl; sg_sa : sort;
+  sg_npars : mdecl.(ind_npars) = 2;
+  sg_params : mdecl.(ind_params) = [sg_dP; sg_dA];
+  sg_bP : sg_dP.(decl_body) = None;
+  sg_bA : sg_dA.(decl_body) = None;
+  sg_bodies : mdecl.(ind_bodies) = [sg_idecl];
+  sg_sort : ps sg_idecl.(ind_sort);
+  sg_ctors : sg_idecl.(ind_ctors) = [sg_cdecl];
+  sg_args : sg_cdecl.(cstr_args) = [sg_dp; sg_dx];
+  sg_indices : sg_cdecl.(cstr_indices) = [];
+  sg_bp : sg_dp.(decl_body) = None;
+  sg_bx : sg_dx.(decl_body) = None;
+  sg_tx : sg_dx.(decl_type) = tRel 1;
+  sg_tp : ∑ na sA A B, sg_dp.(decl_type) = tApp na sA sg_sa A B (tRel 1) (tRel 0);
+  sg_rel : Sort.is_propositional sg_sa = false }.
+
+Lemma sigma_shape_inv ps mdecl : sigma_shape ps mdecl -> sigma_fields ps mdecl.
+Proof.
+  intros h. unfold sigma_shape in h. dmatch h. rtoProp.
+  match goal with e : is_true (type_sort _) |- _ => apply type_sort_false in e end.
+  econstructor; try solve [reflexivity|eassumption]. do 4 eexists. reflexivity.
+Qed.
+
+Lemma ex_elim ind u v A P x :
+  ind_shaped ex_shape Σr.(declarations) ind -> x ∈ g.(g_ind) ind u v [A; P] ->
+  exS ZFSet (fun a => a ∈ A ∧ exS ZFSet (fun p => p ∈ app P a)).
+Proof.
+  intros he hx. destruct (ind_shaped_inv _ _ he) as [mdecl [hdm [hi hsh]]].
+  destruct (sigma_shape_inv _ _ hsh) as [dP dA idecl cdecl dp dx sa hn hp hbP hbA hb _ hc hargs _ hbp hbx htx
+    [na [sA' [A' [B' htp]]]] hrel].
+  have hd := declared_ind0 _ _ _ hdm hi hb.
+  have hinf : ind_informative idecl by (left; rw hc; discriminate).
+  destruct (em_sub _ hm _ _ _ u v _ _ hd hinf hx) as [[_ [hx' _]]].
+  have hc' := ind_sem_elim g mdecl idecl u v [A; P] [] x (eq_sym hn) hx'. clear hx'.
+  destruct hc' as [k [bs [_ hfit]]].
+  unfold ctor_fits in hfit. rw hc in hfit.
+  destruct k as [|k]; [|destruct k; destruct hfit].
+  destruct hfit as [_ [hbs _]]. unfold ctel, penv, ptel in hbs. rw hargs hp in hbs. cbn in hbs.
+  rw hbA hbP hbx hbp htx htp in hbs. cbn in hbs. rw hrel in hbs.
+  destruct hbs as [h0 [h1 _]]. exact (exS_intro _ _ _ (mkAndS h0 (exS_intro _ _ _ h1))).
+Qed.
+
+Lemma sig_intro φ Γ ind u a p T v γ x y :
+  ind_shaped sig_shape Σr.(declarations) ind ->
+  (Σr, φ) ;;; Γ |- tInd ind u [a; p] : T ->
+  satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
+  x ∈ interp g v γ a -> y ∈ app (interp g v γ p) x ->
+  ⟨ tag 0 ; enc [x; y] ⟩ ∈ interp g v γ (tInd ind u [a; p]).
+Proof.
+  intros hs ht hv hγ hx hy.
+  destruct (ind_node_fit φ Γ ind u _ T v γ ht hv hγ) as [mdecl' [idecl' [hd [hu [hpf]]]]].
+  destruct (ind_shaped_inv _ _ hs) as [mdecl [hdm [hi hsh]]].
+  have e := em_uniq _ hm _ _ _ hdm (proj1 hd). subst mdecl'.
+  destruct (sigma_shape_inv _ _ hsh) as [dP dA idecl cdecl dp dx sa hn hp hbP hbA hb hsort hc hargs hidx
+    hbp hbx htx [na [sA' [A' [B' htp]]]] hrel].
+  have ei := declared_single _ _ _ _ hd hb. subst idecl'.
+  have hinf : ind_informative idecl by (left; rw hc; discriminate).
+  destruct (em_ind _ hm φ ind _ _ u v _ hd hinf hu hv hpf) as [hind].
+  cbn [interp]. refine (transpS (fun X => _ ∈ X) (sym hind) _).
+  set (A := interp g v γ a). set (P := interp g v γ p). fold A in hx. fold P in hy.
+  change (map (interp g v γ) [a; p]) with ([A; P] ++ []).
+  have h := ind_sem_intro g mdecl idecl 0 u v [A; P] [] [x; y] (eq_sym hn).
+  unfold ctor_sem, ctor_val in h. apply type_sort_false in hsort. rw hsort hn in h. apply h.
+  unfold ctor_fits. rw hc. cbn [nth_error]. unfold ctel, cindices. rw hargs hidx.
+  split; [cbn; rw hbp hbx; reflexivity|]. split; [|reflexivity].
+  unfold penv, ptel. rw hp. cbn. rw hbA hbP hbx hbp htx htp. cbn. rw hrel.
+  split; [exact hx|]. split; [exact hy|exact ttS].
+Qed.
+
+(** The value at [A], [P] and a proof of [exists x, P x] is the tuple of
+    an element [x] of [A] chosen among those with [P x] inhabited, and an
+    element chosen in [P x]. *)
+Definition descr_elt (A P : ZFSet) : ZFSet := ZFchoice (ZFcomp A (fun x => exS ZFSet (fun p => p ∈ app P x))).
+
+Lemma indefinite_description_valid (hac : ac_hyp) φ T s :
+  indefinite_description_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+Proof.
+  intros h hty. unfold indefinite_description_type in h. dmatch h. cbn [forallb] in h. rtoProp.
+  repeat match goal with e : is_true (type_sort _) |- _ => apply type_sort_false in e end.
+  match goal with he : is_true (ind_shaped ex_shape _ _) |- _ => rename he into hex end.
+  match goal with hs : is_true (ind_shaped sig_shape _ _) |- _ => rename hs into hsig end.
+  apply axiom_inhabited_ok; [exact hac|]. intros v hv.
+  match goal with |- context [tProd _ _ _ (tSort ?sA) (tProd _ _ _ ?PT (tProd _ _ _ ?E _))] =>
+    refine (exS_intro _ _ (lam (interp g v (fun _ => ∅) (tSort sA)) (fun A =>
+              lam (interp g v (scons A (fun _ => ∅)) PT) (fun P =>
+              lam (interp g v (scons P (scons A (fun _ => ∅))) E) (fun _ =>
+                ⟨ tag 0 ; enc [descr_elt A P; ZFchoice (app P (descr_elt A P))] ⟩)))) _) end.
+  apply (prod_step_rel φ [] _ v _ _ _ _ _ _ _ hty); [assumption|exact hv|exact ttS|].
+  intros A hA hγ1 ht1.
+  apply (prod_step_rel φ _ _ v _ _ _ _ _ _ _ ht1); [assumption|exact hv|exact hγ1|].
+  intros P hP hγ2 ht2.
+  apply (prod_step_rel φ _ _ v _ _ _ _ _ _ _ ht2); [assumption|exact hv|exact hγ2|].
+  intros k hk hγ3 ht3. cbn in hk.
+  destruct (ex_elim _ _ _ _ _ _ hex hk) as [a [ha hpa]].
+  assert (hd : descr_elt A P ∈ ZFcomp A (fun x => exS ZFSet (fun p => p ∈ app P x))).
+  { apply hac. exact (exS_intro _ _ a (sndS (ZFincomp _ _ _) (mkAndS ha hpa))). }
+  apply ZFincomp in hd. destruct hd as [hdA hdP].
+  exact (sig_intro φ _ _ _ _ _ _ v _ _ _ hsig ht3 hv hγ3 hdA (hac _ hdP)).
+Qed.
+
+(** The value at [A], [P] and a proof of [inhabited A] is the tuple of an
+    element [x] of [A] with [P x] inhabited if there is one, and an element
+    chosen in [(exists x, P x) -> P x]; excluded middle, which global choice
+    proves, decides whether there is one. *)
+Definition eps_elt (A P : ZFSet) : ZFSet :=
+  ZFchoice (ZFcomp A (fun x => exS ZFSet (fun p => p ∈ app P x) ∨
+                               ¬ exS ZFSet (fun y => y ∈ A ∧ exS ZFSet (fun p => p ∈ app P y)))).
+
+Lemma epsilon_valid (hac : ac_hyp) φ T s :
+  epsilon_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+Proof.
+  intros h hty. unfold epsilon_type in h. dmatch h. cbn [forallb] in h. rtoProp.
+  repeat match goal with e : is_true (type_sort _) |- _ => apply type_sort_false in e end.
+  repeat match goal with e : is_true (prop_sort _) |- _ => unfold prop_sort in e end.
+  match goal with hn : is_true (ind_shaped nonempty_shape _ _) |- _ => rename hn into hne end.
+  match goal with he : is_true (ind_shaped ex_shape _ _) |- _ => rename he into hex end.
+  match goal with hs : is_true (ind_shaped sig_shape _ _) |- _ => rename hs into hsig end.
+  apply axiom_inhabited_ok; [exact hac|]. intros v hv.
+  match goal with |- context [tProd _ _ _ (tSort ?sA) (tProd _ _ _ ?PT (tProd _ _ _ ?N (tInd _ _ [_; ?L])))] =>
+    refine (exS_intro _ _ (lam (interp g v (fun _ => ∅) (tSort sA)) (fun A =>
+              lam (interp g v (scons A (fun _ => ∅)) PT) (fun P =>
+              lam (interp g v (scons P (scons A (fun _ => ∅))) N) (fun k =>
+                ⟨ tag 0 ; enc [eps_elt A P;
+                               ZFchoice (app (interp g v (scons k (scons P (scons A (fun _ => ∅)))) L)
+                                             (eps_elt A P))] ⟩)))) _) end.
+  apply (prod_step_rel φ [] _ v _ _ _ _ _ _ _ hty); [assumption|exact hv|exact ttS|].
+  intros A hA hγ1 ht1.
+  apply (prod_step_rel φ _ _ v _ _ _ _ _ _ _ ht1); [assumption|exact hv|exact hγ1|].
+  intros P hP hγ2 ht2.
+  apply (prod_step_rel φ _ _ v _ _ _ _ _ _ _ ht2); [assumption|exact hv|exact hγ2|].
+  intros k hk hγ3 ht3. cbn in hk.
+  (* [eps_elt A P] belongs to its set, by excluded middle *)
+  set (Q := exS ZFSet (fun y => y ∈ A ∧ exS ZFSet (fun p => p ∈ app P y))).
+  assert (hd : eps_elt A P ∈ ZFcomp A (fun x => exS ZFSet (fun p => p ∈ app P x) ∨ ¬ Q)).
+  { apply hac. destruct (em_prop (ac_em hac) Q) as [[y [hy hpy]]|hnQ].
+    - exists y. apply ZFincomp. split; [exact hy|left; exact hpy].
+    - destruct (nonempty_elim _ _ _ _ _ hne hk) as [a ha].
+      exists a. apply ZFincomp. split; [exact ha|right; exact hnQ]. }
+  apply ZFincomp in hd. destruct hd as [hdA hdP].
+  refine (sig_intro φ _ _ _ _ _ _ v _ _ _ hsig ht3 hv hγ3 hdA (hac _ _)).
+  (* the implication [(exists x, P x) -> P x] at [eps_elt A P] contains [∅] *)
+  exists ∅. cbn [interp].
+  repeat match goal with e : Sort.is_propositional ?a = false |- context [Sort.is_propositional ?a] => rw e end.
+  refine (transpS (fun z => ∅ ∈ z) (sym (app_lam _ _ _ hdA)) _). cbn beta. cbn [interp].
+  repeat match goal with e : Sort.is_propositional ?a = false |- context [Sort.is_propositional ?a] => rw e end.
+  repeat match goal with e : is_true (Sort.is_propositional ?a) |- context [Sort.is_propositional ?a] => rw e end.
+  apply empty_in_propPi. intros w hw. cbn in hw.
+  destruct (ex_elim _ _ _ _ _ _ hex hw) as [y [hy hpy]].
+  destruct hdP as [[q hq]|hnQ]; [|destruct (hnQ (exS_intro _ _ y (mkAndS hy hpy)))].
+  cbn in hP. repeat match goal with e : Sort.is_propositional ?a = false |- _ => rw e in hP; clear e end.
+  have hPx := app_in_pi _ _ _ _ _ hP hdA. cbn beta in hPx.
+  match goal with e : is_true (Sort.is_propositional ?sP), h : _ ∈ interp_sort _ ?sP |- _ =>
+    rw (interp_sort_prop _ sP e) in h end.
+  exact (transpS (fun z => z ∈ _) (in_prop_empty _ _ hPx hq) hq).
+Qed.
+
+(** Every form of the axiom of choice, well typed in a modelled
+    environment, contains the element chosen in it, under global choice. *)
+Lemma choice_axiom_valid (hac : ac_hyp) φ T s :
+  choice_axiom_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+Proof.
+  unfold choice_axiom_type. intros h hty.
+  destruct (choice_type _ T) eqn:e1; [exact (choice_valid hac φ T s e1 hty)|].
+  destruct (indefinite_description_type _ T) eqn:e2; [exact (indefinite_description_valid hac φ T s e2 hty)|].
+  exact (epsilon_valid hac φ T s h hty).
+Qed.
+
 (** Every safe axiom type of a proposition, well typed in a modelled
     environment, is a true proposition; excluded middle needs excluded
     middle on membership. *)
@@ -710,8 +912,8 @@ Theorem safe_axiom_ok em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_h
   safe_axiom_type em ac Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
 Proof.
   intros h hty.
-  destruct ac; [destruct (choice_type Σr.(declarations) T) eqn:ec|].
-  - exact (choice_valid (hac eq_refl) φ T s ec hty).
+  destruct ac; [destruct (choice_axiom_type Σr.(declarations) T) eqn:ec|].
+  - exact (choice_axiom_valid (hac eq_refl) φ T s ec hty).
   - apply axiom_valid_ok. refine (safe_axiom_valid em hem φ T s _ hty).
     unfold safe_axiom_type in h |- *. rw ec in h. exact h.
   - exact (axiom_valid_ok _ _ _ (safe_axiom_valid em hem φ T s h hty)).

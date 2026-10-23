@@ -33,7 +33,9 @@ From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
     the same holds with excluded middle among the axioms
     ([ConsistencyEMSig]), and for every model of [SetTheory.IZFU_AC],
     IZFU_EM with a global choice operator, with excluded middle and the
-    axiom of choice ([choice_type]) among the axioms ([ConsistencyACSig]).
+    axiom of choice ([choice_axiom_type]: Lean's [Classical.choice], Rocq's
+    [constructive_indefinite_description] and [epsilon_statement]) among
+    the axioms ([ConsistencyACSig]).
 
     The statement depends on the guard condition of fixpoints.  Typing is
     taken with the recursor-shaped guard [structural_guard_checker]
@@ -68,12 +70,12 @@ From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
     irrelevance, uniqueness of identity proofs (as [UIP], [UIP_refl] and
     Streicher's [K]), propositional extensionality, functional
     extensionality, for [classical_safe_axioms] and [choice_safe_axioms]
-    excluded middle, and for [choice_safe_axioms] only the axiom of choice,
-    which is not a proposition: it denotes an element of its type chosen
-    in the model.  The type is matched against the declarations BEFORE the axiom,
+    excluded middle, and for [choice_safe_axioms] only the forms of the
+    axiom of choice of [choice_axiom_type], which are not propositions: they
+    denote an element of their type chosen in the model.  The type is matched against the declarations BEFORE the axiom,
     and the inductive types and constants it mentions ([eq], [and], [iff],
     Lean's [Iff], [or], [False], [not], Lean's [Nonempty], Rocq's
-    [inhabited]) are recognised by the shape of their
+    [inhabited], [ex], [sig]) are recognised by the shape of their
     declarations, never by name.  Binder names and universe levels and
     instances are not matched.  The sorts that decide whether a product, an
     application or a function is a proposition or a proof are matched; the
@@ -328,10 +330,67 @@ Definition choice_type (decls : global_declarations) (T : term) : bool :=
   | _ => false
   end.
 
+(** [Inductive ex (A : Type) (P : A -> Prop) : Prop := ex_intro : forall
+    x : A, P x -> ex A P] when [ps] is [prop_sort], [Inductive sig (A :
+    Type) (P : A -> Prop) : Type := exist : forall x : A, P x -> sig A P]
+    when [ps] is [type_sort].  Parameters [P; A], the type of [P] under
+    [A]; the fields [p; x] under [P; A], [p] under [x; P; A]. *)
+Definition sigma_shape (ps : sort -> bool) (mdecl : mutual_inductive_body) : bool :=
+  match mdecl with
+  | {| ind_npars := 2;
+       ind_params := [{| decl_body := None; decl_type := tProd _ _ _ (tRel 0) (tSort sP) |};
+                      {| decl_body := None; decl_type := tSort _ |}];
+       ind_bodies := [{| ind_sort := s; ind_indices := [];
+                        ind_ctors := [{| cstr_args := [{| decl_body := None;
+                                                          decl_type := tApp _ _ sa _ _ (tRel 1) (tRel 0) |};
+                                                       {| decl_body := None; decl_type := tRel 1 |}];
+                                         cstr_indices := [] |}] |}] |} =>
+    ps s && prop_sort sP && type_sort sa
+  | _ => false
+  end.
+
+Definition ex_shape : mutual_inductive_body -> bool := sigma_shape prop_sort.
+Definition sig_shape : mutual_inductive_body -> bool := sigma_shape type_sort.
+
+(** [forall (A : Type) (P : A -> Prop), (exists x, P x) -> {x : A | P x}]
+    (Rocq's [constructive_indefinite_description], in [IndefiniteDescription]
+    and [ClassicalEpsilon]), admitted only when [ac] is [true].  Contexts
+    [], [A], [P; A] ([A] under it in the type of [P]), [h; P; A] ([h] the
+    premise). *)
+Definition indefinite_description_type (decls : global_declarations) (T : term) : bool :=
+  match T with
+  | tProd _ _ s1 (tSort _) (tProd _ _ s2 (tProd _ _ _ (tRel 0) (tSort sP))
+      (tProd _ s3 s4 (tInd e _ [tRel 1; tRel 0]) (tInd g _ [tRel 2; tRel 1]))) =>
+    forallb type_sort [s1; s2; s4] && forallb prop_sort [s3; sP] &&
+    ind_shaped ex_shape decls e && ind_shaped sig_shape decls g
+  | _ => false
+  end.
+
+(** [forall (A : Type) (P : A -> Prop), inhabited A ->
+     {x : A | (exists x, P x) -> P x}] (Rocq's [epsilon_statement], in
+    [Epsilon]), admitted only when [ac] is [true].  Contexts [], [A],
+    [P; A] ([A] under it in the type of [P]), [h; P; A] ([h] the premise),
+    [x; h; P; A] in the predicate of the [sig], [e; x; h; P; A] in the
+    codomain of its implication. *)
+Definition epsilon_type (decls : global_declarations) (T : term) : bool :=
+  match T with
+  | tProd _ _ s1 (tSort _) (tProd _ _ s2 (tProd _ _ sQ (tRel 0) (tSort sP))
+      (tProd _ s3 s4 (tInd n _ [tRel 1])
+        (tInd g _ [tRel 2; tLambda _ _ sL (tRel 2) _
+                     (tProd _ _ s5 (tInd e _ [tRel 3; tRel 2]) (tApp _ _ sa _ _ (tRel 3) (tRel 1)))]))) =>
+    forallb type_sort [s1; s2; s4; sQ; sL; sa] && forallb prop_sort [s3; sP; s5] &&
+    ind_shaped nonempty_shape decls n && ind_shaped ex_shape decls e && ind_shaped sig_shape decls g
+  | _ => false
+  end.
+
+(** The forms of the axiom of choice admitted with [ac]. *)
+Definition choice_axiom_type (decls : global_declarations) (T : term) : bool :=
+  choice_type decls T || indefinite_description_type decls T || epsilon_type decls T.
+
 Definition safe_axiom_type (em ac : bool) (decls : global_declarations) (T : term) : bool :=
   proof_irrelevance_type decls T || uip_type decls T || uip_refl_type decls T ||
   streicher_k_type decls T || propext_type decls T || funext_type decls T ||
-  (em && classic_type decls T) || (ac && choice_type decls T).
+  (em && classic_type decls T) || (ac && choice_axiom_type decls T).
 
 (** Every axiom has a safe type, read in the declarations before it. *)
 Fixpoint safe_axioms_decls (em ac : bool) (decls : global_declarations) : Prop :=

@@ -389,6 +389,87 @@ Example reject_choice_any :
   safe_axiom_type true true choice_decls (prod s1 s0 Type_ (tRel 0)) = false.
 Proof. reflexivity. Qed.
 
+(** ** Indefinite description *)
+
+Definition ex_kn := kn "ex".
+Definition sig_kn := kn "sig".
+
+(** [ex] ([s] is [Prop]) and [sig] ([s] is [Type]): [I (A : Type) (P : A ->
+    Prop) : s := intro : forall x : A, P x -> I A P]. *)
+Definition sigma_block (name : ident) (s : sort) (kelim : allowed_eliminations) (sP : sort) :=
+  {| ind_finite := Finite; ind_npars := 2;
+     ind_params := [vass g_name s1 (prod s0 s1 (tRel 0) (tSort sP)); vass g_name s1 Type_];
+     ind_bodies :=
+       [{| ind_name := name; ind_indices := []; ind_sort := s;
+           ind_type := g_dummy; ind_type_sort := s1; ind_kelim := Some kelim;
+           ind_ctors :=
+             [{| cstr_name := "intro"; cstr_args := [vass g_name sP (app s1 (tRel 1) (tRel 0)); vass g_name s0 (tRel 1)];
+                 cstr_indices := []; cstr_type := g_dummy; cstr_arity := 2 |}];
+           ind_projs := []; ind_relevance := Relevant |}];
+     ind_universes := Monomorphic_ctx; ind_variance := None |}.
+
+Definition description_decls : global_declarations :=
+  [(sig_kn, InductiveDecl (sigma_block "sig" s0 IntoAny sProp));
+   (ex_kn, InductiveDecl (sigma_block "ex" sProp IntoProp sProp))] ++ choice_decls.
+
+Definition exT A P := tInd (mkInd ex_kn 0) [] [A; P].
+Definition sigT A P := tInd (mkInd sig_kn 0) [] [A; P].
+
+(** [forall (A : Type) (P : A -> Prop), (exists x, P x) -> {x : A | P x}],
+    Rocq's [constructive_indefinite_description], with the premise [H]
+    and the conclusion [C] under [P; A]. *)
+Definition description_ty_gen H C :=
+  prod s1 s0 Type_ (prod s1 s0 (prod s0 s1 (tRel 0) Prop_) (prod sProp s0 H C)).
+Definition indefinite_description_ty := description_ty_gen (exT (tRel 1) (tRel 0)) (sigT (tRel 2) (tRel 1)).
+
+(** [forall (A : Type) (P : A -> Prop), inhabited A ->
+     {x : A | (exists x, P x) -> P x}], Rocq's [epsilon_statement], with
+    the predicate of the [sig] given as [Q]. *)
+Definition epsilon_ty_gen Q :=
+  description_ty_gen (tInd (mkInd inhabited_kn 0) [] [tRel 1]) (sigT (tRel 2) (lam s0 s1 (tRel 2) Q)).
+Definition epsilon_ty :=
+  epsilon_ty_gen (prod sProp sProp (exT (tRel 3) (tRel 2)) (app s1 (tRel 3) (tRel 1))).
+
+Example rocq_indefinite_description : safe_axiom_type true true description_decls indefinite_description_ty.
+Proof. reflexivity. Qed.
+Example rocq_epsilon : safe_axiom_type true true description_decls epsilon_ty.
+Proof. reflexivity. Qed.
+Example reject_indefinite_description_classical :
+  safe_axiom_type true false description_decls indefinite_description_ty = false.
+Proof. reflexivity. Qed.
+Example reject_epsilon_classical : safe_axiom_type true false description_decls epsilon_ty = false.
+Proof. reflexivity. Qed.
+
+(** Near misses, rejected with [ac]: [{x | P x} -> {x | P x}] (premise of
+    the wrong shape), [(exists x, P x) -> exists x, P x] read as relevant,
+    a predicate [P : A -> Type], an [ex] in [Type]; [inhabited A -> {x | P
+    x}], false, and [inhabited A -> {x | P x -> (exists x, P x)}], the
+    implication reversed. *)
+Example reject_description_sig_premise :
+  safe_axiom_type true true description_decls (description_ty_gen (sigT (tRel 1) (tRel 0)) (sigT (tRel 2) (tRel 1)))
+  = false.
+Proof. reflexivity. Qed.
+Example reject_description_ex_conclusion :
+  safe_axiom_type true true description_decls (description_ty_gen (exT (tRel 1) (tRel 0)) (exT (tRel 2) (tRel 1)))
+  = false.
+Proof. reflexivity. Qed.
+Example reject_description_type_predicate :
+  safe_axiom_type true true description_decls
+    (prod s1 s0 Type_ (prod s1 s0 (prod s0 s1 (tRel 0) Type_)
+      (prod sProp s0 (exT (tRel 1) (tRel 0)) (sigT (tRel 2) (tRel 1))))) = false.
+Proof. reflexivity. Qed.
+Example reject_description_relevant_ex :
+  safe_axiom_type true true ((ex_kn, InductiveDecl (sigma_block "ex" s0 IntoAny sProp)) :: description_decls)
+    indefinite_description_ty = false.
+Proof. reflexivity. Qed.
+Example reject_epsilon_no_implication :
+  safe_axiom_type true true description_decls (epsilon_ty_gen (app s1 (tRel 2) (tRel 0))) = false.
+Proof. reflexivity. Qed.
+Example reject_epsilon_reversed :
+  safe_axiom_type true true description_decls
+    (epsilon_ty_gen (prod sProp sProp (app s1 (tRel 2) (tRel 0)) (exT (tRel 4) (tRel 3)))) = false.
+Proof. reflexivity. Qed.
+
 (** ** Whole environments *)
 
 Definition ax (T : term) : constant_body :=
@@ -427,8 +508,10 @@ Proof. intros [h _]. specialize (h eq_refl). vm_compute in h. discriminate h. Qe
 Definition choice_env : global_env :=
   {| universes := ContextSet.empty; retroknowledge := Retroknowledge.empty;
      declarations :=
-       [(kn "choice", ConstantDecl (ax (choice_ty Nonempty_kn s1 s0 s0 sSProp s0)));
-        (kn "classic", ConstantDecl (ax (classic_ty notP)))] ++ choice_decls |}.
+       [(kn "epsilon_statement", ConstantDecl (ax epsilon_ty));
+        (kn "constructive_indefinite_description", ConstantDecl (ax indefinite_description_ty));
+        (kn "choice", ConstantDecl (ax (choice_ty Nonempty_kn s1 s0 s0 sSProp s0)));
+        (kn "classic", ConstantDecl (ax (classic_ty notP)))] ++ description_decls |}.
 
 Example choice_env_safe : choice_safe_axioms choice_env.
 Proof. repeat split; intros h; first [discriminate h|vm_compute; reflexivity]. Qed.

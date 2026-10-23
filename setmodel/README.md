@@ -63,16 +63,23 @@ gives `only_supportedb`, `safe_axiomsb`, `classical_safe_axiomsb` and
   irrelevance, UIP, `UIP_refl`, Streicher's K, propositional extensionality,
   functional extensionality (and excluded middle for
   `classical_safe_axioms` and `choice_safe_axioms`; and, for
-  `choice_safe_axioms`, the axiom of choice `choice_type`:
-  `forall (A : Sort u), Nonempty A -> A`, Lean's `Classical.choice` at a
-  universe in `Type` or at `SProp`, and Rocq's
-  `forall A : Type, inhabited A -> A`). The inductive types and constants
-  these types mention (`eq`, `and`, `iff`, Lean's `Iff`, `or`, `False`,
-  `not`, Lean's `Nonempty`, Rocq's `inhabited`) are recognised by the shape
-  of their declarations, never by name.
+  `choice_safe_axioms`, the forms of the axiom of choice of
+  `choice_axiom_type`: `choice_type`,
+  `forall (A : Sort u), Nonempty A -> A`, which is Lean's `Classical.choice`
+  at a universe in `Type` or at `SProp` and Rocq's
+  `forall A : Type, inhabited A -> A`; `indefinite_description_type`,
+  Rocq's `constructive_indefinite_description`
+  (`forall A (P : A -> Prop), (exists x, P x) -> {x : A | P x}`); and
+  `epsilon_type`, Rocq's `epsilon_statement`
+  (`forall A (P : A -> Prop), inhabited A -> {x : A | (exists x, P x) -> P x}`)).
+  The inductive types and constants these types mention (`eq`, `and`, `iff`,
+  Lean's `Iff`, `or`, `False`, `not`, Lean's `Nonempty`, Rocq's `inhabited`,
+  `ex`, `sig`) are recognised by the shape of their declarations, never by
+  name.
 - An axiom denotes the element a choice operator picks in its type: `∅`,
   the proof of every true proposition, for the propositions, and a choice
-  function for `choice_type`, which needs global choice in the set theory.
+  function for the forms of choice, which needs global choice in the set
+  theory.
   The model is built over a model `Z` of `IZFU` and a `ChoiceOp Z`
   (`SetTheory.v`, not review surface), provided by `NoChoice Z` (choosing
   `∅`) for `IZFU` and `IZFU_EM`, and by `ChoiceOf Z` for `IZFU_AC`.
@@ -157,16 +164,18 @@ for the source and the changes.
   cofixpoints (the structural guard rejects them); primitive values (the
   kernel has no typing rule for them); axioms outside `safe_axiom_type`, in
   particular Lean's `Quot.sound` and Rocq's `eq_rect_eq` and `JMeq_eq`.
-- Choice is covered in the form `forall A, Nonempty A -> A` only. Rocq's
-  standard library states it differently, as
-  `constructive_indefinite_description`, `epsilon_statement` and
-  `constructive_definite_description` (types of the form
-  `forall A P, ... -> {x | P x}`), and as the propositional principles
-  `relational_choice` and `dependent_unique_choice`; these are not covered.
-  All are true in a model of `IZFU_AC`; only their shapes are missing.
-- The `choice_type` examples of `AxiomExamples.v` follow the importer's
-  annotation rules; no exported Lean fixture with `Classical.choice` has
-  been checked against the shape.
+- Of the choice axioms of Rocq's standard library,
+  `constructive_indefinite_description` (`IndefiniteDescription`,
+  `ClassicalEpsilon`) and `epsilon_statement` (`Epsilon`) are covered;
+  `constructive_definite_description` (`Description`, its premise
+  `exists! x, P x` goes through the constant `unique`) and the propositional
+  principles `relational_choice` (`RelationalChoice`) and
+  `dependent_unique_choice` (`ClassicalUniqueChoice`) are not. All are true
+  in a model of `IZFU_AC` (the last two and the definite description in
+  every model of `IZFU`); only their shapes are missing.
+- The choice examples of `AxiomExamples.v` follow the exporters' annotation
+  rules; no exported environment with `Classical.choice` or the Rocq
+  statements has been checked against the shapes.
 - The theorems are about PCUIC typing at `structural_guard_checker`. The
   extracted checker runs at `accept_all_guard` (no guard condition), so its
   verdicts are not covered; a corollary for the checker's runs needs a
