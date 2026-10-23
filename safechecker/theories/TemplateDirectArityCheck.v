@@ -231,19 +231,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.Guar
     the completed implementation even when the supplied validators also serve
     a later provisional environment. *)
 Local Definition settings : direct_complete_settings Σ := {|
-  direct_complete_environment := source_settings.(direct_complete_environment);
-  direct_complete_injectivity := source_settings.(direct_complete_injectivity);
-  direct_complete_normalization := source_settings.(direct_complete_normalization);
-  direct_complete_comparison := source_settings.(direct_complete_comparison);
-  direct_complete_declarations := source_settings.(direct_complete_declarations);
-  direct_complete_signatures := completed_direct_signatures source_settings.(direct_complete_declarations);
-  direct_complete_backend := template_completed_backend source_settings.(direct_complete_declarations)
-    (template_constraint_universes Σ);
-  direct_complete_translation := completed_direct_environment_contract source_settings.(direct_complete_environment)
+  direct_complete_model := completed_direct_check_model
+    source_settings.(direct_complete_environment) source_settings.(direct_complete_injectivity)
+    source_settings.(direct_complete_normalization) source_settings.(direct_complete_comparison)
     source_settings.(direct_complete_declarations) translated;
-  direct_complete_conversion := completed_direct_conversion_contract source_settings.(direct_complete_environment)
-    source_settings.(direct_complete_injectivity) source_settings.(direct_complete_normalization)
-    source_settings.(direct_complete_comparison) source_settings.(direct_complete_declarations) translated;
   direct_complete_sort := source_settings.(direct_complete_sort);
   direct_complete_instance := source_settings.(direct_complete_instance);
   direct_complete_sorts := source_settings.(direct_complete_sorts);

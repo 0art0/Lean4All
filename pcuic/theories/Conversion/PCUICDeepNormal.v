@@ -99,36 +99,9 @@ Definition ic_reduct :=
   iota_red 0 p arguments d.(ic_branch).
 End IrrelevantCase.
 
-(** All mutually recursive normalization judgments share one index, as in
-    the normalization development for the unannotated syntax.  Application
-    spines contain [app_annot] entries and fixpoint definitions contain their
-    stored sorts. *)
-Inductive normalization_judgment : Type :=
-| nj_step (Γ : context) (t u : term)
-| nj_red (Γ : context) (t u : term)
-| nj_red_type (Γ : context) (A A' : term) (s : sort)
-| nj_red_term (Γ : context) (t t' A : term) (s : sort)
-| nj_whne (Γ : context) (t : term)
-| nj_whnf (Γ : context) (t : term)
-| nj_type (Γ : context) (A : term) (nA : normal_form) (s : sort)
-| nj_type_whnf (Γ : context) (A : term) (nA : normal_form) (s : sort)
-| nj_normal (Γ : context) (t : term) (n : normal_form)
-    (A : term) (nA : normal_form) (s : sort)
-| nj_normal_whnf (Γ : context) (t : term) (n : normal_form)
-    (A : term) (nA : normal_form) (s : sort)
-| nj_neutral (Γ : context) (t : term) (n : normal_form) (A : term) (s : sort)
-(* The spine carries its head and inferred incoming type. Each step compares
-   the normal form of that type with the product its annotation stores. *)
-| nj_spine (Γ : context) (h : term) (T : term) (args : list app_annot)
-    (n : normal_form) (T' : term)
-| nj_args (Γ : context) (args : list term) (Δ : context) (n : normal_form)
-| nj_context (Γ Δ : context) (n : normal_form)
-| nj_branches (Γ : context) (ci : case_info) (mdecl : mutual_inductive_body)
-    (idecl : one_inductive_body) (p : predicate term) (k : nat)
-    (ctors : list constructor_body) (brs : list (branch term)) (n : normal_form)
-| nj_mfix (Γ Ξ : context) (defs : mfixpoint) (n : normal_form).
-
-Derive NoConfusion for normalization_judgment.
+(** Keep the computational and certified namespaces as aliases of the
+    shared judgment syntax, including its eliminators and discrimination laws. *)
+Include PCUICNormalSyntax.NormalizationJudgments.
 
 Section Derivations.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).

@@ -417,6 +417,26 @@ Qed.
 
 End Correctness.
 
+(** The same model serves correctness and totality. Guard soundness and
+    validator correctness remain explicit; guard completeness is not assumed. *)
+Section ModelCorrectness.
+Context {cf : checker_flags} {gc : GuardChecker}
+  {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+  (model : direct_check_model Σ).
+Let wfΣ := model.(direct_model_environment).
+Let hInj := model.(direct_model_injectivity).
+Let hNorm := model.(direct_model_normalization).
+Let hComparison := model.(direct_model_comparison).
+Let translated := model.(direct_model_translation).
+Let conversion := model.(direct_model_conversion).
+Definition template_direct_model_infer_terms_view_correct :=
+  template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison translated conversion.
+Definition template_direct_model_infer_terms_total :=
+  template_direct_infer_terms_total wfΣ hInj hNorm hComparison translated conversion.
+Definition template_direct_model_infer_terms_sound :=
+  template_direct_infer_terms_sound wfΣ hInj hNorm hComparison translated conversion.
+End ModelCorrectness.
+
 Definition template_direct_infer_casts declarations universes
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations universes} valid_sort valid_instance :=
@@ -524,9 +544,8 @@ Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
-  exact (template_direct_infer_terms_total wfΣ hInj hNorm hComparison
-    (completed_direct_environment_contract wfΣ declarations translated)
-    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
+  exact (template_direct_model_infer_terms_total
+    (completed_direct_check_model wfΣ hInj hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
     (direct_instanceb_spec _ _) guard guarded raw Δ wfΔ).
 Qed.
@@ -547,9 +566,8 @@ Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
-  destruct (template_direct_infer_terms_sound wfΣ hInj hNorm hComparison
-    (completed_direct_environment_contract wfΣ declarations translated)
-    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
+  destruct (template_direct_model_infer_terms_sound
+    (completed_direct_check_model wfΣ hInj hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
     (direct_instanceb_spec _ _) guard guarded raw Δ A wfΔ computed) as [[t [T [[typed adapted] erasedT]]]].
   apply sq. exists cf, Σ, Δ, t, T. repeat split; assumption || reflexivity.

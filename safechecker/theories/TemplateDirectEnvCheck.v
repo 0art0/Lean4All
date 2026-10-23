@@ -358,13 +358,7 @@ Proof.
   destruct (resources.(direct_env_injectivity) _ wfΣ) as [hInj].
   destruct (resources.(direct_env_normalization) _ wfΣ) as [hNorm].
   destruct (resources.(direct_env_comparison) _ wfΣ) as [hComparison].
-  pose (settings := {| direct_complete_environment := wfΣ;
-    direct_complete_injectivity := hInj; direct_complete_normalization := hNorm;
-    direct_complete_comparison := hComparison; direct_complete_declarations := decls;
-    direct_complete_signatures := completed_direct_signatures decls;
-    direct_complete_backend := template_completed_backend decls (template_constraint_universes Σ);
-    direct_complete_translation := completed_direct_environment_contract wfΣ decls translated;
-    direct_complete_conversion := completed_direct_conversion_contract wfΣ hInj hNorm hComparison decls translated;
+  pose (settings := {| direct_complete_model := completed_direct_check_model wfΣ hInj hNorm hComparison decls translated;
     direct_complete_sort := direct_sortb use_sprop (global_ext_levels Σ);
     direct_complete_instance := direct_instanceb (global_ext_levels Σ) Σ;
     direct_complete_sorts := direct_sortb_spec Σ;

@@ -48,9 +48,8 @@ Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
-  exact (template_direct_infer_terms_total wfΣ hInj hNorm hComparison
-    (staged_direct_environment_contract wfΣ ds translated)
-    (staged_direct_conversion_contract wfΣ hInj hNorm hComparison ds translated)
+  exact (template_direct_model_infer_terms_total
+    (staged_direct_check_model wfΣ hInj hNorm hComparison ds translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
     (direct_instanceb_spec _ _) guard guarded raw Δ wfΔ).
 Qed.
@@ -71,9 +70,8 @@ Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
-  destruct (template_direct_infer_terms_sound wfΣ hInj hNorm hComparison
-    (staged_direct_environment_contract wfΣ ds translated)
-    (staged_direct_conversion_contract wfΣ hInj hNorm hComparison ds translated)
+  destruct (template_direct_model_infer_terms_sound
+    (staged_direct_check_model wfΣ hInj hNorm hComparison ds translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
     (direct_instanceb_spec _ _) guard guarded raw Δ A wfΔ computed) as [[t [T [[typed adapted] erasedT]]]].
   apply sq. exists cf, Σ, Δ, t, T. repeat split; assumption || reflexivity.
@@ -90,15 +88,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.Guar
   (complete_guard : direct_recursive_guard_complete (Σ := Σ) guard).
 
 Local Definition staged_direct_settings : direct_complete_settings Σ := {|
-  direct_complete_environment := wfΣ;
-  direct_complete_injectivity := hInj;
-  direct_complete_normalization := hNorm;
-  direct_complete_comparison := hComparison;
-  direct_complete_declarations := staged_completed_view ds;
-  direct_complete_signatures := staged_direct_signatures ds;
-  direct_complete_backend := staged_split_backend ds (template_constraint_universes Σ);
-  direct_complete_translation := staged_direct_environment_contract wfΣ ds translated;
-  direct_complete_conversion := staged_direct_conversion_contract wfΣ hInj hNorm hComparison ds translated;
+  direct_complete_model := staged_direct_check_model wfΣ hInj hNorm hComparison ds translated;
   direct_complete_sort := valid_sort;
   direct_complete_instance := direct_instanceb (global_ext_levels Σ) Σ;
   direct_complete_sorts := sorts;
