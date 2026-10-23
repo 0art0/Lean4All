@@ -7,11 +7,12 @@
     on the shape of the two Template heads. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardCondition
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification
   PCUICAnnotatedTypingBoundary PCUICWfUniverses PCUICAlphaAdmissible PCUICAnnotatedCumulTyping
   PCUICConversionBoundary.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
-From MetaRocq.PCUIC Require Import PCUICAstUtils.
+From MetaRocq.PCUIC Require Import PCUICAstUtils PCUICGlobalEnv.
+From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
@@ -19,18 +20,20 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalComparisonInduction PCUICNormalSound PCUICNormalForms PCUICComputationalNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICNormalizationCompleteness TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
+  TemplateConversionFoundations TemplateConversionAgreements
   TemplateConversionHeadRanks TemplateConversionSimulations PartialFixpoint PartialFixpointGraph
   PCUICCertifiedComparisonOrder.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionStepSoundness UntypedCompleteness UntypedCompletenessSteps.
+  UntypedConversionSoundness UntypedConversionStepSoundness UntypedCompleteness UntypedCompletenessSteps.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
+Import TemplateConversionAgreements.TemplateConversionRecordTelescope.
 Import TemplateConversionSyntactic.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
 Section Heads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
@@ -42,6 +45,13 @@ Local Abbreviation exec := (orec_returns body).
 
 (** The data of a head comparison: the two heads, their certificates, the
     induction hypothesis on the left certificate, and the typings. *)
+Lemma comparable_sym Γ X Y : comparable_types (Σ := Σ) Γ X Y -> comparable_types (Σ := Σ) Γ Y X.
+Proof.
+ intros [[s types]|(s0 & s0' & [-> ->])].
+ - left. exists s. exact (cumul_Sym typing Σ _ Conv _ _ _ types).
+ - right. exists s0', s0. split; reflexivity.
+Qed.
+
 Record head_input := {
  hi_Γ : context; hi_t : term; hi_u : term; hi_A : term; hi_A2 : term; hi_s : sort; hi_s' : sort;
  hi_n : normal_form; hi_n' : normal_form; hi_A' : term; hi_A'' : term;
@@ -59,7 +69,7 @@ Record head_input := {
  hi_ih : forall child, task_size child < nf_size hi_n -> @task_progress cf gc Σ declarations child;
  hi_left : typing Σ hi_Γ hi_t hi_A; hi_right : typing Σ hi_Γ hi_u hi_A2;
  hi_sorted : typing Σ hi_Γ hi_A (tSort hi_s); hi_sorted' : typing Σ hi_Γ hi_A2 (tSort hi_s');
- hi_types : cumulSpec0 typing Σ hi_Γ Conv hi_A hi_A2 (tSort hi_s);
+ hi_comparable : comparable_types (Σ := Σ) hi_Γ hi_A hi_A2;
  hi_sprop : Sort.is_sprop hi_s = false }.
 
 Definition head_answer (i : head_input) (tree : Untyped.action bool) : Prop :=
@@ -84,11 +94,93 @@ Definition head_plain (x y : Ast.term) : bool :=
  end.
 
 Record untyped_head_case_obligations := {
- case_default : forall i x y, trans i.(hi_t) = x -> trans i.(hi_u) = y -> head_plain x y = true ->
-   head_answer i (Untyped.bind (Untyped.record_projections declarations (trans_local i.(hi_Γ)) x)
-     (fun projs => match projs with
-      | Some projections => Untyped.all_conv (trans_local i.(hi_Γ)) (projections [] x) (projections [] y)
-      | None => Untyped.neutral (trans_local i.(hi_Γ)) x y end)) }.
+ (* The left operand's type reduces to an applied eta record: the operands
+    are compared through their projections. *)
+ case_record : forall i ind inst args mdecl idecl rmd rid count npars instance,
+   cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) (tInd ind inst args) (tSort i.(hi_s)) ->
+   typing Σ i.(hi_Γ) (tInd ind inst args) (tSort i.(hi_s)) ->
+   declared_inductive Σ ind mdecl idecl -> eta_record idecl = true ->
+   trans_minductive_body ind.(inductive_mind) mdecl = Some rmd ->
+   trans_one_ind_body ind.(inductive_mind) count npars instance idecl = Some rid ->
+   head_answer i (Untyped.all_conv (trans_local i.(hi_Γ))
+     (template_record_projections ind rmd.(Ast.Env.ind_npars) rid.(Ast.Env.ind_projs) (trans i.(hi_t)))
+     (template_record_projections ind rmd.(Ast.Env.ind_npars) rid.(Ast.Env.ind_projs) (trans i.(hi_u))));
+ (* The left operand's type reduces to anything else: the operands are
+    compared as neutrals. *)
+ case_neutral : forall i H,
+   head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
+   cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) H (tSort i.(hi_s)) ->
+   typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+   (forall ind inst args mdecl idecl, H = tInd ind inst args ->
+     declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
+   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.
+
+(** The default head case runs the record probe on the left operand's type
+    and dispatches on its weak head normal form. *)
+Lemma default_complete (ho : untyped_head_case_obligations) i x y
+ (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y) (plain : head_plain x y = true) :
+ head_answer i (Untyped.bind (Untyped.record_projections declarations (trans_local i.(hi_Γ)) x)
+   (fun projs => match projs with
+    | Some projections => Untyped.all_conv (trans_local i.(hi_Γ)) (projections [] x) (projections [] y)
+    | None => Untyped.neutral (trans_local i.(hi_Γ)) x y end)).
+Proof.
+ subst x y.
+ pose proof (left := i.(hi_left)). pose proof (sorted := i.(hi_sorted)).
+ set (Γ := i.(hi_Γ)) in *. set (t := i.(hi_t)) in *. set (u := i.(hi_u)) in *.
+ set (A := i.(hi_A)) in *. set (s := i.(hi_s)) in *.
+ destruct (infer_total wfΣ hInj hNorm hComparison translated Γ t A left) as [X [typedX inferG]].
+ pose proof (typesAX := ComputationalSoundness.typing_types_comparison wfΣ left typedX sorted).
+ destruct (cumul_typing wfΣ _ _ _ _ _ typesAX) as [_ sortedX].
+ destruct (type_head_total wfΣ hInj hNorm hComparison translated Γ X s sortedX) as [H [[convXH whnfH] whnfG]].
+ destruct (cumul_typing wfΣ _ _ _ _ _ convXH) as [_ sortedH].
+ pose proof (convAH := cumul_Trans _ _ _ _ _ _ _ _ (wf_local_closed_context (typing_wf_local left)) typesAX convXH).
+ (* The runtime probe. *)
+ assert (probe : forall projs,
+   (match AstUtils.decompose_app (trans H) with
+    | (Ast.tInd ind _, _) =>
+      match template_inductive declarations ind with
+      | Some (md, id) =>
+        if template_eta_record id then
+          Untyped.pure (Some (Some (fun _ x => template_record_projections ind md.(Ast.Env.ind_npars) id.(Ast.Env.ind_projs) x)))
+        else Untyped.pure (Some None)
+      | None => Untyped.pure (Some None)
+      end
+    | _ => Untyped.pure (Some None)
+    end) = Untyped.pure (Some projs) ->
+   exec (Untyped.record_projections declarations (trans_local Γ) (trans t)) (Some projs)).
+ { intros projs answer. unfold Untyped.record_projections.
+   eapply graph_bind; [exact (graph_infer _ _ _ inferG)|]. cbn beta.
+   eapply graph_bind; [exact (graph_whnf _ _ _ whnfG)|]. cbn beta. rewrite answer. constructor. }
+ destruct (AstUtils.decompose_app (trans H)) as [head rawargs] eqn:dec.
+ (* An inductive head. *)
+ destruct head;
+   try (destruct (ho.(case_neutral) i H plain convAH sortedH whnfH) as [answer [neutralG complete]];
+        [intros ind' inst' args' mdecl' idecl' shape; exfalso; subst H;
+         cbn [trans] in dec; rewrite AstUtils.decompose_app_mkApps in dec; [|reflexivity];
+         injection dec as e _; discriminate e
+        |exists answer; split; [|exact complete];
+         eapply graph_bind; [apply probe; reflexivity|]; exact neutralG]).
+ match goal with d : AstUtils.decompose_app _ = (Ast.tInd _ ?x, _) |- _ => rename x into inst end.
+ destruct (template_trans_inductive_inv wfΣ hInj sortedH dec) as [args [-> eargs]].
+ destruct (inversion_tInd (wfΣ := wfΣ) sortedH) as [mdecl [idecl [_ [declared _]]]].
+ pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
+ destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
+   as [rmd [rid [[block one] found]]].
+ pose proof (eta := template_translated_eta_record _ _ _ _ _ _ one).
+ destruct (eta_record idecl) eqn:heta.
+ - (* An eta record: the projections. *)
+   destruct (ho.(case_record) i ind inst args mdecl idecl rmd rid _ _ _ convAH sortedH declared heta block one)
+     as [answer [projG complete]].
+   exists answer. split; [|exact complete].
+   eapply graph_bind; [apply probe; try rewrite dec; rewrite found, eta; reflexivity|]. exact projG.
+ - (* Not an eta record: a neutral. *)
+   destruct (ho.(case_neutral) i (tInd ind inst args) plain convAH sortedH whnfH) as [answer [neutralG complete]].
+   { intros ind' inst' args' mdecl' idecl' shape declared'. injection shape as <- <- <-.
+     destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
+       (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-]. exact heta. }
+   exists answer. split; [|exact complete].
+   eapply graph_bind; [apply probe; try rewrite dec; rewrite found, eta; reflexivity|]. exact neutralG.
+Qed.
 
 (** Two sorts are compared by the universe comparison. *)
 (** A neutral certificate is never on a product: every neutral rule has a
@@ -143,7 +235,7 @@ Lemma prods_complete i na A B nb A' B'
      (fun _ => Untyped.conv (Ast.Env.vass na A :: trans_local i.(hi_Γ)) B B')
    else Untyped.pure (Some false)).
 Proof.
- destruct i as [Γ t u A0 A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' types sprop];
+ destruct i as [Γ t u A0 A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
  destruct (template_trans_product_inv _ _ _ _ et) as (sa & sb & C & D & [[e1 e2] e3]). subst t A B.
  destruct (template_trans_product_inv _ _ _ _ eu) as (sa' & sb' & C' & D' & [[e1 e2] e3]). subst u A' B'.
@@ -166,9 +258,19 @@ Proof.
  apply eqb_eq in relevances.
  (* The domains. *)
  match type of ih with forall child, task_size child < ?bound -> _ =>
-   assert (smallerC : task_size (utask_types Γ C C' sa sa' _ certT2) < bound) end.
+   destruct (joint_comparison_induction wfΣ hNorm hInj hComparison bound) as [typesBelow _] end.
+ pose proof (sortC := type_Sort _ _ _ (typing_wf_local typedC) (typing_wf_sort wfΣ typedC)).
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ C _ _ typedC sortC) as [nSa [mC certC]].
+ destruct (deep_normal_typed_at_sort wfΣ hNorm hInj certC typedC) as [rC certC'].
+ match type of certT2 with C.certified_derivation _ (C.nj_type _ _ ?nC _) =>
+   pose proof (sizeC := normal_form_eqb_size _ _ _ (typesBelow nC ltac:(cbn [nf_size]; lia) _ _ _ _ _ _ _ _
+     (normal_ctx_bridge_refl (typing_wf_local typedC)) certT2 certC' (cumul_Refl _ _ _ _ _ _ typedC))) end.
+ match type of ih with forall child, task_size child < ?bound -> _ =>
+   assert (smallerC : task_size (utask_values Γ C C' (tSort sa) (tSort sa') (Sort.super sa) (Sort.super sa') _ _ certC) < bound) end.
  { cbn [task_size nf_size]. lia. }
- destruct (ih (utask_types Γ C C' sa sa' _ certT2) smallerC typedC typedC') as [answerC [graphC correctC]].
+ destruct (ih _ smallerC typedC typedC' sortC
+   (type_Sort _ _ _ (typing_wf_local typedC') (typing_wf_sort wfΣ typedC'))
+   (inr (sa; sa'; (eq_refl, eq_refl)))) as [answerC [graphC correctC]].
  destruct answerC.
  2:{ exists false. split.
      - eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|constructor].
@@ -189,11 +291,18 @@ Proof.
  { constructor; [exact (cumul_ctx_pb_refl (typing_wf_local left))|].
    exact (all_decls_alpha_vass relevances sortsA (convC, typedC'A)). }
  pose proof (codomain'C := context_conversion_typing (wfΣ := wfΣ) contexts wfΓC codomain').
- destruct (certified_type_normalization wfΣ hNorm _ _ _ codomain'C) as [nD' certD'].
+ pose proof (sortD := type_Sort _ _ _ (typing_wf_local codomain) (typing_wf_sort wfΣ codomain)).
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm (Γ ,, vass na sa C) D _ _ codomain sortD) as [nSb [mD certD]].
+ destruct (deep_normal_typed_at_sort wfΣ hNorm hInj certD codomain) as [rD certD'].
+ match type of certT3 with C.certified_derivation _ (C.nj_type _ _ ?nD _) =>
+   pose proof (sizeD := normal_form_eqb_size _ _ _ (typesBelow nD ltac:(cbn [nf_size]; lia) _ _ _ _ _ _ _ _
+     (normal_ctx_bridge_refl (typing_wf_local codomain)) certT3 certD' (cumul_Refl _ _ _ _ _ _ codomain))) end.
  match type of ih with forall child, task_size child < ?bound -> _ =>
-   assert (smallerD : task_size (utask_types (Γ ,, vass na sa C) D D' sb sb' _ certT3) < bound) end.
+   assert (smallerD : task_size (utask_values (Γ ,, vass na sa C) D D' (tSort sb) (tSort sb') (Sort.super sb) (Sort.super sb') _ _ certD) < bound) end.
  { cbn [task_size nf_size]. lia. }
- destruct (ih (utask_types (Γ ,, vass na sa C) D D' sb sb' _ certT3) smallerD codomain codomain'C)
+ destruct (ih _ smallerD codomain codomain'C sortD
+   (type_Sort _ _ _ (typing_wf_local codomain'C) (typing_wf_sort wfΣ codomain'C))
+   (inr (sb; sb'; (eq_refl, eq_refl))))
    as [answerD [graphD correctD]].
  exists answerD. split.
  - eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. cbn [Untyped.pure].
@@ -207,7 +316,7 @@ Qed.
 Lemma sorts_complete i a b (et : trans i.(hi_t) = Ast.tSort a) (eu : trans i.(hi_u) = Ast.tSort b) :
  head_answer i (Untyped.pure (universes.(template_sort_compare) a b)).
 Proof.
- destruct i as [Γ t u A A2 s s' n n' A' A'' nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' types sprop];
+ destruct i as [Γ t u A A2 s s' n n' A' A'' nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
  apply template_trans_sort_inv in et, eu. subst t u.
  eexists. split; [constructor|]. intros [converted]. cbn. f_equal.
@@ -236,7 +345,7 @@ Lemma eta_complete i na sa sb C D sp
      (trans (eta_body na sa sb C D i.(hi_t))) (trans (eta_body na sa sb C D i.(hi_u)))) (Some answer) /\
    (∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
 Proof.
- destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' types sprop];
+ destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
  destruct (inversion_tProd (wfΣ := wfΣ) product) as [domain codomain].
  (* The children are typed at the codomain. *)
@@ -280,7 +389,7 @@ Proof.
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smaller : task_size (utask_values (Γ ,, vass na sa C) _ (eta_body na sa sb C D u) D D sb sb m mD certB) < bound) end.
  { cbn [task_size]. rewrite sizes. cbn [nf_size]. lia. }
- destruct (ih _ smaller bodyL bodyR codomain codomain (cumul_Refl _ _ _ _ _ _ codomain)) as [answer [graph correct]].
+ destruct (ih _ smaller bodyL bodyR codomain codomain (inl (sb; cumul_Refl _ _ _ _ _ _ codomain))) as [answer [graph correct]].
  exists answer. split; [exact (exec_conv _ _ _ _ graph)|].
  intros [converted]. apply (proj2 correct).
  destruct (eta_fun_conversion_inverse (sq wfΣ) (sq product) (sq leftP) (sq rightP)
@@ -303,7 +412,7 @@ Proof.
    pose proof (atProduct := type_Lambda Σ _ nb C b B sa sb domain codomain body). rewrite <- eT in atProduct.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [sp product].
    pose proof (rightP := comparable_product wfΣ hInj _ nb sa sb C B _ _ sp _ _ product atProduct i.(hi_left) i.(hi_right)
-     (inl (i.(hi_s); i.(hi_types)))).
+     i.(hi_comparable)).
    destruct (eta_complete i nb sa sb C B sp product atProduct rightP) as [answer [graph correct]].
    exists answer. split; [|exact correct].
    rewrite !eta_body_trans in graph. rewrite et in graph |- *.
@@ -315,7 +424,7 @@ Proof.
    pose proof (atProduct := type_Lambda Σ _ nb C b B sa sb domain codomain body). rewrite <- eU in atProduct.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [sp product].
    pose proof (leftP := comparable_product wfΣ hInj _ nb sa sb C B _ _ sp _ _ product atProduct i.(hi_right) i.(hi_left)
-     (inl (i.(hi_s); cumul_Sym _ _ _ _ _ _ _ i.(hi_types)))).
+     (comparable_sym _ _ _ i.(hi_comparable))).
    destruct (eta_complete i nb sa sb C B sp product leftP atProduct) as [answer [graph correct]].
    exists answer. split; [|exact correct].
    rewrite !eta_body_trans in graph. rewrite eu in graph |- *.
@@ -437,12 +546,14 @@ Lemma mismatch_complete i x y (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y
  (mismatch : head_mismatch x y = true) :
  ∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> False.
 Proof.
- destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' types sprop];
+ destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop];
    cbn [hi_Γ hi_t hi_u hi_A] in *. intros [converted]. subst x y.
  (* The right operand's certificate agrees with the left one's. *)
  pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ u A2 s' right sorted') as [nA2 [n2 certG]].
  pose proof (closed := wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local left)).
+ destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [_ rightA].
+ pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ rightA right sorted).
  pose proof (agree := comparison_complete_observe wfΣ hNorm hInj happ types
    (cumul_Trans _ _ _ _ _ _ _ _ closed red converted) cert0 certG).
  destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ sortedA2].
@@ -463,11 +574,11 @@ Qed.
 Theorem head_step_complete (ho : untyped_head_case_obligations) :
  untyped_head_obligations (Σ := Σ) (declarations := declarations).
 Proof.
- constructor. intros Γ t0 t u A A2 s s' n n' A' A'' nA nA' cert0 certT certU red stop stop' ih left right sorted sorted' types sprop.
+ constructor. intros Γ t0 t u A A2 s s' n n' A' A'' nA nA' cert0 certT certU red stop stop' ih left right sorted sorted' comparable sprop.
  pose (i := {| hi_Γ := Γ; hi_t := t; hi_u := u; hi_A := A; hi_A2 := A2; hi_s := s; hi_s' := s'; hi_n := n; hi_n' := n';
    hi_A' := A'; hi_A'' := A''; hi_nA := nA; hi_nA' := nA';
    hi_certT := certT; hi_certU := certU; hi_t0 := t0; hi_cert0 := cert0; hi_red := red; hi_whnf := stop; hi_whnf' := stop'; hi_ih := ih;
-   hi_left := left; hi_right := right; hi_sorted := sorted; hi_sorted' := sorted'; hi_types := types;
+   hi_left := left; hi_right := right; hi_sorted := sorted; hi_sorted' := sorted'; hi_comparable := comparable;
    hi_sprop := sprop |}).
  change (head_answer i (Untyped.head_step declarations universes (trans_local Γ) (trans t) (trans u))).
  destruct (Ast.isLambda (trans t) || Ast.isLambda (trans u)) eqn:lambda;
@@ -478,7 +589,7 @@ Proof.
      try discriminate lambda; try discriminate mismatch; constructor. }
  unfold Untyped.head_step.
  destruct (trans t) eqn:et; destruct (trans u) eqn:eu; try discriminate lambda; try discriminate mismatch.
- all: try exact (ho.(case_default) i _ _ et eu eq_refl).
+ all: try exact (default_complete ho i _ _ et eu eq_refl).
  all: try exact (sorts_complete i _ _ et eu).
  all: exact (prods_complete i _ _ _ _ _ _ et eu).
 Qed.

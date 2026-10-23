@@ -774,7 +774,10 @@ may differ from the old one up to universes. The order uses derivations only.
    two Template heads (`head_step_complete`), proving the sort case
    (`sorts_complete`, by `property1_sort`). Open, as the fields of
    `untyped_head_case_obligations`: the default branch (`case_default`: record eta and
-   neutrals), and the type-task step (`obligation_types`). Products and
+   neutrals). There is no type task: a type is compared as a value at its
+   sort, with `deep_normal_typed_at_sort` relating the certificates, and a
+   value task only requires comparable types (convertible, or two sorts),
+   as soundness does. Products and
    the three lambda/eta branches are proved (`prods_complete`,
    `eta_complete`, `lambda_complete`: the reduced left operand is
    normalised afresh at the product the algorithm descends with, which

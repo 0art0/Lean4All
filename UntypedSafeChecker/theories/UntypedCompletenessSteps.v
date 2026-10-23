@@ -8,7 +8,7 @@
     answer and the completeness direction are proved by induction. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardCondition
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICWfUniverses.
 From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
@@ -26,7 +26,7 @@ Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
 Section Steps.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
@@ -80,8 +80,8 @@ Proof.
 Qed.
 
 (** An answer that is complete is correct, by soundness. *)
-Lemma progress_of_answer Γ t u A s answer
- (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+Lemma progress_of_answer Γ t u A A' answer
+ (left : typing Σ Γ t A) (right : typing Σ Γ u A') (comparable : comparable_types (Σ := Σ) Γ A A') :
  exec (Untyped.conv_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) ->
  (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> answer = true) ->
  @value_progress cf gc Σ declarations Γ t u A.
@@ -89,9 +89,8 @@ Proof.
  intros execution complete.
  pose proof (derivation := orec_returns_graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) _ _ execution).
  exists answer. split; [exact derivation|]. split; [|exact complete].
- intros ->. apply (untyped_checker_sound wfΣ hInj hNorm hComparison translated Γ t u
-   (untyped_graph_value declarations universes _ _ derivation) A A left right).
- left. exists s. exact (cumul_Refl _ _ _ _ _ _ sorted).
+ intros ->. exact (untyped_checker_sound wfΣ hInj hNorm hComparison translated Γ t u
+   (untyped_graph_value declarations universes _ _ derivation) A A' left right comparable).
 Qed.
 
 (** ** The weak head normal forms *)
@@ -104,7 +103,7 @@ Record untyped_head_obligations := {
    cumulSpec0 typing Σ Γ Conv t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u ->
    (forall child, task_size child < nf_size n -> @task_progress cf gc Σ declarations child) ->
    typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
-   cumulSpec0 typing Σ Γ Conv A A2 (tSort s) -> Sort.is_sprop s = false ->
+   comparable_types (Σ := Σ) Γ A A2 -> Sort.is_sprop s = false ->
    exists answer,
      exec (Untyped.head_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
      (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> answer = true) }.
@@ -116,18 +115,16 @@ Theorem values_complete (ho : untyped_head_obligations) Γ t u A A' s s' n nA
  (earlier : forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) ->
    @task_progress cf gc Σ declarations child)
  (left : typing Σ Γ t A) (right : typing Σ Γ u A') (sorted : typing Σ Γ A (tSort s))
- (sorted' : typing Σ Γ A' (tSort s')) (types : cumulSpec0 typing Σ Γ Conv A A' (tSort s)) :
+ (sorted' : typing Σ Γ A' (tSort s')) (comparable : comparable_types (Σ := Σ) Γ A A') :
  @value_progress cf gc Σ declarations Γ t u A.
 Proof.
- destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ sortedA'].
- pose proof (rightA := type_Cumul _ _ _ _ _ _ right sorted (cumul_Sym _ _ _ _ _ _ _ types)).
  assert (leftIH : forall child, task_size child < nf_size n ->
    @task_progress cf gc Σ declarations child).
  { intros child lower. apply earlier. exact lower. }
  clear earlier.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ u A' s' right sorted') as [nA' [n' certR]].
  destruct (template_partial_shortcut (trans t) (trans u)) eqn:shortcut.
- { apply (progress_of_answer Γ t u A s true left rightA sorted); [|reflexivity].
+ { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut. constructor. }
  destruct (infer_total wfΣ hInj hNorm hComparison translated Γ t A left) as [X [typedX inferG]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX sortedX].
@@ -137,7 +134,7 @@ Proof.
  { eapply graph_bind; [exact (graph_infer _ _ _ inferG)|].
    eapply graph_bind; [exact (graph_sort _ _ _ sortG)|]. constructor. }
  destruct (Sort.is_sprop sX') eqn:proof.
- { apply (progress_of_answer Γ t u A s true left rightA sorted); [|reflexivity].
+ { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
    eapply graph_bind; [exact proofG|]. constructor. }
  assert (sprop : Sort.is_sprop s = false).
@@ -145,7 +142,13 @@ Proof.
    destruct (cumul_typing wfΣ _ _ _ _ _ typesX) as [_ sortedXs].
    rewrite (sort_sprop_agree Γ X s sX' sortedXs sortedX'). exact proof. }
  assert (sprop' : Sort.is_sprop s' = false).
- { rewrite <- (sort_sprop_agree Γ A' s s' sortedA' sorted'). exact sprop. }
+ { destruct comparable as [[sc types]|(s0 & s0' & [-> ->])].
+   - destruct (cumul_typing wfΣ _ _ _ _ _ types) as [sortedAc sortedA'].
+     rewrite <- (sort_sprop_agree Γ A' sc s' sortedA' sorted').
+     rewrite <- (sort_sprop_agree Γ A s sc sorted sortedAc). exact sprop.
+   - rewrite (sort_sprop_agree Γ (tSort s0') s' (Sort.super s0') sorted'
+       (type_Sort _ _ _ (typing_wf_local sorted') (typing_sort_wf wfΣ sorted'))).
+     destruct s0'; reflexivity. }
  pose proof (cert0 := certL).
  depelim certL; [|discriminate sprop].
  depelim certR; [|discriminate sprop'].
@@ -156,25 +159,25 @@ Proof.
  pose proof (whnfU := whnf_total wfΣ hInj hNorm hComparison translated Γ u hu A' right).
  cbn [head_task_end ht hu] in whnfT, whnfU.
  pose proof (redT := conversion_retype wfΣ c left).
- pose proof (redU := conversion_retype wfΣ c0 rightA).
  pose proof (redU' := conversion_retype wfΣ c0 right).
  destruct (cumul_typing wfΣ _ _ _ _ _ redT) as [_ left'].
  destruct (cumul_typing wfΣ _ _ _ _ _ redU') as [_ right'].
  pose proof (closed := wf_local_closed_context (typing_wf_local left)).
  assert (heads : ∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> ∥ cumulSpec0 typing Σ Γ Conv t' t'0 A ∥).
  { intros [conv]. constructor.
+   destruct (cumul_typing wfΣ _ _ _ _ _ conv) as [_ rightA].
    exact (cumul_Trans _ _ _ _ _ _ _ _ closed (cumul_Sym _ _ _ _ _ _ _ redT)
-     (cumul_Trans _ _ _ _ _ _ _ _ closed conv redU)). }
+     (cumul_Trans _ _ _ _ _ _ _ _ closed conv (conversion_retype wfΣ c0 rightA))). }
  destruct (template_partial_shortcut (trans t') (trans t'0)) eqn:shortcut'.
- { apply (progress_of_answer Γ t u A s true left rightA sorted); [|reflexivity].
+ { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
    eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. constructor. }
  destruct (ho.(obligation_head) Γ t t' t'0 A A' s s' _ _ _ _ _ _ cert0 certL3 certR3
-   (conversion_retype wfΣ c left) certL2_2 certR2_2 leftIH left' right' sorted sorted' types sprop)
+   (conversion_retype wfΣ c left) certL2_2 certR2_2 leftIH left' right' sorted sorted' comparable sprop)
    as [answer [headG complete]].
- apply (progress_of_answer Γ t u A s answer left rightA sorted).
+ apply (progress_of_answer Γ t u A A' answer left right comparable).
  - unfold Untyped.conv_step. rewrite shortcut.
    eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].

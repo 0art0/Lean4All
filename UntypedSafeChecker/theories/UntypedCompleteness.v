@@ -10,14 +10,14 @@
     The per-task steps are collected in [untyped_completeness_obligations]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardCondition.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
   PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
   TemplateConversionHeadRanks TemplateConversionSplitTotality PartialFixpoint PartialFixpointGraph
   PCUICCertifiedComparisonOrder.
-From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph.
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedConversionSoundness.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Wf_nat Lia.
@@ -27,7 +27,7 @@ Module C := TypingCertificates.
 Derive NoConfusion NoConfusionHom for orec.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
@@ -71,6 +71,15 @@ Lemma whnf_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typ
  graph body (untyped_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
 Proof. apply transfer_local. exact (template_split_head_task_total wfΣ hInj hNorm hComparison translated Γ t task A typed). Qed.
 
+(** A type reduces to a weak head normal form convertible to it. *)
+Lemma type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
+ {H & cumulSpec0 typing Σ Γ Conv A H (tSort s) * C.whnf Σ Γ H *
+   graph body (untyped_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
+Proof.
+ destruct (template_split_type_head_total wfΣ hInj hNorm hComparison translated Γ A s sorted) as [H [[conv stop] derivation]].
+ exists H. split; [split; [exact conv|exact stop]|]. apply transfer_local. exact derivation.
+Qed.
+
 Lemma infer_total Γ t A (typed : typing Σ Γ t A) :
  {X & typing Σ Γ t X * graph body (untyped_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
 Proof.
@@ -107,13 +116,11 @@ Qed.
     convertible contexts (joint_comparison_induction), so the measure is the
     size of the left operand's normal form. *)
 Inductive untyped_task : Type :=
- | utask_values Γ t (u : term) A (A' : term) s (s' : sort) n nA (certL : C.deep_normal Σ Γ t n A nA s)
- | utask_types Γ A (B : term) sA (sB : sort) nA (certL : C.deep_type Σ Γ A nA sA).
+ | utask_values Γ t (u : term) A (A' : term) s (s' : sort) n nA (certL : C.deep_normal Σ Γ t n A nA s).
 
 Definition task_size (x : untyped_task) : nat :=
  match x with
  | utask_values _ _ _ _ _ _ _ n _ _ => nf_size n
- | utask_types _ _ _ _ _ nA _ => nf_size nA
  end.
 
 Definition task_lt (child parent : untyped_task) : Prop := task_size child < task_size parent.
@@ -131,26 +138,20 @@ Definition task_progress (x : untyped_task) : Prop :=
  match x with
  | utask_values Γ t u A A' s s' _ _ _ =>
    typing Σ Γ t A -> typing Σ Γ u A' -> typing Σ Γ A (tSort s) -> typing Σ Γ A' (tSort s') ->
-   cumulSpec0 typing Σ Γ Conv A A' (tSort s) -> value_progress Γ t u A
- | utask_types Γ A B sA sB _ _ =>
-   typing Σ Γ A (tSort sA) -> typing Σ Γ B (tSort sB) -> value_progress Γ A B (tSort sA)
+   comparable_types (Σ := Σ) Γ A A' -> value_progress Γ t u A
  end.
 
 Record untyped_completeness_obligations := {
- obligation_types : forall Γ A B sA sB nA (certL : C.deep_type Σ Γ A nA sA),
-   (forall child, task_lt child (utask_types Γ A B sA sB nA certL) -> task_progress child) ->
-   typing Σ Γ A (tSort sA) -> typing Σ Γ B (tSort sB) -> value_progress Γ A B (tSort sA);
  obligation_values : forall Γ t u A A' s s' n nA (certL : C.deep_normal Σ Γ t n A nA s),
    (forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) -> task_progress child) ->
    typing Σ Γ t A -> typing Σ Γ u A' -> typing Σ Γ A (tSort s) -> typing Σ Γ A' (tSort s') ->
-   cumulSpec0 typing Σ Γ Conv A A' (tSort s) -> value_progress Γ t u A }.
+   comparable_types (Σ := Σ) Γ A A' -> value_progress Γ t u A }.
 
 Theorem untyped_progress (co : untyped_completeness_obligations) : forall x, task_progress x.
 Proof.
  apply (well_founded_induction task_lt_wf).
- intros [Γ t u A A' s s' n nA certL|Γ A B sA sB nA certL] earlier.
- - exact (co.(obligation_values) _ _ _ _ _ _ _ _ _ certL earlier).
- - exact (co.(obligation_types) _ _ _ _ _ _ certL earlier).
+ intros [Γ t u A A' s s' n nA certL] earlier.
+ exact (co.(obligation_values) _ _ _ _ _ _ _ _ _ certL earlier).
 Qed.
 
 (** Completeness: on two typed operands the checker is defined and agrees
@@ -162,7 +163,7 @@ Theorem untyped_complete (co : untyped_completeness_obligations) Γ t u A s
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].
  destruct (untyped_progress co (utask_values Γ t u A A s s n nA certL)
-   left right sorted sorted (cumul_Refl _ _ _ _ _ _ sorted)) as [answer [derivation correct]].
+   left right sorted sorted (inl (s; cumul_Refl _ _ _ _ _ _ sorted))) as [answer [derivation correct]].
  exists answer. split; [|exact correct].
  exact (untyped_graph_value declarations universes _ _ derivation).
 Qed.
