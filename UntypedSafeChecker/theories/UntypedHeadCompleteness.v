@@ -55,6 +55,7 @@ Record head_input := {
  hi_cert0 : C.deep_normal Σ hi_Γ hi_t0 hi_n hi_A hi_nA hi_s;
  hi_red : cumulSpec0 typing Σ hi_Γ Conv hi_t0 hi_t hi_A;
  hi_whnf : C.whnf Σ hi_Γ hi_t;
+ hi_whnf' : C.whnf Σ hi_Γ hi_u;
  hi_ih : forall child, task_size child < nf_size hi_n -> @task_progress cf gc Σ declarations child;
  hi_left : typing Σ hi_Γ hi_t hi_A; hi_right : typing Σ hi_Γ hi_u hi_A2;
  hi_sorted : typing Σ hi_Γ hi_A (tSort hi_s); hi_sorted' : typing Σ hi_Γ hi_A2 (tSort hi_s');
@@ -83,8 +84,6 @@ Definition head_plain (x y : Ast.term) : bool :=
  end.
 
 Record untyped_head_case_obligations := {
- case_mismatch : forall i x y, trans i.(hi_t) = x -> trans i.(hi_u) = y -> head_mismatch x y = true ->
-   ∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> False;
  case_default : forall i x y, trans i.(hi_t) = x -> trans i.(hi_u) = y -> head_plain x y = true ->
    head_answer i (Untyped.bind (Untyped.record_projections declarations (trans_local i.(hi_Γ)) x)
      (fun projs => match projs with
@@ -144,7 +143,7 @@ Lemma prods_complete i na A B nb A' B'
      (fun _ => Untyped.conv (Ast.Env.vass na A :: trans_local i.(hi_Γ)) B B')
    else Untyped.pure (Some false)).
 Proof.
- destruct i as [Γ t u A0 A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop ih left right sorted sorted' types sprop];
+ destruct i as [Γ t u A0 A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' types sprop];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
  destruct (template_trans_product_inv _ _ _ _ et) as (sa & sb & C & D & [[e1 e2] e3]). subst t A B.
  destruct (template_trans_product_inv _ _ _ _ eu) as (sa' & sb' & C' & D' & [[e1 e2] e3]). subst u A' B'.
@@ -208,7 +207,7 @@ Qed.
 Lemma sorts_complete i a b (et : trans i.(hi_t) = Ast.tSort a) (eu : trans i.(hi_u) = Ast.tSort b) :
  head_answer i (Untyped.pure (universes.(template_sort_compare) a b)).
 Proof.
- destruct i as [Γ t u A A2 s s' n n' A' A'' nA nA' certT certU t0 cert0 red stop ih left right sorted sorted' types sprop];
+ destruct i as [Γ t u A A2 s s' n n' A' A'' nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' types sprop];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
  apply template_trans_sort_inv in et, eu. subst t u.
  eexists. split; [constructor|]. intros [converted]. cbn. f_equal.
@@ -237,7 +236,7 @@ Lemma eta_complete i na sa sb C D sp
      (trans (eta_body na sa sb C D i.(hi_t))) (trans (eta_body na sa sb C D i.(hi_u)))) (Some answer) /\
    (∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
 Proof.
- destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop ih left right sorted sorted' types sprop];
+ destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' types sprop];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
  destruct (inversion_tProd (wfΣ := wfΣ) product) as [domain codomain].
  (* The children are typed at the codomain. *)
@@ -324,20 +323,157 @@ Proof.
      try discriminate leftLambda; exact graph.
 Qed.
 
+
+(** ** The mismatched heads *)
+
+(** A sort or a product against a weak head normal form of another shape:
+    the two normal forms would agree, and a certificate's form is a sort or
+    a product exactly when its term is. *)
+Definition shape_sort (t : term) : bool := match t with tSort _ => true | _ => false end.
+Definition shape_prod (t : term) : bool := match t with tProd _ _ _ _ _ => true | _ => false end.
+Definition form_sort (n : normal_form) : bool := match n with nfSort _ => true | _ => false end.
+Definition form_prod (n : normal_form) : bool := match n with nfProd _ _ _ _ _ => true | _ => false end.
+Definition ast_shape_sort (t : Ast.term) : bool := match t with Ast.tSort _ => true | _ => false end.
+Definition ast_shape_prod (t : Ast.term) : bool := match t with Ast.tProd _ _ _ => true | _ => false end.
+
+Lemma shape_mkApps f args :
+ shape_sort f = false -> shape_prod f = false ->
+ shape_sort (mkApps f args) = false /\ shape_prod (mkApps f args) = false.
+Proof.
+ induction args as [|a args ih] in f |- *; cbn [mkApps]; intros hs hp.
+ - split; assumption.
+ - apply ih; reflexivity.
+Qed.
+
+Lemma trans_shape t : ast_shape_sort (trans t) = shape_sort t /\ ast_shape_prod (trans t) = shape_prod t.
+Proof.
+ destruct t; cbn [trans shape_sort shape_prod ast_shape_sort ast_shape_prod]; try (split; reflexivity).
+ - destruct (trans t3); split; reflexivity.
+ - destruct args; split; reflexivity.
+ - destruct args; split; reflexivity.
+ - destruct prim as [tag value]; destruct value; split; reflexivity.
+Qed.
+
+Lemma forms_agree_shape n m : normal_form_eqb Σ n m = true ->
+ form_sort n = form_sort m /\ form_prod n = form_prod m.
+Proof. destruct n; destruct m; cbn [normal_form_eqb]; intro e; try discriminate e; split; reflexivity. Qed.
+
+Lemma mismatch_shapes x y : head_mismatch x y = true ->
+ ast_shape_sort x = ast_shape_sort y -> ast_shape_prod x = ast_shape_prod y -> False.
+Proof. destruct x; destruct y; cbn; intros; discriminate. Qed.
+
+Lemma neutral_not_sort j (cert : C.certified_derivation Σ j) :
+ forall Γ s0 n T s, j = C.nj_neutral Γ (tSort s0) n T s -> False.
+Proof.
+ induction cert; intros Γx sx nx Tx sy shape; try discriminate shape.
+ - injection shape as _ spine _ _ _.
+   destruct (mkApps_nisApp spine eq_refl) as [head _]. discriminate head.
+ - injection shape as -> -> _ _ _. eapply IHcert1. reflexivity.
+Qed.
+
+Lemma neutral_form_plain j (cert : C.certified_derivation Σ j) :
+ forall Γ t n A s, j = C.nj_neutral Γ t n A s -> form_sort n = false /\ form_prod n = false.
+Proof.
+ induction cert; intros Γx tx nx Ax sx shape; try discriminate shape;
+   injection shape as q1 q2 q3 q4 q5; subst; try (split; reflexivity).
+ eapply IHcert1. reflexivity.
+Qed.
+
+(** A term typed at a sort is typed at neither a product nor an inductive. *)
+Lemma sorted_not_at_product Γ t r na sA sB A B S :
+ typing Σ Γ t (tSort r) -> typing Σ Γ t (tProd na sA sB A B) -> typing Σ Γ (tProd na sA sB A B) (tSort S) -> False.
+Proof.
+ intros hr hP hS.
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) hr) as [r' hr'].
+ destruct (property1_product_left hInj _ Conv _ _ _ _ _ _ _ _ _
+   ltac:(apply C.dn_whnf_prod) ltac:(apply C.dn_whnf_sort) hS hr'
+   (ComputationalSoundness.typing_types_comparison wfΣ hP hr hS)) as (? & ? & ? & ? & ? & shape & _).
+ discriminate shape.
+Qed.
+
+Lemma sorted_not_at_ind Γ t r i u args :
+ typing Σ Γ t (tSort r) -> typing Σ Γ t (tInd i u args) -> False.
+Proof.
+ intros hr hI.
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) hr) as [r' hr'].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) hI) as [rI hrI].
+ destruct (property1_ind_left hInj _ Conv _ _ _ _ _ _ _
+   ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) hrI hr'
+   (ComputationalSoundness.typing_types_comparison wfΣ hI hr hrI)) as (? & ? & ? & ? & shape & _).
+ discriminate shape.
+Qed.
+
+Lemma whnf_form_shape j (cert : C.certified_derivation Σ j) :
+ forall Γ t n A nA s, j = C.nj_normal_whnf Γ t n A nA s ->
+ form_sort n = shape_sort t /\ form_prod n = shape_prod t.
+Proof.
+ destruct cert; intros Γx tx nx Ax nAx sx shape; try discriminate shape;
+   injection shape as q1 q2 q3 q4 q5 q6; subst; try (split; reflexivity).
+ - (* a function: a sort or a product would be typed at a sort too *)
+   destruct tx; try (split; reflexivity); exfalso.
+   + match goal with hP : typing _ _ (tSort _) (tProd _ _ _ _ _), hS : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+       exact (sorted_not_at_product _ _ _ _ _ _ _ _ _
+         (type_Sort Σ _ _ (typing_wf_local hP) (typing_sort_wf wfΣ hP)) hP hS) end.
+   + match goal with hP : typing _ _ (tProd _ _ _ _ _) (tProd _ _ _ _ _), hS : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+       destruct (inversion_tProd (wfΣ := wfΣ) hP) as [dom cod];
+       exact (sorted_not_at_product _ _ _ _ _ _ _ _ _ (type_Prod Σ _ _ _ _ _ _ dom cod) hP hS) end.
+ - (* a record value *)
+   destruct tx; try (split; reflexivity); exfalso.
+   + match goal with hI : typing _ _ (tSort _) (tInd _ _ _) |- _ =>
+       exact (sorted_not_at_ind _ _ _ _ _ _ (type_Sort Σ _ _ (typing_wf_local hI) (typing_sort_wf wfΣ hI)) hI) end.
+   + match goal with hI : typing _ _ (tProd _ _ _ _ _) (tInd _ _ _) |- _ =>
+       destruct (inversion_tProd (wfΣ := wfΣ) hI) as [dom cod];
+       exact (sorted_not_at_ind _ _ _ _ _ _ (type_Prod Σ _ _ _ _ _ _ dom cod) hI) end.
+ - match goal with |- _ = shape_sort (mkApps ?f ?args) /\ _ =>
+     destruct (shape_mkApps f args eq_refl eq_refl) as [hs hp]; rewrite hs, hp; split; reflexivity end.
+ - (* a neutral *)
+   match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
+     destruct (neutral_form_plain _ h _ _ _ _ _ eq_refl) as [-> ->];
+     destruct tx; try (split; reflexivity); exfalso;
+     [exact (neutral_not_sort _ h _ _ _ _ _ eq_refl)|exact (neutral_not_product _ h _ _ _ _ _ _ _ _ _ eq_refl)] end.
+Qed.
+
+Lemma mismatch_complete i x y (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y)
+ (mismatch : head_mismatch x y = true) :
+ ∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> False.
+Proof.
+ destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' types sprop];
+   cbn [hi_Γ hi_t hi_u hi_A] in *. intros [converted]. subst x y.
+ (* The right operand's certificate agrees with the left one's. *)
+ pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ u A2 s' right sorted') as [nA2 [n2 certG]].
+ pose proof (closed := wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local left)).
+ pose proof (agree := comparison_complete_observe wfΣ hNorm hInj happ types
+   (cumul_Trans _ _ _ _ _ _ _ _ closed red converted) cert0 certG).
+ destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ sortedA2].
+ unfold C.deep_normal in certG. depelim certG.
+ all: try (exfalso; rewrite (sort_sprop_agree wfΣ hInj Γ A2 s _ sortedA2 sorted') in sprop; discriminate sprop).
+ match goal with h : C.certified_derivation _ (C.nj_red_term _ _ _ _ _) |- _ => depelim h end.
+ match goal with h : C.certified_derivation _ (C.nj_red _ u _) |- _ =>
+   pose proof (eU := whnf_whred_identity wfΣ hNorm hInj stop' h) end.
+ subst.
+ match goal with h : C.certified_derivation _ (C.nj_normal_whnf _ u _ _ _ _) |- _ => rename h into certU2 end.
+ destruct (whnf_form_shape _ certT _ _ _ _ _ _ eq_refl) as [sortT prodT].
+ destruct (whnf_form_shape _ certU2 _ _ _ _ _ _ eq_refl) as [sortU prodU].
+ destruct (forms_agree_shape _ _ agree) as [eqS eqP].
+ destruct (trans_shape t) as [tS tP]. destruct (trans_shape u) as [uS uP].
+ apply (mismatch_shapes _ _ mismatch); congruence.
+Qed.
+
 Theorem head_step_complete (ho : untyped_head_case_obligations) :
  untyped_head_obligations (Σ := Σ) (declarations := declarations).
 Proof.
- constructor. intros Γ t0 t u A A2 s s' n n' A' A'' nA nA' cert0 certT certU red stop ih left right sorted sorted' types sprop.
+ constructor. intros Γ t0 t u A A2 s s' n n' A' A'' nA nA' cert0 certT certU red stop stop' ih left right sorted sorted' types sprop.
  pose (i := {| hi_Γ := Γ; hi_t := t; hi_u := u; hi_A := A; hi_A2 := A2; hi_s := s; hi_s' := s'; hi_n := n; hi_n' := n';
    hi_A' := A'; hi_A'' := A''; hi_nA := nA; hi_nA' := nA';
-   hi_certT := certT; hi_certU := certU; hi_t0 := t0; hi_cert0 := cert0; hi_red := red; hi_whnf := stop; hi_ih := ih;
+   hi_certT := certT; hi_certU := certU; hi_t0 := t0; hi_cert0 := cert0; hi_red := red; hi_whnf := stop; hi_whnf' := stop'; hi_ih := ih;
    hi_left := left; hi_right := right; hi_sorted := sorted; hi_sorted' := sorted'; hi_types := types;
    hi_sprop := sprop |}).
  change (head_answer i (Untyped.head_step declarations universes (trans_local Γ) (trans t) (trans u))).
  destruct (Ast.isLambda (trans t) || Ast.isLambda (trans u)) eqn:lambda;
    [exact (lambda_complete i lambda)|].
  destruct (head_mismatch (trans t) (trans u)) eqn:mismatch.
- { exists false. split; [|intro converted; exfalso; exact (ho.(case_mismatch) i _ _ eq_refl eq_refl mismatch converted)].
+ { exists false. split; [|intro converted; exfalso; exact (mismatch_complete i _ _ eq_refl eq_refl mismatch converted)].
    unfold Untyped.head_step. destruct (trans t); destruct (trans u);
      try discriminate lambda; try discriminate mismatch; constructor. }
  unfold Untyped.head_step.
