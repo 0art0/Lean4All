@@ -273,9 +273,6 @@ Example print_thm :
   print_xdecl thm = "theorem t.{u} : (Sort (imax u 0)) := 1".
 Proof. vm_compute. reflexivity. Qed.
 
-Print Assumptions lfile_of_wf.
-Print Assumptions norm_lean_wf.
-
 (** ** Why a file has no normal form *)
 
 Definition axiom_named (n : lean_name) (ty : xexpr) : xdecl :=

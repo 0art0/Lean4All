@@ -1232,9 +1232,3 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example features_lines : option_map (fun f => List.length (lf_lines f)) (parse_lean (unlines features)) = Some 47.
 Proof. vm_compute. reflexivity. Qed.
-
-(** The main results depend on no axiom. *)
-Print Assumptions parse_print_lean.
-Print Assumptions parse_lean_wf.
-Print Assumptions lean_parse_print_parse.
-Print Assumptions parse_lean_meta.

@@ -283,4 +283,3 @@ Proof. vm_compute. reflexivity. Qed.
 
 (** What a file looks like. *)
 Definition example_file := Eval vm_compute in print_env (fst quoted_nat).
-Print example_file.

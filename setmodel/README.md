@@ -115,23 +115,42 @@ subproject outside the module types.
 
 ### Reproducing the assumptions
 
-[`theories/Assumptions.v`](theories/Assumptions.v), part of the build, runs
-`Print Assumptions` on the five theorems of the axiom-free and the
-safe-axioms module types at an arbitrary model `Z : IZFU`, and of the
-classical and choice ones at `ZE : IZFU_EM` and `ZA : IZFU_AC`. The output lists
-only the parameters and axioms of the model (`Z.*`, 27 entries; `ZE.*` adds
-`ZE.ZFem`; `ZA.*` adds `ZA.ZFem`, `ZA.ZFchoice` and `ZA.ZFchoice_spec`) and
-the 33 primitive-type axioms: 60 entries for each theorem at `Z` (with or
-without axioms), 61 at `ZE` and 63 at `ZA`. To see it:
+[`theories/Assumptions.v`](theories/Assumptions.v), part of the build,
+instantiates the axiom-free and safe-axioms theorems at an arbitrary model
+`Z : IZFU`, and the classical and choice variants at `ZE : IZFU_EM` and
+`ZA : IZFU_AC`. Compilation does not print their assumptions.
+
+For an interactive audit, start Rocq with the project's load paths:
 
 ```sh
-cd setmodel && rocq compile $(grep -- '^-R' _RocqProject | tr '\n' ' ') theories/Assumptions.v
+cd setmodel
+rocq repl $(grep -- '^-R' _RocqProject | tr '\n' ' ')
 ```
 
-or read the output of `make setmodel`. The guard side is printed at the end of
-`safechecker/theories/guard/PCUICStructuralGuardTests.v`
-(`structural_guard_checker_correct`, `fix_obligations_skeleton`,
-`fix_guard_premises`: primitive-type axioms only).
+Then inspect the desired theorem, for example:
+
+```coq
+From MetaRocq.SetModel Require Import Assumptions.
+Print Assumptions C.sprop_consistency.
+Print Assumptions K.wf_env_no_forall_P_P.
+```
+
+The corresponding modules are `CX`/`KX` for safe axioms, `CE`/`KE` for
+excluded middle and `CA`/`KA` for choice. The expected assumptions are
+only the model parameters and axioms (`Z.*`, `ZE.*`, `ZA.*`) and Rocq's
+primitive-type axioms.
+
+To inspect the guard results in the same session:
+
+```coq
+From MetaRocq.SafeChecker.guard Require Import
+  PCUICStructuralGuardCorrect PCUICFixShapeSkeletonCheck.
+Print Assumptions structural_guard_checker_correct.
+Print Assumptions fix_obligations_skeleton.
+Print Assumptions fix_guard_premises.
+```
+
+These guard results depend only on primitive-type axioms.
 
 ## File map
 
@@ -153,7 +172,7 @@ or read the output of `make setmodel`. The guard side is printed at the end of
 | `CheckerConsistencySpec.v`, `CheckerConsistency.v` | The corollary for well-formed global environments (review surface) and its proof |
 | `SupportedDec.v` | Decision procedures for the side conditions |
 | `AccNExample.v`, `AxiomExamples.v` | Examples: an `Acc_rect`-style environment and the admitted axiom types satisfy the side conditions (they check the spec predicates, not `wf_ext`) |
-| `Assumptions.v` | `Print Assumptions` of the theorems |
+| `Assumptions.v` | Instantiations for interactive assumption audits |
 
 ## Vendored ZF library
 

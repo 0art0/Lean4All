@@ -89,6 +89,3 @@ Example norm_template_point :
   let Σ := norm_template (fst quoted_point) in
   exportable_env Σ && env_equiv_dec (norm_template Σ) Σ = true.
 Proof. vm_compute. reflexivity. Qed.
-
-Print Assumptions norm_template_idem.
-Print Assumptions eta_head_shape.

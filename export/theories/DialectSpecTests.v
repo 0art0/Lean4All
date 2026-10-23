@@ -282,9 +282,3 @@ Proof. vm_compute. reflexivity. Qed.
 (** The universe parameter names count: [w] for [u]. *)
 Example rec_at_mask_names : same_rec_at KernameSet.empty [] 2 (rec_of [[NStr "w"]] (XSort LvZero)) (rec_of [u'; v'] imax_uv) = false.
 Proof. vm_compute. reflexivity. Qed.
-
-Print Assumptions validate_d_spec.
-Print Assumptions rocq_back_inj.
-Print Assumptions parse_spec_of.
-Print Assumptions back_d_canon.
-Print Assumptions lean_validated_normal_form.

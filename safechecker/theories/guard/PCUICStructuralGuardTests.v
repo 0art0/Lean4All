@@ -642,14 +642,3 @@ Example guard_accepts_skeleton : accepts Fix (map skeleton_def structural) = tru
 Proof. vm_compute. reflexivity. Qed.
 Example obligations_skeleton : mismatch (map skeleton_def structural) = false.
 Proof. vm_compute. reflexivity. Qed.
-
-(** ** Assumptions
-
-    The contract of the structural guard and the agreement of the guard and
-    its obligations with the annotated check depend only on the axioms of
-    Rocq's primitive types, which the PCUIC syntax mentions. *)
-From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuardCorrect PCUICFixShapeSkeletonCheck.
-
-Print Assumptions structural_guard_checker_correct.
-Print Assumptions fix_obligations_skeleton.
-Print Assumptions fix_guard_premises.

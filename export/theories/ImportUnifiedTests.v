@@ -40,11 +40,3 @@ Proof. vm_compute. reflexivity. Qed.
 Example reprint_quoted_nat :
   let s := ExportJsonEnv.print_env (fst ExportTests.quoted_nat) in reprint s = Some s.
 Proof. vm_compute. reflexivity. Qed.
-
-Print Assumptions dialects_disjoint.
-Print Assumptions import_env_print.
-Print Assumptions import_env_parse_error.
-Print Assumptions import_env_lean.
-Print Assumptions import_env_parse_error_inv.
-Print Assumptions reprint_print_env.
-Print Assumptions ExportJsonEnv.canon_env_idem.

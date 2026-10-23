@@ -33,11 +33,3 @@ Proof. vm_compute. reflexivity. Qed.
 Example nat_file_validated :
   export_checked nat_file nat_env = CheckAccepted nat_file.
 Proof. vm_compute. reflexivity. Qed.
-
-Print Assumptions unified_main_sound.
-Print Assumptions unified_main_parse_error.
-Print Assumptions unified_main_rocq.
-Print Assumptions unified_roundtrip.
-Print Assumptions unified_roundtrip_rocq.
-Print Assumptions unified_roundtrip_lean.
-Print Assumptions unified_main_unvalidated_rocq.

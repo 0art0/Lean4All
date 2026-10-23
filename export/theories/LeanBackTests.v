@@ -643,16 +643,3 @@ Example read_blk_prod :
   lean_of_term (benv_of Σ) be0 None (subst [self be0 (kn Prod 0)] 0 t) /\
   lean_of_term (benv_of Σ) be0 None (subst [self be0 (kn Prod 0)] 0 t) <> None.
 Proof. split; vm_compute; [reflexivity|discriminate]. Qed.
-
-Print Assumptions lean_of_term_inj.
-Print Assumptions back_const_inj.
-Print Assumptions back_quot_cert_inj.
-Print Assumptions back_ind_inj.
-Print Assumptions back_rec_inj.
-Print Assumptions heads_agree_of_back.
-Print Assumptions own_reference.
-Print Assumptions lean_back_inj.
-Print Assumptions lean_back_cover.
-Print Assumptions decode_kn_kn.
-Print Assumptions decode_kn_rec.
-Print Assumptions decode_kn_spec.

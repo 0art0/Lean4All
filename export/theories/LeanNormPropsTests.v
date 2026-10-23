@@ -78,18 +78,3 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example sound_declined : resolve (lfile_of [axiom_named quot_sound_name]) = IDecline quot_sound_msg.
 Proof. vm_compute. reflexivity. Qed.
-
-Print Assumptions resolve_lfile_of_gen.
-Print Assumptions print_lfile_of_inj.
-Print Assumptions canon_x_idem.
-Print Assumptions norm_xlev_idem.
-Print Assumptions resolve_lfile_of.
-Print Assumptions norm_lean_idem.
-Print Assumptions norm_lean_resolve.
-Print Assumptions lfile_of_inj.
-Print Assumptions canon_name_idem.
-Print Assumptions contract_idem.
-Print Assumptions nat_chain_fixed.
-Print Assumptions sort_by_idem.
-Print Assumptions order_rules_idem.
-Print Assumptions rename_idem.
