@@ -78,12 +78,14 @@ Module D := PCUICDeepNormal.
 Import PCUICSafeConversionView PCUICCertifiedHeadComputation PCUICCertifiedTypeComputation PCUICCertifiedNormalComputation TemplateConversionWhnfCaseShape.
 Module C := TypingCertificates.
 
-Lemma template_certified_spine_head_whnf {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ f args :
+(** The environment must be well formed: a bodyless quotient eliminator applied to its matched argument is
+    neutral only because its declaration has no body, which is read off the well-formedness proof. *)
+Lemma template_certified_spine_head_whnf {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) Γ f args :
  C.whnf Σ Γ (mkApps f args) -> C.whnf Σ Γ f.
 Proof.
  induction args as [|a args ih] in f |- *; intro normal; [exact normal|].
  specialize (ih (mkApp a f) normal). destruct a as [na sa sb A B value].
- exact (PCUICNormalComplete.application_whnf_function _ _ _ _ _ _ _ _ ih).
+ exact (PCUICNormalComplete.application_whnf_function wfΣ _ _ _ _ _ _ _ _ ih).
 Qed.
 
 Import TemplateConversionSimulations.TemplateConversionApplication TemplateConversionWhnfSimulation PCUICFixArgumentRelevance.
@@ -256,7 +258,7 @@ Qed.
 
 Section Coherence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma template_let_heterogeneous_conversion Γ na na' s s' value value' A A' body body' B B'
  (annots : eq_binder_annot na na')

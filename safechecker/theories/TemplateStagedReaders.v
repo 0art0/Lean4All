@@ -118,6 +118,25 @@ Proof.
   exact (declared_constant_to_gen (wfΣ := wfΣ) declared).
 Qed.
 
+(** Both directions of the constant translation, as the quotient lemmas of
+    the Template step read them. *)
+Lemma staged_constants_translated : template_constants_translated Σ declarations.
+Proof.
+  split; [exact staged_declared_constant|].
+  intros c cb lookup. unfold declarations in lookup. rw staged_completed_view_lookup in lookup.
+  pose proof (related := staged_lookup_translation _ _ c translated).
+  unfold staged_completed_lookup in lookup.
+  destruct (lookup_global _ c) as [d|] eqn:found; destruct (staged_lookup ds c) as [[raw|sig]|];
+    try contradiction; try discriminate lookup.
+  injection lookup as e. subst raw.
+  destruct d as [d'|m].
+  - exists d'. split; [apply declared_constant_from_gen; exact found|].
+    inversion related; subst. match goal with H : trans_global_decl _ _ = Some _ |- _ =>
+      cbn in H; now injection H end.
+  - exfalso. inversion related; subst. match goal with H : trans_global_decl _ _ = Some _ |- _ =>
+      cbn in H; destruct (trans_minductive_body c m); discriminate H end.
+Qed.
+
 Lemma staged_delta_prefix Γ kn cb value inst :
   declared_constant Σ kn cb -> cb.(cst_body) = Some value ->
   template_generic_prefix declarations universes (trans_local Γ)

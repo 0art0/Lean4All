@@ -259,11 +259,55 @@ Definition p_case_step
      end
    end.
 
+(** Lean's quotient eliminators. [Quot.lift] applied to at least six
+    arguments (resp. [Quot.ind], five) reduces when its sixth (fifth)
+    argument exposes a [Quot.mk] spine: the result applies the fourth
+    argument to the matched element and the remaining arguments. As for a
+    fixpoint, the relevance of the matched argument is read off the
+    eliminator's declared type, and an irrelevant one blocks. *)
+Definition template_quot_relevance (cb : E.constant_body) inst matched : option relevance :=
+ option_map binder_relevance
+   (template_telescope_binder matched (subst_instance inst cb.(E.cst_type))).
+
+Definition p_quot_mk_spine (t : T.term) : option T.term :=
+ let '(head,margs) := AstUtils.decompose_app t in
+ match head,margs with
+ | T.tConst mk _,[_; _; m3] =>
+   match template_lookup Σ mk with
+   | Some (E.ConstantDecl cb) =>
+     match cb.(E.cst_quot) with Some MetaRocq.Common.Environment.QuotMk => Some m3 | _ => None end
+   | _ => None end
+ | _,_ => None end.
+
+Definition p_quot_step Γ f (cb : E.constant_body) inst args matched : action T.term :=
+ match nth_error args matched with
+ | None => Some (T.mkApps f args)
+ | Some arg =>
+   let* relevance := template_quot_relevance cb inst matched in
+   match relevance with
+   | Irrelevant => Some (T.mkApps f args)
+   | Relevant =>
+     let* arg' := call_whnf Γ arg in
+     let args' := firstn matched args ++ arg' :: skipn (S matched) args in
+     match p_quot_mk_spine arg',nth_error args 3 with
+     | Some m3,Some fn => call_whnf Γ (T.mkApps fn (m3 :: skipn (S matched) args))
+     | _,_ => Some (T.mkApps f args') end
+   end
+ end.
+
 (** Exposing a head and consuming its pending eliminations are separate
     operations, so their graph proofs compose without a common budget. *)
 Definition p_application_step Γ f args : action T.term :=
  match f,args with
    | T.tLambda _ _ body,a::rest => call_whnf Γ (T.mkApps (T.subst0 [a] body) rest)
+   | T.tConst kn inst,_ =>
+     match template_lookup Σ kn with
+     | Some (E.ConstantDecl cb) =>
+       match cb.(E.cst_quot) with
+       | Some MetaRocq.Common.Environment.QuotLift => p_quot_step Γ f cb inst args 5
+       | Some MetaRocq.Common.Environment.QuotInd => p_quot_step Γ f cb inst args 4
+       | _ => Some (T.mkApps f args) end
+     | _ => Some (T.mkApps f args) end
    | T.tFix ds idx,_ =>
      let* (rarg,body) := template_unfold false ds idx in
      match nth_error args rarg with

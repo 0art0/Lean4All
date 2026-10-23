@@ -68,7 +68,10 @@ Definition direct_constant_declaration (raw : Ast.Env.constant_body) : partial (
   end.
 End Algorithm.
 
-(** The declarations the checker is complete for: no quotient constant. *)
+(** The declarations the checker is complete for: no quotient constant. The
+    checker still rejects quotient constants because accepting one means
+    deciding [on_quot_decl], whose typing half needs a typing derivation of
+    the quotient schema; see TO_REVIEW.md, ruling 1.11. *)
 Definition quot_free_decl (d : global_decl) : Prop :=
   match d with
   | ConstantDecl c => c.(cst_quot) = None
@@ -79,7 +82,7 @@ Definition quot_free (ds : global_declarations) : Prop :=
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
   `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -204,7 +207,7 @@ Lemma direct_declaration_complete Γ relevance A b s
 Proof.
   destruct typed as [typedb [sa [typedA [equal rel]]]]. cbn in equal, rel. subst sa.
   pose proof (readyA := template_direct_infer_terms_complete settings typedA).
-  destruct (direct_sort_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity)
+  destruct (direct_sort_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity) settings.(direct_complete_quot_retyping)
     settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
     _ _ _ _ typedA readyA.2) as [r [sorted [typeAr same]]].
   exists r. split; [|exact same]. unfold direct_declaration.
@@ -212,7 +215,7 @@ Proof.
   rw -(PCUICConversionBoundary.compare_sort_relevance same) rel eqb_refl.
   destruct b as [b|]; [|apply hasdef_ret]. cbn [option_map]. rw readyA.1.
   eapply direct_bind_some; [|apply hasdef_ret].
-  exact (direct_check_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity)
+  exact (direct_check_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity) settings.(direct_complete_quot_retyping)
     settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
     _ _ _ _ _ typedb typedA (template_direct_infer_terms_complete settings typedb).2).
 Qed.
@@ -270,12 +273,12 @@ Definition direct_declaration_domain {gc : GuardChecker} declarations levels con
     defined (direct_declaration declarations (template_constraint_universes constraints)
       valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hQuot] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [[Δ [wfΔ erased]]]].
   subst Γ levels constraints.
   destruct (direct_declaration_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
-    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
+    (completed_direct_conversion_contract wfΣ hInj hQuot hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded Δ wfΔ relevance rawA rawb) as [result [[domain computed] sound]].
   exact domain.
@@ -292,12 +295,12 @@ Definition direct_context_domain {gc : GuardChecker} declarations levels constra
     defined (direct_context declarations (template_constraint_universes constraints)
       valid_sort (direct_instanceb levels constraints) guard Γ raw).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hQuot] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [[Δ [wfΔ erased]]]].
   subst Γ levels constraints.
   destruct (direct_context_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
-    (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
+    (completed_direct_conversion_contract wfΣ hInj hQuot hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded Δ wfΔ raw) as [result [[domain computed] sound]].
   exact domain.

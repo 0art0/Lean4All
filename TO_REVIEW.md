@@ -316,6 +316,126 @@ with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
   hypothesis `quot_free` (no declaration of the environment is a quotient
   constant), which the checker work on quotients will remove.
 
+### 1.11 The quotient reductions in the normal forms (2026-10-23)
+
+The weak head step relations (`normal_derivation` in `PCUICDeepNormal.v`,
+`certified_derivation` in `PCUICNormalCertificate.v`) reduce `Quot.lift`
+and `Quot.ind` applied to `Quot.mk`, and the neutral judgment knows that an
+eliminator spine is stuck only on a stuck argument. Choices to check:
+
+- The matched argument must be relevant. `cumul_quot_lift` and
+  `cumul_quot_ind` now carry `typing n6.(aa_arg) Tq` and `is_relevant Tq`
+  (`n5` for `Quot.ind`), as `cumul_fix` does for its recursive argument.
+  Without it a `Quot.mk` in `SProp` is convertible to any proof of the same
+  type, so `Quot.lift f h p` would be convertible to `f a` for every
+  irrelevant `p`, and no normal form could witness that. Lean reduces a
+  quotient in `Prop` as well; this is a divergence, in the direction of
+  the fixpoint rules.
+- The step rules are `dn_quot_lift` and `dn_quot_ind` (the redex is exactly
+  the six-node (five-node) spine, further arguments go through the
+  application congruence `dn_step_app`) and `dn_quot_lift_arg`,
+  `dn_quot_ind_arg` (a step of the matched argument, as `dn_fix_arg`). The
+  reduct is `tApp na sA sB A B f a` with the node `tProd na sA sB A B`
+  computed by `quot_function_domain` from the declared type of the
+  eliminator instantiated by the first three nodes, so the step is
+  deterministic; the certified rule carries the typing of both sides at the
+  same `T`, as `cumul_proj` and `cumul_fix` do.
+- A `Quot.mk` spine stays neutral (it is a bodyless constant application);
+  it is not a value former. The neutral rules `dn_whne_quot_lift_stuck` and
+  `dn_whne_quot_ind_stuck` ask the matched argument to be neutral and not a
+  three-node spine on a constant of kind `QuotMk` (`quot_mk_spineb`);
+  `dn_whne_quot_lift_irrel` and `dn_whne_quot_ind_irrel` cover an
+  irrelevant matched argument. `dn_whne_app` excludes a head that is an
+  eliminator applied to exactly five (four) nodes (`quot_eliminator_headb`),
+  so a six-node (five-node) spine is neutral only through the quot rules;
+  under-applied eliminators are neutral through `dn_whne_app` as before.
+- `on_quot_decl` now also asks that `retro_quot` names a constant of kind
+  `QuotType` and `retro_quot_mk` one of kind `QuotMk` when a `QuotMk`,
+  `QuotLift` or `QuotInd` constant is declared (`quot_names_kinds`). The
+  neutral bridge of `PCUICNormalComparisonInduction.v` transports a stuck
+  eliminator across contexts by transporting its matched argument, whose
+  type is the spine `Quot α r`; that it is neutral needs `Quot` to be a
+  bodyless constant, which this requirement gives.
+- Typing the reduct of a quot step from the typing of its redex needs more
+  than Property 1: the matched argument is typed at `Quot α' r'` by
+  `Quot.mk`'s schema and at `Quot α r` by the eliminator's, and `f a`
+  needs `α' ≡ α`, which is the injectivity of a neutral spine. The
+  statement is `QuotReductRetyping` in `PCUICNormalInjectivity.v` and is
+  carried as a hypothesis `hQuot` by the certification of computational
+  derivations (`computational_derivation_certification`,
+  `computational_normal_certification`), the computational comparison
+  soundness (`ComputationalComparison`, `comp_whred_comparison_sound`) and
+  `normal_derivation_comparison_iff_from_injectivity`. It should follow from
+  `DeclarativeNeutralInjectivity` (`declarative_neutral_app_left` gives the
+  argument conversions); the proof is not written.
+- `observer_whne_mkApps` and the observer field lemmas of
+  `PCUICNormalComparisonSteps.v` take `quot_kind_of Σ (head handler) = None`:
+  a spine on a handler is neutral for every argument list only when the
+  handler is not a quotient eliminator. The handlers used are `tRel 0`.
+- The safechecker carries `hQuot` next to `hInj` everywhere the
+  computational certification or comparison soundness is used, and the
+  assumption bundles gained a field for it: `kernel_quot_retyping` in
+  `direct_kernel_assumptions`, `direct_env_quot_retyping`,
+  `direct_inductive_quot_retyping` and `direct_model_quot_retyping`. It is
+  a new open assumption of the pipeline until it is proved from
+  `DeclarativeNeutralInjectivity`.
+- The typed checker performs the quot reductions: `quot_computational_step`
+  (contraction when the matched argument is a `Quot.mk` spine
+  (`quot_mk_spine_view`), otherwise a step of the matched argument) in the
+  computational head step, and `guarded_quot_argument_step` in the guarded
+  head search. The guard positions (`retained_guard_position`) gained
+  `rgp_quot`: a guard inside the relevant matched argument of an eliminator
+  spine is a position of the spine, as `rgp_fix` does for the recursive
+  argument of a fixpoint.
+- The Template weak head step performs the quot reductions. In
+  `TemplateConversionPartial.v`, `p_application_step` dispatches a constant
+  head on the `cst_quot` of its looked-up declaration to `p_quot_step`,
+  which mirrors the certificate rules: with `matched` the index of the
+  matched node (5 for `QuotLift`, 4 for `QuotInd`), an under-applied
+  eliminator stops; otherwise the relevance of the matched binder is read
+  off the eliminator's declared type (`template_quot_relevance`, through
+  `template_telescope_binder`, as `template_fix_relevance` does for
+  fixpoints); an irrelevant node stops; a relevant node is weak-head
+  reduced by the local whnf request, and if the result is a three-argument
+  spine on a constant of kind `QuotMk` (`p_quot_mk_spine`) the step
+  continues with `mkApps f (m3 :: rest)` (`f` the fourth argument, `rest`
+  the arguments after the matched node), else it stops with the reduced
+  node in place. Soundness of the read relevance is
+  `template_quot_relevance_typed` (TemplateConversionPartialProofs,
+  section `QuotSpines`): the eliminator's type is the schema
+  (`quot_eliminator_schema`), whose matched binder is `nq`, relevant, so
+  `spine_binder_relevance` compares it with the sort of the node's type.
+- The completeness proofs follow that step. The four quot cases of
+  `template_partial_head_step` and `staged_head_step` use
+  `template_partial_constructor_quot` (the matched node is a `Quot.mk`
+  spine, which the Template step reduces to itself and recognizes) and
+  `template_partial_reducing_quot_argument` (the matched node reduces
+  first; its task is smaller by `template_quot_argument_smaller`, the
+  twin of `template_fix_argument_smaller` in TemplateConversionHeadRanks).
+  The neutral endpoint theorems treat a stuck eliminator spine as the
+  certificate does: `template_partial_endpoint_quot_stuck` (the node is
+  neutral and no `Quot.mk` spine, `template_quot_mk_spine_none`) and
+  `template_partial_endpoint_quot_irrelevant`. Since a five (four) node
+  eliminator spine is no longer an endpoint for every continuation, the
+  second component of `template_partial_neutral_endpoint` now excludes the
+  continuations completing such a spine (`template_spine_completes`); the
+  only consumers are the application case of the same theorem and
+  `template_partial_certified_whnf_endpoint`, which uses the first
+  component. The environment facts both routes need are packaged as
+  `template_constants_translated` (TemplateConversionFoundations), proved
+  by `template_constants_of_translation` for translated environments and
+  `staged_constants_translated` (TemplateStagedReaders) for staged ones.
+- The direct checker still rejects quotient constants (ruling 1.10) and
+  its completeness theorems keep their `quot_free` hypothesis
+  (`TemplateDirectDeclarationCheck`, `TemplateDirectEnvCheck`,
+  `TemplateDirectKernelCompleteness`). Accepting one means deciding
+  `on_quot_decl`: its syntactic half (no body, universe shape
+  `quot_universes`, the type equal to the schema instance, the
+  retroknowledge names of the right kinds) is a decidable check, but its
+  typing half (`on_constant_decl` asks the type to be well typed) needs a
+  typing derivation of the schema instance in PCUIC, which is a typing
+  development of its own; it is left for the checker work on quotients.
+
 ---
 
 ## 2. Decisions taken without you

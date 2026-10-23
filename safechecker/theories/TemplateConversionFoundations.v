@@ -412,7 +412,7 @@ End ReaderLeaves.
 
 Section Binders.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_product_retyping {Γ na sA sB readA readB A B}
   (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
@@ -483,7 +483,7 @@ Qed.
 End Binders.
 
 Section Applications.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 
 (** Reading a different product for the same function changes the result
     type without changing the source application. Product injectivity supplies
@@ -516,7 +516,7 @@ Proof.
   depelim head. eexists; eassumption.
 Qed.
 
-Context (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+Context (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 End ReaderBounds.
 
@@ -567,7 +567,7 @@ Proof.
   eapply template_source_head_typing; [exact wfΣ|exact typed|]. now constructor.
 Qed.
 
-Context (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+Context (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 End StableReaders.
 End TemplateConversionInferenceSoundness.
@@ -666,6 +666,16 @@ Proof.
   unfold template_inductive. rw lookup. cbn. rw found. reflexivity.
 Qed.
 
+(** The quotient reductions of the Template step only read constants, so
+    their lemmas are stated for any Template declarations that translate the
+    constants of [Σ] in both directions. *)
+Definition template_constants_translated {cf : checker_flags} (Σ : global_env_ext)
+  (declarations : Ast.Env.global_declarations) : Type :=
+  (forall c decl, declared_constant Σ c decl ->
+     template_lookup declarations c = Some (Ast.Env.ConstantDecl (trans_constant_body decl)))
+  × (forall c cb, template_lookup declarations c = Some (Ast.Env.ConstantDecl cb) ->
+     ∑ decl, declared_constant Σ c decl × cb = trans_constant_body decl).
+
 Section Constants.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
@@ -679,6 +689,17 @@ Proof.
   pose proof (declared_constant_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared) as found.
   change (lookup_global Σ.1.(PCUICEnvironment.declarations) kn = Some (ConstantDecl cb)) in found.
   rw found. reflexivity.
+Qed.
+
+Lemma template_constants_of_translation : template_constants_translated Σ declarations.
+Proof.
+  split; [exact template_declared_constant|].
+  intros c cb lookup. rw (template_lookup_translated _ _ _ translated) in lookup.
+  destruct (lookup_global _ c) as [[d|m]|] eqn:found.
+  - cbn in lookup. injection lookup as <-. exists d. split; [|reflexivity].
+    apply declared_constant_from_gen. exact found.
+  - cbn in lookup. destruct (trans_minductive_body c m); discriminate lookup.
+  - discriminate lookup.
 Qed.
 
 Theorem template_constant_immediate_complete {Γ kn inst A}
@@ -999,7 +1020,7 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
     template_head_contractions Σ Γ u v -> template_head_contractions Σ Γ t v.
 
 Section HeadSimulation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 
 (** Projection typing forces agreement of the two universe instances. This
     check is not needed in the raw projection evaluator. *)
@@ -1565,7 +1586,7 @@ Proof. cbn [trans]. now rw trans_lift. Qed.
 
 Section Products.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Product components can have different assigned universe sorts. Thus a
     component comparison must not assume the right component already has

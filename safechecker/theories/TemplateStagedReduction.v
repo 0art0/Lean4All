@@ -334,12 +334,12 @@ Proof.
    guard result compared continued).
 Qed.
 Section Ranked.
-Context (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+Context (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Let local_type_agreement (p : template_type_origin (Σ := Σ)) : Prop :=
  template_local_call (template_partial_type_request p)
-   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hNorm hComparison p))).
+   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison p))).
 
 Theorem staged_ranked_singleton_step Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
@@ -365,7 +365,7 @@ Proof.
  pose proof (compared := earlier_comparisons _
    (template_partial_step_guard_lower wfΣ Γ ci p c brs d nl nr left right equal w rest stop)).
  unfold local_type_agreement in compared.
- rw (template_partial_guard_answer wfΣ hInj hNorm hComparison _ _ _ _ _ _ _ left right)
+ rw (template_partial_guard_answer wfΣ hInj hQuot hNorm hComparison _ _ _ _ _ _ _ left right)
    (normal_case_guard_comparison _ _ _ _ equal) in compared.
  replace (Some (trans w)) with
    (if constructor_fields_are_proofs d.(C.ic_cdecl) && true then Some (trans w)
@@ -377,7 +377,7 @@ Proof.
    : template_head_task (Σ := Σ) Γ (C.ic_reduct d))).
  eapply (earlier_heads Γ (C.ic_reduct d) query).
  - apply template_partial_evaluation_lower, template_head_reduct_smaller.
- - exact (template_head_step_preserves_typing wfΣ hInj hNorm hComparison d.(C.ic_case_typing)
+ - exact (template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison d.(C.ic_case_typing)
      (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)).
 Qed.
 
@@ -401,7 +401,7 @@ Proof.
  pose proof (compared := earlier _
    (template_partial_stuck_guard_lower wfΣ Γ ci p c brs d nl nr left right different red)).
  unfold local_type_agreement in compared.
- rw (template_partial_guard_answer wfΣ hInj hNorm hComparison _ _ _ _ _ _ _ left right) in compared.
+ rw (template_partial_guard_answer wfΣ hInj hQuot hNorm hComparison _ _ _ _ _ _ _ left right) in compared.
  pose proof (run := staged_certified_singleton Γ ci p c brs d
    (normal_form_eqb Σ nl nr) (trans (tCase ci p c brs)) compared
    ltac:(intro accepted; change (normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) in accepted;
@@ -412,7 +412,7 @@ End Ranked.
 End StagedReduction.
 
 Section StagedEndpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
 Let declarations := staged_completed_view ds.
@@ -430,10 +430,8 @@ Proof.
    apply template_generic_whnf_assumption with (d := trans_decl decl).
    + unfold trans_local. now rw nth_error_map selected.
    + change (option_map trans decl.(decl_body) = None). now rw empty.
- - intros ready T typed. apply template_partial_endpoint_ordinary; [exact I|].
-   apply template_generic_whnf_axiom with (cb := trans_constant_body decl).
-   + exact (staged_declared_constant wfΣ ds translated c decl d).
-   + change (option_map trans decl.(cst_body) = None). now rw e.
+ - intros ready T typed.
+   exact (template_partial_endpoint_constant wfΣ Γ c u decl (staged_declared_constant wfΣ ds translated c decl d) d e).
  - intros ready T typed.
    destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
    assert (child_ready : template_partial_endpoint_guards (csize cert)).
@@ -442,8 +440,13 @@ Proof.
    destruct (IHcert child_ready _ function) as [bare spine].
    change (template_partial_neutral_endpoint Γ (mkApps f [mk_app_annot na sA sB A B a])).
    unfold template_partial_neutral_endpoint. rw trans_mkApps. cbn [map aa_arg]. split.
-   + exact (spine e [trans a]).
-   + intros nonfix args. rw AstUtils.mkApps_app. exact (spine e (trans a :: args)).
+   + apply (spine e [trans a]). intro completes.
+     match goal with plain : quot_eliminator_headb _ _ = false |- _ =>
+       exact (template_spine_completes_nil _ (template_spine_completes_app na sA sB A B f a [] plain completes)) end.
+   + intros nonfix args incomplete. rw AstUtils.mkApps_app. apply (spine e (trans a :: args)).
+     intro completes. apply incomplete.
+     match goal with plain : quot_eliminator_headb _ _ = false |- _ =>
+       exact (template_spine_completes_app na sA sB A B f a args plain completes) end.
  - intros ready U typed. apply template_partial_endpoint_ordinary; [exact I|].
    assert (child_ready : template_partial_endpoint_guards (csize cert)).
    { eapply template_partial_endpoint_guards_weaken; [|exact ready].
@@ -518,7 +521,7 @@ Proof.
      destruct (AstUtils.decompose_app (trans annot.(aa_arg))) as [h fields] eqn:parts.
      rw parts in shape. cbn [fst] in shape.
      assert (blocked : template_local_exec
-       (TemplatePartial.p_application_step (trans_local Γ)
+       (TemplatePartial.p_application_step declarations (trans_local Γ)
          (Ast.tFix (map template_erased_definition mfix) idx)
          (map (fun a => trans a.(aa_arg)) args))
        (Some (Ast.mkApps (Ast.tFix (map template_erased_definition mfix) idx)
@@ -540,6 +543,12 @@ Proof.
    + rw trans_unfold_fix e. reflexivity.
    + now rw nth_error_map e0.
    + exact (template_typed_fix_relevance wfΣ hInj typed e e0 t i).
+ (** The eliminators stuck on their matched node are bodyless constant spines,
+     which the Template weak head step leaves untouched. *)
+ - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
+ - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj (staged_constants_translated wfΣ ds translated)) typed.
+ - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
+ - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj (staged_constants_translated wfΣ ds translated)) typed.
 Qed.
 
 Theorem staged_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)

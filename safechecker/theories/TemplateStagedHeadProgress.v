@@ -11,7 +11,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionPartialProofs
   TemplateConversionComparisonRanks PCUICFixArgumentRelevance TemplateFixpointCompleteness
-  TemplateConversionTwoContexts TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction.
+  TemplateConversionTwoContexts TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedReaders.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations Require Import Equations.
@@ -33,7 +33,7 @@ Module C := TypingCertificates.
 
 Section StagedHeadProgress.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (ds : template_staged_declarations)
  (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
@@ -55,10 +55,10 @@ Proof.
   intros X typed.
   destruct (template_map_invariant_head_reduction _ inner.(head_task_red)
     (fun c => typing Σ Γ c T) (fun c => tCase ci p c brs) typed_child
-    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hNorm hComparison typed step)
+    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison typed step)
     (fun x y typed step => C.dn_step_case Σ Γ ci p x y brs T md id declared relevant typed step))
     as [prefix same_length].
-  refine (template_partial_head_context_progress wfΣ hInj hNorm hComparison Γ c T (fun c => tCase ci p c brs)
+  refine (template_partial_head_context_progress wfΣ hInj hQuot hNorm hComparison Γ c T (fun c => tCase ci p c brs)
     typed_child parent inner inner_smaller prefix _ _ earlier X typed).
   - now rw same_length.
   - intro equal.
@@ -81,7 +81,7 @@ Lemma staged_primitive_step Γ t u (step : C.whred1 Σ Γ t u)
 Proof.
   intros A typed.
   exact (staged_contraction_prefix wfΣ ds translated universes Γ t u contraction _
-    (template_partial_step_continuation wfΣ hInj hNorm hComparison Γ t u step parent earlier A typed)).
+    (template_partial_step_continuation wfΣ hInj hQuot hNorm hComparison Γ t u step parent earlier A typed)).
 Qed.
 
 Lemma staged_atom_primitive_spine Γ t u (step : C.whred1 Σ Γ t u)
@@ -92,7 +92,7 @@ Lemma staged_atom_primitive_spine Γ t u (step : C.whred1 Σ Γ t u)
 Proof.
   destruct outer as [|a outer].
   - exact (staged_primitive_step Γ t u step contraction parent earlier).
-  - exact (template_partial_atom_step_spine wfΣ hInj hNorm hComparison Γ t u step (a :: outer) atom
+  - exact (template_partial_atom_step_spine wfΣ hInj hQuot hNorm hComparison Γ t u step (a :: outer) atom
       ltac:(discriminate) parent earlier).
 Qed.
 
@@ -114,7 +114,7 @@ Proof.
     | certified_derivation_size _ ?step < _ => pose (source_step := step)
     end.
   - intros X typed.
-    pose proof (next := template_partial_step_continuation wfΣ hInj hNorm hComparison Γ _ _
+    pose proof (next := template_partial_step_continuation wfΣ hInj hQuot hNorm hComparison Γ _ _
       (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed).
     exact (template_partial_simulate_beta declarations universes Γ
       na sA sB A B na' sA' sB' A' B' b a outer _ next).
@@ -128,8 +128,8 @@ Proof.
     + intros X typed.
       exact (staged_typed_iota wfΣ ds translated universes (Some (trans parent.(head_task_end)))
         d e e0 e1 typed (template_iota_instance_agreement wfΣ hInj typed)
-        (template_partial_step_continuation wfΣ hInj hNorm hComparison Γ _ _ source_step parent earlier X typed)).
-    + exact (template_partial_atom_step_spine wfΣ hInj hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
+        (template_partial_step_continuation wfΣ hInj hQuot hNorm hComparison Γ _ _ source_step parent earlier X typed)).
+    + exact (template_partial_atom_step_spine wfΣ hInj hQuot hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) parent earlier).
   - destruct outer as [|a outer].
     + intros X typed.
@@ -150,13 +150,13 @@ Proof.
           (Ast.tSort Sort.type0) (Sort.super Sort.type0)
           (trans (C.ic_left d)) (trans (C.ic_right d))) (Some (normal_form_eqb Σ nl nr))) in compared.
         now rw (normal_case_guard_comparison _ _ _ _ e) in compared.
-      * intro accepted. exact (template_partial_step_continuation wfΣ hInj hNorm hComparison Γ _ _ source_step parent earlier X typed).
-    + exact (template_partial_atom_step_spine wfΣ hInj hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
+      * intro accepted. exact (template_partial_step_continuation wfΣ hInj hQuot hNorm hComparison Γ _ _ source_step parent earlier X typed).
+    + exact (template_partial_atom_step_spine wfΣ hInj hQuot hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) parent earlier).
   - partial_primitive_spine source_step outer parent earlier.
   - partial_primitive_spine source_step outer parent earlier.
   - intros X typed.
-    pose proof (next := template_partial_step_continuation wfΣ hInj hNorm hComparison Γ _ _
+    pose proof (next := template_partial_step_continuation wfΣ hInj hQuot hNorm hComparison Γ _ _
       (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed).
     pose (value := trans parent.(head_task_end)).
     change (template_local_call (request_whnf (trans_local Γ)
@@ -182,11 +182,102 @@ Proof.
     pose (flat_parent := template_head_task_transport flattened parent).
     destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback].
     apply readback.
-    destruct (template_fix_argument_smaller wfΣ hInj hNorm hComparison a e eq_refl
+    destruct (template_fix_argument_smaller wfΣ hInj hQuot hNorm hComparison a e eq_refl
       (Targ; (t, i)) flat_parent) as [inner smaller].
-    exact (template_partial_reducing_fix_argument wfΣ hInj hNorm hComparison Γ mfix idx pre a (suffix ++ outer) fn Targ
+    exact (template_partial_reducing_fix_argument wfΣ hInj hQuot hNorm hComparison Γ mfix idx pre a (suffix ++ outer) fn Targ
       e t i flat_parent inner smaller
       (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) flat_earlier).
+  (** The quotient steps follow the Template step: the eliminator's matched
+      node is a [Quot.mk] spine, which the Template step recognizes after
+      reducing it to itself, or that node reduces first. *)
+  - intros X typed.
+    lazymatch type of source_step with
+    | C.certified_derivation _ (C.nj_step _ (mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5; ?n6])
+        (tApp ?na ?sA ?sB ?A ?B (aa_arg ?n4') (aa_arg ?mk3))) =>
+      pose proof (next := template_partial_step_continuation wfΣ hInj hQuot hNorm hComparison Γ _ _
+        (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed);
+      pose (value := trans parent.(head_task_end));
+      change (template_local_call (request_whnf (trans_local Γ)
+        (trans (mkApps n4.(aa_arg) (mk_app_annot na sA sB A B mk3.(aa_arg) :: outer)))) (Some value)) in next;
+      rw trans_mkApps in next; cbn [map aa_arg] in next;
+      change (template_local_call (request_whnf (trans_local Γ)
+        (trans (mkApps (mkApps (tConst c u) [n1; n2; n3; n4; n5; n6]) outer))) (Some value));
+      rewrite <- mkApps_app;
+      assert (typed_flat : typing Σ Γ (mkApps (tConst c u) ([n1; n2; n3; n4; n5; n6] ++ outer)) X)
+        by (rw mkApps_app; exact typed);
+      lazymatch goal with
+      | spine : aa_arg n6 = mkApps (tConst ?mk ?u') [?mk1; ?mk2; ?mk3'],
+        dmk : declared_constant _ ?mk ?decl', kmk : cst_quot ?decl' = Some QuotMk,
+        d : declared_constant _ c ?decl, kd : cst_quot ?decl = Some QuotLift,
+        targ : typing _ _ (aa_arg n6) ?Tq, rel : is_relevant _ _ _ ?Tq |- _ =>
+        refine (template_partial_constructor_quot wfΣ hInj (staged_constants_translated wfΣ ds translated) Γ c u decl QuotLift ([n1; n2; n3; n4; n5; n6] ++ outer)
+          X 5 n6 mk3 n4 Tq (Some value) d kd eq_refl typed_flat eq_refl eq_refl _ _ targ rel next);
+        rw spine; [exact (template_partial_quot_mk_stop wfΣ (staged_constants_translated wfΣ ds translated) Γ mk u' decl' [mk1; mk2; mk3'] dmk kmk)
+                  |exact (template_quot_mk_spine_some (staged_constants_translated wfΣ ds translated) mk u' decl' mk1 mk2 mk3' dmk kmk)]
+      end
+    end.
+  - lazymatch goal with
+    | d : declared_constant _ ?c ?decl, kd : cst_quot ?decl = Some QuotLift,
+      targ : typing _ _ (aa_arg ?n6) ?Tq, rel : is_relevant _ _ _ ?Tq,
+      cert : C.certified_derivation _ (C.nj_step _ (aa_arg ?n6) ?q') |- context [mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5; ?n6]] =>
+      assert (flattened : mkApps (mkApps (tConst c u) [n1; n2; n3; n4; n5; n6]) outer =
+        mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ n6 :: outer)) by (rw -mkApps_app; reflexivity);
+      pose (flat_parent := template_head_task_transport flattened parent);
+      destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback];
+      apply readback;
+      destruct (template_quot_argument_smaller wfΣ hInj hQuot hNorm hComparison (pre := [n1; n2; n3; n4; n5]) (suffix := outer) n6 d kd eq_refl
+        (Tq; (targ, rel)) flat_parent) as [inner smaller];
+      exact (template_partial_reducing_quot_argument wfΣ hInj hQuot hNorm hComparison (staged_constants_translated wfΣ ds translated) Γ c u decl QuotLift [n1; n2; n3; n4; n5] n6 outer Tq
+        d kd eq_refl targ rel
+        (fun x y typed step => template_head_step_mkApps Γ _ _ outer
+          (C.dn_quot_lift_arg Σ Γ c u decl n1 n2 n3 n4 n5 (template_replace_argument n6 x) y Tq d kd typed rel step))
+        flat_parent inner smaller
+        (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) flat_earlier)
+    end.
+  - intros X typed.
+    lazymatch type of source_step with
+    | C.certified_derivation _ (C.nj_step _ (mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5])
+        (tApp ?na ?sA ?sB ?A ?B (aa_arg ?n4') (aa_arg ?mk3))) =>
+      pose proof (next := template_partial_step_continuation wfΣ hInj hQuot hNorm hComparison Γ _ _
+        (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed);
+      pose (value := trans parent.(head_task_end));
+      change (template_local_call (request_whnf (trans_local Γ)
+        (trans (mkApps n4.(aa_arg) (mk_app_annot na sA sB A B mk3.(aa_arg) :: outer)))) (Some value)) in next;
+      rw trans_mkApps in next; cbn [map aa_arg] in next;
+      change (template_local_call (request_whnf (trans_local Γ)
+        (trans (mkApps (mkApps (tConst c u) [n1; n2; n3; n4; n5]) outer))) (Some value));
+      rewrite <- mkApps_app;
+      assert (typed_flat : typing Σ Γ (mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ outer)) X)
+        by (rw mkApps_app; exact typed);
+      lazymatch goal with
+      | spine : aa_arg n5 = mkApps (tConst ?mk ?u') [?mk1; ?mk2; ?mk3'],
+        dmk : declared_constant _ ?mk ?decl', kmk : cst_quot ?decl' = Some QuotMk,
+        d : declared_constant _ c ?decl, kd : cst_quot ?decl = Some QuotInd,
+        targ : typing _ _ (aa_arg n5) ?Tq, rel : is_relevant _ _ _ ?Tq |- _ =>
+        refine (template_partial_constructor_quot wfΣ hInj (staged_constants_translated wfΣ ds translated) Γ c u decl QuotInd ([n1; n2; n3; n4; n5] ++ outer)
+          X 4 n5 mk3 n4 Tq (Some value) d kd eq_refl typed_flat eq_refl eq_refl _ _ targ rel next);
+        rw spine; [exact (template_partial_quot_mk_stop wfΣ (staged_constants_translated wfΣ ds translated) Γ mk u' decl' [mk1; mk2; mk3'] dmk kmk)
+                  |exact (template_quot_mk_spine_some (staged_constants_translated wfΣ ds translated) mk u' decl' mk1 mk2 mk3' dmk kmk)]
+      end
+    end.
+  - lazymatch goal with
+    | d : declared_constant _ ?c ?decl, kd : cst_quot ?decl = Some QuotInd,
+      targ : typing _ _ (aa_arg ?n5) ?Tq, rel : is_relevant _ _ _ ?Tq,
+      cert : C.certified_derivation _ (C.nj_step _ (aa_arg ?n5) ?q') |- context [mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5]] =>
+      assert (flattened : mkApps (mkApps (tConst c u) [n1; n2; n3; n4; n5]) outer =
+        mkApps (tConst c u) ([n1; n2; n3; n4] ++ n5 :: outer)) by (rw -mkApps_app; reflexivity);
+      pose (flat_parent := template_head_task_transport flattened parent);
+      destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback];
+      apply readback;
+      destruct (template_quot_argument_smaller wfΣ hInj hQuot hNorm hComparison (pre := [n1; n2; n3; n4]) (suffix := outer) n5 d kd eq_refl
+        (Tq; (targ, rel)) flat_parent) as [inner smaller];
+      exact (template_partial_reducing_quot_argument wfΣ hInj hQuot hNorm hComparison (staged_constants_translated wfΣ ds translated) Γ c u decl QuotInd [n1; n2; n3; n4] n5 outer Tq
+        d kd eq_refl targ rel
+        (fun x y typed step => template_head_step_mkApps Γ _ _ outer
+          (C.dn_quot_ind_arg Σ Γ c u decl n1 n2 n3 n4 (template_replace_argument n5 x) y Tq d kd typed rel step))
+        flat_parent inner smaller
+        (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) flat_earlier)
+    end.
   - apply (IHcert (mk_app_annot na sA sB A B a :: outer) parent).
     + change (S (csize cert) < template_head_task_size parent) in bounded.
       change (csize cert < template_head_task_size parent). lia.
@@ -195,16 +286,16 @@ Proof.
     + destruct (template_case_scrutinee_smaller wfΣ d e parent) as [inner smaller].
       exact (staged_reducing_case Γ ci p c brs T mdecl idecl d e t parent inner smaller
         (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier).
-    + exact (template_partial_atom_step_spine wfΣ hInj hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
+    + exact (template_partial_atom_step_spine wfΣ hInj hQuot hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) parent earlier).
   - destruct outer as [|a outer].
     + intros X typed.
       destruct (annotated_projection_inversion typed)
         as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
       destruct (template_projection_scrutinee_smaller parent) as [inner smaller].
-      exact (template_partial_reducing_projection wfΣ hInj hNorm hComparison Γ p u pars s c _ scrutinee parent inner smaller
+      exact (template_partial_reducing_projection wfΣ hInj hQuot hNorm hComparison Γ p u pars s c _ scrutinee parent inner smaller
         (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier X typed).
-    + exact (template_partial_atom_step_spine wfΣ hInj hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
+    + exact (template_partial_atom_step_spine wfΣ hInj hQuot hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) parent earlier).
 Qed.
 
@@ -270,7 +361,7 @@ End StagedHeadProgress.
     premise is the joint induction hypothesis on strictly smaller tasks;
     closing comparison progress remains a separate obligation. *)
 Corollary staged_split_head_body_terminates {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
     Γ t (parent : template_head_task (Σ := Σ) Γ t)
@@ -281,6 +372,6 @@ Corollary staged_split_head_body_terminates {cf : checker_flags} {gc : GuardChec
     (split_local (request_whnf (trans_local Γ) (trans t))) ↦ Some (trans parent.(head_task_end)).
 Proof.
   apply staged_split_graph_value.
-  exact (staged_head_body wfΣ hInj hNorm hComparison ds translated
+  exact (staged_head_body wfΣ hInj hQuot hNorm hComparison ds translated
     (model := staged_split_local_model ds (template_constraint_universes Σ)) Γ t parent earlier A typed).
 Qed.

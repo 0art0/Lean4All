@@ -95,7 +95,7 @@ Import PCUICCumulativitySpec.
 
 
 Section TypedRecursiveHeads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
  {declarations : Ast.Env.global_declarations} (universes : template_universe_comparison).
 
 (** For a typed application the declared relevance is the relevance of the
@@ -172,7 +172,7 @@ Lemma template_query_head_normal {Γ A s} (q : template_type_query Γ A s) :
  C.whnf Σ Γ q.(query_head).
 Proof. exact (deep_type_red_whnf q.(query_reduction)). Qed.
 
-Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
+Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ).
 Lemma template_query_of_typing Γ A s (typed : typing Σ Γ A (tSort s)) : template_type_query Γ A s.
 Proof.
  destruct (certified_type_normalization wfΣ hNorm Γ A s typed) as [n cert].
@@ -274,7 +274,7 @@ Proof.
    change (S (template_red_length tail) = S (template_red_length cert2)). now rw length.
 Qed.
 
-Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
+Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Definition template_normal_trace_bound_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
@@ -307,15 +307,15 @@ Import PCUICComputationalNormalCertification.
 
 Section TypedCalls.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma template_head_step_preserves_typing {Γ t u A}
  (typed : typing Σ Γ t A) (step : C.whred1 Σ Γ t u) : typing Σ Γ u A.
 Proof.
- pose proof (computed := certified_head_derivation_computation wfΣ hNorm hInj
-   (certified_type_computation wfΣ hNorm hInj hComparison) _ step A typed).
- exact (ComputationalCertification.computation_step_sound wfΣ hInj computed typed).1.
+ pose proof (computed := certified_head_derivation_computation wfΣ hNorm hInj hQuot
+   (certified_type_computation wfΣ hNorm hInj hQuot hComparison) _ step A typed).
+ exact (ComputationalCertification.computation_step_sound wfΣ hInj hQuot computed typed).1.
 Qed.
 
 End TypedCalls.
@@ -535,10 +535,12 @@ Qed.
     A frame forces its hole when each of its steps is a step of the hole, or
     happens once the hole is in weak-head normal form, and when its stuck
     forms are stuck because the hole is. *)
+(** A step under a frame either happens in the hole or finds the hole already
+    stuck; the stuck certificate is then ranked by the step that consumed it. *)
 Definition template_frame_steps Γ (F : term -> term) (P : term -> Type) : Type :=
   forall x y, P x -> forall step : C.whred1 Σ Γ (F x) y,
     (∑ x' (inner : C.whred1 Σ Γ x x'), (y = F x') * P x' * (csize inner <= csize step)) +
-    (∑ stop : C.whnf Σ Γ x, csize stop <= 2).
+    (∑ stop : C.whnf Σ Γ x, csize stop <= S (csize step)).
 
 Definition template_frame_stops Γ (F : term -> term) (P : term -> Type) : Type :=
   forall x, P x -> forall stop : C.whnf Σ Γ (F x), ∑ inner : C.whnf Σ Γ x, csize inner <= csize stop.
@@ -705,15 +707,49 @@ Proof.
   - change (2 <= 2)%nat. lia.
 Qed.
 
+(** A quotient constant applied to fewer nodes than its reductions match on
+    is neutral, with one constructor per node: the function of an eliminator
+    stuck on its matched node is ranked below the rule consuming it. *)
+Lemma template_eliminator_spine_whne (wfΣ : wf Σ) Γ c u decl k args
+  (d : declared_constant Σ c decl) (hk : decl.(cst_quot) = Some k)
+  (short : match k with QuotLift => #|args| <= 5 | QuotInd => #|args| <= 4 | _ => True end) :
+  ∑ stuck : C.whne Σ Γ (mkApps (tConst c u) args), csize stuck <= S #|args|.
+Proof.
+  induction args as [|x args IH] using rev_ind.
+  - exists (C.dn_whne_const Σ Γ c u decl d (PCUICNormalComplete.quot_constant_body wfΣ d hk)).
+    change (1 <= 1)%nat. lia.
+  - destruct IH as [inner small].
+    { destruct k; cbn in *; rw ?length_app in short; cbn in short; lia. }
+    assert (nonfix : PCUICNormalSyntax.isFixApp (mkApps (tConst c u) args) = false).
+    { unfold PCUICNormalSyntax.isFixApp. rw head_mkApps. reflexivity. }
+    assert (plain : PCUICNormalSyntax.quot_eliminator_headb Σ (mkApps (tConst c u) args) = false).
+    { unfold PCUICNormalSyntax.quot_eliminator_headb. rw decompose_app_mkApps; [reflexivity|].
+      rw (PCUICNormalComplete.quot_kind_of_declared wfΣ d) hk.
+      destruct k; [reflexivity|reflexivity| |]; rw length_app in short; cbn in short;
+        apply Nat.eqb_neq; lia. }
+    rw mkApps_app. cbn. unfold mkApp.
+    exists (C.dn_whne_app Σ Γ _ _ _ _ _ _ _ inner nonfix plain).
+    change (S (csize inner) <= S #|args ++ [x]|)%nat. rw length_app. cbn. lia.
+Qed.
+
+Lemma template_eliminator_spine_whnf (wfΣ : wf Σ) Γ c u decl k args
+  (d : declared_constant Σ c decl) (hk : decl.(cst_quot) = Some k)
+  (short : match k with QuotLift => #|args| <= 5 | QuotInd => #|args| <= 4 | _ => True end) :
+  ∑ stop : C.whnf Σ Γ (mkApps (tConst c u) args), csize stop <= S (S #|args|).
+Proof.
+  destruct (template_eliminator_spine_whne wfΣ Γ c u decl k args d hk short) as [stuck small].
+  exists (C.dn_whnf_ne Σ Γ _ stuck). rw size_whnf_ne. lia.
+Qed.
+
 Definition template_application_step_statement j (cert : C.certified_derivation Σ j) : Type :=
   match j as j0 return C.certified_derivation Σ j0 -> Type with
   | C.nj_step Γ t y => fun step => forall na sA sB A B x a, t = tApp na sA sB A B x a ->
       (∑ x' (inner : C.whred1 Σ Γ x x'), (y = tApp na sA sB A B x' a) * (csize inner <= csize step)) +
-      (∑ stop : C.whnf Σ Γ x, csize stop <= 2)
+      (∑ stop : C.whnf Σ Γ x, csize stop <= S (csize step))
   | _ => fun _ => unit
   end cert.
 
-Lemma template_application_step j (cert : C.certified_derivation Σ j) :
+Lemma template_application_step (wfΣ : wf Σ) j (cert : C.certified_derivation Σ j) :
   template_application_step_statement j cert.
 Proof.
   destruct cert; cbn [template_application_step_statement]; try exact tt.
@@ -728,24 +764,42 @@ Proof.
       * unfold is_constructor in *. rw map_app nth_error_app1 in e0; [now rw length_map|exact e0].
       * rw nth_error_app1 in e1; [exact inside|exact e1].
       * split; [now rw mkApps_app|]. change (1 <= 1)%nat. lia.
-    + right. apply (template_short_fix_whnf Γ mfix idx args' narg fn e).
-      apply nth_error_Some_length in e1. rw length_app in e1. cbn in e1. lia.
+    + right. destruct (template_short_fix_whnf Γ mfix idx args' narg fn e) as [inner small].
+      { apply nth_error_Some_length in e1. rw length_app in e1. cbn in e1. lia. }
+      exists inner. change (csize inner <= 2)%nat. exact small.
   - destruct (spine_snoc_inv (tFix mfix idx) _ _ _ _ _ _ _ _ eq_refl same) as [args' [shape ->]].
     destruct suffix as [|b suffix _] using rev_ind.
     + apply app_inj_tail in shape as [<- _].
-      right. apply (template_short_fix_whnf Γ mfix idx pre narg fn e). lia.
+      right. destruct (template_short_fix_whnf Γ mfix idx pre narg fn e ltac:(lia)) as [inner small].
+      exists inner. change (csize inner <= S (S (csize cert)))%nat. lia.
     + rw app_comm_cons app_assoc in shape. apply app_inj_tail in shape as [<- ->].
       left. eexists _, (C.dn_fix_arg Σ Γ mfix idx pre a suffix a' narg fn Targ e e0 t i cert).
       split; [|change (S (csize cert) <= S (csize cert))%nat; lia].
       now rw app_comm_cons app_assoc mkApps_app.
+  - cbn in same. try unfold mkApp in same. noconf same. right.
+    destruct (template_eliminator_spine_whnf wfΣ Γ lift u decl QuotLift [n1; n2; n3; n4; n5]
+      ltac:(eassumption) ltac:(eassumption) (le_n 5)) as [stop small].
+    exists stop. change (csize stop <= S 8)%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
+  - cbn in same. try unfold mkApp in same. noconf same. right.
+    destruct (template_eliminator_spine_whnf wfΣ Γ lift u decl QuotLift [n1; n2; n3; n4; n5]
+      ltac:(eassumption) ltac:(eassumption) (le_n 5)) as [stop small].
+    exists stop. change (csize stop <= S (S (7 + csize cert)))%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
+  - cbn in same. try unfold mkApp in same. noconf same. right.
+    destruct (template_eliminator_spine_whnf wfΣ Γ ind u decl QuotInd [n1; n2; n3; n4]
+      ltac:(eassumption) ltac:(eassumption) (le_n 4)) as [stop small].
+    exists stop. change (csize stop <= S 7)%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
+  - cbn in same. try unfold mkApp in same. noconf same. right.
+    destruct (template_eliminator_spine_whnf wfΣ Γ ind u decl QuotInd [n1; n2; n3; n4]
+      ltac:(eassumption) ltac:(eassumption) (le_n 4)) as [stop small].
+    exists stop. change (csize stop <= S (S (6 + csize cert)))%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
   - noconf same. left. exists f', cert. split; [reflexivity|]. change (csize cert <= S (csize cert))%nat. lia.
 Qed.
 
-Lemma template_application_frame_steps Γ na sA sB A B a :
+Lemma template_application_frame_steps (wfΣ : wf Σ) Γ na sA sB A B a :
   template_frame_steps Γ (fun f => tApp na sA sB A B f a) (fun _ => True).
 Proof.
   intros x y _ step.
-  destruct (template_application_step _ step na sA sB A B x a eq_refl) as [[x' [inner [same small]]]|done].
+  destruct (template_application_step wfΣ _ step na sA sB A B x a eq_refl) as [[x' [inner [same small]]]|done].
   - left. exists x', inner. exact (same, I, small).
   - now right.
 Qed.
@@ -757,7 +811,7 @@ Definition template_application_stop_statement j (cert : C.certified_derivation 
   | _ => fun _ => unit
   end cert.
 
-Lemma template_application_stuck j (cert : C.certified_derivation Σ j) :
+Lemma template_application_stuck (wfΣ : wf Σ) j (cert : C.certified_derivation Σ j) :
   template_application_stop_statement j cert.
 Proof.
   destruct cert; cbn [template_application_stop_statement]; try exact tt.
@@ -783,6 +837,22 @@ Proof.
       change (2 <= 2)%nat. lia.
     + destruct (template_short_fix_whnf Γ mfix idx args' narg fn e) as [inner small]; [lia|].
       exists inner. change (csize inner <= 2)%nat. exact small.
+  - cbn in same. try unfold mkApp in same. noconf same.
+    destruct (template_eliminator_spine_whnf wfΣ Γ lift u decl QuotLift [n1; n2; n3; n4; n5]
+      ltac:(eassumption) ltac:(eassumption) (le_n 5)) as [inner small].
+    exists inner. change (csize inner <= S (S (7 + csize cert)))%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
+  - cbn in same. try unfold mkApp in same. noconf same.
+    destruct (template_eliminator_spine_whnf wfΣ Γ lift u decl QuotLift [n1; n2; n3; n4; n5]
+      ltac:(eassumption) ltac:(eassumption) (le_n 5)) as [inner small].
+    exists inner. change (csize inner <= S 8)%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
+  - cbn in same. try unfold mkApp in same. noconf same.
+    destruct (template_eliminator_spine_whnf wfΣ Γ ind u decl QuotInd [n1; n2; n3; n4]
+      ltac:(eassumption) ltac:(eassumption) (le_n 4)) as [inner small].
+    exists inner. change (csize inner <= S (S (6 + csize cert)))%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
+  - cbn in same. try unfold mkApp in same. noconf same.
+    destruct (template_eliminator_spine_whnf wfΣ Γ ind u decl QuotInd [n1; n2; n3; n4]
+      ltac:(eassumption) ltac:(eassumption) (le_n 4)) as [inner small].
+    exists inner. change (csize inner <= S 7)%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
 Qed.
 
 Definition template_application_whnf_statement j (cert : C.certified_derivation Σ j) : Type :=
@@ -792,20 +862,20 @@ Definition template_application_whnf_statement j (cert : C.certified_derivation 
   | _ => fun _ => unit
   end cert.
 
-Lemma template_application_whnf j (cert : C.certified_derivation Σ j) :
+Lemma template_application_whnf (wfΣ : wf Σ) j (cert : C.certified_derivation Σ j) :
   template_application_whnf_statement j cert.
 Proof.
   destruct cert; cbn [template_application_whnf_statement]; try exact tt.
   all: intros na0 sA0 sB0 A0 B0 x a0 same; try discriminate same.
-  - subst t. destruct (template_application_stuck _ cert na0 sA0 sB0 A0 B0 x a0 eq_refl) as [inner small].
+  - subst t. destruct (template_application_stuck wfΣ _ cert na0 sA0 sB0 A0 B0 x a0 eq_refl) as [inner small].
     exists inner. rw size_whnf_ne. exact small.
   - destruct (spine_snoc_inv (tCoFix mfix idx) _ _ _ _ _ _ _ _ eq_refl same) as [args' [-> ->]].
     exists (C.dn_whnf_cofix_app Σ Γ mfix idx args'). change (1 <= 1)%nat. lia.
 Qed.
 
-Lemma template_application_frame_stops Γ na sA sB A B a :
+Lemma template_application_frame_stops (wfΣ : wf Σ) Γ na sA sB A B a :
   template_frame_stops Γ (fun f => tApp na sA sB A B f a) (fun _ => True).
-Proof. intros x _ stop. exact (template_application_whnf _ stop na sA sB A B x a eq_refl). Qed.
+Proof. intros x _ stop. exact (template_application_whnf wfΣ _ stop na sA sB A B x a eq_refl). Qed.
 
 Lemma size_transport_red Γ t t' w (same : t = t') (red : C.whred Σ Γ t w) :
   csize (eq_rect t (fun t => C.whred Σ Γ t w) red t' same) = csize red.
@@ -813,7 +883,7 @@ Proof. now destruct same. Qed.
 
 (** The function of an application, and by iteration the head of a spine,
     is ranked by its caller's certificates. *)
-Lemma template_spine_head_bound Γ h args (parent : template_head_task Γ (mkApps h args)) :
+Lemma template_spine_head_bound (wfΣ : wf Σ) Γ h args (parent : template_head_task Γ (mkApps h args)) :
   ∑ inner : template_head_task Γ h, template_head_task_size inner <= template_head_task_size parent.
 Proof.
   revert parent. induction args as [|b args ih] using rev_ind; intro parent.
@@ -821,8 +891,8 @@ Proof.
   - destruct parent as [w red stop].
     pose (red' := eq_rect _ (fun t => C.whred Σ Γ t w) red _ (mkApps_app h args [b])).
     destruct (template_forced_reduction _ red' _ (fun _ => True)
-      (template_application_frame_steps Γ b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) b.(aa_arg))
-      (template_application_frame_stops Γ b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) b.(aa_arg))
+      (template_application_frame_steps wfΣ Γ b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) b.(aa_arg))
+      (template_application_frame_stops wfΣ Γ b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) b.(aa_arg))
       (mkApps h args) I eq_refl stop) as [shorter bounded].
     destruct (ih shorter) as [inner smaller].
     exists inner. unfold template_head_task_size in *. cbn [head_task_red head_task_stop head_task_end] in *.
@@ -830,12 +900,12 @@ Proof.
     fold red' in same. lia.
 Qed.
 
-Corollary template_spine_head_smaller Γ h args (nonempty : args <> [])
+Corollary template_spine_head_smaller (wfΣ : wf Σ) Γ h args (nonempty : args <> [])
   (parent : template_head_task Γ (mkApps h args)) :
   ∑ inner : template_head_task Γ h,
     template_task_lt (task_head Γ h inner) (task_head Γ (mkApps h args) parent).
 Proof.
-  destruct (template_spine_head_bound Γ h args parent) as [inner bounded].
+  destruct (template_spine_head_bound wfΣ Γ h args parent) as [inner bounded].
   exists inner.
   destruct (Compare_dec.lt_dec (template_head_task_size inner) (template_head_task_size parent))
     as [less|more].
@@ -851,7 +921,7 @@ End Rank.
     is what keeps the spine from being stuck on an irrelevant argument
     instead. *)
 Section FixArgument.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -873,7 +943,7 @@ Lemma template_relevant_argument_step {Γ x x'} (relevant : template_relevant_ar
   (step : C.whred1 Σ Γ x x') : template_relevant_argument Γ x'.
 Proof.
   destruct relevant as [T [typed rel]]. exists T. split; [|exact rel].
-  exact (template_head_step_preserves_typing wfΣ hInj hNorm hComparison typed step).
+  exact (template_head_step_preserves_typing wfΣ hInj hQuot hNorm hComparison typed step).
 Qed.
 
 Context {Γ : context} {mfix : mfixpoint} {idx narg : nat} {fn : term} {pre : list app_annot}
@@ -899,7 +969,7 @@ Definition template_fix_argument_step_statement j (cert : C.certified_derivation
       t = tApp na sA sB A B (mkApps (tFix mfix idx) pre) x ->
       (∑ x' (inner : C.whred1 Σ Γ x x'),
         (y = tApp na sA sB A B (mkApps (tFix mfix idx) pre) x') * (csize inner <= csize step)) +
-      (∑ stop : C.whnf Σ Γ x, csize stop <= 2)
+      (∑ stop : C.whnf Σ Γ x, csize stop <= S (csize step))
   | _ => fun _ => unit
   end cert.
 
@@ -908,6 +978,10 @@ Lemma template_fix_argument_step j (cert : C.certified_derivation Σ j) :
 Proof.
   destruct cert; cbn [template_fix_argument_step_statement]; try exact tt.
   all: intros -> na0 sA0 sB0 A0 B0 x same; try discriminate same.
+  all: try match type of same with mkApps (tConst _ _) _ = _ =>
+    exfalso; apply (f_equal head) in same; cbn in same;
+    rw (head_tapp (mk_app_annot na0 sA0 sB0 A0 B0 x) (mkApps (tFix mfix idx) pre)) head_mkApps in same;
+    cbn in same; discriminate same end.
   - noconf same. exfalso. symmetry in H. spine_absurd.
   - destruct (template_fix_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] ->].
     pose proof e as same_unfold. rw unfolded in same_unfold. noconf same_unfold.
@@ -937,6 +1011,10 @@ Lemma template_fix_argument_stuck j (cert : C.certified_derivation Σ j) :
 Proof.
   destruct cert; cbn [template_fix_argument_stuck_statement]; try exact tt.
   all: intros -> na0 sA0 sB0 A0 B0 x relevant same; try discriminate same.
+  all: try match type of same with mkApps (tConst _ _) _ = _ =>
+    exfalso; apply (f_equal head) in same; cbn in same;
+    rw (head_tapp (mk_app_annot na0 sA0 sB0 A0 B0 x) (mkApps (tFix mfix idx) pre)) head_mkApps in same;
+    cbn in same; discriminate same end.
   - noconf same. exfalso. unfold PCUICNormalSyntax.isFixApp in e. rw head_mkApps in e. discriminate e.
   - destruct (template_fix_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] ->].
     exfalso. pose proof e as same_unfold. rw unfolded in same_unfold. noconf same_unfold.
@@ -991,6 +1069,172 @@ Proof.
 Qed.
 End FixArgument.
 
+(** * The matched node of a quotient eliminator
+
+    The Template step reduces the matched node of [Quot.lift] (sixth) and
+    [Quot.ind] (fifth) before testing it for a [Quot.mk] spine, exactly as
+    it reduces the recursive argument of a fixpoint, so the same frame
+    lemmas are needed for the five (four) node spine. *)
+Section QuotArgument.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
+  (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
+Local Abbreviation csize c := (certified_derivation_size _ c).
+
+Context {Γ : context} {c : kername} {u : Instance.t} {decl : constant_body} {k : quot_kind}
+  {pre : list app_annot}
+  (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
+  (length_pre : match k with QuotLift => #|pre| = 5 | QuotInd => #|pre| = 4 | _ => False end).
+
+Lemma template_quot_short_spine_whnf : C.whnf Σ Γ (mkApps (tConst c u) pre).
+Proof.
+  apply C.dn_whnf_ne. apply (PCUICNormalComplete.quot_spine_whne wfΣ Γ c u decl k pre declared kind).
+  destruct k; try contradiction; lia.
+Qed.
+
+Lemma template_quot_eliminator_head : quot_eliminator_headb Σ (mkApps (tConst c u) pre) = true.
+Proof.
+  unfold quot_eliminator_headb. rw decompose_app_mkApps; [reflexivity|].
+  rw (PCUICNormalComplete.quot_kind_of_declared wfΣ declared) kind.
+  destruct k; try contradiction; rw length_pre; reflexivity.
+Qed.
+
+Lemma template_quot_spine_inv c' u' args na sA sB A B x
+  (same : mkApps (tConst c' u') args = tApp na sA sB A B (mkApps (tConst c u) pre) x) :
+  (c' = c) * (u' = u) * (args = pre ++ [mk_app_annot na sA sB A B x]).
+Proof.
+  destruct (spine_snoc_inv (tConst c' u') _ _ _ _ _ _ _ _ eq_refl same) as [args' [-> heads]].
+  destruct (mkApps_eq_inj heads eq_refl eq_refl) as [head ->]. noconf head. now split.
+Qed.
+
+(** A fixpoint spine never equals an eliminator application. *)
+Local Ltac quot_fix_clash na0 sA0 sB0 A0 B0 x same :=
+  exfalso; apply (f_equal head) in same; rw head_mkApps in same;
+  rw (head_tapp (mk_app_annot na0 sA0 sB0 A0 B0 x) (mkApps (tConst c u) pre)) head_mkApps in same;
+  cbn in same; discriminate same.
+
+(** The eliminator's own spine fixes the prefix: the certificate's nodes are
+    the prefix followed by the matched node. *)
+Local Ltac quot_spine_split shape :=
+  let len := fresh "len" in
+  pose proof (f_equal (@length _) shape) as len; rw length_app in len; cbn in len;
+  destruct k; try contradiction; try (exfalso; lia); [];
+  let prefix := fresh "prefix" in let node := fresh "node" in
+  lazymatch type of shape with
+  | [?n1; ?n2; ?n3; ?n4; ?n5; ?n6] = _ =>
+    change [n1; n2; n3; n4; n5; n6] with ([n1; n2; n3; n4; n5] ++ [n6]) in shape;
+    apply app_inj_tail in shape as [prefix node]; subst n6
+  | [?n1; ?n2; ?n3; ?n4; ?n5] = _ =>
+    change [n1; n2; n3; n4; n5] with ([n1; n2; n3; n4] ++ [n5]) in shape;
+    apply app_inj_tail in shape as [prefix node]; subst n5
+  end.
+
+Definition template_quot_argument_step_statement j (cert : C.certified_derivation Σ j) : Type :=
+  match j as j0 return C.certified_derivation Σ j0 -> Type with
+  | C.nj_step Δ t y => fun step => Δ = Γ -> forall na sA sB A B x,
+      t = tApp na sA sB A B (mkApps (tConst c u) pre) x ->
+      (∑ x' (inner : C.whred1 Σ Γ x x'),
+        (y = tApp na sA sB A B (mkApps (tConst c u) pre) x') * (csize inner <= csize step)) +
+      (∑ stop : C.whnf Σ Γ x, csize stop <= S (csize step))
+  | _ => fun _ => unit
+  end cert.
+
+Lemma template_quot_argument_step j (cert : C.certified_derivation Σ j) :
+  template_quot_argument_step_statement j cert.
+Proof.
+  destruct cert; cbn [template_quot_argument_step_statement]; try exact tt.
+  all: intros -> na0 sA0 sB0 A0 B0 x same; try discriminate same.
+  all: try match type of same with mkApps (tFix _ _) _ = _ => quot_fix_clash na0 sA0 sB0 A0 B0 x same end.
+  - noconf same. exfalso. symmetry in H. spine_absurd.
+  - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
+    right. lazymatch goal with
+      E : aa_arg _ = mkApps (tConst ?mk ?u') [?m1; ?m2; ?m3], D : declared_constant _ ?mk ?decl',
+      K : cst_quot ?decl' = Some QuotMk |- _ =>
+      cbn [aa_arg] in E; subst x;
+      destruct (template_eliminator_spine_whnf wfΣ Γ mk u' decl' QuotMk [m1; m2; m3] D K I) as [stop small];
+      exists stop; cbn in small; refine (Nat.le_trans _ _ _ small _)
+    end. cbn. lia.
+  - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
+    left. exists q', cert. split; [rw -prefix; reflexivity|].
+    first [change (csize cert <= S (7 + csize cert))%nat | change (csize cert <= S (6 + csize cert))%nat]. lia.
+  - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
+    right. lazymatch goal with
+      E : aa_arg _ = mkApps (tConst ?mk ?u') [?m1; ?m2; ?m3], D : declared_constant _ ?mk ?decl',
+      K : cst_quot ?decl' = Some QuotMk |- _ =>
+      cbn [aa_arg] in E; subst x;
+      destruct (template_eliminator_spine_whnf wfΣ Γ mk u' decl' QuotMk [m1; m2; m3] D K I) as [stop small];
+      exists stop; cbn in small; refine (Nat.le_trans _ _ _ small _)
+    end. cbn. lia.
+  - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
+    left. exists q', cert. split; [rw -prefix; reflexivity|].
+    first [change (csize cert <= S (7 + csize cert))%nat | change (csize cert <= S (6 + csize cert))%nat]. lia.
+  - noconf same. exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj template_quot_short_spine_whnf cert).
+Qed.
+
+Definition template_quot_argument_stuck_statement j (cert : C.certified_derivation Σ j) : Type :=
+  match j as j0 return C.certified_derivation Σ j0 -> Type with
+  | C.nj_whne Δ t => fun stuck => Δ = Γ -> forall na sA sB A B x, template_relevant_argument (Σ := Σ) Γ x ->
+      t = tApp na sA sB A B (mkApps (tConst c u) pre) x ->
+      ∑ inner : C.whnf Σ Γ x, csize inner <= S (csize stuck)
+  | _ => fun _ => unit
+  end cert.
+
+Lemma template_quot_argument_stuck j (cert : C.certified_derivation Σ j) :
+  template_quot_argument_stuck_statement j cert.
+Proof.
+  destruct cert; cbn [template_quot_argument_stuck_statement]; try exact tt.
+  all: intros -> na0 sA0 sB0 A0 B0 x relevant same; try discriminate same.
+  all: try match type of same with mkApps (tFix _ _) _ = _ => quot_fix_clash na0 sA0 sB0 A0 B0 x same end.
+  - noconf same. exfalso. rw template_quot_eliminator_head in e0. discriminate e0.
+  - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
+    exists (C.dn_whnf_ne Σ Γ _ cert).
+    first [change (S (csize cert) <= S (S (7 + csize cert)))%nat | change (S (csize cert) <= S (S (6 + csize cert)))%nat]. lia.
+  - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
+    exfalso. exact (template_relevant_not_irrelevant wfΣ hInj relevant t i).
+  - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
+    exists (C.dn_whnf_ne Σ Γ _ cert).
+    first [change (S (csize cert) <= S (S (7 + csize cert)))%nat | change (S (csize cert) <= S (S (6 + csize cert)))%nat]. lia.
+  - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
+    exfalso. exact (template_relevant_not_irrelevant wfΣ hInj relevant t i).
+Qed.
+
+Definition template_quot_argument_whnf_statement j (cert : C.certified_derivation Σ j) : Type :=
+  match j as j0 return C.certified_derivation Σ j0 -> Type with
+  | C.nj_whnf Δ t => fun stop => Δ = Γ -> forall na sA sB A B x, template_relevant_argument (Σ := Σ) Γ x ->
+      t = tApp na sA sB A B (mkApps (tConst c u) pre) x ->
+      ∑ inner : C.whnf Σ Γ x, csize inner <= csize stop
+  | _ => fun _ => unit
+  end cert.
+
+Lemma template_quot_argument_whnf j (cert : C.certified_derivation Σ j) :
+  template_quot_argument_whnf_statement j cert.
+Proof.
+  destruct cert; cbn [template_quot_argument_whnf_statement]; try exact tt.
+  all: intros -> na0 sA0 sB0 A0 B0 x relevant same; try discriminate same.
+  - subst t. destruct (template_quot_argument_stuck _ cert eq_refl na0 sA0 sB0 A0 B0 x relevant eq_refl)
+      as [inner small]. exists inner. rw size_whnf_ne. exact small.
+  - exfalso. destruct (spine_snoc_inv (tCoFix mfix idx) _ _ _ _ _ _ _ _ eq_refl same) as [args' [_ heads]].
+    destruct (mkApps_eq_inj heads eq_refl eq_refl) as [head _]. discriminate head.
+Qed.
+
+Lemma template_quot_argument_frame_steps na sA sB A B :
+  template_frame_steps (Σ := Σ) Γ (fun x => tApp na sA sB A B (mkApps (tConst c u) pre) x)
+    (template_relevant_argument (Σ := Σ) Γ).
+Proof.
+  intros x y relevant step.
+  destruct (template_quot_argument_step _ step eq_refl na sA sB A B x eq_refl)
+    as [[x' [inner [same small]]]|done].
+  - left. exists x', inner. exact (same, template_relevant_argument_step wfΣ hInj hQuot hNorm hComparison relevant inner, small).
+  - now right.
+Qed.
+
+Lemma template_quot_argument_frame_stops na sA sB A B :
+  template_frame_stops (Σ := Σ) Γ (fun x => tApp na sA sB A B (mkApps (tConst c u) pre) x)
+    (template_relevant_argument (Σ := Σ) Γ).
+Proof.
+  intros x relevant stop. exact (template_quot_argument_whnf _ stop eq_refl na sA sB A B x relevant eq_refl).
+Qed.
+End QuotArgument.
+
 Section Transport.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
@@ -1006,7 +1250,7 @@ End Transport.
 (** The evaluator reduces the recursive argument of a fixpoint spine once it
     knows the argument is relevant. *)
 Corollary template_fix_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {Γ mfix idx narg fn pre suffix} (b : app_annot)
   (unfolded : unfold_fix mfix idx = Some (narg, fn)) (length_pre : #|pre| = narg)
   (relevant : template_relevant_argument (Σ := Σ) Γ b.(aa_arg))
@@ -1017,11 +1261,11 @@ Proof.
   pose (whole := template_head_task_transport
     (eq_trans (f_equal (mkApps (tFix mfix idx)) (app_assoc pre [b] suffix))
       (mkApps_app (tFix mfix idx) (pre ++ [b]) suffix)) parent).
-  destruct (template_spine_head_bound Γ _ suffix whole) as [spine bounded].
+  destruct (template_spine_head_bound wfΣ Γ _ suffix whole) as [spine bounded].
   pose (spine' := template_head_task_transport (mkApps_app (tFix mfix idx) pre [b]) spine).
   destruct spine' as [w red stop] eqn:spine_shape.
   destruct (template_forced_reduction _ red _ _
-    (template_fix_argument_frame_steps wfΣ hInj hNorm hComparison unfolded length_pre
+    (template_fix_argument_frame_steps wfΣ hInj hQuot hNorm hComparison unfolded length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
     (template_fix_argument_frame_stops wfΣ hInj unfolded length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
@@ -1033,6 +1277,48 @@ Proof.
     pose proof (template_head_task_transport_size (Γ := Γ)
       (eq_trans (f_equal (mkApps (tFix mfix idx)) (app_assoc pre [b] suffix))
         (mkApps_app (tFix mfix idx) (pre ++ [b]) suffix)) parent) as same2.
+    fold whole in same2.
+    assert (shape : template_head_task_size spine' = (certified_derivation_size _ red + certified_derivation_size _ stop)%nat) by (rw spine_shape; reflexivity).
+    change (pre ++ [b] ++ suffix) with (pre ++ b :: suffix) in same2. lia. }
+  destruct (Compare_dec.lt_dec (template_head_task_size inner) (template_head_task_size parent))
+    as [less|more].
+  - now left.
+  - right. split; [cbn [template_task_certificate]; lia|].
+    cbn [template_task_syntax]. rw size_mkApps list_size_app. cbn.
+    destruct b; unfold annot_size; cbn. lia.
+Qed.
+
+(** The matched node of an eliminator is a smaller head task, as the
+    recursive argument of a fixpoint is. *)
+Corollary template_quot_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+  {Γ c u decl k pre suffix} (b : app_annot)
+  (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
+  (length_pre : match k with QuotLift => #|pre| = 5 | QuotInd => #|pre| = 4 | _ => False end)
+  (relevant : template_relevant_argument (Σ := Σ) Γ b.(aa_arg))
+  (parent : template_head_task (Σ := Σ) Γ (mkApps (tConst c u) (pre ++ b :: suffix))) :
+  ∑ inner : template_head_task Γ b.(aa_arg),
+    template_task_lt (task_head Γ b.(aa_arg) inner) (task_head Γ _ parent).
+Proof.
+  pose (whole := template_head_task_transport
+    (eq_trans (f_equal (mkApps (tConst c u)) (app_assoc pre [b] suffix))
+      (mkApps_app (tConst c u) (pre ++ [b]) suffix)) parent).
+  destruct (template_spine_head_bound wfΣ Γ _ suffix whole) as [spine bounded].
+  pose (spine' := template_head_task_transport (mkApps_app (tConst c u) pre [b]) spine).
+  destruct spine' as [w red stop] eqn:spine_shape.
+  destruct (template_forced_reduction _ red _ _
+    (template_quot_argument_frame_steps wfΣ hInj hQuot hNorm hComparison declared kind length_pre
+      b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
+    (template_quot_argument_frame_stops wfΣ hInj declared kind length_pre
+      b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
+    b.(aa_arg) relevant eq_refl stop) as [inner smaller].
+  exists inner.
+  assert (chain : template_head_task_size inner <= template_head_task_size parent).
+  { pose proof (template_head_task_transport_size (Γ := Γ) (mkApps_app (tConst c u) pre [b]) spine) as same1.
+    fold spine' in same1.
+    pose proof (template_head_task_transport_size (Γ := Γ)
+      (eq_trans (f_equal (mkApps (tConst c u)) (app_assoc pre [b] suffix))
+        (mkApps_app (tConst c u) (pre ++ [b]) suffix)) parent) as same2.
     fold whole in same2.
     assert (shape : template_head_task_size spine' = (certified_derivation_size _ red + certified_derivation_size _ stop)%nat) by (rw spine_shape; reflexivity).
     change (pre ++ [b] ++ suffix) with (pre ++ b :: suffix) in same2. lia. }
@@ -1059,7 +1345,7 @@ Arguments value_task_right {cf gc Σ Γ t u A s} _.
     the partially evaluated application or fixpoint spine. *)
 Section Prefixes.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition template_head_prefix_statement j (prefix : C.certified_derivation Σ j) : Type :=
@@ -1136,7 +1422,7 @@ End EndpointOrder.
 
 Section NonemptyHeads.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 Lemma template_head_task_reduces Γ t u (step : C.whred1 Σ Γ t u)
   (task : template_head_task (Σ := Σ) Γ t) :
   0 < template_red_length task.(head_task_red).
