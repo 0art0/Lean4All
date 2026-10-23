@@ -50,13 +50,14 @@ Definition direct_head declarations universes
     already used by annotation search is independent of recovery and returns
     a definite answer, including for inconsistent ambient constraints. *)
 Definition direct_instanceb (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
-    (univs : universes_decl) (u : Instance.t) : bool :=
-  match univs with
+    : universes_decl -> Instance.t -> bool :=
+  let check_constraints := computational_constraints_dec constraints in
+  fun univs u => match univs with
   | Monomorphic_ctx => Nat.eqb #|u| 0
   | Polymorphic_ctx (names, required) =>
       forallb (fun l => LevelSet.subset (Universe.levels l) levels) u &&
       Nat.eqb #|u| #|names| &&
-      (if computational_constraints_dec constraints (subst_instance_cstrs u required)
+      (if check_constraints (subst_instance_cstrs u required)
        then true else false)
   end.
 

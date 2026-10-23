@@ -1,5 +1,22 @@
 # Spec changes awaiting review
 
+## Persistent algebraic universe states (`efficient-algebraic-universe`)
+
+Added a certified persistent model interface in `common/theories/UniverseState.v`
+and wired it into the curried universe decisions, Template comparison callbacks,
+instance checking, constructor bounds and declaration-universe validation.
+The environment walk shares its prepared global universe checker; each declaration
+extends that state independently. Equality issues one `Eq` query instead of
+preparing separate models for both inequalities. Runtime proof fields erase.
+
+New state/decision theorem audits are closed under the global context. The
+standalone extracted regression and differential suite is
+`python3 tools/test-universe-state.py`; `--benchmark` compares model reuse with
+the previous implementation, including preparation costs. No result cache or
+restricted graph solver has been introduced. The full safechecker build and all
+13 extracted environment regressions (`python3 tools/test-direct-environment.py`)
+also pass.
+
 ## Current implementation: direct checker only (2026-10-22)
 
 The older annotated recovery checker, bounded normalization/positivity

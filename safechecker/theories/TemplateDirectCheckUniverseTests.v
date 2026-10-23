@@ -4,7 +4,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UnivConstraintType.
 From MetaRocq.Template Require Ast.
-From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateDirectCheck.
+From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateDirectCheck
+  TemplateEnvUniverses.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope string_scope.
@@ -73,3 +74,35 @@ Proof. vm_compute. reflexivity. Qed.
 Example direct_constant_rejects_unentailed_constraint :
   direct_universe_run (direct_universe_poly direct_universe_required) [direct_universe_u] ↦ None.
 Proof. direct_constant_compute. Qed.
+
+(** A prepared declaration checker must keep sibling polymorphic constraints
+    separate, including when their union would be inconsistent. *)
+Definition direct_universe_both_levels :=
+  LevelSet.add (Level.level "v") direct_universe_levels.
+Definition direct_universe_forward :=
+  UnivConstraintSet.singleton (Universe.succ direct_universe_u, ConstraintType.Le, direct_universe_v).
+Definition direct_universe_backward :=
+  UnivConstraintSet.singleton (Universe.succ direct_universe_v, ConstraintType.Le, direct_universe_u).
+Definition direct_universe_declaration_check :=
+  let decide := on_udecl_dec (direct_universe_both_levels, UnivConstraintSet.empty) in
+  fun constraints => if decide (direct_universe_poly constraints) then true else false.
+
+Example direct_universe_sibling_constraints_stay_local :
+  direct_universe_declaration_check direct_universe_forward &&
+  direct_universe_declaration_check direct_universe_backward = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example direct_universe_combined_constraints_rejected :
+  direct_universe_declaration_check
+    (UnivConstraintSet.union direct_universe_forward direct_universe_backward) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example direct_universe_undeclared_extension_rejected :
+  (if on_udecl_dec (direct_universe_levels, UnivConstraintSet.empty)
+      (direct_universe_poly direct_universe_forward) then true else false) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example direct_universe_clashing_local_level_rejected :
+  (if on_udecl_dec (LevelSet.singleton (Level.lvar 0), UnivConstraintSet.empty)
+      (direct_universe_poly UnivConstraintSet.empty) then true else false) = false.
+Proof. vm_compute. reflexivity. Qed.

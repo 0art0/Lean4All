@@ -74,10 +74,11 @@ Context (sprop : bool) (guard : direct_environment_guard) (check_ind : direct_in
 Definition direct_prefix (decls : Ast.Env.global_declarations) : Ast.Env.global_env :=
   {| Ast.Env.universes := univs; Ast.Env.declarations := decls; Ast.Env.retroknowledge := retro |}.
 
-Definition direct_global_declaration (decls : Ast.Env.global_declarations)
-    (kn : kername) (raw : Ast.Env.global_decl) : partial (option Ast.Env.global_decl) :=
-  if direct_freshb kn decls then
-    if on_udecl_dec univs (raw_universes_decl raw) then
+Definition direct_global_declaration : Ast.Env.global_declarations ->
+    kername -> Ast.Env.global_decl -> partial (option Ast.Env.global_decl) :=
+  let check_universes := on_udecl_dec univs in
+  fun decls kn raw => if direct_freshb kn decls then
+    if check_universes (raw_universes_decl raw) then
       let udecl := raw_universes_decl raw in
       let levels := direct_ext_levels univs udecl in
       let constraints := direct_ext_constraints univs udecl in
@@ -94,12 +95,13 @@ Definition direct_global_declaration (decls : Ast.Env.global_declarations)
     else p_ret None
   else p_ret None.
 
-Fixpoint direct_global_declarations (raws : Ast.Env.global_declarations) :
+Definition direct_global_declarations : Ast.Env.global_declarations ->
     partial (option Ast.Env.global_declarations) :=
-  match raws with
+  let check_declaration := direct_global_declaration in
+  fix walk raws := match raws with
   | [] => p_ret (Some [])
-  | (kn, raw) :: rest => direct_bind (direct_global_declarations rest) (fun decls =>
-      direct_bind (direct_global_declaration decls kn raw) (fun d => p_ret (Some ((kn, d) :: decls))))
+  | (kn, raw) :: rest => direct_bind (walk rest) (fun decls =>
+      direct_bind (check_declaration decls kn raw) (fun d => p_ret (Some ((kn, d) :: decls))))
   end.
 End Algorithm.
 

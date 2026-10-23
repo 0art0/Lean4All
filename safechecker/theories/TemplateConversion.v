@@ -8,7 +8,7 @@
     without a recursive call. No annotation recovery or PCUIC term
     construction occurs here. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import BasicAst Universes.
+From MetaRocq.Common Require Import BasicAst Universes UniversesDec.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality.
@@ -35,8 +35,11 @@ Definition template_exact_universes : template_universe_comparison :=
     consume only universe constraints, sorts and instances; they construct no
     annotated terms or computational term normal forms. *)
 Definition template_constraint_universes (constraints : UnivConstraintSet.t) : template_universe_comparison :=
- {| template_sort_compare := fun s t => Some (normal_sort_eqb constraints s t);
-    template_instance_compare := fun u v => Some (forallb2 (normal_universe_eqb constraints) u v) |}.
+  let compare := eq_universe_dec constraints in
+  let compare_sort := eq_sort__dec compare in
+  {| template_sort_compare := fun s t => Some (if compare_sort s t then true else false);
+     template_instance_compare := fun u v =>
+       Some (forallb2 (fun x y => if compare x y then true else false) u v) |}.
 
 Definition template_and (first : option bool) (next : unit -> option bool) : option bool :=
  match first with Some true => next tt | Some false => Some false | None => None end.
