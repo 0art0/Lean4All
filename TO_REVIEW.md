@@ -884,8 +884,18 @@ may differ from the old one up to universes. The order uses derivations only.
    (syntax and universes only); it terminates on term size and needs only
    soundness, a failure falling back to unfolding. Full speculation would need
    strong normalisation, which is not assumed.
-5. **Cheaper relevance.** Replace the inference in the proof check by a
-   relevance computation (as Rocq's `relevance_of_term`) with a lemma that it
-   agrees with typing.
+5. **Cheaper relevance** — done. `Untyped.template_relevance` reads a
+   term's relevance off its annotations as Rocq's `relevance_of_term` does
+   (binder of a variable, declaration of a constant, inductive of a
+   constructor, the case's mark, the projection's declaration, the
+   fixpoint's definition; applications and casts take their head's), and
+   `is_proof` matches on it instead of inferring and sorting a type.
+   `UntypedRelevance.v` proves `relevance_typed` by induction on typing: the
+   computed relevance is that of the sort of any type of the term (two sorts
+   of one type agree by `property1_sort`; projections go through
+   `on_projection`'s `on_proj_sort`/`on_proj_relevance` on the smashed
+   fields), hence `is_proof_typed`, which the soundness (`conv_step_sound`)
+   and completeness (`values_complete`) of the value step use in place of
+   the old inference unfolding.
 6. **Switch** the direct environment checker to this conversion once 2 and 3
    are done, and compare on the arena perf suite.

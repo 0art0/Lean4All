@@ -108,8 +108,49 @@ Context (Σ : E.global_declarations) (universes : template_universe_comparison).
 
 (** Relevance is read from the left operand; the operands' types are
     convertible, so its answer holds for both. *)
+(** The relevance of a term, read off its annotations as Rocq's
+    [relevance_of_term] does: the binder of a variable, the declaration of a
+    constant, the inductive of a constructor, the case's own mark, the
+    projection's declaration, the definition of a fixpoint; applications
+    and casts have the relevance of their head.  Types and primitives are
+    relevant.  [UntypedRelevance.v] proves that it is the relevance of the
+    sort of the term's type. *)
+Fixpoint template_relevance (Γ : E.context) (t : T.term) : option relevance :=
+ match t with
+ | T.tRel i => option_map (fun d => d.(B.decl_name).(binder_relevance)) (nth_error Γ i)
+ | T.tSort _ | T.tProd _ _ _ | T.tInd _ _ | T.tInt _ | T.tFloat _ | T.tString _ | T.tArray _ _ _ _ =>
+   Some Relevant
+ | T.tLambda na A b => template_relevance (E.vass na A :: Γ) b
+ | T.tLetIn na b B t => template_relevance (E.vdef na b B :: Γ) t
+ | T.tApp f _ => template_relevance Γ f
+ | T.tCast c _ _ => template_relevance Γ c
+ | T.tConst kn _ =>
+   match template_lookup Σ kn with
+   | Some (E.ConstantDecl d) => Some d.(E.cst_relevance)
+   | _ => None
+   end
+ | T.tConstruct ind _ _ =>
+   match template_inductive Σ ind with
+   | Some (_, id) => Some id.(E.ind_relevance)
+   | None => None
+   end
+ | T.tCase ci _ _ _ => Some ci.(ci_relevance)
+ | T.tProj p _ =>
+   match template_inductive Σ p.(proj_ind) with
+   | Some (_, id) => option_map (fun pd => pd.(E.proj_relevance)) (nth_error id.(E.ind_projs) p.(proj_arg))
+   | None => None
+   end
+ | T.tFix ds i | T.tCoFix ds i => option_map (fun d => d.(B.dname).(binder_relevance)) (nth_error ds i)
+ | T.tVar _ | T.tEvar _ _ => None
+ end.
+
+(** A proof is an irrelevant term.  No type is inferred. *)
 Definition is_proof Γ t : action bool :=
- bind (infer Γ t) (fun A => bind (sort_of Γ A) (fun s => pure (Some (Sort.is_sprop s)))).
+ match template_relevance Γ t with
+ | Some Irrelevant => pure (Some true)
+ | Some Relevant => pure (Some false)
+ | None => pure None
+ end.
 
 (** The projections of an eta record type, if the weak head type is one. *)
 (** The projections of an applied eta record, read off a weak head normal

@@ -17,7 +17,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
   TemplateConversionHeadRanks PartialFixpoint PartialFixpointGraph PCUICCertifiedComparisonOrder.
-From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRelevance
   UntypedConversionSoundness UntypedLocalSoundness UntypedCompleteness.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
@@ -126,21 +126,13 @@ Proof.
  destruct (template_partial_shortcut (trans t) (trans u)) eqn:shortcut.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut. constructor. }
- destruct (infer_total wfΣ hInj hNorm hComparison translated Γ t A left) as [X [typedX inferG]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX sortedX].
- destruct (sort_total wfΣ hInj hNorm hComparison translated Γ X sX sortedX) as [sX' [sortedX' sortG]].
- assert (proofG : exec (Untyped.is_proof (trans_local Γ) (trans t))
-   (Some (Sort.is_sprop sX'))).
- { eapply graph_bind; [exact (graph_infer _ _ _ inferG)|].
-   eapply graph_bind; [exact (graph_sort _ _ _ sortG)|]. constructor. }
- destruct (Sort.is_sprop sX') eqn:proof.
+ assert (proofG : exec (Untyped.is_proof declarations (trans_local Γ) (trans t))
+   (Some (Sort.is_sprop s))).
+ { rewrite (is_proof_typed wfΣ hInj translated Γ t A s left sorted). constructor. }
+ destruct (Sort.is_sprop s) eqn:sprop.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
    eapply graph_bind; [exact proofG|]. constructor. }
- assert (sprop : Sort.is_sprop s = false).
- { pose proof (typesX := ComputationalSoundness.typing_types_comparison wfΣ left typedX sorted).
-   destruct (cumul_typing wfΣ _ _ _ _ _ typesX) as [_ sortedXs].
-   rewrite (sort_sprop_agree Γ X s sX' sortedXs sortedX'). exact proof. }
  assert (sprop' : Sort.is_sprop s' = false).
  { destruct comparable as [[sc types]|(s0 & s0' & [-> ->])].
    - destruct (cumul_typing wfΣ _ _ _ _ _ types) as [sortedAc sortedA'].

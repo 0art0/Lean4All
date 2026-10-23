@@ -8,6 +8,7 @@
 
 theories/UntypedConversion.v
 theories/UntypedConversionGraph.v
+theories/UntypedRelevance.v
 theories/UntypedConversionSoundness.v
 theories/UntypedRecordSoundness.v
 theories/UntypedFixSoundness.v

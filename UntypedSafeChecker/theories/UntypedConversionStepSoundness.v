@@ -15,7 +15,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionSimulations TemplateConversionSplitNeutrals TemplateConversionTwoContexts PartialFixpoint PartialFixpointGraph
   PCUICConversionCongruence TemplateConversionFoundations.
-From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRelevance
   UntypedConversionSoundness UntypedRecordSoundness UntypedNeutralSoundness UntypedCaseSoundness.
 From Partial Require Import Util Partial PFix.
 Import TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSyntactic.
@@ -348,16 +348,10 @@ Proof.
  intros A B left right comparable.
  destruct proof.
  - (* proof irrelevance *)
-   unfold Untyped.is_proof in proof_execution.
-   apply under_bind_inv in proof_execution as [[_ bad]|[X [inferred rest]]]; [discriminate bad|].
-   apply under_bind_inv in rest as [[_ bad]|[s [sorted rest]]]; [discriminate bad|].
-   apply under_ret_inv in rest. injection rest as sprop.
-   apply under_infer in inferred. apply under_sort_of in sorted.
-   destruct inferred as [_ inferred]. destruct sorted as [_ sorted].
-   destruct (inferred Γ t A eq_refl eq_refl left X eq_refl) as [[X0 [eX typedX]]].
-   destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX boundary].
-   destruct (sorted Γ X0 sX eq_refl (eq_sym eX) boundary s eq_refl) as [sortedX].
-   exact (irrelevance_sound Γ t u A B X0 s left right comparable typedX sortedX sprop).
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) left) as [s sortedA].
+   rewrite (is_proof_typed wfΣ hInj translated Γ t A s left sortedA) in proof_execution.
+   apply under_ret_inv in proof_execution. injection proof_execution as sprop.
+   exact (irrelevance_sound Γ t u A B A s left right comparable left sortedA sprop).
  - (* weak head normal forms *)
    apply under_bind_inv in execution as [[_ bad]|[w [headT execution]]]; [discriminate bad|].
    apply under_bind_inv in execution as [[_ bad]|[w' [headU execution]]]; [discriminate bad|].
@@ -365,17 +359,9 @@ Proof.
    destruct headT as [_ headT]. destruct headU as [_ headU].
    (* the proof check failed: the sort of [t]'s type is not [SProp], hence
       neither is that of [u]'s, which is comparable *)
-   unfold Untyped.is_proof in proof_execution.
-   apply under_bind_inv in proof_execution as [[_ bad]|[X [inferred rest]]]; [discriminate bad|].
-   apply under_bind_inv in rest as [[_ bad]|[s [sorted rest]]]; [discriminate bad|].
-   apply under_ret_inv in rest. injection rest as sprop.
-   apply under_infer in inferred. apply under_sort_of in sorted.
-   destruct inferred as [_ inferred]. destruct sorted as [_ sorted].
-   destruct (inferred Γ t A eq_refl eq_refl left X eq_refl) as [[X0 [eX typedX]]].
-   destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX boundary].
-   destruct (sorted Γ X0 sX eq_refl (eq_sym eX) boundary s eq_refl) as [sortedX].
-   pose proof (toA := ComputationalSoundness.typing_types_comparison wfΣ typedX left sortedX).
-   destruct (cumul_typing wfΣ _ _ _ _ _ toA) as [_ sortedA].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) left) as [s sortedA].
+   rewrite (is_proof_typed wfΣ hInj translated Γ t A s left sortedA) in proof_execution.
+   apply under_ret_inv in proof_execution. injection proof_execution as sprop.
    (* [u]'s type has a relevant sort too: [s] itself when the types are
       convertible, its own [super sb] when both operands are sorts *)
    assert (sortedB : ∑ sB, typing Σ Γ B (tSort sB) × Sort.is_sprop sB = false).
