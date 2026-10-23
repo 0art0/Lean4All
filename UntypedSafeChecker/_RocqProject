@@ -17,4 +17,6 @@ theories/UntypedConversionStepSoundness.v
 theories/UntypedCaseAssembly.v
 theories/UntypedLocalSoundness.v
 theories/UntypedCompleteness.v
+theories/UntypedCompletenessSteps.v
+theories/UntypedHeadCompleteness.v
 theories/UntypedConversionTests.v

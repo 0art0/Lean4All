@@ -1,8 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 (** Termination and completeness of the one-context checker (TO_REVIEW.md,
     sections 5.2 and 5.3). The induction is over the split checker's tasks,
-    ordered lexicographically by the size of their deep normalisation
-    certificates and then by syntax ([template_task_lt]); a value task holds
+    ordered lexicographically by the size of the left operand's deep
+    normalisation certificate and then the right one's ([task_lt]: binder
+    descent re-obtains the right certificate, 5.2); a value task holds
     the two operands' certificates in the one context, at the one type, which
     is exactly this checker's setting. The local requests are total because
     they run the split checker's graph ([transfer_split], [transfer_local]).
@@ -14,7 +15,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
-  TemplateConversionHeadRanks TemplateConversionSplitTotality PartialFixpoint PartialFixpointGraph.
+  TemplateConversionHeadRanks TemplateConversionSplitTotality PartialFixpoint PartialFixpointGraph
+  PCUICCertifiedComparisonOrder.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
@@ -83,13 +85,44 @@ Proof.
  exists s'. split; [exact sorted|]. apply transfer_local. exact derivation.
 Qed.
 
-(** ** The task order is well founded *)
+(** ** Tasks and their order *)
 
-Lemma task_lt_wf : well_founded (template_task_lt (Σ := Σ)).
+(** A task compares two operands in one context. Their types need not be
+    the same: after a head agreement the arguments' types are convertible
+    but distinct, and two types may live at distinct sorts. *)
+Inductive untyped_task : Type :=
+ | utask_values Γ t u A A' s s' n n' nA nA'
+     (certL : C.deep_normal Σ Γ t n A nA s) (certR : C.deep_normal Σ Γ u n' A' nA' s')
+ | utask_types Γ A B sA sB nA nB
+     (certL : C.deep_type Σ Γ A nA sA) (certR : C.deep_type Σ Γ B nB sB).
+
+(** Binder descent re-obtains the right operand's certificate in the left
+    operand's context (5.2), so the right certificate is not bounded by the
+    parent's: the order is lexicographic on the left certificate, then the
+    right one. *)
+Local Abbreviation csize c := (certified_derivation_size _ c).
+
+Definition task_left (x : untyped_task) : nat :=
+ match x with
+ | utask_values _ _ _ _ _ _ _ _ _ _ _ certL _ => csize certL
+ | utask_types _ _ _ _ _ _ _ certL _ => csize certL
+ end.
+
+Definition task_right (x : untyped_task) : nat :=
+ match x with
+ | utask_values _ _ _ _ _ _ _ _ _ _ _ _ certR => csize certR
+ | utask_types _ _ _ _ _ _ _ _ certR => csize certR
+ end.
+
+Definition task_lt (child parent : untyped_task) : Prop :=
+ task_left child < task_left parent \/
+ (task_left child = task_left parent /\ task_right child < task_right parent).
+
+Lemma task_lt_wf : well_founded task_lt.
 Proof.
- intro x. remember (template_task_certificate x) as c eqn:ec. revert x ec.
+ intro x. remember (task_left x) as c eqn:ec. revert x ec.
  induction c as [c ihc] using lt_wf_ind. intros x ec.
- remember (template_task_syntax x) as n eqn:en. revert x ec en.
+ remember (task_right x) as n eqn:en. revert x ec en.
  induction n as [n ihn] using lt_wf_ind. intros x ec en.
  constructor. intros y [lower|[same lower]].
  - rewrite <- ec in lower. exact (ihc _ lower y eq_refl).
@@ -98,35 +131,36 @@ Qed.
 
 (** ** Progress *)
 
-(** Two operands typed at one type: the checker answers, and answers [true]
-    exactly when they are convertible. *)
 Definition value_progress Γ t u A : Prop :=
  exists answer, graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) (Some answer) /\
    (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 
-(** Head tasks are served by [whnf_total] directly; only comparisons are
-    proved by induction. *)
-Definition task_progress (x : template_task (Σ := Σ)) : Prop :=
+Definition task_progress (x : untyped_task) : Prop :=
  match x with
- | task_head _ _ _ => True
- | task_types Γ A B s _ => value_progress Γ A B (tSort s)
- | task_values Γ t u A _ _ => value_progress Γ t u A
+ | utask_values Γ t u A A' s s' _ _ _ _ _ _ =>
+   typing Σ Γ t A -> typing Σ Γ u A' -> typing Σ Γ A (tSort s) -> typing Σ Γ A' (tSort s') ->
+   cumulSpec0 typing Σ Γ Conv A A' (tSort s) -> value_progress Γ t u A
+ | utask_types Γ A B sA sB _ _ _ _ =>
+   typing Σ Γ A (tSort sA) -> typing Σ Γ B (tSort sB) -> value_progress Γ A B (tSort sA)
  end.
 
 Record untyped_completeness_obligations := {
- obligation_types : forall Γ A B s (h : template_type_task (Σ := Σ) Γ A B s),
-   (forall child, template_task_lt child (task_types Γ A B s h) -> task_progress child) ->
-   value_progress Γ A B (tSort s);
- obligation_values : forall Γ t u A s (h : template_value_task (Σ := Σ) Γ t u A s),
-   (forall child, template_task_lt child (task_values Γ t u A s h) -> task_progress child) ->
-   value_progress Γ t u A }.
+ obligation_types : forall Γ A B sA sB nA nB
+   (certL : C.deep_type Σ Γ A nA sA) (certR : C.deep_type Σ Γ B nB sB),
+   (forall child, task_lt child (utask_types Γ A B sA sB nA nB certL certR) -> task_progress child) ->
+   typing Σ Γ A (tSort sA) -> typing Σ Γ B (tSort sB) -> value_progress Γ A B (tSort sA);
+ obligation_values : forall Γ t u A A' s s' n n' nA nA'
+   (certL : C.deep_normal Σ Γ t n A nA s) (certR : C.deep_normal Σ Γ u n' A' nA' s'),
+   (forall child, task_lt child (utask_values Γ t u A A' s s' n n' nA nA' certL certR) -> task_progress child) ->
+   typing Σ Γ t A -> typing Σ Γ u A' -> typing Σ Γ A (tSort s) -> typing Σ Γ A' (tSort s') ->
+   cumulSpec0 typing Σ Γ Conv A A' (tSort s) -> value_progress Γ t u A }.
 
 Theorem untyped_progress (co : untyped_completeness_obligations) : forall x, task_progress x.
 Proof.
- apply (well_founded_induction task_lt_wf). intros [Γ t h|Γ A B s h|Γ t u A s h] earlier.
- - exact I.
- - exact (co.(obligation_types) Γ A B s h earlier).
- - exact (co.(obligation_values) Γ t u A s h earlier).
+ apply (well_founded_induction task_lt_wf).
+ intros [Γ t u A A' s s' n n' nA nA' certL certR|Γ A B sA sB nA nB certL certR] earlier.
+ - exact (co.(obligation_values) _ _ _ _ _ _ _ _ _ _ _ certL certR earlier).
+ - exact (co.(obligation_types) _ _ _ _ _ _ _ certL certR earlier).
 Qed.
 
 (** Completeness: on two typed operands the checker is defined and agrees
@@ -138,10 +172,8 @@ Theorem untyped_complete (co : untyped_completeness_obligations) Γ t u A s
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ u A s right sorted) as [nA' [n' certR]].
- pose (task := {| value_task_left_form := n; value_task_right_form := n';
-   value_task_left_type_form := nA; value_task_right_type_form := nA';
-   value_task_left := certL; value_task_right := certR |}).
- destruct (untyped_progress co (task_values Γ t u A s task)) as [answer [derivation correct]].
+ destruct (untyped_progress co (utask_values Γ t u A A s s n n' nA nA' certL certR)
+   left right sorted sorted (cumul_Refl _ _ _ _ _ _ sorted)) as [answer [derivation correct]].
  exists answer. split; [|exact correct].
  exact (untyped_graph_value declarations universes _ _ derivation).
 Qed.
