@@ -55,6 +55,30 @@ make -j 4
 `make checktodos` fails on any admitted proof. `make checkclosure` reports
 statements that are proved somewhere and still assumed elsewhere.
 
+`make all` compiles every registered theory, including the quoting-plugin
+tests, both checkers, and the set model. It also runs `make check-build-coverage`,
+which rejects unregistered Rocq sources, duplicate or missing manifest entries,
+and projects omitted from the root build.
+
+`make -j 4 all-local` additionally builds the extracted pipeline executables
+and the optional conversion proof benchmarks. This needs `ocamlfind` and
+`rocq-runtime.kernel`. Afterward, `python3 tools/check-build-coverage.py --built --local`
+checks that every selected source has a successful build artifact matching its
+current contents. Omit `--local` to check just the default theory build.
+Runtime pipeline tests are separate: `make -C pipeline test`.
+`make ci` builds `all-local` and verifies its source coverage and build artifacts.
+
+The two Rocq adapters under `tools/lean-arena-pipeline` require the external
+arena/extraction-plugin setup described in its [README](tools/lean-arena-pipeline/README.md).
+They are explicitly accounted for by the coverage check and are outside both
+local build targets.
+
+After pulling changes that add subprojects, rerun `./configure.sh local` before
+building. In particular, `export/_RocqProject` must contain the binding
+`-R ../utils/theories MetaRocq.Utils`. Configuring without `local` selects the
+global mode, which expects dependency libraries to be installed; it does not
+use the sibling source directories.
+
 ## Documentation
 
 - [DEVELOPMENT-NOTES.md](DEVELOPMENT-NOTES.md): an index of the development notes.

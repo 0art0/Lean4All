@@ -41,7 +41,7 @@ all: checker.exe export_tests.exe
 DEPS_VO := $(wildcard ../export/theories/*.vo ../safechecker/theories/*.vo)
 
 # Inputs.v runs the extraction of both programs into extracted/.
-extracted/.stamp: Driver.v Inputs.v $(DEPS_VO)
+extracted/.stamp: Driver.v Inputs.v Makefile ../Makefile.conf $(DEPS_VO)
 	rm -rf extracted && mkdir -p extracted
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Driver.v
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Inputs.v

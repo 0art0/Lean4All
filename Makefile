@@ -1,5 +1,9 @@
 
-all: printconf pcuic export safechecker template-pcuic untyped-safechecker setmodel
+all: printconf check-build-coverage pcuic export safechecker template-pcuic untyped-safechecker setmodel
+
+# All self-contained sources, including extraction and optional proof timings.
+# The arena adapters under tools/ need their separately installed plugins.
+all-local: all pipeline conversion-benchmarks
 
 -include Makefile.conf
 
@@ -12,7 +16,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-.PHONY: printconf all utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
+.PHONY: printconf all all-local check-build-coverage conversion-benchmarks utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
 
 printconf:
 ifeq '$(METAROCQ_CONFIG)' 'local'
@@ -69,6 +73,8 @@ clean:
 	$(MAKE) -C template-rocq clean
 	$(MAKE) -C template-pcuic clean
 	$(MAKE) -C export clean
+	$(MAKE) -C UntypedSafeChecker clean
+	$(MAKE) -C pipeline clean
 
 vos:
 	$(MAKE) -C utils
@@ -97,6 +103,7 @@ mrproper:
 	$(MAKE) -C template-rocq mrproper
 	$(MAKE) -C template-pcuic mrproper
 	$(MAKE) -C export mrproper
+	$(MAKE) -C UntypedSafeChecker mrproper
 
 .merlin:
 	$(MAKE) -C utils .merlin
@@ -138,9 +145,17 @@ untyped-safechecker: safechecker
 pipeline: safechecker
 	$(MAKE) -C pipeline
 
+conversion-benchmarks: safechecker
+	$(MAKE) -C safechecker -f benchmarks/Makefile
+
+check-build-coverage:
+	python3 tools/check-build-coverage.py
+
 ci:
 	./configure.sh local
-	$(MAKE) all TIMED=pretty-timed
+	python3 -B -m unittest discover -s tools/tests -p test_build_coverage.py
+	$(MAKE) all-local TIMED=pretty-timed
+	python3 tools/check-build-coverage.py --built --local
 
 checktodos:
 	bash checktodos.sh
