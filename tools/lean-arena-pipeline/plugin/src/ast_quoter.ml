@@ -372,7 +372,7 @@ struct
 
   let mk_constant_body ty body uctx rel =
     { MC.Ast.Env.cst_type = ty; MC.Ast.Env.cst_body = body; MC.Ast.Env.cst_universes = uctx;
-      MC.Ast.Env.cst_relevance = rel }
+      MC.Ast.Env.cst_relevance = rel; MC.Ast.Env.cst_quot = None }
 
   let mk_inductive_decl m = MC.Ast.Env.InductiveDecl m
   let mk_constant_decl c = MC.Ast.Env.ConstantDecl c
@@ -390,7 +390,10 @@ struct
     { MC.Environment.Retroknowledge.retro_int63 = r.retro_int63;
       MC.Environment.Retroknowledge.retro_float64 = r.retro_float64;
       MC.Environment.Retroknowledge.retro_string = r.retro_string;
-      MC.Environment.Retroknowledge.retro_array = r.retro_array }
+      MC.Environment.Retroknowledge.retro_array = r.retro_array;
+      MC.Environment.Retroknowledge.retro_quot = None;
+      MC.Environment.Retroknowledge.retro_quot_mk = None;
+      MC.Environment.Retroknowledge.retro_eq = None }
 
   let mk_global_env univs decls retro =
     { MC.Ast.Env.universes = univs; MC.Ast.Env.declarations = decls; MC.Ast.Env.retroknowledge = retro }

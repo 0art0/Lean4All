@@ -219,6 +219,7 @@ struct
   let tBuild_one_inductive_body = ast "Build_one_inductive_body"
   let tBuild_mutual_inductive_body = ast "Build_mutual_inductive_body"
   let tBuild_constant_body = ast "Build_constant_body"
+  let tquot_kind = ast "quot_kind"
   let tglobal_decl = ast "global_decl"
   let tConstantDecl = ast "ConstantDecl"
   let tInductiveDecl = ast "InductiveDecl"

@@ -27,7 +27,8 @@ Definition direct_constant_view declarations
   {| Ast.Env.cst_type := direct_cast_view declarations valid_instance raw.(Ast.Env.cst_type);
      Ast.Env.cst_body := option_map (direct_cast_view declarations valid_instance) raw.(Ast.Env.cst_body);
      Ast.Env.cst_universes := raw.(Ast.Env.cst_universes);
-     Ast.Env.cst_relevance := raw.(Ast.Env.cst_relevance) |}.
+     Ast.Env.cst_relevance := raw.(Ast.Env.cst_relevance);
+     Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) |}.
 
 Section Algorithm.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
@@ -161,7 +162,7 @@ Proof.
   exists result. split; [exact computed|]. destruct result as [s|]; [|exact I].
   destruct sound as [[A [b [[typed erasedA] erasedb]]]]. apply sq.
   exists {| cst_type := A; cst_body := b; cst_universes := raw.(Ast.Env.cst_universes);
-    cst_relevance := raw.(Ast.Env.cst_relevance) |}. split.
+    cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := raw.(Ast.Env.cst_quot) |}. split.
   - destruct typed as [value [r [typeA [equal rel]]]]. cbn in equal, rel. subst r.
     split; [exact value|]. exists s. split; [exact typeA|]. split; [exact I|exact rel].
   - unfold trans_constant_body, direct_constant_view. now rw erasedA erasedb.

@@ -1851,7 +1851,31 @@ Proof.
                          (fun a Ξ => rename_subst_telescope f [a] Ξ)).
     + rw -(rename_cstr_node_type f declp hlentel) enode //.
 
-  (* C26. cumul_PI *)
+  (* C26. cumul_quot_lift.  Both sides are typed as wholes; the reduct's head
+     is the argument of a node of the redex, which the renaming moves with the
+     node. *)
+  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+      hlift hkind hmk hmkkind hnode hfa ht iht hu ihu P Δ f hf hΓ.
+    rw !rename_mkApps.
+    eapply cumul_quot_lift with (n4 := map_annot_shift rename shiftn f n4);
+      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | |].
+    + cbn. rw hnode rename_mkApps //.
+    + cbn. rw hfa //.
+    + specialize (iht _ _ _ hf). now rw rename_mkApps in iht.
+    + specialize (ihu _ _ _ hf). now rw rename_mkApps in ihu.
+
+  (* C27. cumul_quot_ind *)
+  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+      hind hkind hmk hmkkind hnode hfa ht iht hu ihu P Δ f hf hΓ.
+    rw !rename_mkApps.
+    eapply cumul_quot_ind with (n4 := map_annot_shift rename shiftn f n4);
+      [exact hind|exact hkind|exact hmk|exact hmkkind| | | |].
+    + cbn. rw hnode rename_mkApps //.
+    + cbn. rw hfa //.
+    + specialize (iht _ _ _ hf). now rw rename_mkApps in iht.
+    + specialize (ihu _ _ _ hf). now rw rename_mkApps in ihu.
+
+  (* C28. cumul_PI *)
   - intros Γ pb t u A ht iht hu ihu hirr P Δ f hf hΓ.
     eapply cumul_PI.
     + exact (iht _ _ _ hf).
@@ -1859,7 +1883,7 @@ Proof.
     + exact (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr (fun t T _ ht => ht _ _ _ hf)
                (fun _ => eq_refl)).
 
-  (* C27. cumul_η_fun.  The eta expansion is an application NODE, so the
+  (* C29. cumul_η_fun.  The eta expansion is an application NODE, so the
      annotation it carries is lifted along with the two sides. *)
   - intros Γ pb na t u A B sA sB X hB ihB ht iht hu ihu c ic P Δ f hf hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
@@ -1886,7 +1910,7 @@ Proof.
         by now rw shiftn_add rename_shiftnk.
       now rw !elift ecod in ic.
 
-  (* C28. cumul_η_record.  The expansion is a constructor NODE: the parameters
+  (* C30. cumul_η_record.  The expansion is a constructor NODE: the parameters
      and the projections of the two sides are its arguments. *)
   - intros Γ pb t u ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic P Δ f hf hΓ.

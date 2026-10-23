@@ -1030,14 +1030,48 @@ Proof using All.
     + rw -subst_instance_cstr_node_type hnodety.
       cbn [subst_instance subst_instance_constr]. rw //.
 
-  (* C26. cumul_PI *)
+  (* C26. cumul_quot_lift.  Both sides are typed as wholes; the reduct's head
+     is the argument of a node of the redex, which the instance moves with the
+     node. *)
+  - intros Γ pb lift ui decl mk ui' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+      hlift hkind hmk hmkkind hnode hfa ht iht hu ihu u univs cu.
+    rw !subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
+    (* the reduct's head is the instance of the node's argument, which is the
+       argument of the instance of the node *)
+    change (subst_instance u (aa_arg n4)) with (aa_arg (subst_instance u n4)).
+    eapply cumul_quot_lift;
+      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | |].
+    + etransitivity; [exact (f_equal (subst_instance u) hnode)|].
+      rw subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
+      reflexivity.
+    + etransitivity; [exact (f_equal (subst_instance u) hfa)|reflexivity].
+    + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.
+    + specialize (ihu _ _ cu). now rw subst_instance_mkApps in ihu.
+
+  (* C27. cumul_quot_ind *)
+  - intros Γ pb ind ui decl mk ui' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+      hind hkind hmk hmkkind hnode hfa ht iht hu ihu u univs cu.
+    rw !subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
+    (* the reduct's head is the instance of the node's argument, which is the
+       argument of the instance of the node *)
+    change (subst_instance u (aa_arg n4)) with (aa_arg (subst_instance u n4)).
+    eapply cumul_quot_ind;
+      [exact hind|exact hkind|exact hmk|exact hmkkind| | | |].
+    + etransitivity; [exact (f_equal (subst_instance u) hnode)|].
+      rw subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
+      reflexivity.
+    + etransitivity; [exact (f_equal (subst_instance u) hfa)|reflexivity].
+    + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.
+    + specialize (ihu _ _ cu). now rw subst_instance_mkApps in ihu.
+
+  (* C28. cumul_PI *)
   - intros Γ pb t v A ht iht hu ihu hirr u univs cu.
     eapply cumul_PI.
     + exact (iht _ _ cu).
     + exact (ihu _ _ cu).
     + exact (is_irrelevant_su hirr cu).
 
-  (* C27. cumul_η_fun, whose product carries the codomain's sort, so the rule
+  (* C29. cumul_η_fun, whose product carries the codomain's sort, so the rule
      sorts the codomain as well *)
   - intros Γ pb na t v A B sA sB X hB ihB ht iht hu ihu c ic u univs cu.
     cbn. eapply cumul_η_fun.
@@ -1050,7 +1084,7 @@ Proof using All.
       cbn [subst_instance subst_instance_constr] in ic.
       rw !subst_instance_lift in ic. exact ic.
 
-  (* C28. cumul_η_record.  The scrutinee's type is a saturated [tInd] node and
+  (* C30. cumul_η_record.  The scrutinee's type is a saturated [tInd] node and
      each expansion is a constructor NODE, which is
      [subst_instance_record_eta]. *)
   - intros Γ pb t v ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu

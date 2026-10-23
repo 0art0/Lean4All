@@ -1393,7 +1393,7 @@ Section CheckerFlags.
             eapply consistent_instance_ext_wf; eauto. }
         pose proof (declared_constant_inv _ _ _ _ wf_universes_weaken
                       wf_universes_weaken_arities wf X H0) as hcst.
-        move: hcst => /andP[] /andP[] _ hty _.
+        move: hcst => [] /andP[] /andP[] _ hty _ _.
         unshelve eapply declared_constant_to_gen in H0; eauto.
         epose proof (weaken_lookup_on_global_env' Σ.1 _ _ wf H0).
         eapply wf_universes_inst. 2:eauto. all:eauto.

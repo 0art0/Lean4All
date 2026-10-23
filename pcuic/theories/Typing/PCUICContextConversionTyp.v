@@ -823,14 +823,28 @@ Proof using wfΣ gc gcc.
       [exact (iht _ h w)|exact (iharg _ h w)|exact hnth|exact declp
       |exact (ctx_inst_cc ctxi h w)|exact enode].
 
-  (* C26. cumul_PI *)
+  (* C26. cumul_quot_lift: both sides are typed as wholes *)
+  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+      hlift hkind hmk hmkkind hnode hfa ht iht hu ihu Γ' h w.
+    eapply cumul_quot_lift;
+      [exact hlift|exact hkind|exact hmk|exact hmkkind|exact hnode|exact hfa
+      |exact (iht _ h w)|exact (ihu _ h w)].
+
+  (* C27. cumul_quot_ind *)
+  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+      hind hkind hmk hmkkind hnode hfa ht iht hu ihu Γ' h w.
+    eapply cumul_quot_ind;
+      [exact hind|exact hkind|exact hmk|exact hmkkind|exact hnode|exact hfa
+      |exact (iht _ h w)|exact (ihu _ h w)].
+
+  (* C28. cumul_PI *)
   - intros Γ pb t u A ht iht hu ihu hirr Γ' h w.
     eapply cumul_PI.
     + exact (iht _ h w).
     + exact (ihu _ h w).
     + exact (is_irrelevant_cc hirr h w).
 
-  (* C27. cumul_η_fun *)
+  (* C29. cumul_η_fun *)
   - intros Γ pb na t u A B sA sB X hB ihB ht iht hu ihu c ic Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na A sA)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na sA A) h w HA) as [wext hext].
@@ -841,7 +855,7 @@ Proof using wfΣ gc gcc.
     + exact (ihu _ h w).
     + exact (ic _ hext wext).
 
-  (* C28. cumul_η_record *)
+  (* C30. cumul_η_record *)
   - intros Γ pb t u ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic Γ' h w.
     eapply cumul_η_record; tea.

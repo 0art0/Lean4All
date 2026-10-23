@@ -442,6 +442,8 @@ Proof.
   - eapply cumul_cofix_proj; eauto with cp.
   - eapply cumul_delta; eauto with cp.
   - eapply cumul_proj; eauto with cp.
+  - eapply cumul_quot_lift; eauto with cp.
+  - eapply cumul_quot_ind; eauto with cp.
   - eapply cumul_PI; eauto with cp.
   - eapply cumul_η_fun; eauto with cp.
   - eapply cumul_η_record; eauto with cp.

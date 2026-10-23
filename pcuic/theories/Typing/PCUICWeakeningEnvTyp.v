@@ -96,7 +96,7 @@ Lemma lookup_agree_primitive_constant Σ Σ' p t :
 Proof.
   intros [_ _ _ ext].
   unfold primitive_constant.
-  case: ext => o [] o' [] o'' o'''.
+  case: ext => o [] o' [] o'' [] o''' _.
   destruct p => //.
   - intros hr. now rw hr in o; depelim o.
   - intros hr. now rw hr in o'; depelim o'.
@@ -175,6 +175,7 @@ Proof.
     eapply leq_sort_subset; tea.
     apply weakening_env_global_ext_constraints; tea. now apply HRext.
   - intros Γ t u. eapply weakening_env_positivity_reduction; tea. now apply HRext.
+  - now apply HRext.
 Qed.
 
 Definition weakening_on_global_decl `{checker_flags} {gc : GuardChecker} P Σ Σ' φ kn decl :
@@ -708,6 +709,8 @@ Proof.
   - eapply cumul_cofix_proj; eauto with wk.
   - eapply cumul_delta; eauto with wk.
   - eapply cumul_proj; eauto with wk.
+  - eapply cumul_quot_lift; eauto with wk.
+  - eapply cumul_quot_ind; eauto with wk.
   - eapply cumul_PI; eauto with wk.
   - eapply cumul_η_fun; eauto with wk.
   - eapply cumul_η_record; eauto with wk.

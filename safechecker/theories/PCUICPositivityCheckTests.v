@@ -52,7 +52,8 @@ Definition test_type_function (body : term) : constant_body :=
      cst_body := Some (tLambda test_anon Sort.type1 Sort.type1
        (tSort Sort.type0) (tSort Sort.type0) body);
      cst_universes := Monomorphic_ctx;
-     cst_relevance := Relevant |}.
+     cst_relevance := Relevant;
+     cst_quot := None |}.
 
 (** [c ty], for one of the two constants. *)
 Definition test_apply (c : kername) (ty : term) : term :=

@@ -939,6 +939,8 @@ Proof using All.
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.
+  - intros; exact tt.
+  - intros; exact tt.
 Qed.
 
 (** The congruence itself, as it will be used: a term typed in [Γ] is

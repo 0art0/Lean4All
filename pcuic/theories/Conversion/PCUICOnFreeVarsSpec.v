@@ -813,19 +813,34 @@ Proof.
     move/forallb_All: hargs => hargs'.
     exact (nth_error_all hnth hargs').
 
-  (* --- 26. cumul_PI -------------------------------------------- proved -- *)
+  (* --- 26. cumul_quot_lift ------------------------------------- proved -- *)
+  (* Both endpoints are typed. *)
+  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+      _ _ _ _ _ _ ht hu hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hA].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
+
+  (* --- 27. cumul_quot_ind -------------------------------------- proved -- *)
+  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+      _ _ _ _ _ _ ht hu hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hA].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
+
+  (* --- 28. cumul_PI -------------------------------------------- proved -- *)
   - intros Γ pb t u A ht hu _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hA].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
-  (* --- 27. cumul_eta_fun --------------------------------------- proved -- *)
+  (* --- 29. cumul_eta_fun --------------------------------------- proved -- *)
   - intros Γ pb na t u A B sA sB _ _ ht hu _ _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hprod].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
-  (* --- 28. cumul_eta_record ------------------------------------ proved -- *)
+  (* --- 30. cumul_eta_record ------------------------------------ proved -- *)
   (* The expansion is a constructor node applied to the parameters and the
      projections, and nothing of it is needed here: both endpoints are typed. *)
   - intros Γ pb t u ind mdecl idecl cdecl ui args _ _ ht hu _ _ hΓ.

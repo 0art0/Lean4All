@@ -218,7 +218,7 @@ Proof.
   - unshelve eapply declared_constant_to_gen in H0; tea.
     rw closedn_subst_instance.
     eapply lookup_on_global_env in X0; eauto.
-    destruct X0 as (Σ' & hext & [onu HΣ'] & [IHtm IHty]%andb_and).
+    destruct X0 as (Σ' & hext & [onu HΣ'] & [[IHtm IHty]%andb_and _]).
     simpl in *.
     eauto using closed_upwards with arith.
 
@@ -528,7 +528,7 @@ Proof.
   apply (env_prop_sigma typecheck_closed) in wfΣ.
   intros h. unshelve eapply declared_constant_to_gen in h; tea.
   eapply lookup_on_global_env in h. 2: eauto.
-  destruct h as (Σ' & ext & wfΣ' & [Htm Hty]%andb_and).
+  destruct h as (Σ' & ext & wfΣ' & [[Htm Hty]%andb_and _]).
   easy.
 Qed.
 
@@ -544,7 +544,7 @@ Proof.
   apply (env_prop_sigma typecheck_closed) in hΣ.
   unshelve eapply declared_constant_to_gen in h; tea.
   eapply lookup_on_global_env in h. 2: eauto.
-  destruct h as (Σ' & ext & wfΣ' & [Htm _]%andb_and).
+  destruct h as (Σ' & ext & wfΣ' & [[Htm _]%andb_and _]).
   simpl in Htm.
   rw e in Htm.
   easy.

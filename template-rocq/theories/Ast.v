@@ -599,7 +599,9 @@ Module Env.
         information about its local universes. *)
     cst_universes : universes_decl;
     (** Proof relevance of this constant. *)
-    cst_relevance : relevance }.
+    cst_relevance : relevance ;
+    (** Which of Lean's four quotient constants this is, if any. *)
+    cst_quot : option quot_kind }.
 
   Inductive global_decl :=
   | ConstantDecl : constant_body -> global_decl

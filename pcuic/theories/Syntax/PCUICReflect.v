@@ -317,9 +317,9 @@ Proof.
 Qed.
 
 Definition eqb_constant_body (x y : constant_body) :=
-  let (tyx, bodyx, univx, relx) := x in
-  let (tyy, bodyy, univy, rely) := y in
-  eqb tyx tyy && eqb bodyx bodyy && eqb univx univy && eqb relx rely.
+  let (tyx, bodyx, univx, relx, quotx) := x in
+  let (tyy, bodyy, univy, rely, quoty) := y in
+  eqb tyx tyy && eqb bodyx bodyy && eqb univx univy && eqb relx rely && eqb quotx quoty.
 
 #[program, global]
 Instance reflect_constant_body : ReflectEq constant_body :=

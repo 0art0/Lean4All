@@ -1172,6 +1172,41 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
     Σ ;;; Γ ⊢ tProj p u pars s (tConstruct p.(proj_ind) 0 u' args)
         ≤s[pb] arg : T
 
+(** Lean's quotient reductions.  [Quot.lift f h (Quot.mk r a) args ⇝ f a args]
+    and [Quot.ind h (Quot.mk r a) args ⇝ h a args].  The redex is an
+    application spine whose head is the constant the environment declares
+    with the kind [QuotLift] (resp. [QuotInd]); the kind, not the name, keys
+    the rule, and the declaration is a premise because the conclusion mentions
+    it.  As at [cumul_fix] the redex is typed as a whole, and as at
+    [cumul_proj] so is the reduct: the reduct's annotation on [a] is only
+    constrained to carry [a], and its typing at the same type stands in for
+    the injectivity that reading the spine's instantiated schema would need.
+    The six (resp. five) leading nodes are the schema's binders; the node of
+    [Quot.mk r a] must be a spine with that head and three nodes. *)
+| cumul_quot_lift : forall lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T,
+    declared_constant Σ lift decl ->
+    decl.(cst_quot) = Some QuotLift ->
+    declared_constant Σ mk decl' ->
+    decl'.(cst_quot) = Some QuotMk ->
+    n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+    fa.(aa_arg) = m3.(aa_arg) ->
+    typing Σ Γ (mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)) T ->
+    typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
+    Σ ;;; Γ ⊢ mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)
+        ≤s[pb] mkApps n4.(aa_arg) (fa :: args) : T
+
+| cumul_quot_ind : forall ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T,
+    declared_constant Σ ind decl ->
+    decl.(cst_quot) = Some QuotInd ->
+    declared_constant Σ mk decl' ->
+    decl'.(cst_quot) = Some QuotMk ->
+    n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+    fa.(aa_arg) = m3.(aa_arg) ->
+    typing Σ Γ (mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args)) T ->
+    typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
+    Σ ;;; Γ ⊢ mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args)
+        ≤s[pb] mkApps n4.(aa_arg) (fa :: args) : T
+
 (** Proof Irrelveance *)
 | cumul_PI : forall t u A,
     typing Σ Γ t A ->
@@ -1585,14 +1620,42 @@ Section CumulSpec0IndAll.
         P Γ pb (tProj p u pars s (tConstruct p.(proj_ind) 0 u' args))
                arg T) ->
 
-    (* 26. cumul_PI *)
+    (* 26. cumul_quot_lift *)
+    (forall Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T,
+        declared_constant Σ lift decl ->
+        decl.(cst_quot) = Some QuotLift ->
+        declared_constant Σ mk decl' ->
+        decl'.(cst_quot) = Some QuotMk ->
+        n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+        fa.(aa_arg) = m3.(aa_arg) ->
+        typing Σ Γ (mkApps (tConst lift u)
+                      (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)) T ->
+        typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
+        P Γ pb (mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args))
+               (mkApps n4.(aa_arg) (fa :: args)) T) ->
+
+    (* 27. cumul_quot_ind *)
+    (forall Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T,
+        declared_constant Σ ind decl ->
+        decl.(cst_quot) = Some QuotInd ->
+        declared_constant Σ mk decl' ->
+        decl'.(cst_quot) = Some QuotMk ->
+        n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+        fa.(aa_arg) = m3.(aa_arg) ->
+        typing Σ Γ (mkApps (tConst ind u)
+                      (n1 :: n2 :: n3 :: n4 :: n5 :: args)) T ->
+        typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
+        P Γ pb (mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args))
+               (mkApps n4.(aa_arg) (fa :: args)) T) ->
+
+    (* 28. cumul_PI *)
     (forall Γ pb t u A,
         typing Σ Γ t A ->
         typing Σ Γ u A ->
         is_irrelevant typing Σ Γ A ->
         P Γ pb t u A) ->
 
-    (* 27. cumul_η_fun *)
+    (* 29. cumul_η_fun *)
     (forall Γ pb na t u A B sA sB,
         lift_typing typing Σ Γ (j_vass_s na A sA) ->
         typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
@@ -1606,7 +1669,7 @@ Section CumulSpec0IndAll.
           (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ->
         P Γ pb t u (tProd na sA sB A B)) ->
 
-    (* 28. cumul_η_record *)
+    (* 30. cumul_η_record *)
     (forall Γ pb t u ind mdecl idecl cdecl univ args,
         declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
         eta_record idecl = true ->
@@ -1624,7 +1687,7 @@ Section CumulSpec0IndAll.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
-           Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc XPI
+           Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord.
     (* [fix aux 6] introduces the six leading binders itself, taking their
        names from the goal (cf. PCUICInduction.v:49, PCUICWcbvEval.v:451). *)
@@ -1677,10 +1740,14 @@ Section CumulSpec0IndAll.
       | kn d body isdecl ui Ht Hbody                            (* 24 delta   *)
       | pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T
           Ht Harg Hnth Hdecl Hcargs Hnode                       (* 25 proj    *)
-      | t u A Ht Hu Hirr                                        (* 26 PI      *)
-      | na t u A B sA sB Hj HB Ht Hu Hrec                       (* 27 eta_fun *)
+      | lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+          Hlift Hkind Hmk Hmkkind Hnode Hfa Ht Hu                (* 26 q_lift  *)
+      | ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+          Hind Hkind Hmk Hmkkind Hnode Hfa Ht Hu                 (* 27 q_ind   *)
+      | t u A Ht Hu Hirr                                        (* 28 PI      *)
+      | na t u A B sA sB Hj HB Ht Hu Hrec                       (* 29 eta_fun *)
       | t u ind mdecl idecl cdecl univ args Hdecl
-          Heta Ht Hu Hrec                                       (* 28 eta_rec *)
+          Heta Ht Hu Hrec                                       (* 30 eta_rec *)
       ].
 
     (*  1 *) - exact (Xtrans Γ pb t u v A Hctx
@@ -1828,10 +1895,14 @@ Section CumulSpec0IndAll.
     (* 24 *) - exact (Xdelta Γ pb kn d body isdecl ui Ht Hbody).
     (* 25 *) - exact (Xprojc Γ pb pr ui pars sp mdecl idecl cdecl pdecl args
                         ui' arg T Ht Harg Hnth Hdecl Hcargs Hnode).
-    (* 26 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
-    (* 27 *) - exact (Xetafun Γ pb na t u A B sA sB Hj HB Ht Hu Hrec
+    (* 26 *) - exact (Xquotlift Γ pb lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3
+                        fa args T Hlift Hkind Hmk Hmkkind Hnode Hfa Ht Hu).
+    (* 27 *) - exact (Xquotind Γ pb ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3
+                        fa args T Hind Hkind Hmk Hmkkind Hnode Hfa Ht Hu).
+    (* 28 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
+    (* 29 *) - exact (Xetafun Γ pb na t u A B sA sB Hj HB Ht Hu Hrec
                         (aux _ _ _ _ _ Hrec)).
-    (* 28 *) - exact (Xetarecord Γ pb t u ind mdecl idecl cdecl univ args
+    (* 30 *) - exact (Xetarecord Γ pb t u ind mdecl idecl cdecl univ args
                         Hdecl Heta Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
   Defined.
 
@@ -2175,14 +2246,42 @@ Section ConvSpec0IndAll.
           = tInd p.(proj_ind) u pars ->
         P Γ (tProj p u pars s (tConstruct p.(proj_ind) 0 u' args)) arg T) ->
 
-    (* 26. cumul_PI *)
+    (* 26. cumul_quot_lift *)
+    (forall Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T,
+        declared_constant Σ lift decl ->
+        decl.(cst_quot) = Some QuotLift ->
+        declared_constant Σ mk decl' ->
+        decl'.(cst_quot) = Some QuotMk ->
+        n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+        fa.(aa_arg) = m3.(aa_arg) ->
+        typing Σ Γ (mkApps (tConst lift u)
+                      (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)) T ->
+        typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
+        P Γ (mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args))
+               (mkApps n4.(aa_arg) (fa :: args)) T) ->
+
+    (* 27. cumul_quot_ind *)
+    (forall Γ ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T,
+        declared_constant Σ ind decl ->
+        decl.(cst_quot) = Some QuotInd ->
+        declared_constant Σ mk decl' ->
+        decl'.(cst_quot) = Some QuotMk ->
+        n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+        fa.(aa_arg) = m3.(aa_arg) ->
+        typing Σ Γ (mkApps (tConst ind u)
+                      (n1 :: n2 :: n3 :: n4 :: n5 :: args)) T ->
+        typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
+        P Γ (mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args))
+               (mkApps n4.(aa_arg) (fa :: args)) T) ->
+
+    (* 28. cumul_PI *)
     (forall Γ t u A,
         typing Σ Γ t A ->
         typing Σ Γ u A ->
         is_irrelevant typing Σ Γ A ->
         P Γ t u A) ->
 
-    (* 27. cumul_η_fun *)
+    (* 29. cumul_η_fun *)
     (forall Γ na t u A B sA sB,
         lift_typing typing Σ Γ (j_vass_s na A sA) ->
         typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
@@ -2196,7 +2295,7 @@ Section ConvSpec0IndAll.
           (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ->
         P Γ t u (tProd na sA sB A B)) ->
 
-    (* 28. cumul_η_record *)
+    (* 30. cumul_η_record *)
     (forall Γ t u ind mdecl idecl cdecl univ args,
         declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
         eta_record idecl = true ->
@@ -2215,7 +2314,7 @@ Section ConvSpec0IndAll.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
-           Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc XPI
+           Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord.
     assert (aux : forall Γ pb t u A,
                @cumulSpec0 cf gc typing Σ Γ pb t u A -> pb = Conv -> P Γ t u A).
@@ -2327,6 +2426,14 @@ Section ConvSpec0IndAll.
                Ht Harg Hnth Hdecl Hcargs Hnode e; subst pb.
         exact (Xprojc Γ p u pars s mdecl idecl cdecl pdecl args u' arg T
                  Ht Harg Hnth Hdecl Hcargs Hnode).
+      - intros Γ pb lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+               Hlift Hkind Hmk Hmkkind Hnode Hfa Ht Hu e; subst pb.
+        exact (Xquotlift Γ lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+                 Hlift Hkind Hmk Hmkkind Hnode Hfa Ht Hu).
+      - intros Γ pb ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+               Hind Hkind Hmk Hmkkind Hnode Hfa Ht Hu e; subst pb.
+        exact (Xquotind Γ ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+                 Hind Hkind Hmk Hmkkind Hnode Hfa Ht Hu).
       - intros Γ pb t u A Ht Hu Hirr e; subst pb.
         exact (XPI Γ t u A Ht Hu Hirr).
       - intros Γ pb na t u A B sA sB Hj HB Ht Hu Hrec IHrec e; subst pb.
@@ -2719,12 +2826,42 @@ Section CumulSpec0Rect.
         P _ _ _ _ _ (@cumul_proj cf gc typing Σ Γ pb p u pars s mdecl idecl cdecl
                        pdecl args u' arg T Ht Harg Hnth Hdecl Hcargs Hnode)) ->
 
-    (* 26. cumul_PI *)
+    (* 26. cumul_quot_lift *)
+    (forall Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+            (Hlift : declared_constant Σ lift decl)
+            (Hkind : decl.(cst_quot) = Some QuotLift)
+            (Hmk : declared_constant Σ mk decl')
+            (Hmkkind : decl'.(cst_quot) = Some QuotMk)
+            (Hnode : n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3])
+            (Hfa : fa.(aa_arg) = m3.(aa_arg))
+            (Ht : typing Σ Γ (mkApps (tConst lift u)
+                                (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)) T)
+            (Hu : typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T),
+        P _ _ _ _ _ (@cumul_quot_lift cf gc typing Σ Γ pb lift u decl mk u' decl'
+                       n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+                       Hlift Hkind Hmk Hmkkind Hnode Hfa Ht Hu)) ->
+
+    (* 27. cumul_quot_ind *)
+    (forall Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+            (Hind : declared_constant Σ ind decl)
+            (Hkind : decl.(cst_quot) = Some QuotInd)
+            (Hmk : declared_constant Σ mk decl')
+            (Hmkkind : decl'.(cst_quot) = Some QuotMk)
+            (Hnode : n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3])
+            (Hfa : fa.(aa_arg) = m3.(aa_arg))
+            (Ht : typing Σ Γ (mkApps (tConst ind u)
+                                (n1 :: n2 :: n3 :: n4 :: n5 :: args)) T)
+            (Hu : typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T),
+        P _ _ _ _ _ (@cumul_quot_ind cf gc typing Σ Γ pb ind u decl mk u' decl'
+                       n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+                       Hind Hkind Hmk Hmkkind Hnode Hfa Ht Hu)) ->
+
+    (* 28. cumul_PI *)
     (forall Γ pb t u A (Ht : typing Σ Γ t A) (Hu : typing Σ Γ u A)
             (Hirr : is_irrelevant typing Σ Γ A),
         P _ _ _ _ _ (@cumul_PI cf gc typing Σ Γ pb t u A Ht Hu Hirr)) ->
 
-    (* 27. cumul_η_fun *)
+    (* 29. cumul_η_fun *)
     (forall Γ pb na t u A B sA sB
             (Hj : lift_typing typing Σ Γ (j_vass_s na A sA))
             (HB : typing Σ (Γ ,, vass na sA A) B (tSort sB))
@@ -2738,7 +2875,7 @@ Section CumulSpec0Rect.
         P _ _ _ _ _ (@cumul_η_fun cf gc typing Σ Γ pb na t u A B sA sB
                        Hj HB Ht Hu Hrec)) ->
 
-    (* 28. cumul_η_record *)
+    (* 30. cumul_η_record *)
     (forall Γ pb t u ind mdecl idecl cdecl univ args
             (Hdecl : declared_constructor Σ (ind, 0) mdecl idecl cdecl)
             (Heta : eta_record idecl = true),
@@ -2756,7 +2893,7 @@ Section CumulSpec0Rect.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
-           Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc XPI
+           Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord.
     fix aux 6.
     intros Γ pb t u A Xlast.
@@ -2802,6 +2939,10 @@ Section CumulSpec0Rect.
       | kn d body isdecl ui Ht Hbody
       | pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T
           Ht Harg Hnth Hdecl Hcargs Hnode
+      | lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
+          Hlift Hkind Hmk Hmkkind Hnode Hfa Ht Hu
+      | ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
+          Hind Hkind Hmk Hmkkind Hnode Hfa Ht Hu
       | t u A Ht Hu Hirr
       | na t u A B sA sB Hj HB Ht Hu Hrec
       | t u ind mdecl idecl cdecl univ args Hdecl
@@ -2949,10 +3090,14 @@ Section CumulSpec0Rect.
     (* 24 *) - exact (Xdelta Γ pb kn d body isdecl ui Ht Hbody).
     (* 25 *) - exact (Xprojc Γ pb pr ui pars sp mdecl idecl cdecl pdecl args
                         ui' arg T Ht Harg Hnth Hdecl Hcargs Hnode).
-    (* 26 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
-    (* 27 *) - exact (Xetafun Γ pb na t u A B sA sB Hj HB Ht Hu Hrec
+    (* 26 *) - exact (Xquotlift Γ pb lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3
+                        fa args T Hlift Hkind Hmk Hmkkind Hnode Hfa Ht Hu).
+    (* 27 *) - exact (Xquotind Γ pb ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3
+                        fa args T Hind Hkind Hmk Hmkkind Hnode Hfa Ht Hu).
+    (* 28 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
+    (* 29 *) - exact (Xetafun Γ pb na t u A B sA sB Hj HB Ht Hu Hrec
                         (aux _ _ _ _ _ Hrec)).
-    (* 28 *) - exact (Xetarecord Γ pb t u ind mdecl idecl cdecl univ args
+    (* 30 *) - exact (Xetarecord Γ pb t u ind mdecl idecl cdecl univ args
                         Hdecl Heta Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
   Defined.
 
@@ -2987,6 +3132,7 @@ Proof.
     | eapply cumul_Case | eapply cumul_Proj | eapply cumul_Fix | eapply cumul_CoFix
     | eapply cumul_beta | eapply cumul_zeta | eapply cumul_rel | eapply cumul_iota_rel
     | eapply cumul_iota_irrel | eapply cumul_fix | eapply cumul_cofix_proj
-    | eapply cumul_delta | eapply cumul_proj | eapply cumul_PI
+    | eapply cumul_delta | eapply cumul_proj | eapply cumul_quot_lift
+    | eapply cumul_quot_ind | eapply cumul_PI
     | eapply cumul_η_fun | eapply cumul_η_record ]; eauto.
 Qed.

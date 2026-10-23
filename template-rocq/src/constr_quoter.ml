@@ -420,9 +420,11 @@ struct
     let var = to_coq_option (constr_mkAppl (tlist, [| tVariance |])) (to_coq_listl tVariance) var in
     constr_mkApp (tBuild_mutual_inductive_body, [|finite; npars; params; inds; uctx; var|])
 
+  (* A constant quoted from Rocq is never one of Lean's quotient constants. *)
   let mk_constant_body ty tm uctx rel =
     let tm = quote_optionl tTerm tm in
-    constr_mkApp (tBuild_constant_body, [|ty; tm; uctx; rel|])
+    let quot = to_coq_option (Lazy.force tquot_kind) (fun x -> x) None in
+    constr_mkApp (tBuild_constant_body, [|ty; tm; uctx; rel; quot|])
 
   let mk_inductive_decl mind =
     constr_mkApp (tInductiveDecl, [|mind|])
@@ -451,7 +453,9 @@ struct
     let rfloat64 = to_coq_option (Lazy.force tkername) (fun x -> x) r.retro_float64 in
     let rstring = to_coq_option (Lazy.force tkername) (fun x -> x) r.retro_string in
     let rarray = to_coq_option (Lazy.force tkername) (fun x -> x) r.retro_array in
-    constr_mkApp (tmk_retroknowledge, [| rint63; rfloat64; rstring; rarray |])
+    (* Rocq's environment names no quotient constants and no [Eq]. *)
+    let rnone = to_coq_option (Lazy.force tkername) (fun x -> x) None in
+    constr_mkApp (tmk_retroknowledge, [| rint63; rfloat64; rstring; rarray; rnone; rnone; rnone |])
 
   let mk_global_env univs decls retro =
     constr_mkApp (tBuild_global_env, [| univs; decls; retro |])

@@ -1100,7 +1100,7 @@ Proof.
 
     * simpl. simpl in *.
       destruct d.
-      + apply Xj; tas.
+      + destruct Xg as [Xg Xq]. split; [|exact Xq]. apply Xj; tas.
         apply lift_typing_impl with (1 := Xg); intros ?? HT. split; tas.
         specialize (IH ((Σ', udecl); wfΣ; _; _; _; HT)).
         forward IH; [constructor 1; simpl; subst Σ' Σg; cbn; lia|].

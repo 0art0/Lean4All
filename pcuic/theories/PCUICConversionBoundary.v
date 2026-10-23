@@ -138,6 +138,11 @@ Qed.
 (*  what the criterion for the annotation was meant to achieve.               *)
 (* ========================================================================= *)
 
+(** Lean's quotient reductions type both endpoints as premises. *)
+Lemma conv_boundary_quot {Γ t u A} :
+  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A -> conv_boundary Γ t u A.
+Proof using Type. intros ht hu. exact (ht, hu). Qed.
+
 Lemma conv_boundary_PI {Γ t u A} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A -> conv_boundary Γ t u A.
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
@@ -297,7 +302,7 @@ Proof using wfΣ gc gcc.
   unshelve eapply declared_constant_to_gen in hd'; tea.
   assert (heq : decl = decl') by (eapply declared_constant_inj; eassumption).
   subst decl'.
-  unfold on_constant_decl in ond. rw hb in ond.
+  destruct ond as [ond _]. rw hb in ond.
   pose proof (hbody := unlift_TermTyp ond). cbn in hbody.
   eapply (weaken_ctx (Γ := []) Γ (typing_wf_local ht)).
   exact (typing_subst_instance_decl Σ [] body decl.(cst_type) c
@@ -354,7 +359,7 @@ Lemma conv_boundary_Const {Γ c decl u u'} :
   conv_boundary Γ (tConst c u) (tConst c u') decl.(cst_type)@[u].
 Proof using wfΣ gc gcc.
   intros hw hd hu hu' hc. split; [now eapply type_Const|].
-  destruct (on_declared_constant wfΣ hd) as (_ & s & hs & _).
+  destruct (on_declared_constant wfΣ hd) as ((_ & s & hs & _) & _).
   cbn in hs.
   assert (hl : lookup_env Σ.1 c = Some (ConstantDecl decl)).
   { unshelve eapply declared_constant_to_gen in hd; tea. }

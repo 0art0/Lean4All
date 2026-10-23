@@ -22,7 +22,8 @@ Definition declaration_test_type := Ast.tSort Sort.type0.
 Definition declaration_test_kn name : kername := (MPfile [], name).
 Definition declaration_test_constant ty body : Ast.Env.constant_body :=
   {| Ast.Env.cst_type := ty; Ast.Env.cst_body := body;
-     Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant |}.
+     Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
+     Ast.Env.cst_quot := None |}.
 Definition declaration_test_context : Ast.Env.context :=
   [Ast.Env.vass declaration_test_name (Ast.tRel 0);
    Ast.Env.vass declaration_test_name declaration_test_type].

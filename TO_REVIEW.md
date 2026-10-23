@@ -264,6 +264,52 @@ Extraction passes `direct_unguarded_template_guard`
 `direct_unguarded_environment_correct` instead of a
 `direct_kernel_environment_certificate`.
 
+### 1.10 Lean's quotient types as declarations and a reduction (2026-10-23)
+
+Lean's `Quot`, `Quot.mk`, `Quot.lift` and `Quot.ind` are constants without a
+body. `constant_body` (`Environment.v`) has a field `cst_quot : option
+quot_kind` with `quot_kind := QuotType | QuotMk | QuotLift | QuotInd`;
+ordinary constants carry `None`. The well-formedness of a constant
+declaration (`on_constant_decl`) keeps the typing of its type and body and
+adds `on_quot_decl`: a constant with `cst_quot = Some k` has no body, a
+polymorphic `cst_universes` with the right number of levels (one, two for
+`Quot.lift`) and no constraints, and a type syntactically equal to the schema
+`quot_type quot quot_mk eq k`. The schema is built from `tProd`, `tSort`,
+`tRel`, `mkApps (tConst ...)` and the fully applied `tInd (mkInd eq 0)`,
+with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
+`Level.lvar 1`. Choices to check:
+
+- The kernel names of `Quot`, `Quot.mk` and `Eq` that the schema mentions
+  come from three new `Retroknowledge` fields `retro_quot`, `retro_quot_mk`
+  and `retro_eq : option kername`, as for the primitive types. A missing
+  name makes every quotient declaration ill-formed (`quot_schema` is `None`).
+  The schema needs `tConst` in the `Term` signature, which was added. The
+  shape of `Eq` is not checked beyond what typing the schema forces (`Eq` at
+  one level, an implicit type and two terms, in `Prop`); Lean's
+  `check_eq_type` also asks for one constructor `Eq.refl`.
+- The retroknowledge names are not checked against the declared constants
+  (no requirement that `retro_quot` names the constant with kind
+  `QuotType`). The conversion rules key on the kinds, so a mismatch only
+  makes `Quot.mk`'s and `Quot.lift`'s types mention another constant.
+- The four constants are not required to be declared in order; the typing
+  of the schema already forces `Quot` to be declared before `Quot.mk`, and
+  `Quot.mk` and `Eq` before `Quot.lift` and `Quot.ind`.
+- The reductions are the two rules `cumul_quot_lift` and `cumul_quot_ind` of
+  `cumulSpec0`, in the style of `cumul_fix` and `cumul_proj`: the redex is a
+  spine of six (five) nodes and further arguments on the constant of kind
+  `QuotLift` (`QuotInd`), typed as a whole at `T`; the sixth (fifth) node's
+  argument is a spine of three nodes on the constant of kind `QuotMk`; the
+  reduct `mkApps f (fa :: args)` is typed at the same `T`, where `f` is the
+  fourth node's argument and `fa` is any annotation whose argument is
+  `Quot.mk`'s third argument. Typing the reduct is a premise, as at
+  `cumul_proj`, because reading `f`'s type off the schema instantiated by the
+  spine would need injectivity; the rule compares nothing else and forces no
+  annotation. Both sides are typed by the premises, so the boundary lemma is
+  `conv_boundary_quot`.
+- Rocq's quoter never produces a quotient constant and leaves the three
+  retroknowledge names empty. The Lean importer still encodes `Quot` as an
+  inductive and `Quot.lift`/`Quot.ind` as constants with a body (item 3).
+
 ---
 
 ## 2. Decisions taken without you

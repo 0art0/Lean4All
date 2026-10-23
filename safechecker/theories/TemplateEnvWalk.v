@@ -89,7 +89,8 @@ Definition constant_adaptation (raw d : Ast.Env.constant_body) : Type :=
   adapt raw.(Ast.Env.cst_type) d.(Ast.Env.cst_type) ×
   option_adaptation raw.(Ast.Env.cst_body) d.(Ast.Env.cst_body) ×
   (raw.(Ast.Env.cst_universes) = d.(Ast.Env.cst_universes)) ×
-  (raw.(Ast.Env.cst_relevance) = d.(Ast.Env.cst_relevance)).
+  (raw.(Ast.Env.cst_relevance) = d.(Ast.Env.cst_relevance)) ×
+  (raw.(Ast.Env.cst_quot) = d.(Ast.Env.cst_quot)).
 
 Definition global_decl_adaptation (raw d : Ast.Env.global_decl) : Type :=
   match raw, d with

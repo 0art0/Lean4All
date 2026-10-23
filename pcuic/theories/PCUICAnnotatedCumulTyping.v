@@ -20,7 +20,7 @@ Proof.
     eauto 3 using conv_boundary_Trans, conv_boundary_Sym, conv_boundary_Refl, conv_boundary_Cumul,
       conv_boundary_Ind, conv_boundary_Construct, conv_boundary_Sort, conv_boundary_Const, conv_boundary_App, conv_boundary_Lambda,
       conv_boundary_Prod, conv_boundary_LetIn, conv_boundary_Fix, conv_boundary_CoFix, conv_boundary_beta, conv_boundary_zeta,
-      conv_boundary_rel, conv_boundary_fix, conv_boundary_delta, conv_boundary_PI, conv_boundary_η_fun,
+      conv_boundary_rel, conv_boundary_fix, conv_boundary_delta, conv_boundary_quot, conv_boundary_PI, conv_boundary_η_fun,
       conv_boundary_η_record, conv_boundary_Proj, iota_rel_conv_boundary, iota_irrel_conv_boundary.
   - split; [eapply typing_case_redex|assumption].
     all: try eassumption.

@@ -703,6 +703,7 @@ Module PCUICTerm <: Term.
   Definition tLambda := tLambda.
   Definition tLetIn := tLetIn.
   Definition tInd := tInd.
+  Definition tConst := tConst.
   Definition tProj := tProj.
   Definition mkApps := mkApps.
 

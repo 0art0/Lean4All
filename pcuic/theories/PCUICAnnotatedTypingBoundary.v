@@ -29,7 +29,7 @@ Proof.
   - exists sA. exact (substitution_let ht1).
   - exists sB. exact (substitution0 ht1 ht3).
   - pose proof (ond := on_declared_constant wfΣ d).
-    destruct ond as [_ [s [hs _]]]. cbn in hs.
+    destruct ond as [[_ [s [hs _]]] _]. cbn in hs.
     exists s@[u]. eapply (conv_boundary_decl_sorting (decl := ConstantDecl decl) (c := cst)); [assumption| |exact hs|exact c].
     unshelve eapply declared_constant_to_gen in d; tea.
   - match goal with hw : wf_local _ _ |- _ =>

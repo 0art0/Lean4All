@@ -312,7 +312,7 @@ struct
      ind_universes = uctx; ind_variance = variance}
 
   let mk_constant_body ty tm uctx rel =
-    {cst_type = ty; cst_body = tm; cst_universes = uctx; cst_relevance = rel}
+    {cst_type = ty; cst_body = tm; cst_universes = uctx; cst_relevance = rel; cst_quot = None}
 
   let mk_inductive_decl bdy = InductiveDecl bdy
 
@@ -332,7 +332,10 @@ struct
     { Environment.Retroknowledge.retro_int63 = r.retro_int63;
       Environment.Retroknowledge.retro_float64 = r.retro_float64;
       Environment.Retroknowledge.retro_string = r.retro_string;
-      Environment.Retroknowledge.retro_array = r.retro_array }
+      Environment.Retroknowledge.retro_array = r.retro_array;
+      Environment.Retroknowledge.retro_quot = None;
+      Environment.Retroknowledge.retro_quot_mk = None;
+      Environment.Retroknowledge.retro_eq = None }
 
   let mk_global_env universes declarations retroknowledge = { universes; declarations; retroknowledge }
   let mk_program decls tm = (decls, tm)

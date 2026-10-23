@@ -1761,8 +1761,25 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
     (** *** Typing of constant declarations *)
 
+    (** A quotient constant is an axiom whose type is the schema of its kind
+        over the names the environment records, and whose universes are the
+        levels of that schema.  The schema is typed by the ordinary check on
+        the constant's type, which is what ties the recorded names to
+        declarations of the expected shape: [Quot.mk]'s schema is a type only
+        if [Quot] has its own schema, and [Quot.lift]'s only if [Eq] is an
+        inductive in [SProp] with one parameter and two indices in it. *)
+    Definition on_quot_decl (Σ : global_env_ext) d : Prop :=
+      match d.(cst_quot) with
+      | None => True
+      | Some k =>
+        d.(cst_body) = None /\
+        quot_universes k d.(cst_universes) /\
+        quot_schema Σ.1.(retroknowledge) k = Some d.(cst_type)
+      end.
+
     Definition on_constant_decl Σ d :=
-      P Σ [] (TermoptTypRel d.(cst_body) d.(cst_type) d.(cst_relevance)).
+      P Σ [] (TermoptTypRel d.(cst_body) d.(cst_type) d.(cst_relevance))
+      × on_quot_decl Σ d.
 
     Definition on_global_decl Σ kn decl :=
       match decl with
@@ -1982,11 +1999,15 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ') l s) ->
     (forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u) ->
+    Retroknowledge.extends Σ.1.(retroknowledge) Σ'.1.(retroknowledge) ->
     @on_global_decl _ P1 Σ kn d -> @on_global_decl _ P2 Σ' kn d.
   Proof.
-    intros XP XPar Xu Xc Xr Xv.
+    intros XP XPar Xu Xc Xr Xretro Xv.
     destruct d; simpl.
-    - apply XP => //.
+    - destruct Xv as [Xv Xq]. split; [apply XP => //|].
+      move: Xq. rw /on_quot_decl. destruct c.(cst_quot) => //.
+      intros [hb [hu hs]]. split; [exact hb|]. split; [exact hu|].
+      eapply quot_schema_extends; eassumption.
     - revert Xv.  intros [onI onP onNP].
       constructor; auto.
       2: { eapply All_local_env_impl with (1 := onP). intros; apply XP => //. }
@@ -2024,7 +2045,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Proof.
     destruct Σ as [Σ u]. cbn.
     intros ??? H.
-    eapply (on_global_decl_impl_full (cf := default_checker_flags)) => //. 6: eauto. all: eauto.
+    eapply (on_global_decl_impl_full (cf := default_checker_flags)) => //. 7: eauto.
+    6: apply Retroknowledge.extends_refl. all: eauto.
   Qed.
 
   Lemma on_global_decl_impl_simple {positivity_reduction : PositivityReduction} P Q Σ kn d :

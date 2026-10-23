@@ -215,6 +215,7 @@ Register MetaRocq.Template.Ast.Env.one_inductive_body as metarocq.ast.one_induct
 Register MetaRocq.Template.Ast.Env.Build_one_inductive_body as metarocq.ast.Build_one_inductive_body.
 Register MetaRocq.Template.Ast.Env.mutual_inductive_body as metarocq.ast.mutual_inductive_body.
 Register MetaRocq.Template.Ast.Env.Build_mutual_inductive_body as metarocq.ast.Build_mutual_inductive_body.
+Register MetaRocq.Common.Environment.quot_kind as metarocq.ast.quot_kind.
 Register MetaRocq.Template.Ast.Env.constant_body as metarocq.ast.constant_body.
 Register MetaRocq.Template.Ast.Env.Build_constant_body as metarocq.ast.Build_constant_body.
 

@@ -46,6 +46,7 @@ Module Type Term.
   Parameter Inline tLambda : aname -> Sort.t -> Sort.t -> term -> term -> term -> term.
   Parameter Inline tLetIn : aname -> Sort.t -> term -> term -> term -> term -> term.
   Parameter Inline tInd : inductive -> Instance.t -> list term -> term.
+  Parameter Inline tConst : kername -> Instance.t -> term.
   Parameter Inline tProj : projection -> Instance.t -> list term -> Sort.t -> term -> term.
   Parameter Inline mkApps : term -> list app_annot -> term.
 
@@ -81,26 +82,41 @@ Module Retroknowledge.
     retro_float64 : option kername;
     retro_string : option kername;
     retro_array : option kername;
+    (** Lean's quotient interface is a family of constants whose types are
+        fixed schemas (see [quot_type] in the [Environment] functor).  The
+        schemas name the [Quot] type constant, the [Quot.mk] constant and
+        the [Eq] inductive, so the environment records the three names, as
+        Lean's kernel fixes them. *)
+    retro_quot : option kername;
+    retro_quot_mk : option kername;
+    retro_eq : option kername;
   }.
 
-  Definition empty := {| retro_int63 := None; retro_float64 := None; retro_string := None; retro_array := None |}.
+  Definition empty := {| retro_int63 := None; retro_float64 := None; retro_string := None; retro_array := None;
+                         retro_quot := None; retro_quot_mk := None; retro_eq := None |}.
 
   Definition extends (x y : t) :=
     option_extends x.(retro_int63) y.(retro_int63) /\
     option_extends x.(retro_float64) y.(retro_float64) /\
     option_extends x.(retro_string) y.(retro_string) /\
-    option_extends x.(retro_array) y.(retro_array).
+    option_extends x.(retro_array) y.(retro_array) /\
+    option_extends x.(retro_quot) y.(retro_quot) /\
+    option_extends x.(retro_quot_mk) y.(retro_quot_mk) /\
+    option_extends x.(retro_eq) y.(retro_eq).
   Existing Class extends.
 
   Definition extendsb (x y : t) :=
     option_extendsb x.(retro_int63) y.(retro_int63) &&
     option_extendsb x.(retro_float64) y.(retro_float64) &&
     option_extendsb x.(retro_string) y.(retro_string) &&
-    option_extendsb x.(retro_array) y.(retro_array).
+    option_extendsb x.(retro_array) y.(retro_array) &&
+    option_extendsb x.(retro_quot) y.(retro_quot) &&
+    option_extendsb x.(retro_quot_mk) y.(retro_quot_mk) &&
+    option_extendsb x.(retro_eq) y.(retro_eq).
 
   Lemma extendsT x y : reflect (extends x y) (extendsb x y).
   Proof.
-    rw /extends/extendsb; do 4 case: option_extendsT; cbn; constructor; intuition auto.
+    rw /extends/extendsb; do 7 case: option_extendsT; cbn; constructor; intuition auto.
   Qed.
 
   Lemma extends_spec x y : extendsb x y <-> extends x y.
@@ -116,17 +132,20 @@ Module Retroknowledge.
 
   #[global] Instance extends_trans : RelationClasses.Transitive Retroknowledge.extends.
   Proof.
-    intros x y z [? [? []]] [? [? []]]; repeat split; cbn; now etransitivity; tea.
+    intros x y z [? [? [? [? [? []]]]]] [? [? [? [? [? []]]]]]; repeat split; cbn; now etransitivity; tea.
   Qed.
 
   #[export,program] Instance reflect_t : ReflectEq t := {
       eqb x y := (x.(retro_int63) == y.(retro_int63)) &&
                  (x.(retro_float64) == y.(retro_float64)) &&
                  (x.(retro_string) == y.(retro_string)) &&
-                 (x.(retro_array) == y.(retro_array))
+                 (x.(retro_array) == y.(retro_array)) &&
+                 (x.(retro_quot) == y.(retro_quot)) &&
+                 (x.(retro_quot_mk) == y.(retro_quot_mk)) &&
+                 (x.(retro_eq) == y.(retro_eq))
     }.
   Next Obligation.
-    do 4 case: eqb_spec; destruct x, y; cbn; intros; subst; constructor; congruence.
+    do 7 case: eqb_spec; destruct x, y; cbn; intros; subst; constructor; congruence.
   Qed.
 
   (** This operation is asymmetric; it perfers the first argument when the arguments are incompatible, but otherwise takes the join *)
@@ -135,6 +154,9 @@ Module Retroknowledge.
        ; retro_float64 := match r1.(retro_float64) with Some v => Some v | None => r2.(retro_float64) end
        ; retro_string := match r1.(retro_string) with Some v => Some v | None => r2.(retro_string) end
        ; retro_array := match r1.(retro_array) with Some v => Some v | None => r2.(retro_array) end
+       ; retro_quot := match r1.(retro_quot) with Some v => Some v | None => r2.(retro_quot) end
+       ; retro_quot_mk := match r1.(retro_quot_mk) with Some v => Some v | None => r2.(retro_quot_mk) end
+       ; retro_eq := match r1.(retro_eq) with Some v => Some v | None => r2.(retro_eq) end
         |}.
 
   Lemma extends_l_merge r1 r2
@@ -155,7 +177,10 @@ Module Retroknowledge.
     := match x.(retro_int63), y.(retro_int63) with Some x, Some y => x == y | _, _ => true end
        && match x.(retro_float64), y.(retro_float64) with Some x, Some y => x == y | _, _ => true end
        && match x.(retro_string), y.(retro_string) with Some x, Some y => x == y | _, _ => true end
-       && match x.(retro_array), y.(retro_array) with Some x, Some y => x == y | _, _ => true end.
+       && match x.(retro_array), y.(retro_array) with Some x, Some y => x == y | _, _ => true end
+       && match x.(retro_quot), y.(retro_quot) with Some x, Some y => x == y | _, _ => true end
+       && match x.(retro_quot_mk), y.(retro_quot_mk) with Some x, Some y => x == y | _, _ => true end
+       && match x.(retro_eq), y.(retro_eq) with Some x, Some y => x == y | _, _ => true end.
 
   Lemma extends_r_merge r1 r2
     : compatible r1 r2 -> extends r2 (merge r1 r2).
@@ -168,6 +193,15 @@ Module Retroknowledge.
 
 End Retroknowledge.
 Export (hints) Retroknowledge.
+
+(** Lean's quotient types are not an inductive type but four constants with
+    no body and a fixed type each, plus one reduction on [Quot.lift] and
+    [Quot.ind] applied to [Quot.mk].  A constant declares which of the four it
+    is; ordinary constants carry [None].  The kind, not the name, is what the
+    conversion rules and the well-formedness of the declaration key on. *)
+Inductive quot_kind := QuotType | QuotMk | QuotLift | QuotInd.
+Derive NoConfusion EqDec for quot_kind.
+#[global] Instance reflect_quot_kind : ReflectEq quot_kind := EqDec_ReflectEq quot_kind.
 
 #[warning="-masking-absolute-name"] Module Environment (T : Term).
 
@@ -480,13 +514,17 @@ Export (hints) Retroknowledge.
         information about its local universes. *)
     cst_universes : universes_decl;
     (** Proof relevance of this constant. *)
-    cst_relevance : relevance }.
+    cst_relevance : relevance;
+    (** Which of Lean's quotient constants this is, if any.  Such a constant
+        has no body and the type [quot_type] prescribes for its kind. *)
+    cst_quot : option quot_kind }.
 
   Definition map_constant_body f decl :=
     {| cst_type := f decl.(cst_type);
        cst_body := option_map f decl.(cst_body);
        cst_universes := decl.(cst_universes);
-       cst_relevance := decl.(cst_relevance) |}.
+       cst_relevance := decl.(cst_relevance);
+       cst_quot := decl.(cst_quot) |}.
 
   Lemma map_cst_type f decl :
     f (cst_type decl) = cst_type (map_constant_body f decl).
@@ -495,6 +533,167 @@ Export (hints) Retroknowledge.
   Lemma map_cst_body f decl :
     option_map f (cst_body decl) = cst_body (map_constant_body f decl).
   Proof. destruct decl; reflexivity. Qed.
+
+  (** ** The schemas of Lean's quotient constants
+
+      Lean's kernel fixes the types of its four quotient constants once [Eq]
+      is declared:
+<<
+      Quot      : {α : Sort u} → (α → α → Prop) → Sort u
+      Quot.mk   : {α} → (r : α → α → Prop) → α → Quot r
+      Quot.lift : {α} {r} {β : Sort v} (f : α → β) →
+                  (∀ a b, r a b → f a = f b) → Quot r → β
+      Quot.ind  : {α} {r} {β : Quot r → Prop} → (∀ a, β (Quot.mk r a)) → ∀ q, β q
+>>
+      [Sort u] and [Sort v] are the constant's first and second polymorphic
+      levels.  Lean's [Prop] is proof irrelevant, so it is [SProp] here, and
+      [Eq] must live there.  The syntax is fully annotated, so every binder
+      and every application node spells out its sorts, its domain and its
+      codomain; the sorts are written with the operations typing uses, so the
+      schema is a type exactly when [Quot], [Quot.mk] and [Eq] have the
+      expected types.  The schemas take the three names as arguments. *)
+  Section QuotSchema.
+    Context (quot quot_mk eq : kername).
+
+    (* The two levels, their sorts and the sort of [Prop]. *)
+    Let lu := Universe.make (LevelExpr.make (Level.lvar 0)).
+    Let lv := Universe.make (LevelExpr.make (Level.lvar 1)).
+    Let su := sType lu.
+    Let sv := sType lv.
+    Let sP : Sort.t := sSProp.
+
+    Let bn (s : ident) (r : relevance) : aname :=
+      {| binder_name := nNamed s; binder_relevance := r |}.
+    Let nα := bn "α" Relevant.
+    Let nr := bn "r" Relevant.
+    Let na := bn "a" Relevant.
+    Let nb := bn "b" Relevant.
+    Let nβ := bn "β" Relevant.
+    Let nf := bn "f" Relevant.
+    Let nh := bn "h" Irrelevant.
+    Let nq := bn "q" Relevant.
+    Let nmk := bn "mk" Irrelevant.
+
+    (* [α → Prop] and [α → α → Prop], with [α] at index [k], and their sorts. *)
+    Let s_ap := Sort.sort_of_product su (Sort.super sP).
+    Let s_r := Sort.sort_of_product su s_ap.
+    Let ap_ty k := tProd nb su (Sort.super sP) (tRel k) (tSort sP).
+    Let rel_ty k := tProd na su s_ap (tRel k) (ap_ty (S k)).
+
+    (* [r a b], with [α], [r], [a] and [b] at the given indices. *)
+    Let rel_app kα kr ka kb :=
+      mkApps (tRel kr)
+        [mk_app_annot na su s_ap (tRel kα) (ap_ty (S kα)) (tRel ka);
+         mk_app_annot nb su (Sort.super sP) (tRel kα) (tSort sP) (tRel kb)].
+
+    (* The type of [Quot] and its tail under [α]. *)
+    Let s_Q := Sort.sort_of_product s_r (Sort.super su).
+    Let quot_tail := tProd nr s_r (Sort.super su) (rel_ty 0) (tSort su).
+    Let quot_ty := tProd nα (Sort.super su) s_Q (tSort su) quot_tail.
+
+    (* [Quot r], with [α] and [r] at the given indices. *)
+    Let quot_app kα kr :=
+      mkApps (tConst quot [lu])
+        [mk_app_annot nα (Sort.super su) s_Q (tSort su) quot_tail (tRel kα);
+         mk_app_annot nr s_r (Sort.super su) (rel_ty kα) (tSort su) (tRel kr)].
+
+    (* The type of [Quot.mk] and its tail under [α]. *)
+    Let s_mk2 := Sort.sort_of_product su su.
+    Let s_mk := Sort.sort_of_product s_r s_mk2.
+    Let mk_tail := tProd nr s_r s_mk2 (rel_ty 0) (tProd na su su (tRel 1) (quot_app 2 1)).
+    Let mk_ty := tProd nα (Sort.super su) s_mk (tSort su) mk_tail.
+
+    (* [Quot.mk r a], with [α], [r] and [a] at the given indices. *)
+    Let mk_app kα kr ka :=
+      mkApps (tConst quot_mk [lu])
+        [mk_app_annot nα (Sort.super su) s_mk (tSort su) mk_tail (tRel kα);
+         mk_app_annot nr s_r s_mk2 (rel_ty kα)
+           (tProd na su su (tRel (S kα)) (quot_app (S (S kα)) 1)) (tRel kr);
+         mk_app_annot na su su (tRel kα) (quot_app (S kα) (S kr)) (tRel ka)].
+
+    (* [α → β] and [f a], with [α], [β], [f] and [a] at the given indices. *)
+    Let s_f := Sort.sort_of_product su sv.
+    Let fun_ty kα kβ := tProd na su sv (tRel kα) (tRel (S kβ)).
+    Let fun_app kα kβ kf ka :=
+      mkApps (tRel kf) [mk_app_annot na su sv (tRel kα) (tRel (S kβ)) (tRel ka)].
+
+    (* [∀ a b, r a b → f a = f b] under [α], [r], [β] and [f]. *)
+    Let respect_ty :=
+      tProd na su sP (tRel 3)
+        (tProd nb su sP (tRel 4)
+          (tProd nh sP sP (rel_app 5 4 1 0)
+            (tInd (mkInd eq 0) [lv] [tRel 4; fun_app 6 4 3 2; fun_app 6 4 3 1]))).
+
+    (* The type of [Quot.lift]. *)
+    Let s_L5 := Sort.sort_of_product sP sv.
+    Let s_L4 := Sort.sort_of_product s_f s_L5.
+    Let s_L3 := Sort.sort_of_product (Sort.super sv) s_L4.
+    Let s_L2 := Sort.sort_of_product s_r s_L3.
+    Let s_L1 := Sort.sort_of_product (Sort.super su) s_L2.
+    Let lift_ty :=
+      tProd nα (Sort.super su) s_L1 (tSort su)
+        (tProd nr s_r s_L2 (rel_ty 0)
+          (tProd nβ (Sort.super sv) s_L3 (tSort sv)
+            (tProd nf s_f s_L4 (fun_ty 2 0)
+              (tProd nh sP s_L5 respect_ty
+                (tProd nq su sv (quot_app 4 3) (tRel 3)))))).
+
+    (* The type of [Quot.ind]: [β (Quot.mk r a)] and [β q] are application
+       nodes whose function is a variable of type [Quot r → Prop]. *)
+    Let s_β := Sort.sort_of_product su (Sort.super sP).
+    Let motive_ty kα kr := tProd nq su (Sort.super sP) (quot_app kα kr) (tSort sP).
+    Let motive_app kα kr kβ arg :=
+      mkApps (tRel kβ) [mk_app_annot nq su (Sort.super sP) (quot_app kα kr) (tSort sP) arg].
+    Let s_I4 := Sort.sort_of_product su sP.
+    Let s_I3 := Sort.sort_of_product sP sP.
+    Let s_I2 := Sort.sort_of_product s_β s_I3.
+    Let s_I1 := Sort.sort_of_product s_r s_I2.
+    Let s_I0 := Sort.sort_of_product (Sort.super su) s_I1.
+    Let ind_ty :=
+      tProd nα (Sort.super su) s_I0 (tSort su)
+        (tProd nr s_r s_I1 (rel_ty 0)
+          (tProd nβ s_β s_I2 (motive_ty 1 0)
+            (tProd nmk sP s_I3 (tProd na su s_I4 (tRel 2) (motive_app 3 2 1 (mk_app 3 2 0)))
+              (tProd nq su sP (quot_app 3 2) (motive_app 4 3 2 (tRel 0)))))).
+
+    Definition quot_type (k : quot_kind) : term :=
+      match k with
+      | QuotType => quot_ty
+      | QuotMk => mk_ty
+      | QuotLift => lift_ty
+      | QuotInd => ind_ty
+      end.
+  End QuotSchema.
+
+  (** The number of polymorphic levels of each quotient constant. *)
+  Definition quot_nlevels (k : quot_kind) : nat :=
+    match k with QuotLift => 2 | _ => 1 end.
+
+  (** The schema of a quotient constant in an environment, which must record
+      the three names the schema refers to. *)
+  Definition quot_schema (retro : Retroknowledge.t) (k : quot_kind) : option term :=
+    match retro.(Retroknowledge.retro_quot), retro.(Retroknowledge.retro_quot_mk),
+          retro.(Retroknowledge.retro_eq) with
+    | Some quot, Some quot_mk, Some eq => Some (quot_type quot quot_mk eq k)
+    | _, _, _ => None
+    end.
+
+  Lemma quot_schema_extends retro retro' k t :
+    Retroknowledge.extends retro retro' ->
+    quot_schema retro k = Some t -> quot_schema retro' k = Some t.
+  Proof.
+    rw /quot_schema => -[_ [_ [_ [_ [hq [hm he]]]]]].
+    destruct hq => //; destruct hm => //; destruct he => //.
+  Qed.
+
+  (** A quotient constant is polymorphic in exactly the levels its schema
+      mentions, with no constraints between them, as in Lean. *)
+  Definition quot_universes (k : quot_kind) (univs : universes_decl) : Prop :=
+    match univs with
+    | Monomorphic_ctx => False
+    | Polymorphic_ctx ctx =>
+      #|fst ctx| = quot_nlevels k /\ UnivConstraintSet.Empty (snd ctx)
+    end.
 
   (** A global declaration is a definition, lemma, axiom or mutual inductive. *)
   Inductive global_decl :=

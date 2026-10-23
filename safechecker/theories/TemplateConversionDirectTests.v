@@ -70,7 +70,8 @@ Definition direct_axiom_kn := (MPfile [],"DirectAxiom").
 Definition direct_alias_kn := (MPfile [],"DirectAlias").
 Definition direct_global_constant body : RE.constant_body :=
  {| RE.cst_type := direct_B; RE.cst_body := body;
-    RE.cst_universes := Monomorphic_ctx; RE.cst_relevance := Relevant |}.
+    RE.cst_universes := Monomorphic_ctx; RE.cst_relevance := Relevant;
+    RE.cst_quot := None |}.
 Definition direct_env : RE.global_declarations :=
  [(direct_bool.(inductive_mind), RE.InductiveDecl (direct_block Finite
     (direct_ind_body "Bool" Sort.type0 Relevant
