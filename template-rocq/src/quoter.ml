@@ -491,16 +491,31 @@ struct
       (Context.Rel.Declaration.fold_constr (fun c univs -> Univ.Level.Set.union univs (Vars.universes_of_constr c)) d univs))
       ~init:Univ.Level.Set.empty ctx
 
+  (* The levels of what [quote_minductive_type] emits: the parameters,
+     arities (with their conclusion sort), sorts, constructor and
+     projection types, with a template inductive's universes instantiated
+     to its [template_defaults] as there.  The raw contexts would give the
+     bound template variables instead, which are dropped from the kept
+     levels, and miss the conclusion sort. *)
   let universes_of_mib mib =
-    let pars = mib.mind_params_ctxt in
-    let univs = universes_of_ctx pars in
-      Array.fold_left (fun univs oib ->
-        let univsty = universes_of_ctx oib.mind_arity_ctxt in
-        Array.fold_left (fun univs cty ->
-          let univscty = Vars.universes_of_constr cty in
-          Univ.Level.Set.union univs univscty)
-          univsty oib.mind_user_lc)
-        univs mib.mind_packets
+    let tinst = get_template_instance mib in
+    let inst = UVars.UContext.instance (get_abstract_inductive_universes mib.mind_universes) in
+    let subst_ctx ctx = on_template_instance tinst Vars.subst_instance_context ctx in
+    let subst c = on_template_instance tinst Vars.subst_instance_constr c in
+    let of_constr univs c = Vars.universes_of_constr ~init:univs c in
+    let univs = universes_of_ctx (subst_ctx mib.mind_params_ctxt) in
+    Array.fold_left (fun univs oib ->
+      let univs = Univ.Level.Set.union univs (universes_of_ctx (subst_ctx oib.mind_arity_ctxt)) in
+      let univs = of_constr univs (Inductive.type_of_inductive ((mib,oib),inst)) in
+      let sort = on_template_instance tinst UVars.subst_instance_sort (inductive_sort oib) in
+      let univs = of_constr univs (Constr.mkSort sort) in
+      let univs = Array.fold_left (fun univs (ctx, ty) ->
+        of_constr univs (Term.it_mkProd_or_LetIn ty (subst_ctx ctx))) univs oib.mind_nf_lc in
+      let univs = Array.fold_left (fun univs cty -> of_constr univs (subst cty)) univs oib.mind_user_lc in
+      match oib.mind_record with
+      | PrimRecord { tys; _ } -> Array.fold_left (fun univs ty -> of_constr univs (subst ty)) univs tys
+      | NotRecord | FakeRecord -> univs)
+      univs mib.mind_packets
 
   let quote_term_rec ~bypass ~opaque_access ?(with_universes=true) ?(with_restriction=true) env sigma trm =
     let visited_terms = ref Names.KerName.Set.empty in

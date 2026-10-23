@@ -1,28 +1,13 @@
 #!/usr/bin/env bash
-# Build against an existing extraction, without rebuilding the proof library.
+# Build pipeline/checker.exe, which reads Lean exports and rocq4all files
+# alike.  The theories must be built first (`make` at the top level, at
+# least the export and safechecker libraries); the extraction runs here.
+# ROCQ4ALL_SWITCH selects an opam switch (default: the current one).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-pipeline=${METALEAN_PIPELINE:-/home/rocq4lean/lean-arena-pipeline}
-extracted=${ROCQ4ALL_EXTRACTION:-$pipeline/extraction/out}
-target=${ROCQ4ALL_DIRECT_BUILD:-$pipeline/direct-template-build}
-mkdir -p "$target/checker" "$target/importer"
-rm -f "$target/checker/"*.ml "$target/checker/"*.mli "$target/importer/"*.ml
-cp "$extracted/"*.{ml,mli} "$target/checker/"
-cp "$here/"*.ml "$target/importer/"
-if [[ -f "$extracted/SOURCE_REVISION" ]]; then
-  cp "$extracted/SOURCE_REVISION" "$target/EXTRACTION_REVISION"
+root=$(cd -- "$here/../.." && pwd)
+if [[ -n "${ROCQ4ALL_SWITCH:-}" ]]; then
+  eval "$(opam env --switch="$ROCQ4ALL_SWITCH" --set-switch)"
 fi
-cat > "$target/dune-project" <<'EOF'
-(lang dune 3.0)
-(name rocq4all_direct_template)
-EOF
-cat > "$target/checker/dune" <<'EOF'
-(library (name metalean_checker) (flags (:standard -w -a))
- (libraries rocq-runtime.kernel unix))
-EOF
-cat > "$target/importer/dune" <<'EOF'
-(executable (name main) (flags (:standard -w +a-4-40-42-44-45-48-70 -warn-error +a))
- (libraries metalean_checker yojson unix))
-EOF
-opam exec --switch="${ROCQ4ALL_SWITCH:-rocq-dev}" -- dune build --root "$target" --profile release importer/main.exe
-printf 'Executable: %s/_build/default/importer/main.exe\n' "$target"
+make -C "$root/pipeline" checker.exe
+printf 'Executable: %s\n' "$root/pipeline/checker.exe"

@@ -1,0 +1,76 @@
+# Hand-written Lean exports (crafted) and two fuzzed mutations (diff_2_*),
+# kept from the differential run of the port against upstream's OCaml
+# importer (tools/lean-template-import/README.md), and three exports for the
+# translation of record projection types and constructor parameters
+# (record_dep_proj, ctor_param_*).  One line per file:
+#   NAME EXIT VERDICT
+# EXIT is the expected exit code of checker.exe, VERDICT its verdict word.
+# Upstream gave the same exit code on every hand-written file.  The diff_2_*
+# files set a boolean field (isUnsafe) to an integer: upstream ignored the
+# field and accepted (0), the port's parser rejects the schema (2).
+# record_dep_proj and ctor_param_* are lean4export 3.1 exports (Lean 4.33.1) of
+#   structure Sig (α : Type) (β : α → Type) where x : α; y : β x
+#   theorem sigEta (s : Sig Nat (fun _ => Nat)) : Sig.mk s.x s.y = s := rfl
+#   inductive Box (α : Type) : Type where | mk (a : α)
+# record_dep_proj is sigEta, a record whose second projection type depends on
+# the first;
+# ctor_param_* are Box with the constructor's parameter type `Type` replaced
+# by `(fun x : Type 1 => x) Type` (conv, accepted) or by `Type 1` (rejected).
+# recursors and quot_primitives are DirectImport.ndjson and QuotImport.ndjson
+# with only some declaration lines kept (all name, level and expression lines
+# stay): the inductives Nat, PairBox, IndexProof with their recursors (the
+# three forms of a recursor body), and Eq with the four quotient primitives
+# (Quot.sound is not declared, see quot_sound_*); the small checked
+# environments of export/theories/LeanBackFixtures.v.
+# imax_mask declares c.{u,v} : Sort (imax u v) and d : c.{1,0}, so that c is
+# also checked at the sort mask 2 (v at SProp), where its type is SProp.
+# name_clash declares two axioms whose names render alike (`a.b` as one
+# component and as two): the checker accepts, and the round-trip check fails
+# because the Lean normal form identifies the two names (UNVALIDATED).
+# quot_sound_* declare Quot.sound as an axiom (of type Prop) and as a
+# definition: a declaration of Quot.sound is declined (added after the port).
+12_universes 0 ACCEPT
+13_universes 2 DECLINED
+axiom 0 ACCEPT
+bad_bvar 1 REJECT
+bad_cidx 1 REJECT
+cyclic 1 REJECT
+dup_rec_name_reserved 1 REJECT
+field_count 1 REJECT
+letE 0 ACCEPT
+mdata 0 ACCEPT
+mutual 2 DECLINED
+# natVal_100000 (0, ACCEPT) is not run: the direct kernel checker takes time
+# and memory quadratic in the length of the successor chain (natVal_3000:
+# about 2 s and 250 MB; 10000: 25 s and 2.4 GB), beyond the timeout here.
+# It is the out-of-stack test of run_tests.sh.
+natVal_3000 0 ACCEPT
+natVal_100001 2 DECLINED
+natVal_5 0 ACCEPT
+natVal_huge 2 DECLINED
+natVal_int_7 0 ACCEPT
+nested 2 DECLINED
+no_recs_nonrec 0 ACCEPT
+opaque 0 ACCEPT
+partial_def 1 REJECT
+sort_imax_max_poly 0 ACCEPT
+strVal 2 DECLINED
+thm_of_type 1 REJECT
+too_many_universes 1 REJECT
+unbound_universe 1 REJECT
+unexported 2 DECLINED
+universe_arity 1 REJECT
+unsafe_axiom 1 REJECT
+unsafe_inductive 1 REJECT
+weird_name 0 ACCEPT
+record_dep_proj 0 ACCEPT
+ctor_param_conv 0 ACCEPT
+ctor_param_type1 1 REJECT
+diff_2_446 2 PARSE ERROR
+diff_2_547 2 PARSE ERROR
+recursors 0 ACCEPT
+quot_primitives 0 ACCEPT
+imax_mask 0 ACCEPT
+name_clash 2 UNVALIDATED
+quot_sound_axiom 2 DECLINED
+quot_sound_def 2 DECLINED

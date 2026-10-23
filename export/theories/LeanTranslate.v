@@ -1,0 +1,1356 @@
+(* Distributed under the terms of the MIT license. *)
+(** * Lean imports: from a Lean export to a Template environment
+
+    The port of the old OCaml importer [tools/lean-template-import]
+    ([lean_export.ml], [direct_template.ml], with [LeanQuotient] for
+    [template_util.ml] and [quotient_template.ml]).  Unverified: the
+    environment checker alone decides acceptance; a translation that
+    goes wrong produces an environment that the checker rejects, or a
+    refusal.
+
+    - [resolve]: what [Lean_export.read] does beyond the syntax and the
+      references of [parse_lean]: names, levels and expressions are
+      resolved by id into trees ([lean_name], [xlev], [xexpr]; [mdata] is
+      looked through), and declarations are checked as upstream checks
+      them: unsafe and partial declarations, duplicate declarations,
+      duplicate universe parameters, quotient names and arities, the
+      constructor and recursor metadata of an inductive are rejections;
+      mutual and nested inductives and a declaration of [Quot.sound]
+      ([reserve]) are refusals.
+    - [step]: the translation proper ([direct_template.ml]): the
+      functions [whnf], [infer], [annotate], [project], [translate] and
+      [ensure] of upstream are one call type [call], run by the Partial
+      library's fixed point ([translator_pfix], the [computational_pfix]
+      of [MetaRocq.SafeChecker.PartialFixpoint], copied here because the
+      export library comes before the safe checker).  There is no fuel
+      and no step budget (upstream had a budget of 10^7 steps); a
+      diverging translation does not terminate.
+    - [import_lean]: [resolve], then the translation, as an
+      [import_result].
+
+    Exactness.  The port follows upstream function by function,
+    including the order in which OCaml evaluates arguments (right to
+    left for the arguments of a function or a constructor, left to right
+    for [List.map], [List.iter], [let ... and ...]): it decides which
+    failure comes first and the order of the declarations.  Upstream's
+    exceptions are [ires]: [Lean_export.Rejected] is [IReject] (exit
+    code 1), [Lean_export.Error], [Failure], [Invalid_argument],
+    [Not_found] and [Assert_failure] are [IDecline] (exit code 2).
+    Structural equality of OCaml on terms is replaced by the specific
+    tests it performs (a variable [tRel j], an inductive, a universe
+    instance compared with [Instance.eqb]), or, for the parameter types
+    of a constructor, by equality of the printed terms ([same_term]).
+
+    Extraction: [translator_pfix] extracts to a [let rec] over the call
+    tree ([computational_image], a [Wf.Fix]) and [orec_inst] to a plain
+    recursive interpreter; the proofs are erased. *)
+From Stdlib Require Import List NArith Bool Init.Wf MSetPositive FMapPositive.
+From Partial Require Import Util Partial PFix.
+From MetaRocq.Utils Require Import utils bytestring.
+From MetaRocq.Common Require Import BasicAst Kernames Universes UnivConstraintType.
+From MetaRocq.Template Require Import Ast.
+From MetaRocq.Export Require Import ExportJson ExportJsonTerm LeanAst LeanQuotient.
+Import ListNotations.
+Local Open Scope bs_scope.
+Local Open Scope ires_scope.
+
+(** ** The executable fixed point *)
+
+(** Same as [MetaRocq.SafeChecker.PartialFixpoint.computational_pfix]. *)
+Definition translator_wf {A B} (f : forall x : A, orec A B (B x)) :
+    well_founded (fun x y : Init.sigma (fun x => domain f x) => partial_lt f (Init.pr1 x) (Init.pr1 y)) :=
+  Acc_intro_generator 1000 (wf_partial f).
+
+Definition translator_image {A B} (f : forall x : A, orec A B (B x))
+    (a : A) (h : domain f a) : oimage f (f a) :=
+  @Fix (Init.sigma (fun x => domain f x)) _ (translator_wf f)
+    (fun x => oimage f (f (Init.pr1 x)))
+    (fun x recurse =>
+      orec_inst f (f (Init.pr1 x)) (Init.pr2 x) (Init.pr2 x)
+        (fun _ edge => edge)
+        (fun y hy edge => recurse (Init.sigmaI _ y hy) edge))
+    (Init.sigmaI _ a h).
+
+Definition translator_pfix {A B} (f : forall x : A, orec A B (B x)) (a : A) : partial (B a) :=
+  guarded (mkprop (domain f a) (domain_prop f a))
+    (fun h => proj1_sig (translator_image f a h)).
+
+(** ** Resolved Lean syntax *)
+
+Inductive xlev : Set :=
+| LvZero
+| LvSucc (l : xlev)
+| LvMax (a b : xlev)
+| LvIMax (a b : xlev)
+| LvParam (n : lean_name).
+
+Inductive xexpr : Set :=
+| XBVar (n : N)
+| XSort (l : xlev)
+| XConst (n : lean_name) (us : list xlev)
+| XApp (f a : xexpr)
+| XLam (n : lean_name) (ty body : xexpr)
+| XPi (n : lean_name) (ty body : xexpr)
+| XLet (n : lean_name) (ty val body : xexpr)
+| XProj (tn : lean_name) (idx : N) (s : xexpr)
+| XNat (s : string)
+| XStr (s : string).
+
+Record xconst : Set := {
+  xc_name : lean_name; xc_univs : list lean_name; xc_type : xexpr; xc_body : option xexpr;
+  xc_theorem : bool }.
+Record xctor : Set := { xk_name : lean_name; xk_type : xexpr; xk_nfields : nat }.
+Record xrule : Set := { xru_ctor : lean_name; xru_nfields : nat; xru_rhs : xexpr }.
+Record xrec : Set := {
+  xrec_name : lean_name; xrec_univs : list lean_name; xrec_type : xexpr; xrec_rules : list xrule;
+  xrec_nparams : nat; xrec_nindices : nat; xrec_nmotives : nat; xrec_nminors : nat }.
+Record xind : Set := {
+  xi_name : lean_name; xi_univs : list lean_name; xi_type : xexpr; xi_nparams : nat;
+  xi_nindices : nat; xi_recursive : bool; xi_ctors : list xctor; xi_recs : list xrec }.
+Record xquot : Set := { xq_kind : quot_kind; xq_name : lean_name; xq_univs : list lean_name; xq_type : xexpr }.
+
+Inductive xdecl : Set :=
+| XDConst (c : xconst)
+| XDInd (i : xind)
+| XDQuot (q : xquot).
+
+(** ** Resolution and the checks of [Lean_export.read] *)
+
+(** Names as keys of sets and maps of kernel names. *)
+Definition name_key (n : lean_name) : kername := (MPfile [], render_name n).
+
+Record rstate := {
+  rs_names : PositiveMap.t lean_name; rs_levels : PositiveMap.t xlev; rs_exprs : PositiveMap.t xexpr;
+  rs_reserved : KernameSet.t; rs_decls : list xdecl (* newest first *) }.
+
+(** Name id 0 is the anonymous name, level id 0 is zero. *)
+Definition rs_init : rstate := {|
+  rs_names := PositiveMap.add (N.succ_pos 0) [] (PositiveMap.empty _);
+  rs_levels := PositiveMap.add (N.succ_pos 0) LvZero (PositiveMap.empty _);
+  rs_exprs := PositiveMap.empty _; rs_reserved := KernameSet.empty; rs_decls := [] |}.
+
+Definition r_name (st : rstate) (i : N) : ires lean_name :=
+  match PositiveMap.find (N.succ_pos i) (rs_names st) with
+  | Some n => IOk n | None => IDecline ("unknown name id " ^ string_of_N i) end.
+Definition r_level (st : rstate) (i : N) : ires xlev :=
+  match PositiveMap.find (N.succ_pos i) (rs_levels st) with
+  | Some l => IOk l | None => IDecline ("unknown level id " ^ string_of_N i) end.
+Definition r_expr (st : rstate) (i : N) : ires xexpr :=
+  match PositiveMap.find (N.succ_pos i) (rs_exprs st) with
+  | Some e => IOk e | None => IDecline ("unknown expression id " ^ string_of_N i) end.
+
+Fixpoint has_dup (ns : list lean_name) : bool :=
+  match ns with
+  | [] => false
+  | n :: ns => existsb (name_eqb n) ns || has_dup ns
+  end.
+
+(** [ns]: universe parameters, without duplicates. *)
+Definition r_params (st : rstate) (ids : list N) : ires (list lean_name) :=
+  ilet ns := imap (r_name st) ids in
+  if has_dup ns then IReject "duplicate universe parameters" else IOk ns.
+
+(** [Quot.sound] is refused wherever it is declared (as an axiom, or as
+    any other declaration).  Quotients are translated to a one-constructor
+    wrapper with unrestricted elimination ([build_quotient]), which has a
+    representative projection; with [Quot.sound], which equates distinct
+    representatives, the translated environment proves [False].  Without
+    [Quot.sound] the wrapper is an ordinary record.  Every declaration
+    name goes through [reserve], so a file declaring [Quot.sound] is
+    refused as a whole; a file that only refers to it is refused as an
+    unexported dependency. *)
+Definition quot_sound_name : lean_name := [NStr "Quot"; NStr "sound"].
+
+Definition quot_sound_msg : string :=
+  "Quot.sound is not supported: quotients are translated to a freely eliminable one-constructor wrapper, with which Quot.sound is inconsistent".
+
+Definition reserve (st : rstate) (n : lean_name) : ires rstate :=
+  if name_eqb n quot_sound_name then IDecline quot_sound_msg else
+  if KernameSet.mem (name_key n) (rs_reserved st) then IReject ("duplicate declaration " ^ show_name n)
+  else IOk {| rs_names := rs_names st; rs_levels := rs_levels st; rs_exprs := rs_exprs st;
+              rs_reserved := KernameSet.add (name_key n) (rs_reserved st); rs_decls := rs_decls st |}.
+
+Definition push_decl (st : rstate) (d : xdecl) : rstate :=
+  {| rs_names := rs_names st; rs_levels := rs_levels st; rs_exprs := rs_exprs st;
+     rs_reserved := rs_reserved st; rs_decls := d :: rs_decls st |}.
+
+Definition unsafe_msg : string := "unsafe and partial declarations are not kernel proofs".
+
+Definition r_unsafe (b : bool) : ires unit := if b then IReject unsafe_msg else IOk tt.
+
+Definition r_name_rec (st : rstate) (r : lname_rec) : ires lean_name :=
+  match r with
+  | LNStr pre s => ilet p := r_name st pre in IOk (p ++ [NStr s])%list
+  | LNNum pre i => ilet p := r_name st pre in IOk (p ++ [NNum i])%list
+  end.
+
+Definition r_level_rec (st : rstate) (r : llevel_rec) : ires xlev :=
+  match r with
+  | LLSucc l => ilet l := r_level st l in IOk (LvSucc l)
+  | LLMax a b => ilet a := r_level st a in ilet b := r_level st b in IOk (LvMax a b)
+  | LLIMax a b => ilet a := r_level st a in ilet b := r_level st b in IOk (LvIMax a b)
+  | LLParam n => ilet n := r_name st n in IOk (LvParam n)
+  end.
+
+Definition r_expr_rec (st : rstate) (r : lexpr_rec) : ires xexpr :=
+  match r with
+  | LEBVar n => IOk (XBVar n)
+  | LESort l => ilet l := r_level st l in IOk (XSort l)
+  | LEConst n us => ilet n := r_name st n in ilet us := imap (r_level st) us in IOk (XConst n us)
+  | LEApp f a => ilet f := r_expr st f in ilet a := r_expr st a in IOk (XApp f a)
+  | LELam n ty body _ =>
+    ilet n := r_name st n in ilet ty := r_expr st ty in ilet body := r_expr st body in IOk (XLam n ty body)
+  | LEPi n ty body _ =>
+    ilet n := r_name st n in ilet ty := r_expr st ty in ilet body := r_expr st body in IOk (XPi n ty body)
+  | LELet n ty val body _ =>
+    ilet n := r_name st n in ilet ty := r_expr st ty in ilet val := r_expr st val in
+    ilet body := r_expr st body in IOk (XLet n ty val body)
+  | LEProj tn idx s => ilet tn := r_name st tn in ilet s := r_expr st s in IOk (XProj tn idx s)
+  | LENat s => IOk (XNat s)
+  | LEStr s => IOk (XStr s)
+  | LEMData _ e => r_expr st e
+  end.
+
+(** A constant ([axiom], [def], [thm], [opaque]). *)
+Definition r_constant (st : rstate) (unsafe : bool) (name : N) (params : list N) (ty : N)
+    (value : option N) (theorem : bool) : ires rstate :=
+  ilet _ := r_unsafe unsafe in
+  ilet n := r_name st name in
+  ilet st := reserve st n in
+  ilet body := (match value with Some v => ilet v := r_expr st v in IOk (Some v) | None => IOk None end) in
+  ilet t := r_expr st ty in
+  ilet univs := r_params st params in
+  IOk (push_decl st (XDConst {| xc_name := n; xc_univs := univs; xc_type := t; xc_body := body;
+                                xc_theorem := theorem |})).
+
+Definition quot_shape (k : quot_kind) : list lean_comp * nat :=
+  match k with
+  | QType => ([], 1)
+  | QCtor => ([NStr "mk"], 1)
+  | QLift => ([NStr "lift"], 2)
+  | QInd => ([NStr "ind"], 1)
+  end.
+
+Definition r_quot (st : rstate) (q : lquot) : ires rstate :=
+  let '(suffix, arity) := quot_shape (q_kind q) in
+  ilet n := r_name st (q_name q) in
+  ilet univs := r_params st (q_levelParams q) in
+  if negb (name_eqb n (NStr "Quot" :: suffix)) then IReject "misnamed quotient primitive" else
+  if negb (Nat.eqb (List.length univs) arity) then IReject "quotient universe arity mismatch" else
+  ilet st := reserve st n in
+  ilet t := r_expr st (q_type q) in
+  IOk (push_decl st (XDQuot {| xq_kind := q_kind q; xq_name := n; xq_univs := univs; xq_type := t |})).
+
+Definition r_ctor (iname : lean_name) (i : linductive_val) (p : rstate * list xctor) (c : lctor_val) (idx : nat) :
+    ires (rstate * list xctor) :=
+  let '(st, acc) := p in
+  ilet _ := r_unsafe (cv_isUnsafe c) in
+  ilet induct := r_name st (cv_induct c) in
+  if negb (N.eqb (cv_cidx c) (N.of_nat idx)) || negb (name_eqb induct iname)
+     || negb (N.eqb (cv_numParams c) (iv_numParams i))
+  then IReject "inconsistent constructor metadata" else
+  ilet cname := r_name st (cv_name c) in
+  ilet st := reserve st cname in
+  ilet t := r_expr st (cv_type c) in
+  IOk (st, (acc ++ [{| xk_name := cname; xk_type := t; xk_nfields := N.to_nat (cv_numFields c) |}])%list).
+
+Fixpoint r_ctors (iname : lean_name) (i : linductive_val) (p : rstate * list xctor) (cs : list lctor_val) (idx : nat) :
+    ires (rstate * list xctor) :=
+  match cs with
+  | [] => IOk p
+  | c :: cs => ilet p := r_ctor iname i p c idx in r_ctors iname i p cs (S idx)
+  end.
+
+Definition r_rule (st : rstate) (r : lrec_rule) : ires xrule :=
+  ilet c := r_name st (rr_ctor r) in ilet rhs := r_expr st (rr_rhs r) in
+  IOk {| xru_ctor := c; xru_nfields := N.to_nat (rr_nfields r); xru_rhs := rhs |}.
+
+Definition r_rec (iname : lean_name) (p : rstate * list xrec) (r : lrec_val) : ires (rstate * list xrec) :=
+  let '(st, acc) := p in
+  ilet _ := r_unsafe (rv_isUnsafe r) in
+  ilet rname := r_name st (rv_name r) in
+  if negb (name_eqb rname (iname ++ [NStr "rec"])%list) then IReject ("misnamed recursor for " ^ show_name iname) else
+  ilet st := reserve st rname in
+  ilet rules := imap (r_rule st) (rv_rules r) in
+  ilet t := r_expr st (rv_type r) in
+  ilet univs := r_params st (rv_levelParams r) in
+  IOk (st, (acc ++ [{| xrec_name := rname; xrec_univs := univs; xrec_type := t; xrec_rules := rules;
+    xrec_nparams := N.to_nat (rv_numParams r); xrec_nindices := N.to_nat (rv_numIndices r);
+    xrec_nmotives := N.to_nat (rv_numMotives r); xrec_nminors := N.to_nat (rv_numMinors r) |}])%list).
+
+Fixpoint r_recs (iname : lean_name) (p : rstate * list xrec) (rs : list lrec_val) : ires (rstate * list xrec) :=
+  match rs with
+  | [] => IOk p
+  | r :: rs => ilet p := r_rec iname p r in r_recs iname p rs
+  end.
+
+Definition r_inductive (st : rstate) (types : list linductive_val) (ctors : list lctor_val)
+    (recs : list lrec_val) : ires rstate :=
+  ilet i := (match types with [i] => IOk i
+    | _ => IDecline "mutual inductives are not implemented by the direct importer" end) in
+  ilet _ := r_unsafe (iv_isUnsafe i) in
+  if negb (N.eqb (iv_numNested i) 0) then IDecline "nested inductives are not implemented by the direct importer" else
+  ilet iname := r_name st (iv_name i) in
+  ilet st := reserve st iname in
+  ilet (st, xctors) := r_ctors iname i (st, []) ctors 0 in
+  (* The ordinary recursor's name is reserved even when its record is
+     omitted by an export. *)
+  ilet (st, xrecs) := r_recs iname (st, []) recs in
+  ilet st := (match recs with [] => reserve st (iname ++ [NStr "rec"])%list | _ => IOk st end) in
+  ilet t := r_expr st (iv_type i) in
+  ilet univs := r_params st (iv_levelParams i) in
+  IOk (push_decl st (XDInd {| xi_name := iname; xi_univs := univs; xi_type := t;
+    xi_nparams := N.to_nat (iv_numParams i); xi_nindices := N.to_nat (iv_numIndices i);
+    xi_recursive := iv_isRec i; xi_ctors := xctors; xi_recs := xrecs |})).
+
+Definition r_decl (st : rstate) (d : ldecl) : ires rstate :=
+  match d with
+  | LAxiom a => r_constant st (ax_isUnsafe a) (ax_name a) (ax_levelParams a) (ax_type a) None false
+  | LDef d =>
+    r_constant st (match def_safety d with SSafe => false | _ => true end)
+      (def_name d) (def_levelParams d) (def_type d) (Some (def_value d)) false
+  | LThm t => r_constant st false (thm_name t) (thm_levelParams t) (thm_type t) (Some (thm_value t)) true
+  | LOpaque o => r_constant st (op_isUnsafe o) (op_name o) (op_levelParams o) (op_type o) (Some (op_value o)) false
+  | LQuot q => r_quot st q
+  | LInductive types ctors recs => r_inductive st types ctors recs
+  end.
+
+Definition r_line (st : rstate) (l : lline) : ires rstate :=
+  match l with
+  | LName id r =>
+    ilet n := r_name_rec st r in
+    IOk {| rs_names := PositiveMap.add (N.succ_pos id) n (rs_names st); rs_levels := rs_levels st;
+           rs_exprs := rs_exprs st; rs_reserved := rs_reserved st; rs_decls := rs_decls st |}
+  | LLevel id r =>
+    ilet v := r_level_rec st r in
+    IOk {| rs_names := rs_names st; rs_levels := PositiveMap.add (N.succ_pos id) v (rs_levels st);
+           rs_exprs := rs_exprs st; rs_reserved := rs_reserved st; rs_decls := rs_decls st |}
+  | LExpr id r =>
+    ilet e := r_expr_rec st r in
+    IOk {| rs_names := rs_names st; rs_levels := rs_levels st;
+           rs_exprs := PositiveMap.add (N.succ_pos id) e (rs_exprs st);
+           rs_reserved := rs_reserved st; rs_decls := rs_decls st |}
+  | LDecl d => r_decl st d
+  end.
+
+Fixpoint r_lines (st : rstate) (ls : list lline) : ires rstate :=
+  match ls with
+  | [] => IOk st
+  | l :: ls => ilet st := r_line st l in r_lines st ls
+  end.
+
+(** The declarations of a file, oldest first. *)
+Definition resolve (f : lfile) : ires (list xdecl) :=
+  ilet st := r_lines rs_init (lf_lines f) in IOk (List.rev (rs_decls st)).
+
+(** ** The translation ([direct_template.ml]) *)
+
+Inductive symbol : Set :=
+| SymC (c : xconst)
+| SymI (i : xind)
+| SymK (i : xind) (k : nat)
+| SymR (i : xind) (r : xrec)
+| SymQ (q : xquot).
+
+Definition symbol_univs (s : symbol) : list lean_name :=
+  match s with
+  | SymC c => xc_univs c
+  | SymI i | SymK i _ => xi_univs i
+  | SymR _ r => xrec_univs r
+  | SymQ q => xq_univs q
+  end.
+
+Definition symbols := KernameMap.t symbol.
+
+Definition symbol_table (ds : list xdecl) : symbols :=
+  fold_left (fun m d =>
+    match d with
+    | XDConst c => KernameMap.add (name_key (xc_name c)) (SymC c) m
+    | XDQuot q => KernameMap.add (name_key (xq_name q)) (SymQ q) m
+    | XDInd i =>
+      let m := KernameMap.add (name_key (xi_name i)) (SymI i) m in
+      let m := fold_left (fun m '(j, c) => KernameMap.add (name_key (xk_name c)) (SymK i j) m)
+        (combine (seq 0 (List.length (xi_ctors i))) (xi_ctors i)) m in
+      fold_left (fun m r => KernameMap.add (name_key (xrec_name r)) (SymR i r) m) (xi_recs i) m
+    end) ds (KernameMap.empty _).
+
+(** The translated declarations, by kernel name. *)
+Definition genv := KernameMap.t Env.global_decl.
+
+Record istate := {
+  st_globals : genv;
+  st_busy : KernameSet.t;
+  st_done : KernameSet.t;
+  st_decls : Env.global_declarations (* newest first *) }.
+
+Definition st_init : istate := {| st_globals := KernameMap.empty _; st_busy := KernameSet.empty;
+  st_done := KernameSet.empty; st_decls := [] |}.
+
+(** [Hashtbl.add st.globals]: visible to lookups, not a declaration. *)
+Definition add_global (st : istate) (k : kername) (d : Env.global_decl) : istate :=
+  {| st_globals := KernameMap.add k d (st_globals st); st_busy := st_busy st; st_done := st_done st;
+     st_decls := st_decls st |}.
+
+(** [push]: a declaration of the result. *)
+Definition push (st : istate) (k : kername) (d : Env.global_decl) : istate :=
+  {| st_globals := KernameMap.add k d (st_globals st); st_busy := st_busy st; st_done := st_done st;
+     st_decls := (k, d) :: st_decls st |}.
+
+Definition set_busy (st : istate) (busy : KernameSet.t) : istate :=
+  {| st_globals := st_globals st; st_busy := busy; st_done := st_done st; st_decls := st_decls st |}.
+Definition set_done (st : istate) (done_ : KernameSet.t) : istate :=
+  {| st_globals := st_globals st; st_busy := st_busy st; st_done := done_; st_decls := st_decls st |}.
+
+(** Universe parameters and their sorts. *)
+Definition uenv := list (lean_name * Sort.t).
+
+Fixpoint uassoc (n : lean_name) (env : uenv) : option Sort.t :=
+  match env with
+  | [] => None
+  | (m, u) :: env => if name_eqb n m then Some u else uassoc n env
+  end.
+
+Fixpoint level (env : uenv) (l : xlev) : ires Sort.t :=
+  match l with
+  | LvZero => IOk Sort.sSProp
+  | LvParam n => match uassoc n env with Some u => IOk u | None => IReject ("unbound universe " ^ show_name n) end
+  | LvSucc l => ilet s := level env l in IOk (Sort.super s)
+  | LvMax a b => ilet sb := level env b in ilet sa := level env a in IOk (Sort.sup sa sb)
+  | LvIMax a b =>
+    ilet v := level env b in
+    if Sort.is_sprop v then IOk v else ilet sa := level env a in IOk (Sort.sup sa v)
+  end.
+
+Definition sort_mask (us : list Sort.t) : N :=
+  fold_left N.lor (mapi (fun i u => if Sort.is_sprop u then N.shiftl 1 (N.of_nat i) else 0%N) us) 0%N.
+
+Fixpoint instance_of (us : list Sort.t) : ires Instance.t :=
+  match us with
+  | [] => IOk []
+  | Sort.sType u :: us => ilet r := instance_of us in IOk (u :: r)
+  | Sort.sSProp :: us => instance_of us
+  | Sort.sProp :: _ => IDecline "unexpected Prop universe"
+  end.
+
+Definition universe_context (ns : list lean_name) (mask : N) : ires (uenv * universes_decl) :=
+  if Nat.ltb 12 (List.length ns) then IDecline "too many sort-polymorphic universes" else
+  let '(env, _, names, cs) :=
+    fold_left (fun '(env, index, names, cs) '(i, n) =>
+      if N.testbit mask (N.of_nat i) then ((env ++ [(n, Sort.sSProp)])%list, index, names, cs)
+      else
+        let u := Universe.of_level (Level.lvar index) in
+        ((env ++ [(n, Sort.sType u)])%list, S index, (names ++ [nNamed (show_name n)])%list,
+         UnivConstraintSet.add (UnivConstraint.make type1_universe ConstraintType.Le u) cs))
+      (combine (seq 0 (List.length ns)) ns) ([], 0, [], UnivConstraintSet.empty) in
+  IOk (env, Polymorphic_ctx (AUContext.make names cs)).
+
+(** One call type for the mutually recursive functions of upstream.  The
+    weak-head evaluator and the type inference only read the translated
+    declarations ([genv]); translation and [ensure] add declarations. *)
+Inductive call : Type :=
+| CWhnf (g : genv) (t : term)
+| CInfer (g : genv) (ctx : Env.context) (t : term)
+| CAnnotate (g : genv) (ctx : Env.context) (t : term)
+| CProject (g : genv) (ctx : Env.context) (k : nat) (c : term)
+| CTranslate (st : istate) (env : uenv) (e : xexpr)
+| CEnsure (st : istate) (n : lean_name) (mask : N)
+| CImport (st : istate) (ds : list xdecl).
+
+Definition answer (c : call) : Type :=
+  match c with
+  | CTranslate _ _ _ => term * istate
+  | CEnsure _ _ _ | CImport _ _ => istate
+  | _ => term
+  end.
+
+Definition cret (c : call) : Type := ires (answer c).
+
+Abbreviation M A := (orec call cret (ires A)).
+
+Definition mret {A} (a : A) : M A := o_ret (IOk a).
+Definition mreject {A} (msg : string) : M A := o_ret (IReject msg).
+Definition mdecline {A} (msg : string) : M A := o_ret (IDecline msg).
+Definition mlift {A} (r : ires A) : M A := o_ret r.
+
+Definition mbind {A B} (m : M A) (k : A -> M B) : M B :=
+  orec_bind m (fun r => match r with
+    | IOk a => k a
+    | IReject msg => o_ret (IReject msg)
+    | IDecline msg => o_ret (IDecline msg)
+    end).
+
+Notation "'mlet' x ':=' m 'in' k" := (mbind m (fun x => k))
+  (at level 100, x pattern, m at level 200, k at level 200, right associativity).
+
+Fixpoint mmap {A B} (f : A -> M B) (l : list A) : M (list B) :=
+  match l with
+  | [] => mret []
+  | x :: l => mlet y := f x in mlet ys := mmap f l in mret (y :: ys)
+  end.
+
+(** [List.map2]: [Invalid_argument] after the common prefix. *)
+Fixpoint mmap2 {A B C} (f : A -> B -> M C) (l1 : list A) (l2 : list B) : M (list C) :=
+  match l1, l2 with
+  | [], [] => mret []
+  | a :: l1, b :: l2 => mlet c := f a b in mlet cs := mmap2 f l1 l2 in mret (c :: cs)
+  | _, _ => mdecline "List.map2"
+  end.
+
+(** The same, threading the state. *)
+Fixpoint smap {A B} (f : istate -> A -> M (B * istate)) (st : istate) (l : list A) : M (list B * istate) :=
+  match l with
+  | [] => mret ([], st)
+  | x :: l => mlet (y, st) := f st x in mlet (ys, st) := smap f st l in mret (y :: ys, st)
+  end.
+
+Fixpoint smap2 {A B C} (f : istate -> A -> B -> M (C * istate)) (st : istate) (l1 : list A) (l2 : list B) :
+    M (list C * istate) :=
+  match l1, l2 with
+  | [], [] => mret ([], st)
+  | a :: l1, b :: l2 => mlet (c, st) := f st a b in mlet (cs, st) := smap2 f st l1 l2 in mret (c :: cs, st)
+  | _, _ => mdecline "List.map2"
+  end.
+
+Fixpoint mlist_init_aux {A} (f : nat -> M A) (j n : nat) : M (list A) :=
+  match n with
+  | 0 => mret []
+  | S n => mlet x := f j in mlet xs := mlist_init_aux f (S j) n in mret (x :: xs)
+  end.
+Definition mlist_init {A} (n : nat) (f : nat -> M A) : M (list A) := mlist_init_aux f 0 n.
+
+(** The recursive calls. *)
+Definition whnf (g : genv) (t : term) : M term := o_rec (CWhnf g t) (fun r : ires term => o_ret r).
+Definition infer (g : genv) (ctx : Env.context) (t : term) : M term :=
+  o_rec (CInfer g ctx t) (fun r : ires term => o_ret r).
+Definition annotate (g : genv) (ctx : Env.context) (t : term) : M term :=
+  o_rec (CAnnotate g ctx t) (fun r : ires term => o_ret r).
+Definition project (g : genv) (ctx : Env.context) (k : nat) (c : term) : M term :=
+  o_rec (CProject g ctx k c) (fun r : ires term => o_ret r).
+Definition translate (st : istate) (env : uenv) (e : xexpr) : M (term * istate) :=
+  o_rec (CTranslate st env e) (fun r : ires (term * istate) => o_ret r).
+Definition ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
+  o_rec (CEnsure st n mask) (fun r : ires istate => o_ret r).
+
+Definition lookup (g : genv) (k : kername) : ires Env.global_decl :=
+  match KernameMap.find k g with
+  | Some d => IOk d
+  | None => IDecline ("missing translated declaration " ^ snd k)
+  end.
+
+Definition idecl (g : genv) (i : inductive) : ires (Env.mutual_inductive_body * Env.one_inductive_body) :=
+  ilet d := lookup g (inductive_mind i) in
+  match d with
+  | Env.InductiveDecl m => ilet b := hd_i (Env.ind_bodies m) in IOk (m, b)
+  | _ => IDecline "expected inductive declaration"
+  end.
+
+Definition is_rel (j : nat) (t : term) : bool := match t with tRel n => Nat.eqb n j | _ => false end.
+
+(** *** Weak-head evaluation
+
+    Used only to discover binder relevances and projection metadata. *)
+Definition step_whnf (g : genv) (t : term) : M term :=
+  match t with
+  | tCast c _ _ => whnf g c
+  | tLetIn _ v _ b => whnf g (subst0 [v] b)
+  | tConst k u =>
+    mlet d := mlift (lookup g k) in
+    match d with
+    | Env.ConstantDecl cb => match Env.cst_body cb with Some b => whnf g (inst u b) | None => mret t end
+    | _ => mret t
+    end
+  | tApp f args =>
+    mlet f := whnf g f in
+    match f, args with
+    | tLambda _ _ b, x :: xs => whnf g (app (subst0 [x] b) xs)
+    | tApp h xs, ys => whnf g (app h (xs ++ ys)%list)
+    | tFix ds i, _ =>
+      mlet d := mlift (nth_i ds i) in
+      let k := rarg d in
+      if Nat.leb (List.length args) k then mret (app f args) else
+      let '(domains, _) := products (dtype d) in
+      mlet dom := mlift (nth_i domains k) in
+      if relevance_eqb (binder_relevance (decl_name dom)) Irrelevant then mret (app f args) else
+      mlet a := mlift (nth_i args k) in
+      mlet a := whnf g a in
+      match fst (deapp a) with
+      | tConstruct _ _ _ =>
+        let fs := List.rev (mapi (fun i _ => tFix ds i) ds) in
+        whnf g (app (subst0 fs (dbody d)) args)
+      | _ => mret (app f args)
+      end
+    | _, _ => mret (app f args)
+    end
+  | tProj p c =>
+    mlet c := whnf g c in
+    let '(h, args) := deapp c in
+    match h with
+    | tConstruct _ _ _ => mlet a := mlift (nth_i args (proj_npars p + proj_arg p)) in whnf g a
+    | _ => mret (tProj p c)
+    end
+  | tCase ci p c bs =>
+    mlet c := whnf g c in
+    let '(h, args) := deapp c in
+    match h with
+    | tConstruct i k _ =>
+      if eq_inductive i (ci_ind ci) then
+        mlet b := mlift (nth_i bs k) in
+        mlet xs := mlift (drop (ci_npar ci) args) in
+        whnf g (subst0 (List.rev xs) (bbody b))
+      else mret (tCase ci p c bs)
+    | _ => mret (tCase ci p c bs)
+    end
+  | _ => mret t
+  end.
+
+Fixpoint apply_type (g : genv) (ty : term) (args : list term) : M term :=
+  match args with
+  | [] => mret ty
+  | arg :: args =>
+    mlet ty := whnf g ty in
+    match ty with
+    | tProd _ _ b => apply_type g (subst0 [arg] b) args
+    | _ => mreject "application has a non-function type"
+    end
+  end.
+
+Definition sort_of (g : genv) (ctx : Env.context) (a : term) : M Sort.t :=
+  mlet ty := infer g ctx a in
+  mlet ty := whnf g ty in
+  match ty with
+  | tSort s => mret s
+  | _ => mreject "cannot discover the sort of a binder type"
+  end.
+
+(** *** Type inference *)
+Definition step_infer (g : genv) (ctx : Env.context) (t : term) : M term :=
+  match t with
+  | tRel n => mlet d := mlift (nth_i ctx n) in mret (lift0 (n + 1) (decl_type d))
+  | tSort s => mret (tSort (Sort.super s))
+  | tConst k u =>
+    mlet d := mlift (lookup g k) in
+    match d with
+    | Env.ConstantDecl d => mret (inst u (Env.cst_type d))
+    | _ => mdecline "constant reference names an inductive"
+    end
+  | tInd i u => mlet (_, d) := mlift (idecl g i) in mret (inst u (Env.ind_type d))
+  | tConstruct i k u =>
+    mlet (_, d) := mlift (idecl g i) in
+    mlet c := mlift (nth_i (Env.ind_ctors d) k) in
+    mret (inst u (Env.cstr_type c))
+  | tApp f args => mlet ty := infer g ctx f in apply_type g ty args
+  | tLambda n a b => mlet tb := infer g (Env.vass n a :: ctx) b in mret (tProd n a tb)
+  | tProd n a b =>
+    mlet sa := sort_of g ctx a in
+    mlet sb := sort_of g (Env.vass n a :: ctx) b in
+    mret (tSort (Sort.sort_of_product sa sb))
+  | tLetIn n v a b => mlet tb := infer g (Env.vdef n v a :: ctx) b in mret (subst0 [v] tb)
+  | tCast _ _ ty => mret ty
+  | tFix ds i | tCoFix ds i => mlet d := mlift (nth_i ds i) in mret (dtype d)
+  | tProj p c =>
+    mlet ty := infer g ctx c in
+    mlet ty := whnf g ty in
+    let '(h, args) := deapp ty in
+    match h with
+    | tInd i u =>
+      if negb (eq_inductive i (proj_ind p)) then mdecline "projection type mismatch" else
+      mlet (m, d) := mlift (idecl g i) in
+      mlet c0 := mlift (hd_i (Env.ind_ctors d)) in
+      let fields := List.rev (Env.cstr_args c0) in
+      let k := proj_arg p in
+      let prev := list_init k (fun j =>
+        tProj {| proj_ind := proj_ind p; proj_npars := proj_npars p; proj_arg := j |} c) in
+      (* right to left: the field, then the parameters *)
+      mlet field := mlift (nth_i fields k) in
+      mlet pars := mlift (take (Env.ind_npars m) args) in
+      mret (subst0 (List.rev prev ++ List.rev pars)%list (inst u (decl_type field)))
+    | _ => mdecline "cannot infer projection scrutinee"
+    end
+  | tCase ci p c _ =>
+    mlet ty := infer g ctx c in
+    mlet ty := whnf g ty in
+    let '(_, args) := deapp ty in
+    mlet xs := mlift (drop (ci_npar ci) args) in
+    mret (subst0 (c :: List.rev xs) (preturn p))
+  | _ => mdecline "cannot infer unsupported Template syntax"
+  end.
+
+(** *** Relevance annotation and projections *)
+
+Definition annotate_name (g : genv) (ctx : Env.context) (n : aname) (a : term) : M aname :=
+  mlet s := sort_of g ctx a in mret (with_relevance n (relevance_of_sort s)).
+
+(** The context of [ds] (outermost first) under [ctx], with the
+    parameters [pars] substituted, and the substituted declarations. *)
+Definition telescope (ctx : Env.context) (pars : list term) (ds : Env.context) : Env.context * Env.context :=
+  fold_left (fun '(ctx, acc) d =>
+    let a := subst (List.rev pars) (List.length acc) (decl_type d) in
+    let d := {| decl_name := decl_name d; decl_body := decl_body d; decl_type := a |} in
+    (d :: ctx, (acc ++ [d])%list)) ds (ctx, []).
+
+Definition inst_decl (u : Instance.t) (d : Env.context_decl) : Env.context_decl :=
+  {| decl_name := decl_name d; decl_body := decl_body d; decl_type := inst u (decl_type d) |}.
+
+Definition projection_prefix : string := "projection:".
+
+Fixpoint last_colon (s : string) (i : nat) (best : option nat) : option nat :=
+  match s with
+  | String.EmptyString => best
+  | String.String b s => last_colon s (S i) (if Byte.eqb b ":"%byte then Some i else best)
+  end.
+
+Definition digit_value (b : Byte.byte) : option N :=
+  let n := Byte.to_N b in if (48 <=? n)%N && (n <=? 57)%N then Some (n - 48)%N else None.
+
+Fixpoint parse_digits (s : string) (acc : N) : option N :=
+  match s with
+  | String.EmptyString => Some acc
+  | String.String b s => match digit_value b with Some d => parse_digits s (acc * 10 + d)%N | None => None end
+  end.
+
+(** A nonempty sequence of decimal digits ([int_of_string] on the
+    strings the translation produces). *)
+Definition parse_decimal (s : string) : option N :=
+  match s with String.EmptyString => None | _ => parse_digits s 0%N end.
+
+(** [noccur_between]'s negation, as upstream's [occurs]. *)
+Definition occurs (j l : nat) (a : term) : bool := negb (noccur_between (l - 1 - j) 1 a).
+
+Definition step_annotate (g : genv) (ctx : Env.context) (t : term) : M term :=
+  match t with
+  | tProd n a b =>
+    mlet a := annotate g ctx a in
+    mlet n := annotate_name g ctx n a in
+    mlet b := annotate g (Env.vass n a :: ctx) b in
+    mret (tProd n a b)
+  | tLambda n a b =>
+    mlet a := annotate g ctx a in
+    mlet n := annotate_name g ctx n a in
+    mlet b := annotate g (Env.vass n a :: ctx) b in
+    mret (tLambda n a b)
+  | tLetIn n v a b =>
+    mlet a := annotate g ctx a in
+    mlet n := annotate_name g ctx n a in
+    mlet v := annotate g ctx v in
+    mlet b := annotate g (Env.vdef n v a :: ctx) b in
+    mret (tLetIn n v a b)
+  | tApp (tVar encoded) (c :: rest) =>
+    (* a projection, applied to [rest] when Lean applies it further *)
+    if negb (String.prefix projection_prefix encoded) then mdecline "unsupported free variable" else
+    match last_colon encoded 0 None with
+    | None => mdecline "String.rindex"
+    | Some split =>
+      if Nat.ltb split 11 then mdecline "String.sub" else
+      let name := String.substring 11 (split - 11) encoded in
+      match parse_decimal (String.substring (S split) (String.length encoded - split - 1) encoded) with
+      | None => mdecline "int_of_string"
+      | Some k =>
+        mlet c := annotate g ctx c in
+        mlet ty := infer g ctx c in
+        mlet ty := whnf g ty in
+        match fst (deapp ty) with
+        | tInd i _ =>
+          let actual := snd (inductive_mind i) in
+          if negb (String.prefix (name ^ "@") actual) then mreject "projection structure name mismatch"
+          else
+            (* right to left: the further arguments, then the projection *)
+            mlet rest := mmap (annotate g ctx) rest in
+            mlet p := project g ctx (N.to_nat k) c in
+            mret (app p rest)
+        | _ => mreject "projection scrutinee is not an inductive"
+        end
+      end
+    end
+  | tApp f xs =>
+    (* right to left: the arguments, then the head *)
+    mlet xs := mmap (annotate g ctx) xs in
+    mlet f := annotate g ctx f in
+    mret (app f xs)
+  | tProj p c => mlet c := annotate g ctx c in mret (tProj p c)
+  | tCase ci p c bs =>
+    mlet c := annotate g ctx c in
+    mlet ty := infer g ctx c in
+    mlet ty := whnf g ty in
+    let '(h, args) := deapp ty in
+    match h with
+    | tInd i u =>
+      if negb (eq_inductive i (ci_ind ci)) then mdecline "case inductive mismatch" else
+      mlet (m, d) := mlift (idecl g i) in
+      mlet pars := mlift (take (Env.ind_npars m) args) in
+      let idx := map (inst_decl u) (List.rev (Env.ind_indices d)) in
+      let '(pctx, ids) := telescope ctx pars idx in
+      let ni := List.length ids in
+      let selfty := app (tInd i u) (map (lift0 ni) pars ++ vars ni ni)%list in
+      let self := Env.vass (with_relevance (binder []) (Env.ind_relevance d)) selfty in
+      mlet preturn := annotate g (self :: pctx) (preturn p) in
+      let p := {| puinst := puinst p; pparams := pars; pcontext := pcontext p; preturn := preturn;
+                  pinvert := pinvert p |} in
+      mlet bs := mmap2 (fun cd b =>
+        let ds := map (inst_decl u) (List.rev (Env.cstr_args cd)) in
+        let '(bctx, _) := telescope ctx pars ds in
+        mlet body := annotate g bctx (bbody b) in
+        mret {| bcontext := bcontext b; bbody := body |}) (Env.ind_ctors d) bs in
+      mlet result := infer g ctx (tCase ci p c bs) in
+      mlet s := sort_of g ctx result in
+      mret (tCase {| ci_ind := ci_ind ci; ci_npar := ci_npar ci; ci_relevance := relevance_of_sort s |} p c bs)
+    | _ => mdecline "case scrutinee is not inductive"
+    end
+  | tFix ds i =>
+    mlet ds := mmap (fun d =>
+      mlet ty := annotate g ctx (dtype d) in
+      mlet n := annotate_name g ctx (dname d) ty in
+      mret {| dname := n; dtype := ty; dbody := dbody d; rarg := rarg d |}) ds in
+    let n := List.length ds in
+    let fctx := (List.rev (map (fun d => Env.vass (dname d) (lift0 (n - 1) (dtype d))) ds) ++ ctx)%list in
+    mlet ds := mmap (fun d =>
+      mlet body := annotate g fctx (dbody d) in
+      mret {| dname := dname d; dtype := dtype d; dbody := body; rarg := rarg d |}) ds in
+    mret (tFix ds i)
+  | _ => mret t
+  end.
+
+Definition is_quot_kn (k : kername) : bool :=
+  Kername.eqb k (kn quot_name 0) || Kername.eqb k (kn quot_name 1).
+
+Definition step_project (g : genv) (ctx : Env.context) (k : nat) (c : term) : M term :=
+  mlet ty := infer g ctx c in
+  mlet ty := whnf g ty in
+  let '(h, args) := deapp ty in
+  match h with
+  | tInd i u =>
+    if is_quot_kn (inductive_mind i) then mreject "Quot has no source projection interface" else
+    mlet (m, d) := mlift (idecl g i) in
+    match Env.ind_indices d with
+    | _ :: _ => mreject "projection of an indexed inductive"
+    | [] =>
+      match Env.ind_ctors d with
+      | [cd] =>
+        let fields := List.rev (Env.cstr_args cd) in
+        let nf := List.length fields in
+        if Nat.leb nf k then mreject "projection index out of range" else
+        mlet field := mlift (nth_i fields k) in
+        mlet _ := (if Sort.is_sprop (Env.ind_sort d) then
+          if relevance_eqb (binder_relevance (decl_name field)) Relevant then
+            mreject "data projection from a proposition"
+          else if existsb (fun '(j, fj) =>
+              Nat.ltb j k && relevance_eqb (binder_relevance (decl_name fj)) Relevant &&
+              existsb (fun '(l, dl) => Nat.ltb j l && occurs j l (decl_type dl))
+                (combine (seq 0 nf) fields))
+            (combine (seq 0 nf) fields)
+          then mreject "proof projection follows a dependent data field"
+          else mret tt
+          else mret tt) in
+        if Nat.ltb k (List.length (Env.ind_projs d)) then
+          mret (tProj {| proj_ind := i; proj_npars := Env.ind_npars m; proj_arg := k |} c)
+        else
+          (* Structures without primitive projections (proof structures
+             with a data field) use elimination instead. Only
+             earlier fields actually occurring in the result type need to be
+             projected. *)
+          mlet pars := mlift (take (Env.ind_npars m) args) in
+          let selfty := app (tInd i u) pars in
+          let selfname := with_relevance (binder []) (Env.ind_relevance d) in
+          let selfctx := Env.vass selfname selfty :: ctx in
+          let fieldtype := inst u (decl_type field) in
+          mlet earlier := mlist_init k (fun j =>
+            if occurs j k fieldtype then project g selfctx j (rel 0) else mret (tSort Sort.sSProp)) in
+          let preturn := subst0 (List.rev earlier ++ List.rev (map (lift0 1) pars))%list fieldtype in
+          let p := {| puinst := u; pparams := pars; pcontext := [selfname]; preturn := preturn;
+                      pinvert := Some [] |} in
+          let b := {| bcontext := map decl_name (Env.cstr_args cd); bbody := rel (nf - 1 - k) |} in
+          let ci := {| ci_ind := i; ci_npar := Env.ind_npars m;
+                       ci_relevance := binder_relevance (decl_name field) |} in
+          annotate g ctx (tCase ci p c [b])
+      | _ => mreject "projection of a non-structure"
+      end
+    end
+  | _ => mdecline "cannot expose projection type"
+  end.
+
+(** *** Translation and declarations *)
+
+Section Translate.
+Variable syms : symbols.
+
+Definition symbol_of (n : lean_name) : ires symbol :=
+  match KernameMap.find (name_key n) syms with
+  | Some s => IOk s
+  | None => IDecline ("unexported dependency " ^ show_name n)
+  end.
+
+Definition nat_name : lean_name := [NStr "Nat"].
+
+Definition reference (st : istate) (n : lean_name) (us : list Sort.t) : M (term * istate) :=
+  mlet s := mlift (symbol_of n) in
+  if Nat.ltb 12 (List.length (symbol_univs s)) then mdecline "too many sort-polymorphic universes" else
+  if negb (Nat.eqb (List.length us) (List.length (symbol_univs s))) then
+    mreject ("universe arity mismatch for " ^ show_name n) else
+  let mask := sort_mask us in
+  mlet u := mlift (instance_of us) in
+  mlet st := ensure st n mask in
+  let t := match s with
+    | SymC _ => tConst (kn n mask) u
+    | SymR _ _ => tConst (kn_rec n mask) u
+    | SymI _ => tInd (ind (kn n mask)) u
+    | SymK i k => tConstruct (ind (kn (xi_name i) mask)) k u
+    | SymQ q =>
+      match xq_kind q with
+      | QType => tInd (ind (kn n mask)) u
+      | QCtor => tConstruct (ind (kn quot_name mask)) 0 u
+      | QLift | QInd => tConst (kn n mask) u
+      end
+    end in
+  mret (t, st).
+
+Definition step_translate (st : istate) (env : uenv) (e : xexpr) : M (term * istate) :=
+  match e with
+  | XBVar n => mret (rel (N.to_nat n), st)
+  | XSort l => mlet s := mlift (level env l) in mret (tSort s, st)
+  | XConst n us => mlet us := mlift (imap (level env) us) in reference st n us
+  (* right to left: the argument, then the function *)
+  | XApp f x =>
+    mlet (x, st) := translate st env x in
+    mlet (f, st) := translate st env f in
+    mret (app f [x], st)
+  | XLam n a b =>
+    mlet (b, st) := translate st env b in
+    mlet (a, st) := translate st env a in
+    mret (tLambda (binder n) a b, st)
+  | XPi n a b =>
+    mlet (b, st) := translate st env b in
+    mlet (a, st) := translate st env a in
+    mret (tProd (binder n) a b, st)
+  | XLet n a v b =>
+    mlet (b, st) := translate st env b in
+    mlet (a, st) := translate st env a in
+    mlet (v, st) := translate st env v in
+    mret (tLetIn (binder n) v a b, st)
+  | XProj n k c =>
+    mlet (c, st) := translate st env c in
+    (* The instance is recovered when annotating projections; source [Proj]
+       carries the structure name but no universe instance. *)
+    mret (tApp (tVar (projection_prefix ^ render_name n ^ ":" ^ string_of_N k)) [c], st)
+  | XNat s =>
+    match parse_decimal s with
+    | Some k =>
+      if (100000 <? k)%N then mdecline "natural literal is too large" else
+      mlet (zero, st) := reference st (nat_name ++ [NStr "zero"])%list [] in
+      mlet (succ, st) := reference st (nat_name ++ [NStr "succ"])%list [] in
+      mret (Nat.iter (N.to_nat k) (fun acc => app succ [acc]) zero, st)
+    | None => mdecline "natural literal is too large"
+    end
+  | XStr _ => mdecline "string literals are not implemented by the direct importer"
+  end.
+
+Definition translate_annotated (st : istate) (env : uenv) (e : xexpr) : M (term * istate) :=
+  mlet (t, st) := translate st env e in
+  mlet t := annotate (st_globals st) [] t in
+  mret (t, st).
+
+Definition build_constant (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (n : lean_name)
+    (c : xconst) : M istate :=
+  mlet (ty, st) := translate_annotated st env (xc_type c) in
+  mlet _ := (if xc_theorem c then
+    mlet s := sort_of (st_globals st) [] ty in
+    if Sort.is_sprop s then mret tt
+    else mreject ("theorem " ^ show_name (xc_name c) ^ " does not prove a proposition")
+    else mret tt) in
+  mlet (body, st) := (match xc_body c with
+    | Some e => mlet (b, st) := translate_annotated st env e in mret (Some b, st)
+    | None => mret (None, st)
+    end) in
+  mlet s := sort_of (st_globals st) [] ty in
+  mret (push st (kn n mask) (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := body;
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |})).
+
+(** Lean may give a constructor's parameters different binder names, and
+    types only definitionally equal to the inductive arity's (an [id Type]
+    for a [Type]). Template readback uses one shared parameter context, so
+    the constructor takes the arity's binders; [build_ctor] declares a
+    certificate when the types differ. *)
+Fixpoint rename (ps : Env.context) (t : term) : ires term :=
+  match ps, t with
+  | [], t => IOk t
+  | p :: ps, tProd _ _ b => ilet b := rename ps b in IOk (tProd (decl_name p) (decl_type p) b)
+  | _, _ => IDecline "constructor parameter telescope mismatch"
+  end.
+
+(** Syntactic equality of two terms, through the printer, which is
+    injective on the terms of the format ([parse_print_term_file]); a term
+    outside the format is unequal to everything, which only adds a
+    certificate. *)
+Definition same_term (a b : term) : bool :=
+  match print_term_file_checked a, print_term_file_checked b with
+  | Some s, Some s' => String.eqb s s'
+  | _, _ => false
+  end.
+
+(** The certificate for the parameters [cparams] of a constructor, whose
+    types differ from the arity's [params]: [fun (ps : cparams) => p_n] at
+    [forall (ps : params), P_n], which the checker accepts only when the
+    binder domains are convertible. *)
+Definition ctor_params_name (n : lean_name) (mask : N) : kername :=
+  (MPfile ["LeanDirectCtorParams"], snd (kn n mask)).
+
+Definition is_irrelevant (d : Env.context_decl) : bool := relevance_eqb (binder_relevance (decl_name d)) Irrelevant.
+Definition is_relevant (d : Env.context_decl) : bool := relevance_eqb (binder_relevance (decl_name d)) Relevant.
+
+Definition build_ctor (env : uenv) (uctx : universes_decl) (mask : N) (k : kername) (nparams : nat)
+    (params : Env.context) (st : istate) (c : xctor) : M (Env.constructor_body * istate) :=
+  mlet (cty, st) := translate_annotated st env (xk_type c) in
+  let cparams := firstn nparams (fst (products cty)) in
+  if negb (Nat.eqb (List.length cparams) nparams) then mreject "constructor parameter telescope mismatch" else
+  mlet st := (if existsb (fun '(p, c) => negb (same_term (decl_type p) (decl_type c))) (combine params cparams)
+    then
+      mlet last := mlift (nth_i params (nparams - 1)) in
+      mlet claimed := annotate (st_globals st) [] (prods params (lift0 1 (decl_type last))) in
+      mlet body := annotate (st_globals st) []
+        (lambdas (map (fun '(p, c) => Env.vass (decl_name p) (decl_type c)) (combine params cparams)) (rel 0)) in
+      mlet s := sort_of (st_globals st) [] claimed in
+      mret (push st (ctor_params_name (xk_name c) mask) (Env.ConstantDecl {| Env.cst_type := claimed;
+        Env.cst_body := Some body; Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |}))
+    else mret st) in
+  mlet cty := mlift (rename params cty) in
+  let '(cds, result) := products cty in
+  mlet fields := mlift (drop nparams cds) in
+  if negb (Nat.eqb (List.length fields) (xk_nfields c)) then mreject "constructor field count mismatch" else
+  let '(h, args) := deapp result in
+  mlet _ := (match h with
+    | tInd j _ => if eq_inductive j (ind k) then mret tt else mreject "constructor result is not its inductive"
+    | _ => mreject "constructor result is not its inductive"
+    end) in
+  mlet indices := mlift (drop nparams args) in
+  mret ({| Env.cstr_name := show_name (xk_name c); Env.cstr_args := List.rev fields;
+           Env.cstr_indices := indices; Env.cstr_type := cty; Env.cstr_arity := xk_nfields c |}, st).
+
+Definition build_inductive (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (i : xind) :
+    M istate :=
+  mlet (ty, st) := translate_annotated st env (xi_type i) in
+  let '(ds, result) := products ty in
+  if negb (Nat.eqb (List.length ds) (xi_nparams i + xi_nindices i)) then
+    mreject "inductive telescope length mismatch" else
+  mlet s := (match result with tSort s => mret s | _ => mreject "inductive arity does not end in a sort" end) in
+  mlet params := mlift (take (xi_nparams i) ds) in
+  mlet indices := mlift (drop (xi_nparams i) ds) in
+  let body := {| Env.ind_name := show_name (xi_name i); Env.ind_indices := List.rev indices;
+    Env.ind_sort := s; Env.ind_type := ty; Env.ind_kelim := IntoSProp; Env.ind_ctors := [];
+    Env.ind_projs := []; Env.ind_relevance := relevance_of_sort s |} in
+  let m := {| Env.ind_finite := if xi_recursive i then Finite else BiFinite;
+    Env.ind_npars := xi_nparams i; Env.ind_params := List.rev params; Env.ind_bodies := [body];
+    Env.ind_universes := uctx; Env.ind_variance := None |} in
+  let k := kn (xi_name i) mask in
+  let st := add_global st k (Env.InductiveDecl m) in
+  mlet (ctors, st) := smap (build_ctor env uctx mask k (xi_nparams i) params) st (xi_ctors i) in
+  let covered cd :=
+    forallb (fun '(j, d) => is_irrelevant d || existsb (is_rel j) (Env.cstr_indices cd))
+      (combine (seq 0 (List.length (Env.cstr_args cd))) (Env.cstr_args cd)) in
+  let kelim := if negb (Sort.is_sprop s) || (Nat.leb (List.length ctors) 1 && forallb covered ctors)
+    then IntoAny else IntoSProp in
+  let projs := match ctors with
+    | [c] =>
+      if (match indices with [] => true | _ => false end) && negb (xi_recursive i) &&
+         (negb (Sort.is_sprop s) || forallb is_irrelevant (Env.cstr_args c)) then
+        mapi (fun j d => {| Env.proj_name := match binder_name (decl_name d) with
+            | nNamed n => n | _ => "field" ^ string_of_nat j end;
+            Env.proj_relevance := binder_relevance (decl_name d);
+            (* under the parameters and the record, earlier fields as its projections *)
+            Env.proj_type := subst0 (List.rev (list_init j (fun l =>
+              tProj {| proj_ind := ind k; proj_npars := xi_nparams i; proj_arg := l |} (rel 0))))
+              (lift 1 j (decl_type d)) |})
+          (List.rev (Env.cstr_args c))
+      else []
+    | _ => []
+    end in
+  let body := {| Env.ind_name := Env.ind_name body; Env.ind_indices := Env.ind_indices body;
+    Env.ind_sort := Env.ind_sort body; Env.ind_type := Env.ind_type body; Env.ind_kelim := kelim;
+    Env.ind_ctors := ctors; Env.ind_projs := projs; Env.ind_relevance := Env.ind_relevance body |} in
+  let st := push st k (Env.InductiveDecl {| Env.ind_finite := Env.ind_finite m; Env.ind_npars := Env.ind_npars m;
+    Env.ind_params := Env.ind_params m; Env.ind_bodies := [body]; Env.ind_universes := Env.ind_universes m;
+    Env.ind_variance := Env.ind_variance m |}) in
+  mret (fold_left (fun st c => set_done st (KernameSet.add (kn (xk_name c) mask) (st_done st))) (xi_ctors i) st).
+
+(** [abstract]: the recursive references to the recursor [k] at its own
+    instance [own] become variables; a reference at another instance is
+    a refusal ([bad_self_reference] finds one, in the subterms
+    [abstract] visits). *)
+Fixpoint bad_self_reference (k : kername) (own : Instance.t) (t : term) : bool :=
+  match t with
+  | tConst k' u => Kername.eqb k' k && negb (Instance.eqb u own)
+  | tProd _ a b | tLambda _ a b => bad_self_reference k own a || bad_self_reference k own b
+  | tLetIn _ v a b => bad_self_reference k own v || bad_self_reference k own a || bad_self_reference k own b
+  | tApp f xs => bad_self_reference k own f || existsb (bad_self_reference k own) xs
+  | tCase _ p c bs =>
+    existsb (bad_self_reference k own) (pparams p) || bad_self_reference k own (preturn p)
+    || bad_self_reference k own c || existsb (fun b => bad_self_reference k own (bbody b)) bs
+  | tProj _ c => bad_self_reference k own c
+  | _ => false
+  end.
+
+Fixpoint abstract_self (k : kername) (depth : nat) (t : term) : term :=
+  match t with
+  | tConst k' u => if Kername.eqb k' k then rel depth else t
+  | tProd n a b => tProd n (abstract_self k depth a) (abstract_self k (S depth) b)
+  | tLambda n a b => tLambda n (abstract_self k depth a) (abstract_self k (S depth) b)
+  | tLetIn n v a b => tLetIn n (abstract_self k depth v) (abstract_self k depth a) (abstract_self k (S depth) b)
+  | tApp f xs => app (abstract_self k depth f) (map (abstract_self k depth) xs)
+  | tCase ci p c bs =>
+    tCase ci {| puinst := puinst p; pparams := map (abstract_self k depth) (pparams p);
+                pcontext := pcontext p; preturn := abstract_self k (depth + List.length (pcontext p)) (preturn p);
+                pinvert := pinvert p |}
+      (abstract_self k depth c)
+      (map (fun b => {| bcontext := bcontext b; bbody := abstract_self k (depth + List.length (bcontext b)) (bbody b) |}) bs)
+  | tProj p c => tProj p (abstract_self k depth c)
+  | t => t
+  end.
+
+(** Are the indices [idx] a permutation of the [nf] fields? *)
+Definition indices_permute_fields (idx : list term) (nf : nat) : bool :=
+  Nat.eqb (List.length idx) nf &&
+  forallb (fun j => existsb (is_rel j) idx) (seq 0 nf).
+
+Fixpoint find_rel (target : nat) (indices : list term) (ts : list term) (k : nat) : ires (option term) :=
+  match ts with
+  | [] => IOk None
+  | t :: ts =>
+    if is_rel target t then ilet x := nth_i indices k in IOk (Some x) else find_rel target indices ts (S k)
+  end.
+
+Fixpoint all_some {A} (l : list (option A)) : option (list A) :=
+  match l with
+  | [] => Some []
+  | Some x :: l => option_map (cons x) (all_some l)
+  | None :: _ => None
+  end.
+
+Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (i : xind) (r : xrec) :
+    M istate :=
+  if negb (Nat.eqb (xrec_nmotives r) 1) || negb (Nat.eqb (xrec_nparams r) (xi_nparams i))
+     || negb (Nat.eqb (xrec_nindices r) (xi_nindices i))
+     || negb (Nat.eqb (xrec_nminors r) (List.length (xi_ctors i)))
+     || negb (Nat.eqb (List.length (xrec_rules r)) (List.length (xi_ctors i)))
+  then mreject ("inconsistent recursor metadata for " ^ show_name (xrec_name r)) else
+  mlet ius := mlift (imap (fun n => match uassoc n env with Some u => IOk u
+    | None => IDecline "missing recursor inductive universe" end) (xi_univs i)) in
+  mlet (it, st) := reference st (xi_name i) ius in
+  mlet (ii, iu) := (match it with tInd j u => mret (j, u) | _ => mdecline "assert false" end) in
+  mlet (m, d) := mlift (idecl (st_globals st) ii) in
+  mlet (ty, st) := translate_annotated st env (xrec_type r) in
+  let '(ds, _) := products ty in
+  let total := List.length ds in
+  let prefix := xrec_nparams r + 1 + xrec_nminors r in
+  if negb (Nat.eqb total (prefix + xrec_nindices r + 1)) then mdecline "recursor telescope length mismatch" else
+  let k := kn_rec (xrec_name r) mask in
+  mlet s := sort_of (st_globals st) [] ty in
+  let st := add_global st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := None;
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |}) in
+  let pars := vars (xrec_nparams r) total in
+  let motive := rel (total - 1 - xrec_nparams r) in
+  let ni := xrec_nindices r in
+  let p := {| puinst := iu; pparams := pars;
+    pcontext := with_relevance (binder []) (Env.ind_relevance d) :: map decl_name (Env.ind_indices d);
+    preturn := app (lift0 (ni + 1) motive) (vars ni (ni + 1) ++ [rel 0])%list;
+    pinvert := Some (vars ni (ni + 1)) |} in
+  mlet (branches, st) := smap2 (fun st c cd =>
+    mlet q := (match filter (fun q => name_eqb (xru_ctor q) (xk_name c)) (xrec_rules r) with
+      | [q] => mret q
+      | _ => mdecline ("missing/duplicate recursor rule for " ^ show_name (xk_name c))
+      end) in
+    if negb (Nat.eqb (xru_nfields q) (xk_nfields c)) then mdecline "recursor rule field count mismatch" else
+    let nf := xk_nfields c in
+    mlet (rhs, st) := translate st env (xru_rhs q) in
+    mret ({| bcontext := map decl_name (Env.cstr_args cd);
+             bbody := app rhs (map (lift0 nf) (vars prefix total) ++ vars nf nf)%list |}, st))
+    st (xi_ctors i) (Env.ind_ctors d) in
+  let eta := match Env.ind_ctors d, Env.ind_indices d with
+    | [cd], [] => Nat.eqb (List.length (Env.ind_projs d)) (List.length (Env.cstr_args cd))
+    | _, _ => false
+    end in
+  mlet indexed_fields := mlift (match Env.ind_ctors d, branches with
+    | [cd], [_] =>
+      let nf := List.length (Env.cstr_args cd) in
+      if Sort.is_sprop (Env.ind_sort d) && forallb is_relevant (Env.cstr_args cd) &&
+         indices_permute_fields (Env.cstr_indices cd) nf then
+        let indices := list_init ni (fun j => rel (total - 1 - prefix - j)) in
+        ilet fields := imap (fun j => find_rel (nf - 1 - j) indices (Env.cstr_indices cd) 0) (seq 0 nf) in
+        IOk (all_some fields)
+      else IOk None
+    | _, _ => IOk None
+    end) in
+  mlet body := (if eta then
+      mlet cd := mlift (hd_i (Env.ind_ctors d)) in
+      let nf := List.length (Env.cstr_args cd) in
+      let projections := list_init nf (fun j =>
+        tProj {| proj_ind := ii; proj_npars := Env.ind_npars m; proj_arg := j |} (rel 0)) in
+      mlet b := mlift (hd_i branches) in
+      mret (lambdas ds (subst0 (List.rev projections) (bbody b)))
+    else match indexed_fields with
+    | Some fields =>
+      (* When all fields of an indexed proposition are already supplied by
+         its indices, the branch can be instantiated from those indices. The
+         checker verifies its type, including equality of the constructor's
+         computed indices and the actual indices and proof irrelevance. *)
+      mlet b := mlift (hd_i branches) in
+      mret (lambdas ds (subst0 (List.rev fields) (bbody b)))
+    | None =>
+      mret (lambdas ds (tCase {| ci_ind := ii; ci_npar := Env.ind_npars m; ci_relevance := Relevant |}
+        p (rel 0) branches))
+    end) in
+  (* Abstract only recursive references at the recursor's own instance. *)
+  mlet own := mlift (instance_of (map snd env)) in
+  mlet body := (if xi_recursive i then
+      let body := lift0 1 body in
+      if bad_self_reference k own body then mdecline "universe-changing recursive recursor call" else
+      mret (tFix [{| dname := binder (xrec_name r); dtype := ty; dbody := abstract_self k 0 body;
+                     rarg := total - 1 |}] 0)
+    else mret body) in
+  mlet body := annotate (st_globals st) [] body in
+  mlet s := sort_of (st_globals st) [] ty in
+  mret (push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |})).
+
+Definition eq_name : lean_name := [NStr "Eq"].
+
+Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (q : xquot) :
+    M istate :=
+  mlet u0 := mlift (hd_i (xq_univs q)) in
+  mlet u := mlift (match uassoc u0 env with Some u => IOk u | None => IDecline "List.assoc" end) in
+  mlet us := mlift (instance_of [u]) in
+  let qi := ind (kn quot_name (if Sort.is_sprop u then 1 else 0)) in
+  let k := kn (xq_name q) mask in
+  mlet (canonical, st) := (match xq_kind q with
+    | QType =>
+      mlet ty := annotate (st_globals st) [] (quot_arity u) in
+      let '(params, _) := products ty in
+      let body := {| Env.ind_name := "Quot"; Env.ind_indices := []; Env.ind_sort := u; Env.ind_type := ty;
+        Env.ind_kelim := IntoAny; Env.ind_ctors := []; Env.ind_projs := [];
+        Env.ind_relevance := relevance_of_sort u |} in
+      let m := {| Env.ind_finite := BiFinite; Env.ind_npars := 2; Env.ind_params := List.rev params;
+        Env.ind_bodies := [body]; Env.ind_universes := uctx; Env.ind_variance := None |} in
+      let st := add_global st k (Env.InductiveDecl m) in
+      mlet cty := annotate (st_globals st) [] (quot_constructor_type u qi us) in
+      let '(ds, _) := products cty in
+      mlet args := mlift (drop 2 ds) in
+      let ctor := {| Env.cstr_name := "Quot.mk"; Env.cstr_args := List.rev args; Env.cstr_indices := [];
+        Env.cstr_type := cty; Env.cstr_arity := 1 |} in
+      let body := {| Env.ind_name := Env.ind_name body; Env.ind_indices := Env.ind_indices body;
+        Env.ind_sort := Env.ind_sort body; Env.ind_type := Env.ind_type body; Env.ind_kelim := Env.ind_kelim body;
+        Env.ind_ctors := [ctor]; Env.ind_projs := Env.ind_projs body; Env.ind_relevance := Env.ind_relevance body |} in
+      let st := push st k (Env.InductiveDecl {| Env.ind_finite := Env.ind_finite m; Env.ind_npars := Env.ind_npars m;
+        Env.ind_params := Env.ind_params m; Env.ind_bodies := [body]; Env.ind_universes := Env.ind_universes m;
+        Env.ind_variance := Env.ind_variance m |}) in
+      mret (tInd qi us, st)
+    | QCtor =>
+      mlet (_, st) := reference st quot_name [u] in
+      mret (tConstruct qi 0 us, st)
+    | QLift | QInd =>
+      mlet (_, st) := reference st quot_name [u] in
+      mlet (ty, body, st) := (match xq_kind q with
+        | QLift =>
+          mlet v0 := mlift (nth_i (xq_univs q) 1) in
+          mlet v := mlift (match uassoc v0 env with Some v => IOk v | None => IDecline "List.assoc" end) in
+          mlet (eq, st) := reference st eq_name [v] in
+          mlet ty := annotate (st_globals st) [] (quot_lift_type u v eq qi us) in
+          mret (ty, quot_lift_body u qi us ty, st)
+        | _ =>
+          mlet ty := annotate (st_globals st) [] (quot_ind_type u qi us) in
+          mret (ty, quot_ind_body u qi us ty, st)
+        end) in
+      mlet body := annotate (st_globals st) [] body in
+      mlet s := sort_of (st_globals st) [] ty in
+      let st := push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
+        Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |}) in
+      mlet own := mlift (instance_of (map snd env)) in
+      mret (tConst k own, st)
+    end) in
+  (* The input cannot replace a fixed primitive's signature by an arbitrary
+     well-formed type. The checker checks the canonical primitive at the
+     exported type, in a namespace inaccessible to source constants. *)
+  mlet (claimed, st) := translate_annotated st env (xq_type q) in
+  let certificate := (MPfile ["LeanDirectQuotSignatures"], snd k) in
+  mlet s := sort_of (st_globals st) [] claimed in
+  mret (push st certificate (Env.ConstantDecl {| Env.cst_type := claimed; Env.cst_body := Some canonical;
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |})).
+
+Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
+  let key := kn n mask in
+  if KernameSet.mem key (st_done st) then mret st else
+  mlet s := mlift (symbol_of n) in
+  match s with
+  | SymK i _ => ensure st (xi_name i) mask
+  | _ =>
+    if KernameSet.mem key (st_busy st) then
+      (* The arity of an inductive and the type of a recursor are installed
+         before their constructor/rule bodies are translated.  [key] keys
+         the bookkeeping of [n] at [mask]; the declaration of a recursor is
+         named [kn_rec n mask]. *)
+      let declared := match s with SymR _ _ => kn_rec n mask | _ => key end in
+      if KernameMap.mem declared (st_globals st) then mret st else mreject ("cyclic dependency " ^ show_name n)
+    else
+      let st := set_busy st (KernameSet.add key (st_busy st)) in
+      mlet (env, uctx) := mlift (universe_context (symbol_univs s) mask) in
+      mlet st := (match s with
+        | SymC c => build_constant st env uctx mask n c
+        | SymI i => build_inductive st env uctx mask i
+        | SymR i r => build_recursor st env uctx mask i r
+        | SymQ q => build_quotient st env uctx mask q
+        | SymK _ _ => mdecline "assert false"
+        end) in
+      let st := set_busy st (KernameSet.remove key (st_busy st)) in
+      mret (set_done st (KernameSet.add key (st_done st)))
+  end.
+
+Definition initial (st : istate) (n : lean_name) (ns : list lean_name) : M istate :=
+  if Nat.ltb 12 (List.length ns) then mdecline "too many sort-polymorphic universes" else ensure st n 0.
+
+Fixpoint step_import (st : istate) (ds : list xdecl) : M istate :=
+  match ds with
+  | [] => mret st
+  | XDConst c :: ds => mlet st := initial st (xc_name c) (xc_univs c) in step_import st ds
+  | XDQuot q :: ds => mlet st := initial st (xq_name q) (xq_univs q) in step_import st ds
+  | XDInd i :: ds =>
+    mlet st := initial st (xi_name i) (xi_univs i) in
+    mlet st := fold_left (fun m r => mlet st := m in initial st (xrec_name r) (xrec_univs r))
+      (xi_recs i) (mret st) in
+    step_import st ds
+  end.
+
+Definition step (c : call) : orec call cret (cret c) :=
+  match c as c return orec call cret (cret c) with
+  | CWhnf g t => step_whnf g t
+  | CInfer g ctx t => step_infer g ctx t
+  | CAnnotate g ctx t => step_annotate g ctx t
+  | CProject g ctx k t => step_project g ctx k t
+  | CTranslate st env e => step_translate st env e
+  | CEnsure st n mask => step_ensure st n mask
+  | CImport st ds => step_import st ds
+  end.
+
+End Translate.
+
+(** ** Entry point *)
+
+Inductive import_result : Type :=
+| ImportOk (Σ : Env.global_env)
+| ImportParseError
+| ImportDeclined (msg : string)
+| ImportRejected (msg : string).
+
+Definition import_of_ires (r : ires istate) : import_result :=
+  match r with
+  | IOk st => ImportOk {| Env.universes := ContextSet.empty; Env.declarations := st_decls st;
+                          Env.retroknowledge := Env.retroknowledge Env.empty_global_env |}
+  | IReject msg => ImportRejected msg
+  | IDecline msg => ImportDeclined msg
+  end.
+
+(** The translation of a parsed Lean file ([parse_lean]); never
+    [ImportParseError].  Partial only because the translation may not
+    terminate; the executable evaluates [value (import_lean f) _]. *)
+Definition import_lean (f : lfile) : partial import_result :=
+  match resolve f with
+  | IReject msg => p_ret (ImportRejected msg)
+  | IDecline msg => p_ret (ImportDeclined msg)
+  | IOk ds =>
+    p_bind (translator_pfix (step (symbol_table ds)) (CImport st_init ds))
+      (fun r : ires istate => p_ret (import_of_ires r))
+  end.
