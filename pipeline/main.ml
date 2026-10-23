@@ -1,0 +1,178 @@
+(* The trusted shell around the extracted pipeline:
+     checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain]
+                 [--back FILE] [--reprint] INPUT [OUTPUT]
+   reads INPUT, an environment file of the rocq4all dialect of the
+   lean4export NDJSON format (export/FORMAT.md) or a Lean export of
+   lean4export 3.1 (the dialect is detected from the meta line; --rocq or
+   --lean insists on one: a file of the other dialect is DECLINED), runs
+   [TemplateExportPipeline.unified_main] with the direct kernel checker
+   ([check_template_kernel_environment]) at sprop = true (--sprop, the
+   default: SProp and no Prop) or false (--prop: Prop and no SProp), and the
+   guard checkers [Build_GuardChecker] and [Driver.unchecked_template_guard]
+   (which accepts every recursive block: the guard condition is not
+   checked), and, on acceptance, writes the printed environment to OUTPUT
+   if given, in the rocq4all dialect.  INPUT is accepted only if the checked environment,
+   read back in the dialect of INPUT, is INPUT up to the normal form of
+   that dialect (the round-trip check of
+   [TemplateExportPipeline.validated]: TemplateContract for rocq4all,
+   LeanNorm and LeanBack for a Lean export).
+   [unified_main_sound] specifies it; what is trusted besides is this file,
+   [shell.ml] and what [Driver.v] lists.  The certificate and definedness
+   arguments of the entry points are proofs, erased by extraction, which
+   evaluates [(import_env s).value __] (a run that does not terminate gives
+   no verdict).
+   Verdicts on stdout and exit codes:
+     ACCEPT       0
+     REJECT       1  the checker rejects, or the translation of a Lean
+                     export finds it ill-formed (message on stderr)
+     DECLINED     2  the translation refuses the input (unsupported, message
+                     on stderr), the file is not of the dialect asked for, the
+                     input cannot be read, or the stack or the memory is
+                     exhausted
+     PARSE ERROR  2  the file parses in neither dialect
+     UNVALIDATED  2  the checker accepts, but the checked environment is not
+                     the input up to the normal form (message on stderr)
+     usage        3
+   --reprint prints INPUT back in its own dialect (to OUTPUT, or stdout),
+   exit 0, or PARSE ERROR (2).  --bisect, on REJECT by the checker, reports
+   the first declaration whose prefix the checker rejects.  --explain, on
+   UNVALIDATED, prints the first declaration whose normal forms differ (the
+   file printing it, from the input and from the checked environment; for a
+   Lean export, the two declarations in normal form, or the declaration of
+   the checked environment that does not read back); on ACCEPT it reports
+   on stderr that the input was validated.  --back FILE, on ACCEPT, writes
+   the back-translation of the checked environment that was compared
+   ([Driver.back_of]) to FILE, in the dialect of INPUT (for a Lean export, a
+   lean4export 3.1 file); it is diagnostics, not covered by the theorem. *)
+open TemplateExportPipeline
+
+let usage () =
+  prerr_endline "usage: checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE] [--reprint] INPUT [OUTPUT]\n\
+    \  INPUT is a rocq4all NDJSON file (export/FORMAT.md) or a Lean export\n\
+    \  of lean4export 3.1; the dialect is detected from the meta line\n\
+    \  --sprop    check with SProp and no Prop (the default)\n\
+    \  --prop     check with Prop and no SProp\n\
+    \  --rocq     require the rocq4all dialect (otherwise DECLINED)\n\
+    \  --lean     require a Lean export (otherwise DECLINED)\n\
+    \  --bisect   on REJECT, report the first rejected declaration\n\
+    \  --explain  on UNVALIDATED, report the first declaration that differs\n\
+    \  --back FILE  on ACCEPT, write the back-translation (in INPUT's dialect)\n\
+    \  --reprint  print INPUT back in its dialect, without checking\n\
+    \  OUTPUT     where the checked environment (rocq4all) is written\n\
+    exit codes: 0 ACCEPT, 1 REJECT, 2 DECLINED, PARSE ERROR or UNVALIDATED, 3 usage";
+  exit 3
+
+type options = {
+  mutable prop : bool option;
+  mutable dialect : ImportUnified.dialect option;
+  mutable bisect : bool;
+  mutable explain : bool;
+  mutable reprint : bool;
+  mutable back : string option;
+  mutable files : string list;
+}
+
+let parse_args () =
+  let o = { prop = None; dialect = None; bisect = false; explain = false; reprint = false;
+            back = None; files = [] } in
+  let expect_back = ref false in
+  let set_prop b = if o.prop = None then o.prop <- Some b else usage () in
+  let set_dialect d = if o.dialect = None then o.dialect <- Some d else usage () in
+  Array.iteri (fun i a ->
+      if i > 0 && !expect_back then begin
+        expect_back := false; o.back <- Some a
+      end else if i > 0 then
+        match a with
+        | "--back" -> if o.back = None then expect_back := true else usage ()
+        | "--sprop" -> set_prop false
+        | "--prop" -> set_prop true
+        | "--rocq" -> set_dialect ImportUnified.DRocq
+        | "--lean" -> set_dialect ImportUnified.DLean
+        | "--bisect" -> o.bisect <- true
+        | "--explain" -> o.explain <- true
+        | "--reprint" -> o.reprint <- true
+        | _ when Stdlib.String.length a > 1 && a.[0] = '-' -> usage ()
+        | _ -> o.files <- o.files @ [a])
+    Sys.argv;
+  if !expect_back then usage ();
+  match o.files with
+  | [input] -> o, input, None
+  | [input; output] -> o, input, Some output
+  | _ -> usage ()
+
+let dialect_name = function
+  | ImportUnified.DRocq -> "the rocq4all dialect"
+  | ImportUnified.DLean -> "a Lean export"
+
+let verdict word code = print_endline word; exit code
+
+let declined msg = prerr_endline ("declined: " ^ msg); verdict "DECLINED" 2
+
+let write output text =
+  match output with
+  | Some path -> Out_channel.with_open_bin path (fun oc -> Out_channel.output_string oc text)
+  | None -> ()
+
+let run o input output =
+  let text = In_channel.with_open_bin input In_channel.input_all in
+  let s = Shell.to_bytestring text in
+  (* --rocq/--lean: refuse a file detected as the other dialect; a file
+     with no meta line goes on to its PARSE ERROR. *)
+  (match o.dialect, ImportUnified.detect_dialect s with
+   | Some d, Some d' when d <> d' ->
+     declined ("INPUT is " ^ dialect_name d' ^ ", not " ^ dialect_name d)
+   | _ -> ());
+  if o.reprint then begin
+    match ImportUnified.reprint s with
+    | Some out ->
+      let out = Shell.of_bytestring out in
+      (match output with Some _ -> write output out | None -> print_string out);
+      exit 0
+    | None -> verdict "PARSE ERROR" 2
+  end;
+  let sprop = o.prop <> Some true in
+  let gc = PCUICGuard.Build_GuardChecker
+  and tgc = Driver.unchecked_template_guard in
+  match unified_main gc tgc sprop s with
+  | CheckAccepted out ->
+    write output (Shell.of_bytestring out);
+    if o.explain then
+      prerr_endline "validated: the checked environment is the input up to the normal form";
+    (match o.back with
+     | Some path ->
+       (match Driver.back_of s out with
+        | Some b -> write (Some path) (Shell.of_bytestring b)
+        | None -> prerr_endline "back: no back-translation (unexpected after ACCEPT)")
+     | None -> ());
+    verdict "ACCEPT" 0
+  | CheckUnvalidated d ->
+    prerr_endline ("unvalidated: the checked environment is not the input up to the normal form of "
+                   ^ dialect_name d ^ "; run with --explain");
+    if o.explain then begin
+      match Driver.explain gc tgc sprop s with
+      | Some ((name, input), checked) ->
+        Printf.eprintf "First unvalidated declaration: %s\n  input:\n%s  checked:\n%s%!"
+          (Shell.of_bytestring name) (Shell.of_bytestring input) (Shell.of_bytestring checked)
+      | None -> prerr_endline "explain: no differing declaration found"
+    end;
+    verdict "UNVALIDATED" 2
+  | CheckRejected ->
+    if o.bisect then begin
+      match Driver.bisect gc tgc sprop s with
+      | Some (k, name) ->
+        Printf.eprintf "First failing declaration #%d: %s\n%!"
+          (Shell.int_of_nat k) (Shell.of_bytestring name)
+      | None -> prerr_endline "bisect: no failing prefix found"
+    end;
+    verdict "REJECT" 1
+  | CheckImportRejected msg ->
+    prerr_endline ("rejected: " ^ Shell.of_bytestring msg); verdict "REJECT" 1
+  | CheckDeclined msg -> declined (Shell.of_bytestring msg)
+  | CheckParseError -> verdict "PARSE ERROR" 2
+
+let () =
+  let o, input, output = parse_args () in
+  try run o input output with
+  | Stack_overflow -> declined "recursion stack exhausted (raise it with ulimit -s)"
+  | Out_of_memory -> declined "out of memory"
+  | Sys_error msg -> declined msg

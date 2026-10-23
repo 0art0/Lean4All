@@ -7,6 +7,17 @@ so conversion is typed and syntax-directed. The extracted environment checker
 reads Lean exports directly through the
 [Lean-to-Template importer](tools/lean-template-import/README.md).
 
+The extracted pipeline `pipeline/checker.exe` reads both Lean exports
+(lean4export 3.1) and the `rocq4all` dialect of the same format
+([export/FORMAT.md](export/FORMAT.md)), detected from the meta line, checks the
+environment with the direct kernel checker (`check_template_kernel_environment`),
+and prints the checked environment in the `rocq4all` dialect, after checking that
+it reads back as the input up to a normal form. The Lean reader and the
+translation are Rocq code (`export/theories/Lean*.v`, the translation
+unverified); the pipeline's soundness theorem is `unified_main_sound` in
+`safechecker/theories/TemplateExportPipeline.v`.
+Exit codes: 0 accept, 1 reject, 2 declined, parse error or unvalidated, 3 usage.
+
 ## Layout
 
 | Directory | Content |
@@ -16,6 +27,8 @@ reads Lean exports directly through the
 | `pcuic` | Annotated syntax, typing, typed conversion and the normal-form developments |
 | `template-pcuic` | Translation between Template and PCUIC |
 | `safechecker` | Executable conversion and type checking with soundness and completeness proofs; see its [README](safechecker/theories/README.md) |
+| `export` | The NDJSON export format: verified JSON layer, `rocq4all` dialect, Lean reader and translation; see [FORMAT.md](export/FORMAT.md) |
+| `pipeline` | The extracted import, check, print executable and its tests |
 | `tools` | The Lean importer and build helpers |
 
 ## Building

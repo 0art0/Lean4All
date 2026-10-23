@@ -1,0 +1,49 @@
+{"meta": {"exporter": {"name": "hand-written", "version": "1"}, "format": {"version": "3.1.0"}}}
+{"in": 1, "str": {"pre": 0, "str": "Caf\u00e9"}}
+{"in":2,"str":{"pre":1,"str":"x"}}
+{"in":5,"num":{"i":3,"pre":2}}
+{"str":{"str":"u","pre":0},"in":7}
+{"in":8,"str":{"pre":0,"str":"v"}}
+{"in":9,"str":{"pre":0,"str":"T"}}
+{"in":10,"str":{"pre":9,"str":"mk"}}
+{"in":11,"str":{"pre":9,"str":"rec"}}
+{"in":12,"str":{"pre":0,"str":"Quot"}}
+{"in":13,"str":{"pre":12,"str":"mk"}}
+{"in":14,"str":{"pre":12,"str":"lift"}}
+{"in":15,"str":{"pre":12,"str":"ind"}}
+{"in":16,"str":{"pre":0,"str":"a"}}
+
+{"il":1,"param":7}
+{"il":2,"param":8}
+{"il":3,"succ":1}
+{"il":4,"max":[3,2]}
+{"imax": [0, 4], "il": 5}
+{"ie":0,"sort":0}
+{"ie":1,"sort":5}
+{"bvar":0,"ie":2}
+{"const":{"name":5,"us":[1,4]},"ie":3}
+{"app":{"arg":2,"fn":3},"ie":4}
+{"forallE":{"binderInfo":"default","body":0,"name":16,"type":0},"ie":5}
+{"forallE":{"binderInfo":"implicit","body":2,"name":16,"type":1},"ie":6}
+{"ie":7,"lam":{"binderInfo":"strictImplicit","body":2,"name":0,"type":0}}
+{"ie": 8, "lam": {"type": 1, "name": 16, "body": 4, "binderInfo": "instImplicit", "extra": "ignored"}}
+{"ie":9,"letE":{"body":2,"name":16,"nondep":true,"type":0,"value":0}}
+{"ie":10,"natVal":"12345678901234567890"}
+{"ie":11,"natVal":42}
+{"ie":12,"strVal":"h\u00e9llo \"q\"\n\ttab"}
+{"ie":13,"proj":{"idx":0,"struct":4,"typeName":9}}
+{"ie":14,"mdata":{"data":{"k":"v","b":[1,{"x":null}],"t":true},"expr":4}}
+{"ie":40,"sort":3}
+{"axiom":{"isUnsafe":false,"levelParams":[7],"name":2,"type":1}}
+{"axiom":{"isUnsafe":true,"levelParams":[],"name":5,"type":0}}
+{"def":{"all":[16],"hints":"abbrev","levelParams":[],"name":16,"safety":"safe","type":0,"value":7}}
+{"def":{"all":[16],"hints":"opaque","levelParams":[7],"name":16,"safety":"unsafe","type":0,"value":8}}
+{"def": {"all": [16], "hints": {"regular": 3}, "levelParams": [7, 8], "name": 16, "safety": "partial", "type": 0, "value": 9}}
+{"thm":{"all":[2],"levelParams":[],"name":2,"type":0,"value":13}}
+{"opaque":{"all":[2],"isUnsafe":true,"levelParams":[],"name":2,"type":0,"value":14}}
+{"opaque":{"all":[2],"levelParams":[],"name":2,"type":0,"value":10}}
+{"quot":{"kind":"type","levelParams":[7],"name":12,"type":6}}
+{"quot":{"kind":"ctor","levelParams":[7],"name":13,"type":6}}
+{"quot":{"kind":"lift","levelParams":[7,8],"name":14,"type":6}}
+{"quot":{"kind":"ind","levelParams":[7],"name":15,"type":6}}
+{"inductive":{"ctors":[{"cidx":0,"induct":9,"isUnsafe":false,"levelParams":[7],"name":10,"numFields":1,"numParams":0,"type":6}],"recs":[{"all":[9],"isUnsafe":false,"k":false,"levelParams":[8,7],"name":11,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":0,"rules":[{"ctor":10,"nfields":1,"rhs":7}],"type":5}],"types":[{"all":[9],"ctors":[10],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[7],"name":9,"numIndices":0,"numNested":0,"numParams":0,"type":1}]}}

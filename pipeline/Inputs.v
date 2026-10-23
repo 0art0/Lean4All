@@ -1,0 +1,237 @@
+(* Distributed under the terms of the MIT license. *)
+(** * Test inputs of the extracted pipeline
+
+    [export_tests] prints, with the extracted [print_env] of the
+    [rocq4all] dialect ([ExportJsonEnv]), the environments
+    the test suites quote, environments quoted here, two ill-typed
+    environments, and a synthetic environment whose size is a parameter.
+    The test inputs thus come from the verified printer.  Each test states
+    the checker flags it runs with ([sprop] or [prop], see [Driver]) and
+    its expected verdict; [run_tests.sh] reads them from the manifest that
+    [export_tests.exe] writes.
+
+    The fork has no cumulativity between universes ([Set <= u],
+    [u <= v]): the accepted inputs avoid it, which excludes most of the
+    Stdlib (an equality [@eq nat _ _] already needs [Set <= eq.u]).  The
+    extraction command for the executable is here too, so that
+    [checker.exe] does not link the test data. *)
+From MetaRocq.Utils Require Import utils bytestring.
+From MetaRocq.Common Require Import config Kernames Universes BasicAst.
+From MetaRocq.Template Require Import Loader.
+From MetaRocq.Template Require Ast.
+From MetaRocq.Export Require ExportJsonEnv ExportTests ImportUnified.
+From MetaRocq.Pipeline Require Import Driver.
+Import ListNotations.
+Local Open Scope bs_scope.
+
+Definition nat_kn : kername := (MPfile ["Datatypes"; "Init"; "Corelib"], "nat").
+Definition nat_ind : inductive := {| inductive_mind := nat_kn; inductive_ind := 0 |}.
+
+(** [nat]'s environment extended by one constant. *)
+Definition nat_with (name : ident) (ty : Ast.term) (body : option Ast.term) :
+    Ast.Env.global_env :=
+  let Σ := ExportTests.quoted_nat.1 in
+  {| Ast.Env.universes := Σ.(Ast.Env.universes);
+     Ast.Env.declarations := ((MPfile ["Driver"], name),
+       Ast.Env.ConstantDecl {| Ast.Env.cst_type := ty; Ast.Env.cst_body := body;
+         Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant |})
+       :: Σ.(Ast.Env.declarations);
+     Ast.Env.retroknowledge := Σ.(Ast.Env.retroknowledge) |}.
+
+(** Quoted environments: a definition with binders and a sort, an
+    inductive, a definition using it, template inductives at their default
+    universes ([list], [prod]) and an indexed family whose arity concludes
+    in a global level ([nbox]). *)
+Definition identity_on_sorts := fun (A : Type) (x : A) => x.
+MetaRocq Quote Recursively Definition quoted_identity := identity_on_sorts.
+MetaRocq Quote Recursively Definition quoted_nat := nat.
+Definition two : nat := S (S O).
+MetaRocq Quote Recursively Definition quoted_two := two.
+MetaRocq Quote Recursively Definition quoted_list := list.
+MetaRocq Quote Recursively Definition quoted_prod := prod.
+Inductive nbox : nat -> Type := nmk : nbox 0.
+MetaRocq Quote Recursively Definition quoted_nbox := nbox.
+
+(** Conversion by eta: function eta and record eta in a dependent type
+    ([witness] is accepted at the declared type only up to eta). *)
+Definition function_eta_check (A : Set) (P : (A -> A) -> Set)
+    (f : A -> A) (witness : P f) : P (fun x => f x) := witness.
+MetaRocq Quote Recursively Definition quoted_function_eta := function_eta_check.
+Set Primitive Projections.
+Record EtaRecord : Set := make_eta_record { eta_field : nat }.
+Unset Primitive Projections.
+Definition record_eta_check (P : EtaRecord -> Set) (r : EtaRecord)
+    (witness : P r) : P (make_eta_record (eta_field r)) := witness.
+MetaRocq Quote Recursively Definition quoted_record_eta := record_eta_check.
+
+(** An equality in SProp eliminated into Set (definitional UIP). *)
+Set Definitional UIP.
+Inductive StrictEq (A : Set) (x : A) : A -> SProp :=
+| strict_refl : StrictEq A x x.
+Definition sprop_transport_check (A : Set) (P : A -> Set) (x y : A)
+    (e : StrictEq A x y) (value : P x) : P y :=
+  match e in StrictEq _ _ z return P z with
+  | strict_refl => value
+  end.
+Unset Definitional UIP.
+MetaRocq Quote Recursively Definition quoted_sprop_transport := sprop_transport_check.
+
+(** Positivity through a constructor argument whose type applies a
+    function returning, under an unused [let], a sort. *)
+Universe positivity_cache_type positivity_cache_result.
+Constraint positivity_cache_result < positivity_cache_type.
+Inductive PositivityCacheLet : Type@{positivity_cache_type} :=
+| make_positivity_cache_let
+    (A : Type@{positivity_cache_result})
+    (f : forall X : Type@{positivity_cache_result},
+      let unused : Type@{positivity_cache_type} := PositivityCacheLet
+      in Type@{positivity_cache_result})
+    (value : f A) : PositivityCacheLet.
+MetaRocq Quote Recursively Definition quoted_positivity_cache := PositivityCacheLet.
+Inductive NestedPositivityCacheLet : Type@{positivity_cache_type} :=
+| make_nested_positivity_cache_let
+    (A : Type@{positivity_cache_result})
+    (f : forall X Y : Type@{positivity_cache_result},
+      let unused : Type@{positivity_cache_type} := NestedPositivityCacheLet
+      in Type@{positivity_cache_result})
+    (value : f A A) : NestedPositivityCacheLet.
+MetaRocq Quote Recursively Definition quoted_nested_positivity_cache := NestedPositivityCacheLet.
+
+(** Negative controls: [O] applied to [O], and a type with a free variable. *)
+Definition env_ill_typed : Ast.Env.global_env :=
+  nat_with "ill_typed" (Ast.tInd nat_ind [])
+    (Some (Ast.tApp (Ast.tConstruct nat_ind 0 []) [Ast.tConstruct nat_ind 0 []])).
+Definition env_unbound : Ast.Env.global_env := nat_with "unbound" (Ast.tRel 0) None.
+
+(** Proof-relevant propositions, checked with [prop_checker_flags]: [and],
+    [or], [eq], and an equality over a [Set] with its symmetry,
+    transitivity and a use of conversion.  Lemmas about [@eq nat] itself
+    are out of reach without cumulativity. *)
+Definition and_comm' (A B : Prop) (h : A /\ B) : B /\ A :=
+  match h with conj a b => conj b a end.
+Definition or_comm' (A B : Prop) (h : A \/ B) : B \/ A :=
+  match h with or_introl a => or_intror a | or_intror b => or_introl b end.
+Inductive eq_set {A : Set} (x : A) : A -> Prop := eq_set_refl : eq_set x x.
+Definition eq_set_sym {A : Set} (x y : A) (e : eq_set x y) : eq_set y x :=
+  match e in eq_set _ z return eq_set z x with eq_set_refl => eq_set_refl x end.
+Definition eq_set_trans {A : Set} (x y z : A) (e1 : eq_set x y) (e2 : eq_set y z) :
+    eq_set x z :=
+  match e2 in eq_set _ w return eq_set x w with eq_set_refl => e1 end.
+Definition add_0_l_set (n : nat) : eq_set (0 + n) n := eq_set_refl n.
+MetaRocq Quote Recursively Definition quoted_logic :=
+  (and_comm', or_comm', @eq, @eq_set_sym, @eq_set_trans, add_0_l_set).
+
+(** Transitivity of [Peano.le] by its induction principle, with
+    [prop_checker_flags]; [Nat.le_trans] itself needs cumulativity. *)
+Definition le_trans' (n m p : nat) (H1 : n <= m) (H2 : m <= p) : n <= p :=
+  le_ind m (fun p => n <= p) H1 (fun p _ IH => le_S n p IH) p H2.
+MetaRocq Quote Recursively Definition quoted_le_trans := le_trans'.
+
+(** A match with an inverted case on an [SProp] family indexed over a
+    [Set], with [sprop_checker_flags]. *)
+Set Definitional UIP.
+Inductive seq_set {A : Set} (a : A) : A -> SProp := seq_set_refl : seq_set a a.
+Definition inverted_set (n : nat) (e : seq_set 0 n) : nat :=
+  match e in seq_set _ m return nat with seq_set_refl => 0 end.
+Unset Definitional UIP.
+MetaRocq Quote Recursively Definition quoted_inverted_set := inverted_set.
+
+(** A Stdlib chunk: arithmetic lemmas with their closure (126
+    declarations).  The first 14 are accepted; [f_equal] is rejected: it
+    uses [eq] at its own [A : Type@{u}], which needs the cumulativity
+    [u <= eq.u]. *)
+MetaRocq Quote Recursively Definition quoted_stdlib_nat :=
+  (Peano.le_n_S, Peano.le_S_n, Peano.plus_n_O, PeanoNat.Nat.lt_irrefl,
+   PeanoNat.Nat.le_trans).
+
+(** Bare and under-applied inductive types and constructors, which the
+    checker eta-expands over their telescope; the round-trip check
+    contracts them back ([TemplateContract.contract_heads]). *)
+Inductive box_set (A : Set) : Set := mk_box_set : A -> box_set A.
+Definition box_alias := box_set.
+Definition mk_box_nat := mk_box_set nat.
+Definition succ_alias := S.
+MetaRocq Quote Recursively Definition quoted_eta_heads := (box_alias, mk_box_nat, succ_alias).
+
+(** A synthetic environment over [nat] and [Nat.add], for timing: [c n]
+    adds its argument to the results of up to [width] earlier constants,
+    through a [let]. *)
+Definition add_kn : kername :=
+  match ExportTests.quoted_add.2 with Ast.tConst kn _ => kn | _ => nat_kn end.
+Definition synth_kn (i : nat) : kername := (MPfile ["Synthetic"], "c" ++ string_of_nat i).
+Definition rel_name (s : ident) : aname := {| binder_name := nNamed s; binder_relevance := Relevant |}.
+Definition tnat : Ast.term := Ast.tInd nat_ind [].
+Definition tadd (a b : Ast.term) : Ast.term := Ast.tApp (Ast.tConst add_kn []) [a; b].
+
+Definition synth_body (width i : nat) : Ast.term :=
+  let calls := map (fun j => Ast.tApp (Ast.tConst (synth_kn (i - S j)) []) [Ast.tRel 0])
+    (seq 0 (min width i)) in
+  Ast.tLambda (rel_name "x") tnat
+    (Ast.tLetIn (rel_name "y") (fold_right tadd (Ast.tRel 0) calls) tnat
+      (tadd (Ast.tRel 0) (Ast.tApp (Ast.tConstruct nat_ind 1 []) [Ast.tRel 1]))).
+
+Definition synthetic_env (width n : nat) : Ast.Env.global_env :=
+  let Σ := ExportTests.quoted_add.1 in
+  let decl i := (synth_kn i, Ast.Env.ConstantDecl
+    {| Ast.Env.cst_type := Ast.tProd (rel_name "x") tnat tnat;
+       Ast.Env.cst_body := Some (synth_body width i);
+       Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant |}) in
+  {| Ast.Env.universes := Σ.(Ast.Env.universes);
+     Ast.Env.declarations := List.app (rev_map decl (seq 0 n)) Σ.(Ast.Env.declarations);
+     Ast.Env.retroknowledge := Σ.(Ast.Env.retroknowledge) |}.
+
+(** The tests: name, checker flags ([sprop] or [prop], the command-line
+    flag of [checker.exe]), expected verdict and environment. *)
+Definition sprop : string := "sprop".
+Definition prop : string := "prop".
+Definition ACCEPT : string := "ACCEPT".
+Definition REJECT : string := "REJECT".
+
+Definition test_environments : list (string * string * string * Ast.Env.global_env) :=
+  [("identity", sprop, ACCEPT, quoted_identity.1);
+   ("nat", sprop, ACCEPT, quoted_nat.1);
+   ("nat_prop", prop, ACCEPT, quoted_nat.1);
+   ("two", sprop, ACCEPT, quoted_two.1);
+   ("function_eta", sprop, ACCEPT, quoted_function_eta.1);
+   ("record_eta", sprop, ACCEPT, quoted_record_eta.1);
+   ("sprop_transport", sprop, ACCEPT, quoted_sprop_transport.1);
+   ("positivity_cache", sprop, ACCEPT, quoted_positivity_cache.1);
+   ("nested_positivity_cache", sprop, ACCEPT, quoted_nested_positivity_cache.1);
+   ("add", sprop, ACCEPT, ExportTests.quoted_add.1);
+   (* Template inductives at their default universes; an indexed family *)
+   ("list", sprop, ACCEPT, quoted_list.1);
+   ("prod", sprop, ACCEPT, quoted_prod.1);
+   ("vector", sprop, ACCEPT, ExportTests.quoted_vector.1);
+   ("nbox", sprop, ACCEPT, quoted_nbox.1);
+   ("point", sprop, ACCEPT, ExportTests.quoted_point.1);
+   (* Polymorphic definitions, a cumulative inductive, constraints *)
+   ("universes", sprop, ACCEPT, ExportTests.quoted_universes.1);
+   ("cofix", sprop, ACCEPT, ExportTests.quoted_cofix.1);
+   ("inverted", sprop, ACCEPT, quoted_inverted_set.1);
+   ("logic", prop, ACCEPT, quoted_logic.1);
+   ("le_trans", prop, ACCEPT, quoted_le_trans.1);
+   ("eta_heads", sprop, ACCEPT, quoted_eta_heads.1);
+   ("synthetic_500", sprop, ACCEPT, synthetic_env 8 500);
+   ("synthetic_2000", sprop, ACCEPT, synthetic_env 8 2000);
+   (* A mutual block *)
+   ("mutual", prop, ACCEPT, ExportTests.quoted_mutual.1);
+   (* The other flags: no SProp, respectively no Prop *)
+   ("inverted_with_prop", prop, REJECT, quoted_inverted_set.1);
+   ("logic_with_sprop", sprop, REJECT, quoted_logic.1);
+   (* Outside what the checker accepts: cumulativity *)
+   ("stdlib_nat", prop, REJECT, quoted_stdlib_nat.1);
+   ("bad_ill_typed", sprop, REJECT, env_ill_typed);
+   ("bad_unbound", sprop, REJECT, env_unbound)].
+
+Definition export_tests : list (string * string * string * string) :=
+  map (fun '(name, flags, verdict, Σ) => (name, flags, verdict, ExportJsonEnv.print_env Σ))
+    test_environments.
+
+Set Extraction Output Directory "extracted".
+(* [TemplateExportPipeline.unified_main] (with [Driver.unchecked_template_guard],
+   [reprint], [detect_dialect], [Driver.bisect], [Driver.explain] and
+   [Driver.back_of]) are the executable's entry points, [export_tests] the
+   test generator's. *)
+Separate Extraction TemplateExportPipeline.unified_main unchecked_template_guard
+  ImportUnified.reprint ImportUnified.detect_dialect
+  bisect explain back_of export_tests.
