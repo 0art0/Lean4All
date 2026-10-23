@@ -549,7 +549,7 @@ Qed.
     propositional sort has at most one constructor, whose arguments are all
     propositions.  For a strict proposition the kernel also allows data
     fields its indices determine; [hsp] excludes those
-    ([ConsistencySpec.sprop_elim_proofs]). *)
+    ([SupportedSpec.sprop_elim_proofs]). *)
 Lemma singleton_elim (Σ : global_env_ext) kelim ctors cunivs fin (sort s : Sort.t) :
   check_ind_sorts Σ kelim ctors cunivs fin sort ->
   #|ctors| = #|cunivs| ->

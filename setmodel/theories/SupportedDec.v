@@ -7,9 +7,8 @@ From MetaRocq.SetModel Require Import ConsistencySpec.
 
 (** * Deciding the side conditions of the consistency theorem
 
-    [only_supported] and [safe_axioms] are syntactic: boolean versions, with
-    their reflection lemmas, so that they can be evaluated on an environment
-    the checker accepts. *)
+    Boolean versions of [only_supported], [axiom_free] and the [safe_axioms]
+    predicates, with reflection lemmas. *)
 
 Lemma forallb_Forall_iff {A} (P : A -> Prop) (p : A -> bool) l :
   (forall x, p x <-> P x) -> forallb p l <-> Forall P l.
@@ -187,6 +186,19 @@ Proof.
   apply forallb_Forall_iff. intros [kn [cb|mdecl]]; cbn; [easy|].
   rw andb_and supported_declb_spec plain_declb_spec. reflexivity.
 Qed.
+
+Definition axiom_freeb (Σ : global_env) : bool :=
+  forallb (fun d => match d.2 with ConstantDecl cb => option_default (fun _ => true) cb.(cst_body) false | InductiveDecl _ => true end)
+    Σ.(declarations).
+
+Lemma axiom_freeb_spec Σ : axiom_freeb Σ <-> axiom_free Σ.
+Proof.
+  apply forallb_Forall_iff. intros [kn [cb|mdecl]]; cbn; [|easy].
+  destruct (cst_body cb); cbn; intuition congruence.
+Qed.
+
+Lemma axiom_freeP Σ : reflect (axiom_free Σ) (axiom_freeb Σ).
+Proof. apply iff_reflect. symmetry. apply axiom_freeb_spec. Qed.
 
 Lemma safe_axiomsP Σ : reflect (safe_axioms Σ) (safe_axiomsb Σ).
 Proof. apply iff_reflect. symmetry. apply safe_axiomsb_spec. Qed.

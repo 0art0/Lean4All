@@ -19,6 +19,15 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelBlocks Consistency
     The model is built with a [ChoiceOp], which [NoChoice] and
     [ChoiceOf] provide. *)
 
+(** An environment without axioms has only safe axioms. *)
+Lemma axiom_free_safe_axioms_decls em ac (Σ : global_env) :
+  axiom_free Σ -> safe_axioms_decls em ac Σ.(declarations).
+Proof.
+  destruct Σ as [univs decls retro]; unfold axiom_free; cbn.
+  induction 1 as [|[kn [cb|mdecl]] decls hd _ IH]; cbn in *; [exact I| |exact IH].
+  split; [intros e; contradiction|exact IH].
+Qed.
+
 Module ConsistencyCore (Z : IZFU) (C : ChoiceOp Z).
 Import Z.
 Module Import M := ModelBlocks.ModelBlocks Z C.
@@ -66,7 +75,7 @@ Qed.
 
 End ConsistencyCore.
 
-Module Consistency (Z : IZFU) : ConsistencySig.
+Module ConsistencyAxioms (Z : IZFU) : ConsistencyAxiomsSig.
 Module ZC := NoChoice Z.
 Module Import C := ConsistencyCore Z ZC.
 
@@ -81,6 +90,21 @@ Definition prop_consistency Σ na t hwf hni hna ht :=
 
 Definition empty_inductive {cf : checker_flags} Σ ind u args t mdecl idecl :=
   @empty_inductive_gen cf false false no_em no_ac Σ ind u args t mdecl idecl.
+
+End ConsistencyAxioms.
+
+(** Without axioms. *)
+Module Consistency (Z : IZFU) : ConsistencySig.
+Module A := ConsistencyAxioms Z.
+
+Definition sprop_consistency Σ na t hwf hni haf :=
+  A.sprop_consistency Σ na t hwf hni (axiom_free_safe_axioms_decls false false Σ.1 haf).
+
+Definition prop_consistency Σ na t hwf hni haf :=
+  A.prop_consistency Σ na t hwf hni (axiom_free_safe_axioms_decls false false Σ.1 haf).
+
+Definition empty_inductive {cf : checker_flags} Σ ind u args t mdecl idecl hwf hni haf :=
+  @A.empty_inductive cf Σ ind u args t mdecl idecl hwf hni (axiom_free_safe_axioms_decls false false Σ.1 haf).
 
 End Consistency.
 

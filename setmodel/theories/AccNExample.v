@@ -16,8 +16,8 @@ From MetaRocq.SetModel Require Import ConsistencySpec.
     step x (fun y r => F y (h y r)) end] (the declarations of
     [safechecker/theories/guard/PCUICStructuralGuardTests.v]) satisfies the
     predicates of [ConsistencySpec] on environments: [AccN] is a [Finite]
-    [prop_block], and the environment is [only_supported] and has
-    [safe_axioms] (it has no axioms).  The fixpoint passes the recursor-shaped guard: its
+    [prop_block], and the environment is [only_supported] and
+    [axiom_free].  The fixpoint passes the recursor-shaped guard: its
     obligations exist.  Its well-formedness ([wf_ext], with the typing of
     every declaration) is not checked here. *)
 
@@ -161,6 +161,9 @@ Proof.
   constructor; [split; [right; right; exact nat_rel_block|plain_tac]|].
   constructor.
 Qed.
+
+Example accn_env_axiom_free : axiom_free accn_env.
+Proof. repeat constructor; cbn; discriminate. Qed.
 
 Example accn_env_safe_axioms : safe_axioms accn_env.
 Proof. repeat split; intros h; discriminate h. Qed.

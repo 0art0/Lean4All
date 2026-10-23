@@ -122,35 +122,24 @@ Module Type IZFU.
 
 End IZFU.
 
-(** IZFU with excluded middle on membership, under which the consistency
-    theorem also admits the axiom of excluded middle
-    ([ConsistencySpec.ConsistencyEMSig]).  It holds in [V_θ] for ZFC as
-    well; it is the only addition. *)
+(** IZFU with excluded middle on membership ([ConsistencySpec.ConsistencyEMSig]). *)
 Module Type IZFU_EM.
   Include IZFU.
   Axiom ZFem : forall a A : ZFSet, a ∈ A ∨ ¬ (a ∈ A).
 End IZFU_EM.
 
-(** IZFU_EM with a global choice operator: every inhabited set has a chosen
-    element.  Under it the consistency theorem also admits the axiom of
-    choice ([ConsistencySpec.ConsistencyACSig]).  Excluded middle is kept
-    because choice proves it inside the kernel (Diaconescu, from
-    [choice_type], [funext_type] and [propext_type]).  It holds in [V_θ]
-    for ZFC: a choice function on [V_θ \ {∅}] exists in the ambient ZFC,
-    and [ZFchoice] is interpreted by it. *)
+(** IZFU_EM with a global choice operator ([ConsistencySpec.ConsistencyACSig]).
+    Excluded middle is kept since choice proves it in the kernel (Diaconescu).
+    In [V_θ], [ZFchoice] is a choice function on [V_θ \ {∅}]. *)
 Module Type IZFU_AC.
   Include IZFU_EM.
   Parameter ZFchoice : ZFSet -> ZFSet.
   Axiom ZFchoice_spec : forall X : ZFSet, exS ZFSet (fun y => y ∈ X) -> ZFchoice X ∈ X.
 End IZFU_AC.
 
-(** NOT review surface.  The choice operator the model of global
-    environments is built with, over a model [Z] of [IZFU]: an operator
-    choosing an element of a set that contains [∅], the one property every
-    model of [IZFU] has for free.  [NoChoice Z] provides it for every model
-    of [IZFU] (choosing [∅]), [ChoiceOf Z] for every model of [IZFU_AC].
-    Both are definitions over [Z] ([<:] keeps them transparent), so the
-    assumptions of a theorem proved with them are those of [Z]. *)
+(** NOT review surface.  The choice operator the model interprets axioms
+    with: [NoChoice Z] (choosing [∅]) for [IZFU], [ChoiceOf Z] for [IZFU_AC].
+    Both are transparent definitions over [Z], so they add no assumptions. *)
 Module Type ChoiceOp (Import Z : IZFU).
   Parameter ZFchoice : ZFSet -> ZFSet.
   Axiom ZFchoice_empty : forall X : ZFSet, ∅ ∈ X -> ZFchoice X ∈ X.

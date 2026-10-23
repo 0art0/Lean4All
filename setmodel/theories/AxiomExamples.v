@@ -488,6 +488,9 @@ Definition axioms_env : global_env :=
 Example axioms_env_safe : safe_axioms axioms_env.
 Proof. repeat split; intros h; [vm_compute; reflexivity ..|discriminate h]. Qed.
 
+Example axioms_env_not_axiom_free : ~ axiom_free axioms_env.
+Proof. intros h. inversion h as [|? ? hd]. exact (hd eq_refl). Qed.
+
 (** An axiom is read in the declarations before it. *)
 Example axiom_before_eq :
   ~ safe_axioms {| universes := ContextSet.empty; retroknowledge := Retroknowledge.empty;

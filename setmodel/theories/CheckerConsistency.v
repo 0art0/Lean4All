@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelBlocks ConsistencySpec
-  CheckerConsistencySpec.
+  Consistency CheckerConsistencySpec.
 
 (** * Consistency of well-formed global environments
 
@@ -189,7 +189,7 @@ Qed.
 
 End CheckerConsistencyCore.
 
-Module CheckerConsistency (Z : IZFU) : CheckerConsistencySig.
+Module CheckerConsistencyAxioms (Z : IZFU) : CheckerConsistencyAxiomsSig.
 Module ZC := NoChoice Z.
 Module Import C := CheckerConsistencyCore Z ZC.
 
@@ -201,6 +201,18 @@ Definition wf_env_no_forall_P_P {cf : checker_flags} Σ :=
 
 Definition wf_env_no_empty_constant {cf : checker_flags} Σ :=
   @wf_env_no_empty_constant_gen cf false false no_em no_ac Σ.
+
+End CheckerConsistencyAxioms.
+
+(** Without axioms. *)
+Module CheckerConsistency (Z : IZFU) : CheckerConsistencySig.
+Module A := CheckerConsistencyAxioms Z.
+
+Definition wf_env_no_forall_P_P {cf : checker_flags} Σ hwf hni haf :=
+  @A.wf_env_no_forall_P_P cf Σ hwf hni (axiom_free_safe_axioms_decls false false Σ haf).
+
+Definition wf_env_no_empty_constant {cf : checker_flags} Σ hwf hni haf :=
+  @A.wf_env_no_empty_constant cf Σ hwf hni (axiom_free_safe_axioms_decls false false Σ haf).
 
 End CheckerConsistency.
 

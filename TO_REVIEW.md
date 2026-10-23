@@ -582,7 +582,8 @@ it at `8571bf412`.
 - **The direct Template environment checker** (3e).
 - **Consistency** for the recursor-shaped guard `structural_guard_checker`, in
   every model of an intuitionistic set theory with universes
-  (`setmodel/theories/ConsistencySpec.v`, `CheckerConsistencySpec.v`; see
+  (`setmodel/theories/ConsistencySpec.v`, `SupportedSpec.v`,
+  `CheckerConsistencySpec.v`; see
   [setmodel/README.md](setmodel/README.md)).
 
 ### Assumed (the general completeness theorem's hypotheses)

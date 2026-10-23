@@ -75,7 +75,7 @@ End Lfp.
     (not the closedness) in its closed cases.  A kernel positivity
     derivation gives one for a type that does not mention the block or that
     is a telescope of products ending in an inductive type, as no step
-    reduces such a type ([ConsistencySpec.plain_positivity]). *)
+    reduces such a type ([SupportedSpec.plain_positivity]). *)
 
 Inductive mpos_arg (kn : kername) (mdecl : mutual_inductive_body) (Γ : context) : term -> Type :=
 | mpos_closed ty : no_ind_occ kn ty -> mpos_arg kn mdecl Γ ty
