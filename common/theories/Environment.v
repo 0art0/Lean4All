@@ -624,12 +624,14 @@ Derive NoConfusion EqDec for quot_kind.
           (tProd nh sP sP (rel_app 5 4 1 0)
             (tInd (mkInd eq 0) [lv] [tRel 4; fun_app 6 4 3 2; fun_app 6 4 3 1]))).
 
-    (* The type of [Quot.lift]. *)
-    Let s_L5 := Sort.sort_of_product sP sv.
-    Let s_L4 := Sort.sort_of_product s_f s_L5.
-    Let s_L3 := Sort.sort_of_product (Sort.super sv) s_L4.
-    Let s_L2 := Sort.sort_of_product s_r s_L3.
-    Let s_L1 := Sort.sort_of_product (Sort.super su) s_L2.
+    (* The type of [Quot.lift].  Each [s_Li] is the sort of the codomain of
+       the [i]th binder, the product of the next binder's domain sort with its
+       codomain sort, as [type_Prod] computes it. *)
+    Let s_L5 := Sort.sort_of_product su sv.
+    Let s_L4 := Sort.sort_of_product sP s_L5.
+    Let s_L3 := Sort.sort_of_product s_f s_L4.
+    Let s_L2 := Sort.sort_of_product (Sort.super sv) s_L3.
+    Let s_L1 := Sort.sort_of_product s_r s_L2.
     Let lift_ty :=
       tProd nα (Sort.super su) s_L1 (tSort su)
         (tProd nr s_r s_L2 (rel_ty 0)
@@ -645,10 +647,10 @@ Derive NoConfusion EqDec for quot_kind.
     Let motive_app kα kr kβ arg :=
       mkApps (tRel kβ) [mk_app_annot nq su (Sort.super sP) (quot_app kα kr) (tSort sP) arg].
     Let s_I4 := Sort.sort_of_product su sP.
-    Let s_I3 := Sort.sort_of_product sP sP.
-    Let s_I2 := Sort.sort_of_product s_β s_I3.
-    Let s_I1 := Sort.sort_of_product s_r s_I2.
-    Let s_I0 := Sort.sort_of_product (Sort.super su) s_I1.
+    Let s_I3 := Sort.sort_of_product su sP.
+    Let s_I2 := Sort.sort_of_product s_I4 s_I3.
+    Let s_I1 := Sort.sort_of_product s_β s_I2.
+    Let s_I0 := Sort.sort_of_product s_r s_I1.
     Let ind_ty :=
       tProd nα (Sort.super su) s_I0 (tSort su)
         (tProd nr s_r s_I1 (rel_ty 0)
@@ -694,6 +696,24 @@ Derive NoConfusion EqDec for quot_kind.
     | Polymorphic_ctx ctx =>
       #|fst ctx| = quot_nlevels k /\ UnivConstraintSet.Empty (snd ctx)
     end.
+
+  (** The decision of [quot_universes]. *)
+  Definition quot_universesb (k : quot_kind) (univs : universes_decl) : bool :=
+    match univs with
+    | Monomorphic_ctx => false
+    | Polymorphic_ctx ctx =>
+      Nat.eqb #|fst ctx| (quot_nlevels k) && UnivConstraintSet.is_empty (snd ctx)
+    end.
+
+  Lemma quot_universesb_spec k univs :
+    quot_universesb k univs = true <-> quot_universes k univs.
+  Proof.
+    destruct univs as [|ctx]; cbn.
+    { split; [intros h; exact (Bool.diff_false_true h)|intros []]. }
+    rewrite Bool.andb_true_iff. split.
+    - intros [len empty]. split; [now apply Nat.eqb_eq|]. now apply UnivConstraintSet.is_empty_spec.
+    - intros [len empty]. split; [now apply Nat.eqb_eq|]. now apply UnivConstraintSet.is_empty_spec.
+  Qed.
 
   (** A global declaration is a definition, lemma, axiom or mutual inductive. *)
   Inductive global_decl :=

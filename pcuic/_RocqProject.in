@@ -97,6 +97,7 @@ theories/Conversion/PCUICNormalCertificateRename.v
 theories/Conversion/PCUICNormalInjectivity.v
 theories/Conversion/PCUICProductSortAgreement.v
 theories/Conversion/PCUICNormalSound.v
+theories/PCUICQuotSchemaTyping.v
 theories/Conversion/PCUICQuotReductRetyping.v
 theories/Conversion/PCUICComputationalNormalSound.v
 theories/Conversion/PCUICComputationalReductionTyping.v

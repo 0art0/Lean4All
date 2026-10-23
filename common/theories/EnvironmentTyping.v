@@ -1781,6 +1781,33 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       | None => False
       end.
 
+    (** The shape of [Eq] that [Quot.lift]'s schema applies, as Lean's
+        [check_eq_type] asks for it: the recorded name is an inductive block
+        at one level with no constraints, with two parameters and one body
+        in [SProp] whose parameters and index are a type [α] and two terms
+        of it, with one constructor.  Typing the schema needs the telescope
+        and the sort; the rest mirrors Lean (TO_REVIEW.md, 1.10). *)
+    Definition quot_eq_shape (Σ : global_env) (name : option kername) : Prop :=
+      match name with
+      | Some e =>
+        match lookup_env Σ e with
+        | Some (InductiveDecl m) =>
+          quot_universes QuotType m.(ind_universes) /\
+          m.(ind_npars) = 2 /\
+          match m.(ind_bodies) with
+          | [b] =>
+            b.(ind_sort) = sSProp /\
+            #|b.(ind_ctors)| = 1 /\
+            map decl_body (m.(ind_params) ,,, b.(ind_indices)) = [None; None; None] /\
+            map decl_type (m.(ind_params) ,,, b.(ind_indices)) =
+              [tRel 1; tRel 0; tSort (sType (Universe.make (LevelExpr.make (Level.lvar 0))))]
+          | _ => False
+          end
+        | _ => False
+        end
+      | None => False
+      end.
+
     (** Conversely, the quotient type and its constructor are the recorded
         constants: a constant of kind [QuotType] is the one [retro_quot]
         names and a constant of kind [QuotMk] is the one [retro_quot_mk]
@@ -1788,14 +1815,19 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         [Quot.mk].  This ties the [Quot.mk] spine an eliminator step matches
         (keyed on the kind) to the [Quot.mk] spine the eliminator's schema
         mentions (keyed on the recorded name); see TO_REVIEW.md, ruling
-        1.11.  The eliminators need no such tie. *)
+        1.11.  The eliminators need no such tie.  [Quot.lift] also needs
+        [Eq] of the shape its schema applies. *)
     Definition quot_names_kinds (Σ : global_env) (kn : kername) (k : quot_kind) : Prop :=
       match k with
       | QuotType => Σ.(retroknowledge).(Retroknowledge.retro_quot) = Some kn
       | QuotMk =>
         Σ.(retroknowledge).(Retroknowledge.retro_quot_mk) = Some kn /\
         quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot) QuotType
-      | QuotLift | QuotInd =>
+      | QuotLift =>
+        quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot) QuotType /\
+        quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot_mk) QuotMk /\
+        quot_eq_shape Σ Σ.(retroknowledge).(Retroknowledge.retro_eq)
+      | QuotInd =>
         quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot) QuotType /\
         quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot_mk) QuotMk
       end.
@@ -2052,11 +2084,18 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         rw (Xlookup _ _ hl). exact hn'. }
       assert (Xsame : forall name name', name = Some kn -> option_extends name name' -> name' = Some kn).
       { intros name name' -> ext. now depelim ext. }
-      destruct Xretro as [_ [_ [_ [_ [hq [hm _]]]]]].
+      assert (Xeq : forall name, quot_eq_shape Σ.1 name ->
+        forall name', option_extends name name' -> quot_eq_shape Σ'.1 name').
+      { intros [e|] he' name' ext; [|destruct he'].
+        depelim ext. cbn in he' |- *.
+        destruct (lookup_env Σ.1 e) as [[|m]|] eqn:hl => //.
+        rw (Xlookup _ _ hl). exact he'. }
+      destruct Xretro as [_ [_ [_ [_ [hq [hm he]]]]]].
       destruct k; cbn in hn |- * => //.
       + exact (Xsame _ _ hn hq).
       + exact (conj (Xsame _ _ (proj1 hn) hm) (Xname _ _ (proj2 hn) _ hq)).
-      + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
+      + exact (conj (Xname _ _ (proj1 hn) _ hq)
+          (conj (Xname _ _ (proj1 (proj2 hn)) _ hm) (Xeq _ (proj2 (proj2 hn)) _ he))).
       + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
     - revert Xv.  intros [onI onP onNP].
       constructor; auto.
