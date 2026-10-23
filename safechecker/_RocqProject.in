@@ -68,6 +68,7 @@ theories/guard/PCUICFixShapeSkeletonCheck.v
 theories/guard/PCUICFixShapeUnivSubst.v
 theories/guard/PCUICStructuralGuardCorrect.v
 theories/PCUICPositivityCheckTests.v
+theories/guard/PCUICStructuralGuardTests.v
 theories/PCUICTelescopeType.v
 theories/PCUICAbstractUniverseIdentity.v
 theories/PCUICConstructorType.v
