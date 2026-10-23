@@ -59,9 +59,23 @@ Fixpoint direct_context Γ (raw : Ast.Env.context) : partial (option (list sort)
         d.(TemplateBasicAst.decl_body)) (fun s => p_ret (Some (s :: sorts))))
   end.
 
+(** A quotient constant (TO_REVIEW.md, 1.10) is rejected: its declared type
+    must be the schema of its kind, which this checker does not yet decide. *)
 Definition direct_constant_declaration (raw : Ast.Env.constant_body) : partial (option sort) :=
-  direct_declaration [] raw.(Ast.Env.cst_relevance) raw.(Ast.Env.cst_type) raw.(Ast.Env.cst_body).
+  match raw.(Ast.Env.cst_quot) with
+  | Some _ => p_ret None
+  | None => direct_declaration [] raw.(Ast.Env.cst_relevance) raw.(Ast.Env.cst_type) raw.(Ast.Env.cst_body)
+  end.
 End Algorithm.
+
+(** The declarations the checker is complete for: no quotient constant. *)
+Definition quot_free_decl (d : global_decl) : Prop :=
+  match d with
+  | ConstantDecl c => c.(cst_quot) = None
+  | InductiveDecl _ => True
+  end.
+Definition quot_free (ds : global_declarations) : Prop :=
+  Forall (fun kd => quot_free_decl kd.2) ds.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -157,15 +171,19 @@ Lemma direct_constant_declaration_correct raw :
         (trans_constant_body d = direct_constant_view declarations valid_instance raw) ∥
     end.
 Proof.
+  unfold direct_constant_declaration.
+  destruct raw.(Ast.Env.cst_quot) as [k|] eqn:plain.
+  { exists None. split; [apply hasdef_ret|exact I]. }
   destruct (direct_declaration_correct [] localenv_nil raw.(Ast.Env.cst_relevance)
     raw.(Ast.Env.cst_type) raw.(Ast.Env.cst_body)) as [result [computed sound]].
   exists result. split; [exact computed|]. destruct result as [s|]; [|exact I].
   destruct sound as [[A [b [[typed erasedA] erasedb]]]]. apply sq.
   exists {| cst_type := A; cst_body := b; cst_universes := raw.(Ast.Env.cst_universes);
-    cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := raw.(Ast.Env.cst_quot) |}. split.
-  - destruct typed as [value [r [typeA [equal rel]]]]. cbn in equal, rel. subst r.
+    cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None |}. split.
+  - split; [|exact I].
+    destruct typed as [value [r [typeA [equal rel]]]]. cbn in equal, rel. subst r.
     split; [exact value|]. exists s. split; [exact typeA|]. split; [exact I|exact rel].
-  - unfold trans_constant_body, direct_constant_view. now rw erasedA erasedb.
+  - unfold trans_constant_body, direct_constant_view. rw erasedA erasedb. cbn. now rw plain.
 Qed.
 End Correctness.
 
@@ -226,12 +244,14 @@ Proof.
       eapply direct_bind_some; [exact checked|apply hasdef_ret].
 Qed.
 
-Lemma direct_constant_declaration_complete d
+Lemma direct_constant_declaration_complete d (plain : quot_free_decl (ConstantDecl d))
     (typed : on_constant_decl (lift_typing typing) Σ d) :
   direct_constant_view declarations valid_instance (trans_constant_body d) = trans_constant_body d /\
   exists s, direct_constant_declaration declarations universes valid_sort valid_instance guard (trans_constant_body d) ↦ Some s.
 Proof.
-  destruct typed as [body [s [sorted [unused rel]]]].
+  destruct typed as [[body [s [sorted [unused rel]]]] _].
+  cbn in plain. unfold direct_constant_declaration.
+  change ((trans_constant_body d).(Ast.Env.cst_quot)) with d.(cst_quot). rw plain.
   split.
   - unfold direct_constant_view, trans_constant_body. cbn.
     rw (direct_cast_view_typed_erasure settings sorted).

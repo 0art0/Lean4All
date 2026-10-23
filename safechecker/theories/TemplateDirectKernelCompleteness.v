@@ -22,6 +22,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma direct_kernel_declaration_complete ds decls
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls) kn d raw
+    (plain : quot_free_decl d)
     (valid : on_global_decls_data (lift_typing typing) univs retro ds kn d)
     (erased : trans_global_decl kn d = Some raw) :
   direct_global_declaration use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
@@ -47,7 +48,7 @@ Proof.
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guarded completeGuard).
   destruct d as [cd|md].
   - cbn in erased. injection erased as <-. cbn [raw_universes_decl].
-    destruct (direct_constant_declaration_complete settings cd valid) as [view [s computed]].
+    destruct (direct_constant_declaration_complete settings cd plain valid) as [view [s computed]].
     eapply direct_bind_some; [exact computed|]. rw view. apply hasdef_ret.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
@@ -59,28 +60,30 @@ Qed.
 
 Theorem direct_kernel_declarations_complete ds raws
     (valid : on_global_decls (lift_typing typing) univs retro ds)
+    (plain : quot_free ds)
     (erased : trans_global_decls ds = Some raws) :
   direct_global_declarations use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
     univs retro raws ↦ Some raws.
 Proof.
-  induction valid as [|ds kn d formed ih valid] in raws, erased |- *.
+  induction valid as [|ds kn d formed ih valid] in raws, plain, erased |- *.
   - cbn in erased. injection erased as <-. apply hasdef_ret.
-  - change (match option_map (fun d => (kn,d)) (trans_global_decl kn d), trans_global_decls ds with
+  - inversion plain as [|? ? head_plain tail_plain]; subst.
+    change (match option_map (fun d => (kn,d)) (trans_global_decl kn d), trans_global_decls ds with
       Some kd, Some ds => Some (kd :: ds) | _, _ => None end = Some raws) in erased.
     destruct (trans_global_decl kn d) as [raw|] eqn:decl,
       (trans_global_decls ds) as [rest|] eqn:tail; try discriminate.
     injection erased as <-. cbn [direct_global_declarations].
-    eapply direct_bind_some; [exact (ih _ eq_refl)|].
+    eapply direct_bind_some; [exact (ih _ tail_plain eq_refl)|].
     eapply direct_bind_some; [eapply direct_kernel_declaration_complete; eassumption|apply hasdef_ret].
 Qed.
 End Complete.
 
 Theorem direct_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
-    Σ raw (valid : wf Σ) (erased : trans_global_env Σ = Some raw) :
+    Σ raw (valid : wf Σ) (plain : quot_free Σ.(declarations)) (erased : trans_global_env Σ = Some raw) :
   direct_kernel_environment use_sprop guard raw ↦ Some raw.
 Proof.
-  destruct Σ as [univs ds retro].
+  destruct Σ as [univs ds retro]. cbn in plain.
   change (option_map (fun decls => {| Ast.Env.universes := univs; Ast.Env.declarations := decls;
     Ast.Env.retroknowledge := retro |}) (trans_global_decls ds) = Some raw) in erased.
   destruct (trans_global_decls ds) as [decls|] eqn:translated; [|discriminate].
@@ -88,18 +91,18 @@ Proof.
   unfold direct_kernel_environment, direct_global_environment. cbn.
   destruct (on_global_univs_dec univs) as [universes|bad]; [|exact (False_rect _ (bad valid.1))].
   eapply direct_bind_some.
-  - exact (direct_kernel_declarations_complete guard resources complete univs retro valid.1 ds decls valid.2 translated).
+  - exact (direct_kernel_declarations_complete guard resources complete univs retro valid.1 ds decls valid.2 plain translated).
   - apply hasdef_ret.
 Qed.
 
 Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide}
     {tgob : TemplateGuardObligations} (assumptions : direct_kernel_assumptions)
-    Σ raw (valid : wf Σ) (erased : trans_global_env Σ = Some raw)
+    Σ raw (valid : wf Σ) (plain : quot_free Σ.(declarations)) (erased : trans_global_env Σ = Some raw)
     (certificate : direct_kernel_environment_certificate use_sprop) :
   check_template_kernel_environment use_sprop raw certificate = Some raw.
 Proof.
   unfold check_template_kernel_environment.
   apply (proj1 (hasdef_equiv _ _ _)).
   exact (direct_kernel_environment_complete template_guard (template_guard_resources assumptions)
-    (fun Σ ds _ translated => sq (template_guard_complete Σ ds translated)) Σ raw valid erased).
+    (fun Σ ds _ translated => sq (template_guard_complete Σ ds translated)) Σ raw valid plain erased).
 Qed.

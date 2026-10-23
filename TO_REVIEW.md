@@ -309,6 +309,12 @@ with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
 - Rocq's quoter never produces a quotient constant and leaves the three
   retroknowledge names empty. The Lean importer still encodes `Quot` as an
   inductive and `Quot.lift`/`Quot.ind` as constants with a body (item 3).
+- The Template direct checker rejects a declaration with `cst_quot = Some
+  _` (`direct_constant_declaration` returns `None`), since it does not yet
+  decide the schema. Soundness is unchanged; the completeness theorems of
+  `TemplateDirectEnvCheck` and `TemplateDirectKernelCompleteness` take the
+  hypothesis `quot_free` (no declaration of the environment is a quotient
+  constant), which the checker work on quotients will remove.
 
 ---
 

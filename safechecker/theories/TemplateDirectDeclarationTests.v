@@ -134,7 +134,7 @@ Ltac environment_test_exec :=
   cbv beta iota zeta delta [direct_global_declarations direct_global_declaration
     direct_constant_declaration direct_constant_view direct_declaration
     direct_freshb declaration_test_prefix declaration_test_constant
-    declaration_test_type Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_relevance fst snd]; declaration_graph.
+    declaration_test_type Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_relevance Ast.Env.cst_quot fst snd]; declaration_graph.
 
 Example environment_checks_prefix_before_reference retro :
   direct_global_declarations false declaration_test_guard direct_reject_inductive
