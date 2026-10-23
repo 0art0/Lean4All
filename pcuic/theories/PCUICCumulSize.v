@@ -209,10 +209,14 @@ Section CumulSize.
     (* 25 *) | cumul_proj _ _ _ _ _ _ _ _ _ _ _ _ Ht Harg _ _ Hcargs _ =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Harg) (ctx_inst_size _ tsize Hcargs)))
-    (* 26 *) | cumul_quot_lift _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hu =>
-                 S (mx (tsize _ _ _ _ Ht) (tsize _ _ _ _ Hu))
-    (* 27 *) | cumul_quot_ind _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hu =>
-                 S (mx (tsize _ _ _ _ Ht) (tsize _ _ _ _ Hu))
+    (* 26 *) | cumul_quot_lift _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hq Hrel Ht Hu =>
+                 S (mx (tsize _ _ _ _ Ht)
+                    (mx (tsize _ _ _ _ Hu)
+                    (mx (tsize _ _ _ _ Hq) (is_relevant_size tsize Hrel))))
+    (* 27 *) | cumul_quot_ind _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hq Hrel Ht Hu =>
+                 S (mx (tsize _ _ _ _ Ht)
+                    (mx (tsize _ _ _ _ Hu)
+                    (mx (tsize _ _ _ _ Hq) (is_relevant_size tsize Hrel))))
     (* 28 *) | cumul_PI _ _ _ h1 h2 hirr =>
                  S (mx (tsize _ _ _ _ h1)
                     (mx (tsize _ _ _ _ h2) (is_irrelevant_size tsize hirr)))
@@ -1631,13 +1635,16 @@ Section CombinedInd.
                     arg T) ->
 
     (* C26. cumul_quot_lift *)
-    (forall Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T,
+    (forall Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T,
         declared_constant Σ lift decl ->
         decl.(cst_quot) = Some QuotLift ->
         declared_constant Σ mk decl' ->
         decl'.(cst_quot) = Some QuotMk ->
         n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
         fa.(aa_arg) = m3.(aa_arg) ->
+        Σ ;;; Γ |- n6.(aa_arg) : Tq ->
+        Ptyping Γ n6.(aa_arg) Tq ->
+        is_relevant TPΣ Σ Γ Tq ->
         Σ ;;; Γ |- mkApps (tConst lift u)
                      (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args) : T ->
         Ptyping Γ (mkApps (tConst lift u)
@@ -1648,13 +1655,16 @@ Section CombinedInd.
                     (mkApps n4.(aa_arg) (fa :: args)) T) ->
 
     (* C27. cumul_quot_ind *)
-    (forall Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T,
+    (forall Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T,
         declared_constant Σ ind decl ->
         decl.(cst_quot) = Some QuotInd ->
         declared_constant Σ mk decl' ->
         decl'.(cst_quot) = Some QuotMk ->
         n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
         fa.(aa_arg) = m3.(aa_arg) ->
+        Σ ;;; Γ |- n5.(aa_arg) : Tq ->
+        Ptyping Γ n5.(aa_arg) Tq ->
+        is_relevant TPΣ Σ Γ Tq ->
         Σ ;;; Γ |- mkApps (tConst ind u)
                      (n1 :: n2 :: n3 :: n4 :: n5 :: args) : T ->
         Ptyping Γ (mkApps (tConst ind u)

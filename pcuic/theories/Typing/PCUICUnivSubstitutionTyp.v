@@ -1033,34 +1033,38 @@ Proof using All.
   (* C26. cumul_quot_lift.  Both sides are typed as wholes; the reduct's head
      is the argument of a node of the redex, which the instance moves with the
      node. *)
-  - intros Γ pb lift ui decl mk ui' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
-      hlift hkind hmk hmkkind hnode hfa ht iht hu ihu u univs cu.
+  - intros Γ pb lift ui decl mk ui' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
+      hlift hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu u univs cu.
     rw !subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
     (* the reduct's head is the instance of the node's argument, which is the
        argument of the instance of the node *)
     change (subst_instance u (aa_arg n4)) with (aa_arg (subst_instance u n4)).
     eapply cumul_quot_lift;
-      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | |].
+      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | |].
     + etransitivity; [exact (f_equal (subst_instance u) hnode)|].
       rw subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
       reflexivity.
     + etransitivity; [exact (f_equal (subst_instance u) hfa)|reflexivity].
+    + cbn. exact (ihq _ _ cu).
+    + exact (is_relevant_su hrel cu).
     + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.
     + specialize (ihu _ _ cu). now rw subst_instance_mkApps in ihu.
 
   (* C27. cumul_quot_ind *)
-  - intros Γ pb ind ui decl mk ui' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
-      hind hkind hmk hmkkind hnode hfa ht iht hu ihu u univs cu.
+  - intros Γ pb ind ui decl mk ui' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
+      hind hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu u univs cu.
     rw !subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
     (* the reduct's head is the instance of the node's argument, which is the
        argument of the instance of the node *)
     change (subst_instance u (aa_arg n4)) with (aa_arg (subst_instance u n4)).
     eapply cumul_quot_ind;
-      [exact hind|exact hkind|exact hmk|exact hmkkind| | | |].
+      [exact hind|exact hkind|exact hmk|exact hmkkind| | | | | |].
     + etransitivity; [exact (f_equal (subst_instance u) hnode)|].
       rw subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
       reflexivity.
     + etransitivity; [exact (f_equal (subst_instance u) hfa)|reflexivity].
+    + cbn. exact (ihq _ _ cu).
+    + exact (is_relevant_su hrel cu).
     + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.
     + specialize (ihu _ _ cu). now rw subst_instance_mkApps in ihu.
 

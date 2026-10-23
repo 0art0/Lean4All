@@ -824,17 +824,19 @@ Proof using wfΣ gc gcc.
       |exact (ctx_inst_cc ctxi h w)|exact enode].
 
   (* C26. cumul_quot_lift: both sides are typed as wholes *)
-  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
-      hlift hkind hmk hmkkind hnode hfa ht iht hu ihu Γ' h w.
+  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
+      hlift hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu Γ' h w.
     eapply cumul_quot_lift;
       [exact hlift|exact hkind|exact hmk|exact hmkkind|exact hnode|exact hfa
+      |exact (ihq _ h w)|exact (is_relevant_cc hrel h w)
       |exact (iht _ h w)|exact (ihu _ h w)].
 
   (* C27. cumul_quot_ind *)
-  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
-      hind hkind hmk hmkkind hnode hfa ht iht hu ihu Γ' h w.
+  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
+      hind hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu Γ' h w.
     eapply cumul_quot_ind;
       [exact hind|exact hkind|exact hmk|exact hmkkind|exact hnode|exact hfa
+      |exact (ihq _ h w)|exact (is_relevant_cc hrel h w)
       |exact (iht _ h w)|exact (ihu _ h w)].
 
   (* C28. cumul_PI *)

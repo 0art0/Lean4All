@@ -1768,13 +1768,36 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         declarations of the expected shape: [Quot.mk]'s schema is a type only
         if [Quot] has its own schema, and [Quot.lift]'s only if [Eq] is an
         inductive in [SProp] with one parameter and two indices in it. *)
+    (** A recorded name names a constant of the kind the schema reads it
+        as.  [Quot.mk] needs [Quot], and the two eliminators need both
+        [Quot] and [Quot.mk], as declared earlier in the environment. *)
+    Definition quot_name_kind (Σ : global_env) (name : option kername) (k : quot_kind) : Prop :=
+      match name with
+      | Some c =>
+        match lookup_env Σ c with
+        | Some (ConstantDecl d) => d.(cst_quot) = Some k
+        | _ => False
+        end
+      | None => False
+      end.
+
+    Definition quot_names_kinds (Σ : global_env) (k : quot_kind) : Prop :=
+      match k with
+      | QuotType => True
+      | QuotMk => quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot) QuotType
+      | QuotLift | QuotInd =>
+        quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot) QuotType /\
+        quot_name_kind Σ Σ.(retroknowledge).(Retroknowledge.retro_quot_mk) QuotMk
+      end.
+
     Definition on_quot_decl (Σ : global_env_ext) d : Prop :=
       match d.(cst_quot) with
       | None => True
       | Some k =>
         d.(cst_body) = None /\
         quot_universes k d.(cst_universes) /\
-        quot_schema Σ.1.(retroknowledge) k = Some d.(cst_type)
+        quot_schema Σ.1.(retroknowledge) k = Some d.(cst_type) /\
+        quot_names_kinds Σ.1 k
       end.
 
     Definition on_constant_decl Σ d :=
@@ -2000,14 +2023,28 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       @check_constructors_smaller (global_ext_constraints Σ') l s) ->
     (forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u) ->
     Retroknowledge.extends Σ.1.(retroknowledge) Σ'.1.(retroknowledge) ->
+    (forall c decl, lookup_env Σ.1 c = Some decl -> lookup_env Σ'.1 c = Some decl) ->
     @on_global_decl _ P1 Σ kn d -> @on_global_decl _ P2 Σ' kn d.
   Proof.
-    intros XP XPar Xu Xc Xr Xretro Xv.
+    intros XP XPar Xu Xc Xr Xretro Xlookup Xv.
     destruct d; simpl.
     - destruct Xv as [Xv Xq]. split; [apply XP => //|].
-      move: Xq. rw /on_quot_decl. destruct c.(cst_quot) => //.
-      intros [hb [hu hs]]. split; [exact hb|]. split; [exact hu|].
-      eapply quot_schema_extends; eassumption.
+      move: Xq. rw /on_quot_decl. destruct c.(cst_quot) as [k|] => //.
+      intros [hb [hu [hs hn]]]. split; [exact hb|]. split; [exact hu|].
+      split; [eapply quot_schema_extends; eassumption|].
+      (* The recorded names persist, and so do the constants they name. *)
+      assert (Xname : forall name k',
+        quot_name_kind Σ.1 name k' ->
+        forall name', option_extends name name' -> quot_name_kind Σ'.1 name' k').
+      { intros [c'|] k' hn' name' ext; [|destruct hn'].
+        depelim ext. cbn in hn' |- *.
+        destruct (lookup_env Σ.1 c') as [[d'|]|] eqn:hl => //.
+        rw (Xlookup _ _ hl). exact hn'. }
+      destruct Xretro as [_ [_ [_ [_ [hq [hm _]]]]]].
+      destruct k; cbn in hn |- * => //.
+      + exact (Xname _ _ hn _ hq).
+      + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
+      + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
     - revert Xv.  intros [onI onP onNP].
       constructor; auto.
       2: { eapply All_local_env_impl with (1 := onP). intros; apply XP => //. }
@@ -2045,8 +2082,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Proof.
     destruct Σ as [Σ u]. cbn.
     intros ??? H.
-    eapply (on_global_decl_impl_full (cf := default_checker_flags)) => //. 7: eauto.
-    6: apply Retroknowledge.extends_refl. all: eauto.
+    eapply (on_global_decl_impl_full (cf := default_checker_flags)) => //. 8: eauto.
+    6: apply Retroknowledge.extends_refl. 6: intros; assumption. all: eauto.
   Qed.
 
   Lemma on_global_decl_impl_simple {positivity_reduction : PositivityReduction} P Q Σ kn d :

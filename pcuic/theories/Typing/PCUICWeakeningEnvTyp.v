@@ -176,6 +176,7 @@ Proof.
     apply weakening_env_global_ext_constraints; tea. now apply HRext.
   - intros Γ t u. eapply weakening_env_positivity_reduction; tea. now apply HRext.
   - now apply HRext.
+  - intros c d. eapply extends_lookup; [exact wfΣ'|now apply HRext].
 Qed.
 
 Definition weakening_on_global_decl `{checker_flags} {gc : GuardChecker} P Σ Σ' φ kn decl :

@@ -815,15 +815,15 @@ Proof.
 
   (* --- 26. cumul_quot_lift ------------------------------------- proved -- *)
   (* Both endpoints are typed. *)
-  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
-      _ _ _ _ _ _ ht hu hΓ.
+  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
+      _ _ _ _ _ _ _ _ ht hu hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hA].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
   (* --- 27. cumul_quot_ind -------------------------------------- proved -- *)
-  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
-      _ _ _ _ _ _ ht hu hΓ.
+  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
+      _ _ _ _ _ _ _ _ ht hu hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hA].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.

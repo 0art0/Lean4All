@@ -1854,24 +1854,30 @@ Proof.
   (* C26. cumul_quot_lift.  Both sides are typed as wholes; the reduct's head
      is the argument of a node of the redex, which the renaming moves with the
      node. *)
-  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args T
-      hlift hkind hmk hmkkind hnode hfa ht iht hu ihu P Δ f hf hΓ.
+  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
+      hlift hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu P Δ f hf hΓ.
     rw !rename_mkApps.
     eapply cumul_quot_lift with (n4 := map_annot_shift rename shiftn f n4);
-      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | |].
+      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | |].
     + cbn. rw hnode rename_mkApps //.
     + cbn. rw hfa //.
+    + exact (ihq _ _ _ hf).
+    + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
+               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
     + specialize (iht _ _ _ hf). now rw rename_mkApps in iht.
     + specialize (ihu _ _ _ hf). now rw rename_mkApps in ihu.
 
   (* C27. cumul_quot_ind *)
-  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args T
-      hind hkind hmk hmkkind hnode hfa ht iht hu ihu P Δ f hf hΓ.
+  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
+      hind hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu P Δ f hf hΓ.
     rw !rename_mkApps.
     eapply cumul_quot_ind with (n4 := map_annot_shift rename shiftn f n4);
-      [exact hind|exact hkind|exact hmk|exact hmkkind| | | |].
+      [exact hind|exact hkind|exact hmk|exact hmkkind| | | | | |].
     + cbn. rw hnode rename_mkApps //.
     + cbn. rw hfa //.
+    + exact (ihq _ _ _ hf).
+    + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
+               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
     + specialize (iht _ _ _ hf). now rw rename_mkApps in iht.
     + specialize (ihu _ _ _ hf). now rw rename_mkApps in ihu.
 
