@@ -820,10 +820,22 @@ may differ from the old one up to universes. The order uses derivations only.
    branches by `branches_walk`; the lifted predicate/branch contexts are
    identified with lifted contexts by `rename_case_predicate_context` and
    `rename_case_branch_type`). `neutral_shapes_complete` packs them and
-   `untyped_complete_from_tops` states completeness from the remaining
-   `untyped_neutral_top_obligations` only: `top_ind`, `top_construct`,
-   `top_cofix` (left operands that are inductive types, constructors or
-   cofixpoint spines) and `top_record_gap` (the eta record gap).
+   `untyped_complete_from_tops` states completeness from the
+   `untyped_neutral_top_obligations`. Those are discharged in
+   `UntypedGlobalCompleteness.v`: `top_ind`/`top_construct` compare
+   saturated inductive and constructor nodes (`ind_complete`,
+   `construct_complete`; completeness through `property1_ind_left` and the
+   pairwise argument soundness `deep_args_sound_pairwise`), and `top_cofix`
+   runs the eta descent with a cofixpoint spine as left operand
+   (`descent_head`, bottom `db_cofix`) and closes with the coinductive
+   head injectivity (`cofix_heads_complete`, `cofix_shape_complete`).
+   `Theorem untyped_complete_from_gaps` is completeness of the untyped
+   checker under two explicit hypotheses only, `gap` and `gapC`: the eta
+   descent of a neutral or cofixpoint left operand ends, under at least one
+   product, at an eta record (`cumul_η_record` makes any two such terms
+   convertible while the checker compares them structurally). Closing that
+   gap needs either record eta in `Untyped.neutral_step` or a side
+   condition on the environment (no eta records as product codomains).
    Design notes kept from the plan: `Untyped.neutral_step` recurses on
    the head of a projection or of an application spine (a smaller
    `nj_neutral`) and compares arguments, case data and fixpoint blocks as

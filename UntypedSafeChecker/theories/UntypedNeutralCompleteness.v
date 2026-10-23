@@ -1070,7 +1070,43 @@ Qed.
     positive type, with the agreement of the two spines following from the
     conversion of the operands, or at an eta record under at least one
     binder (the gap of the untyped neutral step). *)
+(** Lifting and extending a cofixpoint spine gives a cofixpoint spine. *)
+Lemma cofix_spine_lift k mfix idx args extra :
+  mkApps (lift0 k (mkApps (tCoFix mfix idx) args)) extra =
+  mkApps (tCoFix (map (map_def (lift0 k) (lift k (#|mfix| + 0))) mfix) idx)
+    (map (map_annot_k (lift k) 0) args ++ extra).
+Proof. rewrite lift_mkApps, <- mkApps_app. reflexivity. Qed.
+
+Ltac refute_lifted_cofix_spine h :=
+  exfalso; rewrite cofix_spine_lift in h;
+  match type of h with context [mkApps (tCoFix ?m ?i) ?l] =>
+    revert h; generalize l as l'; intros l' h; destruct l' as [|? ?] using rev_ind;
+    [discriminate h|rewrite mkApps_snoc in h; unfold mkApp in h; discriminate h] end.
+
+(** The head of a descent: a neutral expanded spine, or a cofixpoint spine
+    at the top (whose expansions are cofixpoint spines as well). *)
+Definition descent_head Γ Δ t extra : Type :=
+  C.whne Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra) + (∑ mfix idx args, t = mkApps (tCoFix mfix idx) args).
+
+Lemma descent_head_whnf Γ Δ t extra : descent_head Γ Δ t extra -> C.whnf Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra).
+Proof.
+  intros [neutral|(mfix & idx & args & ->)]; [exact (C.dn_whnf_ne _ _ _ neutral)|].
+  rewrite cofix_spine_lift. apply C.dn_whnf_cofix_app.
+Qed.
+
 Inductive descent_bottom Γ t u A (bound : nat) : Type :=
+| db_cofix Δ extra idx nds nargs T nT s :
+    wf_local Σ (Γ ,,, Δ) ->
+    Sort.is_sprop s = false ->
+    (∑ mfix idx' args, t = mkApps (tCoFix mfix idx') args) ->
+    C.deep_normal_whnf Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra) (nfCoFix idx nds nargs) T nT s ->
+    (∑ i u params, T = tInd i u params) ->
+    nf_size (nfCoFix idx nds nargs) <= bound ->
+    C.whnf Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) ->
+    typing Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) T ->
+    (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ ->
+      ∥ cumulSpec0 typing Σ (Γ ,,, Δ) Conv (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) T ∥) ->
+    descent_bottom Γ t u A bound
 | db_neutral Δ extra n T S :
     wf_local Σ (Γ ,,, Δ) ->
     C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra) n T S ->
@@ -1084,11 +1120,11 @@ Inductive descent_bottom Γ t u A (bound : nat) : Type :=
     typing Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra) (tInd ind ui params) ->
     descent_bottom Γ t u A bound.
 
-Lemma eta_descent bound Γ t u A (neutralT : C.whne Σ Γ t) k :
+Lemma eta_descent bound Γ t u A k :
   forall n, nf_size n < k -> forall Δ extra T nT s,
   Sort.is_sprop s = false ->
   wf_local Σ (Γ ,,, Δ) ->
-  C.whne Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra) ->
+  descent_head Γ Δ t extra ->
   C.deep_normal Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra) n T nT s ->
   nf_size n <= bound ->
   C.whnf Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) ->
@@ -1102,9 +1138,11 @@ Lemma eta_descent bound Γ t u A (neutralT : C.whne Σ Γ t) k :
     ∥ cumulSpec0 typing Σ (Γ ,,, Δ) Conv (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) T ∥) ->
   descent_bottom Γ t u A bound.
 Proof.
-  induction k as [|k IHk]; intros n lt Δ extra T nT s relevantS wfExtended neutralX cert small normalY nonlambdaY typedY top transfer;
+  induction k as [|k IHk]; intros n lt Δ extra T nT s relevantS wfExtended opaqueX cert small normalY nonlambdaY typedY top transfer;
     [lia|].
   pose proof (whole := cert).
+  pose proof (whnfX := descent_head_whnf _ _ _ _ opaqueX).
+  unfold descent_head in opaqueX.
   set (X := mkApps (lift0 #|Δ| t) extra) in *.
   set (Y := mkApps (lift0 #|Δ| u) extra) in *.
   assert (eX : X = mkApps (lift0 #|Δ| t) extra) by reflexivity.
@@ -1124,7 +1162,7 @@ Proof.
   match goal with h : C.certified_derivation _ (C.nj_whnf _ _) |- _ => rename h into normalT' end.
   depelim redX.
   match goal with h : C.certified_derivation _ (C.nj_red _ _ ?x) |- _ =>
-    pose proof (eXid := whnf_whred_identity wfΣ hNorm hInj (C.dn_whnf_ne _ _ _ neutralX) h); subst x end.
+    pose proof (eXid := whnf_whred_identity wfΣ hNorm hInj whnfX h); subst x end.
   match goal with h : typing _ _ _ (tSort s) |- _ => rename h into sortedT' end.
   match goal with h : typing _ _ X _ |- _ => rename h into typedX end.
   (* Retype the right operand at the reduct. *)
@@ -1136,9 +1174,11 @@ Proof.
         exact (cumul_Sym _ _ _ _ _ _ _ convT)|exact convS]. }
   pose proof (node' := node).
   depelim node; try subst X; try subst Y.
-  (* Shapes a neutral cannot take. *)
-  - exfalso. exact (deep_whne_not_sort _ _ _ neutralX).
-  - exfalso. exact (deep_whne_not_product _ _ _ _ _ _ _ neutralX).
+  (* Shapes a neutral or a cofixpoint spine cannot take. *)
+  - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
+      [exfalso; exact (deep_whne_not_sort _ _ _ neutralX)|rewrite eT in eX; refute_lifted_cofix_spine eX].
+  - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
+      [exfalso; exact (deep_whne_not_product _ _ _ _ _ _ _ neutralX)|rewrite eT in eX; refute_lifted_cofix_spine eX].
   - (* The eta step. *)
     match goal with h : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ => rename h into product end.
     match goal with h : C.certified_derivation _ (C.nj_type (_ ,, vass _ _ _) _ _ _) |- _ => rename h into codomain end.
@@ -1155,7 +1195,9 @@ Proof.
     all: change #|Δ ,, vass na sA A0| with (S #|Δ|).
     + cbn [nf_size] in lt. lia.
     + exact (product_codomain_relevant _ _ _ sorts relevant).
-    + rewrite <- eta_spine. apply (whne_app_variable _ _ (lift0 1 (tProd na sA sB A0 B)) _ _ _ _ _ 0).
+    + unfold descent_head. change #|Δ ,, vass na sA A0| with (S #|Δ|).
+      destruct opaqueX as [neutralX|cof]; [left|right; exact cof].
+      rewrite <- eta_spine. apply (whne_app_variable _ _ (lift0 1 (tProd na sA sB A0 B)) _ _ _ _ _ 0).
       * exact (comparison_whne_weakening wfΣ (Δ := [vass na sA A0]) wfΔ' neutralX).
       * exact (weakening Σ _ [vass na sA A0] _ _ wfΣ wfΔ' typedX).
       * reflexivity.
@@ -1173,8 +1215,10 @@ Proof.
       destruct (eta_fun_conversion_inverse (sq wfΣ) (sq product) (sq typedX) (sq typedY')
         (sq (conversion_retype wfΣ convX typedX))) as [expanded].
       rewrite !eta_spine in expanded. exact (sq expanded).
-  - exfalso. exact (deep_whne_not_ind _ _ _ _ _ neutralX).
-  - exfalso. pose proof (shape := whne_shape _ _ neutralX). discriminate shape.
+  - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
+      [exfalso; exact (deep_whne_not_ind _ _ _ _ _ neutralX)|rewrite eT in eX; refute_lifted_cofix_spine eX].
+  - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
+      [exfalso; pose proof (shape := whne_shape _ _ neutralX); discriminate shape|rewrite eT in eX; refute_lifted_cofix_spine eX].
   - (* An eta record under a binder. *)
     match goal with h : declared_constructor _ _ _ _ _ |- _ => rename h into declared end.
     match goal with h : eta_record _ = true |- _ => rename h into record end.
@@ -1183,9 +1227,20 @@ Proof.
     match goal with h : C.certified_derivation _ (C.nj_red _ T _) |- _ =>
       pose proof (eT := whnf_whred_identity wfΣ hNorm hInj normalT h) end.
     subst. exact (eq_true_false_abs _ record (nonrecord _ _ _ _ _ eq_refl (proj1 declared))).
-  - exfalso. exact (whne_not_mkApps_cofix _ _ _ _ neutralX).
+  - (* The cofixpoint bottom. *)
+    destruct opaqueX as [neutralX|cof]; [exfalso; exact (whne_not_mkApps_cofix _ _ _ _ neutralX)|].
+    destruct typedY' as [typedY'|[s0 convS]].
+    2:{ exfalso. destruct (cumul_typing wfΣ _ _ _ _ _ convS) as [_ sortedS].
+        exact (sorted_not_at_ind wfΣ hInj _ _ s0 _ _ _ (type_Cumul _ _ _ _ _ _ typedX sortedS convS) typedX). }
+    rewrite eX in node', typedX.
+    refine (db_cofix _ _ _ _ _ Δ extra _ _ _ _ _ _ wfExtended relevant cof node' (_; _; _; eq_refl) small normalY typedY' _).
+    intro converted. destruct (transfer converted) as [convX]. rewrite eX in convX.
+    exact (sq (conversion_retype wfΣ convX typedX)).
   - (* The neutral bottom. *)
     match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ => rename h into neutralCert end.
+    destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)].
+    2:{ exfalso. subst t. try rewrite eX in neutralCert. rewrite cofix_spine_lift in neutralCert.
+        exact (whne_not_mkApps_cofix _ _ _ _ (normal_derivation_neutral_whne wfΣ neutralCert)). }
     refine (db_neutral _ _ _ _ _ Δ extra _ _ _ wfExtended neutralCert small _).
     intro converted. destruct (transfer converted) as [convX].
     pose proof (convX' := conversion_retype wfΣ convX typedX).
@@ -1283,16 +1338,17 @@ Proof.
     apply (cast_top (fun x => cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv x (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H)).
     apply (cast_top (fun y => cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv i.(hi_t) y H)).
     exact (conversion_retype wfΣ converted leftH). }
-  destruct (eta_descent (nf_size i.(hi_n)) _ _ _ i.(hi_A) neutralT (S (nf_size m)) m (Nat.lt_succ_diag_r _) [] [] H nH _ sprop
+  destruct (eta_descent (nf_size i.(hi_n)) _ _ _ i.(hi_A) (S (nf_size m)) m (Nat.lt_succ_diag_r _) [] [] H nH _ sprop
     (typing_wf_local left)
-    (cast_top (fun x => C.whne Σ (i.(hi_Γ) ,,, []) x) _ neutralT)
+    (inl (cast_top (fun x => C.whne Σ (i.(hi_Γ) ,,, []) x) _ neutralT))
     (cast_top (fun x => C.deep_normal Σ (i.(hi_Γ) ,,, []) x m H nH _) _ certF)
     ltac:(lia)
     (cast_top (fun x => C.whnf Σ (i.(hi_Γ) ,,, []) x) _ stop')
     (cast_top (fun x => isLambda x = false) _ (plain_not_lambda _ _ plain))
     typedY
     (fun _ => (normalH, nonrecord)) transfer0)
-    as [Δ extra nb T sN wfΔ certB small transfer|Δ extra ind ui params mdecl idecl cdecl nonempty wfΔ declared record typedR].
+    as [Δ extra idxC ndsC nargsC T nT sN wfΔ _ (mfixC & idxC' & argsC & eT) _ _ _ _ _ _|Δ extra nb T sN wfΔ certB small transfer|Δ extra ind ui params mdecl idecl cdecl nonempty wfΔ declared record typedR].
+  { exfalso. rewrite eT in neutralT. exact (whne_not_mkApps_cofix _ _ _ _ neutralT). }
   - destruct (neutral_complete (nf_size i.(hi_n)) ih shapes (S (nf_size nb)) nb (Nat.lt_succ_diag_r _)
       _ Δ _ _ extra T sN wfΔ (_; left) (_; right) neutralT stop' certB small) as [answer [e correct]].
     unfold head_answer. exists answer. split; [exact e|].

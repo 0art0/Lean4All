@@ -23,4 +23,5 @@ theories/UntypedRecordCompleteness.v
 theories/UntypedNeutralCompleteness.v
 theories/UntypedFixCompleteness.v
 theories/UntypedCaseCompleteness.v
+theories/UntypedGlobalCompleteness.v
 theories/UntypedConversionTests.v
