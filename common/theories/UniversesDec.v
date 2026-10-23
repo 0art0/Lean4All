@@ -1,7 +1,7 @@
 From Stdlib Require Import PArith NArith ZArith Lia ssreflect ssrbool ssrfun Morphisms.
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import MRList MROption MRUtils.
-From MetaRocq.Common Require Import uGraph.
+From MetaRocq.Common Require Import uGraph UniverseState.
 From MetaRocq.Common Require Import Universes.
 
 Import UnivLoopChecking.UnivLoopChecking.
@@ -95,67 +95,64 @@ Proof.
   intros l; rw univ_constraints_levels_spec. exists cl; split => //.
 Qed.
 
+(** A declaration owns one prepared model. All of its decision procedures
+    borrow this record; the correctness field disappears during extraction. *)
+Record prepared_universes := {
+  prepared_state : universe_state;
+  prepared_state_correct : universe_state_correct prepared_state
+}.
+
+Definition prepare_universes constraints : prepared_universes :=
+  {| prepared_state := prepare_universe_state LevelSet.empty constraints;
+     prepared_state_correct := prepare_universe_state_correct _ _ |}.
+
+Definition prepared_constraints p := p.(prepared_state).(universe_context).2.
+
+Definition prepared_universe_leq_dec p : forall u v,
+  {leq_universe (prepared_constraints p) u v} + {~ leq_universe (prepared_constraints p) u v}.
+Proof.
+  intros u v. pose proof (universe_state_leqb_spec _ u v p.(prepared_state_correct)) as spec.
+  destruct (universe_state_leqb p.(prepared_state) u v).
+  - left. now apply spec.
+  - right. intro valid. apply spec in valid. discriminate.
+Defined.
+
+Definition prepared_universe_eq_dec p : forall u v,
+  {eq_universe (prepared_constraints p) u v} + {~ eq_universe (prepared_constraints p) u v}.
+Proof.
+  intros u v. pose proof (universe_state_eqb_spec _ u v p.(prepared_state_correct)) as spec.
+  destruct (universe_state_eqb p.(prepared_state) u v).
+  - left. now apply spec.
+  - right. intro valid. apply spec in valid. discriminate.
+Defined.
+
+Definition prepared_constraints_dec p : forall constraints,
+  {valid_constraints (prepared_constraints p) constraints} +
+  {~ valid_constraints (prepared_constraints p) constraints}.
+Proof.
+  intro constraints. pose proof (universe_state_constraintsb_spec _ constraints p.(prepared_state_correct)) as spec.
+  destruct (universe_state_constraintsb p.(prepared_state) constraints).
+  - left. now apply spec.
+  - right. intro valid. apply spec in valid. discriminate.
+Defined.
+
 (** The boolean computation is separate from its correctness proof so that
     evaluating a decision never unfolds the universe graph metatheory. *)
-Definition leq0_universe_check (ϕ : UnivConstraintSet.t) (u u' : Universe.t) : bool :=
-  let levels := (Universe.levels u ∪ Universe.levels u') ∪ (univ_constraints_levels ϕ) in
-  let uctx := (LevelSet.remove Level.lzero levels, ϕ) in
-  match push_uctx init_model uctx with
-  | Some model => check_leqb_universe_gen (checkb model) u u'
-  | None => true
-  end.
+Definition leq0_universe_check (ϕ : UnivConstraintSet.t) : Universe.t -> Universe.t -> bool :=
+  let state := prepare_universe_state LevelSet.empty ϕ in
+  universe_state_leqb state.
 
 Lemma leq0_universe_check_spec ϕ u u' :
   leq0_universe_check ϕ u u' = true <-> @leq0_universe ϕ u u'.
 Proof.
-  unfold leq0_universe_check.
-  set (levels := (Universe.levels u ∪ Universe.levels u') ∪ (univ_constraints_levels ϕ)).
-  set (uctx := (LevelSet.remove Level.lzero levels, ϕ)).
-  have hc : global_uctx_invariants uctx.
-  { red. split.
-    * intros hin. now apply LevelSet.remove_spec in hin.
-    * red. cbn. subst levels.
-      eapply (declared_univ_cstrs_levels_subset (univ_constraints_levels ϕ)).
-      lsets. reflexivity. apply declared_univ_cstrs_levels_spec. }
-  destruct (push_uctx init_model uctx) eqn:eqp.
-  - have := check_leqb_universe_spec u0 uctx hc => /fwd.
-    { now apply push_uctx_init_model_sat. }
-    move/(_ u u') => /fwd.
-    { cbn. rw levelset_add_remove /levels. split; lsets. }
-    move=> -[forward backward]. split.
-    * intro check. specialize (forward check). red in forward. cbn in forward. red in forward.
-      red. move=> v vsat; move: (forward v vsat). intros sat. now depelim sat.
-    * intro leq. apply backward. cbn. red. red in leq.
-      move=> v /leq. now constructor.
-  - split; [|reflexivity]. intros _.
-    apply push_uctx_init_model_unsat in eqp => //.
-    intros v hv. elim eqp. now exists v.
+  exact (universe_state_leqb_spec _ u u' (prepare_universe_state_correct _ _)).
 Qed.
 
-Definition leq0_universe_dec (cf := config.default_checker_flags) ϕ u u' :
-    {@leq0_universe ϕ u u'} + {~@leq0_universe ϕ u u'}.
-Proof.
-  destruct (leq0_universe_check ϕ u u') eqn:check.
-  - left. now apply leq0_universe_check_spec.
-  - right. intro leq. apply leq0_universe_check_spec in leq. congruence.
-Defined.
-
-Definition leq_universe_dec ϕ u u' : {@leq_universe ϕ u u'} + {~@leq_universe ϕ u u'}.
-Proof.
-  cbv [leq_universe]. destruct (@leq0_universe_dec ϕ u u'); eauto. 
-Defined.
-
-Definition eq0_universe_dec ϕ u u' : {@eq0_universe ϕ u u'} + {~@eq0_universe ϕ u u'}.
-Proof.
-  pose proof (eq0_universe_leq0_universe ϕ u u') as H.
-  destruct (@leq0_universe_dec ϕ u u'), (@leq0_universe_dec ϕ u' u); constructor; destruct H; split_and; now auto.
-Defined.
-
-Definition eq_universe_dec ϕ u u' : {@eq_universe ϕ u u'} + {~@eq_universe ϕ u u'}.
-Proof.
-  cbv [eq_universe]. 
-  destruct (@eq0_universe_dec ϕ u u'); eauto.
-Defined.
+(** Partial application prepares the model once, before receiving queries. *)
+Definition leq0_universe_dec ϕ := prepared_universe_leq_dec (prepare_universes ϕ).
+Definition leq_universe_dec ϕ := leq0_universe_dec ϕ.
+Definition eq0_universe_dec ϕ := prepared_universe_eq_dec (prepare_universes ϕ).
+Definition eq_universe_dec ϕ := eq0_universe_dec ϕ.
 
 Definition eq_sort__dec {univ eq_universe}
            (eq_universe_dec : forall u u', {@eq_universe u u'} + {~@eq_universe u u'})
@@ -165,36 +162,10 @@ Proof.
   cbv [eq_sort_]; repeat destruct ?; auto. all: destruct pst; auto.
 Defined.  
 
-Definition eq_sort_dec {ϕ} s s' : {@eq_sort ϕ s s'} + {~@eq_sort ϕ s s'} := 
-  eq_sort__dec (eq_universe_dec ϕ) s s'.
+Definition eq_sort_dec {ϕ} : forall s s', {@eq_sort ϕ s s'} + {~@eq_sort ϕ s s'} :=
+  eq_sort__dec (eq_universe_dec ϕ).
 
-Definition valid_constraints_dec ϕ cstrs : {@valid_constraints ϕ cstrs} + {~@valid_constraints ϕ cstrs}.
-Proof.
-  set (levels := (univ_constraints_levels ϕ) ∪ (univ_constraints_levels cstrs)).
-  set (uctx := (LevelSet.remove Level.lzero levels, ϕ)).
-  have hc : global_uctx_invariants uctx.
-  { red. split.
-    * intros hin.
-      now apply LevelSet.remove_spec in hin.
-    * red. cbn. subst levels.
-      eapply (declared_univ_cstrs_levels_subset (univ_constraints_levels ϕ)).
-      lsets. reflexivity.
-      intros cl hin. apply declared_univ_cstr_levels_spec.
-      intros l; rw univ_constraints_levels_spec. exists cl; split => //. }
-  destruct (push_uctx init_model uctx) eqn:eqp.
-  - have := check_constraints_spec u uctx hc => /fwd.
-    { now apply push_uctx_init_model_sat. }
-    move/(_ cstrs) => /fwd.
-    { cbn. red. cbn. split. lsets. red. cbn. rw levelset_add_remove /levels.
-      rw levelset_add_union. eapply (declared_univ_cstrs_levels_subset (univ_constraints_levels cstrs)). lsets.
-      reflexivity. apply declared_univ_cstrs_levels_spec. }
-    move=> -[]. destruct (check_constraints_gen).
-    * left. red. now specialize (a eq_refl).
-    * move=> _ hv; right => leq. forward hv => //.
-  - apply push_uctx_init_model_unsat in eqp => //.
-    left. red. 
-    intros v sat. elim eqp. now exists v.
-Qed.
+Definition valid_constraints_dec ϕ := prepared_constraints_dec (prepare_universes ϕ).
 
 Definition valid_constraints0_dec ϕ ctrs : {@valid_constraints0 ϕ ctrs} + {~@valid_constraints0 ϕ ctrs}
   := @valid_constraints_dec ϕ ctrs.

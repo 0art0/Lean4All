@@ -61,23 +61,56 @@ Defined.
 Definition comparison_certificate_child (x y : comparison_certificate) : Prop :=
   In x (comparison_certificate_children y).
 
+(** A guard compares two children of one certificate. Counting their total
+    size permits that split on either side of a comparison: the certificate
+    for the other side can be discarded. A left-only lexicographic order
+    cannot justify a guard encountered on the right. *)
+Fixpoint comparison_forest_size (forest : list comparison_certificate) : nat :=
+  match forest with
+  | [] => 0
+  | certificate :: rest => comparison_certificate_size certificate + comparison_forest_size rest
+  end.
+
+Definition comparison_forest_lt (child parent : list comparison_certificate) : Prop :=
+  comparison_forest_size child < comparison_forest_size parent.
+
+Lemma comparison_forest_well_founded : well_founded comparison_forest_lt.
+Proof. exact (well_founded_ltof _ comparison_forest_size). Qed.
+
+Lemma comparison_forest_size_app left right :
+  comparison_forest_size (left ++ right) =
+    (comparison_forest_size left + comparison_forest_size right)%nat.
+Proof. induction left; cbn; lia. Qed.
+
+Lemma comparison_certificate_children_size certificate :
+  comparison_forest_size (comparison_certificate_children certificate) <
+    comparison_certificate_size certificate.
+Proof.
+  destruct certificate as [j cert]. destruct cert.
+  all: cbv beta iota zeta delta [comparison_forest_size comparison_certificate_children
+    pack_comparison_certificate comparison_certificate_size
+    certified_derivation_size CC.certified_derivation_rec projT1 projT2].
+  all: lia.
+Qed.
+
+(** Membership is bounded once for all forests, independently of the
+    dependent normalization constructor that supplied the children. *)
+Lemma comparison_forest_member_size child forest :
+  In child forest -> comparison_certificate_size child <= comparison_forest_size forest.
+Proof.
+  induction forest as [|head rest ih]; cbn [In comparison_forest_size];
+    [contradiction|].
+  intros [<-|member]; [lia|].
+  specialize (ih member). lia.
+Qed.
+
 Lemma comparison_certificate_child_smaller x y :
   comparison_certificate_child x y ->
   comparison_certificate_size x < comparison_certificate_size y.
 Proof.
-  destruct y as [j cert]. destruct cert; intro child.
-  all: unfold comparison_certificate_child in child.
-  all: cbv beta iota zeta delta [comparison_certificate_children] in child.
-  all: cbn [In] in child.
-  all: repeat match goal with
-    | H : _ \/ _ |- _ => destruct H as [H|H]
-    end.
-  all: try contradiction.
-  all: subst x.
-  all: cbv beta iota zeta delta
-    [comparison_certificate_size certified_derivation_size
-      CC.certified_derivation_rec projT1 projT2].
-  all: lia.
+  intro child. eapply Nat.le_lt_trans.
+  - exact (comparison_forest_member_size x _ child).
+  - apply comparison_certificate_children_size.
 Qed.
 
 Definition comparison_certificate_lt (x y : comparison_certificate) : Prop :=
@@ -151,38 +184,6 @@ Proof.
   cbv beta iota zeta delta
     [pack_comparison_certificate comparison_certificate_children].
   cbn [In]. auto.
-Qed.
-
-(** A guard compares two children of one certificate. Counting their total
-    size permits that split on either side of a comparison: the certificate
-    for the other side can be discarded. A left-only lexicographic order
-    cannot justify a guard encountered on the right. *)
-Fixpoint comparison_forest_size (forest : list comparison_certificate) : nat :=
-  match forest with
-  | [] => 0
-  | certificate :: rest => comparison_certificate_size certificate + comparison_forest_size rest
-  end.
-
-Definition comparison_forest_lt (child parent : list comparison_certificate) : Prop :=
-  comparison_forest_size child < comparison_forest_size parent.
-
-Lemma comparison_forest_well_founded : well_founded comparison_forest_lt.
-Proof. exact (well_founded_ltof _ comparison_forest_size). Qed.
-
-Lemma comparison_forest_size_app left right :
-  comparison_forest_size (left ++ right) =
-    (comparison_forest_size left + comparison_forest_size right)%nat.
-Proof. induction left; cbn; lia. Qed.
-
-Lemma comparison_certificate_children_size certificate :
-  comparison_forest_size (comparison_certificate_children certificate) <
-    comparison_certificate_size certificate.
-Proof.
-  destruct certificate as [j cert]. destruct cert.
-  all: cbv beta iota zeta delta [comparison_forest_size comparison_certificate_children
-    pack_comparison_certificate comparison_certificate_size
-    certified_derivation_size CC.certified_derivation_rec projT1 projT2].
-  all: lia.
 Qed.
 
 Record retained_normalizations (Γ : context) (t u A : term) (s : sort) : Type := {

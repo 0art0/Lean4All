@@ -48,11 +48,13 @@ Fixpoint normal_instance (u : Instance.t) : normal_form :=
 (** Universe expressions are compared modulo the ambient constraints, not
     as raw syntax. Otherwise even two equal universe expressions, or two
     instances identified by a constraint, could spuriously block a match. *)
-Definition normal_universe_eqb (phi : UnivConstraintSet.t) u v : bool :=
-  if eq_universe_dec phi u v then true else false.
+Definition normal_universe_eqb (phi : UnivConstraintSet.t) : Universe.t -> Universe.t -> bool :=
+  let compare := eq_universe_dec phi in
+  fun u v => if compare u v then true else false.
 
-Definition normal_sort_eqb (phi : UnivConstraintSet.t) s t : bool :=
-  if @eq_sort_dec phi s t then true else false.
+Definition normal_sort_eqb (phi : UnivConstraintSet.t) : sort -> sort -> bool :=
+  let compare := @eq_sort_dec phi in
+  fun s t => if compare s t then true else false.
 
 Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool :=
   match x, y with

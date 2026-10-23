@@ -11,7 +11,7 @@
     Unsupported constructors are rejected by this fragment; this is not yet
     the replacement for the environment checker. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes Reflect.
+From MetaRocq.Common Require Import config BasicAst UniversesDec Universes Reflect.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAlphaAdmissible
@@ -49,25 +49,29 @@ Definition direct_head declarations universes
 (** Instance checking consumes universe metadata only. The graph decision
     already used by annotation search is independent of recovery and returns
     a definite answer, including for inconsistent ambient constraints. *)
-Definition direct_instanceb (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
-    (univs : universes_decl) (u : Instance.t) : bool :=
-  match univs with
+Definition direct_prepared_instanceb (levels : LevelSet.t) (prepared : prepared_universes)
+    : universes_decl -> Instance.t -> bool :=
+  let check_constraints := prepared_constraints_dec prepared in
+  fun univs u => match univs with
   | Monomorphic_ctx => Nat.eqb #|u| 0
   | Polymorphic_ctx (names, required) =>
       forallb (fun l => LevelSet.subset (Universe.levels l) levels) u &&
       Nat.eqb #|u| #|names| &&
-      (if computational_constraints_dec constraints (subst_instance_cstrs u required)
+      (if check_constraints (subst_instance_cstrs u required)
        then true else false)
   end.
+
+Definition direct_instanceb levels constraints :=
+  direct_prepared_instanceb levels (prepare_universes constraints).
 
 Lemma direct_instanceb_spec {cf : checker_flags} levels constraints univs u :
   direct_instanceb levels constraints univs u = true <->
     @consistent_instance cf levels constraints univs u.
 Proof.
-  unfold direct_instanceb, consistent_instance. destruct univs as [|[names required]].
+  unfold direct_instanceb, direct_prepared_instanceb, consistent_instance. destruct univs as [|[names required]].
   - apply Nat.eqb_eq.
   - rw !Bool.andb_true_iff Nat.eqb_eq.
-    destruct (computational_constraints_dec constraints (subst_instance_cstrs u required));
+    destruct (prepared_constraints_dec (prepare_universes constraints) (subst_instance_cstrs u required));
       cbn; intuition congruence.
 Qed.
 
@@ -511,6 +515,12 @@ Corollary template_direct_constant_complete Γ kn inst cb
 Proof. now apply direct_constant_complete. Qed.
 
 
+(** Keep the application-shape split separate from the recursive correctness
+    proof: splitting here would copy its induction hypothesis and witnesses. *)
+Local Lemma direct_mkApps_nonapp f a args :
+  T.isApp f = false -> T.mkApps f (a :: args) = T.tApp f (a :: args).
+Proof. destruct f; cbn; intros; congruence. Qed.
+
 (** One induction proves both definedness on arbitrary raw input and
     soundness of success. The context is certified, but the input term is not. *)
 Theorem template_direct_infer_correct raw : forall Γ,
@@ -564,7 +574,7 @@ Proof.
     pose proof (complete := direct_spine_correct Γ raw _ _ (ih raw Γ wfΓ) arguments_correct).
     cbn [map fst] in complete. rw map_map in complete. cbn in complete.
     rw map_id in complete.
-    destruct raw; try exact complete; discriminate canonical.
+    rw -(direct_mkApps_nonapp raw a args canonical). exact complete.
   - now apply direct_constant_correct.
 Qed.
 

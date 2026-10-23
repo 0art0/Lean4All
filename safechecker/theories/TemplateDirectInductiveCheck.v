@@ -2,7 +2,7 @@
 (** The declaration pipeline stays on Template syntax. A pending entry stores
     signatures only; constructor checks cannot eliminate the pending block. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.SafeChecker Require Import TemplateStagedEnvironment TemplateDirectConstructorCheck TemplateDirectConversionModel TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectArityCheck
@@ -49,30 +49,41 @@ Local Definition ninds := #|signature.(signature_bodies)|.
 Local Definition params := signature.(signature_params).
 Local Definition arities := map (direct_signature_realargs params) signature.(signature_bodies).
 
-Definition direct_finish_constructor_checks i body raw datas : partial (option Ast.Env.one_inductive_body) :=
+(** The prepared worker threads one model through all constructors and bodies. *)
+Definition direct_prepared_finish_constructor_checks prepared i body raw datas : partial (option Ast.Env.one_inductive_body) :=
   p_bind (direct_block_positivity (staged_completed_view ds) kn ninds #|params| u arities i datas)
     (fun positive =>
       if positive &&
-        direct_block_sorts kn ninds #|params| u constraints (Some raw.(Ast.Env.ind_kelim))
+        direct_prepared_block_sorts kn ninds #|params| u prepared (Some raw.(Ast.Env.ind_kelim))
           datas signature.(signature_finite) body.(signature_sort) &&
         direct_block_projections kn ninds i u signature.(signature_npars) params
           body.(signature_indices) (Some raw.(Ast.Env.ind_kelim)) signature.(signature_finite)
           datas raw.(Ast.Env.ind_projs)
       then p_ret (Some (direct_finished_body body raw datas)) else p_ret None).
 
-Definition direct_inductive_body i body raw : partial (option Ast.Env.one_inductive_body) :=
-  direct_bind (staged_block_constructors ds levels constraints valid_sort guard kn ninds i u
+Definition direct_prepared_inductive_body prepared i body raw :=
+  direct_bind (staged_prepared_block_constructors ds levels prepared valid_sort guard kn ninds i u
     params body.(signature_indices) raw.(Ast.Env.ind_ctors))
-    (direct_finish_constructor_checks i body raw).
+    (direct_prepared_finish_constructor_checks prepared i body raw).
 
-Fixpoint direct_inductive_bodies i bodies raws : partial (option (list Ast.Env.one_inductive_body)) :=
+Fixpoint direct_prepared_inductive_bodies prepared i bodies raws : partial (option (list Ast.Env.one_inductive_body)) :=
   match bodies, raws with
   | [], [] => p_ret (Some [])
-  | body :: rest, raw :: raws => direct_bind (direct_inductive_body i body raw) (fun checked =>
-      direct_bind (direct_inductive_bodies (S i) rest raws) (fun tail => p_ret (Some (checked :: tail))))
+  | body :: rest, raw :: raws => direct_bind (direct_prepared_inductive_body prepared i body raw) (fun checked =>
+      direct_bind (direct_prepared_inductive_bodies prepared (S i) rest raws) (fun tail => p_ret (Some (checked :: tail))))
   | _, _ => p_ret None
   end.
+
+Definition direct_finish_constructor_checks :=
+  direct_prepared_finish_constructor_checks (prepare_universes constraints).
+
+Definition direct_inductive_body :=
+  direct_prepared_inductive_body (prepare_universes constraints).
+
 End Bodies.
+
+Definition direct_inductive_bodies ds levels constraints valid_sort guard kn signature :=
+  direct_prepared_inductive_bodies ds levels valid_sort guard kn signature (prepare_universes constraints).
 
 Definition direct_inductive (sprop : bool) (guard : direct_staged_guard)
     (env : Ast.Env.global_env_ext) kn (raw : Ast.Env.mutual_inductive_body) :
@@ -83,13 +94,14 @@ Definition direct_inductive (sprop : bool) (guard : direct_staged_guard)
   let levels := direct_ext_levels univs udecl in
   let constraints := direct_ext_constraints univs udecl in
   let valid_sort := direct_sortb sprop levels in
+  let prepared := prepare_universes constraints in
   let prefix := stage_completed declarations in
   let guarded := guard univs udecl env.1.(Ast.Env.retroknowledge) in
-  direct_bind (direct_arities_worker declarations univs valid_sort (guarded prefix) kn raw)
+  direct_bind (direct_prepared_arities_worker declarations univs prepared valid_sort (guarded prefix) kn raw)
     (fun signature =>
       let pending := stage_arities declarations kn signature in
-      direct_bind (direct_inductive_bodies pending levels constraints valid_sort (guarded pending)
-        kn signature 0 signature.(signature_bodies) raw.(Ast.Env.ind_bodies))
+      direct_bind (direct_prepared_inductive_bodies pending levels valid_sort (guarded pending)
+        kn signature prepared 0 signature.(signature_bodies) raw.(Ast.Env.ind_bodies))
         (fun bodies => p_ret (Some (direct_finished_block signature bodies)))).
 
 Definition direct_completed_guard (guard : direct_staged_guard) : direct_environment_guard :=

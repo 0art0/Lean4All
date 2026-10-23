@@ -246,37 +246,7 @@ End Checking.
 Section ConstraintDecision.
 Import UnivLoopChecking.UnivLoopChecking UnivConstraintType.ConstraintType Clauses.FLS.
 
-Definition computational_constraints_dec ϕ cstrs :
-    {valid_constraints ϕ cstrs} + {~ valid_constraints ϕ cstrs}.
-Proof.
-  set (levels := LevelSet.union (univ_constraints_levels ϕ) (univ_constraints_levels cstrs)).
-  set (uctx := (LevelSet.remove Level.lzero levels, ϕ)).
-  assert (hc : global_uctx_invariants uctx).
-  { red. split.
-    - intros hin. now apply LevelSet.remove_spec in hin.
-    - red. cbn. subst levels.
-      eapply (declared_univ_cstrs_levels_subset (univ_constraints_levels ϕ)).
-      all: try solve [lsets | reflexivity].
-      intros cl hin. apply declared_univ_cstr_levels_spec.
-      intros l; rw univ_constraints_levels_spec. exists cl; split => //. }
-  destruct (push_uctx init_model uctx) as [model|] eqn:pushed.
-  - assert (spec : check_constraints_gen (checkb model) cstrs <-> valid_constraints ϕ cstrs).
-    { assert (hm : model_of_uctx model uctx) by now apply push_uctx_init_model_sat.
-      assert (hcs : global_uctx_invariants (uctx.1, cstrs)).
-      { cbn. red. cbn. split.
-        - lsets.
-        - red. cbn. rw levelset_add_remove /levels levelset_add_union.
-          eapply (declared_univ_cstrs_levels_subset (univ_constraints_levels cstrs)).
-          all: try solve [lsets | reflexivity].
-          apply declared_univ_cstrs_levels_spec. }
-      exact (check_constraints_spec model uctx hc hm cstrs hcs). }
-    destruct (check_constraints_gen (checkb model) cstrs) eqn:checked.
-    + left. now apply spec.
-    + right. intro valid. apply spec in valid. discriminate valid.
-  - left. red. intros v sat.
-    apply (push_uctx_init_model_unsat hc) in pushed.
-    exfalso. apply pushed. now exists v.
-Defined.
+Definition computational_constraints_dec := valid_constraints_dec.
 
 End ConstraintDecision.
 Close Scope levels_scope.

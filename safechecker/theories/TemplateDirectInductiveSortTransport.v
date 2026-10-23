@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** The checker may infer convertible, rather than syntactically equal, sorts. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require Import config BasicAst Universes UniversesDec.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateEnvUniverses TemplateDirectInductiveSorts TemplateDirectConstructorCheck
@@ -56,11 +56,11 @@ Proof.
   assert (empty : match kelim, ss with None, [] => true | _, _ => false end =
     match kelim, tt with None, [] => true | _, _ => false end).
   { destruct same; destruct kelim; reflexivity. }
-  unfold direct_inductive_sorts. rw empty.
+  unfold direct_inductive_sorts, direct_prepared_inductive_sorts. rw empty.
   destruct (Sort.to_family s); [reflexivity| |].
   - now rw (direct_prop_elimination_sorts _ _ _ _ same).
-  - destruct (check_constructors_smaller_dec constraints ss s) as [left|left],
-      (check_constructors_smaller_dec constraints tt s) as [right|right]; try reflexivity.
+  - destruct (prepared_constructors_smaller_dec (prepare_universes constraints) ss s) as [left|left],
+      (prepared_constructors_smaller_dec (prepare_universes constraints) tt s) as [right|right]; try reflexivity.
     + exfalso. apply right. exact (direct_smaller_sorts _ _ _ _ same left).
     + exfalso. apply left. exact (direct_smaller_sorts _ _ _ _ (direct_sortss_symmetric _ _ _ same) right).
 Qed.
@@ -109,6 +109,7 @@ Proof.
     map direct_named_constructor_erasure cds).
   { clear -same. induction same as [|cd data cds datas [erased _] same ih]; cbn; [reflexivity|].
     now rw -erased direct_name_constructor_trans ih. }
-  unfold direct_block_sorts. rw computed names -(direct_inductive_sorts_transport _ _ _ _ _ _ _ sorts).
+  unfold direct_block_sorts, direct_prepared_block_sorts. rw computed names. fold (direct_inductive_sorts Σ).
+  rw -(direct_inductive_sorts_transport _ _ _ _ _ _ _ sorts).
   apply (proj2 (direct_inductive_sorts_spec _ _ _ _ _ _)). now apply sq.
 Qed.

@@ -1,7 +1,7 @@
 (** Elimination and universe checks consume only Template fields and sorts
     produced by the constructor checker. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICIndexedSingleton.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateEnvUniverses TemplateDirectConstructorCheck
@@ -111,15 +111,18 @@ Proof.
     rw direct_indices_cover_trans; apply constructor_arguments_recoverable_spec.
 Qed.
 
-Definition direct_inductive_sorts (constraints : UnivConstraintSet.t) kelim
+Definition direct_prepared_inductive_sorts (prepared : prepared_universes) kelim
     (ctors : list Ast.Env.constructor_body) (sorts : list (list sort)) finite s : bool :=
   (is_allowed_ind_elimination kelim s ||
     match kelim, sorts with None, [] => true | _, _ => false end) &&
   match Sort.to_family s with
   | Sort.fSProp => direct_sprop_elimination kelim ctors
   | Sort.fProp => ind_eliminations_subset kelim (elim_sort_prop_ind finite sorts)
-  | Sort.fType => if check_constructors_smaller_dec constraints sorts s then true else false
+  | Sort.fType => if prepared_constructors_smaller_dec prepared sorts s then true else false
   end.
+
+Definition direct_inductive_sorts constraints :=
+  direct_prepared_inductive_sorts (prepare_universes constraints).
 
 Lemma direct_inductive_permission kelim (sorts : list (list sort)) s :
   (is_allowed_ind_elimination kelim s ||
@@ -134,7 +137,7 @@ Lemma direct_inductive_sorts_spec {cf : checker_flags} (Σ : global_env_ext)
   direct_inductive_sorts Σ kelim (map direct_named_constructor_erasure ctors) sorts finite s = true <->
   ∥ check_ind_sorts Σ kelim ctors sorts finite s ∥.
 Proof.
-  unfold direct_inductive_sorts, check_ind_sorts. rw andb_true_iff direct_inductive_permission.
+  unfold direct_inductive_sorts, direct_prepared_inductive_sorts, check_ind_sorts. rw andb_true_iff direct_inductive_permission.
   destruct (Sort.to_family s); cbn.
   - rw direct_sprop_elimination_spec. split.
     + intros [permission allowed]. apply sq. split; assumption.
@@ -142,7 +145,7 @@ Proof.
   - split.
     + intros [permission allowed]. apply sq. split; assumption.
     + intros [[permission allowed]]. split; assumption.
-  - destruct (check_constructors_smaller_dec Σ sorts s) as [small|large]; split.
+  - destruct (prepared_constructors_smaller_dec (prepare_universes Σ) sorts s) as [small|large]; split.
     + intros [permission _]. apply sq. split; assumption.
     + intros [[permission allowed]]. split; [assumption|reflexivity].
     + intros [_ impossible]. discriminate.
@@ -187,14 +190,17 @@ Proof.
   rw -encoded direct_name_constructor_trans ih. reflexivity.
 Qed.
 
-Definition direct_block_sorts kn ninds npars u (constraints : UnivConstraintSet.t) kelim
+Definition direct_prepared_block_sorts kn ninds npars u (prepared : prepared_universes) kelim
     datas finite s : bool :=
   match direct_constructor_sortss datas with
   | None => false
-  | Some sorts => direct_inductive_sorts constraints kelim
+  | Some sorts => direct_prepared_inductive_sorts prepared kelim
       (map (fun data => direct_name_constructor kn ninds npars u data.(direct_constructor_checked)) datas)
       sorts finite s
   end.
+
+Definition direct_block_sorts kn ninds npars u constraints :=
+  direct_prepared_block_sorts kn ninds npars u (prepare_universes constraints).
 
 Theorem direct_block_sorts_spec {cf : checker_flags} (Σ : global_env_ext)
     kn ninds npars u kelim cds datas finite s
@@ -202,7 +208,7 @@ Theorem direct_block_sorts_spec {cf : checker_flags} (Σ : global_env_ext)
   direct_block_sorts kn ninds npars u Σ kelim datas finite s = true <->
   ∥ check_ind_sorts Σ kelim cds (map (fun cd => assumption_sorts cd.(cstr_args)) cds) finite s ∥.
 Proof.
-  unfold direct_block_sorts.
+  unfold direct_block_sorts, direct_prepared_block_sorts.
   rw (direct_constructor_sortss_trans _ _ _ _ _ _ erased)
     (direct_constructor_names_trans _ _ _ _ _ _ erased).
   apply direct_inductive_sorts_spec.

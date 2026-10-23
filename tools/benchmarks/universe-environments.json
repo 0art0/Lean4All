@@ -1,0 +1,97 @@
+{
+  "baseline": {
+    "revision": "fc8dd08ac70b59df21233e4b00e00607acc77564",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rocq_sources_sha256": "170b307abb42a66587a2ab89dc016a8a1ae9fd841ce0392fbfe285527132b095",
+    "driver_sha256": "0d13d360c5385974e6a81272dc6d6933399b7af55aec9ca1bba72a995b2f8893",
+    "importer_sha256": "2d977e11fd18f7b42b1b520cb2aa0c2c5c4971e25723fa0dac929dbe37de0fd1"
+  },
+  "candidate": {
+    "revision": "5a7fc30cd95a193758164c52b1a8e942dc004439",
+    "diff_sha256": "e85dd1a148942967e09e493a1cf920d733e4ef2a75225f85a156e7581d111660",
+    "rocq_sources_sha256": "51cb8d0ddd2fccda6932cd07ab71afe01988d04f30dc0030f34172fb9a5e7897",
+    "driver_sha256": "0d13d360c5385974e6a81272dc6d6933399b7af55aec9ca1bba72a995b2f8893",
+    "importer_sha256": "2d977e11fd18f7b42b1b520cb2aa0c2c5c4971e25723fa0dac929dbe37de0fd1"
+  },
+  "repetitions": 100,
+  "measurement": "Native OCaml, median complete environment check after one import; same importer and existing accepting guard in both variants. Shared host; small timing differences are not significant.",
+  "cases": [
+    {
+      "input": "list.ndjson",
+      "sha256": "aaf03cc4f91f69bce48bf84f58cdf237f1f342346160f77305a81c12b71f5388",
+      "accepted": true,
+      "declarations": 6,
+      "baseline": {
+        "cpu_seconds": 0.0007209999999999994,
+        "check_seconds": 0.0007219314575195312,
+        "allocated_bytes": 2599824.0
+      },
+      "candidate": {
+        "cpu_seconds": 0.0007004999999999967,
+        "check_seconds": 0.0007015466690063477,
+        "allocated_bytes": 2501832.0
+      },
+      "cpu_speedup": 1.0292648108493974,
+      "allocation_reduction_percent": 3.7691782212949776
+    },
+    {
+      "input": "bin_tree.ndjson",
+      "sha256": "74ce54cec253ab5c503abc4c42bb97adda97a3692a5f928c19c937d8625f7b81",
+      "accepted": true,
+      "declarations": 2,
+      "baseline": {
+        "cpu_seconds": 0.0006849999999999946,
+        "check_seconds": 0.0006859302520751953,
+        "allocated_bytes": 2295992.0
+      },
+      "candidate": {
+        "cpu_seconds": 0.0006549999999999993,
+        "check_seconds": 0.0006555318832397461,
+        "allocated_bytes": 2214736.0
+      },
+      "cpu_speedup": 1.0458015267175502,
+      "allocation_reduction_percent": 3.539036721382305
+    },
+    {
+      "input": "ulift.ndjson",
+      "sha256": "89abd64566afc8c873663e7380c34a87d0352280e58e0a3bc1747e02b9776428",
+      "accepted": true,
+      "declarations": 12,
+      "baseline": {
+        "cpu_seconds": 0.002043000000000017,
+        "check_seconds": 0.002044081687927246,
+        "allocated_bytes": 5427376.0
+      },
+      "candidate": {
+        "cpu_seconds": 0.0018769999999999967,
+        "check_seconds": 0.0018780231475830078,
+        "allocated_bytes": 4843584.0
+      },
+      "cpu_speedup": 1.0884389984017158,
+      "allocation_reduction_percent": 10.75643183741093
+    },
+    {
+      "input": "anomaly_print_projections.ndjson",
+      "sha256": "ba2c66a25c0e1356a9bf846b6e2ac08f387ac7fecc3fc29e1991aabdb0ea1f3e",
+      "accepted": true,
+      "declarations": 36,
+      "baseline": {
+        "cpu_seconds": 0.015919500000000086,
+        "check_seconds": 0.015923500061035156,
+        "allocated_bytes": 15997824.0
+      },
+      "candidate": {
+        "cpu_seconds": 0.015885499999999997,
+        "check_seconds": 0.015890955924987793,
+        "allocated_bytes": 15106912.0
+      },
+      "cpu_speedup": 1.0021403166409675,
+      "allocation_reduction_percent": 5.568957378203432
+    },
+    {
+      "input": "core.ndjson",
+      "sha256": "5cc5e2a6d9ea9c69348dd9446375155022fbb348808036b2a62511517c282aa2",
+      "import_error": "Nested inductives are unsupported; importer stopped at line 16234. No complete-check timing."
+    }
+  ]
+}

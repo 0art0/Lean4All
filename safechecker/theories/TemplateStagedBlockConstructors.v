@@ -1,6 +1,6 @@
 (** Total checking of encoded constructor lists against a staged signature. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICSubstitution PCUICConversionBoundary PCUICUnivSubst PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
@@ -16,10 +16,14 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+Definition staged_prepared_block_constructors ds levels prepared valid_sort guard kn ninds i u params indices raws :=
+  @direct_block_constructors (staged_completed_view ds) (template_prepared_universes prepared)
+    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared))
+    valid_sort (direct_prepared_instanceb levels prepared) guard kn ninds i u params indices raws.
+
 Definition staged_block_constructors ds levels constraints valid_sort guard kn ninds i u params indices raws :=
-  @direct_block_constructors (staged_completed_view ds) (template_constraint_universes constraints)
-    (staged_direct_signatures ds) (staged_split_backend ds (template_constraint_universes constraints))
-    valid_sort (direct_instanceb levels constraints) guard kn ninds i u params indices raws.
+  let prepared := prepare_universes constraints in
+  staged_prepared_block_constructors ds levels prepared valid_sort guard kn ninds i u params indices raws.
 
 Lemma staged_block_constructors_domain {gc : GuardChecker} ds levels constraints valid_sort guard kn ninds i u params indices raws
     (certificate : staged_constructor_certificate ds levels constraints valid_sort guard kn i u params indices) :

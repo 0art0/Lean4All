@@ -316,12 +316,12 @@ Proof.
         pose proof (instances := template_split_case_instances_of_agreement Γ ci p p' c c' brs brs' agreement).
         apply normal_instance_eqb_spec in instances.
         pose proof (comparison := template_constraint_instance_eqb Σ p.(puinst) p'.(puinst)).
-        cbn [template_constraint_universes template_instance_compare] in comparison.
+        cbn [template_constraint_universes template_prepared_universes template_instance_compare] in comparison.
         rw instance_test instances in comparison. discriminate. }
  assert (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)).
  { apply normal_instance_eqb_spec.
    pose proof (comparison := template_constraint_instance_eqb Σ p.(puinst) p'.(puinst)).
-   cbn [template_constraint_universes template_instance_compare] in comparison.
+   cbn [template_constraint_universes template_prepared_universes template_instance_compare] in comparison.
    rw instance_test in comparison. now injection comparison. }
  assert (instance_graph : exec (TemplateSplit.pure (universes.(template_instance_compare) p.(puinst) p'.(puinst))) (Some true)).
  { change (exec (TemplateSplit.pure (Some (forallb2 (normal_universe_eqb Σ) p.(puinst) p'.(puinst)))) (Some true)).
