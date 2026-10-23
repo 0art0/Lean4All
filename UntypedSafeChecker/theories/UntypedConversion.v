@@ -112,18 +112,35 @@ Definition is_proof Γ t : action bool :=
  bind (infer Γ t) (fun A => bind (sort_of Γ A) (fun s => pure (Some (Sort.is_sprop s)))).
 
 (** The projections of an eta record type, if the weak head type is one. *)
-Definition record_projections Γ t : action (option (list T.term -> T.term -> list T.term)) :=
- bind (infer Γ t) (fun A => bind (whnf Γ A) (fun A' =>
+(** The projections of an applied eta record, read off a weak head normal
+    type; [None] for any other type. *)
+Definition record_projections_of (A' : T.term) : option (list T.term -> T.term -> list T.term) :=
  match AstUtils.decompose_app A' with
  | (T.tInd ind _, _) =>
    match template_inductive Σ ind with
    | Some (md, id) =>
      if template_eta_record id then
-       pure (Some (Some (fun _ x => template_record_projections ind md.(E.ind_npars) id.(E.ind_projs) x)))
-     else pure (Some None)
-   | None => pure (Some None)
+       Some (fun _ x => template_record_projections ind md.(E.ind_npars) id.(E.ind_projs) x)
+     else None
+   | None => None
    end
- | _ => pure (Some None)
+ | _ => None
+ end.
+
+(** Two stuck terms, neither a lambda. At a product type both are eta
+    expanded and compared under the binder (so that records with eta below
+    products are reached); at an applied eta record their projections are
+    compared; otherwise they are compared as neutrals. *)
+Definition head_default Γ t' u' : action bool :=
+ bind (infer Γ t') (fun A => bind (whnf Γ A) (fun A' =>
+ match A' with
+ | T.tProd na A0 B =>
+   conv (E.vass na A0 :: Γ) (T.mkApps (T.lift 1 0 t') [T.tRel 0]) (T.mkApps (T.lift 1 0 u') [T.tRel 0])
+ | _ =>
+   match record_projections_of A' with
+   | Some projections => all_conv Γ (projections [] t') (projections [] u')
+   | None => neutral Γ t' u'
+   end
  end)).
 
 Definition context_relevances (xs ys : list aname) :=
@@ -243,12 +260,7 @@ Definition head_step Γ t' u' : action bool :=
  | T.tLambda na A b,_ => conv (E.vass na A :: Γ) b (T.mkApps (T.lift 1 0 u') [T.tRel 0])
  | _,T.tLambda na A b' => conv (E.vass na A :: Γ) (T.mkApps (T.lift 1 0 t') [T.tRel 0]) b'
  | T.tSort _,_ | _,T.tSort _ | T.tProd _ _ _,_ | _,T.tProd _ _ _ => pure (Some false)
- | _,_ =>
-   bind (record_projections Γ t') (fun projs =>
-   match projs with
-   | Some projections => all_conv Γ (projections [] t') (projections [] u')
-   | None => neutral Γ t' u'
-   end)
+ | _,_ => head_default Γ t' u'
  end.
 
 Definition conv_step Γ t u : action bool :=

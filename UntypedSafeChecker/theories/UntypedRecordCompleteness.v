@@ -264,6 +264,7 @@ Record untyped_neutral_case_obligations := {
    head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
    cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) H (tSort i.(hi_s)) ->
    typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+   (forall na sA sB A B, H <> tProd na sA sB A B) ->
    (forall ind inst args mdecl idecl, H = tInd ind inst args ->
      declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
    head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.

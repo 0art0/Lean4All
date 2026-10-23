@@ -977,8 +977,7 @@ Definition neutral_shapes_complete : untyped_neutral_shape_obligations (Σ := Σ
      shape_fix := fun bound ih k IHk Γ Δ mfix idx args Y extra n T S TX TY =>
        fix_shape_complete wfΣ hInj hNorm hComparison translated bound ih k IHk Γ Δ mfix idx args Y extra n T S TX TY |}.
 
-(** Completeness of the checker, up to the global-head obligations and the
-    eta record gap. *)
+(** Completeness of the checker, up to the global-head obligations. *)
 Theorem untyped_complete_from_tops (tops : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations))
   Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\

@@ -23,7 +23,7 @@ From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICNormaliz
   TemplateConversionFoundations TemplateConversionAgreements
   TemplateConversionHeadRanks TemplateConversionSimulations PartialFixpoint PartialFixpointGraph
   PCUICCertifiedComparisonOrder.
-From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRecordSoundness
   UntypedConversionSoundness UntypedConversionStepSoundness UntypedCompleteness UntypedCompletenessSteps.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
@@ -111,76 +111,10 @@ Record untyped_head_case_obligations := {
    head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
    cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) H (tSort i.(hi_s)) ->
    typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+   (forall na sA sB A B, H <> tProd na sA sB A B) ->
    (forall ind inst args mdecl idecl, H = tInd ind inst args ->
      declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
    head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.
-
-(** The default head case runs the record probe on the left operand's type
-    and dispatches on its weak head normal form. *)
-Lemma default_complete (ho : untyped_head_case_obligations) i x y
- (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y) (plain : head_plain x y = true) :
- head_answer i (Untyped.bind (Untyped.record_projections declarations (trans_local i.(hi_Γ)) x)
-   (fun projs => match projs with
-    | Some projections => Untyped.all_conv (trans_local i.(hi_Γ)) (projections [] x) (projections [] y)
-    | None => Untyped.neutral (trans_local i.(hi_Γ)) x y end)).
-Proof.
- subst x y.
- pose proof (left := i.(hi_left)). pose proof (sorted := i.(hi_sorted)).
- set (Γ := i.(hi_Γ)) in *. set (t := i.(hi_t)) in *. set (u := i.(hi_u)) in *.
- set (A := i.(hi_A)) in *. set (s := i.(hi_s)) in *.
- destruct (infer_total wfΣ hInj hNorm hComparison translated Γ t A left) as [X [typedX inferG]].
- pose proof (typesAX := ComputationalSoundness.typing_types_comparison wfΣ left typedX sorted).
- destruct (cumul_typing wfΣ _ _ _ _ _ typesAX) as [_ sortedX].
- destruct (type_head_total wfΣ hInj hNorm hComparison translated Γ X s sortedX) as [H [[convXH whnfH] whnfG]].
- destruct (cumul_typing wfΣ _ _ _ _ _ convXH) as [_ sortedH].
- pose proof (convAH := cumul_Trans _ _ _ _ _ _ _ _ (wf_local_closed_context (typing_wf_local left)) typesAX convXH).
- (* The runtime probe. *)
- assert (probe : forall projs,
-   (match AstUtils.decompose_app (trans H) with
-    | (Ast.tInd ind _, _) =>
-      match template_inductive declarations ind with
-      | Some (md, id) =>
-        if template_eta_record id then
-          Untyped.pure (Some (Some (fun _ x => template_record_projections ind md.(Ast.Env.ind_npars) id.(Ast.Env.ind_projs) x)))
-        else Untyped.pure (Some None)
-      | None => Untyped.pure (Some None)
-      end
-    | _ => Untyped.pure (Some None)
-    end) = Untyped.pure (Some projs) ->
-   exec (Untyped.record_projections declarations (trans_local Γ) (trans t)) (Some projs)).
- { intros projs answer. unfold Untyped.record_projections.
-   eapply graph_bind; [exact (graph_infer _ _ _ inferG)|]. cbn beta.
-   eapply graph_bind; [exact (graph_whnf _ _ _ whnfG)|]. cbn beta. rewrite answer. constructor. }
- destruct (AstUtils.decompose_app (trans H)) as [head rawargs] eqn:dec.
- (* An inductive head. *)
- destruct head;
-   try (destruct (ho.(case_neutral) i H plain convAH sortedH whnfH) as [answer [neutralG complete]];
-        [intros ind' inst' args' mdecl' idecl' shape; exfalso; subst H;
-         cbn [trans] in dec; rewrite AstUtils.decompose_app_mkApps in dec; [|reflexivity];
-         injection dec as e _; discriminate e
-        |exists answer; split; [|exact complete];
-         eapply graph_bind; [apply probe; reflexivity|]; exact neutralG]).
- match goal with d : AstUtils.decompose_app _ = (Ast.tInd _ ?x, _) |- _ => rename x into inst end.
- destruct (template_trans_inductive_inv wfΣ hInj sortedH dec) as [args [-> eargs]].
- destruct (inversion_tInd (wfΣ := wfΣ) sortedH) as [mdecl [idecl [_ [declared _]]]].
- pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
- destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
-   as [rmd [rid [[block one] found]]].
- pose proof (eta := template_translated_eta_record _ _ _ _ _ _ one).
- destruct (eta_record idecl) eqn:heta.
- - (* An eta record: the projections. *)
-   destruct (ho.(case_record) i ind inst args mdecl idecl rmd rid _ _ _ convAH sortedH declared heta block one)
-     as [answer [projG complete]].
-   exists answer. split; [|exact complete].
-   eapply graph_bind; [apply probe; try rewrite dec; rewrite found, eta; reflexivity|]. exact projG.
- - (* Not an eta record: a neutral. *)
-   destruct (ho.(case_neutral) i (tInd ind inst args) plain convAH sortedH whnfH) as [answer [neutralG complete]].
-   { intros ind' inst' args' mdecl' idecl' shape declared'. injection shape as <- <- <-.
-     destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
-       (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-]. exact heta. }
-   exists answer. split; [|exact complete].
-   eapply graph_bind; [apply probe; try rewrite dec; rewrite found, eta; reflexivity|]. exact neutralG.
-Qed.
 
 (** Two sorts are compared by the universe comparison. *)
 (** A neutral certificate is never on a product: every neutral rule has a
@@ -540,6 +474,111 @@ Proof.
      destruct (neutral_form_plain _ h _ _ _ _ _ eq_refl) as [-> ->];
      destruct tx; try (split; reflexivity); exfalso;
      [exact (neutral_not_sort _ h _ _ _ _ _ eq_refl)|exact (neutral_not_product _ h _ _ _ _ _ _ _ _ _ eq_refl)] end.
+Qed.
+
+(** The default head case infers and reduces the left operand's type and
+    dispatches on its weak head normal form: a product eta expands both
+    operands, an applied eta record compares their projections, anything else
+    compares them as neutrals. *)
+Lemma default_complete (ho : untyped_head_case_obligations) i x y
+ (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y) (plain : head_plain x y = true) :
+ head_answer i (Untyped.head_default declarations (trans_local i.(hi_Γ)) x y).
+Proof.
+ subst x y.
+ pose proof (left := i.(hi_left)). pose proof (sorted := i.(hi_sorted)).
+ pose proof (right := i.(hi_right)). pose proof (comparable := i.(hi_comparable)).
+ set (Γ := i.(hi_Γ)) in *. set (t := i.(hi_t)) in *. set (u := i.(hi_u)) in *.
+ set (A := i.(hi_A)) in *. set (s := i.(hi_s)) in *.
+ destruct (infer_total wfΣ hInj hNorm hComparison translated Γ t A left) as [X [typedX inferG]].
+ pose proof (typesAX := ComputationalSoundness.typing_types_comparison wfΣ left typedX sorted).
+ destruct (cumul_typing wfΣ _ _ _ _ _ typesAX) as [_ sortedX].
+ destruct (type_head_total wfΣ hInj hNorm hComparison translated Γ X s sortedX) as [H [[convXH whnfH] whnfG]].
+ destruct (cumul_typing wfΣ _ _ _ _ _ convXH) as [_ sortedH].
+ pose proof (convAH := cumul_Trans _ _ _ _ _ _ _ _ (wf_local_closed_context (typing_wf_local left)) typesAX convXH).
+ (* The runtime probe. *)
+ assert (probe : forall answer,
+   exec (match trans H with
+         | Ast.tProd na A0 B =>
+           Untyped.conv (Ast.Env.vass na A0 :: trans_local Γ)
+             (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0])
+         | _ =>
+           match Untyped.record_projections_of declarations (trans H) with
+           | Some projections => Untyped.all_conv (trans_local Γ) (projections [] (trans t)) (projections [] (trans u))
+           | None => Untyped.neutral (trans_local Γ) (trans t) (trans u)
+           end
+         end) (Some answer) ->
+   exec (Untyped.head_default declarations (trans_local Γ) (trans t) (trans u)) (Some answer)).
+ { intros answer rest. unfold Untyped.head_default.
+   eapply graph_bind; [exact (graph_infer _ _ _ inferG)|]. cbn beta.
+   eapply graph_bind; [exact (graph_whnf _ _ _ whnfG)|]. cbn beta. exact rest. }
+ (* Neither operand is a lambda. *)
+ assert (lamT : Ast.isLambda (trans t) = false)
+   by (destruct (trans t); destruct (trans u); try reflexivity; discriminate plain).
+ assert (lamU : Ast.isLambda (trans u) = false)
+   by (destruct (trans t); destruct (trans u); try reflexivity; discriminate plain).
+ destruct (template_product_cases (trans H)) as [(na & A0 & B0 & eProd)|notProd].
+ { (* A product: both operands are eta expanded. *)
+   destruct (trans_prod_inv _ _ _ _ eProd) as (sa & sb & C & D & eH & eC & eD). subst H A0 B0.
+   pose proof (leftP := type_Cumul _ _ _ _ _ _ left sortedH convAH).
+   pose proof (rightP := comparable_product wfΣ hInj Γ na sa sb C D A _ s t u sortedH leftP left right comparable).
+   destruct (eta_complete i na sa sb C D s sortedH leftP rightP) as [answer [graph correct]].
+   exists answer. split; [|exact correct].
+   apply probe. cbn [trans].
+   assert (eL : trans (eta_body na sa sb C D t) = Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0]).
+   { rewrite eta_body_trans. destruct (trans t); try reflexivity. discriminate lamT. }
+   assert (eU : trans (eta_body na sa sb C D u) = Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0]).
+   { rewrite eta_body_trans. destruct (trans u); try reflexivity. discriminate lamU. }
+   change (trans (eta_body na sa sb C D i.(hi_t))) with (trans (eta_body na sa sb C D t)) in graph.
+   change (trans (eta_body na sa sb C D i.(hi_u))) with (trans (eta_body na sa sb C D u)) in graph.
+   rewrite eL, eU in graph. exact graph. }
+ assert (notProdH : forall na sA sB A B, H <> tProd na sA sB A B).
+ { intros na sA sB A0 B0 e. subst H. eapply notProd. reflexivity. }
+ assert (probe' : forall tree answer,
+   (match Untyped.record_projections_of declarations (trans H) with
+    | Some projections => Untyped.all_conv (trans_local Γ) (projections [] (trans t)) (projections [] (trans u))
+    | None => Untyped.neutral (trans_local Γ) (trans t) (trans u)
+    end) = tree ->
+   exec tree (Some answer) ->
+   exec (Untyped.head_default declarations (trans_local Γ) (trans t) (trans u)) (Some answer)).
+ { intros tree answer <- rest. apply probe. revert rest notProd. generalize (trans H).
+   intros T' rest notProd. destruct T'; try exact rest. exfalso. eapply notProd. reflexivity. }
+ clear probe.
+ destruct (AstUtils.decompose_app (trans H)) as [head rawargs] eqn:dec.
+ (* An inductive head. *)
+ destruct head.
+ { destruct (ho.(case_neutral) i H plain convAH sortedH whnfH notProdH) as [answer [neutralG complete]].
+   { intros ind' inst' args' mdecl' idecl' shape. exfalso. subst H. cbn [trans] in dec.
+     rewrite AstUtils.decompose_app_mkApps in dec; [|reflexivity]. injection dec as e _. discriminate e. }
+   exists answer. split; [|exact complete]. eapply probe'; [|exact neutralG].
+   unfold Untyped.record_projections_of. rewrite dec. reflexivity. }
+ all:
+   try (destruct (ho.(case_neutral) i H plain convAH sortedH whnfH notProdH) as [answer [neutralG complete]];
+        [intros ind' inst' args' mdecl' idecl' shape; exfalso; subst H;
+         cbn [trans] in dec; rewrite AstUtils.decompose_app_mkApps in dec; [|reflexivity];
+         injection dec as e _; discriminate e
+        |exists answer; split; [|exact complete];
+         eapply probe'; [|exact neutralG]; unfold Untyped.record_projections_of; rewrite dec; reflexivity]).
+ match goal with d : AstUtils.decompose_app _ = (Ast.tInd _ ?x, _) |- _ => rename x into inst end.
+ destruct (template_trans_inductive_inv wfΣ hInj sortedH dec) as [args [eH eargs]].
+ destruct (inversion_tInd (wfΣ := wfΣ) ltac:(rewrite <- eH; exact sortedH)) as [mdecl [idecl [_ [declared _]]]].
+ pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
+ destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
+   as [rmd [rid [[block one] found]]].
+ pose proof (eta := template_translated_eta_record _ _ _ _ _ _ one).
+ destruct (eta_record idecl) eqn:heta.
+ - (* An eta record: the projections. *)
+   destruct (ho.(case_record) i ind inst args mdecl idecl rmd rid _ _ _
+     ltac:(rewrite <- eH; exact convAH) ltac:(rewrite <- eH; exact sortedH) declared heta block one)
+     as [answer [projG complete]].
+   exists answer. split; [|exact complete].
+   eapply probe'; [|exact projG]. unfold Untyped.record_projections_of. rewrite dec, found, eta. reflexivity.
+ - (* Not an eta record: a neutral. *)
+   destruct (ho.(case_neutral) i H plain convAH sortedH whnfH notProdH) as [answer [neutralG complete]].
+   { intros ind' inst' args' mdecl' idecl' shape declared'. rewrite eH in shape. injection shape as <- <- <-.
+     destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
+       (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-]. exact heta. }
+   exists answer. split; [|exact complete].
+   eapply probe'; [|exact neutralG]. unfold Untyped.record_projections_of. rewrite dec, found, eta. reflexivity.
 Qed.
 
 Lemma mismatch_complete i x y (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y)

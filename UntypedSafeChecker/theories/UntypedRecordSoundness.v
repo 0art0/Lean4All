@@ -108,21 +108,51 @@ Qed.
     checker compares the projections, which this lemma turns into the
     specification's [cumul_η_record] through the telescope walk; otherwise it
     compares the two neutrals. *)
-Lemma default_head_sound Γ' t' u' r :
- under (Untyped.bind (Untyped.record_projections declarations Γ' t') (fun projs =>
-   match projs with
-   | Some projections => Untyped.all_conv Γ' (projections [] t') (projections [] u')
-   | None => Untyped.neutral Γ' t' u'
-   end)) r -> comparison_sound (Σ := Σ) Γ' t' u' r.
+Lemma trans_prod_inv t na A B : trans t = Ast.tProd na A B ->
+ ∑ sa sb C D, (t = tProd na sa sb C D) × (trans C = A) × (trans D = B).
 Proof.
- intros execution same Γ t u -> -> -> X Y left right comparable. subst r.
+ destruct t; cbn; try discriminate.
+ - intros [= -> <- <-]. do 4 eexists. exact (eq_refl, (eq_refl, eq_refl)).
+ - destruct (trans t3); discriminate.
+ - destruct args; discriminate.
+ - destruct args; discriminate.
+ - destruct prim as [tag value]. destruct value; discriminate.
+Qed.
+
+(** The product case of the default head is proved later, once the eta
+    expansion lemmas are available; here it is a hypothesis. *)
+Definition product_default_hook Γ' t' u' : Prop :=
+ forall Γ t u X Y X0 A0 s na sa sb C D,
+   Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
+   Ast.isLambda t' || Ast.isLambda u' = false ->
+   typing Σ Γ t X -> typing Σ Γ u Y -> comparable_types (Σ := Σ) Γ X Y ->
+   typing Σ Γ t X0 -> typing Σ Γ X0 (tSort s) ->
+   cumulSpec0 typing Σ Γ Conv X0 A0 (tSort s) -> A0 = tProd na sa sb C D ->
+   under (Untyped.conv (Ast.Env.vass na (trans C) :: trans_local Γ)
+     (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0])) (Some true) ->
+   ∥ cumulSpec0 typing Σ Γ Conv t u X ∥.
+
+Lemma template_product_cases (A' : Ast.term) :
+ (∑ na A0 B, A' = Ast.tProd na A0 B) + (forall na A0 B, A' <> Ast.tProd na A0 B).
+Proof. destruct A'; try (right; discriminate). left. eexists _, _, _. reflexivity. Qed.
+
+Lemma match_not_product {R : Type} (A' : Ast.term) (P : aname -> Ast.term -> Ast.term -> R) (Q : R) :
+ (forall na A0 B, A' <> Ast.tProd na A0 B) ->
+ (match A' with Ast.tProd na A0 B => P na A0 B | _ => Q end) = Q.
+Proof. intro h. destruct A'; try reflexivity. exfalso. eapply h. reflexivity. Qed.
+
+Lemma default_head_sound Γ' t' u' r (productSound : product_default_hook Γ' t' u')
+ (lambda : Ast.isLambda t' || Ast.isLambda u' = false) :
+ under (Untyped.head_default declarations Γ' t' u') r -> comparison_sound (Σ := Σ) Γ' t' u' r.
+Proof.
+ intros execution same Γ t u eΓ et eu X Y left right comparable. subst r.
+ specialize (productSound Γ t u X Y). subst Γ' t' u'.
  assert (viaNeutral : under (Untyped.neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
    ∥ cumulSpec0 typing Σ Γ Conv t u X ∥).
  { intro ex. apply under_neutral_true in ex. cbn [sound_request] in ex.
    exact (ex eq_refl Γ t u eq_refl eq_refl eq_refl X Y left right). }
- apply under_bind_inv in execution as [[_ absurd]|[projs [computed continued]]]; [discriminate absurd|].
- unfold Untyped.record_projections in computed.
- apply under_bind_inv in computed as [[_ absurd]|[A [inferred rest]]]; [discriminate absurd|].
+ unfold Untyped.head_default in execution.
+ apply under_bind_inv in execution as [[_ absurd]|[A [inferred rest]]]; [discriminate absurd|].
  apply under_infer in inferred. cbn [sound_request] in inferred. destruct inferred as [_ inferred].
  destruct (inferred Γ t X eq_refl eq_refl left A eq_refl) as [[X0 [eX0 typedX0]]].
  apply under_bind_inv in rest as [[_ absurd]|[A' [reduced continued']]]; [discriminate absurd|].
@@ -132,14 +162,20 @@ Proof.
  destruct (reduced Γ X0 (tSort s) (Sort.super s) eq_refl (eq_sym eX0) sortedX0 sortTyped
    ltac:(destruct s; reflexivity) A' eq_refl) as [[A0 [eA0 convX0]]].
  subst A'.
+ destruct (template_product_cases (trans A0)) as [(na & A0' & B' & eProd)|notProd].
+ { (* a product: both sides are eta expanded *)
+   rewrite eProd in continued'. cbv beta iota in continued'.
+   destruct (trans_prod_inv _ _ _ _ eProd) as (sa & sb & C & D & -> & <- & _).
+   exact (productSound X0 _ s na sa sb C D eq_refl eq_refl eq_refl lambda left right comparable typedX0 sortedX0 convX0
+     eq_refl continued'). }
+ rewrite (match_not_product (trans A0) _ _ notProd) in continued'.
+ unfold Untyped.record_projections_of in continued'.
  destruct (AstUtils.decompose_app (trans A0)) as [head rawargs] eqn:dec.
- destruct head; try (apply under_ret_inv in continued'; injection continued' as <-; exact (viaNeutral continued)).
+ destruct head; try exact (viaNeutral continued').
  match goal with inst : Instance.t |- _ => rename inst into ui end.
- destruct (template_inductive declarations ind) as [[rmd rid]|] eqn:found;
-   [|apply under_ret_inv in continued'; injection continued' as <-; exact (viaNeutral continued)].
- destruct (template_eta_record rid) eqn:record;
-   [|apply under_ret_inv in continued'; injection continued' as <-; exact (viaNeutral continued)].
- apply under_ret_inv in continued'. injection continued' as <-.
+ destruct (template_inductive declarations ind) as [[rmd rid]|] eqn:found; [|exact (viaNeutral continued')].
+ destruct (template_eta_record rid) eqn:record; [|exact (viaNeutral continued')].
+ rename continued' into continued.
  (* the left side's type is the inductive [ind] *)
  destruct (cumul_typing wfΣ _ _ _ _ _ convX0) as [_ sortedA0].
  destruct (template_trans_inductive_inv wfΣ hInj sortedA0 dec) as [args [-> eargs]].

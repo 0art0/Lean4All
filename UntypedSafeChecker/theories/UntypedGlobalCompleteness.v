@@ -373,7 +373,7 @@ Qed.
 
 Lemma top_ind_complete i H ind ui args : i.(hi_t) = tInd ind ui args -> neutral_case_goal (Σ := Σ) (declarations := declarations) i H.
 Proof.
-  intros et plain convH sortedH normalH nonrecord.
+  intros et plain convH sortedH normalH notProd nonrecord.
   pose proof (left := i.(hi_left)). pose proof (right := i.(hi_right)). pose proof (stop' := i.(hi_whnf')).
   pose proof (ih := i.(hi_ih)).
   destruct (top_node i H convH sortedH normalH) as (n & nH & s & node & sizes & relevant).
@@ -409,7 +409,7 @@ Qed.
 Lemma top_construct_complete i H ind k ui args :
   i.(hi_t) = tConstruct ind k ui args -> neutral_case_goal (Σ := Σ) (declarations := declarations) i H.
 Proof.
-  intros et plain convH sortedH normalH nonrecord.
+  intros et plain convH sortedH normalH notProd nonrecord.
   pose proof (left := i.(hi_left)). pose proof (right := i.(hi_right)). pose proof (stop' := i.(hi_whnf')).
   pose proof (ih := i.(hi_ih)). pose proof (comparable := i.(hi_comparable)). pose proof (sorted := i.(hi_sorted)).
   pose proof (wfΓ := typing_wf_local left).
@@ -512,15 +512,10 @@ Qed.
     coinductive type, where the checker compares the blocks and the spines, or
     at an eta record under products, which is the same gap as for neutrals. *)
 Lemma top_cofix_complete
-  (gapC : forall i H Δ extra ind ui params mdecl idecl cdecl,
-    (∑ mfix idx args, i.(hi_t) = mkApps (tCoFix mfix idx) args) -> Δ <> [] -> wf_local Σ (i.(hi_Γ) ,,, Δ) ->
-    declared_constructor Σ (ind, 0) mdecl idecl cdecl -> eta_record idecl = true ->
-    typing Σ (i.(hi_Γ) ,,, Δ) (mkApps (lift0 #|Δ| i.(hi_t)) extra) (tInd ind ui params) ->
-    neutral_case_goal (Σ := Σ) (declarations := declarations) i H)
   i H mfix idx args : i.(hi_t) = mkApps (tCoFix mfix idx) args ->
   neutral_case_goal (Σ := Σ) (declarations := declarations) i H.
 Proof.
-  intros et plain convH sortedH normalH nonrecord.
+  intros et plain convH sortedH normalH notProd nonrecord.
   pose proof (left := i.(hi_left)). pose proof (right := i.(hi_right)).
   pose proof (sorted := i.(hi_sorted)). pose proof (stop' := i.(hi_whnf')).
   pose proof (ih := i.(hi_ih)). pose proof (comparable := i.(hi_comparable)).
@@ -545,7 +540,7 @@ Proof.
     apply (cast_top (fun x => cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv x (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H)).
     apply (cast_top (fun y => cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv i.(hi_t) y H)).
     exact (conversion_retype wfΣ converted leftH). }
-  destruct (eta_descent wfΣ hInj hNorm hComparison translated (nf_size i.(hi_n)) _ _ _ i.(hi_A)
+  destruct (eta_descent wfΣ hInj hNorm hComparison translated (nf_size i.(hi_n)) _ _ _ i.(hi_A) False
     (S (nf_size m)) m (Nat.lt_succ_diag_r _) [] [] H nH _ sprop
     (typing_wf_local left)
     (inr (mfix; idx; args; et))
@@ -554,14 +549,13 @@ Proof.
     (cast_top (fun x => C.whnf Σ (i.(hi_Γ) ,,, []) x) _ stop')
     (cast_top (fun x => isLambda x = false) _ (plain_not_lambda _ _ plain))
     typedY
-    (fun _ => (normalH, nonrecord)) transfer0)
+    (fun _ => (normalH, (nonrecord, notProd))) (fun ne => ne eq_refl) transfer0)
     as [Δ extra idxC ndsC nargsC T nT sN wfΔ relevant _ node (iT & uT & paramsT & eT) small normalR typedR transfer
        |Δ extra nb T sN wfΔ certB small transfer
-       |Δ extra ind ui params mdecl idecl cdecl nonempty wfΔ declared record typedR].
+       |Δ extra ind ui params mdecl idecl cdecl nonempty absurd wfΔ declared record typedR].
   2:{ exfalso. rewrite et, cofix_spine_lift in certB.
       exact (whne_not_mkApps_cofix _ _ _ _ (normal_derivation_neutral_whne wfΣ certB)). }
-  2:{ exact (gapC i H Δ extra ind ui params mdecl idecl cdecl (mfix; idx; args; et) nonempty wfΔ declared record typedR
-        plain convH sortedH normalH nonrecord). }
+  2:{ destruct absurd. }
   (* The cofixpoint bottom. *)
   subst T.
   rewrite et, cofix_spine_lift in node.
@@ -620,40 +614,16 @@ Qed.
 
 (** ** Assembly *)
 
-Definition tops_from_gaps
-  (gapC : forall i H Δ extra ind ui params mdecl idecl cdecl,
-    (∑ mfix idx args, i.(hi_t) = mkApps (tCoFix mfix idx) args) -> Δ <> [] -> wf_local Σ (i.(hi_Γ) ,,, Δ) ->
-    declared_constructor Σ (ind, 0) mdecl idecl cdecl -> eta_record idecl = true ->
-    typing Σ (i.(hi_Γ) ,,, Δ) (mkApps (lift0 #|Δ| i.(hi_t)) extra) (tInd ind ui params) ->
-    neutral_case_goal (Σ := Σ) (declarations := declarations) i H)
-  (gap : forall i H Δ extra ind ui params mdecl idecl cdecl,
-    C.whne Σ i.(hi_Γ) i.(hi_t) -> Δ <> [] -> wf_local Σ (i.(hi_Γ) ,,, Δ) ->
-    declared_constructor Σ (ind, 0) mdecl idecl cdecl -> eta_record idecl = true ->
-    typing Σ (i.(hi_Γ) ,,, Δ) (mkApps (lift0 #|Δ| i.(hi_t)) extra) (tInd ind ui params) ->
-    neutral_case_goal (Σ := Σ) (declarations := declarations) i H) :
-  untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations) :=
-  {| top_ind := top_ind_complete; top_construct := top_construct_complete; top_cofix := top_cofix_complete gapC; top_record_gap := gap |}.
+Definition tops_complete : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations) :=
+  {| top_ind := top_ind_complete; top_construct := top_construct_complete; top_cofix := top_cofix_complete |}.
 
-(** Completeness of the untyped checker, modulo the eta-record gap: two
-    operands whose eta descent ends at an eta record under products are
-    declaratively convertible but compared structurally by the checker. *)
-Theorem untyped_complete_from_gaps
-  (gapC : forall i H Δ extra ind ui params mdecl idecl cdecl,
-    (∑ mfix idx args, i.(hi_t) = mkApps (tCoFix mfix idx) args) -> Δ <> [] -> wf_local Σ (i.(hi_Γ) ,,, Δ) ->
-    declared_constructor Σ (ind, 0) mdecl idecl cdecl -> eta_record idecl = true ->
-    typing Σ (i.(hi_Γ) ,,, Δ) (mkApps (lift0 #|Δ| i.(hi_t)) extra) (tInd ind ui params) ->
-    neutral_case_goal (Σ := Σ) (declarations := declarations) i H)
-  (gap : forall i H Δ extra ind ui params mdecl idecl cdecl,
-    C.whne Σ i.(hi_Γ) i.(hi_t) -> Δ <> [] -> wf_local Σ (i.(hi_Γ) ,,, Δ) ->
-    declared_constructor Σ (ind, 0) mdecl idecl cdecl -> eta_record idecl = true ->
-    typing Σ (i.(hi_Γ) ,,, Δ) (mkApps (lift0 #|Δ| i.(hi_t)) extra) (tInd ind ui params) ->
-    neutral_case_goal (Σ := Σ) (declarations := declarations) i H)
-  Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+(** Completeness of the untyped checker. *)
+Theorem untyped_complete Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer,
     hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
     (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
-  exact (untyped_complete_from_tops wfΣ hInj hNorm hComparison translated (tops_from_gaps gapC gap) Γ t u A s left right sorted).
+  exact (untyped_complete_from_tops wfΣ hInj hNorm hComparison translated tops_complete Γ t u A s left right sorted).
 Qed.
 
 End Global.

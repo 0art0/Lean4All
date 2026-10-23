@@ -794,9 +794,8 @@ may differ from the old one up to universes. The order uses derivations only.
    the right operand neutral too since the forms agree by
    `comparison_complete_observe`, agreement by
    `declarative_neutral_injectivity`) or at an eta record under products
-   (`db_record`, the eta record gap: `cumul_η_record` makes two distinct
-   neutrals at `A -> unit` convertible while `neutral_step` answers
-   `false`; left as the field `top_record_gap`). The inner lemma
+   (`db_record`; unreachable now that the head step eta expands both
+   operands at every product type, see below). The inner lemma
    (`neutral_complete`, strong induction on the size of the neutral
    certificate of the expanded spine) handles variables, constants,
    projections and ordinary application spines (`applied_complete`: head
@@ -829,13 +828,21 @@ may differ from the old one up to universes. The order uses derivations only.
    runs the eta descent with a cofixpoint spine as left operand
    (`descent_head`, bottom `db_cofix`) and closes with the coinductive
    head injectivity (`cofix_heads_complete`, `cofix_shape_complete`).
-   `Theorem untyped_complete_from_gaps` is completeness of the untyped
-   checker under two explicit hypotheses only, `gap` and `gapC`: the eta
-   descent of a neutral or cofixpoint left operand ends, under at least one
-   product, at an eta record (`cumul_η_record` makes any two such terms
-   convertible while the checker compares them structurally). Closing that
-   gap needs either record eta in `Untyped.neutral_step` or a side
-   condition on the environment (no eta records as product codomains).
+   The eta record gap (two distinct neutrals at `A -> unit` are made
+   convertible by `cumul_η_record` while `neutral_step` answered `false`)
+   is closed by the checker itself: `Untyped.head_default` infers and
+   reduces the left operand's type and, at a product, compares the eta
+   expansions of both operands under the binder (`conv (vass na A :: Γ)
+   (mkApps (lift 1 0 t) [tRel 0]) (mkApps (lift 1 0 u) [tRel 0])`), so the
+   neutral comparison is only ever reached at a non-product type and the
+   record comparison is reached at an eta record below any number of
+   products. Soundness is `product_default_sound` (via `eta_sound`),
+   completeness reuses `eta_complete` in `default_complete`; the neutral
+   obligation `case_neutral` now carries `H <> tProd …`, `eta_descent`
+   is parametrised by a proposition `viaProduct` that `db_record` requires
+   and that the top-level calls instantiate with `False`. The final
+   statement is `Theorem untyped_complete` (`UntypedGlobalCompleteness.v`),
+   with no remaining hypotheses besides the section context.
    Design notes kept from the plan: `Untyped.neutral_step` recurses on
    the head of a projection or of an application spine (a smaller
    `nj_neutral`) and compares arguments, case data and fixpoint blocks as

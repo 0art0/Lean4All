@@ -261,6 +261,31 @@ Proof.
    exact (sq (conversion_retype wfΣ done left)).
 Qed.
 
+(** Two non-lambdas at a product type: both are eta expanded and compared
+    under the binder. *)
+Lemma product_default_sound Γ' t' u' : product_default_hook (Σ := Σ) (declarations := declarations) Γ' t' u'.
+Proof.
+ intros Γ t u X Y X0 A0 s na sa sb C D -> -> -> lambda left right comparable typedX0 sortedX0 convX0 -> execution.
+ destruct (cumul_typing wfΣ _ _ _ _ _ convX0) as [_ product].
+ pose proof (atProduct := type_Cumul _ _ _ _ _ _ typedX0 product convX0).
+ pose proof (rightProduct := comparable_product Γ na sa sb C D X Y s _ _ product atProduct left right comparable).
+ assert (lambdaT : PCUICAst.isLambda t = false).
+ { destruct (PCUICAst.isLambda t) eqn:e; [|reflexivity]. destruct t; try discriminate e. discriminate lambda. }
+ assert (lambdaU : PCUICAst.isLambda u = false).
+ { destruct (PCUICAst.isLambda u) eqn:e; [|reflexivity]. destruct u; try discriminate e.
+   rewrite orb_true_r in lambda. discriminate lambda. }
+ assert (bodies : untyped_convertible (Σ := Σ) (Γ ,, vass na sa C) (eta_body na sa sb C D t) (eta_body na sa sb C D u)).
+ { apply under_conv_true in execution. cbn [sound_request] in execution. unfold comparison_sound in execution.
+   specialize (execution eq_refl).
+   refine (execution (Γ ,, vass na sa C) _ _ eq_refl _ _).
+   - rewrite eta_body_trans. pose proof (none := not_lambda_trans t lambdaT). destruct (trans t); try reflexivity.
+     discriminate none.
+   - rewrite eta_body_trans. pose proof (none := not_lambda_trans u lambdaU). destruct (trans u); try reflexivity.
+     discriminate none. }
+ destruct (eta_sound Γ na sa sb C D s _ _ product atProduct rightProduct bodies) as [done].
+ exact (sq (conversion_retype wfΣ done left)).
+Qed.
+
 Lemma head_step_sound Γ' t' u' r :
  under (Untyped.head_step declarations universes Γ' t' u') r -> comparison_sound (Σ := Σ) Γ' t' u' r.
 Proof.
@@ -270,7 +295,7 @@ Proof.
  unfold Untyped.head_step in execution.
  destruct t'; destruct u'; try discriminate lambda; cbn beta iota match in execution;
    try (intros same; subst r; apply under_ret_inv in execution; discriminate execution);
-   try exact (default_head_sound wfΣ hInj translated _ _ _ _ execution).
+   try exact (default_head_sound wfΣ hInj translated _ _ _ _ (product_default_sound _ _ _) lambda execution).
  - exact (sort_head_sound _ _ _ _ original).
  - exact (product_head_sound _ _ _ _ _ _ _ _ original).
 Qed.
