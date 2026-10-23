@@ -1,0 +1,7 @@
+-R theories MetaRocq.SetModel
+
+theories/SetLogic.v
+theories/SetTheory.v
+theories/ZFLibrary.v
+theories/ZFNat.v
+theories/ZFAcc.v

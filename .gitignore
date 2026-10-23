@@ -142,3 +142,4 @@ template-pcuic/Makefile.templatepcuic.conf
 template-rocq/_TemplateRocqProject
 template-rocq/_PluginProject
 template-rocq/_RocqProject
+/setmodel/_RocqProject
