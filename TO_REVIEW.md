@@ -284,9 +284,15 @@ with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
   and `retro_eq : option kername`, as for the primitive types. A missing
   name makes every quotient declaration ill-formed (`quot_schema` is `None`).
   The schema needs `tConst` in the `Term` signature, which was added. The
-  shape of `Eq` is not checked beyond what typing the schema forces (`Eq` at
-  one level, an implicit type and two terms, in `Prop`); Lean's
-  `check_eq_type` also asks for one constructor `Eq.refl`.
+  shape of `Eq` is checked syntactically for `Quot.lift` (`quot_eq_shape`,
+  the third conjunct of `quot_names_kinds` at `QuotLift`, 2026-10-23): the
+  name `retro_eq` is an inductive block with one level and no constraints,
+  two parameters, one body in `sSProp` with one constructor, whose
+  parameters and indices are the three assumptions `α : Sort u`, `a : α`,
+  `b : α` (as `[tRel 1; tRel 0; tSort (sType u)]`, latest first). This is
+  Lean's `check_eq_type` and what the direct checker needs to type the
+  `tInd eq` node of the schema (`PCUICQuotSchemaTyping.eq_ind_typed`); the
+  schema is checked against the declared type, not typed again.
 - The retroknowledge names are tied to the declared constants (2026-10-23):
   `quot_names_kinds` asks that a constant of kind `QuotType` be the one
   `retro_quot` names and a constant of kind `QuotMk` the one `retro_quot_mk`
@@ -310,12 +316,31 @@ with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
 - Rocq's quoter never produces a quotient constant and leaves the three
   retroknowledge names empty. The Lean importer still encodes `Quot` as an
   inductive and `Quot.lift`/`Quot.ind` as constants with a body (item 3).
-- The Template direct checker rejects a declaration with `cst_quot = Some
-  _` (`direct_constant_declaration` returns `None`), since it does not yet
-  decide the schema. Soundness is unchanged; the completeness theorems of
-  `TemplateDirectEnvCheck` and `TemplateDirectKernelCompleteness` take the
-  hypothesis `quot_free` (no declaration of the environment is a quotient
-  constant), which the checker work on quotients will remove.
+- The Template direct checker accepts a declaration with `cst_quot = Some
+  k` (`direct_quot_declaration`, 2026-10-23) when the three retroknowledge
+  names are set and the boolean `direct_quot_checks` holds: no body;
+  `quot_universesb` (the polymorphic context has `quot_nlevels k` levels and
+  no constraints); the declared relevance is that of the schema's sort
+  `quot_sort k` (`Relevant` except for `Quot.ind`, whose type is in
+  `SProp`); the sorts the schema mentions are in scope (`SProp`, the level
+  `lvar 0`, and `lvar 1` for `Quot.lift`); the name ties
+  (`direct_quot_names`: `retro_quot = Some kn` for `QuotType`,
+  `retro_quot_mk = Some kn` and `retro_quot` a declared `QuotType` constant
+  for `QuotMk`, both names declared with their kinds for the eliminators,
+  plus the `Eq` shape above for `QuotLift`); and the declared type, with its
+  casts stripped, equal (`eqb` on Template terms) to the translation of the
+  PCUIC schema `quot_type`. The type is not inferred: the returned sort is
+  `quot_sort k`, and soundness types the schema in PCUIC
+  (`PCUICQuotSchemaTyping.quot_schema_typed`, from the name ties, the
+  retroknowledge and the sorts in scope). Completeness uses the typing of
+  the declared type only for its universes (`typing_wf_universes`) and its
+  relevance (`sort_relevance_unique`). The completeness theorems of
+  `TemplateDirectEnvCheck` and `TemplateDirectKernelCompleteness` have no
+  `quot_free` hypothesis any more. While typing the schema, the sort
+  annotations `s_L1`..`s_L5` of `Quot.lift` and `s_I0`..`s_I3` of `Quot.ind`
+  were found off by one binder (each used the next outer binder's domain)
+  and corrected to what `type_Prod` computes; the `Quot.ind` ones were all
+  convertible to `sSProp`, the `Quot.lift` ones were not typable.
 
 ### 1.11 The quotient reductions in the normal forms (2026-10-23)
 
@@ -440,16 +465,13 @@ eliminator spine is stuck only on a stuck argument. Choices to check:
   `template_constants_translated` (TemplateConversionFoundations), proved
   by `template_constants_of_translation` for translated environments and
   `staged_constants_translated` (TemplateStagedReaders) for staged ones.
-- The direct checker still rejects quotient constants (ruling 1.10) and
-  its completeness theorems keep their `quot_free` hypothesis
-  (`TemplateDirectDeclarationCheck`, `TemplateDirectEnvCheck`,
-  `TemplateDirectKernelCompleteness`). Accepting one means deciding
-  `on_quot_decl`: its syntactic half (no body, universe shape
-  `quot_universes`, the type equal to the schema instance, the
-  retroknowledge names of the right kinds) is a decidable check, but its
-  typing half (`on_constant_decl` asks the type to be well typed) needs a
-  typing derivation of the schema instance in PCUIC, which is a typing
-  development of its own; it is left for the checker work on quotients.
+- The direct checker accepts quotient constants (ruling 1.10, 2026-10-23):
+  `on_quot_decl` is decided syntactically by `direct_quot_checks`
+  (`TemplateDirectDeclarationCheck`), and the typing half of
+  `on_constant_decl` comes from `PCUICQuotSchemaTyping`, which types every
+  schema instance from the environment facts the checks establish, so the
+  completeness theorems of `TemplateDirectEnvCheck` and
+  `TemplateDirectKernelCompleteness` no longer need `quot_free`.
 
 ---
 

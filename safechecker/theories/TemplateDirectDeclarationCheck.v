@@ -5,14 +5,16 @@
     declarations are existential witnesses inside the correctness proofs. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary
+  PCUICWfUniverses PCUICQuotSchemaTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
+  TemplateSyntaxEquality TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
   TemplateDirectCheckAcceptance TemplateDirectCheckCompleteness TemplateEnvWalk.
-From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts
+  PCUICFixArgumentRelevance.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -29,6 +31,102 @@ Definition direct_constant_view declarations
      Ast.Env.cst_universes := raw.(Ast.Env.cst_universes);
      Ast.Env.cst_relevance := raw.(Ast.Env.cst_relevance);
      Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) |}.
+
+Local Abbreviation lu := (Universe.make (LevelExpr.make (Level.lvar 0))).
+Local Abbreviation lv := (Universe.make (LevelExpr.make (Level.lvar 1))).
+
+(** [quot_name_kind] on Template declarations: the name is a declared constant
+    of the given quotient kind. *)
+Definition direct_quot_name (declarations : Ast.Env.global_declarations) (name : option kername) (k : quot_kind) : bool :=
+  match name with
+  | Some c =>
+    match template_lookup declarations c with
+    | Some (Ast.Env.ConstantDecl d) => eqb d.(Ast.Env.cst_quot) (Some k)
+    | _ => false
+    end
+  | None => false
+  end.
+
+Definition direct_no_body (b : option Ast.term) : bool :=
+  match b with None => true | Some _ => false end.
+
+(** [quot_eq_shape] on Template declarations: the equality type is a
+    one-level, constraint-free inductive with one body in SProp, one
+    constructor, and the telescope of a type and two of its terms. *)
+Definition direct_eq_shape (declarations : Ast.Env.global_declarations) (name : option kername) : bool :=
+  match name with
+  | Some e =>
+    match template_lookup declarations e with
+    | Some (Ast.Env.InductiveDecl m) =>
+      PCUICEnvironment.quot_universesb QuotType m.(Ast.Env.ind_universes) &&
+      Nat.eqb m.(Ast.Env.ind_npars) 2 &&
+      match m.(Ast.Env.ind_bodies) with
+      | [b] =>
+        eqb b.(Ast.Env.ind_sort) sSProp && Nat.eqb #|b.(Ast.Env.ind_ctors)| 1 &&
+        match b.(Ast.Env.ind_indices) ++ m.(Ast.Env.ind_params) with
+        | [d0; d1; d2] =>
+          [&& direct_no_body d0.(TemplateBasicAst.decl_body),
+              direct_no_body d1.(TemplateBasicAst.decl_body),
+              direct_no_body d2.(TemplateBasicAst.decl_body),
+              eqb d0.(TemplateBasicAst.decl_type) (Ast.tRel 1),
+              eqb d1.(TemplateBasicAst.decl_type) (Ast.tRel 0) &
+              eqb d2.(TemplateBasicAst.decl_type) (Ast.tSort (sType lu))]
+        | _ => false
+        end
+      | _ => false
+      end
+    | _ => false
+    end
+  | None => false
+  end.
+
+(** [quot_names_kinds]: the declaration is the retroknowledge constant of its
+    kind, and the constants its schema mentions are declared with theirs. *)
+Definition direct_quot_names (declarations : Ast.Env.global_declarations) (retro : Retroknowledge.t) (kn : kername) (k : quot_kind) : bool :=
+  match k with
+  | QuotType => eqb retro.(Retroknowledge.retro_quot) (Some kn)
+  | QuotMk => eqb retro.(Retroknowledge.retro_quot_mk) (Some kn) &&
+      direct_quot_name declarations retro.(Retroknowledge.retro_quot) QuotType
+  | QuotLift => direct_quot_name declarations retro.(Retroknowledge.retro_quot) QuotType &&
+      direct_quot_name declarations retro.(Retroknowledge.retro_quot_mk) QuotMk &&
+      direct_eq_shape declarations retro.(Retroknowledge.retro_eq)
+  | QuotInd => direct_quot_name declarations retro.(Retroknowledge.retro_quot) QuotType &&
+      direct_quot_name declarations retro.(Retroknowledge.retro_quot_mk) QuotMk
+  end.
+
+(** The sorts the schema mentions: SProp and the declaration's own levels. *)
+Definition direct_quot_sorts (valid_sort : sort -> bool) (k : quot_kind) : bool :=
+  valid_sort sSProp && valid_sort (sType lu) &&
+  match k with QuotLift => valid_sort (sType lv) | _ => true end.
+
+(** A quotient constant (TO_REVIEW.md, 1.10): no body, the universes of its
+    kind, the relevance of its schema's sort, the schema's sorts in scope, the
+    name ties, and the declared type equal to the schema of its kind. The sort
+    returned is the schema's, so the type is not inferred again. *)
+Definition direct_quot_checks (declarations : Ast.Env.global_declarations)
+    `{signature_backend : direct_signature_backend declarations}
+    (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+    (retro : Retroknowledge.t) (kn : kername) (k : quot_kind) q m e
+    (raw : Ast.Env.constant_body) : bool :=
+  [&& direct_no_body raw.(Ast.Env.cst_body),
+      PCUICEnvironment.quot_universesb k raw.(Ast.Env.cst_universes),
+      eqb (relevance_of_sort (quot_sort q m e k)) raw.(Ast.Env.cst_relevance),
+      direct_quot_sorts valid_sort k,
+      direct_quot_names declarations retro kn k &
+      eqb (direct_cast_view declarations valid_instance raw.(Ast.Env.cst_type)) (trans (quot_type q m e k))].
+
+Definition direct_quot_declaration (declarations : Ast.Env.global_declarations)
+    `{signature_backend : direct_signature_backend declarations}
+    (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+    (retro : Retroknowledge.t) (kn : kername) (k : quot_kind)
+    (raw : Ast.Env.constant_body) : option sort :=
+  match retro.(Retroknowledge.retro_quot), retro.(Retroknowledge.retro_quot_mk),
+        retro.(Retroknowledge.retro_eq) with
+  | Some q, Some m, Some e =>
+    if direct_quot_checks declarations valid_sort valid_instance retro kn k q m e raw
+    then Some (quot_sort q m e k) else None
+  | _, _, _ => None
+  end.
 
 Section Algorithm.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
@@ -59,26 +157,34 @@ Fixpoint direct_context Γ (raw : Ast.Env.context) : partial (option (list sort)
         d.(TemplateBasicAst.decl_body)) (fun s => p_ret (Some (s :: sorts))))
   end.
 
-(** A quotient constant (TO_REVIEW.md, 1.10) is rejected: its declared type
-    must be the schema of its kind, which this checker does not yet decide. *)
-Definition direct_constant_declaration (raw : Ast.Env.constant_body) : partial (option sort) :=
+Definition direct_constant_declaration (retro : Retroknowledge.t) (kn : kername)
+    (raw : Ast.Env.constant_body) : partial (option sort) :=
   match raw.(Ast.Env.cst_quot) with
-  | Some _ => p_ret None
+  | Some k => p_ret (direct_quot_declaration declarations valid_sort valid_instance retro kn k raw)
   | None => direct_declaration [] raw.(Ast.Env.cst_relevance) raw.(Ast.Env.cst_type) raw.(Ast.Env.cst_body)
   end.
 End Algorithm.
 
-(** The declarations the checker is complete for: no quotient constant. The
-    checker still rejects quotient constants because accepting one means
-    deciding [on_quot_decl], whose typing half needs a typing derivation of
-    the quotient schema; see TO_REVIEW.md, ruling 1.11. *)
-Definition quot_free_decl (d : global_decl) : Prop :=
-  match d with
-  | ConstantDecl c => c.(cst_quot) = None
-  | InductiveDecl _ => True
+(** Translation is injective at variables and sorts: an application node
+    translates to a Template application. *)
+Ltac trans_head_inv :=
+  lazymatch goal with
+  | |- match trans ?f with _ => _ end = _ -> _ => destruct (trans f); cbn; discriminate
+  | |- Ast.mkApps _ (map trans ?args) = _ -> _ => destruct (map trans args); cbn; discriminate
+  | |- trans_prim _ ?p = _ -> _ => destruct p as [? []]; cbn; discriminate
   end.
-Definition quot_free (ds : global_declarations) : Prop :=
-  Forall (fun kd => quot_free_decl kd.2) ds.
+
+Lemma trans_rel_inv t n : trans t = Ast.tRel n -> t = tRel n.
+Proof.
+  destruct t; cbn; try discriminate; try congruence.
+  all: trans_head_inv.
+Qed.
+
+Lemma trans_sort_inv t s : trans t = Ast.tSort s -> t = tSort s.
+Proof.
+  destruct t; cbn; try discriminate; try congruence.
+  all: trans_head_inv.
+Qed.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -166,8 +272,120 @@ Proof.
       eapply direct_bind_some; [exact computed|]. rw -erasedΔ -map_app. now apply direct_bind_none.
 Qed.
 
+(** The quotient checks are sound: each boolean reflects its clause of
+    [on_quot_decl] through the translation of the environment. *)
+Lemma direct_quot_name_sound name k :
+  direct_quot_name declarations name k = true -> quot_name_kind Σ.1 name k.
+Proof.
+  unfold direct_quot_name, quot_name_kind. destruct name as [c|]; [|discriminate].
+  destruct (template_lookup declarations c) as [[rd|rm]|] eqn:look; try discriminate.
+  intros h. apply eqb_eq in h.
+  destruct (translated.(direct_completed_reflection) _ _ look) as [d [found erased]].
+  unfold lookup_env. rw found.
+  destruct d as [cd|md]; cbn in erased; [|destruct (trans_minductive_body _ _); discriminate].
+  injection erased as <-. exact h.
+Qed.
+
+Lemma direct_no_body_trans d :
+  direct_no_body (trans_decl d).(TemplateBasicAst.decl_body) = true -> d.(decl_body) = None.
+Proof. unfold trans_decl; cbn. destruct d.(decl_body); cbn; [discriminate|reflexivity]. Qed.
+
+Lemma trans_decl_rel d n :
+  eqb (trans_decl d).(TemplateBasicAst.decl_type) (Ast.tRel n) = true -> d.(decl_type) = tRel n.
+Proof. unfold trans_decl; cbn. intros h. apply eqb_eq in h. now apply trans_rel_inv. Qed.
+
+Lemma trans_decl_sort d s :
+  eqb (trans_decl d).(TemplateBasicAst.decl_type) (Ast.tSort s) = true -> d.(decl_type) = tSort s.
+Proof. unfold trans_decl; cbn. intros h. apply eqb_eq in h. now apply trans_sort_inv. Qed.
+
+Lemma direct_eq_shape_sound name :
+  direct_eq_shape declarations name = true -> quot_eq_shape Σ.1 name.
+Proof.
+  unfold direct_eq_shape, quot_eq_shape. destruct name as [e|]; [|discriminate].
+  destruct (template_lookup declarations e) as [[rd|rm]|] eqn:look; try discriminate.
+  intros h.
+  destruct (translated.(direct_completed_reflection) _ _ look) as [d [found erased]].
+  unfold lookup_env. rw found.
+  destruct d as [cd|md]; cbn in erased; [discriminate|].
+  unfold trans_minductive_body, trans_one_ind_body in erased.
+  destruct md.(ind_bodies) as [|pb [|pb' rest]] eqn:hbodies; cbn in erased.
+  { injection erased as <-. cbn [Ast.Env.ind_bodies] in h.
+    move: h => /andP [_ h]. by [] . }
+  2:{ destruct pb.(ind_kelim) as [k1|]; cbn in erased; [|discriminate].
+      destruct pb'.(ind_kelim) as [k2|]; cbn in erased; [|discriminate].
+      destruct (map_option_out _) as [tl|]; cbn in erased; [|discriminate].
+      injection erased as <-. cbn [Ast.Env.ind_bodies] in h.
+      move: h => /andP [_ h]. by [] . }
+  destruct pb.(ind_kelim) as [kelim|]; cbn in erased; [|discriminate].
+  injection erased as <-.
+  cbn [Ast.Env.ind_universes Ast.Env.ind_npars Ast.Env.ind_bodies Ast.Env.ind_sort
+    Ast.Env.ind_ctors Ast.Env.ind_indices Ast.Env.ind_params] in h.
+  move: h => /andP [/andP [huniv hnpars] /andP [/andP [hsort hctors] h]].
+  split; [now apply PCUICEnvironment.quot_universesb_spec|].
+  split; [now apply Nat.eqb_eq|].
+  split; [now apply eqb_eq|].
+  split; [rw length_map in hctors; now apply Nat.eqb_eq|].
+  unfold trans_local in h. rw -map_app in h. unfold app_context.
+  destruct (pb.(ind_indices) ++ md.(ind_params)) as [|p0 [|p1 [|p2 [|p3 rest]]]];
+    cbn [map] in h; try discriminate.
+  move: h => /andP [h0 /andP [h1 /andP [h2 /andP [h3 /andP [h4 h5]]]]].
+  cbn [map]. rw (direct_no_body_trans _ h0) (direct_no_body_trans _ h1) (direct_no_body_trans _ h2).
+  now rw (trans_decl_rel _ _ h3) (trans_decl_rel _ _ h4) (trans_decl_sort _ _ h5).
+Qed.
+
+Lemma direct_quot_names_sound kn k :
+  direct_quot_names declarations Σ.1.(retroknowledge) kn k = true -> quot_names_kinds Σ.1 kn k.
+Proof.
+  unfold direct_quot_names, quot_names_kinds. destruct k.
+  - intros h. now apply eqb_eq in h.
+  - move=> /andP [h1 h2]. apply eqb_eq in h1. split; [exact h1|now apply direct_quot_name_sound].
+  - move=> /andP [/andP [h1 h2] h3]. split; [now apply direct_quot_name_sound|].
+    split; [now apply direct_quot_name_sound|now apply direct_eq_shape_sound].
+  - move=> /andP [h1 h2]. split; now apply direct_quot_name_sound.
+Qed.
+
+Lemma direct_quot_sorts_sound k :
+  direct_quot_sorts valid_sort k = true ->
+  wf_sort Σ sSProp /\ wf_sort Σ (sType lu) /\ (k = QuotLift -> wf_sort Σ (sType lv)).
+Proof.
+  unfold direct_quot_sorts. move=> /andP [/andP [h1 h2] h3].
+  split; [now apply sorts|]. split; [now apply sorts|].
+  intros ->. now apply sorts.
+Qed.
+
+Lemma direct_quot_declaration_correct kn k raw s :
+  direct_quot_declaration declarations valid_sort valid_instance Σ.1.(retroknowledge) kn k raw = Some s ->
+  raw.(Ast.Env.cst_quot) = Some k ->
+  ∥ ∑ d, on_constant_decl (lift_typing typing) Σ kn d *
+      (trans_constant_body d = direct_constant_view declarations valid_instance raw) ∥.
+Proof.
+  unfold direct_quot_declaration.
+  destruct (Retroknowledge.retro_quot _) as [q|] eqn:hrq; [|discriminate].
+  destruct (Retroknowledge.retro_quot_mk _) as [m|] eqn:hrm; [|discriminate].
+  destruct (Retroknowledge.retro_eq _) as [e|] eqn:hre; [|discriminate].
+  destruct (direct_quot_checks _ _ _ _ _ _ _ _ _ _) eqn:checks; [|discriminate].
+  intros [= <-] plain.
+  move: checks => /andP [hbody /andP [huniv /andP [hrel /andP [hsorts /andP [hnames hty]]]]].
+  destruct raw as [ty body univs rel quot]; cbn in *. subst quot.
+  destruct body as [b|]; [discriminate|].
+  apply sq.
+  destruct (direct_quot_sorts_sound _ hsorts) as [hsP [hsu hsv]].
+  have names := direct_quot_names_sound _ _ hnames.
+  have typed := quot_schema_typed wfΣ q m e hrq hrm hre k kn hsP hsu hsv names.
+  apply eqb_eq in hrel. apply eqb_eq in hty.
+  exists {| cst_type := quot_type q m e k; cst_body := None; cst_universes := univs;
+            cst_relevance := rel; cst_quot := Some k |}.
+  split.
+  - split.
+    + split; [exact tt|]. exists (quot_sort q m e k). split; [exact typed|]. split; [exact I|exact hrel].
+    + cbn. split; [reflexivity|]. split; [now apply PCUICEnvironment.quot_universesb_spec|].
+      split; [|exact names]. unfold quot_schema. now rw hrq hrm hre.
+  - unfold trans_constant_body, direct_constant_view. cbn. now rw hty.
+Qed.
+
 Lemma direct_constant_declaration_correct kn raw :
-  exists result, direct_constant_declaration declarations universes valid_sort valid_instance guard raw ↦ result /\
+  exists result, direct_constant_declaration declarations universes valid_sort valid_instance guard
+      Σ.1.(retroknowledge) kn raw ↦ result /\
     match result with
     | None => True
     | Some s => ∥ ∑ d, on_constant_decl (lift_typing typing) Σ kn d *
@@ -176,7 +394,9 @@ Lemma direct_constant_declaration_correct kn raw :
 Proof.
   unfold direct_constant_declaration.
   destruct raw.(Ast.Env.cst_quot) as [k|] eqn:plain.
-  { exists None. split; [apply hasdef_ret|exact I]. }
+  { eexists. split; [apply hasdef_ret|].
+    destruct (direct_quot_declaration _ _ _ _ _ _ _) as [s|] eqn:checked; [|exact I].
+    exact (direct_quot_declaration_correct kn k raw s checked plain). }
   destruct (direct_declaration_correct [] localenv_nil raw.(Ast.Env.cst_relevance)
     raw.(Ast.Env.cst_type) raw.(Ast.Env.cst_body)) as [result [computed sound]].
   exists result. split; [exact computed|]. destruct result as [s|]; [|exact I].
@@ -247,21 +467,110 @@ Proof.
       eapply direct_bind_some; [exact checked|apply hasdef_ret].
 Qed.
 
-Lemma direct_constant_declaration_complete kn d (plain : quot_free_decl (ConstantDecl d))
+(** Completeness of the quotient checks: each clause of [on_quot_decl] makes
+    its boolean true, the Template declarations being the translation of the
+    PCUIC ones ([forward]). *)
+Definition direct_forward_translation :=
+  forall kn d, lookup_global Σ.1.(PCUICEnvironment.declarations) kn = Some d ->
+    exists raw, trans_global_decl kn d = Some raw /\ template_lookup declarations kn = Some raw.
+
+Lemma direct_quot_name_complete (forward : direct_forward_translation) name k :
+  quot_name_kind Σ.1 name k -> direct_quot_name declarations name k = true.
+Proof.
+  unfold quot_name_kind, direct_quot_name. destruct name as [c|]; [|intros []].
+  destruct (lookup_env Σ.1 c) as [[cd|md]|] eqn:look; [|intros []|intros []].
+  intros h. destruct (forward _ _ look) as [raw [erased found]].
+  cbn in erased. injection erased as <-. rw found. cbn [Ast.Env.cst_quot trans_constant_body].
+  rw h. apply eqb_refl.
+Qed.
+
+Lemma direct_eq_shape_complete (forward : direct_forward_translation) name :
+  quot_eq_shape Σ.1 name -> direct_eq_shape declarations name = true.
+Proof.
+  unfold quot_eq_shape, direct_eq_shape. destruct name as [e|]; [|intros []].
+  destruct (lookup_env Σ.1 e) as [[cd|md]|] eqn:look; [intros []| |intros []].
+  intros [huniv [hnpars h]]. destruct (forward _ _ look) as [raw [erased found]].
+  cbn in erased. unfold trans_minductive_body, trans_one_ind_body in erased.
+  destruct md.(ind_bodies) as [|pb [|pb' rest]] eqn:hbodies; try (exact (False_ind _ h)).
+  destruct h as [hsort [hctors [hdecls htypes]]].
+  cbn in erased. destruct pb.(ind_kelim) as [kelim|]; cbn in erased; [|discriminate].
+  injection erased as <-. rw found.
+  cbn [Ast.Env.ind_universes Ast.Env.ind_npars Ast.Env.ind_bodies Ast.Env.ind_sort
+    Ast.Env.ind_ctors Ast.Env.ind_indices Ast.Env.ind_params].
+  rw (proj2 (PCUICEnvironment.quot_universesb_spec _ _) huniv) hnpars hsort length_map hctors eqb_refl.
+  unfold app_context in hdecls, htypes. unfold trans_local. rw -map_app.
+  destruct (pb.(ind_indices) ++ md.(ind_params)) as [|p0 [|p1 [|p2 [|p3 rest]]]];
+    cbn [map] in hdecls, htypes |- *; try discriminate.
+  injection hdecls as hb0 hb1 hb2. injection htypes as ht0 ht1 ht2.
+  cbn [TemplateBasicAst.decl_body TemplateBasicAst.decl_type trans_decl].
+  rw hb0 hb1 hb2 ht0 ht1 ht2. cbn [option_map direct_no_body trans]. now rw !eqb_refl.
+Qed.
+
+Lemma direct_quot_names_complete (forward : direct_forward_translation) kn k :
+  quot_names_kinds Σ.1 kn k -> direct_quot_names declarations Σ.1.(retroknowledge) kn k = true.
+Proof.
+  unfold quot_names_kinds, direct_quot_names. destruct k.
+  - intros h. rw h. apply eqb_refl.
+  - intros [h1 h2]. rw h1 (direct_quot_name_complete forward _ _ h2). now rw eqb_refl.
+  - intros [h1 [h2 h3]].
+    now rw (direct_quot_name_complete forward _ _ h1) (direct_quot_name_complete forward _ _ h2)
+      (direct_eq_shape_complete forward _ h3).
+  - intros [h1 h2].
+    now rw (direct_quot_name_complete forward _ _ h1) (direct_quot_name_complete forward _ _ h2).
+Qed.
+
+Lemma direct_quot_sorts_complete k :
+  wf_sort Σ sSProp -> wf_sort Σ (sType lu) -> (k = QuotLift -> wf_sort Σ (sType lv)) ->
+  direct_quot_sorts valid_sort k = true.
+Proof.
+  intros h1 h2 h3. unfold direct_quot_sorts.
+  rw (proj2 (settings.(direct_complete_sorts) _) h1) (proj2 (settings.(direct_complete_sorts) _) h2).
+  destruct k; try reflexivity. now rw (proj2 (settings.(direct_complete_sorts) _) (h3 eq_refl)).
+Qed.
+
+Lemma direct_constant_declaration_complete (forward : direct_forward_translation) kn d
     (typed : on_constant_decl (lift_typing typing) Σ kn d) :
   direct_constant_view declarations valid_instance (trans_constant_body d) = trans_constant_body d /\
-  exists s, direct_constant_declaration declarations universes valid_sort valid_instance guard (trans_constant_body d) ↦ Some s.
+  exists s, direct_constant_declaration declarations universes valid_sort valid_instance guard
+    Σ.1.(retroknowledge) kn (trans_constant_body d) ↦ Some s.
 Proof.
-  destruct typed as [[body [s [sorted [unused rel]]]] _].
-  cbn in plain. unfold direct_constant_declaration.
-  change ((trans_constant_body d).(Ast.Env.cst_quot)) with d.(cst_quot). rw plain.
+  destruct typed as [[body [s [sorted [unused rel]]]] quot].
+  destruct d as [ty bd univs rl qt]. cbn in body, sorted, rel, quot.
+  unfold direct_constant_declaration. cbn [Ast.Env.cst_quot trans_constant_body].
   split.
-  - unfold direct_constant_view, trans_constant_body. cbn.
+  { unfold direct_constant_view, trans_constant_body. cbn.
     rw (direct_cast_view_typed_erasure settings sorted).
-    destruct d.(cst_body) as [b|]; [|reflexivity]. cbn [option_map].
-    now rw (direct_cast_view_typed_erasure settings body).
-  - destruct (direct_declaration_complete [] d.(cst_relevance) d.(cst_type) d.(cst_body) s
-      (body, (s; (sorted, (conj eq_refl rel))))) as [r [checked same]].
+    destruct bd as [b|]; [|reflexivity]. cbn [option_map].
+    now rw (direct_cast_view_typed_erasure settings body). }
+  destruct qt as [k|]; cbn [cst_quot].
+  - destruct quot as [hbody [huniv [hschema hnames]]]. cbn in hbody. subst bd.
+    unfold quot_schema in hschema.
+    destruct (Retroknowledge.retro_quot _) as [q|] eqn:hrq; [|discriminate].
+    destruct (Retroknowledge.retro_quot_mk _) as [m|] eqn:hrm; [|discriminate].
+    destruct (Retroknowledge.retro_eq _) as [e|] eqn:hre; [|discriminate].
+    injection hschema as hschema. subst ty.
+    exists (quot_sort q m e k). unfold direct_quot_declaration. rw hrq hrm hre.
+    have checks : direct_quot_checks declarations valid_sort valid_instance Σ.1.(retroknowledge) kn k q m e
+      (trans_constant_body {| cst_type := quot_type q m e k; cst_body := None; cst_universes := univs;
+        cst_relevance := rl; cst_quot := Some k |}) = true.
+    { unfold direct_quot_checks, trans_constant_body.
+      cbn [Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_universes Ast.Env.cst_relevance option_map direct_no_body].
+      have wfΣ := settings.(direct_complete_environment).
+      destruct (proj1 (andb_true_iff _ _) (typing_wf_universes wfΣ sorted)) as [wfu _].
+      destruct (quot_schema_wf_sorts _ _ _ _ wfu) as [hsP [hsu hsv]].
+      have typedQ := quot_schema_typed wfΣ q m e hrq hrm hre k kn hsP hsu hsv hnames.
+      have hrel := sort_relevance_unique wfΣ settings.(direct_complete_injectivity) sorted typedQ.
+      rw (proj2 (PCUICEnvironment.quot_universesb_spec _ _) huniv).
+      rw -hrel rel eqb_refl.
+      rw (direct_quot_sorts_complete _ hsP hsu hsv) (direct_quot_names_complete forward _ _ hnames).
+      now rw (direct_cast_view_typed_erasure settings sorted) eqb_refl. }
+    lazymatch goal with
+    | |- context [direct_quot_checks ?a ?b ?c ?d ?e ?f ?g ?h ?i ?j] =>
+      have -> : direct_quot_checks a b c d e f g h i j = true by exact checks
+    end.
+    apply hasdef_ret.
+  - destruct (direct_declaration_complete [] rl ty bd s (body, (s; (sorted, (conj eq_refl rel)))))
+      as [r [checked same]].
     exists r. exact checked.
 Qed.
 End Completeness.

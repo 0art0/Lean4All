@@ -14,7 +14,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses TemplateEnvWalk
   TemplateBidirectional TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
   TemplateDirectCheckCompleteness TemplateDirectCheckAcceptanceHelpers TemplateDirectDeclarationCheck.
-From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts TemplateConversionFoundations.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -88,7 +88,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
           let prepared := prepare_universes constraints in
           let valid_instance := direct_prepared_instanceb levels prepared in
           direct_bind (direct_constant_declaration decls (template_prepared_universes prepared)
-            (direct_sortb sprop levels) valid_instance (guard Σ) c)
+            (direct_sortb sprop levels) valid_instance (guard Σ) retro kn c)
             (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
       | Ast.Env.InductiveDecl m =>
           direct_bind (check_ind Σ kn m) (fun checked => p_ret (Some (Ast.Env.InductiveDecl checked)))
@@ -345,7 +345,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (ind_complete : direct_inductive_complete check_ind)
   (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
-Lemma direct_global_constant_complete ds decls kn c (plain : quot_free_decl (ConstantDecl c))
+Lemma direct_global_constant_complete ds decls kn c
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
     (typed : on_global_decls_data (lift_typing typing) univs retro ds kn (ConstantDecl c)) :
@@ -371,7 +371,11 @@ Proof.
     direct_complete_guard := guard (direct_raw_ext Σ decls);
     direct_complete_guard_sound := resources.(direct_env_guard) _ _ wfΣ translated;
     direct_complete_guard_total := guard_complete _ _ wfΣ translated |}).
-  destruct (direct_constant_declaration_complete settings kn c plain typed)
+  have forward : direct_forward_translation settings.
+  { intros kn' d' look.
+    destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased found]].
+    exists rd. split; [exact erased|exact found]. }
+  destruct (direct_constant_declaration_complete settings forward kn c typed)
     as [view [s computed]].
   eapply direct_bind_some; [exact computed|].
   change (p_ret (Some (Ast.Env.ConstantDecl
@@ -380,7 +384,7 @@ Proof.
   rw view. apply hasdef_ret.
 Qed.
 
-Lemma direct_global_declaration_complete ds decls kn d raw (plain : quot_free_decl d)
+Lemma direct_global_declaration_complete ds decls kn d raw
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
     (typed : on_global_decls_data (lift_typing typing) univs retro ds kn d)
@@ -389,7 +393,7 @@ Lemma direct_global_declaration_complete ds decls kn d raw (plain : quot_free_de
 Proof.
   destruct d as [c|m].
   - cbn in erased. injection erased as <-.
-    exact (direct_global_constant_complete ds decls kn c plain wfds translated typed).
+    exact (direct_global_constant_complete ds decls kn c wfds translated typed).
   - destruct typed as [freshdata udecl udecl_valid typed].
     assert (fresh : direct_freshb kn decls = true).
     { apply (direct_freshb_spec _ _ _ translated). exact freshdata. }
@@ -408,20 +412,18 @@ Qed.
 
 Theorem direct_global_declarations_complete ds decls
     (typed : on_global_decls (lift_typing typing) univs retro ds)
-    (plain : quot_free ds)
     (translated : trans_global_decls ds = Some decls) :
   direct_global_declarations use_sprop guard check_ind univs retro decls ↦ Some decls.
 Proof.
-  induction typed as [|ds kn d wfds ih data] in decls, plain, translated |- *.
+  induction typed as [|ds kn d wfds ih data] in decls, translated |- *.
   - cbn in translated. injection translated as <-. apply hasdef_ret.
-  - inversion plain as [|? ? head_plain tail_plain]; subst.
-    change (trans_global_decls ((kn, d) :: ds) = Some decls) in translated.
+  - change (trans_global_decls ((kn, d) :: ds) = Some decls) in translated.
     unfold trans_global_decls in translated. cbn [map map_option_out fst snd] in translated.
     destruct (trans_global_decl kn d) as [rd|] eqn:head; cbn [option_map] in translated; [|discriminate].
     destruct (map_option_out _) as [rds|] eqn:tail; [|discriminate].
-    injection translated as <-. eapply direct_bind_some; [exact (ih _ tail_plain tail)|].
+    injection translated as <-. eapply direct_bind_some; [exact (ih _ tail)|].
     eapply direct_bind_some; [|apply hasdef_ret].
-    exact (direct_global_declaration_complete ds rds kn d rd head_plain wfds tail data head).
+    exact (direct_global_declaration_complete ds rds kn d rd wfds tail data head).
 Qed.
 
 (** Constant-only completeness needs no acceptance assumption on the
@@ -429,21 +431,19 @@ Qed.
 Theorem direct_constant_declarations_complete ds decls
     (typed : on_global_decls (lift_typing typing) univs retro ds)
     (constants : Forall (fun kd => match kd.2 with ConstantDecl _ => True | _ => False end) ds)
-    (plain : quot_free ds)
     (translated : trans_global_decls ds = Some decls) :
   direct_global_declarations use_sprop guard check_ind univs retro decls ↦ Some decls.
 Proof.
-  induction typed as [|ds kn d wfds ih data] in decls, constants, plain, translated |- *.
+  induction typed as [|ds kn d wfds ih data] in decls, constants, translated |- *.
   - cbn in translated. injection translated as <-. apply hasdef_ret.
   - inversion constants as [|? ? constant tail_constants]; subst.
-    inversion plain as [|? ? head_plain tail_plain]; subst.
     destruct d as [c|m]; [|exact (False_rect _ constant)].
     change (trans_global_decls ((kn, ConstantDecl c) :: ds) = Some decls) in translated.
     unfold trans_global_decls in translated. cbn [map map_option_out fst snd trans_global_decl option_map] in translated.
     destruct (map_option_out _) as [rds|] eqn:tail; [|discriminate].
-    injection translated as <-. eapply direct_bind_some; [exact (ih _ tail_constants tail_plain tail)|].
+    injection translated as <-. eapply direct_bind_some; [exact (ih _ tail_constants tail)|].
     eapply direct_bind_some; [|apply hasdef_ret].
-    exact (direct_global_constant_complete ds rds kn c head_plain wfds tail data).
+    exact (direct_global_constant_complete ds rds kn c wfds tail data).
 Qed.
 End Completeness.
 
@@ -456,7 +456,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (ind_complete : direct_inductive_complete check_ind).
 
 Theorem direct_global_environment_complete Σ raw
-    (typed : wf Σ) (plain : quot_free Σ.(declarations))
+    (typed : wf Σ)
     (translated : trans_global_env Σ = Some raw) :
   direct_global_environment use_sprop guard check_ind raw ↦ Some raw.
 Proof.
@@ -467,21 +467,20 @@ Proof.
   destruct (on_global_univs_dec _) as [valid|invalid]; [|exfalso; exact (invalid typed.1)].
   eapply direct_bind_some; [|apply hasdef_ret].
   exact (direct_global_declarations_complete guard check_ind resources guard_complete ind_complete
-    Σ.(universes) Σ.(retroknowledge) typed.1 Σ.(declarations) decls typed.2 plain ds).
+    Σ.(universes) Σ.(retroknowledge) typed.1 Σ.(declarations) decls typed.2 ds).
 Qed.
 
 Theorem check_template_direct_environment_complete Σ raw certificate
-    (typed : wf Σ) (plain : quot_free Σ.(declarations))
+    (typed : wf Σ)
     (translated : trans_global_env Σ = Some raw) :
   check_template_direct_environment use_sprop guard check_ind raw certificate = Some raw.
 Proof.
-  exact (proj1 (hasdef_equiv _ _ _) (direct_global_environment_complete Σ raw typed plain translated)).
+  exact (proj1 (hasdef_equiv _ _ _) (direct_global_environment_complete Σ raw typed translated)).
 Qed.
 
 Theorem direct_constant_environment_complete Σ raw
     (typed : wf Σ)
     (constants : Forall (fun kd => match kd.2 with ConstantDecl _ => True | _ => False end) Σ.(declarations))
-    (plain : quot_free Σ.(declarations))
     (translated : trans_global_env Σ = Some raw) :
   direct_global_environment use_sprop guard check_ind raw ↦ Some raw.
 Proof.
@@ -492,17 +491,16 @@ Proof.
   destruct (on_global_univs_dec _) as [valid|invalid]; [|exfalso; exact (invalid typed.1)].
   eapply direct_bind_some; [|apply hasdef_ret].
   exact (direct_constant_declarations_complete guard check_ind resources guard_complete
-    Σ.(universes) Σ.(retroknowledge) typed.1 Σ.(declarations) decls typed.2 constants plain ds).
+    Σ.(universes) Σ.(retroknowledge) typed.1 Σ.(declarations) decls typed.2 constants ds).
 Qed.
 
 Theorem check_template_direct_constant_environment_complete Σ raw certificate
     (typed : wf Σ)
     (constants : Forall (fun kd => match kd.2 with ConstantDecl _ => True | _ => False end) Σ.(declarations))
-    (plain : quot_free Σ.(declarations))
     (translated : trans_global_env Σ = Some raw) :
   check_template_direct_environment use_sprop guard check_ind raw certificate = Some raw.
 Proof.
-  exact (proj1 (hasdef_equiv _ _ _) (direct_constant_environment_complete Σ raw typed constants plain translated)).
+  exact (proj1 (hasdef_equiv _ _ _) (direct_constant_environment_complete Σ raw typed constants translated)).
 Qed.
 End PublicCompleteness.
 
