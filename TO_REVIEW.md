@@ -752,7 +752,17 @@ may differ from the old one up to universes. The order uses derivations only.
    `DeclarativeComparisonInjectivity` and the translation of the
    environment. The extracted checker keeps the split comparison for the
    singleton-guard path only.
-3. **Termination and completeness**, by 5.2 and 5.3.
+3. **Termination and completeness**, by 5.2 and 5.3. Framework in place
+   (`UntypedCompleteness.v`): the split graph transfers into this checker's
+   graph (`transfer_split_tree`, indexed by the embedded request; a local
+   child of a split tree is a local request, so `untyped_import` is the split
+   importer composed with the split embedding and the local model names the
+   target of each request), the local requests are total
+   (`whnf_total` from the new `template_split_head_task_total`, `infer_total`,
+   `sort_total`), the task order is well founded (`task_lt_wf`), and
+   `untyped_complete` follows from `untyped_completeness_obligations`
+   (progress on type and value tasks under the induction hypothesis), the two
+   obligations still open.
 4. **Lazy delta.** Lean compares `c a` with `c b` before unfolding `c`. The
    certificate of `c a` need not cover `a`, so speculative comparisons are not
    bounded by 5.2. Proposal: a speculative mode that does no reduction

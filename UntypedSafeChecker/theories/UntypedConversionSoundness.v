@@ -81,8 +81,8 @@ Definition sound_request (q : untyped_request) : untyped_response q -> Prop :=
  | untyped_local (request_whnf Γ t) => fun r => graph split (split_local (request_whnf Γ t)) r /\ whnf_sound Γ t r
  | untyped_local (request_infer Γ t) => fun r => graph split (split_local (request_infer Γ t)) r /\ infer_sound Γ t r
  | untyped_local (request_sort Γ A) => fun r => graph split (split_local (request_sort Γ A)) r /\ sort_sound Γ A r
- | untyped_local (request_compare Γ A s t u) => fun r => graph split (split_compare Γ A s Γ A s t u) r
- | untyped_local (request_neutral Γ t u) => fun r => graph split (split_neutral Γ Γ t u) r
+ | untyped_local (request_compare Γ A s t u) => fun r => graph split (split_local (request_compare Γ A s t u)) r
+ | untyped_local (request_neutral Γ t u) => fun r => graph split (split_local (request_neutral Γ t u)) r
  | untyped_split q => fun r => graph split q r
  end.
 
@@ -96,24 +96,12 @@ Proof.
  revert r. induction tree as [x|P k ih|q k ih]; intros r execution; cbn [untyped_split_import] in execution.
  - apply under_ret_inv in execution. subst r. constructor.
  - depelim execution. apply (grd_graph _ _ _ _ h). exact (ih _ _ execution).
- - depelim execution.
-   match goal with h : sound_request (untyped_split _) _ |- _ =>
-     cbn [sound_request] in h; apply (rec_graph _ _ _ _ _ h) end.
-   exact (ih _ _ execution).
+ - destruct q; try match goal with q' : template_request |- _ => destruct q' end;
+     cbn [split_rec]; depelim execution;
+     match goal with h : sound_request _ _ |- _ => cbn [sound_request] in h;
+       (eapply rec_graph; [first [exact h|exact (proj1 h)]|exact (ih _ _ execution)]) end.
 Qed.
 
-(** Likewise for an imported local tree, whose children are local requests. *)
-Lemma import_graph a (tree : orec template_request template_response (template_split_response (split_local a))) r :
- under (untyped_import tree) r -> orec_graph split (template_split_import tree) r.
-Proof.
- revert r. induction tree as [x|P k ih|q k ih]; intros r execution; cbn [untyped_import] in execution.
- - apply under_ret_inv in execution. subst r. constructor.
- - depelim execution. cbn [template_split_import]. apply (grd_graph _ _ _ _ h). exact (ih _ _ execution).
- - depelim execution.
-   match goal with h : sound_request (untyped_local _) _ |- _ =>
-     destruct q; cbn [sound_request] in h; cbn [template_split_import];
-     (eapply rec_graph; [first [exact h|exact (proj1 h)]|exact (ih _ _ execution)]) end.
-Qed.
 
 (** The remaining per-step obligations: the local requests' soundness, read
     off the split checker's graph, and this checker's two comparison steps. *)
@@ -130,14 +118,14 @@ Lemma untyped_step_sound (ob : untyped_soundness_obligations) q r :
  under (body q) r -> sound_request q r.
 Proof.
  destruct q as [[Γ t|Γ t|Γ A|Γ A s t u|Γ t u]|q|Γ t u|Γ t u]; cbn [body Untyped.step]; intro execution.
- - pose proof (derivation := import_graph _ _ _ execution). split; [exact derivation|].
+ - pose proof (derivation := split_import_graph (split_local (request_whnf Γ t)) _ _ execution). split; [exact derivation|].
    exact (ob.(obligation_whnf) Γ t r derivation).
- - pose proof (derivation := import_graph _ _ _ execution). split; [exact derivation|].
+ - pose proof (derivation := split_import_graph (split_local (request_infer Γ t)) _ _ execution). split; [exact derivation|].
    exact (ob.(obligation_infer) Γ t r derivation).
- - pose proof (derivation := import_graph _ _ _ execution). split; [exact derivation|].
+ - pose proof (derivation := split_import_graph (split_local (request_sort Γ A)) _ _ execution). split; [exact derivation|].
    exact (ob.(obligation_sort) Γ A r derivation).
- - exact (split_import_graph (split_compare Γ A s Γ A s t u) _ _ execution).
- - exact (split_import_graph (split_neutral Γ Γ t u) _ _ execution).
+ - exact (split_import_graph (split_local (request_compare Γ A s t u)) _ _ execution).
+ - exact (split_import_graph (split_local (request_neutral Γ t u)) _ _ execution).
  - exact (split_import_graph q _ _ execution).
  - exact (ob.(obligation_conv) Γ t u r execution).
  - exact (ob.(obligation_neutral) Γ t u r execution).

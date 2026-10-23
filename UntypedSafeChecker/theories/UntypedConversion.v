@@ -33,23 +33,39 @@ Definition untyped_response (q : untyped_request) : Type :=
 (** The split (two-context, certified) comparison, used as an oracle for the
     one comparison a local step asks for: the singleton guard of an irrelevant
     match. Its soundness and totality are those of the split checker. *)
+(** A local child of a split tree is this checker's local request, so that
+    the split checker's local steps run unchanged as this checker's. *)
+Definition split_rec {X} (q : template_split_request)
+ (k : template_split_response q -> orec untyped_request untyped_response X) :
+ orec untyped_request untyped_response X :=
+ match q as q' return (template_split_response q' -> orec untyped_request untyped_response X) ->
+   orec untyped_request untyped_response X with
+ | split_local q' => fun k => o_rec (untyped_local q') k
+ | q' => fun k => o_rec (untyped_split q') k
+ end k.
+
 Fixpoint untyped_split_import {X} (tree : orec template_split_request template_split_response X) :
  orec untyped_request untyped_response X :=
  match tree with
  | o_ret x => o_ret x
  | o_grd P k => o_grd P (fun p => untyped_split_import (k p))
- | o_rec q k => o_rec (untyped_split q) (fun r => untyped_split_import (k r))
+ | o_rec q k => split_rec q (fun r => untyped_split_import (k r))
  end.
 
 (** Reduction, inference and sorting are the existing partial Template steps,
     run in the single context. *)
-Fixpoint untyped_import {X} (tree : orec template_request template_response X) :
- orec untyped_request untyped_response X :=
- match tree with
- | o_ret x => o_ret x
- | o_grd P k => o_grd P (fun p => untyped_import (k p))
- | o_rec q k => o_rec (untyped_local q) (fun r => untyped_import (k r))
+(** The request a local child becomes: the two comparison requests are the
+    split ones in the single context, every other request is local. *)
+Definition untyped_target (q : template_request) : untyped_request :=
+ match q with
+ | request_compare Γ A s t u => untyped_split (split_compare Γ A s Γ A s t u)
+ | request_neutral Γ t u => untyped_split (split_neutral Γ Γ t u)
+ | q => untyped_local q
  end.
+
+Definition untyped_import {X} (tree : orec template_request template_response X) :
+ orec untyped_request untyped_response X :=
+ untyped_split_import (template_split_import tree).
 
 Module Untyped.
 Definition action X := orec untyped_request untyped_response (option X).
@@ -244,16 +260,13 @@ Definition conv_step Γ t u : action bool :=
 Definition step (q : untyped_request) :
  orec untyped_request untyped_response (untyped_response q) :=
  match q with
- (* The only comparison a local step asks for is the singleton guard of an
-    irrelevant match (TemplateConversionPartial.p_case_step); it is served by
-    the split comparison in the single context, as [template_split_import]
-    routes it, so that the local requests run exactly the split checker's
+ (* Every local request runs the split checker's local step: reduction,
+    inference and sorting are the partial Template steps, and the one
+    comparison they ask for (the singleton guard of an irrelevant match,
+    TemplateConversionPartial.p_case_step) is the split comparison in the
+    single context. The local requests thus run exactly the split checker's
     local graph. *)
- | untyped_local (request_compare Γ A s t u) =>
-   untyped_split_import (TemplateSplit.step Σ universes (split_compare Γ A s Γ A s t u))
- | untyped_local (request_neutral Γ t u) =>
-   untyped_split_import (TemplateSplit.step Σ universes (split_neutral Γ Γ t u))
- | untyped_local q => untyped_import (TemplatePartial.step Σ universes q)
+ | untyped_local q => untyped_split_import (TemplateSplit.step Σ universes (split_local q))
  | untyped_split q => untyped_split_import (TemplateSplit.step Σ universes q)
  | untyped_conv Γ t u => conv_step Γ t u
  | untyped_neutral Γ t u => neutral_step Γ t u

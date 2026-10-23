@@ -5,7 +5,7 @@
     over [graph] supplies the recursive calls' properties to every step. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionVerdicts PartialFixpoint PartialFixpointGraph.
+  TemplateConversionVerdicts PartialFixpoint PartialFixpointGraph TemplateConversionTwoContexts.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion.
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.
@@ -22,10 +22,11 @@ Lemma untyped_import_bind {X Y} (tree : orec template_request template_response 
  exec (untyped_import tree) x -> exec (untyped_import (k x)) y ->
  exec (untyped_import (orec_bind tree k)) y.
 Proof.
- induction tree as [x0|P next ih|q next ih]; cbn; intros first rest.
+ induction tree as [x0|P next ih|q next ih];
+   cbn [untyped_import template_split_import untyped_split_import orec_bind]; intros first rest.
  - depelim first. exact rest.
  - depelim first. econstructor. eapply ih; eassumption.
- - depelim first. econstructor; [eassumption|]. eapply ih; eassumption.
+ - destruct q; cbn [split_rec] in *; depelim first; (econstructor; [eassumption|]); eapply ih; eassumption.
 Qed.
 
 Lemma untyped_import_bind_inv {X Y} (tree : orec template_request template_response X)
@@ -33,12 +34,14 @@ Lemma untyped_import_bind_inv {X Y} (tree : orec template_request template_respo
  exec (untyped_import (orec_bind tree k)) y ->
  exists x, exec (untyped_import tree) x /\ exec (untyped_import (k x)) y.
 Proof.
- induction tree as [x0|P next ih|q next ih]; cbn; intro execution.
+ induction tree as [x0|P next ih|q next ih];
+   cbn [untyped_import template_split_import untyped_split_import orec_bind]; intro execution.
  - exists x0. split; [constructor|exact execution].
  - depelim execution. destruct (ih h execution) as [x [first last]].
    exists x. split; [econstructor; exact first|exact last].
- - depelim execution. destruct (ih value execution) as [x [first last]].
-   exists x. split; [econstructor; eassumption|exact last].
+ - destruct q; cbn [split_rec] in *; depelim execution;
+     destruct (ih value execution) as [x [first last]];
+     exists x; (split; [econstructor; eassumption|exact last]).
 Qed.
 
 Lemma untyped_graph_value q result :
@@ -50,28 +53,57 @@ Qed.
 
 (** Local requests are answered by the shared Template steps, except the two
     comparison requests, which the model leaves to the checker. *)
+(** The response types of a request and of its target agree, request by
+    request. *)
+Definition target_response (q : template_request) :
+ template_response q -> untyped_response (untyped_target q) :=
+ match q with
+ | request_compare _ _ _ _ _ => fun r => r
+ | request_neutral _ _ _ => fun r => r
+ | request_whnf _ _ => fun r => r
+ | request_infer _ _ => fun r => r
+ | request_sort _ _ => fun r => r
+ end.
+
+Definition target_run (q : template_request) : partial (template_response q) :=
+ match q with
+ | request_compare Γ A s t u => untyped_run Σ universes (untyped_split (split_compare Γ A s Γ A s t u))
+ | request_neutral Γ t u => untyped_run Σ universes (untyped_split (split_neutral Γ Γ t u))
+ | request_whnf Γ t => untyped_run Σ universes (untyped_local (request_whnf Γ t))
+ | request_infer Γ t => untyped_run Σ universes (untyped_local (request_infer Γ t))
+ | request_sort Γ t => untyped_run Σ universes (untyped_local (request_sort Γ t))
+ end.
+
 Definition untyped_local_model : template_local_model Σ universes.
 Proof.
- refine {| template_local_call := fun q result => graph body (untyped_local q) result;
+ refine {| template_local_call := fun q result => graph body (untyped_target q) (target_response q result);
    template_local_exec := fun X tree result => exec (untyped_import tree) result;
-   template_local_run := fun q => untyped_run Σ universes (untyped_local q) |}.
- - intros q x y first second. exact (graph_functional body (untyped_local q) x y first second).
+   template_local_run := target_run |}.
+ - intros q x y first second. destruct q; cbn [untyped_target target_response] in *;
+     exact (graph_functional body _ _ _ first second).
  - intros X x. constructor.
  - intros X x y. apply orec_returns_ret_inv.
- - intros X q k x y called continued. econstructor; eassumption.
+ - intros X q k x y called continued.
+   destruct q; cbn [untyped_import template_split_import untyped_split_import split_rec untyped_target target_response] in *;
+     econstructor; eassumption.
  - intros X q k y execution.
-   destruct (orec_returns_call_inv body _ _ _ execution) as [x [called continued]].
-   exists x. split; assumption.
+   destruct q; cbn [untyped_import template_split_import untyped_split_import split_rec untyped_target target_response] in *;
+     destruct (orec_returns_call_inv body _ _ _ execution) as [x [called continued]];
+     exists x; split; assumption.
  - intros. eapply untyped_import_bind; eassumption.
  - intros. eapply untyped_import_bind_inv; eassumption.
  - intros q result local.
    assert (step : body (untyped_local q) = untyped_import (TemplatePartial.step Σ universes q)).
    { destruct q; try discriminate local; reflexivity. }
-   split; intro execution.
-   + pose proof (tree := orec_graph_returns body _ _ _ execution). now rewrite step in tree.
-   + apply (orec_returns_graph body (untyped_local q)). rewrite step. exact execution.
- - intros q h. apply computational_pfix_graph.
- - intros q result called. apply untyped_graph_value. exact called.
+   destruct q; try discriminate local; cbn [untyped_target target_response].
+   all: split; intro execution.
+   all: try (unfold graph in execution; rewrite step in execution;
+             exact (orec_graph_returns body _ _ _ execution)).
+   all: apply (orec_returns_graph body (untyped_local _)); rewrite step; exact execution.
+ - intros q h. destruct q; cbn [untyped_target target_response target_run] in *;
+     apply computational_pfix_graph.
+ - intros q result called. destruct q; cbn [untyped_target target_response target_run] in *;
+     apply untyped_graph_value; exact called.
 Defined.
 
 (** ** Induction over the call graph
@@ -204,12 +236,14 @@ Lemma under_import_bind_inv {X Y} (tree : orec template_request template_respons
  under (untyped_import (orec_bind tree k)) y ->
  exists x, under (untyped_import tree) x /\ under (untyped_import (k x)) y.
 Proof.
- induction tree as [x0|Q next ih|q next ih]; cbn; intro execution.
+ induction tree as [x0|Q next ih|q next ih];
+   cbn [untyped_import template_split_import untyped_split_import orec_bind]; intro execution.
  - exists x0. split; [constructor|exact execution].
  - depelim execution. destruct (ih h execution) as [x [first last]].
    exists x. split; [econstructor; exact first|exact last].
- - depelim execution. destruct (ih value execution) as [x [first last]].
-   exists x. split; [econstructor; eassumption|exact last].
+ - destruct q; cbn [split_rec] in *; depelim execution;
+     destruct (ih value execution) as [x [first last]];
+     exists x; (split; [econstructor; eassumption|exact last]).
 Qed.
 
 Lemma under_whnf Γ t result :

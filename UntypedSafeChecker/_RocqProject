@@ -16,4 +16,5 @@ theories/UntypedNeutralSoundness.v
 theories/UntypedConversionStepSoundness.v
 theories/UntypedCaseAssembly.v
 theories/UntypedLocalSoundness.v
+theories/UntypedCompleteness.v
 theories/UntypedConversionTests.v

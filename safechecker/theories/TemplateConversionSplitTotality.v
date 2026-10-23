@@ -1145,6 +1145,19 @@ Proof.
  - exact (progress _ sorted).
 Qed.
 
+(** Any head task of a typed term: the whnf request reaches its endpoint. *)
+Theorem template_split_head_task_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A) :
+ graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
+Proof.
+ assert (supported : ∥ {evidence & template_principal_represents
+   (principal_core (partial_evaluation (task_head Γ t task))) evidence} ∥).
+ { apply sq. exists (template_task_forest (task_head Γ t task), template_task_syntax (task_head Γ t task)).
+   reflexivity. }
+ pose proof (template_split_joint_induction wfΣ hInj hNorm hComparison completed_view completed_head_rule
+   (principal_core (partial_evaluation (task_head Γ t task))) supported) as progress.
+ exact (progress _ typed).
+Qed.
+
 (** The same for a value: a term whose type's sort is not [SProp] has a
     weak head normal form certificate, and the whnf request reaches it. *)
 Theorem template_split_value_head_total Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s))
