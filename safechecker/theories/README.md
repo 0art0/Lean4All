@@ -249,3 +249,28 @@ Container witnesses check their original uniform parameters before
 instantiation and inspect every instantiated field. `anc_lambda` permits the
 required syntactic abstraction underneath higher-order container parameters;
 it does not introduce a positivity rule accepting arbitrary lambdas.
+
+## Native annotation recovery
+
+`PCUICNativeTypingAnnotationOracle.v` queries native types without refreshing
+universe expressions and head-normalizes only the queried result below its
+context telescope. Local definitions are expanded when closing the query and
+accounted for when reopening the inferred type.
+
+`PCUICNativeTypingAnnotation.v` produces annotations with an untrusted Ltac
+traversal. It handles products, lambdas, lets, applications, global heads and
+projections, recursive blocks, primitives, and cases with recovered predicate/branch
+contexts. It fails on unsupported forms. Product, identity and let examples
+have object-level PCUIC typing proofs. In particular, a let stores the sort of
+its bound type, independently of the sort of its body-type annotation.
+
+`PCUICNativeTypingRecoveredTypes.v` recovers all fourteen native typing
+constructor types and checks their native readbacks, closedness and universes.
+`PCUICNativeTypingRecoveredBlock.v` also recovers parameters, indices, constructor
+fields, and arity metadata and checks their universes and constructor coverage.
+`PCUICNativeTypingRecoveredBlockChecks.v` proves exact annotated constructor
+and arity telescope equalities by reflected term comparison, and checks parameter
+and constructor argument counts.
+These are annotation-data checks, not yet a proof that the referenced global
+declarations form a well-typed PCUIC environment. The earlier complete positivity
+certificate remains separate from this ongoing environment certification.

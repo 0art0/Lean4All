@@ -95,3 +95,27 @@ Proof. reflexivity. Qed.
 MetaRocq Unquote Definition unquoted_plain_match := quoted_plain_match.
 MetaRocq Unquote Definition unquoted_indexed_match := quoted_indexed_match.
 MetaRocq Unquote Definition unquoted_inverted_match := quoted_inverted_match.
+
+(* Type queries used by annotation recovery must preserve universe expressions.
+   Ltac [type of Set] refreshes its upper universe; this query returns Type_1
+   directly, whose only level is Set. *)
+Definition quoted_exact_type_of_set : Ast.term :=
+  ltac:(quote_type_of_term Set ltac:(fun ty => exact ty)).
+Example quote_type_does_not_refresh_universes :
+  match quoted_exact_type_of_set with
+  | tSort (sType u) => LevelSet.elements (Universe.levels u)
+  | _ => []
+  end = [Level.lzero].
+Proof. vm_compute. reflexivity. Qed.
+
+Definition quote_query_alias (A : Set) := A.
+Definition quoted_head_below_telescope : Ast.term :=
+  ltac:(quote_head_under_products 1
+    (forall x : quote_query_alias nat, quote_query_alias nat)
+    ltac:(fun ty => exact ty)).
+Example quote_head_preserves_context_types :
+  match quoted_head_below_telescope with
+  | tProd _ (tApp (tConst _ _) _) (tInd _ _) => true
+  | _ => false
+  end = true.
+Proof. reflexivity. Qed.

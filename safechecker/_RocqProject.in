@@ -219,3 +219,9 @@ theories/PCUICNativeTypingConversionFields2Tests.v
 theories/PCUICNativeTypingConversionFields3Tests.v
 theories/PCUICNativeTypingConversionPositivityTests.v
 theories/PCUICNativeTypingPositivityTests.v
+
+theories/PCUICNativeTypingAnnotationOracle.v
+theories/PCUICNativeTypingAnnotation.v
+theories/PCUICNativeTypingRecoveredTypes.v
+theories/PCUICNativeTypingRecoveredBlock.v
+theories/PCUICNativeTypingRecoveredBlockChecks.v

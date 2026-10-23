@@ -146,6 +146,44 @@ TACTIC EXTEND TemplateRocq_quote_term
   end }
 END
 
+(* Unlike Ltac's [type of], preserve the inferred universe expressions.
+   Annotation producers must not silently replace a source level with a fresh
+   upper bound that is absent from the quoted universe context. *)
+TACTIC EXTEND TemplateRocq_quote_type_of_term
+    | [ "quote_type_of_term" constr(c) tactic(tac) ] ->
+      { Proofview.Goal.enter (begin fun gl ->
+         let env = Proofview.Goal.env gl in
+         let evm = Proofview.Goal.sigma gl in
+         let c = to_constr_evars evm c in
+         let evm, typ = Typing.type_of ~refresh:false env evm (EConstr.of_constr c) in
+         let quoted = Constr_quoter.quote_term env evm (EConstr.to_constr evm typ) in
+         Proofview.tclTHEN (Proofview.Unsafe.tclEVARS evm)
+           (Tacinterp.Value.apply tac (List.map to_ltac_val [EConstr.of_constr quoted]))
+      end) }
+END
+
+(* Normalize only the queried type, not all types in its closed telescope. *)
+TACTIC EXTEND TemplateRocq_quote_head_under_products
+    | [ "quote_head_under_products" constr(depth) constr(c) tactic(tac) ] ->
+      { Proofview.Goal.enter (begin fun gl ->
+         let env = Proofview.Goal.env gl in
+         let evm = Proofview.Goal.sigma gl in
+         let depth = Constr_denoter.ConstrBaseDenoter.unquote_nat (to_constr_evars evm depth) in
+         let rec normalize env depth t =
+           let t = Reductionops.whd_all env evm t in
+           if depth = 0 then t else
+             match EConstr.kind evm t with
+             | Constr.Prod (na, a, b) ->
+                let env = EConstr.push_rel (Context.Rel.Declaration.LocalAssum (na, a)) env in
+                EConstr.mkProd (na, a, normalize env (depth - 1) b)
+             | _ -> CErrors.user_err Pp.(str "Expected a product in the annotation query telescope")
+         in
+         let normalized = normalize env depth c in
+         let quoted = Constr_quoter.quote_term env evm (EConstr.to_constr evm normalized) in
+         Tacinterp.Value.apply tac (List.map to_ltac_val [EConstr.of_constr quoted])
+      end) }
+END
+
 TACTIC EXTEND TemplateRocq_denote_term
     | [ "denote_term" constr(c) tactic(tac) ] ->
       { Proofview.Goal.enter (begin fun gl ->
