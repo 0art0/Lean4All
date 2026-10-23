@@ -20,4 +20,5 @@ theories/UntypedCompleteness.v
 theories/UntypedCompletenessSteps.v
 theories/UntypedHeadCompleteness.v
 theories/UntypedRecordCompleteness.v
+theories/UntypedNeutralCompleteness.v
 theories/UntypedConversionTests.v
