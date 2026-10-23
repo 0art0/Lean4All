@@ -36,7 +36,7 @@ Definition direct_positive_request (kind : option nat) t :=
   end.
 
 Section Total.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   (hNorm : C.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (u : Instance.t) (arities : list nat).
@@ -76,7 +76,7 @@ Proof.
   { intros na rawb rawA rawbody erased mode.
     destruct (direct_positive_let_inv _ _ _ _ _ erased) as [sb [value [A [body [T [[[shape values] types] bodies]]]]]].
     subst t rawb rawA rawbody.
-    destruct (positivity_type_reduct_smaller wfΣ hInj hNorm _ _ _ _ _ cert
+    destruct (positivity_type_reduct_smaller wfΣ hInj hQuot hNorm _ _ _ _ _ cert
       (pos_zeta Σ Γ na sb value A body T)) as [child less].
     destruct (recurse _ _ _ _ child less mode) as [answer execution].
     destruct mode as [i|].
@@ -103,7 +103,7 @@ Proof.
       destruct (direct_positivity_reduct declarations (trans t)) as [next|] eqn:reduced; [|exists false; constructor].
       destruct (direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ (C.deep_type_has_type _ _ _ _ _ cert) reduced)
         as [[result [step erased]]].
-      destruct (positivity_type_reduct_smaller wfΣ hInj hNorm _ _ _ _ _ cert step) as [child less].
+      destruct (positivity_type_reduct_smaller wfΣ hInj hQuot hNorm _ _ _ _ _ cert step) as [child less].
       destruct (recurse _ _ _ _ child less None) as [answer execution].
       exists answer. eapply returns_call; [now rw -erased|constructor]. }
     destruct (trans t) eqn:erased;
@@ -126,7 +126,7 @@ End Total.
 Inductive direct_positivity_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
     (raw : Ast.term) : Prop :=
 | certify_direct_positivity {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
-    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ C.DeepNormalizationIn Σ ∥ ->
+    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ QuotReductRetyping Σ ∥ -> ∥ C.DeepNormalizationIn Σ ∥ ->
     ∥ template_environment_view Σ declarations ∥ ->
     ∥ ∑ Γ t s, typing Σ Γ t (tSort s) * (trans t = raw) ∥ ->
     direct_positivity_certificate declarations raw.
@@ -135,9 +135,9 @@ Lemma direct_positivity_domain {gc : GuardChecker} declarations kn u arities kin
   (certificate : direct_positivity_certificate declarations raw) :
   defined (direct_positivity declarations kn u arities (direct_positive_request kind raw)).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [view] [[Γ [t [s [typed erased]]]]]].
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hQuot] [hNorm] [view] [[Γ [t [s [typed erased]]]]]].
   subst raw.
-  destruct (direct_positivity_typed_total wfΣ hInj hNorm view kn u arities Γ t s kind typed)
+  destruct (direct_positivity_typed_total wfΣ hInj hQuot hNorm view kn u arities Γ t s kind typed)
     as [answer execution].
   exact (proj1 (direct_positivity_graph_value _ _ _ _ _ _ execution)).
 Qed.

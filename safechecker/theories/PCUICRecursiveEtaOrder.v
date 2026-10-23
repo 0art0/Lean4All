@@ -31,7 +31,7 @@ Definition eta_type_accessibility_statement (j : EC.normalization_judgment) : Pr
   | _ => True
   end.
 
-Context (w : wf Σ) (normalizes : EC.DeepNormalizationIn Σ) (injective : Property1 Σ).
+Context (w : wf Σ) (normalizes : EC.DeepNormalizationIn Σ) (injective : Property1 Σ) (quotRetyping : QuotReductRetyping Σ).
 
 Lemma eta_type_step_accessible Γ A B :
   EC.whred1 Σ Γ A B -> Acc recursive_eta_type_step (Γ, B) -> Acc recursive_eta_type_step (Γ, A).

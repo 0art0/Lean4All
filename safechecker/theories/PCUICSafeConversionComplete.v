@@ -9,36 +9,36 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICEqualityDec.
 
 Section CompleteViews.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+ (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
 Definition certified_view_comparison : typed_view_comparator (Σ := Σ) :=
- total_comparator_of_attempt (try_isconv_term_view_congruence wfΣ hInj hNorm hComparison)
-   (try_isconv_term_view_congruence_total wfΣ hInj hNorm hComparison).
+ total_comparator_of_attempt (try_isconv_term_view_congruence wfΣ hInj hQuot hNorm hComparison)
+   (try_isconv_term_view_congruence_total wfΣ hInj hQuot hNorm hComparison).
 
 (** The checker's entry points. None takes a normalization function: the
     complete comparator is built from the totality proof above. *)
 Definition isconv_term_or_refute {Γ t u A s}
     (hl : ∥ typing Σ Γ t A ∥) (hr : ∥ typing Σ Γ u A ∥)
     (hAs : ∥ typing Σ Γ A (tSort s) ∥) :=
-  isconv_or_refute wfΣ hInj hNorm hComparison certified_view_comparison hl hr hAs.
+  isconv_or_refute wfΣ hInj hQuot hNorm hComparison certified_view_comparison hl hr hAs.
 Definition isconv_view_well_founded :=
-  isconv_view_well_founded_using wfΣ hInj hNorm hComparison certified_view_comparison.
+  isconv_view_well_founded_using wfΣ hInj hQuot hNorm hComparison certified_view_comparison.
 Definition guarded_case_head_step :=
   guarded_case_head_step_using wfΣ hInj hNorm hComparison (complete_view_attempt isconv_view_well_founded).
 Definition guarded_head_step :=
-  guarded_head_step_using wfΣ hInj hNorm hComparison (complete_view_attempt isconv_view_well_founded).
+  guarded_head_step_using wfΣ hInj hQuot hNorm hComparison (complete_view_attempt isconv_view_well_founded).
 Definition guarded_neutral_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :=
-  guarded_neutral_head_typed_using wfΣ hInj hNorm hComparison (complete_view_attempt isconv_view_well_founded) t typed.
-Definition isconv_view_retained := isconv_view_retained_using wfΣ hInj hNorm hComparison certified_view_comparison.
+  guarded_neutral_head_typed_using wfΣ hInj hQuot hNorm hComparison (complete_view_attempt isconv_view_well_founded) t typed.
+Definition isconv_view_retained := isconv_view_retained_using wfΣ hInj hQuot hNorm hComparison certified_view_comparison.
 Definition isconv_term_view {Γ t u A s}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hAs : ∥ typing Σ Γ A (tSort s) ∥) :=
-  isconv_term_view_using wfΣ hInj hNorm hComparison certified_view_comparison ht hu hAs.
+  isconv_term_view_using wfΣ hInj hQuot hNorm hComparison certified_view_comparison ht hu hAs.
 Definition isconv_template_view {Γ A v w}
     (left : typed_translation (Σ := Σ) Γ A v) (right : typed_translation (Σ := Σ) Γ A w) :=
-  isconv_template_view_using wfΣ hInj hNorm hComparison certified_view_comparison left right.
+  isconv_template_view_using wfΣ hInj hQuot hNorm hComparison certified_view_comparison left right.
 
 (** Reflexive inputs conclude before reduction. *)
 Theorem isconv_term_view_reflexive {Γ t A s}
@@ -94,7 +94,7 @@ Theorem isconv_term_view_agrees normalize {Γ t u A s}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
   conversion_answer (isconv_term_view ht hu hAs) =
-  conversion_answer (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+  conversion_answer (isconv_term wfΣ hInj hQuot hNorm hComparison normalize ht hu hAs).
 Proof. apply conversion_result_answer_agrees. Qed.
 
 End CompleteViews.

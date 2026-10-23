@@ -14,7 +14,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section TypedAPI.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (md : mutual_inductive_body).
 
@@ -27,10 +27,10 @@ Proof.
   pose proof (execution := check_template_direct_positivity_graph declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) None (trans t) certificate).
   split.
   - intro accepted. rw accepted in execution.
-    exact (direct_positive_argument_sound wfΣ hInj view kn md _ _ _ typed execution).
+    exact (direct_positive_argument_sound wfΣ hInj hQuot view kn md _ _ _ typed execution).
   - intros [positive].
     exact (graph_functional _ _ _ _ execution
-      (direct_positive_argument_complete wfΣ hInj view kn md _ _ positive _ typed)).
+      (direct_positive_argument_complete wfΣ hInj hQuot view kn md _ _ positive _ typed)).
 Qed.
 
 Theorem check_template_direct_positive_constructor_spec i Γ t T
@@ -42,10 +42,10 @@ Proof.
   pose proof (execution := check_template_direct_positivity_graph declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) (Some i) (trans t) certificate).
   split.
   - intro accepted. rw accepted in execution.
-    exact (direct_positive_constructor_sound wfΣ hInj view kn md _ _ _ _ typed execution).
+    exact (direct_positive_constructor_sound wfΣ hInj hQuot view kn md _ _ _ _ typed execution).
   - intros [positive].
     exact (graph_functional _ _ _ _ execution
-      (direct_positive_constructor_complete wfΣ hInj view kn md _ _ _ positive _ typed)).
+      (direct_positive_constructor_complete wfΣ hInj hQuot view kn md _ _ _ positive _ typed)).
 Qed.
 
 (** In a staged block, typing is retained in the arities environment; the
@@ -59,6 +59,6 @@ Corollary check_template_direct_positive_constructor_prefix (prefix : global_env
 Proof.
   intro accepted.
   destruct (proj1 (check_template_direct_positive_constructor_spec _ _ _ _ typed certificate) accepted) as [positive].
-  apply sq. exact (positive_constructor_prefix wfΣ reflects hInj _ _ _ _ _ positive _ typed).
+  apply sq. exact (positive_constructor_prefix wfΣ reflects hInj hQuot _ _ _ _ _ positive _ typed).
 Qed.
 End TypedAPI.

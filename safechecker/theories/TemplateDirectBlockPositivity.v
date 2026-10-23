@@ -42,7 +42,7 @@ Definition direct_positive_constructor_input {cf : checker_flags} {gc : GuardChe
   (trans_constructor_body kn ninds npars u cd = data.(direct_constructor_checked)).
 
 Section Lists.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (md : mutual_inductive_body) (ninds npars i : nat).
@@ -56,7 +56,7 @@ Theorem direct_block_positivity_correct cds datas
 Proof.
   induction inputs as [|cd data cds datas [[s typed] erased] inputs ih].
   - exists true. split; [apply hasdef_ret|]. intro. apply sq. constructor.
-  - destruct (direct_positivity_typed_total wfΣ hInj hNorm view kn (abstract_ind_instance md)
+  - destruct (direct_positivity_typed_total wfΣ hInj hQuot hNorm view kn (abstract_ind_instance md)
       (map ind_realargs md.(ind_bodies)) [] cd.(cstr_type) s (Some i) typed) as [answer graph].
     cbn [direct_block_positivity]. rw -erased direct_name_constructor_trans.
     cbn [direct_named_constructor_erasure Ast.Env.cstr_type].
@@ -64,7 +64,7 @@ Proof.
     + destruct ih as [answer [execution sound]]. exists answer. split.
       * eapply hasdef_bind; [exact (direct_positivity_graph_value _ _ _ _ _ _ graph)|exact execution].
       * intro accepted. destruct (sound accepted) as [positive].
-        destruct (direct_positive_constructor_sound wfΣ hInj view kn md _ _ _ _ typed graph) as [head].
+        destruct (direct_positive_constructor_sound wfΣ hInj hQuot view kn md _ _ _ _ typed graph) as [head].
         apply sq. now constructor.
     + exists false. split.
       * eapply hasdef_bind; [exact (direct_positivity_graph_value _ _ _ _ _ _ graph)|apply hasdef_ret].
@@ -90,7 +90,7 @@ End Lists.
     in the arities environment, while positivity is reflected to the prefix. *)
 Theorem direct_block_positivity_prefix {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
     kn md ninds npars i datas cds declarations
-    (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md))
+    (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md)) (hQuot : QuotReductRetyping (arities_env Σ kn md))
     (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
     (view : template_environment_view (arities_env Σ kn md) declarations)
     (inputs : All2 (direct_positive_constructor_input (arities_env Σ kn md)
@@ -100,12 +100,12 @@ Theorem direct_block_positivity_prefix {cf : checker_flags} {gc : GuardChecker} 
       (map ind_realargs md.(ind_bodies)) i datas ↦ answer /\
     (answer = true -> ∥ All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) cds ∥).
 Proof.
-  destruct (direct_block_positivity_correct wfAr hInj hNorm view kn md ninds npars i cds datas inputs)
+  destruct (direct_block_positivity_correct wfAr hInj hQuot hNorm view kn md ninds npars i cds datas inputs)
     as [answer [execution sound]].
   exists answer. split; [exact execution|]. intro accepted. destruct (sound accepted) as [positive].
   clear execution sound. apply sq. induction inputs as [|cd data cds datas [[s typed] erased] inputs ih]; [constructor|].
   dependent destruction positive. constructor; [|now apply ih].
-  eapply positive_constructor_prefix; [exact wfAr|apply arities_positivity_prefix|exact hInj|eassumption|exact typed].
+  eapply positive_constructor_prefix; [exact wfAr|apply arities_positivity_prefix|exact hInj|exact hQuot|eassumption|exact typed].
 Qed.
 
 Lemma direct_evidence_on_constructor {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)

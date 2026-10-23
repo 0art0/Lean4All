@@ -15,6 +15,7 @@ Local Open Scope type_scope.
 
 Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} (guard : direct_staged_guard) : Prop := {
   direct_inductive_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
+  direct_inductive_quot_retyping : forall Σ : global_env_ext, wf Σ -> ∥ QuotReductRetyping Σ ∥;
   direct_inductive_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   direct_inductive_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
   direct_inductive_guard : forall (Σ : global_env_ext) ds, wf Σ ->
@@ -35,14 +36,14 @@ Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : P
         (trans_minductive_body kn completed = Some checked) * (completed.(ind_universes) = Σ.2) ∥
     end.
 Proof.
-  destruct resources as [injectivity normalization comparison guarded].
-  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
+  destruct resources as [injectivity retyping normalization comparison guarded].
+  destruct (injectivity Σ wfΣ) as [hInj], (retyping Σ wfΣ) as [hQuot], (normalization Σ wfΣ) as [hNorm],
     (comparison Σ wfΣ) as [hComparison].
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guarded Σ _ wfΣ prefix) as [guardPrefix].
   unfold direct_inductive, direct_raw_ext, direct_prefix. cbn. rw own.
   unfold direct_arities_worker, direct_prepared_arities_worker. rw own.
-  destruct (direct_arities_correct wfΣ hInj hNorm hComparison translated
+  destruct (direct_arities_correct wfΣ hInj hQuot hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
     (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
     (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) (stage_completed decls)) guardPrefix kn raw own)
@@ -50,10 +51,10 @@ Proof.
   2: { exists None. split; [now apply direct_bind_none|exact I]. }
   destruct accepted as [[md [[wfAr erased] sameUniverses]]]. subst signature.
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
-  destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr],
+  destruct (injectivity _ wfAr) as [hInjAr], (retyping _ wfAr) as [hQuotAr], (normalization _ wfAr) as [hNormAr],
     (comparison _ wfAr) as [hComparisonAr], (guarded _ _ wfAr pending) as [guardPending].
   destruct (direct_inductive_bodies_correct Σ kn md wfΣ wfAr sameUniverses
-    hInjAr hNormAr hComparisonAr _ pending
+    hInjAr hQuotAr hNormAr hComparisonAr _ pending
     (direct_sortb use_sprop (global_ext_levels (arities_env Σ kn md)))
     (direct_sortb_spec (arities_env Σ kn md)) _ guardPending 0 md.(ind_bodies)
     raw.(Ast.Env.ind_bodies) (direct_all_bodies_selected md.(ind_bodies)))

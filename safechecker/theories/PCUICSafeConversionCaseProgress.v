@@ -37,7 +37,7 @@ Local Ltac retain_case_lets :=
 
 Section CaseCore.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
- (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+ (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
 Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ)) ci p c brs p' c' brs' md id
@@ -57,7 +57,7 @@ Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (p
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
     (later_total : forall child lower, later child lower <> None) :
- try_compare_origin_cases wfΣ hInj hNorm hComparison guards parent ci p c brs p' c' brs' md id
+ try_compare_origin_cases wfΣ hInj hQuot hNorm hComparison guards parent ci p c brs p' c' brs' md id
   shape right_shape declared instances sorts lengths nonproof positive own_positive neutralL neutralOwn supported later <> None.
 Proof.
  cbv delta [try_compare_origin_cases]. retain_case_lets.
@@ -82,19 +82,19 @@ Proof.
      let answer := fresh "answer" in
      eapply option_case_total;
      [exact (later_total child lower)|intro answer] end
- | lazymatch goal with |- context [finish_origin_retained_result ?w ?inj ?norm ?comp ?parent ?np ?pos ?op ?sup ?answer] =>
+ | lazymatch goal with |- context [finish_origin_retained_result ?w ?inj ?quot ?norm ?comp ?parent ?np ?pos ?op ?sup ?answer] =>
      let yes := fresh "success" in let err := fresh "error" in let no := fresh "rejected" in
-     eapply (conversion_case_total (finish_origin_retained_result w inj norm comp parent np pos op sup answer));
+     eapply (conversion_case_total (finish_origin_retained_result w inj quot norm comp parent np pos op sup answer));
      [intro yes|intros err no] end
  | lazymatch goal with |- context [retained_value_decision ?q ?value ?answer] =>
      let yes := fresh "success" in let err := fresh "error" in let no := fresh "rejected" in
      eapply (conversion_case_total (retained_value_decision q value answer));
      [intro yes|intros err no] end
  | lazymatch goal with
-   | |- context [try_origin_case_branches ?w ?inj ?norm ?parent ?info ?md ?id ?p ?p' ?c ?c' ?src ?src' ?inst ?sorts ?ht ?hu ?indices ?returns ?support ?next ?n ?ctors ?xs ?ys ?len ?hl ?hr ?ho ?cl ?cr] =>
+   | |- context [try_origin_case_branches ?w ?inj ?quot ?norm ?parent ?info ?md ?id ?p ?p' ?c ?c' ?src ?src' ?inst ?sorts ?ht ?hu ?indices ?returns ?support ?next ?n ?ctors ?xs ?ys ?len ?hl ?hr ?ho ?cl ?cr] =>
      let answer := fresh "answer" in
      eapply option_case_total;
-     [exact (try_origin_case_branches_total w inj norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next later_total n ctors xs ys len hl hr ho cl cr)
+     [exact (try_origin_case_branches_total w inj quot norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next later_total n ctors xs ys len hl hr ho cl cr)
      |intro answer; destruct answer] end
  | progress cbn [option_map]
  ]); discriminate.

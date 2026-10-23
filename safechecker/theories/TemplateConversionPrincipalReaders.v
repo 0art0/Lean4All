@@ -135,7 +135,7 @@ End Model.
 
 Section Reader.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+ (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
  (model : template_reader_model (Σ := Σ)).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -357,7 +357,7 @@ End Reader.
 
 Section Reader.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+ (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
@@ -425,7 +425,7 @@ Qed.
 
 Section Exposure.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
+ (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 
 Lemma template_principal_product_exposure Γ f T na sa sb A B
  (inferred : typing Σ Γ f T) (typed : typing Σ Γ f (tProd na sa sb A B)) :
@@ -478,7 +478,7 @@ End Exposure.
 
 Section Sources.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 (** Every typed term of this reader grammar is its own principal source: the
     sources follow inferred types, so no cache needs to be rewritten. *)
@@ -666,7 +666,7 @@ Definition template_eta_source na sa sb A B f :=
 
 Section Eta.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Context (declarations : Ast.Env.global_declarations).

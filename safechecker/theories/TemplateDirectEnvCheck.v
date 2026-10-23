@@ -149,6 +149,7 @@ Definition direct_inductive_correct {cf : checker_flags} {gc : GuardChecker} (ch
 Record direct_environment_resources {cf : checker_flags} {gc : GuardChecker}
     (guard : direct_environment_guard) (check_ind : direct_inductive_worker) : Prop := {
   direct_env_injectivity : forall (Σ : global_env_ext), wf Σ -> ∥ Property1 Σ ∥;
+  direct_env_quot_retyping : forall (Σ : global_env_ext), wf Σ -> ∥ QuotReductRetyping Σ ∥;
   direct_env_normalization : forall (Σ : global_env_ext), wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   direct_env_comparison : forall (Σ : global_env_ext), wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
   direct_env_guard : forall (Σ : global_env_ext) decls, wf Σ ->
@@ -158,6 +159,7 @@ Record direct_environment_resources {cf : checker_flags} {gc : GuardChecker}
 }.
 
 Arguments direct_env_injectivity {cf gc guard check_ind} _.
+Arguments direct_env_quot_retyping {cf gc guard check_ind} _.
 
 Arguments direct_env_normalization {cf gc guard check_ind} _.
 
@@ -201,13 +203,14 @@ Proof.
   pose (Σ := (mk_global_env univs ds retro, raw_universes_decl raw) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
   destruct (resources.(direct_env_injectivity) _ wfΣ) as [hInj].
+  destruct (resources.(direct_env_quot_retyping) _ wfΣ) as [hQuot].
   destruct (resources.(direct_env_normalization) _ wfΣ) as [hNorm].
   destruct (resources.(direct_env_comparison) _ wfΣ) as [hComparison].
   pose proof (guarded := resources.(direct_env_guard) _ _ wfΣ translated).
   destruct raw as [rawc|rawm].
   - destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
       (completed_direct_environment_contract wfΣ decls translated)
-      (completed_direct_conversion_contract wfΣ hInj hNorm hComparison decls translated)
+      (completed_direct_conversion_contract wfΣ hInj hQuot hNorm hComparison decls translated)
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded rawc)
       as [[s|] [computed sound]].
@@ -359,9 +362,10 @@ Proof.
   pose (Σ := (mk_global_env univs ds retro, c.(cst_universes)) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
   destruct (resources.(direct_env_injectivity) _ wfΣ) as [hInj].
+  destruct (resources.(direct_env_quot_retyping) _ wfΣ) as [hQuot].
   destruct (resources.(direct_env_normalization) _ wfΣ) as [hNorm].
   destruct (resources.(direct_env_comparison) _ wfΣ) as [hComparison].
-  pose (settings := {| direct_complete_model := completed_direct_check_model wfΣ hInj hNorm hComparison decls translated;
+  pose (settings := {| direct_complete_model := completed_direct_check_model wfΣ hInj hQuot hNorm hComparison decls translated;
     direct_complete_sort := direct_sortb use_sprop (global_ext_levels Σ);
     direct_complete_instance := direct_instanceb (global_ext_levels Σ) Σ;
     direct_complete_sorts := direct_sortb_spec Σ;

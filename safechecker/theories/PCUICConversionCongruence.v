@@ -38,7 +38,7 @@ Local Open Scope type_scope.
 
 Section Congruence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
-  (hInj : ∥ Property1 Σ ∥).
+  (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥).
 
 (** The two decisions the application view needs.  [decide_reflected] of the
     search layer is downstream of the view, so they are taken here. *)
@@ -371,9 +371,9 @@ Definition proj_iota_reduct {Γ p inst pars s ind inst' args arg T}
           (tProj p inst pars s (tConstruct ind 0 inst' args)) arg T ∥.
 Proof.
   subst ind.
-  destruct wfΣ as [w]. destruct hInj as [inj]. destruct ht as [h].
+  destruct wfΣ as [w]. destruct hInj as [inj]. destruct hQuot as [quot]. destruct ht as [h].
   apply sq.
-  exact (ComputationalCertification.computation_step_sound w inj
+  exact (ComputationalCertification.computation_step_sound w inj quot
     (dn_proj Σ Γ p inst pars s args inst' arg hnth hinst) h).
 Qed.
 
@@ -1826,7 +1826,7 @@ Definition ind_node_conv_walk_at (w : wf Σ) {Γ ind u u' args args' md id s s'}
     ∥ cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) Γ
         args args' (List.rev (ind_telescope md id u)) ∥.
 Proof.
-  destruct hInj as [inj].
+  destruct hInj as [inj]. destruct hQuot as [quot].
   pose proof (agreement := inj Γ Conv (tInd ind u args) (tInd ind u' args')
     s s' s (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u args)
     (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u' args') hL hR hconv).
@@ -1871,7 +1871,7 @@ Definition ind_node_conv_walk (w : wf Σ) {Γ ind u args args' md id s s'}
     ∥ cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) Γ
         args args' (List.rev (ind_telescope md id u)) ∥.
 Proof.
-  destruct hInj as [inj].
+  destruct hInj as [inj]. destruct hQuot as [quot].
   pose proof (agreement := inj Γ Conv (tInd ind u args) (tInd ind u args')
     s s' s (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u args)
     (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u args') hL hR hconv).

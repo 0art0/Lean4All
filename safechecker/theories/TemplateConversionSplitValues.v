@@ -162,7 +162,7 @@ End Irrelevance.
 
 Section Scrutinees.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -232,7 +232,7 @@ Proof.
  pose proof (case_scrutinee_positive (sq wfΣ) declared own relevance) as [positiveR].
  pose proof (template_split_case_right_scrutinee wfΣ instances declared typedL typedR indices) as [common].
  destruct typedC as [typedC], typedC' as [typedC'], sortedC as [sortedC], sortedC' as [sortedC'].
- eapply (template_split_case_neutral_scrutinees wfΣ hInj hNorm hComparison translated
+ eapply (template_split_case_neutral_scrutinees wfΣ hInj hQuot hNorm hComparison translated
    Γ Δ c c' ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))
    p'.(puinst) (p'.(pparams) ++ p'.(pindices)) md id s r n m A B left right
    contexts declared nonrecord typedC typedC' common sortedC sortedC' positiveL positiveR
@@ -256,7 +256,7 @@ Qed.
 
 Section CaseAgreement.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -280,7 +280,7 @@ Theorem template_split_certified_cases_agreement Γ Δ ci p p' c c' brs brs' n m
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child)
@@ -369,7 +369,7 @@ Proof.
  assert (requestsR' : forall q : view_problem (Σ := Σ), case_scrutinee_component Δ ci p' c' id q ->
    exists certificate, view_problem_represents q certificate /\ comparison_certificate_size certificate < csize right).
  { intros q component. exact (requestsR q component). }
- destruct (template_split_retained_case_scrutinees wfΣ hInj hNorm hComparison translated
+ destruct (template_split_retained_case_scrutinees wfΣ hInj hQuot hNorm hComparison translated
    Γ Δ ci p p' c c' brs brs' A B md id contexts instances declared typedL typedR own indices
    (csize left) (csize right) requestsL' requestsR' evidence bounded earlier_heads earlier_neutrals)
    as [scrutAnswer [scrutGraph scrutCorrect]].
@@ -391,7 +391,7 @@ Proof.
    apply sq. exact (conv_ctx_trans (wfΣ := wfΣ) (typing_wf_local returnL) (typing_wf_local returnR) predicates extended). }
  assert (retBound : csize retL + csize retR < comparison_forest_size evidence.1).
  { change (csize retL < csize left) in sizeRetL. change (csize retR < csize right) in sizeRetR. lia. }
- destruct (template_split_retained_type_agreement wfΣ hInj hNorm hComparison declarations evidence _ _ _ _ _ _ nret mret
+ destruct (template_split_retained_type_agreement wfΣ hInj hQuot hNorm hComparison declarations evidence _ _ _ _ _ _ nret mret
    retL retR returnContexts retBound earlier_types) as [retAnswer [retGraph retCorrect]].
  assert (prefix : forall result,
    exec (TemplateSplit.and_then
@@ -422,7 +422,7 @@ Proof.
      (context_conversion_typing (wfΣ := wfΣ) predicates (typing_wf_local returnL) returnR)). }
  assert (branchesBound : csize branchesL + csize branchesR <= comparison_forest_size evidence.1).
  { change (csize branchesL < csize left) in sizeBranchesL. change (csize branchesR < csize right) in sizeBranchesR. lia. }
- destruct (template_split_case_branches_agreement wfΣ hInj hNorm declarations Γ Δ contexts ci md id
+ destruct (template_split_case_branches_agreement wfΣ hInj hQuot hNorm declarations Γ Δ contexts ci md id
    p p' c c' brs brs' A B instances sorts typedL typedR own declared typedIndices returns rawmd rawid block one
    evidence earlier_values brs brs' 0 id.(ind_ctors) nbranches mbranches branchesL branchesR
    (case_branches_declared declared (case_right_branches (sq wfΣ) eq_refl declared typedL))
@@ -445,7 +445,7 @@ Definition template_split_case_heads (t u : term) : bool :=
  match t, u with tCase _ _ _ _, tCase _ _ _ _ => true | _, _ => false end.
 
 Theorem template_split_retained_cases_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
  {source_reader : template_split_source_reader Σ declarations (template_constraint_universes Σ) backend}
@@ -464,7 +464,7 @@ Theorem template_split_retained_cases_agreement {cf : checker_flags} {gc : Guard
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child)
@@ -478,7 +478,7 @@ Proof.
  cbn [template_split_neutral_metadata_mismatch] in metadata.
  apply Bool.negb_false_iff in metadata. apply ReflectEq.eqb_eq in metadata. subst.
  destruct represented as [[n [m [A [B [s [r [left [right forest]]]]]]]] syntax].
- eapply (template_split_certified_cases_agreement wfΣ hInj hNorm hComparison translated
+ eapply (template_split_certified_cases_agreement wfΣ hInj hQuot hNorm hComparison translated
    Γ Δ _ _ _ _ _ _ _ n m A B s r left right shortcut evidence).
  - rw forest. change (certified_derivation_size _ left + certified_derivation_size _ right <=
      certified_derivation_size _ left + (certified_derivation_size _ right + 0)). lia.
@@ -511,7 +511,7 @@ Module C := TypingCertificates.
 
 Section Cofixpoints.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -540,7 +540,7 @@ Theorem template_split_cofix_agreement (parent : origin_view_problem (Σ := Σ))
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -591,10 +591,10 @@ Proof.
      assert (traceR : ∥ C.whred Σ parent.(request_origin).(origin_context)
        parent.(origin_request).(problem_right) (tCoFix es idx) ∥).
      { rw right_shape. apply sq. constructor. }
-     destruct (proj1 (retained_cofix_walks (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent.(origin_request) (tCoFix ds idx)
+     destruct (proj1 (retained_cofix_walks (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) parent.(origin_request) (tCoFix ds idx)
        ds idx [] eq_refl value nonproof traceL headL nonfunctionL nonrecordL certL representedL))
        as [nfL [blockL smallerL]].
-     destruct (proj1 (retained_cofix_walks (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) (origin_problem parent.(request_origin)) (tCoFix es idx)
+     destruct (proj1 (retained_cofix_walks (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) (origin_problem parent.(request_origin)) (tCoFix es idx)
        es idx [] eq_refl value own_nonproof traceR headR nonfunctionR nonrecordR certR representedR))
        as [nfR [blockR smallerR]].
      assert (bounded : csize blockL + csize blockR <= comparison_forest_size evidence.1).
@@ -602,7 +602,7 @@ Proof.
          comparison_certificate_size certL + (comparison_certificate_size certR + 0)).
        change (csize blockL < comparison_certificate_size certL) in smallerL.
        change (csize blockR < comparison_certificate_size certR) in smallerR. lia. }
-     destruct (template_split_recursive_block_agreement wfΣ hInj hNorm hComparison declarations
+     destruct (template_split_recursive_block_agreement wfΣ hInj hQuot hNorm hComparison declarations
        _ _ ds es nfL nfR blockL blockR typesL typesR commonTypes commonBodies localL localR contexts
        evidence bounded earlier_types earlier_values) as [answer [computed correct]].
      exists answer. split.
@@ -665,27 +665,27 @@ Record template_split_cofix_frame {cf : checker_flags} {gc : GuardChecker} {Σ :
 }.
 
 Definition template_split_cofix_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_cofix_frame parent).
 Proof.
- pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
+ pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison))).
  refine (match parent.(origin_request).(problem_left) as t return
    parent.(origin_request).(problem_left) = t -> _ with
  | tCoFix ds idx => fun shape => _ | _ => fun _ => None end eq_refl).
  refine (match parent.(origin_request).(problem_right) as t return
    parent.(origin_request).(problem_right) = t -> _ with
  | tCoFix es idx' => fun right_shape => _ | _ => fun _ => None end eq_refl).
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
  exact (Some {| split_cofix_left_shape := shape; split_cofix_right_shape := right_shape;
    split_cofix_positive := positive; split_cofix_own_positive := own_positive |}).
 Defined.
 
 Theorem template_split_cofix_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -707,7 +707,7 @@ Theorem template_split_cofix_frame_agreement {cf : checker_flags} {gc : GuardChe
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -738,7 +738,7 @@ Module C := TypingCertificates.
 
 Section RecursiveHeads.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -775,7 +775,7 @@ Theorem template_split_recursive_head_agreement Γ Δ is_cofix ds es idx idx' A 
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -807,7 +807,7 @@ Proof.
    { destruct is_cofix; [exact (cofix_block_context_wf (sq wfΣ) (sq common))|exact (fix_block_context_wf (sq wfΣ) (sq common))]. }
    destruct dataL as [[typesL bodiesL]], dataR as [[typesR bodiesR]], dataCommon as [[commonTypes commonBodies]],
      localL as [localL], localR as [localR].
-   destruct (template_split_recursive_block_agreement wfΣ hInj hNorm hComparison declarations
+   destruct (template_split_recursive_block_agreement wfΣ hInj hQuot hNorm hComparison declarations
      Γ Δ ds es nfL nfR blockL blockR typesL typesR commonTypes commonBodies localL localR contexts
      evidence bounded earlier_types earlier_values) as [answer [computed correct]].
    exists answer. split.
@@ -894,7 +894,7 @@ End Selectors.
 
 Section FixSpines.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -913,7 +913,7 @@ Theorem template_split_fix_application_agreement Γ Δ ds es idx idx' args bs
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -942,7 +942,7 @@ Proof.
    change (csize blockR < csize right) in smallerR. lia. }
  assert (spine_bound : csize walkL + csize walkR <= comparison_forest_size evidence.1).
  { rw forest. change (csize walkL + csize walkR <= csize left + (csize right + 0)). lia. }
- pose proof (heads := template_split_recursive_head_agreement wfΣ hInj hNorm hComparison declarations
+ pose proof (heads := template_split_recursive_head_agreement wfΣ hInj hQuot hNorm hComparison declarations
    Γ Δ false ds es idx idx' decl.(dtype) decl'.(dtype) nfL nfR
    typedL typedR blockL blockR evidence block_bound earlier_types earlier_values).
  apply (template_split_spine_application_agreement wfΣ hInj declarations Γ Δ contexts evidence
@@ -968,7 +968,7 @@ Definition template_split_applied_fixpoints (t u : term) : bool :=
  | _,_ => false end.
 
 Theorem template_split_retained_fix_spines_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)} Γ Δ t u evidence
  (represented : template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) evidence)
@@ -982,7 +982,7 @@ Theorem template_split_retained_fix_spines_agreement {cf : checker_flags} {gc : 
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -996,7 +996,7 @@ Proof.
  pose proof (decompose_app_inv left_shape) as left_source.
  pose proof (decompose_app_inv right_shape) as right_source.
  rw left_source right_source in represented |- *.
- exact (template_split_fix_application_agreement wfΣ hInj hNorm hComparison declarations
+ exact (template_split_fix_application_agreement wfΣ hInj hQuot hNorm hComparison declarations
    Γ Δ _ _ _ _ (a :: args) (b :: bs) ltac:(discriminate) ltac:(discriminate) evidence represented
    earlier_heads earlier_types earlier_values).
 Qed.
@@ -1070,7 +1070,7 @@ End Selectors.
 
 Section Retained.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma template_split_retained_cofix_source_spine (parent : view_problem (Σ := Σ)) ds idx args
@@ -1088,7 +1088,7 @@ Proof.
  { rw shape. apply sq. constructor. }
  destruct parent as [Γ t u A s kind ht hu hAs]. cbn in *. subst kind.
  destruct represented as [[ns [n [nA [normal [relevance ->]]]]]|[S [same [n [normal ->]]]]].
- - destruct (retained_value_head (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ - destruct (retained_value_head (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
      Γ t (mkApps (tCoFix ds idx) args) A ns n nA normal (eq_trans relevance nonproof)
      type_value trace head) as [endpoint below].
    pose proof (template_split_retained_cofix_spine wfΣ _ endpoint nonfunction nonrecord) as requests.
@@ -1097,7 +1097,7 @@ Proof.
    eapply template_split_cofix_spine_weaken; [|exact requests].
    apply Nat.lt_le_incl. exact below.
  - cbn in same. subst A.
-   destruct (retained_type_head (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+   destruct (retained_type_head (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
      Γ t (mkApps (tCoFix ds idx) args) S n normal trace head) as [endpoint below].
    pose proof (type_whnf_not_cofix _ _ _ _ endpoint) as impossible.
    rw (decompose_app_mkApps (tCoFix ds idx) args eq_refl) in impossible. contradiction.
@@ -1106,7 +1106,7 @@ End Retained.
 
 Section CofixSpines.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -1136,7 +1136,7 @@ Theorem template_split_cofix_application_agreement (parent : origin_view_problem
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -1161,10 +1161,10 @@ Proof.
    parent.(origin_request) certL evidence value nonproof representedL left_bound headL earlier_heads).
  pose proof (type_right := template_split_retained_stopped_type wfΣ hInj hNorm declarations
    (origin_problem parent.(request_origin)) certR evidence value own_nonproof representedR right_bound headR earlier_heads).
- destruct (template_split_retained_cofix_source_spine wfΣ hInj hNorm hComparison
+ destruct (template_split_retained_cofix_source_spine wfΣ hInj hQuot hNorm hComparison
    parent.(origin_request) ds idx args shape value nonproof positive certL representedL)
    as [decl [nargs [T [walkL [selectedL [[typedL] lowerL]]]]]].
- destruct (template_split_retained_cofix_source_spine wfΣ hInj hNorm hComparison
+ destruct (template_split_retained_cofix_source_spine wfΣ hInj hQuot hNorm hComparison
    (origin_problem parent.(request_origin)) es idx' bs right_shape value own_nonproof own_positive certR representedR)
    as [decl' [nbs [U [walkR [selectedR [[typedR] lowerR]]]]]].
  assert (traceL : ∥ C.whred Σ parent.(origin_request).(problem_context)
@@ -1173,11 +1173,11 @@ Proof.
  assert (traceR : ∥ C.whred Σ parent.(request_origin).(origin_context)
    parent.(origin_request).(problem_right) (mkApps (tCoFix es idx') bs) ∥).
  { rw right_shape. apply sq. constructor. }
- destruct (proj1 (retained_cofix_walks (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (proj1 (retained_cofix_walks (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
    parent.(origin_request) (mkApps (tCoFix ds idx) args) ds idx args
    (decompose_app_mkApps (tCoFix ds idx) args eq_refl) value nonproof traceL
    headL nonfunctionL nonrecordL certL representedL)) as [nfL [blockL smallerL]].
- destruct (proj1 (retained_cofix_walks (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (proj1 (retained_cofix_walks (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
    (origin_problem parent.(request_origin)) (mkApps (tCoFix es idx') bs) es idx' bs
    (decompose_app_mkApps (tCoFix es idx') bs eq_refl) value own_nonproof traceR
    headR nonfunctionR nonrecordR certR representedR)) as [nfR [blockR smallerR]].
@@ -1189,7 +1189,7 @@ Proof.
  assert (spine_bound : csize walkL + csize walkR <= comparison_forest_size evidence.1).
  { rw forest. change (csize walkL + csize walkR <=
      comparison_certificate_size certL + (comparison_certificate_size certR + 0)). lia. }
- pose proof (heads := template_split_recursive_head_agreement wfΣ hInj hNorm hComparison declarations
+ pose proof (heads := template_split_recursive_head_agreement wfΣ hInj hQuot hNorm hComparison declarations
    _ _ true ds es idx idx' decl.(dtype) decl'.(dtype) nfL nfR
    typedL typedR blockL blockR evidence block_bound earlier_types earlier_values).
  assert (neutral : template_split_neutral_agreement (Σ := Σ) declarations
@@ -1260,11 +1260,11 @@ Record template_split_cofix_spines_frame {cf : checker_flags} {gc : GuardChecker
 }.
 
 Definition template_split_cofix_spines_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_cofix_spines_frame parent).
 Proof.
- pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
+ pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison))).
  destruct (decompose_app parent.(origin_request).(problem_left)) as [h args] eqn:left_shape.
  destruct (decompose_app parent.(origin_request).(problem_right)) as [k bs] eqn:right_shape.
  refine (match h as h0 return decompose_app parent.(origin_request).(problem_left) = (h0,args) -> _ with
@@ -1272,9 +1272,9 @@ Proof.
  refine (match k as k0 return decompose_app parent.(origin_request).(problem_right) = (k0,bs) -> _ with
  | tCoFix es idx' => fun right_shape' => _ | _ => fun _ => None end right_shape).
  destruct args as [|a args]; [exact None|]. destruct bs as [|b bs]; [exact None|].
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
  refine (Some {| split_cofix_spines_left_shape := decompose_app_inv shape;
    split_cofix_spines_right_shape := decompose_app_inv right_shape';
@@ -1282,7 +1282,7 @@ Proof.
 Defined.
 
 Theorem template_split_cofix_spines_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -1304,14 +1304,14 @@ Theorem template_split_cofix_spines_frame_agreement {cf : checker_flags} {gc : G
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
  template_split_value_agreement declarations parent.
 Proof.
  destruct frame as [ds es idx idx' args bs nonempty nonempty' shape right_shape positive own_positive].
- exact (template_split_cofix_application_agreement wfΣ hInj hNorm hComparison translated
+ exact (template_split_cofix_application_agreement wfΣ hInj hQuot hNorm hComparison translated
    parent ds es idx idx' args bs nonempty nonempty' shape right_shape positive own_positive
    value nonproof shortcut evidence represented earlier_heads earlier_types earlier_values).
 Qed.
@@ -1351,7 +1351,7 @@ Qed.
 
 Section OpaqueValues.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -1413,7 +1413,7 @@ Proof.
      destruct parent.(origin_request).(problem_right_typed) as [typed_right].
      exact (accepts yes _ _ typed_left typed_right).
    + intro converted. destruct answer; [reflexivity|]. exfalso. apply (rejects eq_refl).
-     pose proof (common := origin_opaque_common (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+     pose proof (common := origin_opaque_common (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
        parent nonproof own_positive own_opaque).
      destruct positive as [positive], opaque as [opaque], common as [common], converted as [converted].
      exact (sq (comparison_neutral_injectivity hComparison _ _ _ _ positive opaque common converted)).
@@ -1436,28 +1436,28 @@ Record template_split_opaque_mismatch_frame {cf : checker_flags} {gc : GuardChec
 }.
 
 Definition template_split_opaque_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_opaque_mismatch_frame parent).
 Proof.
  destruct (template_split_neutral_metadata_mismatch parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) ||
    template_split_applied_head_mismatch parent.(origin_request).(problem_left) parent.(origin_request).(problem_right))
    eqn:mismatch; [|exact None].
- pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison))).
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
- destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    _ parent.(origin_request).(problem_left_typed)) as [opaque|]; [|exact None].
- destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    _ parent.(request_origin).(origin_right_typed)) as [own_opaque|]; [|exact None].
  exact (Some {| split_opaque_positive := positive; split_opaque_own_positive := own_positive;
    split_opaque_head := opaque; split_opaque_own_head := own_opaque; split_opaque_mismatch := mismatch |}).
 Defined.
 
 Theorem template_split_opaque_mismatch_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -1479,7 +1479,7 @@ Theorem template_split_opaque_mismatch_frame_agreement {cf : checker_flags} {gc 
  template_split_value_agreement declarations parent.
 Proof.
  destruct frame as [positive own_positive opaque own_opaque mismatch].
- apply (template_split_positive_opaque_value_agreement wfΣ hInj hNorm hComparison translated
+ apply (template_split_positive_opaque_value_agreement wfΣ hInj hQuot hNorm hComparison translated
    parent evidence represented value nonproof positive own_positive opaque own_opaque); [|exact earlier_heads].
  apply Bool.orb_true_iff in mismatch as [metadata|applications].
  - exact (template_split_neutral_metadata_rejection declarations _ _ _ _ shortcut metadata).
@@ -1559,7 +1559,7 @@ Qed.
 
 Section Rejection.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -1632,30 +1632,30 @@ Inductive template_split_constructor_mismatch_frame {cf : checker_flags} {gc : G
     template_split_constructor_mismatch_frame parent.
 
 Definition template_split_constructor_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_constructor_mismatch_frame parent).
 Proof.
- pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison))).
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
  assert (right_view : option (template_split_constructor_mismatch_frame parent)).
  { refine (match parent.(origin_request).(problem_right) as t return parent.(origin_request).(problem_right) = t -> _ with
    | tConstruct i k inst args => fun shape => _ | _ => fun _ => None end eq_refl).
-   destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+   destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
      _ parent.(origin_request).(problem_left_typed)) as [opaque|]; [|exact None].
    exact (Some (split_constructor_right_mismatch parent i k inst args shape positive own_positive opaque)). }
  refine (match parent.(origin_request).(problem_left) as t return parent.(origin_request).(problem_left) = t -> _ with
  | tConstruct i k inst args => fun shape => _ | _ => fun _ => right_view end eq_refl).
- destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) guards
    _ parent.(request_origin).(origin_right_typed)) as [opaque|]; [|exact None].
  exact (Some (split_constructor_left_mismatch parent i k inst args shape positive own_positive opaque)).
 Defined.
 
 Theorem template_split_constructor_mismatch_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -1690,8 +1690,8 @@ Proof.
    eapply (template_split_exposed_positive_rejection wfΣ hInj hNorm translated parent evidence represented value nonproof
      positive own_positive headL headR shapeL shapeR computed); [|exact earlier_heads].
    intro converted.
-   pose proof (commonR := origin_whnf_common (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent nonproof own_positive headR).
-   pose proof (tags := positive_head_tags_agree (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+   pose proof (commonR := origin_whnf_common (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) parent nonproof own_positive headR).
+   pose proof (tags := positive_head_tags_agree (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
      _ _ _ _ _ parent.(origin_request).(problem_left_typed) parent.(origin_request).(problem_right_typed)
      parent.(origin_request).(problem_type_sorted) nonproof positive headL commonR converted).
    rw shape in tags. change (4 = source_head_tag parent.(origin_request).(problem_right)) in tags.
@@ -1709,8 +1709,8 @@ Proof.
    eapply (template_split_exposed_positive_rejection wfΣ hInj hNorm translated parent evidence represented value nonproof
      positive own_positive headL headR shapeL shapeR computed); [|exact earlier_heads].
    intro converted.
-   pose proof (commonR := origin_whnf_common (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent nonproof own_positive headR).
-   pose proof (tags := positive_head_tags_agree (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+   pose proof (commonR := origin_whnf_common (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) parent nonproof own_positive headR).
+   pose proof (tags := positive_head_tags_agree (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
      _ _ _ _ _ parent.(origin_request).(problem_left_typed) parent.(origin_request).(problem_right_typed)
      parent.(origin_request).(problem_type_sorted) nonproof positive headL commonR converted).
    rw shape in tags. change (source_head_tag parent.(origin_request).(problem_left) = 4) in tags.
@@ -1742,7 +1742,7 @@ Module C := TypingCertificates.
 
 Section Functions.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -1935,7 +1935,7 @@ End Execution.
 
 Section Agreement.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations)
  (parent : origin_view_problem (Σ := Σ)) evidence
@@ -1985,9 +1985,9 @@ Lemma template_split_reducing_left_assigned_type
 Proof.
  destruct (template_split_head_first_step _ _ query reduces) as [A [step [tail [same smaller]]]].
  destruct parent.(origin_request).(problem_type_sorted) as [source].
- pose proof (computational := certified_head_derivation_computation wfΣ hNorm hInj
-   (certified_type_computation wfΣ hNorm hInj hComparison) _ step _ source).
- destruct (ComputationalCertification.computation_step_sound wfΣ hInj computational source)
+ pose proof (computational := certified_head_derivation_computation wfΣ hNorm hInj hQuot
+   (certified_type_computation wfΣ hNorm hInj hQuot hComparison) _ step _ source).
+ destruct (ComputationalCertification.computation_step_sound wfΣ hInj hQuot computational source)
    as [target conversion].
  pose (sorted := sq target). pose (converted := sq conversion).
  assert (left : ∥ typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) A ∥).
@@ -2027,9 +2027,9 @@ Lemma template_split_reducing_right_assigned_type
 Proof.
  destruct (template_split_head_first_step _ _ query reduces) as [A [step [tail [same smaller]]]].
  destruct parent.(request_origin).(origin_type_sorted) as [source].
- pose proof (computational := certified_head_derivation_computation wfΣ hNorm hInj
-   (certified_type_computation wfΣ hNorm hInj hComparison) _ step _ source).
- destruct (ComputationalCertification.computation_step_sound wfΣ hInj computational source)
+ pose proof (computational := certified_head_derivation_computation wfΣ hNorm hInj hQuot
+   (certified_type_computation wfΣ hNorm hInj hQuot hComparison) _ step _ source).
+ destruct (ComputationalCertification.computation_step_sound wfΣ hInj hQuot computational source)
    as [target conversion].
  pose (sorted := sq target). pose (converted := sq conversion).
  assert (typed : ∥ typing Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) A ∥).
@@ -2176,7 +2176,7 @@ End Execution.
 
 Section Agreement.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations)
  (parent : origin_view_problem (Σ := Σ)) evidence
  (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
@@ -2448,7 +2448,7 @@ End Views.
 
 Section Coverage.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -2461,7 +2461,7 @@ Theorem template_split_eta_types_covered (parent : origin_view_problem (Σ := Σ
  template_split_function_view parent <> None \/ template_split_record_view parent <> None \/
  template_split_noneta_assigned_types declarations parent = true.
 Proof.
- pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent typeL typeR) as [agreement].
+ pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) parent typeL typeR) as [agreement].
  destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts]].
  cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
    problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
@@ -2526,7 +2526,7 @@ Module C := TypingCertificates.
 
 Section Fixpoints.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -2555,7 +2555,7 @@ Theorem template_split_bare_fix_agreement Γ Δ ds es idx evidence
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -2580,7 +2580,7 @@ Proof.
  { rw forest. change (csize blockL + csize blockR <= csize left + (csize right + 0)).
    change (csize blockL < csize left) in smallerL.
    change (csize blockR < csize right) in smallerR. lia. }
- destruct (template_split_recursive_block_agreement wfΣ hInj hNorm hComparison declarations
+ destruct (template_split_recursive_block_agreement wfΣ hInj hQuot hNorm hComparison declarations
    Γ Δ ds es nfL nfR blockL blockR typesL typesR commonTypes commonBodies localL localR contexts
    evidence bounded earlier_types earlier_values) as [answer [computed correct]].
  exists answer. split.
@@ -2599,7 +2599,7 @@ Definition template_split_bare_fixpoints (t u : term) : bool :=
  match t, u with tFix _ _, tFix _ _ => true | _, _ => false end.
 
 Theorem template_split_retained_fix_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)} Γ Δ t u evidence
@@ -2610,7 +2610,7 @@ Theorem template_split_retained_fix_agreement {cf : checker_flags} {gc : GuardCh
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
-   template_split_type_agreement wfΣ hInj hNorm hComparison declarations child)
+   template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations child)
  (earlier_values : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -2619,7 +2619,7 @@ Proof.
  destruct t; try discriminate heads; destruct u; try discriminate heads.
  cbn [template_split_neutral_metadata_mismatch] in metadata.
  apply Bool.negb_false_iff in metadata. apply Nat.eqb_eq in metadata. subst idx0.
- exact (template_split_bare_fix_agreement wfΣ hInj hNorm hComparison declarations
+ exact (template_split_bare_fix_agreement wfΣ hInj hQuot hNorm hComparison declarations
    Γ Δ _ _ _ evidence represented shortcut earlier_types earlier_values).
 Qed.
 End TemplateConversionTwoContextsFixAgreement.
@@ -2644,7 +2644,7 @@ Module C := TypingCertificates.
 
 Section FunctionReduction.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Let universes := template_constraint_universes Σ.
@@ -2688,7 +2688,7 @@ Proof.
    na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB').
  assert (supported : origin_forest_supported endpoint).
  { apply sq. exists residual. exact (proj1 selected). }
- pose proof (origin_function_body_lower (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) endpoint
+ pose proof (origin_function_body_lower (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) endpoint
    na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
    eq_refl nonproof (sq queryL.(head_task_stop)) (sq queryR.(head_task_stop)) supported)
    as [_ select].
@@ -2739,7 +2739,7 @@ Qed.
 End FunctionReduction.
 
 Theorem template_split_function_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)} (parent : origin_view_problem (Σ := Σ)) evidence
@@ -2763,7 +2763,7 @@ Proof.
    (trans parent.(origin_request).(problem_right))) eqn:shortcut.
  - exact (template_split_shortcut_value_agreement wfΣ hInj hNorm declarations parent shortcut).
  - destruct frame as [na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'].
-   exact (template_split_function_subjects_agreement wfΣ hInj hNorm hComparison declarations parent evidence
+   exact (template_split_function_subjects_agreement wfΣ hInj hQuot hNorm hComparison declarations parent evidence
      na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB'
      value nonproof shortcut represented earlier_heads earlier_values).
 Qed.
@@ -2851,7 +2851,7 @@ End Walks.
 
 Section Selection.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations)
  (universes : template_universe_comparison).
@@ -2953,7 +2953,7 @@ Qed.
 End WalkView.
 
 Section WalkAgreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
  (contexts : ∥ conv_ctx Σ Γ Δ ∥) (boundL boundR : nat) (evidence : template_partial_evidence (Σ := Σ)).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -3056,7 +3056,7 @@ Qed.
 End WalkAgreement.
 
 Section WalkApplications.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
  (contexts : ∥ conv_ctx Σ Γ Δ ∥) (boundL boundR : nat) (evidence : template_partial_evidence (Σ := Σ)).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -3151,7 +3151,7 @@ Qed.
 
 Section SourceAgreement.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
 Let universes := template_constraint_universes Σ.
@@ -3224,7 +3224,7 @@ Definition template_split_ordinary_applications t u : bool :=
 
 Section Dispatch.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.

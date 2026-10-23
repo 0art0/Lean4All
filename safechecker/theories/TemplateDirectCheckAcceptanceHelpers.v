@@ -40,7 +40,7 @@ Proof. induction first as [|[a infer] rest ih] in inferred |- *; cbn; auto. Qed.
 
 Section Acceptance.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
   `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -57,9 +57,9 @@ Lemma direct_product_accepts Γ na A B sa sb domain codomain
   exists T, direct_product declarations universes (trans_local Γ) na (trans A)
     domain codomain ↦ Some T.
 Proof using All.
-  destruct (direct_sort_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
+  destruct (direct_sort_accepts wfΣ hInj hQuot hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
     as [sa' [readA [typedA' sorts]]].
-  destruct (direct_sort_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ typedB acceptedB)
+  destruct (direct_sort_accepts wfΣ hInj hQuot hNorm hComparison translated conversion _ _ _ _ typedB acceptedB)
     as [sb' [readB rest]].
   assert (relevance : eqb (relevance_of_sort sa') na.(binder_relevance) = true).
   { now rw -(PCUICConversionBoundary.compare_sort_relevance sorts) rel eqb_refl. }
@@ -76,7 +76,7 @@ Lemma direct_lambda_accepts Γ na A b sa domain body
   exists T, direct_lambda declarations universes (trans_local Γ) na (trans A)
     domain body ↦ Some T.
 Proof using All.
-  destruct (direct_sort_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
+  destruct (direct_sort_accepts wfΣ hInj hQuot hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
     as [sa' [readA [typedA' sorts]]].
   destruct acceptedb as [B [typedb readb]].
   assert (relevance : eqb (relevance_of_sort sa') na.(binder_relevance) = true).
@@ -95,7 +95,7 @@ Lemma direct_let_accepts Γ na b A t sa declared_type bound body
   exists T, direct_let declarations universes (trans_local Γ) na (trans b) (trans A)
     declared_type bound body ↦ Some T.
 Proof using All.
-  destruct (direct_sort_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
+  destruct (direct_sort_accepts wfΣ hInj hQuot hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
     as [sa' [readA [typedA' sorts]]].
   destruct acceptedt as [B [typedt readt]].
   assert (relevance : eqb (relevance_of_sort sa') na.(binder_relevance) = true).
@@ -103,7 +103,7 @@ Proof using All.
   exists (Ast.subst0 [trans b] (trans B)). unfold direct_let.
   eapply direct_bind_some; [exact readA|]. rw relevance.
   eapply direct_bind_some.
-  - exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ typedb typedA acceptedb).
+  - exact (direct_check_accepts wfΣ hInj hQuot hNorm hComparison translated conversion _ _ _ _ _ typedb typedA acceptedb).
   - eapply direct_bind_some; [exact readt|apply hasdef_ret].
 Qed.
 
@@ -135,7 +135,7 @@ Proof using All.
   eapply direct_bind_some; [exact readf|].
   eapply direct_bind_some; [exact exposed|].
   cbn [trans]. eapply direct_bind_some; [|apply hasdef_ret].
-  exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ typeda' typedA' accepteda).
+  exact (direct_check_accepts wfΣ hInj hQuot hNorm hComparison translated conversion _ _ _ _ _ typeda' typedA' accepteda).
 Qed.
 Lemma direct_projection_accepts Γ p c u args md id cd pd inferred
     (declared : declared_projection Σ p md id cd pd)
@@ -182,7 +182,7 @@ Definition direct_recursive_guard_complete {cf : checker_flags} {gc : GuardCheck
 
 Section RecursiveAcceptance.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
   `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -200,7 +200,7 @@ Proof using All.
   - apply hasdef_ret.
   - depelim same. depelim types. depelim accepted.
     destruct d as [names [erased argument]].
-    destruct (direct_sort_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _
+    destruct (direct_sort_accepts wfΣ hInj hQuot hNorm hComparison translated conversion _ _ _ _
       (recursive_declaration_type o) d0) as [s [read [sorted sorts]]].
     cbn [direct_recursive_types]. eapply direct_bind_some; [exact read|].
     rw names -(PCUICConversionBoundary.compare_sort_relevance sorts)
@@ -221,7 +221,7 @@ Proof using All.
   - apply hasdef_ret.
   - depelim same. depelim types. depelim bodies. depelim accepted.
     destruct d as [names [erased argument]].
-    pose proof (checked := direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _
+    pose proof (checked := direct_check_accepts wfΣ hInj hQuot hNorm hComparison translated conversion _ _ _ _ _
       (unlift_TermTyp o0) (recursive_lifted_type wfΣ wfΞ o) d0).
     cbn [direct_recursive_bodies]. rw trans_local_length erased.
     rw trans_lift /trans_local /app_context map_app in checked.

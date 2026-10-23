@@ -36,13 +36,13 @@ Proof. destruct s; reflexivity. Qed.
 
 Section Exposure.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
-  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ C.DeepNormalizationIn Σ ∥)
+  (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥) (hNorm : ∥ C.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
 (** Singleton guards are decided by the total certified comparison, so every
     guard query the head search can issue gets a verdict. *)
 Definition exposure_guards : typed_view_attempt (Σ := Σ) :=
-  complete_view_attempt (certified_view_comparison wfΣ hInj hNorm hComparison).
+  complete_view_attempt (certified_view_comparison wfΣ hInj hQuot hNorm hComparison).
 
 Lemma exposure_guards_cover Γ t :
   neutral_guard_queries_total exposure_guards Γ t.
@@ -65,7 +65,7 @@ Proof.
   intro t. constructor. intros u [_ [[s typed]]].
   apply sorted_head_step_accessible.
   pose proof wfΣ as [w].
-  exact (certified_weak_head_accessible_sq wfΣ hInj hNorm hComparison (sq typed)
+  exact (certified_weak_head_accessible_sq wfΣ hInj hQuot hNorm hComparison (sq typed)
     (sq (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort w typed)))
     (super_sort_not_sprop s)).
 Qed.
@@ -107,7 +107,7 @@ Qed.
 Lemma exposure_stop_whnf {Γ A t T}
     (sortedA : ∥ ∑ s, typing Σ Γ A (tSort s) ∥)
     (typed : ∥ typing Σ Γ t T ∥) (converted : ∥ cumulSpec0 typing Σ Γ Conv A t T ∥)
-    (failed : guarded_head_step_using wfΣ hInj hNorm hComparison exposure_guards Γ t T typed = None) :
+    (failed : guarded_head_step_using wfΣ hInj hQuot hNorm hComparison exposure_guards Γ t T typed = None) :
   ∥ exposed_head Σ Γ A t ∥.
 Proof.
   pose proof wfΣ as [w].
@@ -115,7 +115,7 @@ Proof.
   pose proof (exposed_conversion w conv s hA) as [ht _].
   assert (stuck : forall v, C.whred1 Σ Γ t v -> False).
   { intros v step.
-    exact (guarded_head_step_progress wfΣ hInj hNorm hComparison exposure_guards Γ t T typed v step
+    exact (guarded_head_step_progress wfΣ hInj hQuot hNorm hComparison exposure_guards Γ t T typed v step
       (exposure_guards_cover Γ t) failed). }
   destruct (certified_head_no_step_whnf hNorm Γ t (tSort s) (Sort.super s)
     (sq ht) (sq (type_Sort Σ Γ s (typing_wf_local ht) (typing_wf_sort w ht)))
@@ -128,7 +128,7 @@ Fixpoint exposure_loop Γ A T (sortedA : ∥ ∑ s, typing Σ Γ A (tSort s) ∥
     (typed : ∥ typing Σ Γ t T ∥) (converted : ∥ cumulSpec0 typing Σ Γ Conv A t T ∥)
     {struct accessible} : { u : term & ∥ exposed_head Σ Γ A u ∥ }.
 Proof.
-  destruct (guarded_head_step_using wfΣ hInj hNorm hComparison exposure_guards Γ t T typed)
+  destruct (guarded_head_step_using wfΣ hInj hQuot hNorm hComparison exposure_guards Γ t T typed)
     as [[u [step stepped]]|] eqn:outcome.
   - pose proof (exposed_trans converted typed stepped) as converted'.
     refine (exposure_loop Γ A T sortedA u (Acc_inv accessible _) (map_squash fst stepped) converted').

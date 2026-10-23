@@ -20,7 +20,7 @@ Set Default Goal Selector "!".
 Section Local.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -31,16 +31,16 @@ Theorem untyped_local_sound : untyped_local_obligations (Σ := Σ) (declarations
 Proof.
  constructor.
  - intros Γ' t' r derivation Γ t A s -> -> typed sorted relevant w computed. subst r.
-   destruct (template_split_value_head_total wfΣ hInj hNorm hComparison translated Γ t A s typed sorted relevant)
+   destruct (template_split_value_head_total wfΣ hInj hQuot hNorm hComparison translated Γ t A s typed sorted relevant)
      as [H [[converted _] total]].
    pose proof (same := graph_functional split _ _ _ derivation total). injection same as ->.
    exact (sq (H; (eq_refl, converted))).
  - intros Γ' t' r derivation Γ t A -> -> typed X computed. subst r.
-   destruct (template_split_reader_total wfΣ hInj hNorm hComparison translated t Γ A typed) as [X0 [typedX total]].
+   destruct (template_split_reader_total wfΣ hInj hQuot hNorm hComparison translated t Γ A typed) as [X0 [typedX total]].
    pose proof (same := graph_functional split _ _ _ derivation total). injection same as ->.
    exact (sq (X0; (eq_refl, typedX))).
  - intros Γ' A' r derivation Γ A s0 -> -> sorted s computed. subst r.
-   destruct (template_split_sort_total wfΣ hInj hNorm hComparison translated sorted) as [s1 [sorted1 total]].
+   destruct (template_split_sort_total wfΣ hInj hQuot hNorm hComparison translated sorted) as [s1 [sorted1 total]].
    pose proof (same := graph_functional split _ _ _ derivation total). injection same as ->.
    exact (sq sorted1).
 Qed.
@@ -51,6 +51,6 @@ Theorem untyped_checker_sound Γ t u :
  untyped_convertible (Σ := Σ) Γ t u.
 Proof.
  exact (untyped_sound_from_steps wfΣ hInj hNorm translated untyped_local_sound
-   (untyped_case_sound wfΣ hInj translated) Γ t u).
+   (untyped_case_sound wfΣ hInj hQuot translated) Γ t u).
 Qed.
 End Local.

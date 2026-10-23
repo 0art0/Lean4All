@@ -70,7 +70,7 @@ Qed.
 
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
-Context (hInj : Property1 Σ).
+Context (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 
 (** The incoming type of an application need not be the stored product.
     Typing uniqueness nevertheless puts it at the product's recorded sort. *)

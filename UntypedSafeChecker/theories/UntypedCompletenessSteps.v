@@ -28,7 +28,7 @@ Module C := TypingCertificates.
 Section Steps.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -89,7 +89,7 @@ Proof.
  intros execution complete.
  pose proof (derivation := orec_returns_graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) _ _ execution).
  exists answer. split; [exact derivation|]. split; [|exact complete].
- intros ->. exact (untyped_checker_sound wfΣ hInj hNorm hComparison translated Γ t u
+ intros ->. exact (untyped_checker_sound wfΣ hInj hQuot hNorm hComparison translated Γ t u
    (untyped_graph_value declarations universes _ _ derivation) A A' left right comparable).
 Qed.
 
@@ -147,8 +147,8 @@ Proof.
  depelim certL2. depelim certR2.
  pose (ht := {| head_task_end := t'; head_task_red := certL2_1; head_task_stop := certL2_2 |}).
  pose (hu := {| head_task_end := t'0; head_task_red := certR2_1; head_task_stop := certR2_2 |}).
- pose proof (whnfT := whnf_total wfΣ hInj hNorm hComparison translated Γ t ht A left).
- pose proof (whnfU := whnf_total wfΣ hInj hNorm hComparison translated Γ u hu A' right).
+ pose proof (whnfT := whnf_total wfΣ hInj hQuot hNorm hComparison translated Γ t ht A left).
+ pose proof (whnfU := whnf_total wfΣ hInj hQuot hNorm hComparison translated Γ u hu A' right).
  cbn [head_task_end ht hu] in whnfT, whnfU.
  pose proof (redT := conversion_retype wfΣ c left).
  pose proof (redU' := conversion_retype wfΣ c0 right).

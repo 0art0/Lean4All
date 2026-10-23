@@ -49,7 +49,7 @@ Proof.
 Qed.
 
 Section Typed.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ).
 
 Lemma positivity_typed_branch_context Γ ci p c brs T md id cd k br
   (typed : typing Σ Γ (tCase ci p c brs) T)
@@ -141,7 +141,7 @@ Qed.
 Theorem positivity_step_certified Γ t u (step : positivity_step Σ Γ t u)
   T (typed : typing Σ Γ t T) : C.whred1 Σ Γ t u.
 Proof.
-  exact (ComputationalCertification.computational_derivation_certification wfΣ hInj
+  exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hQuot
     (positivity_step_computational _ _ _ step T typed) T typed).
 Qed.
 
@@ -149,13 +149,13 @@ Theorem positivity_step_typing Γ t u (step : positivity_step Σ Γ t u)
   T (typed : typing Σ Γ t T) :
   typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
-  exact (ComputationalCertification.computation_step_sound wfΣ hInj
+  exact (ComputationalCertification.computation_step_sound wfΣ hInj hQuot
     (positivity_step_computational _ _ _ step T typed) typed).
 Qed.
 End Typed.
 
 Section NormalizationRank.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma positivity_type_reduct_smaller Γ t u n s
@@ -166,8 +166,8 @@ Proof.
   unfold C.deep_type in cert. depelim cert.
   rename cert1 into reducing. rename cert2 into normal.
   unfold C.deep_red_type in reducing. depelim reducing.
-  pose proof (positivity_step_certified wfΣ hInj _ _ _ step _ t0) as checked.
-  destruct (positivity_step_typing wfΣ hInj _ _ _ step _ t0) as [typed converted].
+  pose proof (positivity_step_certified wfΣ hInj hQuot _ _ _ step _ t0) as checked.
+  destruct (positivity_step_typing wfΣ hInj hQuot _ _ _ step _ t0) as [typed converted].
   unfold C.whred in reducing1. depelim reducing1.
   - exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj reducing2 checked).
   - pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ reducing1_1 checked) as same.

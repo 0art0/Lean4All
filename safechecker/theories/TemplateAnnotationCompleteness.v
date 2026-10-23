@@ -38,7 +38,7 @@ End ConversionChains.
 
 Section SortCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (normalize : annotated_head_exposure (Σ)).
 
 (** The exposure certificate of a type that is already weak-head normal. *)
@@ -61,7 +61,7 @@ End SortCompleteness.
 
 Section HeadAgreement.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (normalize : annotated_head_exposure (Σ)).
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (normalize : annotated_head_exposure (Σ)).
 
 (** Uniqueness aligns the two assigned types at the declared type's sort.
     Property 1 then identifies their weak-head constructors. *)

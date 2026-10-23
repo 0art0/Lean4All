@@ -127,7 +127,7 @@ Coercion expose_annotated_head : annotated_head_exposure >-> Funclass.
 
 Section Exposure.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
   (normalize : annotated_head_exposure Σ).
 
 (** Retyping along an exposure, whose certificate carries the conversion at
@@ -184,7 +184,7 @@ End Exposure.
 
 Section Checking.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
@@ -233,7 +233,7 @@ Proof.
        computing. *)
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [hs|invalid]; [|exact None].
     pose proof (hIA := align_type_sort hI' hs equal).
-    destruct (isconv_term_view wfΣ hInj hNorm hComparison
+    destruct (isconv_term_view wfΣ hInj hQuot hNorm hComparison
       hIA expected (sort_of_sort expected)) as [conv|error no]; [|exact None].
     refine (Some (existT _ t _)).
     destruct hpf as [hpf]. destruct conv as [conv]. destruct expected as [expected'].
@@ -306,7 +306,7 @@ End Telescopes.
 
 Section MetadataChecking.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
@@ -317,7 +317,7 @@ Definition check_metadata_inferred {Γ t A s} (expected : ∥ typing Σ Γ A (tS
     (inferred : metadata_result Γ t) : option (∥ typing Σ Γ t A ∥).
 Proof.
   destruct inferred as [I ht].
-  destruct (check_inferred wfΣ hInj hNorm hComparison normalize expected
+  destruct (check_inferred wfΣ hInj hQuot hNorm hComparison normalize expected
     (existT _ t (existT _ I (map_squash (fun h => (h, adapt_refl _)) ht))))
     as [[t' hpf]|]; [|exact None].
   destruct (Classes.eq_dec t' t) as [same|different]; [|exact None].
@@ -345,14 +345,14 @@ Qed.
 
 Section MetadataFamilies.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
 Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
   option (metadata_result (Σ := Σ) Γ t)).
 Local Abbreviation checked :=
-  (check_metadata_inferred wfΣ hInj hNorm hComparison normalize).
+  (check_metadata_inferred wfΣ hInj hQuot hNorm hComparison normalize).
 
 Definition metadata_branch_condition Γ ci p ps md id ptm i cd br :=
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) *
@@ -363,7 +363,7 @@ End MetadataFamilies.
 
 Section KernelMetadataSearch.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
@@ -371,12 +371,12 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     procedure for that predicate, as it receives a certified normalizer. *)
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
-Local Abbreviation C := (check_metadata_inferred wfΣ hInj hNorm hComparison normalize).
+Local Abbreviation C := (check_metadata_inferred wfΣ hInj hQuot hNorm hComparison normalize).
 End KernelMetadataSearch.
 
 Section CompoundSearch.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
@@ -397,10 +397,10 @@ End CompoundSearch.
 
 Section TemplateSearch.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hQuot : ∥ QuotReductRetyping Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Local Abbreviation C := (check_inferred wfΣ hInj hNorm hComparison normalize).
+Local Abbreviation C := (check_inferred wfΣ hInj hQuot hNorm hComparison normalize).
 End TemplateSearch.

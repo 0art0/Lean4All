@@ -42,14 +42,14 @@ Proof.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   pose (Σ := (mk_global_env univs ds retro, raw_universes_decl raw) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
-  destruct resources as [injectivity normalization comparison guardCorrect].
-  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
+  destruct resources as [injectivity retyping normalization comparison guardCorrect].
+  destruct (injectivity Σ wfΣ) as [hInj], (retyping Σ wfΣ) as [hQuot], (normalization Σ wfΣ) as [hNorm],
     (comparison Σ wfΣ) as [hComparison].
   destruct (guardCorrect Σ _ wfΣ (staged_translation_completed _ _ translated)) as [guarded].
   destruct raw as [rawc|rawm].
   - destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
       (completed_direct_environment_contract wfΣ decls translated)
-      (completed_direct_conversion_contract wfΣ hInj hNorm hComparison decls translated)
+      (completed_direct_conversion_contract wfΣ hInj hQuot hNorm hComparison decls translated)
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded rawc)
       as [[s|] [computed sound]].
@@ -127,6 +127,7 @@ Qed.
     PCUIC guard [TemplateGuardSpecification] states as a class hypothesis. *)
 Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop := {
   kernel_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
+  kernel_quot_retyping : forall Σ : global_env_ext, wf Σ -> ∥ QuotReductRetyping Σ ∥;
   kernel_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
 }.
@@ -134,8 +135,8 @@ Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop
 Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations} (assumptions : direct_kernel_assumptions) :
   direct_inductive_resources template_guard.
 Proof.
-  destruct assumptions as [injectivity normalization comparison].
-  constructor; [exact injectivity|exact normalization|exact comparison|].
+  destruct assumptions as [injectivity retyping normalization comparison].
+  constructor; [exact injectivity|exact retyping|exact normalization|exact comparison|].
   intros Σ ds _ translated. exact (sq (template_guard_sound Σ ds translated)).
 Qed.
 

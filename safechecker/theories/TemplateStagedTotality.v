@@ -115,7 +115,7 @@ Definition infer_template_conversion_staged ds universes Γ t u : partial (optio
 
 Section Totality.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
@@ -126,9 +126,9 @@ Local Instance staged_backend : template_split_backend declarations universes :=
 Local Instance staged_reader : template_split_source_reader Σ declarations universes staged_backend :=
   staged_source_reader wfΣ ds translated universes.
 Let environment := staged_environment_view wfΣ ds translated.
-Let head_rule := staged_head_body wfΣ hInj hNorm hComparison ds translated
+Let head_rule := staged_head_body wfΣ hInj hQuot hNorm hComparison ds translated
   (model := template_split_local_model declarations universes).
-Let joint := template_split_joint_induction wfΣ hInj hNorm hComparison environment head_rule.
+Let joint := template_split_joint_induction wfΣ hInj hQuot hNorm hComparison environment head_rule.
 Let body := staged_split_step ds universes.
 Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
 
@@ -136,9 +136,9 @@ Theorem staged_value_total (parent : origin_view_problem (Σ := Σ))
  (value : parent.(origin_request).(problem_kind) = CompareValue) :
  template_split_value_agreement declarations parent.
 Proof.
- destruct (origin_forest_supported_value (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent value)
+ destruct (origin_forest_supported_value (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) parent value)
    as [[forest represented]].
- apply (template_split_joint_value wfΣ hInj hNorm hComparison parent value).
+ apply (template_split_joint_value wfΣ hInj hQuot hNorm hComparison parent value).
  apply (joint
    (principal_core (partial_comparison (simulation_value parent)))).
  apply sq. exists (forest,0). split; [exact represented|reflexivity].
@@ -175,10 +175,10 @@ Theorem isconv_template_staged_certified_agreement {Γ t u A s}
  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦
- Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)).
+ Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) left right sorted)).
 Proof.
  destruct (isconv_template_staged_total left right sorted) as [answer [computed agrees]].
- destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)
+ destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) left right sorted)
    as [accepted|error rejected]; cbn.
  - assert (same : answer = true) by (apply agrees; exact accepted). now rw -same.
  - destruct answer; [|exact computed]. exfalso. apply rejected, agrees. reflexivity.
@@ -488,11 +488,11 @@ Proof.
 Qed.
 
 Lemma staged_types_total (parent : template_type_origin (Σ := Σ)) :
- template_split_type_agreement wfΣ hInj hNorm hComparison declarations parent.
+ template_split_type_agreement wfΣ hInj hQuot hNorm hComparison declarations parent.
 Proof.
- destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
    parent.(types_left) parent.(types_left_kind)) as [[left representedL]].
- destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+ destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison)
    parent.(types_right) parent.(types_right_kind)) as [[right representedR]].
  apply (joint
    (principal_core (partial_comparison (simulation_types parent)))).
@@ -528,7 +528,7 @@ Proof.
    types_contexts := contexts |}).
  pose proof (typeGraph := staged_types_total typeRequest).
  unfold template_split_type_agreement in typeGraph.
- destruct (template_type_origin_decide wfΣ hInj hNorm hComparison typeRequest) as [yes|error no].
+ destruct (template_type_origin_decide wfΣ hInj hQuot hNorm hComparison typeRequest) as [yes|error no].
  - cbn [conversion_answer] in typeGraph. destruct yes as [typeConversion].
    change (cumulSpec0 typing Σ Γ Conv X Y (tSort rX)) in typeConversion.
    assert (typedCommon : typing Σ Γ u X).
@@ -590,10 +590,10 @@ Theorem infer_template_conversion_staged_certified_agreement {Γ t u A s}
  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦
- Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)).
+ Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) left right sorted)).
 Proof.
  destruct (infer_template_conversion_staged_total left right sorted) as [answer [computed agrees]].
- destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) left right sorted)
+ destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hQuot) (sq hNorm) (sq hComparison) left right sorted)
    as [accepted|error rejected]; cbn.
  - assert (same : answer = true) by (apply agrees; exact accepted). now rw -same.
  - destruct answer; [|exact computed]. exfalso. apply rejected, agrees. reflexivity.

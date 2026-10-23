@@ -17,7 +17,7 @@ Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (md : mutual_inductive_body).
 Let worker := direct_positivity_body declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)).
@@ -100,7 +100,7 @@ Proof.
             cbn [direct_positive_post] in *. intros Γ t T erased typed accepted.
             destruct (direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ typed ltac:(now rw erased))
               as [[result [step reflected]]].
-            destruct (child Γ result T reflected (positivity_step_typing wfΣ hInj _ _ _ step _ typed).1 accepted) as [positive].
+            destruct (child Γ result T reflected (positivity_step_typing wfΣ hInj hQuot _ _ _ step _ typed).1 accepted) as [positive].
             apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive].
           + cbn [orec_ind_step direct_positive_post]. intros; discriminate. }
       destruct raw; try exact fallback.
@@ -132,7 +132,7 @@ Proof.
       assert (substituted : trans (subst0 [b] body) = Ast.subst0 [raw1] raw3).
       { rw trans_subst. cbn [map]. now rw values bodies. }
       destruct (child Γ _ T substituted
-        (positivity_step_typing wfΣ hInj _ _ _ (pos_zeta Σ Γ na s b A body B) _ typed).1 accepted) as [positive].
+        (positivity_step_typing wfΣ hInj hQuot _ _ _ (pos_zeta Σ Γ na s b A body B) _ typed).1 accepted) as [positive].
       apply sq. now apply pos_let.
 Qed.
 

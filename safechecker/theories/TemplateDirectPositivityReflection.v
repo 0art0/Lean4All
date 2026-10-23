@@ -30,7 +30,7 @@ Proof.
 Qed.
 
 Section Reflection.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations).
 
 Lemma direct_positive_iota_progress Γ ci p k u args brs T md id

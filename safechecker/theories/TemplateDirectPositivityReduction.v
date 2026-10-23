@@ -106,7 +106,7 @@ Proof.
 Qed.
 
 Section TypedErasure.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hQuot : QuotReductRetyping Σ)
   {declarations : Ast.Env.global_declarations}
   (view : template_environment_view Σ declarations).
 
