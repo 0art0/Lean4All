@@ -47,7 +47,7 @@ Proof. destruct n,m; cbn [normal_form_eqb form_head_tag] in *; try reflexivity; 
 Derive Signature for declarative_opaque_head.
 
 Section Views.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 (** The same accessibility can be obtained from the assumed certified
     normalization, without calling the computational normalizer. *)

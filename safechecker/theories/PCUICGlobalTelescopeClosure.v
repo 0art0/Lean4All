@@ -9,7 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
-Lemma declared_inductive_telescope_closed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma declared_inductive_telescope_closed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) ind md id u (declared : declared_inductive Σ ind md id) :
   closed_ctx (ind_telescope md id u).
 Proof.
@@ -17,7 +17,7 @@ Proof.
   exact (closed_wf_local (Σ := (Σ.1, md.(ind_universes))) w (conv_boundary_ind_telescope_decl (wfΣ := w) declared)).
 Qed.
 
-Lemma declared_constructor_telescope_closed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma declared_constructor_telescope_closed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) ind k md id cd u (declared : declared_constructor Σ (ind, k) md id cd) :
   closed_ctx (cstr_telescope ind md cd u).
 Proof.

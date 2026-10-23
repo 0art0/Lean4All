@@ -51,7 +51,7 @@ Arguments comparison_neutral_injectivity {cf gc Σ} _.
 Arguments comparison_coinductive_constructor_injectivity {cf gc Σ} _.
 
 Section ComparisonInduction.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ).
 
 Lemma declared_constructor_self_elimination {i k md id cd} :

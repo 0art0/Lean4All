@@ -59,7 +59,7 @@ Definition template_split_case_operation universes Γ Δ ci md id rawmd rawid
        (map template_erased_branch brs) (map template_erased_branch brs')))).
 
 Section Graphs.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (declarations : Ast.Env.global_declarations).
 Let universes := template_constraint_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
@@ -111,7 +111,7 @@ Qed.
 End Graphs.
 
 Section Irrelevance.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma template_split_inductive_irrelevant_sort ind md id inst
  (declared : declared_inductive Σ ind md id) (irrelevant : id.(ind_relevance) = Irrelevant) :
  Sort.is_sprop (subst_instance_sort inst id.(ind_sort)) = true.
@@ -161,7 +161,7 @@ Qed.
 End Irrelevance.
 
 Section Scrutinees.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -255,7 +255,7 @@ Proof.
 Qed.
 
 Section CaseAgreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -444,7 +444,7 @@ End CaseAgreement.
 Definition template_split_case_heads (t u : term) : bool :=
  match t, u with tCase _ _ _ _, tCase _ _ _ _ => true | _, _ => false end.
 
-Theorem template_split_retained_cases_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_retained_cases_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -510,7 +510,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Cofixpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -664,7 +664,7 @@ Record template_split_cofix_frame {cf : checker_flags} {gc : GuardChecker} {Σ :
    parent.(request_origin).(origin_type) ∥
 }.
 
-Definition template_split_cofix_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_cofix_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_cofix_frame parent).
@@ -684,7 +684,7 @@ Proof.
    split_cofix_positive := positive; split_cofix_own_positive := own_positive |}).
 Defined.
 
-Theorem template_split_cofix_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_cofix_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -737,7 +737,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section RecursiveHeads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -893,7 +893,7 @@ Qed.
 End Selectors.
 
 Section FixSpines.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -967,7 +967,7 @@ Definition template_split_applied_fixpoints (t u : term) : bool :=
  | (tFix _ _,_ :: _), (tFix _ _,_ :: _) => true
  | _,_ => false end.
 
-Theorem template_split_retained_fix_spines_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_retained_fix_spines_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)} Γ Δ t u evidence
@@ -1069,7 +1069,7 @@ Qed.
 End Selectors.
 
 Section Retained.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -1105,7 +1105,7 @@ Qed.
 End Retained.
 
 Section CofixSpines.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1259,7 +1259,7 @@ Record template_split_cofix_spines_frame {cf : checker_flags} {gc : GuardChecker
    parent.(request_origin).(origin_type) ∥
 }.
 
-Definition template_split_cofix_spines_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_cofix_spines_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_cofix_spines_frame parent).
@@ -1281,7 +1281,7 @@ Proof.
    split_cofix_spines_positive := positive; split_cofix_spines_own_positive := own_positive |}); discriminate.
 Defined.
 
-Theorem template_split_cofix_spines_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_cofix_spines_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1350,7 +1350,7 @@ Proof.
 Qed.
 
 Section OpaqueValues.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1435,7 +1435,7 @@ Record template_split_opaque_mismatch_frame {cf : checker_flags} {gc : GuardChec
    template_split_applied_head_mismatch parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) = true
 }.
 
-Definition template_split_opaque_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_opaque_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_opaque_mismatch_frame parent).
@@ -1456,7 +1456,7 @@ Proof.
    split_opaque_head := opaque; split_opaque_own_head := own_opaque; split_opaque_mismatch := mismatch |}).
 Defined.
 
-Theorem template_split_opaque_mismatch_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_opaque_mismatch_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1558,7 +1558,7 @@ Proof.
 Qed.
 
 Section Rejection.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1631,7 +1631,7 @@ Inductive template_split_constructor_mismatch_frame {cf : checker_flags} {gc : G
     ∥ declarative_opaque_head Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥ ->
     template_split_constructor_mismatch_frame parent.
 
-Definition template_split_constructor_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_constructor_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_constructor_mismatch_frame parent).
@@ -1654,7 +1654,7 @@ Proof.
  exact (Some (split_constructor_left_mismatch parent i k inst args shape positive own_positive opaque)).
 Defined.
 
-Theorem template_split_constructor_mismatch_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_constructor_mismatch_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1741,7 +1741,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Functions.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -1934,7 +1934,7 @@ Qed.
 End Execution.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations)
@@ -2175,7 +2175,7 @@ Qed.
 End Execution.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations)
  (parent : origin_view_problem (Σ := Σ)) evidence
@@ -2315,7 +2315,7 @@ Definition template_split_subjects_ready {cf : checker_flags} {gc : GuardChecker
  (∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥ /\
   ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥).
 
-Theorem template_split_value_subjects_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_value_subjects_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)} (parent : origin_view_problem (Σ := Σ)) evidence
@@ -2447,7 +2447,7 @@ Qed.
 End Views.
 
 Section Coverage.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -2525,7 +2525,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Fixpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -2598,7 +2598,7 @@ End Fixpoints.
 Definition template_split_bare_fixpoints (t u : term) : bool :=
  match t, u with tFix _ _, tFix _ _ => true | _, _ => false end.
 
-Theorem template_split_retained_fix_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_retained_fix_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  declarations
@@ -2643,7 +2643,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section FunctionReduction.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -2738,7 +2738,7 @@ Proof.
 Qed.
 End FunctionReduction.
 
-Theorem template_split_function_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_function_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  declarations
@@ -2850,7 +2850,7 @@ Record template_split_ordinary_plan Γ t n A s (cert : C.deep_neutral Σ Γ t n 
 End Walks.
 
 Section Selection.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations)
@@ -2953,7 +2953,7 @@ Qed.
 End WalkView.
 
 Section WalkAgreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
  (contexts : ∥ conv_ctx Σ Γ Δ ∥) (boundL boundR : nat) (evidence : template_partial_evidence (Σ := Σ)).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -3056,7 +3056,7 @@ Qed.
 End WalkAgreement.
 
 Section WalkApplications.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
  (contexts : ∥ conv_ctx Σ Γ Δ ∥) (boundL boundR : nat) (evidence : template_partial_evidence (Σ := Σ)).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
@@ -3150,7 +3150,7 @@ Proof.
 Qed.
 
 Section SourceAgreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -3223,7 +3223,7 @@ Definition template_split_ordinary_applications t u : bool :=
  isApp t && isApp u && template_split_application_head (head t) && template_split_application_head (head u).
 
 Section Dispatch.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).

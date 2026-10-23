@@ -56,7 +56,7 @@ Lemma template_product_sort_relevance (sa sb : sort) :
 Proof. destruct sa, sb; reflexivity. Qed.
 
 (** A product is a proof exactly when its codomain is. *)
-Lemma template_product_relevance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Lemma template_product_relevance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) {Γ na sa sb A B s}
  (sorted : typing Σ Γ (tProd na sa sb A B) (tSort s)) : Sort.is_sprop s = Sort.is_sprop sb.
 Proof.
@@ -153,7 +153,7 @@ Local Notation "'let*' x ':=' a 'in' b" :=
  (match a with Some x => b | None => None end) (at level 10, x pattern, a at level 100, b at level 200).
 
 Section CaseTypes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_translated_sort kn count npars inst id raw :
   trans_one_ind_body kn count npars inst id = Some raw ->
@@ -314,7 +314,7 @@ Qed.
 End SourceData.
 
 Section GuardSimulation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ ci p c brs).
 Let Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
 

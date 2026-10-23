@@ -76,7 +76,7 @@ Proof.
     split; [exists u; exact type_info|exact term_info.2|exists u; exact type_info|exact tt].
 Qed.
 
-Lemma direct_ready_success {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A} (settings : direct_complete_settings Σ)
+Lemma direct_ready_success {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A} (settings : direct_complete_settings Σ)
     (typed : typing Σ Γ t A)
     (view : @direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t)
     (success : exists T, @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
@@ -206,7 +206,7 @@ Ltac direct_settings :=
     direct_complete_declarations direct_complete_signatures direct_complete_backend
     direct_complete_sort direct_complete_instance direct_complete_guard].
 
-Lemma direct_erasure_complete_env {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} :
+Lemma direct_erasure_complete_env {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} :
   env_prop direct_erasure_complete direct_complete_judgment (fun _ _ => unit).
 Proof.
   apply typing_ind_env.
@@ -372,7 +372,7 @@ Proof.
   - intros Σ wfΣ Γ hw t A B s ready ht accepted hB types conv. exact accepted.
 Qed.
 
-Theorem template_direct_infer_terms_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A}
+Theorem template_direct_infer_terms_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   direct_ready settings Γ t.
 Proof.
@@ -381,14 +381,14 @@ Proof.
 Qed.
 
 
-Corollary direct_cast_view_typed_erasure {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A}
+Corollary direct_cast_view_typed_erasure {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   @direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t.
 Proof. exact (template_direct_infer_terms_complete settings typed).1. Qed.
 
 (** The inferred type need not reproduce the source's annotations, but it is
     a type of that very source term, and is convertible to its assigned type. *)
-Corollary template_direct_infer_terms_complete_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Γ t A}
+Corollary template_direct_infer_terms_complete_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   exists T s,
     @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
@@ -404,7 +404,7 @@ Proof.
 Qed.
 
 Section PublicCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)

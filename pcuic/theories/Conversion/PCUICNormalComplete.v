@@ -297,7 +297,7 @@ Ltac step_absurd :=
   end.
 
 Section NormalizationUniqueness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Normalization and type-constructor injectivity provide sort coherence
     and distinguish weak-head type shapes in the uniqueness proof. *)
@@ -2614,7 +2614,7 @@ Ltac relevance_clash_det :=
   end.
 
 Section Det.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Theorem normal_derivation_determinism j
@@ -3238,7 +3238,7 @@ Qed.
 End Det.
 
 Section DeterminismConsequences.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Theorem deep_type_unique {Γ A n m s s'} :
@@ -3265,7 +3265,7 @@ Qed.
 End DeterminismConsequences.
 
 Section ProofIrrelevanceCase.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Lemma deep_normal_prop_form {Γ t n A nA s} :
@@ -3291,7 +3291,7 @@ Qed.
 End ProofIrrelevanceCase.
 
 Section ComparisonInterfaces.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Definition ComparisonCompleteAt Γ t u A : Type :=
@@ -3403,7 +3403,7 @@ Qed.
 End ComparisonInterfaces.
 
 Section WeakHeadExpansion.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 (** The two halves of a reduction to weak-head normal form. *)
@@ -3438,7 +3438,7 @@ Qed.
 End WeakHeadExpansion.
 
 Section StructuralTermComparison.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 (** A canonical type form normalized as a term is assigned a universe. *)
@@ -3618,7 +3618,7 @@ End TransportStatements.
 
 Section NeutralObservationCompleteness.
 
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ) (happ : CertifiedNeutralAppComparison Σ).
 
 (** Observe the forms through a fresh variable of type [A -> Type₀], retyped

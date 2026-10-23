@@ -22,7 +22,7 @@ Record positivity_environment_prefix {cf : checker_flags} (Σ Σ' : global_env_e
 }.
 
 Section Prefix.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ Σ' : global_env_ext} (wfΣ' : wf Σ')
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Σ' : global_env_ext} (wfΣ' : wf Σ')
   (prefix : positivity_environment_prefix Σ Σ').
 
 Lemma positivity_step_prefix Γ t u (step : positivity_step Σ' Γ t u) :

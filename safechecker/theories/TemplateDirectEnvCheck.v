@@ -116,7 +116,7 @@ Definition direct_environment_adaptation (raw checked : Ast.Env.global_env) :=
   (raw.(Ast.Env.retroknowledge) = checked.(Ast.Env.retroknowledge)) *
   direct_declarations_adaptation raw.(Ast.Env.declarations) checked.(Ast.Env.declarations).
 
-Lemma direct_constant_view_adaptation {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) decls
+Lemma direct_constant_view_adaptation {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) decls
     (wfΣ : wf Σ) (translated : trans_global_decls Σ.1.(declarations) = Some decls) raw :
   constant_adaptation template_adaptation raw
     (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) raw).
@@ -173,7 +173,7 @@ Proof.
 Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (resources : direct_environment_resources guard check_ind)
   (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
@@ -270,7 +270,7 @@ Definition direct_global_environment sprop guard check_ind (raw : Ast.Env.global
       (fun ds => p_ret (Some (direct_prefix raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) ds)))
   else p_ret None.
 
-Theorem direct_global_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard check_ind
+Theorem direct_global_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind
     (resources : direct_environment_resources guard check_ind) raw :
   exists result, direct_global_environment use_sprop guard check_ind raw ↦ result /\
     match result with
@@ -295,7 +295,7 @@ Proof.
 Qed.
 
 Inductive direct_environment_certificate {gc : GuardChecker} sprop guard check_ind : Prop :=
-| certify_direct_environment {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} :
+| certify_direct_environment {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} :
     sprop = use_sprop -> direct_environment_resources guard check_ind ->
     direct_environment_certificate sprop guard check_ind.
 
@@ -333,7 +333,7 @@ Definition direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} (c
     check_ind (direct_raw_ext Σ decls) kn raw ↦ Some raw.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (resources : direct_environment_resources guard check_ind)
   (guard_complete : forall (Σ : global_env_ext) decls, wf Σ ->
     trans_global_decls Σ.1.(declarations) = Some decls ->
@@ -439,7 +439,7 @@ Qed.
 End Completeness.
 
 Section PublicCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (resources : direct_environment_resources guard check_ind)
   (guard_complete : forall (Σ : global_env_ext) decls, wf Σ ->
     trans_global_decls Σ.1.(declarations) = Some decls ->

@@ -17,7 +17,7 @@ From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases
   PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICEquality
   PCUICTyping PCUICGlobalEnv PCUICClosed
-  PCUICOnFreeVars PCUICGuardCondition PCUICSigmaCalculus
+  PCUICOnFreeVars PCUICGuardSpecification PCUICSigmaCalculus
   PCUICCumulativitySpec PCUICCumulSize PCUICWfUniverses
   PCUICWeakeningEnv PCUICWeakeningEnvConv PCUICWeakeningEnvTyp
   PCUICClosedConv PCUICClosedTyp PCUICOnFreeVarsSpec

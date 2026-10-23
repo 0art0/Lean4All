@@ -43,7 +43,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICCases PCUICSigmaCalculus PCUICRenameDef PCUICTyping PCUICCumulativitySpec
   PCUICGlobalEnv PCUICOnFreeVars PCUICClosed PCUICClosedTyp PCUICEquality
-  PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICCtxInst PCUICGuardCondition
+  PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICCtxInst PCUICGuardSpecification
   PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Conversion Require Import PCUICRenameConv PCUICWeakeningConv
   PCUICInstConv PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate.

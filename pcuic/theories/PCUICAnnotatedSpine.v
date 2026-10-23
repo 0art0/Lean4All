@@ -10,7 +10,7 @@ From Equations Require Import Equations.
 Set Default Goal Selector "!".
 
 Section Spines.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma type_annotated_prod {Γ Δ T s} :
   Σ ;;; Γ ,,, Δ |- T : tSort s ->

@@ -134,7 +134,7 @@ Record template_reader_model := {
 End Model.
 
 Section Reader.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
  (model : template_reader_model (Σ := Σ)).
 Local Abbreviation csize c := (certified_derivation_size _ c).
@@ -424,7 +424,7 @@ Proof.
 Qed.
 
 Section Exposure.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Lemma template_principal_product_exposure Γ f T na sa sb A B
@@ -477,7 +477,7 @@ Qed.
 End Exposure.
 
 Section Sources.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 (** Every typed term of this reader grammar is its own principal source: the
@@ -665,7 +665,7 @@ Definition template_eta_source na sa sb A B f :=
   tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0).
 
 Section Eta.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -790,7 +790,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section TypeOrigins.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Definition template_contextual_types Γ Δ A B s r
  (left : ∥ typing Σ Γ A (tSort s) ∥) (right : ∥ typing Σ Δ B (tSort r) ∥)

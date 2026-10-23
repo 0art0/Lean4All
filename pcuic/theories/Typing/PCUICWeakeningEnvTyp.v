@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
   PCUICEquality PCUICUnivSubst PCUICCases
-  PCUICTyping PCUICGuardCondition PCUICCumulativitySpec PCUICCumulSize
+  PCUICTyping PCUICGuardSpecification PCUICCumulativitySpec PCUICCumulSize
   PCUICWeakeningEnv PCUICWeakeningEnvConv.
 From Equations Require Import Equations.
 

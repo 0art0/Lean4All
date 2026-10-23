@@ -471,7 +471,7 @@ Qed.
 (* ===================================================================== *)
 
 Section RenamingHypothesis.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** A renaming that normalization derivations follow: a typing renaming, which
     moves the typing premises and the conversion decorations; injective, which

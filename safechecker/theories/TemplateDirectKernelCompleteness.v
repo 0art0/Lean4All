@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardChecking TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
   TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck TemplateDirectEnvCheck
   TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateDirectCheckCompleteness
   TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel
@@ -15,7 +15,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Complete.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
   (complete : direct_inductive_guard_complete guard)
   univs (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
@@ -75,7 +75,7 @@ Proof.
 Qed.
 End Complete.
 
-Theorem direct_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard
+Theorem direct_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
     Σ raw (valid : wf Σ) (erased : trans_global_env Σ = Some raw) :
   direct_kernel_environment use_sprop guard raw ↦ Some raw.
@@ -92,7 +92,7 @@ Proof.
   - apply hasdef_ret.
 Qed.
 
-Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincides}
+Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide}
     (assumptions : direct_kernel_assumptions)
     Σ raw (valid : wf Σ) (erased : trans_global_env Σ = Some raw)
     (certificate : direct_kernel_environment_certificate use_sprop) :

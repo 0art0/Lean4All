@@ -234,7 +234,7 @@ Qed.
 (* ========================================================================== *)
 
 Section CasePredicate.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The strengthened form: besides the substitution, the SPLIT of the predicate

@@ -95,7 +95,7 @@ Import PCUICCumulativitySpec.
 
 
 Section TypedRecursiveHeads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations} (universes : template_universe_comparison).
 
 (** For a typed application the declared relevance is the relevance of the
@@ -148,7 +148,7 @@ Import PCUICNormalizationCompleteness.
 Import PCUICNormalStructuralComplete.
 
 Section Plans.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Record template_type_query (Γ : context) (A : term) (s : sort) : Type := {
  query_head : term;
@@ -209,7 +209,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Lengths.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition template_reduction_length_statement (j : C.normalization_judgment) : Type :=
  match j with C.nj_red _ _ _ => nat | _ => unit end.
@@ -306,7 +306,7 @@ Import PCUICCertifiedHeadComputation PCUICCertifiedNormalComputation.
 Import PCUICComputationalNormalCertification.
 
 Section TypedCalls.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -851,7 +851,7 @@ End Rank.
     is what keeps the spine from being stuck on an irrelevant argument
     instead. *)
 Section FixArgument.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -1005,7 +1005,7 @@ End Transport.
 
 (** The evaluator reduces the recursive argument of a fixpoint spine once it
     knows the argument is relevant. *)
-Corollary template_fix_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Corollary template_fix_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {Γ mfix idx narg fn pre suffix} (b : app_annot)
   (unfolded : unfold_fix mfix idx = Some (narg, fn)) (length_pre : #|pre| = narg)
@@ -1058,7 +1058,7 @@ Arguments value_task_right {cf gc Σ Γ t u A s} _.
     In particular it does not select a fresh normalization certificate for
     the partially evaluated application or fixpoint spine. *)
 Section Prefixes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -1135,7 +1135,7 @@ Qed.
 End EndpointOrder.
 
 Section NonemptyHeads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 Lemma template_head_task_reduces Γ t u (step : C.whred1 Σ Γ t u)
   (task : template_head_task (Σ := Σ) Γ t) :

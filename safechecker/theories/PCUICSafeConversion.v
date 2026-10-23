@@ -32,7 +32,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section SafeConversion.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 (** An unannotated term together with its checked annotation source.  The
     source and the SORT its type lives at are data: the first is the term the

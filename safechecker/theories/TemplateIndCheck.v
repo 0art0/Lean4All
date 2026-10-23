@@ -27,7 +27,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section IndCheck.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
@@ -228,7 +228,7 @@ Arguments br_projs {kn raw m} _.
 
 (** * Checking an inductive block: the assembly *)
 Section Block.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 
 (** ** The projections a record's single constructor determines
 
@@ -274,7 +274,7 @@ End Block.
 
 (** * The block, assembled *)
 Section Assembly.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 Context {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
 
 (** Adding a declaration extends an environment, which is what carries the

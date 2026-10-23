@@ -24,7 +24,7 @@ Lemma projection_conv_subslet2_diag {cf : checker_flags} {gc : GuardChecker} {Σ
 Proof. induction 1; constructor; assumption. Qed.
 
 Section Fields.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_field_typing {Γ Δ u n na sd A} :
   wf_local Σ (Γ ,,, subst_instance u Δ) ->
@@ -118,7 +118,7 @@ Qed.
 End Fields.
 
 Section ProjectionConversionBoundary.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma projection_scrutinee_right {Γ p md id cd pd u args args' c c'} :
   declared_projection Σ p md id cd pd ->
@@ -393,7 +393,7 @@ End ProjectionConversionBoundary.
     the type the steps before it have aligned. *)
 
 Section ProjectedFields.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
   {pars args : list term}.

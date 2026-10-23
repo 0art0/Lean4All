@@ -159,7 +159,7 @@ Definition typed_test_decl := vass typed_test_name (Sort.super Sort.type0) (tSor
 Definition typed_test_context := [typed_test_decl;typed_test_decl].
 
 Section Typings.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Lemma typed_test_domain Γ (wfΓ : wf_local Σ Γ) :
   lift_typing typing Σ Γ (j_vass_s typed_test_name (tSort Sort.type0) (Sort.super Sort.type0)).

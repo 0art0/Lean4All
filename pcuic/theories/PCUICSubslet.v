@@ -406,7 +406,7 @@ Qed.
 (** The bridge from a well-typed substitution list to a well-typed
     substitution.  Ported verbatim from upstream [PCUICSubstitution.v]; the one
     ingredient it was waiting for is [shift_typing]. *)
-Lemma subslet_well_subst {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' s Δ} :
+Lemma subslet_well_subst {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' s Δ} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, subst_context s 0 Δ) ->
   well_subst Σ (Γ ,,, Γ' ,,, Δ) (⇑^#|Δ| (s ⋅n ids)) (Γ ,,, subst_context s 0 Δ).

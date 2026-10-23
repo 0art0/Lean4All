@@ -134,7 +134,7 @@ Proof.
 Qed.
 
 Section FinishBody.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} (Σ : global_env_ext) (kn : kername) (md : mutual_inductive_body)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) (kn : kername) (md : mutual_inductive_body)
   (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md))
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (ds : template_staged_declarations)

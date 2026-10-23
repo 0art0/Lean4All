@@ -26,7 +26,7 @@ Local Open Scope type_scope.
 From MetaRocq.SafeChecker Require Export TemplateCaseCompleteness.
 
 
-Lemma predicate_context_conversion_from_spines {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma predicate_context_conversion_from_spines {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ci md id p p'}
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (pred : wf_predicate md id p) (pred' : wf_predicate md id p')
@@ -66,7 +66,7 @@ Proof.
     count count' sub sub' compared parameters cache cache' hw hw').
 Qed.
 Section PredicateTransport.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 
 (** Branch-context transport needs only the constructor declaration and the

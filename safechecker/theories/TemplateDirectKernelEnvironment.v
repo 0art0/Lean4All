@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardChecking TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
   TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck
   TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel TemplateStagedEnvironment
   TemplateEnvUniverses  TemplateEnvWalk TemplateDirectArityCheck PCUICEqualityDec.
@@ -18,7 +18,7 @@ Definition direct_kernel_environment sprop guard :=
   direct_global_environment sprop (direct_completed_guard guard) (direct_inductive sprop guard).
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
   (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
 Lemma direct_kernel_declaration_correct ds decls
@@ -102,7 +102,7 @@ Proof.
 Qed.
 End Correctness.
 
-Theorem direct_kernel_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} guard
+Theorem direct_kernel_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) raw :
   exists result, direct_kernel_environment use_sprop guard raw ↦ result /\
     match result with
@@ -124,14 +124,14 @@ Proof.
 Qed.
 
 (** What the checker assumes besides the guard, whose coincidence with the
-    PCUIC guard [TemplateGuardChecking] states as a class hypothesis. *)
+    PCUIC guard [TemplateGuardSpecification] states as a class hypothesis. *)
 Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop := {
   kernel_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
   kernel_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
 }.
 
-Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincides} (assumptions : direct_kernel_assumptions) :
+Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} (assumptions : direct_kernel_assumptions) :
   direct_inductive_resources template_guard.
 Proof.
   destruct assumptions as [injectivity normalization comparison].
@@ -143,7 +143,7 @@ Qed.
     correctness of the PCUIC guard and the coincidence of the Template guard
     with it are part of the certificate, since they depend on the flags. *)
 Inductive direct_kernel_environment_certificate {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop : Prop :=
-| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {tgco : TemplateGuardCoincides} :
+| certify_direct_kernel_environment {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgco : TemplateGuardCoincide} :
     sprop = use_sprop -> direct_kernel_assumptions -> direct_kernel_environment_certificate sprop.
 
 Definition direct_kernel_environment_domain {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw

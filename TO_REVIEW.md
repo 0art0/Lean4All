@@ -151,9 +151,9 @@ mismatch, which turns a syntactic function into one that tests sorts.
 ### 1.8 Two strengthenings of the guard contract (`ef2dfeb4e`, `4c7a14c16`)
 
 The guard condition is abstract. Like `checker_flags`, the guard checker
-(`PCUICCumulativitySpec.GuardChecker`) is a parameter of the whole
+(`PCUICGuard.GuardChecker`) is a parameter of the whole
 development, passed as a class argument `{gc : GuardChecker}`, and its
-contract (`PCUICGuardCondition.GuardCheckerCorrect`) is a hypothesis
+contract (`PCUICGuardSpecification.GuardCheckerCorrect`) is a hypothesis
 `{gcc : GuardCheckerCorrect}` of the theorems that use it. Nothing about the
 guard is postulated. Two fields make the contract stronger:
 
@@ -172,10 +172,10 @@ The axiom `guard_red1` (guard preserved by a one-step reduction) was dropped.
 
 ### 1.9 The Template guard and its coincidence with PCUIC's (2026-10-22)
 
-`TemplateGuardChecking.v` declares a decidable guard on Template recursive
+`TemplateGuardSpecification.v` declares a decidable guard on Template recursive
 blocks (the class `TemplateGuardChecker`, a parameter `{tgc}` like
 `checker_flags`), seen in a staged Template environment, and states as the
-class `TemplateGuardCoincides` (a hypothesis `{tgco}`) that for every PCUIC
+class `TemplateGuardCoincide` (a hypothesis `{tgco}`) that for every PCUIC
 block `mfix` in `Γ` over `Σ`, and every staged translation `ds` of `Σ`'s
 declarations:
 
@@ -185,7 +185,7 @@ declarations:
 `check_template_kernel_environment` runs the Template guard `tgc` it is
 given. Its certificate `direct_kernel_environment_certificate` has the two
 guard checkers as parameters and carries the flags, `GuardCheckerCorrect` and
-`TemplateGuardCoincides` (which depend on the flags) as fields. Soundness
+`TemplateGuardCoincide` (which depend on the flags) as fields. Soundness
 yields `∑ cf Σ, @wf cf gc Σ * ...`; completeness takes all four classes as
 arguments. Two choices to check:
 
@@ -499,7 +499,7 @@ it at `8571bf412`.
   annotated witnesses only in proofs. It is total, sound, and complete on
   erased well-formed environments. Positivity, projections, universe and
   elimination checks are included. The guard is the Template guard the checker
-  is given (`TemplateGuardChecking`, 1.9); the bounded checker's accept-all backend
+  is given (`TemplateGuardSpecification`, 1.9); the bounded checker's accept-all backend
   uses the assumption `assumed_guarded` (`TemplateQuoteCheck`).
 
 ---
@@ -544,7 +544,7 @@ Normalization is assumed, not proved.
 
 - The guard checkers are parameters, not assumptions: `GuardChecker` and
   `TemplateGuardChecker` are class arguments like `checker_flags`. Their
-  contracts `GuardCheckerCorrect` (1.8) and `TemplateGuardCoincides` (1.9) are
+  contracts `GuardCheckerCorrect` (1.8) and `TemplateGuardCoincide` (1.9) are
   class hypotheses of the theorems that use them. `assumed_guarded` is used by
   the accept-all backend only.
 - `CacheChildrenReducedPositivityStatement` and

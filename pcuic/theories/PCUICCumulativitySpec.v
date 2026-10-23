@@ -6,6 +6,8 @@ From MetaRocq.Common Require Import config BasicAst Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars.
 
+From MetaRocq.PCUIC Require Export PCUICGuard.
+
 Set Default Goal Selector "!".
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
@@ -448,20 +450,6 @@ Qed.
 (* rules, and this file is imported *by* PCUICTyping.v, so these            *)
 (* definitions have to precede it.                                          *)
 (* ---------------------------------------------------------------------- *)
-
-(* The guard condition checker is a parameter of the development, as
-   [checker_flags]: everything that depends on it takes an instance
-   [{gc : GuardChecker}] as a class argument. *)
-
-Inductive FixCoFix : Type := Fix | CoFix.
-
-Class GuardChecker :=
-{ (* guard check for both fixpoints (Fix) and cofixpoints (CoFix)  *)
-  guard : FixCoFix -> global_env_ext -> context -> mfixpoint -> Prop ;
-}.
-
-Definition fix_guard {gc : GuardChecker} := guard Fix.
-Definition cofix_guard {gc : GuardChecker} := guard CoFix.
 
 Definition destInd (t : term) :=
   match t with

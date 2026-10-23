@@ -9,7 +9,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICTactics PCUICAstUtil
   PCUICTyping
   PCUICEquality PCUICGlobalEnv PCUICClosed PCUICClosedConv PCUICClosedTyp PCUICWeakeningEnvConv PCUICWeakeningEnvTyp
   PCUICSigmaCalculus PCUICRenameDef PCUICInstDef
-  PCUICGuardCondition PCUICOnFreeVars PCUICOnFreeVarsConv PCUICRenameConv.
+  PCUICGuardSpecification PCUICOnFreeVars PCUICOnFreeVarsConv PCUICRenameConv.
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.

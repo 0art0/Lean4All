@@ -212,7 +212,7 @@ Definition branches_declarative_agreement {cf : checker_flags} {gc : GuardChecke
     (∑ T, cumulSpec0 typing Σ (Γ ,,, Θ) Conv br.(bbody) br'.(bbody) T)).
 
 Section RecursiveComparison.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Context conversion follows from the declaration conversions; equality
     of the normalized declaration types is not needed to build this bridge. *)

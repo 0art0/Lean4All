@@ -140,7 +140,7 @@ Definition transport_dependent_application :=
  tApp typed_test_name Sort.type0 Sort.type0 (tRel 2) (tRel 3) (tRel 1) (tRel 0).
 
 Section Typed.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma transport_dependent_assumption Γ A (typed : typing Σ Γ A (tSort Sort.type0)) :
  lift_typing typing Σ Γ (j_vass_s typed_test_name A Sort.type0).

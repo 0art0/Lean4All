@@ -9,7 +9,7 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete PCUICCompon
 Set Default Goal Selector "!".
 #[local] Existing Instance sprop_checker_flags.
 Section GuardParameters.
-Context {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
+Context {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 
 Definition family_attempt_answer {Σ : global_env_ext} {Γ t u A s}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)

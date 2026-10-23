@@ -49,7 +49,7 @@ Proof.
 Qed.
 
 Section Typed.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma positivity_typed_branch_context Γ ci p c brs T md id cd k br
   (typed : typing Σ Γ (tCase ci p c brs) T)
@@ -155,7 +155,7 @@ Qed.
 End Typed.
 
 Section NormalizationRank.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
   (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma positivity_type_reduct_smaller Γ t u n s

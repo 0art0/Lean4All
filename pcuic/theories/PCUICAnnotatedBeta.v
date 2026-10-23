@@ -22,7 +22,7 @@ Proof.
 Qed.
 
 Section BetaStep.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_beta_step {Γ Δ na sd A t T s a} :
   Σ ;;; (Γ ,, vass na sd A) ,,, Δ |- t : T ->
@@ -131,7 +131,7 @@ Proof.
 Qed.
 
 Section BetaTelescope.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_zeta_step {Γ Δ na sd b A t T s} :
   Σ ;;; (Γ ,, vdef na sd b A) ,,, Δ |- t : T ->
@@ -269,7 +269,7 @@ Qed.
 End BetaTelescope.
 
 Section CaseResult.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma case_type_beta {Γ ci p c indices ps md id τ} :
   let Δ := case_predicate_context ci.(ci_ind) md id p in

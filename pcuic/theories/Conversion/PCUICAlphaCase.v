@@ -37,7 +37,7 @@ Local Open Scope type_scope.
 Implicit Types (cf : checker_flags).
 
 Section AlphaCase.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** ** Three ways two contexts can be related without any conversion work
 

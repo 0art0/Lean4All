@@ -95,7 +95,7 @@ Proof.
 Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
@@ -224,7 +224,7 @@ Qed.
 End Correctness.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (source_settings : direct_complete_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (source_settings : direct_complete_settings Σ)
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
     Some source_settings.(direct_complete_declarations)).
 (** Arity validation starts from a completed prefix. Its context checker uses
@@ -348,7 +348,7 @@ End Completeness.
 Inductive direct_arity_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
     (univs : ContextSet.t) (udecl : universes_decl) (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) : Prop :=
-| certify_direct_arities {cf : checker_flags} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} :
+| certify_direct_arities {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ∥ ->
@@ -402,7 +402,7 @@ Proof.
   rw -erased. exact (stage_arities_translation Σ declarations kn m translated).
 Qed.
 
-Theorem check_template_direct_arities_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem check_template_direct_arities_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (settings : direct_complete_settings Σ)
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
       Some settings.(direct_complete_declarations)) kn md raw certificate

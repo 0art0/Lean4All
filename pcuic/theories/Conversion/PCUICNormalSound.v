@@ -61,7 +61,7 @@ Proof.
     + rw ht. sigma. reflexivity.
 Qed.
 
-Lemma normal_ctx_data_eq_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_ctx_data_eq_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ t T} :
   normal_ctx_data_eq Γ Δ -> wf_local Σ Δ ->
   typing Σ Γ t T -> typing Σ Δ t T.
@@ -71,7 +71,7 @@ Proof.
   now rw !subst_ids in h.
 Qed.
 
-Lemma normal_ctx_data_eq_cumul {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_ctx_data_eq_cumul {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ pb t u T} :
   normal_ctx_data_eq Γ Δ -> wf_local Σ Δ ->
   cumulSpec0 typing Σ Γ pb t u T ->
@@ -94,7 +94,7 @@ Lemma normal_ctx_move_refl {cf : checker_flags} {gc : GuardChecker} {Σ : global
   wf_local Σ Γ -> normal_ctx_move Σ Γ Γ.
 Proof. intro h. exact (cumul_ctx_pb_refl h, h). Qed.
 
-Lemma normal_ctx_move_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma normal_ctx_move_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Δ Γ t A} :
   normal_ctx_move Σ Δ Γ -> typing Σ Γ t A -> typing Σ Δ t A.
 Proof.
@@ -102,7 +102,7 @@ Proof.
   exact (context_conversion_typing hc hw ht).
 Qed.
 
-Lemma normal_ctx_move_cumul {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma normal_ctx_move_cumul {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Δ Γ pb t u A} :
   normal_ctx_move Σ Δ Γ ->
   cumulSpec0 typing Σ Γ pb t u A ->
@@ -131,7 +131,7 @@ Qed.
 (** The same step for a let declaration.  Its body is only required to be
     convertible, not identical, which is what a comparison of two contexts
     computed from different parameters provides. *)
-Lemma normal_ctx_move_vdef {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma normal_ctx_move_vdef {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Δ Γ na na' s b b' A A'} :
   normal_ctx_move Σ Δ Γ ->
   wf_local Σ (Δ ,, vdef na' s b' A') ->
@@ -164,7 +164,7 @@ Proof.
   exact (normal_ctx_move_refl hw, (normal_ctx_data_eq_refl, hw)).
 Qed.
 
-Lemma normal_ctx_bridge_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_ctx_bridge_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ t T} :
   normal_ctx_bridge Σ Γ Δ -> typing Σ Δ t T -> typing Σ Γ t T.
 Proof.
@@ -173,7 +173,7 @@ Proof.
   exact (normal_ctx_data_eq_typing wfΣ he hw ht).
 Qed.
 
-Lemma normal_ctx_bridge_cumul {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_ctx_bridge_cumul {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ pb t u T} :
   normal_ctx_bridge Σ Γ Δ ->
   cumulSpec0 typing Σ Δ pb t u T ->
@@ -353,7 +353,7 @@ Definition normal_atom_sound {cf : checker_flags} {gc : GuardChecker} Σ j : Typ
     the inductive it is eliminated at, and once for the node itself, whose
     congruence concludes at the result type rather than at the type the
     derivation records. *)
-Lemma conversion_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma conversion_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ pb t u A B} :
   cumulSpec0 typing Σ Γ pb t u A -> typing Σ Γ t B ->
   cumulSpec0 typing Σ Γ pb t u B.
@@ -375,7 +375,7 @@ Proof.
 Qed.
 
 Section AtomicSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma sort_eqb_conv {Γ s s'} :
   wf_local Σ Γ -> wf_sort Σ s -> wf_sort Σ s' ->
@@ -986,7 +986,7 @@ Proof.
 Qed.
 
 Lemma deep_type_product_whnf_comparison_step
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ Δ na sA sB A B S nA nB T r sa sb mA mB S'} :
   normal_ctx_bridge Σ Γ Δ ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
@@ -1015,7 +1015,7 @@ Proof.
 Qed.
 
 Lemma deep_type_reduction_comparison_step
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ Δ A A' B n m S S'} :
   normal_ctx_bridge Σ Γ Δ ->
   deep_red_type Σ Γ A A' S ->
@@ -1095,7 +1095,7 @@ Lemma deep_args_cons_inv {cf : checker_flags} {gc : GuardChecker} Σ Γ a rest �
     deep_args Σ Γ rest Ξ nrest.
 Proof. intro h. exact (normal_derivation_args_cons Σ _ h a rest eq_refl). Qed.
 
-Lemma deep_normal_common_atom_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_normal_common_atom_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t u A B n m nA mA sa sb atom T :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1121,7 +1121,7 @@ Proof.
   now apply cumul_Sym.
 Qed.
 
-Lemma deep_normal_rel_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_normal_rel_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t u A B nA mA sa sb i j T :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1137,7 +1137,7 @@ Proof.
     [exact hm|exact ht|exact hu|reflexivity|reflexivity|exact hT].
 Qed.
 
-Lemma deep_normal_sort_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_normal_sort_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t u A B nA mA sa sb s s' T :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1169,7 +1169,7 @@ Proof.
   now apply cumul_Sym.
 Qed.
 
-Lemma deep_normal_const_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_normal_const_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t w A B nA mA sa sb c u v T :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1220,7 +1220,7 @@ Proof.
   now apply cumul_Sym.
 Qed.
 
-Theorem deep_normal_atomic_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_normal_atomic_context_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t w A B n m nA mA sa sb T :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1253,7 +1253,7 @@ Qed.
     typings carried by the reduction certificates move the conversion back to
     the sources and then to whatever type the caller holds. *)
 Lemma deep_normal_context_conversion_of_reducts
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t w t' w' TL TR T s s' :
   normal_ctx_bridge Σ Γ Δ ->
   deep_red_term Σ Γ t t' TL s ->
@@ -1350,7 +1350,7 @@ Qed.
 (** A telescope walk crosses the bridge, since it is built from typings and
     nothing else.  The realignment of a record's expansion needs the RIGHT
     side's walk in the LEFT context. *)
-Lemma normal_ctx_bridge_ctx_inst {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_ctx_bridge_ctx_inst {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ args Ξ} :
   normal_ctx_bridge Σ Γ Δ ->
   ctx_inst (typing Σ) Δ args Ξ ->
@@ -1362,7 +1362,7 @@ Proof.
   - constructor. exact IHhc.
 Qed.
 
-Lemma cumul_ctx_inst_of_conv_pairs {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma cumul_ctx_inst_of_conv_pairs {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ args args' Ξ :
   ctx_inst (typing Σ) Γ args Ξ ->
   All2 (fun a b => forall T, typing Σ Γ a T ->
@@ -1378,7 +1378,7 @@ Proof.
   - constructor. exact (IHhc _ hp).
 Qed.
 
-Lemma cumul_ctx_inst_typed_of_sound_arg_pairs {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma cumul_ctx_inst_typed_of_sound_arg_pairs {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ args args' Ξ :
   normal_ctx_bridge Σ Γ Δ ->
   ctx_inst (typing Σ) Γ args Ξ ->
@@ -1436,7 +1436,7 @@ Proof.
     (deep_args_sound_pairwise Σ Γ Δ args args' _ _ n m ha hb en hat)).
 Qed.
 
-Theorem normal_constructor_args_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem normal_constructor_args_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ i k u v args args' mdecl idecl cdecl n m A :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1463,7 +1463,7 @@ Proof.
     (typing_unique_path wfΣ Γ _ _ _ hCanonical ht) hc).
 Qed.
 
-Lemma deep_type_rel_context_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_type_rel_context_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ A B i j S S' :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1485,7 +1485,7 @@ Proof.
   eapply cumul_Trans; [exact (typing_closed_context ha)|exact ca|exact cbr].
 Qed.
 
-Lemma deep_type_sort_context_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_type_sort_context_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ A B a b S S' :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1524,7 +1524,7 @@ Proof.
     eSS' cbΓ).
 Qed.
 
-Lemma deep_type_const_context_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_type_const_context_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ A B c u v S S' :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1581,7 +1581,7 @@ Proof.
   eapply cumul_Trans; [exact (typing_closed_context ha)|exact hConstS|exact cbr].
 Qed.
 
-Theorem deep_type_atomic_context_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_type_atomic_context_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ A B n m S S' :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1610,7 +1610,7 @@ Proof.
 Qed.
 
 Lemma normal_ind_context_reduction_comparison_from_args
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ Δ A B i u v S S' md id args args'} :
   normal_ctx_bridge Σ Γ Δ ->
   declared_inductive Σ i md id ->
@@ -1640,7 +1640,7 @@ Proof.
   eapply cumul_Trans; [exact (typing_closed_context hAT)|exact cA'B'|exact cB'Br].
 Qed.
 
-Theorem deep_type_ind_args_context_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_type_ind_args_context_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ A B i u v n m S S' :
   normal_ctx_bridge Σ Γ Δ ->
@@ -1872,7 +1872,7 @@ Qed.
     annotation, and reflexivity does for the rest.  It concludes at the
     instantiated codomain, which [conversion_retype] carries to the recorded
     type. *)
-Lemma normal_app_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_app_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ na na' sa sa' sb sb' A B f a T :
   typing Σ Γ (tApp na sa sb A B f a) T ->
   typing Σ Γ (tApp na' sa' sb' A B f a) T ->
@@ -1899,7 +1899,7 @@ Proof.
   - exact (cumul_Refl typing Σ Γ Conv a A ha).
 Qed.
 
-Lemma normal_app_comparison_step_of_result_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_app_comparison_step_of_result_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ na na' sa sa' sb sb' A A' B B' f g a b T :
   lift_typing typing Σ Γ (j_vass_s na A sa) ->
@@ -1974,7 +1974,7 @@ Qed.
     the fields before it make, read off the scrutinee's typing: the right
     instance's scrutinee and parameter walk are reached from the left ones by
     [projection_scrutinee_instance]. *)
-Lemma normal_projection_field_instance_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_projection_field_instance_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ p md id cd pd u v c params} :
   declared_projection Σ p md id cd pd ->
   cmp_universe_instance (compare_universe Σ Conv) u v ->
@@ -1994,7 +1994,7 @@ Proof.
   exact (declared_projection_instance_conv hd hu hv hi hcu hcv hlen hip hipv).
 Qed.
 
-Lemma normal_projection_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_projection_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ p u v params s s' c T :
   typing Σ Γ (tProj p u params s c) T ->
   typing Σ Γ (tProj p v params s' c) T ->
@@ -2103,7 +2103,7 @@ Qed.
     reduce to a fully applied constructor of the same block, and the arguments
     are compared along the declared telescope. *)
 Theorem deep_normal_construct_positive_context_comparison
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) i k u n :
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) i k u n :
   k <> 0 ->
   args_comparison_sound Σ n ->
   DeepNormalContextComparisonAt Σ (nfConstruct i k (normal_instance u) n).
@@ -2200,7 +2200,7 @@ Qed.
     is not a record.  The index is unconstrained here: what rules out the
     record rule is the declaration, not [k <> 0]. *)
 Theorem deep_normal_construct_nonrecord_context_comparison
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) i k u n md id cd :
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) i k u n md id cd :
   declared_constructor Σ (i, k) md id cd ->
   eta_record id = false ->
   args_comparison_sound Σ n ->
@@ -2294,7 +2294,7 @@ Qed.
 (** The eta expansion of a record value is typed at the record's type.  It is
     a constructor node, and [cstr_node_type] of it is that type: a record has
     no indices, so the constructor contributes none. *)
-Lemma typing_record_eta {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Lemma typing_record_eta {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ ind md id cd u params t S} :
   declared_constructor Σ (ind, 0) md id cd ->
   eta_record id = true ->
@@ -2337,7 +2337,7 @@ Qed.
 (** The two record types' PARAMETERS compare: they are a prefix of known
     length in the walk of each eta expansion, so its pairwise soundness
     restricts to them. *)
-Lemma deep_record_params_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_record_params_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ ind md id u v params params'
     projsL projsR SL SR :
   normal_ctx_bridge Σ Γ Δ ->
@@ -2391,7 +2391,7 @@ Qed.
 (** A projection of the same scrutinee can be read with either presentation
     of its record type.  This is the annotation transport needed before the
     record eta rule, whose two expansions use one common presentation. *)
-Lemma record_projection_realign {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma record_projection_realign {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ p md id cd pd u v params params' x T :
   declared_projection Σ p md id cd pd ->
   #|params| = md.(ind_npars) ->
@@ -2476,7 +2476,7 @@ Proof.
       (cumul_typing wfΣ _ _ _ _ _ cFull).1 hT) cFull).
 Qed.
 
-Lemma record_params_reverse {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma record_params_reverse {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ params params' Ξ :
   cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ params params' Ξ ->
   All2 (fun b a => forall T, typing Σ Γ b T ->
@@ -2498,7 +2498,7 @@ Lemma record_mapi_pairwise {A} {f g : nat -> A -> term}
   All2 R (mapi_rec f l n) (mapi_rec g l n).
 Proof. induction 1; cbn; constructor; auto. Qed.
 
-Lemma record_projections_reverse {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma record_projections_reverse {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ ind md id cd u v params params' x :
   declared_constructor Σ (ind, 0) md id cd ->
   #|params| = md.(ind_npars) ->
@@ -2544,7 +2544,7 @@ Qed.
 (** A record with NO fields, which is eta for unit.  Its expansion mentions
     no field, hence not the scrutinee, so the eta rule's premise is
     reflexivity and only the record TYPE has to be agreed on. *)
-Theorem deep_normal_record_unit_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_normal_record_unit_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) ind u n md id cd :
   declared_constructor Σ (ind, 0) md id cd ->
   eta_record id = true ->
@@ -2617,7 +2617,7 @@ Proof.
     (tInd ind u params) (tInd ind v params') T s s' hm hrT hrW cEta hT).
 Qed.
 
-Theorem deep_normal_record_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_normal_record_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) ind u n md id cd :
   declared_constructor Σ (ind, 0) md id cd ->
   eta_record id = true ->
@@ -2779,7 +2779,7 @@ Proof.
   exists t', A'. split; assumption.
 Qed.
 
-Lemma normal_eta_app_component_transport {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_eta_app_component_transport {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ na sa sb Dom Dom' Cod Cod' g :
   typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
@@ -2823,7 +2823,7 @@ Proof.
   - exact (typing_wf_sort wfΣ tCod).
 Qed.
 
-Lemma normal_eta_app_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_eta_app_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ na na' sa sb sa' sb' Dom Dom' Cod Cod' g :
   typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
@@ -2856,7 +2856,7 @@ Proof.
            hInter hActualCod er eSA eSB).
 Qed.
 
-Lemma normal_lambda_eta_from_components {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_lambda_eta_from_components {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ na na' sa sb sa' sb' Dom Dom' Cod Cod' f g S S' :
   typing Σ Γ f (tProd na sa sb Dom Cod) ->
@@ -2907,7 +2907,7 @@ Proof.
 Qed.
 
 Lemma deep_neutral_rel_context_comparison
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) i :
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) i :
   DeepNeutralContextComparisonAt Σ (nfRel i).
 Proof.
   intros Γ Δ t u A B s s' m hm ht hu e.
@@ -2926,7 +2926,7 @@ Proof.
 Qed.
 
 Lemma normal_neutral_const_context_sound
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ f g A B s s' c u v :
   normal_ctx_bridge Σ Γ Δ ->
   deep_neutral Σ Γ f (nfConst c (normal_instance u)) A s ->
@@ -2972,7 +2972,7 @@ Proof.
 Qed.
 
 Lemma deep_neutral_const_context_comparison
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) c u :
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) c u :
   DeepNeutralContextComparisonAt Σ (nfConst c (normal_instance u)).
 Proof.
   intros Γ Δ f g A B s s' m hm hf hg e.
@@ -2988,7 +2988,7 @@ Proof.
 Qed.
 
 Theorem normal_neutral_app_comparison_step
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t u r r' sa sa' sb sb' nf mf nDom mDom nCod mCod nArg mArg T T' s s' :
   DeepTypeContextComparisonAt Σ nDom ->
   DeepTypeContextComparisonAt Σ nCod ->
@@ -3042,7 +3042,7 @@ Proof.
 Qed.
 
 Theorem deep_neutral_app_context_comparison_step
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     r sa sb nf nDom nCod nArg :
   DeepTypeContextComparisonAt Σ nDom ->
   DeepTypeContextComparisonAt Σ nCod ->
@@ -3060,7 +3060,7 @@ Qed.
 
 (** The inductive case at the type level, with the right instance recovered
     from the comparison rather than given. *)
-Theorem deep_type_ind_args_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_type_ind_args_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) i u n :
   args_comparison_sound Σ n ->
   DeepTypeContextComparisonAt Σ (nfInd i (normal_instance u) n).
@@ -3079,7 +3079,7 @@ Qed.
 (** A neutral comparison also settles the type judgment: a type whose form is
     neutral reduces to a neutral at a sort, and the sort the type derivation
     records is the one the conversion is retyped at. *)
-Theorem deep_type_of_neutral_context_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_type_of_neutral_context_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) n :
   neutral_nf n = true ->
   DeepNeutralContextComparisonAt Σ n ->
@@ -3101,7 +3101,7 @@ Qed.
 
 (** A product type compared from the comparisons of its components, which is
     the type-level counterpart of the abstraction case. *)
-Theorem deep_type_product_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_type_product_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) r sa sb nDom nCod :
   DeepTypeContextComparisonAt Σ nDom ->
   DeepTypeContextComparisonAt Σ nCod ->
@@ -3131,7 +3131,7 @@ Qed.
 
 (** An inductive node compared as a term: both sides reduce to a fully applied
     inductive, and the comparison of the two as types carries over. *)
-Theorem deep_normal_ind_args_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_normal_ind_args_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) i u n :
   args_comparison_sound Σ n ->
   DeepNormalContextComparisonAt Σ (nfInd i (normal_instance u) n).
@@ -3163,7 +3163,7 @@ Qed.
 
 (** A product compared as a term, by the same route. *)
 Theorem deep_normal_product_context_comparison
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     r sa sb nDom nCod :
   DeepTypeContextComparisonAt Σ nDom ->
   DeepTypeContextComparisonAt Σ nCod ->
@@ -3207,7 +3207,7 @@ Qed.
     the typing of its source, and uniqueness of typing moves the conversion
     from the neutral's own type to the one the caller asks for. *)
 Theorem deep_normal_of_neutral_context_sound
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) n :
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) n :
   neutral_nf n = true ->
   DeepNeutralContextComparisonAt Σ n ->
   DeepNormalContextComparisonAt Σ n.
@@ -3231,7 +3231,7 @@ Qed.
 (** Proof irrelevance across bridged contexts.  The right proof is retyped at
     the left proposition, which the conversion of the two propositions
     provides. *)
-Lemma deep_normal_proof_context_retype_of_type_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma deep_normal_proof_context_retype_of_type_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t u A B p q nA mA sa sb T :
   normal_ctx_bridge Σ Γ Δ ->
@@ -3255,7 +3255,7 @@ Proof.
     (typing_unique_path wfΣ Γ t A T htA hT) cProof).
 Qed.
 
-Theorem deep_normal_proof_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_normal_proof_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) p :
   DeepTypeContextComparisonAt Σ p ->
   DeepNormalContextComparisonAt Σ (nfProof p).
@@ -3273,7 +3273,7 @@ Qed.
     its own context and moved to the left one, where the two eta expansions are
     compared at the left product. *)
 Theorem normal_whnf_lambda_context_comparison_step
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ f g TL TR nTL nTR S S' r r' sa sb sa' sb'
       nDom nCod nBody mDom mCod mBody :
   DeepTypeContextComparisonAt Σ nDom ->
@@ -3329,7 +3329,7 @@ Proof.
 Qed.
 
 Theorem deep_normal_lambda_context_comparison_step
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     r sa sb nDom nCod nBody :
   DeepTypeContextComparisonAt Σ nDom ->
   DeepTypeContextComparisonAt Σ nCod ->
@@ -3356,7 +3356,7 @@ Qed.
     settles those two, and the instance and field sort recorded on the node are
     then transported by the alpha rule, for which the right projection has to
     be retyped at the left field type. *)
-Theorem deep_neutral_proj_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_neutral_proj_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) p u nparams sp nc :
   args_comparison_sound Σ nparams ->
   DeepNeutralContextComparisonAt Σ nc ->
@@ -3525,7 +3525,7 @@ Fixpoint context_comparison_sound {cf : checker_flags} {gc : GuardChecker}
 
 (** Two contexts whose normal forms agree extend the bridge.  This is what
     lets a comparison go under the binders a case or a fixed point opens. *)
-Theorem deep_context_bridge_ext {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_context_bridge_ext {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ Ξ0 Θ :
   forall Θ' nΘ nΘ',
   normal_ctx_move Σ Γ Ξ0 -> normal_ctx_data_eq Δ Ξ0 -> wf_local Σ Ξ0 ->
@@ -3622,7 +3622,7 @@ Proof.
            apply normal_ctx_data_eq_snoc; [exact heΞ|reflexivity|reflexivity].
 Qed.
 
-Theorem deep_context_bridge {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_context_bridge {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ Θ :
   forall Θ' nΘ nΘ',
   normal_ctx_bridge Σ Γ Δ ->
@@ -3706,7 +3706,7 @@ Fixpoint branches_comparison_sound {cf : checker_flags} {gc : GuardChecker}
     body is compared under the bridge its own branch context opens, and the
     stored contexts are the declared one up to names on both sides, which is
     what the congruence compares them by. *)
-Theorem deep_branches_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_branches_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ ci md id p p' :
   forall ctors k brs brs' nbs nbs',
   normal_ctx_bridge Σ Γ Δ ->
@@ -3793,7 +3793,7 @@ Proof.
     rw -eb. cbn. now f_equal.
 Qed.
 
-Lemma typing_sorts_eq {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Lemma typing_sorts_eq {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {Δ Δ' t T} :
   ctx_sorts_eq Δ Δ' -> wf_local Σ Δ' -> typing Σ Δ t T -> typing Σ Δ' t T.
 Proof.
@@ -3808,7 +3808,7 @@ Qed.
     instance, so a derivation moves there by the transfer above; its
     annotations are those of the left, and the two instances being equal, the
     two sorts are convertible, so the recorded one types the same type. *)
-Lemma wf_local_subst_instance_at {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma wf_local_subst_instance_at {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ u v Θ :
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   wf_local Σ (Γ ,,, subst_instance u Θ) ->
@@ -3942,7 +3942,7 @@ Qed.
     half is the substitution for the index part of the predicate context, and
     the scrutinee extends both, which is the [as] binder the context ends
     with. *)
-Lemma case_predicate_conv_subslet {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma case_predicate_conv_subslet {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ci p p' mdecl idecl ps ps' c c'} :
   wf_local Σ Γ ->
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -4071,7 +4071,7 @@ Qed.
 (** A context whose declarations record the same types and bodies is
     interchangeable under any extension: the identity substitution carries
     each judgement of the extension across, one declaration at a time. *)
-Lemma wf_local_data_eq_app {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma wf_local_data_eq_app {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Δ Ξ} Θ :
   normal_ctx_data_eq Δ Ξ -> wf_local Σ Ξ ->
   wf_local Σ (Δ ,,, Θ) -> wf_local Σ (Ξ ,,, Θ).
@@ -4095,7 +4095,7 @@ Qed.
     reach past them: the extension moves onto the bridge's own context, which
     differs from the right base by its annotations alone, and context
     conversion carries it the rest of the way. *)
-Lemma normal_ctx_bridge_wf_local_app {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_ctx_bridge_wf_local_app {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ} Θ :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
   wf_local Σ (Δ ,,, Θ) -> wf_local Σ (Γ ,,, Θ).
@@ -4106,7 +4106,7 @@ Proof.
     hwΓ hwΞ).1.
 Qed.
 
-Lemma normal_ctx_bridge_typing_app {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_ctx_bridge_typing_app {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ Θ t T} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
   wf_local Σ (Δ ,,, Θ) ->
@@ -4125,7 +4125,7 @@ Qed.
 
 (** A spine instantiating a telescope moves with the bridge as well, which is
     the one premise of the side conditions that is a judgement. *)
-Lemma ctx_inst_bridge {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Lemma ctx_inst_bridge {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ Δ args Ξ} :
   normal_ctx_bridge Σ Γ Δ ->
   ctx_inst (typing Σ) Δ args Ξ -> ctx_inst (typing Σ) Γ args Ξ.
@@ -4143,7 +4143,7 @@ Qed.
     transports above: the well formedness of a context the node opens, a
     spine instantiating a telescope, and the typing of a branch's body and
     type under the branch's own context. *)
-Lemma case_side_conditions_bridge {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma case_side_conditions_bridge {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ Δ ci p ps md id indices predctx} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci p ps md id
@@ -4157,7 +4157,7 @@ Proof.
   - exact (ctx_inst_bridge wfΣ hm ii).
 Qed.
 
-Lemma case_branch_typing_bridge {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma case_branch_typing_bridge {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ Δ ci p ps md id ptm brs} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci p ps md id
@@ -4198,7 +4198,7 @@ Qed.
 (** The [Conv] form of the transport of a well formed extension.  The proof of
     the cumulative one goes through verbatim, since the only step that reads
     the relation is the one that carries a judgement across it. *)
-Lemma context_conversion_wf_local {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma context_conversion_wf_local {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ Γ' Ξ} :
   conv_ctx Σ Γ' Γ -> wf_local Σ Γ' -> wf_local Σ (Γ ,,, Ξ) ->
   (wf_local Σ (Γ' ,,, Ξ) × conv_ctx Σ (Γ' ,,, Ξ) (Γ ,,, Ξ))%type.
@@ -4223,7 +4223,7 @@ Qed.
     only work left is to move the right predicate context's judgements onto
     the context the two comparisons are stated against, which differs from it
     by its annotations alone. *)
-Lemma case_comparison_assembled {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma case_comparison_assembled {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ci p p' c c' brs brs' mdecl idecl ps ps' typs Ξ} :
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -4406,7 +4406,7 @@ Fixpoint spine_comparison_sound {cf : checker_flags} {gc : GuardChecker}
 (** Two spines whose forms agree carry a conversion of their heads along, one
     node at a time, by the application congruence at the node the left spine
     records. *)
-Theorem deep_spine_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_spine_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ :
   forall nargs nargs' T T' A B args args' f g,
   normal_ctx_bridge Σ Γ Δ ->
@@ -4543,7 +4543,7 @@ Proof.
   unfold app_context. rw fix_context_gen_cons. now rw -app_assoc.
 Qed.
 
-Lemma normal_ctx_bridge_fix_context_gen {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_ctx_bridge_fix_context_gen {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ :
   forall mfix mfix' Θ Θ',
   normal_ctx_bridge Σ (Γ ,,, Θ) (Δ ,,, Θ') ->
@@ -4582,7 +4582,7 @@ Qed.
 
 (** The bridge for the two blocks' own contexts, which is what the comparison
     of their bodies is read in. *)
-Theorem normal_ctx_bridge_fix_context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem normal_ctx_bridge_fix_context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ mfix mfix' :
   normal_ctx_bridge Σ Γ Δ ->
   wf_local Σ (Γ ,,, fix_context mfix) ->
@@ -4793,7 +4793,7 @@ Qed.
     conversion, and the congruence assembles them; what the right side
     contributes besides its comparisons is its own typing, which the bridge
     carries over to the left context. *)
-Theorem deep_neutral_case_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_neutral_case_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) ind npar rel pso ui
     nparams nctx nret nbs nc md id :
   declared_inductive Σ ind md id ->
@@ -4906,7 +4906,7 @@ Qed.
     one above with two substitutions: there are no branches to compare, and
     the scrutinee is a proof, so its comparison comes from the normal
     predicate and already stands at the inductive it is eliminated at. *)
-Theorem deep_neutral_case_empty_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_neutral_case_empty_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) ind npar rel pso ui
     nparams nctx nret nc md id :
   declared_inductive Σ ind md id ->
@@ -5008,7 +5008,7 @@ Qed.
     substitutions: the declarations come from each side's data, and the
     scrutinee is at an irrelevant type, so its comparison is the normal one.
     The tests are asked nothing; the congruence does not read them. *)
-Theorem deep_neutral_case_irrel_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_neutral_case_irrel_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) ind npar rel pso ui
     nparams nctx nret nbs nc nl nr :
   args_comparison_sound Σ nparams ->
@@ -5165,7 +5165,7 @@ Qed.
 (** A neutral fixed point: the two blocks compare definition by definition,
     and [cumul_Fix] is then carried along the two spines.  The right block's
     premises come from its typing, which the bridge does carry over. *)
-Theorem deep_neutral_fix_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_neutral_fix_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) idx nds nargs :
   mfix_comparison_sound Σ nds ->
   spine_comparison_sound Σ nargs ->
@@ -5273,7 +5273,7 @@ Qed.
 
 (** A cofixpoint node.  The fixed point's argument after reducing both sides
     to their value, and transported back along those reductions. *)
-Theorem deep_normal_cofix_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem deep_normal_cofix_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) idx nds nargs :
   mfix_comparison_sound Σ nds ->
   spine_comparison_sound Σ nargs ->
@@ -5443,7 +5443,7 @@ Inductive sound_form {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_e
     needs the neutral comparison of the head and the normal comparison of the
     argument at the same time, and a component in type position needs the type
     comparison of a form the same induction establishes. *)
-Theorem sound_form_context_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem sound_form_context_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) n (h : sound_form Σ n) :
   (neutral_nf n = true -> DeepNeutralContextComparisonAt Σ n) ×
   DeepNormalContextComparisonAt Σ n ×
@@ -5618,7 +5618,7 @@ Definition normal_comparison_property {cf : checker_flags} {gc : GuardChecker}
   | _ => unit
   end.
 
-Lemma normal_derivation_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma normal_derivation_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) j
     (h : certified_derivation Σ j) : normal_comparison_property Σ j.
 Proof.
@@ -5662,7 +5662,7 @@ Qed.
     same assigned type, and the finite comparison of their forms is enough
     for declarative conversion. *)
 Theorem deep_normal_comparison_sound
-    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ t u A n m nA mA s s' :
   deep_normal Σ Γ t n A nA s ->
   deep_normal Σ Γ u m A mA s' ->

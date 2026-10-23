@@ -12,7 +12,7 @@ Local Open Scope type_scope.
 Module EC := TypingCertificates.
 
 Section TypeOrder.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 (** A type head step exposes its next shape. A product instead continues in
     its codomain's context; these are the two recursive calls of the checker. *)
@@ -114,7 +114,7 @@ Proof.
   - reflexivity.
 Qed.
 
-Lemma recursive_eta_problem_well_founded {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma recursive_eta_problem_well_founded {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) (hNorm : ∥ EC.DeepNormalizationIn Σ ∥) (hInj : ∥ Property1 Σ ∥) :
   well_founded (@recursive_eta_problem_step cf gc Σ).
 Proof.

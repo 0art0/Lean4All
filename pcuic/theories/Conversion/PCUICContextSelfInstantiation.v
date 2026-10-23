@@ -19,7 +19,7 @@ Local Open Scope type_scope.
 Local Open Scope sigma_scope.
 
 Section SelfInstantiation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma self_instantiation_subslet_lift {Γ Δ s Θ} :
   wf_local Σ (Γ ,,, Δ) -> subslet Σ Γ s Θ ->

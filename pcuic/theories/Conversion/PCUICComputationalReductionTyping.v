@@ -32,7 +32,7 @@ Import ComputationalSoundness.
 (** The computational instance check permits semantically equal universes.
     The constructor conclusion must still align with the predicate's family;
     all argument typing is recovered from the source. *)
-Theorem iota_reduct_typing_checked_instance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem iota_reduct_typing_checked_instance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ ci k u args p brs br md id cd T} :
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
@@ -61,7 +61,7 @@ Proof.
   exact (typing_unique_path wfΣ _ _ _ _ hsource ht).
 Qed.
 
-Theorem iota_reduct_typing_aligned {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem iota_reduct_typing_aligned {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ ci k u args p brs br md id cd T} :
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
@@ -86,7 +86,7 @@ Proof.
   rw (simpl_subst_k [lift0 #|σ| c] R 0 1 eq_refl). reflexivity.
 Qed.
 
-Lemma case_result_type_independent_scrutinee {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Lemma case_result_type_independent_scrutinee {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ ci p c c' ps md id R} :
   declared_inductive Σ ci.(ci_ind) md id ->
@@ -119,7 +119,7 @@ Qed.
 
 (** The return can mention indices and ambient variables, but does not mention
     the scrutinee binder. This is a syntactic constraint, not reduct typing. *)
-Theorem cofix_case_reduct_typing_nondependent_return {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Theorem cofix_case_reduct_typing_nondependent_return {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ci p mfix idx args narg fn brs T R} :
   typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs) T ->
   unfold_cofix mfix idx = Some (narg, fn) -> p.(preturn) = lift0 1 R ->

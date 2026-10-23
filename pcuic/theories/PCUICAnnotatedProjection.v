@@ -103,7 +103,7 @@ Proof.
 Qed.
 
 Section ProjectionTyping.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
   {pars : list term} {c : term}.
@@ -245,7 +245,7 @@ Proof.
 Qed.
 
 Section RecordEtaWalk.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
   {pars : list term} {x : term}.
@@ -346,7 +346,7 @@ Qed.
 End RecordEtaWalk.
 
 Section ProjectionInversion.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_projection_inversion {Γ p u pars s c T} :
   Σ ;;; Γ |- tProj p u pars s c : T ->
@@ -398,7 +398,7 @@ Qed.
 End ProjectionInversion.
 
 Section DeclaredProjectionTyping.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_subslet_head {Γ a s Δ} :
   subslet Σ Γ (a :: s) Δ -> ∑ T, Σ ;;; Γ |- a : T.
@@ -471,7 +471,7 @@ End DeclaredProjectionTyping.
     the relation between the two substitutions is built here, one field at a
     time, by the projection node's own congruence [cumul_Proj]. *)
 Section ProjectionInstances.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
   {id : one_inductive_body} {cd : constructor_body} {u v : Instance.t}
   {pars : list term} {c : term}.
@@ -639,7 +639,7 @@ End ProjectionInstances.
     field index's bound are what the global environment says about the block,
     so a consumer only has to supply the two nodes' scrutinee and parameter
     walks. *)
-Corollary declared_projection_instance_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Corollary declared_projection_instance_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} {wfΣ : wf Σ} {Γ p md id cd pd u v pars c} :
   declared_projection Σ p md id cd pd ->
   consistent_instance_ext Σ md.(ind_universes) u ->

@@ -3,7 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
-  PCUICTyping PCUICCumulativitySpec PCUICCumulSize PCUICGuardCondition
+  PCUICTyping PCUICCumulativitySpec PCUICCumulSize PCUICGuardSpecification
   PCUICReflect PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnfinishedInductives.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.

@@ -3,7 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
-From MetaRocq.PCUIC Require Export PCUICGuardCondition PCUICAnnotationSkeleton.
+From MetaRocq.PCUIC Require Export PCUICGuardSpecification PCUICAnnotationSkeleton.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton PCUICRecursiveSkeleton.
 From Stdlib Require Import ssreflect ssrbool.

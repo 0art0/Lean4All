@@ -70,7 +70,7 @@ Example direct_positive_no_local_delta :
 Proof. reflexivity. Qed.
 
 Section GuardParameters.
-Context {gc : PCUICCumulativitySpec.GuardChecker}.
+Context {gc : PCUICGuard.GuardChecker}.
 
 (** The public entry point is a partial computation. These equalities
     hold for every proof that the input was checked before positivity runs. *)

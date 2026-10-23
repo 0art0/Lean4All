@@ -210,7 +210,7 @@ Definition view_record_value :=
   tConstruct view_record_ind 0 [] [view_record_proj (tRel 0)].
 
 Section RecordBranch.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   (wfΣ : ∥ wf view_record_env ∥) (hInj : ∥ Property1 view_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_record_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_record_env ∥).

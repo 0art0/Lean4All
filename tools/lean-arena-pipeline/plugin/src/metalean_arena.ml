@@ -56,7 +56,7 @@ let environment_checker () =
   match Sys.getenv_opt "METALEAN_CHECKER" with
   | None | Some "direct" ->
     fun genv -> MC.TemplateDirectKernelEnvironment.check_template_kernel_environment
-        MC.PCUICCumulativitySpec.Build_GuardChecker MC.Extract.unchecked_template_guard true genv <> None
+        MC.PCUICGuard.Build_GuardChecker MC.Extract.unchecked_template_guard true genv <> None
   | Some c -> CErrors.user_err Pp.(str "MetaLean: unknown METALEAN_CHECKER " ++ str c)
 
 let check_roots env roots =

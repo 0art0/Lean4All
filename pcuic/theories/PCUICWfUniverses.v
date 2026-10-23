@@ -139,7 +139,7 @@ Proof.
 Qed.
 
 Section CheckerFlags.
-  Context {cf:checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect}.
+  Context {cf:checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 
   Lemma wf_sort_type0 Σ : wf_sort Σ Sort.type0.
   Proof using Type.

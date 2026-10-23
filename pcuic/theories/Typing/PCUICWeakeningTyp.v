@@ -25,7 +25,7 @@ Generalizable Variables Σ Γ t T.
 (** * Weakening for typing                                                   *)
 (* ========================================================================= *)
 
-Lemma weakening_wf_local {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ''} :
+Lemma weakening_wf_local {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ''} :
   wf_local Σ (Γ ,,, Γ') ->
   wf_local Σ (Γ ,,, Γ'') ->
   wf_local Σ (Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ').
@@ -46,7 +46,7 @@ Proof.
   - apply weakening_renaming_P.
 Qed.
 
-Lemma weakening_wf_local_eq {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ'' n} :
+Lemma weakening_wf_local_eq {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ'' n} :
   wf_local Σ (Γ ,,, Γ') ->
   wf_local Σ (Γ ,,, Γ'') ->
   n = #|Γ''| ->
@@ -55,7 +55,7 @@ Proof.
   intros ? ? ->; now apply weakening_wf_local.
 Qed.
 
-Lemma weakening_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ''} {t T} :
+Lemma weakening_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ''} {t T} :
   wf_local Σ (Γ ,,, Γ'') ->
   Σ ;;; Γ ,,, Γ' |- t : T ->
   Σ ;;; Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ' |- lift #|Γ''| #|Γ'| t : lift #|Γ''| #|Γ'| T.
@@ -69,7 +69,7 @@ Proof.
   - apply weakening_renaming_P.
 Qed.
 
-Lemma weakening_rename_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ''} {t T} :
+Lemma weakening_rename_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ''} {t T} :
   wf_local Σ (Γ ,,, Γ'') ->
   Σ ;;; Γ ,,, Γ' |- t : T ->
   Σ ;;; Γ ,,, Γ'' ,,, rename_context (lift_renaming #|Γ''| 0) Γ' |-
@@ -81,7 +81,7 @@ Proof.
   now eapply weakening_typing.
 Qed.
 
-Lemma weakening {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} Σ Γ Γ' (t : term) T :
+Lemma weakening {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} Σ Γ Γ' (t : term) T :
   wf Σ.1 -> wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ |- t : T ->
   Σ ;;; Γ ,,, Γ' |- lift0 #|Γ'| t : lift0 #|Γ'| T.
@@ -91,7 +91,7 @@ Proof.
 Qed.
 
 (** Variant with more freedom on the length to apply it in backward-chainings. *)
-Lemma weakening_length {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} Σ Γ Γ' t T n :
+Lemma weakening_length {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} Σ Γ Γ' t T n :
   wf Σ.1 ->
   n = #|Γ'| ->
   wf_local Σ (Γ ,,, Γ') ->
@@ -99,7 +99,7 @@ Lemma weakening_length {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuar
   Σ ;;; Γ ,,, Γ' |- (lift0 n) t : (lift0 n) T.
 Proof. intros wfΣ ->; now apply weakening. Qed.
 
-Lemma weakening_gen : forall (cf : checker_flags) (gc : GuardChecker) (gcc : PCUICGuardCondition.GuardCheckerCorrect) (Σ : global_env_ext)
+Lemma weakening_gen : forall (cf : checker_flags) (gc : GuardChecker) (gcc : PCUICGuardSpecification.GuardCheckerCorrect) (Σ : global_env_ext)
   (Γ Γ' : context) (t T : term) n, n = #|Γ'| ->
   wf Σ ->
   wf_local Σ (Γ ,,, Γ') ->
@@ -108,7 +108,7 @@ Proof.
   intros; subst n; now apply weakening.
 Qed.
 
-Lemma weaken_wf_local {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Δ} Γ :
+Lemma weaken_wf_local {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Δ} Γ :
   wf_local Σ Γ ->
   wf_local Σ Δ -> wf_local Σ (Γ ,,, Δ).
 Proof.
@@ -120,7 +120,7 @@ Proof.
   now eapply closed_wf_local.
 Qed.
 
-Lemma weaken_ctx {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} Δ :
+Lemma weaken_ctx {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} Δ :
   wf_local Σ Δ ->
   Σ ;;; Γ |- t : T ->
   Σ ;;; Δ ,,, Γ |- t : T.
@@ -138,7 +138,7 @@ Qed.
 (** Convenience lemma when going through instantiation for renaming.
     Δ is arbitrary here, it does not have to be the weakening of some other
     context.  [PCUICSubslet.subslet_well_subst] is exactly what this unblocks. *)
-Lemma shift_typing {cf} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T n Δ} :
+Lemma shift_typing {cf} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T n Δ} :
   Σ ;;; Γ |- t : T ->
   wf_local Σ (Γ ,,, Δ) ->
   n = #|Δ| ->
@@ -154,7 +154,7 @@ Qed.
 (** * Weakening of the judgements attached to a local context                *)
 (* ========================================================================= *)
 
-Lemma lift_typing_weakening {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} Σ Γ Γ' j :
+Lemma lift_typing_weakening {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} Σ Γ Γ' j :
   wf Σ.1 -> wf_local Σ (Γ ,,, Γ') ->
   lift_typing typing Σ Γ j ->
   lift_typing typing Σ (Γ ,,, Γ') (judgment_map (lift0 #|Γ'|) j).
@@ -164,7 +164,7 @@ Proof.
   now apply weakening.
 Qed.
 
-Lemma lift_typing_weakening_skipn {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {n Γ j}
+Lemma lift_typing_weakening_skipn {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {n Γ j}
   (isdecl : n <= #|Γ|) :
   wf Σ -> wf_local Σ Γ ->
   lift_typing typing Σ (skipn n Γ) j ->
@@ -179,7 +179,7 @@ Qed.
 
 (** A declaration found by [nth_error] is well-typed in the full context
     after lifting past itself and the preceding declarations. *)
-Lemma All_local_env_nth_error_weaken {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {Γ n decl} :
+Lemma All_local_env_nth_error_weaken {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {Γ n decl} :
   wf Σ -> wf_local Σ Γ ->
   nth_error Γ n = Some decl ->
   (* [wf_local] types a declaration AT the sort it records, and lifting keeps
@@ -221,7 +221,7 @@ Qed.
 
 (** The conversion companion of [weakening_typing].  It has no upstream
     analogue: upstream weakens the untyped cumulativity relation instead. *)
-Lemma weakening_cumulSpec0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
+Lemma weakening_cumulSpec0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
   {Γ Γ' Γ'' pb M N A} :
   wf_local Σ (Γ ,,, Γ'') -> is_closed_context (Γ ,,, Γ') ->
   (* [Σ ;;; Γ ,,, Γ' ⊢ M ≤s[pb] N : A], with the [typing] parameter of
@@ -239,7 +239,7 @@ Proof.
   - apply weakening_renaming_P.
 Qed.
 
-Corollary weakening_cumulSpec0_0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
+Corollary weakening_cumulSpec0_0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
   {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') -> is_closed_context Γ ->
   @cumulSpec0 cf gc typing Σ Γ pb M N A ->
