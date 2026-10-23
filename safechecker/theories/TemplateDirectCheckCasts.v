@@ -421,7 +421,7 @@ End Correctness.
     validator correctness remain explicit; guard completeness is not assumed. *)
 Section ModelCorrectness.
 Context {cf : checker_flags} {gc : GuardChecker}
-  {gcc : PCUICGuardCondition.GuardCheckerCorrect} {Σ : global_env_ext}
+  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (model : direct_check_model Σ).
 Let wfΣ := model.(direct_model_environment).
 Let hInj := model.(direct_model_injectivity).
