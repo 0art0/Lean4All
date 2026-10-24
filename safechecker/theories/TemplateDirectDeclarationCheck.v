@@ -16,6 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts
   PCUICFixArgumentRelevance.
 From Partial Require Import Util Partial.
+From MetaRocq.PCUIC Require PCUICGlobalEnv.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -52,7 +53,12 @@ Definition direct_no_body (b : option Ast.term) : bool :=
 
 (** [quot_eq_shape] on Template declarations: the equality type is a
     one-level, constraint-free inductive with one body in SProp, one
-    constructor, and the telescope of a type and two of its terms. *)
+    constructor with no field and the index [tRel 0], and the telescope of
+    a type and two of its terms.  The Template constructor fields are open
+    over the block's arity, inserted below the parameters: with two
+    parameters the index [tRel 0] of the PCUIC declaration reads [tRel 0]
+    here as well ([direct_eq_shape_sound] uses the well-formedness of the
+    environment for the parameter count). *)
 Definition direct_eq_shape (declarations : Ast.Env.global_declarations) (name : option kername) : bool :=
   match name with
   | Some e =>
@@ -62,7 +68,15 @@ Definition direct_eq_shape (declarations : Ast.Env.global_declarations) (name : 
       Nat.eqb m.(Ast.Env.ind_npars) 2 &&
       match m.(Ast.Env.ind_bodies) with
       | [b] =>
-        eqb b.(Ast.Env.ind_sort) sSProp && Nat.eqb #|b.(Ast.Env.ind_ctors)| 1 &&
+        eqb b.(Ast.Env.ind_sort) sSProp &&
+        match b.(Ast.Env.ind_ctors) with
+        | [c] =>
+          match c.(Ast.Env.cstr_args), c.(Ast.Env.cstr_indices) with
+          | [], [i] => eqb i (Ast.tRel 0)
+          | _, _ => false
+          end
+        | _ => false
+        end &&
         match b.(Ast.Env.ind_indices) ++ m.(Ast.Env.ind_params) with
         | [d0; d1; d2] =>
           [&& direct_no_body d0.(TemplateBasicAst.decl_body),
@@ -186,6 +200,35 @@ Proof.
   all: trans_head_inv.
 Qed.
 
+Lemma mkApps_rel_inv t l n : Ast.mkApps t l = Ast.tRel n -> l = [] /\ t = Ast.tRel n.
+Proof. destruct l; cbn; [now intros ->|]. destruct t; discriminate. Qed.
+
+(** A constructor index below at least one parameter or field that reads
+    [tRel 0] once open over the block's arity is the variable [tRel 0]: the
+    arity is inserted below the parameters, and an occurrence of the block
+    itself would read a variable at the parameters' depth. *)
+Lemma abstract_trans_rel0_inv kn ninds k u t :
+  0 < k -> abstract_inductive_block kn ninds k u (trans t) = Ast.tRel 0 -> t = tRel 0.
+Proof.
+  intros hk. destruct t; cbn; try discriminate.
+  - destruct (Nat.leb k n) eqn:hle; intros [= h]; [|now subst].
+    apply Nat.leb_le in hle. lia.
+  - have app : forall x y : Ast.term, exists g l,
+      match x with T.tApp f args => T.tApp f (args ++ [y]) | _ => T.tApp x [y] end = T.tApp g l /\ l <> [].
+    { intros x y. destruct x; eexists _, _; split; try reflexivity; try discriminate.
+      now destruct args. }
+    destruct (app (trans t3) (trans t4)) as [g [l [-> hl]]].
+    cbn [abstract_inductive_block]. intros h.
+    apply mkApps_rel_inv in h as [h _]. apply map_eq_nil in h. contradiction.
+  - destruct args as [|a args]; cbn;
+      repeat match goal with |- context [if ?b then _ else _] => destruct b end;
+      cbn; try discriminate; intros [= h]; lia.
+  - destruct args as [|a args]; cbn;
+      repeat match goal with |- context [if ?b then _ else _] => destruct b end;
+      cbn; try discriminate; intros [= h]; lia.
+  - destruct prim as [? []]; cbn; discriminate.
+Qed.
+
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
@@ -298,6 +341,19 @@ Lemma trans_decl_sort d s :
   eqb (trans_decl d).(TemplateBasicAst.decl_type) (Ast.tSort s) = true -> d.(decl_type) = tSort s.
 Proof. unfold trans_decl; cbn. intros h. apply eqb_eq in h. now apply trans_sort_inv. Qed.
 
+(** A declared inductive block with two parameters has a parameter: the
+    environment is well formed, so the declared count is the number of
+    parameter assumptions. *)
+Lemma quot_eq_params_nonempty kn md :
+  lookup_global Σ.1.(PCUICEnvironment.declarations) kn = Some (InductiveDecl md) ->
+  md.(ind_npars) = 2 -> 0 < #|md.(ind_params)|.
+Proof.
+  intros found hn.
+  have hdecl : declared_minductive Σ.1 kn md by apply declared_minductive_from_gen.
+  have h := PCUICGlobalEnv.declared_minductive_ind_npars (wfΣ := wfΣ) hdecl.
+  rw hn in h. move: h. destruct md.(ind_params) => /= h; lia.
+Qed.
+
 Lemma direct_eq_shape_sound name :
   direct_eq_shape declarations name = true -> quot_eq_shape Σ.1 name.
 Proof.
@@ -320,11 +376,18 @@ Proof.
   injection erased as <-.
   cbn [Ast.Env.ind_universes Ast.Env.ind_npars Ast.Env.ind_bodies Ast.Env.ind_sort
     Ast.Env.ind_ctors Ast.Env.ind_indices Ast.Env.ind_params] in h.
-  move: h => /andP [/andP [huniv hnpars] /andP [/andP [hsort hctors] h]].
+  move: h => /andP [/andP [huniv hnpars] /andP [/andP [hsort hctor] h]].
+  apply Nat.eqb_eq in hnpars.
+  have hpars : 0 < #|md.(ind_params)| := quot_eq_params_nonempty _ _ found hnpars.
   split; [now apply PCUICEnvironment.quot_universesb_spec|].
-  split; [now apply Nat.eqb_eq|].
+  split; [exact hnpars|].
   split; [now apply eqb_eq|].
-  split; [rw length_map in hctors; now apply Nat.eqb_eq|].
+  split.
+  { move: hctor. destruct pb.(ind_ctors) as [|c [|c' cs]] => //=.
+    destruct c.(cstr_args) as [|a args] => //=.
+    destruct c.(cstr_indices) as [|i [|i' idx]] => //=.
+    intros hi; apply eqb_eq in hi. split; [reflexivity|].
+    apply abstract_trans_rel0_inv in hi; [now rw hi|lia]. }
   unfold trans_local in h. rw -map_app in h. unfold app_context.
   destruct (pb.(ind_indices) ++ md.(ind_params)) as [|p0 [|p1 [|p2 [|p3 rest]]]];
     cbn [map] in h; try discriminate.
@@ -497,7 +560,20 @@ Proof.
   injection erased as <-. rw found.
   cbn [Ast.Env.ind_universes Ast.Env.ind_npars Ast.Env.ind_bodies Ast.Env.ind_sort
     Ast.Env.ind_ctors Ast.Env.ind_indices Ast.Env.ind_params].
-  rw (proj2 (PCUICEnvironment.quot_universesb_spec _ _) huniv) hnpars hsort length_map hctors eqb_refl.
+  have hpars : 0 < #|md.(ind_params)| := quot_eq_params_nonempty settings.(direct_complete_environment) e md look hnpars.
+  rw (proj2 (PCUICEnvironment.quot_universesb_spec _ _) huniv) hnpars hsort eqb_refl.
+  have hc : forall u, match map (trans_constructor_body e 1 #|md.(ind_params)| u) pb.(ind_ctors) with
+    | [c] =>
+      match c.(Ast.Env.cstr_args), c.(Ast.Env.cstr_indices) with
+      | [], [i] => eqb i (Ast.tRel 0)
+      | _, _ => false
+      end
+    | _ => false
+    end = true.
+  { intros u. move: hctors. destruct pb.(ind_ctors) as [|c [|c' cs]] => //.
+    intros [hargs hidx]. cbn. rw hargs hidx. cbn.
+    move: hpars. case: #|md.(ind_params)| => [|n] hp; [lia|cbn; apply eqb_refl]. }
+  rw hc.
   unfold app_context in hdecls, htypes. unfold trans_local. rw -map_app.
   destruct (pb.(ind_indices) ++ md.(ind_params)) as [|p0 [|p1 [|p2 [|p3 rest]]]];
     cbn [map] in hdecls, htypes |- *; try discriminate.

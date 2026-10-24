@@ -292,7 +292,20 @@ with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
   `b : α` (as `[tRel 1; tRel 0; tSort (sType u)]`, latest first). This is
   Lean's `check_eq_type` and what the direct checker needs to type the
   `tInd eq` node of the schema (`PCUICQuotSchemaTyping.eq_ind_typed`); the
-  schema is checked against the declared type, not typed again.
+  schema is checked against the declared type, not typed again. Since
+  2026-10-24 the predicate also pins the shape of the constructor, as
+  `check_eq_type` does for `Eq.refl : Eq α a a`: `cstr_args = []` and
+  `cstr_indices = [tRel 0]` (the index is the parameter `a`). Without this
+  an `Eq'` whose constructor is `forall α a b, Eq' α a b` would pass the
+  shape check, every `respect_ty` would be inhabited, and the reduction
+  of `Quot.lift f h (Quot.mk r a)` to `f a` would be unsound for the
+  intended semantics (nothing would tie `f` to the relation). The model's
+  `eq_shape` (`setmodel/theories/ConsistencySpec.v`) pins the same
+  constructor. The Template check (`direct_eq_shape`) reads the index on
+  the declaration as stored, open over the block's arity below the
+  parameters; its soundness and completeness use the well-formedness of the
+  environment to know the block has two parameters, so the stored index is
+  `tRel 0` as well.
 - The retroknowledge names are tied to the declared constants (2026-10-23):
   `quot_names_kinds` asks that a constant of kind `QuotType` be the one
   `retro_quot` names and a constant of kind `QuotMk` the one `retro_quot_mk`

@@ -1785,8 +1785,16 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         [check_eq_type] asks for it: the recorded name is an inductive block
         at one level with no constraints, with two parameters and one body
         in [SProp] whose parameters and index are a type [α] and two terms
-        of it, with one constructor.  Typing the schema needs the telescope
-        and the sort; the rest mirrors Lean (TO_REVIEW.md, 1.10). *)
+        of it, with one constructor [refl] that has no field and whose
+        index is the first parameter term ([Eq α a a], the index [tRel 0]
+        over the parameters [α; a]).  Typing the schema needs the telescope
+        and the sort; the constructor's shape is what makes the quotient
+        reduction sound for the intended semantics: without it an [Eq']
+        whose constructor is [forall α a b, Eq' α a b] would pass, every
+        [respect_ty] would be inhabited, and [Quot.lift] would compute on
+        functions that respect nothing.  The rest mirrors Lean
+        (TO_REVIEW.md, 1.10) and the model's [eq_shape]
+        (setmodel/theories/ConsistencySpec.v). *)
     Definition quot_eq_shape (Σ : global_env) (name : option kername) : Prop :=
       match name with
       | Some e =>
@@ -1797,7 +1805,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           match m.(ind_bodies) with
           | [b] =>
             b.(ind_sort) = sSProp /\
-            #|b.(ind_ctors)| = 1 /\
+            match b.(ind_ctors) with
+            | [c] => c.(cstr_args) = [] /\ c.(cstr_indices) = [tRel 0]
+            | _ => False
+            end /\
             map decl_body (m.(ind_params) ,,, b.(ind_indices)) = [None; None; None] /\
             map decl_type (m.(ind_params) ,,, b.(ind_indices)) =
               [tRel 1; tRel 0; tSort (sType (Universe.make (LevelExpr.make (Level.lvar 0))))]
