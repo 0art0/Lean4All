@@ -1,0 +1,109 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import BasicAst Universes.
+From MetaRocq.Template Require Ast.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification
+ TemplateNestedPositivity TemplateIndCheck TemplateConversion TemplateConversionTestFixtures TemplateNestedPositivityNativeData.
+From Partial Require Import Util Partial PFix.
+
+Ltac native_nested_exec := unfold nt_native_check, template_nested_positive_constructor;
+ apply template_nested_positivity_graph_value; solve_partial_graph.
+
+Definition nt_native_type_Rel := Eval vm_compute in
+ List.nth 0 nt_native_types (Ast.tSort Sort.type0).
+Example native_Rel_executes : nt_native_check nt_native_type_Rel ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Sort := Eval vm_compute in
+ List.nth 1 nt_native_types (Ast.tSort Sort.type0).
+Example native_Sort_executes : nt_native_check nt_native_type_Sort ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Prod := Eval vm_compute in
+ List.nth 2 nt_native_types (Ast.tSort Sort.type0).
+Example native_Prod_executes : nt_native_check nt_native_type_Prod ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Lambda := Eval vm_compute in
+ List.nth 3 nt_native_types (Ast.tSort Sort.type0).
+Example native_Lambda_executes : nt_native_check nt_native_type_Lambda ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_LetIn := Eval vm_compute in
+ List.nth 4 nt_native_types (Ast.tSort Sort.type0).
+Example native_LetIn_executes : nt_native_check nt_native_type_LetIn ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_App := Eval vm_compute in
+ List.nth 5 nt_native_types (Ast.tSort Sort.type0).
+Example native_App_executes : nt_native_check nt_native_type_App ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Const := Eval vm_compute in
+ List.nth 6 nt_native_types (Ast.tSort Sort.type0).
+Example native_Const_executes : nt_native_check nt_native_type_Const ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Ind := Eval vm_compute in
+ List.nth 7 nt_native_types (Ast.tSort Sort.type0).
+Example native_Ind_executes : nt_native_check nt_native_type_Ind ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Construct := Eval vm_compute in
+ List.nth 8 nt_native_types (Ast.tSort Sort.type0).
+Example native_Construct_executes : nt_native_check nt_native_type_Construct ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Case := Eval vm_compute in
+ List.nth 9 nt_native_types (Ast.tSort Sort.type0).
+Example native_Case_executes : nt_native_check nt_native_type_Case ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Proj := Eval vm_compute in
+ List.nth 10 nt_native_types (Ast.tSort Sort.type0).
+Example native_Proj_executes : nt_native_check nt_native_type_Proj ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Fix := Eval vm_compute in
+ List.nth 11 nt_native_types (Ast.tSort Sort.type0).
+Example native_Fix_executes : nt_native_check nt_native_type_Fix ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_CoFix := Eval vm_compute in
+ List.nth 12 nt_native_types (Ast.tSort Sort.type0).
+Example native_CoFix_executes : nt_native_check nt_native_type_CoFix ↦ true.
+Proof. native_nested_exec. Qed.
+
+Definition nt_native_type_Cumul := Eval vm_compute in
+ List.nth 13 nt_native_types (Ast.tSort Sort.type0).
+Example native_Cumul_executes : nt_native_check nt_native_type_Cumul ↦ true.
+Proof. native_nested_exec. Qed.
+
+Theorem native_typing_all_constructors_execute :
+ All (fun t => nt_native_check t ↦ true) nt_native_types.
+Proof.
+ apply All_cons; [exact native_Rel_executes |].
+ apply All_cons; [exact native_Sort_executes |].
+ apply All_cons; [exact native_Prod_executes |].
+ apply All_cons; [exact native_Lambda_executes |].
+ apply All_cons; [exact native_LetIn_executes |].
+ apply All_cons; [exact native_App_executes |].
+ apply All_cons; [exact native_Const_executes |].
+ apply All_cons; [exact native_Ind_executes |].
+ apply All_cons; [exact native_Construct_executes |].
+ apply All_cons; [exact native_Case_executes |].
+ apply All_cons; [exact native_Proj_executes |].
+ apply All_cons; [exact native_Fix_executes |].
+ apply All_cons; [exact native_CoFix_executes |].
+ apply All_cons; [exact native_Cumul_executes |].
+ apply All_nil.
+Qed.
+
+Theorem native_typing_block_executes :
+ template_nested_positive_block nt_native_prefix native_owner.(inductive_mind) nt_native_block ↦ true.
+Proof. apply nt_native_block_from_constructors. exact native_typing_all_constructors_execute. Qed.
+
+(** Extraction keeps the worker and erases only its finite-domain witness. *)
+Definition nt_native_extracted_result := value
+ (template_nested_positive_block nt_native_prefix native_owner.(inductive_mind) nt_native_block)
+ (proj1 native_typing_block_executes).

@@ -273,4 +273,72 @@ and arity telescope equalities by reflected term comparison, and checks paramete
 and constructor argument counts.
 These are annotation-data checks, not yet a proof that the referenced global
 declarations form a well-typed PCUIC environment. The earlier complete positivity
-certificate remains separate from this ongoing environment certification.
+certificate remains separate; full environment certification is outside the
+current practical annotation-recovery work.
+
+
+## Executable nested positivity
+
+`TemplateNestedPositivity.v` implements the container criterion on named,
+checked Template types. `template_nested_positive_argument`,
+`template_nested_positive_constructor`, and `template_nested_positive_block`
+return partial Boolean computations. Recursive reduction, original uniform
+parameter checks, constructor abstraction, fresh marker search, and nested
+inspection use rocq-partial, without execution fuel. The block entry point
+names raw constructor types over their mutual block before inspecting them.
+
+The worker checks original recursive arguments before substituting actual
+parameters, accepts repeated and higher-order nesting, and checks instantiated
+index types and definitions after eliminating parameter lets. It rejects
+contravariant fields, hidden nonuniform recursion, recursive index values,
+and equality indexed over the recursive carrier. Foreign mutual containers
+remain excluded; ordinary mutual recursion remains available.
+
+`TemplateNestedPositivityTests.v` certifies finite positive and negative
+executions. `tools/test-nested-positivity.py` also runs the extracted OCaml
+worker after proof erasure. `TemplateNestedPositivityNativeTests.v` tests the
+actual quoted PCUIC typing constructors, including their nested conversion
+premises. These execution certificates show what the algorithm computes;
+general soundness, completeness, and totality against the declarative judgment
+remain to be proved before replacing the certified ordinary positivity path
+in the public environment checker.
+
+`TemplateNestedPositivityFresh.v` proves that every marker search terminates
+and returns a name satisfying all freshness checks. Collisions extend the
+module path, whose structural depth is unbounded, rather than a primitive
+string identifier. Its finite syntactic bound is used only in the termination
+proof, never as an execution limit.
+
+`TemplateNestedPositivityUniform.v` proves uniform-parameter checking sound
+and complete for the worker's selected head-reduction relation, and terminating
+when those reductions are accessible. `TemplateNestedPositivityUniformReflection.v` connects these executions to
+PCUIC reduction on typed original parameters, proving soundness for formal
+variable endpoints and completeness for declarative parameter reductions.
+The remaining abstraction/nesting correspondence is still required for the
+general checker theorem.
+
+`TemplateNestedPositivityAbstraction.v` proves that accepted constructor
+abstractions satisfy an erasure-level structural judgment recording the
+original uniform-parameter reductions and all product, lambda, and nested
+inductive fields. It also proves that a distinct marker replaces every
+occurrence of the original container head. Reflecting this intermediate
+judgment to PCUIC and proving whole-checker correspondence remain separate
+obligations; the certified environment checker still uses ordinary positivity.
+
+`PCUICNestedPositivityFreshness.v` and
+`TemplateNestedPositivityFreshReflection.v` connect fresh markers to a
+well-formed, completely translated PCUIC prefix: neither a well-typed term
+nor a declared constant body can contain the generated marker. This also
+covers names hidden behind constant unfolding, without scanning all constant
+bodies during marker search.
+
+Nested inspection tries every parameter prefix from the minimum containing
+recursive occurrences through the declaration's parameter count. Trying only
+the minimum is incomplete when a later uniform parameter reduces away an
+occurrence of an earlier one. The regression suite includes this case with
+both a declarative positivity witness and executable acceptance.
+`TemplateNestedPositivityProperties.v` proves that successful prefix search
+selects a successful candidate, that it accepts any successful candidate when
+all attempts terminate, and that a finite list of terminating attempts
+terminates. Candidate enumeration is bounded by declaration metadata, not an
+execution budget.

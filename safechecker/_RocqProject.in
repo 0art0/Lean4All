@@ -225,3 +225,15 @@ theories/PCUICNativeTypingAnnotation.v
 theories/PCUICNativeTypingRecoveredTypes.v
 theories/PCUICNativeTypingRecoveredBlock.v
 theories/PCUICNativeTypingRecoveredBlockChecks.v
+
+theories/TemplateNestedPositivity.v
+theories/TemplateNestedPositivityFresh.v
+theories/PCUICNestedPositivityFreshness.v
+theories/TemplateNestedPositivityFreshReflection.v
+theories/TemplateNestedPositivityUniform.v
+theories/TemplateNestedPositivityUniformReflection.v
+theories/TemplateNestedPositivityAbstraction.v
+theories/TemplateNestedPositivityProperties.v
+theories/TemplateNestedPositivityTests.v
+theories/TemplateNestedPositivityNativeData.v
+theories/TemplateNestedPositivityNativeTests.v
