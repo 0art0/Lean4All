@@ -385,3 +385,19 @@ applies this whole-block theorem to its actual declaration. This establishes
 execution soundness for the raw grammar; the interpretation of symbolic fields
 into the PCUIC judgment, general completeness/totality, and replacement of the
 certified environment-checker path remain to be proved.
+
+`PCUICNestedPositivityRenaming.v` and the `MarkerContexts`, `MarkerReduction`,
+`AbstractionAnnotations`, `AbstractionRenaming`, and `MarkerConditions` modules
+prove that permutations of undeclared inductive names preserve syntax,
+closedness, selected reductions, original constructor abstraction, and nesting
+guards, modulo annotation caches where necessary. Environmental invariance
+comes from checked declarations, including constant bodies and declared case
+contexts; it is not an extra freshness axiom.
+`PCUICNestedPositivityMarkerTransport.v` extends this to the complete argument,
+container, and outer-constructor judgments, including nested universal marker
+callbacks. `MarkerChoice` and `PCUICNestedPositivitySelectedMarker.v` derive the
+nesting introduction rule from constructor-field certificates for just one
+admissible marker. Thus the executable marker choice is sufficient for the
+declarative universal condition once its instantiated fields are interpreted.
+The general raw-to-PCUIC field interpretation and checker completeness/totality
+remain separate obligations before replacing the certified environment path.
