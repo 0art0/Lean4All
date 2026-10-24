@@ -459,8 +459,8 @@ Proof.
       intro agree. destruct (declarative_neutral_fix_left agree) as (mfix' & e & _).
       destruct (lift_fix_inv _ _ _ _ e) as (mfix0 & e' & _). exfalso. injection e' as _ e'.
       exact (neq (eq_sym e')). }
-  destruct (inversion_tFix (wfΣ := wfΣ) typedX) as [decl [wfΓ [guard [nth [typedL [bodiesL wff]]]]]].
-  destruct (inversion_tFix (wfΣ := wfΣ) typedY) as [decl' [_ [guard' [_ [typedR [bodiesR wff']]]]]].
+  destruct (inversion_tFix (wfΣ := wfΣ) typedX) as [decl [wfΓ [guard [nth [typedL [bodiesL [wff obs]]]]]]].
+  destruct (inversion_tFix (wfΣ := wfΣ) typedY) as [decl' [_ [guard' [_ [typedR [bodiesR [wff' obs']]]]]]].
   destruct (block_complete bound ih Γ Δ wfExtended wfΓ mfix es0 typedL bodiesL typedR bodiesR certs)
     as [b [graphB correctB]].
   exists b. split; [exact graphB|].
