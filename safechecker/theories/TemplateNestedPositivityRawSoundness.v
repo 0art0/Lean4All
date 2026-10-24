@@ -1,8 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
 (** Accepted executions produce structural raw positivity certificates. The
     certificate records original abstraction/uniformity, a fresh symbolic head,
-    an admissible prefix, and every instantiated constructor. Interpreting its
-    symbolic fields in the PCUIC judgment is a separate remaining obligation. *)
+    an admissible prefix, and every instantiated constructor. The PCUIC interpretation
+    of symbolic fields is in TemplateNestedPositivityFieldInterpretation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast AstUtils.

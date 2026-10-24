@@ -280,147 +280,91 @@ current practical annotation-recovery work.
 ## Executable nested positivity
 
 `TemplateNestedPositivity.v` implements the container criterion on named,
-checked Template types. `template_nested_positive_argument`,
-`template_nested_positive_constructor`, and `template_nested_positive_block`
-return partial Boolean computations. Recursive reduction, original uniform
-parameter checks, constructor abstraction, fresh marker search, and nested
-inspection use rocq-partial, without execution fuel. The block entry point
-names raw constructor types over their mutual block before inspecting them.
+checked Template types. Its argument, constructor and block entry points return
+partial Boolean computations. Reduction, original uniform-parameter checking,
+constructor abstraction, fresh-marker search and nested inspection use
+rocq-partial without execution fuel. The block entry point names raw constructor
+types over their mutual block before inspecting them.
 
-The worker checks original recursive arguments before substituting actual
-parameters, accepts repeated and higher-order nesting, and checks instantiated
-index types and definitions after eliminating parameter lets. It rejects
-contravariant fields, hidden nonuniform recursion, recursive index values,
-and equality indexed over the recursive carrier. Foreign mutual containers
-remain excluded; ordinary mutual recursion remains available.
+The worker accepts repeated and higher-order nesting, checks uniformity before
+actual substitution, and checks instantiated index domains and definitions after
+eliminating parameter lets. It rejects contravariant fields, hidden nonuniform
+recursion, recursive index values, and equality at the recursive carrier. Foreign
+mutual containers remain excluded; ordinary mutual recursion remains available.
 
-`TemplateNestedPositivityTests.v` certifies finite positive and negative
-executions. `tools/test-nested-positivity.py` also runs the extracted OCaml
-worker after proof erasure. `TemplateNestedPositivityNativeTests.v` tests the
-actual quoted PCUIC typing constructors, including their nested conversion
-premises. These execution certificates show what the algorithm computes;
-general soundness, completeness, and totality against the declarative judgment
-remain to be proved before replacing the certified ordinary positivity path
-in the public environment checker.
+`TemplateNestedPositivityTests.v` certifies positive and negative executions.
+`tools/test-nested-positivity.py` runs the extracted OCaml worker after proof
+erasure. The native regression checks all 14 actual quoted PCUIC typing
+constructors, including their nested conversion premises.
 
-`TemplateNestedPositivityFresh.v` proves that every marker search terminates
-and returns a name satisfying all freshness checks. Collisions extend the
-module path, whose structural depth is unbounded, rather than a primitive
-string identifier. Its finite syntactic bound is used only in the termination
-proof, never as an execution limit.
+`TemplateNestedPositivityCorrectness.v` proves that accepted argument,
+constructor-list and whole-block executions imply PCUIC nested positivity.
+Inputs are typed in the checked arities environment and declarations completely
+translate the well-formed prefix. Constructors also have their canonical
+shape and exact metadata encoding. `PCUICNestedPositivityInitialSignature.v`
+derives the initial symbolic signature from that arities environment; typing
+supplies closure and head saturation. The result is positivity in the completed
+prefix, without requiring symbolic fields to be typable.
 
-`TemplateNestedPositivityUniform.v` proves uniform-parameter checking sound
-and complete for the worker's selected head-reduction relation, and terminating
-when those reductions are accessible.
-`TemplateNestedPositivityUniformReflection.v` connects these executions to
-PCUIC reduction on typed original parameters, proving soundness for formal
-variable endpoints and completeness for declarative parameter reductions.
-Instantiated-field correspondence remains required for the general checker
-theorem.
+`TemplateNestedPositivityEvidence.v` obtains those constructor inputs from the
+existing direct checker's evidence, including canonical shape, and turns accepted
+nested executions into `on_constructors` with exact encoding and source readback.
+`TemplateDirectBlockPositivity.v` exposes the common formation lemma for nested
+witnesses; its ordinary wrapper remains available. **General completeness,
+totality and replacement of the public environment checker's ordinary positivity
+path remain outstanding.** The soundness results alone do not assert that every
+nested request terminates or that every declaratively positive input is accepted.
 
-`TemplateNestedPositivityAbstraction.v` proves that accepted constructor
-abstractions satisfy an erasure-level structural judgment recording the
-original uniform-parameter reductions and all product, lambda, and nested
-inductive fields. It also proves that a distinct marker replaces every
-occurrence of the original container head. Its PCUIC reflection is described
-below; the certified environment checker still uses ordinary positivity.
+`TemplateNestedPositivityRawSoundness.v` first turns successful executions into
+structural certificates recording the selected declaration, original abstraction,
+uniformity, fresh marker, parameter prefix and every instantiated field.
+`TemplateNestedPositivityFieldInterpretation.v` interprets these certificates by
+mutual structural recursion, including all nested fields, and handles outer
+constructors separately. Its opaque instantiation lemma keeps independent
+readback and invariant proofs outside the recursive proof term. The field and
+opening readback modules supply canonical telescope, absence and metadata facts.
 
-`PCUICNestedPositivityFreshness.v` and
-`TemplateNestedPositivityFreshReflection.v` connect fresh markers to a
-well-formed, completely translated PCUIC prefix: neither a well-typed term
-nor a declared constant body can contain the generated marker. This also
-covers names hidden behind constant unfolding, without scanning all constant
-bodies during marker search.
+`TemplateNestedPositivityUniform.v` proves uniform-parameter checking sound and
+complete for its selected reduction relation, and terminating when reductions
+are accessible. `UniformReflection` relates these executions to typed PCUIC
+reduction, with exact reflection at formal-variable endpoints.
+`Abstraction` and `AbstractionReflection` certify abstraction of original typed
+constructors, including products, lambdas, nested arguments and reductions.
+`Instantiation` proves exact erasure after substitution of parameters/universes
+and equality of the executable and declarative index-domain guards.
+`PCUICNestedPositivitySourceTyping.v` derives original constructor-source typing
+from declarations; `TemplateNestedPositivityDeclared.v` connects it to readback.
 
 Nested inspection tries every parameter prefix from the minimum containing
-recursive occurrences through the declaration's parameter count. Trying only
-the minimum is incomplete when a later uniform parameter reduces away an
-occurrence of an earlier one. The regression suite includes this case with
-both a declarative positivity witness and executable acceptance.
-`TemplateNestedPositivityProperties.v` proves that successful prefix search
-selects a successful candidate, that it accepts any successful candidate when
-all attempts terminate, and that a finite list of terminating attempts
-terminates. Candidate enumeration is bounded by declaration metadata, not an
-execution budget.
+recursive occurrences through the declaration's parameter count. A later
+uniform parameter can reduce away an occurrence of an earlier parameter, so
+trying only the minimum is incomplete. The regression suite covers this case.
+`TemplateNestedPositivityProperties.v` proves acceptance of a successful candidate
+when all attempts terminate and termination of a finite list of terminating
+attempts. These metadata bounds are not execution budgets.
 
-`TemplateNestedPositivityAbstractionReflection.v` reflects successful
-abstraction of typed original constructor syntax to PCUIC's
-`abstract_nested_constructor`, preserving the source annotations and proving
-that its output erases to the computed result. Formal parameter variables,
-typed uniformity reductions, nested inductive arguments, products, lambdas,
-and head reductions are all covered. This proves the abstraction phase's
-correspondence; the subsequent instantiated-field positivity phase and the
-whole-checker completeness/totality proofs remain outstanding.
+`TemplateNestedPositivityFresh.v` proves marker search total: collisions extend
+the module path, whose structural depth is unbounded. The finite bound occurs
+only in the proof. Freshness reflection excludes the marker from typed terms and
+checked declarations, including constant bodies. The renaming, marker transport,
+and selected-marker modules derive the universal-marker condition from evidence
+for the worker's single fresh marker. Annotation transport preserves positivity
+across recovered caches when the resulting terms are closed.
 
-`TemplateNestedPositivityInstantiation.v` proves exact readback of the original
-constructor telescope, its formal parameter variables, and substitution of
-actual parameters/universes into an accepted abstraction. The executable
-index-domain guard is equal to `nested_indices_nonrecursive`, including
-parameter lets and local index definitions. Its combined theorem gives a
-PCUIC abstraction witness whose instantiated erasure is exactly the term
-passed to the field checker. Abstraction and instantiation also preserve
-closedness, including cached annotations, without requiring the symbolic
-marker to be declared. Positivity of those instantiated fields under
-fresh marker heads is still a separate proof obligation.
+`PCUICNestedPositivitySaturation.v` records full application of computational
+inductive and constructor heads under signatures supporting symbolic markers.
+Typing supplies saturation; signature extension, substitution, universe
+instantiation, selected reduction and abstraction preserve it. The context,
+reduction and abstraction companions derive the necessary declaration facts.
+`ConstructorShape` preserves the canonical telescope and final head.
+`PCUICNestedPositivitySymbolicSignature.v` tracks declared/current arities and
+active markers, and proves preservation when a fresh marker is added.
 
-`PCUICNestedPositivitySourceTyping.v` derives typing of each original container
-constructor source from its checked declaration, including completion of the
-arities environment and typed elimination of parameter lets.
-`TemplateNestedPositivityDeclared.v` discharges the original-source premise of
-abstraction/instantiation reflection from that metadata and proves instantiated
-fields closed using the declaration arity and closed actual arguments.
-`PCUICNestedPositivityAnnotations.v` transports nested argument, container, and
-outer-constructor positivity across changes to annotation caches, provided the
-new term is closed. Its nesting case checks every instantiated constructor and
-preserves the universal fresh-marker obligation. These are components of the
-pending general execution correspondence; the certified environment checker
-still uses its established ordinary-positivity implementation.
-
-`TemplateNestedPositivityRawSoundness.v` proves that accepted argument,
-constructor, and whole-block executions yield independent structural Template
-certificates. A nested certificate records the actual checked declaration,
-original uniformity/abstraction derivations, fresh marker, selected admissible
-prefix, and positivity of every instantiated field. The native typing regression
-applies this whole-block theorem to its actual declaration. This establishes
-execution soundness for the raw grammar; the interpretation of symbolic fields
-into the PCUIC judgment, general completeness/totality, and replacement of the
-certified environment-checker path remain to be proved.
-
-`PCUICNestedPositivityRenaming.v` and the `MarkerContexts`, `MarkerReduction`,
-`AbstractionAnnotations`, `AbstractionRenaming`, and `MarkerConditions` modules
-prove that permutations of undeclared inductive names preserve syntax,
-closedness, selected reductions, original constructor abstraction, and nesting
-guards, modulo annotation caches where necessary. Environmental invariance
-comes from checked declarations, including constant bodies and declared case
-contexts; it is not an extra freshness axiom.
-`PCUICNestedPositivityMarkerTransport.v` extends this to the complete argument,
-container, and outer-constructor judgments, including nested universal marker
-callbacks. `MarkerChoice` and `PCUICNestedPositivitySelectedMarker.v` derive the
-nesting introduction rule from constructor-field certificates for just one
-admissible marker. Thus the executable marker choice is sufficient for the
-declarative universal condition once its instantiated fields are interpreted.
-The general raw-to-PCUIC field interpretation and checker completeness/totality
-remain separate obligations before replacing the certified environment path.
-
-`PCUICNestedPositivitySaturation.v` records full application of every
-computational inductive/constructor head using a signature that can contain
-symbolic markers. Typing establishes this invariant; signature extensions,
-substitution, universe instantiation, selected reduction, and original
-constructor abstraction preserve it. The `SaturationContexts`,
-`SaturationReduction`, and `SaturationAbstraction` modules derive the required
-environment facts from checked declarations. `ConstructorShape` separately
-preserves the canonical constructor telescope and its final head.
-`TemplateNestedPositivitySaturation.v` uses these invariants for exact head
-readback without assigning types to temporary markers.
-
-`TemplateNestedPositivityReduction.v` checks full constructor applications at
-the selected fixpoint, projection, and case redexes. Case reduction also checks
-parameter and universe reconstruction.
-The ordinary reducer relies on typed inputs for those facts; symbolic fields
-need explicit checks. Regression pairs retain valid reductions and reject extra
-constructor arguments and incompatible case universe instances.
-`TemplateNestedPositivityCaseReadback.v` proves reconstruction and substitution
-of declared case fields using computational parameter instantiation, including
-parameter/field lets and branch binder names, without parameter typing premises.
-General guarded-reduction reflection and whole-field interpretation remain to
-be composed before certified checker integration.
+`TemplateNestedPositivityReduction.v` guards constructor applications at selected
+fixpoint, projection and case redexes, also checking case parameter/universe
+reconstruction. Regression pairs retain valid reductions and reject extra
+constructor arguments and incompatible universe instances. `CaseReadback`
+reconstructs declared case fields, including parameter/field lets and branch
+names. `ReductionReflection` reflects every successful guarded step into a PCUIC
+positivity step with the exact erased result, using structural saturation and
+complete declaration readback instead of symbolic-field typing.

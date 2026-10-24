@@ -108,6 +108,29 @@ Proof.
   eapply positive_constructor_prefix; [exact wfAr|apply arities_positivity_prefix|exact hInj|exact hHeads|eassumption|exact typed].
 Qed.
 
+Lemma direct_evidence_on_nested_constructor {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
+    kn md ninds i body raw data
+    (wfAr : wf (arities_env Σ kn md))
+    (evidence : direct_constructor_evidence (arities_env Σ kn md)
+      kn ninds i (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort) raw data)
+    (relevant : isSortRel body.(ind_sort) body.(ind_relevance))
+    (positive : nested_positive_constructor Σ kn md i [] (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_type)) :
+  on_constructor (lift_typing typing) Σ kn md i body body.(ind_indices)
+    (constructor_source _ _ _ _ _ _ _ _ _ _ evidence)
+    (assumption_sorts (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_args)).
+Proof.
+  destruct evidence as [cd shape arity context indices typed readback erased sorts]. cbn in positive |- *.
+  refine {| cstr_args_length := arity; cstr_eq := shape; on_ctype := _;
+    on_cargs := sorts_local_ctx_of_wf_local _ context; on_cindices := _;
+    on_ctype_positive := positive; on_lets_in_type := I |}.
+  - split; [exact tt|]. eexists. split; [exact typed|]. split; [exact I|].
+    now rw !relevance_it_sort_of_prod.
+  - eapply ctx_inst_impl; [exact indices|]. intros t A termTyped.
+    split; [exact termTyped|].
+    destruct (annotated_typing_boundary (wfΣ := wfAr) termTyped) as [s sorted].
+    exists s. split; [exact sorted|]. split; exact I.
+Qed.
+
 Lemma direct_evidence_on_constructor {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
     kn md ninds i body raw data
     (wfAr : wf (arities_env Σ kn md))
@@ -119,16 +142,8 @@ Lemma direct_evidence_on_constructor {cf : checker_flags} {gc : GuardChecker} {g
     (constructor_source _ _ _ _ _ _ _ _ _ _ evidence)
     (assumption_sorts (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_args)).
 Proof.
-  destruct evidence as [cd shape arity context indices typed readback erased sorts]. cbn in positive |- *.
-  refine {| cstr_args_length := arity; cstr_eq := shape; on_ctype := _;
-    on_cargs := sorts_local_ctx_of_wf_local _ context; on_cindices := _;
-    on_ctype_positive := positive_constructor_is_nested _ _ _ _ _ _ positive; on_lets_in_type := I |}.
-  - split; [exact tt|]. eexists. split; [exact typed|]. split; [exact I|].
-    now rw !relevance_it_sort_of_prod.
-  - eapply ctx_inst_impl; [exact indices|]. intros t A termTyped.
-    split; [exact termTyped|].
-    destruct (annotated_typing_boundary (wfΣ := wfAr) termTyped) as [s sorted].
-    exists s. split; [exact sorted|]. split; exact I.
+  apply (direct_evidence_on_nested_constructor Σ kn md ninds i body raw data wfAr evidence relevant).
+  exact (positive_constructor_is_nested _ _ _ _ _ _ positive).
 Qed.
 
 Lemma direct_constructor_evidence_list {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
