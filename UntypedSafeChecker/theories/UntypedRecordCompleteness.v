@@ -31,7 +31,7 @@ Module C := TypingCertificates.
 
 Section Record.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -278,8 +278,8 @@ Definition head_cases_from_neutral (no : untyped_neutral_case_obligations) :
 Definition completeness_from_neutral (no : untyped_neutral_case_obligations) :
  untyped_completeness_obligations (Σ := Σ) (declarations := declarations) :=
  {| obligation_values := fun Γ t u A A' s s' n nA certL earlier left right sorted sorted' comparable =>
-      values_complete wfΣ hInj hNorm hComparison translated
-        (head_step_complete wfΣ hInj hNorm hComparison translated (head_cases_from_neutral no))
+      values_complete wfΣ hInj hHeads hNorm hComparison translated
+        (head_step_complete wfΣ hInj hHeads hNorm hComparison translated (head_cases_from_neutral no))
         Γ t u A A' s s' n nA certL earlier left right sorted sorted' comparable |}.
 
 (** Completeness of the checker, up to the neutral head case. *)

@@ -43,7 +43,7 @@ Module C := TypingCertificates.
 
 Section Global.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -540,7 +540,7 @@ Proof.
     apply (cast_top (fun x => cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv x (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H)).
     apply (cast_top (fun y => cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv i.(hi_t) y H)).
     exact (conversion_retype wfΣ converted leftH). }
-  destruct (eta_descent wfΣ hInj hNorm hComparison translated (nf_size i.(hi_n)) _ _ _ i.(hi_A) False
+  destruct (eta_descent wfΣ hInj hHeads hNorm hComparison translated (nf_size i.(hi_n)) _ _ _ i.(hi_A) False
     (S (nf_size m)) m (Nat.lt_succ_diag_r _) [] [] H nH _ sprop
     (typing_wf_local left)
     (inr (mfix; idx; args; et))
@@ -569,7 +569,7 @@ Proof.
   pose proof (argCerts'' := All_impl argCerts' (fun a c => spine_certificate_weaken _ (S (nf_size nargsC)) (nf_size i.(hi_n)) a ltac:(lia) c)).
   pose proof (defCerts' := All_impl defCerts (fun d c => definition_certificate_weaken _ _ (nf_size ndsC) (nf_size i.(hi_n)) d ltac:(lia) c)).
   assert (typedX : typing Σ i.(hi_Γ) (mkApps (tCoFix mfix idx) args) i.(hi_A)) by (rewrite <- et; exact left).
-  destruct (cofix_shape_complete wfΣ hInj hNorm hComparison translated (nf_size i.(hi_n)) ih i.(hi_Γ) Δ mfix idx args
+  destruct (cofix_shape_complete wfΣ hInj hHeads hNorm hComparison translated (nf_size i.(hi_n)) ih i.(hi_Γ) Δ mfix idx args
     i.(hi_u) extra _ _ wfΔ typedX right stop' argCerts'' defCerts') as [answer [e correct]].
   unfold head_answer. exists answer. split; [rewrite et; exact e|].
   intro converted. destruct (transfer converted) as [convExp].
@@ -623,7 +623,7 @@ Theorem untyped_complete Γ t u A s (left : typing Σ Γ t A) (right : typing Σ
     hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
     (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
-  exact (untyped_complete_from_tops wfΣ hInj hNorm hComparison translated tops_complete Γ t u A s left right sorted).
+  exact (untyped_complete_from_tops wfΣ hInj hHeads hNorm hComparison translated tops_complete Γ t u A s left right sorted).
 Qed.
 
 End Global.

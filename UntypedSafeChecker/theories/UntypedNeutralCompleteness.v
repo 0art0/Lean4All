@@ -95,7 +95,7 @@ Proof. exact (fst (nf_size_rename_gen (S (nf_size n)) n ltac:(lia) f)). Qed.
 
 Section Neutral.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -200,7 +200,7 @@ Proof.
   intro derivation.
   exact (untyped_graph_ind declarations universes sound_request
     (untyped_step_sound (untyped_obligations wfΣ hInj hNorm translated
-      (untyped_local_sound wfΣ hInj hNorm hComparison translated) (untyped_case_sound wfΣ hInj translated)))
+      (untyped_local_sound wfΣ hInj hHeads hNorm hComparison translated) (untyped_case_sound wfΣ hInj hHeads translated)))
     _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl).
 Qed.
 
@@ -212,9 +212,23 @@ Lemma whne_app_variable Γ X T na sa sb A B i :
   C.whne Σ Γ X -> typing Σ Γ X T -> option_map decl_body (nth_error Γ i) = Some None ->
   C.whne Σ Γ (tApp na sa sb A B X (tRel i)).
 Proof.
-  intros neutral typed var. pose proof (copy := neutral). unfold C.whne in neutral. depelim neutral.
-  all: try solve [apply C.dn_whne_app; [exact copy|reflexivity]].
-  - apply C.dn_whne_app; [exact copy|].
+  intros neutral typed var. pose proof (copy := neutral).
+  (* An eliminator waiting for its matched node gets the variable there: a
+     stuck eliminator spine, since a variable is not a [Quot.mk] spine. *)
+  destruct (quot_eliminator_headb Σ X) eqn:eliminator.
+  { destruct (quot_eliminator_headb_inv X eliminator)
+      as (c & u & decl & declared & [(n1 & n2 & n3 & n4 & n5 & -> & kind)|(n1 & n2 & n3 & n4 & -> & kind)]).
+    - change (tApp na sa sb A B (mkApps (tConst c u) [n1; n2; n3; n4; n5]) (tRel i))
+        with (mkApp (mk_app_annot na sa sb A B (tRel i)) (mkApps (tConst c u) [n1; n2; n3; n4; n5])).
+      rewrite <- mkApps_snoc. cbn [app].
+      eapply C.dn_whne_quot_lift_stuck; [exact declared|exact kind|apply C.dn_whne_rel; exact var|reflexivity].
+    - change (tApp na sa sb A B (mkApps (tConst c u) [n1; n2; n3; n4]) (tRel i))
+        with (mkApp (mk_app_annot na sa sb A B (tRel i)) (mkApps (tConst c u) [n1; n2; n3; n4])).
+      rewrite <- mkApps_snoc. cbn [app].
+      eapply C.dn_whne_quot_ind_stuck; [exact declared|exact kind|apply C.dn_whne_rel; exact var|reflexivity]. }
+  unfold C.whne in neutral. depelim neutral.
+  all: try solve [apply C.dn_whne_app; [exact copy|reflexivity|exact eliminator]].
+  - apply C.dn_whne_app; [exact copy| |exact eliminator].
     unfold isFixApp, head, decompose_app in *. cbn [decompose_app_rec].
     rewrite fst_decompose_app_rec. assumption.
   - exfalso. destruct (inversion_tFix typed) as (decl & _ & _ & nth & _).
@@ -289,7 +303,7 @@ Lemma whnf_spine_head Γ Z args : C.whnf Σ Γ (mkApps Z args) -> C.whnf Σ Γ Z
 Proof.
   induction args as [|a args IH] using rev_ind; intro normal; [exact normal|].
   rewrite mkApps_snoc in normal. unfold mkApp in normal.
-  apply IH. eapply application_whnf_function. exact normal.
+  apply IH. eapply application_whnf_function; [eassumption|exact normal].
 Qed.
 
 (** The shapes a neutral term can take. *)
@@ -550,6 +564,14 @@ Proof.
   rewrite mkApps_snoc. intro neutral. unfold C.whne in neutral. depelim neutral.
   all: try solve [apply IH; assumption].
   all: match goal with
+    | x : mkApps ?z ?l = PCUICAst.mkApp ?n5 (PCUICAst.mkApp ?n4 (PCUICAst.mkApp ?n3 (PCUICAst.mkApp ?n2 (PCUICAst.mkApp ?n1 (tConst ?c ?u))))) |- _ =>
+      change (mkApps z l = mkApps (tConst c u) [n1; n2; n3; n4; n5]) in x;
+      destruct (mkApps_notApp_inj z (tConst c u) _ _ nonapp eq_refl x) as [-> _];
+      eapply C.dn_whne_const; [eassumption|eapply (quot_constant_body wfΣ); eassumption]
+    | x : mkApps ?z ?l = PCUICAst.mkApp ?n4 (PCUICAst.mkApp ?n3 (PCUICAst.mkApp ?n2 (PCUICAst.mkApp ?n1 (tConst ?c ?u)))) |- _ =>
+      change (mkApps z l = mkApps (tConst c u) [n1; n2; n3; n4]) in x;
+      destruct (mkApps_notApp_inj z (tConst c u) _ _ nonapp eq_refl x) as [-> _];
+      eapply C.dn_whne_const; [eassumption|eapply (quot_constant_body wfΣ); eassumption]
     | x : _ = mkApps (tFix ?mfix ?idx) _ |- _ =>
       destruct (mkApps_notApp_inj (tFix mfix idx) Z _ _ eq_refl nonapp (eq_trans (eq_sym x) (eq_sym (mkApps_snoc Z args a)))) as [<- _];
       discriminate nonfix
@@ -1373,7 +1395,7 @@ Theorem untyped_complete_from_obligations (shapes : untyped_neutral_shape_obliga
   exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
     (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
-  exact (untyped_complete_from_neutral wfΣ hInj hNorm hComparison translated
+  exact (untyped_complete_from_neutral wfΣ hInj hHeads hNorm hComparison translated
     (neutral_obligations_from shapes tops) Γ t u A s left right sorted).
 Qed.
 

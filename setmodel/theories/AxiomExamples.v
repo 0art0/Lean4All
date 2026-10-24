@@ -75,7 +75,7 @@ Definition iff_decl :=
   {| cst_type := prod s1 s1 (tSort sProp) (prod s1 s1 (tSort sProp) (tSort sProp));
      cst_body := Some (lam s1 s1 (tSort sProp) (lam s1 s1 (tSort sProp)
        (tInd (mkInd and_kn 0) [] [prod sProp sProp (tRel 1) (tRel 1); prod sProp sProp (tRel 0) (tRel 2)])));
-     cst_universes := Monomorphic_ctx; cst_relevance := Relevant |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None |}.
 
 (** The declarations, the last one first, as in [global_declarations]. *)
 Definition rocq_decls : global_declarations :=
@@ -259,7 +259,7 @@ Definition FalseT := tInd (mkInd False_kn 0) [] [].
 Definition not_decl :=
   {| cst_type := prod s1 s1 (tSort sProp) (tSort sProp);
      cst_body := Some (lam s1 s1 (tSort sProp) (prod sProp sProp (tRel 0) FalseT));
-     cst_universes := Monomorphic_ctx; cst_relevance := Relevant |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None |}.
 
 Definition classical_decls : global_declarations :=
   [(not_kn, ConstantDecl not_decl); (False_kn, InductiveDecl False_block); (or_kn, InductiveDecl or_block)]
@@ -473,7 +473,7 @@ Proof. reflexivity. Qed.
 (** ** Whole environments *)
 
 Definition ax (T : term) : constant_body :=
-  {| cst_type := T; cst_body := None; cst_universes := Monomorphic_ctx; cst_relevance := Relevant |}.
+  {| cst_type := T; cst_body := None; cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None |}.
 
 Definition axioms_env : global_env :=
   {| universes := ContextSet.empty; retroknowledge := Retroknowledge.empty;

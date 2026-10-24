@@ -95,7 +95,7 @@ Proof. reflexivity. Qed.
 
 Section Fix.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -494,7 +494,7 @@ Proof.
   destruct (typing_spine_head _ _ _ _ typedX) as [TZ' typedZ].
   assert (typedY' : typing Σ Γ (mkApps W bargs) TY) by (rewrite splitY; exact typedY).
   destruct (typing_spine_head _ _ _ _ typedY') as [TW typedW].
-  assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head _ _ bargs); rewrite splitY; exact normalY).
+  assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head wfΣ _ _ bargs); rewrite splitY; exact normalY).
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) (mkApps (lift0 #|Δ| Y) extra) ->
     (#|args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
     All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
@@ -552,7 +552,7 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound wfΣ hInj hNorm hComparison translated Γ Z W
+      * destruct (neutral_answer_sound wfΣ hInj hHeads hNorm hComparison translated Γ Z W
           (neutral_graph _ _ _ _ execHead) _ _ typedZ typedW) as [headsConv].
         destruct (spine_walk wfΣ hInj hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
           (All_impl certs (fun x => spine_certificate_weaken _ _ _ x small)) len (_; headsConv))
@@ -637,7 +637,7 @@ Proof.
   destruct (typing_spine_head _ _ _ _ typedX) as [TZ' typedZ].
   assert (typedY' : typing Σ Γ (mkApps W bargs) TY) by (rewrite splitY; exact typedY).
   destruct (typing_spine_head _ _ _ _ typedY') as [TW typedW].
-  assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head _ _ bargs); rewrite splitY; exact normalY).
+  assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head wfΣ _ _ bargs); rewrite splitY; exact normalY).
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) (mkApps (lift0 #|Δ| Y) extra) ->
     (#|args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
     All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
@@ -694,7 +694,7 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound wfΣ hInj hNorm hComparison translated Γ Z W
+      * destruct (neutral_answer_sound wfΣ hInj hHeads hNorm hComparison translated Γ Z W
           (neutral_graph _ _ _ _ execHead) _ _ typedZ typedW) as [headsConv].
         destruct (spine_walk wfΣ hInj hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
           certs len (_; headsConv))

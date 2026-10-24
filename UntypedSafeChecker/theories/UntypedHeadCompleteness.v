@@ -489,10 +489,10 @@ Proof.
  pose proof (right := i.(hi_right)). pose proof (comparable := i.(hi_comparable)).
  set (Γ := i.(hi_Γ)) in *. set (t := i.(hi_t)) in *. set (u := i.(hi_u)) in *.
  set (A := i.(hi_A)) in *. set (s := i.(hi_s)) in *.
- destruct (infer_total wfΣ hInj hNorm hComparison translated Γ t A left) as [X [typedX inferG]].
+ destruct (infer_total wfΣ hInj hHeads hNorm hComparison translated Γ t A left) as [X [typedX inferG]].
  pose proof (typesAX := ComputationalSoundness.typing_types_comparison wfΣ left typedX sorted).
  destruct (cumul_typing wfΣ _ _ _ _ _ typesAX) as [_ sortedX].
- destruct (type_head_total wfΣ hInj hNorm hComparison translated Γ X s sortedX) as [H [[convXH whnfH] whnfG]].
+ destruct (type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ X s sortedX) as [H [[convXH whnfH] whnfG]].
  destruct (cumul_typing wfΣ _ _ _ _ _ convXH) as [_ sortedH].
  pose proof (convAH := cumul_Trans _ _ _ _ _ _ _ _ (wf_local_closed_context (typing_wf_local left)) typesAX convXH).
  (* The runtime probe. *)

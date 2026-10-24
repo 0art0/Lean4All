@@ -76,7 +76,7 @@ Lemma type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
  {H & cumulSpec0 typing Σ Γ Conv A H (tSort s) * C.whnf Σ Γ H *
    graph body (untyped_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
 Proof.
- destruct (template_split_type_head_total wfΣ hInj hNorm hComparison translated Γ A s sorted) as [H [[conv stop] derivation]].
+ destruct (template_split_type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ A s sorted) as [H [[conv stop] derivation]].
  exists H. split; [split; [exact conv|exact stop]|]. apply transfer_local. exact derivation.
 Qed.
 

@@ -160,7 +160,7 @@ Proof.
     cbn [trans Untyped.template_relevance].
     match goal with d : declared_constant _ cst decl |- _ =>
       pose proof (look := declared_constant_to_gen (wfΣ := wfΣ) d);
-      destruct (on_declared_constant wfΣ d) as [_ (s1 & hs & _ & hrel)] end.
+      destruct (on_declared_constant wfΣ d) as [[_ (s1 & hs & _ & hrel)] _] end.
     unfold declared_constant_gen in look.
     rewrite (template_lookup_translated _ _ cst translated). unfold lookup_env in look.
     match goal with |- context [lookup_global ?d cst] =>

@@ -352,7 +352,8 @@ Example: `fun (x : nat) => x` is
 ```
 {"univs":{"cstrs":[C..],"levels":[l..]}}
    C = {"l":a,"r":b,"type":"le"|"eq"}
-{"retro":{"array":n|null,"float":n|null,"int":n|null,"string":n|null}}
+{"retro":{"array":n|null,"eq":n|null,"float":n|null,"int":n|null,"quot":n|null,"quotMk":n|null,
+          "string":n|null}}
 ```
 
 - `univs` is the global context set:
@@ -364,12 +365,15 @@ Example: `fun (x : nat) => x` is
     order and duplicates do not matter, and the round trip is up to set equality
     (`canon_env`, section 13).
 - `retro` lists the kernames (name ids) of the primitive types `array`, `float`, `int`
-  and `string` registered in the retroknowledge, or `null`.
+  and `string` registered in the retroknowledge, or `null`, and the names of the quotient
+  schema (`Retroknowledge.retro_quot`, `retro_quot_mk`, `retro_eq`): `quot` is the quotient
+  type, `quotMk` its constructor and `eq` the equality type (TO_REVIEW.md, 1.10). All seven
+  keys are always present.
 
 ## 11. Declaration lines
 
 ```
-{"rconst":{"body":e|null,"name":n,"relevance":..,"type":e,"univs":U}}
+{"rconst":{"body":e|null,"name":n,"quot":"type"|"mk"|"lift"|"ind","relevance":..,"type":e,"univs":U}}
 {"rinductive":{"bodies":[IB..],"finite":"finite"|"cofinite"|"bifinite","name":n,"npars":p,
                "params":CTX,"univs":U,"variance":null|["irrelevant"|"covariant"|"invariant"..]}}
 U   = "mono" | {"poly":{"cstrs":[C..],"names":[n..]}}
@@ -382,6 +386,10 @@ CTX = [{"body":e|null,"name":n,"relevance":..,"type":e}..]
 
 - `name` of a declaration is a kername name id. The names of bodies, constructors and
   projections (`s`) are plain JSON strings.
+- **`quot` is optional** and names the quotient primitive the constant declares
+  (`cst_quot`: `Quot`, `Quot.mk`, `Quot.lift`, `Quot.ind`, TO_REVIEW.md 1.10). Absent means
+  `None`, an ordinary constant; writers omit it then. A quotient primitive has `body`
+  `null`.
 - **Relevance is optional in declarations.** Every `relevance` in a declaration (`rconst`,
   `IB`, `PB`, `CTX` entries) defaults to `Relevant` when absent, and writers omit it when
   relevant. The same holds for binders in expressions. The only place where `relevance` is
@@ -419,7 +427,7 @@ A complete small file, the environment of `nat` (`ExportTests.example_file`):
 {"in":4,"num":{"i":0,"pre":3}}
 {"in":5,"str":{"pre":4,"str":"array"}}
 ... float, int, string likewise (ids 6-19) ...
-{"retro":{"array":5,"float":9,"int":15,"string":19}}
+{"retro":{"array":5,"eq":null,"float":9,"int":15,"quot":null,"quotMk":null,"string":19}}
 {"bvar":0,"ie":0}
 {"bvar":0,"ie":1}
 {"bvar":0,"ie":2}

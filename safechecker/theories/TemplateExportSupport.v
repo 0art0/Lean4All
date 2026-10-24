@@ -363,12 +363,12 @@ Proof.
   unfold supported_judgment, lift_wfb_term in h; cbn in h. now rtoProp.
 Qed.
 
-Lemma constant_supported Σ (d : constant_body) :
-  on_constant_decl Pj Σ d -> exportable_decl (Ast.Env.ConstantDecl (trans_constant_body d)).
+Lemma constant_supported Σ kn (d : constant_body) :
+  on_constant_decl Pj Σ kn d -> exportable_decl (Ast.Env.ConstantDecl (trans_constant_body d)).
 Proof.
   unfold on_constant_decl, supported_judgment, lift_wfb_term; cbn [exportable_decl].
-  rw trans_supported. destruct d as [ty [b|] u r]; cbn;
-    rw ?trans_supported; intros h; rtoProp; now repeat split.
+  rw trans_supported. destruct d as [ty [b|] u r q]; cbn;
+    rw ?trans_supported; intros [h _]; rtoProp; now repeat split.
 Qed.
 
 Lemma constructor_supported Σ kn mdecl i idecl indices cdecl cunivs ninds u :
@@ -465,7 +465,7 @@ Lemma global_decl_supported Σ kn d d' :
   exportable_decl d'.
 Proof.
   destruct d as [c|m]; cbn; intros h tr.
-  - injection tr as <-. exact (constant_supported _ _ h).
+  - injection tr as <-. exact (constant_supported _ _ _ h).
   - destruct trans_minductive_body as [m'|] eqn:e; cbn in tr; [|discriminate].
     injection tr as <-. exact (mutual_inductive_supported _ _ _ _ h e).
 Qed.

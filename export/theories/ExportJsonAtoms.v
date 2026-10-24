@@ -663,6 +663,21 @@ Definition f_relevance : lfcodec relevance :=
   c_lofield "relevance" c_relevance is_relevant Relevant
     (fun r => match r with Relevant => fun _ => eq_refl | Irrelevant => fun e => False_ind _ (diff_false_true e) end).
 
+(** The kind of a quotient primitive ([cst_quot]); the key ["quot"] of a
+    constant, printed only when the constant is a quotient primitive. *)
+Definition quot_kind_string (k : quot_kind) : string :=
+  match k with QuotType => "type" | QuotMk => "mk" | QuotLift => "lift" | QuotInd => "ind" end.
+Definition c_quot_kind : ljcodec quot_kind :=
+  c_enum quot_kind_string
+    (enum_lookup [("type", QuotType); ("mk", QuotMk); ("lift", QuotLift); ("ind", QuotInd)])
+    (fun k => match k with QuotType | QuotMk | QuotLift | QuotInd => eq_refl end).
+
+Definition is_none {A} (o : option A) : bool := match o with None => true | Some _ => false end.
+
+Definition f_quot : lfcodec (option quot_kind) :=
+  c_lofield "quot" (c_loption c_quot_kind (fun _ => eq_refl)) is_none None
+    (fun o => match o with None => fun _ => eq_refl | Some _ => fun e => False_ind _ (diff_false_true e) end).
+
 Definition cast_kind_string (c : cast_kind) : string :=
   match c with Cast => "cast" | VmCast => "vmcast" | NativeCast => "nativecast" end.
 Definition c_cast_kind : ljcodec cast_kind :=
@@ -867,17 +882,24 @@ Proof.
   intros [hn hc]. split; [exact hn|]. now exists (UnivConstraintSet.elements cs).
 Qed.
 
-(** *** Retroknowledge: [{"array":n|null,"float":n|null,"int":n|null,"string":n|null}]
+(** *** Retroknowledge: [{"array":n|null,"eq":n|null,"float":n|null,"int":n|null,"quot":n|null,"quotMk":n|null,"string":n|null}]
 
     The kernames are printed with [cK] (name ids), which must not print
-    [null]. *)
+    [null].  The keys are in sorted order: [array], [eq] (the equality
+    type of the quotient schema), [float], [int], [quot], [quotMk] (the
+    quotient type and its constructor), [string]. *)
 Definition retro_tuple (r : Retroknowledge.t) :=
-  (Retroknowledge.retro_array r, (Retroknowledge.retro_float64 r,
-   (Retroknowledge.retro_int63 r, Retroknowledge.retro_string r))).
+  (Retroknowledge.retro_array r, (Retroknowledge.retro_eq r, (Retroknowledge.retro_float64 r,
+   (Retroknowledge.retro_int63 r, (Retroknowledge.retro_quot r, (Retroknowledge.retro_quot_mk r,
+   Retroknowledge.retro_string r)))))).
+
+Definition retro_tuple_ty (BK : Type) : Type :=
+  option BK * (option BK * (option BK * (option BK * (option BK * (option BK * option BK))))).
 
 Definition retro_rel {BK} (RK : BK -> kername -> Prop)
-  (b : option BK * (option BK * (option BK * option BK))) (a : Retroknowledge.t) : Prop :=
-  prod_rel (option_rel RK) (prod_rel (option_rel RK) (prod_rel (option_rel RK) (option_rel RK)))
+  (b : retro_tuple_ty BK) (a : Retroknowledge.t) : Prop :=
+  prod_rel (option_rel RK) (prod_rel (option_rel RK) (prod_rel (option_rel RK) (prod_rel (option_rel RK)
+    (prod_rel (option_rel RK) (prod_rel (option_rel RK) (option_rel RK))))))
     b (retro_tuple a).
 
 Section Retro.
@@ -887,13 +909,20 @@ Section Retro.
     let cO := c_option cK hK in
     c_object
       (c_fiso (c_fpair (c_field "array" cO)
-                 (c_fpair (c_field "float" cO) (c_fpair (c_field "int" cO) (c_field "string" cO) eq_refl)
-                    eq_refl) eq_refl)
+                 (c_fpair (c_field "eq" cO)
+                    (c_fpair (c_field "float" cO)
+                       (c_fpair (c_field "int" cO)
+                          (c_fpair (c_field "quot" cO)
+                             (c_fpair (c_field "quotMk" cO) (c_field "string" cO) eq_refl)
+                             eq_refl) eq_refl) eq_refl) eq_refl) eq_refl)
          (fun b => b) retro_tuple
-         (fun t => {| Retroknowledge.retro_array := fst t; Retroknowledge.retro_float64 := fst (snd t);
-                      Retroknowledge.retro_int63 := fst (snd (snd t));
-                      Retroknowledge.retro_string := snd (snd (snd t)) |})
-         (fun r => match r with Retroknowledge.mk_retroknowledge _ _ _ _ => eq_refl end)).
+         (fun t => {| Retroknowledge.retro_array := fst t; Retroknowledge.retro_eq := fst (snd t);
+                      Retroknowledge.retro_float64 := fst (snd (snd t));
+                      Retroknowledge.retro_int63 := fst (snd (snd (snd t)));
+                      Retroknowledge.retro_quot := fst (snd (snd (snd (snd t))));
+                      Retroknowledge.retro_quot_mk := fst (snd (snd (snd (snd (snd t)))));
+                      Retroknowledge.retro_string := snd (snd (snd (snd (snd (snd t))))) |})
+         (fun r => match r with Retroknowledge.mk_retroknowledge _ _ _ _ _ _ _ => eq_refl end)).
 
   (** [{"retro":{..}}]. *)
   Definition c_retro_line : jcodec (retro_rel RK) := c_tagged "retro" c_retro.
@@ -1041,7 +1070,7 @@ Module Examples.
   Proof. vm_compute. reflexivity. Qed.
 
   Example retro_line :
-    print (jenc (c_retro_line (ref kns_tb) (fun _ => eq_refl)) (None, (None, (Some 5%N, None)))) =
-    "{""retro"":{""array"":null,""float"":null,""int"":5,""string"":null}}".
+    print (jenc (c_retro_line (ref kns_tb) (fun _ => eq_refl)) (None, (None, (None, (Some 5%N, (None, (None, None))))))) =
+    "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":5,""quot"":null,""quotMk"":null,""string"":null}}".
   Proof. vm_compute. reflexivity. Qed.
 End Examples.

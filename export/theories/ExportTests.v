@@ -147,7 +147,7 @@ Definition meta_line := "{""meta"":{""format"":{""dialect"":{""name"":""rocq4all
 
 Definition hand_written_env : string :=
   file [meta_line; "{""univs"":{""cstrs"":[],""levels"":[]}}";
-        "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+        "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
         "{""ie"":0,""prop"":null}";
         "{""in"":1,""str"":{""pre"":0,""str"":""M""}}"; "{""in"":2,""num"":{""i"":0,""pre"":1}}";
         "{""in"":3,""str"":{""pre"":2,""str"":""x""}}";

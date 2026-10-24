@@ -151,7 +151,7 @@ Qed.
 
 Section Case.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
@@ -172,7 +172,7 @@ Proof.
   - econstructor; [eassumption| |eassumption].
     exact (untyped_graph_ind declarations universes sound_request
       (untyped_step_sound (untyped_obligations wfΣ hInj hNorm translated
-        (untyped_local_sound wfΣ hInj hNorm hComparison translated) (untyped_case_sound wfΣ hInj translated)))
+        (untyped_local_sound wfΣ hInj hHeads hNorm hComparison translated) (untyped_case_sound wfΣ hInj hHeads translated)))
       _ _ ltac:(eassumption)).
 Qed.
 
@@ -586,7 +586,7 @@ Proof.
    rewrite (case_branch_context_eq cache), (case_branch_context_eq cache') in contexts.
    pose proof (hbodyRL := context_conversion_typing (wfΣ := wfΣ) contexts hwL hbodyR).
    pose proof (sortRL := context_conversion_typing (wfΣ := wfΣ) contexts hwL sortR).
-   destruct (branch_types_conv wfΣ hInj Γ ci md id p p' c c' brsAll brsAll' T U k cd br y hd ht hu esort cacheP cacheP'
+   destruct (branch_types_conv wfΣ hInj hHeads Γ ci md id p p' c c' brsAll brsAll' T U k cd br y hd ht hu esort cacheP cacheP'
      hret hret' instances walk retConv cache cache' wL wR ltac:(rewrite (case_branch_context_eq cache); exact sortL)
      ltac:(rewrite (case_branch_context_eq cache'); exact sortR) ccb) as [types].
    rewrite (case_branch_context_eq cache) in types.
@@ -891,7 +891,7 @@ Proof.
   destruct (typing_spine_head _ _ _ _ typedX) as [TZ' typedZ].
   assert (typedY' : typing Σ Γ (mkApps W bargs) TY) by (rewrite splitY; exact typedY).
   destruct (typing_spine_head _ _ _ _ typedY') as [TW typedW].
-  assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head _ _ bargs); rewrite splitY; exact normalY).
+  assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head wfΣ _ _ bargs); rewrite splitY; exact normalY).
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) (mkApps (lift0 #|Δ| Y) extra) ->
     (#|args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
     All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
@@ -953,7 +953,7 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound wfΣ hInj hNorm hComparison translated Γ Z W
+      * destruct (neutral_answer_sound wfΣ hInj hHeads hNorm hComparison translated Γ Z W
           (neutral_graph _ _ _ _ execHead) _ _ typedZ typedW) as [headsConv].
         destruct (spine_walk wfΣ hInj hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
           (All_impl certs (fun x => spine_certificate_weaken _ _ _ x small)) len (_; headsConv))
@@ -975,7 +975,7 @@ Definition neutral_shapes_complete : untyped_neutral_shape_obligations (Σ := Σ
   {| shape_case := fun bound ih k IHk Γ Δ ci p c brs args Y extra n T S TX TY =>
        case_shape_complete bound ih k IHk Γ Δ ci p c brs args Y extra n T S TX TY;
      shape_fix := fun bound ih k IHk Γ Δ mfix idx args Y extra n T S TX TY =>
-       fix_shape_complete wfΣ hInj hNorm hComparison translated bound ih k IHk Γ Δ mfix idx args Y extra n T S TX TY |}.
+       fix_shape_complete wfΣ hInj hHeads hNorm hComparison translated bound ih k IHk Γ Δ mfix idx args Y extra n T S TX TY |}.
 
 (** Completeness of the checker, up to the global-head obligations. *)
 Theorem untyped_complete_from_tops (tops : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations))
@@ -983,7 +983,7 @@ Theorem untyped_complete_from_tops (tops : untyped_neutral_top_obligations (Σ :
   exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
     (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
-  exact (untyped_complete_from_obligations wfΣ hInj hNorm hComparison translated neutral_shapes_complete tops
+  exact (untyped_complete_from_obligations wfΣ hInj hHeads hNorm hComparison translated neutral_shapes_complete tops
     Γ t u A s left right sorted).
 Qed.
 
