@@ -1374,6 +1374,20 @@ Proof.
    symmetry. exact (orec_returns_ret_inv body None result last).
 Qed.
 
+(** Transport the continuation without copying its dependent evidence into
+    separate failure/success branches in each caller. *)
+Lemma template_split_bind_transport {X Y} (tree : TemplateSplit.action X)
+ (k k' : X -> TemplateSplit.action Y) result :
+ (forall x, exec tree (Some x) -> exec (k x) result -> exec (k' x) result) ->
+ exec (TemplateSplit.bind tree k) result -> exec (TemplateSplit.bind tree k') result.
+Proof.
+ intros next execution.
+ destruct (template_split_bind_inv _ _ _ execution)
+   as [[failed ->]|[x [first rest]]].
+ - apply template_split_bind_none. exact failed.
+ - eapply template_backend_bind; [exact first|exact (next x first rest)].
+Qed.
+
 Lemma template_split_call_inv q result :
  exec (o_rec q o_ret) result -> graph body q result.
 Proof.
@@ -1420,47 +1434,41 @@ Proof.
  destruct (template_partial_shortcut t u) eqn:shortcut; [exact execution|].
  rw -left_flag -right_flag.
  destruct (Sort.is_sprop s && Sort.is_sprop r) eqn:irrelevant; [exact execution|].
- destruct (template_split_bind_inv _ _ _ execution)
-   as [[failed ->]|[left_type [exposed_left rest]]].
- - apply template_split_bind_none. exact failed.
- - eapply template_backend_bind; [exact exposed_left|].
-   destruct (template_split_bind_inv _ _ _ rest)
-     as [[failed ->]|[right_type [exposed_right rest']]].
-   + apply template_split_bind_none. exact failed.
-   + eapply template_backend_bind; [exact exposed_right|].
-     destruct left_type; destruct right_type; try exact rest'.
-     destruct (eqb (binder_relevance na) (binder_relevance na0)) eqn:names; [|exact rest'].
-     destruct (template_split_bind_inv _ _ _ rest')
-       as [[failed ->]|[f [headed_left rest'']]].
-     * apply template_split_bind_none. exact failed.
-     * eapply template_backend_bind; [exact headed_left|].
-       destruct (template_split_bind_inv _ _ _ rest'')
-         as [[failed ->]|[g [headed_right tail]]].
-       -- apply template_split_bind_none. exact failed.
-       -- eapply template_backend_bind; [exact headed_right|].
-          apply template_backend_compare.
-          set (child := split_compare (Ast.Env.vass na left_type1 :: Γ) left_type2 s
-            (Ast.Env.vass na0 right_type1 :: Δ) right_type2 r
-            (Ast.mkApps (Ast.lift 1 0 f) [Ast.tRel 0])
-            (Ast.mkApps (Ast.lift 1 0 g) [Ast.tRel 0])).
-          assert (lower : partial_lt body child (split_compare Γ A s Δ B r t u)).
-          { unfold partial_lt, body.
-            rw (@template_split_body_step declarations universes backend
-              (split_compare Γ A s Δ B r t u) eq_refl).
-            change (@orec_lt _ _ body (split_compare Γ A s Δ B r t u) child
-              (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u)).
-            unfold TemplateSplit.compare_step. rw shortcut irrelevant.
-            eapply template_split_bind_edge; [exact exposed_left|].
-            eapply template_split_bind_edge; [exact exposed_right|].
-            cbn [binder_relevance]. rw names.
-            eapply template_split_bind_edge; [exact headed_left|].
-            eapply template_split_bind_edge; [exact headed_right|].
-            exact (@top_lt template_split_request template_split_response body
-              (split_compare Γ A s Δ B r t u) child o_ret). }
-          apply (earlier child lower result).
-          ++ exact (template_split_call_inv child result tail).
-          ++ exact left_flag.
-          ++ exact right_flag.
+ eapply template_split_bind_transport; [|exact execution].
+ intros left_type exposed_left rest.
+ eapply template_split_bind_transport; [|exact rest].
+ intros right_type exposed_right rest'.
+ (* Only the product/product branch observes the supplied sorts. *)
+ destruct left_type; try exact rest'.
+ destruct right_type; try exact rest'.
+ destruct (eqb (binder_relevance na) (binder_relevance na0)) eqn:names; [|exact rest'].
+ eapply template_split_bind_transport; [|exact rest'].
+ intros f headed_left rest''.
+ eapply template_split_bind_transport; [|exact rest''].
+ intros g headed_right tail.
+ apply template_backend_compare.
+ set (child := split_compare (Ast.Env.vass na left_type1 :: Γ) left_type2 s
+   (Ast.Env.vass na0 right_type1 :: Δ) right_type2 r
+   (Ast.mkApps (Ast.lift 1 0 f) [Ast.tRel 0])
+   (Ast.mkApps (Ast.lift 1 0 g) [Ast.tRel 0])).
+ assert (lower : partial_lt body child (split_compare Γ A s Δ B r t u)).
+ { unfold partial_lt, body.
+   rw (@template_split_body_step declarations universes backend
+     (split_compare Γ A s Δ B r t u) eq_refl).
+   change (@orec_lt _ _ body (split_compare Γ A s Δ B r t u) child
+     (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u)).
+   unfold TemplateSplit.compare_step. rw shortcut irrelevant.
+   eapply template_split_bind_edge; [exact exposed_left|].
+   eapply template_split_bind_edge; [exact exposed_right|].
+   cbn [binder_relevance]. rw names.
+   eapply template_split_bind_edge; [exact headed_left|].
+   eapply template_split_bind_edge; [exact headed_right|].
+   exact (@top_lt template_split_request template_split_response body
+     (split_compare Γ A s Δ B r t u) child o_ret). }
+ apply (earlier child lower result).
+ - exact (template_split_call_inv child result tail).
+ - exact left_flag.
+ - exact right_flag.
 Qed.
 
 Theorem template_split_compare_relevance Γ A s Δ B r s' r' t u result :

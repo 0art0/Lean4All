@@ -37,8 +37,6 @@ Proof.
 Defined.
 
 Definition staged_split_run ds universes q := computational_pfix (staged_split_step ds universes) q.
-Definition isconv_template_staged ds universes Γ A s t u :=
-  staged_split_run ds universes (split_compare Γ A s Γ A s t u).
 
 Lemma staged_split_step_completed ds universes q :
   staged_split_step (stage_completed ds) universes q = TemplateSplit.step ds universes q.

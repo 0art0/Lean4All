@@ -22,9 +22,6 @@ Definition template_direct_infer_staged ds universes valid_sort valid_instance g
     (staged_direct_signatures ds) (staged_split_backend ds universes)
     valid_sort valid_instance guard raw Γ.
 
-Definition template_direct_staged_view ds valid_instance raw :=
-  @direct_cast_view (staged_completed_view ds) (staged_direct_signatures ds) valid_instance raw.
-
 Inductive staged_direct_certificate {gc : GuardChecker} (ds : template_staged_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
     (valid_sort : sort -> bool)

@@ -91,7 +91,9 @@ Definition direct_recursive_guard_spec
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds ->
     guard is_cofix (trans_local Γ) (map template_erased_definition ds) = true ->
     if is_cofix then cofix_guard Σ Γ ds /\ wf_cofixpoint Σ ds
-    else fix_guard Σ Γ ds /\ wf_fixpoint Σ ds.
+    else fix_guard Σ Γ ds /\ wf_fixpoint Σ ds /\
+      (* the obligations [type_Fix] asks of a recursor-shaped block *)
+      ∥ All (on_obligation (typing Σ) Γ) (guard_obligations Σ ds) ∥.
 
 Lemma direct_recursive_types_correct Γ inputs
     (correct : All (fun i => direct_inference_correct (Σ := Σ) Γ
@@ -199,7 +201,9 @@ Proof.
            destruct (nth_error out n) as [d|] eqn:selected; [|exact I]. cbn [option_map].
            rw -erased in guarded.
            pose proof (valid := guard_sound is_cofix Γ out wfΓ outTypes body_types guarded).
-           destruct is_cofix; destruct valid as [guarded' wellformed];
+           destruct is_cofix;
+             [destruct valid as [guarded' wellformed]
+             |destruct valid as [guarded' [wellformed [obligations]]]];
              apply sq; eexists; exists d.(dtype); split; [split| |split|];
              try reflexivity.
            ++ eapply type_CoFix; eassumption.

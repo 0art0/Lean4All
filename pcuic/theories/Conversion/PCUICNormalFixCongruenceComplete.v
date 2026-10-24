@@ -105,9 +105,9 @@ Proof.
   destruct (normal_derivation_neutral_fix_form _ right _ _ _ eq_refl)
     as (mds & margs & ->).
   destruct (normal_derivation_neutral_fix_inv left)
-    as (mf & decl & ar & T & node & declared & typed & guard & types & bodies & check & block & spine).
+    as (mf & decl & ar & T & node & declared & typed & guard & types & bodies & check & obligations & block & spine).
   destruct (normal_derivation_neutral_fix_inv right)
-    as (mf' & decl' & ar' & T' & node' & declared' & typed' & guard' & types' & bodies' & check' & block' & spine').
+    as (mf' & decl' & ar' & T' & node' & declared' & typed' & guard' & types' & bodies' & check' & obligations' & block' & spine').
   apply mkApps_notApp_inj in node as [head arguments]; [|reflexivity|reflexivity].
   apply mkApps_notApp_inj in node' as [head' arguments']; [|reflexivity|reflexivity].
   noconf head. noconf head'. subst ar ar'.

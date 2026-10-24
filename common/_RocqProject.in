@@ -7,6 +7,7 @@ theories/config.v
 theories/Kernames.v
 theories/Universes.v
 theories/UniversesDec.v
+theories/UniverseStateTests.v
 theories/BasicAst.v
 theories/Environment.v
 theories/Reflect.v
@@ -24,3 +25,4 @@ theories/LoopChecking/PartialLoopChecking.v
 theories/LoopChecking/Deciders.v
 theories/LoopChecking/UnivLoopChecking.v
 theories/uGraph.v
+theories/UniverseState.v

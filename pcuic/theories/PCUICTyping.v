@@ -256,6 +256,11 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
     wf_fixpoint Σ mfix ->
+    (* the obligations of the guard ([PCUICFixObligation.v]); for the
+       recursor-shaped guard [safechecker/theories/guard/PCUICStructuralGuard.v],
+       the bodies are minor premises of the recursor of the inductive they
+       recurse on *)
+    All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
     Σ ;;; Γ |- tFix mfix n : decl.(dtype)
 
 | type_CoFix : forall Σ Γ mfix n decl,
@@ -516,7 +521,8 @@ Proof.
   (* type_Fix, type_CoFix *)
   - exact (S (Nat.max
       (Nat.max (All_local_env_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
-      (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1))).
+      (Nat.max (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1)
+        (all_size _ (fun x p => Nat.max (typing_size _ _ _ _ p.1) (typing_size _ _ _ _ p.2)) a2)))).
   - exact (S (Nat.max
       (Nat.max (All_local_env_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
       (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1))).
@@ -1021,6 +1027,8 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        All (on_def_body (lift_typing typing Σ) types Γ) mfix ->
        All (on_def_body (Pj Σ) types Γ) mfix ->
        wf_fixpoint Σ mfix ->
+       All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
+       All (on_obligation (P Σ) Γ) (guard_obligations Σ mfix) ->
        P Σ Γ (tFix mfix n) decl.(dtype)) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
@@ -1364,6 +1372,16 @@ Proof.
           ++ eapply X with (Hj := p). 1: eapply typing_wf_local, p.1. cbn. lia.
           ++ apply IHa1. intros. eapply X with (Hj := Hj); eauto.
             simpl. lia.
+        * assert (forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
+                  typing_size Hty <
+                  S (all_size _ (fun x p => Nat.max (@typing_size _ _ Σ _ _ _ p.1)
+                                              (@typing_size _ _ Σ _ _ _ p.2)) a2) ->
+                  P Σ Γ0 t T).
+          { intros. eapply (X14 _ _ _ Hty). simpl. lia. }
+          clear -a2 X.
+          induction a2; constructor.
+          ++ split; [eapply X with (Hty := p.1)|eapply X with (Hty := p.2)]; cbn; lia.
+          ++ apply IHa2. intros. eapply X with (Hty := Hty). cbn. lia.
 
     -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X12.
         eapply X11; eauto; clear X11. simpl in *.
@@ -1558,6 +1576,8 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
         All (on_def_body (lift_typing typing Σ) types Γ) mfix ->
         All (on_def_body (Pj Σ) types Γ) mfix ->
         wf_fixpoint Σ mfix ->
+        All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
+        All (on_obligation (P Σ) Γ) (guard_obligations Σ mfix) ->
         P Σ Γ (tFix mfix n) decl.(dtype)) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,

@@ -75,12 +75,13 @@ Proof.
   { clear -same. induction same as [|cd data cds datas [encoded _] same ih]; cbn; [reflexivity|]. now rw -encoded ih. }
   unfold trans_one_ind_body in erased. destruct body.(ind_kelim) as [kelim|] eqn:elimination; [|discriminate].
   cbn in erased. injection erased as <-.
-  unfold direct_finish_constructor_checks.
+  unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks.
   cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params TemplateDirectInductiveCheck.u
     TemplateDirectInductiveCheck.arities trans_mutual_signature trans_inductive_signature signature_bodies signature_params signature_universes
     signature_finite signature_npars signature_sort signature_indices].
   rw ?length_map ?trans_local_length (direct_arities_signature_counts Σ kn md (direct_arities_formation Σ kn md own wfAr)).
-  fold (abstract_ind_instance md). eapply hasdef_bind; [exact positivity|].
+  fold (abstract_ind_instance md).
+  fold (direct_block_sorts kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) Σ). eapply hasdef_bind; [exact positivity|].
   rw ?elimination in sorts, projections. cbn. rw sorts projections.
   unfold direct_finished_body, trans_inductive_signature. cbn. rw fields. apply hasdef_ret.
 Qed.
@@ -186,7 +187,7 @@ Proof.
     _ guardPending completePending 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies)
     (direct_all_bodies_selected md.(ind_bodies)) (onInductives valid) (direct_translated_bodies kn md raw erased)).
   unfold direct_inductive, direct_raw_ext, direct_prefix. cbn. rw rawown.
-  unfold direct_arities_worker. rw rawown.
+  unfold direct_arities_worker, direct_prepared_arities_worker. rw rawown.
   eapply direct_bind_some; [exact arity|]. eapply direct_bind_some; [exact bodies|].
   unfold direct_finished_block. rw -signature. destruct raw. apply hasdef_ret.
 Qed.

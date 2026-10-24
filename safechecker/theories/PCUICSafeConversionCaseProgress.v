@@ -20,6 +20,21 @@ Local Lemma conversion_case_total {P A} (result : conversion_result P)
  (forall answer, yes answer <> None) -> (forall error rejected, no error rejected <> None) ->
  (match result with ConvSuccess answer => yes answer | ConvError error rejected => no error rejected end) <> None.
 Proof. destruct result; auto. Qed.
+(** Name local computations rather than duplicating them by zeta reduction. *)
+Local Ltac retain_case_lets :=
+ repeat first
+ [ lazymatch goal with
+   | |- (let x := ?v in @?k x) <> None =>
+     let name := fresh x in pose (name := v);
+     let target := eval cbv beta in (k name) in change (target <> None);
+     lazymatch type of name with
+     | option _ => unfold name
+     | conversion_result _ => unfold name
+     | _ => idtac
+     end
+   end
+ | progress cbn beta iota ].
+
 Section CaseCore.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
@@ -45,7 +60,8 @@ Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (p
  try_compare_origin_cases wfΣ hInj hNorm hComparison guards parent ci p c brs p' c' brs' md id
   shape right_shape declared instances sorts lengths nonproof positive own_positive neutralL neutralOwn supported later <> None.
 Proof.
- cbv delta [try_compare_origin_cases]. cbn beta iota zeta.
+ cbv delta [try_compare_origin_cases]. retain_case_lets.
+
  lazymatch goal with
  | |- context [try_supported_telescope_result ?w ?g ?support
      (try_origin_prefix_comparator ?w0 ?p ?ownTel ?ownArgs ?ownWf ?ownTyped ?ownCover ?sup ?next)
@@ -55,7 +71,7 @@ Proof.
       tel leftArgs rightArgs local hl hr cover (fun _ member => member))
    |intros [indices|error no]; [|discriminate]]
  end.
- repeat (cbn beta iota zeta; first
+ repeat (retain_case_lets; first
  [ solve [discriminate]
  | lazymatch goal with |- context [option_map ?f (later ?child ?lower)] =>
      let result := fresh "result" in

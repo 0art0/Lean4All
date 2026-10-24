@@ -1,0 +1,76 @@
+# The extracted export -> check -> print pipeline.  Not part of `make all`:
+# it needs the OCaml toolchain (ocamlfind, rocq-runtime.kernel for the
+# primitive integers, floats and strings).
+#
+#   make            extract Driver.v and build checker.exe and export_tests.exe
+#                   (needs safechecker and export built: `make safechecker` above)
+#   make test       write the quoted test environments to tests/*.ndjson with the
+#                   extracted printer, run the checker on them with the flags
+#                   and against the verdicts of tests/manifest, check that the
+#                   output is a fixpoint, run the negative tests, the Lean
+#                   fixtures and crafted exports (fixtures/lean), --reprint,
+#                   --bisect, --explain, --back and the usage errors
+#                   (run_tests.sh)
+#   ./checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE]
+#                 [--reprint] INPUT [OUTPUT]
+#                   check INPUT, a file of the rocq4all dialect of the
+#                   lean4export NDJSON format (../export/FORMAT.md) or a Lean
+#                   export (detected from the meta line), with
+#                   sprop_checker_flags (the default) or prop_checker_flags:
+#                   ACCEPT (exit 0, OUTPUT written if given), REJECT (1),
+#                   DECLINED, PARSE ERROR or UNVALIDATED (2), usage (3); see main.ml
+
+-include ../Makefile.conf
+
+ifeq '$(METAROCQ_CONFIG)' 'local'
+  RFLAGS := -R ../utils/theories MetaRocq.Utils -R ../common/theories MetaRocq.Common \
+    -R ../pcuic/theories MetaRocq.PCUIC -R ../template-rocq/theories MetaRocq.Template \
+    -R ../template-pcuic/theories MetaRocq.TemplatePCUIC \
+    -R ../safechecker/theories MetaRocq.SafeChecker -R ../export/theories MetaRocq.Export
+  OCAMLPATH := $(shell pwd)/../template-rocq/:$(OCAMLPATH)
+  export OCAMLPATH
+endif
+
+PKGS := rocq-runtime.kernel
+SHELL_ML := shell.ml main.ml export_tests.ml
+
+all: checker.exe export_tests.exe
+
+# The compiled libraries the extraction reads: when one of them is rebuilt,
+# Driver.v and Inputs.v are recompiled and the programs re-extracted.
+DEPS_VO := $(wildcard ../export/theories/*.vo ../safechecker/theories/*.vo)
+
+# Inputs.v runs the extraction of both programs into extracted/.
+extracted/.stamp: Driver.v Inputs.v Makefile ../Makefile.conf $(DEPS_VO)
+	rm -rf extracted && mkdir -p extracted
+	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Driver.v
+	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Inputs.v
+	touch $@
+
+# Compile the extracted modules and the shell once into a library, then link
+# both programs against it: a program links only the modules it uses, so the
+# checker does not carry the test data.
+_build/.stamp: extracted/.stamp $(SHELL_ML)
+	rm -rf _build && mkdir -p _build
+	cp extracted/*.ml extracted/*.mli $(SHELL_ML) _build/
+	cd _build && ulimit -s unlimited && ocamlfind ocamlopt -w -a -package $(PKGS) -c \
+	  $$(ocamlfind ocamldep -sort *.mli *.ml)
+	cd _build && ocamlfind ocamlopt -a -o pipeline.cmxa $$(ocamlfind ocamldep -sort *.ml \
+	  | tr ' ' '\n' | grep -v -e '^main.ml$$' -e '^export_tests.ml$$' -e '^$$' \
+	  | sed 's/\.ml$$/.cmx/')
+	touch $@
+
+checker.exe: _build/.stamp
+	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main.cmx -o ../$@
+
+export_tests.exe: _build/.stamp
+	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa export_tests.cmx -o ../$@
+
+test: all
+	sh run_tests.sh
+
+clean:
+	rm -rf extracted _build tests checker.exe export_tests.exe \
+	  *.vo *.vok *.vos *.glob .*.aux
+
+.PHONY: all test clean

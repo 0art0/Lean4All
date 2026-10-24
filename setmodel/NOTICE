@@ -1,0 +1,19 @@
+The files setmodel/theories/SetLogic.v, ZFLibrary.v, ZFNat.v and ZFAcc.v, and
+the axioms restated in setmodel/theories/SetTheory.v, are taken from the
+formalisation accompanying
+
+  Thiago Felicissimo, Yann Leray, Loïc Pujet, Nicolas Tabareau, Éric Tanter,
+  Théo Winterhalter, "Definitional Proof Irrelevance Made Accessible",
+  LICS 2026.
+
+  https://github.com/thiagofelicissimo/acc-in-sprop (theories/SetModel)
+  https://doi.org/10.5281/zenodo.20213920
+
+which is distributed under the Creative Commons Attribution 4.0 International
+license (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/).
+
+Changes: the global Parameters and Axioms of ZF_axioms.v are turned into the
+module type IZFU (with one added axiom, ZFuniv_W), and the library files are
+functors over it.  The notation "A × B" for the cartesian product of sets is
+written "A ⨯ B", since "×" is MetaRocq's notation for pairs of types.  The
+proofs are otherwise unchanged.

@@ -124,10 +124,6 @@ Arguments ConvError {P} _ _.
 Definition conversion_answer {P} (r : conversion_result P) : bool :=
   match r with ConvSuccess _ => true | ConvError _ _ => false end.
 
-(** Keep successful evidence for callers whose fallback handles rejection. *)
-Definition conversion_success {P} (r : conversion_result P) : option P :=
-  match r with ConvSuccess proof => Some proof | ConvError _ _ => None end.
-
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥).
 
 (** Acceptance only needs well-formedness and constructor injectivity, and

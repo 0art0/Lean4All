@@ -107,9 +107,6 @@ Definition call_whnf Γ t : action T.term := o_rec (request_whnf Γ t) o_ret.
 Definition infer Γ t : action T.term := o_rec (request_infer Γ t) o_ret.
 Definition sort_of Γ t : action sort := o_rec (request_sort Γ t) o_ret.
 Definition compare Γ A s t u : action bool := o_rec (request_compare Γ A s t u) o_ret.
-Definition neutral Γ t u : action bool := o_rec (request_neutral Γ t u) o_ret.
-(** Only the total shortcut runs before proof irrelevance. *)
-Definition syntax t u : action bool := o_ret (Some (template_partial_shortcut t u)).
 Definition p_compare_types
  (compare : E.context -> T.term -> sort -> T.term -> T.term -> action bool)
  Γ A B : action bool :=

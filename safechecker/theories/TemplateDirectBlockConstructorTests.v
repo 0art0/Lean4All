@@ -43,7 +43,7 @@ Ltac block_constructor_exec :=
   cbv beta iota zeta delta [block_test_run block_test_encoded block_test_named block_test_data
     block_test_recursive_args block_test_let_args block_test_cast_args
     constructor_test_raw constructor_test_params constructor_test_args heads_parameter
-    staged_block_constructors direct_block_constructors direct_block_constructor];
+    staged_block_constructors staged_prepared_block_constructors direct_block_constructors direct_block_constructor];
   repeat match goal with
   | |- context [direct_name_constructor ?kn ?n ?p ?u ?raw] =>
       let result := eval vm_compute in (direct_name_constructor kn n p u raw) in

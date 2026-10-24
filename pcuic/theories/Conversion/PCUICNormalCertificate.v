@@ -589,6 +589,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
     wf_fixpoint Σ mfix ->
+    All (fun ob => typing Σ Γ (ob_lambda ob) (ob_pi ob) × typing Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
     certified_derivation (nj_whne Γ (mkApps (tFix mfix idx) args)) ->
     certified_derivation (nj_mfix Γ (fix_context mfix) mfix nds) ->
     certified_derivation (nj_spine Γ (tFix mfix idx) decl.(dtype) args nargs A) ->

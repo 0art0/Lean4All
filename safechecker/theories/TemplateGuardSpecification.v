@@ -65,16 +65,39 @@ Proof.
       (@template_fix_guard_coincide H gc tgc tgco) Σ ds Γ mfix).
 Qed.
 
+(* A guard with obligations vouches for their typing: an accepted block of
+   fixpoints whose definitions are typed has typed obligations, the premise
+   [type_Fix] adds to the guard. *)
+Class TemplateGuardObligations `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
+  template_guard_obligations (Σ : global_env_ext) ds Γ mfix :
+    staged_declarations_translation Σ.1.(declarations) ds ->
+    wf_local Σ Γ ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+    template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds false
+      (trans_local Γ) (map template_erased_definition mfix) = true ->
+    ∥ All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ∥
+}.
+
+(* A guard without obligations satisfies it whatever the Template guard. *)
+Lemma template_guard_obligations_none {cf : checker_flags} {gc : GuardChecker}
+    {tgc : TemplateGuardChecker} :
+  (forall Σ mfix, guard_obligations Σ mfix = []) -> TemplateGuardObligations.
+Proof. intros h. constructor. intros. rewrite h. constructor. constructor. Qed.
+
 Section Consequences.
 Context {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker}
-  {tgco : TemplateGuardCoincide} (Σ : global_env_ext) ds
+  {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations} (Σ : global_env_ext) ds
   (translated : staged_declarations_translation Σ.1.(declarations) ds).
 
 Lemma template_guard_sound :
   direct_recursive_guard_spec (Σ := Σ) (template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds).
 Proof.
-  intros is_cofix Γ mfix _ _ _ accepted.
-  exact (proj1 (template_guard_coincides Σ ds is_cofix Γ mfix translated) accepted).
+  intros is_cofix Γ mfix wfΓ types bodies accepted.
+  pose proof (guarded := proj1 (template_guard_coincides Σ ds is_cofix Γ mfix translated) accepted).
+  destruct is_cofix; [exact guarded|].
+  destruct guarded as [guarded wellformed]. split; [exact guarded|]. split; [exact wellformed|].
+  exact (template_guard_obligations Σ ds Γ mfix translated wfΓ types bodies accepted).
 Qed.
 
 Lemma template_guard_complete :

@@ -332,9 +332,9 @@ Proof.
     as (mds & margs & shape').
   subst n m.
   destruct (normal_derivation_neutral_fix_inv left)
-    as (mf & decl & ar & T & node & declared & typed & guard & types & bodies & check & block & spine).
+    as (mf & decl & ar & T & node & declared & typed & guard & types & bodies & check & obligations & block & spine).
   destruct (normal_derivation_neutral_fix_inv right)
-    as (mf' & decl' & ar' & T' & node' & declared' & typed' & guard' & types' & bodies' & check' & block' & spine').
+    as (mf' & decl' & ar' & T' & node' & declared' & typed' & guard' & types' & bodies' & check' & obligations' & block' & spine').
   change (mkApps (tFix defs idx) [] = mkApps (tFix mf idx) ar) in node.
   change (mkApps (tFix defs' idx) [] = mkApps (tFix mf' idx) ar') in node'.
   apply mkApps_notApp_inj in node as [head arguments]; [|reflexivity|reflexivity].
@@ -2512,9 +2512,9 @@ Proof.
     as (mds & margs & shape').
   subst n m.
   destruct (normal_derivation_neutral_fix_inv left)
-    as (mf & decl & ar & T & node & declared & typed & guard & types & bodies & check & block & spine).
+    as (mf & decl & ar & T & node & declared & typed & guard & types & bodies & check & obligations & block & spine).
   destruct (normal_derivation_neutral_fix_inv right)
-    as (mf' & decl' & ar' & T' & node' & declared' & typed' & guard' & types' & bodies' & check' & block' & spine').
+    as (mf' & decl' & ar' & T' & node' & declared' & typed' & guard' & types' & bodies' & check' & obligations' & block' & spine').
   apply mkApps_notApp_inj in node as [head arguments]; [|reflexivity|reflexivity].
   apply mkApps_notApp_inj in node' as [head' arguments']; [|reflexivity|reflexivity].
   noconf head. noconf head'. subst ar ar'.

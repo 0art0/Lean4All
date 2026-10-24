@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Check Rocq source registration and, optionally, successful build artifacts."""
+
+import argparse
+from collections import defaultdict
+import hashlib
+from pathlib import Path
+import re
+import shlex
+import sys
+
+
+# These are deliberately outside the theory manifests. Keep the list exact:
+# new files must be registered or given an explicit build route here.
+LOCAL = {
+    "pipeline/Driver.v": "pipeline",
+    "pipeline/Inputs.v": "pipeline",
+    "safechecker/benchmarks/ConversionBenchmarks.v": "conversion-benchmarks",
+}
+EXTERNAL = {
+    "tools/lean-arena-pipeline/extraction/Extract.v":
+        "tools/lean-arena-pipeline/extraction/extract.sh (external extraction setup)",
+    "tools/lean-arena-pipeline/plugin/theories/Loader.v":
+        "tools/lean-arena-pipeline/build_all.sh (external metalean-arena.plugin)",
+}
+IGNORED_DIRS = {".git", "_build", "_opam", "extracted"}
+
+
+def make_graph(root):
+    """Read the top-level file's literal target/dependency and submake rules."""
+    graph, projects = {}, {}
+    target = None
+    for line in (root / "Makefile").read_text().splitlines():
+        rule = re.match(r"^([\w.-]+):\s*(.*)$", line)
+        if rule:
+            target = rule[1]
+            graph.setdefault(target, set()).update(rule[2].split("#", 1)[0].split())
+        elif line.startswith("\t") and target:
+            child = re.search(r"\$\(MAKE\) -C ([\w/-]+)(?:\s|$)", line)
+            if child:
+                projects.setdefault(child[1], set()).add(target)
+    return graph, projects
+
+
+def reachable(graph, target):
+    seen, pending = set(), [target]
+    while pending:
+        item = pending.pop()
+        if item not in seen:
+            seen.add(item)
+            pending.extend(graph.get(item, ()))
+    return seen
+
+
+def inspect(root, built=False, local=False):
+    sources = {p.relative_to(root).as_posix() for p in root.rglob("*.v")
+               if not (set(p.relative_to(root).parts) & IGNORED_DIRS)}
+    registrations = defaultdict(list)
+    errors = []
+    graph, projects = make_graph(root)
+    core_targets = reachable(graph, "all")
+    local_targets = reachable(graph, "all-local")
+    for directory in sorted(p for p in root.iterdir() if p.is_dir()):
+        manifests = list(directory.glob("_*RocqProject.in"))
+        # Prefer source templates over the generated project files.
+        manifests += [p for p in directory.glob("_*RocqProject")
+                      if not p.with_name(p.name + ".in").exists()]
+        for manifest in sorted(manifests):
+            if not (projects.get(directory.name, set()) & core_targets):
+                errors.append(f"project absent from make all: {manifest.relative_to(root)}")
+            for token in shlex.split(manifest.read_text(), comments=True):
+                if token.endswith(".v"):
+                    source = (directory / token).relative_to(root).as_posix()
+                    registrations[source].append(manifest.relative_to(root).as_posix())
+    for source, manifests in sorted(registrations.items()):
+        if len(manifests) != 1:
+            errors.append(f"duplicate registration: {source}: {', '.join(manifests)}")
+    for source in sorted(sources - registrations.keys() - LOCAL.keys() - EXTERNAL.keys()):
+        errors.append(f"unregistered source: {source}")
+    for source in sorted((registrations.keys() | LOCAL.keys() | EXTERNAL.keys()) - sources):
+        errors.append(f"missing source: {source}")
+    for source, target in LOCAL.items():
+        if target not in local_targets:
+            errors.append(f"{source}: {target} absent from make all-local")
+    if built:
+        expected = registrations.keys() | (LOCAL.keys() if local else set())
+        for name in sorted(expected & sources):
+            source = root / name
+            auxiliary = source.with_name("." + source.stem + ".aux")
+            lines = auxiliary.read_text().splitlines() if auxiliary.exists() else []
+            header = lines[0].split() if lines else []
+            digest = hashlib.md5(source.read_bytes()).hexdigest()
+            if (not source.with_suffix(".vo").is_file() or len(header) < 2
+                    or header[1] != digest
+                    or not any('vo_compile_time "' in line for line in lines)):
+                errors.append(f"no successful build for current source: {name}")
+    return sources, registrations, errors
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--built", action="store_true",
+                        help="also require .vo and successful source-matching .aux files")
+    parser.add_argument("--local", action="store_true",
+                        help="include pipeline and benchmark artifacts with --built")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    sources, registrations, errors = inspect(root, args.built, args.local)
+    for error in errors:
+        print(error, file=sys.stderr)
+    if errors:
+        return 1
+    print(f"{len(sources)} Rocq sources accounted for: {len(registrations)} in make all, "
+          f"{len(LOCAL)} additional in make all-local, {len(EXTERNAL)} external arena adapters.")
+    for source, route in EXTERNAL.items():
+        print(f"  External: {source}: {route}")
+    if args.built:
+        count = len(registrations) + (len(LOCAL) if args.local else 0)
+        print(f"All {count} selected sources have successful, source-matching build artifacts.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

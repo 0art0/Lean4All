@@ -1,5 +1,9 @@
 
-all: printconf pcuic safechecker template-pcuic untyped-safechecker
+all: printconf check-build-coverage pcuic export safechecker template-pcuic untyped-safechecker setmodel
+
+# All self-contained sources, including extraction and optional proof timings.
+# The arena adapters under tools/ need their separately installed plugins.
+all-local: all pipeline conversion-benchmarks
 
 -include Makefile.conf
 
@@ -12,7 +16,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-.PHONY: printconf all utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker install uninstall html clean mrproper .merlin checktodos checkclosure
+.PHONY: printconf all all-local check-build-coverage conversion-benchmarks utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
 
 printconf:
 ifeq '$(METAROCQ_CONFIG)' 'local'
@@ -33,6 +37,7 @@ install: all
 	$(MAKE) -C safechecker install
 	$(MAKE) -C template-rocq install
 	$(MAKE) -C template-pcuic install
+	$(MAKE) -C export install
 
 uninstall:
 	$(MAKE) -C utils uninstall
@@ -41,6 +46,7 @@ uninstall:
 	$(MAKE) -C safechecker uninstall
 	$(MAKE) -C template-rocq uninstall
 	$(MAKE) -C template-pcuic uninstall
+	$(MAKE) -C export uninstall
 
 html: all
 	"rocq doc" --multi-index -toc -utf8 -html \
@@ -53,6 +59,7 @@ html: all
 		-R safechecker/theories MetaRocq.SafeChecker \
 		-R template-rocq/theories MetaRocq.Template \
 		-R template-pcuic/theories MetaRocq.TemplatePCUIC \
+		-R export/theories MetaRocq.Export \
 		-d html */theories/*.v */theories/*/*.v
 	# Overwritten by rocq doc
 	git checkout -- html/coqdoc.css
@@ -62,8 +69,12 @@ clean:
 	$(MAKE) -C common clean
 	$(MAKE) -C pcuic clean
 	$(MAKE) -C safechecker clean
+	$(MAKE) -C setmodel clean
 	$(MAKE) -C template-rocq clean
 	$(MAKE) -C template-pcuic clean
+	$(MAKE) -C export clean
+	$(MAKE) -C UntypedSafeChecker clean
+	$(MAKE) -C pipeline clean
 
 vos:
 	$(MAKE) -C utils
@@ -72,6 +83,7 @@ vos:
 	$(MAKE) -C safechecker vos
 	$(MAKE) -C template-rocq vos
 	$(MAKE) -C template-pcuic vos
+	$(MAKE) -C export vos
 
 quick:
 	$(MAKE) -C utils
@@ -80,14 +92,18 @@ quick:
 	$(MAKE) -C safechecker quick
 	$(MAKE) -C template-rocq quick
 	$(MAKE) -C template-pcuic quick
+	$(MAKE) -C export quick
 
 mrproper:
 	$(MAKE) -C utils mrproper
 	$(MAKE) -C common mrproper
 	$(MAKE) -C pcuic mrproper
 	$(MAKE) -C safechecker mrproper
+	$(MAKE) -C setmodel mrproper
 	$(MAKE) -C template-rocq mrproper
 	$(MAKE) -C template-pcuic mrproper
+	$(MAKE) -C export mrproper
+	$(MAKE) -C UntypedSafeChecker mrproper
 
 .merlin:
 	$(MAKE) -C utils .merlin
@@ -96,6 +112,7 @@ mrproper:
 	$(MAKE) -C safechecker .merlin
 	$(MAKE) -C template-rocq .merlin
 	$(MAKE) -C template-pcuic .merlin
+	$(MAKE) -C export .merlin
 
 utils:
 	$(MAKE) -C utils
@@ -112,15 +129,33 @@ template-rocq: common
 template-pcuic: pcuic template-rocq
 	$(MAKE) -C template-pcuic
 
-safechecker: pcuic template-pcuic
+export: template-rocq
+	$(MAKE) -C export
+
+safechecker: pcuic template-pcuic export
 	$(MAKE) -C safechecker
+
+setmodel: pcuic safechecker
+	$(MAKE) -C setmodel
 
 untyped-safechecker: safechecker
 	$(MAKE) -C UntypedSafeChecker
 
+# The extracted export -> check -> print executable; needs OCaml, not in `all`.
+pipeline: safechecker
+	$(MAKE) -C pipeline
+
+conversion-benchmarks: safechecker
+	$(MAKE) -C safechecker -f benchmarks/Makefile
+
+check-build-coverage:
+	python3 tools/check-build-coverage.py
+
 ci:
 	./configure.sh local
-	$(MAKE) all TIMED=pretty-timed
+	python3 -B -m unittest discover -s tools/tests -p test_build_coverage.py
+	$(MAKE) all-local TIMED=pretty-timed
+	python3 tools/check-build-coverage.py --built --local
 
 checktodos:
 	bash checktodos.sh

@@ -1082,7 +1082,7 @@ Proof.
   - intros bound types Δ bridge wfΔ smaller.
     depelim h1; try head_absurd.
     + apply (f_equal head) in H.
-      rw head_mkApps (head_tapp (mk_app_annot na sA sB A0 B a1) f0) in H.
+      rw head_mkApps (head_tapp (mk_app_annot na sA sB A0 B a2) f0) in H.
       unfold isFixApp in e0. rw -H in e0. discriminate e0.
     + apply (f_equal head) in H. rw head_mkApps in H. cbn in H. noconf H.
       unfold unfold_fix in e0. rw e in e0. discriminate e0.

@@ -54,15 +54,6 @@ Fixpoint untyped_split_import {X} (tree : orec template_split_request template_s
 
 (** Reduction, inference and sorting are the existing partial Template steps,
     run in the single context. *)
-(** The request a local child becomes: the two comparison requests are the
-    split ones in the single context, every other request is local. *)
-Definition untyped_target (q : template_request) : untyped_request :=
- match q with
- | request_compare Γ A s t u => untyped_split (split_compare Γ A s Γ A s t u)
- | request_neutral Γ t u => untyped_split (split_neutral Γ Γ t u)
- | q => untyped_local q
- end.
-
 Definition untyped_import {X} (tree : orec template_request template_response X) :
  orec untyped_request untyped_response X :=
  untyped_split_import (template_split_import tree).

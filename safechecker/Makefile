@@ -18,6 +18,7 @@ uninstall: Makefile.safechecker
 
 clean: Makefile.safechecker
 	make -f Makefile.safechecker clean
+	rm -f benchmarks/*.vo benchmarks/*.vok benchmarks/*.vos benchmarks/*.glob benchmarks/.*.aux
 
 mrproper:
 	rm -f metarocq-config

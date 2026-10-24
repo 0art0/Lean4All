@@ -7,6 +7,17 @@ so conversion is typed and syntax-directed. The extracted environment checker
 reads Lean exports directly through the
 [Lean-to-Template importer](tools/lean-template-import/README.md).
 
+The extracted pipeline `pipeline/checker.exe` reads both Lean exports
+(lean4export 3.1) and the `rocq4all` dialect of the same format
+([export/FORMAT.md](export/FORMAT.md)), detected from the meta line, checks the
+environment with the direct kernel checker (`check_template_kernel_environment`),
+and prints the checked environment in the `rocq4all` dialect, after checking that
+it reads back as the input up to a normal form. The Lean reader and the
+translation are Rocq code (`export/theories/Lean*.v`, the translation
+unverified); the pipeline's soundness theorem is `unified_main_sound` in
+`safechecker/theories/TemplateExportPipeline.v`.
+Exit codes: 0 accept, 1 reject, 2 declined, parse error or unvalidated, 3 usage.
+
 ## Layout
 
 | Directory | Content |
@@ -16,6 +27,9 @@ reads Lean exports directly through the
 | `pcuic` | Annotated syntax, typing, typed conversion and the normal-form developments |
 | `template-pcuic` | Translation between Template and PCUIC |
 | `safechecker` | Executable conversion and type checking with soundness and completeness proofs; see its [README](safechecker/theories/README.md) |
+| `setmodel` | A set model of the kernel: consistency for the structural guard; see its [README](setmodel/README.md) and [NOTICE](setmodel/NOTICE) for the vendored ZF library (CC-BY-4.0) |
+| `export` | The NDJSON export format: verified JSON layer, `rocq4all` dialect, Lean reader and translation; see [FORMAT.md](export/FORMAT.md) |
+| `pipeline` | The extracted import, check, print executable and its tests |
 | `tools` | The Lean importer and build helpers |
 
 ## Building
@@ -40,6 +54,30 @@ make -j 4
 
 `make checktodos` fails on any admitted proof. `make checkclosure` reports
 statements that are proved somewhere and still assumed elsewhere.
+
+`make all` compiles every registered theory, including the quoting-plugin
+tests, both checkers, and the set model. It also runs `make check-build-coverage`,
+which rejects unregistered Rocq sources, duplicate or missing manifest entries,
+and projects omitted from the root build.
+
+`make -j 4 all-local` additionally builds the extracted pipeline executables
+and the optional conversion proof benchmarks. This needs `ocamlfind` and
+`rocq-runtime.kernel`. Afterward, `python3 tools/check-build-coverage.py --built --local`
+checks that every selected source has a successful build artifact matching its
+current contents. Omit `--local` to check just the default theory build.
+Runtime pipeline tests are separate: `make -C pipeline test`.
+`make ci` builds `all-local` and verifies its source coverage and build artifacts.
+
+The two Rocq adapters under `tools/lean-arena-pipeline` require the external
+arena/extraction-plugin setup described in its [README](tools/lean-arena-pipeline/README.md).
+They are explicitly accounted for by the coverage check and are outside both
+local build targets.
+
+After pulling changes that add subprojects, rerun `./configure.sh local` before
+building. In particular, `export/_RocqProject` must contain the binding
+`-R ../utils/theories MetaRocq.Utils`. Configuring without `local` selects the
+global mode, which expects dependency libraries to be installed; it does not
+use the sibling source directories.
 
 ## Documentation
 

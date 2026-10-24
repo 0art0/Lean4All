@@ -12,7 +12,7 @@
     directly among their constructor's result indices. *)
 
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes UniversesDec.
+From MetaRocq.Common Require Import config BasicAst Universes UniversesDec UniverseState.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICIndexedSingleton.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -109,10 +109,11 @@ Defined.
 
 (** ** A declaration's universe declaration *)
 
-Definition on_udecl_dec (univs : ContextSet.t) (udecl : universes_decl) :
+Definition on_udecl_dec (univs : ContextSet.t) : forall udecl,
   {on_udecl univs udecl} + {~ on_udecl univs udecl}.
 Proof.
-  unfold on_udecl.
+  pose (base := prepare_universe_state (global_levels univs) (ContextSet.constraints univs)).
+  intro udecl. unfold on_udecl.
   destruct (levelset_For_all_dec
     (fun l => negb (LevelSet.mem l (global_levels univs)))
     (fun l => not_in_levelset_spec l (global_levels univs))
@@ -122,10 +123,14 @@ Proof.
       (LevelSet.union (levels_of_udecl udecl) (global_levels univs)))
     (declared_univ_cstr_levels_spec' _) (constraints_of_udecl udecl))
     as [hdecl|hdecl]; [|right; now intros [_ [? _]]].
-  destruct (consistent_dec (univs_ext_constraints
-    (ContextSet.constraints univs) udecl)) as [hsat|hsat];
-    [|right; now intros [_ [_ ?]]].
-  left. split; [exact hfresh|]. split; [exact hdecl|exact hsat].
+  pose (extended := extend_universe_state base (levels_of_udecl udecl) (constraints_of_udecl udecl)).
+  assert (valid : universe_state_correct extended).
+  { apply extend_universe_state_correct, prepare_universe_state_correct. }
+  pose proof (universe_state_consistentb_spec extended valid) as spec.
+  destruct (universe_state_consistentb extended) eqn:checked.
+  - left. split; [exact hfresh|]. split; [exact hdecl|]. now apply spec.
+  - right. intros [_ [_ sat]]. apply spec in sat. discriminate.
+
 Defined.
 
 (** ** The sorts of an inductive's constructors
@@ -135,24 +140,27 @@ Defined.
     a type sort it asks that every constructor argument's sort be below the
     inductive's, which [leq_universe_dec] decides one sort at a time. *)
 
-Definition leq_sort_dec φ s s' : {leq_sort φ s s'} + {~ leq_sort φ s s'}.
+Definition prepared_leq_sort_dec p : forall s s',
+  {leq_sort (prepared_constraints p) s s'} + {~ leq_sort (prepared_constraints p) s s'}.
 Proof.
+  pose (compare := prepared_universe_leq_dec p). intros s s'.
   destruct s, s'; cbn.
   all: try (left; exact Logic.I).
   all: try (right; exact (fun h => h)).
-  exact (leq_universe_dec φ _ _).
+  exact (compare _ _).
 Defined.
 
-Definition check_constructors_smaller_dec φ cunivss ind_sort :
-  {check_constructors_smaller φ cunivss ind_sort} +
-  {~ check_constructors_smaller φ cunivss ind_sort}.
+Definition prepared_constructors_smaller_dec p : forall cunivss ind_sort,
+  {check_constructors_smaller (prepared_constraints p) cunivss ind_sort} +
+  {~ check_constructors_smaller (prepared_constraints p) cunivss ind_sort}.
 Proof.
+  pose (compare := prepared_leq_sort_dec p). intros cunivss ind_sort.
   unfold check_constructors_smaller.
   apply Forall_dec. intro cunivs.
   apply Forall_dec. intro argsort.
   unfold constructor_arg_smaller.
   destruct (Sort.is_propositional argsort); [left; left; reflexivity|].
-  destruct (leq_sort_dec φ argsort ind_sort) as [small|large];
+  destruct (compare argsort ind_sort) as [small|large];
     [left; right; exact small|right; intros [prop|small]; [discriminate prop|exact (large small)]].
 Defined.
 
