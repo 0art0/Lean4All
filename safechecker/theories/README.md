@@ -401,3 +401,26 @@ admissible marker. Thus the executable marker choice is sufficient for the
 declarative universal condition once its instantiated fields are interpreted.
 The general raw-to-PCUIC field interpretation and checker completeness/totality
 remain separate obligations before replacing the certified environment path.
+
+`PCUICNestedPositivitySaturation.v` records full application of every
+computational inductive/constructor head using a signature that can contain
+symbolic markers. Typing establishes this invariant; signature extensions,
+substitution, universe instantiation, selected reduction, and original
+constructor abstraction preserve it. The `SaturationContexts`,
+`SaturationReduction`, and `SaturationAbstraction` modules derive the required
+environment facts from checked declarations. `ConstructorShape` separately
+preserves the canonical constructor telescope and its final head.
+`TemplateNestedPositivitySaturation.v` uses these invariants for exact head
+readback without assigning types to temporary markers.
+
+`TemplateNestedPositivityReduction.v` checks full constructor applications at
+the selected fixpoint, projection, and case redexes. Case reduction also checks
+parameter and universe reconstruction.
+The ordinary reducer relies on typed inputs for those facts; symbolic fields
+need explicit checks. Regression pairs retain valid reductions and reject extra
+constructor arguments and incompatible case universe instances.
+`TemplateNestedPositivityCaseReadback.v` proves reconstruction and substitution
+of declared case fields using computational parameter instantiation, including
+parameter/field lets and branch binder names, without parameter typing premises.
+General guarded-reduction reflection and whole-field interpretation remain to
+be composed before certified checker integration.

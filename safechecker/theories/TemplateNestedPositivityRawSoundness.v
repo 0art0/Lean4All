@@ -7,7 +7,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateOccurrence.
-From MetaRocq.SafeChecker Require Import TemplateIndCheck PartialFixpoint TemplateConversion TemplateDirectPositivity
+From MetaRocq.SafeChecker Require Import TemplateIndCheck PartialFixpoint TemplateConversion TemplateDirectPositivity TemplateNestedPositivityReduction
  TemplateNestedPositivity TemplateNestedPositivityAbstraction TemplateNestedPositivityUniform
  TemplateNestedPositivityFresh.
 From Partial Require Import Util Partial PFix.
@@ -38,7 +38,7 @@ Inductive nested_raw_argument : list nested_template_head -> nat -> Ast.term -> 
 | nrp_recursive heads depth t args ind u : AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
  direct_positive_occurrence kn instance arities t -> forallb (nested_template_absent kn depth) args ->
  nested_raw_argument heads depth t
-| nrp_reduction heads depth t next : direct_positivity_reduct declarations t = Some next ->
+| nrp_reduction heads depth t next : nested_template_reduct declarations t = Some next ->
  nested_raw_argument heads depth next -> nested_raw_argument heads depth t
 | nrp_nested heads depth t ind u args md body marker nrec :
  AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
@@ -65,7 +65,7 @@ with nested_raw_constructor : list nested_template_head -> nat -> inductive -> I
 | nrc_let heads depth head u reduce na b A B :
  nested_raw_constructor heads depth head u reduce (Ast.subst0 [b] B) ->
  nested_raw_constructor heads depth head u reduce (Ast.tLetIn na b A B)
-| nrc_reduction heads depth head u t next : direct_positivity_reduct declarations t = Some next ->
+| nrc_reduction heads depth head u t next : nested_template_reduct declarations t = Some next ->
  nested_raw_constructor heads depth head u true next -> nested_raw_constructor heads depth head u true t.
 End RawJudgments.
 
@@ -174,10 +174,10 @@ Proof.
    destruct (nested_template_absent kn depth t) eqn:absent.
    + cbn [orec_ind_step nested_raw_post]. intros _. apply sq. now apply nrp_closed.
    + assert (reduce : orec_ind_step (nt_argument heads depth t) (fun _ => True) nested_raw_post
-       (match direct_positivity_reduct declarations t with
+       (match nested_template_reduct declarations t with
         | Some next => nested_template_call (nt_argument heads depth next) o_ret
         | None => o_ret false end)).
-     { destruct (direct_positivity_reduct declarations t) as [next|] eqn:step;
+     { destruct (nested_template_reduct declarations t) as [next|] eqn:step;
        cbn [nested_template_call orec_ind_step nested_raw_post].
        - split; [exact I|]. intros result checked accepted. destruct (checked accepted) as [proof].
          apply sq. eapply nrp_reduction; eassumption.
@@ -190,7 +190,7 @@ Proof.
           else if eqb ind.(inductive_mind) kn then o_ret (direct_positive_occurrence kn instance arities t &&
             forallb (nested_template_absent kn depth) args)
           else nested_template_open declarations kn heads depth ind u args
-        | _ => match direct_positivity_reduct declarations t with
+        | _ => match nested_template_reduct declarations t with
           | Some next => nested_template_call (nt_argument heads depth next) o_ret
           | None => o_ret false end end)).
      { destruct (AstUtils.decompose_app t) as [head args] eqn:shape.
@@ -209,11 +209,11 @@ Proof.
        apply sq. now apply nrp_product.
  - unfold worker, nested_template_body, nested_template_constructor_body.
    assert (reduct : orec_ind_step (nt_constructor heads depth head u reduce t) (fun _ => True) nested_raw_post
-    (if reduce then match direct_positivity_reduct declarations t with
+    (if reduce then match nested_template_reduct declarations t with
       | Some next => nested_template_call (nt_constructor heads depth head u reduce next) o_ret
       | None => o_ret false end else o_ret false)).
    { destruct reduce; [|cbn [orec_ind_step nested_raw_post]; intro impossible; discriminate].
-     destruct (direct_positivity_reduct declarations t) as [next|] eqn:step;
+     destruct (nested_template_reduct declarations t) as [next|] eqn:step;
        cbn [nested_template_call orec_ind_step nested_raw_post]; [|intro impossible; discriminate].
      split; [exact I|]. intros result checked accepted. destruct (checked accepted) as [positive].
      apply sq. eapply nrc_reduction; eassumption. }
@@ -221,7 +221,7 @@ Proof.
      (let '(h,args) := AstUtils.decompose_app t in
       if match h with Ast.tInd i v => eqb i head && eqb v u &&
           forallb (nested_template_absent kn depth) args | _ => false end
-      then o_ret true else if reduce then match direct_positivity_reduct declarations t with
+      then o_ret true else if reduce then match nested_template_reduct declarations t with
         | Some next => nested_template_call (nt_constructor heads depth head u reduce next) o_ret
         | None => o_ret false end else o_ret false)).
    { destruct (AstUtils.decompose_app t) as [h args] eqn:shape. destruct h; try exact reduct.

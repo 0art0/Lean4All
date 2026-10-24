@@ -197,6 +197,50 @@ Example fresh_marker_extends_module_path :
    (MPdot (nested_test_kn "rose_nested").1 "_nested", (nested_test_kn "rose_nested").2).
 Proof. TemplateConversionTestFixtures.solve_partial_graph. Qed.
 
+(** Exact-application checks are required when reducing symbolic fields.
+    These pairs differ only by an extra constructor argument. *)
+Definition nt_projection_input args :=
+ Ast.tProj (mkProjection (nested_test_ind "list") 0 0)
+   (Ast.mkApps (Ast.tConstruct (nested_test_ind "list") 0 []) args).
+Example projection_full_application_accepts :
+ nt_run nt_declarations 0 (nt_projection_input [nt_self]) ↦ true.
+Proof. nested_exec. Qed.
+Example projection_extra_argument_rejected :
+ nt_run nt_declarations 0 (nt_projection_input [Ast.tSort Sort.type0; nt_self]) ↦ false.
+Proof. nested_exec. Qed.
+Definition nt_case_instance_input u npars args :=
+ Ast.tCase {| ci_ind:=nested_test_ind "list"; ci_npar:=npars; ci_relevance:=Relevant |}
+   {| Ast.puinst:=u; Ast.pparams:=[Ast.tSort Sort.type0]; Ast.pcontext:=[];
+      Ast.preturn:=Ast.tSort Sort.type0; Ast.pinvert:=None |}
+   (Ast.mkApps (Ast.tConstruct (nested_test_ind "list") 0 u) args)
+   [{| Ast.bcontext:=[]; Ast.bbody:=nt_self |}].
+Definition nt_case_input := nt_case_instance_input [].
+Example case_full_application_accepts :
+ nt_run nt_declarations 0 (nt_case_input 1 [Ast.tSort Sort.type0]) ↦ true.
+Proof. nested_exec. Qed.
+Example case_extra_argument_rejected :
+ nt_run nt_declarations 0 (nt_case_input 2 [Ast.tSort Sort.type0;Ast.tSort Sort.type0]) ↦ false.
+Proof. nested_exec. Qed.
+
+Example case_wrong_universe_instance_rejected :
+ nt_run nt_declarations 0
+ (nt_case_instance_input [Universe.make LevelExpr.set] 1 [Ast.tSort Sort.type0]) ↦ false.
+Proof. nested_exec. Qed.
+
+Definition nt_fix_input args :=
+ Ast.mkApps (Ast.tFix
+  [{| TemplateBasicAst.dname:=nested_test_name;
+      TemplateBasicAst.dtype:=Ast.tProd nested_test_name (Ast.tSort Sort.type0) (Ast.tSort Sort.type0);
+      TemplateBasicAst.dbody:=Ast.tLambda nested_test_name (Ast.tSort Sort.type0) nt_self;
+      TemplateBasicAst.rarg:=0 |}] 0)
+  [Ast.mkApps (Ast.tConstruct (nested_test_ind "list") 0 []) args].
+Example fix_full_constructor_argument_accepts :
+ nt_run nt_declarations 0 (nt_fix_input [Ast.tSort Sort.type0]) ↦ true.
+Proof. nested_exec. Qed.
+Example fix_extra_constructor_argument_rejected :
+ nt_run nt_declarations 0 (nt_fix_input [Ast.tSort Sort.type0;Ast.tSort Sort.type0]) ↦ false.
+Proof. nested_exec. Qed.
+
 Definition nt_run_example {p : partial bool} {expected} (execution : p ↦ expected) : bool :=
  value p (proj1 execution).
 Definition nt_extracted_examples : list (bool * bool) :=
@@ -213,4 +257,11 @@ Definition nt_extracted_examples : list (bool * bool) :=
   (nt_run_example recursive_container_under_lambda, true);
   (nt_run_example mutual_container_rejected, false);
   (nt_run_example ordinary_mutual_recursion_accepts, true);
-  (nt_run_example fresh_marker_avoids_declarations, true)].
+  (nt_run_example fresh_marker_avoids_declarations, true);
+  (nt_run_example projection_full_application_accepts, true);
+  (nt_run_example projection_extra_argument_rejected, false);
+  (nt_run_example case_full_application_accepts, true);
+  (nt_run_example case_extra_argument_rejected, false);
+  (nt_run_example case_wrong_universe_instance_rejected, false);
+  (nt_run_example fix_full_constructor_argument_accepts, true);
+  (nt_run_example fix_extra_constructor_argument_rejected, false)].
