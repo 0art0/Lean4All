@@ -157,9 +157,23 @@ match args, parameters with
      | None => o_ret false end
    | _,_ => o_ret false end.
 
+(** Formal recursive parameters are variables, lifted when crossing binders.
+    Subterms independent of these variables and of the owner cannot acquire a
+    recursive occurrence when actual parameters are substituted. *)
+Definition nested_template_parameter_free parameters t :=
+ forallb (fun parameter => match parameter with
+   | Ast.tRel k => Ast.noccur_between k 1 t
+   | _ => false end) parameters.
+
+(** Normalize parameter-dependent subterms before instantiation: a reduction
+    may discard a formal parameter that would otherwise appear negatively. *)
+Definition nested_template_abstraction_shortcut owner parameters t :=
+ template_no_ind_occ owner.(inductive_mind) t &&
+ nested_template_parameter_free parameters t.
+
 Definition nested_template_abstraction_body declarations owner marker u nrec parameters t :
  orec nested_template_request nested_template_response (option Ast.term) :=
-if template_no_ind_occ owner.(inductive_mind) t then o_ret (Some t) else
+if nested_template_abstraction_shortcut owner parameters t then o_ret (Some t) else
    match t with
    | Ast.tProd na A B =>
      nested_template_call (nt_abstract owner marker u nrec parameters A) (fun a =>
@@ -184,7 +198,7 @@ if template_no_ind_occ owner.(inductive_mind) t then o_ret (Some t) else
          (fun args => o_ret (option_map (Ast.mkApps (Ast.tInd ind v)) args))
      | _ => match direct_positivity_reduct declarations t with
        | Some reduct => nested_template_call (nt_abstract owner marker u nrec parameters reduct) o_ret
-       | None => o_ret None end
+       | None => o_ret (if template_no_ind_occ owner.(inductive_mind) t then Some t else None) end
      end
    end.
 

@@ -149,6 +149,79 @@ Proof.
    + apply npc_conclusion. constructor.
 Qed.
 
+(** A syntactically present parameter disappears before it can occur negatively.
+    Both the Rocq kernel and the declarative abstraction accept this shape. *)
+Inductive discarded_domain (A:Type) : Type :=
+| discarded_node : ((let unused := A in unit) -> A) -> discarded_domain A.
+Inductive discarded_tree : Type :=
+| discarded_tree_node : discarded_domain discarded_tree -> discarded_tree.
+Definition nt_discarded_domain := nested_test_block nested_test_params
+ (nested_test_body nested_test_params [nested_test_ctor
+   [vass nested_test_name Sort.type0
+    (tProd nested_test_name Sort.type0 Sort.type0
+      (tLetIn nested_test_name Sort.type1 (tRel 0) (tSort Sort.type0) indexed_unit (tSort Sort.type0))
+      (tRel 1))]]).
+Example discarded_domain_accepts : nt_run
+ [nt_declaration "discard" nt_discarded_domain] 0
+ (trans(tInd(nested_test_ind "discard") [] [nested_test_self])) ↦ true.
+Proof. nested_exec. Qed.
+Lemma discarded_domain_declaratively_positive (Σ:global_env_ext)
+ (declared:declared_inductive Σ (nested_test_ind "discard") nt_discarded_domain
+  (hd ordinary_indexed_body nt_discarded_domain.(ind_bodies))) :
+ nested_positive_cstr_arg Σ (nested_test_kn "rose") nested_test_outer []
+ (tInd(nested_test_ind "discard") [] [nested_test_self]).
+Proof.
+ eapply npa_nested with (container:=nt_discarded_domain)
+  (body:=hd ordinary_indexed_body nt_discarded_domain.(ind_bodies)) (nrec:=1);
+ [exact declared|reflexivity|reflexivity|reflexivity|discriminate|reflexivity|
+  apply Nat.le_refl|reflexivity|constructor|reflexivity|].
+ intros marker _ _ _ _ _ _. constructor; [|constructor].
+ eexists; split.
+ - vm_compute. apply anc_product.
+   + apply anc_product.
+     * eapply anc_reduction; [eapply pos_red_step; [apply pos_zeta|apply pos_red_refl]|].
+       apply anc_closed. reflexivity.
+     * apply anc_closed. reflexivity.
+   + apply anc_recursive; repeat first [apply All2_nil|apply All2_cons|apply pos_red_refl|constructor].
+ - cbn[nested_constructor_instance]. apply npc_product.
+   + apply npa_product; [reflexivity|]. eapply npa_recursive with (body:=nested_test_outer_body); [reflexivity|constructor|split; reflexivity].
+   + apply npc_conclusion. constructor.
+Qed.
+
+Definition nt_beta_discarded_domain := nested_test_block nested_test_params
+ (nested_test_body nested_test_params [nested_test_ctor
+   [vass nested_test_name Sort.type0
+    (tProd nested_test_name Sort.type0 Sort.type0
+      (tApp nested_test_name Sort.type1 Sort.type1 (tSort Sort.type0) (tSort Sort.type0)
+        (tLambda nested_test_name Sort.type1 Sort.type1 (tSort Sort.type0) (tSort Sort.type0) indexed_unit)
+        (tRel 0))
+      (tRel 1))]]).
+Example beta_discarded_domain_accepts : nt_run
+ [nt_declaration "discard" nt_beta_discarded_domain] 0
+ (trans(tInd(nested_test_ind "discard") [] [nested_test_self])) ↦ true.
+Proof. nested_exec. Qed.
+
+(** Delta reduction must also discard a parameter before specialization. *)
+Definition discarded_carrier (A:Type) : Type := unit.
+Inductive unfolded_domain (A:Type) : Type :=
+| unfolded_node : (discarded_carrier A -> A) -> unfolded_domain A.
+Inductive unfolded_tree : Type :=
+| unfolded_tree_node : unfolded_domain unfolded_tree -> unfolded_tree.
+Definition nt_delta_discarded_domain := nested_test_block nested_test_params
+ (nested_test_body nested_test_params [nested_test_ctor
+   [vass nested_test_name Sort.type0
+    (tProd nested_test_name Sort.type0 Sort.type0
+      (tApp nested_test_name Sort.type1 Sort.type1 (tSort Sort.type0) (tSort Sort.type0)
+        (tConst (nested_test_kn "discard_parameter") []) (tRel 0)) (tRel 1))]]).
+Definition nt_discard_parameter := (nested_test_kn "discard_parameter", Ast.Env.ConstantDecl
+ {| Ast.Env.cst_type:=Ast.tProd nested_test_name (Ast.tSort Sort.type0) (Ast.tSort Sort.type0);
+    Ast.Env.cst_body:=Some(Ast.tLambda nested_test_name (Ast.tSort Sort.type0) (trans indexed_unit));
+    Ast.Env.cst_universes:=Monomorphic_ctx; Ast.Env.cst_relevance:=Relevant |}).
+Example delta_discarded_domain_accepts : nt_run
+ [nt_declaration "discard" nt_delta_discarded_domain;nt_discard_parameter] 0
+ (trans(tInd(nested_test_ind "discard") [] [nested_test_self])) ↦ true.
+Proof. nested_exec. Qed.
+
 Definition nt_beta_parameter := nested_test_block nested_test_params
  (nested_test_body nested_test_params [nested_test_ctor
    [vass nested_test_name Sort.type0 (nested_test_list
@@ -248,6 +321,9 @@ Definition nt_extracted_examples : list (bool * bool) :=
   (nt_run_example repeated_nested_list_accepts, true);
   (nt_run_example negative_domain_rejected, false);
   (nt_run_example phantom_negative_parameter_accepts, true);
+  (nt_run_example discarded_domain_accepts, true);
+  (nt_run_example beta_discarded_domain_accepts, true);
+  (nt_run_example delta_discarded_domain_accepts, true);
   (nt_run_example indexed_predicate_accepts, true);
   (nt_run_example equality_at_recursive_carrier_rejected, false);
   (nt_run_example contravariant_container_rejected, false);

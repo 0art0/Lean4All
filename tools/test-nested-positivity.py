@@ -1,34 +1,59 @@
 #!/usr/bin/env python3
 """Extract and exercise the partial nested-positivity worker on certified finite inputs."""
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--switch", default="rocq-dev", help="opam switch containing Rocq")
+parser.add_argument("--generate-native-traces", action="store_true",
+                    help="regenerate the untrusted call traces checked by the native regressions")
 args = parser.parse_args()
 root = Path(__file__).resolve().parent.parent
 prefix = ["opam", "exec", f"--switch={args.switch}", "--"]
 env = os.environ.copy()
 env["OCAMLPATH"] = str(root / "template-rocq") + (":" + env["OCAMLPATH"] if env.get("OCAMLPATH") else "")
 
+# Resolve the switch once rather than starting opam for every extracted file.
+env = json.loads(subprocess.check_output(
+    [*prefix, sys.executable, "-c", "import json, os; print(json.dumps(dict(os.environ)))"],
+    env=env, text=True))
+prefix = []
+
 with tempfile.TemporaryDirectory(prefix="rocq4all-nested-positivity-") as scratch:
     work = Path(scratch)
     source = work / "NestedPositivityExtraction.v"
-    source.write_text('''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
+    extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTests TemplateNestedPositivityNativeTests.
 Extraction Language OCaml.
 Separate Extraction nt_extracted_examples nt_native_extracted_result.
-''')
+'''
+    if args.generate_native_traces:
+        extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
+From MetaRocq.Common Require Import BasicAst Universes.
+From MetaRocq.Template Require Ast.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityNativeData
+ PCUICNativeTypingReification TemplateNestedPositivity.
+Definition native_constructor_body := nested_template_body nt_native_prefix
+ native_owner.(inductive_mind) (nested_template_instance nt_native_block) nt_native_arities.
+Definition native_constructor_requests := List.map (nt_constructor nil 0 native_owner
+ (nested_template_instance nt_native_block) false) nt_native_types.
+Extraction Language OCaml.
+Separate Extraction native_constructor_body native_constructor_requests.
+'''
+    source.write_text(extraction)
     mappings = []
     for folder, namespace in [("utils", "Utils"), ("common", "Common"), ("pcuic", "PCUIC"),
                               ("template-rocq", "Template"), ("template-pcuic", "TemplatePCUIC"),
                               ("safechecker", "SafeChecker")]:
         mappings.extend(["-R", str(root / folder / "theories"), f"MetaRocq.{namespace}"])
     subprocess.run([*prefix, "rocq", "compile", *mappings, str(source)], cwd=work, env=env, check=True)
-    (work / "NestedPositivitySmoke.ml").write_text((root / "safechecker/tests/NestedPositivitySmoke.ml").read_text())
+    harness = "NestedPositivityTrace.ml" if args.generate_native_traces else "NestedPositivitySmoke.ml"
+    (work / "NestedPositivitySmoke.ml").write_text((root / "safechecker/tests" / harness).read_text())
     sources = sorted(p.name for p in work.iterdir() if p.suffix in (".ml", ".mli"))
     ordered = subprocess.check_output([*prefix, "ocamldep", "-sort", *sources], cwd=work, env=env, text=True).split()
     compiler = [*prefix, "ocamlfind", "ocamlc", "-package", "rocq-runtime.kernel", "-rectypes"]
@@ -36,5 +61,9 @@ Separate Extraction nt_extracted_examples nt_native_extracted_result.
         subprocess.run([*compiler, "-w", "-a", "-c", item], cwd=work, env=env, check=True)
     objects = [str(Path(item).with_suffix(".cmo")) for item in ordered if item.endswith(".ml")]
     subprocess.run([*compiler, "-linkpkg", "-o", "nested-positivity-smoke", *objects], cwd=work, env=env, check=True)
-    subprocess.run([str(work / "nested-positivity-smoke")], cwd=work, env=env, check=True)
-    print(f"Compiled {len(ordered)} extracted OCaml files; all nested positivity checks passed.")
+    run = [str(work / "nested-positivity-smoke")]
+    if args.generate_native_traces:
+        run.append(str(root / "safechecker/theories/TemplateNestedPositivityNativeTraces.v"))
+    subprocess.run(run, cwd=work, env=env, check=True)
+    outcome = "traces generated; rebuild NativeTests to verify them" if args.generate_native_traces else "all nested positivity checks passed"
+    print(f"Compiled {len(ordered)} extracted OCaml files; {outcome}.")

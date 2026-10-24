@@ -106,19 +106,23 @@ Lemma nested_abstraction_worker_sound : funind worker nested_abstraction_pre nes
 Proof.
  intros q ready. destruct q; try contradiction.
  - unfold worker, nested_template_body, nested_template_abstraction_body.
-   destruct (template_no_ind_occ owner.(inductive_mind) t) eqn:absent.
-   + cbn [orec_ind_step nested_abstraction_post]. intros output same. injection same as <-.
+   destruct(nested_template_abstraction_shortcut owner parameters t) eqn:closed_free.
+   + unfold nested_template_abstraction_shortcut in closed_free.
+     apply andb_and in closed_free as [absent closed].
+     cbn[orec_ind_step nested_abstraction_post]. intros output same. injection same as <-.
      apply sq. now apply nra_closed.
    + assert (reduce : orec_ind_step (nt_abstract owner marker u nrec parameters t)
        nested_abstraction_pre nested_abstraction_post
        (match direct_positivity_reduct declarations t with
         | Some next => nested_template_call (nt_abstract owner marker u nrec parameters next) o_ret
-        | None => o_ret None end)).
+        | None => o_ret (if template_no_ind_occ owner.(inductive_mind) t then Some t else None) end)).
      { destruct (direct_positivity_reduct declarations t) as [next|] eqn:step;
          cbn [nested_template_call orec_ind_step nested_abstraction_pre nested_abstraction_post].
        - split; [exact I|]. intros value checked output same.
          destruct (checked output same) as [proof]. apply sq. eapply nra_reduction; eassumption.
-       - intros output impossible. discriminate. }
+       - destruct(template_no_ind_occ owner.(inductive_mind) t) eqn:absent;
+           intros output same; [|discriminate].
+         injection same as <-. apply sq. now apply nra_closed. }
      assert (fallback : orec_ind_step (nt_abstract owner marker u nrec parameters t)
        nested_abstraction_pre nested_abstraction_post
        (let '(head,args) := AstUtils.decompose_app t in
@@ -133,7 +137,7 @@ Proof.
             (fun output => o_ret (option_map (Ast.mkApps (Ast.tInd ind v)) output))
         | _ => match direct_positivity_reduct declarations t with
           | Some next => nested_template_call (nt_abstract owner marker u nrec parameters next) o_ret
-          | None => o_ret None end end)).
+          | None => o_ret (if template_no_ind_occ owner.(inductive_mind) t then Some t else None) end end)).
      { destruct (AstUtils.decompose_app t) as [head args] eqn:shape.
        destruct head; try exact reduce.
        destruct (eqb ind.(inductive_mind) owner.(inductive_mind)) eqn:same_block.

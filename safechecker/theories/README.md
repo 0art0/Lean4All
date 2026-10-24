@@ -295,7 +295,12 @@ mutual containers remain excluded; ordinary mutual recursion remains available.
 `TemplateNestedPositivityTests.v` certifies positive and negative executions.
 `tools/test-nested-positivity.py` runs the extracted OCaml worker after proof
 erasure. The native regression checks all 14 actual quoted PCUIC typing
-constructors, including their nested conversion premises.
+constructors, including their nested conversion premises. Finite call traces
+generated from the extracted worker replace expensive tactic search; each trace
+is checked by `trace_run_sound` and carries no trusted answers. Regenerate them
+with `tools/test-nested-positivity.py --generate-native-traces`, then rebuild the
+tests. The extraction harness resolves the opam environment once for all OCaml
+files.
 
 `TemplateNestedPositivityCorrectness.v` proves that accepted argument,
 constructor-list and whole-block executions imply PCUIC nested positivity.
@@ -330,6 +335,22 @@ are accessible. `UniformReflection` relates these executions to typed PCUIC
 reduction, with exact reflection at formal-variable endpoints.
 `Abstraction` and `AbstractionReflection` certify abstraction of original typed
 constructors, including products, lambdas, nested arguments and reductions.
+`TemplateNestedPositivityAbstractionTotal.v` proves termination when the source
+is accessible under selected head reduction and the computational children that
+abstraction visits. This premise is proof-only and is not yet derived from the
+checker's existing normalization hypothesis. That hypothesis permits `SProp`
+proof certificates without normalizing the proof term, whereas uniformity can
+inspect such terms.
+
+Abstraction traverses and reduces parameter-dependent subterms before using the
+owner-free shortcut. For example, a field `(let unused := A in unit) -> A`
+becomes `unit -> A` before substituting the recursive type for `A`; otherwise
+the discarded occurrence would be rejected as negative. Regressions cover
+zeta, beta and transparent-definition reductions, including Rocq acceptance,
+a declarative witness, and executable checks. Subterms independent of both the
+owner and the selected formal recursive parameters retain the shortcut. General
+completeness of this normalization strategy is still to be proved.
+
 `Instantiation` proves exact erasure after substitution of parameters/universes
 and equality of the executable and declarative index-domain guards.
 `PCUICNestedPositivitySourceTyping.v` derives original constructor-source typing
