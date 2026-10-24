@@ -21,9 +21,9 @@
     checker alone.  [LeanTranslate] is the rest of the port. *)
 From Stdlib Require Import List NArith.
 From MetaRocq.Utils Require Import utils bytestring.
-From MetaRocq.Common Require Import BasicAst Kernames Universes.
+From MetaRocq.Common Require Import BasicAst Kernames Universes Environment.
 From MetaRocq.Template Require Import Ast.
-From MetaRocq.Export Require Import ExportJson.
+From MetaRocq.Export Require Import ExportJson LeanAst.
 Import ListNotations.
 Local Open Scope bs_scope.
 
@@ -202,57 +202,139 @@ Definition relevance_eqb (a b : relevance) : bool :=
 Definition zero_universe : Universe.t := Universe.of_level Level.lzero.
 Definition type1_universe : Universe.t := Universe.succ zero_universe.
 
-(** ** The quotient interface ([quotient_template.ml]) *)
+(** ** The quotient interface
+
+    Lean's four quotient primitives.  At mask 0 (the first universe a
+    [Type]) they are the kernel's quotient primitives: constants without
+    a body, [cst_quot := Some kind], whose types are the schema of
+    [Environment.quot_type] ([quot_prim_type]), universes without
+    constraints ([plain_universes]), and [Eq] at mask 0 has no constraint
+    either ([quot_eq_shape]).  At a mask with the first universe [SProp]
+    the quotient of a proposition is the proposition itself: [Quot] and
+    [Quot.mk] are definitions ([quot_sprop_def]), and [Quot.lift] at
+    [SProp] codomain over a [Type] is [Quot.ind] at mask 0. *)
 
 Definition quot_name : lean_name := [NStr "Quot"].
-Definition named (s : string) : aname := binder [NStr s].
-Definition qprod (s : string) (a b : term) : term := tProd (named s) a b.
+Definition quot_mk_name : lean_name := [NStr "Quot"; NStr "mk"].
+Definition quot_lift_name : lean_name := [NStr "Quot"; NStr "lift"].
+Definition quot_ind_name : lean_name := [NStr "Quot"; NStr "ind"].
+Definition eq_name : lean_name := [NStr "Eq"].
 
-Definition quot_arity (u : Sort.t) : term :=
-  qprod "α" (tSort u)
-    (qprod "r" (qprod "a" (rel 0) (qprod "b" (rel 1) (tSort Sort.sSProp)))
-      (tSort u)).
+Definition quot_kind_of (n : lean_name) : option quot_kind :=
+  if name_eqb n quot_name then Some QType
+  else if name_eqb n quot_mk_name then Some QCtor
+  else if name_eqb n quot_lift_name then Some QLift
+  else if name_eqb n quot_ind_name then Some QInd
+  else None.
 
-Definition quot_constructor_type (u : Sort.t) (qi : inductive) (us : Instance.t) : term :=
-  let '(params, _) := products (quot_arity u) in
-  prods params (qprod "a" (rel 1) (app (tInd qi us) [rel 2; rel 1])).
+(** The number of universe parameters of a primitive. *)
+Definition quot_arity_of (k : quot_kind) : nat := match k with QLift => 2 | _ => 1 end.
 
-Definition quot_lift_type (u v : Sort.t) (eq : term) (qi : inductive) (us : Instance.t) : term :=
-  let '(params, _) := products (quot_arity u) in
-  let respect := qprod "a" (rel 3) (qprod "b" (rel 4)
-    (qprod "h" (app (rel 4) [rel 1; rel 0])
-      (app eq [rel 4; app (rel 3) [rel 2]; app (rel 3) [rel 1]]))) in
-  prods params (qprod "β" (tSort v)
-    (qprod "f" (qprod "a" (rel 2) (rel 1))
-      (qprod "respect" respect (qprod "q" (app (tInd qi us) [rel 4; rel 3]) (rel 3))))).
+(** The kernel's kind of a primitive. *)
+Definition env_quot_kind (k : quot_kind) : Environment.quot_kind :=
+  match k with QType => QuotType | QCtor => QuotMk | QLift => QuotLift | QInd => QuotInd end.
 
-Definition quot_ind_type (u : Sort.t) (qi : inductive) (us : Instance.t) : term :=
-  let '(params, _) := products (quot_arity u) in
-  prods params
-    (qprod "β" (qprod "q" (app (tInd qi us) [rel 1; rel 0]) (tSort Sort.sSProp))
-      (qprod "mk" (qprod "a" (rel 2)
-        (app (rel 1) [app (tConstruct qi 0 us) [rel 3; rel 2; rel 0]]))
-        (qprod "q" (app (tInd qi us) [rel 3; rel 2]) (app (rel 2) [rel 0])))).
+(** A universe context without constraints. *)
+Definition plain_universes (u : universes_decl) : universes_decl :=
+  match u with
+  | Polymorphic_ctx (names, _) => Polymorphic_ctx (names, UnivConstraintSet.empty)
+  | Monomorphic_ctx => Monomorphic_ctx
+  end.
 
-Definition quot_case (qi : inductive) (us : Instance.t) (pars : list term) (selfrel : relevance)
-    (preturn c body : term) : term :=
-  tCase {| ci_ind := qi; ci_npar := 2; ci_relevance := Relevant |}
-    {| puinst := us; pparams := pars; pcontext := [with_relevance (named "q") selfrel];
-       preturn := preturn; pinvert := Some [] |} c
-    [{| bcontext := [with_relevance (named "a") selfrel]; bbody := body |}].
+Definition bn (s : string) (r : relevance) : aname := {| binder_name := nNamed s; binder_relevance := r |}.
+Definition lv0 : Universe.t := Universe.make (LevelExpr.make (Level.lvar 0)).
+Definition lv1 : Universe.t := Universe.make (LevelExpr.make (Level.lvar 1)).
+Definition sProp : term := tSort Sort.sSProp.
+Definition sTy (u : Universe.t) : term := tSort (Sort.sType u).
 
-Definition quot_lift_body (u : Sort.t) (qi : inductive) (us : Instance.t) (ty : term) : term :=
-  let '(ds, _) := products ty in
-  let pars := [rel 5; rel 4] in
-  let body :=
-    if Sort.is_sprop u then
-      (* Return a proof-valued representative before applying f. This is
-         the nonuniform SProp translation used by the existing importer. *)
-      app (rel 2) [quot_case qi us pars Irrelevant (rel 6) (rel 0) (rel 0)]
-    else quot_case qi us pars Relevant (rel 4) (rel 0) (app (rel 3) [rel 0]) in
-  lambdas ds body.
+(** [Quot], [Quot.mk] at mask 0 and [Eq] at mask [m]. *)
+Definition quot0 : term := tConst (kn quot_name 0) [lv0].
+Definition quot_mk0 : term := tConst (kn quot_mk_name 0) [lv0].
+Definition eq_at (m : N) (u : Instance.t) : term := tInd (ind (kn eq_name m)) u.
 
-Definition quot_ind_body (u : Sort.t) (qi : inductive) (us : Instance.t) (ty : term) : term :=
-  let '(ds, _) := products ty in
-  lambdas ds (quot_case qi us [rel 4; rel 3] (relevance_of_sort u)
-    (app (rel 3) [rel 0]) (rel 0) (app (rel 2) [rel 0])).
+(** The schema types ([Environment.quot_type]) rendered in the Template
+    syntax; [TemplateExportPipelineTests] checks them against [trans] of
+    the schema. *)
+Definition rel_ty (k : nat) : term := tProd (bn "a" Relevant) (tRel k) (tProd (bn "b" Relevant) (tRel (S k)) sProp).
+
+Definition quot_prim_type (k : quot_kind) : term :=
+  let alpha := tProd (bn "α" Relevant) (sTy lv0) in
+  let rr := tProd (bn "r" Relevant) (rel_ty 0) in
+  match k with
+  | QType => alpha (rr (sTy lv0))
+  | QCtor => alpha (rr (tProd (bn "a" Relevant) (tRel 1) (tApp quot0 [tRel 2; tRel 1])))
+  | QLift =>
+    alpha (rr (tProd (bn "β" Relevant) (sTy lv1)
+      (tProd (bn "f" Relevant) (tProd (bn "a" Relevant) (tRel 2) (tRel 1))
+        (tProd (bn "h" Irrelevant)
+          (tProd (bn "a" Relevant) (tRel 3) (tProd (bn "b" Relevant) (tRel 4)
+            (tProd (bn "h" Irrelevant) (tApp (tRel 4) [tRel 1; tRel 0])
+              (tApp (eq_at 0 [lv1]) [tRel 4; tApp (tRel 3) [tRel 2]; tApp (tRel 3) [tRel 1]]))))
+          (tProd (bn "q" Relevant) (tApp quot0 [tRel 4; tRel 3]) (tRel 3))))))
+  | QInd =>
+    alpha (rr (tProd (bn "β" Relevant) (tProd (bn "q" Relevant) (tApp quot0 [tRel 1; tRel 0]) sProp)
+      (tProd (bn "mk" Irrelevant)
+        (tProd (bn "a" Relevant) (tRel 2) (tApp (tRel 1) [tApp quot_mk0 [tRel 3; tRel 2; tRel 0]]))
+        (tProd (bn "q" Relevant) (tApp quot0 [tRel 3; tRel 2]) (tApp (tRel 2) [tRel 0])))))
+  end.
+
+(** The definitions at the masks with the first universe [SProp] (bit 0),
+    and [Quot.lift] at mask 2 ([α : Type], [β : SProp]): the type and the
+    body, with the binders' relevances ([annotate] recomputes them).  The
+    universes of a definition at mask [m] are its unmasked parameters. *)
+Definition quot1 : term := tConst (kn quot_name 1) [].
+Definition quot_mk1 : term := tConst (kn quot_mk_name 1) [].
+
+Definition sprop_lams (ds : list (aname * term)) (t : term) : term :=
+  fold_right (fun '(na, ty) t => tLambda na ty t) t ds.
+Definition sprop_prods (ds : list (aname * term)) (t : term) : term :=
+  fold_right (fun '(na, ty) t => tProd na ty t) t ds.
+
+Definition rel_ty_irr (k : nat) : term :=
+  tProd (bn "a" Irrelevant) (tRel k) (tProd (bn "b" Irrelevant) (tRel (S k)) sProp).
+
+(** The hypothesis [∀ a b, r a b → eq (f a) (f b)] with [α] at [kα], [r]
+    at [kr] and [f] at [kf] (indices before its binders). *)
+(** [∀ a b, r a b → eq β (f a) (f b)] with [α], [r], [f] at the given
+    indices and [β] the binder right before [f]. *)
+Definition respect_ty (ra : relevance) (eq : term) (kα kr kf : nat) : term :=
+  tProd (bn "a" ra) (tRel kα) (tProd (bn "b" ra) (tRel (S kα))
+    (tProd (bn "h" Irrelevant) (tApp (tRel (kr + 2)) [tRel 1; tRel 0])
+      (tApp eq [tRel (kf + 4); tApp (tRel (kf + 3)) [tRel 2]; tApp (tRel (kf + 3)) [tRel 1]]))).
+
+Definition quot_sprop_def (k : quot_kind) (mask : N) : option (term * term) :=
+  match k, mask with
+  | QType, 1%N =>
+    let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0)] in
+    Some (sprop_prods ds sProp, sprop_lams ds (tRel 1))
+  | QCtor, 1%N =>
+    let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0); (bn "a" Irrelevant, tRel 1)] in
+    Some (sprop_prods ds (tApp quot1 [tRel 2; tRel 1]), sprop_lams ds (tRel 0))
+  | QLift, 1%N =>
+    let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0); (bn "β" Relevant, sTy lv0);
+               (bn "f" Relevant, tProd (bn "a" Irrelevant) (tRel 2) (tRel 1));
+               (bn "h" Irrelevant, respect_ty Irrelevant (eq_at 0 [lv0]) 3 2 0);
+               (bn "q" Irrelevant, tApp quot1 [tRel 4; tRel 3])] in
+    Some (sprop_prods ds (tRel 3), sprop_lams ds (tApp (tRel 2) [tRel 0]))
+  | QLift, 3%N =>
+    let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0); (bn "β" Relevant, sProp);
+               (bn "f" Irrelevant, tProd (bn "a" Irrelevant) (tRel 2) (tRel 1));
+               (bn "h" Irrelevant, respect_ty Irrelevant (eq_at 1 []) 3 2 0);
+               (bn "q" Irrelevant, tApp quot1 [tRel 4; tRel 3])] in
+    Some (sprop_prods ds (tRel 3), sprop_lams ds (tApp (tRel 2) [tRel 0]))
+  | QLift, 2%N =>
+    let ds := [(bn "α" Relevant, sTy lv0); (bn "r" Relevant, rel_ty 0); (bn "β" Relevant, sProp);
+               (bn "f" Irrelevant, tProd (bn "a" Relevant) (tRel 2) (tRel 1));
+               (bn "h" Irrelevant, respect_ty Relevant (eq_at 1 []) 3 2 0);
+               (bn "q" Relevant, tApp quot0 [tRel 4; tRel 3])] in
+    Some (sprop_prods ds (tRel 3),
+          sprop_lams ds (tApp (tConst (kn quot_ind_name 0) [lv0])
+            [tRel 5; tRel 4; tLambda (bn "q" Relevant) (tApp quot0 [tRel 5; tRel 4]) (tRel 4); tRel 2; tRel 0]))
+  | QInd, 1%N =>
+    let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0);
+               (bn "β" Relevant, tProd (bn "q" Irrelevant) (tApp quot1 [tRel 1; tRel 0]) sProp);
+               (bn "mk" Irrelevant, tProd (bn "a" Irrelevant) (tRel 2) (tApp (tRel 1) [tApp quot_mk1 [tRel 3; tRel 2; tRel 0]]));
+               (bn "q" Irrelevant, tApp quot1 [tRel 3; tRel 2])] in
+    Some (sprop_prods ds (tApp (tRel 2) [tRel 0]), sprop_lams ds (tApp (tRel 1) [tRel 0]))
+  | _, _ => None
+  end.

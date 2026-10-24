@@ -66,7 +66,7 @@ Definition is_some {A} (o : option A) : bool := match o with Some _ => true | No
 Definition ctor_param_conv_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""in"":1,""str"":{""pre"":0,""str"":""α""}}";
   "{""il"":1,""succ"":0}";
   "{""il"":2,""succ"":1}";
@@ -199,7 +199,7 @@ Definition ctor_param_conv_out : list string := [
 Definition universes12_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -262,7 +262,7 @@ Definition universes12_out : list string := [
 Definition axiom_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -286,7 +286,7 @@ Definition axiom_out : list string := [
 Definition letE_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -316,7 +316,7 @@ Definition letE_out : list string := [
 Definition mdata_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -345,7 +345,7 @@ Definition mdata_out : list string := [
 Definition natVal_5_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -380,7 +380,7 @@ Definition natVal_5_out : list string := [
 Definition natVal_int_7_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -419,7 +419,7 @@ Definition natVal_int_7_out : list string := [
 Definition no_recs_nonrec_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -440,7 +440,7 @@ Definition no_recs_nonrec_out : list string := [
 Definition opaque_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -467,7 +467,7 @@ Definition opaque_out : list string := [
 Definition sort_imax_max_poly_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -509,7 +509,7 @@ Definition sort_imax_max_poly_out : list string := [
 Definition weird_name_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -881,7 +881,7 @@ Definition weird_name_lean : list string := [
 Definition recursors_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
   "{""in"":1,""str"":{""pre"":0,""str"":""n""}}";
   "{""bvar"":0,""ie"":1}";
@@ -1350,14 +1350,19 @@ Definition recursors_out : list string := [
 Definition quot_primitives_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""in"":1,""str"":{""pre"":0,""str"":""LeanDirect""}}";
+  "{""in"":2,""num"":{""i"":0,""pre"":1}}";
+  "{""in"":3,""str"":{""pre"":2,""str"":""[\""Eq\""]@0""}}";
+  "{""in"":4,""str"":{""pre"":2,""str"":""[\""Quot\""]@0""}}";
+  "{""in"":5,""str"":{""pre"":2,""str"":""[\""Quot\"",\""mk\""]@0""}}";
+  "{""retro"":{""array"":null,""eq"":3,""float"":null,""int"":null,""quot"":4,""quotMk"":5,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
-  "{""in"":1,""str"":{""pre"":0,""str"":""α""}}";
-  "{""in"":2,""num"":{""i"":0,""pre"":0}}";
-  "{""il"":1,""param"":2}";
+  "{""in"":6,""str"":{""pre"":0,""str"":""α""}}";
+  "{""in"":7,""num"":{""i"":0,""pre"":0}}";
+  "{""il"":1,""param"":7}";
   "{""il"":2,""succ"":1}";
   "{""ie"":1,""sort"":2}";
-  "{""in"":3,""str"":{""pre"":0,""str"":""a._@._internal._hyg.0""}}";
+  "{""in"":8,""str"":{""pre"":0,""str"":""a._@._internal._hyg.0""}}";
   "{""bvar"":0,""ie"":2}";
   "{""bvar"":2,""ie"":3}";
   "{""bvar"":1,""ie"":4}";
@@ -1366,34 +1371,30 @@ Definition quot_primitives_out : list string := [
   "{""app"":{""arg"":6,""fn"":5},""ie"":7}";
   "{""bvar"":0,""ie"":8}";
   "{""app"":{""arg"":8,""fn"":7},""ie"":9}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":9,""name"":3,""type"":2},""ie"":10}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":10,""name"":1,""type"":1},""ie"":11}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":9,""name"":8,""type"":2},""ie"":10}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":10,""name"":6,""type"":1},""ie"":11}";
   "{""bvar"":1,""ie"":12}";
   "{""ie"":13,""sort"":0}";
   "{""ie"":14,""sort"":2}";
   "{""bvar"":0,""ie"":15}";
   "{""bvar"":1,""ie"":16}";
   "{""ie"":17,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":17,""name"":3,""type"":16},""ie"":18}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":18,""name"":3,""type"":15},""ie"":19}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":19,""name"":1,""type"":14},""ie"":20}";
-  "{""in"":4,""str"":{""pre"":0,""str"":""LeanDirect""}}";
-  "{""in"":5,""num"":{""i"":0,""pre"":4}}";
-  "{""in"":6,""str"":{""pre"":5,""str"":""[\""Eq\""]@0""}}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":17,""name"":8,""type"":16},""ie"":18}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":18,""name"":8,""type"":15},""ie"":19}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":19,""name"":6,""type"":14},""ie"":20}";
   "{""bvar"":0,""ie"":21}";
   "{""ie"":22,""sort"":2}";
-  "{""in"":7,""str"":{""pre"":0,""str"":""u_1""}}";
-  "{""il"":3,""succ"":0}";
-  "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[0],""name"":""Eq.refl"",""type"":11}],""indices"":[{""body"":null,""name"":3,""type"":12}],""kelim"":""any"",""name"":""Eq"",""projs"":[],""relevance"":""irrelevant"",""sort"":13,""type"":20}],""finite"":""bifinite"",""name"":6,""npars"":2,""params"":[{""body"":null,""name"":3,""type"":21},{""body"":null,""name"":1,""type"":22}],""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""}],""names"":[7]}},""variance"":null}}";
-  "{""in"":8,""num"":{""i"":1,""pre"":0}}";
-  "{""il"":4,""param"":8}";
-  "{""il"":5,""succ"":4}";
-  "{""ie"":23,""sort"":5}";
+  "{""in"":9,""str"":{""pre"":0,""str"":""u_1""}}";
+  "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[0],""name"":""Eq.refl"",""type"":11}],""indices"":[{""body"":null,""name"":8,""type"":12}],""kelim"":""any"",""name"":""Eq"",""projs"":[],""relevance"":""irrelevant"",""sort"":13,""type"":20}],""finite"":""bifinite"",""name"":3,""npars"":2,""params"":[{""body"":null,""name"":8,""type"":21},{""body"":null,""name"":6,""type"":22}],""univs"":{""poly"":{""cstrs"":[],""names"":[9]}},""variance"":null}}";
+  "{""in"":10,""num"":{""i"":1,""pre"":0}}";
+  "{""il"":3,""param"":10}";
+  "{""il"":4,""succ"":3}";
+  "{""ie"":23,""sort"":4}";
   "{""bvar"":0,""ie"":24}";
-  "{""in"":9,""str"":{""pre"":0,""str"":""motive""}}";
+  "{""in"":11,""str"":{""pre"":0,""str"":""motive""}}";
   "{""bvar"":1,""ie"":25}";
-  "{""in"":10,""str"":{""pre"":0,""str"":""t""}}";
-  "{""ie"":26,""ind"":{""idx"":0,""name"":6,""us"":[4]}}";
+  "{""in"":12,""str"":{""pre"":0,""str"":""t""}}";
+  "{""ie"":26,""ind"":{""idx"":0,""name"":3,""us"":[3]}}";
   "{""bvar"":2,""ie"":27}";
   "{""app"":{""arg"":27,""fn"":26},""ie"":28}";
   "{""bvar"":1,""ie"":29}";
@@ -1401,20 +1402,20 @@ Definition quot_primitives_out : list string := [
   "{""bvar"":0,""ie"":31}";
   "{""app"":{""arg"":31,""fn"":30},""ie"":32}";
   "{""ie"":33,""sort"":2}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":33,""name"":10,""relevance"":""irrelevant"",""type"":32},""ie"":34}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":34,""name"":3,""type"":25},""ie"":35}";
-  "{""in"":11,""str"":{""pre"":0,""str"":""refl""}}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":33,""name"":12,""relevance"":""irrelevant"",""type"":32},""ie"":34}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":34,""name"":8,""type"":25},""ie"":35}";
+  "{""in"":13,""str"":{""pre"":0,""str"":""refl""}}";
   "{""bvar"":0,""ie"":36}";
   "{""bvar"":1,""ie"":37}";
   "{""app"":{""arg"":37,""fn"":36},""ie"":38}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":6,""us"":[4]},""ie"":39}";
+  "{""construct"":{""cidx"":0,""idx"":0,""name"":3,""us"":[3]},""ie"":39}";
   "{""bvar"":2,""ie"":40}";
   "{""app"":{""arg"":40,""fn"":39},""ie"":41}";
   "{""bvar"":1,""ie"":42}";
   "{""app"":{""arg"":42,""fn"":41},""ie"":43}";
   "{""app"":{""arg"":43,""fn"":38},""ie"":44}";
   "{""bvar"":3,""ie"":45}";
-  "{""ie"":46,""ind"":{""idx"":0,""name"":6,""us"":[4]}}";
+  "{""ie"":46,""ind"":{""idx"":0,""name"":3,""us"":[3]}}";
   "{""bvar"":4,""ie"":47}";
   "{""app"":{""arg"":47,""fn"":46},""ie"":48}";
   "{""bvar"":3,""ie"":49}";
@@ -1430,10 +1431,10 @@ Definition quot_primitives_out : list string := [
   "{""app"":{""arg"":58,""fn"":57},""ie"":59}";
   "{""bvar"":1,""ie"":60}";
   "{""bvar"":0,""ie"":61}";
-  "{""ie"":62,""sort"":5}";
+  "{""ie"":62,""sort"":4}";
   "{""bvar"":0,""ie"":63}";
   "{""bvar"":1,""ie"":64}";
-  "{""ie"":65,""ind"":{""idx"":0,""name"":6,""us"":[4]}}";
+  "{""ie"":65,""ind"":{""idx"":0,""name"":3,""us"":[3]}}";
   "{""bvar"":2,""ie"":66}";
   "{""app"":{""arg"":66,""fn"":65},""ie"":67}";
   "{""bvar"":1,""ie"":68}";
@@ -1441,22 +1442,22 @@ Definition quot_primitives_out : list string := [
   "{""bvar"":0,""ie"":70}";
   "{""app"":{""arg"":70,""fn"":69},""ie"":71}";
   "{""ie"":72,""sort"":2}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":72,""name"":10,""relevance"":""irrelevant"",""type"":71},""ie"":73}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":73,""name"":3,""type"":64},""ie"":74}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":72,""name"":12,""relevance"":""irrelevant"",""type"":71},""ie"":73}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":73,""name"":8,""type"":64},""ie"":74}";
   "{""bvar"":0,""ie"":75}";
   "{""bvar"":1,""ie"":76}";
   "{""app"":{""arg"":76,""fn"":75},""ie"":77}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":6,""us"":[4]},""ie"":78}";
+  "{""construct"":{""cidx"":0,""idx"":0,""name"":3,""us"":[3]},""ie"":78}";
   "{""bvar"":2,""ie"":79}";
   "{""app"":{""arg"":79,""fn"":78},""ie"":80}";
   "{""bvar"":1,""ie"":81}";
   "{""app"":{""arg"":81,""fn"":80},""ie"":82}";
   "{""app"":{""arg"":82,""fn"":77},""ie"":83}";
   "{""bvar"":0,""ie"":84}";
-  "{""ie"":85,""lam"":{""binderInfo"":""default"",""body"":84,""name"":11,""type"":83}}";
-  "{""ie"":86,""lam"":{""binderInfo"":""default"",""body"":85,""name"":9,""type"":74}}";
-  "{""ie"":87,""lam"":{""binderInfo"":""default"",""body"":86,""name"":3,""type"":63}}";
-  "{""ie"":88,""lam"":{""binderInfo"":""default"",""body"":87,""name"":1,""type"":62}}";
+  "{""ie"":85,""lam"":{""binderInfo"":""default"",""body"":84,""name"":13,""type"":83}}";
+  "{""ie"":86,""lam"":{""binderInfo"":""default"",""body"":85,""name"":11,""type"":74}}";
+  "{""ie"":87,""lam"":{""binderInfo"":""default"",""body"":86,""name"":8,""type"":63}}";
+  "{""ie"":88,""lam"":{""binderInfo"":""default"",""body"":87,""name"":6,""type"":62}}";
   "{""bvar"":5,""ie"":89}";
   "{""app"":{""arg"":89,""fn"":88},""ie"":90}";
   "{""bvar"":4,""ie"":91}";
@@ -1465,19 +1466,19 @@ Definition quot_primitives_out : list string := [
   "{""app"":{""arg"":93,""fn"":92},""ie"":94}";
   "{""bvar"":2,""ie"":95}";
   "{""app"":{""arg"":95,""fn"":94},""ie"":96}";
-  "{""case"":{""branches"":[{""body"":96,""names"":[]}],""ind"":{""idx"":0,""name"":6},""npar"":2,""pred"":{""invert"":[60],""names"":[{""name"":0,""relevance"":""irrelevant""},{""name"":3}],""params"":[53,54],""return"":59,""us"":[4]},""relevance"":""relevant"",""scrut"":61},""ie"":97}";
-  "{""ie"":98,""lam"":{""binderInfo"":""default"",""body"":97,""name"":10,""relevance"":""irrelevant"",""type"":52}}";
-  "{""ie"":99,""lam"":{""binderInfo"":""default"",""body"":98,""name"":3,""type"":45}}";
-  "{""ie"":100,""lam"":{""binderInfo"":""default"",""body"":99,""name"":11,""type"":44}}";
-  "{""ie"":101,""lam"":{""binderInfo"":""default"",""body"":100,""name"":9,""type"":35}}";
-  "{""ie"":102,""lam"":{""binderInfo"":""default"",""body"":101,""name"":3,""type"":24}}";
-  "{""ie"":103,""lam"":{""binderInfo"":""default"",""body"":102,""name"":1,""type"":23}}";
-  "{""in"":12,""str"":{""pre"":5,""str"":""Rec""}}";
-  "{""in"":13,""str"":{""pre"":12,""str"":""[\""Eq\"",\""rec\""]@0""}}";
-  "{""ie"":104,""sort"":5}";
+  "{""case"":{""branches"":[{""body"":96,""names"":[]}],""ind"":{""idx"":0,""name"":3},""npar"":2,""pred"":{""invert"":[60],""names"":[{""name"":0,""relevance"":""irrelevant""},{""name"":8}],""params"":[53,54],""return"":59,""us"":[3]},""relevance"":""relevant"",""scrut"":61},""ie"":97}";
+  "{""ie"":98,""lam"":{""binderInfo"":""default"",""body"":97,""name"":12,""relevance"":""irrelevant"",""type"":52}}";
+  "{""ie"":99,""lam"":{""binderInfo"":""default"",""body"":98,""name"":8,""type"":45}}";
+  "{""ie"":100,""lam"":{""binderInfo"":""default"",""body"":99,""name"":13,""type"":44}}";
+  "{""ie"":101,""lam"":{""binderInfo"":""default"",""body"":100,""name"":11,""type"":35}}";
+  "{""ie"":102,""lam"":{""binderInfo"":""default"",""body"":101,""name"":8,""type"":24}}";
+  "{""ie"":103,""lam"":{""binderInfo"":""default"",""body"":102,""name"":6,""type"":23}}";
+  "{""in"":14,""str"":{""pre"":2,""str"":""Rec""}}";
+  "{""in"":15,""str"":{""pre"":14,""str"":""[\""Eq\"",\""rec\""]@0""}}";
+  "{""ie"":104,""sort"":4}";
   "{""bvar"":0,""ie"":105}";
   "{""bvar"":1,""ie"":106}";
-  "{""ie"":107,""ind"":{""idx"":0,""name"":6,""us"":[4]}}";
+  "{""ie"":107,""ind"":{""idx"":0,""name"":3,""us"":[3]}}";
   "{""bvar"":2,""ie"":108}";
   "{""app"":{""arg"":108,""fn"":107},""ie"":109}";
   "{""bvar"":1,""ie"":110}";
@@ -1485,19 +1486,19 @@ Definition quot_primitives_out : list string := [
   "{""bvar"":0,""ie"":112}";
   "{""app"":{""arg"":112,""fn"":111},""ie"":113}";
   "{""ie"":114,""sort"":2}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":114,""name"":10,""relevance"":""irrelevant"",""type"":113},""ie"":115}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":115,""name"":3,""type"":106},""ie"":116}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":114,""name"":12,""relevance"":""irrelevant"",""type"":113},""ie"":115}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":115,""name"":8,""type"":106},""ie"":116}";
   "{""bvar"":0,""ie"":117}";
   "{""bvar"":1,""ie"":118}";
   "{""app"":{""arg"":118,""fn"":117},""ie"":119}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":6,""us"":[4]},""ie"":120}";
+  "{""construct"":{""cidx"":0,""idx"":0,""name"":3,""us"":[3]},""ie"":120}";
   "{""bvar"":2,""ie"":121}";
   "{""app"":{""arg"":121,""fn"":120},""ie"":122}";
   "{""bvar"":1,""ie"":123}";
   "{""app"":{""arg"":123,""fn"":122},""ie"":124}";
   "{""app"":{""arg"":124,""fn"":119},""ie"":125}";
   "{""bvar"":3,""ie"":126}";
-  "{""ie"":127,""ind"":{""idx"":0,""name"":6,""us"":[4]}}";
+  "{""ie"":127,""ind"":{""idx"":0,""name"":3,""us"":[3]}}";
   "{""bvar"":4,""ie"":128}";
   "{""app"":{""arg"":128,""fn"":127},""ie"":129}";
   "{""bvar"":3,""ie"":130}";
@@ -1509,389 +1510,259 @@ Definition quot_primitives_out : list string := [
   "{""app"":{""arg"":135,""fn"":134},""ie"":136}";
   "{""bvar"":0,""ie"":137}";
   "{""app"":{""arg"":137,""fn"":136},""ie"":138}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":138,""name"":10,""relevance"":""irrelevant"",""type"":133},""ie"":139}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":139,""name"":3,""type"":126},""ie"":140}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":140,""name"":11,""type"":125},""ie"":141}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":141,""name"":9,""type"":116},""ie"":142}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":142,""name"":3,""type"":105},""ie"":143}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":143,""name"":1,""type"":104},""ie"":144}";
-  "{""in"":14,""str"":{""pre"":0,""str"":""u""}}";
-  "{""rconst"":{""body"":103,""name"":13,""type"":144,""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""},{""l"":3,""r"":4,""type"":""le""}],""names"":[14,7]}}}}";
-  "{""in"":15,""str"":{""pre"":0,""str"":""a""}}";
-  "{""bvar"":1,""ie"":145}";
-  "{""ie"":146,""sort"":2}";
-  "{""in"":16,""str"":{""pre"":0,""str"":""r""}}";
-  "{""bvar"":0,""ie"":147}";
-  "{""in"":17,""str"":{""pre"":0,""str"":""b""}}";
-  "{""bvar"":1,""ie"":148}";
-  "{""ie"":149,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":149,""name"":17,""type"":148},""ie"":150}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":150,""name"":15,""type"":147},""ie"":151}";
-  "{""bvar"":1,""ie"":152}";
-  "{""bvar"":3,""ie"":153}";
-  "{""bvar"":2,""ie"":154}";
-  "{""app"":{""arg"":154,""fn"":153},""ie"":155}";
-  "{""bvar"":1,""ie"":156}";
-  "{""app"":{""arg"":156,""fn"":155},""ie"":157}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":157,""name"":15,""type"":152},""ie"":158}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":158,""name"":16,""type"":151},""ie"":159}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":159,""name"":1,""type"":146},""ie"":160}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":138,""name"":12,""relevance"":""irrelevant"",""type"":133},""ie"":139}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":139,""name"":8,""type"":126},""ie"":140}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":140,""name"":13,""type"":125},""ie"":141}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":141,""name"":11,""type"":116},""ie"":142}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":142,""name"":8,""type"":105},""ie"":143}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":143,""name"":6,""type"":104},""ie"":144}";
+  "{""in"":16,""str"":{""pre"":0,""str"":""u""}}";
+  "{""il"":5,""succ"":0}";
+  "{""rconst"":{""body"":103,""name"":15,""type"":144,""univs"":{""poly"":{""cstrs"":[{""l"":5,""r"":1,""type"":""le""},{""l"":5,""r"":3,""type"":""le""}],""names"":[16,9]}}}}";
+  "{""ie"":145,""sort"":2}";
+  "{""in"":17,""str"":{""pre"":0,""str"":""r""}}";
+  "{""in"":18,""str"":{""pre"":0,""str"":""a""}}";
+  "{""bvar"":0,""ie"":146}";
+  "{""in"":19,""str"":{""pre"":0,""str"":""b""}}";
+  "{""bvar"":1,""ie"":147}";
+  "{""ie"":148,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":148,""name"":19,""type"":147},""ie"":149}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":149,""name"":18,""type"":146},""ie"":150}";
+  "{""ie"":151,""sort"":2}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":151,""name"":17,""type"":150},""ie"":152}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":152,""name"":6,""type"":145},""ie"":153}";
+  "{""rconst"":{""body"":null,""name"":4,""quot"":""type"",""type"":153,""univs"":{""poly"":{""cstrs"":[],""names"":[16]}}}}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":154}";
+  "{""in"":20,""str"":{""pre"":0,""str"":""LeanDirectQuotSignatures""}}";
+  "{""in"":21,""num"":{""i"":0,""pre"":20}}";
+  "{""in"":22,""str"":{""pre"":21,""str"":""[\""Quot\""]@0""}}";
+  "{""ie"":155,""sort"":2}";
+  "{""bvar"":0,""ie"":156}";
+  "{""bvar"":1,""ie"":157}";
+  "{""ie"":158,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":158,""name"":8,""type"":157},""ie"":159}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":159,""name"":8,""type"":156},""ie"":160}";
   "{""ie"":161,""sort"":2}";
-  "{""ie"":162,""sort"":2}";
-  "{""bvar"":0,""ie"":163}";
-  "{""bvar"":1,""ie"":164}";
-  "{""ie"":165,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":165,""name"":17,""type"":164},""ie"":166}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":166,""name"":15,""type"":163},""ie"":167}";
-  "{""ie"":168,""sort"":2}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":168,""name"":16,""type"":167},""ie"":169}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":169,""name"":1,""type"":162},""ie"":170}";
-  "{""in"":18,""str"":{""pre"":5,""str"":""[\""Quot\""]@0""}}";
-  "{""bvar"":0,""ie"":171}";
-  "{""bvar"":1,""ie"":172}";
-  "{""ie"":173,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":173,""name"":17,""type"":172},""ie"":174}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":174,""name"":15,""type"":171},""ie"":175}";
-  "{""ie"":176,""sort"":2}";
-  "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[{""body"":null,""name"":15,""type"":145}],""arity"":1,""indices"":[],""name"":""Quot.mk"",""type"":160}],""indices"":[],""kelim"":""any"",""name"":""Quot"",""projs"":[],""sort"":161,""type"":170}],""finite"":""bifinite"",""name"":18,""npars"":2,""params"":[{""body"":null,""name"":16,""type"":175},{""body"":null,""name"":1,""type"":176}],""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""}],""names"":[14]}},""variance"":null}}";
-  "{""ie"":177,""sort"":2}";
-  "{""bvar"":0,""ie"":178}";
-  "{""bvar"":1,""ie"":179}";
-  "{""ie"":180,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":180,""name"":17,""type"":179},""ie"":181}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":181,""name"":15,""type"":178},""ie"":182}";
-  "{""ie"":183,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":1,""ie"":184}";
-  "{""app"":{""arg"":184,""fn"":183},""ie"":185}";
-  "{""bvar"":0,""ie"":186}";
-  "{""app"":{""arg"":186,""fn"":185},""ie"":187}";
-  "{""ie"":188,""lam"":{""binderInfo"":""default"",""body"":187,""name"":16,""type"":182}}";
-  "{""ie"":189,""lam"":{""binderInfo"":""default"",""body"":188,""name"":1,""type"":177}}";
-  "{""in"":19,""str"":{""pre"":0,""str"":""LeanDirectQuotSignatures""}}";
-  "{""in"":20,""num"":{""i"":0,""pre"":19}}";
-  "{""in"":21,""str"":{""pre"":20,""str"":""[\""Quot\""]@0""}}";
-  "{""ie"":190,""sort"":2}";
-  "{""bvar"":0,""ie"":191}";
-  "{""bvar"":1,""ie"":192}";
-  "{""ie"":193,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":193,""name"":3,""type"":192},""ie"":194}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":194,""name"":3,""type"":191},""ie"":195}";
-  "{""ie"":196,""sort"":2}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":196,""name"":16,""type"":195},""ie"":197}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":197,""name"":1,""type"":190},""ie"":198}";
-  "{""rconst"":{""body"":189,""name"":21,""type"":198,""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""}],""names"":[14]}}}}";
-  "{""ie"":199,""sort"":2}";
-  "{""bvar"":0,""ie"":200}";
-  "{""bvar"":1,""ie"":201}";
-  "{""ie"":202,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":202,""name"":17,""type"":201},""ie"":203}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":203,""name"":15,""type"":200},""ie"":204}";
-  "{""bvar"":1,""ie"":205}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":18,""us"":[1]},""ie"":206}";
-  "{""bvar"":2,""ie"":207}";
-  "{""app"":{""arg"":207,""fn"":206},""ie"":208}";
-  "{""bvar"":1,""ie"":209}";
-  "{""app"":{""arg"":209,""fn"":208},""ie"":210}";
-  "{""bvar"":0,""ie"":211}";
-  "{""app"":{""arg"":211,""fn"":210},""ie"":212}";
-  "{""ie"":213,""lam"":{""binderInfo"":""default"",""body"":212,""name"":15,""type"":205}}";
-  "{""ie"":214,""lam"":{""binderInfo"":""default"",""body"":213,""name"":16,""type"":204}}";
-  "{""ie"":215,""lam"":{""binderInfo"":""default"",""body"":214,""name"":1,""type"":199}}";
-  "{""in"":22,""str"":{""pre"":20,""str"":""[\""Quot\"",\""mk\""]@0""}}";
-  "{""ie"":216,""sort"":2}";
-  "{""bvar"":0,""ie"":217}";
-  "{""bvar"":1,""ie"":218}";
-  "{""ie"":219,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":219,""name"":3,""type"":218},""ie"":220}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":220,""name"":3,""type"":217},""ie"":221}";
-  "{""bvar"":1,""ie"":222}";
-  "{""ie"":223,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":2,""ie"":224}";
-  "{""app"":{""arg"":224,""fn"":223},""ie"":225}";
-  "{""bvar"":1,""ie"":226}";
-  "{""app"":{""arg"":226,""fn"":225},""ie"":227}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":227,""name"":15,""type"":222},""ie"":228}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":228,""name"":16,""type"":221},""ie"":229}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":229,""name"":1,""type"":216},""ie"":230}";
-  "{""rconst"":{""body"":215,""name"":22,""type"":230,""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""}],""names"":[14]}}}}";
-  "{""ie"":231,""sort"":2}";
-  "{""bvar"":0,""ie"":232}";
-  "{""bvar"":1,""ie"":233}";
-  "{""ie"":234,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":234,""name"":17,""type"":233},""ie"":235}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":235,""name"":15,""type"":232},""ie"":236}";
-  "{""in"":23,""str"":{""pre"":0,""str"":""β""}}";
-  "{""ie"":237,""sort"":5}";
-  "{""in"":24,""str"":{""pre"":0,""str"":""f""}}";
-  "{""bvar"":2,""ie"":238}";
-  "{""bvar"":1,""ie"":239}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":239,""name"":15,""type"":238},""ie"":240}";
-  "{""in"":25,""str"":{""pre"":0,""str"":""respect""}}";
-  "{""bvar"":3,""ie"":241}";
-  "{""bvar"":4,""ie"":242}";
-  "{""in"":26,""str"":{""pre"":0,""str"":""h""}}";
-  "{""bvar"":4,""ie"":243}";
-  "{""bvar"":1,""ie"":244}";
-  "{""app"":{""arg"":244,""fn"":243},""ie"":245}";
-  "{""bvar"":0,""ie"":246}";
-  "{""app"":{""arg"":246,""fn"":245},""ie"":247}";
-  "{""ie"":248,""ind"":{""idx"":0,""name"":6,""us"":[4]}}";
-  "{""bvar"":4,""ie"":249}";
-  "{""app"":{""arg"":249,""fn"":248},""ie"":250}";
-  "{""bvar"":3,""ie"":251}";
-  "{""bvar"":2,""ie"":252}";
-  "{""app"":{""arg"":252,""fn"":251},""ie"":253}";
-  "{""app"":{""arg"":253,""fn"":250},""ie"":254}";
-  "{""bvar"":3,""ie"":255}";
-  "{""bvar"":1,""ie"":256}";
-  "{""app"":{""arg"":256,""fn"":255},""ie"":257}";
-  "{""app"":{""arg"":257,""fn"":254},""ie"":258}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":258,""name"":26,""relevance"":""irrelevant"",""type"":247},""ie"":259}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":259,""name"":17,""type"":242},""ie"":260}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":260,""name"":15,""type"":241},""ie"":261}";
-  "{""in"":27,""str"":{""pre"":0,""str"":""q""}}";
-  "{""ie"":262,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":4,""ie"":263}";
-  "{""app"":{""arg"":263,""fn"":262},""ie"":264}";
-  "{""bvar"":3,""ie"":265}";
-  "{""app"":{""arg"":265,""fn"":264},""ie"":266}";
-  "{""bvar"":5,""ie"":267}";
-  "{""bvar"":4,""ie"":268}";
-  "{""bvar"":4,""ie"":269}";
-  "{""bvar"":0,""ie"":270}";
-  "{""bvar"":3,""ie"":271}";
-  "{""bvar"":0,""ie"":272}";
-  "{""app"":{""arg"":272,""fn"":271},""ie"":273}";
-  "{""case"":{""branches"":[{""body"":273,""names"":[{""name"":15}]}],""ind"":{""idx"":0,""name"":18},""npar"":2,""pred"":{""invert"":[],""names"":[{""name"":27}],""params"":[267,268],""return"":269,""us"":[1]},""relevance"":""relevant"",""scrut"":270},""ie"":274}";
-  "{""ie"":275,""lam"":{""binderInfo"":""default"",""body"":274,""name"":27,""type"":266}}";
-  "{""ie"":276,""lam"":{""binderInfo"":""default"",""body"":275,""name"":25,""relevance"":""irrelevant"",""type"":261}}";
-  "{""ie"":277,""lam"":{""binderInfo"":""default"",""body"":276,""name"":24,""type"":240}}";
-  "{""ie"":278,""lam"":{""binderInfo"":""default"",""body"":277,""name"":23,""type"":237}}";
-  "{""ie"":279,""lam"":{""binderInfo"":""default"",""body"":278,""name"":16,""type"":236}}";
-  "{""ie"":280,""lam"":{""binderInfo"":""default"",""body"":279,""name"":1,""type"":231}}";
-  "{""in"":28,""str"":{""pre"":5,""str"":""[\""Quot\"",\""lift\""]@0""}}";
-  "{""ie"":281,""sort"":2}";
-  "{""bvar"":0,""ie"":282}";
-  "{""bvar"":1,""ie"":283}";
-  "{""ie"":284,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":284,""name"":17,""type"":283},""ie"":285}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":285,""name"":15,""type"":282},""ie"":286}";
-  "{""ie"":287,""sort"":5}";
-  "{""bvar"":2,""ie"":288}";
-  "{""bvar"":1,""ie"":289}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":289,""name"":15,""type"":288},""ie"":290}";
-  "{""bvar"":3,""ie"":291}";
-  "{""bvar"":4,""ie"":292}";
-  "{""bvar"":4,""ie"":293}";
-  "{""bvar"":1,""ie"":294}";
-  "{""app"":{""arg"":294,""fn"":293},""ie"":295}";
-  "{""bvar"":0,""ie"":296}";
-  "{""app"":{""arg"":296,""fn"":295},""ie"":297}";
-  "{""ie"":298,""ind"":{""idx"":0,""name"":6,""us"":[4]}}";
-  "{""bvar"":4,""ie"":299}";
-  "{""app"":{""arg"":299,""fn"":298},""ie"":300}";
-  "{""bvar"":3,""ie"":301}";
-  "{""bvar"":2,""ie"":302}";
-  "{""app"":{""arg"":302,""fn"":301},""ie"":303}";
-  "{""app"":{""arg"":303,""fn"":300},""ie"":304}";
-  "{""bvar"":3,""ie"":305}";
-  "{""bvar"":1,""ie"":306}";
-  "{""app"":{""arg"":306,""fn"":305},""ie"":307}";
-  "{""app"":{""arg"":307,""fn"":304},""ie"":308}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":308,""name"":26,""relevance"":""irrelevant"",""type"":297},""ie"":309}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":309,""name"":17,""type"":292},""ie"":310}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":310,""name"":15,""type"":291},""ie"":311}";
-  "{""ie"":312,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":4,""ie"":313}";
-  "{""app"":{""arg"":313,""fn"":312},""ie"":314}";
-  "{""bvar"":3,""ie"":315}";
-  "{""app"":{""arg"":315,""fn"":314},""ie"":316}";
-  "{""bvar"":3,""ie"":317}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":317,""name"":27,""type"":316},""ie"":318}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":318,""name"":25,""relevance"":""irrelevant"",""type"":311},""ie"":319}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":319,""name"":24,""type"":290},""ie"":320}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":320,""name"":23,""type"":287},""ie"":321}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":321,""name"":16,""type"":286},""ie"":322}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":322,""name"":1,""type"":281},""ie"":323}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":161,""name"":17,""type"":160},""ie"":162}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":162,""name"":6,""type"":155},""ie"":163}";
+  "{""rconst"":{""body"":154,""name"":22,""type"":163,""univs"":{""poly"":{""cstrs"":[],""names"":[16]}}}}";
+  "{""ie"":164,""sort"":2}";
+  "{""bvar"":0,""ie"":165}";
+  "{""bvar"":1,""ie"":166}";
+  "{""ie"":167,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":167,""name"":19,""type"":166},""ie"":168}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":168,""name"":18,""type"":165},""ie"":169}";
+  "{""bvar"":1,""ie"":170}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":171}";
+  "{""bvar"":2,""ie"":172}";
+  "{""app"":{""arg"":172,""fn"":171},""ie"":173}";
+  "{""bvar"":1,""ie"":174}";
+  "{""app"":{""arg"":174,""fn"":173},""ie"":175}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":175,""name"":18,""type"":170},""ie"":176}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":176,""name"":17,""type"":169},""ie"":177}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":177,""name"":6,""type"":164},""ie"":178}";
+  "{""rconst"":{""body"":null,""name"":5,""quot"":""mk"",""type"":178,""univs"":{""poly"":{""cstrs"":[],""names"":[16]}}}}";
+  "{""const"":{""name"":5,""us"":[1]},""ie"":179}";
+  "{""in"":23,""str"":{""pre"":21,""str"":""[\""Quot\"",\""mk\""]@0""}}";
+  "{""ie"":180,""sort"":2}";
+  "{""bvar"":0,""ie"":181}";
+  "{""bvar"":1,""ie"":182}";
+  "{""ie"":183,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":183,""name"":8,""type"":182},""ie"":184}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":184,""name"":8,""type"":181},""ie"":185}";
+  "{""bvar"":1,""ie"":186}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":187}";
+  "{""bvar"":2,""ie"":188}";
+  "{""app"":{""arg"":188,""fn"":187},""ie"":189}";
+  "{""bvar"":1,""ie"":190}";
+  "{""app"":{""arg"":190,""fn"":189},""ie"":191}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":191,""name"":18,""type"":186},""ie"":192}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":192,""name"":17,""type"":185},""ie"":193}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":193,""name"":6,""type"":180},""ie"":194}";
+  "{""rconst"":{""body"":179,""name"":23,""type"":194,""univs"":{""poly"":{""cstrs"":[],""names"":[16]}}}}";
+  "{""in"":24,""str"":{""pre"":2,""str"":""[\""Quot\"",\""lift\""]@0""}}";
+  "{""ie"":195,""sort"":2}";
+  "{""bvar"":0,""ie"":196}";
+  "{""bvar"":1,""ie"":197}";
+  "{""ie"":198,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":198,""name"":19,""type"":197},""ie"":199}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":199,""name"":18,""type"":196},""ie"":200}";
+  "{""in"":25,""str"":{""pre"":0,""str"":""β""}}";
+  "{""ie"":201,""sort"":4}";
+  "{""in"":26,""str"":{""pre"":0,""str"":""f""}}";
+  "{""bvar"":2,""ie"":202}";
+  "{""bvar"":1,""ie"":203}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":203,""name"":18,""type"":202},""ie"":204}";
+  "{""in"":27,""str"":{""pre"":0,""str"":""h""}}";
+  "{""bvar"":3,""ie"":205}";
+  "{""bvar"":4,""ie"":206}";
+  "{""bvar"":4,""ie"":207}";
+  "{""bvar"":1,""ie"":208}";
+  "{""app"":{""arg"":208,""fn"":207},""ie"":209}";
+  "{""bvar"":0,""ie"":210}";
+  "{""app"":{""arg"":210,""fn"":209},""ie"":211}";
+  "{""ie"":212,""ind"":{""idx"":0,""name"":3,""us"":[3]}}";
+  "{""bvar"":4,""ie"":213}";
+  "{""app"":{""arg"":213,""fn"":212},""ie"":214}";
+  "{""bvar"":3,""ie"":215}";
+  "{""bvar"":2,""ie"":216}";
+  "{""app"":{""arg"":216,""fn"":215},""ie"":217}";
+  "{""app"":{""arg"":217,""fn"":214},""ie"":218}";
+  "{""bvar"":3,""ie"":219}";
+  "{""bvar"":1,""ie"":220}";
+  "{""app"":{""arg"":220,""fn"":219},""ie"":221}";
+  "{""app"":{""arg"":221,""fn"":218},""ie"":222}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":222,""name"":27,""relevance"":""irrelevant"",""type"":211},""ie"":223}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":223,""name"":19,""type"":206},""ie"":224}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":224,""name"":18,""type"":205},""ie"":225}";
+  "{""in"":28,""str"":{""pre"":0,""str"":""q""}}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":226}";
+  "{""bvar"":4,""ie"":227}";
+  "{""app"":{""arg"":227,""fn"":226},""ie"":228}";
+  "{""bvar"":3,""ie"":229}";
+  "{""app"":{""arg"":229,""fn"":228},""ie"":230}";
+  "{""bvar"":3,""ie"":231}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":231,""name"":28,""type"":230},""ie"":232}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":232,""name"":27,""relevance"":""irrelevant"",""type"":225},""ie"":233}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":233,""name"":26,""type"":204},""ie"":234}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":234,""name"":25,""type"":201},""ie"":235}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":235,""name"":17,""type"":200},""ie"":236}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":236,""name"":6,""type"":195},""ie"":237}";
   "{""in"":29,""str"":{""pre"":0,""str"":""v""}}";
-  "{""rconst"":{""body"":280,""name"":28,""type"":323,""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""},{""l"":3,""r"":4,""type"":""le""}],""names"":[14,29]}}}}";
-  "{""const"":{""name"":28,""us"":[1,4]},""ie"":324}";
-  "{""in"":30,""str"":{""pre"":20,""str"":""[\""Quot\"",\""lift\""]@0""}}";
-  "{""ie"":325,""sort"":2}";
-  "{""bvar"":0,""ie"":326}";
+  "{""rconst"":{""body"":null,""name"":24,""quot"":""lift"",""type"":237,""univs"":{""poly"":{""cstrs"":[],""names"":[16,29]}}}}";
+  "{""const"":{""name"":24,""us"":[1,3]},""ie"":238}";
+  "{""in"":30,""str"":{""pre"":21,""str"":""[\""Quot\"",\""lift\""]@0""}}";
+  "{""ie"":239,""sort"":2}";
+  "{""bvar"":0,""ie"":240}";
+  "{""bvar"":1,""ie"":241}";
+  "{""ie"":242,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":242,""name"":8,""type"":241},""ie"":243}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":243,""name"":8,""type"":240},""ie"":244}";
+  "{""ie"":245,""sort"":4}";
+  "{""bvar"":2,""ie"":246}";
+  "{""bvar"":1,""ie"":247}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":247,""name"":18,""type"":246},""ie"":248}";
+  "{""bvar"":3,""ie"":249}";
+  "{""bvar"":4,""ie"":250}";
+  "{""bvar"":4,""ie"":251}";
+  "{""bvar"":1,""ie"":252}";
+  "{""app"":{""arg"":252,""fn"":251},""ie"":253}";
+  "{""bvar"":0,""ie"":254}";
+  "{""app"":{""arg"":254,""fn"":253},""ie"":255}";
+  "{""ie"":256,""ind"":{""idx"":0,""name"":3,""us"":[3]}}";
+  "{""bvar"":4,""ie"":257}";
+  "{""app"":{""arg"":257,""fn"":256},""ie"":258}";
+  "{""bvar"":3,""ie"":259}";
+  "{""bvar"":2,""ie"":260}";
+  "{""app"":{""arg"":260,""fn"":259},""ie"":261}";
+  "{""app"":{""arg"":261,""fn"":258},""ie"":262}";
+  "{""bvar"":3,""ie"":263}";
+  "{""bvar"":1,""ie"":264}";
+  "{""app"":{""arg"":264,""fn"":263},""ie"":265}";
+  "{""app"":{""arg"":265,""fn"":262},""ie"":266}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":266,""name"":18,""relevance"":""irrelevant"",""type"":255},""ie"":267}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":267,""name"":19,""type"":250},""ie"":268}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":268,""name"":18,""type"":249},""ie"":269}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":270}";
+  "{""bvar"":4,""ie"":271}";
+  "{""app"":{""arg"":271,""fn"":270},""ie"":272}";
+  "{""bvar"":3,""ie"":273}";
+  "{""app"":{""arg"":273,""fn"":272},""ie"":274}";
+  "{""bvar"":3,""ie"":275}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":275,""name"":18,""type"":274},""ie"":276}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":276,""name"":18,""relevance"":""irrelevant"",""type"":269},""ie"":277}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":277,""name"":26,""type"":248},""ie"":278}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":278,""name"":25,""type"":245},""ie"":279}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":279,""name"":17,""type"":244},""ie"":280}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":280,""name"":6,""type"":239},""ie"":281}";
+  "{""rconst"":{""body"":238,""name"":30,""type"":281,""univs"":{""poly"":{""cstrs"":[],""names"":[16,29]}}}}";
+  "{""in"":31,""str"":{""pre"":2,""str"":""[\""Quot\"",\""ind\""]@0""}}";
+  "{""ie"":282,""sort"":2}";
+  "{""bvar"":0,""ie"":283}";
+  "{""bvar"":1,""ie"":284}";
+  "{""ie"":285,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":285,""name"":19,""type"":284},""ie"":286}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":286,""name"":18,""type"":283},""ie"":287}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":288}";
+  "{""bvar"":1,""ie"":289}";
+  "{""app"":{""arg"":289,""fn"":288},""ie"":290}";
+  "{""bvar"":0,""ie"":291}";
+  "{""app"":{""arg"":291,""fn"":290},""ie"":292}";
+  "{""ie"":293,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":293,""name"":28,""type"":292},""ie"":294}";
+  "{""in"":32,""str"":{""pre"":0,""str"":""mk""}}";
+  "{""bvar"":2,""ie"":295}";
+  "{""bvar"":1,""ie"":296}";
+  "{""const"":{""name"":5,""us"":[1]},""ie"":297}";
+  "{""bvar"":3,""ie"":298}";
+  "{""app"":{""arg"":298,""fn"":297},""ie"":299}";
+  "{""bvar"":2,""ie"":300}";
+  "{""app"":{""arg"":300,""fn"":299},""ie"":301}";
+  "{""bvar"":0,""ie"":302}";
+  "{""app"":{""arg"":302,""fn"":301},""ie"":303}";
+  "{""app"":{""arg"":303,""fn"":296},""ie"":304}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":304,""name"":18,""type"":295},""ie"":305}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":306}";
+  "{""bvar"":3,""ie"":307}";
+  "{""app"":{""arg"":307,""fn"":306},""ie"":308}";
+  "{""bvar"":2,""ie"":309}";
+  "{""app"":{""arg"":309,""fn"":308},""ie"":310}";
+  "{""bvar"":2,""ie"":311}";
+  "{""bvar"":0,""ie"":312}";
+  "{""app"":{""arg"":312,""fn"":311},""ie"":313}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":313,""name"":28,""type"":310},""ie"":314}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":314,""name"":32,""relevance"":""irrelevant"",""type"":305},""ie"":315}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":315,""name"":25,""type"":294},""ie"":316}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":316,""name"":17,""type"":287},""ie"":317}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":317,""name"":6,""type"":282},""ie"":318}";
+  "{""rconst"":{""body"":null,""name"":31,""quot"":""ind"",""relevance"":""irrelevant"",""type"":318,""univs"":{""poly"":{""cstrs"":[],""names"":[16]}}}}";
+  "{""const"":{""name"":31,""us"":[1]},""ie"":319}";
+  "{""in"":33,""str"":{""pre"":21,""str"":""[\""Quot\"",\""ind\""]@0""}}";
+  "{""ie"":320,""sort"":2}";
+  "{""bvar"":0,""ie"":321}";
+  "{""bvar"":1,""ie"":322}";
+  "{""ie"":323,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":323,""name"":8,""type"":322},""ie"":324}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":324,""name"":8,""type"":321},""ie"":325}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":326}";
   "{""bvar"":1,""ie"":327}";
-  "{""ie"":328,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":328,""name"":3,""type"":327},""ie"":329}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":329,""name"":3,""type"":326},""ie"":330}";
-  "{""ie"":331,""sort"":5}";
-  "{""bvar"":2,""ie"":332}";
-  "{""bvar"":1,""ie"":333}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":333,""name"":15,""type"":332},""ie"":334}";
-  "{""bvar"":3,""ie"":335}";
-  "{""bvar"":4,""ie"":336}";
-  "{""bvar"":4,""ie"":337}";
-  "{""bvar"":1,""ie"":338}";
+  "{""app"":{""arg"":327,""fn"":326},""ie"":328}";
+  "{""bvar"":0,""ie"":329}";
+  "{""app"":{""arg"":329,""fn"":328},""ie"":330}";
+  "{""ie"":331,""sort"":0}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":331,""name"":18,""type"":330},""ie"":332}";
+  "{""bvar"":2,""ie"":333}";
+  "{""bvar"":1,""ie"":334}";
+  "{""const"":{""name"":5,""us"":[1]},""ie"":335}";
+  "{""bvar"":3,""ie"":336}";
+  "{""app"":{""arg"":336,""fn"":335},""ie"":337}";
+  "{""bvar"":2,""ie"":338}";
   "{""app"":{""arg"":338,""fn"":337},""ie"":339}";
   "{""bvar"":0,""ie"":340}";
   "{""app"":{""arg"":340,""fn"":339},""ie"":341}";
-  "{""ie"":342,""ind"":{""idx"":0,""name"":6,""us"":[4]}}";
-  "{""bvar"":4,""ie"":343}";
-  "{""app"":{""arg"":343,""fn"":342},""ie"":344}";
+  "{""app"":{""arg"":341,""fn"":334},""ie"":342}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":342,""name"":18,""type"":333},""ie"":343}";
+  "{""const"":{""name"":4,""us"":[1]},""ie"":344}";
   "{""bvar"":3,""ie"":345}";
-  "{""bvar"":2,""ie"":346}";
-  "{""app"":{""arg"":346,""fn"":345},""ie"":347}";
-  "{""app"":{""arg"":347,""fn"":344},""ie"":348}";
-  "{""bvar"":3,""ie"":349}";
-  "{""bvar"":1,""ie"":350}";
+  "{""app"":{""arg"":345,""fn"":344},""ie"":346}";
+  "{""bvar"":2,""ie"":347}";
+  "{""app"":{""arg"":347,""fn"":346},""ie"":348}";
+  "{""bvar"":2,""ie"":349}";
+  "{""bvar"":0,""ie"":350}";
   "{""app"":{""arg"":350,""fn"":349},""ie"":351}";
-  "{""app"":{""arg"":351,""fn"":348},""ie"":352}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":352,""name"":15,""relevance"":""irrelevant"",""type"":341},""ie"":353}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":353,""name"":17,""type"":336},""ie"":354}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":354,""name"":15,""type"":335},""ie"":355}";
-  "{""ie"":356,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":4,""ie"":357}";
-  "{""app"":{""arg"":357,""fn"":356},""ie"":358}";
-  "{""bvar"":3,""ie"":359}";
-  "{""app"":{""arg"":359,""fn"":358},""ie"":360}";
-  "{""bvar"":3,""ie"":361}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":361,""name"":15,""type"":360},""ie"":362}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":362,""name"":15,""relevance"":""irrelevant"",""type"":355},""ie"":363}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":363,""name"":24,""type"":334},""ie"":364}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":364,""name"":23,""type"":331},""ie"":365}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":365,""name"":16,""type"":330},""ie"":366}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":366,""name"":1,""type"":325},""ie"":367}";
-  "{""rconst"":{""body"":324,""name"":30,""type"":367,""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""},{""l"":3,""r"":4,""type"":""le""}],""names"":[14,29]}}}}";
-  "{""ie"":368,""sort"":2}";
-  "{""bvar"":0,""ie"":369}";
-  "{""bvar"":1,""ie"":370}";
-  "{""ie"":371,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":371,""name"":17,""type"":370},""ie"":372}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":372,""name"":15,""type"":369},""ie"":373}";
-  "{""ie"":374,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":1,""ie"":375}";
-  "{""app"":{""arg"":375,""fn"":374},""ie"":376}";
-  "{""bvar"":0,""ie"":377}";
-  "{""app"":{""arg"":377,""fn"":376},""ie"":378}";
-  "{""ie"":379,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":379,""name"":27,""type"":378},""ie"":380}";
-  "{""in"":31,""str"":{""pre"":0,""str"":""mk""}}";
-  "{""bvar"":2,""ie"":381}";
-  "{""bvar"":1,""ie"":382}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":18,""us"":[1]},""ie"":383}";
-  "{""bvar"":3,""ie"":384}";
-  "{""app"":{""arg"":384,""fn"":383},""ie"":385}";
-  "{""bvar"":2,""ie"":386}";
-  "{""app"":{""arg"":386,""fn"":385},""ie"":387}";
-  "{""bvar"":0,""ie"":388}";
-  "{""app"":{""arg"":388,""fn"":387},""ie"":389}";
-  "{""app"":{""arg"":389,""fn"":382},""ie"":390}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":390,""name"":15,""type"":381},""ie"":391}";
-  "{""ie"":392,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":3,""ie"":393}";
-  "{""app"":{""arg"":393,""fn"":392},""ie"":394}";
-  "{""bvar"":2,""ie"":395}";
-  "{""app"":{""arg"":395,""fn"":394},""ie"":396}";
-  "{""bvar"":4,""ie"":397}";
-  "{""bvar"":3,""ie"":398}";
-  "{""bvar"":3,""ie"":399}";
-  "{""bvar"":0,""ie"":400}";
-  "{""app"":{""arg"":400,""fn"":399},""ie"":401}";
-  "{""bvar"":0,""ie"":402}";
-  "{""bvar"":2,""ie"":403}";
-  "{""bvar"":0,""ie"":404}";
-  "{""app"":{""arg"":404,""fn"":403},""ie"":405}";
-  "{""case"":{""branches"":[{""body"":405,""names"":[{""name"":15}]}],""ind"":{""idx"":0,""name"":18},""npar"":2,""pred"":{""invert"":[],""names"":[{""name"":27}],""params"":[397,398],""return"":401,""us"":[1]},""relevance"":""irrelevant"",""scrut"":402},""ie"":406}";
-  "{""ie"":407,""lam"":{""binderInfo"":""default"",""body"":406,""name"":27,""type"":396}}";
-  "{""ie"":408,""lam"":{""binderInfo"":""default"",""body"":407,""name"":31,""relevance"":""irrelevant"",""type"":391}}";
-  "{""ie"":409,""lam"":{""binderInfo"":""default"",""body"":408,""name"":23,""type"":380}}";
-  "{""ie"":410,""lam"":{""binderInfo"":""default"",""body"":409,""name"":16,""type"":373}}";
-  "{""ie"":411,""lam"":{""binderInfo"":""default"",""body"":410,""name"":1,""type"":368}}";
-  "{""in"":32,""str"":{""pre"":5,""str"":""[\""Quot\"",\""ind\""]@0""}}";
-  "{""ie"":412,""sort"":2}";
-  "{""bvar"":0,""ie"":413}";
-  "{""bvar"":1,""ie"":414}";
-  "{""ie"":415,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":415,""name"":17,""type"":414},""ie"":416}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":416,""name"":15,""type"":413},""ie"":417}";
-  "{""ie"":418,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":1,""ie"":419}";
-  "{""app"":{""arg"":419,""fn"":418},""ie"":420}";
-  "{""bvar"":0,""ie"":421}";
-  "{""app"":{""arg"":421,""fn"":420},""ie"":422}";
-  "{""ie"":423,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":423,""name"":27,""type"":422},""ie"":424}";
-  "{""bvar"":2,""ie"":425}";
-  "{""bvar"":1,""ie"":426}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":18,""us"":[1]},""ie"":427}";
-  "{""bvar"":3,""ie"":428}";
-  "{""app"":{""arg"":428,""fn"":427},""ie"":429}";
-  "{""bvar"":2,""ie"":430}";
-  "{""app"":{""arg"":430,""fn"":429},""ie"":431}";
-  "{""bvar"":0,""ie"":432}";
-  "{""app"":{""arg"":432,""fn"":431},""ie"":433}";
-  "{""app"":{""arg"":433,""fn"":426},""ie"":434}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":434,""name"":15,""type"":425},""ie"":435}";
-  "{""ie"":436,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":3,""ie"":437}";
-  "{""app"":{""arg"":437,""fn"":436},""ie"":438}";
-  "{""bvar"":2,""ie"":439}";
-  "{""app"":{""arg"":439,""fn"":438},""ie"":440}";
-  "{""bvar"":2,""ie"":441}";
-  "{""bvar"":0,""ie"":442}";
-  "{""app"":{""arg"":442,""fn"":441},""ie"":443}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":443,""name"":27,""type"":440},""ie"":444}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":444,""name"":31,""relevance"":""irrelevant"",""type"":435},""ie"":445}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":445,""name"":23,""type"":424},""ie"":446}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":446,""name"":16,""type"":417},""ie"":447}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":447,""name"":1,""type"":412},""ie"":448}";
-  "{""rconst"":{""body"":411,""name"":32,""relevance"":""irrelevant"",""type"":448,""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""}],""names"":[14]}}}}";
-  "{""const"":{""name"":32,""us"":[1]},""ie"":449}";
-  "{""in"":33,""str"":{""pre"":20,""str"":""[\""Quot\"",\""ind\""]@0""}}";
-  "{""ie"":450,""sort"":2}";
-  "{""bvar"":0,""ie"":451}";
-  "{""bvar"":1,""ie"":452}";
-  "{""ie"":453,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":453,""name"":3,""type"":452},""ie"":454}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":454,""name"":3,""type"":451},""ie"":455}";
-  "{""ie"":456,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":1,""ie"":457}";
-  "{""app"":{""arg"":457,""fn"":456},""ie"":458}";
-  "{""bvar"":0,""ie"":459}";
-  "{""app"":{""arg"":459,""fn"":458},""ie"":460}";
-  "{""ie"":461,""sort"":0}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":461,""name"":15,""type"":460},""ie"":462}";
-  "{""bvar"":2,""ie"":463}";
-  "{""bvar"":1,""ie"":464}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":18,""us"":[1]},""ie"":465}";
-  "{""bvar"":3,""ie"":466}";
-  "{""app"":{""arg"":466,""fn"":465},""ie"":467}";
-  "{""bvar"":2,""ie"":468}";
-  "{""app"":{""arg"":468,""fn"":467},""ie"":469}";
-  "{""bvar"":0,""ie"":470}";
-  "{""app"":{""arg"":470,""fn"":469},""ie"":471}";
-  "{""app"":{""arg"":471,""fn"":464},""ie"":472}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":472,""name"":15,""type"":463},""ie"":473}";
-  "{""ie"":474,""ind"":{""idx"":0,""name"":18,""us"":[1]}}";
-  "{""bvar"":3,""ie"":475}";
-  "{""app"":{""arg"":475,""fn"":474},""ie"":476}";
-  "{""bvar"":2,""ie"":477}";
-  "{""app"":{""arg"":477,""fn"":476},""ie"":478}";
-  "{""bvar"":2,""ie"":479}";
-  "{""bvar"":0,""ie"":480}";
-  "{""app"":{""arg"":480,""fn"":479},""ie"":481}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":481,""name"":27,""type"":478},""ie"":482}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":482,""name"":31,""relevance"":""irrelevant"",""type"":473},""ie"":483}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":483,""name"":23,""type"":462},""ie"":484}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":484,""name"":16,""type"":455},""ie"":485}";
-  "{""forallE"":{""binderInfo"":""default"",""body"":485,""name"":1,""type"":450},""ie"":486}";
-  "{""rconst"":{""body"":449,""name"":33,""relevance"":""irrelevant"",""type"":486,""univs"":{""poly"":{""cstrs"":[{""l"":3,""r"":1,""type"":""le""}],""names"":[14]}}}}"
+  "{""forallE"":{""binderInfo"":""default"",""body"":351,""name"":28,""type"":348},""ie"":352}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":352,""name"":32,""relevance"":""irrelevant"",""type"":343},""ie"":353}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":353,""name"":25,""type"":332},""ie"":354}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":354,""name"":17,""type"":325},""ie"":355}";
+  "{""forallE"":{""binderInfo"":""default"",""body"":355,""name"":6,""type"":320},""ie"":356}";
+  "{""rconst"":{""body"":319,""name"":33,""relevance"":""irrelevant"",""type"":356,""univs"":{""poly"":{""cstrs"":[],""names"":[16]}}}}"
 ].
 
 (** [imax_mask] *)
 Definition imax_mask_out : list string := [
   "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
-  "{""retro"":{""array"":null,""float"":null,""int"":null,""string"":null}}";
+  "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""in"":1,""str"":{""pre"":0,""str"":""LeanDirect""}}";
   "{""in"":2,""num"":{""i"":0,""pre"":1}}";
   "{""in"":3,""str"":{""pre"":2,""str"":""[\""c\""]@0""}}";
@@ -2021,10 +1892,11 @@ Definition map_const (g : constant_body -> constant_body) (d : global_decl) : gl
 
 Definition with_body (g : term -> term) (c : constant_body) : constant_body :=
   {| cst_type := cst_type c; cst_body := option_map g (cst_body c); cst_universes := cst_universes c;
-     cst_relevance := cst_relevance c |}.
+     cst_relevance := cst_relevance c; cst_quot := cst_quot c |}.
 
 Definition with_type (ty : term) (c : constant_body) : constant_body :=
-  {| cst_type := ty; cst_body := cst_body c; cst_universes := cst_universes c; cst_relevance := cst_relevance c |}.
+  {| cst_type := ty; cst_body := cst_body c; cst_universes := cst_universes c; cst_relevance := cst_relevance c;
+     cst_quot := cst_quot c |}.
 
 Definition decl_of (G : benv) (k : kername) : option constant_body :=
   match lookup G k with Some (ConstantDecl c) => Some c | _ => None end.
@@ -2157,14 +2029,15 @@ Proof. vm_compute. reflexivity. Qed.
 
 (** *** Quotients *)
 
-(** [Quot.lift] with its own body, and with the body of [Quot.ind]. *)
-Definition quot_lift_with (body_from : kername) : option bool :=
+(** [Quot.lift] with its own type, and with the type of [Quot.ind]. *)
+Definition quot_lift_with (type_from : kername) : option bool :=
   Σ <- fixture_env quot_primitives_out ;;
   let G := benv_of Σ in
   let k := kn quot_lift_name 0 in
   c <- decl_of G k ;;
-  c' <- decl_of G body_from ;;
-  Some (quot_const_ok k (with_body (fun _ => match cst_body c' with Some b => b | None => tRel 0 end) c)).
+  c' <- decl_of G type_from ;;
+  Some (quot_const_ok k {| cst_type := cst_type c'; cst_body := cst_body c; cst_universes := cst_universes c;
+                           cst_relevance := cst_relevance c; cst_quot := cst_quot c |}).
 
 Example quot_lift_own : quot_lift_with (kn quot_lift_name 0) = Some true.
 Proof. vm_compute. reflexivity. Qed.
@@ -2356,15 +2229,6 @@ Example back_lean_structural :
   end = (true, false).
 Proof. vm_compute. reflexivity. Qed.
 
-(** The constructor of [Quot] reads only with the certificate of
-    [Quot.mk] (so that the read-back has a declaration of its name). *)
-Example quot_mk_needs_cert :
-  option_map (fun Σ =>
-    (is_some (ctor_name (benv_of Σ) (kn quot_name 0) 0),
-     is_some (ctor_name (benv_of (without (quot_mk_cert (kn quot_name 0)) Σ)) (kn quot_name 0) 0)))
-    (fixture_env quot_primitives_out) = Some (true, false).
-Proof. vm_compute. reflexivity. Qed.
-
 (** *** The other checks of [back_x] *)
 
 Definition with_decl (k : kername) (d : global_decl) (Σ : global_env) : global_env :=
@@ -2377,7 +2241,7 @@ Definition copied (k k' : kername) (Σ : option global_env) : option global_env 
 
 Definition with_type_of (g : term -> term) (c : constant_body) : constant_body :=
   {| cst_type := g (cst_type c); cst_body := cst_body c; cst_universes := cst_universes c;
-     cst_relevance := cst_relevance c |}.
+     cst_relevance := cst_relevance c; cst_quot := cst_quot c |}.
 
 (** Every applied constructor [c a ..] as [(fun a => c a) a ..], in
     products and applications. *)
@@ -2401,10 +2265,10 @@ Example box_rec_not_normal :
   Some (inl "the recursor Box.rec is not in normal form").
 Proof. vm_compute. reflexivity. Qed.
 
-(** A [Quot] block at mask 2, beyond its one universe parameter. *)
+(** [Quot] at mask 2, beyond its one universe parameter. *)
 Example quot_at_2 :
   reads (copied (kn quot_name 0) (kn quot_name 2) (fixture_env quot_primitives_out)) =
-  Some (inl (string_of_kername (kn quot_name 2) ^ ": not the Quot block")).
+  Some (inl (string_of_kername (kn quot_name 2) ^ ": not the quotient primitive")).
 Proof. vm_compute. reflexivity. Qed.
 
 (** A kernel label that renders as [Quot.lift] is taken for the

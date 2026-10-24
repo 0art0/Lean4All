@@ -47,7 +47,7 @@
 From Stdlib Require Import List NArith Bool Init.Wf MSetPositive FMapPositive.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils bytestring.
-From MetaRocq.Common Require Import BasicAst Kernames Universes UnivConstraintType.
+From MetaRocq.Common Require Import BasicAst Kernames Universes UnivConstraintType Environment.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.Export Require Import ExportJson ExportJsonTerm LeanAst LeanQuotient.
 Import ListNotations.
@@ -162,7 +162,7 @@ Definition r_params (st : rstate) (ids : list N) : ires (list lean_name) :=
 Definition quot_sound_name : lean_name := [NStr "Quot"; NStr "sound"].
 
 Definition quot_sound_msg : string :=
-  "Quot.sound is not supported: quotients are translated to a freely eliminable one-constructor wrapper, with which Quot.sound is inconsistent".
+  "Quot.sound is not supported: the round trip has no reading of it (TO_REVIEW 1.10)".
 
 Definition reserve (st : rstate) (n : lean_name) : ires rstate :=
   if name_eqb n quot_sound_name then IDecline quot_sound_msg else
@@ -564,6 +564,28 @@ Definition step_whnf (g : genv) (t : term) : M term :=
     match f, args with
     | tLambda _ _ b, x :: xs => whnf g (app (subst0 [x] b) xs)
     | tApp h xs, ys => whnf g (app h (xs ++ ys)%list)
+    | tConst k _, _ =>
+      (* [Quot.lift f h (Quot.mk r a) ⇝ f a], [Quot.ind h (Quot.mk r a) ⇝ h a] *)
+      let eliminator := if Kername.eqb k (kn quot_lift_name 0) then Some (3, 5)
+        else if Kername.eqb k (kn quot_ind_name 0) then Some (3, 4) else None in
+      match eliminator with
+      | Some (fi, qi) =>
+        if Nat.leb (List.length args) qi then mret (app f args) else
+        mlet q := mlift (nth_i args qi) in
+        mlet q := whnf g q in
+        let '(h, qargs) := deapp q in
+        match h with
+        | tConst m _ =>
+          if Kername.eqb m (kn quot_mk_name 0) && Nat.eqb (List.length qargs) 3 then
+            mlet fn := mlift (nth_i args fi) in
+            mlet a := mlift (nth_i qargs 2) in
+            mlet rest := mlift (drop (S qi) args) in
+            whnf g (app fn (a :: rest))
+          else mret (app f args)
+        | _ => mret (app f args)
+        end
+      | None => mret (app f args)
+      end
     | tFix ds i, _ =>
       mlet d := mlift (nth_i ds i) in
       let k := rarg d in
@@ -817,8 +839,8 @@ Definition step_project (g : genv) (ctx : Env.context) (k : nat) (c : term) : M 
   mlet ty := whnf g ty in
   let '(h, args) := deapp ty in
   match h with
+  | tConst k _ => if is_quot_kn k then mreject "Quot has no source projection interface" else mreject "projection of a non-inductive"
   | tInd i u =>
-    if is_quot_kn (inductive_mind i) then mreject "Quot has no source projection interface" else
     mlet (m, d) := mlift (idecl g i) in
     match Env.ind_indices d with
     | _ :: _ => mreject "projection of an indexed inductive"
@@ -893,12 +915,7 @@ Definition reference (st : istate) (n : lean_name) (us : list Sort.t) : M (term 
     | SymR _ _ => tConst (kn_rec n mask) u
     | SymI _ => tInd (ind (kn n mask)) u
     | SymK i k => tConstruct (ind (kn (xi_name i) mask)) k u
-    | SymQ q =>
-      match xq_kind q with
-      | QType => tInd (ind (kn n mask)) u
-      | QCtor => tConstruct (ind (kn quot_name mask)) 0 u
-      | QLift | QInd => tConst (kn n mask) u
-      end
+    | SymQ _ => tConst (kn n mask) u
     end in
   mret (t, st).
 
@@ -961,7 +978,7 @@ Definition build_constant (st : istate) (env : uenv) (uctx : universes_decl) (ma
     end) in
   mlet s := sort_of (st_globals st) [] ty in
   mret (push st (kn n mask) (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := body;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |})).
 
 (** Lean may give a constructor's parameters different binder names, and
     types only definitionally equal to the inductive arity's (an [id Type]
@@ -1008,7 +1025,7 @@ Definition build_ctor (env : uenv) (uctx : universes_decl) (mask : N) (k : kerna
         (lambdas (map (fun '(p, c) => Env.vass (decl_name p) (decl_type c)) (combine params cparams)) (rel 0)) in
       mlet s := sort_of (st_globals st) [] claimed in
       mret (push st (ctor_params_name (xk_name c) mask) (Env.ConstantDecl {| Env.cst_type := claimed;
-        Env.cst_body := Some body; Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |}))
+        Env.cst_body := Some body; Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |}))
     else mret st) in
   mlet cty := mlift (rename params cty) in
   let '(cds, result) := products cty in
@@ -1142,7 +1159,7 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
   let k := kn_rec (xrec_name r) mask in
   mlet s := sort_of (st_globals st) [] ty in
   let st := add_global st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := None;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |}) in
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |}) in
   let pars := vars (xrec_nparams r) total in
   let motive := rel (total - 1 - xrec_nparams r) in
   let ni := xrec_nindices r in
@@ -1206,62 +1223,66 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
   mlet body := annotate (st_globals st) [] body in
   mlet s := sort_of (st_globals st) [] ty in
   mret (push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |})).
 
-Definition eq_name : lean_name := [NStr "Eq"].
+(** The relevance of a primitive: the result of [Quot.ind] is a proposition. *)
+Definition quot_prim_relevance (k : quot_kind) : relevance :=
+  match k with QInd => Irrelevant | _ => Relevant end.
 
+(** The declarations a quotient at mask [m] refers to, as [reference]
+    arguments: the kernel asks for [Quot], [Quot.mk] and [Eq] before the
+    primitives that mention them ([quot_names_kinds]), the definitions at
+    the other masks mention [Quot], [Quot.mk], [Quot.ind] and [Eq] at the
+    universes of their bodies ([quot_sprop_def]). *)
+Definition quot_references (k : quot_kind) (mask : N) : list (lean_name * list Sort.t) :=
+  let ty := Sort.sType lv0 in
+  let pr := Sort.sSProp in
+  match k, mask with
+  | QType, 0%N => []
+  | QCtor, 0%N => [(quot_name, [ty])]
+  | QLift, 0%N => [(quot_name, [ty]); (quot_mk_name, [ty]); (eq_name, [ty])]
+  | QInd, 0%N => [(quot_name, [ty]); (quot_mk_name, [ty])]
+  | QType, _ => []
+  | QCtor, _ => [(quot_name, [pr])]
+  | QLift, 1%N => [(quot_name, [pr]); (eq_name, [ty])]
+  | QLift, 2%N => [(quot_name, [ty]); (quot_ind_name, [ty]); (eq_name, [pr])]
+  | QLift, _ => [(quot_name, [pr]); (eq_name, [pr])]
+  | QInd, _ => [(quot_name, [pr]); (quot_mk_name, [pr])]
+  end.
+
+Fixpoint reference_all (st : istate) (rs : list (lean_name * list Sort.t)) : M istate :=
+  match rs with
+  | [] => mret st
+  | (n, us) :: rs => mlet (_, st) := reference st n us in reference_all st rs
+  end.
+
+(** A quotient primitive ([LeanQuotient]).  At mask 0 the kernel's
+    primitive: no body, [cst_quot], the schema type [quot_prim_type],
+    universes without constraints.  At the other masks a definition
+    ([quot_sprop_def]).  Either way a certificate constant in the namespace
+    [LeanDirectQuotSignatures], whose body is the declared constant and
+    whose type is the exported type, makes the checker compare the fixed
+    type with the exported one. *)
 Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (q : xquot) :
     M istate :=
-  mlet u0 := mlift (hd_i (xq_univs q)) in
-  mlet u := mlift (match uassoc u0 env with Some u => IOk u | None => IDecline "List.assoc" end) in
-  mlet us := mlift (instance_of [u]) in
-  let qi := ind (kn quot_name (if Sort.is_sprop u then 1 else 0)) in
   let k := kn (xq_name q) mask in
-  mlet (canonical, st) := (match xq_kind q with
-    | QType =>
-      mlet ty := annotate (st_globals st) [] (quot_arity u) in
-      let '(params, _) := products ty in
-      let body := {| Env.ind_name := "Quot"; Env.ind_indices := []; Env.ind_sort := u; Env.ind_type := ty;
-        Env.ind_kelim := IntoAny; Env.ind_ctors := []; Env.ind_projs := [];
-        Env.ind_relevance := relevance_of_sort u |} in
-      let m := {| Env.ind_finite := BiFinite; Env.ind_npars := 2; Env.ind_params := List.rev params;
-        Env.ind_bodies := [body]; Env.ind_universes := uctx; Env.ind_variance := None |} in
-      let st := add_global st k (Env.InductiveDecl m) in
-      mlet cty := annotate (st_globals st) [] (quot_constructor_type u qi us) in
-      let '(ds, _) := products cty in
-      mlet args := mlift (drop 2 ds) in
-      let ctor := {| Env.cstr_name := "Quot.mk"; Env.cstr_args := List.rev args; Env.cstr_indices := [];
-        Env.cstr_type := cty; Env.cstr_arity := 1 |} in
-      let body := {| Env.ind_name := Env.ind_name body; Env.ind_indices := Env.ind_indices body;
-        Env.ind_sort := Env.ind_sort body; Env.ind_type := Env.ind_type body; Env.ind_kelim := Env.ind_kelim body;
-        Env.ind_ctors := [ctor]; Env.ind_projs := Env.ind_projs body; Env.ind_relevance := Env.ind_relevance body |} in
-      let st := push st k (Env.InductiveDecl {| Env.ind_finite := Env.ind_finite m; Env.ind_npars := Env.ind_npars m;
-        Env.ind_params := Env.ind_params m; Env.ind_bodies := [body]; Env.ind_universes := Env.ind_universes m;
-        Env.ind_variance := Env.ind_variance m |}) in
-      mret (tInd qi us, st)
-    | QCtor =>
-      mlet (_, st) := reference st quot_name [u] in
-      mret (tConstruct qi 0 us, st)
-    | QLift | QInd =>
-      mlet (_, st) := reference st quot_name [u] in
-      mlet (ty, body, st) := (match xq_kind q with
-        | QLift =>
-          mlet v0 := mlift (nth_i (xq_univs q) 1) in
-          mlet v := mlift (match uassoc v0 env with Some v => IOk v | None => IDecline "List.assoc" end) in
-          mlet (eq, st) := reference st eq_name [v] in
-          mlet ty := annotate (st_globals st) [] (quot_lift_type u v eq qi us) in
-          mret (ty, quot_lift_body u qi us ty, st)
-        | _ =>
-          mlet ty := annotate (st_globals st) [] (quot_ind_type u qi us) in
-          mret (ty, quot_ind_body u qi us ty, st)
-        end) in
-      mlet body := annotate (st_globals st) [] body in
-      mlet s := sort_of (st_globals st) [] ty in
-      let st := push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
-        Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |}) in
-      mlet own := mlift (instance_of (map snd env)) in
-      mret (tConst k own, st)
-    end) in
+  let kind := xq_kind q in
+  mlet st := reference_all st (quot_references kind mask) in
+  mlet own := mlift (instance_of (map snd env)) in
+  let canonical := tConst k own in
+  mlet (uctx, st) := (if N.eqb mask 0 then
+    let uctx := plain_universes uctx in
+    mret (uctx, push st k (Env.ConstantDecl {| Env.cst_type := quot_prim_type kind; Env.cst_body := None;
+      Env.cst_universes := uctx; Env.cst_relevance := quot_prim_relevance kind;
+      Env.cst_quot := Some (env_quot_kind kind) |}))
+  else
+    mlet (ty, body) := mlift (match quot_sprop_def kind mask with
+      | Some d => IOk d | None => IDecline "quotient at an unexpected mask" end) in
+    mlet ty := annotate (st_globals st) [] ty in
+    mlet body := annotate (st_globals st) [] body in
+    mlet s := sort_of (st_globals st) [] ty in
+    mret (uctx, push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |}))) in
   (* The input cannot replace a fixed primitive's signature by an arbitrary
      well-formed type. The checker checks the canonical primitive at the
      exported type, in a namespace inaccessible to source constants. *)
@@ -1269,7 +1290,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
   let certificate := (MPfile ["LeanDirectQuotSignatures"], snd k) in
   mlet s := sort_of (st_globals st) [] claimed in
   mret (push st certificate (Env.ConstantDecl {| Env.cst_type := claimed; Env.cst_body := Some canonical;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |})).
 
 Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
   let key := kn n mask in
@@ -1288,6 +1309,9 @@ Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
     else
       let st := set_busy st (KernameSet.add key (st_busy st)) in
       mlet (env, uctx) := mlift (universe_context (symbol_univs s) mask) in
+      (* [Eq] at mask 0 is the kernel's [Eq] of the quotient schema
+         ([quot_eq_shape]): no constraints. *)
+      let uctx := if name_eqb n eq_name && N.eqb mask 0 then plain_universes uctx else uctx in
       mlet st := (match s with
         | SymC c => build_constant st env uctx mask n c
         | SymI i => build_inductive st env uctx mask i
@@ -1337,8 +1361,14 @@ Inductive import_result : Type :=
 
 Definition import_of_ires (r : ires istate) : import_result :=
   match r with
-  | IOk st => ImportOk {| Env.universes := ContextSet.empty; Env.declarations := st_decls st;
-                          Env.retroknowledge := Env.retroknowledge Env.empty_global_env |}
+  | IOk st =>
+    let declared n := let k := kn n 0 in
+      if KernameMap.mem k (st_globals st) then Some k else None in
+    ImportOk {| Env.universes := ContextSet.empty; Env.declarations := st_decls st;
+                Env.retroknowledge := {| Retroknowledge.retro_int63 := None; Retroknowledge.retro_float64 := None;
+                  Retroknowledge.retro_string := None; Retroknowledge.retro_array := None;
+                  Retroknowledge.retro_quot := declared quot_name; Retroknowledge.retro_quot_mk := declared quot_mk_name;
+                  Retroknowledge.retro_eq := declared eq_name |} |}
   | IReject msg => ImportRejected msg
   | IDecline msg => ImportDeclined msg
   end.

@@ -117,23 +117,45 @@ point it at `run.sh` (same arguments, same exit codes).
 * Projections from ordinary proof structures become eliminations when primitive
   projections are unavailable. Lean's restriction on proof projections after a
   dependent data field is checked before that translation.
-* Quotients use the existing importer's one-constructor wrapper and its `mk`,
-  `lift`, and proof-valued `ind` interface. All four Type/SProp lift combinations
-  are supported, including the nonuniform SProp translation that first obtains
-  a proof-valued representative. Each primitive's exported type is checked
-  against the canonical interface. Quotient representative projections are
-  rejected in source terms.
+* Quotients are the kernel's quotient declarations (TO_REVIEW 1.10). Lean's
+  `quotInfo` declarations `Quot`, `Quot.mk`, `Quot.lift` and `Quot.ind`, at
+  the sort mask 0 (every universe parameter a `Type`), become constants
+  without a body (`ConstantDecl`, `cst_body = None`) with `cst_quot = Some
+  QuotType | QuotMk | QuotLift | QuotInd`, the universe parameters Lean
+  declares (one, two for `Quot.lift`) without constraints, and the type
+  `LeanQuotient.quot_prim_type`, the Template rendering of the kernel's
+  schema `quot_type` (the checker compares the declared type syntactically
+  with `trans (quot_type ...)`; `TemplateExportPipelineTests` checks that
+  the rendering is that translation). Lean's `Prop` is `sSProp` in the
+  schema, as everywhere in this importer (`--sprop`). The relevance is that
+  of the schema's sort (`Relevant`, `Irrelevant` for `Quot.ind`). The
+  environment's retroknowledge names them: `retro_quot := Some Quot`,
+  `retro_quot_mk := Some Quot.mk` and `retro_eq := Some Eq` (the kernel
+  names `LeanDirect.Quot@0`, `LeanDirect.Quot.mk@0`, `LeanDirect.Eq@0`),
+  when these declarations are present; `Eq` at mask 0 is translated without
+  the usual `type1 <= u` constraint, since the kernel's `quot_eq_shape`
+  wants `Eq` at one level with no constraint. Each primitive's exported
+  type is still checked against the canonical one through a certificate
+  constant (`LeanDirectQuotSignatures`) whose type is the exported type and
+  whose body is the primitive; the checker verifies it by conversion. The
+  reductions of `Quot.lift` and `Quot.ind` on `Quot.mk` are the kernel's
+  `cumul_quot_lift` and `cumul_quot_ind`.
+* The specialisations of the primitives at a sort mask with the quotiented
+  type in `SProp` (`Quot@1`, `Quot.mk@1`, `Quot.lift@1`, `Quot.lift@3`,
+  `Quot.ind@1`) are definitions (`LeanQuotient.quot_sprop_def`): the
+  quotient of a proposition is the proposition itself (`Quot α r := α`,
+  `Quot.mk α r a := a`, `Quot.lift ... f h q := f q`, `Quot.ind ... mk q :=
+  mk q`), which the kernel's proof irrelevance makes definitionally the
+  quotient. `Quot.lift@2` (`α : Type`, `β : SProp`) is `Quot.ind@0` at the
+  constant motive. Each specialisation also has its certificate.
 * `Quot.sound` is declined: an export that declares it (as an axiom or
   otherwise) is `DECLINED` as a whole, and an export that uses it without
-  declaring it is declined as an unexported dependency. The wrapper is a
-  one-constructor inductive with unrestricted elimination, so the checker
-  accepts a representative projection `fun q => match q with Quot.mk a => a`;
-  together with `Quot.sound`, which equates distinct representatives, it
-  proves `False`. Without `Quot.sound` the wrapper is an ordinary record and
-  adds no axiom. Lean's `funext`, proved from `Quot.sound`, is therefore not
-  importable either. Only the name `Quot.sound` is refused: an axiom of
-  another name with its statement is translated as is, and is just as
-  inconsistent.
+  declaring it is declined as an unexported dependency. The kernel's
+  quotient declarations would support it as an axiom (Lean's `Quot.sound`
+  is one), but the read-back does not know it yet. Lean's `funext`, proved
+  from `Quot.sound`, is therefore not importable either. Only the name
+  `Quot.sound` is refused: an axiom of another name with its statement is
+  translated as is.
 
 Only the environment checker can produce acceptance. Translation and relevance
 discovery are unverified (Rocq code ported from the old OCaml importer, with no
@@ -224,9 +246,9 @@ theorems in full.
   which `resolve` declines), and the others listed in FORMAT.md section 15;
   `--explain` says which) is
   `UNVALIDATED` for certain (`lean_validated_normal_form`), and so is a
-  file that declares `Quot`, `Quot.lift` or `Quot.ind` other than as the
-  quotient primitives, or a file with quotients that declares `Eq` other
-  than as an inductive. Every specialisation of a declaration at a sort mask (a universe
+  file that declares `Quot`, `Quot.mk`, `Quot.lift` or `Quot.ind` other
+  than as the quotient primitives (or their specialisations at a sort mask),
+  or a file with quotients that declares `Eq` other than as an inductive. Every specialisation of a declaration at a sort mask (a universe
   parameter at `SProp`) is compared with the input's declaration at that
   mask. Not compared: what `resolve` drops (`mdata`, binder infos, `nondep`,
   hints, safety, `all`, `isReflexive`, `k`), the `def`/`thm`/`opaque` tag,
@@ -254,8 +276,9 @@ theorems in full.
   out the quotient certificates and the `LeanDirectCtorParams`
   certificates (their kernel names do not decode), and the specialisations
   at a sort mask other than 0 (one that no term refers to may be in one
-  environment and not the other). Left out of both: the `Quot` block,
-  `Quot.lift` and `Quot.ind`, compared with fixed terms, and the
+  environment and not the other). Left out of both: the quotient
+  primitives and their specialisations, compared with fixed terms
+  (`quot_const_ok`), and the
   `LeanDirectCtorParams` certificates, whose information is inlined into
   the constructor types (a residual, FORMAT.md section 15). This rests
   on run-time checks of the read-back (kinds of references, every reading

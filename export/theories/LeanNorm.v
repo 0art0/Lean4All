@@ -551,12 +551,7 @@ Definition heads_of (ds : list xdecl) : KernameSet.t :=
   fold_left (fun s d => match d with
     | XDInd i => fold_left (fun s n => KernameSet.add (name_key (canon_name n)) s)
                    (xi_name i :: map xk_name (xi_ctors i)) s
-    | XDQuot q =>
-      match xq_kind q with
-      | QType | QCtor => KernameSet.add (name_key (canon_name (xq_name q))) s
-      | _ => s
-      end
-    | XDConst _ => s
+    | XDQuot _ | XDConst _ => s
     end) ds KernameSet.empty.
 
 (** Every declaration at mask [m], with the heads [heads]. *)

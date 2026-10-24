@@ -314,8 +314,21 @@ with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
   annotation. Both sides are typed by the premises, so the boundary lemma is
   `conv_boundary_quot`.
 - Rocq's quoter never produces a quotient constant and leaves the three
-  retroknowledge names empty. The Lean importer still encodes `Quot` as an
-  inductive and `Quot.lift`/`Quot.ind` as constants with a body (item 3).
+  retroknowledge names empty. The Lean importer (`export/theories/LeanTranslate.v`,
+  2026-10-24) emits Lean's `quotInfo` declarations at sort mask 0 as
+  quotient declarations: `ConstantDecl` without a body, `cst_quot = Some k`,
+  Lean's universe parameters without constraints, the type
+  `LeanQuotient.quot_prim_type k` (the Template rendering of the schema,
+  checked against `trans (quot_type ...)` in `TemplateExportPipelineTests`),
+  and the relevance of the schema's sort; the environment's retroknowledge
+  sets `retro_quot`, `retro_quot_mk` and `retro_eq` to the kernel names of
+  `Quot@0`, `Quot.mk@0` and `Eq@0` when they are declared, and `Eq@0` is
+  translated with no universe constraint (`quot_eq_shape`). The exported
+  types are still checked by conversion through the certificate constants.
+  The specialisations with the quotiented type in `SProp` are definitions
+  (the quotient of a proposition is itself; `Quot.lift@2` is `Quot.ind@0`
+  at a constant motive), as the schema has no `SProp` instance.
+  `Quot.sound` stays declined (the read-back does not know it).
 - The Template direct checker accepts a declaration with `cst_quot = Some
   k` (`direct_quot_declaration`, 2026-10-23) when the three retroknowledge
   names are set and the boolean `direct_quot_checks` holds: no body;

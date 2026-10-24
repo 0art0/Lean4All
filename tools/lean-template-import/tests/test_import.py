@@ -140,8 +140,8 @@ check("sparse ids, numeric names, and name component boundaries", defs((502, 609
 check("names that render alike are kept apart by the checker, identified by the round trip",
       defs((101, 502, 607, 609)), False, code=2)
 
-# Quot.sound is declined wherever it is declared: the quotient wrapper has
-# a representative projection, with which Quot.sound proves False.
+# Quot.sound is declined wherever it is declared: the read-back has no
+# reading of it (TO_REVIEW 1.10).
 with_sound = [json.loads(line) for line in (HERE / "QuotImport.ndjson").read_text().splitlines()]
 check("an export declaring Quot.sound is declined", with_sound, False, code=2)
 try:
@@ -191,7 +191,7 @@ bad = copy.deepcopy(quotients)
 bad.append(next(r for r in bad if "quot" in r))
 check("duplicate quotient primitive", bad, False)
 
-# The target wrapper must not create a new source projection operation.
+# The quotient primitives must not create a new source projection operation.
 bad = copy.deepcopy(quotients)
 lift_name = next(r["in"] for r in bad if r.get("str", {}).get("str") == "liftTypeType")
 quot_name = next(r["quot"]["name"] for r in bad if r.get("quot", {}).get("kind") == "type")

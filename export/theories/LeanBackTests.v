@@ -169,7 +169,7 @@ Definition block (name : string) (npars : nat) (ctors : list string) (names : li
 
 Definition constant (names : list string) : global_decl :=
   ConstantDecl {| cst_type := dummy; cst_body := None; cst_universes := poly names;
-    cst_relevance := Relevant |}.
+    cst_relevance := Relevant; cst_quot := None |}.
 
 (** [f] has three universe parameters; at mask 5 only the middle one is
     in its context. *)
@@ -272,23 +272,9 @@ Example back_case_other_body :
     (tRel 3) [{| bcontext := [named "snd"; named "fst"]; bbody := tApp (tRel 0) [tRel 1] |}]) = None.
 Proof. vm_compute. reflexivity. Qed.
 
-(** The body of [Quot.lift] at [SProp] eliminates [Quot] with a branch
-    [tRel 0], which is not a projection: [Quot] has none. *)
-Definition quot_sprop : inductive := ind (kn quot_name 1).
-
-Definition lift_case : term :=
-  quot_case quot_sprop [] [tRel 5; tRel 4] Irrelevant (tRel 6) (tRel 0) (tRel 0).
-
-Example back_quot_case : back lift_case = None.
-Proof. vm_compute. reflexivity. Qed.
-
+(** A projection out of [Quot] is not a Lean term: [Quot] has none. *)
 Example back_quot_proj :
-  back (tProj {| proj_ind := quot_sprop; proj_npars := 2; proj_arg := 0 |} (tRel 0)) = None.
-Proof. vm_compute. reflexivity. Qed.
-
-Example back_quot_lift_body :
-  back (quot_lift_body Sort.sSProp quot_sprop []
-    (quot_lift_type Sort.sSProp (Sort.sType U0) (tInd nat_ind []) quot_sprop [])) = None.
+  back (tProj {| proj_ind := ind (kn quot_name 1); proj_npars := 2; proj_arg := 0 |} (tRel 0)) = None.
 Proof. vm_compute. reflexivity. Qed.
 
 Example back_cast : back (tCast (tRel 0) Cast (tRel 1)) = None.
@@ -366,7 +352,8 @@ Definition rec_body (brs : list (branch term)) : term :=
 Definition good : list (branch term) := [br rhs_false [tRel 3; tRel 2; tRel 1]; br rhs_true [tRel 3; tRel 2; tRel 1]].
 
 Definition rec_const (body : term) : constant_body :=
-  {| cst_type := rec_ty; cst_body := Some body; cst_universes := poly ["u"]; cst_relevance := Relevant |}.
+  {| cst_type := rec_ty; cst_body := Some body; cst_universes := poly ["u"]; cst_relevance := Relevant;
+     cst_quot := None |}.
 
 Definition Σb (finite : recursivity_kind) (body : term) : global_env :=
   {| universes := ContextSet.empty;
@@ -421,7 +408,8 @@ Proof. vm_compute. reflexivity. Qed.
 (** The universe constraints are those of [universe_context]: not one
     more, not one fewer. *)
 Definition with_univs (u : universes_decl) (c : constant_body) : constant_body :=
-  {| cst_type := cst_type c; cst_body := cst_body c; cst_universes := u; cst_relevance := cst_relevance c |}.
+  {| cst_type := cst_type c; cst_body := cst_body c; cst_universes := u; cst_relevance := cst_relevance c;
+     cst_quot := cst_quot c |}.
 
 Definition extra_cstr : UnivConstraint.t :=
   UnivConstraint.make (Universe.of_level (Level.lvar 0)) ConstraintType.Le type1_universe.
@@ -520,91 +508,65 @@ Proof. vm_compute. reflexivity. Qed.
 
 (** ** Quotients *)
 
-(** The [Quot] block at mask 0 and 1 as [build_quotient] makes it, up to
-    relevance, with the constructor type abstracted over the block. *)
-Definition quot_block (mask : N) (cname : string) : mutual_inductive_body :=
-  let u := quot_sort mask in
-  let cty := quot_constructor_type u (quot_at mask) (quot_instance mask) in
-  {| ind_finite := BiFinite; ind_npars := 2; ind_params := List.rev (fst (LeanQuotient.products (quot_arity u)));
-     ind_bodies := [{| ind_name := "Quot"; ind_indices := []; ind_sort := u; ind_type := quot_arity u;
-       ind_kelim := IntoAny;
-       ind_ctors := [{| cstr_name := cname; cstr_args := List.rev (skipn 2 (fst (LeanQuotient.products cty)));
-         cstr_indices := []; cstr_arity := 1;
-         cstr_type := LeanQuotient.prods (firstn 2 (fst (LeanQuotient.products cty)))
-           (tProd (LeanQuotient.named "a") (tRel 1) (tApp (tRel 3) [tRel 2; tRel 1])) |}];
-       ind_projs := []; ind_relevance := Relevant |}];
-     ind_universes := poly (if N.testbit mask 0 then [] else ["u"]); ind_variance := None |}.
+(** A quotient primitive at mask 0 as [build_quotient] declares it, with
+    the universe names [names] and no constraint. *)
+Definition quot_prim (k : LeanAst.quot_kind) (names : list string) : constant_body :=
+  {| cst_type := quot_prim_type k; cst_body := None;
+     cst_universes := Polymorphic_ctx (map (fun s => nNamed s) names, UnivConstraintSet.empty);
+     cst_relevance := Relevant; cst_quot := Some (env_quot_kind k) |}.
 
-Example quot_block_0 : quot_block_ok (kn quot_name 0) (quot_block 0 "Quot.mk") = true.
+Example quot_const_type : quot_const_ok (kn quot_name 0) (quot_prim LeanAst.QType ["u"]) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example quot_block_1 : quot_block_ok (kn quot_name 1) (quot_block 1 "Quot.mk") = true.
+Example quot_const_mk : quot_const_ok (kn quot_mk_name 0) (quot_prim LeanAst.QCtor ["u"]) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example quot_block_wrong_mask : quot_block_ok (kn quot_name 1) (quot_block 0 "Quot.mk") = false.
+Example quot_const_lift : quot_const_ok (kn quot_lift_name 0) (quot_prim LeanAst.QLift ["u"; "v"]) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-(** The constructor type with a literal [Quot] in place of the block's
-    variable, and the block without its constraint. *)
-Definition with_ctor_type (g : term -> term) (m : mutual_inductive_body) : mutual_inductive_body :=
-  {| ind_finite := ind_finite m; ind_npars := ind_npars m; ind_params := ind_params m;
-     ind_bodies := map (fun b => {| ind_name := ind_name b; ind_indices := ind_indices b; ind_sort := ind_sort b;
-       ind_type := ind_type b; ind_kelim := ind_kelim b;
-       ind_ctors := map (fun c => {| cstr_name := cstr_name c; cstr_args := cstr_args c;
-         cstr_indices := cstr_indices c; cstr_type := g (cstr_type c); cstr_arity := cstr_arity c |}) (ind_ctors b);
-       ind_projs := ind_projs b; ind_relevance := ind_relevance b |}) (ind_bodies m);
-     ind_universes := ind_universes m; ind_variance := ind_variance m |}.
+Example quot_const_ind : quot_const_ok (kn quot_ind_name 0) (quot_prim LeanAst.QInd ["u"]) = true.
+Proof. vm_compute. reflexivity. Qed.
 
-Fixpoint literal_quot (depth : nat) (t : term) : term :=
-  match t with
-  | tRel i => if Nat.eqb i depth then tInd (quot_at 0) (quot_instance 0) else t
-  | tProd na a b => tProd na (literal_quot depth a) (literal_quot (S depth) b)
-  | tApp f xs => tApp (literal_quot depth f) (map (literal_quot depth) xs)
-  | t => t
+(** The primitive with the constraint of a translated declaration, with
+    another kind, at another arity, or at a mask that expects a
+    definition. *)
+Example quot_const_ind_constraint : quot_const_ok (kn quot_ind_name 0) (with_univs (poly ["u"]) (quot_prim LeanAst.QInd ["u"])) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example quot_const_ind_wrong_kind : quot_const_ok (kn quot_ind_name 0) (quot_prim LeanAst.QLift ["u"]) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example quot_const_ind_wrong_arity : quot_const_ok (kn quot_ind_name 0) (quot_prim LeanAst.QInd ["u"; "v"]) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example quot_const_ind_wrong_mask : quot_const_ok (kn quot_ind_name 1) (quot_prim LeanAst.QInd ["u"]) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+(** The definitions at the other masks ([quot_sprop_def]), with the
+    constraints of a translated declaration. *)
+Definition quot_def (k : LeanAst.quot_kind) (mask : N) (names : list string) : option constant_body :=
+  match quot_sprop_def k mask with
+  | Some (ty, b) => Some {| cst_type := ty; cst_body := Some b; cst_universes := poly names;
+                            cst_relevance := Relevant; cst_quot := None |}
+  | None => None
   end.
 
-Example quot_block_literal :
-  quot_block_ok (kn quot_name 0) (with_ctor_type (literal_quot 0) (quot_block 0 "Quot.mk")) = false.
+Example quot_def_ind_1 : option_map (quot_const_ok (kn quot_ind_name 1)) (quot_def LeanAst.QInd 1 []) = Some true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example quot_block_missing_constraint :
-  let m := quot_block 0 "Quot.mk" in
-  quot_block_ok (kn quot_name 0)
-    {| ind_finite := ind_finite m; ind_npars := ind_npars m; ind_params := ind_params m;
-       ind_bodies := ind_bodies m; ind_universes := Polymorphic_ctx ([nNamed "u"], UnivConstraintSet.empty);
-       ind_variance := ind_variance m |} = false.
+Example quot_def_lift_2 : option_map (quot_const_ok (kn quot_lift_name 2)) (quot_def LeanAst.QLift 2 ["u"]) = Some true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example quot_block_wrong_ctor : quot_block_ok (kn quot_name 0) (quot_block 0 "Quot.mk'") = false.
+Example quot_def_lift_3 : option_map (quot_const_ok (kn quot_lift_name 3)) (quot_def LeanAst.QLift 3 []) = Some true.
 Proof. vm_compute. reflexivity. Qed.
 
-(** [Quot.ind] at mask 0, and with the [Quot.lift] body at [SProp] in
-    place of its own. *)
-Definition quot_ind_const (mask : N) (body : term) : constant_body :=
-  {| cst_type := quot_ind_type (quot_sort mask) (quot_at mask) (quot_instance mask); cst_body := Some body;
-     cst_universes := poly (if N.testbit mask 0 then [] else ["u"]); cst_relevance := Relevant |}.
-
-Definition quot_ind_ty : term := quot_ind_type (quot_sort 0) (quot_at 0) (quot_instance 0).
-
-Example quot_const_ind :
-  quot_const_ok (kn quot_ind_name 0)
-    (quot_ind_const 0 (quot_ind_body (quot_sort 0) (quot_at 0) (quot_instance 0) quot_ind_ty)) = true.
+Example quot_def_lift_wrong_mask : option_map (quot_const_ok (kn quot_lift_name 3)) (quot_def LeanAst.QLift 2 ["u"]) = Some false.
 Proof. vm_compute. reflexivity. Qed.
 
-Example quot_const_ind_extra_constraint :
-  quot_const_ok (kn quot_ind_name 0)
-    (with_univs (Polymorphic_ctx ([nNamed "u"], UnivConstraintSet.add extra_cstr (expected_constraints 1)))
-      (quot_ind_const 0 (quot_ind_body (quot_sort 0) (quot_at 0) (quot_instance 0) quot_ind_ty))) = false.
-Proof. vm_compute. reflexivity. Qed.
-
-Example quot_const_ind_wrong_body :
-  quot_const_ok (kn quot_ind_name 0)
-    (quot_ind_const 0 (quot_lift_body Sort.sSProp (quot_at 0) (quot_instance 0) quot_ind_ty)) = false.
-Proof. vm_compute. reflexivity. Qed.
-
-Example quot_const_ind_wrong_mask :
-  quot_const_ok (kn quot_ind_name 1)
-    (quot_ind_const 0 (quot_ind_body (quot_sort 0) (quot_at 0) (quot_instance 0) quot_ind_ty)) = false.
+Example quot_def_lift_extra_constraint :
+  option_map (fun c => quot_const_ok (kn quot_lift_name 2)
+    (with_univs (Polymorphic_ctx ([nNamed "u"], UnivConstraintSet.add extra_cstr (expected_constraints 1))) c))
+    (quot_def LeanAst.QLift 2 ["u"]) = Some false.
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** The erasure ([LeanErase]): what the reading does not tell apart *)

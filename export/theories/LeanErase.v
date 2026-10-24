@@ -798,9 +798,9 @@ Qed.
 
 (** The universe context of a declaration read at [be] is determined by
     [be], up to the equality of constraint sets. *)
-Lemma univs_ok_equiv be u u' : univs_ok be u = true -> univs_ok be u' = true -> univdecl_equiv u u'.
+Lemma univs_ok_equiv p be u u' : univs_ok_at p be u = true -> univs_ok_at p be u' = true -> univdecl_equiv u u'.
 Proof.
-  destruct u as [|[names cs]], u' as [|[names' cs']]; cbn; try discriminate.
+  destruct u as [|[names cs]], u' as [|[names' cs']]; unfold univs_ok_at; try discriminate.
   intros h h'.
   apply andb_prop in h as [h hc]. apply andb_prop in h as [h hn]. apply andb_prop in h as [_ hl].
   apply andb_prop in h' as [h' hc']. apply andb_prop in h' as [h' hn']. apply andb_prop in h' as [_ hl'].
@@ -811,7 +811,7 @@ Qed.
 
 Definition erase_const (c : constant_body) : constant_body :=
   {| cst_type := erase_term (cst_type c); cst_body := option_map erase_term (cst_body c);
-     cst_universes := cst_universes c; cst_relevance := Relevant |}.
+     cst_universes := cst_universes c; cst_relevance := Relevant; cst_quot := None |}.
 
 Lemma decode_canon_kn k n m r : decode_kn k = Some (n, m, r) -> canon_kn k = if r then kn_rec (canon_name n) m else kn (canon_name n) m.
 Proof. unfold canon_kn. now intros ->. Qed.
@@ -836,9 +836,9 @@ Proof.
     destruct o as [bo|] eqn:hbo; [|discriminate]; destruct o' as [bo'|] eqn:hbo'; [|discriminate] end.
   intros [= <-] e. injection e as en et eb. subst ty' bo'.
   rewrite (decode_canon_kn _ _ _ _ hk), (decode_canon_kn _ _ _ _ hk'), en. split; [reflexivity|].
-  unfold erase_const, constant_equiv; cbn [cst_type cst_body cst_universes cst_relevance].
+  unfold erase_const, constant_equiv; cbn [cst_type cst_body cst_universes cst_relevance cst_quot].
   split; [exact (lean_of_term_inj G G' be hnd hag _ _ _ ht ht')|].
-  split; [|split; [exact (univs_ok_equiv _ _ _ hu hu')|reflexivity]].
+  split; [|split; [exact (univs_ok_equiv _ _ _ _ hu hu')|split; reflexivity]].
   destruct (cst_body c) as [b|], (cst_body c') as [b'|]; cbn [option_map].
   - destruct (lean_of_term G be None b) as [bx|] eqn:hbx; [|discriminate].
     destruct (lean_of_term G' be None b') as [bx'|] eqn:hbx'; [|discriminate].
@@ -870,7 +870,7 @@ Proof. apply same_term_eq. Qed.
     reference (compared up to relevance). *)
 Definition erase_cert (c : constant_body) : constant_body :=
   {| cst_type := erase_term (cst_type c); cst_body := option_map upto_relevance (cst_body c);
-     cst_universes := cst_universes c; cst_relevance := Relevant |}.
+     cst_universes := cst_universes c; cst_relevance := Relevant; cst_quot := None |}.
 
 Lemma is_quot_cert_spec k : is_quot_cert k = true -> fst k = MPfile ["LeanDirectQuotSignatures"].
 Proof.
@@ -927,10 +927,10 @@ Proof.
   split.
   - destruct k as [mp l], k' as [mp' l']. apply is_quot_cert_spec in hq, hq'.
     apply decode_cert_spec in hd, hd'. cbn in *. congruence.
-  - unfold erase_cert, constant_equiv. cbn [cst_type cst_body cst_universes cst_relevance].
+  - unfold erase_cert, constant_equiv. cbn [cst_type cst_body cst_universes cst_relevance cst_quot].
     rewrite hb, hb'. split; [exact (lean_of_term_inj G G' be hnd hag _ _ _ ht ht')|].
     split; [cbn; f_equal; apply same_upto_relevance_eq in hs, hs'; congruence|].
-    split; [exact (univs_ok_equiv _ _ _ hu hu')|reflexivity].
+    split; [exact (univs_ok_equiv _ _ _ _ hu hu')|split; reflexivity].
 Qed.
 
 (** *** Inductive blocks
@@ -1153,7 +1153,10 @@ Proof.
   all: rewrite (decode_canon_kn _ _ _ _ hk), (decode_canon_kn _ _ _ _ hk'); split; [congruence|].
   all: unfold mib_equiv; cbn [ind_finite ind_npars ind_params ind_bodies ind_universes ind_variance map].
   all: rewrite ?hf, ?hf'; split; [reflexivity|]; split; [congruence|]; split; [reflexivity|].
-  all: split; [|split; [exact (univs_ok_equiv _ _ _ hu hu')|exact ev]].
+  all: split; [|split; [|exact ev]].
+  all: cycle 1.
+  all: try (assert (e0 : is_eq0 k = is_eq0 k') by (unfold is_eq0; rewrite hk, hk'; cbn [andb]; congruence);
+            rewrite e0 in hu; exact (univs_ok_equiv _ _ _ _ hu hu')).
   all: unfold erase_body; do 2 f_equal; [exact (lean_of_term_inj G G' be hnd hag _ _ _ ht ht')|].
   all: apply Forall2_map_eq; pose proof (omap_pair _ _ _ _ _ hcs hcs') as hp.
   all: eapply Forall2_impl; [exact hp|]; intros c c' (xc & hx & hx').
@@ -1179,7 +1182,7 @@ Definition erase_rec (G : benv) (k : kername) (c : constant_body) : constant_bod
        | Some (_, _, hs) => Some (mkApps (tRel 0) (map erase_term hs))
        | None => option_map erase_term (cst_body c)
        end;
-     cst_universes := cst_universes c; cst_relevance := Relevant |}.
+     cst_universes := cst_universes c; cst_relevance := Relevant; cst_quot := None |}.
 
 Lemma omap_length {A B} (f : A -> option B) l ys : omap f l = Some ys -> List.length ys = List.length l.
 Proof.
@@ -1274,9 +1277,9 @@ Proof.
   destruct (lean_of_term G' be None (cst_type c')) as [ty'|] eqn:ht'; [|discriminate].
   intros [= <- <-] e. injection e; intros; subst.
   rewrite (decode_canon_kn _ _ _ _ hk), (decode_canon_kn _ _ _ _ hk'). split; [congruence|].
-  unfold erase_rec, constant_equiv. cbn [cst_type cst_body cst_universes cst_relevance]. rewrite hr, hr'.
+  unfold erase_rec, constant_equiv. cbn [cst_type cst_body cst_universes cst_relevance cst_quot]. rewrite hr, hr'.
   split; [exact (lean_of_term_inj G G' be hnd hag _ _ _ ht ht')|].
-  split; [|split; [exact (univs_ok_equiv _ _ _ hu hu')|reflexivity]].
+  split; [|split; [exact (univs_ok_equiv _ _ _ _ hu hu')|split; reflexivity]].
   do 2 f_equal. apply omap_rules in hrs; [|exact hl]. apply omap_rules in hrs'; [|exact hl'].
   eapply omap_inj; eassumption.
 Qed.

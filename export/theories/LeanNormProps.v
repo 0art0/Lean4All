@@ -1974,12 +1974,7 @@ Qed.
 Definition head_keys (d : xdecl) : list kername :=
   match d with
   | XDInd i => map (fun n => name_key (canon_name n)) (xi_name i :: map xk_name (xi_ctors i))
-  | XDQuot q =>
-    match xq_kind q with
-    | QType | QCtor => [name_key (canon_name (xq_name q))]
-    | _ => []
-    end
-  | XDConst _ => []
+  | XDQuot _ | XDConst _ => []
   end.
 
 Lemma fold_add_mem (ns : list lean_name) s k :
@@ -1996,11 +1991,7 @@ Proof.
   enough (h : forall s, KernameSet.mem k (fold_left (fun s d => match d with
     | XDInd i => fold_left (fun s n => KernameSet.add (name_key (canon_name n)) s)
                    (xi_name i :: map xk_name (xi_ctors i)) s
-    | XDQuot q =>
-      match xq_kind q with
-      | QType | QCtor => KernameSet.add (name_key (canon_name (xq_name q))) s
-      | _ => s
-      end
+    | XDQuot _ => s
     | XDConst _ => s
     end) ds s) = true <-> KernameSet.mem k s = true \/ In k (flat_map head_keys ds)).
   { rewrite h. rewrite KernameSetFact.empty_b. intuition discriminate. }
@@ -2028,7 +2019,7 @@ Proof.
     unfold canon_ctor in hcc. destruct (canon_term _ _ _); [|discriminate]. destruct (rename_pis _ _); [|discriminate].
     injection hcc as <-. cbn [xk_name]. now rewrite canon_name_idem.
   - destruct (cenv_at _ _); [|discriminate]. destruct (canon_term _ _ _); [|discriminate].
-    intros [= <-]. cbn [head_keys xq_kind xq_name]. now rewrite canon_name_idem.
+    intros [= <-]. reflexivity.
 Qed.
 
 Lemma NoDup_flat_map_in {A B C} (g : B -> C) (f : A -> list B) l x :

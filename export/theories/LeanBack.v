@@ -300,36 +300,20 @@ Definition decl_name_of (k : kername) : option lean_name :=
   | _ => None
   end.
 
-(** The names of the quotient primitives other than [quot_name]. *)
-Definition quot_mk_name : lean_name := [NStr "Quot"; NStr "mk"].
-Definition quot_lift_name : lean_name := [NStr "Quot"; NStr "lift"].
-Definition quot_ind_name : lean_name := [NStr "Quot"; NStr "ind"].
-
-(** The names of the quotient primitives that have a declaration of their
-    own ([Quot], [Quot.lift], [Quot.ind]), recognised in normal form
-    ([canon_name]): a kernel label that renders as one of them (such as
+(** The names of the quotient primitives ([Quot], [Quot.mk], [Quot.lift],
+    [Quot.ind]; [LeanQuotient]), recognised in normal form ([canon_name]):
+    a kernel label that renders as one of them (such as
     [[NStr "Quot.lift"]]) is taken for the primitive, and then compared
-    with its fixed terms ([quot_block_ok], [quot_const_ok]). *)
+    with its fixed terms ([quot_const_ok]). *)
 Definition is_quot_primitive_name (n : lean_name) : bool :=
-  let c := canon_name n in
-  name_eqb c quot_name || name_eqb c quot_lift_name || name_eqb c quot_ind_name.
+  match quot_kind_of (canon_name n) with Some _ => true | None => false end.
 
-(** The certificate of [Quot.mk] at the mask of [k] ([build_quotient]). *)
-Definition quot_mk_cert (k : kername) : kername :=
-  (MPfile ["LeanDirectQuotSignatures"],
-   snd (kn quot_mk_name (match decode_kn k with Some (_, m, _) => m | None => 0%N end))).
-
-(** The name of the constructor [j] of the block [k]; the constructor of
-    [Quot] needs the certificate of [Quot.mk] (so that the read-back has a
-    declaration of that name). *)
+(** The name of the constructor [j] of the block [k]. *)
 Definition ctor_name (G : benv) (k : kername) (j : nat) : option lean_name :=
   match lookup G k with
   | Some (Env.InductiveDecl m) =>
     match Env.ind_bodies m with
-    | [b] =>
-      c <- nth_error (Env.ind_ctors b) j ;;
-      if is_quot_kn k && negb (match lookup G (quot_mk_cert k) with Some _ => true | None => false end) then None
-      else Some (name_of_string (Env.cstr_name c))
+    | [b] => c <- nth_error (Env.ind_ctors b) j ;; Some (name_of_string (Env.cstr_name c))
     | _ => None
     end
   | _ => None
@@ -490,15 +474,22 @@ Definition expected_constraints (n : nat) : UnivConstraintSet.t :=
 (** The universe context of a declaration read at [be] names its unmasked
     parameters (and the mask has no bit beyond the parameters), with
     exactly the constraints [type1 <= u]. *)
-Definition univs_ok (be : back_env) (u : universes_decl) : bool :=
+Definition univs_ok_at (plain : bool) (be : back_env) (u : universes_decl) : bool :=
   match u with
   | Polymorphic_ctx (names, cs) =>
     N.eqb (N.shiftr be.(be_mask) (N.of_nat (List.length be.(be_names)))) 0 &&
     Nat.eqb (List.length names) (List.length (unmasked be)) &&
     forallb2 (fun na n => bname_eqb na (nNamed (show_name n))) names (unmasked be) &&
-    UnivConstraintSet.equal cs (expected_constraints (List.length names))
+    UnivConstraintSet.equal cs (if plain then UnivConstraintSet.empty else expected_constraints (List.length names))
   | Monomorphic_ctx => false
   end.
+
+Definition univs_ok (be : back_env) (u : universes_decl) : bool := univs_ok_at false be u.
+
+(** [Eq] at mask 0 is the kernel's [Eq] of the quotient schema: no
+    constraints ([LeanTranslate.step_ensure]). *)
+Definition is_eq0 (k : kername) : bool :=
+  match decode_kn k with Some (n, m, false) => N.eqb m 0 && name_eqb (canon_name n) eq_name | _ => false end.
 
 Definition univs_eqb (u u' : universes_decl) : bool :=
   match u, u' with
@@ -640,7 +631,7 @@ Definition back_ind (G : benv) (be : back_env) (k : kername) (m : Env.mutual_ind
   if is_quot_kn k then None else
   match decode_kn k with
   | Some (n, mask, false) =>
-    if negb (N.eqb mask be.(be_mask)) || negb (univs_ok be (Env.ind_universes m)) ||
+    if negb (N.eqb mask be.(be_mask)) || negb (univs_ok_at (is_eq0 k) be (Env.ind_universes m)) ||
        match Env.ind_variance m with Some _ => true | None => false end then None else
     b <- block_body m ;;
     recursive <- (match Env.ind_finite m with
@@ -836,98 +827,49 @@ Definition back_rec (G : benv) (be : back_env) (k : kername) (c : Env.constant_b
 
 (** *** Quotients
 
-    The [Quot] blocks and the constants [Quot.lift] and [Quot.ind] are the
-    fixed terms of [LeanQuotient] at their mask; they are compared, not
-    read (the body of [Quot.lift] at [SProp] is not a translation of a
-    Lean term).  The certificates carry the exported types. *)
+    The quotient primitives are fixed terms of [LeanQuotient] at their
+    mask: at mask 0 the kernel's primitives ([quot_prim_type], no body,
+    [cst_quot]), at the other masks the definitions [quot_sprop_def].  They
+    are compared, not read.  The certificates carry the exported types. *)
 
-(** The first universe of a quotient primitive at [mask], the [Quot]
-    block and the instance of [Quot] at it ([build_quotient]). *)
-Definition quot_sort (mask : N) : Sort.t :=
-  if N.testbit mask 0 then Sort.sSProp else Sort.sType (Universe.of_level (Level.lvar 0)).
+Definition env_quot_kind_eqb (a b : Environment.quot_kind) : bool :=
+  match a, b with
+  | Environment.QuotType, Environment.QuotType | Environment.QuotMk, Environment.QuotMk
+  | Environment.QuotLift, Environment.QuotLift | Environment.QuotInd, Environment.QuotInd => true
+  | _, _ => false
+  end.
 
-Definition quot_at (mask : N) : inductive := ind (kn quot_name (if N.testbit mask 0 then 1 else 0)).
-
-Definition quot_instance (mask : N) : Instance.t :=
-  if N.testbit mask 0 then [] else [Universe.of_level (Level.lvar 0)].
-
-Definition is_bifinite (f : recursivity_kind) : bool := match f with BiFinite => true | _ => false end.
-
-(** The [Quot] block [k], as [build_quotient] builds it at the mask of
-    [k], up to relevance. *)
-Definition quot_block_ok (k : kername) (m : Env.mutual_inductive_body) : bool :=
+(** The quotient constant [k] as [build_quotient] declares it at the mask
+    of [k]: the primitive (exactly), or the definition up to relevance. *)
+Definition quot_const_ok (k : kername) (c : Env.constant_body) : bool :=
   match decode_kn k with
   | Some (n, mask, false) =>
-    let u := quot_sort mask in
-    let qi := quot_at mask in
-    let us := quot_instance mask in
-    let arity := quot_arity u in
-    let cty := quot_constructor_type u qi us in
-    name_eqb n quot_name && N.ltb mask 2 &&
-    match Env.ind_bodies m, Env.ind_universes m, Env.ind_variance m with
-    | [b], Polymorphic_ctx (names, cs), None =>
-      Nat.eqb (List.length names) (List.length us) &&
-      UnivConstraintSet.equal cs (expected_constraints (List.length us)) && is_bifinite (Env.ind_finite m) &&
-      Nat.eqb (Env.ind_npars m) 2 && same_context (Env.ind_params m) (List.rev (fst (products arity))) &&
-      String.eqb (Env.ind_name b) "Quot" && is_nil (Env.ind_indices b) &&
-      same_term (tSort (Env.ind_sort b)) (tSort u) && same_upto_relevance (Env.ind_type b) arity &&
-      match Env.ind_kelim b with IntoAny => true | _ => false end && is_nil (Env.ind_projs b) &&
-      match Env.ind_ctors b with
-      | [c] =>
-        String.eqb (Env.cstr_name c) "Quot.mk" && Nat.eqb (Env.cstr_arity c) 1 &&
-        is_nil (Env.cstr_indices c) &&
-        same_context (Env.cstr_args c) (List.rev (skipn 2 (fst (products cty)))) &&
-        match unabstract (tInd qi us) 0 (Env.cstr_type c) with
-        | Some t => same_upto_relevance t cty
-        | None => false
+    match quot_kind_of n, Env.cst_universes c with
+    | Some kind, Polymorphic_ctx (names, cs) =>
+      let arity := quot_arity_of kind in
+      if N.eqb mask 0 then
+        Nat.eqb (List.length names) arity && UnivConstraintSet.is_empty cs &&
+        match Env.cst_body c, Env.cst_quot c with
+        | None, Some q => env_quot_kind_eqb q (env_quot_kind kind) && same_term (Env.cst_type c) (quot_prim_type kind)
+        | _, _ => false
         end
-      | _ => false
-      end
-    | _, _, _ => false
+      else
+        match quot_sprop_def kind mask, Env.cst_body c, Env.cst_quot c with
+        | Some (ty, b), Some body, None =>
+          Nat.eqb (List.length names + popcount mask) arity &&
+          UnivConstraintSet.equal cs (expected_constraints (List.length names)) &&
+          same_upto_relevance (Env.cst_type c) ty && same_upto_relevance body b
+        | _, _, _ => false
+        end
+    | _, _ => false
     end
   | _ => false
   end.
 
-(** The constants [Quot.lift] and [Quot.ind] at the mask of [k], up to
-    relevance.  [Quot.lift]'s type refers to [Eq] at the second universe,
-    as an inductive (a file declaring [Eq] otherwise fails here). *)
-Definition quot_const_ok (k : kername) (c : Env.constant_body) : bool :=
-  match decode_kn k, Env.cst_body c, Env.cst_universes c with
-  | Some (n, mask, false), Some body, Polymorphic_ctx (names, cs) =>
-    let u := quot_sort mask in
-    let qi := quot_at mask in
-    let us := quot_instance mask in
-    let expected :=
-      if name_eqb n quot_lift_name && N.ltb mask 4 then
-        let vi := Universe.of_level (Level.lvar (if N.testbit mask 0 then 0 else 1)) in
-        let v := if N.testbit mask 1 then Sort.sSProp else Sort.sType vi in
-        let eq := if N.testbit mask 1 then tInd (ind (kn eq_name 1)) [] else tInd (ind (kn eq_name 0)) [vi] in
-        let ty := quot_lift_type u v eq qi us in
-        Some (2, ty, quot_lift_body u qi us ty)
-      else if name_eqb n quot_ind_name && N.ltb mask 2 then
-        let ty := quot_ind_type u qi us in
-        Some (1, ty, quot_ind_body u qi us ty)
-      else None in
-    match expected with
-    | Some (arity, ty, b) =>
-      Nat.eqb (List.length names + popcount mask) arity &&
-      UnivConstraintSet.equal cs (expected_constraints (List.length names)) &&
-      same_upto_relevance (Env.cst_type c) ty && same_upto_relevance body b
-    | None => false
-    end
-  | _, _, _ => false
-  end.
-
-Definition quot_kind_of (n : lean_name) : option quot_kind :=
-  if name_eqb n quot_name then Some QType
-  else if name_eqb n quot_mk_name then Some QCtor
-  else if name_eqb n quot_lift_name then Some QLift
-  else if name_eqb n quot_ind_name then Some QInd
-  else None.
-
 (** A quotient certificate read at [be]: its body is the canonical
     reference to the primitive named by its label, its type is the
-    exported type. *)
+    exported type.  At mask 0 its universes have no constraints, like the
+    primitive's. *)
 Definition back_quot_cert (G : benv) (be : back_env) (k : kername) (c : Env.constant_body) :
     option xquot :=
   if negb (is_quot_cert k) then None else
@@ -935,14 +877,10 @@ Definition back_quot_cert (G : benv) (be : back_env) (k : kername) (c : Env.cons
   let '(n, mask) := r in
   kind <- quot_kind_of n ;;
   body <- Env.cst_body c ;;
-  let arity := match kind with QLift => 2 | _ => 1 end in
-  let canonical := match kind with
-    | QType => tInd (quot_at mask) (quot_instance mask)
-    | QCtor => tConstruct (quot_at mask) 0 (quot_instance mask)
-    | QLift | QInd => tConst (kn n mask) (own_instance be)
-    end in
+  let arity := quot_arity_of kind in
+  let canonical := tConst (kn n mask) (own_instance be) in
   if N.eqb mask be.(be_mask) && Nat.eqb (List.length be.(be_names)) arity &&
-     univs_ok be (Env.cst_universes c) && same_upto_relevance body canonical
+     univs_ok_at (N.eqb mask 0) be (Env.cst_universes c) && same_upto_relevance body canonical
   then
     ty <- lean_of_term G be None (Env.cst_type c) ;;
     Some {| xq_kind := kind; xq_name := canon_name n; xq_univs := unmasked be; xq_type := ty |}
@@ -1100,8 +1038,8 @@ Definition as_const (d : Env.global_decl) : option Env.constant_body :=
 (** The quotient certificate of the primitive [k] ([build_quotient]). *)
 Definition quot_cert_of (k : kername) : kername := (MPfile ["LeanDirectQuotSignatures"], snd k).
 
-(** A [Quot] block or constant [k] with universes [u]: its certificate is
-    there, with the same universe context. *)
+(** A quotient constant [k] with universes [u]: its certificate is there,
+    with the same universe context. *)
 Definition certified (G : benv) (k : kername) (u : universes_decl) : string + unit :=
   cert <-- need k "a quotient primitive without its certificate" (lookup G (quot_cert_of k)) ;;
   check k "universes differ from its certificate's" (univs_eqb u (decl_universes cert)).
@@ -1136,10 +1074,7 @@ Definition back_entry (ri : raw_input) (G : benv) (st : bstate) (kd : kername * 
   let '(n, m, r) := nmr in
   if negb r && is_quot_primitive_name n then
     match d with
-    | Env.InductiveDecl mb =>
-      _ <-- check k "not the Quot block" (quot_block_ok k mb) ;;
-      _ <-- certified G k (Env.ind_universes mb) ;;
-      inr st
+    | Env.InductiveDecl _ => bfail k "not the quotient primitive"
     | Env.ConstantDecl c =>
       _ <-- check k "not the quotient primitive" (quot_const_ok k c) ;;
       _ <-- certified G k (Env.cst_universes c) ;;

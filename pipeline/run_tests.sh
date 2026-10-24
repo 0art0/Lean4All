@@ -150,7 +150,7 @@ expect lean_def_at_end sprop "PARSE ERROR" tests/out/lean_def_at_end.ndjson
 expect lean_DirectImport sprop ACCEPT fixtures/lean/DirectImport.ndjson
 expect lean_QuotNoSound sprop ACCEPT fixtures/lean/QuotNoSound.ndjson
 expect lean_QuotNoSound_forced "sprop lean" ACCEPT fixtures/lean/QuotNoSound.ndjson
-# Quot.sound is declined: it is inconsistent with the quotient wrapper.
+# Quot.sound is declined: the read-back has no reading of it (TO_REVIEW 1.10).
 expect lean_QuotImport sprop DECLINED fixtures/lean/QuotImport.ndjson
 grep -q 'declined: Quot.sound is not supported' tests/out/stderr \
   || fail "QuotImport.ndjson: not declined for Quot.sound"

@@ -609,24 +609,20 @@ Proof.
   unfold certified, need, check, bfail. destruct (lookup G (quot_cert_of k)) as [cd|]; [|discriminate]. now exists cd.
 Qed.
 
-(** A quotient primitive: the [Quot] block or a constant [Quot.lift] or
-    [Quot.ind], with its certificate. *)
+(** A quotient primitive: a constant [quot_const_ok], with its
+    certificate. *)
 Lemma entry_quot ri G s k d s' n m :
   back_entry ri G s (k, d) = inr s' -> is_quot_cert k = false -> is_ctor_params_cert k = false ->
   decode_kn k = Some (n, m, false) -> is_quot_primitive_name n = true ->
-  ((exists mb, d = Env.InductiveDecl mb /\ quot_block_ok k mb = true) \/
-   (exists c, d = Env.ConstantDecl c /\ quot_const_ok k c = true)) /\
+  (exists c, d = Env.ConstantDecl c /\ quot_const_ok k c = true) /\
   exists cd, lookup G (quot_cert_of k) = Some cd.
 Proof.
   intros h hq hc hd h1. unfold back_entry, need, check, bfail in h. rewrite hq, hc, hd in h.
   cbv beta iota zeta in h. rewrite h1 in h. cbn [negb andb] in h.
-  destruct d as [c|mb].
-  - destruct (quot_const_ok k c) eqn:hb; [|discriminate h].
-    destruct (certified G k (Env.cst_universes c)) as [|[]] eqn:hcert; [discriminate h|].
-    split; [right; now exists c|]. exact (entry_certified _ _ _ hcert).
-  - destruct (quot_block_ok k mb) eqn:hb; [|discriminate h].
-    destruct (certified G k (Env.ind_universes mb)) as [|[]] eqn:hcert; [discriminate h|].
-    split; [left; now exists mb|]. exact (entry_certified _ _ _ hcert).
+  destruct d as [c|mb]; [|discriminate h].
+  destruct (quot_const_ok k c) eqn:hb; [|discriminate h].
+  destruct (certified G k (Env.cst_universes c)) as [|[]] eqn:hcert; [discriminate h|].
+  split; [now exists c|]. exact (entry_certified _ _ _ hcert).
 Qed.
 
 (** ** Readings: their names and universe parameters *)
@@ -769,8 +765,7 @@ Inductive ref_class := RConst | RRec | RInd | RCtor (iname : lean_name) (j : nat
 Definition decl_class (d : xdecl) (n : lean_name) (c : ref_class) : Prop :=
   match d with
   | XDConst x => xc_name x = n /\ c = RConst
-  | XDQuot q =>
-    xq_name q = n /\ c = match xq_kind q with QType => RInd | QCtor => RCtor quot_name 0 | _ => RConst end
+  | XDQuot q => xq_name q = n /\ c = RConst
   | XDInd j =>
     (xi_name j = n /\ c = RInd) \/
     (exists jj, nth_error (map xk_name (xi_ctors j)) jj = Some n /\ c = RCtor (xi_name j) jj) \/
@@ -851,31 +846,12 @@ End Unique.
 Lemma without_recs_nil x : xi_recs x = [] -> without_recs x = x.
 Proof. destruct x; cbn. now intros ->. Qed.
 
-Lemma quot_block_ok_inv k mb :
-  quot_block_ok k mb = true -> exists n mask b c, decode_kn k = Some (n, mask, false) /\ (mask < 2)%N /\
-    Env.ind_bodies mb = [b] /\ Env.ind_ctors b = [c] /\ Env.cstr_name c = "Quot.mk" /\ n = quot_name.
-Proof.
-  unfold quot_block_ok. destruct (decode_kn k) as [[[n mask] []]|]; try discriminate.
-  destruct (name_eqb n quot_name && (mask <? 2)%N) eqn:h1; [|discriminate]. cbn [andb].
-  apply andb_prop in h1 as [hn h1]. apply N.ltb_lt in h1. apply name_eqb_eq in hn.
-  destruct (Env.ind_bodies mb) as [|b [|]]; try discriminate. destruct (Env.ind_universes mb) as [|[]]; try discriminate.
-  destruct (Env.ind_variance mb); try discriminate. intros h.
-  repeat (apply andb_prop in h as [? h]).
-  destruct (Env.ind_ctors b) as [|c [|]] eqn:hc; try discriminate.
-  repeat match goal with H : (_ && _) = true |- _ => apply andb_prop in H as [? ?] end.
-  exists n, mask, b, c. repeat split; auto. now apply string_eqb_spec.
-Qed.
-
 Lemma quot_const_ok_inv k c :
   quot_const_ok k c = true ->
-  exists n mask, decode_kn k = Some (n, mask, false) /\ (n = quot_lift_name \/ n = quot_ind_name).
+  exists n mask kind, decode_kn k = Some (n, mask, false) /\ quot_kind_of n = Some kind.
 Proof.
   unfold quot_const_ok. destruct (decode_kn k) as [[[n mask] []]|]; try discriminate.
-  destruct (Env.cst_body c); [|discriminate]. destruct (Env.cst_universes c) as [|[]]; try discriminate.
-  cbv zeta. destruct (name_eqb n quot_lift_name && _) eqn:h1.
-  - intros _. exists n, mask. split; [reflexivity|]. left. apply andb_prop in h1 as [h1 _]. now apply name_eqb_eq.
-  - destruct (name_eqb n quot_ind_name && _) eqn:h2; [|discriminate].
-    intros _. exists n, mask. split; [reflexivity|]. right. apply andb_prop in h2 as [h2 _]. now apply name_eqb_eq.
+  destruct (quot_kind_of n) as [kind|] eqn:hk; [|discriminate]. intros _. now exists n, mask, kind.
 Qed.
 
 (** ** One environment read back *)
@@ -995,16 +971,6 @@ Section EnvRead.
     exists q0. split; [apply in_xs_plain; [apply hi1; now left|exact I|exact hcn0]|]. now split.
   Qed.
 
-  Lemma quot_kind_class n kd : quot_kind_of n = Some kd ->
-    match kd with QType => RInd | QCtor => RCtor quot_name 0 | _ => RConst end =
-    if name_eqb n quot_name then RInd else if name_eqb n quot_mk_name then RCtor quot_name 0 else RConst.
-  Proof.
-    unfold quot_kind_of. destruct (name_eqb n quot_name); [now intros [= <-]|].
-    destruct (name_eqb n quot_mk_name); [now intros [= <-]|].
-    destruct (name_eqb n quot_lift_name); [now intros [= <-]|].
-    destruct (name_eqb n quot_ind_name); [now intros [= <-]|discriminate].
-  Qed.
-
   (** The class of the name of a declaration of [Σ]. *)
   Lemma entry_class k d n m r :
     In (k, d) (Env.declarations Σ) -> decode_kn k = Some (n, m, r) ->
@@ -1018,12 +984,7 @@ Section EnvRead.
       apply lookup_In in hl.
       destruct (cert_chain _ _ _ _ hl eq_refl (decode_cert_of _ _ _ hd)) as (q0 & hq0 & hn0 & hk0).
       exists (XDQuot q0). split; [exact hq0|]. cbn [decl_class]. split; [exact hn0|].
-      rewrite (quot_kind_class _ _ hk0).
-      destruct hk as [(mb & -> & hok)|(c & -> & hok)].
-      + destruct (quot_block_ok_inv _ _ hok) as (n0 & mask & _ & _ & hd0 & _ & _ & _ & _ & ->).
-        rewrite hd in hd0. injection hd0 as -> _. reflexivity.
-      + destruct (quot_const_ok_inv _ _ hok) as (n0 & mask & hd0 & hn).
-        rewrite hd in hd0. injection hd0 as <- _. destruct hn as [->| ->]; reflexivity.
+      destruct hk as (c & -> & _). reflexivity.
     - destruct (entry_gen _ _ _ _ _ _ _ _ _ he hq hc hd f1) as (ns & hns & _ & hg).
         unfold names_at in hns. destruct (lookup G (if r then kn_rec n 0 else kn n 0)) as [d0|] eqn:hl; [|discriminate].
         destruct (Bool.eqb (is_ind_decl d0) (is_ind_decl d)) eqn:hk; [|discriminate]. apply eqb_prop in hk.
@@ -1072,33 +1033,13 @@ Section EnvRead.
       unfold ctor_name. destruct (lookup G k) as [[cb|mb]|] eqn:hl; try discriminate.
       destruct (Env.ind_bodies mb) as [|b [|]] eqn:hb; try discriminate.
       destruct (nth_error (Env.ind_ctors b) idx) as [cd|] eqn:hcd; [|discriminate].
-      destruct (is_quot_kn k && _) eqn:hqk; [discriminate|]. intros [= <-].
+      intros [= <-].
       destruct (decode_kn k) as [[[nk mk] r]|] eqn:hd; [|discriminate]. intros [= <-].
       apply lookup_In in hl. destruct (decode_not_cert _ _ _ _ hd) as [hq hc].
       destruct (entry_of _ _ hl) as (s & s' & he & [hi1 _]).
       destruct (negb r && is_quot_primitive_name nk) eqn:f1.
       + apply andb_prop in f1 as [hr f1]. destruct r; [discriminate|]. clear hr.
-        destruct (entry_quot _ _ _ _ _ _ _ _ he hq hc hd f1) as ([(mb' & e & hok)|(c' & e & _)] & _); [|discriminate e].
-        injection e as <-.
-        destruct (quot_block_ok_inv _ _ hok) as (n0 & mask & b0 & c0 & hd0 & hm & hb0 & hc0 & hn0 & hnq).
-        rewrite hd in hd0. injection hd0 as <- <-. rewrite hb in hb0. injection hb0 as <-.
-        rewrite hc0 in hcd. destruct idx as [|[]]; try discriminate. injection hcd as <-.
-        subst nk.
-        assert (hkq : is_quot_kn k = true).
-        { rewrite (decode_kn_spec _ _ _ _ hd). unfold is_quot_kn.
-          destruct mk as [|[|[]|]]; cbn in hm; try discriminate; try lia; reflexivity. }
-        rewrite hkq in hqk. cbn [andb negb] in hqk.
-        destruct (lookup G (quot_mk_cert k)) as [cq|] eqn:hcq; [|discriminate]. apply lookup_In in hcq.
-        assert (hdq : decode_cert (quot_mk_cert k) = Some (quot_mk_name, mk)).
-        { unfold quot_mk_cert, decode_cert. rewrite hd. cbn [snd].
-          change (MPfile ["LeanDirect"], snd (kn quot_mk_name mk)) with (kn quot_mk_name mk).
-          now rewrite decode_kn_kn. }
-        destruct (cert_chain _ _ _ _ hcq eq_refl hdq) as (q0 & hq0 & hn0' & hk0).
-        exists (RCtor quot_name 0). split.
-        * exists (XDQuot q0). split; [exact hq0|]. cbn [decl_class]. rewrite hn0, name_of_string_quot_mk.
-          split; [exact hn0'|]. cbn in hk0. now injection hk0 as <-.
-        * cbn [ref_head erase_term]; unfold canon_ind; cbn [inductive_mind inductive_ind]. rewrite (canon_kn_decode _ _ _ _ hd).
-          reflexivity.
+        destruct (entry_quot _ _ _ _ _ _ _ _ he hq hc hd f1) as ((c' & e & _) & _). discriminate e.
       + destruct (entry_gen _ _ _ _ _ _ _ _ _ he hq hc hd f1) as (ns & _ & _ & hg).
         destruct hg as (-> & x & hbx & hcn & h0 & hm0).
         destruct (back_ind_name _ _ _ _ _ hbx) as (n' & hd' & hxn & _ & hxr & b' & hb' & hcs).
@@ -1215,12 +1156,12 @@ Qed.
 
 (** The hypothesis of [back_ind_inj]. *)
 Lemma own_reference G be k mb n :
-  lookup G k = Some (Env.InductiveDecl mb) -> univs_ok be (Env.ind_universes mb) = true ->
+  lookup G k = Some (Env.InductiveDecl mb) -> univs_ok_at (is_eq0 k) be (Env.ind_universes mb) = true ->
   decode_kn k = Some (n, be_mask be, false) ->
   reference_of G be true k (own_instance be) = Some (be_mask be, own_levels be).
 Proof.
   intros hl hu hd. unfold reference_of, univ_arity. rewrite hd, hl. cbn [is_ind_decl Bool.eqb decl_universes].
-  unfold univs_ok in hu. destruct (Env.ind_universes mb) as [|[names cs]]; [discriminate|].
+  unfold univs_ok_at in hu. destruct (Env.ind_universes mb) as [|[names cs]]; [discriminate|].
   apply andb_prop in hu as [hu _]. apply andb_prop in hu as [hu _]. apply andb_prop in hu as [hs hn].
   apply N.eqb_eq in hs. apply Nat.eqb_eq in hn.
   set (N := List.length (be_names be)) in *.
@@ -1247,7 +1188,7 @@ Proof.
   destruct (decode_kn k) as [[[n m] r]|]; [now exists n, m, r|discriminate h].
 Qed.
 
-Lemma back_ind_univs G be k mb x : back_ind G be k mb = Some x -> univs_ok be (Env.ind_universes mb) = true.
+Lemma back_ind_univs G be k mb x : back_ind G be k mb = Some x -> univs_ok_at (is_eq0 k) be (Env.ind_universes mb) = true.
 Proof.
   unfold back_ind. destruct (is_quot_kn k); [discriminate|].
   destruct (decode_kn k) as [[[n m] []]|]; try discriminate.
