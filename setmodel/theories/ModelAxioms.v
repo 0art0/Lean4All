@@ -626,6 +626,81 @@ Proof.
   exact (quot_mk_eq D1 D2 A R a b ha hb hab).
 Qed.
 
+(** The arguments of a well typed inductive node lie in the parameter and
+    index telescopes of its declaration. *)
+Lemma ind_node_tele φ Γ ind u args T v γ :
+  (Σr, φ) ;;; Γ |- tInd ind u args : T ->
+  satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
+  ∑ mdecl idecl, declared_inductive Σr ind mdecl idecl ×
+    Box (tsat g (subst_instance_valuation u v) (List.rev mdecl.(ind_params)) γ
+           (firstn mdecl.(ind_npars) (map (interp g v γ) args)) ∧
+         tsat g (subst_instance_valuation u v) (List.rev idecl.(ind_indices))
+           (tenv g (subst_instance_valuation u v) (List.rev mdecl.(ind_params)) γ
+              (map (interp g v γ) args))
+           (skipn mdecl.(ind_npars) (map (interp g v γ) args))).
+Proof.
+  intros ht hv hγ.
+  destruct (@inversion_tInd _ _ _ (Σr, φ) wfr _ _ _ _ _ ht) as [mdecl [idecl [_ [hd [hu hinst]]]]].
+  exists mdecl, idecl. split; [exact hd|].
+  destruct (sound_in Σr φ Σr hm wfr eq_refl) as [snd _].
+  assert (hinst' : ctx_inst (fun Δ t T => ((Σr, φ) ;;; Δ |- t : T) × Pty (Σr, φ) g Δ t T)
+                     Γ args (List.rev (ind_telescope mdecl idecl u))).
+  { eapply ctx_inst_impl; [exact hinst|]. intros t U h. exact (h, snd _ _ _ h). }
+  destruct (ctx_inst_sem _ _ _ _ _ hinst') as [_ [hs]].
+  have hcl := em_closed _ hm _ _ _ hd.
+  constructor.
+  exact (ind_telescope_split _ (genv_of_ok _) v u mdecl idecl γ _ (ic_npars _ _ _ hcl) (hs v γ hv hγ)).
+Qed.
+
+Lemma sprop_eq_shaped decls e :
+  ind_shaped sprop_eq_shape decls e -> ind_shaped eq_shape decls e.
+Proof.
+  unfold ind_shaped. destruct lookup_global as [[]|]; try discriminate.
+  destruct inductive_ind; try discriminate. unfold sprop_eq_shape. now intros [-> _]%andb_prop.
+Qed.
+
+Lemma sprop_eq_shape_inv mdecl :
+  sprop_eq_shape mdecl ->
+  ∑ dx dA idecl di sA,
+    (mdecl.(ind_npars) = 2) × (mdecl.(ind_params) = [dx; dA]) ×
+    (dx.(decl_body) = None) × (dx.(decl_type) = tRel 0) ×
+    (dA.(decl_body) = None) × (dA.(decl_type) = tSort sA) × (Sort.is_propositional sA) ×
+    (mdecl.(ind_bodies) = [idecl]) × (idecl.(ind_indices) = [di]) ×
+    (di.(decl_body) = None) × (di.(decl_type) = tRel 1).
+Proof.
+  intros h. unfold sprop_eq_shape in h. apply andb_prop in h as [h1 h2].
+  unfold eq_shape in h1. dmatch h1. cbn in h2.
+  do 5 eexists. repeat split; try reflexivity. exact h2.
+Qed.
+
+Lemma sprop_eq_sem φ T :
+  sprop_eq_type Σr.(declarations) T -> forall Γ γ v S, (Σr, φ) ;;; Γ |- T : S ->
+  satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
+  ∅ ∈ interp g v γ T.
+Proof.
+  induction T; cbn [sprop_eq_type]; intros h Γ γ v S ht hv hγ; try discriminate h.
+  - apply andb_prop in h as [hs2 h].
+    apply (prod_step _ _ _ _ _ _ _ _ _ _ ht); [exact hs2|exact hγ|].
+    intros a ha hγ' ht'. exact (IHT2 h _ _ _ _ ht' hv hγ').
+  - destruct args as [|a [|x [|y [|? ?]]]]; try discriminate h.
+    have he := sprop_eq_shaped _ _ h.
+    refine (eq_intro φ _ _ _ _ _ _ _ v _ he ht hv hγ _).
+    destruct (ind_node_tele φ Γ _ _ _ _ v γ ht hv hγ) as [mdecl' [idecl' [hd [[hpar hidx']]]]].
+    destruct (ind_shaped_inv _ _ h) as [mdecl [hdm [hi hsh]]].
+    have e := em_uniq _ hm _ _ _ hdm (proj1 hd). subst mdecl'.
+    destruct (sprop_eq_shape_inv _ hsh) as [dx [dA [idecl [di [sA [hn [hp [hbx [htx [hbA [htA [hsA [hb [hii [hbi hti]]]]]]]]]]]]]]].
+    have ei := declared_single _ _ _ _ hd hb. subst idecl'.
+    rw hn hp in hpar. rw hn hp hii in hidx'. cbn in hpar, hidx'.
+    rw hbx hbA htA htx in hpar. rw hbx hbA hbi hti in hidx'. cbn in hpar, hidx'.
+    destruct hpar as [hA [hX _]]. destruct hidx' as [hY _].
+    rw interp_sort_prop in hA; [exact hsA|].
+    exact (trans (in_prop_empty _ _ hA hX) (sym (in_prop_empty _ _ hA hY))).
+Qed.
+
+Lemma sprop_eq_valid φ T s :
+  sprop_eq_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+Proof. intros h hty v hv. exact (sprop_eq_sem φ T h [] _ v _ hty hv ttS). Qed.
+
 (** *** Excluded middle *)
 
 Lemma or_shape_inv mdecl :
@@ -970,6 +1045,7 @@ Proof.
   destruct (propext_type _ T) eqn:e5; [exact (propext_valid φ T s e5 hty)|].
   destruct (funext_type _ T) eqn:e6; [exact (funext_valid φ T s e6 hty)|].
   destruct (quot_sound_type _ T) eqn:e7; [exact (quot_sound_valid φ T s e7 hty)|].
+  destruct (sprop_eq_type _ T) eqn:e8; [exact (sprop_eq_valid φ T s e8 hty)|].
   destruct em; [|discriminate h].
   exact (classic_valid (hem eq_refl) φ T s h hty).
 Qed.

@@ -30,9 +30,9 @@ Definition kn (s : ident) : kername := (MPfile ["AxiomExamples"], s).
 
 (** [Inductive eq (A : Type) (x : A) : A -> Prop := eq_refl : eq A x x], or
     Lean's [Eq] when [s] is [SProp]. *)
-Definition eq_block (s : sort) :=
+Definition eq_block_at (s sA : sort) :=
   {| ind_finite := Finite; ind_npars := 2;
-     ind_params := [vass g_name s0 (tRel 0); vass g_name s1 (tSort s0)];
+     ind_params := [vass g_name s0 (tRel 0); vass g_name s1 (tSort sA)];
      ind_bodies :=
        [{| ind_name := "eq"; ind_indices := [vass g_name s0 (tRel 1)]; ind_sort := s;
            ind_type := g_dummy; ind_type_sort := s1; ind_kelim := Some IntoAny;
@@ -41,6 +41,7 @@ Definition eq_block (s : sort) :=
                  cstr_type := g_dummy; cstr_arity := 0 |}];
            ind_projs := []; ind_relevance := Relevant |}];
      ind_universes := Monomorphic_ctx; ind_variance := None |}.
+Definition eq_block (s : sort) := eq_block_at s s0.
 
 (** A block of propositions [I (A B : Prop)] with one constructor whose two
     arguments have the types [a] and [b]. *)
@@ -152,6 +153,57 @@ Definition lean_propext_ty :=
 Example lean_propext : safe_axiom_type false false lean_decls lean_propext_ty.
 Proof. reflexivity. Qed.
 Example lean_proof_irrelevance : safe_axiom_type false false lean_decls (proof_irrelevance_ty Eq_kn).
+Proof. reflexivity. Qed.
+
+(** Lean's [Quot.mk] (a quotient primitive) and [Eq] specialised to an
+    argument in [SProp], as the importer emits them. *)
+Definition QuotMk_kn := kn "Quot.mk".
+Definition SEq_kn := kn "Eq_sprop".
+Definition quot_mk_decl :=
+  {| cst_type := g_dummy; cst_body := None; cst_universes := Monomorphic_ctx;
+     cst_relevance := Relevant; cst_quot := Some QuotMk |}.
+Definition lean_quot_decls : global_declarations :=
+  (SEq_kn, InductiveDecl (eq_block_at sSProp sSProp)) :: (QuotMk_kn, ConstantDecl quot_mk_decl) :: lean_decls.
+
+Definition mk_app (A r a : term) := app s1 (app s1 (app s1 (tConst QuotMk_kn []) A) r) a.
+
+(** [Quot.sound : forall {α : Type} {r : α -> α -> Prop} {a b : α}, r a b ->
+    Eq (Quot α r) (Quot.mk α r a) (Quot.mk α r b)]; the type argument of
+    [Eq] is not read. *)
+Definition lean_quot_sound_ty :=
+  prod s1 sSProp Type_ (prod s1 sSProp (prod s0 s1 (tRel 0) (prod s0 s1 (tRel 1) (tSort sSProp)))
+    (prod s0 sSProp (tRel 1) (prod s0 sSProp (tRel 2)
+      (prod sSProp sSProp (app s1 (app s1 (tRel 2) (tRel 1)) (tRel 0))
+        (eqT Eq_kn g_dummy (mk_app (tRel 4) (tRel 3) (tRel 2)) (mk_app (tRel 4) (tRel 3) (tRel 1))))))).
+
+Example lean_quot_sound : safe_axiom_type false false lean_quot_decls lean_quot_sound_ty.
+Proof. reflexivity. Qed.
+
+(** [forall α r (a b : α), Quot.mk α r a = Quot.mk α r b], without the
+    hypothesis [r a b], false in the model. *)
+Example reject_quot_all_equal :
+  safe_axiom_type false false lean_quot_decls
+    (prod s1 sSProp Type_ (prod s1 sSProp (prod s0 s1 (tRel 0) (prod s0 s1 (tRel 1) (tSort sSProp)))
+      (prod s0 sSProp (tRel 1) (prod s0 sSProp (tRel 2)
+        (eqT Eq_kn g_dummy (mk_app (tRel 3) (tRel 2) (tRel 1)) (mk_app (tRel 3) (tRel 2) (tRel 0)))))))
+  = false.
+Proof. reflexivity. Qed.
+
+(** [Quot.sound] at [α : SProp]: an equality of two proofs of a proposition,
+    under propositional hypotheses. *)
+Example lean_quot_sound_sprop :
+  safe_axiom_type false false lean_quot_decls
+    (prod s1 sSProp (tSort sSProp) (prod s1 sSProp (prod sSProp s1 (tRel 0) (prod sSProp s1 (tRel 1) (tSort sSProp)))
+      (prod sSProp sSProp (tRel 1) (prod sSProp sSProp (tRel 2)
+        (prod sSProp sSProp (app s1 (app s1 (tRel 2) (tRel 1)) (tRel 0))
+          (eqT SEq_kn (tRel 4) (tRel 2) (tRel 1))))))).
+Proof. reflexivity. Qed.
+
+(** An equality at a type in a non-propositional sort is not of that shape. *)
+Example reject_eq_type :
+  safe_axiom_type false false lean_quot_decls
+    (prod s1 sSProp Type_ (prod s0 sSProp (tRel 0) (prod s0 sSProp (tRel 1) (eqT Eq_kn (tRel 2) (tRel 1) (tRel 0)))))
+  = false.
 Proof. reflexivity. Qed.
 
 (** ** Rejected types *)

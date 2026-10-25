@@ -335,9 +335,31 @@ Definition quot_sound_type (decls : global_declarations) (T : term) : bool :=
   | _ => false
   end.
 
+(** [eq] at a type in a propositional sort ([A : SProp]); this is the shape
+    of Lean's [Eq] specialised to an [SProp] argument. *)
+Definition sprop_eq_shape (mdecl : mutual_inductive_body) : bool :=
+  eq_shape mdecl &&
+  match mdecl.(ind_params) with
+  | [_; {| decl_type := tSort s |}] => prop_sort s
+  | _ => false
+  end.
+
+(** [forall (x1 : A1) ... (xn : An), @eq A x y] with propositional codomains
+    and [A] in a propositional sort: [x] and [y] are proofs of the same
+    proposition, hence equal.  This covers the specialisation of
+    [Quot.sound] to [α : SProp], where the quotient of a proposition is that
+    proposition. *)
+Fixpoint sprop_eq_type (decls : global_declarations) (T : term) : bool :=
+  match T with
+  | tProd _ _ s2 _ B => prop_sort s2 && sprop_eq_type decls B
+  | tInd e _ [_; _; _] => ind_shaped sprop_eq_shape decls e
+  | _ => false
+  end.
+
 Definition safe_axiom_type (em ac : bool) (decls : global_declarations) (T : term) : bool :=
   proof_irrelevance_type decls T || uip_type decls T || uip_refl_type decls T ||
   streicher_k_type decls T || propext_type decls T || funext_type decls T || quot_sound_type decls T ||
+  sprop_eq_type decls T ||
   (em && classic_type decls T) || (ac && choice_axiom_type decls T).
 
 (** Every constant without a body, but the quotient constants, has a safe

@@ -341,7 +341,7 @@ with `Prop` read as `sSProp` and the levels as `Level.lvar 0` and
   The specialisations with the quotiented type in `SProp` are definitions
   (the quotient of a proposition is itself; `Quot.lift@2` is `Quot.ind@0`
   at a constant motive), as the schema has no `SProp` instance.
-  `Quot.sound` stays declined (the read-back does not know it).
+  `Quot.sound` is now imported as an ordinary axiom (see 1.11, last item).
 - The Template direct checker accepts a declaration with `cst_quot = Some
   k` (`direct_quot_declaration`, 2026-10-23) when the three retroknowledge
   names are set and the boolean `direct_quot_checks` holds: no body;
@@ -516,6 +516,34 @@ eliminator spine is stuck only on a stuck argument. Choices to check:
   schema instance from the environment facts the checks establish, so the
   completeness theorems of `TemplateDirectEnvCheck` and
   `TemplateDirectKernelCompleteness` no longer need `quot_free`.
+- `Quot.sound` (2026-10-25). The set model now interprets quotients
+  genuinely: `Quot α r` is the set of classes of `α` under the equivalence
+  closure of `r` (the least equivalence containing it, defined
+  impredicatively by the saturated subsets of `α`, no choice), `Quot.mk`
+  is the class of its argument, `Quot.lift f h q` is the union of the
+  values of `f` on the class `q` (equal to `f a` on the class of `a`, since
+  `h` makes `f` constant on classes, read off `Eq` by `eq_elim`), and
+  `Quot.ind` is a proof (`ModelSets` quotient section, `ModelSound.quot_val`,
+  `ModelBlocks.quot_lift_facts`). In that model `Quot.sound` holds, so it
+  is a safe axiom: `ConsistencySpec.quot_sound_type` recognises exactly
+  `forall α r a b, r a b -> Quot.mk α r a = Quot.mk α r b` with both
+  `Quot.mk` the constant of kind `QuotMk` at the same instance and `Eq` of
+  `eq_shape`; `ModelAxioms.quot_sound_valid` proves it. The importer no
+  longer declines `Quot.sound`: it is an ordinary bodyless constant, and
+  the fixtures `quot_sound_axiom`, `quot_sound_def` and `QuotImport` are
+  accepted. Choice to check: the importer also emits the specialisation
+  `Quot.sound@1` at `α : SProp`, where `Quot@1` and `Quot.mk@1` are
+  definitions (the quotient of a proposition is itself). Its type is not of
+  the `quot_sound_type` shape, so a second shape `sprop_eq_type` was added:
+  a telescope of propositional products ending in `@eq A x y` with `Eq` of
+  `eq_shape` and its type parameter in a propositional sort (Lean's `Eq`
+  specialised to `SProp`); it holds in the model since `x` and `y` are
+  proofs of the proposition `A` (`ModelAxioms.sprop_eq_valid`). It is
+  also provable in the kernel by definitional proof irrelevance, so it adds
+  no strength. The match against the importer's exact output is checked on
+  hand-written terms in `AxiomExamples` (`lean_quot_sound`,
+  `lean_quot_sound_sprop`), not on the importer's output itself: no
+  executable test runs `safe_axiom_type` on an imported environment.
 
 ---
 

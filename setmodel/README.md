@@ -88,7 +88,10 @@ and `choice_safe_axiomsb` with reflection lemmas.
   `forall α r a b, r a b -> Quot.mk α r a = Quot.mk α r b`, its `Quot.mk`
   the quotient constant of kind `QuotMk` and its `Eq` of `eq_shape`; valid
   since `Quot.mk` denotes the class of its argument, `quot_sound_valid` in
-  `ModelAxioms.v`) (and excluded middle for
+  `ModelAxioms.v`), and an equality between two proofs of a proposition
+  under propositional hypotheses (`sprop_eq_type`: `Eq` at a type in
+  `SProp`, the shape of `Quot.sound` specialised to `α : SProp`;
+  `sprop_eq_valid`) (and excluded middle for
   `classical_safe_axioms` and `choice_safe_axioms`; and, for
   `choice_safe_axioms`, the forms of the axiom of choice of
   `choice_axiom_type`: `choice_type`,
