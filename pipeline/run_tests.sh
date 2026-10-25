@@ -15,8 +15,8 @@
 #   4. Lean exports (fixtures/lean): of the files of lean4export 3.1,
 #      DirectImport.ndjson and QuotNoSound.ndjson are accepted, that is,
 #      validated against their normal form (and their outputs are
-#      fixpoints), QuotImport.ndjson (which declares Quot.sound) is
-#      DECLINED; Features.ndjson (with partial and unsafe declarations) is
+#      fixpoints), as is QuotImport.ndjson (which declares Quot.sound as
+#      an axiom); Features.ndjson (with partial and unsafe declarations) is
 #      rejected; all are DECLINED under --rocq; a Rocq file is DECLINED
 #      under --lean;
 #   5. --reprint prints the lean4export files back byte for byte (the
@@ -150,10 +150,8 @@ expect lean_def_at_end sprop "PARSE ERROR" tests/out/lean_def_at_end.ndjson
 expect lean_DirectImport sprop ACCEPT fixtures/lean/DirectImport.ndjson
 expect lean_QuotNoSound sprop ACCEPT fixtures/lean/QuotNoSound.ndjson
 expect lean_QuotNoSound_forced "sprop lean" ACCEPT fixtures/lean/QuotNoSound.ndjson
-# Quot.sound is declined: the read-back has no reading of it (TO_REVIEW 1.10).
-expect lean_QuotImport sprop DECLINED fixtures/lean/QuotImport.ndjson
-grep -q 'declined: Quot.sound is not supported' tests/out/stderr \
-  || fail "QuotImport.ndjson: not declined for Quot.sound"
+# Quot.sound is an ordinary axiom (TO_REVIEW 1.10, 1.11).
+expect lean_QuotImport sprop ACCEPT fixtures/lean/QuotImport.ndjson
 expect lean_Features sprop REJECT fixtures/lean/Features.ndjson
 for f in fixtures/lean/*.ndjson; do
   expect "lean_$(basename "$f" .ndjson)_rocq" rocq DECLINED "$f"

@@ -20,7 +20,7 @@
 # with only some declaration lines kept (all name, level and expression lines
 # stay): the inductives Nat, PairBox, IndexProof with their recursors (the
 # three forms of a recursor body), and Eq with the four quotient primitives
-# (Quot.sound is not declared, see quot_sound_*); the small checked
+# (Quot.sound is not declared); the small checked
 # environments of export/theories/LeanBackFixtures.v.
 # imax_mask declares c.{u,v} : Sort (imax u v) and d : c.{1,0}, so that c is
 # also checked at the sort mask 2 (v at SProp), where its type is SProp.
@@ -28,7 +28,7 @@
 # component and as two): the checker accepts, and the round-trip check fails
 # because the Lean normal form identifies the two names (UNVALIDATED).
 # quot_sound_* declare Quot.sound as an axiom (of type Prop) and as a
-# definition: a declaration of Quot.sound is declined (added after the port).
+# definition: Quot.sound is an ordinary declaration, accepted.
 12_universes 0 ACCEPT
 13_universes 2 DECLINED
 axiom 0 ACCEPT
@@ -72,5 +72,5 @@ recursors 0 ACCEPT
 quot_primitives 0 ACCEPT
 imax_mask 0 ACCEPT
 name_clash 2 UNVALIDATED
-quot_sound_axiom 2 DECLINED
-quot_sound_def 2 DECLINED
+quot_sound_axiom 0 ACCEPT
+quot_sound_def 0 ACCEPT

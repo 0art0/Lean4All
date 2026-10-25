@@ -596,14 +596,13 @@ Definition decl_ok (d : xdecl) : Prop :=
   end.
 
 (** The declarations that [resolve] reads back from [lfile_of]: the
-    checks of [resolve], and no two reserved names that render alike,
-    none of them like [Quot.sound] ([reserve] declines it). *)
+    checks of [resolve], and no two reserved names that render alike. *)
 Definition resolvable (xs : list xdecl) : Prop :=
-  Forall decl_ok xs /\ NoDup (map name_key (quot_sound_name :: flat_map reserved_names xs)).
+  Forall decl_ok xs /\ NoDup (map name_key (flat_map reserved_names xs)).
 
-(** The reserved names of [st], with [Quot.sound], are those of [done]. *)
+(** The reserved names of [st] are those of [done]. *)
 Definition res_ok (R : KernameSet.t) (done : list lean_name) : Prop :=
-  forall k, KernameSet.mem k R = true \/ k = name_key quot_sound_name <-> In k (map name_key done).
+  forall k, KernameSet.mem k R = true <-> In k (map name_key done).
 
 Definition same_maps (st st' : rstate) : Prop :=
   rs_names st' = rs_names st /\ rs_levels st' = rs_levels st /\ rs_exprs st' = rs_exprs st.
@@ -638,9 +637,7 @@ Lemma reserve_ok st n done :
     res_ok (rs_reserved st') (done ++ [n])%list.
 Proof.
   intros hr hn. unfold res_ok in *. unfold reserve.
-  destruct (name_eqb n quot_sound_name) eqn:eq.
-  { apply name_eqb_eq in eq as ->. exfalso. apply hn, hr. now right. }
-  destruct (KernameSet.mem (name_key n) (rs_reserved st)) eqn:e; [exfalso; apply hn, hr; now left|].
+  destruct (KernameSet.mem (name_key n) (rs_reserved st)) eqn:e; [exfalso; apply hn, hr; exact e|].
   eexists. split; [reflexivity|]. split; [split; [reflexivity|split; reflexivity]|]. split; [reflexivity|].
   intros k. cbn [rs_reserved]. rewrite KernameSet.mem_spec, KernameSet.add_spec, <- KernameSet.mem_spec.
   rewrite map_app, in_app_iff, <- hr. cbn. intuition.
@@ -1106,8 +1103,8 @@ Qed.
 Theorem resolve_lfile_of_gen xs : resolvable xs -> resolve (lfile_of xs) = IOk xs.
 Proof.
   intros [hok hnd]. unfold resolve, lfile_of. cbn [lf_lines]. unfold List.rev'. rewrite <- rev_alt.
-  destruct (emit_decls_spec xs ser_init rs_init [quot_sound_name] rel_init
-    ltac:(intros k; cbn; split; [intros [e|e]; [discriminate|now left]|intros [e|[]]; now right])
+  destruct (emit_decls_spec xs ser_init rs_init [] rel_init
+    ltac:(intros k; cbn; split; [discriminate|intros []])
     hok hnd) as (st' & added & hl & hr & hd).
   rewrite hl. cbn [s_lines ser_init]. rewrite app_nil_r, hr. cbn [ibind]. rewrite hd. cbn [rs_decls rs_init].
   now rewrite app_nil_r, rev_involutive.
@@ -2215,7 +2212,7 @@ Proof. intros hq h. apply resolve_lfile_of_gen. exact (canon_x_resolvable ds xs 
 (** What [resolve] reads has well-formed quotient primitives. *)
 Lemma reserve_decls st n st' : reserve st n = IOk st' -> rs_decls st' = rs_decls st.
 Proof.
-  unfold reserve. destruct (name_eqb n quot_sound_name); [discriminate|].
+  unfold reserve.
   destruct (KernameSet.mem _ _); [discriminate|]. now intros [= <-].
 Qed.
 

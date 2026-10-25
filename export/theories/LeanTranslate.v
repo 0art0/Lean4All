@@ -15,8 +15,7 @@
       them: unsafe and partial declarations, duplicate declarations,
       duplicate universe parameters, quotient names and arities, the
       constructor and recursor metadata of an inductive are rejections;
-      mutual and nested inductives and a declaration of [Quot.sound]
-      ([reserve]) are refusals.
+      mutual and nested inductives are refusals.
     - [step]: the translation proper ([direct_template.ml]): the
       functions [whnf], [infer], [annotate], [project], [translate] and
       [ensure] of upstream are one call type [call], run by the Partial
@@ -150,22 +149,12 @@ Definition r_params (st : rstate) (ids : list N) : ires (list lean_name) :=
   ilet ns := imap (r_name st) ids in
   if has_dup ns then IReject "duplicate universe parameters" else IOk ns.
 
-(** [Quot.sound] is refused wherever it is declared (as an axiom, or as
-    any other declaration).  Quotients are translated to a one-constructor
-    wrapper with unrestricted elimination ([build_quotient]), which has a
-    representative projection; with [Quot.sound], which equates distinct
-    representatives, the translated environment proves [False].  Without
-    [Quot.sound] the wrapper is an ordinary record.  Every declaration
-    name goes through [reserve], so a file declaring [Quot.sound] is
-    refused as a whole; a file that only refers to it is refused as an
-    unexported dependency. *)
-Definition quot_sound_name : lean_name := [NStr "Quot"; NStr "sound"].
-
-Definition quot_sound_msg : string :=
-  "Quot.sound is not supported: the round trip has no reading of it (TO_REVIEW 1.10)".
-
+(** Every declaration name goes through [reserve], which refuses a name
+    declared twice.  [Quot.sound] is an ordinary axiom: quotients are
+    the kernel's quotient primitives ([build_quotient]), which have no
+    representative projection, and the set model admits [Quot.sound]
+    ([setmodel/theories/ConsistencySpec.v], [quot_sound_type]). *)
 Definition reserve (st : rstate) (n : lean_name) : ires rstate :=
-  if name_eqb n quot_sound_name then IDecline quot_sound_msg else
   if KernameSet.mem (name_key n) (rs_reserved st) then IReject ("duplicate declaration " ^ show_name n)
   else IOk {| rs_names := rs_names st; rs_levels := rs_levels st; rs_exprs := rs_exprs st;
               rs_reserved := KernameSet.add (name_key n) (rs_reserved st); rs_decls := rs_decls st |}.

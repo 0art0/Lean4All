@@ -140,28 +140,21 @@ check("sparse ids, numeric names, and name component boundaries", defs((502, 609
 check("names that render alike are kept apart by the checker, identified by the round trip",
       defs((101, 502, 607, 609)), False, code=2)
 
-# Quot.sound is declined wherever it is declared: the read-back has no
-# reading of it (TO_REVIEW 1.10).
+# Quot.sound is an ordinary axiom (TO_REVIEW 1.10, 1.11): an export declaring
+# it is accepted, with any type, and a theorem of its statement needs a proof.
 with_sound = [json.loads(line) for line in (HERE / "QuotImport.ndjson").read_text().splitlines()]
-check("an export declaring Quot.sound is declined", with_sound, False, code=2)
-try:
-    result = run(HERE / "QuotImport.ndjson")
-    error = None if "declined: Quot.sound is not supported" in result.stderr else (
-        f"not declined for Quot.sound\n{result.stdout}{result.stderr}")
-except Failure as e:
-    error = str(e)
-report("the refusal of QuotImport.ndjson names Quot.sound", error)
+check("an export declaring Quot.sound is accepted", with_sound, True)
 bad = copy.deepcopy(with_sound)
 sound = next(r["axiom"] for r in bad if "axiom" in r)
 sound["type"] = next(r["ie"] for r in bad if r.get("sort") == 0)
-check("Quot.sound is declined whatever its type", bad, False, code=2)
+check("with Quot.sound of type Prop the theorems using it are rejected", bad, False, code=1)
 bad = copy.deepcopy(with_sound)
 index = next(i for i, r in enumerate(bad) if "axiom" in r)
 sound = bad[index]["axiom"]
 bad[index] = {"thm": {"all": [sound["name"]], "levelParams": sound["levelParams"],
                       "name": sound["name"], "type": sound["type"],
                       "value": next(r["ie"] for r in bad if r.get("sort") == 0)}}
-check("Quot.sound is declined as a theorem", bad, False, code=2)
+check("Quot.sound as a theorem needs a proof", bad, False, code=1)
 bad = [r for r in with_sound if "axiom" not in r]
 check("a reference to an undeclared Quot.sound is declined", bad, False, code=2)
 

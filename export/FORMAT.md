@@ -706,14 +706,12 @@ names the declaration and the reason, or the clashing names) for a string
 literal, a literal beyond 100000, an unbound level, more than 12 universe parameters, a
 recursor whose rules are not one per constructor, two universe parameters of a declaration,
 or two declarations, constructors or recursors of the file, whose names are equal after
-`canon_name`; nor for three inputs whose normal form `resolve` would not read back
-(`lean_readable`, so that `LeanNormProps.resolve_lfile_of` holds; `resolve` accepts all
-three): an inductive without recursors whose reserved recursor name `I.rec` equals, after
+`canon_name`; nor for two inputs whose normal form `resolve` would not read back
+(`lean_readable`, so that `LeanNormProps.resolve_lfile_of` holds; `resolve` accepts
+both): an inductive without recursors whose reserved recursor name `I.rec` equals, after
 `canon_name`, the name of another declaration (`[A]` and an axiom `["A.rec"]`), a
 recursor whose normal-form name is not its inductive's followed by `rec` (the inductive
-`[""]`, whose normal form is the anonymous name, with its recursor `["", rec]`), and a
-declaration whose name equals `Quot.sound` after `canon_name` (an axiom `["Quot.sound"]`;
-`resolve` declines `[Quot, sound]`, `LeanTranslate.reserve`). These are
+`[""]`, whose normal form is the anonymous name, with its recursor `["", rec]`). These are
 documented false negatives (`LeanNormPropsTests`). `lfile_of` prints declarations as a lean4export 3.1 file with the meta object
 `{"format":{"version":"3.1.0"}}` and hash-consed names, levels and expressions.
 

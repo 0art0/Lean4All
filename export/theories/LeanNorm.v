@@ -60,8 +60,7 @@
       recursor whose name in normal form is not that of its inductive
       followed by [rec] (the inductive [[NStr ""]] has the normal form
       [[]], its recursor [[NStr ""; NStr "rec"]] does not become
-      [[NStr "rec"]]), or a reserved name that is, after [canon_name],
-      [Quot.sound], which [resolve] declines ([LeanTranslate.reserve]).
+      [[NStr "rec"]]).
     - [lfile_of]: a Lean file of declarations, with the canonical meta
       object [{"format":{"version":"3.1.0"}}]; names, levels and
       expressions are hash-consed (a record is emitted once, keyed by its
@@ -540,10 +539,9 @@ Definition rec_names_ok (d : xdecl) : bool :=
 
 (** The checks of [resolve] on names that [canon_name] may break, on a
     normal form, so that [resolve] reads [lfile_of] of it back
-    ([LeanNormProps.resolve_lfile_of]).  [Quot.sound] counts as taken:
-    [resolve] declines a declaration of it ([LeanTranslate.reserve]). *)
+    ([LeanNormProps.resolve_lfile_of]). *)
 Definition lean_readable (xs : list xdecl) : bool :=
-  names_unique (quot_sound_name :: flat_map reserved_names xs) && forallb rec_names_ok xs.
+  names_unique (flat_map reserved_names xs) && forallb rec_names_ok xs.
 
 (** The inductive types and constructors of a file, the [Quot] type and
     [Quot.mk], in normal form. *)
@@ -1594,13 +1592,10 @@ Definition canon_x_explain (ds : list xdecl) : string :=
       match first_dup_from KernameSet.empty (all_names xs) with
       | Some n => "declarations, constructors or recursors with names equal after canon_name: " ^ clashing n (all_names ds)
       | None =>
-        match first_dup_from KernameSet.empty (quot_sound_name :: flat_map reserved_names xs) with
+        match first_dup_from KernameSet.empty (flat_map reserved_names xs) with
         | Some n =>
-          if KernameSet.mem (name_key n) (KernameSet.singleton (name_key quot_sound_name)) then
-            "the name " ^ render_name n ^ " (after canon_name) is declared, and Quot.sound is declined"
-          else
-            "the name " ^ render_name n ^ " (after canon_name) is that of a declaration and of the " ^
-            "recursor of an inductive without recursors"
+          "the name " ^ render_name n ^ " (after canon_name) is that of a declaration and of the " ^
+          "recursor of an inductive without recursors"
         | None =>
           match find (fun d => negb (rec_names_ok d)) xs with
           | Some d => render_name (xdecl_name d) ^ ": a recursor not named after its inductive (after canon_name)"

@@ -6,9 +6,7 @@
     [resolve] reserves, including the recursor name of an inductive
     without recursors, are unique, and recursors are named after their
     inductive, after [canon_name]): [resolve] accepts them, but their
-    normal form would not be read back.  A declaration named like
-    [Quot.sound] (after [canon_name]) has no normal form either:
-    [resolve] declines [Quot.sound].  And the assumptions of the
+    normal form would not be read back.  And the assumptions of the
     theorems. *)
 From Stdlib Require Import List NArith.
 From MetaRocq.Utils Require Import utils bytestring.
@@ -61,20 +59,7 @@ Example empty_name_explain :
   canon_x_explain empty_name = "[]: a recursor not named after its inductive (after canon_name)".
 Proof. vm_compute. reflexivity. Qed.
 
-(** An axiom whose one component is ["Quot.sound"]: [resolve] reads it
-    (the declined name is [Quot.sound], two components), but its normal
-    form is [Quot.sound]. *)
-Definition one_sound : list xdecl := [axiom_named [NStr "Quot.sound"]].
-
-Example one_sound_resolves : resolve (lfile_of one_sound) = IOk one_sound.
-Proof. vm_compute. reflexivity. Qed.
-
-Example one_sound_no_normal_form : canon_x one_sound = None.
-Proof. vm_compute. reflexivity. Qed.
-
-Example one_sound_explain :
-  canon_x_explain one_sound = "the name [""Quot"",""sound""] (after canon_name) is declared, and Quot.sound is declined".
-Proof. vm_compute. reflexivity. Qed.
-
-Example sound_declined : resolve (lfile_of [axiom_named quot_sound_name]) = IDecline quot_sound_msg.
+(** [Quot.sound] is an ordinary axiom: [resolve] reads it back. *)
+Example sound_resolves :
+  resolve (lfile_of [axiom_named [NStr "Quot"; NStr "sound"]]) = IOk [axiom_named [NStr "Quot"; NStr "sound"]].
 Proof. vm_compute. reflexivity. Qed.
