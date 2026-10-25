@@ -1,11 +1,16 @@
 
-all: printconf check-build-coverage pcuic export safechecker template-pcuic untyped-safechecker setmodel
+all: checktoolchain printconf check-build-coverage pcuic export safechecker template-pcuic untyped-safechecker setmodel
 
 # All self-contained sources, including extraction and optional proof timings.
 # The arena adapters under tools/ need their separately installed plugins.
 all-local: all pipeline conversion-benchmarks
 
 -include Makefile.conf
+
+# Build with the Rocq that ./configure.sh found, whatever the shell's PATH.
+ifneq '$(ROCQBIN)' ''
+  export PATH := $(ROCQBIN):$(PATH)
+endif
 
 ifeq '$(METAROCQ_CONFIG)' 'local'
   ifeq ($(shell which cygpath 2>/dev/null),)
@@ -16,7 +21,16 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-.PHONY: printconf all all-local check-build-coverage conversion-benchmarks utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
+.PHONY: checktoolchain printconf all all-local check-build-coverage conversion-benchmarks utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
+
+# The generated makefiles need the Rocq this tree targets (rocq-dev, 9.4):
+# fail here with a message rather than deep in a component's plugin build.
+checktoolchain:
+	@rocq makefile -h 2>&1 | grep -q -- --no-rocq-package-warning || { \
+	  echo "MetaLean needs a Rocq whose 'rocq makefile' knows --no-rocq-package-warning (rocq-dev, 9.4+alpha);"; \
+	  echo "found $$(rocq --version 2>/dev/null | head -1) at $$(command -v rocq)."; \
+	  echo "Put the right Rocq on PATH (e.g. eval \$$(opam env --switch=rocq-dev --set-switch)) and rerun ./configure.sh local."; \
+	  exit 1; }
 
 printconf:
 ifeq '$(METAROCQ_CONFIG)' 'local'

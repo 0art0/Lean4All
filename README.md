@@ -73,6 +73,13 @@ arena/extraction-plugin setup described in its [README](tools/lean-arena-pipelin
 They are explicitly accounted for by the coverage check and are outside both
 local build targets.
 
+`./configure.sh` records the Rocq it finds on `PATH` (`ROCQBIN` in
+`Makefile.conf`), and `make` then builds with that Rocq whatever the shell's
+`PATH` says: the generated makefiles, the compiled libraries and the quoting
+plugin all depend on one Rocq version (rocq-dev, 9.4+alpha), and `make all`
+fails fast with a message if another one is selected. To change the Rocq,
+put it on `PATH` and rerun `./configure.sh local`.
+
 After pulling changes that add subprojects, rerun `./configure.sh local` before
 building. In particular, `export/_RocqProject` must contain the binding
 `-R ../utils/theories MetaRocq.Utils`. Configuring without `local` selects the
