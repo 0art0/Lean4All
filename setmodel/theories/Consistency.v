@@ -25,7 +25,7 @@ Lemma axiom_free_safe_axioms_decls em ac (Σ : global_env) :
 Proof.
   destruct Σ as [univs decls retro]; unfold axiom_free; cbn.
   induction 1 as [|[kn [cb|mdecl]] decls hd _ IH]; cbn in *; [exact I| |exact IH].
-  split; [intros e; contradiction|exact IH].
+  split; [intros e q; exfalso; exact (hd q e)|exact IH].
 Qed.
 
 Module ConsistencyCore (Z : IZFU) (C : ChoiceOp Z).

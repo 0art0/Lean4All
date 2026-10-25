@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWeakeningEnv.
 From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelSound ModelRecursive ModelW
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelSound ModelQuot ModelRecursive ModelW
   ModelRel ModelGlobal ModelRelBlock ModelAxioms ConsistencySpec.
 
 (** * The interpretation of a well-formed environment is a model
@@ -427,6 +427,157 @@ Lemma only_supported_tail univs retro kn d rest :
   only_supported (mk_global_env univs rest retro).
 Proof. intros h. now inversion h. Qed.
 
+(** ** The interpretation of quotients
+
+    The value of a quotient constant ([ModelSound.quot_val]), the
+    abstraction over the binders of its schema around [quot_sem], inhabits
+    the schema: [Quot α r] denotes the set of the classes of [α] for the
+    equivalence [r] generates, [Quot.mk α r a] the class of [a],
+    [Quot.lift α r β f h q] the union of the image of [q] under [f], which
+    is [f a] for [q] the class of [a] since [h] makes [f] constant on the
+    classes, and [Quot.ind] a proof. *)
+
+(** The abstractions over the first [n] products of [T] are in [T]. *)
+Fixpoint pi_ok g v (n : nat) (body : (nat -> ZFSet) -> ZFSet) (T : term) (γ : nat -> ZFSet) : SProp :=
+  match n, T with
+  | 0, _ => body γ ∈ interp g v γ T
+  | S n, tProd _ _ s2 A B =>
+    if Sort.is_propositional s2 then FalseS
+    else ∀ a ∈ interp g v γ A, pi_ok g v n body B (scons a γ)
+  | S _, _ => FalseS
+  end.
+
+Lemma pi_lam_mem g v n : forall body T γ, headok g v γ T -> pi_ok g v n body T γ ->
+  pi_lam_sem g v n body T γ ∈ interp g v γ T.
+Proof.
+  induction n as [|n IH]; intros body T γ hT h; [exact h|].
+  destruct T; try (cbn [pi_ok] in h; destruct h; fail).
+  cbn [pi_ok] in h. cbn [headok] in hT.
+  match goal with h : context [Sort.is_propositional ?s] |- _ => destruct (Sort.is_propositional s) eqn:hs end;
+    [destruct h|].
+  cbn [pi_lam_sem interp]. rw hs. apply lam_in_pi.
+  - intros a ha. exact (lvl_product_cod v _ _ _ hs (fstS (sndS hT a ha))).
+  - intros a ha. exact (IH _ _ _ (sndS (sndS hT a ha)) (h a ha)).
+Qed.
+
+Definition quot_lu : Universe.t := Universe.make (LevelExpr.make (Level.lvar 0)).
+Definition quot_kn : kername := (MPfile [], "").
+Definition quot_rel : term :=
+  match quot_type quot_kn quot_kn quot_kn QuotType with
+  | tProd _ _ _ _ (tProd _ _ _ R _) => R
+  | _ => tRel 0
+  end.
+
+Lemma quot_name_declared Σ c k : quot_name_kind Σ (Some c) k ->
+  exists d, declared_constant Σ c d /\ d.(cst_quot) = Some k.
+Proof.
+  cbn. destruct (lookup_env Σ c) as [[d|]|] eqn:h; try easy.
+  intros hk. exists d. split; [apply lookup_global_Some_if_In; exact h|exact hk].
+Qed.
+
+Lemma quot_type_value {cf : checker_flags} Σ q cbq v α r :
+  env_model Σ -> declared_constant Σ q cbq -> cbq.(cst_quot) = Some QuotType ->
+  α ∈ interp_sort v (sType quot_lu) ->
+  r ∈ interp (genv_of Σ.(declarations)) v (scons α (fun _ => ∅)) quot_rel ->
+  app (app ((genv_of Σ.(declarations)).(g_const) q [quot_lu] v) α) r ≡ quotSet α r.
+Proof.
+  intros hm hq hk hα hr.
+  destruct (em_quot _ hm q cbq QuotType [quot_lu] v hq hk) as [e].
+  destruct (em_quot_ty _ hm q cbq QuotType hq hk) as [_ [q' [m' [e' hT]]]].
+  rw hT in e.
+  refine (trans (fequal (fun X => app (app X α) r) e) _).
+  cbn.
+  refine (trans (fequal (fun X => app X r) (app_lam _ _ α hα)) _).
+  exact (app_lam _ _ r hr).
+Qed.
+
+Lemma quot_mk_value {cf : checker_flags} Σ mk cbm v α r a :
+  env_model Σ -> declared_constant Σ mk cbm -> cbm.(cst_quot) = Some QuotMk ->
+  α ∈ interp_sort v (sType quot_lu) ->
+  r ∈ interp (genv_of Σ.(declarations)) v (scons α (fun _ => ∅)) quot_rel ->
+  a ∈ α ->
+  app (app (app ((genv_of Σ.(declarations)).(g_const) mk [quot_lu] v) α) r) a ≡ qcls α r a.
+Proof.
+  intros hm hq hk hα hr ha.
+  destruct (em_quot _ hm mk cbm QuotMk [quot_lu] v hq hk) as [e].
+  destruct (em_quot_ty _ hm mk cbm QuotMk hq hk) as [_ [q' [m' [e' hT]]]].
+  rw hT in e.
+  refine (trans (fequal (fun X => app (app (app X α) r) a) e) _).
+  cbn.
+  refine (trans (fequal (fun X => app (app X r) a) (app_lam _ _ α hα)) _).
+  refine (trans (fequal (fun X => app X a) (app_lam _ _ r hr)) _).
+  exact (app_lam _ _ a ha).
+Qed.
+
+(** The domains of [Quot.lift]: its quotient argument is a class and its
+    function respects the relation, by the equality [h] proves. *)
+Lemma quot_lift_facts {cf : checker_flags} univs retro rest q mk e w α r β f h x :
+  env_model (mk_global_env univs rest retro) -> wf (mk_global_env univs rest retro) ->
+  quot_name_kind (mk_global_env univs rest retro) (Some q) QuotType ->
+  quot_eq_shape (mk_global_env univs rest retro) (Some e) ->
+  tele_in (genv_of rest) w (quot_type q mk e QuotLift) (fun _ => ∅) [α; r; β; f; h; x] ->
+  (∃ a ∈ α, x ≡ qcls α r a) ∧ (∀ a ∈ α, ∀ b ∈ α, qrel r a b -> app f a ≡ app f b).
+Proof.
+  intros hm wfr hq he ht. destruct (quot_name_declared _ _ _ hq) as [dq [hdq hkq]].
+  cbn in ht. destruct ht as [hα [hr [hβ [hf [hh [hx _]]]]]].
+  have hx' := transpS (fun X => x ∈ X) (quot_type_value _ _ _ w α r hm hdq hkq hα hr) hx.
+  refine (mkAndS (quotSet_inv _ _ _ hx') _).
+  intros a ha b hb hab.
+  have h1 := propPi_app _ _ _ _ hh ha.
+  have h2 := propPi_app _ _ _ _ h1 hb.
+  have h3 := propPi_app _ _ _ _ h2 hab.
+  have hs := quot_eq_shaped _ wfr e he.
+  eapply eq_elim; [eassumption|exact hs|exact h3].
+Qed.
+
+Lemma quot_mem {cf : checker_flags} univs retro rest kn cb k v :
+  env_model (mk_global_env univs rest retro) -> wf (mk_global_env univs rest retro) ->
+  cb.(cst_quot) = Some k -> cb.(cst_body) = None ->
+  quot_schema retro k = Some cb.(cst_type) -> quot_names_kinds (mk_global_env univs rest retro) kn k ->
+  headok (genv_of rest) v (fun _ => ∅) cb.(cst_type) ->
+  const_val (genv_of rest) v cb ∈ interp (genv_of rest) v (fun _ => ∅) cb.(cst_type).
+Proof.
+  intros hm wfr hk hb hs hn hh. unfold const_val, quot_val. rw hb hk.
+  unfold quot_schema in hs.
+  destruct (Retroknowledge.retro_quot retro) as [q|] eqn:eq; [|discriminate].
+  destruct (Retroknowledge.retro_quot_mk retro) as [mk|] eqn:em; [|discriminate].
+  destruct (Retroknowledge.retro_eq retro) as [e|] eqn:ee; [|discriminate].
+  injection hs as hT. rw -hT in hh |- *.
+  destruct k; cbn [quot_names_kinds retroknowledge] in hn.
+  - apply pi_lam_mem; [exact hh|]. cbn. intros α hα r hr. exact (quotSet_in_univ _ α r hα).
+  - destruct hn as [_ hq]. rw eq in hq. destruct (quot_name_declared _ _ _ hq) as [dq [hdq hkq]].
+    apply pi_lam_mem; [exact hh|]. cbn. intros α hα r hr a ha.
+    exact (transpS (fun X => qcls α r a ∈ X) (sym (quot_type_value _ _ _ v α r hm hdq hkq hα hr)) (qcls_in _ _ _ ha)).
+  - destruct hn as [hq [_ he]]. rw eq in hq. rw ee in he.
+    apply pi_lam_mem; [exact hh|]. cbn. intros α hα r hr β hβ f hf h hh' x hx.
+    destruct (quot_lift_facts univs retro rest q mk e v α r β f h x hm wfr hq he
+      (mkAndS hα (mkAndS hr (mkAndS hβ (mkAndS hf (mkAndS hh' (mkAndS hx ttS))))))) as [[a0 [ha0 ex]] hresp].
+    refine (transpS (fun X => X ∈ β)
+      (sym (trans (fequal (fun X => ⋃ (repl X (app f))) ex) (qlift_cls _ _ _ a0 hresp ha0))) _).
+    exact (app_in_pi _ _ _ _ _ hf ha0).
+  - destruct hn as [hq hmk]. rw eq in hq. rw em in hmk.
+    destruct (quot_name_declared _ _ _ hq) as [dq [hdq hkq]].
+    destruct (quot_name_declared _ _ _ hmk) as [dm [hdm hkm]].
+    cbn. apply empty_in_propPi; intros α hα. apply empty_in_propPi; intros r hr.
+    apply empty_in_propPi; intros β hβ. apply empty_in_propPi; intros h hh'.
+    apply empty_in_propPi; intros x hx.
+    have hx' := transpS (fun X => x ∈ X) (quot_type_value _ _ _ v α r hm hdq hkq hα hr) hx.
+    destruct (quotSet_inv _ _ _ hx') as [a0 [ha0 ex]].
+    have h1 := propPi_app _ _ _ _ hh' ha0.
+    exact (transpS (fun X => ∅ ∈ app β X) (trans (quot_mk_value _ _ _ v α r a0 hm hdm hkm hα hr ha0) (sym ex)) h1).
+Qed.
+
+Lemma quot_decl_info Σ kn cb k : on_quot_decl Σ kn cb -> cb.(cst_quot) = Some k ->
+  cb.(cst_body) = None /\ quot_schema Σ.1.(retroknowledge) k = Some cb.(cst_type) /\ quot_names_kinds Σ.1 kn k.
+Proof. unfold on_quot_decl. intros h hk. rw hk in h. destruct h as [hb [_ [hs hn]]]. easy. Qed.
+
+Lemma quot_schema_type retro k T : quot_schema retro k = Some T -> exists q m e, T = quot_type q m e k.
+Proof.
+  intros h. unfold quot_schema in h.
+  destruct (Retroknowledge.retro_quot retro), (Retroknowledge.retro_quot_mk retro), (Retroknowledge.retro_eq retro);
+    try discriminate h. injection h as <-. eexists _, _, _. reflexivity.
+Qed.
+
 (** By induction on a well-formed environment with supported blocks whose
     axioms have types satisfying [P], its interpretation is a model, provided
     those types contain the element chosen in them. *)
@@ -447,18 +598,37 @@ Proof.
   pose proof (on_global_decl_d _ _ _ _ _ _ hd) as hon. cbn in hud, hon.
   apply (env_model_cons univs retro kn d rest _ wfr eq_refl hfresh IH).
   destruct d as [cb|mdecl]; cbn.
-  - unfold on_constant_decl in hon. destruct hon as [hbody' [s [hty _]]].
+  - unfold on_constant_decl in hon. destruct hon as [hon hquot]. destruct hon as [hbody' [s [hty _]]].
     cbn in hbody', hty.
     destruct (sound_in _ (cst_universes cb) _ IH wfr eq_refl) as [snd _].
-    destruct (snd [] _ _ hty) as [hwty _].
+    destruct (snd [] _ _ hty) as [hwty [_ hhd]].
     split; [exact hud|]. split; [exact hwty|].
-    cbn in hna. unfold const_val. destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'.
+    have hqi : forall k, cst_quot cb = Some k -> cst_body cb = None /\ exists q m e, cst_type cb = quot_type q m e k.
+    { intros k hk. destruct (quot_decl_info _ _ _ _ hquot hk) as [hb [hs _]].
+      split; [exact hb|exact (quot_schema_type _ _ _ hs)]. }
+    have hql : Box (cst_quot cb = Some QuotLift ->
+      forall u v, lift_ok (genv_of rest) (subst_instance_valuation u v) (cst_type cb)).
+    { constructor. intros hk u v. destruct (quot_decl_info _ _ _ _ hquot hk) as [_ [hs hn]].
+      change (quot_schema retro QuotLift = Some (cst_type cb)) in hs. unfold quot_schema in hs.
+      destruct (Retroknowledge.retro_quot retro) as [q|] eqn:eq; [|discriminate].
+      destruct (Retroknowledge.retro_quot_mk retro) as [mk|] eqn:em; [|discriminate].
+      destruct (Retroknowledge.retro_eq retro) as [e|] eqn:ee; [|discriminate].
+      injection hs as hT.
+      change (quot_names_kinds (mk_global_env univs rest retro) kn QuotLift) in hn.
+      cbn [quot_names_kinds retroknowledge] in hn. destruct hn as [hq [_ he]]. rw eq in hq. rw ee in he.
+      intros α r β f h x ht. rw -hT in ht.
+      exact (quot_lift_facts univs retro rest q mk e _ α r β f h x IH wfr hq he ht). }
+    cbn in hna. destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'.
     + destruct (snd [] _ _ hbody') as [hwb [hsem]].
-      split; [intros b' e; injection e as <-; exact hwb|].
-      constructor. intros v hv. exact (hsem v (fun _ => ∅) hv ttS).
-    + split; [intros b' e; discriminate e|].
-      assert (hP : P rest (cst_type cb)) by (destruct hna as [h _]; exact (h eq_refl)).
-      constructor. intros v hv. exact (hval _ _ _ _ IH wfr hP hty v hv).
+      split; [intros b' e; injection e as <-; exact hwb|]. split; [exact hqi|]. split; [exact hql|].
+      constructor. intros v hv. unfold const_val. rw hb. exact (hsem v (fun _ => ∅) hv ttS).
+    + split; [intros b' e; discriminate e|]. split; [exact hqi|]. split; [exact hql|].
+      destruct (cst_quot cb) as [k|] eqn:hk.
+      * destruct (quot_decl_info _ _ _ _ hquot hk) as [_ [hs hn]].
+        constructor. intros v hv.
+        exact (quot_mem univs retro rest kn cb k v IH wfr hk hb hs hn (hhd v (fun _ => ∅) hv ttS)).
+      * assert (hP : P rest (cst_type cb)) by (destruct hna as [h _]; exact (h eq_refl eq_refl)).
+        constructor. intros v hv. unfold const_val. rw hb hk. exact (hval _ _ _ _ IH wfr hP hty v hv).
   - have hvar : supported_decl kn mdecl /\ plain_decl kn mdecl by (inversion hov; assumption).
     exact (proj1 hvar, block_ok_of univs retro kn mdecl rest wfr hfresh IH hud hon (proj1 hvar) (proj2 hvar)).
 Qed.

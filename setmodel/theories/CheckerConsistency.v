@@ -36,7 +36,8 @@ Proof. unfold only_supported; cbn. intros h. apply Forall_app in h as [_ h]. now
 
 Lemma safe_axioms_decls_suffix em ac pre kn cb decls :
   safe_axioms_decls em ac (pre ++ (kn, ConstantDecl cb) :: decls) ->
-  (cb.(cst_body) = None -> safe_axiom_type em ac decls cb.(cst_type)) /\ safe_axioms_decls em ac decls.
+  (cb.(cst_body) = None -> cb.(cst_quot) = None -> safe_axiom_type em ac decls cb.(cst_type)) /\
+  safe_axioms_decls em ac decls.
 Proof.
   induction pre as [|[kn' [cb'|mdecl]] pre IH]; cbn; [exact id| |exact IH].
   intros [_ h]. exact (IH h).
@@ -45,7 +46,8 @@ Qed.
 (** A declared constant of a well-formed environment with safe axioms is,
     in the extended environment of the declarations before it, which
     inherit the side conditions, either a definition whose body is typed at
-    its type, or an axiom with a safe type, typed there. *)
+    its type, an axiom with a safe type, typed there, or a quotient
+    constant with its schema. *)
 Lemma wf_constant_prefix {cf : checker_flags} em ac (Σ : global_env) kn cb :
   wf Σ -> only_supported Σ -> safe_axioms_decls em ac Σ.(declarations) ->
   In (kn, ConstantDecl cb) Σ.(declarations) ->
@@ -54,7 +56,10 @@ Lemma wf_constant_prefix {cf : checker_flags} em ac (Σ : global_env) kn cb :
     let Σ' := mk_global_env Σ.(universes) decls' Σ.(retroknowledge) in
     only_supported Σ' /\ safe_axioms_decls em ac decls' /\ ∥ wf_ext (Σ', cb.(cst_universes)) ∥ /\
     ((exists b, cb.(cst_body) = Some b /\ ∥ (Σ', cb.(cst_universes)) ;;; [] |- b : cb.(cst_type) ∥) \/
-     (cb.(cst_body) = None /\ safe_axiom_type em ac decls' cb.(cst_type) /\
+     (cb.(cst_body) = None /\ cb.(cst_quot) = None /\ safe_axiom_type em ac decls' cb.(cst_type) /\
+      exists s, ∥ (Σ', cb.(cst_universes)) ;;; [] |- cb.(cst_type) : tSort s ∥) \/
+     (exists k, cb.(cst_quot) = Some k /\ cb.(cst_body) = None /\
+      quot_schema Σ.(retroknowledge) k = Some cb.(cst_type) /\ quot_names_kinds Σ' kn k /\
       exists s, ∥ (Σ', cb.(cst_universes)) ;;; [] |- cb.(cst_type) : tSort s ∥)).
 Proof.
   destruct Σ as [univs decls retro]; cbn.
@@ -67,10 +72,14 @@ Proof.
   exists pre, decls'. split; [reflexivity|]. cbn.
   split; [exact (only_supported_suffix _ _ _ _ _ hov)|]. split; [exact hna'|].
   split; [constructor; split; [split; [exact hu|exact hrest]|exact hud]|].
-  unfold on_constant_decl in hon. destruct hon as [hbody' [s [hty _]]]. cbn in hbody', hty.
+  unfold on_constant_decl in hon. destruct hon as [[hbody' [s [hty _]]] hq]. cbn in hbody', hty.
   destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'.
   - left. exists b. split; [reflexivity|]. constructor. exact hbody'.
-  - right. split; [reflexivity|]. split; [exact (hax eq_refl)|]. exists s. constructor. exact hty.
+  - right. unfold on_quot_decl in hq. destruct (cst_quot cb) as [k|] eqn:hk.
+    + right. destruct hq as [_ [_ [hs hn]]]. exists k. split; [reflexivity|]. split; [reflexivity|].
+      split; [exact hs|]. split; [exact hn|]. exists s. constructor. exact hty.
+    + left. split; [reflexivity|]. split; [reflexivity|]. split; [exact (hax eq_refl eq_refl)|].
+      exists s. constructor. exact hty.
 Qed.
 
 (** Two declarations of a name in an environment without clashes agree. *)
@@ -111,10 +120,12 @@ Proof.
   destruct (sound_in _ cb.(cst_universes) _ hm hwf' eq_refl) as [snd _].
   destruct hud as [_ [_ [v hv]]].
   exists v. split; [exact hv|]. constructor.
-  destruct hc as [[b [_ [hb]]]|[_ [hT [s [hty]]]]].
+  destruct hc as [[b [_ [hb]]]|[[_ [_ [hT [s [hty]]]]]|[k [hk [hb [hs [hn [s [hty]]]]]]]]].
   - destruct (snd [] _ _ hb) as [_ [hsem]].
     exact (exS_intro _ _ _ (hsem v (fun _ => ∅) hv ttS)).
   - exact (exS_intro _ _ _ (safe_axiom_ok _ hm hwf' em ac hem hac _ _ s hT hty v hv)).
+  - destruct (snd [] _ _ hty) as [_ [_ hhd]].
+    exact (exS_intro _ _ _ (quot_mem _ _ _ kn cb k v hm hwf' hk hb hs hn (hhd v (fun _ => ∅) hv ttS))).
 Qed.
 
 (** Whether [forall P : s, P] is read as a proposition or as a set of

@@ -441,12 +441,7 @@ Section ObType.
     exists ⟨ a ; y' ⟩. exact hy'.
   Qed.
 
-  Lemma app_lam_dom A f a z : z ∈ app (lam A f) a -> a ∈ A.
-  Proof.
-    intros h. destruct (app_inhabited _ _ _ h) as [y hy]. apply in_lam in hy.
-    destruct hy as [x [hx e]]. destruct (pair_inj _ _ _ _ e) as [e1 _].
-    exact (transpS (fun x => x ∈ A) (sym e1) hx).
-  Qed.
+  (* [app_lam_dom]: from [ModelSets]. *)
 
   (** An inhabited application of an abstraction along a context of
       assumptions is at values of the context. *)

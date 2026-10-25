@@ -163,7 +163,7 @@ Proof.
 Qed.
 
 Example accn_env_axiom_free : axiom_free accn_env.
-Proof. repeat constructor; cbn; discriminate. Qed.
+Proof. repeat constructor; cbn; intros _; discriminate. Qed.
 
 Example accn_env_safe_axioms : safe_axioms accn_env.
 Proof. repeat split; intros h; discriminate h. Qed.

@@ -14,9 +14,11 @@ From MetaRocq.SetModel Require Export SupportedSpec.
     nor [forall P : Prop, P], and no empty inductive type has a closed
     inhabitant.  Below, the same with the axioms of [safe_axiom_type]. *)
 
-(** No constant without a body. *)
+(** No constant without a body, but the quotient constants. *)
 Definition axiom_free (Σ : global_env) : Prop :=
-  Forall (fun d => match d.2 with ConstantDecl cb => cb.(cst_body) <> None | InductiveDecl _ => True end)
+  Forall (fun d => match d.2 with
+                   | ConstantDecl cb => cb.(cst_quot) = None -> cb.(cst_body) <> None
+                   | InductiveDecl _ => True end)
     Σ.(declarations).
 
 (** The kernel has no cumulativity: every typing of [forall P, P] has the
@@ -48,8 +50,9 @@ End ConsistencySig.
     has one of the shapes below.  The inductive types and constants a shape
     mentions are recognised by the shape of their declarations, not by name.
     Names, universes and the annotations the model does not read are not
-    matched (exceptions: [streicher_k_type], [funext_type]).  Other axioms,
-    e.g. Lean's [Quot.sound] or Rocq's [eq_rect_eq], are not covered. *)
+    matched (exceptions: [streicher_k_type], [funext_type],
+    [quot_sound_type]).  Other axioms, e.g. Rocq's [eq_rect_eq], are not
+    covered. *)
 
 Definition prop_sort (s : sort) : bool := Sort.is_propositional s.
 Definition type_sort (s : sort) : bool := negb (Sort.is_propositional s).
@@ -308,17 +311,43 @@ Definition epsilon_type (decls : global_declarations) (T : term) : bool :=
 Definition choice_axiom_type (decls : global_declarations) (T : term) : bool :=
   choice_type decls T || indefinite_description_type decls T || epsilon_type decls T.
 
+(** The quotient constructor [Quot.mk]: a quotient declaration of kind
+    [QuotMk] (there is one, the one [retro_quot_mk] names, by
+    [quot_names_kinds]). *)
+Definition quot_mk_shape (cb : constant_body) : bool :=
+  match cb.(cst_quot) with Some QuotMk => true | _ => false end.
+
+(** [forall (α : Sort u) (r : α -> α -> Prop) (a b : α), r a b ->
+    @eq (Quot α r) (Quot.mk α r a) (Quot.mk α r b)] (Lean's [Quot.sound]),
+    with the two [Quot.mk] at the same universe instance.  The type of the
+    equality is not matched. *)
+Definition quot_sound_type (decls : global_declarations) (T : term) : bool :=
+  match T with
+  | tProd _ _ s1 (tSort _) (tProd _ _ s2 (tProd _ _ t1 (tRel 0) (tProd _ _ t2 (tRel 1) (tSort sP)))
+      (tProd _ _ s3 (tRel 1) (tProd _ _ s4 (tRel 2)
+        (tProd _ _ s5 (tApp _ _ ra _ _ (tApp _ _ rb _ _ (tRel 2) (tRel 1)) (tRel 0))
+          (tInd e _ [_;
+            tApp _ _ ma1 _ _ (tApp _ _ ma2 _ _ (tApp _ _ ma3 _ _ (tConst mk1 u1) (tRel 4)) (tRel 3)) (tRel 2);
+            tApp _ _ mb1 _ _ (tApp _ _ mb2 _ _ (tApp _ _ mb3 _ _ (tConst mk2 u2) (tRel 4)) (tRel 3)) (tRel 1)]))))) =>
+    forallb prop_sort [s1; s2; s3; s4; s5; sP] &&
+    forallb type_sort [t1; t2; ra; rb; ma1; ma2; ma3; mb1; mb2; mb3] &&
+    (mk1 == mk2) && (u1 == u2) && const_shaped quot_mk_shape decls mk1 && ind_shaped eq_shape decls e
+  | _ => false
+  end.
+
 Definition safe_axiom_type (em ac : bool) (decls : global_declarations) (T : term) : bool :=
   proof_irrelevance_type decls T || uip_type decls T || uip_refl_type decls T ||
-  streicher_k_type decls T || propext_type decls T || funext_type decls T ||
+  streicher_k_type decls T || propext_type decls T || funext_type decls T || quot_sound_type decls T ||
   (em && classic_type decls T) || (ac && choice_axiom_type decls T).
 
-(** Every constant without a body has a safe type, read in the declarations before it. *)
+(** Every constant without a body, but the quotient constants, has a safe
+    type, read in the declarations before it. *)
 Fixpoint safe_axioms_decls (em ac : bool) (decls : global_declarations) : Prop :=
   match decls with
   | [] => True
   | (_, ConstantDecl cb) :: rest =>
-    (cb.(cst_body) = None -> safe_axiom_type em ac rest cb.(cst_type)) /\ safe_axioms_decls em ac rest
+    (cb.(cst_body) = None -> cb.(cst_quot) = None -> safe_axiom_type em ac rest cb.(cst_type)) /\
+    safe_axioms_decls em ac rest
   | (_, InductiveDecl _) :: rest => safe_axioms_decls em ac rest
   end.
 

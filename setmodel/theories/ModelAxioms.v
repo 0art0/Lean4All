@@ -86,11 +86,13 @@ Lemma axiom_inhabited_ok {cf : checker_flags} (hac : ac_hyp) Σr φ T :
 Proof. intros h v hv. exact (hac _ (h v hv)). Qed.
 
 (** The axioms of [decls] have types satisfying [P], each read in the
-    declarations before it. *)
+    declarations before it.  A quotient constant is not an axiom: the
+    model gives it a value ([ModelSound.quot_val]). *)
 Fixpoint axioms_ok (P : global_declarations -> term -> Prop) (decls : global_declarations) : Prop :=
   match decls with
   | [] => True
-  | (_, ConstantDecl cb) :: rest => (cb.(cst_body) = None -> P rest cb.(cst_type)) /\ axioms_ok P rest
+  | (_, ConstantDecl cb) :: rest =>
+    (cb.(cst_body) = None -> cb.(cst_quot) = None -> P rest cb.(cst_type)) /\ axioms_ok P rest
   | (_, InductiveDecl _) :: rest => axioms_ok P rest
   end.
 
@@ -271,6 +273,30 @@ Proof.
   unfold ctor_fits. rw hc. cbn [nth_error]. unfold ctel. rw ha. split; [reflexivity|]. split; [exact ttS|].
   unfold cindices, ctel, penv, ptel. rw hidx hp ha. cbn. rw hbA hbx. cbn.
   exact (fequal (fun z => [z]) exy).
+Qed.
+
+(** The equality the quotient schema records ([quot_eq_shape]) is of the
+    shape [eq_shape]: its parameters and index, listed together, are
+    [α : Sort u], [a : α] and the index of type [α]; the well-formedness of
+    the environment fixes the number of parameters to two. *)
+Lemma quot_eq_shaped e : quot_eq_shape Σr (Some e) -> ind_shaped eq_shape Σr.(declarations) (mkInd e 0).
+Proof.
+  unfold quot_eq_shape, ind_shaped, lookup_env. cbn [inductive_mind inductive_ind].
+  destruct (lookup_global Σr.(declarations) e) as [[cb|m]|] eqn:hl; try (intros []; fail).
+  intros [_ [hnp hb]].
+  destruct (lookup_on_global_env wfr hl) as [Σ' [_ [_ hoi]]]. cbn in hoi.
+  have hn := onNpars hoi. clear hoi.
+  destruct m as [fin np params bodies univs var]; cbn in *. subst np.
+  destruct bodies as [|b [|b' bs]]; cbn in hb; try solve [destruct hb].
+  destruct hb as [hs [hc [hbod hty]]].
+  destruct b; cbn in *.
+  destruct ind_ctors0 as [|c [|c' cs]]; cbn in hc; try solve [destruct hc]. destruct hc as [ha hi].
+  destruct c; cbn in *. subst.
+  destruct ind_indices0 as [|i1 [|i2 [|i3 [|i4 idx]]]]; destruct params as [|p1 [|p2 [|p3 [|p4 params]]]];
+    cbn in hbod, hty; try discriminate.
+  all: repeat match goal with d : context_decl |- _ => destruct d end; cbn in *.
+  all: inversion hbod; inversion hty; subst; cbn in hn; try discriminate.
+  cbn. reflexivity.
 Qed.
 
 (** *** Conjunctions *)
@@ -557,6 +583,47 @@ Proof.
   have h0 := propPi_app _ _ _ _ hk ha. cbn beta in h0.
   match type of h0 with _ ∈ g_ind _ ?i _ _ _ =>
     match goal with he : is_true (ind_shaped eq_shape _ i) |- _ => exact (eq_elim _ _ _ _ _ _ he h0) end end.
+Qed.
+
+(** *** Quot.sound *)
+
+(** The value of [Quot.mk] is an abstraction around the class of its last
+    argument ([ModelSound.quot_val]). *)
+Lemma quot_mk_value_lam mk u v : const_shaped quot_mk_shape Σr.(declarations) mk ->
+  exS ZFSet (fun D1 => exS (ZFSet -> ZFSet) (fun D2 => g.(g_const) mk u v ≡ quot_mk_lam D1 D2)).
+Proof.
+  intros h. destruct (const_shaped_inv _ _ h) as [cb [hd hs]]. unfold quot_mk_shape in hs.
+  destruct (cst_quot cb) as [[]|] eqn:hk; try discriminate hs.
+  destruct (em_quot _ hm mk cb QuotMk u v hd hk) as [e].
+  destruct (em_quot_ty _ hm mk cb QuotMk hd hk) as [_ [q' [m' [e' hT]]]].
+  rw hT in e. cbn in e. exact (exS_intro _ _ _ (exS_intro _ _ _ e)).
+Qed.
+
+Lemma quot_sound_valid φ T s :
+  quot_sound_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+Proof.
+  intros h hty v hv. unfold quot_sound_type in h. dmatch h.
+  cbn [forallb] in h. unfold prop_sort, type_sort in h. rtoProp.
+  repeat match goal with e : is_true (negb _) |- _ => apply negb_true_iff in e end.
+  repeat match goal with e : is_true (_ == _) |- _ => apply eqb_eq in e; subst end.
+  apply (prod_step _ _ _ _ _ _ _ _ _ _ hty); [assumption|exact ttS|]. intros A hA hγ1 ht1.
+  apply (prod_step _ _ _ _ _ _ _ _ _ _ ht1); [assumption|exact hγ1|]. intros R hR hγ2 ht2.
+  apply (prod_step _ _ _ _ _ _ _ _ _ _ ht2); [assumption|exact hγ2|]. intros a ha hγ3 ht3.
+  apply (prod_step _ _ _ _ _ _ _ _ _ _ ht3); [assumption|exact hγ3|]. intros b hb hγ4 ht4.
+  apply (prod_step _ _ _ _ _ _ _ _ _ _ ht4); [assumption|exact hγ4|]. intros k hk hγ5 ht5.
+  eq_intro_tac φ v ht5 hv hγ5.
+  cbn in hR, ha, hb, hk |- *.
+  repeat match goal with e : Sort.is_propositional ?x = false |- _ =>
+    try rw e in hR; try rw e in hk; try rw e; clear e end.
+  have hP := app_in_pi _ _ _ _ _ (app_in_pi _ _ _ _ _ hR ha) hb. cbn beta in hP.
+  rw interp_sort_prop in hP; [assumption|].
+  have hab : qrel R a b := transpS (fun x => x ∈ _) (in_prop_empty _ _ hP hk) hk.
+  match goal with he : context [const_shaped quot_mk_shape _ ?c] |- _ =>
+    pose proof (quot_mk_value_lam c ui1 v he) as hmk end.
+  destruct hmk as [D1 [D2 e]].
+  refine (trans (fequal (fun M => app (app (app M A) R) a) e) _).
+  refine (trans _ (sym (fequal (fun M => app (app (app M A) R) b) e))).
+  exact (quot_mk_eq D1 D2 A R a b ha hb hab).
 Qed.
 
 (** *** Excluded middle *)
@@ -902,6 +969,7 @@ Proof.
   destruct (streicher_k_type _ T) eqn:e4; [exact (streicher_k_valid φ T s e4 hty)|].
   destruct (propext_type _ T) eqn:e5; [exact (propext_valid φ T s e5 hty)|].
   destruct (funext_type _ T) eqn:e6; [exact (funext_valid φ T s e6 hty)|].
+  destruct (quot_sound_type _ T) eqn:e7; [exact (quot_sound_valid φ T s e7 hty)|].
   destruct em; [|discriminate h].
   exact (classic_valid (hem eq_refl) φ T s h hty).
 Qed.

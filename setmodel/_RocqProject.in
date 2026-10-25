@@ -8,6 +8,7 @@ theories/ZFAcc.v
 theories/ModelSets.v
 theories/ModelPCUICLemmas.v
 theories/ModelInterp.v
+theories/ModelQuot.v
 theories/ModelTelescope.v
 theories/ModelInductive.v
 theories/ModelCase.v

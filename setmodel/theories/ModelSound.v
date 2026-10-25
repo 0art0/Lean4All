@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality PCUICTyp
 From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelTelescope
-  ModelInductive ModelCase ModelAbsSyntax ModelAbsSem ConsistencySpec.
+  ModelInductive ModelCase ModelAbsSyntax ModelAbsSem ConsistencySpec ModelQuot.
 
 (** * Soundness of typing and conversion in the model
 
@@ -328,6 +328,143 @@ Qed.
 
 End SmashSem.
 
+(** ** Spines of quotient constants
+
+    A function in the interpretation of an annotated, non-propositional
+    product is a total graph on its domain: an abstraction in it has every
+    element of that domain in its own domain. *)
+
+Lemma pi_pair n A B F x : F ∈ setPi n A B -> x ∈ A -> exS ZFSet (fun y => ⟨ x ; y ⟩ ∈ F).
+Proof.
+  intros hF hx. apply ZFincomp in hF. destruct hF as [harr _].
+  exact (exS_intro _ _ _ (setAppArr_inRel harr hx)).
+Qed.
+
+Lemma lam_dom_pi n A B D f x : lam D f ∈ setPi n A B -> x ∈ A -> x ∈ D.
+Proof.
+  intros hF hx. destruct (pi_pair _ _ _ _ _ hF hx) as [y hy].
+  apply in_lam in hy. destruct hy as [x' [hx' e]].
+  destruct (pair_inj _ _ _ _ e) as [e1 _]. exact (transpS (fun z => z ∈ D) (sym e1) hx').
+Qed.
+
+Lemma empty_not_pi n A B x : ∅ ∈ setPi n A B -> x ∈ A -> FalseS.
+Proof. intros hF hx. destruct (pi_pair _ _ _ _ _ hF hx) as [y hy]. exact (ZFinempty _ hy). Qed.
+
+(** Whether [t] is an application node with a propositional codomain. *)
+Definition top_prop (t : term) : bool :=
+  match t with tApp _ _ sB _ _ _ _ => Sort.is_propositional sB | _ => false end.
+
+Lemma interp_node_prop g v γ t : top_prop t = true -> interp g v γ t ≡ ∅.
+Proof. destruct t; try discriminate. cbn. intros ->. reflexivity. Qed.
+
+Lemma interp_node g v γ na sA sB A B f u : Sort.is_propositional sB = false ->
+  interp g v γ (tApp na sA sB A B f u) ≡ app (interp g v γ f) (interp g v γ u).
+Proof. intros h. cbn. rw h. reflexivity. Qed.
+
+Lemma dead_node g v γ na sA sB A B F x : F ≡ ∅ -> F ∈ interp g v γ (tProd na sA sB A B) ->
+  x ∈ interp g v γ A -> Sort.is_propositional sB = true.
+Proof.
+  intros e hF hx. destruct (Sort.is_propositional sB) eqn:h; [reflexivity|].
+  cbn in hF. rw h in hF. destruct (empty_not_pi _ _ _ _ (transpS (fun X => X ∈ _) e hF) hx).
+Qed.
+
+(** Whether the first [n] products of [T] have non-propositional codomains. *)
+Fixpoint nonprop_lams (n : nat) (T : term) : bool :=
+  match n, T with
+  | 0, _ => true
+  | S n, tProd _ _ s2 _ B => negb (Sort.is_propositional s2) && nonprop_lams n B
+  | S _, _ => false
+  end.
+
+Definition nonprop_nodes (l : list app_annot) : bool :=
+  forallb (fun a => negb (Sort.is_propositional a.(aa_scod))) l.
+
+Lemma lam_node_dom g v γ na sA sB A B D f x : Sort.is_propositional sB = false ->
+  lam D f ∈ interp g v γ (tProd na sA sB A B) -> x ∈ interp g v γ A -> x ∈ D.
+Proof. intros h hF hx. cbn in hF. rw h in hF. exact (lam_dom_pi _ _ _ _ _ _ hF hx). Qed.
+
+(** ** The values of the quotient constants
+
+    [n] abstractions over the first [n] products of [T], around the value
+    [body] computes from the environment of the bound values.  A quotient
+    constant denotes it, at the arity [ModelQuot.quot_arity] of its kind,
+    around [quot_sem]: [Quot α r] is the set of the classes of [α] for the
+    equivalence [r] generates ([ModelSets.quotSet]), [Quot.mk α r a] the
+    class of [a], [Quot.lift α r β f h q] the union of the image of [q]
+    under [f], which is [f a] when [q] is the class of [a] and [f] respects
+    [r], and [Quot.ind] a proof. *)
+Fixpoint pi_lam_sem (g : genv) (v : valuation) (n : nat) (body : (nat -> ZFSet) -> ZFSet)
+    (T : term) (γ : nat -> ZFSet) : ZFSet :=
+  match n, T with
+  | 0, _ => body γ
+  | S n, tProd _ _ s2 A B =>
+    if Sort.is_propositional s2 then ∅
+    else lam (interp g v γ A) (fun a => pi_lam_sem g v n body B (scons a γ))
+  | S _, _ => ∅
+  end.
+
+Definition quot_sem (k : quot_kind) (γ : nat -> ZFSet) : ZFSet :=
+  match k with
+  | QuotType => quotSet (γ 1) (γ 0)
+  | QuotMk => qcls (γ 2) (γ 1) (γ 0)
+  | QuotLift => ⋃ (repl (γ 0) (app (γ 2)))
+  | QuotInd => ∅
+  end.
+
+Definition quot_val (g : genv) (v : valuation) (k : quot_kind) (T : term) : ZFSet :=
+  pi_lam_sem g v (quot_arity k) (quot_sem k) T (fun _ => ∅).
+
+(** [xs] are values of the first [#|xs|] domains of the telescope of
+    products [T], from the environment [ρ]. *)
+Fixpoint tele_in (g : genv) (v : valuation) (T : term) (ρ : nat -> ZFSet) (xs : list ZFSet) {struct xs} : SProp :=
+  match xs, T with
+  | [], _ => TrueS
+  | x :: xs, tProd _ _ _ A B => x ∈ interp g v ρ A ∧ tele_in g v B (scons x ρ) xs
+  | _ :: _, _ => FalseS
+  end.
+
+(** What the reduction of [Quot.lift] needs of the domains of its type: the
+    quotient argument is a class of [α] and the function respects [r]. *)
+Definition lift_ok (g : genv) (v : valuation) (T : term) : SProp :=
+  forall α r β f h x, tele_in g v T (fun _ => ∅) [α; r; β; f; h; x] ->
+    (∃ a ∈ α, x ≡ qcls α r a) ∧ (∀ a ∈ α, ∀ b ∈ α, qrel r a b -> app f a ≡ app f b).
+
+(** The values above depend only on the interpretation of the products of
+    the type, so they transfer along any agreement of the interpretations
+    on a class of terms closed under the components of products. *)
+Section QuotExt.
+  Context (g g' : genv) (v v' : valuation) (P : nat -> term -> bool)
+    (hP : forall k t γ, P k t = true -> interp g v γ t ≡ interp g' v' γ t)
+    (hprod : forall k na s1 s2 A B, P k (tProd na s1 s2 A B) = true -> P k A = true /\ P (S k) B = true).
+
+  Lemma pi_lam_sem_ext n body : forall T k γ, P k T = true ->
+    pi_lam_sem g v n body T γ ≡ pi_lam_sem g' v' n body T γ.
+  Proof.
+    induction n as [|n IH]; intros T k γ hT; [reflexivity|].
+    destruct T; try reflexivity. cbn. destruct (hprod _ _ _ _ _ _ hT) as [hA hB].
+    destruct Sort.is_propositional; [reflexivity|].
+    apply lam_ext; [exact (hP _ _ _ hA)|]. intros a _. exact (IH _ _ _ hB).
+  Qed.
+
+  Lemma quot_val_ext k T : P 0 T = true -> quot_val g v k T ≡ quot_val g' v' k T.
+  Proof. exact (pi_lam_sem_ext _ _ T 0 _). Qed.
+
+  Lemma tele_in_ext xs : forall T k ρ, P k T = true -> tele_in g v T ρ xs -> tele_in g' v' T ρ xs.
+  Proof.
+    induction xs as [|x xs IH]; intros T k ρ hT h; [exact ttS|].
+    destruct T; try solve [destruct h]. destruct (hprod _ _ _ _ _ _ hT) as [hA hB].
+    exact (mkAndS (transpS (fun X => x ∈ X) (hP _ _ _ hA) (fstS h)) (IH _ _ _ hB (sndS h))).
+  Qed.
+End QuotExt.
+
+Lemma lift_ok_ext g g' v v' (P : nat -> term -> bool)
+  (hP : forall k t γ, P k t = true -> interp g' v' γ t ≡ interp g v γ t)
+  (hprod : forall k na s1 s2 A B, P k (tProd na s1 s2 A B) = true -> P k A = true /\ P (S k) B = true)
+  T : P 0 T = true -> lift_ok g v T -> lift_ok g' v' T.
+Proof.
+  intros hT h α r β f hh x ht. exact (h α r β f hh x (tele_in_ext _ _ _ _ P hP hprod _ _ 0 _ hT ht)).
+Qed.
+
 Section Sound.
   Context {cf : checker_flags} (Σ : global_env_ext) (g : genv).
   Context (hg : genv_ok g).
@@ -339,6 +476,16 @@ Section Sound.
   Context (hdelta : forall c cb b u v γ,
     declared_constant Σ c cb -> cb.(cst_body) = Some b ->
     g.(g_const) c u v ≡ interp g v γ (subst_instance u b)).
+  (** A quotient constant denotes its value [quot_val]. *)
+  Context (hquot : forall c cb k u v,
+    declared_constant Σ c cb -> cb.(cst_quot) = Some k ->
+    g.(g_const) c u v ≡ quot_val g (subst_instance_valuation u v) k cb.(cst_type)).
+  Context (hquot_ty : forall c cb k,
+    declared_constant Σ c cb -> cb.(cst_quot) = Some k ->
+    exists q m e, cb.(cst_type) = quot_type q m e k).
+  Context (hquot_lift : forall c cb u v,
+    declared_constant Σ c cb -> cb.(cst_quot) = Some QuotLift ->
+    lift_ok g (subst_instance_valuation u v) cb.(cst_type)).
 
   (** A typed term is in the fragment, denotes an element of its type, and
       where it is a fixpoint applied to arguments, the block has a unique
@@ -418,7 +565,86 @@ Section Sound.
   Definition PArgs (Γ : context) (t : term) : Type :=
     All (fun a => Pty Γ a.(aa_arg) a.(aa_dom) × PabsT0 Γ a.(aa_arg)) (spine_annots t).
 
-  Definition PtyX (Γ : context) (t T : term) : Type := Pty Γ t T × PabsT Γ t × PArgs Γ t.
+  (** Every node of the application spine of [t] has its function in the
+      interpretation of the node's annotated product and its argument in the
+      annotated domain; at the top node, the type is in the annotated
+      codomain sort.  The reduction rules of quotients read the spines of
+      constants through these annotations. *)
+  Fixpoint spine_ok v γ (t : term) : SProp :=
+    match t with
+    | tApp na sA sB A B f u =>
+      interp g v γ f ∈ interp g v γ (tProd na sA sB A B) ∧ interp g v γ u ∈ interp g v γ A ∧ spine_ok v γ f
+    | _ => TrueS
+    end.
+
+  Definition top_ok v γ (t T : term) : SProp :=
+    match t with
+    | tApp _ _ sB _ _ _ _ => interp g v γ T ∈ interp_sort v sB
+    | _ => TrueS
+    end.
+
+  Definition PHd (Γ : context) (t T : term) : Type :=
+    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+           spine_ok v γ t ∧ top_ok v γ t T).
+
+  Lemma spine_ok_head v γ H l : spine_ok v γ (mkApps H l) -> spine_ok v γ H.
+  Proof.
+    induction l as [|a l IH] in H |- *; cbn; [exact (fun h => h)|]. intros h.
+    pose proof (IH _ h) as h'. cbn [spine_ok mkApp] in h'. exact (sndS (sndS h')).
+  Qed.
+
+  Lemma dead_spine v γ H l : top_prop H = true -> spine_ok v γ (mkApps H l) -> top_prop (mkApps H l) = true.
+  Proof.
+    induction l as [|a l IH] in H |- *; cbn; [easy|]. intros hH h. apply IH; [|exact h].
+    pose proof (spine_ok_head _ _ _ _ h) as h'. cbn [spine_ok mkApp] in h'.
+    exact (dead_node _ _ _ _ _ _ _ _ _ _ (interp_node_prop g v γ H hH) (fstS h') (fstS (sndS h'))).
+  Qed.
+
+  Lemma dead_spine_some v γ H l rest : nonprop_nodes l = false ->
+    spine_ok v γ (mkApps (mkApps H l) rest) -> top_prop (mkApps (mkApps H l) rest) = true.
+  Proof.
+    induction l as [|a l IH] in H |- *; cbn; [discriminate|].
+    destruct (Sort.is_propositional (aa_scod a)) eqn:ha; cbn.
+    - intros _. rw -mkApps_app. intros h. exact (dead_spine v γ (mkApp a H) _ ha h).
+    - exact (IH _).
+  Qed.
+
+  Lemma close_prop v γ t T u : top_prop t = true -> top_ok v γ t T ->
+    interp g v γ t ∈ interp g v γ T -> interp g v γ u ∈ interp g v γ T -> interp g v γ t ≡ interp g v γ u.
+  Proof.
+    destruct t; try discriminate. cbn [top_prop top_ok]. intros hp hT ht hu.
+    rw (interp_sort_prop v _ hp) in hT. apply ZFinpower in hT. exact (oneS_unique _ _ _ hT ht hu).
+  Qed.
+
+  (** The environment the arguments of a spine extend. *)
+  Fixpoint args_env v γ (l : list app_annot) (ρ : nat -> ZFSet) : nat -> ZFSet :=
+    match l with
+    | [] => ρ
+    | a :: l => args_env v γ l (scons (interp g v γ a.(aa_arg)) ρ)
+    end.
+
+  Lemma spine_pi_lam v γ w l : forall H T ρ body,
+    nonprop_lams #|l| T = true -> nonprop_nodes l = true -> spine_ok v γ (mkApps H l) ->
+    interp g v γ H ≡ pi_lam_sem g w #|l| body T ρ ->
+    interp g v γ (mkApps H l) ≡ body (args_env v γ l ρ) ∧
+    tele_in g w T ρ (map (fun a => interp g v γ a.(aa_arg)) l).
+  Proof.
+    induction l as [|a l IH]; intros H T ρ body; cbn; [intros _ _ _ e; exact (mkAndS e ttS)|].
+    destruct T; try discriminate. cbn. intros hTT hll hsp e. apply andb_prop in hTT as [hs hT]. apply andb_prop in hll as [ha hl].
+    apply negb_true_iff in hs, ha. rw hs in e.
+    pose proof (spine_ok_head _ _ _ _ hsp) as h. cbn [spine_ok mkApp] in h.
+    have hF := transpS (fun X => X ∈ _) e (fstS h).
+    have hx := lam_node_dom _ _ _ _ _ _ _ _ _ _ _ ha hF (fstS (sndS h)).
+    refine (let e2 := IH _ T2 _ body hT hl hsp _ in mkAndS (fstS e2) (mkAndS hx (sndS e2))).
+    refine (trans (interp_node _ _ _ _ _ _ _ _ _ _ ha) _).
+    refine (trans (fequal (fun X => app X _) e) _).
+    exact (app_lam _ _ _ hx).
+  Qed.
+
+  Lemma phd_noapp Γ t T : isApp t = false -> PHd Γ t T.
+  Proof. intros h. constructor. intros v γ _ _. destruct t; try discriminate h; split; exact ttS. Qed.
+
+  Definition PtyX (Γ : context) (t T : term) : Type := Pty Γ t T × PabsT Γ t × (PArgs Γ t × PHd Γ t T).
 
   (** ** Typed telescopes of arguments *)
 
@@ -2624,12 +2850,12 @@ Section Sound.
     exact (not_it_mkLambda_or_LetIn_snoc t Δ d T s t0 hl hlet).
   Qed.
 
-  Lemma ptyx_intro Γ t T : Pty Γ t T -> PabsT Γ t -> PArgs Γ t -> PtyX Γ t T.
-  Proof. intros hp ha hr. exact (hp, (ha, hr)). Qed.
+  Lemma ptyx_intro Γ t T : Pty Γ t T -> PabsT Γ t -> PArgs Γ t -> PHd Γ t T -> PtyX Γ t T.
+  Proof. intros hp ha hr hh. exact (hp, (ha, (hr, hh))). Qed.
 
   Lemma ptyx_atom Γ t T : isLambda t = false -> (forall na sB b B t1 T1, t <> tLetIn na sB b B t1 T1) ->
     isApp t = false -> Pty Γ t T -> PabsT0 Γ t -> PtyX Γ t T.
-  Proof. intros hl hlet ha hp h. exact (hp, (pabsT_of_atom Γ t hl hlet h, pargs_noapp Γ t ha)). Qed.
+  Proof. intros hl hlet ha hp h. exact (hp, (pabsT_of_atom Γ t hl hlet h, (pargs_noapp Γ t ha, phd_noapp Γ t T ha))). Qed.
 
   Ltac ptyx_atom_tac := apply ptyx_atom; [reflexivity|intros ? ? ? ? ? ? ?; discriminate|reflexivity| |].
 
@@ -2668,7 +2894,7 @@ Section Sound.
       intros Γ na A t B s1 s2 hA _ XB _ Xt. pose proof XB as [[hwB [hB]] _]. pose proof Xt as [[hwt [ht]] _].
       destruct (lift_sort hA) as [[_ XA] _]. pose proof XA as [[hwA [hA']] _].
       apply ptyx_intro; [|exact (pabsT_lambda _ _ _ _ _ _ _ (pabs_lambda _ _ _ _ _ _ _ (ptyx_pabs0 XA) (ptyx_pabs0 Xt)) Xt.2.1)
-                         |apply pargs_noapp; reflexivity].
+                         |apply pargs_noapp; reflexivity|apply phd_noapp; reflexivity].
       split; [cbn; now rw hwA hwB hwt|]. refine (box2 _ (fun _ _ _ _ => ttS)). intros v γ hv hγ. cbn.
       assert (hext : forall a, a ∈ interp g v γ A -> sat_ctx g v (scons a γ) (Γ ,, vass na s1 A)).
       { intros a ha. cbn. split; [exact hγ|split; [exact ha|exact ttS]]. }
@@ -2685,7 +2911,7 @@ Section Sound.
       intros Γ na b B t A s sA hb _ XA _ Xt. pose proof XA as [[hwA [hA]] _]. pose proof Xt as [[hwt [ht htk]] _].
       destruct (lift_sort hb) as [[_ [[hwB _] _]] [_ Xb]]. pose proof Xb as [[hwb [hb']] _].
       apply ptyx_intro; [|exact (pabsT_letin _ _ _ _ _ _ _ Xb.1 (pabs_letin _ _ _ _ _ _ _ Xb.1 (ptyx_pabs0 Xb) (ptyx_pabs0 Xt)) Xt.2.1)
-                         |apply pargs_noapp; reflexivity].
+                         |apply pargs_noapp; reflexivity|apply phd_noapp; reflexivity].
       assert (hext : forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
                        sat_ctx g v (scons (interp g v γ b) γ) (Γ ,, vdef na s b B)).
       { intros v γ hv hγ. cbn. split; [exact hγ|split; [exact (hb' v γ hv hγ)|reflexivity]]. }
@@ -2699,8 +2925,14 @@ Section Sound.
       destruct (lift_sort hA) as [[_ [[hwA _] _]] _].
       apply ptyx_intro.
       2: { apply pabsT_of_atom; [reflexivity|intros ? ? ? ? ? ? ?; discriminate|].
-           exact (pabs_app _ _ _ _ _ _ _ _ (ptyx_pabs0 Xt) Xt.2.2 (ptyx_pabs0 Xu) Xu.1). }
-      2: exact (pargs_app _ _ _ _ _ _ _ _ Xt.2.2 Xu.1 (ptyx_pabs0 Xu)).
+           exact (pabs_app _ _ _ _ _ _ _ _ (ptyx_pabs0 Xt) Xt.2.2.1 (ptyx_pabs0 Xu) Xu.1). }
+      2: exact (pargs_app _ _ _ _ _ _ _ _ Xt.2.2.1 Xu.1 (ptyx_pabs0 Xu)).
+      2: { destruct Xt as [_ [_ [_ [hht]]]]. constructor. intros v γ hv hγ. cbn [spine_ok top_ok].
+           split; [split; [exact (ht v γ hv hγ)|split; [exact (hu v γ hv hγ)|exact (fstS (hht v γ hv hγ))]]|].
+           refine (transpS (fun X => X ∈ _) (sym (interp_subst0 _ _ _ _ _)) _).
+           assert (hs : sat_ctx g v (scons (interp g v γ u) γ) (Γ ,, vass na sA A)).
+           { cbn. split; [exact hγ|split; [exact (hu v γ hv hγ)|exact ttS]]. }
+           pose proof (hB v _ hv hs) as e. cbn in e. exact e. }
       split; [cbn; now rw hwA hwB hwt hwu|]. refine (box2 _ (fun v γ hv hγ => htk v γ hv hγ)). intros v γ hv hγ. cbn.
       refine (transpS (fun X => _ ∈ X) (sym (interp_subst0 _ _ _ _ _)) _).
       pose proof (ht v γ hv hγ) as htv. pose proof (hu v γ hv hγ) as huv. cbn in htv.
@@ -2756,7 +2988,12 @@ Section Sound.
       intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
     - (* type_Cumul *)
       intros Γ t A B s _ Xt _ _ _ [hAB]. pose proof Xt as [[hwt [ht htk]] _].
-      apply ptyx_intro; [|exact Xt.2.1|exact Xt.2.2]. split; [exact hwt|].
+      apply ptyx_intro; [|exact Xt.2.1|exact Xt.2.2.1|].
+      2: { destruct Xt as [_ [_ [_ [hht]]]]. constructor. intros v γ hv hγ.
+           destruct (hht v γ hv hγ) as [h1 h2]. split; [exact h1|].
+           destruct t; cbn in h2 |- *; try exact ttS.
+           exact (transpS (fun X => X ∈ _) (sndS (hAB v γ hv hγ)) h2). }
+      split; [exact hwt|].
       refine (box2 _ htk). intros v γ hv hγ.
       exact (transpS (fun X => _ ∈ X) (sndS (hAB v γ hv hγ)) (ht v γ hv hγ)).
     - (* cumul_Trans *)
@@ -3025,6 +3262,62 @@ Section Sound.
         refine (trans (fequal (fun y => dnth (proj_arg p) (psnd y)) (hctor _ 0 _ _ u' v _ hd)) _).
         unfold ctor_sem. fold n.
         refine (trans (proj_dnth idecl (proj_arg p) (skipn n vals) hrel ltac:(lia)) _). rw hnk. exact harg.
+    - (* cumul_quot_lift *)
+      intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
+        hl hk hm hmk hnode hfa hm3 _ Xq _ _ Xt _ Xu.
+      pose proof Xt as [[_ [ht]] [_ [_ [hht]]]]. pose proof Xu as [[_ [hu]] [_ [_ [hhu]]]].
+      pose proof Xq as [_ [_ [_ [hhq]]]].
+      apply pcm_intro; [exact (box ht)|]. constructor. intros v γ hv hγ.
+      pose proof (ht v γ hv hγ) as htv. pose proof (hu v γ hv hγ) as huv.
+      pose proof (hht v γ hv hγ) as [hsp htop]. pose proof (hhu v γ hv hγ) as [hspu htopu].
+      change (mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)) with
+        (mkApps (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) args) in *.
+      destruct (nonprop_nodes [n1; n2; n3; n4; n5; n6]) eqn:hnp.
+      2: exact (close_prop v γ _ T _ (dead_spine_some v γ _ _ _ hnp hsp) htop htv huv).
+      change (mkApps n4.(aa_arg) (fa :: args)) with (mkApps (mkApp fa n4.(aa_arg)) args) in *.
+      destruct (Sort.is_propositional fa.(aa_scod)) eqn:hfp.
+      { exact (sym (close_prop v γ _ T _ (dead_spine v γ (mkApp fa n4.(aa_arg)) args hfp hspu) htopu huv htv)). }
+      apply interp_mkApps_cong.
+      destruct (hquot_ty lift decl QuotLift hl hk) as [q [m [e hT]]].
+      destruct (spine_pi_lam v γ (subst_instance_valuation u v) [n1; n2; n3; n4; n5; n6]
+        (tConst lift u) decl.(cst_type) (fun _ => ∅) (quot_sem QuotLift)
+        ltac:(rw hT; reflexivity) hnp (spine_ok_head _ _ _ _ hsp) (hquot lift decl QuotLift u v hl hk))
+        as [hv6 htl].
+      destruct (hquot_lift lift decl u v hl hk _ _ _ _ _ _ htl) as [[a0 [ha0 ex]] hresp].
+      refine (trans hv6 _). clear hv6. cbn [quot_sem args_env scons].
+      refine (sym (trans (interp_node _ _ _ _ _ _ _ _ _ _ hfp) _)). rw hfa.
+      (* the matched argument is the [Quot.mk] spine, the class of [a] *)
+      destruct (hhq v γ hv hγ) as [hspq _]. rw hnode in hspq ex |- *.
+      destruct (nonprop_nodes [m1; m2; m3]) eqn:hnm.
+      2: { have hd := dead_spine_some v γ (tConst mk u') [m1; m2; m3] [] hnm hspq. cbn in hd.
+           rw hm3 in hd. discriminate hd. }
+      destruct (hquot_ty mk decl' QuotMk hm hmk) as [q' [m' [e' hT']]].
+      destruct (spine_pi_lam v γ (subst_instance_valuation u' v) [m1; m2; m3]
+        (tConst mk u') decl'.(cst_type) (fun _ => ∅) (quot_sem QuotMk)
+        ltac:(rw hT'; reflexivity) hnm hspq (hquot mk decl' QuotMk u' v hm hmk)) as [emk htm].
+      rw hT' in htm.
+      have ha' : interp g v γ m3.(aa_arg) ∈ interp g v γ m1.(aa_arg) := fstS (sndS (sndS htm)).
+      have emk' : interp g v γ (mkApps (tConst mk u') [m1; m2; m3]) ≡
+        qcls (interp g v γ m1.(aa_arg)) (interp g v γ m2.(aa_arg)) (interp g v γ m3.(aa_arg)) := emk.
+      have hin := transpS (fun X => interp g v γ m3.(aa_arg) ∈ X) (trans (sym emk') ex) (qcls_self _ _ _ ha').
+      destruct (qcls_inv _ _ _ _ hin) as [_ hqa].
+      refine (sym (trans (fequal (fun X => ⋃ (repl X _)) ex) _)).
+      refine (trans (qlift_cls _ _ (app _) a0 hresp ha0) _).
+      exact (sym (qcls_const _ _ (app _) a0 _ hresp ha0 hqa)).
+    - (* cumul_quot_ind *)
+      intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
+        hi hk _ _ _ _ _ _ _ _ Xt _ Xu.
+      pose proof Xt as [[_ [ht]] [_ [_ [hht]]]]. pose proof Xu as [[_ [hu]] _].
+      apply pcm_intro; [exact (box ht)|]. constructor. intros v γ hv hγ.
+      pose proof (hht v γ hv hγ) as [hsp htop].
+      change (mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args)) with
+        (mkApps (mkApp n1 (tConst ind u)) (n2 :: n3 :: n4 :: n5 :: args)) in *.
+      refine (close_prop v γ _ T _ (dead_spine v γ _ _ _ hsp) htop (ht v γ hv hγ) (hu v γ hv hγ)).
+      pose proof (spine_ok_head _ _ _ _ hsp) as h. cbn [spine_ok mkApp] in h.
+      destruct (hquot_ty ind decl QuotInd hi hk) as [q [m [e hT]]].
+      have e0 := hquot ind decl QuotInd u v hi hk. rw hT in e0.
+      refine (dead_node _ _ _ _ _ _ _ _ _ _ (trans e0 _) (fstS h) (fstS (sndS h))).
+      cbn. reflexivity.
     - (* cumul_PI *)
       intros Γ pb t u A _ [[_ [ht]] _] _ [[_ [hu]] _] [s [[_ [[_ [hA]] _]] hrel]].
       apply pcm_intro; [exact (box ht)|].

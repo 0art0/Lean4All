@@ -20,7 +20,8 @@ Fixpoint safe_axioms_declsb (em ac : bool) (decls : global_declarations) : bool 
   match decls with
   | [] => true
   | (_, ConstantDecl cb) :: rest =>
-    option_default (fun _ => true) cb.(cst_body) (safe_axiom_type em ac rest cb.(cst_type)) &&
+    option_default (fun _ => true) cb.(cst_body)
+      (option_default (fun _ => true) cb.(cst_quot) (safe_axiom_type em ac rest cb.(cst_type))) &&
     safe_axioms_declsb em ac rest
   | (_, InductiveDecl _) :: rest => safe_axioms_declsb em ac rest
   end.
@@ -28,8 +29,10 @@ Fixpoint safe_axioms_declsb (em ac : bool) (decls : global_declarations) : bool 
 Lemma safe_axioms_declsb_spec em ac decls : safe_axioms_declsb em ac decls <-> safe_axioms_decls em ac decls.
 Proof.
   induction decls as [|[kn [cb|mdecl]] rest IH]; cbn; [easy| |exact IH].
-  rw andb_and IH. destruct (cst_body cb); cbn; [|intuition congruence].
-  split; intros [h1 h2]; split; try exact h2; [discriminate|reflexivity].
+  rw andb_and IH. destruct (cst_body cb); cbn.
+  - split; intros [h1 h2]; split; try exact h2; [discriminate|reflexivity].
+  - destruct (cst_quot cb); cbn; [|intuition congruence].
+    split; intros [h1 h2]; split; try exact h2; [intros _ e; discriminate e|reflexivity].
 Qed.
 
 Definition safe_axiomsb (Σ : global_env) : bool := safe_axioms_declsb false false Σ.(declarations).
@@ -188,13 +191,16 @@ Proof.
 Qed.
 
 Definition axiom_freeb (Σ : global_env) : bool :=
-  forallb (fun d => match d.2 with ConstantDecl cb => option_default (fun _ => true) cb.(cst_body) false | InductiveDecl _ => true end)
+  forallb (fun d => match d.2 with
+                    | ConstantDecl cb =>
+                      option_default (fun _ => true) cb.(cst_body) (option_default (fun _ => true) cb.(cst_quot) false)
+                    | InductiveDecl _ => true end)
     Σ.(declarations).
 
 Lemma axiom_freeb_spec Σ : axiom_freeb Σ <-> axiom_free Σ.
 Proof.
   apply forallb_Forall_iff. intros [kn [cb|mdecl]]; cbn; [|easy].
-  destruct (cst_body cb); cbn; intuition congruence.
+  destruct (cst_body cb), (cst_quot cb); cbn; intuition congruence.
 Qed.
 
 Lemma axiom_freeP Σ : reflect (axiom_free Σ) (axiom_freeb Σ).
