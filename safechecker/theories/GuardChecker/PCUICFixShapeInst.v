@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICCa
      PCUICClosed PCUICClosedTyp PCUICInstConv PCUICGuardCorrectSpec PCUICGuardSpecification
      PCUICGlobalEnv PCUICClosedConv PCUICOnFreeVars PCUICOnFreeVarsConv PCUICRenameConv
      PCUICUnivSubst PCUICTactics PCUICAnnotationSkeleton PCUICFixObligationSubst.
-From MetaRocq.SafeChecker.guard Require Import PCUICFixShapeNameless PCUICFixShape
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShapeNameless PCUICFixShape
      PCUICFixShapeSubst PCUICFixShapeSkeleton PCUICGuardCorrectProofs PCUICStructuralGuard.
 Import FixShape.
 

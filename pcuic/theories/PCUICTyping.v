@@ -257,7 +257,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
     wf_fixpoint Σ mfix ->
     (* the obligations of the guard ([PCUICFixObligation.v]); for the
-       recursor-shaped guard [safechecker/theories/guard/PCUICStructuralGuard.v],
+       recursor-shaped guard [safechecker/theories/GuardChecker/PCUICStructuralGuard.v],
        the bodies are minor premises of the recursor of the inductive they
        recurse on *)
     All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->

@@ -106,6 +106,6 @@ Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : Gu
 Proof.
   unfold check_template_kernel_environment.
   apply (proj1 (hasdef_equiv _ _ _)).
-  exact (direct_kernel_environment_complete template_guard (template_guard_resources assumptions)
-    (fun Σ ds _ translated => sq (template_guard_complete Σ ds translated)) Σ raw valid erased).
+  exact (direct_kernel_environment_complete template_recursive_guard (template_guard_resources assumptions)
+    (fun Σ ds wfΣ translated => sq (template_guard_complete Σ ds translated wfΣ)) Σ raw valid erased).
 Qed.

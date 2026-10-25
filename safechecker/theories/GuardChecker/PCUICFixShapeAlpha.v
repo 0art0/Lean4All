@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICEquality
      PCUICAnnotationSkeleton PCUICNamelessDef.
-From MetaRocq.SafeChecker.guard Require Import PCUICFixShape.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From Equations.Prop Require Import DepElim.
 
 (** * The recursor-shaped guard is invariant under alpha-equivalence

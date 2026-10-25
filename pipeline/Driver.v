@@ -26,17 +26,20 @@
       [cf] with [use_sprop = sprop], the correctness of the PCUIC guard
       ([PCUICGuardSpecification.GuardCheckerCorrect]), the coincidence of the
       Template guard with it ([TemplateGuardCoincide], for fixpoints and
-      cofixpoints), its fixpoint obligation soundness
-      ([TemplateGuardObligations]), and
+      cofixpoints; the kernel's syntactic restrictions on recursive blocks
+      are not part of it: [template_recursive_guard] decides them with a
+      proof, [TemplateRecursiveWellformed]), its fixpoint obligation
+      soundness ([TemplateGuardObligations]), and
       [direct_kernel_assumptions]: [Property1], [DeepNormalizationIn] and
       [DeclarativeComparisonInjectivity] of every well-formed environment;
     - the guard: the shell passes [accept_all_guard] and
       [direct_unguarded_template_guard], as the arena extraction does.
-      This checks the syntactic [wf_fixpoint]/[wf_cofixpoint] restrictions,
-      with typed soundness [direct_unguarded_guard_spec], but does not check
-      termination or productivity. The certificate above is still assumed:
-      no closed normalization certificate for this unguarded kernel is
-      claimed. The set-model consistency theorems apply to
+      The syntactic [wf_fixpoint]/[wf_cofixpoint] restrictions are checked
+      ([template_recursive_guard]); termination and productivity are not.
+      At this pair the coincidence is [direct_unguarded_guard_coincide] and
+      the obligations [direct_unguarded_guard_obligations]; the rest of the
+      certificate above is still assumed: no closed normalization
+      certificate for this unguarded kernel is claimed. The set-model consistency theorems apply to
       [structural_guard_checker], not to these executable verdicts;
     - Rocq's extraction, the OCaml realizations of [bool], [list], [option],
       [byte] (as [char]) and of the primitive integers, floats and strings,
@@ -57,7 +60,8 @@ From MetaRocq.Common Require Import config Kernames.
 From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateExportPipeline PCUICUncheckedGuard TemplateDirectUnguardedGuard.
+  TemplateExportPipeline.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICUncheckedGuard TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec.
 Import LeanTranslate(import_result(..)).
 Import ImportUnified(dialect(..), detect_dialect, import_env, reprint).

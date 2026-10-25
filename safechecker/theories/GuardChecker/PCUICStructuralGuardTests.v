@@ -32,8 +32,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICPretty.
-From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
-From MetaRocq.SafeChecker Require Import PCUICUncheckedGuard.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICUncheckedGuard.
 Set Default Goal Selector "!".
 
 Definition g_name : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.

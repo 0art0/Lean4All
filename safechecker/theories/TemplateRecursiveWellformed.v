@@ -1,36 +1,41 @@
 (* Distributed under the terms of the MIT license. *)
-(** * The direct checker's oracle for the unguarded kernel
+(** * The syntactic restrictions on recursive blocks, on Template syntax
 
-    At the guard [accept_all_guard] the kernel's guard holds of every block
-    and asks for no obligation, so of [direct_recursive_guard_spec] only the
-    syntactic restrictions [wf_fixpoint] and [wf_cofixpoint] remain.  The
-    oracle below decides them on the Template block it is given, reading
-    inductive declarations from the staged environment.
+    [type_Fix] and [type_CoFix] ask two things of a recursive block besides
+    the typing of its definitions: the guard ([fix_guard], [cofix_guard],
+    a parameter of the development) and the syntactic restrictions
+    [wf_fixpoint] and [wf_cofixpoint]: every body is a lambda, every
+    definition recurses on (or produces) an inductive of the same completed
+    block, whose finiteness matches and which has no eta record.  This file
+    decides the restrictions on the Template block the direct checker sees,
+    reading inductive declarations from the staged environment, independently
+    of whatever guard is in force.
 
     A Template term does not determine its PCUIC source: [trans] flattens an
     application whose head is an inductive node into the node's spine, so
     [tApp (tInd i u l) a] and [tInd i u (l ++ [a])] have one image.  The first
     is never well typed (an inductive node has a sort as its type, not a
     product; [Property1] says these are not convertible), and the declared
-    types are typed.  This is why the oracle's specification below assumes
-    [Property1], which [direct_inductive_resources] supplies. *)
+    types are typed.  This is why soundness assumes [Property1].  Completeness
+    needs no injectivity: a node translates to a spine.  Both directions use
+    the typing of the definitions' types, completeness only to see that the
+    kernel's verdict concerns a declared, hence completed, block.
+
+    The oracle at [accept_all_guard] ([TemplateDirectUnguardedGuard]) and the
+    combination with a Template guard ([TemplateGuardSpecification]) build
+    on this file. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
-  PCUICTelescopeWf PCUICAnnotatedSmash PCUICAnnotatedTypingBoundary.
+  PCUICTelescopeWf PCUICAnnotatedSmash PCUICAnnotatedTypingBoundary PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate
   PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateConversionAgreements TemplateStagedEnvironment
-  TemplateDirectProjectionFields TemplateDirectCheckRecursive TemplateDirectInductiveCheck
-  TemplateDirectInductiveCorrectness TemplateDirectKernelEnvironment TemplateGuardSpecification.
+  TemplateConversionAgreements TemplateStagedEnvironment TemplateDirectProjectionFields.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
-From Partial Require Import Util Partial.
-From MetaRocq.SafeChecker Require Import PCUICUncheckedGuard.
-#[local] Existing Instances accept_all_guard accept_all_guard_correct.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -103,12 +108,6 @@ Definition direct_wf_cofixpoint ds (mfix : TemplateBasicAst.mfixpoint Ast.term) 
       forallb (eqb ind) inds && direct_check_recursivity_kind ds ind CoFinite
   | _ => false
   end.
-
-(** The oracle: the kernel's syntactic restrictions on recursive blocks, and
-    no guard. *)
-Definition direct_unguarded_guard : direct_staged_guard :=
-  fun _ _ _ ds is_cofix _ mfix =>
-    if is_cofix then direct_wf_cofixpoint ds mfix else direct_wf_fixpoint ds mfix.
 
 (** ** Translation of the checks *)
 
@@ -207,18 +206,129 @@ Qed.
 
     A typed term whose image is an inductive spine is an inductive node: an
     application whose head is a node would type the node at a product. *)
-Lemma direct_typing_ind_sort {cf : checker_flags} {Σ : global_env_ext} {Γ i u l T} :
+Lemma direct_typing_ind_sort {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ i u l T} :
   Σ ;;; Γ |- tInd i u l : T -> ∑ r, Σ ;;; Γ |- tInd i u l : tSort r.
 Proof.
   intro h. depind h; [eexists; econstructor; eassumption|eauto].
 Qed.
 
+
+(** ** Completeness of the translation of the checks
+
+    These directions are syntactic: a node translates to a spine, so what the
+    kernel's [destInd] sees, [direct_destInd] sees too. *)
+
+Lemma direct_destInd_complete t x : destInd t = Some x -> direct_destInd (trans t) = Some x.
+Proof.
+  destruct t; cbn [destInd]; try discriminate. intro e. cbn [trans].
+  rw direct_destInd_mkApps. exact e.
+Qed.
+
+Lemma direct_check_one_fix_complete d mind :
+  check_one_fix d = Some mind -> direct_check_one_fix (template_erased_definition d) = Some mind.
+Proof.
+  destruct d as [na ty b arg s]. unfold direct_check_one_fix, check_one_fix, template_erased_definition.
+  cbn [TemplateBasicAst.dtype TemplateBasicAst.rarg dtype rarg].
+  change (direct_decompose_prod_assum [] (trans ty)) with (direct_decompose_prod_assum (trans_local []) (trans ty)).
+  rw direct_decompose_prod_assum_trans.
+  destruct (decompose_prod_assum [] ty) as [ctx c].
+  change (direct_smash_context [] (trans_local ctx)) with (direct_smash_context (trans_local []) (trans_local ctx)).
+  rw direct_smash_context_trans. unfold trans_local. rw -map_rev nth_error_map.
+  destruct (nth_error (List.rev (smash_context [] ctx)) arg) as [argd|]; [|discriminate].
+  cbn [option_map trans_decl TemplateBasicAst.decl_type].
+  destruct (destInd argd.(decl_type)) as [[[m i] u]|] eqn:found; [|discriminate].
+  rw (direct_destInd_complete _ _ found). trivial.
+Qed.
+
+Lemma direct_check_one_cofix_complete d mind :
+  check_one_cofix d = Some mind -> direct_check_one_cofix (template_erased_definition d) = Some mind.
+Proof.
+  destruct d as [na ty b arg s]. unfold direct_check_one_cofix, check_one_cofix, template_erased_definition.
+  cbn [TemplateBasicAst.dtype dtype].
+  change (direct_decompose_prod_assum [] (trans ty)) with (direct_decompose_prod_assum (trans_local []) (trans ty)).
+  rw direct_decompose_prod_assum_trans.
+  destruct (decompose_prod_assum [] ty) as [ctx c].
+  destruct (destInd c) as [[[m i] u]|] eqn:found; [|discriminate].
+  rw (direct_destInd_complete _ _ found). trivial.
+Qed.
+
+Lemma direct_checks_complete (check : def sort term -> option kername)
+    (direct : TemplateBasicAst.def Ast.term -> option kername) mfix inds :
+  (forall d mind, check d = Some mind -> direct (template_erased_definition d) = Some mind) ->
+  map_option_out (map check mfix) = Some inds ->
+  map_option_out (map direct (map template_erased_definition mfix)) = Some inds.
+Proof.
+  intro complete. induction mfix as [|d mfix ih] in inds |- *; cbn; [easy|].
+  destruct (check d) as [m|] eqn:found; [|discriminate].
+  rw (complete _ _ found).
+  destruct (map_option_out (map check mfix)) as [ms|]; [|discriminate].
+  intro same. injection same as <-. now rw (ih _ eq_refl).
+Qed.
+
+(** The staged entry a declared block with a nonempty, eliminable body list
+    stands for is completed: a pending block has no elimination yet. *)
+Lemma direct_inductive_translation_complete {ds : global_declarations} {raw ind md} :
+  staged_declarations_translation ds raw ->
+  lookup_global ds ind = Some (InductiveDecl md) ->
+  forallb (fun idecl => is_allowed_ind_elimination idecl.(ind_kelim) sSProp) md.(ind_bodies) ->
+  md.(ind_bodies) <> [] ->
+  exists rmd, staged_completed_lookup raw ind = Some (Ast.Env.InductiveDecl rmd) /\
+    rmd.(Ast.Env.ind_finite) = md.(ind_finite) /\
+    map_option_out (map (trans_one_ind_body ind #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes)))) md.(ind_bodies)) =
+      Some rmd.(Ast.Env.ind_bodies).
+Proof.
+  intros translated source allowed nonempty.
+  pose proof (related := staged_lookup_translation _ _ ind translated).
+  rw source in related. unfold staged_completed_lookup.
+  destruct (staged_lookup raw ind) as [r|]; [|contradiction].
+  inversion related; subst.
+  - match goal with erased : trans_global_decl _ _ = Some _ |- _ => cbn [trans_global_decl] in erased;
+      destruct (trans_minductive_body ind md) as [b|] eqn:block; cbn in erased; [|discriminate];
+      injection erased as <- end.
+    unfold trans_minductive_body in block.
+    destruct (map_option_out _) as [bs|] eqn:bodies; cbn in block; [|discriminate].
+    injection block as <-. eexists. split; [reflexivity|]. split; reflexivity.
+  - exfalso. cbn [ind_bodies arities_decl] in allowed, nonempty.
+    match type of nonempty with map _ ?bs <> [] => destruct bs as [|body bodies] end;
+      [exact (nonempty eq_refl)|cbn in allowed; discriminate allowed].
+Qed.
+
+Lemma direct_block_checks_complete {Σ0 : global_env} {raw ind r} :
+  staged_declarations_translation Σ0.(declarations) raw ->
+  (forall md, lookup_env Σ0 ind = Some (InductiveDecl md) -> md.(ind_bodies) <> []) ->
+  check_recursivity_kind (lookup_env Σ0) ind r ->
+  is_true (direct_check_recursivity_kind raw ind r) /\
+  (is_true (check_no_projections (lookup_env Σ0) ind) -> is_true (direct_check_no_projections raw ind)).
+Proof.
+  intros translated nonempty.
+  unfold direct_check_recursivity_kind, check_recursivity_kind, direct_check_no_projections, check_no_projections.
+  destruct (lookup_env Σ0 ind) as [[cb|md]|] eqn:source; try discriminate.
+  move/andP => [finite eliminable].
+  destruct (direct_inductive_translation_complete translated source eliminable (nonempty _ eq_refl))
+    as [rmd [found [same bodies]]].
+  rw found same. split.
+  - apply/andP; split; [exact finite|].
+    rw (direct_map_option_out_forallb _
+      (fun idecl => is_allowed_ind_elimination idecl.(ind_kelim) sSProp)
+      (fun idecl => is_allowed_ind_elimination (Some idecl.(Ast.Env.ind_kelim)) sSProp) _ _ bodies);
+      [|exact eliminable].
+    intros x y body. unfold trans_one_ind_body in body.
+    destruct x.(ind_kelim) as [k|] eqn:kelim; [|discriminate]. injection body as <-. reflexivity.
+  - intro projections.
+    rw (direct_map_option_out_forallb _ (fun idecl => negb (eta_record idecl))
+      (fun idecl => negb (template_eta_record idecl)) _ _ bodies);
+      [|exact projections].
+    intros x y body. now rw (template_translated_eta_record _ _ _ _ _ _ body).
+Qed.
+
 Section Typed.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma direct_ind_not_product {Γ i u l na sA sB A B} :
   Σ ;;; Γ |- tInd i u l : tProd na sA sB A B -> False.
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gcc.
   intro hf. destruct (direct_typing_ind_sort hf) as [r hI].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [s hP].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hI) as [s' hS].
@@ -230,7 +340,7 @@ Qed.
 
 Lemma direct_typed_destInd {Γ t T x} :
   Σ ;;; Γ |- t : T -> direct_destInd (trans t) = Some x -> destInd t = Some x.
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gcc.
   induction t in Γ, T |- *; intros ht found; cbn [trans] in found.
   all: try (rw direct_destInd_mkApps in found).
   all: cbn [direct_destInd trans_prim] in found; try discriminate.
@@ -244,7 +354,7 @@ Qed.
 Lemma direct_decompose_typed {Γ Δ t T} :
   Σ ;;; Γ ,,, Δ |- t : T ->
   let '(ctx, c) := decompose_prod_assum Δ t in ∑ T', Σ ;;; Γ ,,, ctx |- c : T'.
-Proof using wfΣ.
+Proof using wfΣ gcc.
   induction t in Δ, T |- *; intro h; cbn [decompose_prod_assum]; try (now exists T).
   - exact (IHt2 (Δ ,, vass na sA t1) _ (inversion_Prod_codom h)).
   - destruct (inversion_LetIn_body (wfΣ := wfΣ) h) as [A hb].
@@ -255,7 +365,7 @@ Lemma direct_smash_typed {Γ ctx c T arg d} :
   Σ ;;; Γ ,,, ctx |- c : T ->
   nth_error (List.rev (smash_context [] ctx)) arg = Some d ->
   ∑ Γ' s, Σ ;;; Γ' |- d.(decl_type) : tSort s.
-Proof using wfΣ.
+Proof using wfΣ gcc.
   intros hc selected.
   pose proof (hw := annotated_wf_smash (wfΣ := wfΣ) (typing_wf_local hc)).
   pose proof (bound := nth_error_Some_length selected). rw List.length_rev in bound.
@@ -274,7 +384,7 @@ Proof using Type. intro h. exact (unlift_TypUniv h). Qed.
 Lemma direct_check_one_fix_sound {Γ d mind} :
   on_def_type (lift_typing1 (typing Σ)) Γ d ->
   direct_check_one_fix (template_erased_definition d) = Some mind -> check_one_fix d = Some mind.
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gcc.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold direct_check_one_fix, check_one_fix, template_erased_definition.
   cbn [TemplateBasicAst.dtype TemplateBasicAst.rarg dtype rarg] in *.
@@ -293,7 +403,7 @@ Qed.
 Lemma direct_check_one_cofix_sound {Γ d mind} :
   on_def_type (lift_typing1 (typing Σ)) Γ d ->
   direct_check_one_cofix (template_erased_definition d) = Some mind -> check_one_cofix d = Some mind.
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gcc.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold direct_check_one_cofix, check_one_cofix, template_erased_definition.
   cbn [TemplateBasicAst.dtype dtype] in *.
@@ -323,7 +433,7 @@ Lemma direct_wf_fixpoint_sound {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   direct_wf_fixpoint raw (map template_erased_definition mfix) -> wf_fixpoint Σ mfix.
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gcc.
   intros translated typed. unfold direct_wf_fixpoint, wf_fixpoint, wf_fixpoint_gen.
   move/andP => [lambdas rest]. apply/andP; split.
   - rw forallb_map in lambdas. erewrite forallb_ext; [exact lambdas|].
@@ -343,7 +453,7 @@ Lemma direct_wf_cofixpoint_sound {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   direct_wf_cofixpoint raw (map template_erased_definition mfix) -> wf_cofixpoint Σ mfix.
-Proof using wfΣ hInj.
+Proof using wfΣ hInj gcc.
   intros translated typed. unfold direct_wf_cofixpoint, wf_cofixpoint, wf_cofixpoint_gen.
   destruct (map_option_out (map direct_check_one_cofix (map template_erased_definition mfix)))
     as [[|ind inds]|] eqn:checks; try discriminate.
@@ -351,64 +461,107 @@ Proof using wfΣ hInj.
   move/andP => [same kind]. apply/andP; split; [exact same|].
   exact (direct_check_recursivity_kind_sound translated kind).
 Qed.
-End Typed.
+(** ** Completeness under typing
 
-(** ** The oracle's specification at [accept_all_guard] *)
+    The kernel's verdict concerns a declared block, which has a body; the
+    staged entry is then completed. *)
 
-Lemma direct_unguarded_guard_spec {cf : checker_flags}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) univs udecl retro raw :
+Lemma direct_declared_block_nonempty {Γ i u l T} :
+  Σ ;;; Γ |- tInd i u l : T ->
+  forall md, lookup_env Σ i.(inductive_mind) = Some (InductiveDecl md) -> md.(ind_bodies) <> [].
+Proof using wfΣ gcc.
+  intros hI md source.
+  destruct (inversion_tInd hI) as (mdecl & idecl & _ & [declared nth] & _).
+  pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) declared).
+  unfold declared_minductive_gen in look. rw source in look. injection look as <-.
+  intro empty. rw empty in nth. destruct i.(inductive_ind); discriminate nth.
+Qed.
+
+Lemma direct_check_one_fix_nonempty {Γ d mind} :
+  on_def_type (lift_typing1 (typing Σ)) Γ d -> check_one_fix d = Some mind ->
+  forall md, lookup_env Σ mind = Some (InductiveDecl md) -> md.(ind_bodies) <> [].
+Proof using wfΣ gcc.
+  intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
+  destruct d as [na ty b arg s]. unfold check_one_fix. cbn [dtype rarg] in *.
+  destruct (decompose_prod_assum [] ty) as [ctx c]. destruct decomposed as [T hc].
+  destruct (nth_error (List.rev (smash_context [] ctx)) arg) as [argd|] eqn:selected; [|discriminate].
+  destruct (direct_smash_typed hc selected) as [Γ' [s' typedArg]].
+  destruct argd.(decl_type) as [| | | | | | | | | [m k] u l | | | | | |]; cbn [destInd]; try discriminate.
+  intro same. injection same as <-. exact (direct_declared_block_nonempty typedArg).
+Qed.
+
+Lemma direct_check_one_cofix_nonempty {Γ d mind} :
+  on_def_type (lift_typing1 (typing Σ)) Γ d -> check_one_cofix d = Some mind ->
+  forall md, lookup_env Σ mind = Some (InductiveDecl md) -> md.(ind_bodies) <> [].
+Proof using wfΣ gcc.
+  intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
+  destruct d as [na ty b arg s]. unfold check_one_cofix. cbn [dtype] in *.
+  destruct (decompose_prod_assum [] ty) as [ctx c]. destruct decomposed as [T hc].
+  destruct c as [| | | | | | | | | [m k] u l | | | | | |]; cbn [destInd]; try discriminate.
+  intro same. injection same as <-. exact (direct_declared_block_nonempty hc).
+Qed.
+
+Lemma direct_wf_fixpoint_complete {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
-  direct_recursive_guard_spec (Σ := Σ) (direct_unguarded_guard univs udecl retro raw).
-Proof.
-  intros translated is_cofix Γ mfix wfΓ types bodies accepted.
-  destruct is_cofix; cbn [direct_unguarded_guard] in accepted.
-  - split; [exact I|].
-    exact (direct_wf_cofixpoint_sound wfΣ hInj translated types accepted).
-  - split; [exact I|]. split.
-    + exact (direct_wf_fixpoint_sound wfΣ hInj translated types accepted).
-    + apply sq. constructor.
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  wf_fixpoint Σ mfix -> direct_wf_fixpoint raw (map template_erased_definition mfix).
+Proof using wfΣ gcc.
+  intros translated typed. unfold direct_wf_fixpoint, wf_fixpoint, wf_fixpoint_gen.
+  move/andP => [lambdas rest]. apply/andP; split.
+  - rw forallb_map. erewrite forallb_ext; [exact lambdas|].
+    intro d. cbn [template_erased_definition TemplateBasicAst.dbody]. exact (direct_isLambda_trans _).
+  - revert rest.
+    destruct (map_option_out (map check_one_fix mfix)) as [[|ind inds]|] eqn:checks; try discriminate.
+    rw (direct_checks_complete _ _ _ _ direct_check_one_fix_complete checks).
+    move/andP => [/andP [same kind] projections].
+    assert (nonempty : forall md, lookup_env Σ ind = Some (InductiveDecl md) -> md.(ind_bodies) <> []).
+    { destruct mfix as [|d mfix']; [discriminate checks|].
+      cbn in checks. destruct (check_one_fix d) as [m|] eqn:first; [|discriminate].
+      destruct (map_option_out _); [|discriminate]. injection checks as em el. subst ind.
+      depelim typed. match goal with o : on_def_type _ _ d |- _ => exact (direct_check_one_fix_nonempty o first) end. }
+    destruct (direct_block_checks_complete translated nonempty kind) as [kind' projections'].
+    apply/andP; split; [apply/andP; split|].
+    + exact same.
+    + exact kind'.
+    + exact (projections' projections).
 Qed.
 
-(** The direct checker's resources at [accept_all_guard] with this oracle, given the
-    three metatheoretic properties every certificate of the direct checker
-    assumes.  Without a guard condition normalization fails for non-terminating
-    fixpoints, so this is a conditional statement and not a closed
-    certificate. *)
-Lemma direct_unguarded_resources {cf : checker_flags}
-    (injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥)
-    (normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-    (comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥) :
-  direct_inductive_resources direct_unguarded_guard.
-Proof.
-  split; try assumption.
-  intros Σ raw wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj].
-  apply sq. exact (direct_unguarded_guard_spec wfΣ hInj _ _ _ _ translated).
+Lemma direct_wf_cofixpoint_complete {Γ raw mfix} :
+  staged_declarations_translation Σ.1.(declarations) raw ->
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  wf_cofixpoint Σ mfix -> direct_wf_cofixpoint raw (map template_erased_definition mfix).
+Proof using wfΣ gcc.
+  intros translated typed. unfold direct_wf_cofixpoint, wf_cofixpoint, wf_cofixpoint_gen.
+  destruct (map_option_out (map check_one_cofix mfix)) as [[|ind inds]|] eqn:checks; try discriminate.
+  rw (direct_checks_complete _ _ _ _ direct_check_one_cofix_complete checks).
+  move/andP => [same kind].
+  assert (nonempty : forall md, lookup_env Σ ind = Some (InductiveDecl md) -> md.(ind_bodies) <> []).
+  { destruct mfix as [|d mfix']; [discriminate checks|].
+    cbn in checks. destruct (check_one_cofix d) as [m|] eqn:first; [|discriminate].
+    destruct (map_option_out _); [|discriminate]. injection checks as em el. subst ind.
+    depelim typed. match goal with o : on_def_type _ _ d |- _ => exact (direct_check_one_cofix_nonempty o first) end. }
+  destruct (direct_block_checks_complete translated nonempty kind) as [kind' _].
+  apply/andP; split; [exact same|exact kind'].
 Qed.
 
-(** The direct checker with this oracle is sound at [accept_all_guard], given the
-    three properties.  The oracle does not coincide with the guard in the
-    sense of [TemplateGuardCoincide] (its soundness needs [Property1]), so
-    this is stated for the checker's run rather than as a
-    [direct_kernel_environment_certificate]. *)
-Lemma direct_unguarded_environment_correct {cf : checker_flags}
-    (injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥)
-    (normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-    (comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥) raw :
-  exists result, direct_kernel_environment use_sprop direct_unguarded_guard raw ↦ result /\
-    match result with
-    | None => True
-    | Some checked => ∥ ∑ Σ, wf Σ * (trans_global_env Σ = Some checked) ∥
-    end.
-Proof.
-  exact (direct_kernel_environment_correct _
-    (direct_unguarded_resources injectivity normalization comparison) raw).
+(** The checks decide the kernel's restrictions on a typed block. *)
+Theorem direct_wf_fixpoint_agrees {Γ raw mfix} :
+  staged_declarations_translation Σ.1.(declarations) raw ->
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  direct_wf_fixpoint raw (map template_erased_definition mfix) = true <-> wf_fixpoint Σ mfix.
+Proof using wfΣ hInj gcc.
+  intros translated typed. split.
+  - exact (direct_wf_fixpoint_sound translated typed).
+  - exact (direct_wf_fixpoint_complete translated typed).
 Qed.
 
-(** The oracle as the direct checker's Template guard. *)
-Definition direct_unguarded_template_guard : TemplateGuardChecker :=
-  {| template_guard := direct_unguarded_guard |}.
-
-(** It vouches for the obligations: there are none. *)
-Definition direct_unguarded_guard_obligations {cf : checker_flags} :
-  @TemplateGuardObligations cf accept_all_guard direct_unguarded_template_guard :=
-  template_guard_obligations_none (fun _ _ => eq_refl).
+Theorem direct_wf_cofixpoint_agrees {Γ raw mfix} :
+  staged_declarations_translation Σ.1.(declarations) raw ->
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  direct_wf_cofixpoint raw (map template_erased_definition mfix) = true <-> wf_cofixpoint Σ mfix.
+Proof using wfΣ hInj gcc.
+  intros translated typed. split.
+  - exact (direct_wf_cofixpoint_sound translated typed).
+  - exact (direct_wf_cofixpoint_complete translated typed).
+Qed.
+End Typed.

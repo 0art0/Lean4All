@@ -186,7 +186,7 @@ guard is postulated. Besides the guard, a checker gives the obligations
 `GuardCheckerCorrect` next to the `Fix` and `CoFix` records. Two instances: `accept_all_guard`
 (`PCUICUncheckedGuard`, every block accepted, no obligations, every law
 trivial) and the recursor-shaped guard `structural_guard_checker`
-(`PCUICStructuralGuard`, in `safechecker/theories/guard/` like every concrete
+(`PCUICStructuralGuard`, in `safechecker/theories/GuardChecker/` like every concrete
 guard: PCUIC depends only on the interface), whose contract is
 `PCUICStructuralGuardCorrect.structural_guard_checker_correct`. It runs its
 check on the nameless annotation skeleton of the block and of the inductive
@@ -231,20 +231,28 @@ block `mfix` in `Γ` over `Σ`, and every staged translation `ds` of `Σ`'s
 declarations:
 
     template_guard ... ds is_cofix (trans_local Γ) (map template_erased_definition mfix) = true
-    <-> fix_guard Σ Γ mfix /\ wf_fixpoint Σ mfix      (cofix_guard, wf_cofixpoint for cofixpoints)
+    <-> fix_guard Σ Γ mfix      (cofix_guard for cofixpoints)
 
-`check_template_kernel_environment` runs the Template guard `tgc` it is
-given. Its certificate `direct_kernel_environment_certificate` has the two
-guard checkers as parameters and carries the flags, `GuardCheckerCorrect`,
+The kernel's syntactic restrictions `wf_fixpoint`/`wf_cofixpoint` (every body
+a lambda, each recursive argument or conclusion an inductive of one completed
+block of the right finiteness, no eta record) are not part of the coincidence:
+`TemplateRecursiveWellformed.v` decides them on the Template block
+(`direct_wf_fixpoint`, `direct_wf_cofixpoint`, reading the staged
+environment) and proves them sound (`direct_wf_fixpoint_sound`, under
+`Property1`: `trans` flattens an inductive node's spine, and only typing
+excludes a node applied further) and complete (`direct_wf_fixpoint_complete`,
+syntactic except that the kernel's verdict concerns a declared block, which
+has a body, so its staged entry is completed) for every block whose
+definition types are typed; `direct_wf_fixpoint_agrees` is the equivalence.
+`template_recursive_guard` conjoins the Template guard with these checks;
+`template_guard_sound` and `template_guard_complete` are its specification,
+and `check_template_kernel_environment` runs it. Its certificate
+`direct_kernel_environment_certificate` has the two guard checkers as
+parameters and carries the flags, `GuardCheckerCorrect`,
 `TemplateGuardCoincide` and `TemplateGuardObligations` (which depend on the
-flags) as fields. Soundness
-yields `∑ cf Σ, @wf cf gc Σ * ...`; completeness takes all four classes as
-arguments. Two choices to check:
+flags) as fields. Soundness yields `∑ cf Σ, @wf cf gc Σ * ...`; completeness
+takes all four classes as arguments. One choice to check:
 
-- The coincidence includes `wf_fixpoint`/`wf_cofixpoint` (each recursive
-  argument is an inductive of the right finiteness), as the kernel's own
-  guard check does. Otherwise the checker would need a separate Template
-  decision for `wf_fixpoint`, which does not exist.
 - The coincidence is stated for every block, typed or not. The previous
   interface (`direct_recursive_guard_spec`) only asked it of well-typed
   blocks, which is weaker and would suffice.
@@ -257,12 +265,13 @@ definitions has typed obligations.  Every Template guard satisfies it at a
 PCUIC guard without obligations (`template_guard_obligations_none`).
 
 Extraction passes `direct_unguarded_template_guard`
-(`TemplateDirectUnguardedGuard.v`) at `accept_all_guard`, which decides
-`wf_fixpoint` and `wf_cofixpoint` and is sound for the kernel without a guard
-(`direct_unguarded_guard_spec`, given `Property1`); it is not shown to satisfy
-`TemplateGuardCoincide`, so its run is covered by
-`direct_unguarded_environment_correct` instead of a
-`direct_kernel_environment_certificate`.
+(`TemplateDirectUnguardedGuard.v`) at `accept_all_guard`: the Template guard
+accepts every block, as `accept_all_guard` does, so it satisfies
+`TemplateGuardCoincide` (`direct_unguarded_guard_coincide`) and
+`TemplateGuardObligations` (`direct_unguarded_guard_obligations`), and
+`template_recursive_guard` then runs exactly the oracle `direct_unguarded_guard`
+(`direct_unguarded_recursive_guard`), whose own specification is
+`direct_unguarded_guard_spec`.
 
 ### 1.10 Lean's quotient types as declarations and a reduction (2026-10-23)
 

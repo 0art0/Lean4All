@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst.
 
     A guard may ask the typing rules [type_Fix] and [cumul_Fix] to type
     extra terms for a guarded block ([PCUICGuard.guard_obligations]):
-    the recursor-shaped guard of [safechecker/theories/guard/PCUICFixShape.v]
+    the recursor-shaped guard of [safechecker/theories/GuardChecker/PCUICFixShape.v]
     justifies the recursive calls of a block by typing its branches with the
     calls replaced by induction hypotheses. *)
 

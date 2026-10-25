@@ -3,7 +3,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICEquality PCUICSigmaCalculus PCUICGuardSpecification.
-From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard PCUICGuardCorrectProofs
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard PCUICGuardCorrectProofs
      PCUICFixShapeAlpha PCUICFixShapeInst PCUICFixShapeUnivSubst.
 Import FixShape.
 
