@@ -16,9 +16,10 @@ From MetaRocq.Common Require Import config Universes.
 (** The direct checker runs the guard checker and the Template guard it is
     given, parameters as [checker_flags]. The extracted checker runs at the
     guard checker [accept_all_guard] (no guard condition, no obligations) with
-    the Template guard [direct_unguarded_template_guard], which checks only the
-    syntactic restrictions [wf_fixpoint] and [wf_cofixpoint] and is specified
-    by [direct_unguarded_guard_spec]. *)
+    the Template guard [direct_unguarded_template_guard], which accepts every
+    block; the checker still decides the syntactic restrictions [wf_fixpoint]
+    and [wf_cofixpoint] ([template_recursive_guard], specified in
+    [TemplateRecursiveWellformed]). *)
 
 (** Export the direct checker, standalone partial comparison and translation
     helpers, universe constructors for the plugin's quoter, and checker flags. *)

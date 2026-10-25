@@ -131,12 +131,15 @@ Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop
   kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
 }.
 
-Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations} (assumptions : direct_kernel_assumptions) :
-  direct_inductive_resources template_guard.
+Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations}
+    (assumptions : direct_kernel_assumptions) :
+  direct_inductive_resources template_recursive_guard.
 Proof.
   destruct assumptions as [injectivity normalization comparison].
   constructor; [exact injectivity|exact normalization|exact comparison|].
-  intros Σ ds _ translated. exact (sq (template_guard_sound Σ ds translated)).
+  intros Σ ds wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj].
+  exact (sq (template_guard_sound Σ ds translated wfΣ hInj)).
 Qed.
 
 (** The guard checkers are parameters, as everywhere; the flags, the
@@ -148,16 +151,17 @@ Inductive direct_kernel_environment_certificate {gc : GuardChecker} {tgc : Templ
 
 Definition direct_kernel_environment_domain {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw
     (certificate : direct_kernel_environment_certificate sprop) :
-  defined (direct_kernel_environment sprop template_guard raw).
+  defined (direct_kernel_environment sprop template_recursive_guard raw).
 Proof.
   destruct certificate as [cf gcc tgco tgob -> assumptions].
-  destruct (direct_kernel_environment_correct template_guard (template_guard_resources assumptions) raw)
+  destruct (direct_kernel_environment_correct template_recursive_guard (template_guard_resources assumptions) raw)
     as [r [[domain computed] sound]]. exact domain.
 Qed.
 
-(** The checker the pipeline extracts, running the Template guard it is given. *)
+(** The checker the pipeline extracts, running the Template guard it is given
+    together with the kernel's restrictions on recursive blocks. *)
 Definition check_template_kernel_environment {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw certificate :=
-  value (direct_kernel_environment sprop template_guard raw) (direct_kernel_environment_domain sprop raw certificate).
+  value (direct_kernel_environment sprop template_recursive_guard raw) (direct_kernel_environment_domain sprop raw certificate).
 
 Theorem check_template_kernel_environment_sound {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw certificate checked :
   check_template_kernel_environment sprop raw certificate = Some checked ->
@@ -165,7 +169,7 @@ Theorem check_template_kernel_environment_sound {gc : GuardChecker} {tgc : Templ
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
   destruct certificate as [cf gcc tgco tgob -> assumptions].
-  destruct (direct_kernel_environment_correct template_guard (template_guard_resources assumptions) raw)
+  destruct (direct_kernel_environment_correct template_recursive_guard (template_guard_resources assumptions) raw)
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
   destruct sound as [[Σ sound]]. apply sq. exists cf, Σ. exact sound.
