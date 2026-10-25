@@ -7,6 +7,7 @@
     oracle below is the decision of those restrictions on the Template block
     ([TemplateRecursiveWellformed]), whose soundness assumes [Property1], which
     [direct_inductive_resources] supplies. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.
@@ -51,12 +52,13 @@ Proof.
 Qed.
 
 (** The direct checker's resources at [accept_all_guard] with this oracle, given the
-    three metatheoretic properties every certificate of the direct checker
+    four metatheoretic properties every certificate of the direct checker
     assumes.  Without a guard condition normalization fails for non-terminating
     fixpoints, so this is a conditional statement and not a closed
     certificate. *)
 Lemma direct_unguarded_resources {cf : checker_flags}
     (injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥)
+    (primfree : forall Σ : global_env_ext, wf Σ -> ∥ PrimitiveFree Σ ∥)
     (normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥) :
   direct_inductive_resources direct_unguarded_guard.
@@ -72,6 +74,7 @@ Qed.
     [direct_unguarded_guard_coincide] below. *)
 Lemma direct_unguarded_environment_correct {cf : checker_flags}
     (injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥)
+    (primfree : forall Σ : global_env_ext, wf Σ -> ∥ PrimitiveFree Σ ∥)
     (normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥) raw :
   exists result, direct_kernel_environment use_sprop direct_unguarded_guard raw ↦ result /\
@@ -81,7 +84,7 @@ Lemma direct_unguarded_environment_correct {cf : checker_flags}
     end.
 Proof.
   exact (direct_kernel_environment_correct _
-    (direct_unguarded_resources injectivity normalization comparison) raw).
+    (direct_unguarded_resources injectivity primfree normalization comparison) raw).
 Qed.
 
 (** As the direct checker's Template guard: [accept_all_guard] accepts every

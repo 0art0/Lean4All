@@ -5,6 +5,7 @@
     Annotated environments are existential witnesses in Prop. The inductive
     worker is an explicit parameter, with separate correctness and acceptance
     contracts; constants use the structural direct checker. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses.
@@ -149,6 +150,7 @@ Definition direct_inductive_correct {cf : checker_flags} {gc : GuardChecker} (ch
 Record direct_environment_resources {cf : checker_flags} {gc : GuardChecker}
     (guard : direct_environment_guard) (check_ind : direct_inductive_worker) : Prop := {
   direct_env_injectivity : forall (Σ : global_env_ext), wf Σ -> ∥ Property1 Σ ∥;
+  direct_env_primitive_free : forall (Σ : global_env_ext), wf Σ -> ∥ PrimitiveFree Σ ∥;
   direct_env_normalization : forall (Σ : global_env_ext), wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   direct_env_comparison : forall (Σ : global_env_ext), wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
   direct_env_guard : forall (Σ : global_env_ext) decls, wf Σ ->
@@ -158,6 +160,8 @@ Record direct_environment_resources {cf : checker_flags} {gc : GuardChecker}
 }.
 
 Arguments direct_env_injectivity {cf gc guard check_ind} _.
+
+Arguments direct_env_primitive_free {cf gc guard check_ind} _.
 
 Arguments direct_env_normalization {cf gc guard check_ind} _.
 
@@ -201,6 +205,7 @@ Proof.
   pose (Σ := (mk_global_env univs ds retro, raw_universes_decl raw) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
   destruct (resources.(direct_env_injectivity) _ wfΣ) as [hInj].
+  destruct (resources.(direct_env_primitive_free) _ wfΣ) as [hfree].
   destruct (resources.(direct_env_normalization) _ wfΣ) as [hNorm].
   destruct (resources.(direct_env_comparison) _ wfΣ) as [hComparison].
   pose proof (guarded := resources.(direct_env_guard) _ _ wfΣ translated).
@@ -359,6 +364,7 @@ Proof.
   pose (Σ := (mk_global_env univs ds retro, c.(cst_universes)) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
   destruct (resources.(direct_env_injectivity) _ wfΣ) as [hInj].
+  destruct (resources.(direct_env_primitive_free) _ wfΣ) as [hfree].
   destruct (resources.(direct_env_normalization) _ wfΣ) as [hNorm].
   destruct (resources.(direct_env_comparison) _ wfΣ) as [hComparison].
   pose (settings := {| direct_complete_model := completed_direct_check_model wfΣ hInj hNorm hComparison decls translated;

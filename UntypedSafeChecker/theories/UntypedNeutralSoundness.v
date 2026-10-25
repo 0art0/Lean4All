@@ -4,6 +4,7 @@
     convertible at any of their types. Variables, constants, projections and
     ordinary applications are proved here; saturated global nodes, matches and
     recursive blocks are proved in [UntypedCaseAssembly] and [UntypedFixSoundness]. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -87,7 +88,7 @@ Qed.
 
 Section Neutral.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ)
+  {Σ : global_env_ext} {hfree : PrimitiveFree Σ} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).

@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Total execution and kernel soundness of direct mutual-inductive checking. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
@@ -15,6 +16,7 @@ Local Open Scope type_scope.
 
 Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} (guard : direct_staged_guard) : Prop := {
   direct_inductive_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
+  direct_inductive_primitive_free : forall Σ : global_env_ext, wf Σ -> ∥ PrimitiveFree Σ ∥;
   direct_inductive_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   direct_inductive_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
   direct_inductive_guard : forall (Σ : global_env_ext) ds, wf Σ ->
@@ -35,8 +37,8 @@ Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : P
         (trans_minductive_body kn completed = Some checked) * (completed.(ind_universes) = Σ.2) ∥
     end.
 Proof.
-  destruct resources as [injectivity normalization comparison guarded].
-  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
+  destruct resources as [injectivity primfree normalization comparison guarded].
+  destruct (injectivity Σ wfΣ) as [hInj], (primfree Σ wfΣ) as [hfree], (normalization Σ wfΣ) as [hNorm],
     (comparison Σ wfΣ) as [hComparison].
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guarded Σ _ wfΣ prefix) as [guardPrefix].

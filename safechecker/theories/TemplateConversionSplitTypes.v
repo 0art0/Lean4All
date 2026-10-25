@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend.
 (* Distributed under the terms of the MIT license. *)
 (** The two-context checker: blocks, constructors, types and records.
@@ -3378,7 +3379,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.

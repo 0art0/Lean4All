@@ -6,6 +6,7 @@
     type and an inferred sort is a sort. The per-request obligations are
     collected in [untyped_soundness_obligations]; [untyped_sound] derives the
     theorem from them by induction over the graph. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
@@ -21,7 +22,7 @@ Set Default Goal Selector "!".
 
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ)
+  {Σ : global_env_ext} {hfree : PrimitiveFree Σ} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).

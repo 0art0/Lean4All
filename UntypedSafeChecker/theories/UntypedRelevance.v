@@ -4,6 +4,7 @@
     annotations; this file proves that it is the relevance of the sort of
     the term's type, so the proof check of the conversion step needs no
     inference. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -45,7 +46,7 @@ Proof. destruct xs; [reflexivity|]. destruct f; reflexivity. Qed.
 
 Section Relevance.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) {hfree : PrimitiveFree Σ}
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -104,7 +105,7 @@ End Relevance.
 
 (** Outside the section: induction on typing generalises the environment. *)
 Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) {hfree : PrimitiveFree Σ}
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   Γ t A (typed : typing Σ Γ t A) :
@@ -112,7 +113,7 @@ Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGua
   Untyped.template_relevance declarations (trans_local Γ) (trans t) = Some (relevance_of_sort s).
 Proof.
   induction typed;
-    repeat match goal with IH : _ -> _ -> _ -> forall s : sort, _ |- _ => specialize (IH wfΣ hInj translated) end;
+    repeat match goal with IH : _ -> _ -> _ -> _ -> forall s : sort, _ |- _ => specialize (IH wfΣ hInj hfree translated) end;
     intros s0 sorted0.
   - (* variables *)
     cbn [trans Untyped.template_relevance]. unfold trans_local. rewrite nth_error_map.
@@ -221,6 +222,9 @@ Proof.
       rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & e1 & hrel)] end.
     cbn in hs, e1, hrel. cbn [option_map]. f_equal.
     rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
+  - (* primitive values: excluded by [PrimitiveFree] *)
+    exfalso. match goal with e : primitive_constant _ _ = Some _ |- _ =>
+      rewrite (primitive_free_constant _ _ hfree) in e; discriminate e end.
   - (* conversion of the type *)
     match goal with c : cumulSpec0 _ _ _ Conv A B (tSort s), IH : forall s, typing _ _ A (tSort s) -> _ |- _ =>
       destruct (cumul_typing wfΣ _ _ _ _ _ c) as [sortedA sortedB];
@@ -232,7 +236,7 @@ Qed.
 
 (** The proof check answers with the sort of the operand's type. *)
 Lemma is_proof_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) {hfree : PrimitiveFree Σ}
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s)) :

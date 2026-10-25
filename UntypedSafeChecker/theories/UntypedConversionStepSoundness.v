@@ -2,6 +2,7 @@
 (** Soundness of the conversion step (TO_REVIEW.md, section 5.3): the
     syntactic shortcut, proof irrelevance, weak head reduction of both sides
     and the comparison of sorts. The other head shapes are obligations. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -24,7 +25,7 @@ Module C := TypingCertificates.
 
 Section Step.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ)
+  {Σ : global_env_ext} {hfree : PrimitiveFree Σ} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).

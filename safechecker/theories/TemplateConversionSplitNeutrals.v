@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend TemplateConversionTwoContexts.
 From Stdlib Require Import ssreflect ssrbool.
 Ltac template_backend_unfold_in backend hyp :=
@@ -51,7 +52,7 @@ Definition template_partial_probe (x y : Ast.term) : bool :=
  end.
 
 Section Soundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_erasure_reducts_coherent Γ t u a b A B
@@ -899,7 +900,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Soundness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_partial_product_global reverse Γ f na sa sb A B g

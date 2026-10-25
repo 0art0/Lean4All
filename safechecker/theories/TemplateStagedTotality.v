@@ -2,6 +2,7 @@
 (** Typed conversion in environments containing pending arity signatures.
     The shared comparison induction is instantiated with staged head progress;
     pending declarations never acquire constructor or elimination metadata. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateConversionSplitTotality
   TemplateConversionBackend TemplateConversionEnvironmentModel TemplateStagedReduction
   TemplateStagedHeadProgress TemplateStagedPrincipalReaders TemplateStagedReaders
@@ -114,7 +115,7 @@ Definition infer_template_conversion_staged ds universes Γ t u : partial (optio
 
 
 Section Totality.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
   (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (ds : template_staged_declarations)

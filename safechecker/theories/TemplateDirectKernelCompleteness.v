@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Exact acceptance of erased well-formed environments. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
@@ -39,8 +40,8 @@ Proof.
   2: { exfalso. apply bad. now rw universes. }
   pose (Σ := (mk_global_env univs ds retro, universes_decl_of_decl d) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
-  destruct resources as [injectivity normalization comparison guardCorrect].
-  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
+  destruct resources as [injectivity primfree normalization comparison guardCorrect].
+  destruct (injectivity Σ wfΣ) as [hInj], (primfree Σ wfΣ) as [hfree], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guardCorrect Σ _ wfΣ prefix) as [guarded], (complete Σ _ wfΣ prefix) as [completeGuard].
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hNorm hComparison translated

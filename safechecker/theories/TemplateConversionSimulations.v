@@ -7,6 +7,7 @@
 (** * [TemplateConversionTelescope] *)
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCtxInst PCUICContextSubst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICSubstitution PCUICClosedTyp PCUICConversionBoundary PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From MetaRocq.Template Require Ast.
@@ -1076,11 +1077,12 @@ Section StoppedSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
-Lemma template_source_supported {Γ t T} (typed : typing Σ Γ t T) :
+Lemma template_source_supported {hfree : PrimitiveFree Σ} {Γ t T} (typed : typing Σ Γ t T) :
   match t with tVar _ | tEvar _ _ | tPrim _ => False | _ => True end.
 Proof.
   destruct (typing_head_chain typed) as [C [canonical chain]].
-  destruct t; try exact I; depelim canonical.
+  destruct t; try exact I. 1-2: depelim canonical.
+  exact (typing_tPrim_absurd typed).
 Qed.
 End StoppedSoundness.
 End TemplateConversionSyntactic.

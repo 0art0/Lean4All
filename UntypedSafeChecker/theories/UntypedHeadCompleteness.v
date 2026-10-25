@@ -5,6 +5,7 @@
     default branch (records and neutrals) are the fields of
     [untyped_head_case_obligations], and [head_step_complete] dispatches
     on the shape of the two Template heads. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification
@@ -34,7 +35,7 @@ Module C := TypingCertificates.
 
 Section Heads.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ)
+  {Σ : global_env_ext} {hfree : PrimitiveFree Σ} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}

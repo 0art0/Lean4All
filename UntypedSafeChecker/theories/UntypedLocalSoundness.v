@@ -3,6 +3,7 @@
     own (weak head normalisation, type and sort inference, with the singleton
     guard served by the split comparison), so their soundness is the split
     checker's totality read through the functionality of its graph. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification.
@@ -19,7 +20,7 @@ Set Default Goal Selector "!".
 
 Section Local.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ)
+  {Σ : global_env_ext} {hfree : PrimitiveFree Σ} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}

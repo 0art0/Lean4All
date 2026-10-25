@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Typed pending signatures justify the complete direct body worker. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICUnivSubst.
@@ -17,7 +18,7 @@ Local Open Scope type_scope.
 Section Body.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
   (wfAr : wf (arities_env Σ kn md))
-  (hInj : Property1 (arities_env Σ kn md))
+  (hInj : Property1 (arities_env Σ kn md)) {hfree : PrimitiveFree (arities_env Σ kn md)}
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
   ds (translated : staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds)
@@ -79,7 +80,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectInductiveMetadata.
 Section Bodies.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
   (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md)) (own : md.(ind_universes) = Σ.2)
-  (hInj : Property1 (arities_env Σ kn md))
+  (hInj : Property1 (arities_env Σ kn md)) {hfree : PrimitiveFree (arities_env Σ kn md)}
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
   ds (translated : staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds)

@@ -1,4 +1,5 @@
 (** Total checking of named constructor fields against a staged signature. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
@@ -30,7 +31,7 @@ Inductive staged_constructor_certificate {gc : GuardChecker} (ds : template_stag
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (kn : kername) (i : nat) (u : Instance.t) (params indices : Ast.Env.context) : Prop :=
 | certify_staged_constructor {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
-    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
+    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ PrimitiveFree Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds ∥ ->
     levels = global_ext_levels Σ -> constraints = Σ ->
@@ -46,7 +47,7 @@ Lemma staged_named_constructor_domain {gc : GuardChecker} ds levels constraints 
     (certificate : staged_constructor_certificate ds levels constraints valid_sort guard kn i u params indices) :
   defined (staged_named_constructor ds levels constraints valid_sort guard kn i u params indices raw).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [source]].
   destruct source as [md [id [[[declared consistent] parameters] arity_indices]]].
   subst levels constraints params indices.
@@ -84,7 +85,7 @@ Theorem check_template_staged_named_constructor_sound {gc : GuardChecker} ds lev
     constructor_adaptation template_adaptation raw data.(direct_constructor_checked) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
     lvs agrees sorts guarded [source]].
   destruct source as [md [id [[[declared consistent] parameters] arity_indices]]].
   subst levels constraints params indices.
@@ -107,7 +108,7 @@ Proof.
 Qed.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) ds
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)

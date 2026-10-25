@@ -1,6 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Executions use the public total interface, including rejection on
     untyped terms. Context well-formedness is supplied by the caller. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses.
@@ -29,7 +30,7 @@ Definition direct_test_type_context : context :=
 
 Section Executions.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ)
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hfree : PrimitiveFree Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     (declarations : Ast.Env.global_declarations)
@@ -43,7 +44,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Definition direct_test_certificate Γ (wfΓ : wf_local Σ Γ) :
   direct_checking_certificate declarations (global_ext_levels Σ) UnivConstraintSet.empty valid_sort (trans_local Γ).
 Proof.
-  econstructor; try exact gcc; [exact (sq wfΣ)|exact (sq hInj)|exact (sq hNorm)|exact (sq hComparison)|
+  econstructor; try exact gcc; [exact (sq wfΣ)|exact (sq hInj)|exact (sq hfree)|exact (sq hNorm)|exact (sq hComparison)|
     exact (sq translated)|reflexivity|exact constraints_empty|exact valid_sort_spec|].
   apply sq. exists Γ. split; [exact wfΓ|reflexivity].
 Qed.

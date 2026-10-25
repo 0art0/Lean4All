@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Completed typed declarations are accepted without recovering annotations. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxInst.
@@ -24,7 +25,7 @@ Section Bodies.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
   (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md))
   (own : md.(ind_universes) = Σ.2)
-  (hInj : Property1 (arities_env Σ kn md))
+  (hInj : Property1 (arities_env Σ kn md)) {hfree : PrimitiveFree (arities_env Σ kn md)}
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
   ds (translated : staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds).
@@ -172,8 +173,8 @@ Proof.
   pose proof (signature := completed_mutual_signature_trans kn md raw erased).
   assert (rawown : raw.(Ast.Env.ind_universes) = Σ.2).
   { pose proof (equal := f_equal signature_universes signature). cbn in equal. now rw equal. }
-  destruct resources as [injectivity normalization comparison guarded].
-  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
+  destruct resources as [injectivity primfree normalization comparison guarded].
+  destruct (injectivity Σ wfΣ) as [hInj], (primfree Σ wfΣ) as [hfree], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guarded Σ _ wfΣ prefix) as [guardPrefix], (guards_complete Σ _ wfΣ prefix) as [completePrefix].
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hNorm hComparison translated

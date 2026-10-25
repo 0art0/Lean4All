@@ -93,6 +93,7 @@ Import L.
     axiom. *)
 Lemma constant_sem {cf : checker_flags} em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_hyp)
     (Σ : global_env) kn cb :
+  Σ.(retroknowledge) = Retroknowledge.empty ->
   wf Σ -> only_supported Σ -> safe_axioms_decls em ac Σ.(declarations) ->
   In (kn, ConstantDecl cb) Σ.(declarations) ->
   exists pre decls',
@@ -102,12 +103,13 @@ Lemma constant_sem {cf : checker_flags} em ac (hem : em = true -> em_hyp) (hac :
     exists v, satisfies v (global_ext_constraints (Σ', cb.(cst_universes))) /\
       Box (exS ZFSet (fun x => x ∈ interp (genv_of decls') v (fun _ => ∅) cb.(cst_type))).
 Proof.
+  intros hretro.
   intros hwf hov hna hin.
   destruct (wf_constant_prefix em ac Σ kn cb hwf hov hna hin) as (pre & decls' & hsplit & hov' & hna' & [hwf'] & hc).
   exists pre, decls'. split; [exact hsplit|]. cbn. split; [exact hov'|]. split; [exact hna'|].
   split; [constructor; exact hwf'|].
   destruct hwf' as [hwf' hud]. have hwf'' := hwf'. destruct hwf'' as [hu hdecls].
-  pose proof (env_model_wf em ac hem hac _ _ decls' hu hdecls hov' hna') as hm.
+  pose proof (env_model_wf em ac hem hac _ _ decls' hretro hu hdecls hov' hna') as hm.
   destruct (sound_in _ cb.(cst_universes) _ hm hwf' eq_refl) as [snd _].
   destruct hud as [_ [_ [v hv]]].
   exists v. split; [exact hv|]. constructor.
@@ -146,13 +148,14 @@ Qed.
 
 Lemma wf_env_no_forall_P_P_gen {cf : checker_flags} em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_hyp)
     (Σ : global_env) :
+  Σ.(retroknowledge) = Retroknowledge.empty ->
   wf Σ -> only_supported Σ -> safe_axioms_decls em ac Σ.(declarations) ->
   forall kn cb na sA sB s, In (kn, ConstantDecl cb) Σ.(declarations) ->
   Sort.is_propositional s = true ->
   cb.(cst_type) = tProd na sA sB (tSort s) (tRel 0) -> False.
 Proof.
-  intros hwf hov hna kn cb na sA sB s hin hs hty.
-  destruct (constant_sem em ac hem hac Σ kn cb hwf hov hna hin) as (pre & decls' & _ & _ & _ & _ & v & _ & [hx]).
+  intros hretro hwf hov hna kn cb na sA sB s hin hs hty.
+  destruct (constant_sem em ac hem hac Σ kn cb hretro hwf hov hna hin) as (pre & decls' & _ & _ & _ & _ & v & _ & [hx]).
   revert hx. rw hty. intros hx.
   enough (hF : FalseS) by destruct hF.
   destruct hx as [x h]. exact (forall_P_P_empty _ v na sA sB s x hs h).
@@ -160,17 +163,19 @@ Qed.
 
 Lemma wf_env_no_empty_constant_gen {cf : checker_flags} em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_hyp)
     (Σ : global_env) :
+  Σ.(retroknowledge) = Retroknowledge.empty ->
   wf Σ -> only_supported Σ -> safe_axioms_decls em ac Σ.(declarations) ->
   forall kn cb ind u args mdecl idecl, In (kn, ConstantDecl cb) Σ.(declarations) ->
   declared_inductive Σ ind mdecl idecl -> idecl.(ind_ctors) = [] ->
   cb.(cst_type) = tInd ind u args -> False.
 Proof.
+  intros hretro.
   intros hwf hov hna kn cb ind u args mdecl idecl hin hdecl hc hty.
-  destruct (constant_sem em ac hem hac Σ kn cb hwf hov hna hin)
+  destruct (constant_sem em ac hem hac Σ kn cb hretro hwf hov hna hin)
     as (pre & decls' & hsplit & hov' & hna' & [[hwf' _]] & v & _ & [hx]).
   revert hx. rw hty. intros hx.
   have hwf'' := hwf'. destruct hwf'' as [hu hdecls].
-  pose proof (env_model_wf em ac hem hac _ _ decls' hu hdecls hov' hna') as hm.
+  pose proof (env_model_wf em ac hem hac _ _ decls' hretro hu hdecls hov' hna') as hm.
   enough (hF : FalseS) by destruct hF.
   destruct hx as [x h]. cbn in h.
   destruct (lookup_global decls' ind.(inductive_mind)) as [d0|] eqn:hl.
@@ -208,11 +213,11 @@ End CheckerConsistencyAxioms.
 Module CheckerConsistency (Z : IZFU) : CheckerConsistencySig.
 Module A := CheckerConsistencyAxioms Z.
 
-Definition wf_env_no_forall_P_P {cf : checker_flags} Σ hwf hni haf :=
-  @A.wf_env_no_forall_P_P cf Σ hwf hni (axiom_free_safe_axioms_decls false false Σ haf).
+Definition wf_env_no_forall_P_P {cf : checker_flags} Σ hretro hwf hni haf :=
+  @A.wf_env_no_forall_P_P cf Σ hretro hwf hni (axiom_free_safe_axioms_decls false false Σ haf).
 
-Definition wf_env_no_empty_constant {cf : checker_flags} Σ hwf hni haf :=
-  @A.wf_env_no_empty_constant cf Σ hwf hni (axiom_free_safe_axioms_decls false false Σ haf).
+Definition wf_env_no_empty_constant {cf : checker_flags} Σ hretro hwf hni haf :=
+  @A.wf_env_no_empty_constant cf Σ hretro hwf hni (axiom_free_safe_axioms_decls false false Σ haf).
 
 End CheckerConsistency.
 

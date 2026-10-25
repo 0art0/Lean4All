@@ -990,3 +990,43 @@ may differ from the old one up to universes. The order uses derivations only.
    the old inference unfolding.
 6. **Switch** the direct environment checker to this conversion once 2 and 3
    are done, and compare on the arena perf suite.
+
+## 6. Primitive values in the executable checkers (branch `primitives`)
+
+Commit `353137ca3` restores `type_Prim`/`cumul_Prim` in PCUIC (as in
+MetaRocq) and scopes every executable checker to environments whose
+retroknowledge is empty (`PrimitiveFree`, `pcuic/theories/PCUICPrimitiveFree.v`).
+Removing that assumption needs genuine primitive support, in four stages
+that build on each other:
+
+1. **Normal forms and certificates** (`pcuic/theories/Conversion/`): a
+   normal form `nfPrim` (scalars; arrays with the universe, the forms of
+   the type, the default and the values), rules `dn_whnf_prim` and
+   `dn_normal_prim` (the array's type as an `nj_type`, default and values
+   as `nj_normal` at that type), the `normal_form_eqb`, `nf_size` and
+   renaming clauses, the primitive case of `deep_normal_comparison_sound`
+   (by `cumul_Prim`) and of `comparison_complete_observe` (two primitive
+   values convertible at a positive type agree componentwise: a new field
+   of `DeclarativeComparisonInjectivity` or a lemma from the existing
+   injectivity of constants), and the primitive case of every file in
+   the comparison induction. `DeepNormalizationIn` instances must
+   produce the new certificates.
+2. **The Template split checker** (`safechecker/theories/TemplateConversion*.v`):
+   a retroknowledge parameter next to the declarations (an API change
+   reaching `TemplateDirect*`, the pipeline driver, `Extract.v` and the
+   OCaml plugin), an inference rule for `tInt`/`tFloat`/`tString`/`tArray`
+   (the constant named by the retroknowledge must be declared and have the
+   invariant type; an array's type must be a type of the right universe and
+   its default and values must convert to it), a value comparison of two
+   arrays (universes, types, defaults, values), shortcuts, and the
+   soundness (`type_Prim`, `cumul_Prim`) and totality proofs, after which
+   `template_source_supported` admits primitive values and the
+   `PrimitiveFree` threading of commit `353137ca3` can be reverted.
+3. **The untyped checker** (`UntypedSafeChecker/`): `head_step` answers
+   `pure None` on primitives today; add the array comparison and its
+   soundness/completeness cases (the eta descent never meets a primitive,
+   which is a value form).
+4. **Export and the set model**: the exporter emits `EUnsupported` on
+   primitives and the model has no interpretation for them; both keep
+   their primitive-free premises unless extended.
+
