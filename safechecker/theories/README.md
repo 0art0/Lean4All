@@ -345,6 +345,15 @@ extracted API behavior. This is a separate certified entry point: deriving its
 certificate from the existing public kernel assumptions, general completeness,
 and replacing the public environment checker remain unfinished.
 
+`PCUICPositivityDeterminism.v` proves selected-step uniqueness without typing
+premises, including exclusion of overlapping fixpoint contractions and argument
+steps. `PCUICNestedPositivityAbsenceReduction.v` proves that reductions cannot
+introduce a fresh recursive-block name. Together they support
+`PCUICNestedPositivityPreservation.v`: argument, instantiated-container and outer
+constructor positivity survive selected steps and reduction chains, including
+for symbolic fields. These are preservation results, not yet general executable
+completeness.
+
 `TemplateNestedPositivityRawSoundness.v` first turns successful executions into
 structural certificates recording the selected declaration, original abstraction,
 uniformity, fresh marker, parameter prefix and every instantiated field.

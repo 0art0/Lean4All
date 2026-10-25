@@ -278,3 +278,6 @@ theories/TemplateNestedPositivityTotal.v
 theories/TemplateNestedPositivityTotalReflection.v
 theories/TemplateNestedPositivityAPI.v
 theories/TemplateNestedPositivityAPITests.v
+theories/PCUICNestedPositivityAbsenceReduction.v
+theories/PCUICPositivityDeterminism.v
+theories/PCUICNestedPositivityPreservation.v
