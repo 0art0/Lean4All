@@ -1187,7 +1187,12 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
     [Quot.mk r a] is convertible to any other proof of its type, so the
     reduction would not be stable under conversion of the redex, and the
     normal forms would have no way to decide it; this restricts Lean, whose
-    [Quot] in [Prop] reduces too. *)
+    [Quot] in [Prop] reduces too.  At [Quot.lift] the stored codomain sort of
+    the node [a] of [Quot.mk r a] must not be propositional: a model that reads the
+    annotations without the injectivity of products, the set model of
+    [setmodel/], interprets a node whose stored codomain is propositional as a
+    proof, and would lose [a].  Lean ignores annotations, and this restricts it
+    only on ill-annotated spines. *)
 | cumul_quot_lift : forall lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T,
     declared_constant Σ lift decl ->
     decl.(cst_quot) = Some QuotLift ->
@@ -1195,6 +1200,7 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
     decl'.(cst_quot) = Some QuotMk ->
     n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
     fa.(aa_arg) = m3.(aa_arg) ->
+    Sort.is_propositional m3.(aa_scod) = false ->
     typing Σ Γ n6.(aa_arg) Tq ->
     is_relevant typing Σ Γ Tq ->
     typing Σ Γ (mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)) T ->
@@ -1637,6 +1643,7 @@ Section CumulSpec0IndAll.
         decl'.(cst_quot) = Some QuotMk ->
         n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
         fa.(aa_arg) = m3.(aa_arg) ->
+        Sort.is_propositional m3.(aa_scod) = false ->
         typing Σ Γ n6.(aa_arg) Tq ->
         is_relevant typing Σ Γ Tq ->
         typing Σ Γ (mkApps (tConst lift u)
@@ -1754,7 +1761,7 @@ Section CumulSpec0IndAll.
       | pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T
           Ht Harg Hnth Hdecl Hcargs Hnode                       (* 25 proj    *)
       | lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-          Hlift Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu        (* 26 q_lift  *)
+          Hlift Hkind Hmk Hmkkind Hnode Hfa Hm3 Hq Hrel Ht Hu        (* 26 q_lift  *)
       | ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
           Hind Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu         (* 27 q_ind   *)
       | t u A Ht Hu Hirr                                        (* 28 PI      *)
@@ -1909,7 +1916,7 @@ Section CumulSpec0IndAll.
     (* 25 *) - exact (Xprojc Γ pb pr ui pars sp mdecl idecl cdecl pdecl args
                         ui' arg T Ht Harg Hnth Hdecl Hcargs Hnode).
     (* 26 *) - exact (Xquotlift Γ pb lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3
-                        fa args Tq T Hlift Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu).
+                        fa args Tq T Hlift Hkind Hmk Hmkkind Hnode Hfa Hm3 Hq Hrel Ht Hu).
     (* 27 *) - exact (Xquotind Γ pb ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3
                         fa args Tq T Hind Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu).
     (* 28 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
@@ -2267,6 +2274,7 @@ Section ConvSpec0IndAll.
         decl'.(cst_quot) = Some QuotMk ->
         n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
         fa.(aa_arg) = m3.(aa_arg) ->
+        Sort.is_propositional m3.(aa_scod) = false ->
         typing Σ Γ n6.(aa_arg) Tq ->
         is_relevant typing Σ Γ Tq ->
         typing Σ Γ (mkApps (tConst lift u)
@@ -2444,9 +2452,9 @@ Section ConvSpec0IndAll.
         exact (Xprojc Γ p u pars s mdecl idecl cdecl pdecl args u' arg T
                  Ht Harg Hnth Hdecl Hcargs Hnode).
       - intros Γ pb lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-               Hlift Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu e; subst pb.
+               Hlift Hkind Hmk Hmkkind Hnode Hfa Hm3 Hq Hrel Ht Hu e; subst pb.
         exact (Xquotlift Γ lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-                 Hlift Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu).
+                 Hlift Hkind Hmk Hmkkind Hnode Hfa Hm3 Hq Hrel Ht Hu).
       - intros Γ pb ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
                Hind Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu e; subst pb.
         exact (Xquotind Γ ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
@@ -2851,6 +2859,7 @@ Section CumulSpec0Rect.
             (Hmkkind : decl'.(cst_quot) = Some QuotMk)
             (Hnode : n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3])
             (Hfa : fa.(aa_arg) = m3.(aa_arg))
+            (Hm3 : Sort.is_propositional m3.(aa_scod) = false)
             (Hq : typing Σ Γ n6.(aa_arg) Tq)
             (Hrel : is_relevant typing Σ Γ Tq)
             (Ht : typing Σ Γ (mkApps (tConst lift u)
@@ -2858,7 +2867,7 @@ Section CumulSpec0Rect.
             (Hu : typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T),
         P _ _ _ _ _ (@cumul_quot_lift cf gc typing Σ Γ pb lift u decl mk u' decl'
                        n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-                       Hlift Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu)) ->
+                       Hlift Hkind Hmk Hmkkind Hnode Hfa Hm3 Hq Hrel Ht Hu)) ->
 
     (* 27. cumul_quot_ind *)
     (forall Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
@@ -2961,7 +2970,7 @@ Section CumulSpec0Rect.
       | pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T
           Ht Harg Hnth Hdecl Hcargs Hnode
       | lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-          Hlift Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu
+          Hlift Hkind Hmk Hmkkind Hnode Hfa Hm3 Hq Hrel Ht Hu
       | ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
           Hind Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu
       | t u A Ht Hu Hirr
@@ -3112,7 +3121,7 @@ Section CumulSpec0Rect.
     (* 25 *) - exact (Xprojc Γ pb pr ui pars sp mdecl idecl cdecl pdecl args
                         ui' arg T Ht Harg Hnth Hdecl Hcargs Hnode).
     (* 26 *) - exact (Xquotlift Γ pb lift ui d mk ui' d' n1 n2 n3 n4 n5 n6 m1 m2 m3
-                        fa args Tq T Hlift Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu).
+                        fa args Tq T Hlift Hkind Hmk Hmkkind Hnode Hfa Hm3 Hq Hrel Ht Hu).
     (* 27 *) - exact (Xquotind Γ pb ind ui d mk ui' d' n1 n2 n3 n4 n5 m1 m2 m3
                         fa args Tq T Hind Hkind Hmk Hmkkind Hnode Hfa Hq Hrel Ht Hu).
     (* 28 *) - exact (XPI Γ pb t u A Ht Hu Hirr).

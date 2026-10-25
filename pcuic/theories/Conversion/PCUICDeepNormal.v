@@ -180,12 +180,15 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     with no further nodes: the redex is the eliminator applied to the nodes
     its schema binds, the application congruence below carries further nodes.
     The node of the [Quot.mk] element is relevant, as the fixpoint rules ask
-    of the matched node, and the node of the reduct is read off the schema. *)
+    of the matched node, and the node of the reduct is read off the schema.
+    At [Quot.lift] the stored codomain of the node [a] of [Quot.mk r a] is
+    not propositional, as [cumul_quot_lift] asks. *)
 | dn_quot_lift Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B :
     declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
     declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
     n6.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
     isSortRel n6.(aa_sdom) Relevant ->
+    Sort.is_propositional mk3.(aa_scod) = false ->
     quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
     normal_derivation (nj_step Γ
       (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6])

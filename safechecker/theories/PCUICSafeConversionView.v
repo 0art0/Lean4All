@@ -2039,7 +2039,8 @@ Proof.
 Defined.
 
 (** A quotient eliminator spine (Quot.lift with six nodes, Quot.ind with
-    five) contracts when its matched argument is a Quot.mk spine and the
+    five) contracts when its matched argument is a Quot.mk spine (for
+    Quot.lift, one whose node [a] has a relevant stored codomain) and the
     schema instance exposes the function's domain; otherwise the weak head
     search continues in the matched argument, which must be relevant. *)
 Definition quot_computational_step Γ t
@@ -2064,7 +2065,8 @@ Proof.
     { rewrite shape, size_mkApps. cbn. unfold annot_size. lia. }
     destruct (quot_mk_spine_view (decompose_app n6.(aa_arg)).1 (decompose_app n6.(aa_arg)).2)
       as [(mk & u' & decl' & m1 & m2 & m3 & lookup' & kind' & eh & em)|].
-    + destruct (quot_function_domain decl.(cst_type) ui n1 n2 n3) as [D|] eqn:domain; [|exact None].
+    + destruct (Bool.bool_dec (Sort.is_propositional m3.(aa_scod)) false) as [rel3|]; [|exact None].
+      destruct (quot_function_domain decl.(cst_type) ui n1 n2 n3) as [D|] eqn:domain; [|exact None].
       destruct D.
       all: tryif lazymatch goal with
         | [ domain : quot_function_domain _ _ _ _ _ = Some (tProd _ _ _ _ _) |- _ ] => idtac
@@ -2077,7 +2079,7 @@ Proof.
       end.
       rewrite shape.
       exact (dn_quot_lift Σ Γ k ui decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 _ _ _ _ _ declared kind
-        (declared_constant_from_gen (lookup_constant_declared_gen lookup')) kind' mkSpine rel domain).
+        (declared_constant_from_gen (lookup_constant_declared_gen lookup')) kind' mkSpine rel rel3 domain).
     + destruct (later n6.(aa_arg) smaller) as [[a' step]|]; [|exact None].
       refine (Some (existT _ (mkApps (tConst k ui)
         [n1; n2; n3; n4; n5; mk_app_annot n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) n6.(aa_dom) n6.(aa_cod) a']) _)).

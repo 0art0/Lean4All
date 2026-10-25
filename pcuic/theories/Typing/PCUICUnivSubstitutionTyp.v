@@ -1034,17 +1034,18 @@ Proof using All.
      is the argument of a node of the redex, which the instance moves with the
      node. *)
   - intros Γ pb lift ui decl mk ui' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-      hlift hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu u univs cu.
+      hlift hkind hmk hmkkind hnode hfa hm3 hq ihq hrel ht iht hu ihu u univs cu.
     rw !subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
     (* the reduct's head is the instance of the node's argument, which is the
        argument of the instance of the node *)
     change (subst_instance u (aa_arg n4)) with (aa_arg (subst_instance u n4)).
-    eapply cumul_quot_lift;
-      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | |].
+    eapply cumul_quot_lift with (m3 := subst_instance u m3);
+      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | | |].
     + etransitivity; [exact (f_equal (subst_instance u) hnode)|].
       rw subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
       reflexivity.
     + etransitivity; [exact (f_equal (subst_instance u) hfa)|reflexivity].
+    + cbn. revert hm3. clear. destruct (aa_scod m3); exact id.
     + cbn. exact (ihq _ _ cu).
     + exact (is_relevant_su hrel cu).
     + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.

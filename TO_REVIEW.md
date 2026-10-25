@@ -383,6 +383,24 @@ eliminator spine is stuck only on a stuck argument. Choices to check:
   irrelevant `p`, and no normal form could witness that. Lean reduces a
   quotient in `Prop` as well; this is a divergence, in the direction of
   the fixpoint rules.
+- The lift reduction also asks the stored codomain of the node `a` of the
+  `Quot.mk r a` spine not to be propositional: `cumul_quot_lift`,
+  `dn_quot_lift` (both the deep and the certified one) carry
+  `Sort.is_propositional m3.(aa_scod) = false` (`mk3` in the normal forms), and the typed checker's quotient
+  step tests that annotation before contracting. `Quot.ind` has no such
+  premise. This is a second divergence from Lean, which ignores
+  annotations. The set model (`setmodel/`) needs it: it reads the
+  annotations of a term directly and cannot recover them without product
+  injectivity (`Property1`), so a `Quot.mk` node annotated with a
+  propositional codomain would denote the empty set there and the argument
+  `a` would be lost. On a well-annotated spine the codomain is the sort of
+  `Quot α r`, a `Type` sort, so the premise only excludes spines whose
+  annotations disagree with the schema. The Template step and the Lean
+  importer's `step_whnf` work on unannotated terms, whose translated
+  annotations are computed from the schema, so they need no test. The
+  premise asks for a non-propositional sort rather than a relevant one
+  because the impredicative `Prop` is relevant but denotes a proof in the
+  set model; under `use_sprop` the two coincide on well-formed sorts.
 - The step rules are `dn_quot_lift` and `dn_quot_ind` (the redex is exactly
   the six-node (five-node) spine, further arguments go through the
   application congruence `dn_step_app`) and `dn_quot_lift_arg`,

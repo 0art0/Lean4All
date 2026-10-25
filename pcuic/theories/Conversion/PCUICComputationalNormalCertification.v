@@ -331,7 +331,7 @@ Proof.
   1:{ intros T ht.
     destruct (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl) as [ha hA].
     eapply C.dn_quot_lift with (Tq := n6.(aa_dom));
-      [| | | | |exact ha| | |exact ht|]; [| | | |eassumption| |eassumption|];
+      [| | | | |exact ha| | | |exact ht|]; [| | | |eassumption| |eassumption|eassumption|];
       [eassumption|eassumption|eassumption|eassumption| |].
     - exists n6.(aa_sdom). split; assumption.
     - eapply (fst hQuot); [| | | | | |exact ht]; [| | | |eassumption|]; eassumption. }

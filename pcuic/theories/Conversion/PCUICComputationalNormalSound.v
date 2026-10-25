@@ -1526,7 +1526,7 @@ Fixpoint elementary_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : glo
      redex's typing alone is the injectivity of the [Quot] spine,
      [quot_reduct_retyping]. *)
   | dn_quot_lift Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B
-      _ _ _ _ _ _ _ =>
+      _ _ _ _ _ _ _ _ =>
       forall T, typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
         typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
   | dn_quot_lift_arg _ _ _ _ _ _ _ _ _ _ _ _ _ _ hq => elementary_reduction hq
@@ -1575,7 +1575,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_fix _ _ _ _ _ _ _ _ _ _ _ => unit
   | dn_fix_arg _ _ _ _ _ _ _ _ _ _ _ _ h4 => comp_residuals h4
   | dn_quot_lift Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B
-      _ _ _ _ _ _ _ =>
+      _ _ _ _ _ _ _ _ =>
       forall T, typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
         typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
   | dn_quot_lift_arg _ _ _ _ _ _ _ _ _ _ _ _ _ _ hq => comp_residuals hq
@@ -1726,8 +1726,8 @@ Proof.
   - intros hre Ty ht.
     destruct (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl) as [ha hA].
     eapply cumul_quot_lift with (fa := mk_app_annot na sA sB A B mk3.(aa_arg))
-      (args := []);
-      [| | | |eassumption|reflexivity|exact ha| |exact ht|exact (hre Ty ht)];
+      (m3 := mk3) (args := []);
+      [| | | |eassumption|reflexivity|eassumption|exact ha| |exact ht|exact (hre Ty ht)];
       [eassumption|eassumption|eassumption|eassumption|].
     exists n6.(aa_sdom). split; assumption.
   - intros he Ty ht.

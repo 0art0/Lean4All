@@ -1596,6 +1596,7 @@ Lemma ren_quot_lift {lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA
   declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
   n6.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
   typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Sort.is_propositional mk3.(aa_scod) = false ->
   quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
   typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
   typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T ->
@@ -1603,15 +1604,16 @@ Lemma ren_quot_lift {lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA
     (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))
     (rename g (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)))).
 Proof.
-  intros hd hk dmk hmk hspine hq hrel hdom ht hu.
+  intros hd hk dmk hmk hspine hq hrel hm3 hdom ht hu.
   rw rename_mkApps. cbn [rename map].
   eapply dn_quot_lift with (mk1 := map_annot_shift rename shiftn g mk1)
     (mk2 := map_annot_shift rename shiftn g mk2)
     (mk3 := map_annot_shift rename shiftn g mk3);
-    [exact hd|exact hk|exact dmk|exact hmk| | | | | |].
+    [exact hd|exact hk|exact dmk|exact hmk| | | | | | |].
   - cbn [map_annot_shift aa_arg]. rw hspine rename_mkApps. reflexivity.
   - exact (nren_typing hr hq).
   - exact (is_relevant_nren hr hrel).
+  - exact hm3.
   - exact (quot_function_domain_rename g (declared_constant_closed_type hd) hdom).
   - pose proof (h := nren_typing hr ht). rw rename_mkApps in h. cbn in h. exact h.
   - pose proof (h := nren_typing hr hu). cbn in h. exact h.

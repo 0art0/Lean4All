@@ -825,9 +825,9 @@ Proof using wfΣ gc gcc.
 
   (* C26. cumul_quot_lift: both sides are typed as wholes *)
   - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-      hlift hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu Γ' h w.
+      hlift hkind hmk hmkkind hnode hfa hm3 hq ihq hrel ht iht hu ihu Γ' h w.
     eapply cumul_quot_lift;
-      [exact hlift|exact hkind|exact hmk|exact hmkkind|exact hnode|exact hfa
+      [exact hlift|exact hkind|exact hmk|exact hmkkind|exact hnode|exact hfa|exact hm3
       |exact (ihq _ h w)|exact (is_relevant_cc hrel h w)
       |exact (iht _ h w)|exact (ihu _ h w)].
 

@@ -190,6 +190,7 @@ Lemma quot_lift_computational_progress Γ t lift u decl mk u' decl' n1 n2 n3 n4 
  (lookup' : lookup_constant Σ mk = Some decl') (kind' : decl'.(cst_quot) = Some QuotMk)
  (mkSpine : n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3])
  (relevant : isSortRel n6.(aa_sdom) Relevant)
+ (relevant3 : Sort.is_propositional m3.(aa_scod) = false)
  (domain : quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B)) :
  quot_computational_step Γ t later <> None.
 Proof.
@@ -202,6 +203,11 @@ Proof.
    as [(mk0 & u0 & decl0 & p1 & p2 & p3 & lookup0 & kind0 & eh & em)|] eqn:view.
  2:{ exfalso. rewrite mkSpine, decompose_app_mkApps in view; [|reflexivity]. cbn in view.
      exact (quot_mk_spine_view_progress mk u' decl' m1 m2 m3 lookup' kind' view). }
+ assert (same3 : p3 = m3).
+ { pose proof em as em'. rewrite mkSpine, decompose_app_mkApps in em'; [|reflexivity].
+   cbn in em'. congruence. }
+ destruct (Bool.bool_dec (Sort.is_propositional p3.(aa_scod)) false) as [rel3|no3];
+   [|exfalso; apply no3; rewrite same3; exact relevant3].
  eapply option_check_progress; [exact domain|intro foundDomain]. cbn. discriminate.
 Qed.
 Lemma quot_ind_computational_progress Γ t ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 na sA sB A B
@@ -527,7 +533,7 @@ Proof.
    destruct (ComputationalSoundness.annotated_mkApps_argument source (n := 5) (a := n6) eq_refl) as [argument sorted].
    eapply quot_lift_computational_progress;
      [reflexivity|lookup_from_declared|eassumption| | |eassumption
-     |matched_argument_relevant|eassumption]; [lookup_from_declared|eassumption].
+     |matched_argument_relevant|eassumption|eassumption]; [lookup_from_declared|eassumption].
  - destruct typed as [source].
    destruct (ComputationalSoundness.annotated_mkApps_argument source (n := 5) (a := n6) eq_refl) as [argument sorted].
    assert (relevant : isSortRel n6.(aa_sdom) Relevant) by matched_argument_relevant.

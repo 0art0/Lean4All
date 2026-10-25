@@ -1516,12 +1516,14 @@ Proof.
      is the argument of a node of the redex, which the substitution moves with
      the node. *)
   - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-      hlift hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu Δ σ hΔ hσ hΓ.
+      hlift hkind hmk hmkkind hnode hfa hm3 hq ihq hrel ht iht hu ihu Δ σ hΔ hσ hΓ.
     rw !inst_mkApps.
-    eapply cumul_quot_lift with (n4 := map_annot_shift inst up σ n4);
-      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | |].
+    eapply cumul_quot_lift with (n4 := map_annot_shift inst up σ n4)
+      (m3 := map_annot_shift inst up σ m3);
+      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | | |].
     + cbn. rw hnode inst_mkApps //.
     + cbn. rw hfa //.
+    + exact hm3.
     + exact (ihq _ _ hΔ hσ).
     + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
            (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).

@@ -209,7 +209,7 @@ Section CumulSize.
     (* 25 *) | cumul_proj _ _ _ _ _ _ _ _ _ _ _ _ Ht Harg _ _ Hcargs _ =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Harg) (ctx_inst_size _ tsize Hcargs)))
-    (* 26 *) | cumul_quot_lift _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hq Hrel Ht Hu =>
+    (* 26 *) | cumul_quot_lift _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hq Hrel Ht Hu =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Hu)
                     (mx (tsize _ _ _ _ Hq) (is_relevant_size tsize Hrel))))
@@ -1642,6 +1642,7 @@ Section CombinedInd.
         decl'.(cst_quot) = Some QuotMk ->
         n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
         fa.(aa_arg) = m3.(aa_arg) ->
+        Sort.is_propositional m3.(aa_scod) = false ->
         Σ ;;; Γ |- n6.(aa_arg) : Tq ->
         Ptyping Γ n6.(aa_arg) Tq ->
         is_relevant TPΣ Σ Γ Tq ->

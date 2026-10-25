@@ -1855,12 +1855,14 @@ Proof.
      is the argument of a node of the redex, which the renaming moves with the
      node. *)
   - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
-      hlift hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu P Δ f hf hΓ.
+      hlift hkind hmk hmkkind hnode hfa hm3 hq ihq hrel ht iht hu ihu P Δ f hf hΓ.
     rw !rename_mkApps.
-    eapply cumul_quot_lift with (n4 := map_annot_shift rename shiftn f n4);
-      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | |].
+    eapply cumul_quot_lift with (n4 := map_annot_shift rename shiftn f n4)
+      (m3 := map_annot_shift rename shiftn f m3);
+      [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | | |].
     + cbn. rw hnode rename_mkApps //.
     + cbn. rw hfa //.
+    + exact hm3.
     + exact (ihq _ _ _ hf).
     + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
                (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
