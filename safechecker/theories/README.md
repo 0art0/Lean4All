@@ -448,6 +448,28 @@ requiring output typing; declaration weakening then transports them to the check
 completed environment. Universe and actual-parameter instantiation commute with
 the resulting chain, preserving positive container fields and positive arguments
 (with the current block's freshness for the latter).
+`PCUICNestedPositivityContextTransport.v` transports positivity between contexts
+of equal length and abstractions between arbitrary local contexts. This supports
+changing a product domain while retaining its codomain witness.
+`PCUICNestedPositivityBinderNormalization.v` preserves argument, container and
+outer-constructor positivity through repeated selected reductions beneath product
+domains/codomains and lambda domains/bodies. Its `nested_binder_reduction` relation includes composition.
+`PCUICNestedPositivityBinderTyping.v` proves source typing/conversion and metadata
+preservation, plus commutation with universes and actual substitutions.
+`PCUICNestedPositivityBinderResidual.v` extends the residual-abstraction bridge
+through those binder children, environment completion and parameter instantiation.
+The instantiated residuals retain positivity without typing symbolic outputs.
+`PCUICNestedPositivityParameterReduction.v` preserves opening side conditions when
+actual parameters undergo head or binder-compatible reductions: instantiated index
+domains/definitions, the nonrecursive suffix, closure and argument counts.
+`TemplateNestedPositivityBinderNormalForms.v` proves existence of normal forms
+for this relation from typed source accessibility, hence from the existing
+normalization/comparison hypotheses in Prop mode. Combining this with residual
+preservation produces a normalized original source and abstraction whose actual
+instantiation retains container positivity. These normal forms stop at inductive
+heads and therefore do not imply the full source-normality premise of executable
+abstraction completeness. Transport of constructor-field payloads when container
+arguments normalize and termination of repeated openings remain separate.
 `TemplateNestedPositivityNormalCheck.v` supplies a structurally recursive Boolean
 check with both directions of correctness for this source-normality predicate.
 It does not change the abstraction worker or add an execution bound.
