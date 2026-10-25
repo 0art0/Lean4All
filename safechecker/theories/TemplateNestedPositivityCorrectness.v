@@ -18,7 +18,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Correctness.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,Property1(Σ.1,universes))
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  (kn:kername) (md:mutual_inductive_body)
  (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (declarations:Ast.Env.global_declarations)

@@ -21,16 +21,17 @@ env["OCAMLPATH"] = str(root / "template-rocq") + (":" + env["OCAMLPATH"] if env.
 # Resolve the switch once rather than starting opam for every extracted file.
 env = json.loads(subprocess.check_output(
     [*prefix, sys.executable, "-c", "import json, os; print(json.dumps(dict(os.environ)))"],
-    env=env, text=True))
+    env=env, text=True, timeout=60))
 prefix = []
 
 with tempfile.TemporaryDirectory(prefix="rocq4all-nested-positivity-") as scratch:
     work = Path(scratch)
     source = work / "NestedPositivityExtraction.v"
     extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTests TemplateNestedPositivityNativeTests TemplateNestedPositivityAPITests.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTests TemplateNestedPositivityNativeTests TemplateNestedPositivityAPITests TemplateNestedKernelEnvironmentTests.
 Extraction Language OCaml.
-Separate Extraction nt_extracted_examples nt_native_extracted_result nt_certified_api_examples.
+Separate Extraction nt_extracted_examples nt_native_extracted_result nt_certified_api_examples
+ nested_env_run nested_env_positive nested_env_repeated nested_env_negative nested_env_bad_type nested_env_mutual.
 '''
     if args.generate_native_traces:
         extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
@@ -51,19 +52,22 @@ Separate Extraction native_constructor_body native_constructor_requests.
                               ("template-rocq", "Template"), ("template-pcuic", "TemplatePCUIC"),
                               ("safechecker", "SafeChecker")]:
         mappings.extend(["-R", str(root / folder / "theories"), f"MetaRocq.{namespace}"])
-    subprocess.run([*prefix, "rocq", "compile", *mappings, str(source)], cwd=work, env=env, check=True)
+    print("Extracting nested checker and regressions", flush=True)
+    subprocess.run([*prefix, "rocq", "compile", *mappings, str(source)], cwd=work, env=env, check=True, timeout=60)
     harness = "NestedPositivityTrace.ml" if args.generate_native_traces else "NestedPositivitySmoke.ml"
     (work / "NestedPositivitySmoke.ml").write_text((root / "safechecker/tests" / harness).read_text())
     sources = sorted(p.name for p in work.iterdir() if p.suffix in (".ml", ".mli"))
-    ordered = subprocess.check_output([*prefix, "ocamldep", "-sort", *sources], cwd=work, env=env, text=True).split()
+    ordered = subprocess.check_output([*prefix, "ocamldep", "-sort", *sources], cwd=work, env=env, text=True, timeout=60).split()
     compiler = [*prefix, "ocamlfind", "ocamlc", "-package", "rocq-runtime.kernel", "-rectypes"]
+    print(f"Compiling {len(ordered)} extracted OCaml files", flush=True)
     for item in ordered:
-        subprocess.run([*compiler, "-w", "-a", "-c", item], cwd=work, env=env, check=True)
+        subprocess.run([*compiler, "-w", "-a", "-c", item], cwd=work, env=env, check=True, timeout=60)
     objects = [str(Path(item).with_suffix(".cmo")) for item in ordered if item.endswith(".ml")]
-    subprocess.run([*compiler, "-linkpkg", "-o", "nested-positivity-smoke", *objects], cwd=work, env=env, check=True)
+    subprocess.run([*compiler, "-linkpkg", "-o", "nested-positivity-smoke", *objects], cwd=work, env=env, check=True, timeout=60)
     run = [str(work / "nested-positivity-smoke")]
     if args.generate_native_traces:
         run.append(str(root / "safechecker/theories/TemplateNestedPositivityNativeTraces.v"))
-    subprocess.run(run, cwd=work, env=env, check=True)
+    print("Running extracted checks", flush=True)
+    subprocess.run(run, cwd=work, env=env, check=True, timeout=60)
     outcome = "traces generated; rebuild NativeTests to verify them" if args.generate_native_traces else "all nested positivity checks passed"
     print(f"Compiled {len(ordered)} extracted OCaml files; {outcome}.")

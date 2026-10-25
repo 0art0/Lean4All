@@ -46,7 +46,7 @@ Qed.
 
 Theorem template_nested_checked_constructors_sound
  {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,Property1(Σ.1,universes))
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  declarations (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  rawmd i body raws datas

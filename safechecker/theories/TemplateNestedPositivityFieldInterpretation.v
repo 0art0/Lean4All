@@ -22,7 +22,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Interpretation.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,Property1(Σ.1,universes))
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  (declarations:Ast.Env.global_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername) (md:mutual_inductive_body).
@@ -58,8 +58,9 @@ Lemma nested_instantiated_field_reflect signature name container body cd rawmd m
 Proof.
  pose proof(template_completed_environment_view wfΣ declarations translated) as view.
  pose proof(nested_template_environment_view_universes Σ container.(ind_universes) declarations view) as source_view.
+ destruct(hInj container.(ind_universes)) as [container_injectivity].
  destruct(nested_original_abstraction_raw_reflect (Σ:=(Σ.1,container.(ind_universes)))
-   wfΣ (hInj container.(ind_universes)) declarations source_view
+   wfΣ container_injectivity declarations source_view
    name container body cd rawmd (mkInd marker 0) nrec raw_abstracted T block (eq_sym parameters) typed original)
    as [[abstracted [abstraction output]]].
  pose(target_signature:=nested_signature_add signature (mkInd marker 0) (ind_realargs body-nrec)).

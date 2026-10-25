@@ -40,7 +40,7 @@ Proof. apply(proj2(hasdef_equiv _ _ (nested_block_domain declarations kn rawmd c
 
 Section SourceCertificate.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,Property1(Σ.1,universes))
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Lemma nested_block_source_certificate kn rawmd
@@ -57,7 +57,7 @@ End SourceCertificate.
 
 Section Soundness.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,Property1(Σ.1,universes))
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  (kn:kername) (md:mutual_inductive_body)
  (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (declarations:Ast.Env.global_declarations)

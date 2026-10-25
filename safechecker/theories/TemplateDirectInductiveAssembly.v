@@ -133,6 +133,47 @@ Proof.
   inversion same; subst. destruct formed. constructor; assumption.
 Qed.
 
+Lemma direct_finished_body_correct {cf:checker_flags} {gc:GuardChecker}
+ (Σ:global_env_ext) kn md i body raw datas cds
+ (bodyValid:on_ind_body (lift_typing typing) Σ kn (arities_decl md) i (arities_body body))
+ (encoded:All2 (direct_constructor_encoding kn #|md.(ind_bodies)| #|md.(ind_params)|
+   (abstract_ind_instance md)) cds datas)
+ (constructors:on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
+   (map(fun cd=>assumption_sorts cd.(cstr_args)) cds))
+ (readback:All2 (TemplateIndCheck.constructor_readback kn #|md.(ind_bodies)| md.(ind_params)
+   (abstract_ind_instance md)) raw.(Ast.Env.ind_ctors) cds)
+ (sorts:direct_block_sorts kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) Σ
+   (Some raw.(Ast.Env.ind_kelim)) datas md.(ind_finite) body.(ind_sort)=true)
+ (projections:direct_block_projections kn #|md.(ind_bodies)| i (abstract_ind_instance md) md.(ind_npars)
+   (trans_local md.(ind_params)) (trans_local body.(ind_indices)) (Some raw.(Ast.Env.ind_kelim))
+   md.(ind_finite) datas raw.(Ast.Env.ind_projs)=true) :
+ ∥ ∑ completed,
+   direct_same_signature body completed *
+   on_ind_body (lift_typing typing) Σ kn md i completed *
+   (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) completed =
+     Some(direct_finished_body (trans_inductive_signature body) raw datas)) *
+   All2 (TemplateIndCheck.constructor_readback kn #|md.(ind_bodies)| md.(ind_params)
+     (abstract_ind_instance md)) raw.(Ast.Env.ind_ctors) completed.(ind_ctors) ∥.
+Proof.
+  pose (completed := direct_source_finished_body md kn i body raw cds).
+  destruct (direct_block_projections_sound md completed kn #|md.(ind_bodies)| i (abstract_ind_instance md)
+    body.(ind_indices) datas raw.(Ast.Env.ind_projs) encoded eq_refl projections) as [[projected erased]].
+  destruct (proj1 (direct_block_sorts_spec Σ kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)
+    (Some raw.(Ast.Env.ind_kelim)) cds datas md.(ind_finite) body.(ind_sort) encoded) sorts) as [sorted].
+  apply sq. exists completed. split; [split; [split; [reflexivity|]|]|].
+  - econstructor 1 with (ind_cunivs := map (fun cd => assumption_sorts cd.(cstr_args)) cds).
+    + exact (ind_arity_eq bodyValid).
+    + exact (ind_type_sort_eq bodyValid).
+    + exact (onArity bodyValid).
+    + eapply All2_impl; [exact constructors|]. intros cd us valid.
+      exact (direct_constructor_signature_transport Σ kn md i body completed body.(ind_indices) cd us eq_refl valid).
+    + exact projected.
+    + exact sorted.
+    + exact (ind_relevance_compat bodyValid).
+  - exact (direct_finished_body_erasure md kn #|md.(ind_bodies)| i body raw cds datas encoded erased).
+  - exact readback.
+Qed.
+
 Section FinishBody.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) (kn : kername) (md : mutual_inductive_body)
   (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
@@ -162,7 +203,7 @@ Proof.
     (ind_relevance_compat bodyValid) evidence) as [cds [[[inputs encoded] constructors] readback]].
   destruct (direct_block_positivity_prefix Σ kn md #|md.(ind_bodies)| #|md.(ind_params)| i datas cds
     (staged_completed_view ds) wfAr hInj hHeads hNorm view inputs) as [positive [execution positiveSound]].
-  unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks.
+  unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks, direct_prepared_finish_constructor_metadata.
   cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params TemplateDirectInductiveCheck.u
     TemplateDirectInductiveCheck.arities trans_mutual_signature trans_inductive_signature signature_bodies signature_params signature_universes
     signature_finite signature_npars signature_sort signature_indices].
@@ -181,23 +222,7 @@ Proof.
   exists (Some (direct_finished_body (trans_inductive_signature body) raw datas)).
   split; [eapply hasdef_bind; [exact execution|apply hasdef_ret]|].
   destruct (positiveSound eq_refl) as [positive].
-  pose (completed := direct_source_finished_body md kn i body raw cds).
-  destruct (direct_block_projections_sound md completed kn #|md.(ind_bodies)| i (abstract_ind_instance md)
-    body.(ind_indices) datas raw.(Ast.Env.ind_projs) encoded eq_refl projections) as [[projected erased]].
-  destruct (proj1 (direct_block_sorts_spec Σ kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)
-    (Some raw.(Ast.Env.ind_kelim)) cds datas md.(ind_finite) body.(ind_sort) encoded) sorts) as [sorted].
-  apply sq. exists completed. split; [split; [split; [reflexivity|]|]|].
-  - econstructor 1 with (ind_cunivs := map (fun cd => assumption_sorts cd.(cstr_args)) cds).
-    + exact (ind_arity_eq bodyValid).
-    + exact (ind_type_sort_eq bodyValid).
-    + exact (onArity bodyValid).
-    + eapply All2_impl; [exact (constructors positive)|]. intros cd us valid.
-      exact (direct_constructor_signature_transport Σ kn md i body completed body.(ind_indices) cd us eq_refl valid).
-    + exact projected.
-    + exact sorted.
-    + exact (ind_relevance_compat bodyValid).
-  - exact (direct_finished_body_erasure md kn #|md.(ind_bodies)| i body raw cds datas encoded erased).
-  - exact readback.
+  eapply direct_finished_body_correct; try eassumption. exact(constructors positive).
 Qed.
 End FinishBody.
 

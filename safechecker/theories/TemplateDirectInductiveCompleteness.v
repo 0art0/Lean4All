@@ -85,7 +85,7 @@ Proof.
   { clear -same. induction same as [|cd data cds datas [encoded _] same ih]; cbn; [reflexivity|]. now rw -encoded ih. }
   unfold trans_one_ind_body in erased. destruct body.(ind_kelim) as [kelim|] eqn:elimination; [|discriminate].
   cbn in erased. injection erased as <-.
-  unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks.
+  unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks, direct_prepared_finish_constructor_metadata.
   cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params TemplateDirectInductiveCheck.u
     TemplateDirectInductiveCheck.arities trans_mutual_signature trans_inductive_signature signature_bodies signature_params signature_universes
     signature_finite signature_npars signature_sort signature_indices].

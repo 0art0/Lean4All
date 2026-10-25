@@ -17,7 +17,7 @@ Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Section Sources.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,Property1(Σ.1,universes))
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 
@@ -56,7 +56,8 @@ Proof.
  rw(template_translated_inductive_constructors _ _ _ _ _ _ body_translated) map_map single_source.
  apply All_map. eapply All_impl; [exact ready|]. intros cd [accessible [T typed]].
  rw(nested_constructor_source_trans name container body cd rawmd block).
- exact(nested_source_accessibility_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ (hInj container.(ind_universes)) source_view
+ destruct(hInj container.(ind_universes)) as [container_injectivity].
+ exact(nested_source_accessibility_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ container_injectivity source_view
    _ _ accessible T typed).
 Qed.
 

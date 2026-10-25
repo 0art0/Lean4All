@@ -93,7 +93,8 @@ formation, positivity, universe and elimination constraints, and projections.
 [`TemplateDirectKernelCompleteness.v`](TemplateDirectKernelCompleteness.v)
 proves acceptance of erasures of well-formed environments satisfying
 `direct_environment_ordinary_positivity`. PCUIC typing also admits container
-nesting, which the executable positivity checker does not yet implement.
+nesting. `TemplateNestedKernelEnvironment.v` provides the environment path for
+that criterion; its API additionally requires definedness of the requested run.
 
 [`TemplateDirectInductiveCheck.v`](TemplateDirectInductiveCheck.v) checks
 parameters and indices in the completed prefix, checks constructors against
@@ -315,10 +316,10 @@ prefix, without requiring symbolic fields to be typable.
 existing direct checker's evidence, including canonical shape, and turns accepted
 nested executions into `on_constructors` with exact encoding and source readback.
 `TemplateDirectBlockPositivity.v` exposes the common formation lemma for nested
-witnesses; its ordinary wrapper remains available. **General completeness,
-totality and replacement of the public environment checker's ordinary positivity
-path remain outstanding.** The soundness results alone do not assert that every
-nested request terminates or that every declaratively positive input is accepted.
+witnesses; its ordinary wrapper remains available. **General completeness and
+deriving all termination obligations from the existing kernel assumptions remain
+outstanding.** The soundness results alone do not assert that every nested
+request terminates or that every declaratively positive input is accepted.
 
 `TemplateNestedPositivityOrdinaryCompleteness.v` proves that the nested worker
 accepts every typed ordinary `positive_cstr_arg` and `positive_cstr` witness,
@@ -342,8 +343,33 @@ function with certified execution and PCUIC soundness. Certificates disappear
 under extraction. `TemplateNestedPositivityAPITests.v` constructs structural
 certificates for acceptance and rejection and checks both the kernel proofs and
 extracted API behavior. This is a separate certified entry point: deriving its
-certificate from the existing public kernel assumptions, general completeness,
-and replacing the public environment checker remain unfinished.
+certificate from the existing public kernel assumptions and proving general
+completeness remain unfinished.
+
+`TemplateNestedInductiveCheck.v` integrates the nested worker into mutual
+inductive declaration checking. It reuses arity and constructor typing checks,
+then shares sort, elimination and projection completion with the ordinary path.
+Its Assembly, Typing and Correctness companions prove accepted-execution
+soundness through constructor evidence, individual bodies, mutual body lists and
+complete declarations. Exact completed-prefix recovery and raw signature
+agreement are proved from the successful earlier checks.
+
+`TemplateNestedKernelEnvironment.v` lifts this path to complete environments,
+checking dependencies before their users. `nested_kernel_environment_sound`
+recovers a well-formed PCUIC environment with exact erasure from every accepted
+execution under the unchanged `direct_inductive_resources`.
+`check_template_nested_kernel_environment` exposes the extracted API using the
+existing kernel certificate plus an explicit proof that this execution is
+defined. Both proof arguments erase. Existing `check_template_kernel_environment`
+continues to use ordinary positivity; automatic definedness for the nested API
+has not been derived from its normalization contract.
+
+`TemplateNestedKernelEnvironmentTests.v` supplies native end-to-end fixtures for
+container fields, repeated containers, mutual nested recursion, negative fields
+and ill-typed fields. The extraction smoke harness checks their computed results;
+these runtime regressions do not claim a proof of general termination. Nested
+soundness requires only pointwise squashed injectivity, matching existing kernel
+resources without a simultaneous choice of Type-valued witnesses.
 
 `PCUICPositivityDeterminism.v` proves selected-step uniqueness without typing
 premises, including exclusion of overlapping fixpoint contractions and argument

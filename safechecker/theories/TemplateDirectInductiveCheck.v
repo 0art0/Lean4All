@@ -49,17 +49,19 @@ Local Definition ninds := #|signature.(signature_bodies)|.
 Local Definition params := signature.(signature_params).
 Local Definition arities := map (direct_signature_realargs params) signature.(signature_bodies).
 
-(** The prepared worker threads one model through all constructors and bodies. *)
-Definition direct_prepared_finish_constructor_checks prepared i body raw datas : partial (option Ast.Env.one_inductive_body) :=
-  p_bind (direct_block_positivity (staged_completed_view ds) kn ninds #|params| u arities i datas)
-    (fun positive =>
-      if positive &&
+(** Metadata completion shares the prepared universe state. *)
+Definition direct_prepared_finish_constructor_metadata prepared i body raw datas (positive:bool) : partial (option Ast.Env.one_inductive_body) :=
+  if positive &&
         direct_prepared_block_sorts kn ninds #|params| u prepared (Some raw.(Ast.Env.ind_kelim))
           datas signature.(signature_finite) body.(signature_sort) &&
         direct_block_projections kn ninds i u signature.(signature_npars) params
           body.(signature_indices) (Some raw.(Ast.Env.ind_kelim)) signature.(signature_finite)
           datas raw.(Ast.Env.ind_projs)
-      then p_ret (Some (direct_finished_body body raw datas)) else p_ret None).
+      then p_ret (Some (direct_finished_body body raw datas)) else p_ret None.
+
+Definition direct_prepared_finish_constructor_checks prepared i body raw datas : partial (option Ast.Env.one_inductive_body) :=
+  p_bind (direct_block_positivity (staged_completed_view ds) kn ninds #|params| u arities i datas)
+    (direct_prepared_finish_constructor_metadata prepared i body raw datas).
 
 Definition direct_prepared_inductive_body prepared i body raw :=
   direct_bind (staged_prepared_block_constructors ds levels prepared retro valid_sort guard kn ninds i u
@@ -73,6 +75,9 @@ Fixpoint direct_prepared_inductive_bodies prepared i bodies raws : partial (opti
       direct_bind (direct_prepared_inductive_bodies prepared (S i) rest raws) (fun tail => p_ret (Some (checked :: tail))))
   | _, _ => p_ret None
   end.
+
+Definition direct_finish_constructor_metadata :=
+  direct_prepared_finish_constructor_metadata (prepare_universes constraints).
 
 Definition direct_finish_constructor_checks :=
   direct_prepared_finish_constructor_checks (prepare_universes constraints).

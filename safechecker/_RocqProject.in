@@ -281,3 +281,9 @@ theories/TemplateNestedPositivityAPITests.v
 theories/PCUICNestedPositivityAbsenceReduction.v
 theories/PCUICPositivityDeterminism.v
 theories/PCUICNestedPositivityPreservation.v
+theories/TemplateNestedInductiveCheck.v
+theories/TemplateNestedInductiveAssembly.v
+theories/TemplateNestedInductiveTyping.v
+theories/TemplateNestedInductiveCorrectness.v
+theories/TemplateNestedKernelEnvironment.v
+theories/TemplateNestedKernelEnvironmentTests.v
