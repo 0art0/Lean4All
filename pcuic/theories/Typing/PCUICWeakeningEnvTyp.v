@@ -566,6 +566,20 @@ Section Helpers.
     exact (all2_mfix_wk Γ (fix_context mfix) mfix mfix').
   Qed.
 
+  Lemma cumprims_wk Γ p p' :
+    cumul_prims (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ->
+    cumul_prims (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
+      (compare_universe Σx Conv) Γ p p'.
+  Proof using cf gc Σ0 φ Σ' ext.
+    intros [i|f|st|a a' hu [_ hty] [_ hdef] hvals].
+    1-3: constructor.
+    constructor.
+    - now eapply subrel_lookup_agree_cmp_universe.
+    - now apply hty.
+    - now apply hdef.
+    - eapply All2_impl; tea. now intros ? ? [_ IH].
+  Qed.
+
   (** Side conditions that mention the global environment only through the
       universe graph or through a lookup. *)
   Lemma wfsort_wk s : wf_sort Σ s -> wf_sort Σx s.
@@ -644,7 +658,7 @@ End Helpers.
 Create HintDb wk.
 #[local] Hint Resolve lt_wk wfl_wk odt_wk odb_wk ctxi_wk csc_wk cbt_wk
   prim_wk isrel_wk isirrel_wk all3_wk cumul_ctx_inst_wk
-  cumpred_wk cumbrs_wk cummfix_wk
+  cumpred_wk cumbrs_wk cummfix_wk cumprims_wk
   wfsort_wk wfuniv_wk cie_wk csort_wk cui_wk cindu_wk cctru_wk
   wffix_wk wfcofix_wk fixg_wk cofixg_wk obs_wk
   dconst_wk dind_wk dctor_wk dproj_wk primc_wk : wk.
@@ -679,6 +693,7 @@ Proof.
   - eapply type_Proj; eauto with wk.
   - eapply type_Fix; eauto with wk.
   - eapply type_CoFix; eauto with wk.
+  - eapply type_Prim; eauto with wk.
   - eapply type_Cumul; eauto with wk.
   (* --- the 29 cumulSpec0 constructors --------------------------------- *)
   - eapply cumul_Trans; eauto with wk.
@@ -697,6 +712,7 @@ Proof.
   - eapply cumul_Proj; eauto with wk.
   - eapply cumul_Fix; eauto with wk.
   - eapply cumul_CoFix; eauto with wk.
+  - eapply cumul_Prim; eauto with wk.
   - eapply cumul_beta; eauto with wk.
   - eapply cumul_zeta; eauto with wk.
   - eapply cumul_rel; eauto with wk.

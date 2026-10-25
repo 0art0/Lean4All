@@ -522,6 +522,17 @@ Proof using wfΣ gc gcc.
   (* T13. type_CoFix *)
   - cc_fix_typing type_CoFix cofix_guard_context_cumulativity.
 
+  (* T13b. type_Prim *)
+  - intros Γ p prim_ty cdecl wfΓ hprim hdecl hinv hp Γ' h w.
+    eapply type_Prim; [exact w|exact hprim|exact hdecl|exact hinv|].
+    destruct hp as [i|f|s|a wfl [_ ihty] [_ ihdef] hvals].
+    1-3: constructor.
+    constructor.
+    + exact wfl.
+    + exact (ihty _ h w).
+    + exact (ihdef _ h w).
+    + eapply All_impl; [exact hvals|]. intros x [_ ih]. exact (ih _ h w).
+
   (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum Γ' h w.
     exact (type_Cumul Σ Γ' t A B s (iht _ h w) (ihB _ h w) (icum _ h w)).
@@ -706,6 +717,26 @@ Proof using wfΣ gc gcc.
 
   (* C16. cumul_CoFix *)
   - cc_fix_cumul cumul_CoFix cofix_guard_context_cumulativity.
+
+  (* C16b. cumul_Prim *)
+  - intros Γ pb p p' prim_ty cdecl wfΓ hprim hdecl hinv hp hp' hps Γ' h w.
+    assert (hyps : forall q, primitive_typing_hyps (fun _ => cc_conj) Σ Γ q ->
+                             primitive_typing_hyps typing Σ Γ' q).
+    { intros q [i|f|s|a wfl [_ ihty] [_ ihdef] hvals].
+      1-3: constructor.
+      constructor.
+      + exact wfl.
+      + exact (ihty _ h w).
+      + exact (ihdef _ h w).
+      + eapply All_impl; [exact hvals|]. intros x [_ ih]. exact (ih _ h w). }
+    eapply cumul_Prim; [exact w|exact hprim|exact hdecl|exact hinv|exact (hyps _ hp)|exact (hyps _ hp')|].
+    destruct hps as [i|fl|st|a a' hu [_ ihty] [_ ihdef] hvals].
+    1-3: constructor.
+    constructor.
+    + exact hu.
+    + exact (ihty _ h w).
+    + exact (ihdef _ h w).
+    + eapply All2_impl; [exact hvals|]. intros x y [_ ih]. exact (ih _ h w).
 
   (* C17. cumul_beta *)
   - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha Γ' h w.

@@ -418,6 +418,15 @@ Ltac su_fix_cumul rule guard_su wf_su :=
 (** ** The simultaneous induction                                            *)
 (* ------------------------------------------------------------------------ *)
 
+(** Universe substitution commutes with the type of a primitive value. *)
+Lemma subst_instance_prim_type u p c :
+  (prim_type p c)@[u] = prim_type (mapu_prim (subst_instance_universe u) (subst_instance u) p) c.
+Proof.
+  destruct p as [? []]; try reflexivity.
+  rw !prim_type_equation_4. cbn [subst_instance subst_instance_constr].
+  now rw !subst_instance_univ_super.
+Qed.
+
 Lemma typing_cumulSpec0_subst_instance :
   (forall Γ t A, Σ ;;; Γ |- t : A -> su_typing_pred Γ t A)
   × (forall Γ pb t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> su_cumul_pred Γ pb t u A).
@@ -583,6 +592,22 @@ Proof using All.
 
   (* T13. type_CoFix *)
   - su_fix_typing type_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
+
+  (* T13b. type_Prim *)
+  - intros Γ p prim_ty cdecl wfΓ hprim hdecl hinv hp u univs cu.
+    cbn. rw subst_instance_prim_type. eapply type_Prim.
+    + exact (wfl_su wfΓ cu).
+    + now rw prim_val_tag_map.
+    + exact hdecl.
+    + now rw prim_val_tag_map.
+    + destruct hp as [i|f|s|a wfl [_ ihty] [_ ihdef] hvals].
+      1-3: constructor.
+      constructor.
+      * eapply (wf_universe_subst_instance Σ); tea. exact wfΣ1.
+      * exact (ihty _ _ cu).
+      * exact (ihdef _ _ cu).
+      * cbn. apply All_map. eapply All_impl; [exact hvals|].
+        intros x [_ ih]. exact (ih _ _ cu).
 
   (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum u univs cu.
@@ -889,6 +914,36 @@ Proof using All.
 
   (* C16. cumul_CoFix *)
   - su_fix_cumul cumul_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
+
+  (* C16b. cumul_Prim *)
+  - intros Γ pb p p' prim_ty cdecl wfΓ hprim hdecl hinv hp hp' hps u univs cu.
+    assert (hyps : forall q, primitive_typing_hyps (fun _ => su_conj) Σ Γ q ->
+                             primitive_typing_hyps typing (Σ.1, univs) Γ@[u]
+                               (mapu_prim (subst_instance_universe u) (subst_instance u) q)).
+    { intros q [i|f|s|a wfl [_ ihty] [_ ihdef] hvals].
+      1-3: constructor.
+      constructor.
+      + eapply (wf_universe_subst_instance Σ); tea. exact wfΣ1.
+      + exact (ihty _ _ cu).
+      + exact (ihdef _ _ cu).
+      + cbn. apply All_map. eapply All_impl; [exact hvals|].
+        intros x [_ ih]. exact (ih _ _ cu). }
+    cbn. rw subst_instance_prim_type. eapply cumul_Prim.
+    + exact (wfl_su wfΓ cu).
+    + now rw prim_val_tag_map.
+    + exact hdecl.
+    + now rw prim_val_tag_map.
+    + exact (hyps _ hp).
+    + exact (hyps _ hp').
+    + destruct hps as [i|fl|st|a a' hu [_ ihty] [_ ihdef] hvals].
+      1-3: constructor.
+      constructor.
+      * eapply eq_universe_subst_instance; [|exact hu].
+        now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+      * exact (ihty _ _ cu).
+      * exact (ihdef _ _ cu).
+      * cbn. apply All2_map. eapply All2_impl; [exact hvals|].
+        intros x y [_ ih]. exact (ih _ _ cu).
 
   (* C17. cumul_beta *)
   - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha u univs cu.

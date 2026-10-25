@@ -902,6 +902,45 @@ Proof using All.
   - subst_fix_congr cumul_CoFix cofix_guard_inst cofix_guard_context_cumulativity
       inst_wf_cofixpoint.
 
+  (* T13b. type_Prim.  Both sides are typed in [Δ] by the two substitutions
+     and the pointwise congruence is the induction hypotheses. *)
+  - intros Γ p prim_ty cdecl wfΓ hprim hdecl hinv hp Γ' Δ Δ' σ σ' h.
+    assert (hyps : primitive_typing_hyps typing Σ Δ (map_prim (inst σ) p)).
+    { destruct hp as [i|f|s|a wfl [hty _] [hdef _] hvals].
+      1-3: constructor.
+      constructor.
+      + exact wfl.
+      + exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hty).
+      + exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hdef).
+      + cbn. apply All_map. eapply All_impl; [exact hvals|].
+        intros x [hx _]. exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hx). }
+    assert (hyps' : primitive_typing_hyps typing Σ Δ (map_prim (inst σ') p)).
+    { destruct hp as [i|f|s|a wfl [hty _] [hdef _] hvals].
+      1-3: constructor.
+      constructor.
+      + exact wfl.
+      + exact (cs_prime h hty).
+      + exact (cs_prime h hdef).
+      + cbn. apply All_map. eapply All_impl; [exact hvals|].
+        intros x [hx _]. exact (cs_prime h hx). }
+    cbn. rw inst_prim_type. eapply cumul_Prim.
+    + exact (cs_wf h).
+    + now rw prim_val_tag_map.
+    + exact hdecl.
+    + now rw prim_val_tag_map.
+    + exact hyps.
+    + exact hyps'.
+    + destruct hp as [i|f|s|a wfl [_ ihty] [_ ihdef] hvals].
+      1-3: constructor.
+      constructor.
+      * reflexivity.
+      * exact (ihty _ _ _ _ _ h).
+      * exact (ihdef _ _ _ _ _ h).
+      * cbn. apply All2_map. clear -hvals h.
+        induction hvals as [|x xs [_ ih] _ IH]; constructor.
+        { exact (ih _ _ _ _ _ h). }
+        exact IH.
+
   (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum _ Γ' Δ Δ' σ σ' h.
     eapply cumul_Cumul with (A := A.[σ]) (s := s).
@@ -910,7 +949,8 @@ Proof using All.
     + exact (cumulSpec0_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h)
                (wf_local_closed_context (typing_wf_local ht)) cum).
 
-  (* the 28 conversion cases: the motive is [unit] *)
+  (* the 29 conversion cases: the motive is [unit] *)
+  - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.

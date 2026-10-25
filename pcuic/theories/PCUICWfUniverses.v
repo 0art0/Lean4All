@@ -1529,6 +1529,22 @@ Section CheckerFlags.
           rw /cstr_branch_context. apply closedu_expand_lets_ctx.
           now rw clpars a. }
     reflexivity.
+    (* A primitive value.  A scalar's type is a constant at the empty
+       instance; an array's universe is a premise of the rule, its type
+       applies the array constant at that universe to the element type, under
+       the sort annotations the universe determines. *)
+    1:{ destruct X0 as [i|f|s|a wfl hty hdef hvals]; cbn.
+        1-3: reflexivity.
+        move: hty => /andP[] hty _. move: hdef => /andP[] hdef _.
+        have hvals' : forallb (wf_universes Σ) a.(array_value).
+        { apply All_forallb. eapply All_impl; tea. move=> t /andP[] //. }
+        have hu : wf_universeb Σ a.(array_universe) by apply/wf_universeP.
+        rw -!/(wf_universes _ _) hu hvals' hty hdef /=.
+        rw prim_type_equation_4 /wf_universes /=.
+        rw -!/(wf_universes _ _) hty hu /=.
+        have hsucc : wf_universeb Σ (Universe.succ a.(array_universe)).
+        { apply/wf_universeP. exact (wf_sort_super (u := sType a.(array_universe)) wfl). }
+        now rw hsucc. }
 Qed.
 
   Lemma typing_wf_universes {Σ : global_env_ext} {Γ t T} :
