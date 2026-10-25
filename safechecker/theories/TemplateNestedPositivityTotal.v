@@ -1,7 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 (** Termination of recursive field inspection, separated from finite metadata
     traversal and normalization of original constructor sources. The descent
-    relation uses syntax and raw abstraction witnesses, not worker graphs. *)
+    relation uses syntax and raw abstraction witnesses, not worker graphs.
+    Argument edges retain the worker's absence and active-head guards, so
+    returning immediately does not create a normalization obligation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast AstUtils.
@@ -19,13 +21,17 @@ Definition nested_inspection_request q : Prop :=
 Inductive nested_inspection_descent declarations kn :
  nested_template_request -> nested_template_request -> Prop :=
 | nid_argument_product heads depth na A B :
+ nested_template_absent kn depth (Ast.tProd na A B)=false ->
+ nested_template_absent kn depth A=true ->
  nested_inspection_descent declarations kn (nt_argument heads (S depth) B)
    (nt_argument heads depth (Ast.tProd na A B))
 | nid_argument_let heads depth na b A B :
+ nested_template_absent kn depth (Ast.tLetIn na b A B)=false ->
  nested_inspection_descent declarations kn (nt_argument heads depth (Ast.subst0 [b] B))
    (nt_argument heads depth (Ast.tLetIn na b A B))
 | nid_argument_reduction heads depth t next :
  nested_template_reduct declarations t=Some next ->
+ nested_template_absent kn depth t=false ->
  nested_inspection_descent declarations kn (nt_argument heads depth next) (nt_argument heads depth t)
 | nid_constructor_domain heads depth head u reduce na A B :
  nested_inspection_descent declarations kn (nt_argument heads depth A)
@@ -42,7 +48,9 @@ Inductive nested_inspection_descent declarations kn :
  nested_inspection_descent declarations kn (nt_constructor heads depth head u true next)
    (nt_constructor heads depth head u true t)
 | nid_nested heads depth t ind u args md body marker nrec source abstracted :
+ nested_template_absent kn depth t=false ->
  AstUtils.decompose_app t=(Ast.tInd ind u,args) ->
+ existsb(fun h=>eqb h (ind,u)) heads=false ->
  template_inductive declarations ind=Some(md,body) ->
  nested_raw_open_valid kn depth ind u args md body ->
  nested_template_freshb declarations kn marker heads args
@@ -111,7 +119,9 @@ Qed.
 Context (sources_accessible:nested_sources_accessible declarations kn).
 
 Lemma nested_template_open_total heads depth t ind u args
+ (present:nested_template_absent kn depth t=false)
  (shape:AstUtils.decompose_app t=(Ast.tInd ind u,args))
+ (inactive:existsb(fun h=>eqb h (ind,u)) heads=false)
  (children:forall child, nested_inspection_descent declarations kn child (nt_argument heads depth t) ->
    nested_inspection_request child -> exists result, graph worker child result) :
  exists result, orec_returns worker (nested_template_open declarations kn heads depth ind u args) result.
@@ -155,13 +165,13 @@ Proof.
  - assert(total:exists result, orec_returns worker
      (nested_template_argument_body declarations kn instance arities heads depth t) result).
    { unfold nested_template_argument_body.
-     destruct(nested_template_absent kn depth t); [exists true; constructor|].
+     destruct(nested_template_absent kn depth t) eqn:present; [exists true; constructor|].
      assert(reduce_total:exists result, orec_returns worker
        (match nested_template_reduct declarations t with
         | Some next=>nested_template_call(nt_argument heads depth next) o_ret
         | None=>o_ret false end) result).
      { destruct(nested_template_reduct declarations t) as [next|] eqn:reduced.
-       - destruct(ih (nt_argument heads depth next) (nid_argument_reduction _ _ _ _ _ _ reduced) I)
+       - destruct(ih (nt_argument heads depth next) (nid_argument_reduction _ _ _ _ _ _ reduced present) I)
            as [result checked]. exists result. eapply returns_call; [exact checked|constructor].
        - exists false. constructor. }
      assert(fallback:exists result, orec_returns worker
@@ -177,12 +187,12 @@ Proof.
           | None=>o_ret false end end) result).
      { destruct(AstUtils.decompose_app t) as [head args] eqn:shape.
        destruct head; try exact reduce_total.
-       destruct(existsb(fun h=>eqb h (ind,u)) heads); [eexists; constructor|].
+       destruct(existsb(fun h=>eqb h (ind,u)) heads) eqn:inactive; [eexists; constructor|].
        destruct(eqb ind.(inductive_mind) kn); [eexists; constructor|].
-       eapply nested_template_open_total; [exact shape|exact ih]. }
+       eapply nested_template_open_total; [exact present|exact shape|exact inactive|exact ih]. }
      destruct t; try exact fallback.
-     - destruct(nested_template_absent kn depth t1); [|exists false; constructor].
-       destruct(ih (nt_argument heads (S depth) t2) (ltac:(constructor)) I) as [result checked].
+     - destruct(nested_template_absent kn depth t1) eqn:domain; [|exists false; constructor].
+       destruct(ih (nt_argument heads (S depth) t2) (ltac:(constructor; assumption)) I) as [result checked].
        exists result. eapply returns_call; [exact checked|constructor].
      }
    destruct total as [result checked]. exists result.
