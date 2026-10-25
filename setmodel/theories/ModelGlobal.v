@@ -3,9 +3,9 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWeakeningEnv.
-From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker.guard Require PCUICFixShapeInst.
+From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelRecursive ModelW ModelRel ModelFix ModelFixOk ModelFixSol ModelFixType
   ConsistencySpec.
 

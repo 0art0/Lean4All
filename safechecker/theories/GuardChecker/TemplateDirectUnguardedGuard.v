@@ -23,7 +23,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 From Partial Require Import Util Partial.
-From MetaRocq.SafeChecker Require Import PCUICUncheckedGuard.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICUncheckedGuard.
 #[local] Existing Instances accept_all_guard accept_all_guard_correct.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

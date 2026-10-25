@@ -3,7 +3,7 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICTyping.
-From MetaRocq.SafeChecker.guard Require Import PCUICFixShape.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelCase ModelAbsSyntax.
 
 (** * Replacing recursive calls, semantically

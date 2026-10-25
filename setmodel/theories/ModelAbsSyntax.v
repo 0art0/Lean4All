@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICSigmaCalculus.
-From MetaRocq.SafeChecker.guard Require Import PCUICFixShape PCUICFixShapeSubst.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICFixShapeSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICInstConv PCUICWeakeningConv.
 From MetaRocq.SetModel Require Import ModelPCUICLemmas.
 Import FixShape.

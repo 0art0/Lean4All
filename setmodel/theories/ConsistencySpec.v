@@ -2,7 +2,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICReflect PCUICCumulativitySpec.
-From MetaRocq.SafeChecker.guard Require Import PCUICStructuralGuard.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.SetModel Require Export SupportedSpec.
 
 (** * Consistency

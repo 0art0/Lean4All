@@ -4,10 +4,10 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping
   PCUICReflect PCUICContextSubst PCUICUnivSubst PCUICSigmaCalculus PCUICCtxInst.
-From MetaRocq.SafeChecker.guard Require Import PCUICFixShape PCUICStructuralGuard.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require PCUICAstUtils PCUICLiftSubst.
-From MetaRocq.SafeChecker.guard Require PCUICFixShapeInst.
+From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelAbsSyntax ModelFix ModelFixOk ModelFixSol.
 
 (** * The solutions of the blocks into types

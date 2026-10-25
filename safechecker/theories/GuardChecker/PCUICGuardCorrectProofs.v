@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICWeakeningEnv
      PCUICAnnotationSkeleton PCUICGuardCorrectSpec
      PCUICNamelessDef.
-From MetaRocq.SafeChecker.guard Require Import PCUICFixShape PCUICFixShapeSubst
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICFixShapeSubst
      PCUICFixShapeSkeleton PCUICStructuralGuard.
 Import FixShape.
 

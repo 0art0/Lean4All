@@ -2,7 +2,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec.
-From MetaRocq.SafeChecker.guard Require Export PCUICFixShape.
+From MetaRocq.SafeChecker.GuardChecker Require Export PCUICFixShape.
 
 (** * The guard condition
 

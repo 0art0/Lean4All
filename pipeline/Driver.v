@@ -60,7 +60,8 @@ From MetaRocq.Common Require Import config Kernames.
 From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateExportPipeline PCUICUncheckedGuard TemplateDirectUnguardedGuard.
+  TemplateExportPipeline.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICUncheckedGuard TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec.
 Import LeanTranslate(import_result(..)).
 Import ImportUnified(dialect(..), detect_dialect, import_env, reprint).

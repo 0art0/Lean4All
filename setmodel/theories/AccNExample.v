@@ -2,7 +2,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst.
-From MetaRocq.SafeChecker.guard Require Import PCUICFixShape.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.SetModel Require Import ConsistencySpec.
 
 (** * Example (checks the spec predicates, not [wf_ext]): an accessibility
@@ -14,7 +14,7 @@ From MetaRocq.SetModel Require Import ConsistencySpec.
     constant [step] and the constant [AccN_rect_nat] whose body is the
     fixpoint [fix F x (a : AccN x) : nat := match a with AccN_intro h =>
     step x (fun y r => F y (h y r)) end] (the declarations of
-    [safechecker/theories/guard/PCUICStructuralGuardTests.v]) satisfies the
+    [safechecker/theories/GuardChecker/PCUICStructuralGuardTests.v]) satisfies the
     predicates of [ConsistencySpec] on environments: [AccN] is a [Finite]
     [prop_block], and the environment is [only_supported] and
     [axiom_free].  The fixpoint passes the recursor-shaped guard: its

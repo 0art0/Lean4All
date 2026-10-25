@@ -186,7 +186,7 @@ guard is postulated. Besides the guard, a checker gives the obligations
 `GuardCheckerCorrect` next to the `Fix` and `CoFix` records. Two instances: `accept_all_guard`
 (`PCUICUncheckedGuard`, every block accepted, no obligations, every law
 trivial) and the recursor-shaped guard `structural_guard_checker`
-(`PCUICStructuralGuard`, in `safechecker/theories/guard/` like every concrete
+(`PCUICStructuralGuard`, in `safechecker/theories/GuardChecker/` like every concrete
 guard: PCUIC depends only on the interface), whose contract is
 `PCUICStructuralGuardCorrect.structural_guard_checker_correct`. It runs its
 check on the nameless annotation skeleton of the block and of the inductive

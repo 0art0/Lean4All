@@ -8,7 +8,8 @@ From MetaRocq.Common Require config BasicAst Universes UnivConstraintType uGraph
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICReflect.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests TemplateConversion PCUICSafeConversionAttemptTests PCUICUncheckedGuard.
+From MetaRocq.SafeChecker Require PCUICSafeConversionComplete PCUICComponentRefutationTests PCUICSafeConversionViewTests TemplateConversion PCUICSafeConversionAttemptTests.
+From MetaRocq.SafeChecker.GuardChecker Require PCUICUncheckedGuard.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 Module TemplateConversionParityTests.
 
@@ -268,7 +269,8 @@ End TemplateConversionTypedTests.
 
 (** * [TemplateConversionIndexedProofTests] *)
 From MetaRocq.Template Require Loader.
-From MetaRocq.SafeChecker Require  TemplateIndCheck TemplateAnnotationSearch TemplateEnvWalk PCUICUncheckedGuard.
+From MetaRocq.SafeChecker Require TemplateIndCheck TemplateAnnotationSearch TemplateEnvWalk.
+From MetaRocq.SafeChecker.GuardChecker Require PCUICUncheckedGuard.
 Module TemplateConversionIndexedProofTests.
 
 End TemplateConversionIndexedProofTests.
