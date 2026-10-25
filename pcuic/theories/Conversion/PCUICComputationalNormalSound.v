@@ -1584,6 +1584,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_whnf_ind _ _ _ _ => unit
   | dn_whnf_construct _ _ _ _ _ => unit
   | dn_whnf_cofix _ _ _ => unit
+  | dn_whnf_prim _ _ => unit
   | dn_whnf_cofix_app _ _ _ _ => unit
   | dn_red_type _ _ _ _ h1 h2 => comp_residuals h1 × comp_residuals h2
   | dn_red_term _ _ _ _ _ h1 h2 => comp_residuals h1 × comp_residuals h2
@@ -1608,6 +1609,11 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
       comp_residuals h4 × comp_residuals h5 × comp_residuals h6
   | dn_normal_record _ _ _ _ _ _ _ _ _ _ _ _ h2 _ h4 h5 =>
       comp_residuals h2 × comp_residuals h4 × comp_residuals h5
+  | dn_normal_prim_int _ _ _ _ _ _ h2 => comp_residuals h2
+  | dn_normal_prim_float _ _ _ _ _ _ h2 => comp_residuals h2
+  | dn_normal_prim_string _ _ _ _ _ _ h2 => comp_residuals h2
+  | dn_normal_prim_array _ _ _ _ _ _ _ _ _ h1 h2 h3 h4 =>
+      comp_residuals h1 × comp_residuals h2 × comp_residuals h3 × comp_residuals h4
   | dn_normal_cofix _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h6 h7 h8 h9 _ _ =>
       comp_residuals h6 × comp_residuals h7 × comp_residuals h8 × comp_residuals h9
   | dn_normal_neutral _ _ _ _ _ _ _ _ _ _ h2 _ _ h5 h6 _ =>
@@ -1636,6 +1642,8 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_args_ass _ _ _ _ _ _ _ _ _ _ _ h2 h3 h4 =>
       comp_residuals h2 × comp_residuals h3 × comp_residuals h4
   | dn_args_def _ _ _ _ _ _ _ _ _ h => comp_residuals h
+  | dn_prims_nil _ _ _ _ => unit
+  | dn_prims_cons _ _ _ _ _ _ _ _ h1 h2 => comp_residuals h1 × comp_residuals h2
   | dn_context_nil _ => unit
   | dn_context_assum _ _ _ _ _ _ _ _ h2 h3 =>
       comp_residuals h2 × comp_residuals h3

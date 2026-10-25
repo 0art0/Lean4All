@@ -218,6 +218,13 @@ Definition neutral_nf (n : normal_form) : bool :=
   | _ => false
   end.
 
+(** Normal forms of primitive values. *)
+Definition prim_nf (n : normal_form) : bool :=
+  match n with
+  | nfPrimInt _ | nfPrimFloat _ | nfPrimString _ | nfPrimArray _ _ _ _ => true
+  | _ => false
+  end.
+
 Definition neutral_nf_property (j : normalization_judgment) : Type :=
   match j with nj_neutral _ _ n _ _ => neutral_nf n = true | _ => unit end.
 
@@ -5273,6 +5280,142 @@ Proof.
   - exact IHh1.
 Qed.
 
+(** * Primitive values *)
+
+Lemma deep_normal_whnf_prim_int_shape {cf : checker_flags} {gc : GuardChecker}
+    {Σ : global_env_ext} {Γ t A nA s i} :
+  deep_normal_whnf Σ Γ t (nfPrimInt i) A nA s -> t = tPrim (primInt; primIntModel i).
+Proof.
+  intro h. dependent destruction h; try discriminate.
+  - now injection H as <-.
+  - pose proof (normal_derivation_neutral_nf Σ _ h2) as hf. discriminate hf.
+Qed.
+
+Lemma deep_normal_whnf_prim_float_shape {cf : checker_flags} {gc : GuardChecker}
+    {Σ : global_env_ext} {Γ t A nA s f} :
+  deep_normal_whnf Σ Γ t (nfPrimFloat f) A nA s -> t = tPrim (primFloat; primFloatModel f).
+Proof.
+  intro h. dependent destruction h; try discriminate.
+  - now injection H as <-.
+  - pose proof (normal_derivation_neutral_nf Σ _ h2) as hf. discriminate hf.
+Qed.
+
+Lemma deep_normal_whnf_prim_string_shape {cf : checker_flags} {gc : GuardChecker}
+    {Σ : global_env_ext} {Γ t A nA s st} :
+  deep_normal_whnf Σ Γ t (nfPrimString st) A nA s -> t = tPrim (primString; primStringModel st).
+Proof.
+  intro h. dependent destruction h; try discriminate.
+  - now injection H as <-.
+  - pose proof (normal_derivation_neutral_nf Σ _ h2) as hf. discriminate hf.
+Qed.
+
+Lemma deep_normal_whnf_prim_array_shape {cf : checker_flags} {gc : GuardChecker}
+    {Σ : global_env_ext} {Γ t A nA s nU nTy nDef nVals} :
+  deep_normal_whnf Σ Γ t (nfPrimArray nU nTy nDef nVals) A nA s ->
+  ∑ a, t = tPrim (primArray; primArrayModel a) × nU = nfUniverse a.(array_universe) ×
+    deep_type Σ Γ a.(array_type) nTy (sType a.(array_universe)) ×
+    deep_normal Σ Γ a.(array_default) nDef a.(array_type) nTy (sType a.(array_universe)) ×
+    deep_prims Σ Γ a.(array_type) nTy (sType a.(array_universe)) a.(array_value) nVals.
+Proof.
+  intro h. dependent destruction h; try discriminate.
+  - injection H; intros; subst. exists a. refine (eq_refl, (eq_refl, (_, (_, _)))); eassumption.
+  - pose proof (normal_derivation_neutral_nf Σ _ h2) as hf. discriminate hf.
+Qed.
+
+(** Two primitive values whose forms agree are convertible once both are
+    typed: scalars by [cumul_Prim] with literal equality, arrays componentwise. *)
+Lemma prim_typing_hyps_of {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+    {Γ p T} : typing Σ Γ (tPrim p) T ->
+  ∑ prim_ty cdecl, primitive_constant Σ (prim_val_tag p) = Some prim_ty ×
+    declared_constant Σ prim_ty cdecl × primitive_invariants (prim_val_tag p) cdecl ×
+    primitive_typing_hyps typing Σ Γ p.
+Proof. intro h. depind h; [|eauto]. do 2 eexists. repeat split; eassumption. Qed.
+
+Lemma deep_normal_prim_scalar_context_comparison {cf : checker_flags} {gc : GuardChecker}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) n
+    (scalar : match n with nfPrimInt _ | nfPrimFloat _ | nfPrimString _ => True | _ => False end) :
+  DeepNormalContextComparisonAt Σ n.
+Proof.
+  intros Γ Δ t w A B m nA mA s s' T hm ht hw e hT.
+  unfold deep_normal in ht, hw.
+  destruct n; try contradiction; destruct m; cbn [normal_form_eqb] in e; try discriminate;
+    depelim ht; try discriminate; depelim hw; try discriminate.
+  all: pose proof (hL := normal_derivation_typing Σ _ ht3); cbn [normalization_typing] in hL.
+  all: match goal with
+    | h : certified_derivation _ (nj_normal_whnf _ _ (nfPrimInt _) _ _ _) |- _ =>
+        apply (deep_normal_whnf_prim_int_shape (Σ := Σ)) in h
+    | h : certified_derivation _ (nj_normal_whnf _ _ (nfPrimFloat _) _ _ _) |- _ =>
+        apply (deep_normal_whnf_prim_float_shape (Σ := Σ)) in h
+    | h : certified_derivation _ (nj_normal_whnf _ _ (nfPrimString _) _ _ _) |- _ =>
+        apply (deep_normal_whnf_prim_string_shape (Σ := Σ)) in h
+    end.
+  all: match goal with
+    | h : certified_derivation _ (nj_normal_whnf _ _ (nfPrimInt _) _ _ _) |- _ =>
+        apply (deep_normal_whnf_prim_int_shape (Σ := Σ)) in h
+    | h : certified_derivation _ (nj_normal_whnf _ _ (nfPrimFloat _) _ _ _) |- _ =>
+        apply (deep_normal_whnf_prim_float_shape (Σ := Σ)) in h
+    | h : certified_derivation _ (nj_normal_whnf _ _ (nfPrimString _) _ _ _) |- _ =>
+        apply (deep_normal_whnf_prim_string_shape (Σ := Σ)) in h
+    end.
+  all: subst.
+  all: match goal with
+    | h : (_ == _) = true |- _ => apply eqb_eq in h; subst
+    | h : prim_string_eqb _ _ = true |- _ => apply prim_string_eqb_spec in h; subst
+    end.
+  all: refine (deep_normal_context_conversion_of_reducts wfΣ Γ Δ t w _ _ _ _ T _ _ hm ht2 hw2 _ hT).
+  all: destruct (prim_typing_hyps_of hL) as (c & cd & hc & hd & hinv & hyps).
+  all: refine (conversion_retype wfΣ (cumul_Prim typing Σ Γ Conv _ _ c cd (typing_wf_local hL) hc hd hinv hyps hyps _) hL).
+  all: constructor.
+Qed.
+
+(** The value lists of two arrays whose forms agree are pairwise convertible. *)
+Lemma deep_prims_comparison {cf : checker_flags} {gc : GuardChecker}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ A B nA mA s s' :
+  forall vs ws n m, normal_ctx_bridge Σ Γ Δ ->
+  deep_prims Σ Γ A nA s vs n -> deep_prims Σ Δ B mA s' ws m ->
+  normal_form_eqb Σ n m = true -> args_comparison_sound Σ n ->
+  All2 (fun v w => cumulSpec0 typing Σ Γ Conv v w A) vs ws.
+Proof.
+  intros vs. induction vs as [|v vs IH]; intros ws n m hm hv hw e sound;
+    unfold deep_prims in hv, hw; depelim hv; depelim hw; try discriminate.
+  - constructor.
+  - cbn [normal_form_eqb] in e. apply andb_true_iff in e as [e1 e2].
+    cbn [args_comparison_sound] in sound. destruct sound as [sv svs].
+    constructor.
+    + exact (sv Γ Δ _ _ _ _ _ _ _ _ _ _ hm hv1 hw1 e1 (normal_derivation_typing Σ _ hv1)).
+    + exact (IH _ _ _ hm hv2 hw2 e2 svs).
+Qed.
+
+Theorem deep_normal_prim_array_context_comparison {cf : checker_flags} {gc : GuardChecker}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) nU nTy nDef nVals :
+  DeepTypeContextComparisonAt Σ nTy ->
+  DeepNormalContextComparisonAt Σ nDef ->
+  args_comparison_sound Σ nVals ->
+  DeepNormalContextComparisonAt Σ (nfPrimArray nU nTy nDef nVals).
+Proof.
+  intros cTy cDef cVals Γ Δ t w A B m nA mA s s' T hm ht hw e hT.
+  unfold deep_normal in ht, hw.
+  destruct m; cbn [normal_form_eqb] in e; try discriminate.
+  depelim ht; try discriminate. depelim hw; try discriminate.
+  pose proof (hL := normal_derivation_typing Σ _ ht3); cbn [normalization_typing] in hL.
+  destruct (deep_normal_whnf_prim_array_shape ht3) as (a & -> & -> & tyL & defL & valsL).
+  destruct (deep_normal_whnf_prim_array_shape hw3) as (a' & -> & -> & tyR & defR & valsR).
+  match goal with h : _ && _ && _ && _ = true |- _ =>
+    apply andb_true_iff in h as [h eVals]; apply andb_true_iff in h as [h eDef];
+    apply andb_true_iff in h as [eU eTy] end.
+  cbn [normal_form_eqb] in eU. apply normal_universe_eqb_spec in eU.
+  refine (deep_normal_context_conversion_of_reducts wfΣ Γ Δ t w _ _ _ _ T _ _ hm ht2 hw2 _ hT).
+  destruct (prim_typing_hyps_of hL) as (c & cd & hc & hd & hinv & hyps).
+  pose proof (hR := normal_derivation_typing Σ _ hw3); cbn [normalization_typing] in hR.
+  destruct (prim_typing_hyps_of (normal_ctx_bridge_typing wfΣ hm hR)) as (c' & cd' & hc' & hd' & hinv' & hyps').
+  refine (conversion_retype wfΣ (cumul_Prim typing Σ Γ Conv (primArray; primArrayModel a) (primArray; primArrayModel a') c cd (typing_wf_local hL) hc hd hinv hyps hyps' _) hL).
+  constructor.
+  - assumption.
+  - exact (cTy Γ Δ _ _ _ _ _ hm tyL tyR eTy).
+  - exact (cDef Γ Δ _ _ _ _ _ _ _ _ _ _ hm defL defR eDef (normal_derivation_typing Σ _ defL)).
+  - exact (deep_prims_comparison wfΣ Γ Δ _ _ _ _ _ _ _ _ _ _ hm valsL valsR eVals cVals).
+Qed.
+
 (** A cofixpoint node.  The fixed point's argument after reducing both sides
     to their value, and transported back along those reductions. *)
 Theorem deep_normal_cofix_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -5613,6 +5756,7 @@ Definition normal_comparison_property {cf : checker_flags} {gc : GuardChecker}
       DeepNormalContextComparisonAt Σ n
   | nj_neutral _ _ n _ _ => DeepNeutralContextComparisonAt Σ n
   | nj_args _ _ _ n => args_comparison_sound Σ n
+  | nj_prims _ _ _ _ _ n => args_comparison_sound Σ n
   | nj_spine _ _ _ _ n _ => spine_comparison_sound Σ n
   | nj_context _ _ n => context_comparison_sound Σ n
   | nj_branches _ _ _ _ _ _ _ _ n => branches_comparison_sound Σ n
@@ -5636,6 +5780,8 @@ Proof.
     deep_normal_construct_nonrecord_context_comparison,
     deep_normal_record_context_comparison,
     deep_normal_cofix_context_comparison,
+    deep_normal_prim_scalar_context_comparison,
+    deep_normal_prim_array_context_comparison,
     deep_normal_of_neutral_context_sound,
     deep_neutral_rel_context_comparison,
     deep_neutral_const_context_comparison,

@@ -58,7 +58,7 @@ Definition nj_ctx (j : normalization_judgment) : context :=
   | nj_step Γ _ _ | nj_red Γ _ _ | nj_red_type Γ _ _ _ | nj_red_term Γ _ _ _ _
   | nj_whne Γ _ | nj_whnf Γ _ | nj_type Γ _ _ _ | nj_type_whnf Γ _ _ _
   | nj_normal Γ _ _ _ _ _ | nj_normal_whnf Γ _ _ _ _ _ | nj_neutral Γ _ _ _ _
-  | nj_spine Γ _ _ _ _ _ | nj_args Γ _ _ _ | nj_context Γ _ _
+  | nj_spine Γ _ _ _ _ _ | nj_args Γ _ _ _ | nj_prims Γ _ _ _ _ _ | nj_context Γ _ _
   | nj_branches Γ _ _ _ _ _ _ _ _ | nj_mfix Γ _ _ _ => Γ
   end.
 
@@ -92,6 +92,8 @@ Definition nj_rename (Δ : context) (f : nat -> nat)
         (rename_nf f n) (rename f T')
   | nj_args _ args Ξ n =>
       nj_args Δ (map (rename f) args) (rename_telescope f Ξ) (rename_nf f n)
+  | nj_prims _ A nA s values n =>
+      nj_prims Δ (rename f A) (rename_nf f nA) s (map (rename f) values) (rename_nf f n)
   | nj_context _ Ξ n => nj_context Δ (rename_context f Ξ) (rename_nf_ctx f n)
   | nj_branches _ ci mdecl idecl p k ctors brs n =>
       nj_branches Δ ci mdecl idecl (rename_predicate f p) k ctors
@@ -1057,6 +1059,69 @@ Qed.
 
 (** An argument walk, argument by argument.  A let consumes no argument and
     contributes its body to the substitution the tail is taken under. *)
+(** Primitive values. *)
+Lemma ren_normal_prim_int {i c nA s} :
+  primitive_constant Σ primInt = Some c ->
+  typing Σ Γ (tPrim (primInt; primIntModel i)) (prim_type (primInt; primIntModel i) c) ->
+  certified_derivation Σ (nj_type_whnf Δ (rename g (prim_type (primInt; primIntModel i) c)) (rename_nf g nA) s) ->
+  certified_derivation Σ (nj_normal_whnf Δ (rename g (tPrim (primInt; primIntModel i)))
+    (rename_nf g (nfPrimInt i)) (rename g (prim_type (primInt; primIntModel i) c)) (rename_nf g nA) s).
+Proof.
+  intros hc ht hA. pose proof (h := nren_typing hr ht).
+  rw rename_prim_type in h, hA |- *. cbn [map_prim mapu_prim rename rename_nf] in *.
+  exact (dn_normal_prim_int _ _ _ _ _ _ hc h hA).
+Defined.
+
+Lemma ren_normal_prim_float {f c nA s} :
+  primitive_constant Σ primFloat = Some c ->
+  typing Σ Γ (tPrim (primFloat; primFloatModel f)) (prim_type (primFloat; primFloatModel f) c) ->
+  certified_derivation Σ (nj_type_whnf Δ (rename g (prim_type (primFloat; primFloatModel f) c)) (rename_nf g nA) s) ->
+  certified_derivation Σ (nj_normal_whnf Δ (rename g (tPrim (primFloat; primFloatModel f)))
+    (rename_nf g (nfPrimFloat f)) (rename g (prim_type (primFloat; primFloatModel f) c)) (rename_nf g nA) s).
+Proof.
+  intros hc ht hA. pose proof (h := nren_typing hr ht).
+  rw rename_prim_type in h, hA |- *. cbn [map_prim mapu_prim rename rename_nf] in *.
+  exact (dn_normal_prim_float _ _ _ _ _ _ hc h hA).
+Defined.
+
+Lemma ren_normal_prim_string {st c nA s} :
+  primitive_constant Σ primString = Some c ->
+  typing Σ Γ (tPrim (primString; primStringModel st)) (prim_type (primString; primStringModel st) c) ->
+  certified_derivation Σ (nj_type_whnf Δ (rename g (prim_type (primString; primStringModel st) c)) (rename_nf g nA) s) ->
+  certified_derivation Σ (nj_normal_whnf Δ (rename g (tPrim (primString; primStringModel st)))
+    (rename_nf g (nfPrimString st)) (rename g (prim_type (primString; primStringModel st) c)) (rename_nf g nA) s).
+Proof.
+  intros hc ht hA. pose proof (h := nren_typing hr ht).
+  rw rename_prim_type in h, hA |- *. cbn [map_prim mapu_prim rename rename_nf] in *.
+  exact (dn_normal_prim_string _ _ _ _ _ _ hc h hA).
+Defined.
+
+Lemma ren_normal_prim_array {a c nA s nTy nDef nVals} :
+  primitive_constant Σ primArray = Some c ->
+  typing Σ Γ (tPrim (primArray; primArrayModel a)) (prim_type (primArray; primArrayModel a) c) ->
+  certified_derivation Σ (nj_type_whnf Δ (rename g (prim_type (primArray; primArrayModel a) c))
+    (rename_nf g nA) s) ->
+  certified_derivation Σ (nj_type Δ (rename g a.(array_type)) (rename_nf g nTy) (sType a.(array_universe))) ->
+  certified_derivation Σ (nj_normal Δ (rename g a.(array_default)) (rename_nf g nDef)
+    (rename g a.(array_type)) (rename_nf g nTy) (sType a.(array_universe))) ->
+  certified_derivation Σ (nj_prims Δ (rename g a.(array_type)) (rename_nf g nTy)
+    (sType a.(array_universe)) (map (rename g) a.(array_value)) (rename_nf g nVals)) ->
+  certified_derivation Σ (nj_normal_whnf Δ (rename g (tPrim (primArray; primArrayModel a)))
+    (rename_nf g (nfPrimArray (nfUniverse a.(array_universe)) nTy nDef nVals))
+    (rename g (prim_type (primArray; primArrayModel a) c)) (rename_nf g nA) s).
+Proof.
+  intros hc ht hA hTy hDef hVals. pose proof (h := nren_typing hr ht).
+  rw rename_prim_type in h, hA |- *. cbn [map_prim mapu_prim rename rename_nf] in *.
+  exact (dn_normal_prim_array _ _ _ _ _ _ _ _ _ hc h hA hTy hDef hVals).
+Defined.
+
+Lemma ren_prims_cons {A nA s v vs nv nvs} :
+  certified_derivation Σ (nj_normal Δ (rename g v) (rename_nf g nv) (rename g A) (rename_nf g nA) s) ->
+  certified_derivation Σ (nj_prims Δ (rename g A) (rename_nf g nA) s (map (rename g) vs) (rename_nf g nvs)) ->
+  certified_derivation Σ (nj_prims Δ (rename g A) (rename_nf g nA) s (map (rename g) (v :: vs))
+    (rename_nf g (nfCons nv nvs))).
+Proof. intros hv hvs. cbn [map rename_nf]. eapply dn_prims_cons; [exact hv|exact hvs]. Defined.
+
 Lemma ren_args_ass {na s A a args Ξ nA na' nargs} :
   certified_derivation Σ (nj_type Δ (rename g A) (rename_nf g nA) s) ->
   certified_derivation Σ (nj_normal Δ (rename g a) (rename_nf g na')
@@ -2181,7 +2246,7 @@ Create HintDb certrename.
   ren_normal_prod
   ren_context_assum
   ren_context_def
-  ren_args_ass
+  ren_args_ass ren_prims_cons ren_normal_prim_array
   ren_args_def
   ren_mfix_cons
   ren_neutral_rel
@@ -2272,6 +2337,11 @@ Proof.
   all: try solve [eapply (ren_neutral_red hr); eauto 6 with certnren].
   all: try solve [eapply (ren_spine_cons hr); eauto 6 with certnren].
   all: try solve [eapply (ren_args_ass hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_prims_cons hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_normal_prim_array hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_normal_prim_int hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_normal_prim_float hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_normal_prim_string hr); eauto 6 with certnren].
   all: try solve [eapply (ren_args_def hr); eauto 6 with certnren].
   all: try solve [eapply (ren_context_assum hr); eauto 6 with certnren].
   all: try solve [eapply (ren_context_def hr); eauto 6 with certnren].

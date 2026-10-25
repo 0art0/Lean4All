@@ -2213,6 +2213,52 @@ Proof.
   exact (hargs _ _ _ _ _ h2 h'2).
 Qed.
 
+(** A primitive value is never typed at a product: its primitive type has a
+    constant head, which product injectivity separates from any product. *)
+Lemma prim_not_at_product Γ p na sA sB A B r :
+  typing Σ Γ (tProd na sA sB A B) (tSort r) ->
+  typing Σ Γ (tPrim p) (tProd na sA sB A B) -> False.
+Proof.
+  intros sorted h.
+  assert (base : forall T, typing Σ Γ (tPrim p) T -> ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c ×
+    declared_constant Σ c cd × primitive_invariants (prim_val_tag p) cd ×
+    primitive_typing_hyps typing Σ Γ p × typing Σ Γ (tPrim p) (prim_type p c)).
+  { intros T hT. depind hT; [|eauto]. do 2 eexists. repeat split; try eassumption.
+    eapply type_Prim; eassumption. }
+  destruct (base _ h) as (c & cd & hc & hd & hinv & hyps & hbase).
+  pose proof (conv := PCUICComputationalNormalSound.ComputationalSoundness.typing_types_comparison wfΣ h hbase sorted).
+  destruct (PCUICAnnotatedTypingBoundary.prim_type_sorting (typing_wf_local h) hd hinv hyps) as [r' sortedP].
+  assert (whnfP : whnf Σ Γ (prim_type p c)).
+  { destruct p as [tag m]; destruct m as [i|f|st|a]; cbn in hinv; destruct hinv as [_ hbod _]; simp prim_type.
+    1-3: exact (dn_whnf_ne _ _ _ (dn_whne_const _ _ _ _ _ hd hbod)).
+    cbn zeta. exact (dn_whnf_ne _ _ _ (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl)). }
+  destruct (property1_product_left hInj Γ Conv na sA sB A B _ r r' r
+    (dn_whnf_prod _ _ _ _ _ _ _) whnfP sorted sortedP conv) as (? & ? & ? & ? & ? & shape & _).
+  destruct p as [tag m]; destruct m as [i|f|st|a]; simp prim_type in shape; discriminate shape.
+Qed.
+
+Lemma prim_not_at_ind Γ p i u args r :
+  typing Σ Γ (tInd i u args) (tSort r) ->
+  typing Σ Γ (tPrim p) (tInd i u args) -> False.
+Proof.
+  intros sorted h.
+  assert (base : forall T, typing Σ Γ (tPrim p) T -> ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c ×
+    declared_constant Σ c cd × primitive_invariants (prim_val_tag p) cd ×
+    primitive_typing_hyps typing Σ Γ p × typing Σ Γ (tPrim p) (prim_type p c)).
+  { intros T hT. depind hT; [|eauto]. do 2 eexists. repeat split; try eassumption.
+    eapply type_Prim; eassumption. }
+  destruct (base _ h) as (c & cd & hc & hd & hinv & hyps & hbase).
+  pose proof (conv := PCUICComputationalNormalSound.ComputationalSoundness.typing_types_comparison wfΣ h hbase sorted).
+  destruct (PCUICAnnotatedTypingBoundary.prim_type_sorting (typing_wf_local h) hd hinv hyps) as [r' sortedP].
+  assert (whnfP : whnf Σ Γ (prim_type p c)).
+  { destruct p as [tag m]; destruct m as [i'|f|st|a]; cbn in hinv; destruct hinv as [_ hbod _]; simp prim_type.
+    1-3: exact (dn_whnf_ne _ _ _ (dn_whne_const _ _ _ _ _ hd hbod)).
+    cbn zeta. exact (dn_whnf_ne _ _ _ (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl)). }
+  destruct (property1_ind_left hInj Γ Conv i u args _ r r' r
+    (dn_whnf_ind _ _ _ _ _) whnfP sorted sortedP conv) as (? & ? & ? & ? & shape & _).
+  destruct p as [tag m]; destruct m as [i'|f|st|a]; simp prim_type in shape; discriminate shape.
+Qed.
+
 Lemma normal_whnf_function_unique
     (htype : TypeNormalUnique) (hterm : DeepNormalUnique)
     Γ f na sA sB A B n m nA mA s s' :
@@ -2221,6 +2267,15 @@ Lemma normal_whnf_function_unique
   normal_form_eqb Σ n m = true.
 Proof.
   intros h h'. depelim h; depelim h'; try contradiction.
+  all: try (exfalso; match goal with
+    | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+    | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H end).
+  all: try (exfalso; match goal with h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ => exact (prim_not_at_product _ _ _ _ _ _ _ _ hs h) end).
+  all: try (exfalso; match goal with
+    | h : prim_type _ _ = tProd _ _ _ _ _ |- _ => simp prim_type in h; discriminate h
+    | h : tProd _ _ _ _ _ = prim_type _ _ |- _ => simp prim_type in h; discriminate h end).
   cbn [normal_form_eqb]. rw eqb_refl !normal_sort_eqb_refl.
   rw (htype _ _ _ _ _ _ h1 h'1)
      (htype _ _ _ _ _ _ h2 h'2)
@@ -2237,6 +2292,11 @@ Lemma normal_whnf_construct_unique (hargs : ArgsNormalUnique)
   normal_form_eqb Σ n m = true.
 Proof.
   intros h h'. depelim h; depelim h'; try contradiction.
+  all: try (exfalso; match goal with
+    | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+    | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H end).
   all: try (match goal with
        | H : certified_derivation Σ (nj_neutral _ (tConstruct _ _ _ _) _ _ _) |- _ =>
            pose proof (neutral_not_value_former _ _ _ _ _ H) as hv;
@@ -2274,6 +2334,11 @@ Lemma normal_whnf_cofix_unique
   normal_form_eqb Σ n m = true.
 Proof.
   intros h h'. depelim h; depelim h'; try contradiction.
+  all: try (exfalso; match goal with
+    | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+    | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H end).
   all: try (match goal with
     | H : mkApps (tCoFix _ _) _ = tConstruct _ _ _ _ |- _ =>
         apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H
@@ -2325,6 +2390,11 @@ Lemma normal_whnf_record_unique (hargs : ArgsNormalUnique)
   normal_form_eqb Σ n m = true.
 Proof.
   intros h h'. depelim h.
+  all: try (exfalso; match goal with
+    | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+    | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H end).
   1:{ exfalso.
       pose proof (declared_constructor_inductive' drec) as dg.
       pose proof (declared_constructor_inductive' d) as dg0.
@@ -2342,6 +2412,11 @@ Proof.
         (declared_constructor_inductive' drec)).
       congruence. }
   depelim h'; try contradiction.
+  all: try (exfalso; match goal with
+    | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+    | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H end).
   1:{ exfalso.
       pose proof (declared_constructor_inductive' drec) as dg.
       pose proof (declared_constructor_inductive' d0) as dg0.
@@ -2388,6 +2463,42 @@ Proof.
   - exact (hneutral _ _ _ _ _ _ _ _ hn hm2).
 Qed.
 
+Lemma prims_unique_of_term_unique (hterm : DeepNormalUnique) Γ A nA mA s s' :
+  forall vs n m, deep_prims Σ Γ A nA s vs n -> deep_prims Σ Γ A mA s' vs m ->
+  normal_form_eqb Σ n m = true.
+Proof.
+  intros vs. induction vs as [|v vs IH]; intros n m h h'; unfold deep_prims in h, h';
+    depelim h; depelim h'; cbn [normal_form_eqb]; [reflexivity|].
+  rw (hterm _ _ _ _ _ _ _ _ _ h1 h'1) (IH _ _ h2 h'2). reflexivity.
+Qed.
+
+Lemma normal_whnf_prim_unique (htype : TypeNormalUnique) (hterm : DeepNormalUnique)
+    Γ p A n m nA mA s s' :
+  deep_normal_whnf Σ Γ (tPrim p) n A nA s ->
+  deep_normal_whnf Σ Γ (tPrim p) m A mA s' ->
+  normal_form_eqb Σ n m = true.
+Proof.
+  intros h h'. depelim h; depelim h'; try contradiction.
+  all: try (exfalso; match goal with
+    | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+    | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+    | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H end).
+  all: try (exfalso; match goal with h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ => exact (prim_not_at_product _ _ _ _ _ _ _ _ hs h) end).
+  all: try (exfalso; match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+    pose proof (normal_derivation_neutral_whne H) as hw;
+    pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv end).
+  all: try (exfalso; match goal with h : typing _ _ (tPrim _) (tInd _ _ _), hI : certified_derivation _ (nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+    exact (prim_not_at_ind _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h) end).
+  all: cbn [normal_form_eqb]; try apply eqb_refl; try apply prim_string_eqb_refl.
+  change (normal_universe_eqb Σ (array_universe a) (array_universe a))
+    with (normal_form_eqb Σ (nfUniverse (array_universe a)) (nfUniverse (array_universe a))).
+  rw (normal_form_eqb_refl _ (nfUniverse (array_universe a)))
+     (htype _ _ _ _ _ _ h2 h'2) (hterm _ _ _ _ _ _ _ _ _ h3 h'3)
+     (prims_unique_of_term_unique hterm _ _ _ _ _ _ _ _ _ h4 h'4).
+  reflexivity.
+Qed.
+
 Definition NormalWhnfUnique : Type :=
   forall Γ t A n m nA mA s s',
     deep_normal_whnf Σ Γ t n A nA s ->
@@ -2421,6 +2532,14 @@ Proof.
   - eapply normal_whnf_construct_unique;
       [exact (args_unique_of_term_unique hterm)|
        eapply dn_normal_construct; eassumption|exact hc].
+  - eapply normal_whnf_prim_unique;
+      [exact htype|exact hterm|eapply dn_normal_prim_int; eassumption|exact hc].
+  - eapply normal_whnf_prim_unique;
+      [exact htype|exact hterm|eapply dn_normal_prim_float; eassumption|exact hc].
+  - eapply normal_whnf_prim_unique;
+      [exact htype|exact hterm|eapply dn_normal_prim_string; eassumption|exact hc].
+  - eapply normal_whnf_prim_unique;
+      [exact htype|exact hterm|eapply dn_normal_prim_array; eassumption|exact hc].
   - eapply normal_whnf_record_unique;
       [exact (args_unique_of_term_unique hterm)|exact d|exact e|
        eapply dn_normal_record; eassumption|exact hc].
@@ -2593,6 +2712,8 @@ Definition determinism_property (j : normalization_judgment) : Type :=
         normal_form_eqb Σ n m = true × whred_joinable Γ U V
   | nj_args Γ args Δ n =>
       forall m, deep_args Σ Γ args Δ m -> normal_form_eqb Σ n m = true
+  | nj_prims Γ A nA s values n =>
+      forall m mA s', deep_prims Σ Γ A mA s' values m -> normal_form_eqb Σ n m = true
   | nj_context Γ Δ n =>
       forall m, deep_context Σ Γ Δ m -> normal_form_eqb Σ n m = true
   | nj_branches Γ ci md id p k ctors brs n =>
@@ -2622,6 +2743,11 @@ Theorem normal_derivation_determinism j
 Proof.
   induction h; cbn [determinism_property] in *; try exact tt.
   all: try solve [intro hw; eapply beta_not_whnf; exact hw].
+  (* primitive values *)
+  all: try solve [intros u hu; pose proof (step_not_value_former _ _ _ hu) as hv; discriminate hv].
+  all: try solve [intros m mA s' hm; unfold deep_prims in hm; depelim hm; reflexivity].
+  all: try solve [intros m mA s' hm; unfold deep_prims in hm; depelim hm; cbn [normal_form_eqb];
+    destruct (fst IHh1 _ _ _ hm1) as [e1 _]; rw e1 (IHh2 _ _ _ hm2); reflexivity].
   all: try solve [intro hw; eapply zeta_not_whnf; exact hw].
   all: try solve [intro hw; eapply delta_not_whnf; eassumption].
   all: try solve [intro hw; eapply (fix_contraction_not_whnf wfΣ hNorm hInj);
@@ -2801,6 +2927,14 @@ Proof.
       apply normal_sort_eqb_sym. eassumption. }
   1:{ split.
       - intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+              exact (prim_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ hs h)
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = tPrim _ |- _ => discriminate H
+          | H : tPrim _ = _ |- _ => discriminate H
+          end).
         + assert (A' = A'0) as ea by (eapply IHh1; eassumption).
           subst A'0.
           assert (t' = t'0) as et by (eapply IHh2; eassumption).
@@ -2816,6 +2950,14 @@ Proof.
         subst A'0. exact (snd IHh3 _ _ hm2). }
   1:{ split.
       - intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+              exact (prim_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ hs h)
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = tPrim _ |- _ => discriminate H
+          | H : tPrim _ = _ |- _ => discriminate H
+          end).
         + exfalso.
           pose proof (normal_derivation_type_sorting Σ _ h) as tp.
           pose proof (normal_derivation_type_sorting Σ _ hm1) as ts.
@@ -2854,6 +2996,14 @@ Proof.
         end. }
   1:{ split.
       - intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+              exact (prim_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ hs h)
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = tPrim _ |- _ => discriminate H
+          | H : tPrim _ = _ |- _ => discriminate H
+          end).
         + destruct (IHh1 _ _ hm1) as [ea _].
           destruct (IHh2 _ _ hm2) as [eb _].
           destruct (fst IHh3 _ _ _ hm3) as [ef _].
@@ -2921,8 +3071,148 @@ Proof.
           pose proof (neutral_not_value_former wfΣ _ _ _ _ _ H) as hv;
           discriminate hv
         end. }
+  1:{ split; [|exact IHh].
+      intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              first [pose proof (normal_derivation_neutral_whne H) as hw
+                    |pose proof (normal_derivation_neutral_whne _ H) as hw
+                    |pose proof (normal_derivation_neutral_whne Σ _ H) as hw
+                    |pose proof (normal_derivation_neutral_whne wfΣ H) as hw];
+              pose proof (whne_not_value_former _ _ hw) as hv; cbn in hv; discriminate hv
+          end).
+        all: try (exfalso; match goal with
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | h : typing _ _ (tPrim _) (tInd _ _ _), hI : certified_derivation _ (nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+              exact (prim_not_at_ind wfΣ hInj _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h)
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv
+          | H : certified_derivation _ (nj_whne _ _) |- _ =>
+              pose proof (whne_not_value_former _ _ H) as hv; discriminate hv
+          | H : certified_derivation _ (nj_neutral _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv
+          end).
+        all: try (match goal with
+          | H : prim_type _ ?c = prim_type _ ?c0 |- _ =>
+              simp prim_type in H; injection H as H; try subst c0
+          end).
+        destruct (IHh _ _ hm) as [en es]. cbn [normal_form_eqb].
+        first [rw eqb_refl|rw prim_string_eqb_refl]. rw en es. repeat split. }
+  1:{ split; [|exact IHh].
+      intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              first [pose proof (normal_derivation_neutral_whne H) as hw
+                    |pose proof (normal_derivation_neutral_whne _ H) as hw
+                    |pose proof (normal_derivation_neutral_whne Σ _ H) as hw
+                    |pose proof (normal_derivation_neutral_whne wfΣ H) as hw];
+              pose proof (whne_not_value_former _ _ hw) as hv; cbn in hv; discriminate hv
+          end).
+        all: try (exfalso; match goal with
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | h : typing _ _ (tPrim _) (tInd _ _ _), hI : certified_derivation _ (nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+              exact (prim_not_at_ind wfΣ hInj _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h)
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv
+          | H : certified_derivation _ (nj_whne _ _) |- _ =>
+              pose proof (whne_not_value_former _ _ H) as hv; discriminate hv
+          | H : certified_derivation _ (nj_neutral _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv
+          end).
+        all: try (match goal with
+          | H : prim_type _ ?c = prim_type _ ?c0 |- _ =>
+              simp prim_type in H; injection H as H; try subst c0
+          end).
+        destruct (IHh _ _ hm) as [en es]. cbn [normal_form_eqb].
+        first [rw eqb_refl|rw prim_string_eqb_refl]. rw en es. repeat split. }
+  1:{ split; [|exact IHh].
+      intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              first [pose proof (normal_derivation_neutral_whne H) as hw
+                    |pose proof (normal_derivation_neutral_whne _ H) as hw
+                    |pose proof (normal_derivation_neutral_whne Σ _ H) as hw
+                    |pose proof (normal_derivation_neutral_whne wfΣ H) as hw];
+              pose proof (whne_not_value_former _ _ hw) as hv; cbn in hv; discriminate hv
+          end).
+        all: try (exfalso; match goal with
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | h : typing _ _ (tPrim _) (tInd _ _ _), hI : certified_derivation _ (nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+              exact (prim_not_at_ind wfΣ hInj _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h)
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv
+          | H : certified_derivation _ (nj_whne _ _) |- _ =>
+              pose proof (whne_not_value_former _ _ H) as hv; discriminate hv
+          | H : certified_derivation _ (nj_neutral _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv
+          end).
+        all: try (match goal with
+          | H : prim_type _ ?c = prim_type _ ?c0 |- _ =>
+              simp prim_type in H; injection H as H; try subst c0
+          end).
+        destruct (IHh _ _ hm) as [en es]. cbn [normal_form_eqb].
+        first [rw eqb_refl|rw prim_string_eqb_refl]. rw en es. repeat split. }
   1:{ split; [|exact IHh1].
       intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              first [pose proof (normal_derivation_neutral_whne H) as hw
+                    |pose proof (normal_derivation_neutral_whne _ H) as hw
+                    |pose proof (normal_derivation_neutral_whne Σ _ H) as hw
+                    |pose proof (normal_derivation_neutral_whne wfΣ H) as hw];
+              pose proof (whne_not_value_former _ _ hw) as hv; cbn in hv; discriminate hv
+          end).
+        all: try (exfalso; match goal with
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | h : typing _ _ (tPrim _) (tInd _ _ _), hI : certified_derivation _ (nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+              exact (prim_not_at_ind wfΣ hInj _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h)
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv
+          | H : certified_derivation _ (nj_whne _ _) |- _ =>
+              pose proof (whne_not_value_former _ _ H) as hv; discriminate hv
+          | H : certified_derivation _ (nj_neutral _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv
+          end).
+        all: try (match goal with
+          | H : prim_type _ ?c = prim_type _ ?c0 |- _ =>
+              simp prim_type in H; injection H as H; try subst c0
+          end).
+        destruct (IHh1 _ _ hm1) as [en es].
+        destruct (IHh2 _ _ hm2) as [et _].
+        destruct (fst IHh3 _ _ _ hm3) as [ed _].
+        pose proof (IHh4 _ _ _ hm4) as ev.
+        cbn [normal_form_eqb].
+        change (normal_universe_eqb Σ (array_universe a) (array_universe a))
+          with (normal_form_eqb Σ (nfUniverse (array_universe a)) (nfUniverse (array_universe a))).
+        rw (normal_form_eqb_refl _ (nfUniverse (array_universe a))) et ed ev en es. repeat split. }
+  1:{ split; [|exact IHh1].
+      intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | h : typing _ _ (tPrim _) (tInd _ _ _), hI : certified_derivation _ (nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+              exact (prim_not_at_ind wfΣ hInj _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h)
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          end).
       - exfalso.
         pose proof (declared_constructor_inductive' d) as dg.
         pose proof (declared_constructor_inductive' d0) as dg0.
@@ -2950,6 +3240,21 @@ Proof.
         congruence. }
   1:{ split; [|exact IHh1].
       intros m mA s' hm. depelim hm.
+        all: try (exfalso; match goal with
+          | H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+              pose proof (normal_derivation_neutral_whne H) as hw;
+              pose proof (whne_not_value_former _ _ hw) as hv; cbn in hv; discriminate hv
+          end).
+        all: try (exfalso; match goal with
+          | h : typing _ _ (tPrim _) (tInd _ _ _), hI : certified_derivation _ (nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+              exact (prim_not_at_ind wfΣ hInj _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h)
+          | h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+              exact (prim_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ hs h)
+          | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+          | H : _ = tPrim _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          | H : tPrim _ = _ |- _ => (apply (f_equal head) in H; rw head_mkApps in H; cbn in H; discriminate H) || discriminate H
+          end).
       - exfalso. head_absurd.
       - exfalso.
         pose proof d as dg.

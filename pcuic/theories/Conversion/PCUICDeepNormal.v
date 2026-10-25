@@ -243,6 +243,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
 | dn_whnf_construct Γ i k u args :
     normal_derivation (nj_whnf Γ (tConstruct i k u args))
 | dn_whnf_cofix Γ mfix idx : normal_derivation (nj_whnf Γ (tCoFix mfix idx))
+| dn_whnf_prim Γ p : normal_derivation (nj_whnf Γ (tPrim p))
 | dn_whnf_cofix_app Γ mfix idx args :
     normal_derivation (nj_whnf Γ (mkApps (tCoFix mfix idx) args))
 | dn_red_type Γ A A' s :
@@ -349,6 +350,30 @@ Inductive normal_derivation : normalization_judgment -> Type :=
 (* Eta for a record, and the criterion is that the inductive IS a record,
    not that it declares a projection: a record with no fields declares none,
    and its expansion is the constructor applied to the parameters alone. *)
+| dn_normal_prim_int Γ i c nA s :
+    primitive_constant Σ primInt = Some c ->
+    normal_derivation (nj_type_whnf Γ (prim_type (primInt; primIntModel i) c) nA s) ->
+    normal_derivation (nj_normal_whnf Γ (tPrim (primInt; primIntModel i))
+      (nfPrimInt i) (prim_type (primInt; primIntModel i) c) nA s)
+| dn_normal_prim_float Γ f c nA s :
+    primitive_constant Σ primFloat = Some c ->
+    normal_derivation (nj_type_whnf Γ (prim_type (primFloat; primFloatModel f) c) nA s) ->
+    normal_derivation (nj_normal_whnf Γ (tPrim (primFloat; primFloatModel f))
+      (nfPrimFloat f) (prim_type (primFloat; primFloatModel f) c) nA s)
+| dn_normal_prim_string Γ st c nA s :
+    primitive_constant Σ primString = Some c ->
+    normal_derivation (nj_type_whnf Γ (prim_type (primString; primStringModel st) c) nA s) ->
+    normal_derivation (nj_normal_whnf Γ (tPrim (primString; primStringModel st))
+      (nfPrimString st) (prim_type (primString; primStringModel st) c) nA s)
+| dn_normal_prim_array Γ a c nA s nTy nDef nVals :
+    primitive_constant Σ primArray = Some c ->
+    normal_derivation (nj_type_whnf Γ (prim_type (primArray; primArrayModel a) c) nA s) ->
+    normal_derivation (nj_type Γ a.(array_type) nTy (sType a.(array_universe))) ->
+    normal_derivation (nj_normal Γ a.(array_default) nDef a.(array_type) nTy (sType a.(array_universe))) ->
+    normal_derivation (nj_prims Γ a.(array_type) nTy (sType a.(array_universe)) a.(array_value) nVals) ->
+    normal_derivation (nj_normal_whnf Γ (tPrim (primArray; primArrayModel a))
+      (nfPrimArray (nfUniverse a.(array_universe)) nTy nDef nVals)
+      (prim_type (primArray; primArrayModel a) c) nA s)
 | dn_normal_record Γ t ind mdecl idecl cdecl u params
     nI s nargs :
     declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
@@ -592,6 +617,11 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     isSortRel s na.(binder_relevance) ->
     normal_derivation (nj_args Γ args (subst_telescope [b] 0 Δ) nargs) ->
     normal_derivation (nj_args Γ args (vdef na s b A :: Δ) nargs)
+| dn_prims_nil Γ A nA s : normal_derivation (nj_prims Γ A nA s [] nfNil)
+| dn_prims_cons Γ A nA s v vs nv nvs :
+    normal_derivation (nj_normal Γ v nv A nA s) ->
+    normal_derivation (nj_prims Γ A nA s vs nvs) ->
+    normal_derivation (nj_prims Γ A nA s (v :: vs) (nfCons nv nvs))
 | dn_context_nil Γ : normal_derivation (nj_context Γ [] nfNil)
 | dn_context_assum Γ Δ na s A nΔ nA :
     isSortRel s na.(binder_relevance) ->
@@ -657,6 +687,8 @@ Definition deep_spine {cf : checker_flags} {gc : GuardChecker} Σ Γ h T args n 
   @normal_derivation cf gc Σ (nj_spine Γ h T args n T').
 Definition deep_args {cf : checker_flags} {gc : GuardChecker} Σ Γ args Δ n :=
   @normal_derivation cf gc Σ (nj_args Γ args Δ n).
+Definition deep_prims {cf : checker_flags} {gc : GuardChecker} Σ Γ A nA s values n :=
+  @normal_derivation cf gc Σ (nj_prims Γ A nA s values n).
 Definition deep_red_type {cf : checker_flags} {gc : GuardChecker} Σ Γ A A' s :=
   @normal_derivation cf gc Σ (nj_red_type Γ A A' s).
 Definition deep_red_term {cf : checker_flags} {gc : GuardChecker} Σ Γ t t' A s :=

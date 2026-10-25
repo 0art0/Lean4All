@@ -69,6 +69,8 @@ Fixpoint rename_nf (f : nat -> nat) (n : normal_form) {struct n} : normal_form :
   | nfConst c u => nfConst c (rename_nf f u)
   | nfInd i u a => nfInd i (rename_nf f u) (rename_nf f a)
   | nfConstruct i k u a => nfConstruct i k (rename_nf f u) (rename_nf f a)
+  | nfPrimArray u a d v =>
+      nfPrimArray (rename_nf f u) (rename_nf f a) (rename_nf f d) (rename_nf f v)
   | nfApp r sa sb g a b t =>
       nfApp r sa sb (rename_nf f g) (rename_nf f a) (rename_nf (shiftn 1 f) b)
         (rename_nf f t)
@@ -138,6 +140,9 @@ Fixpoint rename_nf (f : nat -> nat) (n : normal_form) {struct n} : normal_form :
   | nfAssum r s t => nfAssum r s (rename_nf f t)
   | nfDef r s t b => nfDef r s (rename_nf f t) (rename_nf f b)
   | nfUniverse u => nfUniverse u
+  | nfPrimInt i => nfPrimInt i
+  | nfPrimFloat fl => nfPrimFloat fl
+  | nfPrimString st => nfPrimString st
   | nfArg r sa sb a b t =>
       nfArg r sa sb (rename_nf f a) (rename_nf (shiftn 1 f) b) (rename_nf f t)
   | nfNil => nfNil
@@ -203,6 +208,7 @@ Fixpoint nf_size (n : normal_form) : nat :=
   | nfConst _ u => S (nf_size u)
   | nfInd _ u a => S (nf_size u + nf_size a)
   | nfConstruct _ _ u a => S (nf_size u + nf_size a)
+  | nfPrimArray u a d v => S (nf_size u + nf_size a + nf_size d + nf_size v)
   | nfApp _ _ _ g a b t => S (nf_size g + nf_size a + nf_size b + nf_size t)
   | nfCase _ _ _ _ u a ctx p bs c ts =>
       S (nf_size u + nf_size a + nf_size ctx + nf_size p + nf_size bs
