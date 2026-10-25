@@ -316,9 +316,9 @@ prefix, without requiring symbolic fields to be typable.
 existing direct checker's evidence, including canonical shape, and turns accepted
 nested executions into `on_constructors` with exact encoding and source readback.
 `TemplateDirectBlockPositivity.v` exposes the common formation lemma for nested
-witnesses; its ordinary wrapper remains available. **General completeness and
-deriving all termination obligations from the existing kernel assumptions remain
-outstanding.** The soundness results alone do not assert that every nested
+witnesses; its ordinary wrapper remains available. **Deriving all termination obligations from the existing kernel assumptions
+remains outstanding.** The exhaustive engine below proves completeness from the
+existing termination certificate, without requiring normal original sources. The soundness results alone do not assert that every nested
 request terminates or that every declaratively positive input is accepted.
 
 `TemplateNestedPositivityOrdinaryCompleteness.v` proves that the nested worker
@@ -345,8 +345,8 @@ function with certified execution and PCUIC soundness. Certificates disappear
 under extraction. `TemplateNestedPositivityAPITests.v` constructs structural
 certificates for acceptance and rejection and checks both the kernel proofs and
 extracted API behavior. This is a separate certified entry point: deriving its
-certificate from the existing public kernel assumptions and proving general
-completeness remain unfinished.
+certificate from the existing public kernel assumptions remains unfinished. Its
+exhaustive companion below additionally provides unrestricted-source completeness.
 
 `TemplateNestedInductiveCheck.v` integrates the nested worker into mutual
 inductive declaration checking. It reuses arity and constructor typing checks,
@@ -588,7 +588,8 @@ positive block. Source normality and recursive inspection accessibility remain
 explicit obligations; no separate guard-passage premise or stronger public kernel
 assumption is required.
 
-General nested-field termination and completeness remain unproved. With `SProp`
+The exhaustive companion below removes the normal-source requirement. General
+nested-field termination remains unproved. With `SProp`
 enabled, normalization can skip proof-term reduction, so source accessibility
 for those proofs remains open too. The public checker assumptions are unchanged.
 
@@ -645,3 +646,58 @@ erases to exactly the guarded raw step. On typed terms, the guarded and ordinary
 reducers agree, including when neither can step. This covers fixpoint argument
 selection, projection and case reconstruction; it does not assume that later
 instantiated symbolic fields are typed.
+
+`TemplateNestedPositivityAbstractionCandidates.v` supplies a finite exhaustive
+alternative to choosing a single abstraction output. It retains owner-free
+identity outputs and all admissible combinations of child abstractions and
+selected reducts. Uniformity uses the existing checker. Accessibility of the
+original source proves enumeration terminates; membership is equivalent to the
+raw abstraction relation, without requiring source normality.
+`TemplateNestedPositivityCandidateReflection.v` proves the corresponding exact
+PCUIC characterization. For typed sources in Prop mode, the existing kernel
+normalization and comparison hypotheses supply termination, including sources
+with reducible inductive arguments.
+
+`TemplateNestedPositivityCandidateSearch.v` checks the existing preferred output
+first and enumerates alternatives only after rejection. Under termination of
+the field checks, it accepts exactly when an admissible abstraction's field
+check accepts. Preferred acceptance needs no fallback-accessibility premise.
+`TemplateNestedPositivityCandidateTests.v` checks identity/reduct alternatives,
+Cartesian argument combinations, uniform replacement and nonuniform rejection,
+plus recovery after the preferred output fails. They also feed recursive
+inspection in `TemplateNestedPositivityExhaustive.v`. Enumeration
+can produce many combinations and duplicate outputs, so retaining the preferred
+path matters for performance. General recursive-opening termination and SProp
+source termination remain open under the unchanged public assumptions.
+
+`TemplateNestedPositivityExhaustive.v` applies the preferred/fallback search at
+all recursively opened constructor sources, retaining the original opening
+restrictions and guarded reductions. Auxiliary uniformity, freshness and preferred
+abstraction computations reuse the existing certified worker. Its Soundness and
+Correctness companions interpret accepted executions with the existing raw and
+PCUIC certificates. Its Total companion uses exactly the source and inspection
+accessibility obligations already packaged by `nested_block_termination_certificate`.
+All candidate fields correspond to existing inspection-descent edges.
+
+`TemplateNestedPositivityExhaustiveOpening.v` translates the declaration's
+universally quantified marker/constructor witnesses into an accepting search for
+the marker actually selected. `TemplateNestedPositivityExhaustiveCompleteness.v`
+closes the recursive-field induction and proves whole-block completeness; the
+source-normality premise is gone. Computational metadata still derives every
+symbolic guard. `check_template_nested_exhaustive_block_iff` in ExhaustiveAPI
+therefore characterizes the full declarative criterion on typed inputs under the
+existing termination certificate. In Prop mode, source accessibility follows from
+existing kernel assumptions; repeated-opening accessibility remains to be proved.
+
+The nested declaration/environment checker now uses this exhaustive engine.
+ExhaustiveEvidence feeds its accepted constructor witnesses to the shared metadata
+assembly. ExhaustiveOrdinary preserves successful ordinary constructor checking,
+so the existing declaration/environment refinement and ordinary completeness
+results continue to apply without a new termination premise. The ordinary direct
+checker itself is unchanged.
+
+ExhaustiveTests reuses the 24 positivity fixtures and all 14 actual PCUIC typing
+constructors for native execution. Its Boolean API acceptance/rejection examples
+carry kernel-checked termination certificates. The existing full-environment
+regressions exercise the new engine through the public nested environment API.
+Native success on these examples is distinct from universal termination.

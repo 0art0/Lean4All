@@ -6,11 +6,11 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCheck TemplateStagedEnvironment
  TemplateStagedBlockConstructors TemplateDirectConstructorCheck TemplateNestedPositivity
  TemplateDirectDeclarationCheck TemplateDirectConversionModel TemplateDirectCheck
- TemplateDirectArityCheck TemplateDirectEnvCheck.
+ TemplateDirectArityCheck TemplateDirectEnvCheck TemplateNestedPositivityExhaustive.
 From Partial Require Import Util Partial PFix.
 
 Definition nested_finish_constructor_checks ds constraints kn signature rawmd i body raw datas :=
- p_bind (nested_template_check_constructors (staged_completed_view ds) kn rawmd
+ p_bind (nested_exhaustive_check_constructors (staged_completed_view ds) kn rawmd
    (map (direct_signature_realargs signature.(signature_params)) signature.(signature_bodies)) i
    (map direct_constructor_checked datas))
    (direct_finish_constructor_metadata constraints kn signature i body raw datas).

@@ -8,7 +8,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCheck TemplateNestedInductiveTyping
  TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectBlockConstructors
  TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateNestedPositivity
- TemplateNestedPositivityOrdinaryCompleteness TemplateNestedPositivityRawSoundness
+ TemplateNestedPositivityExhaustiveOrdinary TemplateNestedPositivityRawSoundness
  TemplateDirectCheckAcceptanceHelpers TemplateConversionEnvironmentModel TemplateStagedEnvironment
  TemplateDirectConversionModel TemplateStagedBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive
  TemplateDirectArityCheck TemplateIndCheck TemplateConversionTwoContexts TemplateDirectInductiveMetadata
@@ -52,7 +52,7 @@ Proof.
  destruct(sound eq_refl) as [positive].
  unfold nested_finish_constructor_checks. rw(direct_arities_signature_counts Σ kn md formed).
  eapply hasdef_bind; [|exact finish].
- eapply template_nested_ordinary_checked_constructors_complete; try eassumption.
+ eapply template_nested_exhaustive_ordinary_checked_constructors_complete; try eassumption.
  now rw bodycount.
 Qed.
 End Finish.

@@ -11,7 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateStagedEnviro
  TemplateNestedInductiveCheck TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectBlockConstructors
  TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateDirectInductiveSorts
  TemplateDirectProjectionFields TemplateNestedPositivity TemplateNestedPositivityEvidence
- TemplateNestedPositivityRawSoundness TemplateIndCheck PCUICTelescopeType.
+ TemplateNestedPositivityExhaustiveEvidence TemplateNestedPositivityRawSoundness TemplateIndCheck PCUICTelescopeType.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -59,7 +59,7 @@ Proof.
  2:{ destruct finish as [domain impossible]; discriminate(impossible domain). }
  destruct finish as [domain finished]. specialize(finished domain). cbn in finished.
  injection finished as same. subst checked.
- destruct(template_nested_checked_constructors_sound wfΣ hInj kn md wfAr fresh
+ destruct(template_nested_exhaustive_checked_constructors_sound wfΣ hInj kn md wfAr fresh
    (staged_completed_view ds) translated rawmd i body _ datas instance bodycount
    (ind_relevance_compat bodyValid) evidence accepted) as [[cds [[constructors encoded] readback]]].
  eapply direct_finished_body_correct; eassumption.

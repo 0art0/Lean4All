@@ -9,6 +9,8 @@ let rec check index = function
       check (index + 1) rest
 let () = check 0 TemplateNestedPositivityTests.nt_extracted_examples
 let () = check 0 TemplateNestedPositivityAPITests.nt_certified_api_examples
+let () = check 0 TemplateNestedPositivityCandidateTests.nt_candidate_examples
+let () = check 0 TemplateNestedPositivityCandidateTests.nt_candidate_search_examples
 
 let () =
   if not TemplateNestedPositivityNativeTests.nt_native_extracted_result then
@@ -30,3 +32,22 @@ let () =
   check_environment "nested environment: negative field rejected" false nested_env_negative;
   check_environment "nested environment: ill-typed field rejected" false nested_env_bad_type;
   check_environment "nested environment: mutual nested recursion" true nested_env_mutual
+
+(* The exhaustive worker is tested on the same retained fixtures and native
+   constructor syntax. Its explicit definedness argument erases in this run. *)
+let rec check_exhaustive index = function
+  | Datatypes.Rocq_nil -> Printf.printf "PASS %d exhaustive positivity fixtures\n" index
+  | Datatypes.Rocq_cons ((input, expected), rest) ->
+      let actual = TemplateNestedPositivityExhaustiveTests.ne_run input in
+      if actual <> expected then failwith (Printf.sprintf "exhaustive fixture %d" index);
+      check_exhaustive (index + 1) rest
+let rec check_exhaustive_native index = function
+  | Datatypes.Rocq_nil -> Printf.printf "PASS %d exhaustive actual typing constructors\n" index
+  | Datatypes.Rocq_cons (input, rest) ->
+      if not (TemplateNestedPositivityExhaustiveTests.ne_run input) then
+        failwith (Printf.sprintf "exhaustive typing constructor %d" index);
+      check_exhaustive_native (index + 1) rest
+let () =
+  check 0 TemplateNestedPositivityExhaustiveTests.ne_certified_examples;
+  check_exhaustive 0 TemplateNestedPositivityExhaustiveTests.ne_cases;
+  check_exhaustive_native 0 TemplateNestedPositivityExhaustiveTests.ne_native_cases
