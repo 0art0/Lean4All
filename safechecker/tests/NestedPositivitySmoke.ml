@@ -8,6 +8,7 @@ let rec check index = function
           index expected actual);
       check (index + 1) rest
 let () = check 0 TemplateNestedPositivityTests.nt_extracted_examples
+let () = check 0 TemplateNestedPositivityAPITests.nt_certified_api_examples
 
 let () =
   if not TemplateNestedPositivityNativeTests.nt_native_extracted_result then

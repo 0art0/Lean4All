@@ -28,9 +28,9 @@ with tempfile.TemporaryDirectory(prefix="rocq4all-nested-positivity-") as scratc
     work = Path(scratch)
     source = work / "NestedPositivityExtraction.v"
     extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTests TemplateNestedPositivityNativeTests.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTests TemplateNestedPositivityNativeTests TemplateNestedPositivityAPITests.
 Extraction Language OCaml.
-Separate Extraction nt_extracted_examples nt_native_extracted_result.
+Separate Extraction nt_extracted_examples nt_native_extracted_result nt_certified_api_examples.
 '''
     if args.generate_native_traces:
         extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.

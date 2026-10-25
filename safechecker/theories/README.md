@@ -320,6 +320,31 @@ totality and replacement of the public environment checker's ordinary positivity
 path remain outstanding.** The soundness results alone do not assert that every
 nested request terminates or that every declaratively positive input is accepted.
 
+`TemplateNestedPositivityOrdinaryCompleteness.v` proves that the nested worker
+accepts every typed ordinary `positive_cstr_arg` and `positive_cstr` witness,
+including products, lets, and positivity reductions. Its constructor-list
+corollary consumes the existing direct checker's typed constructor evidence.
+These successful executions require no additional normalization premise; this
+compatibility result does not establish completeness for nested witnesses.
+
+`TemplateNestedPositivityTotal.v` proves termination of recursive field
+inspection, prefix trials, constructor lists and whole blocks from two explicit
+proof-only accessibility obligations. One covers original constructor-source
+abstraction. The other covers inspection descent, including instantiated fields
+of opened containers; its edges use syntax and raw abstraction witnesses, not
+worker execution graphs. `TemplateNestedPositivityTotalReflection.v` supplies
+the first obligation from typed annotated source accessibility and complete
+prefix translation. Neither obligation is an execution bound.
+
+`TemplateNestedPositivityAPI.v` packages these obligations in a `Prop`
+certificate and exposes `check_template_nested_positive_block`, a Boolean
+function with certified execution and PCUIC soundness. Certificates disappear
+under extraction. `TemplateNestedPositivityAPITests.v` constructs structural
+certificates for acceptance and rejection and checks both the kernel proofs and
+extracted API behavior. This is a separate certified entry point: deriving its
+certificate from the existing public kernel assumptions, general completeness,
+and replacing the public environment checker remain unfinished.
+
 `TemplateNestedPositivityRawSoundness.v` first turns successful executions into
 structural certificates recording the selected declaration, original abstraction,
 uniformity, fresh marker, parameter prefix and every instantiated field.
@@ -337,10 +362,19 @@ reduction, with exact reflection at formal-variable endpoints.
 constructors, including products, lambdas, nested arguments and reductions.
 `TemplateNestedPositivityAbstractionTotal.v` proves termination when the source
 is accessible under selected head reduction and the computational children that
-abstraction visits. This premise is proof-only and is not yet derived from the
+abstraction visits. `TemplateNestedPositivityNormalization.v` reflects each
+such descent to a typed PCUIC source child, including the extended contexts under
+binders, and transfers source accessibility to erased accessibility. It also
+proves uniformity termination from source head-reduction accessibility alone.
+For declared constructors, it transports these results through source readback
+at the container's universes; `nested_declared_abstraction_correct` combines
+termination with annotated abstraction and exact instantiated readback on success.
+
+These accessibility premises are proof-only and are not yet derived from the
 checker's existing normalization hypothesis. That hypothesis permits `SProp`
 proof certificates without normalizing the proof term, whereas uniformity can
-inspect such terms.
+inspect such terms. The public checker assumptions are unchanged; these theorems
+do not establish general nested-field termination or completeness.
 
 Abstraction traverses and reduces parameter-dependent subterms before using the
 owner-free shortcut. For example, a field `(let unused := A in unit) -> A`
@@ -389,3 +423,9 @@ reconstructs declared case fields, including parameter/field lets and branch
 names. `ReductionReflection` reflects every successful guarded step into a PCUIC
 positivity step with the exact erased result, using structural saturation and
 complete declaration readback instead of symbolic-field typing.
+`TemplateNestedPositivityReductionSimulation.v` proves the other direction for
+typed source terms: every PCUIC positivity step passes the structural guard and
+erases to exactly the guarded raw step. On typed terms, the guarded and ordinary
+reducers agree, including when neither can step. This covers fixpoint argument
+selection, projection and case reconstruction; it does not assume that later
+instantiated symbolic fields are typed.
