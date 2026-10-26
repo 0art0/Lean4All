@@ -37,7 +37,7 @@ Lemma direct_inductive_body_correct i body raw
     (wfparams : wf_local (arities_env Σ kn md) md.(ind_params))
     (wfindices : wf_local (arities_env Σ kn md) (md.(ind_params) ,,, body.(ind_indices))) :
   exists result,
-    direct_inductive_body ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md)
+    direct_inductive_body ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
       valid_sort guard kn (trans_mutual_signature md) i (trans_inductive_signature body) raw ↦ result /\
     match result with
     | None => True
@@ -91,7 +91,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma direct_inductive_bodies_correct i bodies raws
     (selected : Alli (fun j body => nth_error md.(ind_bodies) j = Some body) i bodies) :
   exists result,
-    direct_inductive_bodies ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md)
+    direct_inductive_bodies ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
       valid_sort guard kn (trans_mutual_signature md) i (map trans_inductive_signature bodies) raws ↦ result /\
     match result with
     | None => True

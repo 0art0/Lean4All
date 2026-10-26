@@ -417,7 +417,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
 Let declarations := staged_completed_view ds.
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Context `{model : template_local_model declarations universes}.
 

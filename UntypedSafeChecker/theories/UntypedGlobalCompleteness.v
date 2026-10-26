@@ -50,7 +50,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 
@@ -151,7 +151,7 @@ Proof.
         destruct args'; [|cbn in len; discriminate len]. cbn in e.
         assert (e' : ui' = ui2) by congruence. subst ui2.
         rewrite (instance_complete _ _ cmp) in inst. discriminate inst.
-      * rewrite template_constraint_instance_eqb in inst. discriminate inst.
+      * rewrite template_universes_instance_eqb in inst. discriminate inst.
     + exists false. split; [unfold Untyped.pure; apply returns_ret|].
       intro premise. destruct (shapeY premise) as (ui2 & args' & _ & e & len & _). exfalso.
       destruct args'; [|cbn in len; discriminate len]. cbn in e. apply neq. congruence.
@@ -185,7 +185,7 @@ Proof.
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _). injection e as e _. exact (False_ind _ (neq (eq_sym e))). }
     destruct (universes.(template_instance_compare) ui ui') as [[|]|] eqn:inst; cbv beta iota.
-    3:{ rewrite template_constraint_instance_eqb in inst. discriminate inst. }
+    3:{ rewrite template_universes_instance_eqb in inst. discriminate inst. }
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _ & _ & cmp & _). injection e as <-.
         rewrite (instance_complete _ _ cmp) in inst. discriminate inst. }
@@ -259,7 +259,7 @@ Proof.
       destruct args'; [|cbn in len; discriminate len]. cbn in e.
       assert (e' : ui' = ui2) by congruence. subst ui2.
       rewrite (instance_complete _ _ cmp) in inst. discriminate inst.
-    + rewrite template_constraint_instance_eqb in inst. discriminate inst.
+    + rewrite template_universes_instance_eqb in inst. discriminate inst.
   - (* An applied constructor. *)
     destruct (trans Y) eqn:eY; cbv beta iota.
     all: try (cbn in plainY; discriminate plainY).
@@ -294,7 +294,7 @@ Proof.
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _). exfalso. apply neq. congruence. }
     destruct (universes.(template_instance_compare) ui ui') as [[|]|] eqn:inst; cbv beta iota.
-    3:{ rewrite template_constraint_instance_eqb in inst. discriminate inst. }
+    3:{ rewrite template_universes_instance_eqb in inst. discriminate inst. }
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _ & _ & cmp & _).
         assert (e' : ui' = ui2) by congruence. subst ui2.
@@ -727,7 +727,7 @@ Proof.
   { intros (p' & e & prims). depelim prims. noconf e. refine (_, (_, (_, _))); assumption. }
   change (trans_prim trans (primArray; primArrayModel a)) with (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))). cbv beta iota.
   destruct (universes.(template_instance_compare) [a.(array_universe)] [a'.(array_universe)]) as [[|]|] eqn:inst.
-  3:{ rewrite template_constraint_instance_eqb in inst. discriminate inst. }
+  3:{ rewrite template_universes_instance_eqb in inst. discriminate inst. }
   2:{ rewrite and_then_false. exists false. split; [unfold Untyped.pure; apply returns_ret|].
       intro h. destruct (premise h) as [hu _].
       rewrite (instance_complete _ _ ltac:(constructor; [exact hu|constructor])) in inst. discriminate inst. }

@@ -84,10 +84,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  `{backend : template_split_backend declarations (template_universes Σ)}
   (translated : direct_environment_contract Σ declarations signatures)
   (conversion : direct_conversion_contract Σ declarations backend).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 
 Lemma direct_case_branches_correct Γ ci md id p rawmd rawid cds (k : nat) inputs
     (wfΓ : wf_local Σ Γ)

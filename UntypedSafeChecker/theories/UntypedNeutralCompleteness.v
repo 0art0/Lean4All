@@ -101,7 +101,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 
@@ -112,7 +112,7 @@ Lemma instance_complete u v :
   cmp_universe_instance (compare_universe Σ Conv) u v ->
   universes.(template_instance_compare) u v = Some true.
 Proof.
-  intro agree. rewrite template_constraint_instance_eqb. f_equal.
+  intro agree. rewrite template_universes_instance_eqb. f_equal.
   apply normal_instance_eqb_spec. exact agree.
 Qed.
 
@@ -883,11 +883,11 @@ Proof.
   match type of eY with _ = T.tConst ?a ?b => rename a into kn'; rename b into inst' end.
   apply trans_const_inv in eY. subst Y.
   destruct (eqb_spec c kn') as [<-|neq]; cbv beta iota.
-  - rewrite template_constraint_instance_eqb. eexists. split; [apply returns_ret|].
+  - rewrite template_universes_instance_eqb. eexists. split; [apply returns_ret|].
     intro agree. destruct (agree_bare _ _ extra (tConst c u) _ eq_refl agree) as [nonappY agree'].
     destruct (agree_const_head _ _ _ _ _ nonappY agree') as (u' & e & cmp). injection e as <-.
     pose proof (accepted := instance_complete _ _ cmp).
-    rewrite template_constraint_instance_eqb in accepted. injection accepted as e. exact e.
+    rewrite template_universes_instance_eqb in accepted. injection accepted as e. exact e.
   - exists false. split; [unfold Untyped.pure; apply returns_ret|].
     intro agree. destruct (agree_bare _ _ extra (tConst c u) _ eq_refl agree) as [nonappY agree'].
     destruct (agree_const_head _ _ _ _ _ nonappY agree') as (u' & e & _). injection e as e _. congruence.

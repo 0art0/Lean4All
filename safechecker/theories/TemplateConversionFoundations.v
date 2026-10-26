@@ -1400,8 +1400,8 @@ Qed.
 
 End CaseReaders.
 
-Lemma template_constraint_instance_eqb constraints inst inst' :
-  (template_constraint_universes constraints).(template_instance_compare) inst inst' =
+Lemma template_constraint_instance_eqb constraints retro inst inst' :
+  (template_environment_universes constraints retro).(template_instance_compare) inst inst' =
   Some (normal_form_eqb constraints (normal_instance inst) (normal_instance inst')).
 Proof.
   change (Some (forallb2 (normal_universe_eqb constraints) inst inst') =
@@ -1410,11 +1410,16 @@ Proof.
   now rw ih.
 Qed.
 
+Lemma template_universes_instance_eqb {cf : checker_flags} (Σ : global_env_ext) inst inst' :
+  (template_universes Σ).(template_instance_compare) inst inst' =
+  Some (normal_form_eqb Σ (normal_instance inst) (normal_instance inst')).
+Proof. apply template_constraint_instance_eqb. Qed.
+
 (** Well-typed iota redexes always pass the constraint-aware instance test. *)
 Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ ci p brs k inst args T}
   (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
-  (template_constraint_universes Σ).(template_instance_compare) inst p.(puinst) = Some true.
+  (template_universes Σ).(template_instance_compare) inst p.(puinst) = Some true.
 Proof.
   destruct (ComputationalSoundness.annotated_case_parts typed)
     as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].

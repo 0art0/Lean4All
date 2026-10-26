@@ -148,10 +148,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     (hComparison : DeclarativeComparisonInjectivity Σ)
     {declarations : Ast.Env.global_declarations}
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+    `{backend : template_split_backend declarations (template_universes Σ)}
     (translated : direct_environment_contract Σ declarations signature_backend)
     (conversion : direct_conversion_contract Σ declarations backend).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 
 Definition direct_adapted_spec Γ raw result : Prop :=
   match result with
@@ -446,7 +446,7 @@ Definition template_direct_infer_casts declarations universes
 Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+    `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
   @template_direct_infer_terms_view_correct cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
@@ -455,7 +455,7 @@ Arguments template_direct_infer_casts_view_correct {cf gc gcc Σ} _ _ _ _ {decla
 Definition template_direct_infer_casts_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+    `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
   @template_direct_infer_terms_correct cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
@@ -465,7 +465,7 @@ Arguments template_direct_infer_casts_correct {cf gc gcc Σ} _ _ _ _ {declaratio
 Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+    `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
   @template_direct_infer_terms_total cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
@@ -473,7 +473,7 @@ Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChe
 Definition template_direct_infer_casts_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+    `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
   @template_direct_infer_terms_sound cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
@@ -481,14 +481,14 @@ Definition template_direct_infer_casts_sound {cf : checker_flags} {gc : GuardChe
 Arguments template_direct_infer_casts_total {cf gc gcc Σ} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
 Arguments template_direct_infer_casts_sound {cf gc gcc Σ} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
 
-Definition direct_casts_domain {gc : GuardChecker} declarations levels constraints valid_sort raw Γ
-    (certificate : direct_checking_certificate declarations levels constraints valid_sort Γ) :
-    defined (template_direct_infer_casts declarations (template_constraint_universes constraints)
+Definition direct_casts_domain {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
+    (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) :
+    defined (template_direct_infer_casts declarations (template_environment_universes constraints retro)
       valid_sort (direct_instanceb levels constraints) raw Γ).
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
-    lvs agrees sorts [context]].
-  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
+    lvs agrees retroEq sorts [context]].
+  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
   exact (template_direct_infer_casts_total wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
     (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
@@ -496,22 +496,22 @@ Proof.
     (direct_instanceb_spec _ _) raw Δ wfΔ).
 Qed.
 
-Definition infer_template_direct_with_casts {gc : GuardChecker} declarations levels constraints valid_sort raw Γ
-    (certificate : direct_checking_certificate declarations levels constraints valid_sort Γ) : option Ast.term :=
-  value (template_direct_infer_casts declarations (template_constraint_universes constraints)
+Definition infer_template_direct_with_casts {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
+    (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) : option Ast.term :=
+  value (template_direct_infer_casts declarations (template_environment_universes constraints retro)
     valid_sort (direct_instanceb levels constraints) raw Γ)
-    (direct_casts_domain declarations levels constraints valid_sort raw Γ certificate).
+    (direct_casts_domain declarations levels constraints retro valid_sort raw Γ certificate).
 
-Theorem infer_template_direct_with_casts_sound {gc : GuardChecker} declarations levels constraints valid_sort raw Γ certificate A :
-  infer_template_direct_with_casts declarations levels constraints valid_sort raw Γ certificate = Some A ->
+Theorem infer_template_direct_with_casts_sound {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ certificate A :
+  infer_template_direct_with_casts declarations levels constraints retro valid_sort raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
       All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *
       template_adaptation raw (trans t) * (trans T = A) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
-    lvs agrees sorts [context]].
-  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
+    lvs agrees retroEq sorts [context]].
+  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
   destruct (template_direct_infer_casts_sound wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
     (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
@@ -523,7 +523,7 @@ Qed.
 (** The guard oracle and its specification are separated: the extracted
     checker receives only a function on Template contexts and blocks. *)
 Inductive direct_guarded_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
-    (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
+    (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t)
     (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (Γ : Ast.Env.context) : Prop :=
@@ -531,42 +531,42 @@ Inductive direct_guarded_certificate {gc : GuardChecker} (declarations : Ast.Env
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ PrimitiveFree Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ∥ ->
-    levels = global_ext_levels Σ -> constraints = Σ ->
+    levels = global_ext_levels Σ -> constraints = Σ -> retro = Σ.1.(PCUICEnvironment.retroknowledge) ->
     (forall s, valid_sort s = true <-> wf_sort Σ s) ->
     direct_recursive_guard_spec (Σ := Σ) guard ->
     ∥ ∑ Δ, wf_local Σ Δ * (trans_local Δ = Γ) ∥ ->
-    direct_guarded_certificate declarations levels constraints valid_sort guard Γ.
+    direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ.
 
-Definition direct_guarded_domain {gc : GuardChecker} declarations levels constraints valid_sort guard raw Γ
-    (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) :
-    defined (template_direct_infer_terms declarations (template_constraint_universes constraints)
+Definition direct_guarded_domain {gc : GuardChecker} declarations levels constraints retro valid_sort guard raw Γ
+    (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) :
+    defined (template_direct_infer_terms declarations (template_environment_universes constraints retro)
       valid_sort (direct_instanceb levels constraints) guard raw Γ).
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
-    lvs agrees sorts guarded [context]].
-  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
+    lvs agrees retroEq sorts guarded [context]].
+  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
   exact (template_direct_model_infer_terms_total
     (completed_direct_check_model wfΣ hInj hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
     (direct_instanceb_spec _ _) guard guarded raw Δ wfΔ).
 Qed.
 
-Definition infer_template_direct_guarded {gc : GuardChecker} declarations levels constraints valid_sort guard raw Γ
-    (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) : option Ast.term :=
-  value (template_direct_infer_terms declarations (template_constraint_universes constraints)
+Definition infer_template_direct_guarded {gc : GuardChecker} declarations levels constraints retro valid_sort guard raw Γ
+    (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) : option Ast.term :=
+  value (template_direct_infer_terms declarations (template_environment_universes constraints retro)
     valid_sort (direct_instanceb levels constraints) guard raw Γ)
-    (direct_guarded_domain declarations levels constraints valid_sort guard raw Γ certificate).
+    (direct_guarded_domain declarations levels constraints retro valid_sort guard raw Γ certificate).
 
-Theorem infer_template_direct_guarded_sound {gc : GuardChecker} declarations levels constraints valid_sort guard raw Γ certificate A :
-  infer_template_direct_guarded declarations levels constraints valid_sort guard raw Γ certificate = Some A ->
+Theorem infer_template_direct_guarded_sound {gc : GuardChecker} declarations levels constraints retro valid_sort guard raw Γ certificate A :
+  infer_template_direct_guarded declarations levels constraints retro valid_sort guard raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
       All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *
       template_adaptation raw (trans t) * (trans T = A) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
-    lvs agrees sorts guarded [context]].
-  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
+    lvs agrees retroEq sorts guarded [context]].
+  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
   destruct (template_direct_model_infer_terms_sound
     (completed_direct_check_model wfΣ hInj hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts

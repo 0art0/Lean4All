@@ -120,7 +120,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Let declarations := staged_completed_view ds.
 Local Instance staged_backend : template_split_backend declarations universes :=
   staged_split_backend ds universes.

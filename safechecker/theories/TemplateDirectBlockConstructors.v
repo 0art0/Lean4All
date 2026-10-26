@@ -92,7 +92,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  `{backend : template_split_backend declarations (template_universes Σ)}
   (translated : direct_environment_contract Σ declarations signatures)
   (conversion : direct_conversion_contract Σ declarations backend)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
@@ -107,7 +107,7 @@ Theorem direct_block_constructor_correct kn ninds i u params indices md id raw
     (parameters : md.(ind_params)@[u] = params)
     (arity_indices : id.(ind_indices)@[u] = indices)
     (wfparams : wf_local Σ params) (wfindices : wf_local Σ (params ,,, indices)) :
-  exists result, direct_block_constructor declarations (template_constraint_universes Σ) valid_sort valid_instance guard
+  exists result, direct_block_constructor declarations (template_universes Σ) valid_sort valid_instance guard
     kn ninds i u (trans_local params) (trans_local indices) raw ↦ result /\
     match result with
     | None => True
@@ -138,7 +138,7 @@ End Correctness.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 #[local] Instance block_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
 #[local] Instance block_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
 
@@ -185,7 +185,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  `{backend : template_split_backend declarations (template_universes Σ)}
   (translated : direct_environment_contract Σ declarations signatures)
   (conversion : direct_conversion_contract Σ declarations backend)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
@@ -200,7 +200,7 @@ Theorem direct_block_constructors_correct kn ninds i u params indices md id raws
     (parameters : md.(ind_params)@[u] = params)
     (arity_indices : id.(ind_indices)@[u] = indices)
     (wfparams : wf_local Σ params) (wfindices : wf_local Σ (params ,,, indices)) :
-  exists result, direct_block_constructors declarations (template_constraint_universes Σ) valid_sort valid_instance guard
+  exists result, direct_block_constructors declarations (template_universes Σ) valid_sort valid_instance guard
     kn ninds i u (trans_local params) (trans_local indices) raws ↦ result /\
     match result with
     | None => True
@@ -224,7 +224,7 @@ End Lists.
 Section ListCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 #[local] Instance list_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
 #[local] Instance list_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
 

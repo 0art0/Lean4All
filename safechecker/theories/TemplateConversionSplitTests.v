@@ -331,7 +331,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 
 Example split_total_beta_computes :
  value (isconv_template_split declarations universes (trans_local typed_test_context)
@@ -388,7 +388,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 
 Example inferred_total_beta_computes :
  value (infer_template_conversion_split declarations universes (trans_local typed_test_context)
@@ -691,7 +691,7 @@ Definition split_family_answer {Σ : global_env_ext} {Γ t u A s}
     (hs : ∥ typing Σ Γ A (tSort s) ∥) :=
   match trans_global Σ with
   | Some (env,_) => isconv_template_split env.(Ast.Env.declarations)
-      (template_constraint_universes Σ)
+      (template_universes Σ)
       (trans_local Γ) (trans A) s (trans t) (trans u)
   | None => p_ret None end.
 

@@ -68,7 +68,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  `{backend : template_split_backend declarations (template_universes Σ)}
   (translated : direct_environment_contract Σ declarations signature_backend)
   (conversion : direct_conversion_contract Σ declarations backend)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
@@ -76,7 +76,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (instances : forall u inst, valid_instance u inst = true <-> consistent_instance_ext Σ u inst)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   (guard_sound : direct_recursive_guard_spec (Σ := Σ) guard).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation infer := (template_direct_infer_terms declarations universes valid_sort valid_instance guard).
 Local Abbreviation view := (direct_cast_view declarations valid_instance).
 
@@ -172,7 +172,7 @@ End Correctness.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Instance declaration_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
 Local Instance declaration_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
 Local Abbreviation valid_sort := settings.(direct_complete_sort).
@@ -245,14 +245,14 @@ End Completeness.
 
 (** Total entry points erase their certificates, including the annotated
     context and environment witnesses. *)
-Definition direct_declaration_domain {gc : GuardChecker} declarations levels constraints valid_sort guard Γ relevance rawA rawb
-    (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) :
-    defined (direct_declaration declarations (template_constraint_universes constraints)
+Definition direct_declaration_domain {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ relevance rawA rawb
+    (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) :
+    defined (direct_declaration declarations (template_environment_universes constraints retro)
       valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb).
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
-    lvs agrees sorts guarded [[Δ [wfΔ erased]]]].
-  subst Γ levels constraints.
+    lvs agrees retroEq sorts guarded [[Δ [wfΔ erased]]]].
+  subst Γ levels constraints retro.
   destruct (direct_declaration_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
     (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
@@ -261,20 +261,20 @@ Proof.
   exact domain.
 Qed.
 
-Definition check_template_direct_declaration {gc : GuardChecker} declarations levels constraints valid_sort guard Γ relevance rawA rawb
-    (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) : option sort :=
-  value (direct_declaration declarations (template_constraint_universes constraints)
+Definition check_template_direct_declaration {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ relevance rawA rawb
+    (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) : option sort :=
+  value (direct_declaration declarations (template_environment_universes constraints retro)
     valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb)
-    (direct_declaration_domain declarations levels constraints valid_sort guard Γ relevance rawA rawb certificate).
+    (direct_declaration_domain declarations levels constraints retro valid_sort guard Γ relevance rawA rawb certificate).
 
-Definition direct_context_domain {gc : GuardChecker} declarations levels constraints valid_sort guard Γ raw
-    (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) :
-    defined (direct_context declarations (template_constraint_universes constraints)
+Definition direct_context_domain {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ raw
+    (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) :
+    defined (direct_context declarations (template_environment_universes constraints retro)
       valid_sort (direct_instanceb levels constraints) guard Γ raw).
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
-    lvs agrees sorts guarded [[Δ [wfΔ erased]]]].
-  subst Γ levels constraints.
+    lvs agrees retroEq sorts guarded [[Δ [wfΔ erased]]]].
+  subst Γ levels constraints retro.
   destruct (direct_context_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
     (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
@@ -283,8 +283,8 @@ Proof.
   exact domain.
 Qed.
 
-Definition check_template_direct_context {gc : GuardChecker} declarations levels constraints valid_sort guard Γ raw
-    (certificate : direct_guarded_certificate declarations levels constraints valid_sort guard Γ) : option (list sort) :=
-  value (direct_context declarations (template_constraint_universes constraints)
+Definition check_template_direct_context {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ raw
+    (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) : option (list sort) :=
+  value (direct_context declarations (template_environment_universes constraints retro)
     valid_sort (direct_instanceb levels constraints) guard Γ raw)
-    (direct_context_domain declarations levels constraints valid_sort guard Γ raw certificate).
+    (direct_context_domain declarations levels constraints retro valid_sort guard Γ raw certificate).

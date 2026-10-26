@@ -88,7 +88,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
       | Ast.Env.ConstantDecl c =>
           let prepared := prepare_universes constraints in
           let valid_instance := direct_prepared_instanceb levels prepared in
-          direct_bind (direct_constant_declaration decls (template_prepared_universes prepared MetaRocq.Common.Environment.Retroknowledge.empty)
+          direct_bind (direct_constant_declaration decls (template_prepared_universes prepared retro)
             (direct_sortb sprop levels) valid_instance (guard Σ) c)
             (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
       | Ast.Env.InductiveDecl m =>

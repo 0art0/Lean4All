@@ -92,7 +92,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  `{backend : template_split_backend declarations (template_universes Σ)}
   (translated : direct_environment_contract Σ declarations signatures)
   (conversion : direct_conversion_contract Σ declarations backend)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
@@ -100,7 +100,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (instances : forall u inst, valid_instance u inst = true <-> consistent_instance_ext Σ u inst)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   (guard_sound : direct_recursive_guard_spec (Σ := Σ) guard).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation view := (direct_cast_view declarations valid_instance).
 Local Abbreviation context_view := (direct_context_view declarations valid_instance).
 Local Abbreviation infer := (template_direct_infer_terms declarations universes valid_sort valid_instance guard).
@@ -248,7 +248,7 @@ End Correctness.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 #[local] Instance constructor_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
 #[local] Instance constructor_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
 Local Abbreviation valid_sort := settings.(direct_complete_sort).

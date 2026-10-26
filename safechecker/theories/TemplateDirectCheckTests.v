@@ -42,15 +42,15 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     (wf_type_context : wf_local Σ direct_test_type_context).
 
 Definition direct_test_certificate Γ (wfΓ : wf_local Σ Γ) :
-  direct_checking_certificate declarations (global_ext_levels Σ) UnivConstraintSet.empty valid_sort (trans_local Γ).
+  direct_checking_certificate declarations (global_ext_levels Σ) UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty valid_sort (trans_local Γ).
 Proof.
   econstructor; try exact gcc; [exact (sq wfΣ)|exact (sq hInj)|exact (sq hfree)|exact (sq hNorm)|exact (sq hComparison)|
-    exact (sq translated)|reflexivity|exact constraints_empty|exact valid_sort_spec|].
+    exact (sq translated)|reflexivity|exact constraints_empty|exact (eq_sym hfree)|exact valid_sort_spec|].
   apply sq. exists Γ. split; [exact wfΓ|reflexivity].
 Qed.
 
 Definition direct_test_run raw Γ (wfΓ : wf_local Σ Γ) :=
-  infer_template_direct declarations (global_ext_levels Σ) UnivConstraintSet.empty valid_sort raw (trans_local Γ)
+  infer_template_direct declarations (global_ext_levels Σ) UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty valid_sort raw (trans_local Γ)
     (direct_test_certificate Γ wfΓ).
 
 (** Finite call graphs certify these small calls to the partial checker. *)
@@ -235,7 +235,7 @@ Proof.
 Qed.
 
 Definition direct_test_cast_run raw Γ (wfΓ : wf_local Σ Γ) :=
-  infer_template_direct_with_casts declarations (global_ext_levels Σ) UnivConstraintSet.empty
+  infer_template_direct_with_casts declarations (global_ext_levels Σ) UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty
     valid_sort raw (trans_local Γ) (direct_test_certificate Γ wfΓ).
 
 Example direct_accepts_checked_cast :

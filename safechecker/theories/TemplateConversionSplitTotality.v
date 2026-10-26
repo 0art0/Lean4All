@@ -514,9 +514,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Context {source_reader : template_split_source_reader Σ declarations (template_constraint_universes Σ) backend}.
-Local Abbreviation universes := (template_constraint_universes Σ).
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Context {source_reader : template_split_source_reader Σ declarations (template_universes Σ) backend}.
+Local Abbreviation universes := (template_universes Σ).
 Context (head_rule : forall Γ t (parent : template_head_task (Σ := Σ) Γ t),
   (forall child, template_task_lt child (task_head Γ t parent) ->
     template_partial_head_call_progress
@@ -947,7 +947,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Instance completed_backend : template_split_backend declarations universes :=
   template_completed_backend declarations universes.
 Local Instance completed_source_reader : template_split_source_reader Σ declarations universes
@@ -1117,7 +1117,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Instance completed_backend : template_split_backend declarations universes :=
   template_completed_backend declarations universes.
 Local Instance completed_source_reader : template_split_source_reader Σ declarations universes
@@ -1431,7 +1431,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Instance completed_backend : template_split_backend declarations universes :=
   template_completed_backend declarations universes.
 Local Instance completed_source_reader : template_split_source_reader Σ declarations universes

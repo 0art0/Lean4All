@@ -11,6 +11,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes UniversesDec.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms.
+From MetaRocq.PCUIC Require PCUICAst.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality.
 From Stdlib Require Import ssreflect ssrbool.
 Module T := Ast.
@@ -52,6 +53,10 @@ Definition template_constraint_universes constraints :=
 (** The universes of an environment also carry its registered primitive types. *)
 Definition template_environment_universes constraints (retro : MetaRocq.Common.Environment.Retroknowledge.t) :=
   template_prepared_universes (prepare_universes constraints) retro.
+(** The universes and primitive types of a PCUIC environment. *)
+Definition template_universes (Σ : PCUICAst.PCUICEnvironment.global_env_ext) :=
+  template_environment_universes (PCUICAst.PCUICLookup.global_ext_constraints Σ)
+    Σ.1.(PCUICAst.PCUICEnvironment.retroknowledge).
 
 
 Definition template_and (first : option bool) (next : unit -> option bool) : option bool :=

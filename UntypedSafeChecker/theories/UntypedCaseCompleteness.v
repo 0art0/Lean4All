@@ -87,7 +87,7 @@ Proof. cbn. rewrite Nat.add_0_r. repeat split. Qed.
 Section Lists.
 Context {Σ : global_env_ext} {declarations : Ast.Env.global_declarations}.
 
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 
@@ -157,7 +157,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 
@@ -714,7 +714,7 @@ Proof.
   unfold Untyped.case_step. rewrite found'.
   rewrite (template_predicate_context_source wfΣ declared side block one).
   cbn [Ast.pparams Ast.pinvert Ast.puinst Ast.pcontext Ast.preturn template_erased_predicate].
-  rewrite template_constraint_instance_eqb.
+  rewrite template_universes_instance_eqb.
   (* agreement, when it holds *)
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ)
       (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs)) (lift0 #|Δ| (tCase ci p1 c1 brs1)) ->
@@ -752,10 +752,10 @@ Proof.
   destruct (normal_form_eqb Σ (normal_instance p.(puinst)) (normal_instance p1.(puinst))) eqn:eInst.
   2:{ rewrite and_then_false. exists false. split; [unfold Untyped.pure; apply returns_ret|].
       intro agree. destruct (agreeInv agree) as [inst _]. exfalso.
-      pose proof (accepted := instance_complete _ _ inst). rewrite template_constraint_instance_eqb in accepted.
+      pose proof (accepted := instance_complete _ _ inst). rewrite template_universes_instance_eqb in accepted.
       injection accepted as accepted. rewrite accepted in eInst. discriminate eInst. }
   rewrite and_then_true.
-  pose proof (instance := template_constraint_instance_accepts _ _ ltac:(rewrite template_constraint_instance_eqb, eInst; reflexivity)).
+  pose proof (instance := template_constraint_instance_accepts _ _ ltac:(rewrite template_universes_instance_eqb, eInst; reflexivity)).
   (* parameters and indices *)
   pose proof (walkR := ctx_inst_instances (wfΣ := wfΣ) look consistent' consistent
     (cmp_instance_sym _ _ instance) hwΓ (conv_boundary_ind_telescope_decl (wfΣ := wfΣ) declared) ind_inst').

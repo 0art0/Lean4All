@@ -24,7 +24,7 @@ Definition template_direct_infer_staged ds universes valid_sort valid_instance g
     valid_sort valid_instance guard raw Γ.
 
 Inductive staged_direct_certificate {gc : GuardChecker} (ds : template_staged_declarations)
-    (levels : LevelSet.t) (constraints : UnivConstraintSet.t)
+    (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t)
     (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (Γ : Ast.Env.context) : Prop :=
@@ -32,42 +32,42 @@ Inductive staged_direct_certificate {gc : GuardChecker} (ds : template_staged_de
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ PrimitiveFree Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds ∥ ->
-    levels = global_ext_levels Σ -> constraints = Σ ->
+    levels = global_ext_levels Σ -> constraints = Σ -> retro = Σ.1.(PCUICEnvironment.retroknowledge) ->
     (forall s, valid_sort s = true <-> wf_sort Σ s) ->
     direct_recursive_guard_spec (Σ := Σ) guard ->
     ∥ ∑ Δ, wf_local Σ Δ * (trans_local Δ = Γ) ∥ ->
-    staged_direct_certificate ds levels constraints valid_sort guard Γ.
+    staged_direct_certificate ds levels constraints retro valid_sort guard Γ.
 
-Definition staged_direct_domain {gc : GuardChecker} ds levels constraints valid_sort guard raw Γ
-    (certificate : staged_direct_certificate ds levels constraints valid_sort guard Γ) :
-    defined (template_direct_infer_staged ds (template_constraint_universes constraints)
+Definition staged_direct_domain {gc : GuardChecker} ds levels constraints retro valid_sort guard raw Γ
+    (certificate : staged_direct_certificate ds levels constraints retro valid_sort guard Γ) :
+    defined (template_direct_infer_staged ds (template_environment_universes constraints retro)
       valid_sort (direct_instanceb levels constraints) guard raw Γ).
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
-    lvs agrees sorts guarded [context]].
-  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
+    lvs agrees retroEq sorts guarded [context]].
+  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
   exact (template_direct_model_infer_terms_total
     (staged_direct_check_model wfΣ hInj hNorm hComparison ds translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
     (direct_instanceb_spec _ _) guard guarded raw Δ wfΔ).
 Qed.
 
-Definition infer_template_direct_staged {gc : GuardChecker} ds levels constraints valid_sort guard raw Γ
-    (certificate : staged_direct_certificate ds levels constraints valid_sort guard Γ) : option Ast.term :=
-  value (template_direct_infer_staged ds (template_constraint_universes constraints)
+Definition infer_template_direct_staged {gc : GuardChecker} ds levels constraints retro valid_sort guard raw Γ
+    (certificate : staged_direct_certificate ds levels constraints retro valid_sort guard Γ) : option Ast.term :=
+  value (template_direct_infer_staged ds (template_environment_universes constraints retro)
     valid_sort (direct_instanceb levels constraints) guard raw Γ)
-    (staged_direct_domain ds levels constraints valid_sort guard raw Γ certificate).
+    (staged_direct_domain ds levels constraints retro valid_sort guard raw Γ certificate).
 
-Theorem infer_template_direct_staged_sound {gc : GuardChecker} ds levels constraints valid_sort guard raw Γ certificate A :
-  infer_template_direct_staged ds levels constraints valid_sort guard raw Γ certificate = Some A ->
+Theorem infer_template_direct_staged_sound {gc : GuardChecker} ds levels constraints retro valid_sort guard raw Γ certificate A :
+  infer_template_direct_staged ds levels constraints retro valid_sort guard raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
       All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *
       template_adaptation raw (trans t) * (trans T = A) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
-    lvs agrees sorts guarded [context]].
-  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints.
+    lvs agrees retroEq sorts guarded [context]].
+  destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
   destruct (template_direct_model_infer_terms_sound
     (staged_direct_check_model wfΣ hInj hNorm hComparison ds translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
@@ -96,7 +96,7 @@ Local Definition staged_direct_settings : direct_complete_settings Σ := {|
   direct_complete_guard_total := complete_guard |}.
 
 Theorem template_direct_infer_staged_complete Γ t A (typed : typing Σ Γ t A) :
-  exists T, template_direct_infer_staged ds (template_constraint_universes Σ)
+  exists T, template_direct_infer_staged ds (template_universes Σ)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) guard (trans t) (trans_local Γ) ↦ Some (trans T) /\
     ∥ typing Σ Γ t T ∥.
 Proof.
@@ -106,7 +106,7 @@ Proof.
 Qed.
 
 Theorem infer_template_direct_staged_complete Γ t A certificate (typed : typing Σ Γ t A) :
-  exists T, infer_template_direct_staged ds (global_ext_levels Σ) Σ valid_sort guard
+  exists T, infer_template_direct_staged ds (global_ext_levels Σ) Σ Σ.1.(PCUICEnvironment.retroknowledge) valid_sort guard
     (trans t) (trans_local Γ) certificate = Some (trans T) /\ ∥ typing Σ Γ t T ∥.
 Proof.
   destruct (template_direct_infer_staged_complete _ _ _ typed) as [T [computed inferred]].
@@ -116,7 +116,7 @@ Qed.
 (** State the inferred type's agreement explicitly, in addition to its typing
     witness. These annotated terms and their sorts remain under squash. *)
 Theorem infer_template_direct_staged_type_agreement Γ t A certificate (typed : typing Σ Γ t A) :
-  exists T, infer_template_direct_staged ds (global_ext_levels Σ) Σ valid_sort guard
+  exists T, infer_template_direct_staged ds (global_ext_levels Σ) Σ Σ.1.(PCUICEnvironment.retroknowledge) valid_sort guard
     (trans t) (trans_local Γ) certificate = Some (trans T) /\
     ∥ ∑ s, typing Σ Γ t T * typing Σ Γ T (tSort s) *
       cumulSpec0 typing Σ Γ Conv T A (tSort s) ∥.
