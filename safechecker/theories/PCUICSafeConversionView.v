@@ -37,10 +37,12 @@ Module C := TypingCertificates.
 Definition source_head_tag t : nat :=
  match t with
  | tSort _ => 1 | tProd _ _ _ _ _ => 2 | tInd _ _ _ => 3 | tConstruct _ _ _ _ => 4
+ | tPrim _ => 7
  | _ => if PCUICNormalSyntax.head_cofix t then 5 else 6 end.
 Definition form_head_tag n : nat :=
  match n with nfSort _ => 1 | nfProd _ _ _ _ _ => 2 | nfInd _ _ _ => 3
- | nfConstruct _ _ _ _ => 4 | nfCoFix _ _ _ => 5 | _ => 6 end.
+ | nfConstruct _ _ _ _ => 4 | nfCoFix _ _ _ => 5
+ | nfPrimInt _ | nfPrimFloat _ | nfPrimString _ | nfPrimArray _ _ _ _ => 7 | _ => 6 end.
 Lemma form_head_tag_eqb Σ n m (equal : normal_form_eqb Σ n m = true) : form_head_tag n = form_head_tag m.
 Proof. destruct n,m; cbn [normal_form_eqb form_head_tag] in *; try reflexivity; discriminate equal. Qed.
 
@@ -2421,6 +2423,7 @@ Proof.
     | tInd i u l => Some (sq (C.dn_whnf_ind Σ Γ i u l))
     | tConstruct i n u l => Some (sq (C.dn_whnf_construct Σ Γ i n u l))
     | tCoFix m n => Some (sq (C.dn_whnf_cofix Σ Γ m n))
+    | tPrim p => Some (sq (C.dn_whnf_prim Σ Γ p))
     | _ => None end).
 Defined.
 
@@ -2479,6 +2482,21 @@ Proof.
   cbn [List.In]. auto.
 Qed.
 
+(** A primitive value's type is a constant or a constant application, never
+    an inductive or a product; these refute primitive whnf nodes typed at
+    such shapes. *)
+Ltac refute_prim_type_node :=
+  exfalso; match goal with
+  | H : _ = prim_type _ _ |- _ =>
+    rewrite ?prim_type_equation_1 in H; rewrite ?prim_type_equation_2 in H;
+    rewrite ?prim_type_equation_3 in H; rewrite ?prim_type_equation_4 in H;
+    cbn zeta in H; discriminate H
+  | H : prim_type _ _ = _ |- _ =>
+    rewrite ?prim_type_equation_1 in H; rewrite ?prim_type_equation_2 in H;
+    rewrite ?prim_type_equation_3 in H; rewrite ?prim_type_equation_4 in H;
+    cbn zeta in H; discriminate H
+  end.
+
 Lemma retained_record_whnf_fields Γ t ind md id cd inst params s n nA
     (declared : declared_constructor Σ (ind, 0) md id cd)
     (record : eta_record id = true)
@@ -2493,6 +2511,7 @@ Proof.
   pose proof declared as declared_gen.
   unshelve eapply declared_constructor_to_gen in declared_gen; tea.
   unfold C.deep_normal_whnf in normal. depelim normal.
+  all: try refute_prim_type_node.
   - pose proof d as dg.
     unshelve eapply declared_constructor_to_gen in dg; tea.
     destruct (declared_inductive_inj (proj1 declared_gen) (proj1 dg)) as [-> ->]. congruence.
@@ -2563,6 +2582,7 @@ Proof.
   all: try exact (C.dn_whnf_ind Σ Γ _ _ _).
   all: try exact (C.dn_whnf_construct Σ Γ _ _ _ _).
   all: try exact (C.dn_whnf_cofix Σ Γ _ _).
+  all: try exact (C.dn_whnf_prim Σ Γ _).
 Qed.
 
 Lemma red_from_whnf_type {Γ A A'} (w : wf Σ)
@@ -4015,6 +4035,7 @@ Fixpoint neutral_heads_eqb (t u : term) : bool :=
   | tCase ci _ _ _, tCase ci' _ _ _ => eqb ci ci'
   | tFix _ i, tFix _ j => eqb i j
   | tCoFix _ i, tCoFix _ j => eqb i j
+  | tPrim _, tPrim _ => true
   | _, _ => false
   end.
 
@@ -4651,6 +4672,7 @@ Lemma retained_function_whnf_body Γ t na sA sB A B s n nA
       (pack_comparison_certificate normal).
 Proof.
   unfold C.deep_normal_whnf in normal. depelim normal.
+  all: try refute_prim_type_node.
   - exists nf, nB, normal3. apply function_eta_comparison_child.
   - contradiction.
 Qed.
@@ -4786,7 +4808,10 @@ Proof.
   - destruct h; try discriminate iscofix.
     refine (Some _). pose proof (mkApps_decompose_app t) as shape.
     rewrite spine in shape. cbn in shape. rewrite shape. apply sq. apply doh_cofix.
-  - destruct (retained_fix_head_typed t typed) as [head|].
+  - destruct (match t with tPrim _ => true | _ => false end) eqn:isprim.
+    { clear spine. destruct t as [| | | | | | | | | | | | | | |prim]; try discriminate isprim.
+      exact (Some (sq (doh_prim Σ Γ prim))). }
+    destruct (retained_fix_head_typed t typed) as [head|].
     + refine (Some _). destruct head as [head]. exact (sq (doh_neutral Σ Γ t head)).
     + refine (option_map (fun head => _) (retained_neutral_head_typed t typed)).
       destruct head as [head]. exact (sq (doh_neutral Σ Γ t head)).
@@ -13449,6 +13474,7 @@ Proof.
  - exact (sq (TypingCertificates.dn_whnf_ind Σ Δ _ _ _)).
  - exact (sq (TypingCertificates.dn_whnf_construct Σ Δ _ _ _ _)).
  - exact (sq (TypingCertificates.dn_whnf_cofix Σ Δ _ _)).
+ - exact (sq (TypingCertificates.dn_whnf_prim Σ Δ _)).
  - exact (sq (TypingCertificates.dn_whnf_cofix_app Σ Δ _ _ _)).
 Qed.
 Lemma origin_whnf_common (parent : origin_view_problem)
@@ -13494,6 +13520,8 @@ Proof.
    exact (origin_neutral_common parent nonproof positive (sq w)).
  - change (parent.(origin_request).(problem_right) = mkApps (tCoFix defs idx) args) in H.
    rewrite H. exact (sq (doh_cofix Σ _ _ _ _)).
+ - change (parent.(origin_request).(problem_right) = tPrim p) in H.
+   rewrite H. exact (sq (doh_prim Σ _ _)).
 Qed.
 Definition reject_origin_neutral_agreement (parent : origin_view_problem) :
  option (conversion_error * (∥ declarative_neutral_agree Σ parent.(origin_request).(problem_context)

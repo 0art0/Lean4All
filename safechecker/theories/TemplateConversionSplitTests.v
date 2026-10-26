@@ -684,7 +684,7 @@ Section GuardParameters.
 Context {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 
 Definition split_family_answer {Σ : global_env_ext} {Γ t u A s}
-    (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+    (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ} (hInj : ∥ Property1 Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
@@ -701,6 +701,9 @@ Example split_projection_parameter_annotations_have_identical_erasure :
 Proof. reflexivity. Qed.
 
 Section FamilyTests0.
+
+#[local] Instance component_env_primitive_free_1 : PrimitiveFree component_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
@@ -793,6 +796,9 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End FamilyTests0.
 
 Section FamilyTests1.
+
+#[local] Instance component_recursive_env_primitive_free_2 : PrimitiveFree component_recursive_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_recursive_env ∥) (hInj : ∥ Property1 component_recursive_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_recursive_env ∥)
@@ -935,6 +941,9 @@ End FamilyTests1.
 
 Section FamilyTests2.
 
+#[local] Instance component_observed_env_primitive_free_3 : PrimitiveFree component_observed_env.
+Proof. reflexivity. Qed.
+
 Context (wfΣ : ∥ wf component_observed_env ∥) (hInj : ∥ Property1 component_observed_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_observed_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity component_observed_env ∥).
@@ -960,6 +969,9 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End FamilyTests2.
 
 Section FamilyTests3.
+
+#[local] Instance component_singleton_env_primitive_free_4 : PrimitiveFree component_singleton_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
@@ -1073,6 +1085,9 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End FamilyTests3.
 
 Section FamilyTests4.
+
+#[local] Instance view_record_env_primitive_free_5 : PrimitiveFree view_record_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf view_record_env ∥) (hInj : ∥ Property1 view_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_record_env ∥)
@@ -1393,6 +1408,9 @@ End FamilyTests4.
 
 Section FamilyTests5.
 
+#[local] Instance view_dependent_record_env_primitive_free_6 : PrimitiveFree view_dependent_record_env.
+Proof. reflexivity. Qed.
+
 Context (wfΣ : ∥ wf view_dependent_record_env ∥) (hInj : ∥ Property1 view_dependent_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_dependent_record_env ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity view_dependent_record_env ∥).
@@ -1414,6 +1432,9 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End FamilyTests5.
 
 Section FamilyTests6.
+
+#[local] Instance view_empty_record_env_primitive_free_7 : PrimitiveFree view_empty_record_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf view_empty_record_env ∥) (hInj : ∥ Property1 view_empty_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_empty_record_env ∥)
@@ -1439,6 +1460,9 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End FamilyTests6.
 
 Section FamilyTests7.
+
+#[local] Instance component_singleton_extra_env_primitive_free_8 : PrimitiveFree component_singleton_extra_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_extra_env ∥) (hInj : ∥ Property1 component_singleton_extra_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_extra_env ∥)
@@ -1469,6 +1493,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End FamilyTests7.
 
 Section ConstantInstances.
+#[local] Instance view_const_env_primitive_free_9 : PrimitiveFree view_const_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf view_const_env ∥) (hInj : ∥ Property1 view_const_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_const_env ∥)
@@ -1485,6 +1511,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End ConstantInstances.
 
 Section DistinctInstances.
+#[local] Instance attempt_distinct_instance_env_primitive_free_10 : PrimitiveFree attempt_distinct_instance_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_distinct_instance_env ∥)
   (hInj : ∥ Property1 attempt_distinct_instance_env ∥)
@@ -1504,6 +1532,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End DistinctInstances.
 
 Section RecursiveFrames.
+#[local] Instance component_recursive_env_primitive_free_11 : PrimitiveFree component_recursive_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_recursive_env ∥) (hInj : ∥ Property1 component_recursive_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_recursive_env ∥)
@@ -1521,6 +1551,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End RecursiveFrames.
 
 Section RecursiveMetadata.
+#[local] Instance attempt_metadata_env_primitive_free_12 : PrimitiveFree attempt_metadata_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_metadata_env ∥) (hInj : ∥ Property1 attempt_metadata_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_metadata_env ∥)
@@ -1562,6 +1594,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End RecursiveMetadata.
 
 Section InstantiatedTelescopes.
+#[local] Instance attempt_poly_env_primitive_free_13 : PrimitiveFree attempt_poly_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_poly_env ∥) (hInj : ∥ Property1 attempt_poly_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_poly_env ∥)
@@ -1594,6 +1628,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End InstantiatedTelescopes.
 
 Section ProjectionInstances.
+#[local] Instance view_instance_env_primitive_free_14 : PrimitiveFree view_instance_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf view_instance_env ∥) (hInj : ∥ Property1 view_instance_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn view_instance_env ∥)
@@ -1618,6 +1654,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End ProjectionInstances.
 
 Section BranchNames.
+#[local] Instance component_env_primitive_free_15 : PrimitiveFree component_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_env ∥) (hInj : ∥ Property1 component_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_env ∥)
@@ -1646,6 +1684,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End BranchNames.
 
 Section RecursiveIndices.
+#[local] Instance component_recursive_env_primitive_free_16 : PrimitiveFree component_recursive_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_recursive_env ∥) (hInj : ∥ Property1 component_recursive_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_recursive_env ∥)
@@ -1664,6 +1704,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End RecursiveIndices.
 
 Section PairedGuards.
+#[local] Instance component_singleton_env_primitive_free_17 : PrimitiveFree component_singleton_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
@@ -1711,6 +1753,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuards.
 
 Section PairedGuardComponents.
+#[local] Instance component_singleton_env_primitive_free_18 : PrimitiveFree component_singleton_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
@@ -1791,6 +1835,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardComponents.
 
 Section CaseSortMetadata.
+#[local] Instance attempt_metadata_env_primitive_free_19 : PrimitiveFree attempt_metadata_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_metadata_env ∥) (hInj : ∥ Property1 attempt_metadata_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_metadata_env ∥)
@@ -1832,6 +1878,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End CaseSortMetadata.
 
 Section CaseInstanceMetadata.
+#[local] Instance attempt_poly_env_primitive_free_20 : PrimitiveFree attempt_poly_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_poly_env ∥) (hInj : ∥ Property1 attempt_poly_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_poly_env ∥)
@@ -1860,6 +1908,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End CaseInstanceMetadata.
 
 Section PairedGuardRecord.
+#[local] Instance attempt_guard_record_env_primitive_free_21 : PrimitiveFree attempt_guard_record_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_guard_record_env ∥) (hInj : ∥ Property1 attempt_guard_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_guard_record_env ∥)
@@ -1879,6 +1929,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardRecord.
 
 Section PairedGuardCases.
+#[local] Instance component_singleton_env_primitive_free_22 : PrimitiveFree component_singleton_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
@@ -1923,6 +1975,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardCases.
 
 Section PairedGuardCaseMetadata.
+#[local] Instance attempt_guard_case_metadata_env_primitive_free_23 : PrimitiveFree attempt_guard_case_metadata_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_guard_case_metadata_env ∥) (hInj : ∥ Property1 attempt_guard_case_metadata_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_guard_case_metadata_env ∥)
@@ -1943,6 +1997,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardCaseMetadata.
 
 Section PairedGuardProjections.
+#[local] Instance attempt_guard_record_env_primitive_free_24 : PrimitiveFree attempt_guard_record_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_guard_record_env ∥) (hInj : ∥ Property1 attempt_guard_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_guard_record_env ∥)
@@ -1982,6 +2038,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardProjections.
 
 Section PairedGuardNestedCase.
+#[local] Instance component_singleton_env_primitive_free_25 : PrimitiveFree component_singleton_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
@@ -2001,6 +2059,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardNestedCase.
 
 Section PairedGuardFixpoints.
+#[local] Instance component_singleton_env_primitive_free_26 : PrimitiveFree component_singleton_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
@@ -2048,6 +2108,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardFixpoints.
 
 Section PairedGuardCofixpoints.
+#[local] Instance attempt_guard_cofix_env_primitive_free_27 : PrimitiveFree attempt_guard_cofix_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_guard_cofix_env ∥) (hInj : ∥ Property1 attempt_guard_cofix_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_guard_cofix_env ∥)
@@ -2099,6 +2161,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardCofixpoints.
 
 Section PairedGuardFunctionAnnotations.
+#[local] Instance component_singleton_env_primitive_free_28 : PrimitiveFree component_singleton_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)
@@ -2146,6 +2210,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardFunctionAnnotations.
 
 Section PairedGuardRecordAnnotations.
+#[local] Instance attempt_guard_record_env_primitive_free_29 : PrimitiveFree attempt_guard_record_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf attempt_guard_record_env ∥) (hInj : ∥ Property1 attempt_guard_record_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn attempt_guard_record_env ∥)
@@ -2194,6 +2260,8 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 End PairedGuardRecordAnnotations.
 
 Section PairedGuardRecursiveMetadata.
+#[local] Instance component_singleton_env_primitive_free_30 : PrimitiveFree component_singleton_env.
+Proof. reflexivity. Qed.
 
 Context (wfΣ : ∥ wf component_singleton_env ∥) (hInj : ∥ Property1 component_singleton_env ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn component_singleton_env ∥)

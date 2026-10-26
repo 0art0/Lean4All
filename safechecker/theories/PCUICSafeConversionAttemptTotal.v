@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Progress of paired conversion requests *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From Equations Require Import Equations.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -221,7 +222,7 @@ Qed.
 End ValueFailures.
 
 Section PositiveValueProgress.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ}
  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
@@ -254,6 +255,7 @@ Proof.
    problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
    origin_right_typed origin_type_sorted origin_contexts] in *.
  subst kind. unfold TypingCertificates.deep_normal_whnf in normal. depelim normal.
+ all: try (exfalso; match goal with h : primitive_constant _ _ = Some _ |- _ => rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end).
  - cbn [source_head_tag] in tags.
    destruct (source_sort_tag_shape u (eq_sym tags)) as [sortRight same]. subst u.
    exact (head_shapes_sorts_total wfΣ hInj hNorm hComparison Γ _ _ _ _ ht hu hs no_shapes).
@@ -324,7 +326,7 @@ Qed.
 End PositiveValueProgress.
 
 Section AssignedTypeProgress.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ}
  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
@@ -388,7 +390,7 @@ Qed.
 End AssignedTypeProgress.
 
 Section ValueHeadProgress.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ}
  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
@@ -414,7 +416,7 @@ Qed.
 End ValueHeadProgress.
 
 Section OriginBodyProgress.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ}
  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
@@ -518,7 +520,7 @@ Qed.
 End OriginBodyProgress.
 
 Section AttemptTotality.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ}
  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
@@ -532,6 +534,7 @@ Proof.
  fix total 2. intros parent accessible supported guards. destruct accessible as [smaller].
  cbn [Fix_F].
  eapply try_origin_guard_body_total.
+ all: try exact hfree.
  intros child lower support cache. exact (total child (smaller child lower) support cache).
 Qed.
 (** Every well-typed comparison returns a certified answer. Deep normalization

@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Total conversion without computational deep normalization *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
@@ -9,7 +10,7 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICEqualityDec.
 
 Section CompleteViews.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+ (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ} (hInj : ∥ Property1 Σ ∥)
  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 

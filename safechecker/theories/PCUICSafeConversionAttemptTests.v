@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Normalizer-free comparisons, including recursive blocks and dependent walks. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UnivConstraintType uGraph.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICReflect.
@@ -23,7 +24,7 @@ Definition family_attempt_answer {Σ : global_env_ext} {Γ t u A s}
 
 (** The production comparator has no executable normalizer argument. Its
     totality proof remains unevaluated in these computation tests. *)
-Definition family_complete_answer {Σ : global_env_ext} {Γ t u A s}
+Definition family_complete_answer {Σ : global_env_ext} {hfree : PrimitiveFree Σ} {Γ t u A s}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)

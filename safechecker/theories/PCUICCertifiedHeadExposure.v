@@ -8,6 +8,7 @@
     through accessibility, and the stopping point is weak-head normal because
     the guarded step makes progress on every term that has a step. No
     normalization function is involved. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
@@ -35,7 +36,7 @@ Lemma super_sort_not_sprop s : Sort.is_sprop (Sort.super s) = false.
 Proof. destruct s; reflexivity. Qed.
 
 Section Exposure.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ}
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ C.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 

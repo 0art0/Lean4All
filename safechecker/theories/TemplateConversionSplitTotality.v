@@ -40,7 +40,7 @@ Definition template_split_sorted_value {cf : checker_flags} {gc : GuardChecker} 
  | CompareValue, tSort _, tSort _ => true | _, _, _ => false end.
 
 Section Coverage.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation guards := (complete_view_attempt
@@ -157,6 +157,7 @@ Proof.
  pose proof (typed_stable_normal (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
    Γ t A s typed sorted nonproof typeHead stopped) as [[n [nA normal]]].
  unfold C.deep_normal_whnf in normal. depelim normal.
+ all: try (exfalso; match goal with h : primitive_constant _ _ = Some _ |- _ => rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end).
  - exfalso. apply (notSort S). reflexivity.
  - exfalso. apply (notSort S). reflexivity.
  - contradiction.
@@ -297,7 +298,7 @@ Proof.
  destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards _ ht) eqn:leftOpaque.
  2: { exfalso. exact (template_split_complete_opaque _ _ _ _ opaque leftOpaque). }
  rw leftPositive rightPositive leftOpaque.
- destruct t; try discriminate; destruct tags; discriminate.
+ destruct t; try discriminate; destruct tags as [tags|[tags|tags]]; discriminate.
 Qed.
 End Coverage.
 
@@ -333,7 +334,7 @@ Proof.
 Qed.
 
 Section Exhaustive.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 

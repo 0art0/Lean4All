@@ -991,7 +991,7 @@ Proof.
 Qed.
 Lemma retained_whnf_value_total {Γ t T} (typed : ∥ typing Σ Γ t T ∥)
  (value : match t with tSort _ | tProd _ _ _ _ _ | tLambda _ _ _ _ _ _ |
-   tInd _ _ _ | tConstruct _ _ _ _ | tCoFix _ _ => True | _ => False end) :
+   tInd _ _ _ | tConstruct _ _ _ _ | tCoFix _ _ | tPrim _ => True | _ => False end) :
  retained_whnf_head wfΣ hInj hNorm hComparison Γ t typed <> None.
 Proof.
  unfold retained_whnf_head.
@@ -1022,12 +1022,13 @@ Theorem guarded_opaque_head_total (guards : typed_view_attempt (Σ := Σ))
 Proof.
  unfold guarded_opaque_head_using.
  destruct (retained_opaque_head_typed wfΣ hInj hNorm hComparison t typed) eqn:raw; [discriminate|].
- destruct opaque as [t neutral|ds idx args].
+ destruct opaque as [t neutral|ds idx args|p].
  - destruct (guarded_neutral_head_typed_using wfΣ hInj hNorm hComparison guards t typed) eqn:recognized; [discriminate|].
    exfalso. eapply guarded_neutral_head_total; eassumption.
  - exfalso. revert raw. unfold retained_opaque_head_typed.
    eapply (pair_check_progress _ _ (tCoFix ds idx) args); [apply decompose_app_mkApps; reflexivity|intro spine].
    discriminate.
+ - exfalso. revert raw. unfold retained_opaque_head_typed. cbn. discriminate.
 Qed.
 Lemma decide_positive_ind_total Γ ind inst args md id
  (declared : declared_inductive Σ ind md id)

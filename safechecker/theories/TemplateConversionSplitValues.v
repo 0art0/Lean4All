@@ -256,7 +256,7 @@ Proof.
 Qed.
 
 Section CaseAgreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -445,7 +445,7 @@ End CaseAgreement.
 Definition template_split_case_heads (t u : term) : bool :=
  match t, u with tCase _ _ _ _, tCase _ _ _ _ => true | _, _ => false end.
 
-Theorem template_split_retained_cases_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_retained_cases_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) declarations
  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
@@ -511,7 +511,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Cofixpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -665,7 +665,7 @@ Record template_split_cofix_frame {cf : checker_flags} {gc : GuardChecker} {Σ :
    parent.(request_origin).(origin_type) ∥
 }.
 
-Definition template_split_cofix_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_cofix_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_cofix_frame parent).
@@ -685,7 +685,7 @@ Proof.
    split_cofix_positive := positive; split_cofix_own_positive := own_positive |}).
 Defined.
 
-Theorem template_split_cofix_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_cofix_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1260,7 +1260,7 @@ Record template_split_cofix_spines_frame {cf : checker_flags} {gc : GuardChecker
    parent.(request_origin).(origin_type) ∥
 }.
 
-Definition template_split_cofix_spines_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_cofix_spines_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_cofix_spines_frame parent).
@@ -1343,11 +1343,13 @@ Lemma template_split_opaque_shape {cf : checker_flags} {gc : GuardChecker} {Σ :
  ∥ C.whnf Σ Γ t ∥ /\
  (match trans t with Ast.tSort _ | Ast.tProd _ _ _ => False | _ => True end).
 Proof.
- destruct opaque as [opaque]. destruct opaque as [t neutral|ds idx args].
+ destruct opaque as [opaque]. destruct opaque as [t neutral|ds idx args|p].
  - split; [exact (sq (C.dn_whnf_ne Σ Γ t neutral))|].
    exact (template_neutral_type_head_not_former _ (template_certified_neutral_type_head_only _ _ neutral)).
  - split; [apply sq; apply C.dn_whnf_cofix_app|].
    rw trans_mkApps. cbn [trans]. destruct args; exact I.
+ - split; [exact (sq (C.dn_whnf_prim Σ Γ p))|].
+   destruct p as [? []]; exact I.
 Qed.
 
 Section OpaqueValues.
@@ -1436,7 +1438,7 @@ Record template_split_opaque_mismatch_frame {cf : checker_flags} {gc : GuardChec
    template_split_applied_head_mismatch parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) = true
 }.
 
-Definition template_split_opaque_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_opaque_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_opaque_mismatch_frame parent).
@@ -1531,8 +1533,13 @@ Proof.
    cbn [TemplateSplit.step TemplateSplit.neutral_step template_partial_shortcut eqb_template_term template_surface_step]; constructor.
 Qed.
 
+Lemma typed_not_prim {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {hfree : PrimitiveFree Σ} {Γ t T} :
+ ∥ typing Σ Γ t T ∥ -> forall p, t <> tPrim p.
+Proof. intros [h] p e. subst t. exact (typing_tPrim_absurd h). Qed.
+
 Theorem template_split_constructor_opaque_graph {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
  Γ Δ reverse Ξ i k inst args t (opaque : ∥ declarative_opaque_head Σ Ξ t ∥)
+ (notprim : forall p, t <> tPrim p)
  (shortcut : template_partial_shortcut
    (if reverse then trans t else trans (tConstruct i k inst args))
    (if reverse then trans (tConstruct i k inst args) else trans t) = false) :
@@ -1540,7 +1547,8 @@ Theorem template_split_constructor_opaque_graph {cf : checker_flags} {gc : Guard
    (if reverse then trans t else trans (tConstruct i k inst args))
    (if reverse then trans (tConstruct i k inst args) else trans t)) (Some false).
 Proof.
- destruct opaque as [opaque]. destruct opaque as [t neutral|ds idx bs].
+ destruct opaque as [opaque]. destruct opaque as [t neutral|ds idx bs|p].
+ 3: { exfalso. exact (notprim p eq_refl). }
  - pose proof (template_certified_source_neutral_head _ _ neutral) as source.
    unfold template_source_neutral_type_head, head in source.
    destruct (decompose_app t) as [h bs] eqn:spine. cbn [fst] in source.
@@ -1551,10 +1559,11 @@ Qed.
 End RawMismatch.
 
 Lemma template_split_opaque_source_tag {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t
- (opaque : ∥ declarative_opaque_head Σ Γ t ∥) : source_head_tag t = 5 \/ source_head_tag t = 6.
+ (opaque : ∥ declarative_opaque_head Σ Γ t ∥) : source_head_tag t = 5 \/ source_head_tag t = 6 \/ source_head_tag t = 7.
 Proof.
- destruct opaque as [opaque]. destruct opaque as [t neutral|ds idx args].
- - right. exact (neutral_source_head_tag _ _ neutral).
+ destruct opaque as [opaque]. destruct opaque as [t neutral|ds idx args|p].
+ 3: { right; right. reflexivity. }
+ - right; left. exact (neutral_source_head_tag _ _ neutral).
  - left. apply cofix_source_head_tag.
 Qed.
 
@@ -1632,7 +1641,7 @@ Inductive template_split_constructor_mismatch_frame {cf : checker_flags} {gc : G
     ∥ declarative_opaque_head Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥ ->
     template_split_constructor_mismatch_frame parent.
 
-Definition template_split_constructor_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_constructor_mismatch_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_constructor_mismatch_frame parent).
@@ -1655,7 +1664,7 @@ Proof.
  exact (Some (split_constructor_left_mismatch parent i k inst args shape positive own_positive opaque)).
 Defined.
 
-Theorem template_split_constructor_mismatch_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_constructor_mismatch_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1687,7 +1696,7 @@ Proof.
      (split_neutral (trans_local parent.(origin_request).(problem_context)) (trans_local parent.(request_origin).(origin_context))
        (trans parent.(origin_request).(problem_left)) (trans parent.(origin_request).(problem_right))) (Some false)).
    { rw shape in shortcut |- *. exact (template_split_constructor_opaque_graph declarations (template_constraint_universes Σ)
-       _ _ false parent.(request_origin).(origin_context) i k inst args _ opaque shortcut). }
+       _ _ false parent.(request_origin).(origin_context) i k inst args _ opaque (typed_not_prim (hfree := hfree) parent.(origin_request).(problem_right_typed)) shortcut). }
    eapply (template_split_exposed_positive_rejection wfΣ hInj hNorm translated parent evidence represented value nonproof
      positive own_positive headL headR shapeL shapeR computed); [|exact earlier_heads].
    intro converted.
@@ -1696,7 +1705,7 @@ Proof.
      _ _ _ _ _ parent.(origin_request).(problem_left_typed) parent.(origin_request).(problem_right_typed)
      parent.(origin_request).(problem_type_sorted) nonproof positive headL commonR converted).
    rw shape in tags. change (4 = source_head_tag parent.(origin_request).(problem_right)) in tags.
-   destruct (template_split_opaque_source_tag _ _ opaque) as [other|other]; rw other in tags; discriminate.
+   destruct (template_split_opaque_source_tag _ _ opaque) as [other|[other|other]]; rw other in tags; discriminate.
  - destruct (template_split_opaque_shape _ _ opaque) as [headL shapeL].
    assert (headR : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥).
    { rw shape. apply sq. apply C.dn_whnf_construct. }
@@ -1706,7 +1715,7 @@ Proof.
      (split_neutral (trans_local parent.(origin_request).(problem_context)) (trans_local parent.(request_origin).(origin_context))
        (trans parent.(origin_request).(problem_left)) (trans parent.(origin_request).(problem_right))) (Some false)).
    { rw shape in shortcut |- *. exact (template_split_constructor_opaque_graph declarations (template_constraint_universes Σ)
-       _ _ true parent.(origin_request).(problem_context) i k inst args _ opaque shortcut). }
+       _ _ true parent.(origin_request).(problem_context) i k inst args _ opaque (typed_not_prim (hfree := hfree) parent.(origin_request).(problem_left_typed)) shortcut). }
    eapply (template_split_exposed_positive_rejection wfΣ hInj hNorm translated parent evidence represented value nonproof
      positive own_positive headL headR shapeL shapeR computed); [|exact earlier_heads].
    intro converted.
@@ -1715,7 +1724,7 @@ Proof.
      _ _ _ _ _ parent.(origin_request).(problem_left_typed) parent.(origin_request).(problem_right_typed)
      parent.(origin_request).(problem_type_sorted) nonproof positive headL commonR converted).
    rw shape in tags. change (source_head_tag parent.(origin_request).(problem_left) = 4) in tags.
-   destruct (template_split_opaque_source_tag _ _ opaque) as [other|other]; rw other in tags; discriminate.
+   destruct (template_split_opaque_source_tag _ _ opaque) as [other|[other|other]]; rw other in tags; discriminate.
 Qed.
 End TemplateConversionTwoContextsConstructorMismatch.
 
@@ -2526,7 +2535,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Fixpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -2599,7 +2608,7 @@ End Fixpoints.
 Definition template_split_bare_fixpoints (t u : term) : bool :=
  match t, u with tFix _ _, tFix _ _ => true | _, _ => false end.
 
-Theorem template_split_retained_fix_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_retained_fix_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  declarations

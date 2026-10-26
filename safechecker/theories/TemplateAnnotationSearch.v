@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import PCUICEqualityDec PCUICCaseParameters.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Shared principal typing and metadata lemmas for direct Template checking *)
@@ -186,7 +187,7 @@ End Exposure.
 
 Section Checking.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ} (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
@@ -308,7 +309,7 @@ End Telescopes.
 
 Section MetadataChecking.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ} (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
