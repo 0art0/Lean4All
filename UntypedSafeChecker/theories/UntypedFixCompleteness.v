@@ -445,7 +445,7 @@ Lemma fix_heads_complete bound (ih : forall child, task_size child < bound -> @t
     (declarative_neutral_agree Σ (Γ ,,, Δ) (tFix (lift_mfix #|Δ| mfix) idx) (lift0 #|Δ| Y) -> answer = true).
 Proof.
   intros typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
   cbn [trans]. destruct (trans Y) eqn:eY; cbv beta iota.
@@ -486,7 +486,7 @@ Proof.
   pose proof (splitY := spine_mkApps Y). pose proof (nonappW := spine_head Y).
   destruct (spine Y) as [W bargs] eqn:spineY. cbn in splitY, nonappW.
   assert (nonappZ : isApp Z = false) by reflexivity.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   assert (certSpine : C.deep_neutral Σ (Γ ,,, Δ)
     (mkApps (tFix (lift_mfix #|Δ| mfix) idx) (map (map_annot_k (lift #|Δ|) 0) args ++ extra)) n T S).
   { unfold X, Z in cert. rewrite lift_mkApps, <- mkApps_app in cert. exact cert. }
@@ -578,6 +578,7 @@ Lemma cofix_node_certificates Γ t idx nds nargs T nT s :
     All (definition_certificate Γ (fix_context mfix) (nf_size nds)) mfix.
 Proof.
   intro node. unfold C.deep_normal_whnf in node. depelim node; try discriminate.
+  all: try refute_prim_type_node.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
     pose proof (q := normal_derivation_neutral_nf Σ _ h); cbn in q; discriminate q end).
   match goal with h : nfCoFix _ _ _ = nfCoFix _ _ _ |- _ => injection h as <- <- <- end.
@@ -595,7 +596,7 @@ Lemma cofix_heads_complete bound (ih : forall child, task_size child < bound -> 
     (declarative_neutral_agree Σ (Γ ,,, Δ) (tCoFix (lift_mfix #|Δ| mfix) idx) (lift0 #|Δ| Y) -> answer = true).
 Proof.
   intros typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
   cbn [trans]. destruct (trans Y) eqn:eY; cbv beta iota.
@@ -634,7 +635,7 @@ Proof.
   pose proof (splitY := spine_mkApps Y). pose proof (nonappW := spine_head Y).
   destruct (spine Y) as [W bargs] eqn:spineY. cbn in splitY, nonappW.
   assert (nonappZ : isApp Z = false) by reflexivity.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   destruct (typing_spine_head _ _ _ _ typedX) as [TZ' typedZ].
   assert (typedY' : typing Σ Γ (mkApps W bargs) TY) by (rewrite splitY; exact typedY).
   destruct (typing_spine_head _ _ _ _ typedY') as [TW typedW].

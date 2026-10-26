@@ -116,7 +116,7 @@ Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_pr
          (List.rev (ind_telescope mdecl idecl ui))) -> answer = true).
 Proof.
   intros declared typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   destruct (inversion_tInd (wfΣ := wfΣ) typedX) as [mdecl' [idecl' [wfΓ [declared' [consistent walkL]]]]].
   destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
     (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
@@ -221,7 +221,7 @@ Lemma construct_complete bound (ih : forall child, task_size child < bound -> @t
        All2 (fun x y => ∑ A, cumulSpec0 typing Σ Γ Conv x y A) args args') -> answer = true).
 Proof.
   intros typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   destruct (inversion_tConstruct (wfΣ := wfΣ) typedX) as [mdecl [idecl [cdecl [wfΓ [declared [consistent walkL]]]]]].
   assert (shapeY : (∑ ui' args', (Y = tConstruct i k ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
       All2 (fun x y => ∑ A, cumulSpec0 typing Σ Γ Conv x y A) args args') ->
@@ -381,6 +381,7 @@ Proof.
   rewrite et in left, node |- *.
   destruct (ind_sorted left) as [r sortedT].
   unfold C.deep_normal_whnf in node. depelim node.
+  all: try refute_prim_type_node.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
     pose proof (q := whne_shape _ _ (normal_derivation_neutral_whne wfΣ h)); discriminate q end).
   all: try (exfalso; match goal with h : typing _ _ (tInd _ _ _) (tProd _ _ _ _ _) |- _ =>
@@ -427,6 +428,7 @@ Proof.
   pose proof (leftH := type_Cumul _ _ _ _ _ _ left sortedH convH).
   (* The node of the left operand. *)
   unfold C.deep_normal_whnf in node. depelim node.
+  all: try refute_prim_type_node.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
     pose proof (q := whne_shape _ _ (normal_derivation_neutral_whne wfΣ h)); discriminate q end).
   all: try (exfalso; match goal with h : typing _ _ (tConstruct _ _ _ _) (tProd _ _ _ _ _) |- _ =>
@@ -476,6 +478,7 @@ Proof.
     pose proof (eU := whnf_whred_identity wfΣ hNorm hInj stop' h) end.
   subst.
   match goal with h : C.certified_derivation _ (C.nj_normal_whnf _ _ _ _ _ _) |- _ => depelim h end.
+  all: try refute_prim_type_node.
   all: try discriminate.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
     pose proof (q := normal_derivation_neutral_nf Σ _ h); cbn in q; discriminate q end).

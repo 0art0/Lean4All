@@ -666,7 +666,7 @@ Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @
        (lift0 #|Δ| Y) -> answer = true).
 Proof.
   intros typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
   change (trans (tCase ci p c brs)) with (T.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)).
@@ -880,7 +880,7 @@ Proof.
   pose proof (splitY := spine_mkApps Y). pose proof (nonappW := spine_head Y).
   destruct (spine Y) as [W bargs] eqn:spineY. cbn in splitY, nonappW.
   assert (nonappZ : isApp Z = false) by reflexivity.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   assert (certSpine : C.deep_neutral Σ (Γ ,,, Δ)
     (mkApps (lift0 #|Δ| Z) (map (map_annot_k (lift #|Δ|) 0) args ++ extra)) n T S).
   { unfold X in cert. rewrite lift_mkApps, <- mkApps_app in cert. exact cert. }

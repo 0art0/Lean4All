@@ -230,6 +230,7 @@ Proof.
    pose proof (eT := whnf_whred_identity wfΣ hNorm hInj stop h) end.
  subst.
  match goal with h : C.certified_derivation _ (C.nj_normal_whnf _ t _ _ _ _) |- _ => depelim h end.
+ all: try refute_prim_type_node.
  all: try refute_non_record declared heta.
  (* The record node. *)
  match goal with hd0 : declared_constructor _ (_, 0) _ _ _ |- _ =>

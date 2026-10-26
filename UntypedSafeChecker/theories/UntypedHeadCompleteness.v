@@ -33,6 +33,21 @@ Import TemplateConversionSyntactic.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
+(** Primitive values never inhabit a product or an inductive type: the type
+    stored in their certificate is a constant or an application of one. *)
+Ltac refute_prim_type_node :=
+  exfalso;
+  match goal with
+  | H : _ = prim_type _ _ |- _ =>
+    first [rewrite prim_type_equation_1 in H | rewrite prim_type_equation_2 in H
+          | rewrite prim_type_equation_3 in H | rewrite prim_type_equation_4 in H | idtac];
+    cbn zeta in H; discriminate H
+  | H : prim_type _ _ = _ |- _ =>
+    first [rewrite prim_type_equation_1 in H | rewrite prim_type_equation_2 in H
+          | rewrite prim_type_equation_3 in H | rewrite prim_type_equation_4 in H | idtac];
+    cbn zeta in H; discriminate H
+  end.
+
 Section Heads.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} {hfree : PrimitiveFree Σ} (wfΣ : wf Σ)
@@ -310,6 +325,7 @@ Proof.
    pose proof (eT := whnf_whred_identity wfΣ hNorm hInj stop h) end.
  subst.
  match goal with h : C.certified_derivation _ (C.nj_normal_whnf _ t _ _ _ _) |- _ => depelim h end.
+ all: try refute_prim_type_node.
  (* A neutral operand would have a non-product type. *)
  all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ => idtac end;
    cbn in *; match goal with h : False |- _ => exact h end).
