@@ -316,10 +316,11 @@ prefix, without requiring symbolic fields to be typable.
 existing direct checker's evidence, including canonical shape, and turns accepted
 nested executions into `on_constructors` with exact encoding and source readback.
 `TemplateDirectBlockPositivity.v` exposes the common formation lemma for nested
-witnesses; its ordinary wrapper remains available. **Deriving all termination obligations from the existing kernel assumptions
-remains outstanding.** The exhaustive engine below proves completeness from the
-existing termination certificate, without requiring normal original sources. The soundness results alone do not assert that every nested
-request terminates or that every declaratively positive input is accepted.
+witnesses; its ordinary wrapper remains available. **Deriving all termination
+obligations from the existing kernel assumptions remains outstanding.** The
+exhaustive engine below proves exact acceptance/rejection whenever execution
+completes, without requiring normal original sources. Its total API accepts
+explicit definedness or the existing stronger termination certificate.
 
 `TemplateNestedPositivityOrdinaryCompleteness.v` proves that the nested worker
 accepts every typed ordinary `positive_cstr_arg` and `positive_cstr` witness,
@@ -377,6 +378,18 @@ defined. Both proof arguments erase. Existing `check_template_kernel_environment
 continues to use ordinary positivity; automatic definedness for the nested API
 has not been derived from its normalization contract.
 
+`TemplateNestedInductiveExecution.v` proves that every completed check of a
+well-formed nested inductive returns its exact erasure. It uses constructor-list
+result completeness and shares sort/projection completion through
+`direct_finish_constructor_metadata_complete`. `TemplateNestedKernelExecution.v`
+lifts this through constants, dependency lists and entire environments, with no
+ordinary-positivity restriction. Its `check_template_nested_kernel_environment_iff`
+characterizes exact acceptance as existence of a well-formed PCUIC environment
+with that erasure; its rejection corollary excludes such an environment whenever
+the checker returns `None`. These results use existing normalization, comparison
+and guard completeness, plus the API's explicit definedness proof. They do not
+derive universal definedness.
+
 `TemplateNestedKernelEnvironmentTests.v` supplies native end-to-end fixtures for
 container fields, repeated containers, mutual nested recursion, negative fields
 and ill-typed fields. The extraction smoke harness checks their computed results;
@@ -390,8 +403,8 @@ steps. `PCUICNestedPositivityAbsenceReduction.v` proves that reductions cannot
 introduce a fresh recursive-block name. Together they support
 `PCUICNestedPositivityPreservation.v`: argument, instantiated-container and outer
 constructor positivity survive selected steps and reduction chains, including
-for symbolic fields. These are preservation results, not yet general executable
-completeness.
+for symbolic fields. These preservation results support the executable
+completeness proofs below.
 
 `TemplateNestedPositivityRawSoundness.v` first turns successful executions into
 structural certificates recording the selected declaration, original abstraction,
@@ -502,6 +515,92 @@ the same container.
 The test proves failure of inspection accessibility; it asserts no well-formed
 PCUIC environment or kernel normalization witness and is not a counterexample
 to the desired theorem under the existing assumptions.
+
+`PCUICNestedPositivityMarkerRestoration.v` restores a fresh marker to its
+original inductive head and omitted uniform parameters. It lifts those parameters
+under binders while retaining annotation caches. For every abstraction of a typed
+source, the restored output is typed at the source's original type and convertible
+to it; original uniformity reductions justify replacing the omitted prefix.
+`TemplateNestedPositivityRestorationNormalization.v` connects this result to every
+returned candidate and obtains Prop-mode normalization for its typed restoration,
+including universe instantiation and typed actual substitution in caller contexts.
+`PCUICNestedPositivityRestorationUniverses.v` proves that restoration commutes
+with universe instantiation, with the omitted parameters instantiated too.
+`PCUICNestedPositivityRestorationSubstitution.v` also proves commutation with
+lifting and substitutions whose values exclude the fresh marker. It identifies
+instantiated formal prefixes with the selected actual parameters, including
+parameter lets. The typed-substitution evidence itself establishes the required
+freshness and parameter count, so `nested_actual_restored_field_accessible` proves
+normalization of the restoration that directly inserts those actual parameters.
+`PCUICNestedPositivityRestorationComputation.v` removes the marker-free-value
+restriction at the level of computational skeletons. It proves substitution
+commutation even when inserted values contain markers, while retaining caches in
+the restored terms. It simulates beta, zeta, constant unfolding, constructor
+projection, fix/cofix unfolding, selected recursive-argument reduction and the
+application/case/projection congruences. The companion
+`PCUICNestedPositivityRestorationReduction.v` handles constructor-case contraction
+(`iota`), including declaration-derived field lets and substitutions containing
+markers. Its step and chain simulation theorems cover every selected rule;
+checked declaration contexts supply marker absence without typing symbolic
+endpoints.
+
+`PCUICNestedPositivitySourceAnnotations.v` proves hereditary PCUIC source
+accessibility invariant under equal computational skeletons and arbitrary local
+contexts. RestorationNormalization uses this to transfer source accessibility
+through unrestricted restored substitutions and the simulated reduction chains,
+starting from a typed representative under the existing Prop-mode assumptions.
+`PCUICNestedPositivityRestorationAccessibility.v` reflects every source-descent
+edge into its restored representative, adjusting omitted parameters beneath
+binders and using computational skeleton transport after reductions. Consequently,
+hereditary accessibility of the restoration implies accessibility of the symbolic
+source itself. This also holds for finite stacks of fresh restorations, where
+newly omitted parameters can contain older markers. RestorationNormalization
+derives this accessibility from typed representatives under the existing Prop-mode
+assumptions, and applies it to abstraction outputs and symbolic reducts.
+The symbolic endpoint itself need not be typed. These PCUIC results do not assert
+exact equality of Template erasures, which retain some inversion metadata.
+RestorationTests checks parameter order, capture avoidance, retained caches,
+zeta uniformity, marker-containing substitutions, and case reduction with a field
+let and markers in both parameters and constructor arguments.
+
+`PCUICNestedPositivityRestorationStack.v` moves a finite stack of older
+restorations from an instantiated marker-free source onto its actual parameters,
+up to computational skeleton equality. The actuals may contain older markers.
+It also simulates selected reduction chains through the whole stack.
+`TemplateNestedPositivityOpeningRestoration.v` uses this to preserve the typed
+representative invariant at a declared container opening. It accepts any typed
+representative with the same skeleton as the restored container application,
+recovers its well-typed parameter substitution (including parameter lets), and
+constructs a typed representative of the new instantiated field. The new symbolic
+field itself has hereditary PCUIC source accessibility under the existing
+Prop-mode kernel assumptions. Selected computation between openings likewise
+preserves the representative invariant, without assuming the symbolic term typed.
+A regression puts an older marker beneath a binder and into caches: the
+representative and restored field differ as exact terms, but have equal skeletons.
+These results still need to be assembled across every worker transition and
+connected to the raw inspection obligation. A well-founded opening measure and
+SProp source normalization remain obligations.
+
+`TemplateNestedPositivityOpeningTermination.v` splits inspection accessibility
+exactly into two obligations. Between openings, the existing source-descent
+relation controls computation and structural calls. An opening frontier is a
+finite sequence of those calls followed by one container opening. Inspection
+is accessible iff that frontier is accessible and each frontier-reachable
+request has accessible local computation. A generic well-founded measure on
+frontiers, and a natural-number specialization, supply the opening obligation.
+The block-level conditions convert in both directions to the existing
+`nested_block_accessible` premise, without changing the checker or its contract.
+
+`TemplateNestedPositivityOpeningNormalization.v` supplies local computation
+accessibility for typed requests and typed container openings from the existing
+Prop-mode assumptions, including instantiated symbolic outputs. Its block-domain
+corollary combines the split with declared-source normalization. A decreasing
+measure for successive openings, together with propagation of local normalization
+to later symbolic openings, is still required for universal termination.
+`TemplateNestedPositivityOpeningTerminationTests.v` checks both boundaries on raw
+untyped syntax: a beta loop has no openings but fails local accessibility, while
+a terminal lambda needs no normalization of its unvisited looping body. These
+are tests of the split, without PCUIC typing or kernel-normalization claims.
 
 `PCUICNestedPositivityNormalizationOrder.v` establishes structural normal-form
 ranks, preservation of normal forms by selected reductions, smaller normalized
@@ -682,12 +781,26 @@ All candidate fields correspond to existing inspection-descent edges.
 `TemplateNestedPositivityExhaustiveOpening.v` translates the declaration's
 universally quantified marker/constructor witnesses into an accepting search for
 the marker actually selected. `TemplateNestedPositivityExhaustiveCompleteness.v`
-closes the recursive-field induction and proves whole-block completeness; the
-source-normality premise is gone. Computational metadata still derives every
-symbolic guard. `check_template_nested_exhaustive_block_iff` in ExhaustiveAPI
-therefore characterizes the full declarative criterion on typed inputs under the
-existing termination certificate. In Prop mode, source accessibility follows from
-existing kernel assumptions; repeated-opening accessibility remains to be proved.
+combines totality with completed-execution correctness to derive acceptance
+through whole blocks. This reuses one recursive correctness proof; the source
+normality premise is gone. Computational metadata still derives every symbolic
+guard.
+
+`TemplateNestedPositivityExecutionPost.v` and ExecutionOpening establish
+postconditions of completed candidate and prefix searches, without requiring
+termination of unexplored calls. ExecutionCompleteness lifts them through all
+recursive argument/container calls and initial constructor/body lists. Its
+`nested_executed_block_iff` proves that **any returned Boolean** agrees exactly
+with the full declarative criterion on typed inputs: neither source accessibility
+nor inspection accessibility is a premise. Rejection is therefore justified as
+well as acceptance. This is correctness of completed executions, not a proof that
+every execution completes.
+
+`check_template_nested_exhaustive_defined_block_iff` exposes this characterization
+for any proof of definedness; callers need not construct the stronger accessibility
+certificate. The existing certificate-based API and its iff remain available.
+In Prop mode, source accessibility follows from existing kernel assumptions;
+repeated-opening accessibility and general definedness remain to be proved.
 
 The nested declaration/environment checker now uses this exhaustive engine.
 ExhaustiveEvidence feeds its accepted constructor witnesses to the shared metadata

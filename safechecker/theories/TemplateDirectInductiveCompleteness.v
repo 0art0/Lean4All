@@ -39,6 +39,43 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   ds (translated : staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds).
 Local Definition view := @direct_environment_view _ _ _ _ (staged_direct_environment_contract wfAr ds translated).
 
+Lemma direct_finish_constructor_metadata_complete i body raw datas
+    (valid : on_ind_body (lift_typing typing) Σ kn md i body)
+    (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
+    (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+        (abstract_ind_instance md) cd = data.(direct_constructor_checked) /\
+      Forall2 (eq_sort (arities_env Σ kn md)) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) body.(ind_ctors) datas) :
+  direct_finish_constructor_metadata Σ kn (trans_mutual_signature md) i
+    (trans_inductive_signature body) raw datas true ↦ Some raw.
+Proof.
+  assert (sorts : direct_block_sorts kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)
+      Σ body.(ind_kelim) datas md.(ind_finite) body.(ind_sort) = true).
+  { eapply direct_block_sorts_complete_comparison; [exact same|].
+    rw (source_constructor_sorts _ _ _ _ _ _ _ _ (onConstructors valid)). exact (ind_sorts valid). }
+  assert (names : map (fun data => direct_name_constructor kn #|md.(ind_bodies)| #|md.(ind_params)|
+      (abstract_ind_instance md) data.(direct_constructor_checked)) datas = map direct_named_constructor_erasure body.(ind_ctors)).
+  { clear -same. induction same as [|cd data cds datas [encoded _] same ih]; cbn; [reflexivity|].
+    now rw -encoded direct_name_constructor_trans ih. }
+  assert (projections : direct_block_projections kn #|md.(ind_bodies)| i (abstract_ind_instance md) md.(ind_npars)
+    (trans_local md.(ind_params)) (trans_local body.(ind_indices)) body.(ind_kelim) md.(ind_finite) datas
+    (map trans_projection_body body.(ind_projs)) = true).
+  { unfold direct_block_projections. rw trans_local_length names.
+    exact (direct_projections_complete md body kn i body.(ind_indices) (onProjections valid)). }
+  assert (fields : map direct_constructor_checked datas =
+    map (trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)) body.(ind_ctors)).
+  { clear -same. induction same as [|cd data cds datas [encoded _] same ih]; cbn; [reflexivity|]. now rw -encoded ih. }
+  unfold trans_one_ind_body in erased. destruct body.(ind_kelim) as [kelim|] eqn:elimination; [|discriminate].
+  cbn in erased. injection erased as <-.
+  unfold direct_finish_constructor_metadata.
+  cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params TemplateDirectInductiveCheck.u
+    TemplateDirectInductiveCheck.arities trans_mutual_signature trans_inductive_signature signature_bodies signature_params signature_universes
+    signature_finite signature_npars signature_sort signature_indices].
+  rw ?length_map ?trans_local_length.
+  fold (abstract_ind_instance md).
+  rw ?elimination in sorts, projections. cbn. rw sorts projections.
+  unfold direct_finished_body, trans_inductive_signature. cbn. rw fields. apply hasdef_ret.
+Qed.
+
 Lemma direct_finish_constructor_checks_complete i body raw datas
     (valid : on_ind_body (lift_typing typing) Σ kn md i body)
     (ordinary : All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) body.(ind_ctors))
@@ -67,33 +104,12 @@ Proof.
       [exact wfAr|apply extends_add_global_decl|exact reduction]. }
   pose proof (positivity := direct_block_positivity_complete wfAr hInj hHeads view kn md
     #|md.(ind_bodies)| #|md.(ind_params)| i _ _ inputs positive).
-  assert (sorts : direct_block_sorts kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)
-      Σ body.(ind_kelim) datas md.(ind_finite) body.(ind_sort) = true).
-  { eapply direct_block_sorts_complete_comparison; [exact same|].
-    rw (source_constructor_sorts _ _ _ _ _ _ _ _ (onConstructors valid)). exact (ind_sorts valid). }
-  assert (names : map (fun data => direct_name_constructor kn #|md.(ind_bodies)| #|md.(ind_params)|
-      (abstract_ind_instance md) data.(direct_constructor_checked)) datas = map direct_named_constructor_erasure body.(ind_ctors)).
-  { clear -same. induction same as [|cd data cds datas [encoded _] same ih]; cbn; [reflexivity|].
-    now rw -encoded direct_name_constructor_trans ih. }
-  assert (projections : direct_block_projections kn #|md.(ind_bodies)| i (abstract_ind_instance md) md.(ind_npars)
-    (trans_local md.(ind_params)) (trans_local body.(ind_indices)) body.(ind_kelim) md.(ind_finite) datas
-    (map trans_projection_body body.(ind_projs)) = true).
-  { unfold direct_block_projections. rw trans_local_length names.
-    exact (direct_projections_complete md body kn i body.(ind_indices) (onProjections valid)). }
-  assert (fields : map direct_constructor_checked datas =
-    map (trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)) body.(ind_ctors)).
-  { clear -same. induction same as [|cd data cds datas [encoded _] same ih]; cbn; [reflexivity|]. now rw -encoded ih. }
-  unfold trans_one_ind_body in erased. destruct body.(ind_kelim) as [kelim|] eqn:elimination; [|discriminate].
-  cbn in erased. injection erased as <-.
-  unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks, direct_prepared_finish_constructor_metadata.
+  unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks.
   cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params TemplateDirectInductiveCheck.u
-    TemplateDirectInductiveCheck.arities trans_mutual_signature trans_inductive_signature signature_bodies signature_params signature_universes
-    signature_finite signature_npars signature_sort signature_indices].
+    TemplateDirectInductiveCheck.arities trans_mutual_signature trans_inductive_signature signature_bodies signature_params signature_universes].
   rw ?length_map ?trans_local_length (direct_arities_signature_counts Σ kn md (direct_arities_formation Σ kn md own wfAr)).
-  fold (abstract_ind_instance md).
-  fold (direct_block_sorts kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) Σ). eapply hasdef_bind; [exact positivity|].
-  rw ?elimination in sorts, projections. cbn. rw sorts projections.
-  unfold direct_finished_body, trans_inductive_signature. cbn. rw fields. apply hasdef_ret.
+  fold (abstract_ind_instance md). eapply hasdef_bind with(w:=true); [exact positivity|].
+  exact(direct_finish_constructor_metadata_complete i body raw datas valid erased same).
 Qed.
 
 Context (valid_sort : sort -> bool)
