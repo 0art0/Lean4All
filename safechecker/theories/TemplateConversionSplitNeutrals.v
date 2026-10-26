@@ -979,7 +979,9 @@ Proof.
  pose proof (supportedL := template_source_supported left);
  pose proof (supportedR := template_source_supported right);
  destruct other; try contradiction.
- all: cbn [trans] in tags;
+ all: try (match goal with |- ∥ cumulSpec0 _ _ _ _ (tPrim ?q) _ _ ∥ => destruct q as [? []] end).
+ all: try (match goal with |- ∥ cumulSpec0 _ _ _ _ _ (tPrim ?q) _ ∥ => destruct q as [? []] end).
+ all: cbn [trans trans_prim] in tags;
  try rw (template_nonempty_mkApps_tag _ [_] ltac:(discriminate)) in tags;
  cbn [template_syntactic_tag] in tags; try discriminate tags.
  all: try solve [repeat match type of tags with
@@ -1097,6 +1099,21 @@ Proof.
 
 
 
+ - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. apply sq. now apply cumul_Refl.
+ - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. apply sq. now apply cumul_Refl.
+ - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. apply sq. now apply cumul_Refl.
+ - match goal with ih : tPrimProp _ _ |- _ => cbn in ih; destruct ih as (ihT & ihD & ihV) end.
+   match goal with |- ∥ cumulSpec0 _ _ _ _ (tPrim (_; primArrayModel ?x)) (tPrim (_; primArrayModel ?y)) _ ∥ =>
+     change (eqb x.(array_universe) y.(array_universe) &&
+       lazy_forallb2 template_partial_shortcut (map trans x.(array_value)) (map trans y.(array_value)) &&
+       template_partial_shortcut (trans x.(array_default)) (trans y.(array_default)) &&
+       template_partial_shortcut (trans x.(array_type)) (trans y.(array_type)) = true) in structural end.
+   repeat rw andb_true_iff in structural.
+   destruct structural as [[[eU vals] defaults] types]. apply ReflectEq.eqb_eq in eU.
+   refine (template_prim_array_heterogeneous_conversion wfΣ _ _ _ eU (ihT _ _ types) (ihD _ _ defaults) _ _ _ left right).
+   rw lazy_forallb2_forallb2 in vals.
+   eapply All2_impl; [exact (All2_All_mix_left ihV (All2_map_inv (forallb2_All2 vals)))|].
+   intros v w [ih checked]. exact (ih _ _ checked).
 Qed.
 End Soundness.
 End TemplateConversionPartialSoundness.

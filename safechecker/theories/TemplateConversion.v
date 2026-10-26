@@ -58,6 +58,10 @@ Definition template_universes (Σ : PCUICAst.PCUICEnvironment.global_env_ext) :=
   template_environment_universes (PCUICAst.PCUICLookup.global_ext_constraints Σ)
     Σ.1.(PCUICAst.PCUICEnvironment.retroknowledge).
 
+Lemma template_universes_retroknowledge (Σ : PCUICAst.PCUICEnvironment.global_env_ext) :
+  (template_universes Σ).(template_retroknowledge) = Σ.1.(PCUICAst.PCUICEnvironment.retroknowledge).
+Proof. reflexivity. Qed.
+
 
 Definition template_and (first : option bool) (next : unit -> option bool) : option bool :=
  match first with Some true => next tt | Some false => Some false | None => None end.

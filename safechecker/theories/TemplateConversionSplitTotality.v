@@ -1272,6 +1272,31 @@ Proof.
  exact (template_completed_immediate_inference declarations universes _ _ _ immediate computed).
 Qed.
 
+Lemma template_split_prim_reader_total Γ p A
+ (typed : typing Σ Γ (tPrim p) A) : template_split_reader_complete Γ (tPrim p).
+Proof.
+ destruct (inversion_tPrim typed) as (c & cd & wfΓ & hc & hd & hinv & hyps).
+ exists (prim_type p c). split; [exact (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps)|].
+ apply (orec_returns_graph body (split_local (request_infer _ _))).
+ change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+   TemplatePartial.infer (trans_local Γ) (trans (tPrim p))) (Some (trans (prim_type p c)))).
+ unfold primitive_constant in hc.
+ destruct p as [tag m]; destruct m as [i|fl|st|a]; cbn in hc.
+ - change (trans (tPrim (primInt; primIntModel i))) with (Ast.tInt i).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - change (trans (tPrim (primFloat; primFloatModel fl))) with (Ast.tFloat fl).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - change (trans (tPrim (primString; primStringModel st))) with (Ast.tString st).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - change (trans (tPrim (primArray; primArrayModel a)))
+     with (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn zeta. cbn [trans option_map]. constructor.
+Qed.
+
 Lemma template_split_inductive_reader_total Γ ind inst args A
  (typed : typing Σ Γ (tInd ind inst args) A) : template_split_reader_complete Γ (tInd ind inst args).
 Proof.
@@ -1398,6 +1423,7 @@ Proof.
      _ _ _ _ _ _ _ _ _ _ _ _ _ declared count read exposed).
  - apply template_split_reader_immediate; [exact I|exact (template_fix_immediate_complete wfΣ declarations typed)].
  - apply template_split_reader_immediate; [exact I|exact (template_cofix_immediate_complete wfΣ declarations typed)].
+ - exact (template_split_prim_reader_total _ _ _ typed).
 Qed.
 
 Theorem template_split_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :

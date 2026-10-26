@@ -1077,12 +1077,38 @@ Section StoppedSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
-Lemma template_source_supported {hfree : PrimitiveFree Σ} {Γ t T} (typed : typing Σ Γ t T) :
-  match t with tVar _ | tEvar _ _ | tPrim _ => False | _ => True end.
+Lemma template_source_supported {Γ t T} (typed : typing Σ Γ t T) :
+  match t with tVar _ | tEvar _ _ => False | _ => True end.
 Proof.
   destruct (typing_head_chain typed) as [C [canonical chain]].
   destruct t; try exact I. 1-2: depelim canonical.
-  exact (typing_tPrim_absurd typed).
+Qed.
+
+(** Two literals convert when their components do; scalars are compared by
+    their values. *)
+Lemma template_prim_array_heterogeneous_conversion Γ a a'
+ (universes : a.(array_universe) = a'.(array_universe))
+ (types : template_heterogeneous_conversion Σ Γ a.(array_type) a'.(array_type))
+ (defaults : template_heterogeneous_conversion Σ Γ a.(array_default) a'.(array_default))
+ (values : All2 (template_heterogeneous_conversion Σ Γ) a.(array_value) a'.(array_value)) :
+ template_heterogeneous_conversion Σ Γ (tPrim (primArray; primArrayModel a)) (tPrim (primArray; primArrayModel a')).
+Proof.
+ intros A B left right.
+ destruct (inversion_tPrim left) as (c & cd & wfΓ & hc & hd & hinv & hyps).
+ destruct (inversion_tPrim right) as (c' & cd' & _ & hc' & _ & _ & hyps').
+ pose proof (hyps0 := hyps). pose proof (hyps0' := hyps').
+ depelim hyps0. depelim hyps0'.
+ destruct (types _ _ hty hty0) as [convT].
+ destruct (defaults _ _ hdef hdef0) as [convD].
+ assert (convV : ∥ All2 (fun x y => cumulSpec0 typing Σ Γ Conv x y a.(array_type)) a.(array_value) a'.(array_value) ∥).
+ { clear -values hvalue hvalue0. revert hvalue hvalue0.
+   induction values as [|x y xs ys hxy rest IH]; intros hvalue hvalue0; [exact (sq All2_nil)|].
+   inversion hvalue as [|? ? tx hxs]; subst. inversion hvalue0 as [|? ? ty hys]; subst.
+   destruct (hxy _ _ tx ty) as [c0]. destruct (IH hxs hys) as [cs]. exact (sq (All2_cons c0 cs)). }
+ destruct convV as [convV].
+ apply sq. eapply (conversion_retype wfΣ); [|exact left].
+ eapply (cumul_Prim typing Σ Γ Conv _ _ c cd wfΓ hc hd hinv hyps hyps').
+ constructor; [rw universes; first [reflexivity|apply eq_universe_refl]|exact convT|exact convD|exact convV].
 Qed.
 End StoppedSoundness.
 End TemplateConversionSyntactic.
