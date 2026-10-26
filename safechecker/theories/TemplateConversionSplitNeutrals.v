@@ -1139,7 +1139,7 @@ Proof.
  change (orec_returns body (@template_split_body declarations universes backend (split_local (request_infer Γ t))) (Some A)).
  rw (@template_split_body_step declarations universes backend _ shared).
  change (exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
      TemplatePartial.sort_of TemplatePartial.infer Γ t) (Some A)).
  destruct t; cbn [template_partial_immediate_reader] in immediate; try contradiction.
  all: try match type of immediate with ex _ => destruct immediate as [indices indices_ready] end.
@@ -1172,7 +1172,7 @@ Proof.
  intro found. apply (orec_returns_graph _ (split_local (request_infer (trans_local Γ) (trans (tRel i))))); try template_split_unfold backend.
  try template_split_unfold backend.
  change (exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
      TemplatePartial.infer (trans_local Γ) (trans (tRel i)))
    (Some (trans (lift (S i) 0 d.(decl_type))))).
  cbn [TemplatePartial.p_infer_step trans].
@@ -1188,7 +1188,7 @@ Proof.
  intro declared. apply (orec_returns_graph _ (split_local (request_infer (trans_local Γ) (trans (tConst kn inst))))); try template_split_unfold backend.
  try template_split_unfold backend.
  change (exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
      TemplatePartial.infer (trans_local Γ) (trans (tConst kn inst)))
    (Some (trans (subst_instance inst cb.(cst_type))))).
  cbn [TemplatePartial.p_infer_step trans TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].

@@ -1095,7 +1095,7 @@ Lemma template_completed_immediate_inference Γ t A
 Proof.
  apply (orec_returns_graph body (split_local (request_infer Γ t))).
  change (exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
      TemplatePartial.sort_of TemplatePartial.infer Γ t) (Some A)).
  destruct t; cbn [template_partial_immediate_reader] in immediate; try contradiction.
  all: try match type of immediate with ex _ => destruct immediate as [indices indices_ready] end.
@@ -1343,7 +1343,7 @@ Proof.
    exists (tSort (Sort.sort_of_product readA readB)). split.
    + exact (template_product_retyping wfΣ hInj hNorm domain relevance codomain typedA typedB).
    + apply (orec_returns_graph body (split_local (request_infer _ _))).
-     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
        TemplatePartial.infer (trans_local Γ) (trans (tProd na sa sb A B))) (Some (trans (tSort (Sort.sort_of_product readA readB))))).
      cbn [trans TemplatePartial.p_infer_step].
      eapply template_split_import_action_bind; [apply template_split_import_sort; exact completeA|].
@@ -1357,7 +1357,7 @@ Proof.
    exists (tProd na sa sX A X). split.
    + exact (template_lambda_retyping wfΣ hInj hNorm domain relevance cached typedBody sortedX inferred).
    + apply (orec_returns_graph body (split_local (request_infer _ _))).
-     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
        TemplatePartial.infer (trans_local Γ) (trans (tLambda na sa sb A B b))) (Some (trans (tProd na sa sX A X)))).
      cbn [trans TemplatePartial.p_infer_step TemplatePartial.action_map].
      eapply template_split_import_action_bind.
@@ -1370,7 +1370,7 @@ Proof.
    exists (subst0 [a] X). split.
    + exact (template_let_retyping wfΣ hInj hNorm domain relevance value cached typedBody sortedX inferred).
    + apply (orec_returns_graph body (split_local (request_infer _ _))).
-     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
        TemplatePartial.infer (trans_local Γ) (trans (tLetIn na sa a A b B))) (Some (trans (subst0 [a] X)))).
      cbn [trans TemplatePartial.p_infer_step TemplatePartial.action_map].
      eapply template_split_import_action_bind.

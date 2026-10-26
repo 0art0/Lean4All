@@ -271,10 +271,17 @@ Definition neutral_step Γ t u : action bool :=
    if eqb ci ci' then case_step Γ ci p p' c c' brs brs' else pure (Some false)
  | T.tFix ds k,T.tFix es l | T.tCoFix ds k,T.tCoFix es l =>
    if Nat.eqb k l then recursive_block Γ ds es else pure (Some false)
+ (* Literals: scalars compare by value; arrays compare their universe, their
+    element type, their default and their elements. *)
+ | T.tInt i,T.tInt j => pure (Some (eqb i j))
+ | T.tFloat f,T.tFloat g => pure (Some (eqb f g))
+ | T.tString s,T.tString s' => pure (Some (eqb s s'))
+ | T.tArray u xs d A,T.tArray u' ys d' A' =>
+   and_then (pure (universes.(template_instance_compare) [u] [u'])) (fun _ =>
+   and_then (conv Γ A A') (fun _ =>
+   and_then (conv Γ d d') (fun _ => all_conv Γ xs ys)))
  | T.tCast _ _ _,_ | _,T.tCast _ _ _ | T.tLetIn _ _ _ _,_ | _,T.tLetIn _ _ _ _
- | T.tEvar _ _,_ | _,T.tEvar _ _ | T.tVar _,_ | _,T.tVar _
- | T.tInt _,_ | _,T.tInt _ | T.tFloat _,_ | _,T.tFloat _
- | T.tString _,_ | _,T.tString _ | T.tArray _ _ _ _,_ | _,T.tArray _ _ _ _ => pure None
+ | T.tEvar _ _,_ | _,T.tEvar _ _ | T.tVar _,_ | _,T.tVar _ => pure None
  | _,_ => pure (Some false)
  end.
 

@@ -70,7 +70,7 @@ Definition direct_environment_guard := Ast.Env.global_env_ext -> bool ->
 
 Section Algorithm.
 Context (sprop : bool) (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
-  (univs : ContextSet.t) (retro : Retroknowledge.t).
+  (univs : ContextSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t).
 
 Definition direct_prefix (decls : Ast.Env.global_declarations) : Ast.Env.global_env :=
   {| Ast.Env.universes := univs; Ast.Env.declarations := decls; Ast.Env.retroknowledge := retro |}.
@@ -88,7 +88,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
       | Ast.Env.ConstantDecl c =>
           let prepared := prepare_universes constraints in
           let valid_instance := direct_prepared_instanceb levels prepared in
-          direct_bind (direct_constant_declaration decls (template_prepared_universes prepared)
+          direct_bind (direct_constant_declaration decls (template_prepared_universes prepared MetaRocq.Common.Environment.Retroknowledge.empty)
             (direct_sortb sprop levels) valid_instance (guard Σ) c)
             (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
       | Ast.Env.InductiveDecl m =>
@@ -182,7 +182,7 @@ Qed.
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (resources : direct_environment_resources guard check_ind)
-  (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
+  (univs : ContextSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t) (hunivs : on_global_univs univs).
 
 Lemma direct_global_declaration_correct ds decls
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
@@ -347,7 +347,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     trans_global_decls Σ.1.(declarations) = Some decls ->
     direct_recursive_guard_complete (Σ := Σ) (guard (direct_raw_ext Σ decls)))
   (ind_complete : direct_inductive_complete check_ind)
-  (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
+  (univs : ContextSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t) (hunivs : on_global_univs univs).
 
 Lemma direct_global_constant_complete ds decls kn c
     (wfds : on_global_decls (lift_typing typing) univs retro ds)

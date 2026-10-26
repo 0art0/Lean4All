@@ -455,7 +455,7 @@ Lemma template_generic_infer_application Γ f args A (result : option T.term) :
 Proof.
  intros inferred applied.
  apply (template_local_returns_graph (request_infer Γ (T.tApp f args)) eq_refl).
- change (exec (TemplatePartial.p_infer_step Σ TemplatePartial.call_whnf TemplatePartial.sort_of
+ change (exec (TemplatePartial.p_infer_step Σ universes TemplatePartial.call_whnf TemplatePartial.sort_of
    TemplatePartial.infer Γ (T.tApp f args)) result).
  cbn [TemplatePartial.p_infer_step].
  eapply template_generic_bind; [apply template_generic_infer; exact inferred|exact applied].
@@ -466,7 +466,7 @@ Lemma template_generic_infer_application_inv Γ f args T :
  exists A, template_local_call (request_infer Γ f) (Some A) /\ exec (apply_type Γ A args) (Some T).
 Proof.
  intro execution. template_local_unfold execution.
- change (exec (TemplatePartial.p_infer_step Σ TemplatePartial.call_whnf TemplatePartial.sort_of
+ change (exec (TemplatePartial.p_infer_step Σ universes TemplatePartial.call_whnf TemplatePartial.sort_of
    TemplatePartial.infer Γ (Ast.tApp f args)) (Some T)) in execution.
  cbn [TemplatePartial.p_infer_step] in execution.
  destruct (template_generic_bind_inv Σ universes _ _ _ execution)
@@ -923,7 +923,7 @@ Lemma template_partial_infer_source_rel Γ i d :
 Proof.
  intro found. apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tRel i))) eq_refl).
  change (template_local_exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
      TemplatePartial.infer (trans_local Γ) (trans (tRel i)))
    (Some (trans (lift (S i) 0 d.(decl_type))))).
  cbn [TemplatePartial.p_infer_step trans].
@@ -1061,7 +1061,7 @@ Lemma template_generic_infer_projection Γ p u pars s c X md id cd pd v args
 Proof.
  apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tProj p u pars s c))) eq_refl).
  change (exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
      TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (Ast.tProj p (trans c)))
    (Some (trans (subst0 (c :: List.rev args) pd.(proj_type)@[v])))).
  cbn [TemplatePartial.p_infer_step].

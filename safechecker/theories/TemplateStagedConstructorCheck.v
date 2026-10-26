@@ -18,8 +18,8 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition staged_prepared_named_constructor ds levels prepared valid_sort guard kn i u params indices raw :=
-  @direct_named_constructor (staged_completed_view ds) (template_prepared_universes prepared)
-    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared))
+  @direct_named_constructor (staged_completed_view ds) (template_prepared_universes prepared MetaRocq.Common.Environment.Retroknowledge.empty)
+    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared MetaRocq.Common.Environment.Retroknowledge.empty))
     valid_sort (direct_prepared_instanceb levels prepared) guard kn i u params indices raw.
 
 Definition staged_named_constructor ds levels constraints valid_sort guard kn i u params indices raw :=

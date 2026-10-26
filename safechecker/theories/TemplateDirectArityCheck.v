@@ -359,7 +359,7 @@ Inductive direct_arity_certificate {gc : GuardChecker} (declarations : Ast.Env.g
     direct_arity_certificate declarations univs udecl valid_sort guard.
 
 Definition direct_prepared_arities_worker declarations univs prepared valid_sort guard kn raw :=
-  direct_arities declarations (template_prepared_universes prepared)
+  direct_arities declarations (template_prepared_universes prepared MetaRocq.Common.Environment.Retroknowledge.empty)
     valid_sort (direct_prepared_instanceb (direct_ext_levels univs raw.(Ast.Env.ind_universes)) prepared)
     guard kn univs raw.
 
