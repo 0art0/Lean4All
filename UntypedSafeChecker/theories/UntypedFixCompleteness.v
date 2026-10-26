@@ -534,7 +534,7 @@ Proof.
     destruct bargs as [|b' bs]; [cbn in len; discriminate len|];
     rewrite <- splitY, trans_mkApps in eY; cbn [map] in eY;
     destruct (template_mkApps_cons_app (trans W) (trans b'.(aa_arg)) (map (fun a => trans a.(aa_arg)) bs))
-      as (f & ys & e'); rewrite e' in eY; discriminate eY).
+      as (f' & ys' & e'); rewrite e' in eY; discriminate eY).
   match type of eY with _ = T.tApp ?h ?l => rename h into g; rename l into ys end.
   destruct (template_global_head g) eqn:globalG.
   - rewrite (global_heads_right_global _ _ globalZ globalG).
@@ -677,7 +677,7 @@ Proof.
     destruct bargs as [|b' bs]; [cbn in len; discriminate len|];
     rewrite <- splitY, trans_mkApps in eY; cbn [map] in eY;
     destruct (template_mkApps_cons_app (trans W) (trans b'.(aa_arg)) (map (fun a => trans a.(aa_arg)) bs))
-      as (f & ys & e'); rewrite e' in eY; discriminate eY).
+      as (f' & ys' & e'); rewrite e' in eY; discriminate eY).
   match type of eY with _ = T.tApp ?h ?l => rename h into g; rename l into ys end.
   destruct (template_global_head g) eqn:globalG.
   - rewrite (global_heads_right_global _ _ globalZ globalG).

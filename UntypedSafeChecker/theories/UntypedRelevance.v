@@ -5,6 +5,7 @@
     the term's type, so the proof check of the conversion step needs no
     inference. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonSteps PCUICNormalValueInjectivity.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -222,9 +223,12 @@ Proof.
       rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & e1 & hrel)] end.
     cbn in hs, e1, hrel. cbn [option_map]. f_equal.
     rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
-  - (* primitive values: excluded by [PrimitiveFree] *)
-    exfalso. match goal with e : primitive_constant _ _ = Some _ |- _ =>
-      rewrite (primitive_free_constant _ _ hfree) in e; discriminate e end.
+  - (* primitive values: their types are positive, hence relevant *)
+    match goal with hd : declared_constant _ _ _, hinv : primitive_invariants _ _,
+      hyps : primitive_typing_hyps typing _ _ _ |- _ =>
+      pose proof (positive := prim_type_positive wfΣ (typing_wf_local sorted0) hd hinv hyps) end.
+    destruct (positive_type_relevant wfΣ positive sorted0) as [s' [hs' rel']].
+    destruct p as [? []]; cbn; rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs'), rel'; reflexivity.
   - (* conversion of the type *)
     match goal with c : cumulSpec0 _ _ _ Conv A B (tSort s), IH : forall s, typing _ _ A (tSort s) -> _ |- _ =>
       destruct (cumul_typing wfΣ _ _ _ _ _ c) as [sortedA sortedB];
