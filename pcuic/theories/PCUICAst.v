@@ -752,9 +752,158 @@ Definition type_of_constructor (mdecl : mutual_inductive_body)
     (cdecl : constructor_body) (c : inductive * nat) (u : Instance.t) :=
   subst_instance u (cstr_type cdecl).
 
+(** ** Well-formedness of a block's variance declaration
+
+    A universe position of a cumulative block declared [Variance.Irrelevant]
+    may be ignored when two fully applied occurrences of the block are
+    compared in the cumulative order ([PCUICNormalVariance]).  That is sound
+    only for levels that, as Rocq's template levels, are determined by the
+    parameters.  Such a level may occur in the parameters [ind_params], in
+    the conclusion sort and arity, and in binder annotation sorts (checked
+    bounds that duplicate the sorts of the types they annotate), but in no
+    sort node and no universe instance of the indices, the constructor
+    arguments and indices, nor the projection types.  [cstr_type] and
+    [cstr_arity] restate the parameters and are not inspected.  The
+    soundness argument is in [Conversion/PCUICTemplateVariance.v]. *)
+Section IrrelevantFree.
+  Context (irr : nat -> bool).
+
+  Definition irr_level (l : Level.t) :=
+    match l with
+    | Level.lvar n => irr n
+    | _ => false
+    end.
+
+  Definition irr_free_universe (u : Universe.t) :=
+    LevelExprSet.for_all (fun e => negb (irr_level (LevelExpr.get_level e))) u.
+
+  Definition irr_free_sort (s : sort) :=
+    match s with
+    | sType u => irr_free_universe u
+    | _ => true
+    end.
+
+  Definition irr_free_instance (u : Instance.t) := forallb irr_free_universe u.
+
+  (** [own] recognises the recursive occurrences of the block being declared
+      (its inductives at the block's own abstract instance), which may carry
+      its levels.  The check reads exactly the data a Rocq term also has:
+      sort nodes and universe instances, but neither the stored annotation
+      sorts nor the stored annotation types ([tApp]'s domain and codomain,
+      [tLambda]'s codomain, [tLetIn]'s body type), the motive sort of a
+      [tCase], nor the instance and parameters of a [tProj]: these are
+      checked bounds that duplicate data read elsewhere. *)
+  Context (own : inductive -> Instance.t -> bool).
+
+  Fixpoint irr_free (t : term) : bool :=
+    match t with
+    | tSort s => irr_free_sort s
+    | tInd i u args => (own i u || irr_free_instance u) && forallb irr_free args
+    | tConstruct _ _ u args => irr_free_instance u && forallb irr_free args
+    | tConst _ u => irr_free_instance u
+    | tEvar _ args => forallb irr_free args
+    | tProd _ _ _ A B => irr_free A && irr_free B
+    | tLambda _ _ _ A _ t => irr_free A && irr_free t
+    | tApp _ _ _ _ _ f u => irr_free f && irr_free u
+    | tLetIn _ _ b ty u _ => irr_free b && irr_free ty && irr_free u
+    | tCase _ p c brs =>
+        irr_free_instance p.(puinst) && forallb irr_free p.(pparams)
+        && forallb irr_free p.(pindices) && irr_free p.(preturn) && irr_free c
+        && forallb (fun br => irr_free br.(bbody)) brs
+    | tProj _ _ _ _ c => irr_free c
+    | tFix mfix _ | tCoFix mfix _ =>
+        forallb (fun d => irr_free d.(dtype) && irr_free d.(dbody)) mfix
+    | tPrim p => test_primu irr_free_universe irr_free p
+    | _ => true
+    end.
+
+  Definition irr_free_decl (d : context_decl) :=
+    irr_free d.(decl_type) && option_default irr_free d.(decl_body) true.
+
+  Definition irr_free_context (Γ : context) := forallb irr_free_decl Γ.
+End IrrelevantFree.
+
+Definition irrelevant_positions (v : list Variance.t) (n : nat) : bool :=
+  match nth_error v n with
+  | Some Variance.Irrelevant => true
+  | _ => false
+  end.
+
+(** No occurrence is a recursive one. *)
+Definition no_own : inductive -> Instance.t -> bool := fun _ _ => false.
+
+(** The recursive occurrences of the block [kn] with [ninds] bodies at
+    instance [u], as Template's [abstract_inductive_block] recognises them. *)
+Definition own_occurrence (kn : kername) (ninds : nat) (u : Instance.t) (i : inductive) (ui : Instance.t) : bool :=
+  eqb i.(inductive_mind) kn && Nat.ltb i.(inductive_ind) ninds && eqb ui u.
+
+(** The constructors' arguments and indices may mention the block itself at
+    its own instance; the projection types are checked as they are.  The
+    block's parameter and index TYPES, like its sort, may mention the
+    irrelevant levels: a fully applied occurrence supplies the parameters and
+    indices, whose own types then pin those levels, exactly as in Rocq's
+    template polymorphism.  What must not mention them is the data an
+    inhabitant stores or exposes. *)
+Definition irrelevant_variance_ok_body (irr : nat -> bool) (own : inductive -> Instance.t -> bool)
+    (idecl : one_inductive_body) :=
+  forallb (fun c => irr_free_context irr own c.(cstr_args)
+                   && forallb (irr_free irr own) c.(cstr_indices)) idecl.(ind_ctors)
+  && forallb (fun p => irr_free irr no_own p.(proj_type)) idecl.(ind_projs).
+
+(** The well-formedness condition on the variance declaration of the block
+    [kn]. *)
+Definition irrelevant_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+  match mdecl.(ind_variance) with
+  | None => true
+  | Some v =>
+    forallb (irrelevant_variance_ok_body (irrelevant_positions v)
+      (own_occurrence kn #|mdecl.(ind_bodies)|
+        (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))))
+      mdecl.(ind_bodies)
+  end.
+
+(** The variance list, when present, has one entry per level of a
+    universe-polymorphic block. *)
+Definition variance_universes_ok (mdecl : mutual_inductive_body) : bool :=
+  match mdecl.(ind_variance), mdecl.(ind_universes) with
+  | None, _ => true
+  | Some v, Polymorphic_ctx (names, _) => #|v| =? #|names|
+  | Some _, Monomorphic_ctx => false
+  end.
+
+(** The variance condition of [on_inductive] ([onVariance]). *)
+Definition pcuic_inductive_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+  variance_universes_ok mdecl && irrelevant_variance_ok kn mdecl.
+
+Lemma irrelevant_variance_ok_arities_bodies irr own l :
+  forallb (fun b => irrelevant_variance_ok_body irr own (arities_body b)) l = true.
+Proof. by elim: l => //= b l ->. Qed.
+
+(** At a declaration's arities stage only the shape of the variance list is
+    constrained. *)
+Lemma pcuic_inductive_variance_ok_arities kn mdecl :
+  pcuic_inductive_variance_ok kn (arities_decl mdecl) = variance_universes_ok mdecl.
+Proof.
+  rw /pcuic_inductive_variance_ok /variance_universes_ok /irrelevant_variance_ok /arities_decl /=.
+  case: (ind_variance mdecl) => [v|]; rw ?forallb_map ?irrelevant_variance_ok_arities_bodies;
+    now rw ?andb_true_r.
+Qed.
+
+Lemma pcuic_inductive_variance_ok_arities_decl kn mdecl :
+  pcuic_inductive_variance_ok kn mdecl = true ->
+  pcuic_inductive_variance_ok kn (arities_decl mdecl) = true.
+Proof.
+  rw pcuic_inductive_variance_ok_arities /pcuic_inductive_variance_ok.
+  now move/andP => [].
+Qed.
+
+
+
 Module PCUICTermUtils <: TermUtils PCUICTerm PCUICEnvironment.
 
 Definition destArity := destArity.
+Definition inductive_variance_ok := pcuic_inductive_variance_ok.
+Definition inductive_variance_ok_arities_decl := pcuic_inductive_variance_ok_arities_decl.
 
 End PCUICTermUtils.
 

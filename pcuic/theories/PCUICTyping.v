@@ -633,7 +633,8 @@ Lemma on_inductive_arities `{cf : checker_flags} {gc : GuardChecker} {Σ mind md
   on_inductive (lift_typing typing) Σ mind mdecl ->
   on_inductive (lift_typing typing) Σ mind (arities_decl mdecl).
 Proof.
-  intros [onI onP onN]. constructor; [|exact onP|exact onN].
+  intros [onI onP onN onV]. constructor;
+    [|exact onP|exact onN|exact (pcuic_inductive_variance_ok_arities_decl _ _ onV)].
   cbn. apply forall_nth_error_Alli. intros i x hx.
   rw nth_error_map in hx.
   destruct (nth_error mdecl.(ind_bodies) i) as [idecl|] eqn:e; cbn in hx;
@@ -1060,7 +1061,7 @@ Proof.
         assert (wfar : wf (arities_env (Σ', udecl) kn m).1)
           by (subst Σ' udecl;
               exact (wf_arities_env (unbox ongu) o kn_fresh on_udecl_udecl Xg)).
-        destruct Xg as [onI onP onNP]; constructor; eauto.
+        destruct Xg as [onI onP onNP onV]; constructor; eauto.
         { (* The block's bodies.  Two induction hypotheses are needed, and the
              general [IH] is kept for that reason: one at the tail environment,
              for the arity, and one at [arities_env], for the constructors.

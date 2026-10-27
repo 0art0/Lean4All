@@ -1701,4 +1701,13 @@ Module Type TermUtils (T: Term) (E: EnvironmentSig T).
       instead of abstracting over it. *)
   Parameter Inline destArity : context -> term -> option (context × Sort.t).
 
+  (** The syntax-specific well-formedness of a block's variance declaration
+      ([ind_variance]), asked for by [on_inductive]. *)
+  Parameter Inline inductive_variance_ok : kername -> mutual_inductive_body -> bool.
+
+  (** The arities-only copy of a block, in which its constructors are typed,
+      keeps a well-formed variance declaration. *)
+  Parameter inductive_variance_ok_arities_decl : forall kn mdecl,
+    inductive_variance_ok kn mdecl = true -> inductive_variance_ok kn (arities_decl mdecl) = true.
+
 End TermUtils.

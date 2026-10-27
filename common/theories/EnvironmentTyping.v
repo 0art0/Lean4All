@@ -1529,11 +1529,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition level_var_instance n (inst : list name) : LevelInstance.t :=
       mapi_rec (fun i _ => Level.lvar i) inst n.
 
-    (** A constructor type respects the given variance [v] if each constructor
-        argument respects it and each index (in the conclusion) does as well.
-        We formalize this by asking for a cumulativity relation between the contexts
-        of arguments and conversion of the lists of indices instanciated with [u] and
-        [u'] where [u `v` u']. *)
+    (** The variance declaration of a block is checked by the field
+        [onVariance] of [on_inductive], through the syntax-specific
+        [TermUtils.inductive_variance_ok]; for PCUIC this is
+        [pcuic_inductive_variance_ok] (PCUICAst.v). *)
 
     (* Constructor conclusion shape: the inductive of the block this
        constructor belongs to, FULLY APPLIED to variables for the (non-let)
@@ -2147,6 +2146,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             the size annotation counts assumptions only (no let-ins). *)
         onParams : on_context Σ mdecl.(ind_params);
         onNpars : context_assumptions mdecl.(ind_params) = mdecl.(ind_npars);
+        (** The variance declaration is well formed, as the syntax defines it
+            ([TermUtils.inductive_variance_ok]). *)
+        onVariance : inductive_variance_ok mind mdecl = true;
       }.
 
     (** *** Typing of constant declarations *)
@@ -2354,6 +2356,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Arguments onInductives {_ _ Σ mind mdecl}.
   Arguments onParams {_ _ Σ mind mdecl}.
   Arguments onNpars {_ _ Σ mind mdecl}.
+  Arguments onVariance {_ _ Σ mind mdecl}.
 
 
   Local Ltac destr_prod :=
@@ -2701,7 +2704,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + exact (conj (Xname _ _ (proj1 hn) _ hq)
           (conj (Xname _ _ (proj1 (proj2 hn)) _ hm) (Xeq _ (proj2 (proj2 hn)) _ he))).
       + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
-    - revert Xv.  intros [onI onP onNP].
+    - revert Xv.  intros [onI onP onNP onV].
       constructor; auto.
       2: { eapply All_local_env_impl with (1 := onP). intros; apply XP => //. }
 
@@ -2776,7 +2779,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     @on_global_decl _ P Σ kn (InductiveDecl mdecl) ->
     @on_global_decl _ Q Σ kn (InductiveDecl (arities_decl mdecl)).
   Proof.
-    intros XP [onI onP onNP]. constructor; cbn.
+    intros XP [onI onP onNP onV]. constructor; cbn.
     - apply Alli_map_gen. eapply Alli_impl; tea => n idecl X.
       refine {| ind_cunivs := [] |}.
       + exact X.(ind_arity_eq).
@@ -2790,6 +2793,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + apply (ind_relevance_compat X).
     - eapply All_local_env_impl with (1 := onP). intros; apply XP => //.
     - exact onNP.
+    - exact (inductive_variance_ok_arities_decl _ _ onV).
   Qed.
 
   Lemma on_global_env_impl_config {pc : PositivityCriterion} P Q :
