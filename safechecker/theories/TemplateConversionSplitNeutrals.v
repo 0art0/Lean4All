@@ -2882,7 +2882,7 @@ Definition template_split_neutral_tag (t : term) : option nat :=
  match t with
  | tRel _ => Some 0 | tConst _ _ => Some 1 | tApp _ _ _ _ _ _ _ => Some 2
  | tCase _ _ _ _ => Some 3 | tProj _ _ _ _ _ => Some 4
- | tFix _ _ => Some 5 | tCoFix _ _ => Some 6 | _ => None
+ | tFix _ _ => Some 5 | tCoFix _ _ => Some 6 | tPrim _ => Some 7 | _ => None
  end.
 Definition template_split_neutral_shape_mismatch (t u : term) : bool :=
  match template_split_neutral_tag t, template_split_neutral_tag u with
@@ -2920,6 +2920,10 @@ Proof.
    unfold TemplateSplit.neutral_step. rw shortcut.
    destruct t; destruct u; try discriminate mismatch;
    cbn [trans];
+   repeat match goal with
+   | |- context [trans_prim trans ?q] => is_var q; destruct q as [? []]
+   end;
+   cbn [trans_prim projT1 projT2];
    repeat match goal with
    | |- context [Ast.mkApps (trans ?f) [_]] => destruct (trans f)
    end;

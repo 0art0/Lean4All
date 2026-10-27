@@ -26,7 +26,7 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv P
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionComparisonRanks.TemplateConversionNeutralProgress TemplateConversionTwoContexts TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsRecords TemplateConversionSplitTypes.TemplateConversionTwoContextsConstructors TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypes TemplateConversionSplitTypes.TemplateConversionTwoContextsNeutralValues TemplateConversionSplitValues.TemplateConversionTwoContextsValueReduction TemplateConversionSplitValues.TemplateConversionTwoContextsEtaCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsConstructorMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsCofixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsCofixSpines TemplateConversionSplitValues.TemplateConversionTwoContextsOpaqueValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsAppliedMismatch TemplateSyntaxEquality TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralMismatch PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
+Import TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionComparisonRanks.TemplateConversionNeutralProgress TemplateConversionTwoContexts TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsRecords TemplateConversionSplitTypes.TemplateConversionTwoContextsConstructors TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypes TemplateConversionSplitTypes.TemplateConversionTwoContextsNeutralValues TemplateConversionSplitValues.TemplateConversionTwoContextsValueReduction TemplateConversionSplitValues.TemplateConversionTwoContextsEtaCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsConstructorMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsCofixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsCofixSpines TemplateConversionSplitValues.TemplateConversionTwoContextsOpaqueValues TemplateConversionSplitValues.TemplateConversionTwoContextsLiterals TemplateConversionSplitNeutrals.TemplateConversionTwoContextsAppliedMismatch TemplateSyntaxEquality TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralMismatch PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
 Import Equations.
 Import ssreflect Logic.Eqdep_dec.
 Set Default Goal Selector "!".
@@ -151,21 +151,24 @@ Lemma template_split_positive_source Γ t A s
  (exists i k inst args v params md id cd,
    t = tConstruct i k inst args /\ A = tInd i v params /\
    declared_constructor Σ (i,k) md id cd /\ eta_record id = false) \/
- (exists ds idx args, t = mkApps (tCoFix ds idx) args) \/ ∥ C.whne Σ Γ t ∥.
+ (exists ds idx args, t = mkApps (tCoFix ds idx) args) \/ ∥ C.whne Σ Γ t ∥ \/ (exists p, t = tPrim p).
 Proof.
  destruct (positive_type_head (sq wfΣ) positive) as [typeHead [nonfunction nonrecord]].
  pose proof (typed_stable_normal (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
    Γ t A s typed sorted nonproof typeHead stopped) as [[n [nA normal]]].
  unfold C.deep_normal_whnf in normal. depelim normal.
- all: try (exfalso; match goal with h : primitive_constant _ _ = Some _ |- _ => rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end).
  - exfalso. apply (notSort S). reflexivity.
  - exfalso. apply (notSort S). reflexivity.
  - contradiction.
  - exfalso. apply (notSort S). reflexivity.
  - left. do 9 eexists. split; [reflexivity|]. split; [reflexivity|]. split; eassumption.
+ - right. right. right. eexists. reflexivity.
+ - right. right. right. eexists. reflexivity.
+ - right. right. right. eexists. reflexivity.
+ - right. right. right. eexists. reflexivity.
  - exfalso. specialize (nonrecord ind u params mdecl idecl eq_refl (proj1 d)). congruence.
  - right; left. do 3 eexists. reflexivity.
- - right; right. apply sq. exact (PCUICNormalComplete.normal_derivation_neutral_whne wfΣ normal2).
+ - right; right; left. apply sq. exact (PCUICNormalComplete.normal_derivation_neutral_whne wfΣ normal2).
 Qed.
 
 
@@ -218,6 +221,25 @@ Proof.
  destruct (guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards _ parent.(request_origin).(origin_right_typed)) eqn:rightOpaque.
  2: { exfalso. exact (template_split_complete_opaque _ _ _ _ ownOpaque rightOpaque). }
  discriminate.
+Qed.
+
+Lemma template_split_prim_present (parent : origin_view_problem (Σ := Σ)) p p'
+ (leftShape : parent.(origin_request).(problem_left) = tPrim p)
+ (rightShape : parent.(origin_request).(problem_right) = tPrim p')
+ (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥) :
+ template_split_prim_view wfΣ hInj hNorm hComparison parent <> None.
+Proof.
+ unfold template_split_prim_view.
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ cbn in leftShape, rightShape. subst t u.
+ cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted].
+ cbv beta iota zeta.
+ lazymatch goal with |- context [decide_positive_type_typed_using ?w ?i ?n ?c ?g hs] => destruct (decide_positive_type_typed_using w i n c g hs) eqn:leftPositive end.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ positive leftPositive). }
+ lazymatch goal with |- context [decide_positive_type_typed_using ?w ?i ?n ?c ?g ownSort] => destruct (decide_positive_type_typed_using w i n c g ownSort) eqn:rightPositive end.
+ 2: { exfalso. exact (template_split_complete_positive _ _ _ _ ownPositive rightPositive). }
+ try rw leftPositive. try rw rightPositive. cbv beta iota. discriminate.
 Qed.
 
 Lemma template_split_cofix_present (parent : origin_view_problem (Σ := Σ)) ds es idx idx'
@@ -333,6 +355,31 @@ Proof.
  rw mkApps_app. cbn [mkApps mkApp]. destruct reverse; reflexivity.
 Qed.
 
+Lemma template_split_prim_neutral_different p t
+ (source : template_source_neutral_type_head t) reverse :
+ let left := if reverse then t else tPrim p in
+ let right := if reverse then tPrim p else t in
+ template_split_neutral_metadata_mismatch left right || template_split_applied_head_mismatch left right = true.
+Proof.
+ cbv beta iota zeta.
+ unfold template_source_neutral_type_head, head in source.
+ destruct (decompose_app t) as [h bs] eqn:spine. cbn [fst] in source.
+ rw (decompose_app_inv spine).
+ destruct bs using rev_ind.
+ - destruct reverse; destruct h; try contradiction source; reflexivity.
+ - rw mkApps_app. cbn [mkApps mkApp]. destruct reverse; reflexivity.
+Qed.
+
+Lemma template_split_prim_cofix_different p ds idx args reverse :
+ let left := if reverse then mkApps (tCoFix ds idx) args else tPrim p in
+ let right := if reverse then tPrim p else mkApps (tCoFix ds idx) args in
+ template_split_neutral_metadata_mismatch left right = true.
+Proof.
+ cbv beta iota zeta. destruct args using rev_ind.
+ - destruct reverse; reflexivity.
+ - rw mkApps_app. cbn [mkApps mkApp]. destruct reverse; reflexivity.
+Qed.
+
 Section Exhaustive.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
  (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
@@ -354,7 +401,8 @@ Theorem template_split_value_classifiers_exhaustive (parent : origin_view_proble
  (constructorMismatch : template_split_constructor_mismatch_view wfΣ hInj hNorm hComparison parent = None)
  (noCofix : template_split_cofix_view wfΣ hInj hNorm hComparison parent = None)
  (cofixSpines : template_split_cofix_spines_view wfΣ hInj hNorm hComparison parent = None)
- (opaqueMismatch : template_split_opaque_mismatch_view wfΣ hInj hNorm hComparison parent = None) : False.
+ (opaqueMismatch : template_split_opaque_mismatch_view wfΣ hInj hNorm hComparison parent = None)
+ (literals : template_split_prim_view wfΣ hInj hNorm hComparison parent = None) : False.
 Proof.
  destruct (template_split_residual_positive wfΣ hInj hNorm hComparison parent value nonproof typeL typeR sorts functions records)
    as [positive [ownPositive [notSort ownNotSort]]].
@@ -367,9 +415,9 @@ Proof.
    parent.(request_origin).(origin_right_typed) parent.(request_origin).(origin_type_sorted)
    ownNonproof ownPositive ownNotSort sourceR) as right.
  destruct left as [[i [k [inst [args [v [params [md [id [cd [shape [typeShape [declared nonrecord]]]]]]]]]]]]
-   |[[ds [idx [xs shape]]]|leftNeutral]];
+   |[[ds [idx [xs shape]]]|[leftNeutral|[p shape]]]];
  destruct right as [[j [l [inst' [args' [v' [params' [md' [id' [cd' [rightShape [ownShape [declared' nonrecord']]]]]]]]]]]]
-   |[[es [idx' [ys rightShape]]]|rightNeutral]].
+   |[[es [idx' [ys rightShape]]]|[rightNeutral|[p' rightShape]]]].
  - pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) parent typeL typeR) as [agreement].
    rw typeShape ownShape in agreement.
    destruct (deep_ind_agreement_left agreement) as [ownInst [ownParams [md0 [id0 [same rest]]]]].
@@ -386,6 +434,9 @@ Proof.
  - apply (template_split_constructor_left_mismatch_present wfΣ hInj hNorm hComparison parent i k inst args
      shape positive ownPositive); [|exact constructorMismatch].
    destruct rightNeutral as [neutral]. apply sq. now apply doh_neutral.
+ - apply (template_split_constructor_left_mismatch_present wfΣ hInj hNorm hComparison parent i k inst args
+     shape positive ownPositive); [|exact constructorMismatch].
+   rw rightShape. apply sq. apply doh_prim.
  - apply (template_split_constructor_right_mismatch_present wfΣ hInj hNorm hComparison parent j l inst' args'
      rightShape positive ownPositive); [|exact constructorMismatch].
    rw shape. apply sq. apply doh_cofix.
@@ -407,6 +458,10 @@ Proof.
      [rw shape; apply sq; apply doh_cofix|destruct rightNeutral as [n]; apply sq; now apply doh_neutral| |exact opaqueMismatch].
    rw shape. destruct rightNeutral as [n].
    apply (template_split_cofix_neutral_different ds idx xs _ (template_certified_source_neutral_head _ _ n) false).
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+     [rw shape; apply sq; apply doh_cofix|rw rightShape; apply sq; apply doh_prim| |exact opaqueMismatch].
+   apply Bool.orb_true_iff. left. rw shape rightShape.
+   exact (template_split_prim_cofix_different p' ds idx xs true).
  - apply (template_split_constructor_right_mismatch_present wfΣ hInj hNorm hComparison parent j l inst' args'
      rightShape positive ownPositive); [|exact constructorMismatch].
    destruct leftNeutral as [neutral]. apply sq. now apply doh_neutral.
@@ -416,6 +471,22 @@ Proof.
    apply (template_split_cofix_neutral_different es idx' ys _ (template_certified_source_neutral_head _ _ n) true).
  - exact (template_split_value_neutral_present wfΣ hInj hNorm hComparison parent evidence represented
      nonproof positive ownPositive leftNeutral rightNeutral neutrals).
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+     [destruct leftNeutral as [n]; apply sq; now apply doh_neutral|rw rightShape; apply sq; apply doh_prim| |exact opaqueMismatch].
+   rw rightShape. destruct leftNeutral as [n].
+   apply (template_split_prim_neutral_different p' _ (template_certified_source_neutral_head _ _ n) true).
+ - apply (template_split_constructor_right_mismatch_present wfΣ hInj hNorm hComparison parent j l inst' args'
+     rightShape positive ownPositive); [|exact constructorMismatch].
+   rw shape. apply sq. apply doh_prim.
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+     [rw shape; apply sq; apply doh_prim|rw rightShape; apply sq; apply doh_cofix| |exact opaqueMismatch].
+   apply Bool.orb_true_iff. left. rw shape rightShape.
+   exact (template_split_prim_cofix_different p es idx' ys false).
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+     [rw shape; apply sq; apply doh_prim|destruct rightNeutral as [n]; apply sq; now apply doh_neutral| |exact opaqueMismatch].
+   rw shape. destruct rightNeutral as [n].
+   apply (template_split_prim_neutral_different p _ (template_certified_source_neutral_head _ _ n) false).
+ - exact (template_split_prim_present wfΣ hInj hNorm hComparison parent p p' shape rightShape positive ownPositive literals).
 Qed.
 End Exhaustive.
 End TemplateConversionTwoContextsValueCoverage.
@@ -435,7 +506,7 @@ Import PCUICAst PCUICTyping PCUICSize.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalReaders.TemplateConversionCertifiedReader PCUICCertifiedComparisonOrder TemplateConversionTwoContexts TemplateConversionSplitNeutrals.TemplateConversionTwoContextsReader PartialFixpointGraph TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPartialProofs.TemplateConversionPartialTypes TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsTypeValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsNeutralValues TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsApplications TemplateConversionSplitValues.TemplateConversionTwoContextsOrdinarySpines TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts TemplateConversionSplitTypes.TemplateConversionTwoContextsConstructors TemplateConversionSplitTypes.TemplateConversionTwoContextsRecords TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsFixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsCofixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsRecursiveSpines TemplateConversionSplitValues.TemplateConversionTwoContextsCofixSpines TemplateConversionSplitNeutrals.TemplateConversionTwoContextsAppliedMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsOpaqueValues TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypes TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypeValues TemplateConversionSplitTypes.TemplateConversionTwoContextsTypeReduction TemplateConversionSplitValues.TemplateConversionTwoContextsCases TemplateConversionSplitValues.TemplateConversionTwoContextsNeutralCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsValueTypeReduction TemplateConversionSplitValues.TemplateConversionTwoContextsValueReduction TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionReduction TemplateConversionSplitValues.TemplateConversionTwoContextsEtaCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsConstructorMismatch TemplateConversionTwoContextsValueCoverage PCUICSafeConversionComplete.
+Import TemplateConversion TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalReaders.TemplateConversionCertifiedReader PCUICCertifiedComparisonOrder TemplateConversionTwoContexts TemplateConversionSplitNeutrals.TemplateConversionTwoContextsReader PartialFixpointGraph TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPartialProofs.TemplateConversionPartialTypes TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsTypeValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement TemplateConversionSplitTypes.TemplateConversionTwoContextsNeutralValues TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsApplications TemplateConversionSplitValues.TemplateConversionTwoContextsOrdinarySpines TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts TemplateConversionSplitTypes.TemplateConversionTwoContextsConstructors TemplateConversionSplitTypes.TemplateConversionTwoContextsRecords TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsFixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsCofixAgreement TemplateConversionSplitValues.TemplateConversionTwoContextsRecursiveSpines TemplateConversionSplitValues.TemplateConversionTwoContextsCofixSpines TemplateConversionSplitNeutrals.TemplateConversionTwoContextsAppliedMismatch TemplateConversionSplitValues.TemplateConversionTwoContextsOpaqueValues TemplateConversionSplitValues.TemplateConversionTwoContextsLiterals TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypes TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypeValues TemplateConversionSplitTypes.TemplateConversionTwoContextsTypeReduction TemplateConversionSplitValues.TemplateConversionTwoContextsCases TemplateConversionSplitValues.TemplateConversionTwoContextsNeutralCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsValueTypeReduction TemplateConversionSplitValues.TemplateConversionTwoContextsValueReduction TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionReduction TemplateConversionSplitValues.TemplateConversionTwoContextsEtaCoverage TemplateConversionSplitValues.TemplateConversionTwoContextsConstructorMismatch TemplateConversionTwoContextsValueCoverage PCUICSafeConversionComplete.
 Import Partial PFix.
 Import ssreflect Lia.
 Set Default Goal Selector "!".
@@ -854,6 +925,18 @@ Proof.
                             apply (template_split_joint_value child kind).
                             exact (earlier (principal_core (partial_comparison (simulation_value child)))
                               residual selected smaller). }
+                        destruct (template_split_prim_view wfΣ hInj hNorm hComparison p)
+                          as [prim_frame|] eqn:literals.
+                        { apply (template_split_prim_frame_agreement wfΣ hInj hNorm hComparison translated
+                            p value proof_sort probe prim_frame evidence represented).
+                          - intros child residual kind selected smaller.
+                            apply (template_split_joint_value child kind).
+                            exact (earlier (principal_core (partial_comparison (simulation_value child)))
+                              residual selected smaller).
+                          - intros Γ t query smaller T typed.
+                            exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                              (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                              eq_refl smaller T typed). }
                         destruct (template_split_opaque_mismatch_view wfΣ hInj hNorm hComparison p)
                           as [opaque_frame|] eqn:opaque_mismatch.
                         { apply (template_split_opaque_mismatch_frame_agreement wfΣ hInj hNorm hComparison translated
@@ -866,7 +949,7 @@ Proof.
                         exact (template_split_value_classifiers_exhaustive wfΣ hInj hNorm hComparison
                           p evidence represented value proof_sort (sq assigned_left_head) (sq assigned_right_head)
                           subject_left_head subject_right_head heads framed functions records constructors
-                          constructor_mismatch cofixpoints cofix_spines opaque_mismatch).
+                          constructor_mismatch cofixpoints cofix_spines opaque_mismatch literals).
        -- pose proof (selected := template_split_neutral_mode_represents p evidence value represented).
           exact (neutral_ready _ _ _ _ selected).
      * apply (template_split_types_dispatch p evidence represented).
