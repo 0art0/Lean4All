@@ -5,6 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.Template Require Ast TemplateBasicAst.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateStagedEnvironment TemplateDirectConstructorCheck TemplateDirectConversionModel TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectArityCheck
   TemplateStagedBlockConstructors TemplateDirectBlockPositivity
   TemplateDirectInductiveSorts TemplateDirectProjectionFields TemplateDirectEnvCheck.
@@ -107,7 +108,10 @@ Definition direct_inductive (sprop : bool) (guard : direct_staged_guard)
       let pending := stage_arities declarations kn signature in
       direct_bind (direct_prepared_inductive_bodies pending levels env.1.(Ast.Env.retroknowledge) valid_sort (guarded pending)
         kn signature prepared 0 signature.(signature_bodies) raw.(Ast.Env.ind_bodies))
-        (fun bodies => p_ret (Some (direct_finished_block signature bodies)))).
+        (fun bodies =>
+          (* The variance condition of [on_inductive] ([onVariance]). *)
+          if template_variance_okb (direct_finished_block signature bodies)
+          then p_ret (Some (direct_finished_block signature bodies)) else p_ret None)).
 
 Definition direct_completed_guard (guard : direct_staged_guard) : direct_environment_guard :=
   fun env => guard env.1.(Ast.Env.universes) env.2 env.1.(Ast.Env.retroknowledge)

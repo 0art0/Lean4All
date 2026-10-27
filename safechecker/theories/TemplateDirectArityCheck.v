@@ -7,7 +7,7 @@ From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTelescopeWf PCUICConversionBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses
   TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
   TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStagedEnvironment
@@ -76,7 +76,8 @@ Definition direct_arities_with_universe_check (valid_universes : unit -> bool) (
     (raw : Ast.Env.mutual_inductive_body) : partial (option template_mutual_signature) :=
   if direct_freshb kn declarations then
     if valid_universes tt then
-      if Nat.eqb (direct_context_assumptions raw.(Ast.Env.ind_params)) raw.(Ast.Env.ind_npars) then
+      if Nat.eqb (direct_context_assumptions raw.(Ast.Env.ind_params)) raw.(Ast.Env.ind_npars)
+        && template_variance_universes_ok raw then
         direct_bind (check_context [] raw.(Ast.Env.ind_params)) (fun _ =>
           direct_bind (direct_arity_bodies raw.(Ast.Env.ind_params) raw.(Ast.Env.ind_bodies)) (fun bodies =>
             p_ret (Some (direct_arity_block (view raw.(Ast.Env.ind_params)) bodies raw))))
@@ -201,8 +202,9 @@ Proof.
   apply (direct_freshb_spec _ _ _ translated) in fresh.
   destruct (on_udecl_dec _ _) as [udecl|bad].
   2: { exists None. split; [apply hasdef_ret|exact I]. }
-  destruct (Nat.eqb _ _) eqn:npars.
+  destruct (Nat.eqb _ _ && _) eqn:npars.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
+  apply andb_true_iff in npars as [npars variance].
   apply Nat.eqb_eq in npars.
   destruct (direct_context_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
@@ -230,10 +232,13 @@ Proof.
     refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
     + exact udecl.
     + cbn. rw same_env.
-      refine {| onInductives := _; onParams := _; onNpars := _ |}.
+      refine {| onInductives := _; onParams := _; onNpars := _; onVariance := _ |}.
       * exact (bodiesValid kn (arities_decl (arities_block raw params bodies)) eq_refl 0).
       * exact wfparams.
       * exact parameters.
+      * apply (fun h : pcuic_inductive_variance_ok _ _ = true => h).
+        rw pcuic_inductive_variance_ok_arities.
+        now rw -(template_variance_universes_ok_spec raw).
 Qed.
 End Correctness.
 
@@ -346,6 +351,10 @@ Proof.
   rw (proj2 (direct_freshb_spec _ _ _ translated) fresh).
   destruct (on_udecl_dec _ _) as [valid|invalid]; [|contradiction].
   rw params direct_context_assumptions_trans (onNpars typed) npars Nat.eqb_refl.
+  rw (template_variance_universes_ok_spec raw md
+    (f_equal signature_variance erased) (f_equal signature_universes erased)).
+  pose proof (onVariance typed : pcuic_inductive_variance_ok kn md = true) as variance.
+  apply andb_true_iff in variance as [-> _]. cbn.
   eapply direct_bind_some; [exact checked|].
   eapply direct_bind_some.
   - exact (direct_arity_bodies_complete kn md _ _ 0 (onInductives typed) bodies).

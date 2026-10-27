@@ -282,7 +282,8 @@ Qed.
 Lemma direct_finished_block_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) kn md bodies
     (same : All2 direct_same_signature md.(ind_bodies) bodies)
     (arities : on_inductive (lift_typing typing) Σ kn (arities_decl md))
-    (formed : Alli (on_ind_body (lift_typing typing) Σ kn md) 0 bodies) :
+    (formed : Alli (on_ind_body (lift_typing typing) Σ kn md) 0 bodies)
+    (variance : pcuic_inductive_variance_ok kn (direct_source_finished_block md bodies) = true) :
   on_inductive (lift_typing typing) Σ kn (direct_source_finished_block md bodies).
 Proof.
   constructor.
@@ -290,6 +291,7 @@ Proof.
     exact (direct_finished_body_transport Σ kn md bodies same i body valid).
   - exact (onParams arities).
   - exact (onNpars arities).
+  - exact variance.
 Qed.
 
 Lemma direct_finished_block_erasure kn md bodies checked

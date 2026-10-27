@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateDirectInductiveAssembly TemplateDirectInductiveCheck
   TemplateDirectInductiveTyping TemplateStagedEnvironment TemplateDirectArityCheck
   TemplateDirectEnvCheck TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers.
@@ -65,13 +65,20 @@ Proof.
     raw.(Ast.Env.ind_bodies) (direct_all_bodies_selected md.(ind_bodies)))
     as [[bodies|] [checked valid]].
   2: { exists None. split; [eapply direct_bind_some; [exact computed|now apply direct_bind_none]|exact I]. }
+  destruct (template_variance_okb (direct_finished_block (trans_mutual_signature md) bodies)) eqn:variance.
+  2: { exists None. split; [|exact I].
+       eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact checked|].
+       cbv beta. rw variance. apply hasdef_ret. }
   eexists. split.
-  - eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact checked|apply hasdef_ret].
+  - eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact checked|].
+    cbv beta. rw variance. apply hasdef_ret.
   - destruct valid as [[completed [[[same formed] erased] readback]]].
+    pose proof (finished := direct_finished_block_erasure kn md completed bodies same erased).
     apply sq. exists (direct_source_finished_block md completed). split; [split|].
-    + exact (direct_finished_block_correct Σ kn md completed same
-        (direct_arities_formation Σ kn md sameUniverses wfAr) formed).
-    + exact (direct_finished_block_erasure kn md completed bodies same erased).
+    + refine (direct_finished_block_correct Σ kn md completed same
+        (direct_arities_formation Σ kn md sameUniverses wfAr) formed _).
+      now rw -(template_variance_okb_trans _ _ _ finished).
+    + exact finished.
     + exact sameUniverses.
 Qed.
 

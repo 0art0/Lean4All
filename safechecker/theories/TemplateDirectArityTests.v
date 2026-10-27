@@ -3,6 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionTwoContexts TemplateDirectCheck TemplateDirectCheckCasts
   TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateDirectDeclarationTests
@@ -36,6 +37,7 @@ Ltac arity_test_exec :=
     Ast.Env.ind_params Ast.Env.ind_indices Ast.Env.ind_type Ast.Env.ind_sort
     Ast.Env.ind_relevance Ast.Env.ind_bodies Ast.Env.ind_universes Ast.Env.ind_npars
     template_products TemplateBasicAst.decl_body TemplateBasicAst.decl_type
+    template_variance_universes_ok Ast.Env.ind_variance andb
     TemplateBasicAst.decl_name Ast.Env.vass Ast.Env.vdef List.fold_left List.rev List.app];
   declaration_test_exec.
 
