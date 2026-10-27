@@ -26,7 +26,8 @@ Lemma direct_kernel_declaration_complete ds decls
     (valid : on_global_decls_data (lift_typing typing) univs retro ds kn d)
     (erased : trans_global_decl kn d = Some raw)
     (hinv : forall tag cdecl, direct_primitive_constant retro tag = Some kn -> d = ConstantDecl cdecl ->
-      primitive_invariants tag cdecl) :
+      primitive_invariants tag cdecl)
+    (hprefix : retroknowledge_wellformed_env (mk_global_env univs ds retro)) :
   direct_global_declaration use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
     univs retro decls kn raw ↦ Some raw.
 Proof.
@@ -41,9 +42,10 @@ Proof.
   destruct (on_udecl_dec univs (raw_universes_decl raw)) as [udecl|bad].
   2: { exfalso. apply bad. now rw universes. }
   pose (Σ := (mk_global_env univs ds retro, universes_decl_of_decl d) : global_env_ext).
+  pose proof (retroI := retroknowledge_wellformed_of_env Σ hprefix).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
-  destruct resources as [injectivity primfree normalization comparison guardCorrect].
-  destruct (injectivity Σ wfΣ) as [hInj], (primfree Σ wfΣ) as [hfree], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
+  destruct resources as [injectivity normalization comparison guardCorrect].
+  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guardCorrect Σ _ wfΣ prefix) as [guarded], (complete Σ _ wfΣ prefix) as [completeGuard].
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hNorm hComparison translated
@@ -61,7 +63,7 @@ Proof.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
     assert (res : direct_inductive_resources guard) by (constructor; assumption).
-    pose proof (checked := TemplateDirectInductiveCompleteness.direct_inductive_complete guard res complete
+    pose proof (checked := TemplateDirectInductiveCompleteness.direct_inductive_complete guard res complete (hretroW := retroknowledge_wellformed_of_env Σ hprefix)
       Σ decls wfΣ translated kn md rawmd eq_refl fresh universesValid valid body).
     eapply direct_bind_some; [exact checked|apply hasdef_ret].
 Qed.
@@ -84,7 +86,8 @@ Proof.
     injection erased as <-. cbn [direct_global_declarations].
     eapply direct_bind_some; [exact (ih _ eq_refl (fun kn' d' hin => hretro kn' d' (or_intror hin)))|].
     eapply direct_bind_some; [|apply hasdef_ret].
-    eapply direct_kernel_declaration_complete; try eassumption. exact (hretro kn d (or_introl eq_refl)).
+    eapply direct_kernel_declaration_complete; try eassumption.
+    all: first [exact (hretro kn d (or_introl eq_refl))|exact (retroknowledge_wellformed_env_of_decls _ _ _ (fun kn' d' hin => hretro kn' d' (or_intror hin)))].
 Qed.
 End Complete.
 

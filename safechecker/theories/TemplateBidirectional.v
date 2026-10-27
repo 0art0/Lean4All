@@ -80,7 +80,7 @@ Inductive template_adaptation : Ast.term -> Ast.term -> Type :=
 
 Section Bidirectional.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
-Context (wfΣ : wf Σ) {hfree : PrimitiveFree Σ} (hInj : Property1 Σ).
+Context (wfΣ : wf Σ) (hInj : Property1 Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 (** Structural case constraints carry no typing evidence. *)
@@ -333,5 +333,5 @@ Defined.
 Lemma recovered_product_codom {Γ na sA sB A B U}
     (ht : typing Σ Γ (tProd na sA sB A B) U) :
   typing Σ (Γ ,, vass na sA A) B (tSort sB).
-Proof using hfree Type. clear wfΣ hInj hNorm hComparison. depind ht; eauto. Qed.
+Proof using Type. clear wfΣ hInj hNorm hComparison. depind ht; eauto. Qed.
 End Bidirectional.

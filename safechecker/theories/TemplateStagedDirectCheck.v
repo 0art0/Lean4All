@@ -29,7 +29,7 @@ Inductive staged_direct_certificate {gc : GuardChecker} (ds : template_staged_de
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (Γ : Ast.Env.context) : Prop :=
 | certify_staged_direct_context {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
-    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ PrimitiveFree Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
+    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ RetroknowledgeWellformed Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds ∥ ->
     levels = global_ext_levels Σ -> constraints = Σ -> retro = Σ.1.(PCUICEnvironment.retroknowledge) ->
@@ -43,7 +43,7 @@ Definition staged_direct_domain {gc : GuardChecker} ds levels constraints retro 
     defined (template_direct_infer_staged ds (template_environment_universes constraints retro)
       valid_sort (direct_instanceb levels constraints) guard raw Γ).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hretroW] [hNorm] [hComparison] [translated]
     lvs agrees retroEq sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
   exact (template_direct_model_infer_terms_total
@@ -65,7 +65,7 @@ Theorem infer_template_direct_staged_sound {gc : GuardChecker} ds levels constra
       template_adaptation raw (trans t) * (trans T = A) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hretroW] [hNorm] [hComparison] [translated]
     lvs agrees retroEq sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
   destruct (template_direct_model_infer_terms_sound
@@ -76,7 +76,7 @@ Proof.
 Qed.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) ds
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)

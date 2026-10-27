@@ -39,7 +39,7 @@ Arguments direct_complete_model {cf gc Σ} _.
 Coercion direct_complete_model : direct_complete_settings >-> direct_check_model.
 Abbreviation direct_complete_environment := direct_model_environment.
 Abbreviation direct_complete_injectivity := direct_model_injectivity.
-Abbreviation direct_complete_primitive_free := direct_model_primitive_free.
+Abbreviation direct_complete_retro := direct_model_retro.
 Abbreviation direct_complete_normalization := direct_model_normalization.
 Abbreviation direct_complete_comparison := direct_model_comparison.
 Abbreviation direct_complete_declarations := direct_model_declarations.
@@ -202,7 +202,7 @@ Qed.
 
 Ltac direct_settings :=
   intros settings; pose (config := settings);
-  destruct settings as [[wfΣ' hInj hfree hNorm hComparison declarations signature_backend backend translated conversion] valid_sort valid_instance sorts instances guard sound complete];
+  destruct settings as [[wfΣ' hInj retro hNorm hComparison declarations signature_backend backend translated conversion] valid_sort valid_instance sorts instances guard sound complete];
   cbv beta iota zeta delta [direct_ready direct_complete_model
     direct_model_declarations direct_model_signatures direct_model_backend
     direct_complete_declarations direct_complete_signatures direct_complete_backend
@@ -442,7 +442,7 @@ Proof.
 Qed.
 
 Section PublicCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)

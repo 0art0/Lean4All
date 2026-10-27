@@ -326,7 +326,7 @@ Import ssreflect.
 Set Default Goal Selector "!".
 
 Section Tests.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -383,7 +383,7 @@ Import ssreflect.
 Set Default Goal Selector "!".
 
 Section Tests.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -684,7 +684,7 @@ Section GuardParameters.
 Context {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 
 Definition split_family_answer {Σ : global_env_ext} {Γ t u A s}
-    (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ} (hInj : ∥ Property1 Σ ∥)
+    (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)

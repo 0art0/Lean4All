@@ -542,7 +542,6 @@ Proof.
  fix total 2. intros parent accessible supported guards. destruct accessible as [smaller].
  cbn [Fix_F].
  eapply try_origin_guard_body_total.
- all: try exact hfree.
  intros child lower support cache. exact (total child (smaller child lower) support cache).
 Qed.
 (** Every well-typed comparison returns a certified answer. Deep normalization

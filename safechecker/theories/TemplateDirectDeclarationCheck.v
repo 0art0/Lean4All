@@ -250,7 +250,7 @@ Definition direct_declaration_domain {gc : GuardChecker} declarations levels con
     defined (direct_declaration declarations (template_environment_universes constraints retro)
       valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hretroW] [hNorm] [hComparison] [translated]
     lvs agrees retroEq sorts guarded [[Δ [wfΔ erased]]]].
   subst Γ levels constraints retro.
   destruct (direct_declaration_correct wfΣ hInj hNorm hComparison
@@ -272,7 +272,7 @@ Definition direct_context_domain {gc : GuardChecker} declarations levels constra
     defined (direct_context declarations (template_environment_universes constraints retro)
       valid_sort (direct_instanceb levels constraints) guard Γ raw).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hretroW] [hNorm] [hComparison] [translated]
     lvs agrees retroEq sorts guarded [[Δ [wfΔ erased]]]].
   subst Γ levels constraints retro.
   destruct (direct_context_correct wfΣ hInj hNorm hComparison

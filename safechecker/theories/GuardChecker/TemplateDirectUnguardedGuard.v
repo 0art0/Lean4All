@@ -58,7 +58,6 @@ Qed.
     certificate. *)
 Lemma direct_unguarded_resources {cf : checker_flags}
     (injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥)
-    (primfree : forall Σ : global_env_ext, wf Σ -> ∥ PrimitiveFree Σ ∥)
     (normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥) :
   direct_inductive_resources direct_unguarded_guard.
@@ -74,7 +73,6 @@ Qed.
     [direct_unguarded_guard_coincide] below. *)
 Lemma direct_unguarded_environment_correct {cf : checker_flags}
     (injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥)
-    (primfree : forall Σ : global_env_ext, wf Σ -> ∥ PrimitiveFree Σ ∥)
     (normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥) raw :
   exists result, direct_kernel_environment use_sprop direct_unguarded_guard raw ↦ result /\
@@ -84,7 +82,7 @@ Lemma direct_unguarded_environment_correct {cf : checker_flags}
     end.
 Proof.
   exact (direct_kernel_environment_correct _
-    (direct_unguarded_resources injectivity primfree normalization comparison) raw).
+    (direct_unguarded_resources injectivity normalization comparison) raw).
 Qed.
 
 (** As the direct checker's Template guard: [accept_all_guard] accepts every

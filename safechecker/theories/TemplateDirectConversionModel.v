@@ -70,7 +70,7 @@ Proof.
   - intro converted. apply correct in converted. now subst answer.
 Qed.
 
-Definition completed_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
+Definition completed_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations) :
@@ -90,7 +90,7 @@ Proof.
       left right sorted).
 Qed.
 
-Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
+Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds) :
@@ -215,7 +215,7 @@ Qed.
 Record direct_check_model {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) := {
   direct_model_environment : wf Σ;
   direct_model_injectivity : Property1 Σ;
-  direct_model_primitive_free : PrimitiveFree Σ;
+  direct_model_retro : RetroknowledgeWellformed Σ;
   direct_model_normalization : TypingCertificates.DeepNormalizationIn Σ;
   direct_model_comparison : DeclarativeComparisonInjectivity Σ;
   direct_model_declarations : Ast.Env.global_declarations;
@@ -227,7 +227,7 @@ Record direct_check_model {cf : checker_flags} {gc : GuardChecker} (Σ : global_
 
 Arguments direct_model_environment {cf gc Σ} _.
 Arguments direct_model_injectivity {cf gc Σ} _.
-Arguments direct_model_primitive_free {cf gc Σ} _.
+Arguments direct_model_retro {cf gc Σ} _.
 Arguments direct_model_normalization {cf gc Σ} _.
 Arguments direct_model_comparison {cf gc Σ} _.
 Arguments direct_model_declarations {cf gc Σ} _.
@@ -237,13 +237,13 @@ Arguments direct_model_translation {cf gc Σ} _.
 Arguments direct_model_conversion {cf gc Σ} _.
 
 Definition completed_direct_check_model {cf : checker_flags} {gc : GuardChecker}
-    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations) : direct_check_model Σ := {|
   direct_model_environment := wfΣ;
   direct_model_injectivity := hInj;
-  direct_model_primitive_free := hfree;
+  direct_model_retro := retro;
   direct_model_normalization := hNorm;
   direct_model_comparison := hComparison;
   direct_model_declarations := declarations;
@@ -254,13 +254,13 @@ Definition completed_direct_check_model {cf : checker_flags} {gc : GuardChecker}
 |}.
 
 Definition staged_direct_check_model {cf : checker_flags} {gc : GuardChecker}
-    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {hfree : PrimitiveFree Σ}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds) : direct_check_model Σ := {|
   direct_model_environment := wfΣ;
   direct_model_injectivity := hInj;
-  direct_model_primitive_free := hfree;
+  direct_model_retro := retro;
   direct_model_normalization := hNorm;
   direct_model_comparison := hComparison;
   direct_model_declarations := staged_completed_view ds;

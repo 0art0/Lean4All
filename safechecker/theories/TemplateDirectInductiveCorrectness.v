@@ -16,7 +16,6 @@ Local Open Scope type_scope.
 
 Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} (guard : direct_staged_guard) : Prop := {
   direct_inductive_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
-  direct_inductive_primitive_free : forall Σ : global_env_ext, wf Σ -> ∥ PrimitiveFree Σ ∥;
   direct_inductive_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   direct_inductive_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
   direct_inductive_guard : forall (Σ : global_env_ext) ds, wf Σ ->
@@ -28,7 +27,7 @@ Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} (guar
 Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (Σ : global_env_ext) decls
     (wfΣ : wf Σ) (translated : trans_global_decls Σ.1.(declarations) = Some decls)
-    kn raw (own : raw.(Ast.Env.ind_universes) = Σ.2) :
+    kn raw (own : raw.(Ast.Env.ind_universes) = Σ.2) {hretroW : RetroknowledgeWellformed Σ} :
   exists result, direct_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ result /\
     match result with
     | None => True
@@ -37,8 +36,8 @@ Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : P
         (trans_minductive_body kn completed = Some checked) * (completed.(ind_universes) = Σ.2) ∥
     end.
 Proof.
-  destruct resources as [injectivity primfree normalization comparison guarded].
-  destruct (injectivity Σ wfΣ) as [hInj], (primfree Σ wfΣ) as [hfree], (normalization Σ wfΣ) as [hNorm],
+  destruct resources as [injectivity normalization comparison guarded].
+  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
     (comparison Σ wfΣ) as [hComparison].
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guarded Σ _ wfΣ prefix) as [guardPrefix].
@@ -73,7 +72,7 @@ Qed.
 
 Inductive direct_inductive_certificate {gc : GuardChecker} sprop guard env raw : Prop :=
 | certify_direct_inductive {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) decls :
-    sprop = use_sprop -> direct_inductive_resources guard -> ∥ wf Σ ∥ ->
+    sprop = use_sprop -> direct_inductive_resources guard -> ∥ wf Σ ∥ -> ∥ RetroknowledgeWellformed Σ ∥ ->
     trans_global_decls Σ.1.(declarations) = Some decls ->
     env = direct_raw_ext Σ decls -> raw.(Ast.Env.ind_universes) = Σ.2 ->
     direct_inductive_certificate sprop guard env raw.
@@ -82,8 +81,8 @@ Definition direct_inductive_domain {gc : GuardChecker} sprop guard env kn raw
     (certificate : direct_inductive_certificate sprop guard env raw) :
   defined (direct_inductive sprop guard env kn raw).
 Proof.
-  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] translated -> own].
-  destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own)
+  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] [hretroW] translated -> own].
+  destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own (hretroW := hretroW))
     as [result [[domain computed] sound]]. exact domain.
 Qed.
 
@@ -99,8 +98,8 @@ Theorem check_template_direct_inductive_sound {gc : GuardChecker} sprop guard en
       (trans_minductive_body kn completed = Some checked) * (completed.(ind_universes) = Σ.2) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] translated -> own].
-  destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own)
+  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] [hretroW] translated -> own].
+  destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own (hretroW := hretroW))
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
   destruct sound as [[completed [[typed erased] univs]]].

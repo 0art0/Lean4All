@@ -134,3 +134,13 @@ Proof.
     apply type_Sort; [|exact wfs]. constructor; [constructor|exact dom].
   - reflexivity.
 Qed.
+
+(** Extending the environment by an inductive declaration keeps the retroknowledge
+    well formed: the registered constants stay declared as before. *)
+#[global] Instance retroknowledge_wellformed_arities_env (Σ : global_env_ext) kn mdecl
+  {h : RetroknowledgeWellformed Σ} : RetroknowledgeWellformed (arities_env Σ kn mdecl).
+Proof.
+  intros tag c cdecl hc hd. destruct hd as [here|there].
+  - injection here as _ e. discriminate e.
+  - exact (h tag c cdecl hc there).
+Qed.

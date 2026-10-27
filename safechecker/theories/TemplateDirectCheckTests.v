@@ -44,7 +44,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Definition direct_test_certificate Γ (wfΓ : wf_local Σ Γ) :
   direct_checking_certificate declarations (global_ext_levels Σ) UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty valid_sort (trans_local Γ).
 Proof.
-  econstructor; try exact gcc; [exact (sq wfΣ)|exact (sq hInj)|exact (sq hfree)|exact (sq hNorm)|exact (sq hComparison)|
+  econstructor; try exact gcc; [exact (sq wfΣ)|exact (sq hInj)|exact (sq (retroknowledge_wellformed_of_free _))|exact (sq hNorm)|exact (sq hComparison)|
     exact (sq translated)|reflexivity|exact constraints_empty|exact (eq_sym hfree)|exact valid_sort_spec|].
   apply sq. exists Γ. split; [exact wfΓ|reflexivity].
 Qed.

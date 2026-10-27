@@ -10,7 +10,7 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICEqualityDec.
 
 Section CompleteViews.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : ∥ wf Σ ∥) {hfree : PrimitiveFree Σ} (hInj : ∥ Property1 Σ ∥)
+ (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 

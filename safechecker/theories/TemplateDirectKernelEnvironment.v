@@ -45,8 +45,8 @@ Proof.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   pose (Σ := (mk_global_env univs ds retro, raw_universes_decl raw) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
-  destruct resources as [injectivity primfree normalization comparison guardCorrect].
-  destruct (injectivity Σ wfΣ) as [hInj], (primfree Σ wfΣ) as [hfree], (normalization Σ wfΣ) as [hNorm],
+  destruct resources as [injectivity normalization comparison guardCorrect].
+  destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
     (comparison Σ wfΣ) as [hComparison].
   destruct (guardCorrect Σ _ wfΣ (staged_translation_completed _ _ translated)) as [guarded].
   destruct raw as [rawc|rawm].
@@ -70,6 +70,7 @@ Proof.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
            exact (invs _ (shape _ hc)). }
+    pose proof (retroI := retroknowledge_wellformed_of_env Σ hretro).
     destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
       (completed_direct_environment_contract wfΣ decls translated)
       (completed_direct_conversion_contract wfΣ hInj hNorm hComparison decls translated)
@@ -91,7 +92,7 @@ Proof.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
     + exists None. split; [now apply direct_bind_none|exact I].
   - assert (res : direct_inductive_resources guard) by (constructor; assumption).
-    destruct (direct_inductive_sound guard res Σ decls wfΣ translated kn rawm eq_refl)
+    destruct (direct_inductive_sound guard res Σ decls wfΣ translated kn rawm eq_refl (hretroW := retroknowledge_wellformed_of_env Σ hretro))
       as [[checked|] [computed sound]].
     + exists (Some (Ast.Env.InductiveDecl checked)). split.
       * eapply direct_bind_some; [exact computed|apply hasdef_ret].
@@ -157,7 +158,6 @@ Qed.
     PCUIC guard [TemplateGuardSpecification] states as a class hypothesis. *)
 Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop := {
   kernel_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
-  kernel_primitive_free : forall Σ : global_env_ext, wf Σ -> ∥ PrimitiveFree Σ ∥;
   kernel_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
 }.
@@ -167,9 +167,9 @@ Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {gcc : P
     (assumptions : direct_kernel_assumptions) :
   direct_inductive_resources template_recursive_guard.
 Proof.
-  destruct assumptions as [injectivity primfree normalization comparison].
-  constructor; [exact injectivity|exact primfree|exact normalization|exact comparison|].
-  intros Σ ds wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj], (primfree Σ wfΣ) as [hfree].
+  destruct assumptions as [injectivity normalization comparison].
+  constructor; [exact injectivity|exact normalization|exact comparison|].
+  intros Σ ds wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj].
   exact (sq (template_guard_sound Σ ds translated wfΣ hInj)).
 Qed.
 

@@ -24,7 +24,7 @@ Definition family_attempt_answer {Σ : global_env_ext} {Γ t u A s}
 
 (** The production comparator has no executable normalizer argument. Its
     totality proof remains unevaluated in these computation tests. *)
-Definition family_complete_answer {Σ : global_env_ext} {hfree : PrimitiveFree Σ} {Γ t u A s}
+Definition family_complete_answer {Σ : global_env_ext} {Γ t u A s}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)

@@ -96,7 +96,7 @@ Proof.
 Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
@@ -232,7 +232,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     the completed implementation even when the supplied validators also serve
     a later provisional environment. *)
 Local Definition settings : direct_complete_settings Σ := {|
-  direct_complete_model := completed_direct_check_model (hfree := source_settings.(direct_complete_primitive_free))
+  direct_complete_model := completed_direct_check_model (retro := source_settings.(direct_complete_retro))
     source_settings.(direct_complete_environment) source_settings.(direct_complete_injectivity)
     source_settings.(direct_complete_normalization) source_settings.(direct_complete_comparison)
     source_settings.(direct_complete_declarations) translated;
@@ -350,7 +350,7 @@ Inductive direct_arity_certificate {gc : GuardChecker} (declarations : Ast.Env.g
     (univs : ContextSet.t) (udecl : universes_decl) (retro : MetaRocq.Common.Environment.Retroknowledge.t) (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) : Prop :=
 | certify_direct_arities {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
-    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ PrimitiveFree Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
+    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ RetroknowledgeWellformed Σ ∥ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥ ->
     ∥ DeclarativeComparisonInjectivity Σ ∥ ->
     ∥ trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ∥ ->
     univs = Σ.1.(PCUICEnvironment.universes) -> udecl = Σ.2 -> retro = Σ.1.(PCUICEnvironment.retroknowledge) ->
@@ -371,7 +371,7 @@ Definition direct_arities_domain {gc : GuardChecker} declarations univs retro va
     (certificate : direct_arity_certificate declarations univs raw.(Ast.Env.ind_universes) retro valid_sort guard) :
   defined (direct_arities_worker declarations univs retro valid_sort guard kn raw).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hretroW] [hNorm] [hComparison] [translated]
     univsEqual own retroEq sorts guarded].
   unfold direct_arities_worker, direct_prepared_arities_worker. rw univsEqual own retroEq.
   destruct (direct_arities_correct wfΣ hInj hNorm hComparison translated valid_sort
@@ -394,7 +394,7 @@ Theorem check_template_direct_arities_sound {gc : GuardChecker} declarations uni
         (stage_arities declarations kn signature) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hfree] [hNorm] [hComparison] [translated]
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hretroW] [hNorm] [hComparison] [translated]
     univsEqual own retroEq sorts guarded].
   unfold direct_arities_worker, direct_prepared_arities_worker in computed. rw univsEqual own retroEq in computed.
   destruct (direct_arities_correct wfΣ hInj hNorm hComparison translated valid_sort
