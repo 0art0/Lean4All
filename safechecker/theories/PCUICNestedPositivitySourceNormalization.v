@@ -1,14 +1,15 @@
 (* Distributed under the terms of the MIT license. *)
-(** Hereditary source accessibility from the existing normalization and
-    comparison assumptions in Prop mode. Structural descent decreases the
-    normal-form size; head reductions preserve that size and follow the
-    retained certified reduction chain. Lambda annotations are compared with
-    the expected domain, while eta contraction supplies the body certificate.
-    Instantiated symbolic-field inspection remains a separate obligation. *)
+(** Structural source descent decreases normal-form size in both Prop and
+    SProp modes. An SProp lambda uses the retained normal product type to bound
+    its domain and proof body; a nonproof lambda uses eta contraction.
+    Head reductions preserve the rank. Their accessibility is currently
+    derived only in Prop mode, because proof certificates do not retain a
+    head-reduction chain. Thus hereditary source accessibility below still
+    requires Prop mode. Instantiated symbolic-field inspection is separate. *)
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWfUniverses PCUICSigmaCalculus PCUICAnnotatedSpine PCUICLiftSubst PCUICAnnotatedTypingBoundary.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWfUniverses PCUICSigmaCalculus PCUICAnnotatedSpine PCUICLiftSubst PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSyntax PCUICNormalForms PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound PCUICNormalRenaming PCUICNormalComparisonInduction PCUICComputationalNormalSound.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityNormalizationOrder TemplateNestedPositivityHeadNormalization TemplateNestedPositivityNormalization PCUICPositivityReduce.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -58,7 +59,52 @@ Proof.
  destruct(deep_product_agreement_left agreement) as [na' [sa' [sb' [A' [B' [impossible _]]]]]].
  discriminate impossible.
 Qed.
-Lemma nested_lambda_normal_children Γ na sa sb A B b n T nT s
+(** An erased proof still retains the normal form of its proposition. For a
+    lambda this proposition is a product, whose domain and codomain bound the
+    recursive visits even when the body itself inhabits SProp. *)
+Lemma nested_lambda_proof_children Γ na sa sb A B b T nT
+ (typed:typing Σ Γ(tLambda na sa sb A B b)T)
+ (normal:C.deep_type Σ Γ T nT sSProp):
+ nested_term_below Γ A(nf_size(nfProof nT)) *
+ (∑ Δ,nested_term_below Δ b(nf_size(nfProof nT))).
+Proof.
+ destruct(ComputationalSoundness.annotated_lambda_parts typed)as[dom[cod body]].
+ pose proof(ComputationalSoundness.annotated_lambda_principal_typing typed)as principal.
+ pose proof(C.deep_type_has_type Σ _ _ _ _ normal)as sorted.
+ pose proof(ComputationalSoundness.typing_types_comparison wfΣ typed principal sorted)as types.
+ pose proof(cumul_typing wfΣ _ _ _ _ _ types).2 as principal_sorted.
+ pose proof(type_Sort Σ Γ sSProp(typing_wf_local principal_sorted)
+   (typing_wf_sort wfΣ principal_sorted))as sort_sorted.
+ destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ principal_sorted sort_sorted)
+   as[nSort[nProd principal_normal]].
+ pose proof(PCUICNormalComplete.deep_normal_sort_type wfΣ principal_normal)as product_normal.
+ assert(size:nf_size nT=nf_size nProd).
+ { apply(nested_nf_eqb_size Σ).
+   eapply(PCUICNormalComplete.type_comparison_complete_of_conversion wfΣ hNorm hInj
+     (joint_steps_certified_neutral_app wfΣ hNorm hInj hCompare)types);eassumption. }
+ unfold C.deep_type in product_normal. depelim product_normal.
+ rename product_normal1 into reducing. rename product_normal2 into head.
+ unfold C.deep_red_type in reducing. depelim reducing.
+ unfold C.whred in reducing1. depelim reducing1.
+ - unfold C.deep_type_whnf in head. depelim head.
+   + apply PCUICNormalComplete.normal_sort_eqb_prop_l in e.
+     assert(proof_sort:sb=sSProp)by(destruct sa,sb;cbn in e;congruence).
+     subst sb.
+     destruct(nested_type_as_normal_rank wfΣ hInj hNorm _ _ _ _ head1)
+       as[m[nS[domain rank]]].
+     split.
+     * exists m,(tSort sa),nS,(Sort.super sa). split;[exact domain|].
+       cbn[nf_size]in size|-*;lia.
+     * exists(vass na sa A::Γ),(nfProof nB),B,nB,sSProp. split.
+       -- apply C.dn_normal_proof;assumption.
+       -- cbn[nf_size]in size|-*;lia.
+   + exfalso. now eapply deep_whne_not_product.
+ - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
+   + apply C.dn_whnf_prod.
+   + exact reducing1_1.
+Qed.
+
+Lemma nested_lambda_nonproof_children Γ na sa sb A B b n T nT s
  (cert:C.deep_normal Σ Γ (tLambda na sa sb A B b) n T nT s)
  (nonproof:Sort.is_sprop s=false) :
  nested_term_below Γ A (nf_size n) * (∑ Δ, nested_term_below Δ b (nf_size n)).
@@ -87,6 +133,16 @@ Proof.
  - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
    + apply C.dn_whnf_lambda.
    + exact reducing1_1.
+Qed.
+
+Lemma nested_lambda_normal_children Γ na sa sb A B b n T nT s
+ (cert:C.deep_normal Σ Γ(tLambda na sa sb A B b)n T nT s):
+ nested_term_below Γ A(nf_size n) * (∑ Δ,nested_term_below Δ b(nf_size n)).
+Proof.
+ destruct(Sort.is_sprop s)eqn:proof_sort.
+ - unfold C.deep_normal in cert. depelim cert;[congruence|].
+   eapply nested_lambda_proof_children;eassumption.
+ - eapply nested_lambda_nonproof_children;eassumption.
 Qed.
 
 Lemma nested_product_sorted Γ na sa sb A B T
@@ -129,7 +185,7 @@ Proof.
  destruct(PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cert sorted) as [U normal].
  exact(nested_inductive_normal_children wfΣ hInj hNorm _ _ _ _ _ _ normal).
 Qed.
-Lemma nested_source_descent_rank (prop_mode:use_sprop=false) Γ t Δ child n T nT s
+Lemma nested_source_descent_rank Γ t Δ child n T nT s
  (cert:C.deep_normal Σ Γ t n T nT s)
  (edge:nested_source_descent Σ (Δ,child)(Γ,t)) :
  ∥ positivity_step Σ Γ t child + (∑ Ξ, nested_term_below Ξ child(nf_size n)) ∥.
@@ -137,10 +193,8 @@ Proof.
  depelim edge.
  - apply sq;right. eexists. exact(nested_product_term_children _ _ _ _ _ _ _ _ _ _ cert).1.
  - apply sq;right. eexists. exact(nested_product_term_children _ _ _ _ _ _ _ _ _ _ cert).2.
- - apply sq;right. eexists. exact(nested_lambda_normal_children _ _ _ _ _ _ _ _ _ _ _ cert
-     (nested_normal_prop_sort prop_mode _ _ _ _ _ _ cert)).1.
- - apply sq;right. exact(nested_lambda_normal_children _ _ _ _ _ _ _ _ _ _ _ cert
-     (nested_normal_prop_sort prop_mode _ _ _ _ _ _ cert)).2.
+ - apply sq;right. eexists. exact(nested_lambda_normal_children _ _ _ _ _ _ _ _ _ _ _ cert).1.
+ - apply sq;right. exact(nested_lambda_normal_children _ _ _ _ _ _ _ _ _ _ _ cert).2.
  - match goal with member:In _ _ |- _ =>
      destruct(All_In _ _ _ member (nested_inductive_term_children _ _ _ _ _ _ _ _ cert)) as [below] end.
    apply sq;right. eexists. exact below.
@@ -159,7 +213,7 @@ Proof.
  revert n T nT s cert rank.
  induction access as [t below head_ih]. intros n T nT s cert rank.
  constructor. intros [Δ child] edge.
- destruct(nested_source_descent_rank prop_mode _ _ _ _ _ _ _ _ cert edge)
+ destruct(nested_source_descent_rank _ _ _ _ _ _ _ _ cert edge)
    as [choice].
  destruct choice as [step | [Ξ [m [U [nU [su [next smaller]]]]]]].
  - eapply nested_source_accessibility_context.
