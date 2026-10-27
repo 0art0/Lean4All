@@ -8,3 +8,5 @@ theories/PCUICToTemplate.v
 theories/PCUICToTemplateOccurrence.v
 theories/PCUICToTemplateTests.v
 theories/PCUICNestedTypingTests.v
+theories/PCUICToTemplateVariance.v
+theories/PCUICToTemplateVarianceTests.v
