@@ -5,7 +5,8 @@
    lean4export NDJSON format (export/FORMAT.md) or a Lean export of
    lean4export 3.1 (the dialect is detected from the meta line; --rocq or
    --lean insists on one: a file of the other dialect is DECLINED), runs
-   [TemplateExportPipeline.unified_main] with the direct kernel checker
+   [Driver.streamed_main], proved equal to [TemplateExportPipeline.unified_main],
+   with the direct kernel checker
    ([check_template_kernel_environment]) at sprop = true (--sprop, the
    default: SProp and no Prop) or false (--prop: Prop and no SProp), and the
    guard checkers [Driver.executable_guard] and [Driver.executable_template_guard]
@@ -110,12 +111,11 @@ let declined msg = prerr_endline ("declined: " ^ msg); verdict "DECLINED" 2
 
 let write output text =
   match output with
-  | Some path -> Out_channel.with_open_bin path (fun oc -> Out_channel.output_string oc text)
+  | Some path -> Out_channel.with_open_bin path (fun oc -> Byte_string.output oc text)
   | None -> ()
 
 let run o input output =
-  let text = In_channel.with_open_bin input In_channel.input_all in
-  let s = Shell.to_bytestring text in
+  let s = Byte_string.read_snapshot input in
   (* --rocq/--lean: refuse a file detected as the other dialect; a file
      with no meta line goes on to its PARSE ERROR. *)
   (match o.dialect, ImportUnified.detect_dialect s with
@@ -125,23 +125,22 @@ let run o input output =
   if o.reprint then begin
     match ImportUnified.reprint s with
     | Some out ->
-      let out = Shell.of_bytestring out in
-      (match output with Some _ -> write output out | None -> print_string out);
+      (match output with Some _ -> write output out | None -> Byte_string.output stdout out);
       exit 0
     | None -> verdict "PARSE ERROR" 2
   end;
   let sprop = o.prop <> Some true in
   let gc = Driver.executable_guard
   and tgc = Driver.executable_template_guard in
-  match unified_main gc tgc sprop s with
+  match Driver.streamed_main gc tgc sprop s with
   | CheckAccepted out ->
-    write output (Shell.of_bytestring out);
+    write output out;
     if o.explain then
       prerr_endline "validated: the checked environment is the input up to the normal form";
     (match o.back with
      | Some path ->
        (match Driver.back_of s out with
-        | Some b -> write (Some path) (Shell.of_bytestring b)
+        | Some b -> write (Some path) b
         | None -> prerr_endline "back: no back-translation (unexpected after ACCEPT)")
      | None -> ());
     verdict "ACCEPT" 0
@@ -176,3 +175,5 @@ let () =
   | Stack_overflow -> declined "recursion stack exhausted (raise it with ulimit -s)"
   | Out_of_memory -> declined "out of memory"
   | Sys_error msg -> declined msg
+  | Unix.Unix_error (error, call, path) ->
+      declined (call ^ " " ^ path ^ ": " ^ Unix.error_message error)

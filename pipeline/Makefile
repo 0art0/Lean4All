@@ -10,7 +10,8 @@
 #                   output is a fixpoint, run the negative tests, the Lean
 #                   fixtures and crafted exports (fixtures/lean), --reprint,
 #                   --bisect, --explain, --back and the usage errors
-#                   (run_tests.sh)
+#                   (run_tests.sh), compact-runtime tests and the original/
+#                   fused reader differential tests (test_streaming.py)
 #   ./checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE]
 #                 [--reprint] INPUT [OUTPUT]
 #                   check INPUT, a file of the rocq4all dialect of the
@@ -31,8 +32,8 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-PKGS := rocq-runtime.kernel
-SHELL_ML := shell.ml main.ml export_tests.ml
+PKGS := rocq-runtime.kernel,unix
+SHELL_ML := byte_string.ml shell.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -66,11 +67,20 @@ checker.exe: _build/.stamp
 export_tests.exe: _build/.stamp
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa export_tests.cmx -o ../$@
 
-test: all
+runtime_tests.exe: _build/.stamp runtime_tests.ml
+	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa runtime_tests.ml -o $@
+
+legacy_checker.exe: _build/.stamp main.ml
+	sed 's/Driver.streamed_main/TemplateExportPipeline.unified_main/g' main.ml > _build/main_legacy.ml
+	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
+
+test: all runtime_tests.exe legacy_checker.exe
+	./runtime_tests.exe
 	sh run_tests.sh
+	python3 test_streaming.py
 
 clean:
-	rm -rf extracted _build tests checker.exe export_tests.exe \
+	rm -rf extracted _build tests checker.exe export_tests.exe runtime_tests.exe legacy_checker.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
 .PHONY: all test clean
