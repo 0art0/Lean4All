@@ -10,7 +10,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete
   PCUICComputationalNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
+From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversion TemplateConversionFoundations
   TemplateConversionTwoContexts TemplateConversionSplitTotality TemplateConversionAgreements
   TemplateDirectCheck TemplateDirectCheckArguments TemplateDirectCheckHeads
   TemplateDirectCheckSpines TemplateDirectCheckAcceptance TemplateDirectCheckCasts
@@ -105,6 +105,44 @@ Proof using All.
   eapply direct_bind_some.
   - exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ typedb typedA acceptedb).
   - eapply direct_bind_some; [exact readt|apply hasdef_ret].
+Qed.
+
+Lemma direct_check_all_accepts Γ A s (sorted : typing Σ Γ A (tSort s)) :
+  forall xs values,
+    All2 (fun x v => typing Σ Γ x A × direct_inference_accepts Σ Γ x (v tt)) xs values ->
+    direct_check_all declarations universes (trans_local Γ) values (trans A) ↦ Some tt.
+Proof using All.
+  intros xs values walk.
+  induction walk as [|x v xs values [typed accepted] _ IH]; cbn [direct_check_all].
+  - apply hasdef_ret.
+  - eapply direct_bind_some; [|exact IH].
+    exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ typed sorted accepted).
+Qed.
+
+Lemma direct_array_literal_accepts (valid_sort : sort -> bool)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ a c cd typeof default values
+    (hc : primitive_constant Σ primArray = Some c) (hd : declared_constant Σ c cd)
+    (hyps : primitive_typing_hyps typing Σ Γ (primArray; primArrayModel a))
+    (acceptedA : direct_inference_accepts Σ Γ a.(array_type) typeof)
+    (acceptedd : direct_inference_accepts Σ Γ a.(array_default) (default tt))
+    (acceptedxs : All2 (fun x v => direct_inference_accepts Σ Γ x (v tt)) a.(array_value) values) :
+  direct_array_literal declarations universes valid_sort (trans_local Γ) a.(array_universe) (trans a.(array_type)) typeof default values
+    ↦ Some (trans (prim_type (primArray; primArrayModel a) c)).
+Proof using All.
+  depelim hyps.
+  unfold direct_array_literal.
+  try rw template_universes_retroknowledge.
+  unfold primitive_constant in hc. cbn in hc. rw hc.
+  rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations _ translated) _ _ hd).
+  rw (proj2 (valid_sort_spec (sType a.(array_universe))) wfl).
+  eapply direct_bind_some.
+  { exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ (tSort (sType a.(array_universe))) _ _ hty (type_Sort _ _ (sType a.(array_universe)) (typing_wf_local hty) wfl) acceptedA). }
+  eapply direct_bind_some.
+  { exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ hdef hty acceptedd). }
+  eapply direct_bind_some.
+  { exact (direct_check_all_accepts _ _ _ hty _ _ (All2_All_mix_left hvalue acceptedxs)). }
+  rw prim_type_equation_4. cbn zeta. cbn [trans]. apply hasdef_ret.
 Qed.
 
 Lemma direct_apply_accepts Γ na sa sb A B f a inferred argument

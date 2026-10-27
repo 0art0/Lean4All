@@ -32,6 +32,9 @@ Local Open Scope type_scope.
     This is a syntactic adaptation relation, not Template declarative conversion. *)
 Inductive template_adaptation : Ast.term -> Ast.term -> Type :=
 | adapt_refl t : template_adaptation t t
+| adapt_array u xs d A xs' d' A' :
+    All2 template_adaptation xs xs' -> template_adaptation d d' -> template_adaptation A A' ->
+    template_adaptation (Ast.tArray u xs d A) (Ast.tArray u xs' d' A')
 | adapt_cast t kind A t' : template_adaptation t t' ->
     template_adaptation (Ast.tCast t kind A) t'
 | adapt_prod na A B A' B' : template_adaptation A A' -> template_adaptation B B' ->

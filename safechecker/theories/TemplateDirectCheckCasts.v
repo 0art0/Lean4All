@@ -64,6 +64,9 @@ Fixpoint direct_cast_view declarations
   | Ast.tCoFix ds n => Ast.tCoFix (map (fun d => TemplateBasicAst.map_def
       (direct_cast_view declarations valid_instance) (direct_cast_view declarations valid_instance) d) ds) n
   | Ast.tProj p c => Ast.tProj p (direct_cast_view declarations valid_instance c)
+  | Ast.tArray u xs d A => Ast.tArray u
+      (map (direct_cast_view declarations valid_instance) xs)
+      (direct_cast_view declarations valid_instance d) (direct_cast_view declarations valid_instance A)
   | Ast.tInd _ _ | Ast.tConstruct _ _ _ => direct_global_checked_view declarations valid_instance raw
   | _ => raw
   end.
@@ -137,13 +140,18 @@ Fixpoint template_direct_infer_terms declarations universes
   | Ast.tProj p c =>
       direct_projection declarations universes Γ p (direct_cast_view declarations valid_instance c)
         (template_direct_infer_terms declarations universes valid_sort valid_instance guard c Γ)
+  | Ast.tArray u xs d A =>
+      direct_array_literal declarations universes valid_sort Γ u (direct_cast_view declarations valid_instance A)
+        (template_direct_infer_terms declarations universes valid_sort valid_instance guard A Γ)
+        (fun _ => template_direct_infer_terms declarations universes valid_sort valid_instance guard d Γ)
+        (map (fun x => fun _ : unit => template_direct_infer_terms declarations universes valid_sort valid_instance guard x Γ) xs)
   | Ast.tInd _ _ | Ast.tConstruct _ _ _ =>
       direct_global_infer declarations universes valid_instance Γ raw
   | _ => template_direct_infer declarations universes valid_sort valid_instance raw Γ
   end.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
     (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     {declarations : Ast.Env.global_declarations}
@@ -265,6 +273,8 @@ Proof.
     split; [reflexivity|]. split; [reflexivity|]. split; apply ih.
   - apply adapt_cofix. induction mfix as [|d ds tail]; constructor; [|exact tail].
     split; [reflexivity|]. split; [reflexivity|]. split; apply ih.
+- apply adapt_array; [|apply ih|apply ih].
+    match goal with |- All2 _ ?xs _ => induction xs as [|x rest tail] end; constructor; [apply ih|exact tail].
 Qed.
 
 Context (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
@@ -365,6 +375,9 @@ Proof.
     + intros Ξ wfΞ. apply All_map.
       clear same. induction mfix as [|d ds tail]; [constructor|].
       constructor; [now apply ih|exact tail].
+- cbn [template_direct_infer_terms direct_cast_view].
+    eapply (direct_array_literal_correct wfΣ hInj hNorm hComparison translated conversion valid_sort valid_sort_spec Γ wfΓ); [now apply ih|now apply ih|].
+    match goal with |- All2 _ (map _ ?xs) _ => induction xs as [|x rest tail] end; cbn [map]; constructor; [now apply ih|exact tail].
 Qed.
 
 Theorem template_direct_infer_terms_correct raw Γ (wfΓ : wf_local Σ Γ) :
@@ -425,17 +438,19 @@ Context {cf : checker_flags} {gc : GuardChecker}
   {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (model : direct_check_model Σ).
 Let wfΣ := model.(direct_model_environment).
+Let retro : RetroknowledgeWellformed Σ :=
+  retroknowledge_wellformed_of_free Σ (hfree := model.(direct_model_primitive_free)).
 Let hInj := model.(direct_model_injectivity).
 Let hNorm := model.(direct_model_normalization).
 Let hComparison := model.(direct_model_comparison).
 Let translated := model.(direct_model_translation).
 Let conversion := model.(direct_model_conversion).
 Definition template_direct_model_infer_terms_view_correct :=
-  template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison translated conversion.
+  template_direct_infer_terms_view_correct wfΣ (retro := retro) hInj hNorm hComparison translated conversion.
 Definition template_direct_model_infer_terms_total :=
-  template_direct_infer_terms_total wfΣ hInj hNorm hComparison translated conversion.
+  template_direct_infer_terms_total wfΣ (retro := retro) hInj hNorm hComparison translated conversion.
 Definition template_direct_model_infer_terms_sound :=
-  template_direct_infer_terms_sound wfΣ hInj hNorm hComparison translated conversion.
+  template_direct_infer_terms_sound wfΣ (retro := retro) hInj hNorm hComparison translated conversion.
 End ModelCorrectness.
 
 Definition template_direct_infer_casts declarations universes
@@ -443,43 +458,43 @@ Definition template_direct_infer_casts declarations universes
     `{backend : template_split_backend declarations universes} valid_sort valid_instance :=
   template_direct_infer_terms declarations universes valid_sort valid_instance (fun _ _ _ => false).
 
-Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
-  @template_direct_infer_terms_view_correct cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
+  @template_direct_infer_terms_view_correct cf gc gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Arguments template_direct_infer_casts_view_correct {cf gc gcc Σ} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
-Definition template_direct_infer_casts_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Arguments template_direct_infer_casts_view_correct {cf gc gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
+Definition template_direct_infer_casts_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
-  @template_direct_infer_terms_correct cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
+  @template_direct_infer_terms_correct cf gc gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Arguments template_direct_infer_casts_correct {cf gc gcc Σ} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
+Arguments template_direct_infer_casts_correct {cf gc gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
 
-Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
-  @template_direct_infer_terms_total cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
+  @template_direct_infer_terms_total cf gc gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Definition template_direct_infer_casts_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_direct_infer_casts_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
-  @template_direct_infer_terms_sound cf gc gcc Σ wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion
+  @template_direct_infer_terms_sound cf gc gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Arguments template_direct_infer_casts_total {cf gc gcc Σ} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
-Arguments template_direct_infer_casts_sound {cf gc gcc Σ} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
+Arguments template_direct_infer_casts_total {cf gc gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
+Arguments template_direct_infer_casts_sound {cf gc gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
 
 Definition direct_casts_domain {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) :

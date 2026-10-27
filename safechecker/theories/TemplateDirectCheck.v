@@ -168,6 +168,42 @@ Context (declarations : E.global_declarations) (universes : template_universe_co
 
 Context `{backend : template_split_backend declarations universes}.
 
+(** Primitive literals.  A scalar literal has the type registered in the
+    retroknowledge; an array literal additionally checks its universe, its
+    element type, its default and its values. *)
+Definition direct_scalar_literal (registered : option kername) : partial (option T.term) :=
+  p_ret (match registered with
+    | Some c => match template_lookup declarations c with
+        | Some (E.ConstantDecl _) => Some (T.tConst c [])
+        | _ => None end
+    | None => None end).
+
+Fixpoint direct_check_all Γ (values : list (unit -> partial (option T.term))) (A : T.term) :
+    partial (option unit) :=
+  match values with
+  | [] => p_ret (Some tt)
+  | v :: vs => direct_bind (direct_check declarations universes Γ (v tt) A)
+      (fun _ => direct_check_all Γ vs A)
+  end.
+
+Definition direct_array_literal Γ (u : Universe.t) (A : T.term)
+    (typeof : partial (option T.term)) (default : unit -> partial (option T.term))
+    (values : list (unit -> partial (option T.term))) : partial (option T.term) :=
+  match universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_array) with
+  | None => p_ret None
+  | Some c =>
+      match template_lookup declarations c with
+      | Some (E.ConstantDecl _) =>
+      if valid_sort (sType u) then
+        direct_bind (direct_check declarations universes Γ typeof (T.tSort (sType u))) (fun _ =>
+        direct_bind (direct_check declarations universes Γ (default tt) A) (fun _ =>
+        direct_bind (direct_check_all Γ values A) (fun _ =>
+        p_ret (Some (T.mkApps (T.tConst c [u]) [A])))))
+      else p_ret None
+      | _ => p_ret None
+      end
+  end.
+
 Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option T.term) :=
   match raw with
   | T.tRel n => p_ret (option_map (fun d => T.lift0 (S n) d.(TB.decl_type)) (nth_error Γ n))
@@ -192,6 +228,12 @@ Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option
           (map (fun a => (a, fun _ : unit => template_direct_infer a Γ)) args)
           (template_direct_infer f Γ)
       end
+  | T.tInt _ => direct_scalar_literal universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_int63)
+  | T.tFloat _ => direct_scalar_literal universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_float64)
+  | T.tString _ => direct_scalar_literal universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_string)
+  | T.tArray u xs d A =>
+      direct_array_literal Γ u A (template_direct_infer A Γ) (fun _ => template_direct_infer d Γ)
+        (map (fun x => fun _ : unit => template_direct_infer x Γ) xs)
   | _ => p_ret None
   end.
 End Algorithm.
@@ -210,7 +252,7 @@ Lemma direct_bind_none {X Y} (p : partial (option X)) (k : X -> partial (option 
 Proof. intro hp. unfold direct_bind. eapply hasdef_bind; [exact hp|apply hasdef_ret]. Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hfree : PrimitiveFree Σ} {retro : RetroknowledgeWellformed Σ}
     (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     {declarations : E.global_declarations}
@@ -473,6 +515,122 @@ Context (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance
     (valid_instance_spec : forall univs u,
       valid_instance univs u = true <-> consistent_instance_ext Σ univs u).
 
+Lemma direct_Int_literal_correct Γ (wfΓ : wf_local Σ Γ) x :
+  direct_inference_correct Γ (T.tInt x) (direct_scalar_literal declarations (primitive_constant Σ primInt)).
+Proof.
+  unfold direct_scalar_literal.
+  destruct (primitive_constant Σ primInt) as [c|] eqn:hc; [|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (template_lookup declarations c) as [[raw|raw]|] eqn:found;
+    [|exists None; split; [apply hasdef_ret|exact I]|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (direct_global_lookup translated c (E.ConstantDecl raw) found) as [[cd|md] [declared' erased]];
+    [|cbn [trans_global_decl] in erased; destruct (trans_minductive_body c md); discriminate].
+  pose proof (declared := declared_constant_from_gen (Σ := Σ) declared').
+  pose proof (inv := retro _ _ _ hc declared).
+  eexists (Some _). split; [apply hasdef_ret|]. apply sq.
+  exists (tPrim (primInt; primIntModel x)), (prim_type (primInt; primIntModel x) c).
+  split; [split; [|reflexivity]|].
+  - exact (type_Prim _ _ (primInt; primIntModel x) _ _ wfΓ hc declared inv ltac:(constructor)).
+  - rewrite prim_type_equation_1. reflexivity.
+Qed.
+
+Lemma direct_Float_literal_correct Γ (wfΓ : wf_local Σ Γ) x :
+  direct_inference_correct Γ (T.tFloat x) (direct_scalar_literal declarations (primitive_constant Σ primFloat)).
+Proof.
+  unfold direct_scalar_literal.
+  destruct (primitive_constant Σ primFloat) as [c|] eqn:hc; [|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (template_lookup declarations c) as [[raw|raw]|] eqn:found;
+    [|exists None; split; [apply hasdef_ret|exact I]|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (direct_global_lookup translated c (E.ConstantDecl raw) found) as [[cd|md] [declared' erased]];
+    [|cbn [trans_global_decl] in erased; destruct (trans_minductive_body c md); discriminate].
+  pose proof (declared := declared_constant_from_gen (Σ := Σ) declared').
+  pose proof (inv := retro _ _ _ hc declared).
+  eexists (Some _). split; [apply hasdef_ret|]. apply sq.
+  exists (tPrim (primFloat; primFloatModel x)), (prim_type (primFloat; primFloatModel x) c).
+  split; [split; [|reflexivity]|].
+  - exact (type_Prim _ _ (primFloat; primFloatModel x) _ _ wfΓ hc declared inv ltac:(constructor)).
+  - rewrite prim_type_equation_2. reflexivity.
+Qed.
+
+Lemma direct_String_literal_correct Γ (wfΓ : wf_local Σ Γ) x :
+  direct_inference_correct Γ (T.tString x) (direct_scalar_literal declarations (primitive_constant Σ primString)).
+Proof.
+  unfold direct_scalar_literal.
+  destruct (primitive_constant Σ primString) as [c|] eqn:hc; [|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (template_lookup declarations c) as [[raw|raw]|] eqn:found;
+    [|exists None; split; [apply hasdef_ret|exact I]|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (direct_global_lookup translated c (E.ConstantDecl raw) found) as [[cd|md] [declared' erased]];
+    [|cbn [trans_global_decl] in erased; destruct (trans_minductive_body c md); discriminate].
+  pose proof (declared := declared_constant_from_gen (Σ := Σ) declared').
+  pose proof (inv := retro _ _ _ hc declared).
+  eexists (Some _). split; [apply hasdef_ret|]. apply sq.
+  exists (tPrim (primString; primStringModel x)), (prim_type (primString; primStringModel x) c).
+  split; [split; [|reflexivity]|].
+  - exact (type_Prim _ _ (primString; primStringModel x) _ _ wfΓ hc declared inv ltac:(constructor)).
+  - rewrite prim_type_equation_3. reflexivity.
+Qed.
+
+Lemma direct_check_all_correct Γ A s (sorted : typing Σ Γ A (tSort s)) :
+  forall xs values, All2 (fun x v => direct_inference_correct Γ x (v tt)) xs values ->
+  exists result, direct_check_all declarations universes (trans_local Γ) values (trans A) ↦ result /\
+    match result with
+    | None => True
+    | Some _ => ∥ ∑ xs', All (fun x => typing Σ Γ x A) xs' * (map trans xs' = xs) ∥
+    end.
+Proof.
+  intros xs values walk. induction walk as [|x v xs values correct _ IH].
+  - exists (Some tt). split; [apply hasdef_ret|]. apply sq. exists []. split; constructor.
+  - destruct (direct_check_correct Γ x (v tt) A s sorted correct) as [[r|] [hv specv]].
+    + destruct IH as [[rest|] [hrest specrest]].
+      * eexists (Some _). split; [exact (direct_bind_some _ _ _ _ hv hrest)|].
+        destruct specv as [[x' [typedx erasedx]]]. destruct specrest as [[xs' [typedxs erasedxs]]].
+        apply sq. exists (x' :: xs'). split; [constructor; assumption|]. cbn [map]. congruence.
+      * exists None. split; [exact (direct_bind_some _ _ _ _ hv hrest)|exact I].
+    + exists None. split; [cbn [direct_check_all]; exact (direct_bind_none _ _ hv)|exact I].
+Qed.
+
+Lemma direct_array_literal_correct Γ (wfΓ : wf_local Σ Γ) u A d xs typeof default values
+    (typeC : direct_inference_correct Γ A typeof)
+    (defaultC : direct_inference_correct Γ d (default tt))
+    (valuesC : All2 (fun x v => direct_inference_correct Γ x (v tt)) xs values) :
+  direct_inference_correct Γ (T.tArray u xs d A) (direct_array_literal declarations universes valid_sort (trans_local Γ) u A typeof default values).
+Proof.
+  unfold direct_array_literal.
+  change (universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_array))
+    with (primitive_constant Σ primArray).
+  destruct (primitive_constant Σ primArray) as [c|] eqn:hc; [|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (template_lookup declarations c) as [[raw|raw]|] eqn:found;
+    [|exists None; split; [apply hasdef_ret|exact I]|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (direct_global_lookup translated c (E.ConstantDecl raw) found) as [[cd|md] [declared' erased]];
+    [|cbn [trans_global_decl] in erased; destruct (trans_minductive_body c md); discriminate].
+  pose proof (declared := declared_constant_from_gen (Σ := Σ) declared').
+  pose proof (inv := retro _ _ _ hc declared).
+  destruct (valid_sort (sType u)) eqn:valid; [|exists None; split; [apply hasdef_ret|exact I]].
+  pose proof (wfu := proj1 (valid_sort_spec _) valid).
+  pose proof (sortedU := type_Sort _ _ _ wfΓ wfu).
+  destruct (direct_check_correct Γ A typeof (tSort (sType u)) _ sortedU typeC) as [[r1|] [h1 spec1]];
+    [|exists None; split; [exact (direct_bind_none _ _ h1)|exact I]].
+  destruct spec1 as [[A' [typedA erasedA]]].
+  pose proof (C2 := direct_check_correct Γ d (default tt) A' (sType u) typedA defaultC).
+  destruct C2 as [[r2|] [h2 spec2]];
+    [|exists None; split; [rewrite <- erasedA; eapply direct_bind_some; [exact h1|exact (direct_bind_none _ _ h2)]|exact I]].
+  destruct spec2 as [[d' [typedd erasedd]]].
+  pose proof (C3 := direct_check_all_correct Γ A' (sType u) typedA xs values valuesC).
+  destruct C3 as [[r3|] [h3 spec3]];
+    [|exists None; split; [rewrite <- erasedA; eapply direct_bind_some; [exact h1|eapply direct_bind_some; [exact h2|exact (direct_bind_none _ _ h3)]]|exact I]].
+  destruct spec3 as [[xs' [typedxs erasedxs]]].
+  eexists (Some _). split.
+  { rewrite <- erasedA. eapply direct_bind_some; [exact h1|eapply direct_bind_some; [exact h2|eapply direct_bind_some; [exact h3|apply hasdef_ret]]]. }
+  apply sq.
+  set (a := {| array_universe := u; array_type := A'; array_default := d'; array_value := xs' |}).
+  exists (tPrim (primArray; primArrayModel a)), (prim_type (primArray; primArrayModel a) c).
+  split; [split|].
+  - exact (type_Prim _ _ (primArray; primArrayModel a) _ _ wfΓ hc declared inv (prim_array_hyps _ _ _ a wfu typedA typedd typedxs)).
+  - change (trans (tPrim (primArray; primArrayModel a))) with
+      (T.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))).
+    unfold a. cbn [array_universe array_type array_default array_value]. congruence.
+  - rewrite prim_type_equation_4. cbn zeta. unfold a. cbn [trans array_type array_universe]. try rewrite erasedA. reflexivity.
+Qed.
+
 Lemma direct_constant_correct Γ kn inst (wfΓ : wf_local Σ Γ) :
   direct_inference_correct Γ (T.tConst kn inst)
     (direct_constant declarations valid_instance kn inst).
@@ -577,6 +735,11 @@ Proof.
     rw map_id in complete.
     rw -(direct_mkApps_nonapp raw a args canonical). exact complete.
   - now apply direct_constant_correct.
+  - exact (direct_Int_literal_correct Γ wfΓ _).
+  - exact (direct_Float_literal_correct Γ wfΓ _).
+  - exact (direct_String_literal_correct Γ wfΓ _).
+  - apply direct_array_literal_correct; [exact wfΓ|now apply ih|now apply ih|].
+    match goal with |- All2 _ ?l _ => induction l as [|x xs xsIH] end; cbn [map]; constructor; [now apply ih|exact xsIH].
 Qed.
 
 Corollary template_direct_infer_total raw Γ (wfΓ : wf_local Σ Γ) :

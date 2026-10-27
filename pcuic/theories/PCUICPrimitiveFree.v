@@ -39,3 +39,21 @@ Proof. exact hfree. Qed.
 #[global] Instance primitive_free_arities_env (Σ : global_env_ext) kn mdecl
   {hfree : PrimitiveFree Σ} : PrimitiveFree (arities_env Σ kn mdecl).
 Proof. exact hfree. Qed.
+
+(** ** Well-registered primitives
+
+    A registered primitive constant must be declared with the invariants
+    the typing rule [type_Prim] asks for.  A primitive-free environment
+    satisfies this vacuously; a checked environment establishes it by
+    inspecting the declarations named by its retroknowledge. *)
+
+Class RetroknowledgeWellformed (Σ : global_env_ext) : Prop :=
+  retroknowledge_wellformed : forall tag c cdecl,
+    primitive_constant Σ tag = Some c -> declared_constant Σ c cdecl ->
+    primitive_invariants tag cdecl.
+
+#[global] Instance retroknowledge_wellformed_of_free (Σ : global_env_ext)
+  {hfree : PrimitiveFree Σ} : RetroknowledgeWellformed Σ.
+Proof.
+  intros tag c cdecl h. rewrite (primitive_free_constant _ _ hfree) in h. discriminate h.
+Qed.
