@@ -1,0 +1,84 @@
+(* Distributed under the terms of the MIT license. *)
+(** Raw non-opening calls preserve the represented-source invariant and terminate
+    locally. The representative may be typed in a checked extension (including
+    staged arities), while raw lookup and saturation use the completed prefix.
+    This bridge consumes exact source erasure and saturation; it neither assumes
+    typing of symbolic outputs nor proves repeated container opening finite. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateConversionEnvironmentModel
+ TemplateNestedPositivitySymbolicComputation TemplateNestedPositivityRepresentativeInvariant
+ TemplateNestedPositivityNormalization TemplateNestedPositivityOpeningTermination
+ PCUICNestedPositivitySourceAnnotations PCUICNestedPositivitySaturation
+ TemplateDirectKernelEnvironment.
+From Stdlib Require Import ssreflect ssrbool Relations.
+Import TemplateConversionTranslation TemplateConversionEnvironment.
+Local Open Scope type_scope.
+Set Default Goal Selector "!".
+Definition nested_represented_request {cf:checker_flags}{gc:GuardChecker}
+ (full:global_env_ext)(signature:nested_head_signature)q:Prop :=
+ ∥∑ Γ source,(#|Γ|=nested_inspection_depth q) *
+  ((trans source=nested_inspection_term q) *
+   (nested_head_saturated signature source * nested_represented_source full(Γ,source)))∥.
+Section Representation.
+Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+ {Σ:global_env_ext}(wfΣ:wf Σ)
+ {declarations:Ast.Env.global_declarations}
+ (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
+ (signature:nested_head_signature)(models:nested_signature_models Σ signature)
+ (full:global_env_ext)(wfFull:wf full)(extends_prefix:extends Σ.1 full.1)
+ (assumptions:direct_kernel_assumptions)(prop_mode:use_sprop=false).
+Theorem nested_represented_computation_transition kn child parent
+ (edge:nested_computation_descent declarations kn child parent):
+ nested_represented_request full signature parent -> nested_represented_request full signature child.
+Proof.
+ intros[[Γ[source[depth[erased[saturated represented]]]]]].
+ destruct(nested_computation_reflect wfΣ translated signature models kn child parent edge Γ source depth erased saturated)
+   as[[Δ[t[count[reduced[valid matched]]]]]].
+ apply sq. exists Δ,t. split;[exact count|]. split;[exact matched|]. split;[exact valid|].
+ eapply nested_represented_source_transition;[exact wfFull|exact assumptions|exact prop_mode| |exact represented].
+ apply nrt_computation. eapply nested_source_descent_extension;eassumption.
+Qed.
+Theorem nested_represented_computation_path kn child parent
+ (path:clos_refl_trans _ (nested_computation_descent declarations kn)child parent):
+ nested_represented_request full signature parent -> nested_represented_request full signature child.
+Proof.
+ induction path;intro represented.
+ - eapply nested_represented_computation_transition;eassumption.
+ - exact represented.
+ - apply IHpath1,IHpath2,represented.
+Qed.
+Theorem nested_represented_computation_accessible kn q
+ (represented:nested_represented_request full signature q):
+ Acc(nested_computation_descent declarations kn)q.
+Proof.
+ destruct represented as[[Γ[source[depth[erased[saturated represented]]]]]].
+ eapply(nested_symbolic_computation_accessible wfΣ translated signature models Γ source);
+ [|exact depth|exact erased|exact saturated].
+ eapply nested_source_accessibility_prefix;[exact wfFull|exact extends_prefix|].
+ eapply nested_represented_source_accessible;eassumption.
+Qed.
+Corollary nested_represented_annotated_path_computation kn Γ source root q
+ (path:clos_refl_trans _ (nested_representative_transition full)(Γ,source)root)
+ (represented:nested_represented_source full root)
+ (depth:#|Γ|=nested_inspection_depth q)
+ (erased:trans source=nested_inspection_term q)
+ (saturated:nested_head_saturated signature source):
+ Acc(nested_computation_descent declarations kn)q.
+Proof.
+ apply nested_represented_computation_accessible.
+ apply sq. exists Γ,source. split;[exact depth|]. split;[exact erased|]. split;[exact saturated|].
+ eapply nested_represented_source_path;eassumption.
+Qed.
+Lemma nested_typed_request_represented Γ source T q
+ (typed:typing full Γ source T)
+ (depth:#|Γ|=nested_inspection_depth q)
+ (erased:trans source=nested_inspection_term q)
+ (saturated:nested_head_saturated signature source):nested_represented_request full signature q.
+Proof.
+ apply sq. exists Γ,source. split;[exact depth|]. split;[exact erased|]. split;[exact saturated|].
+ eapply nested_typed_source_represented;exact typed.
+Qed.
+End Representation.

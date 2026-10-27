@@ -1,0 +1,80 @@
+(* Distributed under the terms of the MIT license. *)
+(** Exact reflection and local termination of non-opening inspection calls.
+    Symbolic sources need saturation and hereditary source accessibility, but
+    no typing judgment. Computational representatives may be typed in a checked
+    extension of the completed prefix used by raw declaration lookup. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations
+ TemplateNestedPositivity TemplateNestedPositivityTotal TemplateNestedPositivityOpeningTermination
+ TemplateNestedPositivityNormalization TemplateNestedPositivityReductionReflection
+ TemplateNestedPositivityReduction TemplateNestedPositivityFieldReadback
+ PCUICNestedPositivitySaturation PCUICNestedPositivitySaturationReduction.
+From Stdlib Require Import ssreflect ssrbool.
+Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
+Local Open Scope type_scope.
+Set Default Goal Selector "!".
+Definition nested_inspection_depth q : nat :=
+ match q with nt_argument _ depth _ | nt_constructor _ depth _ _ _ _ => depth | _=>0 end.
+Section Reflection.
+Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+ {Σ:global_env_ext}(wfΣ:wf Σ)
+ {declarations:Ast.Env.global_declarations}
+ (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
+ (signature:nested_head_signature)(models:nested_signature_models Σ signature).
+Lemma nested_symbolic_raw_reduct Γ t raw
+ (saturated:nested_head_saturated signature t)
+ (step:nested_template_reduct declarations(trans t)=Some raw):
+ ∥∑ child,nested_source_descent Σ(Γ,child)(Γ,t) *
+  (nested_head_saturated signature child * (trans child=raw))∥.
+Proof.
+ destruct(nested_positivity_reduct_reflect wfΣ translated signature models _ Γ _ saturated step)
+   as[[child[reduced erased]]].
+ apply sq. exists child. split;[now apply nsd_reduction|]. split;[|exact erased].
+ eapply nested_head_saturated_step;eassumption.
+Qed.
+Lemma nested_computation_reflect kn child parent
+ (edge:nested_computation_descent declarations kn child parent):
+ forall Γ source,#|Γ|=nested_inspection_depth parent -> trans source=nested_inspection_term parent ->
+ nested_head_saturated signature source ->
+ ∥∑ Δ t,(#|Δ|=nested_inspection_depth child) *
+  (nested_source_descent Σ(Δ,t)(Γ,source) *
+   (nested_head_saturated signature t * (trans t=nested_inspection_term child)))∥.
+Proof.
+ destruct edge as[edge ordinary]. destruct edge;cbn[nested_opens_container]in ordinary;try discriminate;
+ intros Γ original context_depth erased saturated;cbn[nested_inspection_term nested_inspection_depth]in *.
+ - destruct(template_trans_product_inv _ _ _ _ erased)as[sa[sb[domain[body[[same domain_erased]body_erased]]]]]. subst original.
+   apply andb_and in saturated as[left right]. apply sq. exists(vass na sa domain::Γ),body.
+   split;[cbn;now rw context_depth|]. split;[apply nsd_product_body|now split].
+ - assert(step:nested_template_reduct declarations(trans original)=Some(Ast.subst0[b]B))by(now rw erased).
+   destruct(nested_symbolic_raw_reduct Γ original _ saturated step)as[[source_next[reduced[valid same]]]].
+   apply sq. exists Γ,source_next. split;[exact context_depth|]. split;[exact reduced|now split].
+ - rw -erased in H. destruct(nested_symbolic_raw_reduct Γ original _ saturated H)as[[source_next[reduced[valid same]]]].
+   apply sq. exists Γ,source_next. split;[exact context_depth|]. split;[exact reduced|now split].
+ - destruct(template_trans_product_inv _ _ _ _ erased)as[sa[sb[domain[body[[same domain_erased]body_erased]]]]]. subst original.
+   apply andb_and in saturated as[left right]. apply sq. exists Γ,domain.
+   split;[exact context_depth|]. split;[apply nsd_product_domain|now split].
+ - destruct(template_trans_product_inv _ _ _ _ erased)as[sa[sb[domain[body[[same domain_erased]body_erased]]]]]. subst original.
+   apply andb_and in saturated as[left right]. apply sq. exists(vass na sa domain::Γ),body.
+   split;[cbn;now rw context_depth|]. split;[apply nsd_product_body|now split].
+ - assert(step:nested_template_reduct declarations(trans original)=Some(Ast.subst0[b]B))by(now rw erased).
+   destruct(nested_symbolic_raw_reduct Γ original _ saturated step)as[[source_next[reduced[valid same]]]].
+   apply sq. exists Γ,source_next. split;[exact context_depth|]. split;[exact reduced|now split].
+ - rw -erased in H. destruct(nested_symbolic_raw_reduct Γ original _ saturated H)as[[source_next[reduced[valid same]]]].
+   apply sq. exists Γ,source_next. split;[exact context_depth|]. split;[exact reduced|now split].
+Qed.
+Theorem nested_symbolic_computation_accessible Γ source
+ (normal:Acc(nested_source_descent Σ)(Γ,source)):
+ forall q,#|Γ|=nested_inspection_depth q -> trans source=nested_inspection_term q ->
+ nested_head_saturated signature source -> forall kn,Acc(nested_computation_descent declarations kn)q.
+Proof.
+ remember(Γ,source)as state eqn:erased in normal. revert Γ source erased.
+ induction normal as[state children ih]. intros Γ source erased q depth same saturated kn. subst state.
+ constructor. intros next edge.
+ destruct(nested_computation_reflect kn next q edge Γ source depth same saturated)
+   as[[Δ[t[count[reduced[valid matched]]]]]].
+ eapply(ih (Δ,t)reduced Δ t eq_refl next count matched valid kn).
+Qed.
+End Reflection.

@@ -577,9 +577,40 @@ Prop-mode kernel assumptions. Selected computation between openings likewise
 preserves the representative invariant, without assuming the symbolic term typed.
 A regression puts an older marker beneath a binder and into caches: the
 representative and restored field differ as exact terms, but have equal skeletons.
-These results still need to be assembled across every worker transition and
-connected to the raw inspection obligation. A well-founded opening measure and
-SProp source normalization remain obligations.
+`PCUICNestedPositivityRepresentativeDescent.v` preserves a typed representative
+through structural source calls, lifting omitted prefixes under binders and
+preserving the change in context depth. `TemplateNestedPositivityRepresentativeInvariant.v`
+combines these calls with declared container openings: the represented-source
+invariant and hereditary source accessibility hold along every finite annotated
+path under the existing Prop-mode kernel resources. The invariant permits
+annotation caches and binder declarations to differ, while retaining equal depth.
+
+`TemplateNestedPositivitySymbolicComputation.v` reflects every raw non-opening
+inspection edge to an annotated source edge with exact erasure, depth and
+saturation. `TemplateNestedPositivityRepresentedComputation.v` uses this to
+preserve the invariant through raw local calls and derive their accessibility.
+A representative may be typed in a checked extension, including staged arities;
+lookup and saturation still use the completed prefix. Source accessibility
+restricts from the extension to that prefix without typing symbolic terms.
+
+`TemplateNestedPositivityRepresentedInspection.v` now connects every raw
+inspection edge to that invariant. At each opening it recovers the declared
+original constructor and annotated abstraction, extends the symbolic signature,
+and establishes selected-marker freshness in the staged typing environment.
+Typed initial constructor requests initialize the invariant; every finite raw
+inspection path preserves it. Consequently local computation is accessible at
+every reachable opening, and full inspection accessibility is equivalent to
+opening-frontier accessibility for represented requests.
+
+`TemplateNestedPositivityOpeningCertificate.v` lifts this result through checked
+constructor/body lists. In Prop mode, opening-frontier accessibility for the
+initial constructor requests suffices to construct the existing block termination
+certificate and derive exhaustive block definedness. Source normalization and
+local field computation are derived from the existing kernel resources and
+constructor typing, with no separate premises for later symbolic fields.
+A well-founded opening measure and SProp source normalization remain obligations;
+finite-path invariant preservation does not establish that only finitely many
+containers can be opened. No new kernel assumption or runtime bound is introduced.
 
 `TemplateNestedPositivityOpeningTermination.v` splits inspection accessibility
 exactly into two obligations. Between openings, the existing source-descent
@@ -595,8 +626,9 @@ The block-level conditions convert in both directions to the existing
 accessibility for typed requests and typed container openings from the existing
 Prop-mode assumptions, including instantiated symbolic outputs. Its block-domain
 corollary combines the split with declared-source normalization. A decreasing
-measure for successive openings, together with propagation of local normalization
-to later symbolic openings, is still required for universal termination.
+measure for successive openings is still required for universal termination;
+the represented inspection invariant above now supplies propagation of local
+normalization across all raw openings in Prop mode.
 `TemplateNestedPositivityOpeningTerminationTests.v` checks both boundaries on raw
 untyped syntax: a beta loop has no openings but fails local accessibility, while
 a terminal lambda needs no normalization of its unvisited looping body. These

@@ -18,26 +18,37 @@ Section Reflection.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(marker owner:inductive)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
+Lemma nested_restored_source_descent_depth Γ source Δ child
+ (edge:nested_source_descent Σ(Δ,child)(Γ,source)):
+ forall parameters Γ',exists parameters' Δ' child',
+ nested_source_descent Σ(Δ',child')(Γ',nested_restore_marker marker owner parameters source) /\
+ annotation_skeleton child'=annotation_skeleton(nested_restore_marker marker owner parameters' child) /\
+ Nat.add #|Δ'| #|Γ|=Nat.add #|Δ| #|Γ'|.
+Proof.
+ dependent destruction edge;intros parameters Γ';cbn[nested_restore_marker].
+ - do 3 eexists. split;[apply nsd_product_domain|split;[reflexivity|cbn;lia]].
+ - do 3 eexists. split;[apply nsd_product_body|split;[reflexivity|cbn;lia]].
+ - do 3 eexists. split;[apply nsd_lambda_domain|split;[reflexivity|cbn;lia]].
+ - do 3 eexists. split;[apply nsd_lambda_body|split;[reflexivity|cbn;lia]].
+ - exists parameters,Γ',(nested_restore_marker marker owner parameters child).
+   destruct(eqb_spec ind marker);split;try solve[split;[reflexivity|cbn;lia]];apply nsd_argument.
+   + apply in_or_app;right. now apply in_map.
+   + now apply in_map.
+ - match goal with step:positivity_step _ _ _ _ |- _ =>
+    destruct(nested_restoration_step wfΣ marker owner parameters fresh _ _ _ step)
+      as[actual[restored same]] end.
+   exists parameters,Γ',actual. split;[|split;[exact same|cbn;lia]]. apply nsd_reduction.
+   now eapply positivity_step_context.
+Qed.
 Lemma nested_restored_source_descent Γ source Δ child
  (edge:nested_source_descent Σ(Δ,child)(Γ,source)):
  forall parameters Γ',exists parameters' Δ' child',
  nested_source_descent Σ(Δ',child')(Γ',nested_restore_marker marker owner parameters source) /\
  annotation_skeleton child'=annotation_skeleton(nested_restore_marker marker owner parameters' child).
 Proof.
- dependent destruction edge;intros parameters Γ';cbn[nested_restore_marker].
- - do 3 eexists. split;[apply nsd_product_domain|reflexivity].
- - do 3 eexists. split;[apply nsd_product_body|reflexivity].
- - do 3 eexists. split;[apply nsd_lambda_domain|reflexivity].
- - do 3 eexists. split;[apply nsd_lambda_body|reflexivity].
- - exists parameters,Γ',(nested_restore_marker marker owner parameters child).
-   destruct(eqb_spec ind marker);split;try reflexivity;apply nsd_argument.
-   + apply in_or_app;right. now apply in_map.
-   + now apply in_map.
- - match goal with step:positivity_step _ _ _ _ |- _ =>
-    destruct(nested_restoration_step wfΣ marker owner parameters fresh _ _ _ step)
-      as[actual[restored same]] end.
-   exists parameters,Γ',actual. split;[|exact same]. apply nsd_reduction.
-   now eapply positivity_step_context.
+ intros parameters Γ'.
+ destruct(nested_restored_source_descent_depth _ _ _ _ edge parameters Γ')
+   as[parameters'[Δ'[child'[step[aligned depth]]]]]. eauto.
 Qed.
 Theorem nested_restoration_accessibility Γ source parameters
  (normal:Acc(nested_source_descent Σ)(Γ,nested_restore_marker marker owner parameters source)):
