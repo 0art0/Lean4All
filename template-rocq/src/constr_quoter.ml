@@ -249,6 +249,9 @@ struct
     (* we assume that valid instances do not contain [Prop] or [SProp] *)
     to_coq_listl tuniverse (CArray.map_to_list quote_universe (Array.map Universe.make uarr))
 
+  let quote_univ_instance_universes us =
+    to_coq_listl tuniverse (CArray.map_to_list quote_universe us)
+
   (* a universe CONTEXT binds levels, not universes: [Instance.t] is a list
      of universes and [LevelInstance.t] a list of levels, and the two are
      different types in this tree *)
