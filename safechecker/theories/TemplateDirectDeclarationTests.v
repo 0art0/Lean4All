@@ -138,7 +138,7 @@ Ltac environment_test_exec :=
     MetaRocq.Common.Environment.Retroknowledge.retro_float64 MetaRocq.Common.Environment.Retroknowledge.retro_string
     MetaRocq.Common.Environment.Retroknowledge.retro_array
     declaration_test_prefix declaration_test_constant
-    declaration_test_type Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_relevance fst snd]; declaration_graph.
+    declaration_test_type Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_relevance Ast.Env.cst_quot fst snd]; declaration_graph.
 
 Example environment_checks_prefix_before_reference :
   direct_global_declarations false declaration_test_guard direct_reject_inductive

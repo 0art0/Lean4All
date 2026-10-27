@@ -525,7 +525,7 @@ Proof.
   destruct (direct_global_lookup translated c (E.ConstantDecl raw) found) as [[cd|md] [declared' erased]];
     [|cbn [trans_global_decl] in erased; destruct (trans_minductive_body c md); discriminate].
   pose proof (declared := declared_constant_from_gen (Σ := Σ) declared').
-  pose proof (inv := retro _ _ _ hc declared).
+  pose proof (inv := proj1 (retro _ _ _ hc declared)).
   eexists (Some _). split; [apply hasdef_ret|]. apply sq.
   exists (tPrim (primInt; primIntModel x)), (prim_type (primInt; primIntModel x) c).
   split; [split; [|reflexivity]|].
@@ -543,7 +543,7 @@ Proof.
   destruct (direct_global_lookup translated c (E.ConstantDecl raw) found) as [[cd|md] [declared' erased]];
     [|cbn [trans_global_decl] in erased; destruct (trans_minductive_body c md); discriminate].
   pose proof (declared := declared_constant_from_gen (Σ := Σ) declared').
-  pose proof (inv := retro _ _ _ hc declared).
+  pose proof (inv := proj1 (retro _ _ _ hc declared)).
   eexists (Some _). split; [apply hasdef_ret|]. apply sq.
   exists (tPrim (primFloat; primFloatModel x)), (prim_type (primFloat; primFloatModel x) c).
   split; [split; [|reflexivity]|].
@@ -561,7 +561,7 @@ Proof.
   destruct (direct_global_lookup translated c (E.ConstantDecl raw) found) as [[cd|md] [declared' erased]];
     [|cbn [trans_global_decl] in erased; destruct (trans_minductive_body c md); discriminate].
   pose proof (declared := declared_constant_from_gen (Σ := Σ) declared').
-  pose proof (inv := retro _ _ _ hc declared).
+  pose proof (inv := proj1 (retro _ _ _ hc declared)).
   eexists (Some _). split; [apply hasdef_ret|]. apply sq.
   exists (tPrim (primString; primStringModel x)), (prim_type (primString; primStringModel x) c).
   split; [split; [|reflexivity]|].
@@ -603,7 +603,7 @@ Proof.
   destruct (direct_global_lookup translated c (E.ConstantDecl raw) found) as [[cd|md] [declared' erased]];
     [|cbn [trans_global_decl] in erased; destruct (trans_minductive_body c md); discriminate].
   pose proof (declared := declared_constant_from_gen (Σ := Σ) declared').
-  pose proof (inv := retro _ _ _ hc declared).
+  pose proof (inv := proj1 (retro _ _ _ hc declared)).
   destruct (valid_sort (sType u)) eqn:valid; [|exists None; split; [apply hasdef_ret|exact I]].
   pose proof (wfu := proj1 (valid_sort_spec _) valid).
   pose proof (sortedU := type_Sort _ _ _ wfΓ wfu).

@@ -232,8 +232,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     the completed implementation even when the supplied validators also serve
     a later provisional environment. *)
 Local Definition settings : direct_complete_settings Σ := {|
-  direct_complete_model := completed_direct_check_model (retro := source_settings.(direct_complete_retro))
+  direct_complete_model := @completed_direct_check_model _ _ _ _ source_settings.(direct_complete_retro)
     source_settings.(direct_complete_environment) source_settings.(direct_complete_injectivity)
+    (direct_complete_heads source_settings)
     source_settings.(direct_complete_normalization) source_settings.(direct_complete_comparison)
     source_settings.(direct_complete_declarations) translated;
   direct_complete_sort := source_settings.(direct_complete_sort);

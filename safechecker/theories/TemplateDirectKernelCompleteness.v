@@ -27,7 +27,7 @@ Lemma direct_kernel_declaration_complete ds decls
     (valid : on_global_decls_data (lift_typing typing) univs retro ds kn d)
     (erased : trans_global_decl kn d = Some raw)
     (hinv : forall tag cdecl, direct_primitive_constant retro tag = Some kn -> d = ConstantDecl cdecl ->
-      primitive_invariants tag cdecl)
+      primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None)
     (hprefix : retroknowledge_wellformed_env (mk_global_env univs ds retro)) :
   direct_global_declaration use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
     univs retro decls kn raw ↦ Some raw.
@@ -58,9 +58,13 @@ Proof.
     2: { assert (shapes : forallb (fun tag => direct_primitive_shape tag (trans_constant_body cd)) (tag :: tags) = true).
          { apply forallb_forall. intros tag' hin. rw -registered in hin.
            apply (proj1 (direct_registered_tags_spec _ _ _)) in hin.
-           exact (direct_primitive_shape_complete _ _ wfΣ hNorm hInj tag' (hinv tag' cd hin eq_refl) valid). }
+           exact (direct_primitive_shape_complete _ _ kn wfΣ hNorm hInj tag' (hinv tag' cd hin eq_refl) valid). }
          rw shapes. apply hasdef_ret. }
-    destruct (direct_constant_declaration_complete settings cd valid) as [view [s computed]].
+    have forward : direct_forward_translation settings.
+    { intros kn' d' look.
+      destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased' found]].
+      exists rd. split; [exact erased'|exact found]. }
+    destruct (direct_constant_declaration_complete settings forward kn cd valid) as [view [s computed]].
     eapply direct_bind_some; [exact computed|]. rw view. apply hasdef_ret.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
@@ -74,7 +78,7 @@ Theorem direct_kernel_declarations_complete ds raws
     (valid : on_global_decls (lift_typing typing) univs retro ds)
     (erased : trans_global_decls ds = Some raws)
     (hretro : forall kn d, In (kn, d) ds -> forall tag cdecl, direct_primitive_constant retro tag = Some kn ->
-      d = ConstantDecl cdecl -> primitive_invariants tag cdecl)
+      d = ConstantDecl cdecl -> primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None)
   :
   direct_global_declarations use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
     univs retro raws ↦ Some raws.

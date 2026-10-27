@@ -100,6 +100,13 @@ Definition quot_eliminator_headb (Σ : global_env) (f : term) : bool :=
   | _ => false
   end.
 
+Lemma quot_eliminator_headb_const (Σ : global_env) c u :
+  quot_eliminator_headb Σ (tConst c u) = false.
+Proof.
+  unfold quot_eliminator_headb, quot_kind_of. cbn.
+  destruct (lookup_constant Σ c) as [d|]; cbn; [destruct (cst_quot d) as [k|]; [destruct k|]|]; reflexivity.
+Qed.
+
 (** The reduct applies the eliminator's function [f] to the element [a] of the
     [Quot.mk] node.  The node of that application is read off the schema: the
     domain of the function binder of the constant's type, which is the fourth

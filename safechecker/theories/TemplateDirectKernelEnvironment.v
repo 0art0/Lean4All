@@ -57,7 +57,7 @@ Proof.
          exists (Some (Ast.Env.ConstantDecl rawc)). split; [apply hasdef_ret|].
          assert (shape : forall tag', In tag' (tag :: tags) -> direct_primitive_shape tag' rawc = true).
          { intros tag' hin. exact (proj1 (forallb_forall _ _) shapes tag' hin). }
-         destruct (direct_primitive_shape_sound (mk_global_env univs ds retro) tag rawc (shape tag (or_introl eq_refl)))
+         destruct (direct_primitive_shape_sound (mk_global_env univs ds retro) kn tag rawc (shape tag (or_introl eq_refl)))
            as [d [typed [erased invs]]].
          apply sq. exists (ConstantDecl d).
          assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).

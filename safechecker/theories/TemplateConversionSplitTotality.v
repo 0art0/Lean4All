@@ -228,16 +228,16 @@ Lemma template_split_prim_present (parent : origin_view_problem (Σ := Σ)) p p'
  (rightShape : parent.(origin_request).(problem_right) = tPrim p')
  (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
  (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥) :
- template_split_prim_view wfΣ hInj hNorm hComparison parent <> None.
+ template_split_prim_view wfΣ hInj hHeads hNorm hComparison parent <> None.
 Proof.
  unfold template_split_prim_view.
  destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
  cbn in leftShape, rightShape. subst t u.
  cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted].
  cbv beta iota zeta.
- lazymatch goal with |- context [decide_positive_type_typed_using ?w ?i ?n ?c ?g hs] => destruct (decide_positive_type_typed_using w i n c g hs) eqn:leftPositive end.
+ lazymatch goal with |- context [decide_positive_type_typed_using ?w ?i ?q ?n ?c ?g hs] => destruct (decide_positive_type_typed_using w i q n c g hs) eqn:leftPositive end.
  2: { exfalso. exact (template_split_complete_positive _ _ _ _ positive leftPositive). }
- lazymatch goal with |- context [decide_positive_type_typed_using ?w ?i ?n ?c ?g ownSort] => destruct (decide_positive_type_typed_using w i n c g ownSort) eqn:rightPositive end.
+ lazymatch goal with |- context [decide_positive_type_typed_using ?w ?i ?q ?n ?c ?g ownSort] => destruct (decide_positive_type_typed_using w i q n c g ownSort) eqn:rightPositive end.
  2: { exfalso. exact (template_split_complete_positive _ _ _ _ ownPositive rightPositive). }
  try rw leftPositive. try rw rightPositive. cbv beta iota. discriminate.
 Qed.
@@ -471,22 +471,22 @@ Proof.
    apply (template_split_cofix_neutral_different es idx' ys _ (template_certified_source_neutral_head _ _ n) true).
  - exact (template_split_value_neutral_present wfΣ hInj hHeads hNorm hComparison parent evidence represented
      nonproof positive ownPositive leftNeutral rightNeutral neutrals).
- - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hHeads hNorm hComparison parent positive ownPositive);
      [destruct leftNeutral as [n]; apply sq; now apply doh_neutral|rw rightShape; apply sq; apply doh_prim| |exact opaqueMismatch].
    rw rightShape. destruct leftNeutral as [n].
    apply (template_split_prim_neutral_different p' _ (template_certified_source_neutral_head _ _ n) true).
- - apply (template_split_constructor_right_mismatch_present wfΣ hInj hNorm hComparison parent j l inst' args'
+ - apply (template_split_constructor_right_mismatch_present wfΣ hInj hHeads hNorm hComparison parent j l inst' args'
      rightShape positive ownPositive); [|exact constructorMismatch].
    rw shape. apply sq. apply doh_prim.
- - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hHeads hNorm hComparison parent positive ownPositive);
      [rw shape; apply sq; apply doh_prim|rw rightShape; apply sq; apply doh_cofix| |exact opaqueMismatch].
    apply Bool.orb_true_iff. left. rw shape rightShape.
    exact (template_split_prim_cofix_different p es idx' ys false).
- - apply (template_split_opaque_mismatch_present wfΣ hInj hNorm hComparison parent positive ownPositive);
+ - apply (template_split_opaque_mismatch_present wfΣ hInj hHeads hNorm hComparison parent positive ownPositive);
      [rw shape; apply sq; apply doh_prim|destruct rightNeutral as [n]; apply sq; now apply doh_neutral| |exact opaqueMismatch].
    rw shape. destruct rightNeutral as [n].
    apply (template_split_prim_neutral_different p _ (template_certified_source_neutral_head _ _ n) false).
- - exact (template_split_prim_present wfΣ hInj hNorm hComparison parent p p' shape rightShape positive ownPositive literals).
+ - exact (template_split_prim_present wfΣ hInj hHeads hNorm hComparison parent p p' shape rightShape positive ownPositive literals).
 Qed.
 End Exhaustive.
 End TemplateConversionTwoContextsValueCoverage.

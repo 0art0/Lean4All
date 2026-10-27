@@ -96,6 +96,7 @@ Definition direct_primitive_shape (tag : prim_tag) (c : Ast.Env.constant_body) :
   match c.(Ast.Env.cst_body) with
   | Some _ => false
   | None =>
+    match c.(Ast.Env.cst_quot) with Some _ => false | None => true end &&
     eqb c.(Ast.Env.cst_relevance) rel_of_Type &&
     match tag with
     | primInt | primFloat | primString =>
@@ -124,7 +125,7 @@ Proof. destruct tag; reflexivity. Qed.
 
 Lemma retroknowledge_wellformed_env_of_decls univs retro ds
   (h : forall kn d, In (kn, d) ds -> forall tag cdecl, direct_primitive_constant retro tag = Some kn ->
-     d = ConstantDecl cdecl -> primitive_invariants tag cdecl) :
+     d = ConstantDecl cdecl -> primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None) :
   retroknowledge_wellformed_env (mk_global_env univs ds retro).
 Proof.
   intros tag c cdecl hc hd. rw direct_primitive_constant_env in hc.
@@ -138,7 +139,7 @@ Proof. destruct tag; reflexivity. Qed.
 Lemma retroknowledge_wellformed_decls (Σ : global_env) (hretro : retroknowledge_wellformed_env Σ) :
   forall kn d, In (kn, d) Σ.(declarations) -> forall tag cdecl,
     direct_primitive_constant Σ.(retroknowledge) tag = Some kn -> d = ConstantDecl cdecl ->
-    primitive_invariants tag cdecl.
+    primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None.
 Proof.
   intros kn d hin tag cdecl hc e. subst d. apply (hretro tag kn cdecl); [|exact hin].
   rw direct_primitive_constant_any. exact hc.
@@ -148,24 +149,24 @@ Lemma direct_primitive_adaptation tag raw :
   direct_primitive_shape tag raw = true ->
   global_decl_adaptation template_adaptation (Ast.Env.ConstantDecl raw) (Ast.Env.ConstantDecl raw).
 Proof.
-  unfold direct_primitive_shape. destruct raw as [ty [b|] univs rel]; [discriminate|]. intros _.
-  exact (adapt_refl _, (tt, (eq_refl, eq_refl))).
+  unfold direct_primitive_shape. destruct raw as [ty [b|] univs rel q]; [discriminate|]. intros _.
+  exact (adapt_refl _, (tt, (eq_refl, (eq_refl, eq_refl)))).
 Qed.
 
-Lemma direct_primitive_shape_sound {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) tag raw :
+Lemma direct_primitive_shape_sound {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) kn tag raw :
   direct_primitive_shape tag raw = true ->
-  ∑ d, on_constant_decl (lift_typing typing) (Σ, raw.(Ast.Env.cst_universes)) d ×
+  ∑ d, on_constant_decl (lift_typing typing) (Σ, raw.(Ast.Env.cst_universes)) kn d ×
     (trans_constant_body d = raw) ×
-    (forall tag', direct_primitive_shape tag' raw = true -> primitive_invariants tag' d).
+    (forall tag', direct_primitive_shape tag' raw = true -> primitive_invariants tag' d /\ d.(cst_quot) = None).
 Proof.
-  unfold direct_primitive_shape. destruct raw as [ty [b|] univs rel]; [discriminate|]. cbn.
+  unfold direct_primitive_shape. destruct raw as [ty [b|] univs rel [q|]]; try (intro h; discriminate h). cbn.
   intro h. apply andb_true_iff in h as [hrel h]. apply (elimT (eqb_specT _ _)) in hrel. subst rel.
   destruct tag; apply andb_true_iff in h as [hty hu]; apply eqb_eq in hty; apply eqb_eq in hu; subst ty univs.
   1-3: exists prim_scalar_decl; split; [apply prim_scalar_decl_typed|split; [reflexivity|]];
-    intros tag' h'; destruct tag'; try (constructor; reflexivity);
+    intros tag' h'; destruct tag'; try (split; [constructor; reflexivity|reflexivity]);
     apply andb_true_iff in h' as [_ h']; apply andb_true_iff in h' as [h' _]; apply (elimT (eqb_specT _ _)) in h'; discriminate h'.
   exists prim_array_decl; split; [apply prim_array_decl_typed|split; [reflexivity|]].
-  intros tag' h'; destruct tag'; try (constructor; reflexivity);
+  intros tag' h'; destruct tag'; try (split; [constructor; reflexivity|reflexivity]);
     apply andb_true_iff in h' as [_ h']; apply andb_true_iff in h' as [h' _]; apply (elimT (eqb_specT _ _)) in h'; discriminate h'.
 Qed.
 
@@ -180,19 +181,19 @@ Proof.
 Qed.
 
 Lemma direct_primitive_shape_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    (Σ : global_env) (c : constant_body)
+    (Σ : global_env) (c : constant_body) (kn : kername)
     (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn (Σ, c.(cst_universes)))
     (hInj : Property1 (Σ, c.(cst_universes))) tag :
-  primitive_invariants tag c -> on_constant_decl (lift_typing typing) (Σ, c.(cst_universes)) c ->
+  primitive_invariants tag c /\ c.(cst_quot) = None -> on_constant_decl (lift_typing typing) (Σ, c.(cst_universes)) kn c ->
   direct_primitive_shape tag (trans_constant_body c) = true.
 Proof.
-  intros inv typed. destruct typed as [_ [s [typedT [_ rel]]]].
-  destruct tag; destruct c as [ty [b|] univs crel]; cbn in inv; destruct inv as [ety eb eu];
+  intros [inv hq] [typed _]. destruct typed as [_ [s [typedT [_ rel]]]].
+  destruct tag; destruct c as [ty [b|] univs crel q]; cbn in inv, hq; subst q; destruct inv as [ety eb eu];
     try discriminate eb; subst ty univs; cbn in typedT, rel, wfΣ, hNorm, hInj.
   1-3: assert (relevant : crel = rel_of_Type) by
     exact (direct_constant_relevance (Σ, Monomorphic_ctx) wfΣ hNorm hInj _ _ _ _ typedT rel
       (type_Sort _ [] Sort.type0 localenv_nil (wf_sort_type0 _)) (relevance_super _)).
-  4: destruct (prim_array_decl_typed (gc := gc) Σ) as [_ [s0 [h0 [_ e0]]]];
+  4: destruct (prim_array_decl_typed (gc := gc) Σ kn) as [[_ [s0 [h0 [_ e0]]]] _];
      assert (relevant : crel = rel_of_Type) by
        exact (direct_constant_relevance (Σ, Polymorphic_ctx array_uctx) wfΣ hNorm hInj _ _ _ _ typedT rel h0 e0).
   all: subst crel; unfold direct_primitive_shape, tImpl, prim_array_sort, direct_array_sort;
@@ -222,7 +223,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
             let prepared := prepare_universes constraints in
             let valid_instance := direct_prepared_instanceb levels prepared in
             direct_bind (direct_constant_declaration decls (template_prepared_universes prepared retro)
-              (direct_sortb sprop levels) valid_instance (guard Σ) c)
+              (direct_sortb sprop levels) valid_instance (guard Σ) retro kn c)
               (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
           | tags =>
             if forallb (fun tag => direct_primitive_shape tag c) tags
@@ -354,7 +355,7 @@ Proof.
          exists (Some (Ast.Env.ConstantDecl rawc)). split; [apply hasdef_ret|].
          assert (shape : forall tag', In tag' (tag :: tags) -> direct_primitive_shape tag' rawc = true).
          { intros tag' hin. exact (proj1 (forallb_forall _ _) shapes tag' hin). }
-         destruct (direct_primitive_shape_sound (mk_global_env univs ds retro) tag rawc (shape tag (or_introl eq_refl)))
+         destruct (direct_primitive_shape_sound (mk_global_env univs ds retro) kn tag rawc (shape tag (or_introl eq_refl)))
            as [d [typed [erased invs]]].
          apply sq. exists (ConstantDecl d).
          assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
@@ -520,7 +521,7 @@ Lemma direct_global_constant_complete ds decls kn c
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
     (typed : on_global_decls_data (lift_typing typing) univs retro ds kn (ConstantDecl c))
-    (hinv : forall tag, direct_primitive_constant retro tag = Some kn -> primitive_invariants tag c)
+    (hinv : forall tag, direct_primitive_constant retro tag = Some kn -> primitive_invariants tag c /\ c.(cst_quot) = None)
     (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) :
   direct_global_declaration use_sprop guard check_ind univs retro decls kn
     (Ast.Env.ConstantDecl (trans_constant_body c)) ↦ Some (Ast.Env.ConstantDecl (trans_constant_body c)).
@@ -540,7 +541,7 @@ Proof.
   2: { assert (shapes : forallb (fun tag => direct_primitive_shape tag (trans_constant_body c)) (tag :: tags) = true).
        { apply forallb_forall. intros tag' hin. rw -registered in hin.
          apply (proj1 (direct_registered_tags_spec _ _ _)) in hin.
-         exact (direct_primitive_shape_complete _ _ wfΣ hNorm hInj tag' (hinv tag' hin) typed). }
+         exact (direct_primitive_shape_complete _ _ kn wfΣ hNorm hInj tag' (hinv tag' hin) typed). }
        rw shapes. apply hasdef_ret. }
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose (settings := {| direct_complete_model := completed_direct_check_model wfΣ hInj hHeads hNorm hComparison decls translated;
@@ -570,7 +571,7 @@ Lemma direct_global_declaration_complete ds decls kn d raw
     (typed : on_global_decls_data (lift_typing typing) univs retro ds kn d)
     (erased : trans_global_decl kn d = Some raw)
     (hinv : forall tag cdecl, direct_primitive_constant retro tag = Some kn -> d = ConstantDecl cdecl ->
-      primitive_invariants tag cdecl)
+      primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None)
     (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) :
   direct_global_declaration use_sprop guard check_ind univs retro decls kn raw ↦ Some raw.
 Proof.
@@ -597,7 +598,7 @@ Theorem direct_global_declarations_complete ds decls
     (typed : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
     (hretro : forall kn d, In (kn, d) ds -> forall tag cdecl, direct_primitive_constant retro tag = Some kn ->
-      d = ConstantDecl cdecl -> primitive_invariants tag cdecl)
+      d = ConstantDecl cdecl -> primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None)
   :
   direct_global_declarations use_sprop guard check_ind univs retro decls ↦ Some decls.
 Proof.
@@ -621,7 +622,7 @@ Theorem direct_constant_declarations_complete ds decls
     (constants : Forall (fun kd => match kd.2 with ConstantDecl _ => True | _ => False end) ds)
     (translated : trans_global_decls ds = Some decls)
     (hretro : forall kn d, In (kn, d) ds -> forall tag cdecl, direct_primitive_constant retro tag = Some kn ->
-      d = ConstantDecl cdecl -> primitive_invariants tag cdecl)
+      d = ConstantDecl cdecl -> primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None)
   :
   direct_global_declarations use_sprop guard check_ind univs retro decls ↦ Some decls.
 Proof.

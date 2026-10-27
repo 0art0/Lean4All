@@ -321,8 +321,8 @@ Proof.
    cbn [source_head_tag] in tags;
    destruct (source_prim_tag_shape u (eq_sym tags)) as [p' same]; subst u;
    lazymatch type of no_prim with
-   | try_origin_prim_optional ?w ?inj ?norm ?comp ?g ?p ?mode ?np ?sup ?next = None =>
-     exact (try_origin_prim_optional_total w inj norm comp g p _ _ eq_refl eq_refl mode np sup next later_total
+   | try_origin_prim_optional ?w ?inj ?quot ?norm ?comp ?g ?p ?mode ?np ?sup ?next = None =>
+     exact (try_origin_prim_optional_total w inj quot norm comp g p _ _ eq_refl eq_refl mode np sup next later_total
        positive ownPositive typeGuards ownTypeGuards no_prim)
    end end).
  - cbn [source_head_tag] in tags.

@@ -1396,6 +1396,11 @@ Proof.
     + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
       exfalso. pose proof (whne_not_value_former _ _ opaque) as impossible. discriminate impossible.
 
+  - split.
+    + intros bound types Δ bridge wfΔ j u' pars md id declared relevant nonrecord typed opaque smaller.
+      exfalso. pose proof (whne_not_value_former _ _ opaque) as impossible. discriminate impossible.
+    + intros bound types Δ bridge wfΔ A0 redA opaqueA sprop opaque smaller.
+      exfalso. pose proof (whne_not_value_former _ _ opaque) as impossible. discriminate impossible.
 
   - split.
     + intros bound types Δ bridge wfΔ i u' pars md id declared relevant nonrecord typed opaque smaller.

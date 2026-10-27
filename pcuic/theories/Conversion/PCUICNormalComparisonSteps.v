@@ -2376,7 +2376,7 @@ Proof.
   assert (whnfP : whne Σ Γ (prim_type p c)).
   { destruct p as [tag m]; destruct m as [i|f|st|a]; cbn in hinv; destruct hinv as [_ hbod _]; simp prim_type.
     1-3: exact (dn_whne_const _ _ _ _ _ hd hbod).
-    cbn zeta. exact (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl). }
+    cbn zeta. exact (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl (quot_eliminator_headb_const _ _ _)). }
   destruct p as [tag m]; destruct m as [i|f|st|a].
   4: { eapply (dpt_neutral Σ Γ _ (sType a.(array_universe)) whnfP
          (PCUICAnnotatedTypingBoundary.prim_type_array_sorting (wfΣ := wfΣ) wfΓ hd hinv hyps)).

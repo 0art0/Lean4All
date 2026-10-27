@@ -2581,7 +2581,7 @@ Proof.
   assert (whnfP : whnf Σ Γ (prim_type p c)).
   { destruct p as [tag m]; destruct m as [i|f|st|a]; cbn in hinv; destruct hinv as [_ hbod _]; simp prim_type.
     1-3: exact (dn_whnf_ne _ _ _ (dn_whne_const _ _ _ _ _ hd hbod)).
-    cbn zeta. exact (dn_whnf_ne _ _ _ (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl)). }
+    cbn zeta. exact (dn_whnf_ne _ _ _ (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl (quot_eliminator_headb_const _ _ _))). }
   destruct (property1_product_left hInj Γ Conv na sA sB A B _ r r' r
     (dn_whnf_prod _ _ _ _ _ _ _) whnfP sorted sortedP conv) as (? & ? & ? & ? & ? & shape & _).
   destruct p as [tag m]; destruct m as [i|f|st|a]; simp prim_type in shape; discriminate shape.
@@ -2603,7 +2603,7 @@ Proof.
   assert (whnfP : whnf Σ Γ (prim_type p c)).
   { destruct p as [tag m]; destruct m as [i'|f|st|a]; cbn in hinv; destruct hinv as [_ hbod _]; simp prim_type.
     1-3: exact (dn_whnf_ne _ _ _ (dn_whne_const _ _ _ _ _ hd hbod)).
-    cbn zeta. exact (dn_whnf_ne _ _ _ (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl)). }
+    cbn zeta. exact (dn_whnf_ne _ _ _ (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl (quot_eliminator_headb_const _ _ _))). }
   destruct (property1_ind_left hInj Γ Conv i u args _ r r' r
     (dn_whnf_ind _ _ _ _ _) whnfP sorted sortedP conv) as (? & ? & ? & ? & shape & _).
   destruct p as [tag m]; destruct m as [i'|f|st|a]; simp prim_type in shape; discriminate shape.

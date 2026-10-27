@@ -556,19 +556,19 @@ Lemma try_origin_prim_optional_total (guards : typed_view_attempt (Σ := Σ)) (p
     (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
     (typeGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_type))
     (ownTypeGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(request_origin).(origin_type)) :
-  try_origin_prim_optional wfΣ hInj hNorm hComparison guards parent value nonproof supported later <> None.
+  try_origin_prim_optional wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later <> None.
 Proof.
  destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts]]. cbn in *. subst kind t u.
  unfold try_origin_prim_optional.
  cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
    problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
    origin_right_typed origin_type_sorted origin_contexts].
- destruct (decide_positive_type_typed_using wfΣ hInj hNorm hComparison guards hs) eqn:leftType.
+ destruct (decide_positive_type_typed_using wfΣ hInj hHeads hNorm hComparison guards hs) eqn:leftType.
  2: { exfalso. destruct positive as [witness].
-   exact (decide_positive_type_using_total wfΣ hInj hNorm hComparison guards typeGuards hs witness leftType). }
- destruct (decide_positive_type_typed_using wfΣ hInj hNorm hComparison guards ownSort) eqn:rightType.
+   exact (decide_positive_type_using_total wfΣ hInj hHeads hNorm hComparison guards typeGuards hs witness leftType). }
+ destruct (decide_positive_type_typed_using wfΣ hInj hHeads hNorm hComparison guards ownSort) eqn:rightType.
  2: { exfalso. destruct ownPositive as [witness].
-   exact (decide_positive_type_using_total wfΣ hInj hNorm hComparison guards ownTypeGuards ownSort witness rightType). }
+   exact (decide_positive_type_using_total wfΣ hInj hHeads hNorm hComparison guards ownTypeGuards ownSort witness rightType). }
  destruct p as [tag m]; destruct m as [i|fl|st|a]; destruct p' as [tag' m']; destruct m' as [i'|fl'|st'|a'];
    cbv beta iota zeta; try discriminate.
  - destruct (ReflectEq.eqb_specT i i'); discriminate.

@@ -116,7 +116,7 @@ Proof using All.
   induction walk as [|x v xs values [typed accepted] _ IH]; cbn [direct_check_all].
   - apply hasdef_ret.
   - eapply direct_bind_some; [|exact IH].
-    exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ typed sorted accepted).
+    exact (direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _ typed sorted accepted).
 Qed.
 
 Lemma direct_array_literal_accepts (valid_sort : sort -> bool)
@@ -137,9 +137,9 @@ Proof using All.
   rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations _ translated) _ _ hd).
   rw (proj2 (valid_sort_spec (sType a.(array_universe))) wfl).
   eapply direct_bind_some.
-  { exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ (tSort (sType a.(array_universe))) _ _ hty (type_Sort _ _ (sType a.(array_universe)) (typing_wf_local hty) wfl) acceptedA). }
+  { exact (direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ (tSort (sType a.(array_universe))) _ _ hty (type_Sort _ _ (sType a.(array_universe)) (typing_wf_local hty) wfl) acceptedA). }
   eapply direct_bind_some.
-  { exact (direct_check_accepts wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ hdef hty acceptedd). }
+  { exact (direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _ hdef hty acceptedd). }
   eapply direct_bind_some.
   { exact (direct_check_all_accepts _ _ _ hty _ _ (All2_All_mix_left hvalue acceptedxs)). }
   rw prim_type_equation_4. cbn zeta. cbn [trans]. apply hasdef_ret.

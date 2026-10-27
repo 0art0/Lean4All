@@ -96,7 +96,7 @@ Proof.
     (trans t) Γ (typing_wf_local typed)).
   rw view in correct. destruct correct as [result [executed spec]].
   pose proof (same := direct_hasdef_unique _ _ _ executed computed). subst result.
-  destruct settings as [[wfΣ hInj hNorm hComparison declarations signature_backend backend translated conversion]
+  destruct settings as [[wfΣ hInj retro hNorm hComparison declarations signature_backend backend translated conversion]
     valid_sort valid_instance sorts instances guard sound complete].
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   cbn in *.
@@ -407,7 +407,7 @@ Proof.
       change (trans_prim trans (primArray; primArrayModel a)) with (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))).
       cbn [template_direct_infer_terms]. rw viewA.
       exists (trans (prim_type (primArray; primArrayModel a) c)).
-      refine (direct_array_literal_accepts wfΣ' hInj hNorm hComparison translated conversion valid_sort sorts Γ a c cd _ _ _ hc hd hyps acceptA acceptd _).
+      refine (direct_array_literal_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion valid_sort sorts Γ a c cd _ _ _ hc hd hyps acceptA acceptd _).
       clear viewxs. induction hvalue as [|x0 xs0 px0 pxs0 IHw]; cbn [map]; [constructor|]. constructor; [|exact IHw].
       pose proof (e := snd (px0 config)). cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard] in e. exact e.
   - intros Σ wfΣ Γ hw t A B s ready ht accepted hB types conv. exact accepted.

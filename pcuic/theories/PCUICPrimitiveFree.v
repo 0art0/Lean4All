@@ -50,7 +50,7 @@ Proof. exact hfree. Qed.
 Class RetroknowledgeWellformed (Σ : global_env_ext) : Prop :=
   retroknowledge_wellformed : forall tag c cdecl,
     primitive_constant Σ tag = Some c -> declared_constant Σ c cdecl ->
-    primitive_invariants tag cdecl.
+    primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None.
 
 #[global] Instance retroknowledge_wellformed_of_free (Σ : global_env_ext)
   {hfree : PrimitiveFree Σ} : RetroknowledgeWellformed Σ.
@@ -69,7 +69,7 @@ Qed.
 
 Definition retroknowledge_wellformed_env (Σ : global_env) : Prop :=
   forall tag c cdecl, primitive_constant Σ tag = Some c -> declared_constant Σ c cdecl ->
-    primitive_invariants tag cdecl.
+    primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None.
 
 Lemma retroknowledge_wellformed_of_env (Σ : global_env_ext) :
   retroknowledge_wellformed_env Σ.1 -> RetroknowledgeWellformed Σ.
@@ -82,7 +82,7 @@ Proof. intros tag c cdecl _ h. destruct h. Qed.
 Lemma retroknowledge_wellformed_cons univs retro ds kn d :
   retroknowledge_wellformed_env (mk_global_env univs ds retro) ->
   (forall tag cdecl, primitive_constant (mk_global_env univs ds retro) tag = Some kn ->
-    d = ConstantDecl cdecl -> primitive_invariants tag cdecl) ->
+    d = ConstantDecl cdecl -> primitive_invariants tag cdecl /\ cdecl.(cst_quot) = None) ->
   retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro).
 Proof.
   intros prefix new tag c cdecl hc [here|there].
@@ -92,19 +92,19 @@ Qed.
 
 Definition prim_scalar_decl : constant_body :=
   {| cst_type := tSort Sort.type0; cst_body := None;
-     cst_universes := Monomorphic_ctx; cst_relevance := rel_of_Type |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := rel_of_Type; cst_quot := None |}.
 
 Definition prim_array_sort : sort := sType (Universe.of_level (Level.lvar 0)).
 
 Definition prim_array_decl : constant_body :=
   {| cst_type := tImpl (Sort.super prim_array_sort) (Sort.super prim_array_sort)
        (tSort prim_array_sort) (tSort prim_array_sort);
-     cst_body := None; cst_universes := Polymorphic_ctx array_uctx; cst_relevance := rel_of_Type |}.
+     cst_body := None; cst_universes := Polymorphic_ctx array_uctx; cst_relevance := rel_of_Type; cst_quot := None |}.
 
-Lemma prim_scalar_decl_typed {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) :
-  on_constant_decl (lift_typing typing) (Σ, Monomorphic_ctx) prim_scalar_decl.
+Lemma prim_scalar_decl_typed {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) (kn : kername) :
+  on_constant_decl (lift_typing typing) (Σ, Monomorphic_ctx) kn prim_scalar_decl.
 Proof.
-  unfold on_constant_decl. cbn. split; [exact tt|].
+  unfold on_constant_decl. split; [|exact I]. cbn. split; [exact tt|].
   exists (Sort.super Sort.type0). split; [|split; [exact I|apply relevance_super]].
   apply type_Sort; [constructor|apply wf_sort_type0].
 Qed.
@@ -119,8 +119,8 @@ Proof.
   apply LevelSet.add_spec. left. reflexivity.
 Qed.
 
-Lemma prim_array_decl_typed {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) :
-  on_constant_decl (lift_typing typing) (Σ, Polymorphic_ctx array_uctx) prim_array_decl.
+Lemma prim_array_decl_typed {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) (kn : kername) :
+  on_constant_decl (lift_typing typing) (Σ, Polymorphic_ctx array_uctx) kn prim_array_decl.
 Proof.
   pose proof (wfs := prim_array_sort_wf Σ).
   set (na := {| binder_name := nAnon; binder_relevance := rel_of_Type |}).
@@ -128,7 +128,7 @@ Proof.
     (j_vass_s na (tSort prim_array_sort) (Sort.super prim_array_sort))).
   { split; [exact tt|]. exists (Sort.super prim_array_sort).
     split; [apply type_Sort; [constructor|exact wfs]|split; [reflexivity|apply relevance_super]]. }
-  unfold on_constant_decl. cbn. split; [exact tt|].
+  unfold on_constant_decl. split; [|exact I]. cbn. split; [exact tt|].
   eexists. split; [|split; [exact I|]].
   - unfold tImpl. cbn [lift]. eapply type_Prod; [exact dom|].
     apply type_Sort; [|exact wfs]. constructor; [constructor|exact dom].

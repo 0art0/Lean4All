@@ -3390,7 +3390,7 @@ Record template_split_prim_frame {cf : checker_flags} {gc : GuardChecker} {Σ : 
 }.
 
 Definition template_split_prim_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_prim_frame parent).
 Proof.
@@ -3398,10 +3398,10 @@ Proof.
    | tPrim p => fun left_shape => _ | _ => fun _ => None end eq_refl).
  refine (match parent.(origin_request).(problem_right) as t return parent.(origin_request).(problem_right) = t -> _ with
    | tPrim p' => fun right_shape => _ | _ => fun _ => None end eq_refl).
- pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison))).
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ pose (guards := complete_view_attempt (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison))).
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) guards
    parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
- destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) guards
+ destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) guards
    parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
  exact (Some {| split_prim_left := p; split_prim_right := p'; split_prim_left_shape := left_shape;
    split_prim_right_shape := right_shape; split_prim_positive := positive; split_prim_own_positive := own_positive |}).
@@ -3409,7 +3409,7 @@ Defined.
 
 Section Literals.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
@@ -3519,9 +3519,9 @@ Proof.
    prim_array_request_component Γ a q -> prim_array_origin_component Δ a' q o ->
    origin_forest_lt {| origin_request := q; request_origin := o |} parent).
  { intros q o left right. apply (origin_forest_components_lower _ parent supported).
-   - exact (retained_prim_array_component_lower (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+   - exact (retained_prim_array_component_lower (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
        parent.(origin_request) a value nonproof positive traceL left_supported q left).
-   - exact (retained_prim_array_component_lower (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+   - exact (retained_prim_array_component_lower (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
        (origin_problem parent.(request_origin)) a' value own_nonproof own_positive traceR right_supported
        (origin_problem o) (prim_array_origin_component_intrinsic _ _ _ _ right)). }
  assert (childOf : forall q (o : view_problem_origin q), prim_array_request_component Γ a q ->
@@ -3629,7 +3629,7 @@ Theorem template_split_prim_frame_agreement (parent : origin_view_problem (Σ :=
  template_split_value_agreement declarations parent.
 Proof.
  destruct frame as [p p' left_shape right_shape positive own_positive].
- apply (template_split_positive_opaque_value_agreement wfΣ hInj hNorm hComparison translated
+ apply (template_split_positive_opaque_value_agreement wfΣ hInj hHeads hNorm hComparison translated
    parent evidence represented value nonproof positive own_positive); [| | |exact earlier_heads].
  - rw left_shape. exact (sq (doh_prim Σ _ _)).
  - rw right_shape. exact (sq (doh_prim Σ _ _)).
