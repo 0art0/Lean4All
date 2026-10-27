@@ -1,7 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Extraction of the import, check, print pipeline
 
-    The executable runs [TemplateExportPipeline.unified_main], whose
+    The executable runs [streamed_main], proved equal to
+    [TemplateExportPipeline.unified_main], whose
     checker is the direct kernel checker
     ([TemplateDirectKernelEnvironment.check_template_kernel_environment]).
     Like that checker, [unified_main] takes the guard checkers as
@@ -62,11 +63,17 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
   TemplateExportPipeline.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICUncheckedGuard TemplateDirectUnguardedGuard.
-From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec.
+From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream.
 Import LeanTranslate(import_result(..)).
 Import ImportUnified(dialect(..), detect_dialect, import_env, reprint).
 From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63
   ExtrOCamlFloats ExtrOCamlPString.
+
+(** Compact trusted representation, preserving the two string constructors
+    and their eliminator. The parser itself remains extracted Rocq code. *)
+Extract Inductive bytestring.String.t => "Byte_string.t"
+  [ "Byte_string.empty" "Byte_string.cons" ] "Byte_string.case".
+Extract Constant bytestring.String.append => "Byte_string.append".
 
 (** ** The executable *)
 
@@ -75,6 +82,20 @@ From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63
 Definition executable_guard : GuardChecker := accept_all_guard.
 Definition executable_template_guard : TemplateGuardChecker :=
   direct_unguarded_template_guard.
+
+(** The optimized reader has exactly the original entry point's result;
+    the kernel checker and read-back validation are unchanged. *)
+Definition streamed_main {gc : GuardChecker} {tgc : TemplateGuardChecker} (sprop : bool)
+    (certificate : direct_kernel_environment_certificate sprop) (s : string)
+    (h : defined (LeanStream.import_env_stream s)) : checker_outcome :=
+  outcome_of_import sprop certificate s (value (LeanStream.import_env_stream s) h).
+
+Theorem streamed_main_equiv {gc : GuardChecker} {tgc : TemplateGuardChecker}
+    sprop certificate s h h' : streamed_main sprop certificate s h = unified_main sprop certificate s h'.
+Proof.
+  unfold streamed_main, unified_main. f_equal.
+  apply value_cong. apply LeanStream.import_env_stream_spec.
+Qed.
 
 (** ** Bisection (diagnostics only)
 

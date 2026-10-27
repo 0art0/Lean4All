@@ -49,13 +49,55 @@ the input: for a Lean export a lean4export 3.1 file (lean4export's own
 reader parses it), which the checker accepts again and whose own `--back`
 is the same file.
 
+The executable uses compact byte-string slices backed by a private,
+memory-mapped input snapshot (`pipeline/byte_string.ml`). The shell copies
+INPUT in 64 KiB chunks into an unlinked temporary file, so it needs temporary
+disk space equal to the input size. The snapshot keeps checking, read-back
+validation and diagnostics consistent even if INPUT changes or OUTPUT names
+the same file. It avoids both a whole-input OCaml string and a linked heap
+node for every input byte. The extraction representation and file I/O remain
+part of the trusted shell.
+
+For Lean checking, `export/theories/LeanStream.v` fuses the existing JSON
+parser, record decoder, reference validation and resolver, consuming records
+without retaining the intermediate `list lline`. The parser's multiline-JSON
+and whitespace behavior is preserved. A resolution rejection or refusal is
+remembered while the remaining syntax/references are checked, so a later
+parse error still takes precedence. `import_env_stream_spec` proves equality
+with the original partial importer for every input; `Driver.streamed_main_equiv`
+proves equality of the complete checker outcome. Kernel checking and
+round-trip validation are unchanged.
+
+Resolved expression DAGs, declaration environments and reference-ID sets still
+consume memory. Read-back validation, `--reprint`, and diagnostics can still
+construct parsed files; the change does not bound the memory needed by those
+phases. `make -C pipeline test` includes compact-runtime tests and differential
+checks against the retained original entry point, including errors after a
+refusal, multiline JSON, and exact output/diagnostic equality.
+
+CSLib memory regression (2026-10-27): the arena export of CSLib
+`990e65a685bed413f43b139db900a36ad5322a10`, Lean 4.34.0, contains
+2,422,584,798 bytes and 42,689,984 lines. Under the same 24 GiB address-space
+limit, the original `468296f5c` executable aborted after 48 seconds with
+23.2 GiB peak RSS. The compact incremental reader completed the scan in
+6 minutes 41 seconds with 3.65 GiB peak RSS, returning `DECLINED` for nested
+inductives. `Lean.Syntax` is the first unsupported nested inductive in the
+export. This fixes ingestion memory; CSLib still needs nested-inductive
+support. The scan continues after that refusal to preserve later parse-error
+precedence. Reproduce the resource limit with:
+
+```sh
+(ulimit -s unlimited; ulimit -v 25165824
+ /usr/bin/time -v pipeline/checker.exe --lean cslib.ndjson)
+```
+
 Verdicts (stdout) and exit codes:
 
 | exit | verdict | meaning |
 |---|---|---|
 | 0 | `ACCEPT` | the checker accepts the translated environment and the round-trip check passes |
 | 1 | `REJECT` | the checker rejects it, or the translation finds the export ill-formed (`rejected: ...` on stderr) |
-| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: mutual or nested inductives, string literals, `Quot.sound`, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
+| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: mutual or nested inductives, string literals, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
 | 2 | `PARSE ERROR` | the file parses in neither dialect |
 | 2 | `UNVALIDATED` | the checker accepted, but the checked environment is not the input up to the normal form (section "What is proven"; `unvalidated: ...` on stderr, `--explain` names the first differing declaration); `OUTPUT` is not written |
 | 3 | usage | a bad command line |

@@ -251,10 +251,10 @@ Definition export_tests : list (string * string * string * string) :=
     test_environments.
 
 Set Extraction Output Directory "extracted".
-(* [TemplateExportPipeline.unified_main] (with [Driver.executable_template_guard],
-   [reprint], [detect_dialect], [Driver.bisect], [Driver.explain] and
-   [Driver.back_of]) are the executable's entry points, [export_tests] the
-   test generator's. *)
-Separate Extraction TemplateExportPipeline.unified_main executable_guard executable_template_guard
+(* [Driver.streamed_main] (proved equal to [TemplateExportPipeline.unified_main]),
+   the guards, reprint, dialect detection and diagnostics are the executable's
+   entry points; [export_tests] is the test generator's. The original main is
+   retained solely for the differential regression executable. *)
+Separate Extraction streamed_main TemplateExportPipeline.unified_main executable_guard executable_template_guard
   ImportUnified.reprint ImportUnified.detect_dialect
   bisect explain back_of export_tests.
