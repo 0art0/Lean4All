@@ -10,7 +10,7 @@
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPrimitive.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPrimitive PCUICWfUniverses.
 From Equations.Prop Require Import DepElim.
 
 Definition primitive_free (Σ : global_env) : Prop :=
@@ -56,4 +56,81 @@ Class RetroknowledgeWellformed (Σ : global_env_ext) : Prop :=
   {hfree : PrimitiveFree Σ} : RetroknowledgeWellformed Σ.
 Proof.
   intros tag c cdecl h. rewrite (primitive_free_constant _ _ hfree) in h. discriminate h.
+Qed.
+
+(** ** Well-formed retroknowledge as an invariant of environment prefixes
+
+    [retroknowledge_wellformed_env] is the class above read on a bare
+    environment; it holds of the empty prefix and is preserved by adding a
+    declaration that is either not registered or carries the invariants.
+    The two hand-built declarations are the elaborations the kernel uses
+    for registered constants of the expected shape. *)
+
+
+Definition retroknowledge_wellformed_env (Σ : global_env) : Prop :=
+  forall tag c cdecl, primitive_constant Σ tag = Some c -> declared_constant Σ c cdecl ->
+    primitive_invariants tag cdecl.
+
+Lemma retroknowledge_wellformed_of_env (Σ : global_env_ext) :
+  retroknowledge_wellformed_env Σ.1 -> RetroknowledgeWellformed Σ.
+Proof. intro h. exact h. Qed.
+
+Lemma retroknowledge_wellformed_nil univs retro :
+  retroknowledge_wellformed_env (mk_global_env univs [] retro).
+Proof. intros tag c cdecl _ h. destruct h. Qed.
+
+Lemma retroknowledge_wellformed_cons univs retro ds kn d :
+  retroknowledge_wellformed_env (mk_global_env univs ds retro) ->
+  (forall tag cdecl, primitive_constant (mk_global_env univs ds retro) tag = Some kn ->
+    d = ConstantDecl cdecl -> primitive_invariants tag cdecl) ->
+  retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro).
+Proof.
+  intros prefix new tag c cdecl hc [here|there].
+  - injection here as e1 e2. subst. exact (new tag cdecl hc eq_refl).
+  - exact (prefix tag c cdecl hc there).
+Qed.
+
+Definition prim_scalar_decl : constant_body :=
+  {| cst_type := tSort Sort.type0; cst_body := None;
+     cst_universes := Monomorphic_ctx; cst_relevance := rel_of_Type |}.
+
+Definition prim_array_sort : sort := sType (Universe.of_level (Level.lvar 0)).
+
+Definition prim_array_decl : constant_body :=
+  {| cst_type := tImpl (Sort.super prim_array_sort) (Sort.super prim_array_sort)
+       (tSort prim_array_sort) (tSort prim_array_sort);
+     cst_body := None; cst_universes := Polymorphic_ctx array_uctx; cst_relevance := rel_of_Type |}.
+
+Lemma prim_scalar_decl_typed {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) :
+  on_constant_decl (lift_typing typing) (Σ, Monomorphic_ctx) prim_scalar_decl.
+Proof.
+  unfold on_constant_decl. cbn. split; [exact tt|].
+  exists (Sort.super Sort.type0). split; [|split; [exact I|apply relevance_super]].
+  apply type_Sort; [constructor|apply wf_sort_type0].
+Qed.
+
+
+Lemma prim_array_sort_wf {cf : checker_flags} (Σ : global_env) :
+  wf_sort (Σ, Polymorphic_ctx array_uctx) prim_array_sort.
+Proof.
+  unfold prim_array_sort. cbn [wf_sort]. intros l hl.
+  unfold Universe.of_level in hl. apply LevelExprSet.singleton_spec in hl. subst l. cbn.
+  apply LevelSet.union_spec. left. cbn.
+  apply LevelSet.add_spec. left. reflexivity.
+Qed.
+
+Lemma prim_array_decl_typed {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) :
+  on_constant_decl (lift_typing typing) (Σ, Polymorphic_ctx array_uctx) prim_array_decl.
+Proof.
+  pose proof (wfs := prim_array_sort_wf Σ).
+  set (na := {| binder_name := nAnon; binder_relevance := rel_of_Type |}).
+  assert (dom : lift_typing typing (Σ, Polymorphic_ctx array_uctx) []
+    (j_vass_s na (tSort prim_array_sort) (Sort.super prim_array_sort))).
+  { split; [exact tt|]. exists (Sort.super prim_array_sort).
+    split; [apply type_Sort; [constructor|exact wfs]|split; [reflexivity|apply relevance_super]]. }
+  unfold on_constant_decl. cbn. split; [exact tt|].
+  eexists. split; [|split; [exact I|]].
+  - unfold tImpl. cbn [lift]. eapply type_Prod; [exact dom|].
+    apply type_Sort; [|exact wfs]. constructor; [constructor|exact dom].
+  - reflexivity.
 Qed.

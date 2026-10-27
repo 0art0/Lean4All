@@ -80,7 +80,7 @@ Lemma direct_unguarded_environment_correct {cf : checker_flags}
   exists result, direct_kernel_environment use_sprop direct_unguarded_guard raw ↦ result /\
     match result with
     | None => True
-    | Some checked => ∥ ∑ Σ, wf Σ * (trans_global_env Σ = Some checked) ∥
+    | Some checked => ∥ ∑ Σ, wf Σ * (trans_global_env Σ = Some checked) * retroknowledge_wellformed_env Σ ∥
     end.
 Proof.
   exact (direct_kernel_environment_correct _

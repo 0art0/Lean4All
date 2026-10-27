@@ -132,22 +132,26 @@ Definition declaration_test_prefix : Ast.Env.global_declarations :=
 Ltac environment_test_exec :=
   cbv beta iota zeta delta [direct_global_declarations direct_global_declaration
     direct_constant_declaration direct_constant_view direct_declaration
-    direct_freshb declaration_test_prefix declaration_test_constant
+    direct_freshb direct_registered_tags direct_registered direct_primitive_constant List.filter
+    MetaRocq.Common.Environment.Retroknowledge.empty MetaRocq.Common.Environment.Retroknowledge.retro_int63
+    MetaRocq.Common.Environment.Retroknowledge.retro_float64 MetaRocq.Common.Environment.Retroknowledge.retro_string
+    MetaRocq.Common.Environment.Retroknowledge.retro_array
+    declaration_test_prefix declaration_test_constant
     declaration_test_type Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_relevance fst snd]; declaration_graph.
 
-Example environment_checks_prefix_before_reference retro :
+Example environment_checks_prefix_before_reference :
   direct_global_declarations false declaration_test_guard direct_reject_inductive
-    declaration_test_univs retro declaration_test_prefix ↦ Some declaration_test_prefix.
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty declaration_test_prefix ↦ Some declaration_test_prefix.
 Proof. environment_test_exec. Qed.
 
-Example environment_rejects_forward_global_reference retro :
+Example environment_rejects_forward_global_reference :
   direct_global_declarations false declaration_test_guard direct_reject_inductive
-    declaration_test_univs retro (List.rev declaration_test_prefix) ↦ None.
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty (List.rev declaration_test_prefix) ↦ None.
 Proof. cbv beta iota zeta delta [List.rev List.app declaration_test_prefix]. environment_test_exec. Qed.
 
-Example environment_rejects_duplicate_in_prefix retro :
+Example environment_rejects_duplicate_in_prefix :
   direct_global_declarations false declaration_test_guard direct_reject_inductive
-    declaration_test_univs retro
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
     [(declaration_test_kn "A", Ast.Env.ConstantDecl (declaration_test_constant declaration_test_type None));
      (declaration_test_kn "A", Ast.Env.ConstantDecl (declaration_test_constant declaration_test_type None))] ↦ None.
 Proof. environment_test_exec. Qed.
@@ -173,17 +177,17 @@ Proof.
   cbv beta iota zeta delta [direct_global_declarations]. declaration_graph.
 Qed.
 
-Example environment_checks_cast_before_adapting_constant retro :
+Example environment_checks_cast_before_adapting_constant :
   direct_global_declaration false declaration_test_guard direct_reject_inductive
-    declaration_test_univs retro [] (declaration_test_kn "cast")
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty [] (declaration_test_kn "cast")
     (Ast.Env.ConstantDecl (declaration_test_constant
       (Ast.tCast declaration_test_type Cast (Ast.tSort (Sort.super Sort.type0))) None)) ↦
   Some (Ast.Env.ConstantDecl (declaration_test_constant declaration_test_type None)).
 Proof. environment_test_exec. Qed.
 
-Example environment_rejects_invalid_cast_in_constant retro :
+Example environment_rejects_invalid_cast_in_constant :
   direct_global_declaration false declaration_test_guard direct_reject_inductive
-    declaration_test_univs retro [] (declaration_test_kn "bad_cast")
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty [] (declaration_test_kn "bad_cast")
     (Ast.Env.ConstantDecl (declaration_test_constant
       (Ast.tCast declaration_test_type Cast (Ast.tSort Sort.sProp)) None)) ↦ None.
 Proof. environment_test_exec. Qed.
