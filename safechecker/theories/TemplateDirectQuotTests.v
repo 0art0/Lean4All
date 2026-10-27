@@ -158,7 +158,11 @@ Ltac quot_step :=
             lazymatch r with
             | true => change b with r
             | false => change b with r
-            | _ => fail 1 "condition did not compute:" b
+            | _ =>
+              (* a two-constructor match on another type (e.g. a list) *)
+              let hr := quot_head_of r in
+              tryif is_constructor hr then change b with r
+              else fail 1 "condition did not compute:" b
             end; quot_step
         | _ =>
             let h := quot_head_of e in
