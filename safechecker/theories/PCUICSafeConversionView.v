@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalComparisonInduction.
 (** * Conversion by a view and shallow reduction
 
     Reflexivity and SProp proof irrelevance conclude immediately. Otherwise
@@ -13649,6 +13649,460 @@ Defined.
 
 (** Stopped value heads share the accumulated source guard cache. Assigned
     type guards are added before reductions, congruence and eta are tried. *)
+
+(** ** Primitive literals: the typed attempt checker compares two literals componentwise. *)
+
+
+(** ** Typing facts about literals, squashed *)
+
+Lemma prim_hyps_of {Γ p T} (h : ∥ typing Σ Γ (tPrim p) T ∥) :
+  ∥ ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c × declared_constant Σ c cd ×
+     primitive_invariants (prim_val_tag p) cd × primitive_typing_hyps typing Σ Γ p ×
+     typing Σ Γ (tPrim p) (prim_type p c) ∥.
+Proof.
+  destruct wfΣ as [w], h as [h].
+  destruct (inversion_tPrim (wfΣ := w) h) as (c & cd & wfΓ & hc & hd & hinv & hyps).
+  apply sq. exists c, cd. repeat split; try assumption.
+  exact (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps).
+Qed.
+
+Lemma prim_array_hyps {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥) :
+  ∥ wf_universe Σ a.(array_universe) × typing Σ Γ a.(array_type) (tSort (sType a.(array_universe))) ×
+    typing Σ Γ a.(array_default) a.(array_type) × All (fun v => typing Σ Γ v a.(array_type)) a.(array_value) ∥.
+Proof.
+  destruct (prim_hyps_of h) as [(c & cd & hc & hd & hinv & hyps & ht)].
+  depelim hyps. apply sq. repeat split; assumption.
+Qed.
+
+Lemma prim_array_universe_wf {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥) :
+  wf_sort Σ (sType a.(array_universe)).
+Proof. destruct (prim_array_hyps h) as [[wfl _]]. exact wfl. Qed.
+
+Lemma prim_array_type_typed {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥) :
+  ∥ typing Σ Γ a.(array_type) (tSort (sType a.(array_universe))) ∥.
+Proof. destruct (prim_array_hyps h) as [[_ [ht _]]]. exact (sq ht). Qed.
+
+Lemma prim_array_default_typed {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥) :
+  ∥ typing Σ Γ a.(array_default) a.(array_type) ∥.
+Proof. destruct (prim_array_hyps h) as [[_ [_ [hd _]]]]. exact (sq hd). Qed.
+
+Lemma prim_array_value_typed {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥)
+  v (hin : In v a.(array_value)) : ∥ typing Σ Γ v a.(array_type) ∥.
+Proof.
+  destruct (prim_array_hyps h) as [[_ [_ [_ hv]]]]. clear -hv hin.
+  induction hv as [|x xs px pxs IH]; [destruct hin|].
+  destruct hin as [<-|hin]; [exact (sq px)|exact (IH hin)].
+Qed.
+
+Lemma retype_by_conv {Γ t A A' s} (ht : ∥ typing Σ Γ t A' ∥)
+  (c : ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort s) ∥) (hA : ∥ typing Σ Γ A (tSort s) ∥) :
+  ∥ typing Σ Γ t A ∥.
+Proof.
+  destruct ht as [ht], c as [c], hA as [hA]. apply sq.
+  exact (type_Cumul _ _ _ _ _ _ ht hA (cumul_Sym typing Σ Γ Conv _ _ _ c)).
+Qed.
+
+Lemma universe_eqb_sorts {u u'} (e : normal_universe_eqb Σ u u' = true) :
+  compare_sort Σ Conv (sType u) (sType u').
+Proof. rewrite compare_sort_type. exact (proj1 (normal_universe_eqb_spec _ _ _) e). Qed.
+
+Lemma prim_refl_conversion {Γ p T} (ht : ∥ typing Σ Γ (tPrim p) T ∥) :
+  ∥ cumulSpec0 typing Σ Γ Conv (tPrim p) (tPrim p) T ∥.
+Proof. destruct ht as [ht]. exact (sq (cumul_Refl _ _ _ _ _ _ ht)). Qed.
+
+(** ** Agreement of convertible literals *)
+
+Lemma prim_conversion_agreement {Γ p p' A}
+  (positive : ∥ declarative_positive_type Σ Γ A ∥)
+  (converted : ∥ cumulSpec0 typing Σ Γ Conv (tPrim p) (tPrim p') A ∥) :
+  ∥ cumul_prims (fun Δ t u B => cumulSpec0 typing Σ Δ Conv t u B) (compare_universe Σ Conv) Γ p p' ∥.
+Proof.
+  destruct hComparison as [injective], positive as [positive], converted as [converted].
+  destruct (declarative_neutral_prim_left (comparison_neutral_injectivity injective Γ _ _ A
+    positive (doh_prim Σ Γ p) (doh_prim Σ Γ p') converted)) as (p'' & e & prims).
+  noconf e. exact (sq prims).
+Qed.
+
+Lemma prim_tag_mismatch {Γ p p' A}
+  (positive : ∥ declarative_positive_type Σ Γ A ∥)
+  (different : prim_val_tag p <> prim_val_tag p')
+  (converted : ∥ cumulSpec0 typing Σ Γ Conv (tPrim p) (tPrim p') A ∥) : False.
+Proof.
+  destruct (prim_conversion_agreement positive converted) as [prims].
+  destruct prims; apply different; reflexivity.
+Qed.
+
+Lemma prim_scalar_mismatch {Γ p p' A}
+  (positive : ∥ declarative_positive_type Σ Γ A ∥)
+  (different : p <> p')
+  (scalar : match p.π2 with primArrayModel _ => False | _ => True end)
+  (converted : ∥ cumulSpec0 typing Σ Γ Conv (tPrim p) (tPrim p') A ∥) : False.
+Proof.
+  destruct (prim_conversion_agreement positive converted) as [prims].
+  destruct prims; try (exact (different eq_refl)). exact scalar.
+Qed.
+
+Lemma prim_array_universe_mismatch {Γ a a' A}
+  (positive : ∥ declarative_positive_type Σ Γ A ∥)
+  (neq : normal_universe_eqb Σ a.(array_universe) a'.(array_universe) = false)
+  (converted : ∥ cumulSpec0 typing Σ Γ Conv (tPrim (primArray; primArrayModel a))
+    (tPrim (primArray; primArrayModel a')) A ∥) : False.
+Proof.
+  destruct (prim_conversion_agreement positive converted) as [prims].
+  depelim prims.
+  assert (same : normal_universe_eqb Σ a.(array_universe) a'.(array_universe) = true).
+  { apply (proj2 (normal_universe_eqb_spec _ _ _)). assumption. }
+  rewrite same in neq. discriminate neq.
+Qed.
+
+Lemma prim_array_conversion {Γ a a' T}
+  (ht : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥)
+  (hu : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a')) T ∥)
+  (eU : normal_universe_eqb Σ a.(array_universe) a'.(array_universe) = true)
+  (convT : ∥ cumulSpec0 typing Σ Γ Conv a.(array_type) a'.(array_type) (tSort (sType a.(array_universe))) ∥)
+  (convD : ∥ cumulSpec0 typing Σ Γ Conv a.(array_default) a'.(array_default) a.(array_type) ∥)
+  (convV : ∥ All2 (fun v w => cumulSpec0 typing Σ Γ Conv v w a.(array_type)) a.(array_value) a'.(array_value) ∥) :
+  ∥ cumulSpec0 typing Σ Γ Conv (tPrim (primArray; primArrayModel a)) (tPrim (primArray; primArrayModel a')) T ∥.
+Proof.
+  destruct wfΣ as [w], convT as [convT], convD as [convD], convV as [convV].
+  destruct (prim_hyps_of ht) as [(c & cd & hc & hd & hinv & hyps & hpt)].
+  destruct (prim_hyps_of hu) as [(c' & cd' & hc' & hd' & hinv' & hyps' & hpt')].
+  destruct ht as [ht]. apply sq.
+  refine (conversion_retype w (cumul_Prim typing Σ Γ Conv _ _ c cd (typing_wf_local ht) hc hd hinv hyps hyps' _) ht).
+  constructor; [|exact convT|exact convD|exact convV].
+  unfold compare_universe. exact (proj1 (normal_universe_eqb_spec _ _ _) eU).
+Qed.
+
+Lemma prim_array_conversion_inverse {Γ a a' A}
+  (positive : ∥ declarative_positive_type Σ Γ A ∥)
+  (converted : ∥ cumulSpec0 typing Σ Γ Conv (tPrim (primArray; primArrayModel a))
+    (tPrim (primArray; primArrayModel a')) A ∥) :
+  ((∥ cumulSpec0 typing Σ Γ Conv a.(array_type) a'.(array_type) (tSort (sType a.(array_universe))) ∥) *
+   (∥ cumulSpec0 typing Σ Γ Conv a.(array_default) a'.(array_default) a.(array_type) ∥)) *
+  (∥ All2 (fun v w => cumulSpec0 typing Σ Γ Conv v w a.(array_type)) a.(array_value) a'.(array_value) ∥).
+Proof.
+  assert (components : ∥ cumulSpec0 typing Σ Γ Conv a.(array_type) a'.(array_type) (tSort (sType a.(array_universe))) ×
+    cumulSpec0 typing Σ Γ Conv a.(array_default) a'.(array_default) a.(array_type) ×
+    All2 (fun v w => cumulSpec0 typing Σ Γ Conv v w a.(array_type)) a.(array_value) a'.(array_value) ∥).
+  { destruct (prim_conversion_agreement positive converted) as [prims]. depelim prims.
+    apply sq. repeat split; assumption. }
+  split; [split|]; destruct components as [[cT [cD cV]]]; apply sq; assumption.
+Qed.
+
+(** ** Lowering the components of an array literal *)
+
+Definition prim_array_request_component Γ (a : array_model term) (q : view_problem) : Prop :=
+  (q.(problem_kind), q.(problem_context), q.(problem_left), q.(problem_type), q.(problem_sort)) =
+    (CompareValue, Γ, a.(array_type), tSort (sType a.(array_universe)), Sort.super (sType a.(array_universe))) \/
+  (q.(problem_kind), q.(problem_context), q.(problem_left), q.(problem_type), q.(problem_sort)) =
+    (CompareValue, Γ, a.(array_default), a.(array_type), sType a.(array_universe)) \/
+  exists v, In v a.(array_value) /\
+    (q.(problem_kind), q.(problem_context), q.(problem_left), q.(problem_type), q.(problem_sort)) =
+      (CompareValue, Γ, v, a.(array_type), sType a.(array_universe)).
+
+Definition prim_array_origin_component Δ (a : array_model term) (q : view_problem)
+    (origin : view_problem_origin q) : Prop :=
+  (q.(problem_kind), origin.(origin_context), q.(problem_right), origin.(origin_type), origin.(origin_sort)) =
+    (CompareValue, Δ, a.(array_type), tSort (sType a.(array_universe)), Sort.super (sType a.(array_universe))) \/
+  (q.(problem_kind), origin.(origin_context), q.(problem_right), origin.(origin_type), origin.(origin_sort)) =
+    (CompareValue, Δ, a.(array_default), a.(array_type), sType a.(array_universe)) \/
+  exists v, In v a.(array_value) /\
+    (q.(problem_kind), origin.(origin_context), q.(problem_right), origin.(origin_type), origin.(origin_sort)) =
+      (CompareValue, Δ, v, a.(array_type), sType a.(array_universe)).
+
+Lemma prim_array_origin_component_intrinsic Δ a q origin :
+  prim_array_origin_component Δ a q origin ->
+  prim_array_request_component Δ a (origin_problem origin).
+Proof.
+  intros [e|[e|[v [hv e]]]]; [left|right; left|right; right; exists v; split; [exact hv|]]; exact e.
+Qed.
+
+Lemma retained_prims_members j (walk : C.certified_derivation Σ j) :
+  forall Γ A nA s vs n, j = C.nj_prims Γ A nA s vs n -> forall v, In v vs ->
+  exists nv (cert : C.deep_normal Σ Γ v nv A nA s),
+    comparison_certificate_lt (pack_comparison_certificate cert) (pack_comparison_certificate walk).
+Proof.
+  induction walk; intros Γ0 A0 nA0 s0 vs0 n0 shape x hin; try discriminate shape.
+  - injection shape as <- <- <- <- <- <-. destruct hin.
+  - injection shape as <- <- <- <- <- <-. destruct hin as [<-|hin].
+    + exists nv, walk1. apply comparison_certificate_child_smaller.
+      unfold comparison_certificate_child.
+      cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+      cbn [List.In]. auto.
+    + destruct (IHwalk2 _ _ _ _ _ _ eq_refl x hin) as [nv' [cert smaller]].
+      exists nv', cert. unfold comparison_certificate_lt in *.
+      eapply Nat.lt_trans; [exact smaller|].
+      apply comparison_certificate_child_smaller.
+      unfold comparison_certificate_child.
+      cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+      cbn [List.In]. auto.
+Qed.
+
+Lemma retained_prim_array_components Γ t a A s n nA
+  (normal : C.deep_normal Σ Γ t n A nA s) (nonproof : Sort.is_sprop s = false)
+  (type_value : ∥ C.whnf Σ Γ A ∥)
+  (notprod : match A with tProd _ _ _ _ _ => False | _ => True end)
+  (nonrecord : forall i u args md id, A = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)
+  (reduction : ∥ C.whred Σ Γ t (tPrim (primArray; primArrayModel a)) ∥) :
+  exists nTy nDef nVals (ty : C.deep_type Σ Γ a.(array_type) nTy (sType a.(array_universe)))
+    (def : C.deep_normal Σ Γ a.(array_default) nDef a.(array_type) nTy (sType a.(array_universe)))
+    (vals : C.deep_prims Σ Γ a.(array_type) nTy (sType a.(array_universe)) a.(array_value) nVals),
+    comparison_certificate_lt (pack_comparison_certificate ty) (pack_comparison_certificate normal) /\
+    comparison_certificate_lt (pack_comparison_certificate def) (pack_comparison_certificate normal) /\
+    comparison_certificate_lt (pack_comparison_certificate vals) (pack_comparison_certificate normal).
+Proof.
+  destruct (retained_value_head Γ t _ A s n nA normal nonproof type_value reduction
+    (sq (C.dn_whnf_prim Σ Γ _))) as [endpoint below].
+  pose proof wfΣ as wellformed. destruct wellformed as [wellformed].
+  unfold C.deep_normal_whnf in endpoint. depelim endpoint.
+  all: try (exfalso; exact notprod).
+  all: pose proof hNorm as [normalizes]; pose proof hInj as [injective].
+  all: try (exfalso; match goal with h : _ ;;; _ |- tPrim _ : tInd _ _ _ |- _ =>
+    destruct (annotated_typing_boundary (wfΣ := wellformed) h) as [r sortedI];
+    exact (PCUICNormalComplete.prim_not_at_ind wellformed normalizes injective _ _ _ _ _ _ sortedI h) end).
+  all: try (exfalso; match goal with
+    | h : tPrim _ = mkApps (tCoFix _ _) _ |- _ =>
+        pose proof (f_equal PCUICAstUtils.head h) as hh; rewrite PCUICAstUtils.head_mkApps in hh; cbn in hh; discriminate hh
+    | h : mkApps (tCoFix _ _) _ = tPrim _ |- _ =>
+        pose proof (f_equal PCUICAstUtils.head h) as hh; rewrite PCUICAstUtils.head_mkApps in hh; cbn in hh; discriminate hh end).
+  all: try (exfalso; match goal with neutral : C.certified_derivation Σ (C.nj_neutral _ _ _ _ _) |- _ =>
+    pose proof (PCUICNormalComplete.neutral_not_value_former wellformed _ _ _ _ _ neutral) as invalid;
+    cbn in invalid; discriminate invalid end).
+  do 3 eexists. exists endpoint2, endpoint3, endpoint4. repeat split.
+  all: unfold comparison_certificate_lt in *.
+  all: eapply Nat.lt_trans; [|exact below].
+  all: apply comparison_certificate_child_smaller.
+  all: unfold comparison_certificate_child.
+  all: cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+  all: cbn [List.In]; auto.
+Qed.
+
+Lemma retained_prim_array_components_of (p : view_problem) a
+  (value_kind : p.(problem_kind) = CompareValue)
+  (nonproof : Sort.is_sprop p.(problem_sort) = false)
+  (positive : ∥ declarative_positive_type Σ p.(problem_context) p.(problem_type) ∥)
+  (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) (tPrim (primArray; primArrayModel a)) ∥) :
+  forall certificate, view_problem_represents p certificate ->
+  exists nTy nDef nVals (ty : C.deep_type Σ p.(problem_context) a.(array_type) nTy (sType a.(array_universe)))
+    (def : C.deep_normal Σ p.(problem_context) a.(array_default) nDef a.(array_type) nTy (sType a.(array_universe)))
+    (vals : C.deep_prims Σ p.(problem_context) a.(array_type) nTy (sType a.(array_universe)) a.(array_value) nVals),
+    comparison_certificate_lt (pack_comparison_certificate ty) certificate /\
+    comparison_certificate_lt (pack_comparison_certificate def) certificate /\
+    comparison_certificate_lt (pack_comparison_certificate vals) certificate.
+Proof.
+  destruct (positive_type_head positive) as [type_value [notprod nonrecord]].
+  destruct p as [Γ t u A s kind ht hu hAs]. cbn in *. subst kind.
+  intros certificate represented.
+  destruct represented as [[ns [n [nT [normal [relevance ->]]]]]|[S [type_eq [n [normal ->]]]]].
+  - exact (retained_prim_array_components Γ t a A ns n nT normal (eq_trans relevance nonproof)
+      type_value notprod nonrecord trace).
+  - exfalso.
+    destruct (retained_type_head Γ t _ S n normal trace (sq (C.dn_whnf_prim Σ Γ _))) as [endpoint _].
+    unfold C.deep_type_whnf in endpoint. depelim endpoint.
+    match goal with neutral : C.certified_derivation Σ (C.nj_whne _ _) |- _ =>
+      pose proof (PCUICNormalComplete.whne_not_value_former _ _ neutral) as invalid end.
+    cbn in invalid. discriminate invalid.
+Qed.
+
+Lemma retained_prim_array_component_lower (p : view_problem) a
+  (value_kind : p.(problem_kind) = CompareValue)
+  (nonproof : Sort.is_sprop p.(problem_sort) = false)
+  (positive : ∥ declarative_positive_type Σ p.(problem_context) p.(problem_type) ∥)
+  (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) (tPrim (primArray; primArrayModel a)) ∥)
+  (supported : view_problem_supported p) q
+  (component : prim_array_request_component p.(problem_context) a q) :
+  view_problem_retained_lt q p.
+Proof.
+  split; [exact supported|]. intros certificate represented.
+  destruct (retained_prim_array_components_of p a value_kind nonproof positive trace certificate represented)
+    as [nTy [nDef [nVals [ty [def [vals [sT [sD sV]]]]]]]].
+  destruct q as [qΓ qt qu qA qs qkind qht qhu qhAs].
+  destruct component as [shape|[shape|[v [hv shape]]]]; cbn in shape; noconf shape.
+  - exists (pack_comparison_certificate ty). split; [|exact sT].
+    right. exists (sType a.(array_universe)). split; [reflexivity|]. exists nTy, ty. reflexivity.
+  - exists (pack_comparison_certificate def). split; [|exact sD].
+    left. exists (sType a.(array_universe)), nDef, nTy, def. split; reflexivity.
+  - match goal with hin : In ?x (array_value a) |- _ =>
+      destruct (retained_prims_members _ vals _ _ _ _ _ _ eq_refl x hin) as [nv [cert smaller]] end.
+    exists (pack_comparison_certificate cert). split.
+    2: { unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|exact sV]. }
+    left. exists (sType a.(array_universe)), nv, nTy, cert. split; reflexivity.
+Qed.
+
+(** ** The literal step of the typed attempt checker *)
+
+Lemma prim_scalar_inj {tag} (m m' : prim_model term tag) :
+  @eq prim_val (tag; m) (tag; m') -> m = m'.
+Proof.
+  intro e. apply Eqdep_dec.inj_pair2_eq_dec in e; [exact e|].
+  intros x y. destruct (eq_dec x y); auto.
+Qed.
+
+Definition prim_array_request_value Γ a q (c : prim_array_request_component Γ a q) :
+  q.(problem_kind) = CompareValue.
+Proof.
+  destruct c as [e|[e|[v [_ e]]]]; injection e; intros; assumption.
+Defined.
+
+Fixpoint compare_prim_values Γ A (vs0 ws0 : list term)
+  (compare : forall v w, In v vs0 -> In w ws0 ->
+    option (conversion_result (∥ cumulSpec0 typing Σ Γ Conv v w A ∥)))
+  (err : conversion_error) (vs ws : list term) {struct vs} :
+  (forall v, In v vs -> In v vs0) -> (forall w, In w ws -> In w ws0) ->
+  option (conversion_result (∥ All2 (fun v w => cumulSpec0 typing Σ Γ Conv v w A) vs ws ∥)).
+Proof.
+  destruct vs as [|v vs]; destruct ws as [|w ws]; intros hv hw.
+  - exact (Some (ConvSuccess (sq All2_nil))).
+  - refine (Some (ConvError err _)). intros [h]. inversion h.
+  - refine (Some (ConvError err _)). intros [h]. inversion h.
+  - destruct (compare v w (hv v (or_introl eq_refl)) (hw w (or_introl eq_refl))) as [[head|e no]|]; [| |exact None].
+    2: { refine (Some (ConvError e _)). intros [h]. apply no. inversion h; subst.
+         match goal with r : cumulSpec0 _ _ _ _ v w _ |- _ => exact (sq r) end. }
+    destruct (compare_prim_values Γ A vs0 ws0 compare err vs ws
+      (fun x hx => hv x (or_intror hx)) (fun y hy => hw y (or_intror hy))) as [[tail|e no]|]; [| |exact None].
+    2: { refine (Some (ConvError e _)). intros [h]. apply no. inversion h; subst.
+         match goal with t : All2 _ vs ws |- _ => exact (sq t) end. }
+    refine (Some (ConvSuccess _)). destruct head as [head]. destruct tail as [tail].
+    exact (sq (All2_cons head tail)).
+Defined.
+
+Definition try_compare_origin_prim_array (parent : origin_view_problem) a a'
+    (left_shape : parent.(origin_request).(problem_left) = tPrim (primArray; primArrayModel a))
+    (right_shape : parent.(origin_request).(problem_right) = tPrim (primArray; primArrayModel a'))
+    (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+    (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+    (eU : normal_universe_eqb Σ a.(array_universe) a'.(array_universe) = true)
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+  option (view_problem_result parent.(origin_request)).
+Proof.
+  set (Γ := parent.(origin_request).(problem_context)).
+  set (Δ := parent.(request_origin).(origin_context)).
+  pose (err := {| error_left := trans parent.(origin_request).(problem_left);
+                  error_right := trans parent.(origin_request).(problem_right);
+                  error_left_normal := nfNil; error_right_normal := nfNil |}).
+  pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite left_shape in ht.
+  pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_shape in hu.
+  pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape in own.
+  assert (left_supported : view_problem_supported parent.(origin_request)).
+  { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ l hl)). }
+  assert (right_supported : view_problem_supported (origin_problem parent.(request_origin))).
+  { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
+  assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
+  { rewrite (origin_relevance parent.(request_origin)). exact nonproof. }
+  assert (traceL : ∥ C.whred Σ Γ parent.(origin_request).(problem_left) (tPrim (primArray; primArrayModel a)) ∥).
+  { rewrite <- left_shape. exact (sq (C.dn_red_refl Σ _ _)). }
+  assert (traceR : ∥ C.whred Σ Δ parent.(origin_request).(problem_right) (tPrim (primArray; primArrayModel a')) ∥).
+  { rewrite <- right_shape. exact (sq (C.dn_red_refl Σ _ _)). }
+  assert (select : forall q (o : view_problem_origin q),
+    prim_array_request_component Γ a q -> prim_array_origin_component Δ a' q o ->
+    origin_forest_lt {| origin_request := q; request_origin := o |} parent).
+  { intros q o left right. apply (origin_forest_components_lower _ parent supported).
+    - exact (retained_prim_array_component_lower parent.(origin_request) a value nonproof positive
+        traceL left_supported q left).
+    - exact (retained_prim_array_component_lower (origin_problem parent.(request_origin)) a' value
+        own_nonproof ownPositive traceR right_supported (origin_problem o)
+        (prim_array_origin_component_intrinsic _ _ _ _ right)). }
+  pose (wsA := prim_array_universe_wf ht). pose (wsA' := prim_array_universe_wf own).
+  pose (qT := {| problem_context := Γ; problem_left := a.(array_type); problem_right := a'.(array_type);
+    problem_type := tSort (sType a.(array_universe)); problem_sort := Sort.super (sType a.(array_universe));
+    problem_kind := CompareValue;
+    problem_left_typed := prim_array_type_typed ht;
+    problem_right_typed := retarget_sort wfΣ (prim_array_type_typed hu) (universe_eqb_sorts eU) wsA;
+    problem_type_sorted := sort_of_sort_typing (typing_context ht) wsA |}).
+  pose (oT := @Build_view_problem_origin qT Δ (tSort (sType a'.(array_universe))) (Sort.super (sType a'.(array_universe)))
+    (prim_array_type_typed own) (sort_of_sort_typing (typing_context own) wsA') parent.(request_origin).(origin_contexts)).
+  destruct (later {| origin_request := qT; request_origin := oT |}
+    (select qT oT (or_introl eq_refl) (or_introl eq_refl))) as [resT|]; [|exact None].
+  destruct (retained_value_decision qT eq_refl resT) as [convT|eT noT].
+  2: { refine (Some (ConvError eT _)). intro converted. rewrite left_shape, right_shape in converted.
+       exact (noT (fst (fst (prim_array_conversion_inverse positive converted)))). }
+  pose (qD := {| problem_context := Γ; problem_left := a.(array_default); problem_right := a'.(array_default);
+    problem_type := a.(array_type); problem_sort := sType a.(array_universe); problem_kind := CompareValue;
+    problem_left_typed := prim_array_default_typed ht;
+    problem_right_typed := retype_by_conv (prim_array_default_typed hu) convT (prim_array_type_typed ht);
+    problem_type_sorted := prim_array_type_typed ht |}).
+  pose (oD := @Build_view_problem_origin qD Δ a'.(array_type) (sType a'.(array_universe))
+    (prim_array_default_typed own) (prim_array_type_typed own) parent.(request_origin).(origin_contexts)).
+  destruct (later {| origin_request := qD; request_origin := oD |}
+    (select qD oD (or_intror (or_introl eq_refl)) (or_intror (or_introl eq_refl)))) as [resD|]; [|exact None].
+  destruct (retained_value_decision qD eq_refl resD) as [convD|eD noD].
+  2: { refine (Some (ConvError eD _)). intro converted. rewrite left_shape, right_shape in converted.
+       exact (noD (snd (fst (prim_array_conversion_inverse positive converted)))). }
+  destruct (compare_prim_values Γ a.(array_type) a.(array_value) a'.(array_value)
+    (fun v w hv hw =>
+      let qV := {| problem_context := Γ; problem_left := v; problem_right := w;
+          problem_type := a.(array_type); problem_sort := sType a.(array_universe); problem_kind := CompareValue;
+          problem_left_typed := prim_array_value_typed ht v hv;
+          problem_right_typed := retype_by_conv (prim_array_value_typed hu w hw) convT (prim_array_type_typed ht);
+          problem_type_sorted := prim_array_type_typed ht |} in
+      let oV := @Build_view_problem_origin qV Δ a'.(array_type) (sType a'.(array_universe))
+            (prim_array_value_typed own w hw) (prim_array_type_typed own) parent.(request_origin).(origin_contexts) in
+      option_map (retained_value_decision qV eq_refl)
+        (later {| origin_request := qV; request_origin := oV |}
+          (select qV oV (or_intror (or_intror (ex_intro _ v (conj hv eq_refl))))
+                        (or_intror (or_intror (ex_intro _ w (conj hw eq_refl)))))))
+    err a.(array_value) a'.(array_value) (fun _ h => h) (fun _ h => h)) as [[convV|eV noV]|]; [| |exact None].
+  2: { refine (Some (ConvError eV _)). intro converted. rewrite left_shape, right_shape in converted.
+       exact (noV (snd (prim_array_conversion_inverse positive converted))). }
+  refine (Some (ConvSuccess _)). rewrite left_shape, right_shape.
+  exact (prim_array_conversion ht hu eU convT convD convV).
+Defined.
+
+Definition prim_string_eq_dec (st st' : PrimString.string) : {st = st'} + {st <> st'}.
+Proof.
+  destruct (prim_string_eqb st st') eqn:same.
+  - left. apply prim_string_eqb_spec. exact same.
+  - right. intro e. subst st'. rewrite prim_string_eqb_refl in same. discriminate same.
+Defined.
+
+Definition bool_dec_eq (b : bool) : {b = true} + {b = false} :=
+  if b as b0 return {b0 = true} + {b0 = false} then left eq_refl else right eq_refl.
+
+Definition try_origin_prim_optional (guards : typed_view_attempt) (parent : origin_view_problem)
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+  option (view_problem_result parent.(origin_request)).
+Proof.
+  refine (match parent.(origin_request).(problem_left) as t return
+    parent.(origin_request).(problem_left) = t -> _ with
+  | tPrim p => fun left_shape => _ | _ => fun _ => None end eq_refl).
+  refine (match parent.(origin_request).(problem_right) as t return
+    parent.(origin_request).(problem_right) = t -> _ with
+  | tPrim p' => fun right_shape => _ | _ => fun _ => None end eq_refl).
+  destruct (decide_positive_type_typed_using guards parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
+  destruct (decide_positive_type_typed_using guards parent.(request_origin).(origin_type_sorted)) as [ownPositive|]; [|exact None].
+  pose (err := {| error_left := trans parent.(origin_request).(problem_left);
+                  error_right := trans parent.(origin_request).(problem_right);
+                  error_left_normal := nfNil; error_right_normal := nfNil |}).
+  pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite left_shape in ht.
+  destruct p as [tag m]; destruct m as [i|fl|st|a]; destruct p' as [tag' m']; destruct m' as [i'|fl'|st'|a'].
+  all: try (refine (Some (ConvError err _)); intro converted; rewrite left_shape, right_shape in converted;
+    refine (prim_tag_mismatch positive _ converted); intro e; unfold prim_val_tag in e; cbn in e; discriminate e).
+  - destruct (ReflectEq.eqb_specT i i') as [same|different].
+    + refine (Some (ConvSuccess _)). rewrite left_shape, right_shape.
+      subst i'. exact (prim_refl_conversion ht).
+    + refine (Some (ConvError err _)). intro converted. rewrite left_shape, right_shape in converted.
+      exact (prim_scalar_mismatch positive ltac:(intro e; pose proof (prim_scalar_inj (primIntModel i) (primIntModel i') e) as e'; injection e' as e'; exact (different e')) I converted).
+  - destruct (ReflectEq.eqb_specT fl fl') as [same|different].
+    + refine (Some (ConvSuccess _)). rewrite left_shape, right_shape.
+      subst fl'. exact (prim_refl_conversion ht).
+    + refine (Some (ConvError err _)). intro converted. rewrite left_shape, right_shape in converted.
+      exact (prim_scalar_mismatch positive ltac:(intro e; pose proof (prim_scalar_inj (primFloatModel fl) (primFloatModel fl') e) as e'; injection e' as e'; exact (different e')) I converted).
+  - destruct (prim_string_eq_dec st st') as [same|different].
+    + refine (Some (ConvSuccess _)). rewrite left_shape, right_shape. subst st'. exact (prim_refl_conversion ht).
+    + refine (Some (ConvError err _)). intro converted. rewrite left_shape, right_shape in converted.
+      exact (prim_scalar_mismatch positive ltac:(intro e; pose proof (prim_scalar_inj (primStringModel st) (primStringModel st') e) as e'; injection e' as e'; exact (different e')) I converted).
+  - destruct (bool_dec_eq (normal_universe_eqb Σ a.(array_universe) a'.(array_universe))) as [eU|eU].
+    + exact (try_compare_origin_prim_array parent a a' left_shape right_shape positive ownPositive eU value nonproof supported later).
+    + refine (Some (ConvError err _)). intro converted. rewrite left_shape, right_shape in converted.
+      exact (prim_array_universe_mismatch positive eU converted).
+Defined.
+
 Definition try_origin_value_heads (finish : typed_view_attempt -> typed_view_attempt)
     (parent : origin_view_problem)
     (later : typed_view_attempt -> forall child, origin_forest_lt child parent ->
@@ -13675,6 +14129,8 @@ let retained_guards := try_origin_type_guards retained_guards parent value nonpr
           | Some answer => Some answer
           | None => match try_origin_products_optional parent value nonproof supported (later retained_guards) with
           | Some answer => Some answer
+          | None => match try_origin_prim_optional retained_guards parent value nonproof supported (later retained_guards) with
+          | Some answer => Some answer
           | None => match try_origin_value_application_optional retained_guards parent value nonproof supported
               (later retained_guards) with
             | Some answer => Some answer
@@ -13700,6 +14156,7 @@ let retained_guards := try_origin_type_guards retained_guards parent value nonpr
                 end
               end
             end
+          end
           end
           end
           end
