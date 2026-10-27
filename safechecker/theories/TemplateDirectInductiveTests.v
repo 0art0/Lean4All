@@ -51,10 +51,10 @@ Definition inductive_test_user_constant : Ast.Env.constant_body :=
      Ast.Env.cst_quot := None |}.
 
 Example direct_mutual_rejects_missing_raw_body ds levels constraints sort guard kn signature i body :
-  direct_inductive_bodies ds levels constraints sort guard kn signature i [body] [] ↦ None.
+  direct_inductive_bodies ds levels constraints MetaRocq.Common.Environment.Retroknowledge.empty sort guard kn signature i [body] [] ↦ None.
 Proof. apply hasdef_ret. Qed.
 Example direct_mutual_rejects_extra_raw_body ds levels constraints sort guard kn signature i raw :
-  direct_inductive_bodies ds levels constraints sort guard kn signature i [] [raw] ↦ None.
+  direct_inductive_bodies ds levels constraints MetaRocq.Common.Environment.Retroknowledge.empty sort guard kn signature i [] [raw] ↦ None.
 Proof. apply hasdef_ret. Qed.
 
 (** Public entry points for extraction. The certificate remains a proof

@@ -27,7 +27,7 @@ Definition block_test_encoded ninds i args arity :=
 Definition block_test_data ninds i args arity sorts :=
   {| direct_constructor_checked := block_test_encoded ninds i args arity; direct_constructor_sorts := sorts |}.
 Definition block_test_run ds ninds i raws :=
-  staged_block_constructors ds declaration_test_levels UnivConstraintSet.empty declaration_test_sort
+  staged_block_constructors ds declaration_test_levels UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty declaration_test_sort
     (fun _ _ _ => false) heads_box.(inductive_mind) ninds i [] constructor_test_params [] raws.
 Definition block_test_recursive_args := [Ast.Env.vass heads_name
   (Ast.mkApps (Ast.tInd heads_box []) [Ast.tRel 0])].

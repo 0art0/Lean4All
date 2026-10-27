@@ -23,7 +23,7 @@
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICAstUtils PCUICInduction
   PCUICTyping PCUICGuard.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast TemplateBasicAst.
@@ -187,39 +187,51 @@ Proof.
   rw IHinst andb_true_r. exact (hP _ _ _ t0).
 Qed.
 
+(** An environment registers no primitive type: no [tPrim] is then
+    typable, so the test below holds of every typed term. *)
+Ltac use_primitive_free :=
+  repeat match goal with
+  | hf : primitive_free _, h : primitive_free _ -> _ |- _ => specialize (h hf)
+  end.
+
 Theorem typing_supported {cf : checker_flags} {gc : GuardChecker} :
-  env_prop (fun _ _ t _ => pcuic_supported t)
-    (fun _ _ j => supported_judgment j) (fun _ _ => unit).
+  env_prop (fun Σ _ t _ => primitive_free Σ.1 -> pcuic_supported t)
+    (fun Σ _ j => primitive_free Σ.1 -> supported_judgment j) (fun _ _ => unit).
 Proof.
   apply typing_ind_env; intros; cbn [pcuic_supported]; rw ?andb_true_r;
-    unfold supported_judgment, lift_wfb_term in *; cbn in *; rtoProp.
+    unfold supported_judgment, lift_wfb_term in *; cbn in *; use_primitive_free; rtoProp.
   all: try solve [intuition auto].
+  all: try match goal with
+    h : primitive_constant _ ?tag = Some _, hf : primitive_free _ |- _ =>
+      exfalso; unfold primitive_free in hf; unfold primitive_constant in h;
+      rw hf in h; destruct tag; discriminate h end.
+  all: match goal with hf : primitive_free _ |- _ => rename hf into hfree end.
   - destruct X as (Htm & s & (_ & Hty) & _).
     destruct j as [[tm|] ty u r]; cbn in *; rtoProp.
-    + split; [exact Htm.2|exact Hty].
-    + split; [reflexivity|exact Hty].
+    + split; [exact (Htm.2 hfree)|exact (Hty hfree)].
+    + split; [reflexivity|exact (Hty hfree)].
   - match goal with h : ctx_inst _ _ _ _ |- _ =>
-      exact (ctx_inst_supported (fun _ _ _ h => h.2) h) end.
+      exact (ctx_inst_supported (fun _ _ _ h => h.2 hfree) h) end.
   - match goal with h : ctx_inst _ _ _ _ |- _ =>
-      exact (ctx_inst_supported (fun _ _ _ h => h.2) h) end.
+      exact (ctx_inst_supported (fun _ _ _ h => h.2 hfree) h) end.
   - match goal with h : ctx_inst _ _ (_ ++ _) _ |- _ =>
-      pose proof (ctx_inst_supported (fun _ _ _ h => h.2) h) as hargs end.
+      pose proof (ctx_inst_supported (fun _ _ _ h => h.2 hfree) h) as hargs end.
     rw forallb_app in hargs. rtoProp. subst indices.
     repeat split; try assumption.
     match goal with h : All2i _ _ _ brs |- _ =>
       apply (All2i_All_right (Q := fun b => is_true (pcuic_supported (bbody b)))) in h end.
     + now apply All_forallb.
-    + intros i cd br [_ [_ [[_ hb] _]]]. exact hb.
-  - solve_all. unfold on_def_type, on_def_body in *; cbn in *. now rtoProp.
-  - solve_all. unfold on_def_type, on_def_body in *; cbn in *. now rtoProp.
+    + intros i cd br [_ [_ [[_ hb] _]]]. exact (hb hfree).
+  - solve_all. unfold on_def_type, on_def_body in *; cbn in *. use_primitive_free. now rtoProp.
+  - solve_all. unfold on_def_type, on_def_body in *; cbn in *. use_primitive_free. now rtoProp.
 Qed.
 
 Corollary typed_supported {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  wf Σ.1 -> Σ ;;; Γ |- t : T -> pcuic_supported t.
-Proof. intros wfΣ ty. exact (env_prop_typing typing_supported Σ wfΣ Γ t T ty). Qed.
+  wf Σ.1 -> primitive_free Σ.1 -> Σ ;;; Γ |- t : T -> pcuic_supported t.
+Proof. intros wfΣ hfree ty. exact (env_prop_typing typing_supported Σ wfΣ Γ t T ty hfree). Qed.
 
 Corollary typing_trans_supported {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  wf Σ.1 -> Σ ;;; Γ |- t : T -> exportable (trans t).
+  wf Σ.1 -> primitive_free Σ.1 -> Σ ;;; Γ |- t : T -> exportable (trans t).
 Proof. rw trans_supported. apply typed_supported. Qed.
 
 (** ** Substitution, lifting and contexts *)
@@ -470,16 +482,24 @@ Proof.
     injection tr as <-. exact (mutual_inductive_supported _ _ _ _ h e).
 Qed.
 
+Local Abbreviation Pj' := (fun (Σ : global_env_ext) (_ : context) (j : judgment) =>
+  primitive_free Σ.1 -> is_true (supported_judgment j)).
+
 Lemma on_global_decls_supported univs retro decls :
-  on_global_decls Pj univs retro decls ->
+  on_global_univs univs -> retro = Retroknowledge.empty ->
+  on_global_decls Pj' univs retro decls ->
   forall decls', trans_global_decls decls = Some decls' ->
   forallb (fun kd => exportable_decl kd.2) decls'.
 Proof.
-  intros hdecls decls' tr. unfold trans_global_decls in tr.
+  intros cu hretro hdecls decls' tr. unfold trans_global_decls in tr.
   apply map_option_Some, All2_map_left_equiv in tr.
   assert (hall : All (fun kd => ∑ Σ, on_global_decl Pj Σ kd.1 kd.2) decls).
   { clear tr. induction hdecls as [|Σ kn d rest ih data]; constructor; [|exact ih].
-    eexists. exact (on_global_decl_d _ _ _ _ _ _ data). }
+    eexists.
+    eapply on_global_decl_impl_only_config with (4 := on_global_decl_d _ _ _ _ _ _ data).
+    - intros Γ j _ h. exact (h hretro).
+    - intros mdecl Γ j _ _ h. exact (h hretro).
+    - split; [exact cu|exact rest]. }
   apply All_forallb. eapply All2_All_right; [exact (All2_All_mix_left hall tr)|].
   intros [kn d] [kn' d'] [[Σ h] tr']; cbn in *.
   destruct (trans_global_decl kn d) as [d''|] eqn:e; cbn in tr'; [|discriminate].
@@ -492,10 +512,10 @@ End Declarations.
     environment is supported by the export format. *)
 Theorem wf_trans_global_env_supported {cf : checker_flags} {gc : GuardChecker} (Σ : global_env)
     (Σt : Ast.Env.global_env) :
-  wf Σ -> trans_global_env Σ = Some Σt -> exportable_env Σt.
+  wf Σ -> primitive_free Σ -> trans_global_env Σ = Some Σt -> exportable_env Σt.
 Proof.
-  intros wfΣ tr. pose proof (env_prop_sigma typing_supported Σ wfΣ) as [_ hdecls].
+  intros wfΣ hfree tr. pose proof (env_prop_sigma typing_supported Σ wfΣ) as [cu hdecls].
   unfold trans_global_env in tr.
   destruct trans_global_decls as [decls'|] eqn:e; cbn in tr; [|discriminate].
-  injection tr as <-. exact (on_global_decls_supported _ _ _ hdecls _ e).
+  injection tr as <-. exact (on_global_decls_supported _ _ _ cu hfree hdecls _ e).
 Qed.

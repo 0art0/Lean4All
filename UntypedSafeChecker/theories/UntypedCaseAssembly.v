@@ -32,7 +32,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 
 Lemma trans_case_inv t ci p c brs : trans t = Ast.tCase ci p c brs ->
  ∑ p0 c0 brs0, (t = tCase ci p0 c0 brs0) × (p = template_erased_predicate p0) × (c = trans c0)

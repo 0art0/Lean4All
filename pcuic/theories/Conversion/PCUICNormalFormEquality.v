@@ -45,6 +45,13 @@ Proof.
     apply proper_sort_sup_eq_sort; assumption.
 Qed.
 
+Lemma prim_string_eqb_sym x y : prim_string_eqb x y = true -> prim_string_eqb y x = true.
+Proof. rw !prim_string_eqb_spec. auto. Qed.
+
+Lemma prim_string_eqb_trans x y z :
+  prim_string_eqb x y = true -> prim_string_eqb y z = true -> prim_string_eqb x z = true.
+Proof. rw !prim_string_eqb_spec. congruence. Qed.
+
 Lemma normal_form_eqb_sym phi x y :
   normal_form_eqb phi x y = true -> normal_form_eqb phi y x = true.
 Proof.
@@ -52,7 +59,7 @@ Proof.
     repeat match goal with h : (_ && _) = true |- _ =>
       apply andb_true_iff in h; destruct h end;
     repeat first
-      [ solve [eauto 2 using eq_refl, reflected_eqb_sym, normal_universe_eqb_sym, normal_sort_eqb_sym with nocore]
+      [ solve [eauto 2 using eq_refl, reflected_eqb_sym, normal_universe_eqb_sym, normal_sort_eqb_sym, prim_string_eqb_sym with nocore]
       | apply andb_true_iff; split ].
 Qed.
 
@@ -65,7 +72,7 @@ Proof.
     repeat match goal with h : (_ && _) = true |- _ =>
       apply andb_true_iff in h; destruct h end;
     repeat first
-      [ solve [eauto 3 using eq_refl, reflected_eqb_trans, normal_universe_eqb_trans, normal_sort_eqb_trans with nocore]
+      [ solve [eauto 3 using eq_refl, reflected_eqb_trans, normal_universe_eqb_trans, normal_sort_eqb_trans, prim_string_eqb_trans with nocore]
       | apply andb_true_iff; split ].
 Qed.
 

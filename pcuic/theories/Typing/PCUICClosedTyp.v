@@ -301,6 +301,16 @@ Proof.
     rw fix_context_length in b. intuition auto.
     eapply nth_error_all in X1 as (_ & X1)%andb_and; eauto.
 
+  (* [type_Prim]: a scalar is closed and its type is a constant; an array is
+     closed when its type, default and values are, and its type is an
+     application of the array constant to the (closed) element type. *)
+  - destruct X1 as [i|f|s|a wfl hty hdef hvals]; cbn.
+    1-3: split; reflexivity.
+    rewrite -> ?andb_and in *. cbn in *.
+    destruct hty as [hty _]. destruct hdef as [hdef _].
+    repeat split; auto.
+    solve_all.
+
 Qed.
 
 Lemma declared_minductive_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind} :

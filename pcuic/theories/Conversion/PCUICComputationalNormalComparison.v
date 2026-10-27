@@ -3292,6 +3292,103 @@ Qed.
     the properties of its own components.  The weak-head layer and the normal
     judgement are distinguished here, since the bridge between them is a
     theorem rather than an identity. *)
+
+(** ** Primitive values *)
+
+Lemma comp_prims_comparison {Γ Δ A B nA mA s s'} :
+  normal_ctx_bridge Σ Γ Δ ->
+  comp_sorted_at Γ A s -> comp_sorted_at Δ B s' ->
+  forall vs ws n m (hv : normal_derivation Σ (nj_prims Γ A nA s vs n))
+    (hw : normal_derivation Σ (nj_prims Δ B mA s' ws m)),
+  All (fun v => typing Σ Γ v A) vs -> All (fun w => typing Σ Δ w B) ws ->
+  normal_form_eqb Σ n m = true -> comp_args_comparison_sound n ->
+  comp_residuals hv -> comp_residuals hw ->
+  All2 (fun v w => cumulSpec0 typing Σ Γ Conv v w A) vs ws.
+Proof.
+  intros hm sA sB vs. induction vs as [|v vs IH]; intros ws n m hv hw tv tw e hs rv rw.
+  - depelim hv. depelim hw; [constructor|]. cbn in e; discriminate e.
+  - depelim hv. depelim hw; [cbn in e; discriminate e|].
+    cbn [normal_form_eqb] in e. apply andb_true_iff in e as [e1 e2].
+    cbn [comp_args_comparison_sound] in hs. destruct hs as [hv0 hs].
+    cbn [comp_residuals] in rv, rw. destruct rv as [rv1 rv2], rw as [rw1 rw2].
+    depelim tv. depelim tw. constructor.
+    + exact (hv0 _ _ _ _ _ _ _ _ _ _ _ _ hm hv1 hw1 sA sB t t0 e1 t rv1 rw1).
+    + exact (IH _ _ _ hv2 hw2 tv tw e2 hs rv2 rw2).
+Qed.
+
+Lemma comp_whnf_prim_array_inv {Γ t nU nTy nDef nVals A nA s}
+  (h : normal_derivation Σ (nj_normal_whnf Γ t (nfPrimArray nU nTy nDef nVals) A nA s)) :
+  comp_residuals h ->
+  ∑ a (h2 : normal_derivation Σ (nj_type Γ a.(array_type) nTy (sType a.(array_universe))))
+    (h3 : normal_derivation Σ (nj_normal Γ a.(array_default) nDef a.(array_type) nTy
+            (sType a.(array_universe))))
+    (h4 : normal_derivation Σ (nj_prims Γ a.(array_type) nTy (sType a.(array_universe))
+            a.(array_value) nVals)),
+    (t = tPrim (primArray; primArrayModel a)) × (nU = nfUniverse a.(array_universe)) ×
+    comp_residuals h2 × comp_residuals h3 × comp_residuals h4.
+Proof.
+  remember (nj_normal_whnf Γ t (nfPrimArray nU nTy nDef nVals) A nA s) as j eqn:ej.
+  revert ej. destruct h; intros ej r; try discriminate ej.
+  all: injection ej; intros; subst; try discriminate.
+  - exists a, h2, h3, h4. cbn [comp_residuals] in r. destruct r as [_ [r2 [r3 r4]]].
+    exact (eq_refl, (eq_refl, (r2, (r3, r4)))).
+  - pose proof (normal_derivation_comp_neutral_nf h2) as hf. cbn in hf. discriminate hf.
+Qed.
+
+Theorem comp_whnf_prim_comparison n :
+  prim_nf n = true ->
+  match n return Type with
+  | nfPrimArray _ nTy nDef nVals =>
+      CompTypeComparisonAt nTy × CompNormalComparisonAt nDef ×
+      comp_args_comparison_sound nVals
+  | _ => unit
+  end ->
+  CompWhnfComparisonAt n.
+Proof.
+  intros shape hsub Γ Δ t w A B m nA mA s s' T hm ht hw hA hB htA huB e hT hresL hresR.
+  pose proof (huΓ := normal_ctx_bridge_typing wfΣ hm huB).
+  destruct n; try discriminate shape.
+  4: {
+    destruct m; cbn [normal_form_eqb] in e; try discriminate e.
+    destruct (comp_whnf_prim_array_inv ht hresL) as (a & h2 & h3 & h4 & -> & -> & r2 & r3 & r4).
+    destruct (comp_whnf_prim_array_inv hw hresR) as (a' & h2' & h3' & h4' & -> & -> & r2' & r3' & r4').
+    destruct hsub as [hTy [hDef hVals]].
+    destruct (prim_typing_hyps_of htA) as (c1 & cd1 & hc1 & hd1 & hinv1 & hyps1).
+    destruct (prim_typing_hyps_of huΓ) as (c2 & cd2 & hc2 & hd2 & hinv2 & hyps2).
+    destruct (prim_typing_hyps_of huB) as (c3 & cd3 & _ & _ & _ & hyps3).
+    apply andb_true_iff in e as [e eVals]; apply andb_true_iff in e as [e eDef];
+      apply andb_true_iff in e as [eU eTy].
+    cbn [normal_form_eqb] in eU. apply normal_universe_eqb_spec in eU.
+    pose proof (hyps1' := hyps1). pose proof (hyps3' := hyps3).
+    depelim hyps1'. depelim hyps3'.
+    eapply (conversion_retype wfΣ); [|exact hT].
+    eapply (cumul_Prim typing Σ Γ Conv _ _ c1 cd1 (typing_wf_local htA) hc1 hd1 hinv1 hyps1 hyps2).
+    constructor.
+    - exact eU.
+    - exact (hTy _ _ _ _ _ _ _ hm h2 h2' hty hty0 eTy r2 r2').
+    - exact (hDef _ _ _ _ _ _ _ _ _ _ _ _ hm h3 h3' (comp_sorted_at_here hty)
+        (comp_sorted_at_here hty0) hdef hdef0 eDef hdef r3 r3').
+    - exact (comp_prims_comparison hm (comp_sorted_at_here hty) (comp_sorted_at_here hty0)
+        _ _ _ _ h4 h4' hvalue hvalue0 eVals hVals r4 r4'). }
+  all: destruct m; cbn [normal_form_eqb] in e; try discriminate e;
+  revert hresL; depelim ht; try discriminate; intros hresL;
+  try (pose proof (normal_derivation_comp_neutral_nf ht2) as hf; cbn in hf; discriminate hf);
+  revert hresR; depelim hw; try discriminate; intros hresR;
+  try (pose proof (normal_derivation_comp_neutral_nf hw2) as hf; cbn in hf; discriminate hf).
+  all: destruct (prim_typing_hyps_of htA) as (c1 & cd1 & hc1 & hd1 & hinv1 & hyps1).
+  all: destruct (prim_typing_hyps_of huΓ) as (c2 & cd2 & hc2 & hd2 & hinv2 & hyps2).
+  1-3: match goal with
+       | h1 : ?K ?a = ?K ?b, h2 : ?K ?a' = ?K ?b', h3 : _ = true |- _ =>
+           assert (eq : b = b') by
+             (injection h1; injection h2; intros;
+              first [apply eqb_eq in h3 | apply prim_string_eqb_spec in h3]; congruence);
+           rewrite <- eq in hyps2 |- *
+       end;
+       eapply (conversion_retype wfΣ); [|exact hT];
+       eapply (cumul_Prim typing Σ Γ Conv _ _ c1 cd1 (typing_wf_local htA) hc1 hd1 hinv1 hyps1 hyps2);
+       constructor.
+Qed.
+
 Definition comp_comparison_property (j : normalization_judgment) : Type :=
   match j with
   | nj_type _ _ n _ | nj_type_whnf _ _ n _ => CompTypeComparisonAt n
@@ -3299,6 +3396,7 @@ Definition comp_comparison_property (j : normalization_judgment) : Type :=
   | nj_normal_whnf _ _ n _ _ _ => CompWhnfComparisonAt n
   | nj_neutral _ _ n _ _ => CompNeutralComparisonAt n
   | nj_args _ _ _ n => comp_args_comparison_sound n
+  | nj_prims _ _ _ _ _ n => comp_args_comparison_sound n
   | nj_spine _ _ _ _ n _ => comp_spine_comparison_sound n
   | nj_context _ _ n => comp_context_comparison_sound n
   | nj_branches _ _ _ _ _ _ _ _ n => comp_branches_comparison_sound n
@@ -3324,6 +3422,7 @@ Proof.
     comp_neutral_proj_comparison, comp_neutral_case_comparison,
     comp_neutral_case_empty_comparison, comp_neutral_case_irrel_comparison,
     comp_neutral_fix_comparison].
+  all: try solve [apply comp_whnf_prim_comparison; [reflexivity|cbn; repeat split; assumption]].
   (* a neutral form read as a type *)
   1:{ eapply comp_type_of_neutral; [|exact IHh2].
       exact (normal_derivation_comp_neutral_nf h2). }

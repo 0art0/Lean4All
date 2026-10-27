@@ -2,7 +2,7 @@
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality PCUICTyping PCUICCumulSize PCUICGuardSpecification PCUICGlobalEnv
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICAstUtils PCUICEquality PCUICTyping PCUICCumulSize PCUICGuardSpecification PCUICGlobalEnv
   PCUICContextSubst PCUICCtxInst PCUICCases PCUICLiftSubst PCUICUnivSubst PCUICSigmaCalculus
   PCUICInduction PCUICClosed PCUICCaseInstantiation.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
@@ -2407,6 +2407,7 @@ Section Sound.
   Qed.
 
   Context (huniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m').
+  Context (hfree : PrimitiveFree Σ).
 
   Lemma declared_projection_uniq p mdecl idecl cdecl pdecl mdecl' idecl' cdecl' pdecl' :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -2986,6 +2987,9 @@ Section Sound.
         * exists l. exact hu.
     - (* type_CoFix *)
       intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
+    - (* type_Prim *)
+      intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
+        rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end.
     - (* type_Cumul *)
       intros Γ t A B s _ Xt _ _ _ [hAB]. pose proof Xt as [[hwt [ht htk]] _].
       apply ptyx_intro; [|exact Xt.2.1|exact Xt.2.2.1|].
@@ -3144,6 +3148,9 @@ Section Sound.
         exact (fequal (fun l => nth idx l ∅) (sym e)).
     - (* cumul_CoFix *)
       intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
+    - (* cumul_Prim *)
+      intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
+        rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end.
     - (* cumul_beta *)
       intros Γ pb na A t a B sA sB _ _ [[_ [hB]] _] _ [[_ [ht]] _] _ [[_ [ha]] _].
       apply pcm_rhs.

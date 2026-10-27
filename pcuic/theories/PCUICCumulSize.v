@@ -45,6 +45,19 @@ Section CumulCtxInstSize.
     end.
 End CumulCtxInstSize.
 
+(** The comparison of two primitive values: an array compares its type, its
+    default and, pairwise, its values. *)
+Section CumulPrimsSize.
+  Context {cumul : context -> term -> term -> term -> Type}
+          (fn : forall Γ t u A, cumul Γ t u A -> size).
+  Definition cumul_prims_size {Re Γ p p'} (c : cumul_prims cumul Re Γ p p') : size :=
+    match c with
+    | cumul_prims_int _ | cumul_prims_float _ | cumul_prims_string _ => 0
+    | cumul_prims_array _ _ _ hty hdef hvals =>
+        fn _ _ _ _ hty + fn _ _ _ _ hdef + all2_size _ (fun _ _ h => fn _ _ _ _ h) hvals
+    end.
+End CumulPrimsSize.
+
 (** ** Sizes of the auxiliary judgement forms, parameterised by an abstract
        [typing] and a size function on it. *)
 Section AuxSizes.
@@ -176,6 +189,11 @@ Section CumulSize.
                         (all2_size _ (fun _ _ h =>
                            mx (cumulSpec0_size h.1)
                               (cumulSpec0_size (h.2).1)) hm))))))
+    (* 16b *) | cumul_Prim _ _ _ _ w _ _ _ h h' hp =>
+                 S (mx (All_local_env_size (tsize Σ) _ w)
+                    (mx (primitive_typing_hyps_size typing tsize _ _ _ h)
+                    (mx (primitive_typing_hyps_size typing tsize _ _ _ h')
+                        (cumul_prims_size (fun _ _ _ _ c => cumulSpec0_size c) hp))))
     (* 17 *) | cumul_beta _ _ _ _ _ _ _ lt hB h1 h2 =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (tsize _ _ _ _ h1)
@@ -286,6 +304,9 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
       S (mx (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
                 (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
             (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1))
+  | type_Prim Σ Γ _ _ _ w _ _ _ h =>
+      S (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+            (primitive_typing_hyps_size typing (@typing_size' cf gc) _ _ _ h))
   (** the point of the whole exercise: the conversion derivation is measured *)
   | type_Cumul _ _ _ _ _ _ h1 h2 c =>
       S (mx (typing_size' _ _ _ _ h1)
@@ -653,6 +674,23 @@ Section ConjHelpers.
     cumul_mfixpoint (CP Conv) cmp_sort Γ mfix mfix'.
   Proof.
     exact (@all2_mfix_conj Γ (fix_context mfix) cmp_sort mfix mfix' h).
+  Defined.
+
+  Lemma cumul_prims_conj {Γ Re p p'}
+    (h : cumul_prims (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A) Re Γ p p') :
+    cumul_prims_size (fun _ _ _ _ c => cumul_size c) h < n ->
+    cumul_prims (CP Conv) Re Γ p p'.
+  Proof using Σ Ptyping Pcumul n Xt Xc gc.
+    destruct h as [i|f|st|a a' hu hty hdef hvals]; intro Hle.
+    1-3: constructor.
+    constructor; [exact hu| | |].
+    - split; [exact hty|apply (Xc _ _ _ _ _ hty); szle Hle].
+    - split; [exact hdef|apply (Xc _ _ _ _ _ hdef); szle Hle].
+    - assert (Hv : all2_size _ (fun _ _ c => cumul_size c) hvals < n) by szle Hle.
+      clear Hle. revert Hv.
+      induction hvals as [|x y l l' r rs IH]; intro Hv; constructor.
+      + split; [exact r|apply (Xc _ _ _ _ _ r); szle Hv].
+      + apply IH. szle Hv.
   Defined.
 
 End ConjHelpers.
@@ -1153,6 +1191,8 @@ Section CombinedInd.
         apply (cumul_branches_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : cumul_mfixpoint _ _ _ _ _ |- _ =>
         apply (cumul_mfixpoint_conj _ _ _ _ IHt IHc H); sz end
+    | match goal with H : cumul_prims _ _ _ _ _ |- _ =>
+        apply (cumul_prims_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : All3 _ _ _ _ |- _ =>
         apply (all3_cumul_conj _ _ _ _ IHt IHc H); sz end ].
 
@@ -1287,6 +1327,15 @@ Section CombinedInd.
         wflP (Γ ,,, fix_context mfix) ->
         wf_cofixpoint Σ mfix ->
         Ptyping Γ (tCoFix mfix n) decl.(dtype)) ->
+
+    (* T13b. type_Prim *)
+    (forall Γ p prim_ty cdecl,
+        wflP Γ ->
+        primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
+        declared_constant Σ prim_ty cdecl ->
+        primitive_invariants (prim_val_tag p) cdecl ->
+        primitive_typing_hyps TPΣ Σ Γ p ->
+        Ptyping Γ (tPrim p) (prim_type p prim_ty)) ->
 
     (* T14. type_Cumul  -- THE POINT: an IH for the conversion derivation *)
     (forall Γ t A B s,
@@ -1496,6 +1545,17 @@ Section CombinedInd.
         wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
         cumul_mfixpoint (cumulP Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
         Pcumul Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
+
+    (* C16b. cumul_Prim *)
+    (forall Γ pb p p' prim_ty cdecl,
+        wflP Γ ->
+        primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
+        declared_constant Σ prim_ty cdecl ->
+        primitive_invariants (prim_val_tag p) cdecl ->
+        primitive_typing_hyps TPΣ Σ Γ p ->
+        primitive_typing_hyps TPΣ Σ Γ p' ->
+        cumul_prims (cumulP Conv) (compare_universe Σ Conv) Γ p p' ->
+        Pcumul Γ pb (tPrim p) (tPrim p') (prim_type p prim_ty)) ->
 
     (* C17. cumul_beta *)
     (forall Γ pb na A t a B sA sB,
@@ -1719,8 +1779,8 @@ Section CombinedInd.
     × (forall Γ pb t u A, cumulT Γ pb t u A -> Pcumul Γ pb t u A).
   Proof.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
-           XFix XCoFix XCumul.
-    intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C17 C18 C19
+           XFix XCoFix XPrim XCumul.
+    intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C16b C17 C18 C19
            C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30.
     apply typing_cumulSpec0_size_ind.
     - intros Γ t T d IHt IHc.
@@ -1728,14 +1788,14 @@ Section CombinedInd.
         [ eapply XRel | eapply XSort | eapply XProd | eapply XLam | eapply XLet
         | eapply XApp | eapply XConst | eapply XInd | eapply XConstruct
         | eapply XCase | eapply XProj | eapply XFix | eapply XCoFix
-        | eapply XCumul ];
+        | eapply XPrim | eapply XCumul ];
         try solve [ fin IHt IHc ].
     - intros Γ pb t u A c IHt IHc.
       destruct c;
         [ eapply C1 | eapply C2 | eapply C3 | eapply C4 | eapply C5 | eapply C6
         | eapply C7 | eapply C8 | eapply C9 | eapply C10 | eapply C11
         | eapply C12 | eapply C13 | eapply C14 | eapply C15 | eapply C16
-        | eapply C17 | eapply C18 | eapply C19 | eapply C20 | eapply C21
+        | eapply C16b | eapply C17 | eapply C18 | eapply C19 | eapply C20 | eapply C21
         | eapply C22 | eapply C23 | eapply C24 | eapply C25 | eapply C26
         | eapply C27 | eapply C28 | eapply C29 | eapply C30 ];
         try solve [ fin IHt IHc ].

@@ -637,6 +637,21 @@ Proof.
     + exact (hopen _ hty2 hbod2).
     + exact (nth_error_all hnth (hdtype _ hty1)).
 
+  (* --- 16b. cumul_Prim ----------------------------------------- proved -- *)
+  (* A primitive value is open when its array components are, and its type is
+     a constant, possibly applied to the (open) element type. *)
+  - intros Γ pb p p' prim_ty cdecl _ _ _ _ hp hp' _ hΓ.
+    assert (hopen : forall q, primitive_typing_hyps typing Σ Γ q -> is_open_term Γ (tPrim q)).
+    { intros q [i|f|st|a wfl hty hdef hvals]; try reflexivity.
+      cbn. apply/andP; split; [apply/andP; split|].
+      - apply All_forallb. eapply All_impl; tea. intros x hx. exact (fst (Hty _ _ _ hΓ hx)).
+      - exact (fst (Hty _ _ _ hΓ hdef)).
+      - exact (fst (Hty _ _ _ hΓ hty)). }
+    repeat split; [exact (hopen _ hp)|exact (hopen _ hp')|].
+    destruct hp as [i|f|st|a wfl hty hdef hvals]; try reflexivity.
+    unfold is_open_term. rw prim_type_equation_4. cbn.
+    exact (fst (Hty _ _ _ hΓ hty)).
+
   (* --- 17. cumul_beta ------------------------------------------ proved -- *)
   (* The redex is an application whose function is a lambda, and the two nodes
      record the same domain and codomain. *)

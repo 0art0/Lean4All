@@ -42,7 +42,7 @@ Definition isFixApp (t : term) : bool :=
 Definition value_former (t : term) : bool :=
   match t with
   | tLambda _ _ _ _ _ _ | tConstruct _ _ _ _ | tSort _
-  | tProd _ _ _ _ _ | tInd _ _ _ | tCoFix _ _ => true
+  | tProd _ _ _ _ _ | tInd _ _ _ | tCoFix _ _ | tPrim _ => true
   | _ => false
   end.
 
@@ -161,6 +161,8 @@ Inductive normalization_judgment : Type :=
 | nj_spine (Γ : context) (h : term) (T : term) (args : list app_annot)
     (n : normal_form) (T' : term)
 | nj_args (Γ : context) (args : list term) (Δ : context) (n : normal_form)
+(** The values of a primitive array, all at the type of form [nA]. *)
+| nj_prims (Γ : context) (A : term) (nA : normal_form) (s : sort) (values : list term) (n : normal_form)
 | nj_context (Γ Δ : context) (n : normal_form)
 | nj_branches (Γ : context) (ci : case_info) (mdecl : mutual_inductive_body)
     (idecl : one_inductive_body) (p : predicate term) (k : nat)

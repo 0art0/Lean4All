@@ -849,6 +849,7 @@ Record env_model {cf : checker_flags} (Σ : global_env) : Type := {
     forall j, j < #|bs| -> Sort.is_propositional (nth j (asorts cdecl.(cstr_args)) Sort.type0) ->
     Box (nth j bs ∅ ≡ ∅);
   em_uniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m';
+  em_prim_free : Σ.(retroknowledge) = Retroknowledge.empty;
   em_rec : forall kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
     declared_minductive Σ kn mdecl ->
     #|u| = #|abstract_instance mdecl.(ind_universes)| ->
@@ -1010,6 +1011,7 @@ Proof.
     * intros kn mdecl u v P hd _ hu hs j a x hx. destruct (em_rec _ hm kn mdecl u v P hd hu hs j a x hx) as [h].
       exact h.
   - exact (em_uniq _ hm).
+  - exact (em_prim_free _ hm).
 Qed.
 
 
@@ -1705,6 +1707,7 @@ Proof.
     + contradiction.
     + contradiction.
     + exact (em_uniq _ IH _ _ _ h1' h2').
+  - exact (em_prim_free _ IH).
   - intros kn' m u v P hdm hu H j a x hx. constructor.
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[-> ->]|[hne hdm']].
     + destruct hdecl as [hsup bo]. destruct (block_noocc kn m) eqn:hno.
@@ -2114,6 +2117,7 @@ Proof.
          exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_tclosed _ _ _ _ _ _ hra (em_idxcl _ IH _ _ _ hd'))
                   (penv_agree _ _ _ _ _ _ (fstS ha)) h).
   - exact (em_uniq _ hma).
+  - exact (em_prim_free _ hma).
 Qed.
 
 Lemma variant_arities kn mdecl : variant_decl kn (arities_decl mdecl).

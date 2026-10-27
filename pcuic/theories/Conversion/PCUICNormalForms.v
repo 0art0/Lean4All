@@ -3,6 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import UniversesDec.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality.
 From Stdlib Require Import ssreflect ssrbool.
+From Stdlib Require PString.
 
 (** Deep comparison syntax retains proposition types, binder relevance, and
    the types tested by irrelevant cases. [normal_derivation] selects valid
@@ -30,6 +31,12 @@ Inductive normal_form : Type :=
 | nfAssum (r : relevance) (s : sort) (type : normal_form)
 | nfDef (r : relevance) (s : sort) (type body : normal_form)
 | nfUniverse (universe : Universe.t)
+(** Primitive values: the literal of a scalar, and for an array the forms
+    of its universe, its type, its default and its values. *)
+| nfPrimInt (literal : Uint63.int)
+| nfPrimFloat (literal : PrimFloat.float)
+| nfPrimString (literal : PrimString.string)
+| nfPrimArray (universe type default values : normal_form)
 (** One argument of a spine, with the relevance of the telescope binder it
     instantiates and the normal forms of its domain and codomain. Recording them is what
     lets the comparator's soundness relate the two telescopes without an
@@ -55,6 +62,20 @@ Definition normal_universe_eqb (phi : UnivConstraintSet.t) : Universe.t -> Unive
 Definition normal_sort_eqb (phi : UnivConstraintSet.t) : sort -> sort -> bool :=
   let compare := @eq_sort_dec phi in
   fun s t => if compare s t then true else false.
+
+Definition prim_string_eqb (x y : PrimString.string) : bool :=
+  match PrimString.compare x y with Eq => true | _ => false end.
+
+Lemma prim_string_eqb_spec x y : prim_string_eqb x y = true <-> x = y.
+Proof.
+  unfold prim_string_eqb. split.
+  - intro h. apply PString.compare_eq_correct.
+    destruct (PrimString.compare x y); congruence.
+  - intros ->. now rewrite PString.compare_refl.
+Qed.
+
+Lemma prim_string_eqb_refl x : prim_string_eqb x x = true.
+Proof. now apply prim_string_eqb_spec. Qed.
 
 Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool :=
   match x, y with
@@ -101,6 +122,12 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
       eqb r r' && normal_sort_eqb phi s s'
         && normal_form_eqb phi a a' && normal_form_eqb phi t t'
   | nfUniverse u, nfUniverse v => normal_universe_eqb phi u v
+  | nfPrimInt i, nfPrimInt j => eqb i j
+  | nfPrimFloat f, nfPrimFloat g => eqb f g
+  | nfPrimString x, nfPrimString y => prim_string_eqb x y
+  | nfPrimArray u a d v, nfPrimArray u' a' d' v' =>
+      normal_form_eqb phi u u' && normal_form_eqb phi a a'
+        && normal_form_eqb phi d d' && normal_form_eqb phi v v'
   | nfArg r sa sb a b t, nfArg r' sa' sb' a' b' t' =>
       eqb r r' && normal_sort_eqb phi sa sa' && normal_sort_eqb phi sb sb'
         && normal_form_eqb phi a a' && normal_form_eqb phi b b'
@@ -161,6 +188,7 @@ Proof.
     | |- context [normal_sort_eqb ?p ?s ?s] => rw (normal_sort_eqb_refl p s)
     | |- context [normal_universe_eqb ?p ?u ?u] =>
         rw (normal_universe_eqb_spec p u u); reflexivity
+    | |- context [prim_string_eqb ?x ?x] => rw (prim_string_eqb_refl x)
     end;
     reflexivity.
 Qed.

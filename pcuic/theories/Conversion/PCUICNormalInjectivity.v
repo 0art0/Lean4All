@@ -205,7 +205,11 @@ Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
 | dna_cofix mfix mfix' idx :
     cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
       (compare_sort Σ Conv) Γ mfix mfix' ->
-    declarative_neutral_agree Σ Γ (tCoFix mfix idx) (tCoFix mfix' idx).
+    declarative_neutral_agree Σ Γ (tCoFix mfix idx) (tCoFix mfix' idx)
+| dna_prim p p' :
+    cumul_prims (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+      (compare_universe Σ Conv) Γ p p' ->
+    declarative_neutral_agree Σ Γ (tPrim p) (tPrim p').
 Derive Signature for declarative_neutral_agree.
 
 (** Opaque heads include weak-head neutrals and cofixpoint spines. CoFix
@@ -214,7 +218,8 @@ Inductive declarative_opaque_head {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) : term -> Type :=
 | doh_neutral t : whne Σ Γ t -> declarative_opaque_head Σ Γ t
 | doh_cofix defs idx args :
-    declarative_opaque_head Σ Γ (mkApps (tCoFix defs idx) args).
+    declarative_opaque_head Σ Γ (mkApps (tCoFix defs idx) args)
+| doh_prim p : declarative_opaque_head Σ Γ (tPrim p).
 
 (** Declarative head injectivity and no-confusion at positive result types.
     The domain includes opaque cofixpoint heads as well as neutrals. This
@@ -363,6 +368,16 @@ Lemma declarative_neutral_cofix_left {cf : checker_flags} {gc : GuardChecker} {�
 Proof.
   intro h. dependent destruction h.
   exists mfix'. split; [reflexivity|assumption].
+Qed.
+
+Lemma declarative_neutral_prim_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ p y} :
+  declarative_neutral_agree Σ Γ (tPrim p) y ->
+  ∑ p', (y = tPrim p') ×
+    cumul_prims (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      (compare_universe Σ Conv) Γ p p'.
+Proof.
+  intro h. dependent destruction h.
+  exists p'. split; [reflexivity|assumption].
 Qed.
 
 Lemma declarative_neutral_injectivity_no_confusion {cf : checker_flags} {gc : GuardChecker}

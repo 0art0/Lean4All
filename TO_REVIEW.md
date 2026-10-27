@@ -1271,3 +1271,44 @@ may differ from the old one up to universes. The order uses derivations only.
    the old inference unfolding.
 6. **Switch** the direct environment checker to this conversion once 2 and 3
    are done, and compare on the arena perf suite.
+
+## 6. Primitive values in the executable checkers (branch `primitives`)
+
+Done, on the branch `primitives`. The branch restores `type_Prim`/`cumul_Prim`
+in PCUIC (as in MetaRocq) and gives every executable checker genuine
+primitive support, in the stages below; nothing is merged into
+`fully-annotated-syntax` yet.
+
+1. **Normal forms and certificates** (`pcuic/theories/Conversion/`): the
+   forms `nfPrimInt/Float/String/Array`, the rules `dn_whnf_prim`,
+   `dn_normal_prim_*` (the array's type as an `nj_type`, default and values
+   as `nj_normal`/`nj_prims` at that type), the `normal_form_eqb`, `nf_size`
+   and renaming clauses, soundness by `cumul_Prim`, completeness through
+   the opaque head `doh_prim` and the agreement `dna_prim` of
+   `DeclarativeComparisonInjectivity`, and the primitive cases of the
+   comparison induction, the determinism proofs and the computational
+   (`PCUICDeepNormal`) system.
+2. **The checkers read the retroknowledge**: `template_universe_comparison`
+   carries it (`template_universes Σ`), the split checker infers literal
+   types from it (`p_infer_step`) and compares two literals in
+   `TemplateSplit.neutral_step` (scalars by equality, arrays by universe,
+   type, default and values), with the view `template_split_prim_view`
+   (`TemplateConversionSplitValues.v`) mirroring the literal step
+   `try_origin_prim_optional` of the PCUIC typed attempt checker
+   (`PCUICSafeConversionView.v`). The direct term checker infers literals
+   (`direct_scalar_literal`, `direct_array_literal`), sound and complete.
+   The untyped checker compares literals in `neutral_step` with the
+   matching soundness and completeness cases.
+3. **Well-formed retroknowledge instead of an empty one**: the class
+   `RetroknowledgeWellformed` (`pcuic/theories/PCUICPrimitiveFree.v`: every
+   registered primitive constant is declared with the expected invariants)
+   replaces the former `PrimitiveFree` assumption everywhere. The kernel
+   environment check establishes it (`TemplateDirectEnvCheck.v`: a
+   registered constant must have the exact Template shape, elaborated by
+   hand to the PCUIC declaration), the declaration walks carry it as an
+   invariant, and the inductive workers get it for the arities
+   environment by `retroknowledge_wellformed_arities_env`.
+4. **Export and the set model**: the exporter emits `EUnsupported` on
+   primitives (the pipeline tests exportability at run time) and the model
+   has no interpretation for them; the model keeps its explicit
+   empty-retroknowledge premise.

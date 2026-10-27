@@ -8,6 +8,7 @@
     is exactly this checker's setting. The local requests are total because
     they run the split checker's graph ([transfer_split], [transfer_local]).
     The per-task steps are collected in [untyped_completeness_obligations]. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification.
@@ -33,7 +34,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation split := (TemplateSplit.step declarations universes).
 Local Abbreviation body := (Untyped.step declarations universes).
 

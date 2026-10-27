@@ -4,6 +4,7 @@
     arguments. The blocks' types and bodies are child value tasks, whose
     certificates come from the [nj_mfix] certificate of the lifted block in
     the extended context and are brought back by strengthening. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses PCUICGuardSpecification
@@ -100,7 +101,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 
@@ -444,7 +445,7 @@ Lemma fix_heads_complete bound (ih : forall child, task_size child < bound -> @t
     (declarative_neutral_agree Σ (Γ ,,, Δ) (tFix (lift_mfix #|Δ| mfix) idx) (lift0 #|Δ| Y) -> answer = true).
 Proof.
   intros typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
   cbn [trans]. destruct (trans Y) eqn:eY; cbv beta iota.
@@ -485,7 +486,7 @@ Proof.
   pose proof (splitY := spine_mkApps Y). pose proof (nonappW := spine_head Y).
   destruct (spine Y) as [W bargs] eqn:spineY. cbn in splitY, nonappW.
   assert (nonappZ : isApp Z = false) by reflexivity.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   assert (certSpine : C.deep_neutral Σ (Γ ,,, Δ)
     (mkApps (tFix (lift_mfix #|Δ| mfix) idx) (map (map_annot_k (lift #|Δ|) 0) args ++ extra)) n T S).
   { unfold X, Z in cert. rewrite lift_mkApps, <- mkApps_app in cert. exact cert. }
@@ -533,7 +534,7 @@ Proof.
     destruct bargs as [|b' bs]; [cbn in len; discriminate len|];
     rewrite <- splitY, trans_mkApps in eY; cbn [map] in eY;
     destruct (template_mkApps_cons_app (trans W) (trans b'.(aa_arg)) (map (fun a => trans a.(aa_arg)) bs))
-      as (f & ys & e'); rewrite e' in eY; discriminate eY).
+      as (f' & ys' & e'); rewrite e' in eY; discriminate eY).
   match type of eY with _ = T.tApp ?h ?l => rename h into g; rename l into ys end.
   destruct (template_global_head g) eqn:globalG.
   - rewrite (global_heads_right_global _ _ globalZ globalG).
@@ -577,6 +578,7 @@ Lemma cofix_node_certificates Γ t idx nds nargs T nT s :
     All (definition_certificate Γ (fix_context mfix) (nf_size nds)) mfix.
 Proof.
   intro node. unfold C.deep_normal_whnf in node. depelim node; try discriminate.
+  all: try refute_prim_type_node.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
     pose proof (q := normal_derivation_neutral_nf Σ _ h); cbn in q; discriminate q end).
   match goal with h : nfCoFix _ _ _ = nfCoFix _ _ _ |- _ => injection h as <- <- <- end.
@@ -594,7 +596,7 @@ Lemma cofix_heads_complete bound (ih : forall child, task_size child < bound -> 
     (declarative_neutral_agree Σ (Γ ,,, Δ) (tCoFix (lift_mfix #|Δ| mfix) idx) (lift0 #|Δ| Y) -> answer = true).
 Proof.
   intros typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
   cbn [trans]. destruct (trans Y) eqn:eY; cbv beta iota.
@@ -633,7 +635,7 @@ Proof.
   pose proof (splitY := spine_mkApps Y). pose proof (nonappW := spine_head Y).
   destruct (spine Y) as [W bargs] eqn:spineY. cbn in splitY, nonappW.
   assert (nonappZ : isApp Z = false) by reflexivity.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   destruct (typing_spine_head _ _ _ _ typedX) as [TZ' typedZ].
   assert (typedY' : typing Σ Γ (mkApps W bargs) TY) by (rewrite splitY; exact typedY).
   destruct (typing_spine_head _ _ _ _ typedY') as [TW typedW].
@@ -675,7 +677,7 @@ Proof.
     destruct bargs as [|b' bs]; [cbn in len; discriminate len|];
     rewrite <- splitY, trans_mkApps in eY; cbn [map] in eY;
     destruct (template_mkApps_cons_app (trans W) (trans b'.(aa_arg)) (map (fun a => trans a.(aa_arg)) bs))
-      as (f & ys & e'); rewrite e' in eY; discriminate eY).
+      as (f' & ys' & e'); rewrite e' in eY; discriminate eY).
   match type of eY with _ = T.tApp ?h ?l => rename h into g; rename l into ys end.
   destruct (template_global_head g) eqn:globalG.
   - rewrite (global_heads_right_global _ _ globalZ globalG).

@@ -5,6 +5,7 @@
     [tools/consolidate_template_conversion.py]. *)
 
 (** * [TemplateConversionPartialOrder] *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary.
@@ -454,7 +455,7 @@ Lemma template_generic_infer_application Γ f args A (result : option T.term) :
 Proof.
  intros inferred applied.
  apply (template_local_returns_graph (request_infer Γ (T.tApp f args)) eq_refl).
- change (exec (TemplatePartial.p_infer_step Σ TemplatePartial.call_whnf TemplatePartial.sort_of
+ change (exec (TemplatePartial.p_infer_step Σ universes TemplatePartial.call_whnf TemplatePartial.sort_of
    TemplatePartial.infer Γ (T.tApp f args)) result).
  cbn [TemplatePartial.p_infer_step].
  eapply template_generic_bind; [apply template_generic_infer; exact inferred|exact applied].
@@ -465,7 +466,7 @@ Lemma template_generic_infer_application_inv Γ f args T :
  exists A, template_local_call (request_infer Γ f) (Some A) /\ exec (apply_type Γ A args) (Some T).
 Proof.
  intro execution. template_local_unfold execution.
- change (exec (TemplatePartial.p_infer_step Σ TemplatePartial.call_whnf TemplatePartial.sort_of
+ change (exec (TemplatePartial.p_infer_step Σ universes TemplatePartial.call_whnf TemplatePartial.sort_of
    TemplatePartial.infer Γ (Ast.tApp f args)) (Some T)) in execution.
  cbn [TemplatePartial.p_infer_step] in execution.
  destruct (template_generic_bind_inv Σ universes _ _ _ execution)
@@ -1013,7 +1014,7 @@ Lemma template_partial_infer_source_rel Γ i d :
 Proof.
  intro found. apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tRel i))) eq_refl).
  change (template_local_exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
      TemplatePartial.infer (trans_local Γ) (trans (tRel i)))
    (Some (trans (lift (S i) 0 d.(decl_type))))).
  cbn [TemplatePartial.p_infer_step trans].
@@ -1149,7 +1150,7 @@ Lemma template_generic_infer_projection Γ p u pars s c X md id cd pd v args
 Proof.
  apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tProj p u pars s c))) eq_refl).
  change (exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
      TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (Ast.tProj p (trans c)))
    (Some (trans (subst0 (c :: List.rev args) pd.(proj_type)@[v])))).
  cbn [TemplatePartial.p_infer_step].
@@ -1415,7 +1416,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Let body := TemplatePartial.step declarations universes.
 
 Definition template_partial_type_request (p : template_type_origin (Σ := Σ)) :=
@@ -1473,7 +1474,7 @@ Section Simulation.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Context `{model : template_local_model declarations universes}.
 
 Theorem template_partial_singleton_simulation Γ ci p c brs T
@@ -1722,7 +1723,7 @@ Section Endpoints.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Context `{model : template_local_model declarations universes}.
 
@@ -2078,6 +2079,7 @@ Theorem template_partial_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
 Proof.
  depelim normal.
  all: try solve [apply template_generic_whnf_leaf; exact I].
+ all: try solve [match goal with |- context [trans (tPrim ?q)] => destruct q as [? []] end; apply template_generic_whnf_leaf; exact I].
  - assert (child_ready : template_partial_endpoint_guards (csize normal)).
    { eapply template_partial_endpoint_guards_weaken; [|exact ready].
      change (csize normal <= S (S (csize normal))). lia. }
@@ -2244,7 +2246,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation csize c := (certified_derivation_size _ c).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Context `{model : template_local_model declarations universes}.
 
 (** The head evaluator makes head tasks and singleton type comparisons.

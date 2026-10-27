@@ -55,7 +55,10 @@ Inductive head_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
     head_type Σ Γ (tFix mfix n) decl.(dtype)
 | head_CoFix mfix n decl :
     nth_error mfix n = Some decl ->
-    head_type Σ Γ (tCoFix mfix n) decl.(dtype).
+    head_type Σ Γ (tCoFix mfix n) decl.(dtype)
+| head_Prim p prim_ty :
+    primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
+    head_type Σ Γ (tPrim p) (prim_type p prim_ty).
 
 Derive Signature for head_type.
 
@@ -84,6 +87,7 @@ Proof.
     unshelve eapply declared_projection_to_gen in d0; tea.
     destruct (declared_projection_inj d d0) as [-> [-> [-> ->]]].
     reflexivity.
+  - congruence.
   - congruence.
   - congruence.
 Qed.

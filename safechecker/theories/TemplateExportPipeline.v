@@ -36,6 +36,7 @@
       any dialect; [unified_roundtrip_rocq] and [unified_roundtrip_lean]
       are its instances. *)
 
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From Partial Require Import Util Partial.
 From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -92,9 +93,14 @@ Definition validated (d : dialect) (s : string) (Σt : Ast.Env.global_env) : boo
 (** Print the environment [Σt] the checker returned, if it passes the
     round-trip check.  An imported file has a dialect; the
     [CheckRejected] branch is unreachable. *)
+(** The export format has no primitive values, so an environment that
+    registers a primitive type is not exported: its terms may contain
+    [tPrim] nodes the format cannot carry. *)
 Definition export_checked (s : string) (Σt : Ast.Env.global_env) : checker_outcome :=
   match detect_dialect s with
-  | Some d => if validated d s Σt then CheckAccepted (print_env Σt) else CheckUnvalidated d
+  | Some d =>
+    if exportable_env Σt && validated d s Σt
+    then CheckAccepted (print_env Σt) else CheckUnvalidated d
   | None => CheckRejected
   end.
 
@@ -162,11 +168,10 @@ Definition exported_check {gc : GuardChecker} (s : string) (Σt : Ast.Env.global
     (out : string) : Prop :=
   printed_check Σt out /\ validated_input s Σt.
 
-Lemma kernel_checked_printed {gc : GuardChecker} Σt :
+Lemma kernel_checked_printed {gc : GuardChecker} Σt (hex : exportable_env Σt) :
   kernel_checked Σt -> printed_check Σt (print_env Σt).
 Proof.
-  intros hk. pose proof hk as [[cf [Σ [wfΣ tr]]]].
-  pose proof (wf_trans_global_env_supported Σ Σt wfΣ tr) as hex.
+  intros hk.
   pose proof (parse_print_env_canon Σt hex) as hparse.
   refine (conj hk (conj hex (conj eq_refl (conj hparse (conj _ (conj _ (conj _ _))))))).
   - exact (env_equiv_canon Σt).
@@ -191,8 +196,9 @@ Lemma export_checked_accepted_inv {gc : GuardChecker} s Σt out :
 Proof.
   intros hk. unfold export_checked.
   destruct (detect_dialect s) as [d|] eqn:hd; [|discriminate].
-  destruct (validated d s Σt) eqn:hv; [|discriminate].
-  intros [= <-]. split; [exact (kernel_checked_printed Σt hk)|].
+  destruct (exportable_env Σt && validated d s Σt) eqn:hv; [|discriminate].
+  apply andb_true_iff in hv as [hr hv].
+  intros [= <-]. split; [exact (kernel_checked_printed Σt hr hk)|].
   exact (validated_spec d s Σt hd hv).
 Qed.
 
@@ -202,11 +208,12 @@ Lemma export_checked_cases s Σt d :
   (exists out, export_checked s Σt = CheckAccepted out) \/
   export_checked s Σt = CheckUnvalidated d.
 Proof.
-  intros hd. unfold export_checked. rw hd. destruct validated; [left; now eexists|now right].
+  intros hd. unfold export_checked. rw hd.
+  destruct (exportable_env Σt && validated d s Σt); [left; now eexists|now right].
 Qed.
 
 Lemma export_checked_not_parse_error s Σt : export_checked s Σt <> CheckParseError.
-Proof. unfold export_checked. destruct detect_dialect; [|easy]. now destruct validated. Qed.
+Proof. unfold export_checked. destruct detect_dialect; [|easy]. now destruct (exportable_env _ && validated _ _ _). Qed.
 
 Lemma import_env_ok_dialect s raw :
   import_env s ↦ ImportOk raw -> exists d, detect_dialect s = Some d.
@@ -335,14 +342,14 @@ Proof.
 Qed.
 
 (** What [CheckUnvalidated DRocq] means: the input parses, the checker
-    accepts it, and the round-trip check fails on the environment the
-    checker returned. *)
+    accepts it, and either the environment the checker returned is not exportable
+    (primitive values are not exported) or the round-trip check fails on it. *)
 Lemma unified_main_unvalidated_rocq {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop certificate s h :
   unified_main sprop certificate s h = CheckUnvalidated DRocq ->
   exists f Σt,
     parse_env s = Some f /\
     check_template_kernel_environment sprop f certificate = Some Σt /\
-    validate_d rocq_spec f Σt = false.
+    (exportable_env Σt = false \/ validate_d rocq_spec f Σt = false).
 Proof.
   unfold unified_main, outcome_of_import.
   pose proof (import_value h) as himp.
@@ -350,11 +357,17 @@ Proof.
   destruct check_template_kernel_environment as [Σt|] eqn:hcheck; [|discriminate].
   unfold export_checked.
   destruct detect_dialect as [d|] eqn:hd; [|discriminate].
+  destruct (exportable_env Σt) eqn:hr; cbn [andb].
+  2: { intros [= ->]. destruct (parse_env s) as [f|] eqn:hp.
+       - pose proof (hasdef_fun _ _ _ himp (import_env_rocq s f hp)) as e. injection e as ->.
+         exists f, Σt. split; [reflexivity|]. split; [exact hcheck|]. now left.
+       - destruct (import_env_ok_inv s raw himp) as [hp'|[f [hl _]]]; [congruence|].
+         rw (detect_lean s f hl) in hd. discriminate. }
   destruct validated eqn:hv; [discriminate|]. intros [= ->].
   change (match parse_env s with Some f => validate_d rocq_spec f Σt | None => false end = false) in hv.
   destruct (parse_env s) as [f|] eqn:hp.
   - pose proof (hasdef_fun _ _ _ himp (import_env_rocq s f hp)) as e. injection e as ->.
-    now exists f, Σt.
+    exists f, Σt. split; [reflexivity|]. split; [exact hcheck|]. now right.
   - destruct (import_env_ok_inv s raw himp) as [hp'|[f [hl _]]]; [congruence|].
     rw (detect_lean s f hl) in hd. discriminate.
 Qed.

@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Completed typed declarations are accepted without recovering annotations. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxInst.
@@ -22,7 +23,7 @@ Local Open Scope type_scope.
 
 Section Bodies.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
-  (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md))
+  (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ} (wfAr : wf (arities_env Σ kn md))
   (own : md.(ind_universes) = Σ.2)
   (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
@@ -96,7 +97,7 @@ Theorem direct_inductive_body_complete i body raw
     (selected : nth_error md.(ind_bodies) i = Some body)
     (valid : on_ind_body (lift_typing typing) Σ kn md i body)
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw) :
-  direct_inductive_body ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md)
+  direct_inductive_body ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
     valid_sort guard kn (trans_mutual_signature md) i (trans_inductive_signature body) raw ↦ Some raw.
 Proof.
   destruct (direct_pending_metadata Σ kn md wfΣ wfAr own i body selected) as [metadata].
@@ -132,7 +133,7 @@ Theorem direct_inductive_bodies_complete i bodies raws
     (valid : Alli (on_ind_body (lift_typing typing) Σ kn md) i bodies)
     (erased : All2 (fun body raw => trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
       (abstract_ind_instance md) body = Some raw) bodies raws) :
-  direct_inductive_bodies ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md)
+  direct_inductive_bodies ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
     valid_sort guard kn (trans_mutual_signature md) i (map trans_inductive_signature bodies) raws ↦ Some raws.
 Proof.
   induction erased as [|body raw bodies raws erased rest ih] in i, selected, valid |- *.
@@ -158,7 +159,7 @@ Qed.
 
 Theorem direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (guards_complete : direct_inductive_guard_complete guard)
-    (Σ : global_env_ext) decls (wfΣ : wf Σ)
+    (Σ : global_env_ext) decls (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
     (translated : trans_global_decls Σ.1.(declarations) = Some decls)
     kn md raw (own : md.(ind_universes) = Σ.2)
     (fresh : fresh_global kn Σ.1.(declarations)) (universesValid : on_udecl Σ.1.(universes) md.(ind_universes))

@@ -6,7 +6,7 @@
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEquality
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEquality PCUICAlphaAdmissible
   PCUICCumulativitySpec PCUICLiftSubst PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping
   PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection
   PCUICWeakeningTyp PCUICClosedTyp PCUICWfUniverses PCUICSigmaCalculus PCUICGlobalEnv PCUICContextConversionTyp PCUICCases PCUICCtxInst PCUICRenameTyp
@@ -677,6 +677,12 @@ Lemma normal_whnf_product_form {Γ f na sa sb Dom Cod n nT S} :
   ∑ nD nC nf, n = nfLambda na.(binder_relevance) sa sb nD nC nf.
 Proof.
   intro cert. unfold deep_normal_whnf in cert. depelim cert; try contradiction.
+  all: try (exfalso; match goal with
+    | h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+        exact (prim_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ hs h)
+    | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+    | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+    end).
   do 3 eexists. reflexivity.
 Qed.
 
@@ -908,6 +914,14 @@ Lemma normal_whnf_record_form {Γ t ind u params n nI S md id cd} :
   ∑ args, n = nfConstruct ind 0 (normal_instance u) args.
 Proof.
   intros declared record cert. unfold deep_normal_whnf in cert. depelim cert; try contradiction.
+  all: try (exfalso; match goal with
+    | h : typing _ _ (tPrim _) (tInd _ _ _), hI : certified_derivation _ (nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+        exact (prim_not_at_ind wfΣ hInj _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h)
+    | h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+        exact (prim_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ hs h)
+    | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
+    | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
+    end).
   - exfalso.
     pose proof (proj1 declared) as di. pose proof (proj1 d) as di0.
     unshelve eapply declared_inductive_to_gen in di, di0; tea.
@@ -2345,6 +2359,58 @@ Qed.
 
 (** Function eta cannot change a cofixpoint form into a lambda form,
     even when the ambient contexts and assigned types differ. *)
+(** ** Primitive values
+
+    A primitive value is typed at [prim_type p c], a weak-head neutral
+    constant application sorted at a relevant sort, hence a positive type.
+    Primitive values are opaque heads for the declarative injectivity
+    hypothesis, which yields componentwise agreement and no confusion with
+    every other head. *)
+Lemma prim_type_positive {Γ p c cd} :
+  wf_local Σ Γ -> declared_constant Σ c cd ->
+  primitive_invariants (prim_val_tag p) cd ->
+  primitive_typing_hyps typing Σ Γ p ->
+  declarative_positive_type Σ Γ (prim_type p c).
+Proof.
+  intros wfΓ hd hinv hyps.
+  assert (whnfP : whne Σ Γ (prim_type p c)).
+  { destruct p as [tag m]; destruct m as [i|f|st|a]; cbn in hinv; destruct hinv as [_ hbod _]; simp prim_type.
+    1-3: exact (dn_whne_const _ _ _ _ _ hd hbod).
+    cbn zeta. exact (dn_whne_app _ _ _ _ _ _ _ _ _ (dn_whne_const _ _ _ _ _ hd hbod) eq_refl). }
+  destruct p as [tag m]; destruct m as [i|f|st|a].
+  4: { eapply (dpt_neutral Σ Γ _ (sType a.(array_universe)) whnfP
+         (PCUICAnnotatedTypingBoundary.prim_type_array_sorting (wfΣ := wfΣ) wfΓ hd hinv hyps)).
+       reflexivity. }
+  all: cbn in hinv; destruct hinv as [hcty hbod huniv].
+  all: eapply (dpt_neutral Σ Γ _ (subst_instance_sort [] Sort.type0) whnfP); [|reflexivity].
+  all: change (tSort (subst_instance_sort [] Sort.type0)) with ((tSort Sort.type0)@[[]]); rw -hcty; simp prim_type.
+  all: refine (type_Const _ _ _ [] _ wfΓ hd _); rw huniv; reflexivity.
+Qed.
+
+Lemma prim_nf_certificate {Γ t n A nA s} :
+  prim_nf n = true -> deep_normal Σ Γ t n A nA s ->
+  ∑ p c cd, deep_red_term Σ Γ t (tPrim p) (prim_type p c) s ×
+    primitive_constant Σ (prim_val_tag p) = Some c ×
+    declared_constant Σ c cd × primitive_invariants (prim_val_tag p) cd ×
+    primitive_typing_hyps typing Σ Γ p ×
+    deep_normal_whnf Σ Γ (tPrim p) n (prim_type p c) nA s.
+Proof.
+  intros shape cert. unfold deep_normal in cert. depelim cert; try discriminate shape.
+  pose proof (cert3' := cert3).
+  unfold deep_normal_whnf in cert3. depelim cert3; try discriminate shape.
+  all: try solve [exfalso; match goal with h : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+    pose proof (normal_derivation_neutral_nf Σ _ h) as hf; rw hf in shape; discriminate shape end].
+  all: try solve [exfalso; match goal with h : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+    pose proof (normal_derivation_neutral_nf Σ _ h) as hf; cbn in hf;
+    destruct n; cbn in hf, shape; discriminate end].
+  all: try subst t'; try subst A'.
+  all: pose proof (hT := normal_derivation_typing Σ _ cert3'); cbn [normalization_typing] in hT.
+  all: destruct (inversion_tPrim hT) as (c' & cd & _ & hc & hd & hinv & hyps).
+  all: match goal with hc0 : primitive_constant _ _ = Some _ |- _ =>
+    rw hc0 in hc; injection hc as <- end.
+  all: eexists _, _, cd; repeat split; try eassumption.
+  all: first [exact cert2|exact cert3'].
+Qed.
 Theorem cofix_lambda_normal_forms_no_confusion
     (typeInjective : Property1 Σ)
     {Γ Δ t u idx nds nargs r sa sb nD nC nf A B nA mA s s' T} :

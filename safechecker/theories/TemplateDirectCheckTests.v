@@ -1,6 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Executions use the public total interface, including rejection on
     untyped terms. Context well-formedness is supplied by the caller. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses.
@@ -29,7 +30,7 @@ Definition direct_test_type_context : context :=
 
 Section Executions.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hfree : PrimitiveFree Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     (declarations : Ast.Env.global_declarations)
@@ -41,15 +42,15 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     (wf_type_context : wf_local Σ direct_test_type_context).
 
 Definition direct_test_certificate Γ (wfΓ : wf_local Σ Γ) :
-  direct_checking_certificate declarations (global_ext_levels Σ) UnivConstraintSet.empty valid_sort (trans_local Γ).
+  direct_checking_certificate declarations (global_ext_levels Σ) UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty valid_sort (trans_local Γ).
 Proof.
-  econstructor; try exact gcc; [exact (sq wfΣ)|exact (sq hInj)|exact (sq hHeads)|exact (sq hNorm)|exact (sq hComparison)|
-    exact (sq translated)|reflexivity|exact constraints_empty|exact valid_sort_spec|].
+  econstructor; try exact gcc; [exact (sq wfΣ)|exact (sq hInj)|exact (sq hHeads)|exact (sq (retroknowledge_wellformed_of_free _))|exact (sq hNorm)|exact (sq hComparison)|
+    exact (sq translated)|reflexivity|exact constraints_empty|exact (eq_sym hfree)|exact valid_sort_spec|].
   apply sq. exists Γ. split; [exact wfΓ|reflexivity].
 Qed.
 
 Definition direct_test_run raw Γ (wfΓ : wf_local Σ Γ) :=
-  infer_template_direct declarations (global_ext_levels Σ) UnivConstraintSet.empty valid_sort raw (trans_local Γ)
+  infer_template_direct declarations (global_ext_levels Σ) UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty valid_sort raw (trans_local Γ)
     (direct_test_certificate Γ wfΓ).
 
 (** Finite call graphs certify these small calls to the partial checker. *)
@@ -234,7 +235,7 @@ Proof.
 Qed.
 
 Definition direct_test_cast_run raw Γ (wfΓ : wf_local Σ Γ) :=
-  infer_template_direct_with_casts declarations (global_ext_levels Σ) UnivConstraintSet.empty
+  infer_template_direct_with_casts declarations (global_ext_levels Σ) UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty
     valid_sort raw (trans_local Γ) (direct_test_certificate Γ wfΓ).
 
 Example direct_accepts_checked_cast :

@@ -6,10 +6,101 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICConversionBoundary PCUICAnnotatedSpine
   PCUICWeakeningTyp PCUICWeakeningEnvTyp PCUICSubstitution PCUICWfUniverses
-  PCUICGlobalEnv PCUICUnivSubstitutionTyp.
+  PCUICGlobalEnv PCUICUnivSubstitutionTyp PCUICUnivSubstitutionConv.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
+
+
+(** The type of a primitive value is sorted: a scalar's type is the declared
+    constant at the empty instance, an array's type applies the declared constant
+    to the element type at the array's universe. *)
+Lemma subst_instance_array_universe (u : Universe.t) :
+  subst_instance [u] (Universe.of_level (Level.lvar 0)) = u.
+Proof.
+  apply Universe.equal_exprsets. intro e. unfold Universe.of_level.
+  change (subst_instance [u] (Universe.singleton (LevelExpr.make (Level.lvar 0))))
+    with (Universe.concat_map (subst_instance_level_expr [u]) (Universe.singleton (LevelExpr.make (Level.lvar 0)))).
+  rw Universe.concat_map_singleton. cbn.
+  rw Universe.map_spec. split.
+  - intros [e0 [hin ->]]. now destruct e0.
+  - intro hin. exists e. split; [exact hin|]. now destruct e.
+Qed.
+
+Lemma subst_instance_sort_lvar0 (u : Universe.t) :
+  subst_instance_sort [u] (sType (Universe.of_level (Level.lvar 0))) = sType u.
+Proof.
+  change (sType (subst_instance [u] (Universe.of_level (Level.lvar 0))) = sType u).
+  now rw subst_instance_array_universe.
+Qed.
+
+Lemma tImpl_array_instance (u : Universe.t) :
+  (tImpl (Sort.super (sType (Universe.of_level (Level.lvar 0))))
+         (Sort.super (sType (Universe.of_level (Level.lvar 0))))
+         (tSort (sType (Universe.of_level (Level.lvar 0))))
+         (tSort (sType (Universe.of_level (Level.lvar 0)))))@[[u]]
+  = tProd {| binder_name := nAnon; binder_relevance := rel_of_Type |}
+      (Sort.super (sType u)) (Sort.super (sType u)) (tSort (sType u)) (tSort (sType u)).
+Proof.
+  pose proof (e := subst_instance_array_universe u). unfold tImpl.
+  rw /subst_instance. cbn [subst_instance_constr lift].
+  rw !subst_instance_univ_super.
+  rw /subst_instance /=. simpl in e. rw !e. reflexivity.
+Qed.
+
+Lemma consistent_instance_array {cf : checker_flags} {Σ : global_env_ext} (u : Universe.t) :
+  wf_universe Σ u -> consistent_instance_ext Σ (Polymorphic_ctx array_uctx) [u].
+Proof.
+  intro wfu. red. cbn. repeat split.
+  - apply/andP. split; [|reflexivity]. apply LevelSet.subset_spec. intros l hl.
+    apply Universe.levels_spec in hl as [k hk]. exact (wfu (l, k) hk).
+  - intros v _ c hc. now apply UnivConstraintSetFact.empty_iff in hc.
+Qed.
+
+Lemma prim_type_array_sorting {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}
+    {Γ} {a : array_model term} {prim_ty cdecl} :
+  wf_local Σ Γ ->
+  declared_constant Σ prim_ty cdecl ->
+  primitive_invariants primArray cdecl ->
+  primitive_typing_hyps typing Σ Γ (primArray; primArrayModel a) ->
+  Σ ;;; Γ |- prim_type (primArray; primArrayModel a) prim_ty : tSort (sType a.(array_universe)).
+Proof.
+  intros wfΓ d inv hyps.
+  assert (wfl : wf_universe Σ a.(array_universe)) by (depelim hyps; assumption).
+  assert (hty : Σ ;;; Γ |- a.(array_type) : tSort (sType a.(array_universe))) by (depelim hyps; assumption).
+  cbn in inv. destruct inv as [hcty hbod huniv].
+  set (s := sType a.(array_universe)).
+  assert (wfs : wf_sort Σ s) by exact wfl.
+  assert (hj : lift_typing typing Σ Γ (j_vass_s {| binder_name := nAnon; binder_relevance := rel_of_Type |} (tSort s) (Sort.super s))).
+  { refine (tt, (Sort.super s; (type_Sort _ _ _ wfΓ wfs, conj eq_refl _))).
+    apply relevance_super. }
+  rw prim_type_equation_4. cbn zeta. fold s.
+  change (tSort s) with ((tSort s){0 := a.(array_type)}) at 2.
+  eapply type_App.
+  - exact hj.
+  - apply type_Sort; [|exact wfs]. apply localenv_cons_abs; [exact wfΓ|exact hj].
+  - pose proof (hc := type_Const _ _ prim_ty [a.(array_universe)] _ wfΓ d
+      ltac:(rw huniv; apply consistent_instance_array; exact wfl)).
+    rw hcty tImpl_array_instance in hc. exact hc.
+  - exact hty.
+Qed.
+
+Lemma prim_type_sorting {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}
+    {Γ p prim_ty cdecl} :
+  wf_local Σ Γ ->
+  declared_constant Σ prim_ty cdecl ->
+  primitive_invariants (prim_val_tag p) cdecl ->
+  primitive_typing_hyps typing Σ Γ p ->
+  ∑ s, Σ ;;; Γ |- prim_type p prim_ty : tSort s.
+Proof.
+  intros wfΓ d inv hyps.
+  destruct p as [tag m]; destruct m as [i|f|st|a].
+  1-3: cbn in inv; destruct inv as [hcty hbod huniv]; exists (subst_instance_sort [] Sort.type0);
+    change (tSort (subst_instance_sort [] Sort.type0)) with ((tSort Sort.type0)@[[]]);
+    rw -hcty; simp prim_type;
+    refine (type_Const _ _ prim_ty [] _ wfΓ d _); rw huniv; reflexivity.
+  exists (sType a.(array_universe)). exact (prim_type_array_sorting wfΓ d inv hyps).
+Qed.
 
 Theorem annotated_typing_boundary {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     {wfΣ : wf Σ} {Γ t T} :
@@ -40,5 +131,8 @@ Proof.
   - exists s. exact ht2.
   - exists decl.(dsort). eapply conv_boundary_dtype_sorting; eassumption.
   - exists decl.(dsort). eapply conv_boundary_dtype_sorting; eassumption.
+  - match goal with hw : wf_local _ _, d : declared_constant _ _ _,
+      inv : primitive_invariants _ _, hyps : primitive_typing_hyps _ _ _ _ |- _ =>
+      exact (prim_type_sorting hw d inv hyps) end.
   - exists s. exact ht2.
 Qed.

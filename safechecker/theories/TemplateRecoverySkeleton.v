@@ -35,6 +35,7 @@ Proof.
   - intros. rw application_head_mkApps. cbn.
     exfalso. eapply inductive_assigned_not_product; [exact wfΣ|exact hInj| |eassumption].
     eapply type_Construct; eassumption.
+  - intros. destruct p as [tag [i|f|st|arr]]; reflexivity.
   - intros. eapply IHtyped1; eauto.
 Qed.
 

@@ -22,7 +22,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck Template
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 #[local] Instance constructor_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
 #[local] Instance constructor_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
 Local Abbreviation valid_sort := settings.(direct_complete_sort).
@@ -108,7 +108,7 @@ End Completeness.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 #[local] Instance block_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
 #[local] Instance block_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
 
@@ -141,7 +141,7 @@ End Completeness.
 Section ListCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 #[local] Instance list_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
 #[local] Instance list_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
 

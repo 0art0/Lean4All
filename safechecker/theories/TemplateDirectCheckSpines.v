@@ -132,13 +132,13 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+  `{backend : template_split_backend declarations (template_universes Σ)}
   (translated : direct_environment_contract Σ declarations signatures)
   (conversion : direct_conversion_contract Σ declarations backend)
   (valid_instance : universes_decl -> Instance.t -> bool)
   (valid_instance_spec : forall univs inst,
     valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 
 Theorem direct_global_application_correct Γ head inputs
     (wfΓ : wf_local Σ Γ)

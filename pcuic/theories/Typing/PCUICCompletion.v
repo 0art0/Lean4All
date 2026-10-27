@@ -305,6 +305,20 @@ Section Helpers.
     consistent_instance_ext Σ ctrs u -> consistent_instance_ext Σx ctrs u.
   Proof using cf Σ0 φ Σ' ext. destruct ext; trivial. Qed.
 
+  Lemma cumprims_cp Γ p p' :
+    cumul_prims (CPc Σ Conv) (compare_universe Σ Conv) Γ p p' ->
+    cumul_prims (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
+      (compare_universe Σx Conv) Γ p p'.
+  Proof using cf gc Σ0 φ Σ' ext.
+    intros [i|f|st|a a' hu [_ hty] [_ hdef] hvals].
+    1-3: constructor.
+    constructor.
+    - destruct ext; trivial.
+    - now apply hty.
+    - now apply hdef.
+    - eapply All2_impl; tea. now intros ? ? [_ IH].
+  Qed.
+
   Lemma cui_cp u u' :
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
     cmp_universe_instance (compare_universe Σx Conv) u u'.
@@ -363,7 +377,7 @@ End Helpers.
 Create HintDb cp.
 #[local] Hint Resolve lt_cp wfl_cp odt_cp odb_cp ctxi_cp csc_cp cbt_cp
   prim_cp isrel_cp isirrel_cp all3_cp cumul_ctx_inst_cp
-  cumpred_cp cumbrs_cp cummfix_cp
+  cumpred_cp cumbrs_cp cummfix_cp cumprims_cp
   wfsort_cp wfuniv_cp cie_cp csort_cp cui_cp
   wffix_cp wfcofix_cp fixg_cp cofixg_cp obs_cp
   dcase_cp dconst_cp dctor_cp dproj_cp primc_cp : cp.
@@ -403,6 +417,7 @@ Proof.
   - eapply type_Proj; eauto with cp.
   - eapply type_Fix; eauto with cp.
   - eapply type_CoFix; eauto with cp.
+  - eapply type_Prim; eauto with cp.
   - eapply type_Cumul; eauto with cp.
   (* --- the 30 cumulSpec0 constructors --------------------------------- *)
   - eapply cumul_Trans; eauto with cp.
@@ -429,6 +444,7 @@ Proof.
   - eapply cumul_Proj; eauto with cp.
   - eapply cumul_Fix; eauto with cp.
   - eapply cumul_CoFix; eauto with cp.
+  - eapply cumul_Prim; eauto with cp.
   - eapply cumul_beta; eauto with cp.
   - eapply cumul_zeta; eauto with cp.
   - eapply cumul_rel; eauto with cp.

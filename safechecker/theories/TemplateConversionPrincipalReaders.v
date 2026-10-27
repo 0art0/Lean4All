@@ -670,7 +670,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Context (declarations : Ast.Env.global_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 
 End Eta.
 End TemplateConversionOriginPrefixes.

@@ -2,6 +2,7 @@
 (** Head-reduction simulation over staged declarations. A pending signature
     can be read, but completed case metadata requires evidence of elimination
     permission or an actual constructor. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
@@ -416,7 +417,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
 Let declarations := staged_completed_view ds.
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Context `{model : template_local_model declarations universes}.
 
@@ -558,6 +559,7 @@ Theorem staged_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
 Proof.
  depelim normal.
  all: try solve [apply template_generic_whnf_leaf; exact I].
+ all: try solve [match goal with |- context [trans (tPrim ?q)] => destruct q as [? []] end; apply template_generic_whnf_leaf; exact I].
  - assert (child_ready : template_partial_endpoint_guards (csize normal)).
    { eapply template_partial_endpoint_guards_weaken; [|exact ready].
      change (csize normal <= S (S (csize normal))). lia. }

@@ -8,6 +8,7 @@
     through accessibility, and the stopping point is weak-head normal because
     the guarded step makes progress on every term that has a step. No
     normalization function is involved. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec

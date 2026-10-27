@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import PCUICEqualityDec PCUICCaseParameters.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Shared principal typing and metadata lemmas for direct Template checking *)
@@ -71,6 +72,7 @@ Definition principal_type (Σ : global_env_ext) (Γ : context) (t : term) : opti
       case_type (case_predicate_context ci.(ci_ind) mi.1 mi.2 p) p p.(pindices) c)
       (lookup_inductive Σ ci.(ci_ind))
   | tFix ds n | tCoFix ds n => option_map dtype (nth_error ds n)
+  | tPrim p => option_map (prim_type p) (primitive_constant Σ (prim_val_tag p))
   | _ => None
   end.
 
@@ -105,6 +107,7 @@ Proof.
     now eapply type_Proj.
   - eexists. split; [now rw e|]. now eapply type_Fix.
   - eexists. split; [now rw e|]. now eapply type_CoFix.
+  - eexists. split; [now rw e|]. now eapply type_Prim.
   - exact (IHht1 wfΣ).
 Qed.
 

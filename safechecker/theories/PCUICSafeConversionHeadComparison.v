@@ -532,6 +532,70 @@ Proof.
    exact (try_compare_origin_products_total w inj quot norm comp p na sa sb dom cod na' sa' sb' dom' cod' S S' shape own left right ann sA wa wa' sB wb wb' mode np sup next later_total)
  end.
 Qed.
+
+Lemma compare_prim_values_total Γ A vs0 ws0 compare err
+  (compare_total : forall v w hv hw, compare v w hv hw <> None) :
+  forall vs ws hv hw, compare_prim_values (Σ := Σ) Γ A vs0 ws0 compare err vs ws hv hw <> None.
+Proof.
+ induction vs as [|v vs IH]; intros [|w ws] hv hw; cbn [compare_prim_values]; try discriminate.
+ destruct (compare v w _ _) as [[head|e no]|] eqn:computed; [| |exfalso; exact (compare_total _ _ _ _ computed)].
+ 2: discriminate.
+ destruct (compare_prim_values Γ A vs0 ws0 compare err vs ws _ _) as [[tail|e no]|] eqn:rest;
+   [discriminate|discriminate|exfalso; exact (IH _ _ _ rest)].
+Qed.
+
+Lemma try_origin_prim_optional_total (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ)) p p'
+    (left_shape : parent.(origin_request).(problem_left) = tPrim p)
+    (right_shape : parent.(origin_request).(problem_right) = tPrim p')
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
+    (later_total : forall child lower, later child lower <> None)
+    (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+    (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+    (typeGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_type))
+    (ownTypeGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(request_origin).(origin_type)) :
+  try_origin_prim_optional wfΣ hInj hNorm hComparison guards parent value nonproof supported later <> None.
+Proof.
+ destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts]]. cbn in *. subst kind t u.
+ unfold try_origin_prim_optional.
+ cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
+   problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
+   origin_right_typed origin_type_sorted origin_contexts].
+ destruct (decide_positive_type_typed_using wfΣ hInj hNorm hComparison guards hs) eqn:leftType.
+ 2: { exfalso. destruct positive as [witness].
+   exact (decide_positive_type_using_total wfΣ hInj hNorm hComparison guards typeGuards hs witness leftType). }
+ destruct (decide_positive_type_typed_using wfΣ hInj hNorm hComparison guards ownSort) eqn:rightType.
+ 2: { exfalso. destruct ownPositive as [witness].
+   exact (decide_positive_type_using_total wfΣ hInj hNorm hComparison guards ownTypeGuards ownSort witness rightType). }
+ destruct p as [tag m]; destruct m as [i|fl|st|a]; destruct p' as [tag' m']; destruct m' as [i'|fl'|st'|a'];
+   cbv beta iota zeta; try discriminate.
+ - destruct (ReflectEq.eqb_specT i i'); discriminate.
+ - destruct (ReflectEq.eqb_specT fl fl'); discriminate.
+ - destruct (prim_string_eq_dec st st'); discriminate.
+ - destruct (bool_dec_eq (normal_universe_eqb Σ a.(array_universe) a'.(array_universe))) as [eU|eU]; [|discriminate].
+   unfold try_compare_origin_prim_array. cbv beta iota zeta.
+   lazymatch goal with |- context [later ?child ?lower] =>
+     destruct (later child lower) as [resT|] eqn:cT; [|exfalso; exact (later_total child lower cT)] end.
+   cbv beta iota zeta.
+   lazymatch goal with |- context [retained_value_decision ?q ?v ?r] =>
+     destruct (retained_value_decision q v r) as [convT|eT noT]; [|discriminate] end.
+   cbv beta iota zeta.
+   lazymatch goal with |- context [later ?child ?lower] =>
+     destruct (later child lower) as [resD|] eqn:cD; [|exfalso; exact (later_total child lower cD)] end.
+   cbv beta iota zeta.
+   lazymatch goal with |- context [retained_value_decision ?q ?v ?r] =>
+     destruct (retained_value_decision q v r) as [convD|eD noD]; [|discriminate] end.
+   cbv beta iota zeta.
+   lazymatch goal with |- context [compare_prim_values ?G ?B ?vs0 ?ws0 ?cmp ?err ?vs ?ws ?hv ?hw] =>
+     destruct (compare_prim_values G B vs0 ws0 cmp err vs ws hv hw) as [[|]|] eqn:walk; [discriminate|discriminate|];
+     exfalso; refine (compare_prim_values_total G B vs0 ws0 cmp err _ vs ws hv hw walk);
+     intros v w hv' hw'; cbv beta zeta; unfold option_map;
+     lazymatch goal with |- context [later ?child ?lower] =>
+       destruct (later child lower) eqn:cV; [discriminate|exfalso; exact (later_total child lower cV)] end
+   end.
+Qed.
 Lemma try_origin_inductive_optional_total (parent : origin_view_problem (Σ := Σ)) ind inst args inst' args' md id S0 S1
     (shape : parent.(origin_request).(problem_left) = tInd ind inst args)
     (right_shape : parent.(origin_request).(problem_right) = tInd ind inst' args')
@@ -754,6 +818,11 @@ Qed.
 Lemma source_ind_tag_shape t (tag : source_head_tag t = 3) : exists ind inst args, t = tInd ind inst args.
 Proof.
  destruct t; cbn [source_head_tag] in tag; try discriminate tag; try solve [do 3 eexists; reflexivity].
+ all: lazymatch type of tag with context [if ?test then _ else _] => destruct test; discriminate tag end.
+Qed.
+Lemma source_prim_tag_shape t (tag : source_head_tag t = 7) : exists p, t = tPrim p.
+Proof.
+ destruct t; cbn [source_head_tag] in tag; try discriminate tag; try solve [eexists; reflexivity].
  all: lazymatch type of tag with context [if ?test then _ else _] => destruct test; discriminate tag end.
 Qed.
 Lemma source_constructor_tag_shape t (tag : source_head_tag t = 4) : exists ind k inst args, t = tConstruct ind k inst args.

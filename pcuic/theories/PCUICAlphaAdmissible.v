@@ -81,8 +81,16 @@ Proof using All. intro h. depind h; eauto. Qed.
 Lemma typing_tEvar_absurd {Γ n l A} : Σ ;;; Γ |- tEvar n l : A -> False.
 Proof using All. intro h. depind h; eauto. Qed.
 
-Lemma typing_tPrim_absurd {Γ p A} : Σ ;;; Γ |- tPrim p : A -> False.
-Proof using All. intro h. depind h; eauto. Qed.
+Lemma inversion_tPrim {Γ p T} :
+  Σ ;;; Γ |- tPrim p : T ->
+  ∑ prim_ty cdecl, wf_local Σ Γ
+    × primitive_constant Σ (prim_val_tag p) = Some prim_ty
+    × declared_constant Σ prim_ty cdecl
+    × primitive_invariants (prim_val_tag p) cdecl
+    × primitive_typing_hyps typing Σ Γ p.
+Proof using All.
+  intro h. depind h; [|eauto]. do 2 eexists; eauto.
+Qed.
 
 (** ** Inversion of typing, node by node
 
@@ -638,6 +646,36 @@ Proof using wfΣ gc gcc.
 Qed.
 
 
+(** ** Primitive values
+
+    The two nodes carry the same tag; the array components are compared at the
+    types the left node's typing hypotheses give, so the induction hypotheses
+    only need the right node's typing of each component. *)
+Lemma alpha_Prim {Γ pb p p' T T'} :
+  onPrims (fun t t' => alpha_ih t t') (compare_universe Σ Conv) p p' ->
+  Σ ;;; Γ |- tPrim p : T -> Σ ;;; Γ |- tPrim p' : T' ->
+  cumulSpec0 typing Σ Γ pb (tPrim p) (tPrim p') T.
+Proof using wfΣ gc gcc.
+  intros hp hl hr.
+  destruct (inversion_tPrim hl) as (prim_ty & cdecl & wfΓ & hprim & hdecl & hinv & hyps).
+  destruct (inversion_tPrim hr) as (prim_ty' & cdecl' & _ & hprim' & hdecl' & hinv' & hyps').
+  eapply conv_retarget; [|exact hl].
+  eapply cumul_Prim; try eassumption.
+  destruct hp as [i|f|st|a a' hu ihdef ihty ihvals].
+  1-3: constructor.
+  depelim hyps. depelim hyps'.
+  constructor.
+  - exact hu.
+  - exact (ihty _ _ _ _ hty hty0).
+  - exact (ihdef _ _ _ _ hdef hdef0).
+  - clear -ihvals hvalue hvalue0.
+    induction ihvals as [|x y xs ys ih _ IH]; [constructor|].
+    depelim hvalue. depelim hvalue0. constructor.
+    + exact (ih _ _ _ _ t t0).
+    + exact (IH hvalue hvalue0).
+Qed.
+
+
 (** ** The saturated nodes
 
     An inductive type and a constructor carry their arguments, and the two
@@ -884,7 +922,16 @@ Proof using All.
       |eassumption|eassumption|exact hl|exact hr].
   - depelim he. exact (alpha_Fix (alpha_All2_mfix X ltac:(eassumption)) hl hr).
   - depelim he. exact (alpha_CoFix (alpha_All2_mfix X ltac:(eassumption)) hl hr).
-  - exact (False_rect _ (typing_tPrim_absurd hl)).
+  - depelim he. eapply alpha_Prim; [|exact hl|exact hr].
+    match goal with o : onPrims _ _ p _ |- _ => destruct o as [i|f|st|a a' hu edef ety evals] end.
+    1-3: constructor.
+    destruct X as (ihty & ihdef & ihvals).
+    constructor.
+    + exact hu.
+    + exact (ihdef 0 _ edef).
+    + exact (ihty 0 _ ety).
+    + eapply All2_impl; [exact (All2_All_mix_left ihvals evals)|].
+      intros x y [ih e]. exact (ih 0 _ e).
 Qed.
 
 (** The two endpoints at ONE type, which is the shape the deleted rule had.

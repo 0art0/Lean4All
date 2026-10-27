@@ -98,6 +98,7 @@ Definition certified_deep_computation (j : C.normalization_judgment) : Type :=
       forall nA, deep_type Σ Γ A nA s -> deep_neutral Σ Γ t n A s
   | C.nj_spine Γ h T args n T' => typing Σ Γ h T -> deep_spine Σ Γ h T args n T'
   | C.nj_args Γ args Δ n => All computational_decl_relevance Δ -> deep_args Σ Γ args Δ n
+  | C.nj_prims Γ A nA s vs n => deep_prims Σ Γ A nA s vs n
   | C.nj_context Γ Δ n => All computational_decl_relevance Δ -> deep_context Σ Γ Δ n
   | C.nj_branches Γ ci md id p k ctors brs n =>
       computational_branch_inputs Γ ci md id p k ctors brs ->
@@ -237,6 +238,10 @@ Proof.
     + exact (constructor_instance_consistent d t).
     + apply IHcert2. apply All_rev.
       exact (computational_context_relevances (conv_boundary_cstr_telescope (typing_wf_local t) d (constructor_instance_consistent d t))).
+  - eapply dn_normal_prim_int; eassumption.
+  - eapply dn_normal_prim_float; eassumption.
+  - eapply dn_normal_prim_string; eassumption.
+  - eapply dn_normal_prim_array; eassumption.
   - eapply dn_normal_record; try eassumption.
     apply IHcert2. apply All_rev.
     exact (computational_context_relevances (conv_boundary_cstr_telescope (typing_wf_local t0) d (annotated_scrutinee_instance (proj1 d) t0))).
@@ -373,6 +378,8 @@ Proof.
     apply IHcert3. exact (computational_subst_telescope_relevances _ _ _ normal).
   - depelim normal. eapply dn_args_def; try eassumption.
     apply IHcert. exact (computational_subst_telescope_relevances _ _ _ normal).
+  - apply dn_prims_nil.
+  - eapply dn_prims_cons; eassumption.
   - apply dn_context_nil.
   - depelim normal. eapply dn_context_assum; try eassumption. exact (IHcert1 normal).
   - depelim normal. eapply dn_context_def; try eassumption. exact (IHcert1 normal).

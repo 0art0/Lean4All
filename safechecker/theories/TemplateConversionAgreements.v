@@ -462,10 +462,10 @@ Definition template_global_head_agree {cf : checker_flags} (Σ : global_env_ext)
 Section GlobalMetadata.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Lemma template_constraint_instance_accepts u v :
- (template_constraint_universes Σ).(template_instance_compare) u v = Some true ->
+ (template_universes Σ).(template_instance_compare) u v = Some true ->
  cmp_universe_instance (compare_universe Σ Conv) u v.
 Proof.
- intro computed. rw template_constraint_instance_eqb in computed.
+ intro computed. rw template_universes_instance_eqb in computed.
  injection computed as accepted. now apply normal_instance_eqb_spec in accepted.
 Qed.
 

@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Total conversion without computational deep normalization *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.

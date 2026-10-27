@@ -766,6 +766,11 @@ Ltac inst_fix_cumul rule guard_inst wf_inst :=
       len; rw lift0_inst; now sigma
     | exact hrarg | exact hname | exact hsort ] ].
 
+(** Instantiation commutes with the type of a primitive value. *)
+Lemma inst_prim_type σ p c :
+  (prim_type p c).[σ] = prim_type (map_prim (inst σ) p) c.
+Proof. destruct p as [? []]; reflexivity. Qed.
+
 Lemma typing_cumulSpec0_inst :
   (forall Γ t A, Σ ;;; Γ |- t : A -> inst_typing_pred Γ t A)
   × (forall Γ pb t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> inst_cumul_pred Γ pb t u A).
@@ -968,6 +973,16 @@ Proof.
 
   (* T13. type_CoFix *)
   - inst_fix_typing type_CoFix cofix_guard_inst inst_wf_cofixpoint.
+
+  (* T13b. type_Prim *)
+  - intros Γ p prim_ty cdecl wfΓ hprim hdecl hinv hp Δ σ hΔ hσ.
+    cbn. rw inst_prim_type. eapply type_Prim.
+    + exact hΔ.
+    + now rw prim_val_tag_map.
+    + exact hdecl.
+    + now rw prim_val_tag_map.
+    + exact (prim_hyps_conj_map Σ _ (Δ := Δ) hp
+               (fun t T _ ht => ht _ _ hΔ hσ) (fun s => eq_refl) (fun u hu => hu)).
 
   (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum Δ σ hΔ hσ.
@@ -1333,6 +1348,26 @@ Proof.
 
   (* C16. cumul_CoFix *)
   - inst_fix_cumul cumul_CoFix cofix_guard_inst inst_wf_cofixpoint.
+
+  (* C16b. cumul_Prim *)
+  - intros Γ pb p p' prim_ty cdecl wfΓ hprim hdecl hinv hp hp' hps Δ σ hΔ hσ hΓ.
+    cbn. rw inst_prim_type. eapply cumul_Prim.
+    + exact hΔ.
+    + now rw prim_val_tag_map.
+    + exact hdecl.
+    + now rw prim_val_tag_map.
+    + exact (prim_hyps_conj_map Σ _ (Δ := Δ) hp
+               (fun t T _ ht => ht _ _ hΔ hσ) (fun s => eq_refl) (fun u hu => hu)).
+    + exact (prim_hyps_conj_map Σ _ (Δ := Δ) hp'
+               (fun t T _ ht => ht _ _ hΔ hσ) (fun s => eq_refl) (fun u hu => hu)).
+    + destruct hps as [i|fl|st|a a' hu [_ ihty] [_ ihdef] hvals].
+      1-3: constructor.
+      constructor.
+      * exact hu.
+      * exact (ihty _ _ hΔ hσ hΓ).
+      * exact (ihdef _ _ hΔ hσ hΓ).
+      * apply All2_map. eapply All2_impl; [exact hvals|].
+        intros x y [_ ih]. exact (ih _ _ hΔ hσ hΓ).
 
   (* C17. cumul_beta *)
   - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha Δ σ hΔ hσ hΓ.

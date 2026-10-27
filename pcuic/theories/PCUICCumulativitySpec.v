@@ -305,6 +305,85 @@ Proof.
   exact (h _ _ _ _ hty , (h _ _ _ _ hbod , (hrarg , (hname , hsort)))).
 Defined.
 
+(** ** Primitive values
+
+    The typing premises of a primitive value and the type it is given are
+    shared by the typing rule [type_Prim] and the congruence [cumul_Prim], so
+    they are stated here, below both relations. *)
+
+Variant primitive_typing_hyps `{checker_flags}
+  (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
+  Σ Γ : prim_val -> Type :=
+| prim_int_hyps i : primitive_typing_hyps typing Σ Γ (primInt; primIntModel i)
+| prim_float_hyps f : primitive_typing_hyps typing Σ Γ (primFloat; primFloatModel f)
+| prim_string_hyps s : primitive_typing_hyps typing Σ Γ (primString; primStringModel s)
+| prim_array_hyps a
+  (wfl : wf_universe Σ a.(array_universe))
+  (hty : typing Σ Γ a.(array_type) (tSort (sType a.(array_universe))))
+  (hdef : typing Σ Γ a.(array_default) a.(array_type))
+  (hvalue : All (fun x => typing Σ Γ x a.(array_type)) a.(array_value)) :
+  primitive_typing_hyps typing Σ Γ (primArray; primArrayModel a).
+Derive Signature for primitive_typing_hyps.
+
+Equations prim_type (p : prim_val) (cst : kername) : term :=
+prim_type (primInt; _) cst := tConst cst [];
+prim_type (primFloat; _) cst := tConst cst [];
+prim_type (primString; _) cst := tConst cst [];
+(* [primitive_invariants] fixes the array constant's type to
+   [tImpl (Sort.super s) (Sort.super s) (tSort s) (tSort s)] at [s := sType u],
+   so the application node records that product's domain and codomain, which do
+   not depend on the bound variable. *)
+prim_type (primArray; primArrayModel a) cst :=
+  let s := sType a.(array_universe) in
+  tApp {| binder_name := nAnon; binder_relevance := rel_of_Type |}
+    (Sort.super s) (Sort.super s) (tSort s) (tSort s)
+    (tConst cst [a.(array_universe)]) a.(array_type).
+Transparent prim_type.
+
+(** The congruence on primitive values, each component compared at its own
+    type: an array's element type at its sort, its default and its elements at
+    that element type.  [Re] compares the array universes. *)
+Inductive cumul_prims (cumul : context -> term -> term -> term -> Type)
+  (Re : Universe.t -> Universe.t -> Prop) (Γ : context)
+  : prim_val -> prim_val -> Type :=
+| cumul_prims_int i :
+    cumul_prims cumul Re Γ (primInt; primIntModel i) (primInt; primIntModel i)
+| cumul_prims_float f :
+    cumul_prims cumul Re Γ (primFloat; primFloatModel f) (primFloat; primFloatModel f)
+| cumul_prims_string s :
+    cumul_prims cumul Re Γ (primString; primStringModel s) (primString; primStringModel s)
+| cumul_prims_array a a' :
+    Re a.(array_universe) a'.(array_universe) ->
+    cumul Γ a.(array_type) a'.(array_type) (tSort (sType a.(array_universe))) ->
+    cumul Γ a.(array_default) a'.(array_default) a.(array_type) ->
+    All2 (fun x y => cumul Γ x y a.(array_type)) a.(array_value) a'.(array_value) ->
+    cumul_prims cumul Re Γ (primArray; primArrayModel a) (primArray; primArrayModel a').
+Derive Signature for cumul_prims.
+
+Lemma cumul_prims_impl {cumul cumul' Re Γ p p'} :
+  cumul_prims cumul Re Γ p p' ->
+  (forall Δ t u A, cumul Δ t u A -> cumul' Δ t u A) ->
+  cumul_prims cumul' Re Γ p p'.
+Proof.
+  intros H h. destruct H as [i|f|s|a a' hu hty hdef hvals].
+  - exact (cumul_prims_int _ _ _ i).
+  - exact (cumul_prims_float _ _ _ f).
+  - exact (cumul_prims_string _ _ _ s).
+  - exact (cumul_prims_array _ _ _ a a' hu (h _ _ _ _ hty) (h _ _ _ _ hdef)
+             (All2_impl hvals (fun x y hx => h _ _ _ _ hx))).
+Defined.
+
+Definition cumul_prims_dep
+  {cumul : context -> term -> term -> term -> Type} {Re Γ p p'}
+  (H : cumul_prims cumul Re Γ p p')
+  (cumul' : forall Γ t u A, cumul Γ t u A -> Type) : Type :=
+  match H with
+  | cumul_prims_int _ | cumul_prims_float _ | cumul_prims_string _ => unit
+  | cumul_prims_array a a' _ hty hdef hvals =>
+      cumul' _ _ _ _ hty × cumul' _ _ _ _ hdef
+      × All2_dep (fun x y hx => cumul' _ _ _ _ hx) hvals
+  end.
+
 Reserved Notation " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A " (at level 50, Γ, t, u at next level,
   format "Σ  ;;;  Γ  ⊢  t  ≤s[ pb ]  u : A ").
 
@@ -981,16 +1060,17 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
       (compare_sort Σ Conv) Γ mfix mfix' ->
     Σ ;;; Γ ⊢ tCoFix mfix idx ≤s[pb] tCoFix mfix' idx : decl.(dtype)
 
-(* | cumul_Prim p p' :
-  wf_local Σ Γ ->
-  primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
-  declared_constant Σ prim_ty cdecl ->
-  primitive_invariants (prim_val_tag p) cdecl ->
-  primitive_typing_hyps typing Σ Γ p ->
-  Σ ;;; Γ |- tPrim p : prim_type p prim_ty
-  onPrims (fun x y => Σ ;;; Γ ⊢ x ≤s[Conv] y) (compare_universe Σ Conv) p p' ->
-  Σ ;;; Γ ⊢ tPrim p ≤s[pb] tPrim p' 
-*)
+(* The congruence on primitive values.  Both values are typed, as in every
+   other congruence, and the conclusion is indexed by the left value's type. *)
+| cumul_Prim : forall p p' prim_ty cdecl,
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
+    declared_constant Σ prim_ty cdecl ->
+    primitive_invariants (prim_val_tag p) cdecl ->
+    primitive_typing_hyps typing Σ Γ p ->
+    primitive_typing_hyps typing Σ Γ p' ->
+    cumul_prims (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) (compare_universe Σ Conv) Γ p p' ->
+    Σ ;;; Γ ⊢ tPrim p ≤s[pb] tPrim p' : prim_type p prim_ty
 
 (** Reductions *)
 
@@ -1506,6 +1586,17 @@ Section CumulSpec0IndAll.
         cumul_mfixpoint (cumulP Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
         P Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
 
+    (* 16b. cumul_Prim *)
+    (forall Γ pb p p' prim_ty cdecl,
+        wfl Γ ->
+        primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
+        declared_constant Σ prim_ty cdecl ->
+        primitive_invariants (prim_val_tag p) cdecl ->
+        primitive_typing_hyps typing Σ Γ p ->
+        primitive_typing_hyps typing Σ Γ p' ->
+        cumul_prims (cumulP Conv) (compare_universe Σ Conv) Γ p p' ->
+        P Γ pb (tPrim p) (tPrim p') (prim_type p prim_ty)) ->
+
     (* 17. cumul_beta *)
     (forall Γ pb na A t a B sA sB,
         lift_typing typing Σ Γ (j_vass_s na A sA) ->
@@ -1706,7 +1797,7 @@ Section CumulSpec0IndAll.
     forall Γ pb t u A (Xlast : cumulS Γ pb t u A), P Γ pb t u A.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
-           Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
+           Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord.
     (* [fix aux 6] introduces the six leading binders itself, taking their
@@ -1744,6 +1835,7 @@ Section CumulSpec0IndAll.
           Hwff Hwff' Hmfix Hob Hob'                             (* 15 Fix     *)
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix                                      (* 16 CoFix   *)
+      | p p' prim_ty cdecl Hwf Hprim Hdecl Hinv Hhyps Hhyps' Hps  (* 16b Prim   *)
       | na A t a B sA sB Hj HB Hbod Ha                          (* 17 beta    *)
       | na A t a B sA sB Hj Hbod HB                             (* 18 zeta    *)
       | n body d Hwf Hnth Hbody                                 (* 19 rel     *)
@@ -1899,6 +1991,21 @@ Section CumulSpec0IndAll.
                  exact ((Hty , aux _ _ _ _ _ Hty) ,
                         ((Hbody , aux _ _ _ _ _ Hbody) ,
                          (Hrarg , (Hname , Hsort)))). }
+    (* 16b *) - refine (Xprim Γ pb p p' prim_ty cdecl Hwf Hprim Hdecl Hinv
+                          Hhyps Hhyps' _).
+               clear -Hps aux.
+               destruct Hps as [i|f|s|a a' Hu Hty Hdef Hvals].
+               { exact (cumul_prims_int _ _ _ i). }
+               { exact (cumul_prims_float _ _ _ f). }
+               { exact (cumul_prims_string _ _ _ s). }
+               { refine (cumul_prims_array _ _ _ a a' Hu
+                           (Hty , aux _ _ _ _ _ Hty) (Hdef , aux _ _ _ _ _ Hdef) _).
+                 clear -Hvals aux. revert Hvals.
+                 generalize a.(array_value) a'.(array_value).
+                 fix aux' 3. intros l l' Hvals.
+                 destruct Hvals as [|x y l l' r rs].
+                 { exact All2_nil. }
+                 { exact (All2_cons (r , aux _ _ _ _ _ r) (aux' _ _ rs)). } }
     (* 17 *) - exact (Xbeta Γ pb na A t a B sA sB Hj HB Hbod Ha).
     (* 18 *) - exact (Xzeta Γ pb na A t a B sA sB Hj Hbod HB).
     (* 19 *) - exact (Xrel Γ pb n body d Hwf Hnth Hbody).
@@ -2140,6 +2247,17 @@ Section ConvSpec0IndAll.
         cumul_mfixpoint convP (compare_sort Σ Conv) Γ mfix mfix' ->
         P Γ (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
 
+    (* 16b. cumul_Prim *)
+    (forall Γ p p' prim_ty cdecl,
+        wfl Γ ->
+        primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
+        declared_constant Σ prim_ty cdecl ->
+        primitive_invariants (prim_val_tag p) cdecl ->
+        primitive_typing_hyps typing Σ Γ p ->
+        primitive_typing_hyps typing Σ Γ p' ->
+        cumul_prims convP (compare_universe Σ Conv) Γ p p' ->
+        P Γ (tPrim p) (tPrim p') (prim_type p prim_ty)) ->
+
     (* 17. cumul_beta *)
     (forall Γ na A t a B sA sB,
         lift_typing typing Σ Γ (j_vass_s na A sA) ->
@@ -2338,7 +2456,7 @@ Section ConvSpec0IndAll.
     forall Γ t u A (Xlast : convS Γ t u A), P Γ t u A.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
-           Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
+           Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord.
     assert (aux : forall Γ pb t u A,
@@ -2419,6 +2537,11 @@ Section ConvSpec0IndAll.
         refine (Xcofix Γ mfix mfix' idx decl Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2
                   Hbod2 Hwff Hwff' _).
         refine (cumul_mfixpoint_impl Hmfix _).
+        intros Δ x y B [h ih]. exact (h, ih eq_refl).
+      - intros Γ pb p p' prim_ty cdecl Hwf Hprim Hdecl Hinv Hhyps Hhyps' Hps e;
+          subst pb.
+        refine (Xprim Γ p p' prim_ty cdecl Hwf Hprim Hdecl Hinv Hhyps Hhyps' _).
+        refine (cumul_prims_impl Hps _).
         intros Δ x y B [h ih]. exact (h, ih eq_refl).
       - intros Γ pb na A t a B sA sB Hj HB Hbod Ha e; subst pb.
         exact (Xbeta Γ na A t a B sA sB Hj HB Hbod Ha).
@@ -2716,6 +2839,20 @@ Section CumulSpec0Rect.
                        Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff'
                        Hmfix)) ->
 
+    (* 16b. cumul_Prim *)
+    (forall Γ pb p p' prim_ty cdecl
+            (Hwf : wfl Γ)
+            (Hprim : primitive_constant Σ (prim_val_tag p) = Some prim_ty)
+            (Hdecl : declared_constant Σ prim_ty cdecl)
+            (Hinv : primitive_invariants (prim_val_tag p) cdecl)
+            (Hhyps : primitive_typing_hyps typing Σ Γ p)
+            (Hhyps' : primitive_typing_hyps typing Σ Γ p')
+            (Hps : cumul_prims (fun Δ t u A => cumulS Δ Conv t u A)
+                     (compare_universe Σ Conv) Γ p p'),
+        cumul_prims_dep Hps PConv ->
+        P _ _ _ _ _ (@cumul_Prim cf gc typing Σ Γ pb p p' prim_ty cdecl
+                       Hwf Hprim Hdecl Hinv Hhyps Hhyps' Hps)) ->
+
     (* 17. cumul_beta *)
     (forall Γ pb na A t a B sA sB
             (Hj : lift_typing typing Σ Γ (j_vass_s na A sA))
@@ -2922,7 +3059,7 @@ Section CumulSpec0Rect.
     forall Γ pb t u A (Xlast : cumulS Γ pb t u A), P Γ pb t u A Xlast.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
-           Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
+           Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord.
     fix aux 6.
@@ -2954,6 +3091,7 @@ Section CumulSpec0Rect.
           Hwff Hwff' Hmfix Hob Hob'
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix
+      | p p' prim_ty cdecl Hwf Hprim Hdecl Hinv Hhyps Hhyps' Hps
       | na A t a B sA sB Hj HB Hbod Ha
       | na A t a B sA sB Hj Hbod HB
       | n body d Hwf Hnth Hbody
@@ -3104,6 +3242,18 @@ Section CumulSpec0Rect.
                { refine (All2_dep_cons _ (aux' _ _ rs)).
                  destruct r as [Hty [Hbody [Hrarg [Hname Hsort]]]]. cbn.
                  exact (aux _ _ _ _ _ Hty , aux _ _ _ _ _ Hbody). }
+    (* 16b *) - refine (Xprim Γ pb p p' prim_ty cdecl Hwf Hprim Hdecl Hinv
+                          Hhyps Hhyps' Hps _).
+               clear -Hps aux.
+               destruct Hps as [i|f|s|a a' Hu Hty Hdef Hvals]; cbn.
+               { exact tt. } { exact tt. } { exact tt. }
+               refine (aux _ _ _ _ _ Hty , (aux _ _ _ _ _ Hdef , _)).
+               clear -Hvals aux. revert Hvals.
+               generalize a.(array_value) a'.(array_value).
+               fix aux' 3. intros l l' Hvals.
+               destruct Hvals as [|x y l l' r rs].
+               { exact All2_dep_nil. }
+               { exact (All2_dep_cons (aux _ _ _ _ _ r) (aux' _ _ rs)). }
     (* 17 *) - exact (Xbeta Γ pb na A t a B sA sB Hj HB Hbod Ha).
     (* 18 *) - exact (Xzeta Γ pb na A t a B sA sB Hj Hbod HB).
     (* 19 *) - exact (Xrel Γ pb n body d Hwf Hnth Hbody).
@@ -3160,6 +3310,7 @@ Proof.
     | eapply cumul_Ind | eapply cumul_Construct | eapply cumul_Sort | eapply cumul_Const
     | eapply cumul_App | eapply cumul_Lambda | eapply cumul_Prod | eapply cumul_LetIn
     | eapply cumul_Case | eapply cumul_Proj | eapply cumul_Fix | eapply cumul_CoFix
+    | eapply cumul_Prim
     | eapply cumul_beta | eapply cumul_zeta | eapply cumul_rel | eapply cumul_iota_rel
     | eapply cumul_iota_irrel | eapply cumul_fix | eapply cumul_cofix_proj
     | eapply cumul_delta | eapply cumul_proj | eapply cumul_quot_lift

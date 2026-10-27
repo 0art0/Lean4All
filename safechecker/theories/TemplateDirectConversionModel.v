@@ -1,6 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Typed operational contracts shared by direct checking over completed
     environments and environments with pending inductive signatures. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
@@ -24,17 +25,17 @@ Definition infer_template_backend_conversion declarations universes
   infer_template_conversion_with (template_backend_run declarations universes) Γ t u.
 
 Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
-    declarations (backend : template_split_backend declarations (template_constraint_universes Σ)) : Prop := {
+    declarations (backend : template_split_backend declarations (template_universes Σ)) : Prop := {
   direct_model_head_complete : forall Γ A s, typing Σ Γ A (tSort s) ->
     exists H,
-      @template_backend_run declarations (template_constraint_universes Σ) backend
+      @template_backend_run declarations (template_universes Σ) backend
         (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
       ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) *
         TypingCertificates.whnf Σ Γ H ∥;
   direct_model_conversion_total : forall Γ t u A B s,
     ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u B ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
     exists answer,
-      @infer_template_backend_conversion declarations (template_constraint_universes Σ) backend
+      @infer_template_backend_conversion declarations (template_universes Σ) backend
         (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
       (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥)
 }.
@@ -43,7 +44,7 @@ Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {Σ : glo
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
     Γ A s (sorted : typing Σ Γ A (tSort s)) :
   exists H,
-    @template_backend_run declarations (template_constraint_universes Σ) backend
+    @template_backend_run declarations (template_universes Σ) backend
       (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
     ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
 Proof.
@@ -56,7 +57,7 @@ Lemma direct_model_conversion_iff {cf : checker_flags} {gc : GuardChecker} {Σ :
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
     {Γ t u A B s} (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
     (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
-  @infer_template_backend_conversion declarations (template_constraint_universes Σ) backend
+  @infer_template_backend_conversion declarations (template_universes Σ) backend
     (trans_local Γ) (trans t) (trans u) ↦ Some true <->
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
@@ -69,12 +70,12 @@ Proof.
   - intro converted. apply correct in converted. now subst answer.
 Qed.
 
-Definition completed_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition completed_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations):
   direct_conversion_contract Σ declarations
-    (template_completed_backend declarations (template_constraint_universes Σ)).
+    (template_completed_backend declarations (template_universes Σ)).
 Proof.
   constructor.
   - intros Γ A s typed.
@@ -89,12 +90,12 @@ Proof.
       left right sorted).
 Qed.
 
-Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds):
   direct_conversion_contract Σ (staged_completed_view ds)
-    (staged_split_backend ds (template_constraint_universes Σ)).
+    (staged_split_backend ds (template_universes Σ)).
 Proof.
   constructor.
   - intros Γ A s typed.
@@ -214,17 +215,19 @@ Qed.
 Record direct_check_model {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) := {
   direct_model_environment : wf Σ;
   direct_model_injectivity : Property1 Σ;
+  direct_model_retro : RetroknowledgeWellformed Σ;
   direct_model_normalization : TypingCertificates.DeepNormalizationIn Σ;
   direct_model_comparison : DeclarativeComparisonInjectivity Σ;
   direct_model_declarations : Ast.Env.global_declarations;
   direct_model_signatures : direct_signature_backend direct_model_declarations;
-  direct_model_backend : template_split_backend direct_model_declarations (template_constraint_universes Σ);
+  direct_model_backend : template_split_backend direct_model_declarations (template_universes Σ);
   direct_model_translation : direct_environment_contract Σ direct_model_declarations direct_model_signatures;
   direct_model_conversion : direct_conversion_contract Σ direct_model_declarations direct_model_backend
 }.
 
 Arguments direct_model_environment {cf gc Σ} _.
 Arguments direct_model_injectivity {cf gc Σ} _.
+Arguments direct_model_retro {cf gc Σ} _.
 Arguments direct_model_normalization {cf gc Σ} _.
 Arguments direct_model_comparison {cf gc Σ} _.
 Arguments direct_model_declarations {cf gc Σ} _.
@@ -239,33 +242,35 @@ Definition direct_model_heads {cf : checker_flags} {gc : GuardChecker} {Σ : glo
   comparison_neutral_injectivity model.(direct_model_comparison).
 
 Definition completed_direct_check_model {cf : checker_flags} {gc : GuardChecker}
-    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations): direct_check_model Σ := {|
   direct_model_environment := wfΣ;
   direct_model_injectivity := hInj;
+  direct_model_retro := retro;
   direct_model_normalization := hNorm;
   direct_model_comparison := hComparison;
   direct_model_declarations := declarations;
   direct_model_signatures := completed_direct_signatures declarations;
-  direct_model_backend := template_completed_backend declarations (template_constraint_universes Σ);
+  direct_model_backend := template_completed_backend declarations (template_universes Σ);
   direct_model_translation := completed_direct_environment_contract wfΣ declarations translated;
   direct_model_conversion := completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated
 |}.
 
 Definition staged_direct_check_model {cf : checker_flags} {gc : GuardChecker}
-    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds): direct_check_model Σ := {|
   direct_model_environment := wfΣ;
   direct_model_injectivity := hInj;
+  direct_model_retro := retro;
   direct_model_normalization := hNorm;
   direct_model_comparison := hComparison;
   direct_model_declarations := staged_completed_view ds;
   direct_model_signatures := staged_direct_signatures ds;
-  direct_model_backend := staged_split_backend ds (template_constraint_universes Σ);
+  direct_model_backend := staged_split_backend ds (template_universes Σ);
   direct_model_translation := staged_direct_environment_contract wfΣ ds translated;
   direct_model_conversion := staged_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison ds translated
 |}.

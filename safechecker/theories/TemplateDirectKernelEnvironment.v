@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** A concrete recovery-free environment checker, including inductives. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
@@ -23,7 +24,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 
 Lemma direct_kernel_declaration_correct ds decls
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
-    (translated : trans_global_decls ds = Some decls) kn raw :
+    (translated : trans_global_decls ds = Some decls)
+    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn raw :
   exists result,
     direct_global_declaration use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
       univs retro decls kn raw ↦ result /\
@@ -31,7 +33,8 @@ Lemma direct_kernel_declaration_correct ds decls
     | None => True
     | Some checked => ∥ ∑ d,
         on_global_decls_data (lift_typing typing) univs retro ds kn d *
-        (trans_global_decl kn d = Some checked) ∥
+        (trans_global_decl kn d = Some checked) *
+        retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) ∥
     end.
 Proof.
   unfold direct_global_declaration.
@@ -48,7 +51,28 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   destruct (guardCorrect Σ _ wfΣ (staged_translation_completed _ _ translated)) as [guarded].
   destruct raw as [rawc|rawm].
-  - destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
+  - destruct (direct_registered_tags retro kn) as [|tag tags] eqn:registered.
+    2: { destruct (forallb (fun tag => direct_primitive_shape tag rawc) (tag :: tags)) eqn:shapes.
+         2: { exists None. split; [apply hasdef_ret|exact I]. }
+         exists (Some (Ast.Env.ConstantDecl rawc)). split; [apply hasdef_ret|].
+         assert (shape : forall tag', In tag' (tag :: tags) -> direct_primitive_shape tag' rawc = true).
+         { intros tag' hin. exact (proj1 (forallb_forall _ _) shapes tag' hin). }
+         destruct (direct_primitive_shape_sound (mk_global_env univs ds retro) tag rawc (shape tag (or_introl eq_refl)))
+           as [d [typed [erased invs]]].
+         apply sq. exists (ConstantDecl d).
+         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
+         { exact (f_equal Ast.Env.cst_universes erased). }
+         split; [split|].
+         - refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
+           + cbn. now rw equal.
+           + cbn. rw equal. exact typed.
+         - cbn. now rw erased.
+         - apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc e. injection e as <-.
+           rw direct_primitive_constant_env in hc.
+           apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
+           exact (invs _ (shape _ hc)). }
+    pose proof (retroI := retroknowledge_wellformed_of_env Σ hretro).
+    destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
       (completed_direct_environment_contract wfΣ decls translated)
       (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
@@ -56,24 +80,29 @@ Proof.
       as [[s|] [computed sound]].
     + eexists. split.
       * eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d). split.
-        -- assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
-           { exact (f_equal Ast.Env.cst_universes erased). }
-           refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
+      * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
+        assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
+        { exact (f_equal Ast.Env.cst_universes erased). }
+        split; [split|].
+        -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. now rw equal.
            ++ cbn. rw equal. exact typed.
         -- cbn. now rw erased.
+        -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
+           rw direct_primitive_constant_env in hc.
+           apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
     + exists None. split; [now apply direct_bind_none|exact I].
   - assert (res : direct_inductive_resources guard) by (constructor; assumption).
-    destruct (direct_inductive_sound guard res Σ decls wfΣ translated kn rawm eq_refl)
+    destruct (direct_inductive_sound guard res Σ decls wfΣ translated kn rawm eq_refl (hretroW := retroknowledge_wellformed_of_env Σ hretro))
       as [[checked|] [computed sound]].
     + exists (Some (Ast.Env.InductiveDecl checked)). split.
       * eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * destruct sound as [[m [[typed erased] equal]]]. apply sq. exists (InductiveDecl m). split.
+      * destruct sound as [[m [[typed erased] equal]]]. apply sq. exists (InductiveDecl m). split; [split|].
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. rw equal. exact udecl.
            ++ cbn. rw equal. exact typed.
         -- cbn. now rw erased.
+        -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl _ e. discriminate e.
     + exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
@@ -84,19 +113,21 @@ Theorem direct_kernel_declarations_correct raws :
     match result with
     | None => True
     | Some checked => ∥ ∑ ds,
-        on_global_decls (lift_typing typing) univs retro ds * (trans_global_decls ds = Some checked) ∥
+        on_global_decls (lift_typing typing) univs retro ds * (trans_global_decls ds = Some checked) *
+        retroknowledge_wellformed_env (mk_global_env univs ds retro) ∥
     end.
 Proof.
   induction raws as [|[kn raw] rest ih].
-  - exists (Some []). split; [apply hasdef_ret|]. apply sq. exists []. split; [constructor|reflexivity].
+  - exists (Some []). split; [apply hasdef_ret|]. apply sq. exists [].
+    split; [split; [constructor|reflexivity]|apply retroknowledge_wellformed_nil].
   - destruct ih as [[decls|] [computed sound]].
     2: { exists None. split; [now apply direct_bind_none|exact I]. }
-    destruct sound as [[ds [wfds translated]]].
-    destruct (direct_kernel_declaration_correct ds decls wfds translated kn raw)
+    destruct sound as [[ds [[wfds translated] hretro]]].
+    destruct (direct_kernel_declaration_correct ds decls wfds translated hretro kn raw)
       as [[checked|] [accepted sound]].
     + exists (Some ((kn, checked) :: decls)). split.
       * eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact accepted|apply hasdef_ret].
-      * destruct sound as [[d [typed erased]]]. apply sq. exists ((kn, d) :: ds). split.
+      * destruct sound as [[d [[typed erased] hretro']]]. apply sq. exists ((kn, d) :: ds). split; [split|exact hretro'].
         -- constructor; assumption.
         -- now apply trans_global_declarations_cons.
     + exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|now apply direct_bind_none].
@@ -108,7 +139,7 @@ Theorem direct_kernel_environment_correct {cf : checker_flags} {gc : GuardChecke
   exists result, direct_kernel_environment use_sprop guard raw ↦ result /\
     match result with
     | None => True
-    | Some checked => ∥ ∑ Σ, wf Σ * (trans_global_env Σ = Some checked) ∥
+    | Some checked => ∥ ∑ Σ, wf Σ * (trans_global_env Σ = Some checked) * retroknowledge_wellformed_env Σ ∥
     end.
 Proof.
   unfold direct_kernel_environment, direct_global_environment.
@@ -117,8 +148,8 @@ Proof.
   destruct (direct_kernel_declarations_correct guard resources raw.(Ast.Env.universes)
     raw.(Ast.Env.retroknowledge) univs raw.(Ast.Env.declarations)) as [[ds|] [computed sound]].
   - eexists. split; [eapply direct_bind_some; [exact computed|apply hasdef_ret]|].
-    destruct sound as [[decls [wfdecls translated]]]. apply sq.
-    exists (mk_global_env raw.(Ast.Env.universes) decls raw.(Ast.Env.retroknowledge)). split.
+    destruct sound as [[decls [[wfdecls translated] hretro]]]. apply sq.
+    exists (mk_global_env raw.(Ast.Env.universes) decls raw.(Ast.Env.retroknowledge)). split; [split|exact hretro].
     + exact (univs, wfdecls).
     + unfold trans_global_env. cbn [declarations universes retroknowledge]. now rw translated.
   - exists None. split; [now apply direct_bind_none|exact I].
@@ -173,5 +204,5 @@ Proof.
   destruct (direct_kernel_environment_correct template_recursive_guard (template_guard_resources assumptions) raw)
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
-  destruct sound as [[Σ sound]]. apply sq. exists cf, Σ. exact sound.
+  destruct sound as [[Σ sound]]. apply sq. exists cf, Σ. exact (fst sound).
 Qed.

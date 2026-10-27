@@ -8,6 +8,7 @@
     injectivity of inductive types ([property1_ind_left]) or from the equal
     argument forms of two convertible constructor nodes
     ([deep_args_sound_pairwise]). *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses PCUICGuardSpecification
@@ -34,6 +35,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
   UntypedCaseCompleteness.
 
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity PCUICNormalStructuralComplete.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 
@@ -48,7 +50,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 
@@ -115,7 +117,7 @@ Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_pr
          (List.rev (ind_telescope mdecl idecl ui))) -> answer = true).
 Proof.
   intros declared typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   destruct (inversion_tInd (wfΣ := wfΣ) typedX) as [mdecl' [idecl' [wfΓ [declared' [consistent walkL]]]]].
   destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
     (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
@@ -149,7 +151,7 @@ Proof.
         destruct args'; [|cbn in len; discriminate len]. cbn in e.
         assert (e' : ui' = ui2) by congruence. subst ui2.
         rewrite (instance_complete _ _ cmp) in inst. discriminate inst.
-      * rewrite template_constraint_instance_eqb in inst. discriminate inst.
+      * rewrite template_universes_instance_eqb in inst. discriminate inst.
     + exists false. split; [unfold Untyped.pure; apply returns_ret|].
       intro premise. destruct (shapeY premise) as (ui2 & args' & _ & e & len & _). exfalso.
       destruct args'; [|cbn in len; discriminate len]. cbn in e. apply neq. congruence.
@@ -183,7 +185,7 @@ Proof.
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _). injection e as e _. exact (False_ind _ (neq (eq_sym e))). }
     destruct (universes.(template_instance_compare) ui ui') as [[|]|] eqn:inst; cbv beta iota.
-    3:{ rewrite template_constraint_instance_eqb in inst. discriminate inst. }
+    3:{ rewrite template_universes_instance_eqb in inst. discriminate inst. }
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _ & _ & cmp & _). injection e as <-.
         rewrite (instance_complete _ _ cmp) in inst. discriminate inst. }
@@ -220,7 +222,7 @@ Lemma construct_complete bound (ih : forall child, task_size child < bound -> @t
        All2 (fun x y => ∑ A, cumulSpec0 typing Σ Γ Conv x y A) args args') -> answer = true).
 Proof.
   intros typedX typedY normalY certs.
-  pose proof (plainY := whnf_trans_plain _ _ normalY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   destruct (inversion_tConstruct (wfΣ := wfΣ) typedX) as [mdecl [idecl [cdecl [wfΓ [declared [consistent walkL]]]]]].
   assert (shapeY : (∑ ui' args', (Y = tConstruct i k ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
       All2 (fun x y => ∑ A, cumulSpec0 typing Σ Γ Conv x y A) args args') ->
@@ -257,7 +259,7 @@ Proof.
       destruct args'; [|cbn in len; discriminate len]. cbn in e.
       assert (e' : ui' = ui2) by congruence. subst ui2.
       rewrite (instance_complete _ _ cmp) in inst. discriminate inst.
-    + rewrite template_constraint_instance_eqb in inst. discriminate inst.
+    + rewrite template_universes_instance_eqb in inst. discriminate inst.
   - (* An applied constructor. *)
     destruct (trans Y) eqn:eY; cbv beta iota.
     all: try (cbn in plainY; discriminate plainY).
@@ -292,7 +294,7 @@ Proof.
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _). exfalso. apply neq. congruence. }
     destruct (universes.(template_instance_compare) ui ui') as [[|]|] eqn:inst; cbv beta iota.
-    3:{ rewrite template_constraint_instance_eqb in inst. discriminate inst. }
+    3:{ rewrite template_universes_instance_eqb in inst. discriminate inst. }
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _ & _ & cmp & _).
         assert (e' : ui' = ui2) by congruence. subst ui2.
@@ -380,6 +382,7 @@ Proof.
   rewrite et in left, node |- *.
   destruct (ind_sorted left) as [r sortedT].
   unfold C.deep_normal_whnf in node. depelim node.
+  all: try refute_prim_type_node.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
     pose proof (q := whne_shape _ _ (normal_derivation_neutral_whne wfΣ h)); discriminate q end).
   all: try (exfalso; match goal with h : typing _ _ (tInd _ _ _) (tProd _ _ _ _ _) |- _ =>
@@ -426,6 +429,7 @@ Proof.
   pose proof (leftH := type_Cumul _ _ _ _ _ _ left sortedH convH).
   (* The node of the left operand. *)
   unfold C.deep_normal_whnf in node. depelim node.
+  all: try refute_prim_type_node.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
     pose proof (q := whne_shape _ _ (normal_derivation_neutral_whne wfΣ h)); discriminate q end).
   all: try (exfalso; match goal with h : typing _ _ (tConstruct _ _ _ _) (tProd _ _ _ _ _) |- _ =>
@@ -475,6 +479,7 @@ Proof.
     pose proof (eU := whnf_whred_identity wfΣ hNorm hInj stop' h) end.
   subst.
   match goal with h : C.certified_derivation _ (C.nj_normal_whnf _ _ _ _ _ _) |- _ => depelim h end.
+  all: try refute_prim_type_node.
   all: try discriminate.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
     pose proof (q := normal_derivation_neutral_nf Σ _ h); cbn in q; discriminate q end).
@@ -614,8 +619,232 @@ Qed.
 
 (** ** Assembly *)
 
+(** ** Primitive literals *)
+
+(** The value certificates of an array's elements. *)
+Lemma prims_certificates j (cert : C.certified_derivation Σ j) :
+  forall Γ A nA s vs n, j = C.nj_prims Γ A nA s vs n ->
+  All (fun v => ∑ m, C.deep_normal Σ Γ v m A nA s × nf_size m < nf_size n) vs.
+Proof.
+  induction cert; intros Γ0 A0 nA0 s0 vs0 n0 shape; try discriminate shape.
+  - injection shape as <- <- <- <- <- <-. constructor.
+  - injection shape as <- <- <- <- <- <-. constructor.
+    + exists nv. split; [exact cert1|cbn [nf_size]; lia].
+    + eapply All_impl; [exact (IHcert2 _ _ _ _ _ _ eq_refl)|].
+      intros v0 (m & c & lt). exists m. split; [exact c|cbn [nf_size]; lia].
+Qed.
+
+(** A literal is never a type. *)
+Lemma prim_not_at_sort Γ p r : typing Σ Γ (tPrim p) (tSort r) -> False.
+Proof.
+  intro h. destruct (prim_typing_hyps_of h) as (c & cd & hc & hd & hinv & hyps).
+  pose proof (wfΓ := typing_wf_local h).
+  pose proof (hP := type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps).
+  pose proof (positive := prim_type_positive wfΣ wfΓ hd hinv hyps).
+  destruct (PCUICAnnotatedTypingBoundary.prim_type_sorting (wfΣ := wfΣ) wfΓ hd hinv hyps) as [sP sortedP].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [R sortedR].
+  pose proof (agree := converted_types_agree wfΣ hInj (cumul_Refl _ _ _ _ _ _ h) h hP sortedR sortedP
+    (C.dn_whnf_sort _ _ _) (positive_type_whnf positive)).
+  destruct (deep_sort_agreement_left agree) as [r' [e _]].
+  destruct p as [tag m]; destruct m; rewrite ?prim_type_equation_1, ?prim_type_equation_2, ?prim_type_equation_3, ?prim_type_equation_4 in e; cbn zeta in e; discriminate e.
+Qed.
+
+(** Comparing the elements of two arrays, all at the two (convertible) element types. *)
+Lemma values_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc Σ declarations child)
+  Γ A A' s s' (sortedA : typing Σ Γ A (tSort s)) (sortedA' : typing Σ Γ A' (tSort s'))
+  (convT : cumulSpec0 typing Σ Γ Conv A A' (tSort s)) :
+  forall xs ys, All (fun x => typing Σ Γ x A) xs -> All (fun y => typing Σ Γ y A') ys ->
+  All (fun x => ∑ nA m, C.deep_normal Σ Γ x m A nA s × nf_size m < bound) xs ->
+  exists answer,
+    exec (Untyped.all_conv (trans_local Γ) (map trans xs) (map trans ys)) (Some answer) /\
+    (All2 (fun x y => cumulSpec0 typing Σ Γ Conv x y A) xs ys -> answer = true).
+Proof.
+  induction xs as [|x xs IH]; intros ys typedL typedR certs; destruct ys as [|y ys]; cbn [map Untyped.all_conv].
+  - exists true. split; [unfold Untyped.pure; apply returns_ret|reflexivity].
+  - exists false. split; [unfold Untyped.pure; apply returns_ret|]. intro h. depelim h.
+  - exists false. split; [unfold Untyped.pure; apply returns_ret|]. intro h. depelim h.
+  - depelim typedL. depelim typedR. depelim certs.
+    match goal with h : ∑ _ _, C.deep_normal _ _ _ _ _ _ _ × _ |- _ => destruct h as (nA & m & cert & lt) end.
+    destruct (ih (utask_values Γ x y A A' s s' m nA cert) lt t t0 sortedA sortedA' (inl (s; convT)))
+      as [answer [graphC correct]].
+    destruct answer.
+    + destruct (IH ys typedL typedR certs) as [rest [graphR correctR]].
+      exists rest. split.
+      * unfold Untyped.and_then. eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. cbv beta iota. exact graphR.
+      * intro h. depelim h. exact (correctR h).
+    + exists false. split.
+      * unfold Untyped.and_then. eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. cbv beta iota.
+        unfold Untyped.pure. apply returns_ret.
+      * intro h. depelim h. discriminate (proj2 correct (sq c)).
+Qed.
+
+(** Comparing a literal with a weak head normal form through [neutral_step]. *)
+Lemma prim_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc Σ declarations child)
+  Γ p Y TX TY :
+  typing Σ Γ (tPrim p) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  (forall a, p = (primArray; primArrayModel a) ->
+    (∑ nTy m, C.deep_normal Σ Γ a.(array_type) m (tSort (sType a.(array_universe))) nTy
+       (Sort.super (sType a.(array_universe))) × nf_size m < bound) ×
+    (∑ nD m, C.deep_normal Σ Γ a.(array_default) m a.(array_type) nD (sType a.(array_universe)) × nf_size m < bound) ×
+    All (fun v => ∑ nV m, C.deep_normal Σ Γ v m a.(array_type) nV (sType a.(array_universe)) × nf_size m < bound)
+      a.(array_value)) ->
+  exists answer,
+    exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tPrim p)) (trans Y)) (Some answer) /\
+    ((∑ p', (Y = tPrim p') ×
+        cumul_prims (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) (compare_universe Σ Conv) Γ p p') ->
+      answer = true).
+Proof.
+  intros typedX typedY normalY certs.
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
+  unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _); cbv beta iota.
+  { exists true. split; [apply returns_ret|reflexivity]. }
+  destruct p as [tag [i|f|st|a]]; cbn [trans trans_prim].
+  (* Scalars. *)
+  1-3: destruct (trans Y) eqn:eY; cbv beta iota.
+  all: try (cbn in plainY; discriminate plainY).
+  all: try (exists false; split; [unfold Untyped.pure; apply returns_ret|];
+    intros (p' & -> & prims); depelim prims; cbn in eY; discriminate eY).
+  1-3: eexists; split; [unfold Untyped.pure; apply returns_ret|];
+    intros (p' & -> & prims); depelim prims; cbn in eY; injection eY as <-; apply ReflectEq.eqb_refl.
+  (* Arrays. *)
+  destruct (trans Y) eqn:eY; cbv beta iota.
+  all: try (cbn in plainY; discriminate plainY).
+  all: try (exists false; split; [unfold Untyped.pure; apply returns_ret|];
+    intros (p' & -> & prims); depelim prims; cbn in eY; discriminate eY).
+  destruct (certs a eq_refl) as [(nTy & mT & certT & ltT) [(nD & mD & certD & ltD) certsV]]. clear certs.
+  destruct (trans_array_inv _ _ _ _ _ eY) as (a' & -> & <- & <- & <- & <-).
+  destruct (prim_typing_hyps_of typedX) as (c & cd & hc & hd & hinv & hyps).
+  destruct (prim_typing_hyps_of typedY) as (c' & cd' & hc' & hd' & hinv' & hyps').
+  pose proof (hyps0 := hyps). pose proof (hyps0' := hyps'). depelim hyps0. depelim hyps0'.
+  pose proof (wfΓ := typing_wf_local typedX).
+  assert (premise : (∑ p', (tPrim (primArray; primArrayModel a') = tPrim p') ×
+      cumul_prims (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) (compare_universe Σ Conv) Γ
+        (primArray; primArrayModel a) p') ->
+    compare_universe Σ Conv a.(array_universe) a'.(array_universe) ×
+    cumulSpec0 typing Σ Γ Conv a.(array_type) a'.(array_type) (tSort (sType a.(array_universe))) ×
+    cumulSpec0 typing Σ Γ Conv a.(array_default) a'.(array_default) a.(array_type) ×
+    All2 (fun x y => cumulSpec0 typing Σ Γ Conv x y a.(array_type)) a.(array_value) a'.(array_value)).
+  { intros (p' & e & prims). depelim prims. noconf e. refine (_, (_, (_, _))); assumption. }
+  change (trans_prim trans (primArray; primArrayModel a)) with (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))). cbv beta iota.
+  destruct (universes.(template_instance_compare) [a.(array_universe)] [a'.(array_universe)]) as [[|]|] eqn:inst.
+  3:{ rewrite template_universes_instance_eqb in inst. discriminate inst. }
+  2:{ rewrite and_then_false. exists false. split; [unfold Untyped.pure; apply returns_ret|].
+      intro h. destruct (premise h) as [hu _].
+      rewrite (instance_complete _ _ ltac:(constructor; [exact hu|constructor])) in inst. discriminate inst. }
+  rewrite and_then_true.
+  destruct (ih (utask_values Γ a.(array_type) a'.(array_type) (tSort (sType a.(array_universe)))
+      (tSort (sType a'.(array_universe))) (Sort.super (sType a.(array_universe)))
+      (Sort.super (sType a'.(array_universe))) mT nTy certT) ltT hty hty0
+      (type_Sort _ _ _ wfΓ (typing_wf_sort wfΣ hty)) (type_Sort _ _ _ wfΓ (typing_wf_sort wfΣ hty0))
+      (inr (_; _; (eq_refl, eq_refl)))) as [bT [graphT correctT]].
+  destruct bT.
+  2:{ exists false. split.
+      - unfold Untyped.and_then. eapply graph_bind; [exact (exec_conv _ _ _ _ graphT)|]. cbv beta iota.
+        unfold Untyped.pure. apply returns_ret.
+      - intro h. destruct (premise h) as [_ [cT _]]. discriminate (proj2 correctT (sq cT)). }
+  destruct (proj1 correctT eq_refl) as [convT].
+  destruct (ih (utask_values Γ a.(array_default) a'.(array_default) a.(array_type) a'.(array_type)
+      (sType a.(array_universe)) (sType a'.(array_universe)) mD nD certD) ltD hdef hdef0 hty hty0
+      (inl (_; convT))) as [bD [graphD correctD]].
+  destruct bD.
+  2:{ exists false. split.
+      - unfold Untyped.and_then. eapply graph_bind; [exact (exec_conv _ _ _ _ graphT)|]. cbv beta iota.
+        eapply graph_bind; [exact (exec_conv _ _ _ _ graphD)|]. cbv beta iota.
+        unfold Untyped.pure. apply returns_ret.
+      - intro h. destruct (premise h) as [_ [_ [cD _]]]. discriminate (proj2 correctD (sq cD)). }
+  destruct (values_walk bound ih Γ _ _ _ _ hty hty0 convT _ _ hvalue hvalue0 certsV) as [answer [walk correctV]].
+  exists answer. split.
+  - unfold Untyped.and_then. eapply graph_bind; [exact (exec_conv _ _ _ _ graphT)|]. cbv beta iota.
+    eapply graph_bind; [exact (exec_conv _ _ _ _ graphD)|]. cbv beta iota. exact walk.
+  - intro h. destruct (premise h) as [_ [_ [_ vals]]]. exact (correctV vals).
+Qed.
+
+(** The top-level case of a literal left operand. *)
+Lemma top_prim_complete i H p :
+  i.(hi_t) = tPrim p -> neutral_case_goal (Σ := Σ) (declarations := declarations) i H.
+Proof.
+  intros et plain convH sortedH normalH notProd nonrecord.
+  pose proof (left := i.(hi_left)). pose proof (right := i.(hi_right)). pose proof (stop' := i.(hi_whnf')).
+  pose proof (ih := i.(hi_ih)). pose proof (comparable := i.(hi_comparable)). pose proof (sorted := i.(hi_sorted)).
+  pose proof (wfΓ := typing_wf_local left).
+  destruct (top_node i H convH sortedH normalH) as (n & nH & s & node & sizes & relevant).
+  rewrite et in left, node |- *.
+  assert (typedU : typing Σ i.(hi_Γ) i.(hi_u) H).
+  { destruct comparable as [[s1 convA]|[s0 [s0' [eA eA2]]]].
+    - refine (type_Cumul _ _ _ _ _ _ right sortedH _).
+      eapply cumul_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) wfΓ)|
+        exact (cumul_Sym _ _ _ _ _ _ _ (conversion_retype wfΣ convA sorted))|exact convH].
+    - exfalso. rewrite eA in left. exact (prim_not_at_sort _ _ _ left). }
+  pose proof (leftH := type_Cumul _ _ _ _ _ _ left sortedH convH).
+  destruct (prim_typing_hyps_of left) as (c0 & cd0 & hc0 & hd0 & hinv0 & hyps0).
+  (* The node of the left operand is a literal node. *)
+  unfold C.deep_normal_whnf in node. depelim node.
+  all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
+    pose proof (q := whne_shape _ _ (normal_derivation_neutral_whne wfΣ h)); discriminate q end).
+  all: try (exfalso; match goal with h : typing _ _ (tPrim _) (tProd _ _ _ _ _), hs : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
+    exact (prim_not_at_product wfΣ hNorm hInj _ _ _ _ _ _ _ _ hs h) end).
+  all: try (exfalso; match goal with h : typing _ _ (tPrim _) (tInd _ _ _),
+    hI : C.certified_derivation _ (C.nj_type_whnf _ (tInd _ _ _) _ _) |- _ =>
+    exact (prim_not_at_ind wfΣ hNorm hInj _ _ _ _ _ _ (normal_derivation_type_sorting Σ _ hI) h) end).
+  (* The record node: [H] is an eta record. *)
+  all: try (exfalso; match goal with hd : declared_constructor _ (_, 0) _ _ _, heta : eta_record _ = true |- _ =>
+    rewrite (nonrecord _ _ _ _ _ eq_refl (proj1 hd)) in heta; discriminate heta end).
+  all: try refute_cofix_spine.
+  (* Identify the type constant of the node with the one of the inversion. *)
+  all: match goal with hc : primitive_constant _ (prim_val_tag (?t; ?m)) = Some ?c0, e1 : primitive_constant _ ?t = Some ?c1 |- _ =>
+    change (prim_val_tag (t; m)) with t in hc; assert (ec : c0 = c1) by congruence; subst c0 end.
+  (* Run the checker on the literal. *)
+  all: cbn [nf_size] in sizes.
+  all: match goal with hT : C.certified_derivation _ (C.nj_type_whnf _ (prim_type _ _) _ _) |- _ =>
+    pose proof (sortedS := C.deep_type_has_type Σ _ _ _ _ (deep_type_whnf_to_type Σ _ _ _ _ normalH hT)) end.
+  all: unshelve (epose proof (prim_complete (nf_size i.(hi_n)) ih _ _ _ _ _ left right stop' _) as HP);
+    [intros a' ea; noconf ea|].
+  (* The array node: strengthen the type certificate and collect the value certificates. *)
+  4: { pose proof (sortedA := C.deep_type_has_type Σ _ _ _ _ node2).
+       destruct (type_certificate_strengthening wfΣ hInj hNorm hComparison i.(hi_Γ) [] _ _ _ _ wfΓ sortedA
+         ltac:(cbn [List.length]; rewrite lift0_id; exact node2)) as (mT & nAT & certT & sizeT).
+       pose proof (certsV := prims_certificates _ node4 _ _ _ _ _ _ eq_refl).
+       split; [|split].
+       - exists nAT, mT. split; [exact certT|lia].
+       - eexists _, _. split; [exact node3|lia].
+       - eapply All_impl; [exact certsV|]. intros v (m & cv & lt). eexists _, m. split; [exact cv|lia]. }
+  all: destruct HP as [answer [execP correct]].
+  all: rewrite <- et; apply (head_answer_of_step i answer); [rewrite et; exact execP|].
+  all: intros [converted]; rewrite et in converted; apply correct.
+  all: pose proof (convH' := conversion_retype wfΣ converted leftH).
+  (* A fresh certificate of the right operand has a literal form, so the right operand is a literal. *)
+  all: match type of sortedH with typing _ _ ?T _ => set (H := T) in * end.
+  all: match goal with hT : C.certified_derivation _ (C.nj_type_whnf _ ?T ?nI ?sI), t0 : typing _ _ (tPrim ?q) ?T |- _ =>
+    eassert (certL : C.deep_normal Σ i.(hi_Γ) (tPrim q) _ T nI sI) end;
+    [ unfold C.deep_normal; eapply C.dn_normal_red;
+      [ eapply C.dn_red_type; [exact sortedS|apply C.dn_red_refl|exact normalH|exact (cumul_Refl _ _ _ _ _ _ sortedS)]
+      | eapply C.dn_red_term; [exact sortedS|exact leftH|apply C.dn_red_refl|apply C.dn_whnf_prim|
+          exact (cumul_Refl _ _ _ _ _ _ leftH)]
+      | first [eapply C.dn_normal_prim_int|eapply C.dn_normal_prim_float|eapply C.dn_normal_prim_string|
+               eapply C.dn_normal_prim_array]; eassumption
+      | exact relevant ]
+    | ].
+  all: destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ typedU sortedH) as [nHU [mU certU]].
+  all: pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
+  all: pose proof (forms := comparison_complete_observe wfΣ hNorm hInj happ (cumul_Refl _ _ _ _ _ _ sortedH) convH' certL certU).
+  all: destruct mU; try discriminate forms.
+  all: unshelve epose proof (prim_nf_certificate wfΣ _ certU) as PN; [reflexivity|];
+    destruct PN as (p' & c' & cd' & red & hc' & hd' & hinv' & hyps' & nodeU).
+  all: match goal with r : C.deep_red_term _ _ _ _ _ _ |- _ => unfold C.deep_red_term in r; depelim r end.
+  all: match goal with h : C.certified_derivation _ (C.nj_red _ ?u _), st : C.whnf _ _ ?u |- _ =>
+    pose proof (eU := whnf_whred_identity wfΣ hNorm hInj st h) end.
+  all: subst.
+  all: rewrite <- eU in convH'.
+  all: pose proof (positive := prim_type_positive wfΣ wfΓ hd0 hinv0 hyps0).
+  all: pose proof (agree := hComparison.(comparison_neutral_injectivity) _ _ _ _ positive
+    (doh_prim Σ _ _) (doh_prim Σ _ _) convH').
+  all: destruct (declarative_neutral_prim_left agree) as (p'' & ep & prims).
+  all: noconf ep; eexists; split; [exact (eq_sym eU)|exact prims].
+Qed.
+
 Definition tops_complete : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations) :=
-  {| top_ind := top_ind_complete; top_construct := top_construct_complete; top_cofix := top_cofix_complete |}.
+  {| top_ind := top_ind_complete; top_construct := top_construct_complete; top_cofix := top_cofix_complete;
+     top_prim := top_prim_complete |}.
 
 (** Completeness of the untyped checker. *)
 Theorem untyped_complete Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :

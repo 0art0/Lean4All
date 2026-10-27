@@ -5,6 +5,7 @@
     [tools/consolidate_template_conversion.py]. *)
 
 (** * [TemplateConversionOriginProgress] *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICWfUniverses.
@@ -127,7 +128,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 
 Definition template_type_origin_conversion (p : template_type_origin (Σ := Σ)) : Prop :=
   ∥ cumulSpec0 typing Σ p.(types_left).(problem_context) Conv p.(types_left).(problem_left)

@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Typed pending signatures justify the complete direct body worker. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICUnivSubst.
@@ -17,7 +18,7 @@ Local Open Scope type_scope.
 Section Body.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
   (wfAr : wf (arities_env Σ kn md))
-  (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
+  (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md)) {hretroW : RetroknowledgeWellformed (arities_env Σ kn md)}
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
   ds (translated : staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds)
@@ -36,7 +37,7 @@ Lemma direct_inductive_body_correct i body raw
     (wfparams : wf_local (arities_env Σ kn md) md.(ind_params))
     (wfindices : wf_local (arities_env Σ kn md) (md.(ind_params) ,,, body.(ind_indices))) :
   exists result,
-    direct_inductive_body ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md)
+    direct_inductive_body ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
       valid_sort guard kn (trans_mutual_signature md) i (trans_inductive_signature body) raw ↦ result /\
     match result with
     | None => True
@@ -78,7 +79,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectInductiveMetadata.
 
 Section Bodies.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
-  (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md)) (own : md.(ind_universes) = Σ.2)
+  (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ} (wfAr : wf (arities_env Σ kn md)) (own : md.(ind_universes) = Σ.2)
   (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
@@ -90,7 +91,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma direct_inductive_bodies_correct i bodies raws
     (selected : Alli (fun j body => nth_error md.(ind_bodies) j = Some body) i bodies) :
   exists result,
-    direct_inductive_bodies ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md)
+    direct_inductive_bodies ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
       valid_sort guard kn (trans_mutual_signature md) i (map trans_inductive_signature bodies) raws ↦ result /\
     match result with
     | None => True

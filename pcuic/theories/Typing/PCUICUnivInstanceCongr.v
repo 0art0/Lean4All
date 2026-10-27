@@ -884,6 +884,51 @@ Proof using All.
   (* T13. type_CoFix, the same. *)
   - uic_fix cumul_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
 
+  (* T13b. type_Prim.  [cumul_Prim] at the two instances: the hypotheses at
+     each instance are the premises instantiated, the right ones moved to the
+     left context; the pointwise congruence is the induction hypotheses and
+     the array universe follows the instance comparison. *)
+  - intros Γ p prim_ty cdecl wfΓ hprim hdecl hinv hp u u' univs cu cu' hcmp.
+    destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
+    assert (hyps : forall v, consistent_instance_ext (Σ.1, univs) Σ.2 v ->
+      primitive_typing_hyps typing (Σ.1, univs) Γ@[v]
+        (mapu_prim (subst_instance_universe v) (subst_instance v) p)).
+    { intros v cv. destruct hp as [i|f|s|a wfl [hty _] [hdef _] hvals].
+      1-3: constructor.
+      constructor.
+      + eapply (wf_universe_subst_instance Σ); [exact wfΣ1|exact wfl|exact cv].
+      + exact (typing_subst_instance (wfΣ := wfΣ) cv hty).
+      + exact (typing_subst_instance (wfΣ := wfΣ) cv hdef).
+      + cbn. apply All_map. eapply All_impl; [exact hvals|].
+        intros x [hx _]. exact (typing_subst_instance (wfΣ := wfΣ) cv hx). }
+    assert (hyps' : primitive_typing_hyps typing (Σ.1, univs) Γ@[u]
+        (mapu_prim (subst_instance_universe u') (subst_instance u') p)).
+    { destruct (hyps u' cu') as [i|f|s|a wfl hty hdef hvals].
+      1-3: constructor.
+      constructor.
+      + exact wfl.
+      + exact (context_cumulativity_typing hctx w hty).
+      + exact (context_cumulativity_typing hctx w hdef).
+      + eapply All_impl; [exact hvals|].
+        intros x hx. exact (context_cumulativity_typing hctx w hx). }
+    cbn. rw subst_instance_prim_type. eapply cumul_Prim.
+    + exact w.
+    + now rw prim_val_tag_map.
+    + exact hdecl.
+    + now rw prim_val_tag_map.
+    + exact (hyps u cu).
+    + exact hyps'.
+    + destruct hp as [i|f|s|a wfl [_ ihty] [_ ihdef] hvals].
+      1-3: constructor.
+      constructor.
+      * exact (sort_ui (s := sType a.(array_universe)) hcmp).
+      * exact (ihty _ _ _ cu cu' hcmp).
+      * exact (ihdef _ _ _ cu cu' hcmp).
+      * cbn. apply All2_map. clear -hvals cu cu' hcmp.
+        induction hvals as [|x xs [_ ih] _ IH]; constructor.
+        { exact (ih _ _ _ cu cu' hcmp). }
+        exact IH.
+
   (* T14. type_Cumul.  The nested conversion derivation is moved by
      [cumulSpec0_subst_instance], not by an induction hypothesis: the motive on
      conversions is [unit]. *)

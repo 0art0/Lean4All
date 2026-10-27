@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Total execution and kernel soundness of direct mutual-inductive checking. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
@@ -26,7 +27,7 @@ Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} (guar
 Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (Σ : global_env_ext) decls
     (wfΣ : wf Σ) (translated : trans_global_decls Σ.1.(declarations) = Some decls)
-    kn raw (own : raw.(Ast.Env.ind_universes) = Σ.2) :
+    kn raw (own : raw.(Ast.Env.ind_universes) = Σ.2) {hretroW : RetroknowledgeWellformed Σ} :
   exists result, direct_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ result /\
     match result with
     | None => True
@@ -73,7 +74,7 @@ Qed.
 
 Inductive direct_inductive_certificate {gc : GuardChecker} sprop guard env raw : Prop :=
 | certify_direct_inductive {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) decls :
-    sprop = use_sprop -> direct_inductive_resources guard -> ∥ wf Σ ∥ ->
+    sprop = use_sprop -> direct_inductive_resources guard -> ∥ wf Σ ∥ -> ∥ RetroknowledgeWellformed Σ ∥ ->
     trans_global_decls Σ.1.(declarations) = Some decls ->
     env = direct_raw_ext Σ decls -> raw.(Ast.Env.ind_universes) = Σ.2 ->
     direct_inductive_certificate sprop guard env raw.
@@ -82,8 +83,8 @@ Definition direct_inductive_domain {gc : GuardChecker} sprop guard env kn raw
     (certificate : direct_inductive_certificate sprop guard env raw) :
   defined (direct_inductive sprop guard env kn raw).
 Proof.
-  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] translated -> own].
-  destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own)
+  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] [hretroW] translated -> own].
+  destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own (hretroW := hretroW))
     as [result [[domain computed] sound]]. exact domain.
 Qed.
 
@@ -99,8 +100,8 @@ Theorem check_template_direct_inductive_sound {gc : GuardChecker} sprop guard en
       (trans_minductive_body kn completed = Some checked) * (completed.(ind_universes) = Σ.2) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
-  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] translated -> own].
-  destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own)
+  destruct certificate as [cf gcc Σ decls -> resources [wfΣ] [hretroW] translated -> own].
+  destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own (hretroW := hretroW))
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
   destruct sound as [[completed [[typed erased] univs]]].

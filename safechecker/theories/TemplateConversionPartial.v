@@ -200,6 +200,12 @@ Definition p_infer_step
      else None
    | _ => None end
  | T.tFix ds idx | T.tCoFix ds idx => option_map B.dtype (nth_error ds idx)
+ (* Literals are typed by the primitive types the environment registers. *)
+ | T.tInt _ => option_map (fun c => T.tConst c []) universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_int63)
+ | T.tFloat _ => option_map (fun c => T.tConst c []) universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_float64)
+ | T.tString _ => option_map (fun c => T.tConst c []) universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_string)
+ | T.tArray u _ _ A =>
+   option_map (fun c => T.mkApps (T.tConst c [u]) [A]) universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_array)
  | _ => None
  end.
 
@@ -376,7 +382,7 @@ Definition step Σ universes (q : template_request) :
  orec template_request template_response (template_response q) :=
  match q with
  | request_whnf Γ t => whnf_step Σ universes Γ t
- | request_infer Γ t => p_infer_step Σ call_whnf sort_of infer Γ t
+ | request_infer Γ t => p_infer_step Σ universes call_whnf sort_of infer Γ t
  | request_sort Γ A =>
    let* sortType := infer Γ A in let* sortHead := call_whnf Γ sortType in
    match sortHead with T.tSort s => Some s | _ => None end

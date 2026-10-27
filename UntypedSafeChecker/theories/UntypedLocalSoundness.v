@@ -3,6 +3,7 @@
     own (weak head normalisation, type and sort inference, with the singleton
     guard served by the split comparison), so their soundness is the split
     checker's totality read through the functionality of its graph. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification.
@@ -24,7 +25,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation split := (TemplateSplit.step declarations universes).
 
 Theorem untyped_local_sound : untyped_local_obligations (Σ := Σ) (declarations := declarations).

@@ -4,6 +4,7 @@
     Each module below was a file of its own; the file was produced by
     [tools/consolidate_template_conversion.py]. *)
 
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICAnnotatedSpine PCUICConversionBoundary PCUICAlphaAdmissible PCUICSubstitution PCUICCtxInst PCUICContextSubst PCUICTelescopeWf PCUICCases PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICWfUniverses PCUICClosedTyp PCUICAnnotatedProjection PCUICEquality PCUICContextConversionTyp PCUICInduction PCUICSize.
@@ -308,6 +309,15 @@ Qed.
 (** Erased typing caches are determined up to conversion by the two source
     typings. Recursive blocks reuse their existing guards; no reconstruction
     compatibility condition is needed. *)
+(** Only a literal erases to a literal. *)
+Lemma trans_literal_inv t p : trans t = trans (tPrim p) -> ∑ q, t = tPrim q.
+Proof.
+ destruct p as [tag m]; destruct m; destruct t; cbn [trans trans_prim]; intro e; try discriminate e;
+ try solve [eexists; reflexivity].
+ all: try (destruct (trans t3); cbn in e; discriminate e).
+ all: try (destruct args; cbn in e; discriminate e).
+Qed.
+
 Theorem template_erasure_structural_coherence t :
  forall u Γ, trans t = trans u -> template_heterogeneous_conversion Σ Γ t u.
 Proof.
@@ -326,6 +336,10 @@ Proof.
  end;
  destruct other; cbn [isApp] in apps; try discriminate apps; try contradiction;
  try (cbn [template_origin_head trans] in heads; try discriminate heads).
+ all: try (match goal with e : trans ?x = trans (tPrim _) |- _ =>
+   lazymatch x with tPrim _ => fail | _ => exfalso; destruct (trans_literal_inv _ _ e) as [? ?]; discriminate end end).
+ all: try (match goal with e : trans (tPrim _) = trans ?x |- _ =>
+   lazymatch x with tPrim _ => fail | _ => exfalso; destruct (trans_literal_inv _ _ (eq_sym e)) as [? ?]; discriminate end end).
  all: try solve [injection heads; intros; subst; apply sq; now apply cumul_Refl].
  - injection heads as names domains codomains. subst na.
    eapply (template_product_heterogeneous_conversion wfΣ hInj hNorm eq_refl
@@ -397,6 +411,17 @@ Proof.
    + cbn in definitions. injection definitions as names types bodies recursive tails.
      exact (ih _ tails).
 
+ - match goal with ih : tPrimProp _ _ |- _ => rename ih into ihs end.
+   match goal with |- ∥ cumulSpec0 _ _ _ _ (tPrim ?q) (tPrim ?q') _ ∥ => destruct q as [tag m]; destruct q' as [tag' m'] end.
+   destruct m as [i|fl|st|a]; destruct m' as [i'|fl'|st'|a'];
+     cbn [trans trans_prim] in erased; try discriminate erased.
+   1-3: injection erased as <-; apply sq; now apply cumul_Refl.
+   injection erased as eU eV eD eT. cbn in ihs. destruct ihs as (ihT & ihD & ihV).
+   refine (template_prim_array_heterogeneous_conversion wfΣ _ _ _ eU (ihT _ _ eT) (ihD _ _ eD) _ _ _ left right).
+   clear -ihV eV. revert eV. generalize a'.(array_value) as ys.
+   induction ihV as [|x xs ihx _ IH]; intros [|y ys] eV; cbn in eV; try discriminate eV.
+   + constructor.
+   + injection eV as ex eys. constructor; [exact (ihx _ _ ex)|exact (IH _ eys)].
 Qed.
 End Coherence.
 End TemplateConversionErasureCoherence.

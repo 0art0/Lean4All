@@ -1,6 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Positivity is total on checked types. The normalization certificate and
     its rank occur only in the proof of the partial function's domain. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction.
@@ -126,7 +127,7 @@ End Total.
 Inductive direct_positivity_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
     (raw : Ast.term) : Prop :=
 | certify_direct_positivity {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
-    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ DeclarativeNeutralInjectivity Σ ∥ -> ∥ C.DeepNormalizationIn Σ ∥ ->
+    ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ DeclarativeNeutralInjectivity Σ ∥ -> ∥ RetroknowledgeWellformed Σ ∥ -> ∥ C.DeepNormalizationIn Σ ∥ ->
     ∥ template_environment_view Σ declarations ∥ ->
     ∥ ∑ Γ t s, typing Σ Γ t (tSort s) * (trans t = raw) ∥ ->
     direct_positivity_certificate declarations raw.
@@ -135,7 +136,7 @@ Lemma direct_positivity_domain {gc : GuardChecker} declarations kn u arities kin
   (certificate : direct_positivity_certificate declarations raw) :
   defined (direct_positivity declarations kn u arities (direct_positive_request kind raw)).
 Proof.
-  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hNorm] [view] [[Γ [t [s [typed erased]]]]]].
+  destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [view] [[Γ [t [s [typed erased]]]]]].
   subst raw.
   destruct (direct_positivity_typed_total wfΣ hInj hHeads hNorm view kn u arities Γ t s kind typed)
     as [answer execution].

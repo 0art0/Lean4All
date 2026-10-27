@@ -11,6 +11,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes UniversesDec.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms.
+From MetaRocq.PCUIC Require PCUICAst.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality.
 From Stdlib Require Import ssreflect ssrbool.
 Module T := Ast.
@@ -20,7 +21,10 @@ Local Open Scope type_scope.
 
 Record template_universe_comparison := {
   template_sort_compare : sort -> sort -> option bool;
-  template_instance_compare : Instance.t -> Instance.t -> option bool
+  template_instance_compare : Instance.t -> Instance.t -> option bool;
+  (** The primitive types registered by the environment; literals are typed
+      by the constants recorded here. *)
+  template_retroknowledge : MetaRocq.Common.Environment.Retroknowledge.t
 }.
 
 (** Exact equality settles equal universes. Unequal Type universes and
@@ -29,19 +33,34 @@ Definition template_exact_universes : template_universe_comparison :=
  {| template_sort_compare := fun s s' =>
       if eqb s s' then Some true else
       match s,s' with Sort.sType _,Sort.sType _ => None | _,_ => Some false end;
-    template_instance_compare := fun u v => if eqb u v then Some true else None |}.
+    template_instance_compare := fun u v => if eqb u v then Some true else None;
+    template_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |}.
 
 (** Reuse the universe decisions of the certified checker. These operations
     consume only universe constraints, sorts and instances; they construct no
     annotated terms or computational term normal forms. *)
-Definition template_prepared_universes (prepared : prepared_universes) : template_universe_comparison :=
+Definition template_prepared_universes (prepared : prepared_universes) (retro : MetaRocq.Common.Environment.Retroknowledge.t)
+  : template_universe_comparison :=
   let compare := prepared_universe_eq_dec prepared in
   let compare_sort := eq_sort__dec compare in
   {| template_sort_compare := fun s t => Some (if compare_sort s t then true else false);
      template_instance_compare := fun u v =>
-       Some (forallb2 (fun x y => if compare x y then true else false) u v) |}.
+       Some (forallb2 (fun x y => if compare x y then true else false) u v);
+     template_retroknowledge := retro |}.
+(** Constraint-only universes register no primitive types. *)
 Definition template_constraint_universes constraints :=
-  template_prepared_universes (prepare_universes constraints).
+  template_prepared_universes (prepare_universes constraints) MetaRocq.Common.Environment.Retroknowledge.empty.
+(** The universes of an environment also carry its registered primitive types. *)
+Definition template_environment_universes constraints (retro : MetaRocq.Common.Environment.Retroknowledge.t) :=
+  template_prepared_universes (prepare_universes constraints) retro.
+(** The universes and primitive types of a PCUIC environment. *)
+Definition template_universes (Σ : PCUICAst.PCUICEnvironment.global_env_ext) :=
+  template_environment_universes (PCUICAst.PCUICLookup.global_ext_constraints Σ)
+    Σ.1.(PCUICAst.PCUICEnvironment.retroknowledge).
+
+Lemma template_universes_retroknowledge (Σ : PCUICAst.PCUICEnvironment.global_env_ext) :
+  (template_universes Σ).(template_retroknowledge) = Σ.1.(PCUICAst.PCUICEnvironment.retroknowledge).
+Proof. reflexivity. Qed.
 
 
 Definition template_and (first : option bool) (next : unit -> option bool) : option bool :=

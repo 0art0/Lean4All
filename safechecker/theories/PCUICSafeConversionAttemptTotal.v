@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Progress of paired conversion requests *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From Equations Require Import Equations.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -252,6 +253,7 @@ Record value_dispatch_stopped (guards : typed_view_attempt (Σ := Σ)) (parent :
  stopped_head_rejection : try_origin_head_rejection wfΣ hInj hHeads hNorm hComparison guards parent nonproof = None;
  stopped_neutral_value : try_origin_value_neutral wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None;
  stopped_products : try_origin_products_optional wfΣ hInj hHeads hNorm hComparison parent value nonproof supported later = None;
+ stopped_prim : try_origin_prim_optional wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None;
  stopped_function : try_origin_function_optional wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None;
  stopped_constructor : try_origin_constructor_optional wfΣ hInj hHeads hNorm hComparison parent value nonproof supported later = None;
  stopped_inductive : try_origin_inductive_optional wfΣ hInj hHeads hNorm hComparison parent value nonproof supported later = None;
@@ -305,7 +307,7 @@ Lemma positive_dispatch_not_stopped (guards : typed_view_attempt (Σ := Σ)) (pa
 Proof.
  assert (ownNonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
  { rewrite (origin_relevance wfΣ hInj hNorm parent.(request_origin)). exact nonproof. }
- destruct stopped as [no_type_steps no_shapes no_neutral_rejection no_tag no_neutral no_products no_function no_constructor no_inductive no_record no_recursive].
+ destruct stopped as [no_type_steps no_shapes no_neutral_rejection no_tag no_neutral no_products no_prim no_function no_constructor no_inductive no_record no_recursive].
  pose proof (failed_head_tags_agree wfΣ hInj hHeads hNorm hComparison guards parent nonproof positive ownPositive leftHead rightHead leftGuards rightGuards typeGuards ownTypeGuards no_tag) as tags.
  pose proof (positive_type_head wfΣ positive) as [typeHead [nonfunction nonrecord]].
  pose proof (typed_stable_normal wfΣ hInj hHeads hNorm hComparison _ _ _ _ parent.(origin_request).(problem_left_typed)
@@ -315,6 +317,14 @@ Proof.
    problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
    origin_right_typed origin_type_sorted origin_contexts] in *.
  subst kind. unfold TypingCertificates.deep_normal_whnf in normal. depelim normal.
+ all: try (match goal with hc : primitive_constant _ _ = Some _ |- _ =>
+   cbn [source_head_tag] in tags;
+   destruct (source_prim_tag_shape u (eq_sym tags)) as [p' same]; subst u;
+   lazymatch type of no_prim with
+   | try_origin_prim_optional ?w ?inj ?norm ?comp ?g ?p ?mode ?np ?sup ?next = None =>
+     exact (try_origin_prim_optional_total w inj norm comp g p _ _ eq_refl eq_refl mode np sup next later_total
+       positive ownPositive typeGuards ownTypeGuards no_prim)
+   end end).
  - cbn [source_head_tag] in tags.
    destruct (source_sort_tag_shape u (eq_sym tags)) as [sortRight same]. subst u.
    exact (head_shapes_sorts_total wfΣ hInj hHeads hNorm hComparison Γ _ _ _ _ ht hu hs no_shapes).
@@ -412,7 +422,7 @@ Proof.
  { intro positive. pose proof (origin_positive_own wfΣ hInj hHeads hNorm hComparison parent nonproof agreement positive) as ownPositive.
    exact (positive_dispatch_not_stopped wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later later_total
      leftHead rightHead leftGuards rightGuards typeGuards ownTypeGuards agreement positive ownPositive stopped). }
- destruct stopped as [no_type_steps no_shapes no_neutral_rejection no_tag no_neutral no_products no_function no_constructor no_inductive no_record no_recursive].
+ destruct stopped as [no_type_steps no_shapes no_neutral_rejection no_tag no_neutral no_products no_prim no_function no_constructor no_inductive no_record no_recursive].
  destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts]].
  cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
    problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort

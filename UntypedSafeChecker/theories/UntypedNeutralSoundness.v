@@ -4,6 +4,7 @@
     convertible at any of their types. Variables, constants, projections and
     ordinary applications are proved here; saturated global nodes, matches and
     recursive blocks are proved in [UntypedCaseAssembly] and [UntypedFixSoundness]. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -21,6 +22,7 @@ From MetaRocq.PCUIC Require Import PCUICGlobalEnv PCUICEquality PCUICConversionB
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From Partial Require Import Util Partial PFix.
+From Equations.Prop Require Import DepElim.
 Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionSimulations.TemplateConversionSyntactic
   TemplateConversionVerdicts.TemplateConversionErasureCoherence.
@@ -65,6 +67,18 @@ Proof.
  - destruct prim as [tag value]. destruct value; discriminate.
 Qed.
 
+Lemma trans_array_inv t u xs d A : trans t = Ast.tArray u xs d A ->
+ ∑ a, (t = tPrim (primArray; primArrayModel a)) × (a.(array_universe) = u)
+  × (map trans a.(array_value) = xs) × (trans a.(array_default) = d) × (trans a.(array_type) = A).
+Proof.
+ destruct t; cbn; try discriminate.
+ - destruct (trans t3); discriminate.
+ - destruct args; discriminate.
+ - destruct args; discriminate.
+ - destruct prim as [tag value]. destruct value; try discriminate.
+   intros e. injection e as <- <- <- <-. exists a. repeat split.
+Qed.
+
 Lemma trans_const_inv t c u : trans t = Ast.tConst c u -> t = tConst c u.
 Proof.
  destruct t; cbn; try discriminate; try (now intros [= -> ->]).
@@ -91,7 +105,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))).
 
 (** A typed ordinary application is the translation of its spine. *)
@@ -347,5 +361,47 @@ Proof.
    exact (fix_sound wfΣ hInj hNorm _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
  - (* cofixpoints *)
    exact (cofix_sound wfΣ hInj hNorm _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
+ (* Scalar literals are convertible exactly when they are the same literal. *)
+ - apply under_ret_inv in execution. injection execution as same.
+   apply ReflectEq.eqb_eq in same. subst.
+   apply (template_erasure_structural_coherence wfΣ hInj hNorm t). congruence.
+ - apply under_ret_inv in execution. injection execution as same.
+   apply ReflectEq.eqb_eq in same. subst.
+   apply (template_erasure_structural_coherence wfΣ hInj hNorm t). congruence.
+ - apply under_ret_inv in execution. injection execution as same.
+   apply ReflectEq.eqb_eq in same. subst.
+   apply (template_erasure_structural_coherence wfΣ hInj hNorm t). congruence.
+ - (* arrays *)
+   apply under_and_then_true in execution as [universe execution].
+   apply under_and_then_true in execution as [types execution].
+   apply under_and_then_true in execution as [defaults values].
+   apply under_ret_inv in universe. apply template_constraint_instance_accepts in universe.
+   apply under_conv_true in types. apply under_conv_true in defaults. apply under_all_conv_true in values.
+   destruct (trans_array_inv _ _ _ _ _ et) as (a & -> & <- & <- & <- & <-).
+   destruct (trans_array_inv _ _ _ _ _ eu) as (a' & -> & <- & <- & <- & <-).
+   intros A B left right.
+   destruct (prim_typing_hyps_of left) as (c & cd & hc & hd & hinv & hyps).
+   destruct (prim_typing_hyps_of right) as (c' & cd' & hc' & hd' & hinv' & hyps').
+   pose proof (hyps0 := hyps). pose proof (hyps0' := hyps').
+   depelim hyps0. depelim hyps0'.
+   destruct (types eq_refl Γ _ _ eq_refl eq_refl eq_refl _ _ hty hty0 (inr (_; _; (eq_refl, eq_refl)))) as [convT].
+   destruct (defaults eq_refl Γ _ _ eq_refl eq_refl eq_refl _ _ hdef hdef0 (inl (_; convT))) as [convD].
+   assert (vals : ∥ All2 (fun x y => cumulSpec0 typing Σ Γ Conv x y a.(array_type))
+     a.(array_value) a'.(array_value) ∥).
+   { apply Forall2_map_inv in values. apply Forall2_All2 in values.
+     clear -values hvalue hvalue0 convT.
+     induction values as [|x y xs ys sound rest IH] in hvalue, hvalue0 |- *.
+     { exact (sq All2_nil). }
+     depelim hvalue. depelim hvalue0.
+     destruct (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl _ _ t t0 (inl (_; convT))) as [conv].
+     destruct (IH hvalue hvalue0) as [rest']. exact (sq (All2_cons conv rest')). }
+   destruct vals as [vals].
+   apply sq. eapply (conversion_retype wfΣ); [|exact left].
+   eapply (cumul_Prim typing Σ Γ Conv _ _ c cd (typing_wf_local left) hc hd hinv hyps hyps').
+   constructor.
+   + inversion universe; subst; assumption.
+   + exact convT.
+   + exact convD.
+   + exact vals.
 Qed.
 End Neutral.

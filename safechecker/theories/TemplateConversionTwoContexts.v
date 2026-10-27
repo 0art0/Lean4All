@@ -197,12 +197,20 @@ Definition neutral_step declarations universes Γ Δ t u : action bool :=
    else pure (Some false)
  | T.tFix ds k,T.tFix es l | T.tCoFix ds k,T.tCoFix es l =>
    if Nat.eqb k l then recursive_block Γ Δ ds es else pure (Some false)
+ | T.tInt i,T.tInt j => pure (Some (eqb i j))
+ | T.tFloat x,T.tFloat y => pure (Some (eqb x y))
+ | T.tString x,T.tString y => pure (Some (eqb x y))
+ | T.tArray u xs d A,T.tArray u' ys d' A' =>
+   and_then (pure (universes.(template_instance_compare) [u] [u'])) (fun _ =>
+   and_then (compare Γ (T.tSort (sType u)) (Sort.super (sType u)) Δ (T.tSort (sType u')) (Sort.super (sType u')) A A') (fun _ =>
+   and_then (compare Γ A (sType u) Δ A' (sType u') d d') (fun _ =>
+   compare_list (compare Γ A (sType u) Δ A' (sType u')) xs ys)))
  | T.tLambda _ _ _,_ | _,T.tLambda _ _ _
  | T.tCast _ _ _,_ | _,T.tCast _ _ _
  | T.tLetIn _ _ _ _,_ | _,T.tLetIn _ _ _ _
  | T.tEvar _ _,_ | _,T.tEvar _ _ | T.tVar _,_ | _,T.tVar _
  | T.tInt _,_ | _,T.tInt _ | T.tFloat _,_ | _,T.tFloat _
- | T.tString _,_ | _,T.tString _ | T.tArray _ _ _ _,_ | _,T.tArray _ _ _ _ => pure None
+ | T.tString _,_ | _,T.tString _ | T.tArray _ _ _ _,_ | _,T.tArray _ _ _ _ => pure (Some false)
  | _,_ => pure (Some false)
  end.
 

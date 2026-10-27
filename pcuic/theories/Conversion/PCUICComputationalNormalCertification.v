@@ -127,6 +127,7 @@ Definition certification_property (j : normalization_judgment) : Type :=
   | nj_spine Γ h T args n T' => forall U, typing Σ Γ (mkApps h args) U -> typing Σ Γ h T ->
       typing Σ Γ (mkApps h args) T' × C.deep_spine Σ Γ h T args n T'
   | nj_args Γ args Δ n => certification_args_typing Γ args Δ -> C.deep_args Σ Γ args Δ n
+  | nj_prims Γ A nA s values n => typing Σ Γ A (tSort s) -> All (fun v => typing Σ Γ v A) values -> C.deep_prims Σ Γ A nA s values n
   | nj_context Γ Δ n => wf_local Σ (Γ ,,, Δ) -> C.deep_context Σ Γ Δ n
   | nj_branches Γ ci md id p k ctors brs n =>
       comp_branch_typings (Σ := Σ) Γ ci md id p (case_predicate_term ci md id p) k ctors brs ->
@@ -507,6 +508,16 @@ Proof.
     - exact (IHh3 _ hT).2.
     - exact e0.
     - exact e1. }
+  1:{ intros hA ht. eapply C.dn_normal_prim_int; [exact e|exact ht|exact (IHh _ hA).2]. }
+  1:{ intros hA ht. eapply C.dn_normal_prim_float; [exact e|exact ht|exact (IHh _ hA).2]. }
+  1:{ intros hA ht. eapply C.dn_normal_prim_string; [exact e|exact ht|exact (IHh _ hA).2]. }
+  1:{ intros hA ht.
+    destruct (prim_typing_hyps_of ht) as (c1 & cd1 & _ & _ & _ & hyps).
+    depelim hyps.
+    eapply C.dn_normal_prim_array; [exact e|exact ht|exact (IHh1 _ hA).2| | |].
+    - exact (IHh2 _ hty).2.
+    - exact (IHh3 hty hdef).
+    - exact (IHh4 hty hvalue). }
   1:{ intros hA ht.
     pose proof (comp_record_eta_instantiation wfΣ Γ ind mdecl idecl cdecl
       u params t s d e hA ht) as hc.
@@ -790,6 +801,7 @@ Proof.
     - exact (IHh2 t t0).
     - exact (IHh3 hc). }
   1:{ intro hc. depelim hc. apply C.dn_args_def. exact (IHh hc). }
+  1:{ intros hA hw. depelim hw. apply C.dn_prims_cons; [exact (IHh1 hA t)|exact (IHh2 hA hw)]. }
   1:{ intro hw.
     destruct (All_local_env_tip hw) as [hw' hj].
     apply C.dn_context_assum.

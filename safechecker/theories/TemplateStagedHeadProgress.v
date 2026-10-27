@@ -39,7 +39,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
 Let declarations := staged_completed_view ds.
 Local Abbreviation csize c := (certified_derivation_size _ c).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Context `{model : template_local_model declarations universes}.
 
 Theorem staged_reducing_case Γ ci p c brs T md id
@@ -366,12 +366,12 @@ Corollary staged_split_head_body_terminates {cf : checker_flags} {gc : GuardChec
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
     Γ t (parent : template_head_task (Σ := Σ) Γ t)
     (earlier : forall child, template_task_lt child (task_head Γ t parent) ->
-      template_partial_head_call_progress (model := staged_split_local_model ds (template_constraint_universes Σ)) child)
+      template_partial_head_call_progress (model := staged_split_local_model ds (template_universes Σ)) child)
     A (typed : typing Σ Γ t A) :
-  staged_split_run ds (template_constraint_universes Σ)
+  staged_split_run ds (template_universes Σ)
     (split_local (request_whnf (trans_local Γ) (trans t))) ↦ Some (trans parent.(head_task_end)).
 Proof.
   apply staged_split_graph_value.
   exact (staged_head_body wfΣ hInj hHeads hNorm hComparison ds translated
-    (model := staged_split_local_model ds (template_constraint_universes Σ)) Γ t parent earlier A typed).
+    (model := staged_split_local_model ds (template_universes Σ)) Γ t parent earlier A typed).
 Qed.

@@ -5,6 +5,7 @@
     default branch (records and neutrals) are the fields of
     [untyped_head_case_obligations], and [head_step_complete] dispatches
     on the shape of the two Template heads. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification
@@ -32,6 +33,21 @@ Import TemplateConversionSyntactic.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
+(** Primitive values never inhabit a product or an inductive type: the type
+    stored in their certificate is a constant or an application of one. *)
+Ltac refute_prim_type_node :=
+  exfalso;
+  match goal with
+  | H : _ = prim_type _ _ |- _ =>
+    first [rewrite prim_type_equation_1 in H | rewrite prim_type_equation_2 in H
+          | rewrite prim_type_equation_3 in H | rewrite prim_type_equation_4 in H | idtac];
+    cbn zeta in H; discriminate H
+  | H : prim_type _ _ = _ |- _ =>
+    first [rewrite prim_type_equation_1 in H | rewrite prim_type_equation_2 in H
+          | rewrite prim_type_equation_3 in H | rewrite prim_type_equation_4 in H | idtac];
+    cbn zeta in H; discriminate H
+  end.
+
 Section Heads.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -39,7 +55,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 
@@ -309,6 +325,7 @@ Proof.
    pose proof (eT := whnf_whred_identity wfΣ hNorm hInj stop h) end.
  subst.
  match goal with h : C.certified_derivation _ (C.nj_normal_whnf _ t _ _ _ _) |- _ => depelim h end.
+ all: try refute_prim_type_node.
  (* A neutral operand would have a non-product type. *)
  all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ => idtac end;
    cbn in *; match goal with h : False |- _ => exact h end).

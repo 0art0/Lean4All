@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Typed-erasure completeness of direct Template inference *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCtxInst PCUICCases
@@ -8,7 +9,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICComputationalNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
+From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversion TemplateConversionFoundations
   TemplateConversionAgreements TemplateBidirectional TemplateRecursiveTyping TemplateAnnotationSearch
   TemplateDirectCheck TemplateDirectCheckAcceptance TemplateDirectCheckAcceptanceHelpers
   TemplateDirectCheckSpines TemplateDirectCheckHeads TemplateDirectCheckRecursive
@@ -39,6 +40,7 @@ Coercion direct_complete_model : direct_complete_settings >-> direct_check_model
 Abbreviation direct_complete_environment := direct_model_environment.
 Abbreviation direct_complete_injectivity := direct_model_injectivity.
 Abbreviation direct_complete_heads := direct_model_heads.
+Abbreviation direct_complete_retro := direct_model_retro.
 Abbreviation direct_complete_normalization := direct_model_normalization.
 Abbreviation direct_complete_comparison := direct_model_comparison.
 Abbreviation direct_complete_declarations := direct_model_declarations.
@@ -58,7 +60,7 @@ Arguments direct_complete_guard_total {cf gc Σ} _.
 Definition direct_ready {cf : checker_flags} {gc : GuardChecker} {Σ} (settings : direct_complete_settings Σ) Γ t : Type :=
   (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t) *
   direct_inference_accepts Σ Γ t
-    (@template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+    (@template_direct_infer_terms settings.(direct_complete_declarations) (template_universes Σ)
       settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       (trans t) (trans_local Γ)).
@@ -80,7 +82,7 @@ Qed.
 Lemma direct_ready_success {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A} (settings : direct_complete_settings Σ)
     (typed : typing Σ Γ t A)
     (view : @direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t)
-    (success : exists T, @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+    (success : exists T, @template_direct_infer_terms settings.(direct_complete_declarations) (template_universes Σ)
       settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       (trans t) (trans_local Γ) ↦ Some T) : direct_ready settings Γ t.
@@ -122,7 +124,7 @@ Lemma direct_ready_arguments {cf : checker_flags} {gc : GuardChecker} {Σ Γ arg
     (ready : All (direct_ready settings Γ) args) :
   All2 (fun a input => trans a = input.1 /\ direct_inference_accepts Σ Γ a (input.2 tt)) args
     (map (fun a => (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) a,
-      fun _ : unit => @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+      fun _ : unit => @template_direct_infer_terms settings.(direct_complete_declarations) (template_universes Σ)
       settings.(direct_complete_signatures) settings.(direct_complete_backend)
         settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard) a (trans_local Γ)))
       (map trans args)).
@@ -169,11 +171,11 @@ Definition direct_complete_recursive_inputs {cf : checker_flags} {gc : GuardChec
   map (fun d => (TemplateBasicAst.map_def
       (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance))
       (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance)) d,
-    ((fun _ : unit => @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+    ((fun _ : unit => @template_direct_infer_terms settings.(direct_complete_declarations) (template_universes Σ)
       settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       d.(TemplateBasicAst.dtype) (trans_local Γ)),
-     (fun Ξ => @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+     (fun Ξ => @template_direct_infer_terms settings.(direct_complete_declarations) (template_universes Σ)
       settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       d.(TemplateBasicAst.dbody) Ξ)))) ds.
@@ -202,7 +204,7 @@ Qed.
 
 Ltac direct_settings :=
   intros settings; pose (config := settings);
-  destruct settings as [[wfΣ' hInj hNorm hComparison declarations signature_backend backend translated conversion] valid_sort valid_instance sorts instances guard sound complete];
+  destruct settings as [[wfΣ' hInj retro hNorm hComparison declarations signature_backend backend translated conversion] valid_sort valid_instance sorts instances guard sound complete];
   cbv beta iota zeta delta [direct_ready direct_complete_model
     direct_model_declarations direct_model_signatures direct_model_backend
     direct_complete_declarations direct_complete_signatures direct_complete_backend
@@ -353,7 +355,7 @@ Proof.
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_instance trans direct_cast_view].
       f_equal. unfold direct_recursive_definitions, direct_complete_recursive_inputs in erased.
       rw map_map in erased. exact erased.
-    + change (exists T, direct_recursive declarations (template_constraint_universes Σ) guard (trans_local Γ) false
+    + change (exists T, direct_recursive declarations (template_universes Σ) guard (trans_local Γ) false
         (direct_complete_recursive_inputs config Γ (map template_erased_definition ds)) n ↦ Some T).
       exists (trans decl.(dtype)).
       eapply (direct_recursive_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion guard complete Γ false _ ds n decl);
@@ -367,12 +369,47 @@ Proof.
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_instance trans direct_cast_view].
       f_equal. unfold direct_recursive_definitions, direct_complete_recursive_inputs in erased.
       rw map_map in erased. exact erased.
-    + change (exists T, direct_recursive declarations (template_constraint_universes Σ) guard (trans_local Γ) true
+    + change (exists T, direct_recursive declarations (template_universes Σ) guard (trans_local Γ) true
         (direct_complete_recursive_inputs config Γ (map template_erased_definition ds)) n ↦ Some T).
       exists (trans decl.(dtype)).
       eapply (direct_recursive_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion guard complete Γ true _ ds n decl);
         try eassumption.
       split; assumption.
+  - intros Σ wfΣ Γ wfΓ p c cd _ hc hd hinv hyps hypsP. direct_settings.
+    pose proof (hc' := hc). unfold primitive_constant in hc'.
+    destruct p as [tag m]; destruct m as [i|fl|st|a]; cbn in hc'.
+    1: { apply (direct_ready_success config (type_Prim Σ Γ (primInt; primIntModel i) c cd wfΓ hc hd hinv hyps)); [reflexivity|].
+      exists (trans (prim_type (primInt; primIntModel i) c)). cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
+      try change (trans (tPrim (primInt; primIntModel i))) with (Ast.tInt i). try change (trans_prim trans (primInt; primIntModel i)) with (Ast.tInt i).
+      cbn [template_direct_infer_terms template_direct_infer]. unfold direct_scalar_literal.
+      try rw template_universes_retroknowledge. rw hc'. rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations _ translated) _ _ hd). rw prim_type_equation_1. apply hasdef_ret. }
+    1: { apply (direct_ready_success config (type_Prim Σ Γ (primFloat; primFloatModel fl) c cd wfΓ hc hd hinv hyps)); [reflexivity|].
+      exists (trans (prim_type (primFloat; primFloatModel fl) c)). cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
+      try change (trans (tPrim (primFloat; primFloatModel fl))) with (Ast.tFloat fl). try change (trans_prim trans (primFloat; primFloatModel fl)) with (Ast.tFloat fl).
+      cbn [template_direct_infer_terms template_direct_infer]. unfold direct_scalar_literal.
+      try rw template_universes_retroknowledge. rw hc'. rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations _ translated) _ _ hd). rw prim_type_equation_2. apply hasdef_ret. }
+    1: { apply (direct_ready_success config (type_Prim Σ Γ (primString; primStringModel st) c cd wfΓ hc hd hinv hyps)); [reflexivity|].
+      exists (trans (prim_type (primString; primStringModel st) c)). cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
+      try change (trans (tPrim (primString; primStringModel st))) with (Ast.tString st). try change (trans_prim trans (primString; primStringModel st)) with (Ast.tString st).
+      cbn [template_direct_infer_terms template_direct_infer]. unfold direct_scalar_literal.
+      try rw template_universes_retroknowledge. rw hc'. rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations _ translated) _ _ hd). rw prim_type_equation_3. apply hasdef_ret. }
+    depelim hypsP.
+    destruct (hty config) as [viewA acceptA]. destruct (hdef config) as [viewd acceptd].
+    cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard] in viewA, viewd, acceptA, acceptd.
+    match type of viewA with map ?view _ = _ => assert (viewxs : map view (map trans a.(array_value)) = map trans a.(array_value)) | ?view _ = _ => assert (viewxs : map view (map trans a.(array_value)) = map trans a.(array_value)) end.
+    { induction hvalue as [|x xs px pxs IH]; cbn [map]; [reflexivity|].
+      pose proof (e := fst (px config)). cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard] in e. rw e IH. reflexivity. }
+    apply (direct_ready_success config (type_Prim Σ Γ _ c cd wfΓ hc hd hinv hyps)).
+    + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans].
+      change (trans_prim trans (primArray; primArrayModel a)) with (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))).
+      cbn [direct_cast_view]. rw viewA viewd viewxs. reflexivity.
+    + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans].
+      change (trans_prim trans (primArray; primArrayModel a)) with (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))).
+      cbn [template_direct_infer_terms]. rw viewA.
+      exists (trans (prim_type (primArray; primArrayModel a) c)).
+      refine (direct_array_literal_accepts wfΣ' hInj hNorm hComparison translated conversion valid_sort sorts Γ a c cd _ _ _ hc hd hyps acceptA acceptd _).
+      clear viewxs. induction hvalue as [|x0 xs0 px0 pxs0 IHw]; cbn [map]; [constructor|]. constructor; [|exact IHw].
+      pose proof (e := snd (px0 config)). cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard] in e. exact e.
   - intros Σ wfΣ Γ hw t A B s ready ht accepted hB types conv. exact accepted.
 Qed.
 
@@ -395,7 +432,7 @@ Proof. exact (template_direct_infer_terms_complete settings typed).1. Qed.
 Corollary template_direct_infer_terms_complete_conversion {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   exists T s,
-    @template_direct_infer_terms settings.(direct_complete_declarations) (template_constraint_universes Σ)
+    @template_direct_infer_terms settings.(direct_complete_declarations) (template_universes Σ)
       settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       (trans t) (trans_local Γ) ↦ Some (trans T) /\
@@ -408,7 +445,7 @@ Proof.
 Qed.
 
 Section PublicCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
@@ -430,9 +467,9 @@ Local Definition public_direct_settings : direct_complete_settings Σ := {|
 
 Theorem infer_template_direct_guarded_complete Γ t A
     (typed : typing Σ Γ t A)
-    (certificate : direct_guarded_certificate declarations (global_ext_levels Σ) Σ valid_sort guard (trans_local Γ)) :
+    (certificate : direct_guarded_certificate declarations (global_ext_levels Σ) Σ Σ.1.(PCUICEnvironment.retroknowledge) valid_sort guard (trans_local Γ)) :
   exists T s,
-    infer_template_direct_guarded declarations (global_ext_levels Σ) Σ valid_sort guard
+    infer_template_direct_guarded declarations (global_ext_levels Σ) Σ Σ.1.(PCUICEnvironment.retroknowledge) valid_sort guard
       (trans t) (trans_local Γ) certificate = Some (trans T) /\
     ∥ typing Σ Γ t T ∥ /\ ∥ cumulSpec0 typing Σ Γ Conv T A (tSort s) ∥.
 Proof.

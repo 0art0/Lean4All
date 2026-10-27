@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend.
 (* Distributed under the terms of the MIT license. *)
 (** The two-context checker: blocks, constructors, types and records.
@@ -44,8 +45,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations)
  (evidence : template_partial_evidence (Σ := Σ)).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Let body := @template_split_body declarations (template_constraint_universes Σ) backend.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Let body := @template_split_body declarations (template_universes Σ) backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Lemma template_split_retained_type_agreement Γ Δ A B s r n m
@@ -139,8 +140,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Let body := @template_split_body declarations (template_constraint_universes Σ) backend.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Let body := @template_split_body declarations (template_universes Σ) backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition template_split_definition_type_relation Γ (d e : BasicAst.def sort term) : Prop :=
@@ -166,7 +167,7 @@ Theorem template_split_recursive_types_agreement Γ Ξ Δ Ω ds es n m
    (map template_erased_definition ds) (map template_erased_definition es)) (Some answer) /\
  (answer = true <-> ∥ All2 (template_split_definition_type_relation Γ) ds es ∥).
 Proof.
- unshelve eapply (template_split_mfix_list_agreement declarations (template_constraint_universes Σ)
+ unshelve eapply (template_split_mfix_list_agreement declarations (template_universes Σ)
    Γ Ξ Δ Ω evidence _ (template_split_definition_type_relation Γ) _
    ds n left es m right typedL typedR bounded).
  intros d e nT nTl nx nU nUl ny typeL valueL typeR valueR declL declR smaller.
@@ -210,8 +211,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (common_contexts : ∥ cumul_ctx Σ (Γ ,,, fix_context block) (Γ ,,, fix_context block') ∥)
  (local : ∥ wf_local Σ (Γ ,,, fix_context block) ∥)
  (lengths : #|fix_context block'| = #|fix_context block|).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Let body := @template_split_body declarations (template_constraint_universes Σ) backend.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Let body := @template_split_body declarations (template_universes Σ) backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Local Abbreviation exec := (orec_returns body).
 
@@ -322,8 +323,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Let body := @template_split_body declarations (template_constraint_universes Σ) backend.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Let body := @template_split_body declarations (template_universes Σ) backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Theorem template_split_recursive_block_agreement Γ Δ ds es n m
@@ -460,7 +461,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
    (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
  (evidence : template_partial_evidence (Σ := Σ)).
-Let universes := template_constraint_universes Σ.
+Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
 Let steps := @template_split_body declarations universes backend.
 Local Abbreviation exec := (orec_returns steps).
@@ -611,7 +612,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (translated : template_environment_view Σ declarations)
  (Γ Δ : context) (contexts : ∥ conv_ctx Σ Γ Δ ∥)
  (evidence : template_partial_evidence (Σ := Σ)).
-Let universes := template_constraint_universes Σ.
+Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
 Context {source_reader : template_split_source_reader Σ declarations universes backend}.
 Let body := @template_split_body declarations universes backend.
@@ -813,8 +814,8 @@ Section PositiveTypes.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Context {source_reader : template_split_source_reader Σ declarations (template_constraint_universes Σ) backend}.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Context {source_reader : template_split_source_reader Σ declarations (template_universes Σ) backend}.
 
 Lemma template_split_positive_type_shape Γ A
  (positive : declarative_positive_type Σ Γ A) :
@@ -843,7 +844,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 
@@ -912,7 +913,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Context `{backend : template_split_backend declarations universes}.
 Context {source_reader : template_split_source_reader Σ declarations universes backend}.
 Let body := @template_split_body declarations universes backend.
@@ -1016,7 +1017,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 
@@ -1174,7 +1175,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Context `{backend : template_split_backend declarations universes}.
 Context {source_reader : template_split_source_reader Σ declarations universes backend}.
 Let body := @template_split_body declarations universes backend.
@@ -1366,7 +1367,7 @@ Theorem template_split_constructor_frame_agreement {cf : checker_flags} {gc : Gu
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+ `{backend : template_split_backend declarations (template_universes Σ)}
  (translated : template_environment_view Σ declarations)
  (parent : origin_view_problem (Σ := Σ))
  (value : parent.(origin_request).(problem_kind) = CompareValue)
@@ -1488,7 +1489,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Let universes := template_constraint_universes Σ.
+Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
 Context {source_reader : template_split_source_reader Σ declarations universes backend}.
 Let body := @template_split_body declarations universes backend.
@@ -1875,8 +1876,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Context {source_reader : template_split_source_reader Σ declarations (template_constraint_universes Σ) backend}.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Context {source_reader : template_split_source_reader Σ declarations (template_universes Σ) backend}.
 
 Theorem template_split_type_inductives_agreement (parent : template_type_origin (Σ := Σ))
  ind inst args ind' inst' args'
@@ -1944,7 +1945,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
 
 Theorem template_split_type_inductive_other_agreement (parent : template_type_origin (Σ := Σ))
  ind inst args other (inductive_left : bool)
@@ -2061,8 +2062,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Context {source_reader : template_split_source_reader Σ declarations (template_constraint_universes Σ) backend}.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Context {source_reader : template_split_source_reader Σ declarations (template_universes Σ) backend}.
 
 Theorem template_split_exposed_types_agreement (parent : template_type_origin (Σ := Σ))
  (heads : template_split_exposed_type_heads parent.(types_left).(problem_left)
@@ -2119,9 +2120,9 @@ Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjecti
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Context {source_reader : template_split_source_reader Σ declarations (template_constraint_universes Σ) backend}.
-Local Abbreviation universes := (template_constraint_universes Σ).
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Context {source_reader : template_split_source_reader Σ declarations (template_universes Σ) backend}.
+Local Abbreviation universes := (template_universes Σ).
 
 Lemma template_split_sorted_value_from_types (parent : origin_view_problem (Σ := Σ)) S R
  (value : parent.(origin_request).(problem_kind) = CompareValue)
@@ -2295,8 +2296,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Let body := @template_split_body declarations (template_constraint_universes Σ) backend.
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Let body := @template_split_body declarations (template_universes Σ) backend.
 
 Theorem template_split_mixed_types_agreement (p : template_type_origin (Σ := Σ))
  (frame : template_split_mixed_type_frame p) evidence
@@ -2354,11 +2355,11 @@ Proof.
  unfold template_split_type_agreement.
  destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no]; [contradiction|].
  destruct former_left; destruct neutral as [neutral].
- - apply (template_split_mixed_type_graph declarations (template_constraint_universes Σ) _ _
+ - apply (template_split_mixed_type_graph declarations (template_universes Σ) _ _
      p.(types_left).(problem_left) p.(types_right).(problem_left) true canonical); try assumption.
    change (template_source_neutral_type_head p.(types_right).(problem_left)).
    exact (template_certified_source_neutral_head _ _ neutral).
- - apply (template_split_mixed_type_graph declarations (template_constraint_universes Σ) _ _
+ - apply (template_split_mixed_type_graph declarations (template_universes Σ) _ _
      p.(types_right).(problem_left) p.(types_left).(problem_left) false canonical); try assumption.
    exact (template_certified_source_neutral_head _ _ neutral).
 Qed.
@@ -2525,7 +2526,7 @@ Definition template_split_type_worker universes Γ Δ t u : TemplateSplit.action
 Section Execution.
 Context {cf : checker_flags} {Σ : global_env_ext}
  (declarations : Ast.Env.global_declarations).
-Let universes := template_constraint_universes Σ.
+Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 Local Abbreviation exec := (orec_returns body).
@@ -2734,7 +2735,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
-Let universes := template_constraint_universes Σ.
+Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 
@@ -3072,7 +3073,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
-Let universes := template_constraint_universes Σ.
+Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
 Context {source_reader : template_split_source_reader Σ declarations universes backend}.
 Let body := @template_split_body declarations universes backend.
@@ -3121,8 +3122,8 @@ Proof.
  cbn [TemplateSplit.bind TemplateSplit.pure orec_bind].
  apply normal_instance_eqb_spec in instances.
  apply template_backend_and_true.
- { change (exec (TemplateSplit.pure ((template_constraint_universes Σ).(template_instance_compare) inst inst')) (Some true)).
-   rw template_constraint_instance_eqb instances. constructor. }
+ { change (exec (TemplateSplit.pure ((template_universes Σ).(template_instance_compare) inst inst')) (Some true)).
+   rw template_universes_instance_eqb instances. constructor. }
  rw (template_constructor_telescope_trans ind md cd rmd inst block consistent)
    (template_constructor_telescope_trans ind md cd rmd inst' block consistent').
  rw !map_app in walk.
@@ -3337,7 +3338,7 @@ Theorem template_split_record_frame_agreement {cf : checker_flags} {gc : GuardCh
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- `{backend : template_split_backend declarations (template_constraint_universes Σ)}
+ `{backend : template_split_backend declarations (template_universes Σ)}
  (translated : template_environment_view Σ declarations)
  (parent : origin_view_problem (Σ := Σ)) (frame : template_split_record_frame parent)
  (value : parent.(origin_request).(problem_kind) = CompareValue)
@@ -3349,7 +3350,7 @@ Theorem template_split_record_frame_agreement {cf : checker_flags} {gc : GuardCh
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
    forall T, typing Σ Γ t T ->
-   graph (@template_split_body declarations (template_constraint_universes Σ) backend)
+   graph (@template_split_body declarations (template_universes Σ) backend)
      (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
@@ -3381,8 +3382,8 @@ Section Agreement.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations).
-Context `{backend : template_split_backend declarations (template_constraint_universes Σ)}.
-Local Abbreviation universes := (template_constraint_universes Σ).
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Local Abbreviation universes := (template_universes Σ).
 
 Lemma template_split_shortcut_value_agreement (p : origin_view_problem (Σ := Σ))
  (accepted : template_partial_shortcut (trans p.(origin_request).(problem_left))

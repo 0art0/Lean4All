@@ -4,6 +4,7 @@
     one field at a time, in the constructor's telescope ([record_walk_complete]).
     The projections' certificates are the arguments' certificates of the
     left operand's record normal form ([args_certificates]). *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses PCUICGuardSpecification
@@ -36,7 +37,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 
@@ -229,6 +230,7 @@ Proof.
    pose proof (eT := whnf_whred_identity wfΣ hNorm hInj stop h) end.
  subst.
  match goal with h : C.certified_derivation _ (C.nj_normal_whnf _ t _ _ _ _) |- _ => depelim h end.
+ all: try refute_prim_type_node.
  all: try refute_non_record declared heta.
  (* The record node. *)
  match goal with hd0 : declared_constructor _ (_, 0) _ _ _ |- _ =>

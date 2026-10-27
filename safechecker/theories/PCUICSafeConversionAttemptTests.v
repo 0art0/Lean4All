@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Normalizer-free comparisons, including recursive blocks and dependent walks. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UnivConstraintType uGraph.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICReflect.

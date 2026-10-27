@@ -60,7 +60,7 @@ Lemma staged_infer_source_constant Γ kn cb inst :
 Proof.
  intro declared. apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tConst kn inst))) eq_refl).
  change (template_local_exec
-   (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
      TemplatePartial.infer (trans_local Γ) (trans (tConst kn inst)))
    (Some (trans (subst_instance inst cb.(cst_type))))).
  cbn [TemplatePartial.p_infer_step trans TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
@@ -84,7 +84,7 @@ Proof.
    as [rawmd [rawid [[block metadata] lookup]]].
  apply (template_local_returns_graph
    (request_infer (trans_local Γ) (trans (tCase ci p c brs))) eq_refl).
- change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
+ change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
    TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (trans (tCase ci p c brs)))
    (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c)))).
  cbn [TemplatePartial.p_infer_step trans Ast.pinvert]. rw lookup.
@@ -117,7 +117,7 @@ Proof.
  - intros. eapply staged_principal_case_reader; eassumption.
  - intros Γ defs idx decl selected.
    apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tFix defs idx))) eq_refl).
-   change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
      TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (trans (tFix defs idx))) (Some (trans decl.(dtype)))).
    cbn [TemplatePartial.p_infer_step trans]. rw nth_error_map selected.
    template_local_constructor.

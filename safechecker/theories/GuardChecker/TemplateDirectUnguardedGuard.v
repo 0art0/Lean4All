@@ -7,6 +7,7 @@
     oracle below is the decision of those restrictions on the Template block
     ([TemplateRecursiveWellformed]), whose soundness assumes [Property1], which
     [direct_inductive_resources] supplies. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.
@@ -51,7 +52,7 @@ Proof.
 Qed.
 
 (** The direct checker's resources at [accept_all_guard] with this oracle, given the
-    three metatheoretic properties every certificate of the direct checker
+    four metatheoretic properties every certificate of the direct checker
     assumes.  Without a guard condition normalization fails for non-terminating
     fixpoints, so this is a conditional statement and not a closed
     certificate. *)
@@ -77,7 +78,7 @@ Lemma direct_unguarded_environment_correct {cf : checker_flags}
   exists result, direct_kernel_environment use_sprop direct_unguarded_guard raw ↦ result /\
     match result with
     | None => True
-    | Some checked => ∥ ∑ Σ, wf Σ * (trans_global_env Σ = Some checked) ∥
+    | Some checked => ∥ ∑ Σ, wf Σ * (trans_global_env Σ = Some checked) * retroknowledge_wellformed_env Σ ∥
     end.
 Proof.
   exact (direct_kernel_environment_correct _

@@ -2,6 +2,7 @@
 (** Typed conversion in environments containing pending arity signatures.
     The shared comparison induction is instantiated with staged head progress;
     pending declarations never acquire constructor or elimination metadata. *)
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateConversionSplitTotality
   TemplateConversionBackend TemplateConversionEnvironmentModel TemplateStagedReduction
   TemplateStagedHeadProgress TemplateStagedPrincipalReaders TemplateStagedReaders
@@ -119,7 +120,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
-Local Abbreviation universes := (template_constraint_universes Σ).
+Local Abbreviation universes := (template_universes Σ).
 Let declarations := staged_completed_view ds.
 Local Instance staged_backend : template_split_backend declarations universes :=
   staged_split_backend ds universes.
@@ -315,6 +316,35 @@ Proof.
  exact (template_split_immediate_inference declarations universes _ _ _ immediate shared computed).
 Qed.
 
+Lemma staged_structural_prim_reader_total Γ p A
+ (typed : typing Σ Γ (tPrim p) A) : staged_structural_reader_complete Γ (tPrim p).
+Proof.
+ destruct (inversion_tPrim typed) as (c & cd & wfΓ & hc & hd & hinv & hyps).
+ exists (prim_type p c). split; [exact (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps)|].
+ unfold primitive_constant in hc.
+ destruct p as [tag m]; destruct m as [i|fl|st|a]; cbn in hc.
+ - apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (Ast.tInt i)) (Some (trans (prim_type (primInt; primIntModel i) c)))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (Ast.tFloat fl)) (Some (trans (prim_type (primFloat; primFloatModel fl) c)))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (Ast.tString st)) (Some (trans (prim_type (primString; primStringModel st) c)))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type)))) (Some (trans (prim_type (primArray; primArrayModel a) c)))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn zeta. cbn [trans option_map]. constructor.
+Qed.
+
 Lemma staged_structural_inductive_reader_total Γ ind inst args A
  (typed : typing Σ Γ (tInd ind inst args) A) : staged_structural_reader_complete Γ (tInd ind inst args).
 Proof.
@@ -384,7 +414,7 @@ Proof.
    exists (tSort (Sort.sort_of_product readA readB)). split.
    + exact (template_product_retyping wfΣ hInj hNorm domain relevance codomain typedA typedB).
    + apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
-     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
        TemplatePartial.infer (trans_local Γ) (trans (tProd na sa sb A B))) (Some (trans (tSort (Sort.sort_of_product readA readB))))).
      cbn [trans TemplatePartial.p_infer_step].
      eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)); [apply (template_backend_import_sort declarations universes (backend := staged_backend)); exact completeA|].
@@ -398,7 +428,7 @@ Proof.
    exists (tProd na sa sX A X). split.
    + exact (template_lambda_retyping wfΣ hInj hNorm domain relevance cached typedBody sortedX inferred).
    + apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
-     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
        TemplatePartial.infer (trans_local Γ) (trans (tLambda na sa sb A B b))) (Some (trans (tProd na sa sX A X)))).
      cbn [trans TemplatePartial.p_infer_step TemplatePartial.action_map].
      eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)).
@@ -411,7 +441,7 @@ Proof.
    exists (subst0 [a] X). split.
    + exact (template_let_retyping wfΣ hInj hNorm domain relevance value cached typedBody sortedX inferred).
    + apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
-     change (exec (TemplatePartial.p_infer_step declarations TemplatePartial.call_whnf TemplatePartial.sort_of
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
        TemplatePartial.infer (trans_local Γ) (trans (tLetIn na sa a A b B))) (Some (trans (subst0 [a] X)))).
      cbn [trans TemplatePartial.p_infer_step TemplatePartial.action_map].
      eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)).
@@ -447,6 +477,7 @@ Proof.
      _ _ _ _ _ _ _ _ _ _ _ _ _ declared count read exposed).
  - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_fix_immediate_complete wfΣ declarations typed)].
  - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_cofix_immediate_complete wfΣ declarations typed)].
+ - exact (staged_structural_prim_reader_total _ _ _ typed).
 Qed.
 
 Theorem staged_structural_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :
