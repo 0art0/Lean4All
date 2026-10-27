@@ -26,7 +26,7 @@ Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ)
  {declarations : Ast.Env.global_declarations}
- (view : template_environment_view Σ declarations).
+ (view : template_positivity_view Σ declarations).
 
 (** Original constructor parameters are checked before abstraction or actual
     substitution. At this stage ordinary typed reduction reflection applies. *)

@@ -16,6 +16,27 @@ Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionEnvironment
   TemplateConversionHeadReduction TemplateConversionCase.
 
+(** Positivity reduction reads constants and elimination metadata, but never
+    the record-eta flag. Keeping this view separate lets an original staged
+    constructor be interpreted against the completed declaration table. *)
+Record template_positivity_view {cf : checker_flags} (Σ : global_env_ext)
+    declarations : Prop := {
+  template_positivity_constant : forall kn cb, declared_constant Σ kn cb ->
+    template_lookup declarations kn = Some (Ast.Env.ConstantDecl (trans_constant_body cb));
+  template_positivity_eliminable : forall ind md id, declared_inductive Σ ind md id ->
+    id.(ind_kelim) <> None -> template_completed_inductive_translation Σ declarations ind md id;
+  template_positivity_constructor : forall ind k md id cd, declared_constructor Σ (ind,k) md id cd ->
+    template_completed_inductive_translation Σ declarations ind md id
+}.
+
+Definition template_environment_positivity_view {cf : checker_flags}
+    {Σ : global_env_ext} {declarations}
+    (view : template_environment_view Σ declarations) : template_positivity_view Σ declarations :=
+  {| template_positivity_constant := template_view_constant _ _ view;
+     template_positivity_eliminable := template_view_eliminable _ _ view;
+     template_positivity_constructor := template_view_constructor _ _ view |}.
+#[global] Coercion template_environment_positivity_view : template_environment_view >-> template_positivity_view.
+
 Lemma direct_positivity_select_nth {X Y} (visit : X -> Y) args n :
   direct_positivity_select visit args n = option_map visit (nth_error args n).
 Proof. induction args in n |- *; destruct n; cbn; auto. Qed.
@@ -108,7 +129,7 @@ Qed.
 Section TypedErasure.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   {declarations : Ast.Env.global_declarations}
-  (view : template_environment_view Σ declarations).
+  (view : template_positivity_view Σ declarations).
 
 Lemma direct_positivity_iota_trans Γ ci p args brs md id cd br k
   (completed : template_completed_inductive_translation Σ declarations ci.(ci_ind) md id)
@@ -145,7 +166,7 @@ Lemma direct_positivity_delta Γ kn inst cb body T
   Some (trans (subst_instance inst body)).
 Proof.
   cbn [trans direct_positivity_reduct].
-  rw (template_view_constant _ _ view _ _ (declared_constant_from_gen declared)).
+  rw (template_positivity_constant _ _ view _ _ (declared_constant_from_gen declared)).
   cbn [trans_constant_body Ast.Env.cst_body]. rw hasbody /= trans_subst_instance.
   reflexivity.
 Qed.
@@ -211,7 +232,7 @@ Qed.
 
 Section StepErasure.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations).
+  {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations).
 
 Theorem direct_positivity_step_trans Γ t u (step : positivity_step Σ Γ t u) :
   forall T, typing Σ Γ t T -> direct_positivity_reduct declarations (trans t) = Some (trans u).
@@ -224,7 +245,7 @@ Proof.
     { apply declared_inductive_from_gen. exact (lookup_inductive_declared _ _ _ _ e). }
     pose proof (positivity_typed_branch_context wfΣ _ _ _ _ _ _ _ _ _ _ _ typed declared e1 e2) as alpha.
     rw (positivity_iota_alpha _ _ _ _ _ _ _ alpha).
-    pose proof (template_view_constructor _ _ view _ _ _ _ _ (conj declared e1)) as completed.
+    pose proof (template_positivity_constructor _ _ view _ _ _ _ _ (conj declared e1)) as completed.
     destruct completed as [rmd [rid [[block body] lookup]]].
     cbn [trans direct_positivity_reduct]. rw lookup /= (template_translated_relevance _ _ _ _ _ _ body) e0.
     rw AstUtils.decompose_app_mkApps; [reflexivity|]. rw /= eqb_refl.
@@ -256,7 +277,7 @@ Proof.
     exact (IHstep _ (annotated_app_head typed)).
   - assert (declared : declared_inductive Σ ci.(ci_ind) mdecl idecl).
     { apply declared_inductive_from_gen. exact (lookup_inductive_declared _ _ _ _ e). }
-    destruct (template_view_eliminable _ _ view _ _ _ declared
+    destruct (template_positivity_eliminable _ _ view _ _ _ declared
       (template_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed declared))
       as [rmd [rid [[block body] lookup]]].
     destruct (ComputationalSoundness.annotated_case_parts typed)

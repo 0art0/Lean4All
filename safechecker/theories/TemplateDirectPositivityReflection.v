@@ -13,6 +13,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateConversionEnvironmentModel TemplateConversionSimulations TemplateDirectPositivity
   TemplateDirectPositivityReduction PCUICPositivityTypedReduction PCUICPositivityReduce.
+From MetaRocq.SafeChecker Require Export TemplateDirectPositivityReduction.
 From Stdlib Require Import ssreflect ssrbool Lia Wf_nat.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -31,7 +32,7 @@ Qed.
 
 Section Reflection.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
-  {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations).
+  {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations).
 
 Lemma direct_positive_iota_progress Γ ci p k u args brs T md id
   (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T)
@@ -130,7 +131,7 @@ Proof.
           as [[result reduction]].
         apply sq. eexists. now apply pos_step_app.
     + destruct (inversion_tConst typed) as [cb [local [declared consistent]]].
-      pose proof (template_view_constant Σ declarations view kn cb declared) as lookup.
+      pose proof (template_positivity_constant Σ declarations view kn cb declared) as lookup.
       cbn [trans direct_positivity_reduct] in reduces. rw lookup in reduces.
       change (option_map (subst_instance inst) (option_map trans cb.(cst_body)) = Some raw) in reduces.
       destruct cb.(cst_body) as [body|] eqn:defined; [|discriminate].
@@ -142,7 +143,7 @@ Proof.
     + destruct args; discriminate reduces.
     + destruct (ComputationalSoundness.annotated_case_parts typed)
         as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
-      destruct (template_view_eliminable Σ declarations view _ _ _ declared
+      destruct (template_positivity_eliminable Σ declarations view _ _ _ declared
         (template_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed declared))
         as [rawmd [rawid [[block body] lookup]]].
       cbn [trans direct_positivity_reduct] in reduces. rw lookup in reduces.

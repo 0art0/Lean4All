@@ -12,10 +12,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulations
  TemplateConversionFoundations TemplateConversionEnvironmentModel
- TemplateDirectPositivityReflection PCUICPositivityTypedReduction
+ TemplateDirectPositivityReflection TemplateDirectPositivityReduction PCUICPositivityTypedReduction
  TemplateNestedPositivityAbstraction TemplateNestedPositivityUniformReflection
  TemplateNestedPositivity TemplateNestedPositivityUniform.
 From Partial Require Import Util Partial PFix.
+From MetaRocq.SafeChecker Require Export TemplateDirectPositivityReduction.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
@@ -69,7 +70,7 @@ Section TypedAbstraction.
 Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ)
- {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
+ {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations)
  (owner marker : inductive) (u : Instance.t) (nrec : nat).
 
 Theorem nested_raw_abstraction_reflect : forall parameters source output,

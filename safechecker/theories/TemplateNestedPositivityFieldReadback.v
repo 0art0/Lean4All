@@ -65,7 +65,7 @@ Proof.
  destruct(nested_translated_block_data _ _ _ translated) as [_ [_ npars]].
  rw (nested_constructor_source_trans name md body cd raw translated) npars firstn_map in abstraction.
  rw (nested_constructor_formal_parameters _ _ _ count).
- eapply nested_raw_abstraction_reflect; try eassumption; reflexivity.
+ eapply (nested_raw_abstraction_reflect wfΣ hInj view); try eassumption; reflexivity.
 Qed.
 Lemma nested_declared_signature_count signature (models:nested_signature_models Σ signature)
  ind container body (declared:declared_inductive Σ ind container body) :
