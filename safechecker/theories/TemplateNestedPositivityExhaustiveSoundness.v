@@ -99,7 +99,7 @@ Lemma nested_exhaustive_open_sound heads depth t ind u args
  orec_ind_step (nt_argument heads depth t) (fun _ => True) post
    (nested_exhaustive_open declarations kn instance arities heads depth ind u args).
 Proof.
- unfold nested_exhaustive_open.
+ unfold nested_exhaustive_open, nested_exhaustive_open_with.
  destruct (template_inductive declarations ind) as [[md body]|] eqn:found;
  [|cbn [orec_ind_step post nested_raw_post]; intro impossible; discriminate].
  fold (nested_raw_open_valid kn depth ind u args md body).
@@ -115,7 +115,7 @@ Qed.
 Lemma nested_exhaustive_worker_sound : funind worker (fun _ => True) post.
 Proof.
  intros q _. destruct q.
- - unfold worker, nested_exhaustive_body, nested_exhaustive_argument_body.
+ - unfold worker, nested_exhaustive_body, nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
    destruct (nested_template_absent kn depth t) eqn:absent.
    + cbn [orec_ind_step post nested_raw_post]. intros _. apply sq. now apply nrp_closed.
    + assert (reduce : orec_ind_step (nt_argument heads depth t) (fun _ => True) post

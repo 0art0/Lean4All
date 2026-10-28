@@ -36,7 +36,7 @@ Lemma nested_exhaustive_argument_step_post heads depth t next
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ reduced) as selected.
  change(nested_orec_post post (nested_exhaustive_argument_body declarations kn instance arities heads depth t)(fun result=>result=true)).
- unfold nested_exhaustive_argument_body.
+ unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth t); [constructor|].
  assert(fallback:nested_orec_post post
    (let '(head,args):=AstUtils.decompose_app t in
@@ -63,7 +63,7 @@ Lemma nested_exhaustive_argument_occurrence_post heads depth ind u args
 Proof.
  change(nested_orec_post post (nested_exhaustive_argument_body declarations kn instance arities heads depth
    (Ast.mkApps(Ast.tInd ind u) args))(fun result=>result=true)).
- unfold nested_exhaustive_argument_body.
+ unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth (Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
  destruct args as [|a args]; cbn[Ast.mkApps AstUtils.decompose_app] in occurs |- *.
  all: destruct(existsb(fun h=>eqb h (ind,u)) heads); [rw absent; constructor|].
@@ -143,7 +143,7 @@ Lemma nested_exhaustive_open_post heads depth ind u args md body
  nested_orec_post post(nested_exhaustive_open declarations kn instance arities heads depth ind u args)
    (fun result=>result=true).
 Proof.
- unfold nested_exhaustive_open. rw lookup.
+ unfold nested_exhaustive_open, nested_exhaustive_open_with. rw lookup.
  fold(nested_raw_open_valid kn depth ind u args md body).
  rw valid. cbn[nested_template_call nested_orec_post]. split;[exact I|].
  intros selected fresh. destruct(positive selected(freshness selected fresh))as[[nrec[member accepted]]].
@@ -158,7 +158,7 @@ Lemma nested_exhaustive_argument_open_post heads depth ind u args
  nested_orec_post post(nested_exhaustive_argument_body declarations kn instance arities heads depth
    (Ast.mkApps(Ast.tInd ind u)args))(fun result=>result=true).
 Proof.
- unfold nested_exhaustive_argument_body. rw present.
+ unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with. rw present.
  destruct args as[|a args];cbn[Ast.mkApps AstUtils.decompose_app];rw inactive.
  all:destruct(eqb_spec ind.(inductive_mind)kn);[contradiction|exact opened].
 Qed.

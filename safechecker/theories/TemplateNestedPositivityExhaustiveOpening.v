@@ -88,7 +88,7 @@ Lemma nested_exhaustive_open_complete heads depth t ind u args md body
  :
  orec_returns worker(nested_exhaustive_open declarations kn instance arities heads depth ind u args) true.
 Proof.
- unfold nested_exhaustive_open. rw declared.
+ unfold nested_exhaustive_open, nested_exhaustive_open_with. rw declared.
  change(orec_returns worker (if nested_raw_open_valid kn depth ind u args md body then
    nested_template_call (nt_fresh (kn.1,(kn.2++"_nested")%bs) heads args
      (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)))
@@ -123,7 +123,7 @@ Proof.
  unfold graph. apply orec_returns_graph.
  change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads depth
    (Ast.mkApps(Ast.tInd ind u) args)) true).
- unfold nested_exhaustive_argument_body. rw present.
+ unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with. rw present.
  destruct args as [|arg args]; cbn[Ast.mkApps AstUtils.decompose_app]; rw inactive;
  destruct(eqb_spec ind.(inductive_mind) kn); [contradiction|exact opened|contradiction|exact opened].
 Qed.

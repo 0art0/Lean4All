@@ -39,7 +39,7 @@ Proof.
  pose proof(nested_template_reduct_selected _ _ _ reduced) as selected.
  unfold graph. apply orec_returns_graph.
  change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads depth t) true).
- unfold nested_exhaustive_argument_body.
+ unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth t); [constructor|].
  assert(fallback:orec_returns worker
    (let '(head,args):=AstUtils.decompose_app t in
@@ -67,7 +67,7 @@ Proof.
  unfold graph. apply orec_returns_graph.
  change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads depth
    (Ast.mkApps(Ast.tInd ind u) args)) true).
- unfold nested_exhaustive_argument_body.
+ unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth (Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
  destruct args as [|a args]; cbn[Ast.mkApps AstUtils.decompose_app] in occurs |- *.
  all: destruct(existsb(fun h=>eqb h (ind,u)) heads); [rw absent; constructor|].
@@ -107,7 +107,7 @@ Proof.
  unfold graph. apply orec_returns_graph.
  change(orec_returns(nested_exhaustive_body declarations kn instance arities)
   (nested_exhaustive_argument_body declarations kn instance arities heads depth t) true).
- unfold nested_exhaustive_argument_body. rw absent. constructor.
+ unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with. rw absent. constructor.
 Qed.
 
 Lemma nested_exhaustive_argument_active_complete declarations kn instance arities heads depth ind u args
@@ -121,7 +121,7 @@ Proof.
  unfold graph. apply orec_returns_graph.
  change(orec_returns(nested_exhaustive_body declarations kn instance arities)
   (nested_exhaustive_argument_body declarations kn instance arities heads depth(Ast.mkApps(Ast.tInd ind u) args)) true).
- unfold nested_exhaustive_argument_body.
+ unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth(Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
  destruct args as [|a args]; cbn[Ast.mkApps AstUtils.decompose_app] in absent |- *;
  rw found absent; constructor.

@@ -76,7 +76,7 @@ Lemma nested_exhaustive_open_total heads depth t ind u args
    nested_inspection_request child -> exists result, graph worker child result) :
  exists result, orec_returns worker (nested_exhaustive_open declarations kn instance arities heads depth ind u args) result.
 Proof.
- unfold nested_exhaustive_open.
+ unfold nested_exhaustive_open, nested_exhaustive_open_with.
  destruct(template_inductive declarations ind) as [[md body]|] eqn:declared; [|exists false; constructor].
  change(exists result, orec_returns worker
    (if nested_raw_open_valid kn depth ind u args md body then
@@ -114,7 +114,7 @@ Proof.
  destruct q; cbn[nested_inspection_request] in inspected; try contradiction.
  - assert(total:exists result, orec_returns worker
      (nested_exhaustive_argument_body declarations kn instance arities heads depth t) result).
-   { unfold nested_exhaustive_argument_body.
+   { unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
      destruct(nested_template_absent kn depth t) eqn:present; [exists true; constructor|].
      assert(reduce_total:exists result, orec_returns worker
        (match nested_template_reduct declarations t with

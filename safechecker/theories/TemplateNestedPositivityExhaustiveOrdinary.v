@@ -42,7 +42,7 @@ Proof.
  induction positive as
    [Γ ty free|Γ args ind body count free declared|Γ na s b ty ty' T positive ih|
     Γ na sa sb ty ty' free positive ih|Γ ty ty' reduction positive ih]; intros result_type typed.
- - unfold graph,worker. cbn[nested_exhaustive_body]. unfold nested_exhaustive_argument_body.
+ - unfold graph,worker. cbn[nested_exhaustive_body]. unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
    rw (nested_absent_trans _ _ _ free). constructor.
  - cbn[trans]. apply nested_exhaustive_argument_occurrence_complete.
    + exact(proj1 declared).
@@ -52,7 +52,7 @@ Proof.
    + exact(nested_positivity_step_trans wfΣ view _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).
    + exact(ih _ (positivity_step_typing wfΣ hInj _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).1).
  - pose proof(ih _ (inversion_Prod_codom typed)) as accepted.
-   unfold graph,worker. cbn[nested_exhaustive_body]. unfold nested_exhaustive_argument_body.
+   unfold graph,worker. cbn[nested_exhaustive_body]. unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
    destruct(nested_template_absent kn #|Γ| (trans(tProd na sa sb ty ty'))); [constructor|].
    cbn[trans]. rw (nested_absent_trans _ _ _ free).
    apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].

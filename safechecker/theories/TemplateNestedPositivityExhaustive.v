@@ -10,30 +10,38 @@ From MetaRocq.SafeChecker Require Import TemplateIndCheck TemplateConversion Tem
  TemplateNestedPositivityAbstractionCandidates PartialFixpoint PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 Local Open Scope type_scope.
-Fixpoint nested_exhaustive_constructors declarations kn instance arities heads depth ind marker u md nrec actual sources :
+(** Parameterize only the constructor-abstraction policy. Both policies use
+    the same container guards, prefix enumeration, and field inspection. *)
+Definition nested_constructor_search:=inductive->inductive->Ast.Env.mutual_inductive_body->
+ nat->list Ast.term->Ast.term->
+ (Ast.term->orec nested_template_request nested_template_response bool)->
+ orec nested_template_request nested_template_response bool.
+Definition nested_reduction_constructor_search declarations kn instance arities:nested_constructor_search:=
+ fun ind marker md nrec formal source check=>nested_candidate_preferred declarations kn instance arities
+   ind marker(nested_template_instance md)nrec formal source check.
+Fixpoint nested_exhaustive_constructors_with (search:nested_constructor_search) heads depth ind marker u md nrec actual sources :
  orec nested_template_request nested_template_response bool :=
  match sources with
  | []=>o_ret true
  | source::sources=>
    let formal:=firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars)))) in
-   orec_bind(nested_candidate_preferred declarations kn instance arities ind marker
-     (nested_template_instance md)nrec formal source
+   orec_bind(search ind marker md nrec formal source
      (fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads)depth marker u true
        (Ast.subst0(List.rev actual)(subst_instance u abstracted)))o_ret))
-     (fun accepted=>if accepted then nested_exhaustive_constructors declarations kn instance arities
+     (fun accepted=>if accepted then nested_exhaustive_constructors_with search
         heads depth ind marker u md nrec actual sources else o_ret false)
  end.
-Fixpoint nested_exhaustive_prefixes declarations kn instance arities heads depth ind marker u md actual sources candidates :
+Fixpoint nested_exhaustive_prefixes_with search heads depth ind marker u md actual sources candidates :
  orec nested_template_request nested_template_response bool :=
  match candidates with
  | [] => o_ret false
  | nrec :: candidates =>
-   orec_bind (nested_exhaustive_constructors declarations kn instance arities heads depth ind marker u md nrec actual sources)
+   orec_bind (nested_exhaustive_constructors_with search heads depth ind marker u md nrec actual sources)
     (fun accepted => if accepted then o_ret true else
-      nested_exhaustive_prefixes declarations kn instance arities heads depth ind marker u md actual sources candidates)
+      nested_exhaustive_prefixes_with search heads depth ind marker u md actual sources candidates)
  end.
 
-Definition nested_exhaustive_open declarations kn instance arities heads depth ind u args :
+Definition nested_exhaustive_open_with declarations kn search heads depth ind u args :
  orec nested_template_request nested_template_response bool :=
  match template_inductive declarations ind with
  | None => o_ret false
@@ -50,12 +58,12 @@ Definition nested_exhaustive_open declarations kn instance arities heads depth i
    then
      let sources := map (nested_template_source ind md) body.(Ast.Env.ind_ctors) in
      nested_template_call (nt_fresh (kn.1, (kn.2 ++ "_nested")%bs) heads args sources) (fun name =>
-       nested_exhaustive_prefixes declarations kn instance arities heads depth ind (mkInd name 0) u md actual sources
+       nested_exhaustive_prefixes_with search heads depth ind (mkInd name 0) u md actual sources
          (seq nrec (S md.(Ast.Env.ind_npars) - nrec)))
    else o_ret false
  end.
 
-Definition nested_exhaustive_argument_body declarations kn block_instance arities heads depth t :
+Definition nested_exhaustive_argument_body_with declarations kn block_instance arities search heads depth t :
  orec nested_template_request nested_template_response (bool) :=
 if nested_template_absent kn depth t then o_ret true else
    match t with
@@ -71,12 +79,22 @@ if nested_template_absent kn depth t then o_ret true else
        else if eqb ind.(inductive_mind) kn then
          o_ret (direct_positive_occurrence kn block_instance arities t &&
            forallb (nested_template_absent kn depth) args)
-       else nested_exhaustive_open declarations kn block_instance arities heads depth ind u args
+       else nested_exhaustive_open_with declarations kn search heads depth ind u args
      | _ => match nested_template_reduct declarations t with
        | Some reduct => nested_template_call (nt_argument heads depth reduct) o_ret
        | None => o_ret false end
      end
    end.
+
+Definition nested_exhaustive_constructors declarations kn instance arities:=
+ nested_exhaustive_constructors_with(nested_reduction_constructor_search declarations kn instance arities).
+Definition nested_exhaustive_prefixes declarations kn instance arities:=
+ nested_exhaustive_prefixes_with(nested_reduction_constructor_search declarations kn instance arities).
+Definition nested_exhaustive_open declarations kn instance arities:=
+ nested_exhaustive_open_with declarations kn(nested_reduction_constructor_search declarations kn instance arities).
+Definition nested_exhaustive_argument_body declarations kn instance arities:=
+ nested_exhaustive_argument_body_with declarations kn instance arities
+   (nested_reduction_constructor_search declarations kn instance arities).
 
 Definition nested_exhaustive_body declarations kn instance arities
  (request:nested_template_request):orec nested_template_request nested_template_response(nested_template_response request):=

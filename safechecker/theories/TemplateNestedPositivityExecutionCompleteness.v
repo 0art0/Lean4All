@@ -85,7 +85,7 @@ Proof.
      nested_orec_post post(worker(nt_argument heads depth raw))(fun result=>result=true)).
    { fix complete 9. intros incoming_heads Γ t heads_equal scoped erased missing valid_term positive.
      rw -erased. destruct(nested_template_absent kn depth(trans t))eqn:present.
-     { unfold worker;cbn[nested_exhaustive_body];unfold nested_exhaustive_argument_body. rw present. reflexivity. }
+     { unfold worker;cbn[nested_exhaustive_body];unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with. rw present. reflexivity. }
      destruct positive as
       [heads0 Γ0 t0 free
       |heads0 Γ0 args ind body count free current
@@ -101,10 +101,10 @@ Proof.
        * eapply direct_positive_occurrence_complete;eassumption.
        * rw -scoped. now apply nested_free_arguments.
      + cbn[nested_reduction_metadata]in valid_term. apply andb_and in valid_term as[valid_A valid_B].
-       unfold worker;cbn[nested_exhaustive_body];unfold nested_exhaustive_argument_body.
+       unfold worker;cbn[nested_exhaustive_body];unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
        rw present. cbn[trans]. rw -scoped(nested_absent_trans kn Γ0 A free).
        eapply(nested_executed_argument_call heads(vass na sA A::Γ0)B);eassumption.
-     + unfold worker;cbn[nested_exhaustive_body];unfold nested_exhaustive_argument_body.
+     + unfold worker;cbn[nested_exhaustive_body];unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
        rw present. cbn[trans]. rw -(trans_subst B[b]0) -scoped.
        apply nested_executed_argument_call;try assumption.
        eapply nested_reduction_metadata_let;exact valid_term.
@@ -118,7 +118,7 @@ Proof.
      + assert(found:existsb(fun h=>eqb h(ind,u))heads=true).
        { apply existsb_exists. exists(ind,u). split;[exact member|apply eqb_refl]. }
        pose proof(nested_free_arguments kn Γ0 args free)as absent. rw scoped in absent.
-       unfold worker;cbn[nested_exhaustive_body];unfold nested_exhaustive_argument_body. rw present.
+       unfold worker;cbn[nested_exhaustive_body];unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with. rw present.
        cbn[trans]. destruct args;cbn[map Ast.mkApps AstUtils.decompose_app]in absent|-*;rw found absent;reflexivity.
      + destruct ind as[name idx]. cbn in index. subst idx.
        pose proof(nested_executed_declared_head_inactive heads(mkInd name 0)u container body missing declared)as inactive.
