@@ -7,14 +7,14 @@
     crafted exports of [pipeline/fixtures/lean/crafted] ([NAME_out],
     [NAME_lean]; [12_universes] is [universes12]), except the big ones
     ([natVal_3000], [record_dep_proj]), which, like [DirectImport],
-    [QuotNoSound] and [AppliedProjection], are validated end to end by
-    [pipeline/run_tests.sh] (every Lean export the checker accepts is
-    validated, and its [--back] file is a fixpoint).  [recursors] and
+    [QuotNoSound] and [AppliedProjection], are compared end to end by
+    [pipeline/run_tests.sh] ([--explain] on every admissible Lean export
+    the checker accepts, whose [--back] file is a fixpoint).  [recursors] and
     [quot_primitives] (outputs only) carry the recursors of the three
     body forms and the quotient primitives for the mutations below.
 
     - The round trip ([roundtrip_ok], [back_lean] against [norm_lean],
-      which is [validate_d lean_spec]) holds on every embedded export,
+      which is [back_agrees_d lean_spec]) holds on every embedded export,
       including [imax_mask], where [c.{u,v} : Sort (imax u v)] is checked
       at mask 2 as [c : SProp].  The normal form of an export is a
       fixpoint of [canon_x] and [resolve] reads [lfile_of] of it back.
@@ -1813,7 +1813,7 @@ Definition lean_decls (ls : list string) : list xdecl :=
   | None => []
   end.
 
-(** The check of the pipeline ([DialectSpec.validate_d lean_spec]): the
+(** The round-trip comparison ([DialectSpec.back_agrees_d lean_spec]): the
     read-back of the checked environment prints as the normal form of the
     export. *)
 Definition roundtrip_env (Σ : option global_env) (lean : list string) : bool :=
@@ -2163,7 +2163,7 @@ Definition be00 : back_env := {| be_names := []; be_mask := 0 |}.
     ([names_at]). *)
 Example reference_kind :
   option_map (fun Σ => let G := benv_of Σ in
-    (is_some (lean_of_term G be00 None (tInd (ind Nat) [])), is_some (lean_of_term G be00 None (tConst Nat [])),
+    (is_some (lean_of_term G be00 (tInd (ind Nat) [])), is_some (lean_of_term G be00 (tConst Nat [])),
      names_at G Nat true, names_at G Nat false)) (fixture_env natVal_5_out) =
   Some (true, false, Some [], None).
 Proof. vm_compute. reflexivity. Qed.

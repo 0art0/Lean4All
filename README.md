@@ -11,12 +11,15 @@ The extracted pipeline `pipeline/checker.exe` reads both Lean exports
 (lean4export 3.1) and the `rocq4all` dialect of the same format
 ([export/FORMAT.md](export/FORMAT.md)), detected from the meta line, checks the
 environment with the direct kernel checker (`check_template_kernel_environment`),
-and prints the checked environment in the `rocq4all` dialect, after checking that
-it reads back as the input up to a normal form. The Lean reader and the
-translation are Rocq code (`export/theories/Lean*.v`, the translation
-unverified); the pipeline's soundness theorem is `unified_main_sound` in
-`safechecker/theories/TemplateExportPipeline.v`.
-Exit codes: 0 accept, 1 reject, 2 declined, parse error or unvalidated, 3 usage.
+and prints the checked environment in the `rocq4all` dialect. The verdict is the
+checker's. The checked environment reads back as the input up to a normal form, proved
+for admissible inputs: `rocq4all` files that are `rocq_admissible`, and Lean exports that
+are `lean_admissible` (constants, inductive types with their recursors and quotients,
+projections in constants only; every Lean export of the test suite except the fixtures
+that witness the exclusions, [export/FORMAT.md](export/FORMAT.md) section 15). The Lean reader and the translation are Rocq code
+(`export/theories/Lean*.v`); the pipeline's theorems are `unified_main_sound` and
+`unified_roundtrip` in `safechecker/theories/TemplateExportPipeline.v`.
+Exit codes: 0 accept, 1 reject, 2 declined or parse error, 3 usage.
 
 ## Layout
 

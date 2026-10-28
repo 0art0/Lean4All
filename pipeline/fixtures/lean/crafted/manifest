@@ -21,14 +21,51 @@
 # stay): the inductives Nat, PairBox, IndexProof with their recursors (the
 # three forms of a recursor body), and Eq with the four quotient primitives
 # (Quot.sound is not declared); the small checked
-# environments of export/theories/LeanBackFixtures.v.
+# environments of export/theories/LeanBackFixtures.v.  recursors and
+# ctor_param_conv are admissible: inductive types with parameters, the
+# latter with a constructor parameter certificate; so is quot_primitives.
+# quot_named_axiom (an axiom Quot.lift : Type, no quotient) is accepted and
+# does not round-trip: the read-back takes a declaration named Quot,
+# Quot.mk, Quot.lift or Quot.ind for the primitive and compares it with the
+# fixed constants (not admissible: LeanAdmissible.core_decl).
+# quot_lift_eq_axiom (quot_primitives with Eq an axiom of the inductive's
+# type) is rejected: the kernel's quotient schema requires the inductive Eq.
 # imax_mask declares c.{u,v} : Sort (imax u v) and d : c.{1,0}, so that c is
 # also checked at the sort mask 2 (v at SProp), where its type is SProp.
 # name_clash declares two axioms whose names render alike (`a.b` as one
-# component and as two): the checker accepts, and the round-trip check fails
-# because the Lean normal form identifies the two names (UNVALIDATED).
+# component and as two): the checker accepts, and the round trip fails
+# because the Lean normal form identifies the two names (not admissible:
+# the input has no normal form).
 # quot_sound_* declare Quot.sound as an axiom (of type Prop) and as a
 # definition: Quot.sound is an ordinary declaration, accepted.
+# consts_admissible is imax_mask with d : c.{1,1}, and two definitions (one
+# with a binder): an admissible export (LeanAdmissible.lean_admissible),
+# whose round trip is proved.
+# recs_admissible is a lean4export 3.1 export (Lean 4.33.1) of
+#   structure Pt where x : Nat; y : Nat
+#   inductive Two : Nat → Nat → Prop where | mk (a b : Nat) : Two b a
+#   noncomputable def swap (p : Pt) : Pt := Pt.rec (fun a b => Pt.mk b a) p
+# (constants swap, Two): an admissible export with recursors of the three
+# body forms (Nat.rec, Pt.rec, Two.rec).
+# ctor_bare_head and ctor_self_* are hand-written (Nat, an indexed F : Nat → Type,
+# axioms P : (Nat → Type) → Type and Q : (Nat → Nat) → Type).  ctor_bare_head
+# declares W with constructor fields P F, P (fun n => F n), Q Nat.succ,
+# let x := Nat.zero; F x and (fun t => t) Nat: an admissible export whose
+# constructor types the checker's view eta-expands.  ctor_self_chain
+# (I.mk : (fun n => I n) Nat.zero → I Nat.zero), ctor_self_let
+# (J.mk : (let x := Nat.zero; J) → J), ctor_self_letfun
+# (I.mk : (let f := fun n => I n; f Nat.zero) → I Nat.zero) and
+# ctor_self_bare (I.mk : (fun T => T Nat.zero) I → I Nat.zero) are
+# admissible exports with a chain headed by the constructor's own block,
+# written or the view's expansion of the bare I: the read-back, with the
+# block in place of its variable, contracts it as the Lean normal form does.
+# Lean's inductive elaboration keeps the let forms (as in ctor_self_let,
+# ctor_self_letfun) and beta-reduces the others.
+# ctor_proj is hand-written: a structure W with a field of type Type,
+# w : W := W.mk Nat, and an inductive T with T.mk : w.1 → T, a projection
+# in a constructor type, which no Lean export has.  It is accepted, and
+# round-trips, but is outside the proved fragment (not admissible:
+# LeanAdmissible.core_x).
 12_universes 0 ACCEPT
 13_universes 2 DECLINED
 axiom 0 ACCEPT
@@ -71,6 +108,16 @@ diff_2_547 2 PARSE ERROR
 recursors 0 ACCEPT
 quot_primitives 0 ACCEPT
 imax_mask 0 ACCEPT
-name_clash 2 UNVALIDATED
+name_clash 0 ACCEPT
 quot_sound_axiom 0 ACCEPT
 quot_sound_def 0 ACCEPT
+consts_admissible 0 ACCEPT
+recs_admissible 0 ACCEPT
+ctor_bare_head 0 ACCEPT
+ctor_self_chain 0 ACCEPT
+ctor_self_let 0 ACCEPT
+ctor_self_letfun 0 ACCEPT
+ctor_self_bare 0 ACCEPT
+quot_named_axiom 0 ACCEPT
+quot_lift_eq_axiom 1 REJECT
+ctor_proj 0 ACCEPT

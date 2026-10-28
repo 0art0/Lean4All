@@ -71,7 +71,7 @@
     - [norm_lean]: [lfile_of (canon_x (resolve f))], or the file
       [no_normal_form] when [resolve] or [canon_x] fails ([norm_lean_wf]);
       no [lfile_of] prints as [no_normal_form] ([print_no_normal_form]),
-      so a file without a normal form never validates.
+      so a file without a normal form never round-trips.
     - [print_xdecl]: a one-line rendering of a declaration (for
       diagnostics and the comparison of declarations at other masks).
 

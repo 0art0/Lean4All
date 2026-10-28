@@ -188,24 +188,27 @@ Proof.
 Qed.
 
 (** An environment registers no primitive type: no [tPrim] is then
-    typable, so the test below holds of every typed term. *)
+    typable, so the test below holds of every typed term.  (Generalized
+    from [primitive_free], an empty retroknowledge, to
+    [no_primitive_types]: the [tPrim] case only needs that no primitive
+    type is registered, and Lean's environments register the quotient
+    interface in the retroknowledge.) *)
 Ltac use_primitive_free :=
   repeat match goal with
-  | hf : primitive_free _, h : primitive_free _ -> _ |- _ => specialize (h hf)
+  | hf : no_primitive_types _, h : no_primitive_types _ -> _ |- _ => specialize (h hf)
   end.
 
 Theorem typing_supported {cf : checker_flags} {gc : GuardChecker} :
-  env_prop (fun Σ _ t _ => primitive_free Σ.1 -> pcuic_supported t)
-    (fun Σ _ j => primitive_free Σ.1 -> supported_judgment j) (fun _ _ => unit).
+  env_prop (fun Σ _ t _ => no_primitive_types Σ.1 -> pcuic_supported t)
+    (fun Σ _ j => no_primitive_types Σ.1 -> supported_judgment j) (fun _ _ => unit).
 Proof.
   apply typing_ind_env; intros; cbn [pcuic_supported]; rw ?andb_true_r;
     unfold supported_judgment, lift_wfb_term in *; cbn in *; use_primitive_free; rtoProp.
   all: try solve [intuition auto].
   all: try match goal with
-    h : primitive_constant _ ?tag = Some _, hf : primitive_free _ |- _ =>
-      exfalso; unfold primitive_free in hf; unfold primitive_constant in h;
-      rw hf in h; destruct tag; discriminate h end.
-  all: match goal with hf : primitive_free _ |- _ => rename hf into hfree end.
+    h : primitive_constant _ ?tag = Some _, hf : no_primitive_types _ |- _ =>
+      exfalso; rw hf in h; discriminate h end.
+  all: match goal with hf : no_primitive_types _ |- _ => rename hf into hfree end.
   - destruct X as (Htm & s & (_ & Hty) & _).
     destruct j as [[tm|] ty u r]; cbn in *; rtoProp.
     + split; [exact (Htm.2 hfree)|exact (Hty hfree)].
@@ -227,11 +230,11 @@ Proof.
 Qed.
 
 Corollary typed_supported {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  wf Σ.1 -> primitive_free Σ.1 -> Σ ;;; Γ |- t : T -> pcuic_supported t.
+  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ;;; Γ |- t : T -> pcuic_supported t.
 Proof. intros wfΣ hfree ty. exact (env_prop_typing typing_supported Σ wfΣ Γ t T ty hfree). Qed.
 
 Corollary typing_trans_supported {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  wf Σ.1 -> primitive_free Σ.1 -> Σ ;;; Γ |- t : T -> exportable (trans t).
+  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ;;; Γ |- t : T -> exportable (trans t).
 Proof. rw trans_supported. apply typed_supported. Qed.
 
 (** ** Substitution, lifting and contexts *)
@@ -483,15 +486,17 @@ Proof.
 Qed.
 
 Local Abbreviation Pj' := (fun (Σ : global_env_ext) (_ : context) (j : judgment) =>
-  primitive_free Σ.1 -> is_true (supported_judgment j)).
+  no_primitive_types Σ.1 -> is_true (supported_judgment j)).
 
 Lemma on_global_decls_supported univs retro decls :
-  on_global_univs univs -> retro = Retroknowledge.empty ->
+  on_global_univs univs -> no_primitive_types_retro retro ->
   on_global_decls Pj' univs retro decls ->
   forall decls', trans_global_decls decls = Some decls' ->
   forallb (fun kd => exportable_decl kd.2) decls'.
 Proof.
   intros cu hretro hdecls decls' tr. unfold trans_global_decls in tr.
+  apply (proj2 (no_primitive_types_retro_spec {| universes := univs; declarations := []; retroknowledge := retro |}))
+    in hretro.
   apply map_option_Some, All2_map_left_equiv in tr.
   assert (hall : All (fun kd => ∑ Σ, on_global_decl Pj Σ kd.1 kd.2) decls).
   { clear tr. induction hdecls as [|Σ kn d rest ih data]; constructor; [|exact ih].
@@ -509,13 +514,23 @@ Qed.
 End Declarations.
 
 (** Every term of the Template translation of a well-formed PCUIC
-    environment is supported by the export format. *)
-Theorem wf_trans_global_env_supported {cf : checker_flags} {gc : GuardChecker} (Σ : global_env)
+    environment registering no primitive type is supported by the export
+    format. *)
+Theorem wf_trans_global_env_supported_noprim {cf : checker_flags} {gc : GuardChecker} (Σ : global_env)
     (Σt : Ast.Env.global_env) :
-  wf Σ -> primitive_free Σ -> trans_global_env Σ = Some Σt -> exportable_env Σt.
+  wf Σ -> no_primitive_types Σ -> trans_global_env Σ = Some Σt -> exportable_env Σt.
 Proof.
   intros wfΣ hfree tr. pose proof (env_prop_sigma typing_supported Σ wfΣ) as [cu hdecls].
+  apply no_primitive_types_retro_spec in hfree.
   unfold trans_global_env in tr.
   destruct trans_global_decls as [decls'|] eqn:e; cbn in tr; [|discriminate].
   injection tr as <-. exact (on_global_decls_supported _ _ _ cu hfree hdecls _ e).
+Qed.
+
+Corollary wf_trans_global_env_supported {cf : checker_flags} {gc : GuardChecker} (Σ : global_env)
+    (Σt : Ast.Env.global_env) :
+  wf Σ -> primitive_free Σ -> trans_global_env Σ = Some Σt -> exportable_env Σt.
+Proof.
+  intros wfΣ hfree. apply wf_trans_global_env_supported_noprim; [exact wfΣ|].
+  now apply primitive_free_no_primitive_types.
 Qed.

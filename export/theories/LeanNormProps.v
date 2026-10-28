@@ -1918,12 +1918,12 @@ Qed.
 Lemma canon_quot_name k : canon_name (NStr "Quot" :: fst (quot_shape k)) = NStr "Quot" :: fst (quot_shape k).
 Proof. destruct k; reflexivity. Qed.
 
-Lemma canon_decl_idem H H' d d' :
+Lemma canon_decl_idem_at H H' m d d' :
   heads_eq H H' -> NoDup (map name_key (names_of d')) ->
-  canon_decl_at H 0 d = Some d' -> canon_decl_at H' 0 d' = Some d'.
+  canon_decl_at H m d = Some d' -> canon_decl_at H' 0 d' = Some d'.
 Proof.
   intros hh hnd. destruct d as [c|i|q]; cbn [canon_decl_at].
-  - destruct (cenv_at (xc_univs c) 0) as [ce|] eqn:hce; [|discriminate].
+  - destruct (cenv_at (xc_univs c) m) as [ce|] eqn:hce; [|discriminate].
     pose proof (proj1 (cenv_at_good _ _ _ hce)) as hg.
     destruct (canon_term H ce (xc_type c)) as [ty|] eqn:hty; [|discriminate].
     destruct (match xc_body c with Some b => _ | None => _ end) as [body|] eqn:hb; [|discriminate].
@@ -1932,12 +1932,12 @@ Proof.
     destruct (xc_body c) as [b|]; [|injection hb as <-; now rewrite canon_name_idem].
     destruct (canon_term H ce b) as [b'|] eqn:hb'; [|discriminate]. injection hb as <-.
     rewrite (tfix_canon_term _ _ _ _ hh (canon_term_tfix _ _ _ _ hg hb')), canon_name_idem. reflexivity.
-  - destruct (cenv_at (xi_univs i) 0) as [ce|] eqn:hce; [|discriminate].
+  - destruct (cenv_at (xi_univs i) m) as [ce|] eqn:hce; [|discriminate].
     pose proof (proj1 (cenv_at_good _ _ _ hce)) as hg.
     destruct (canon_term H ce (xi_type i)) as [ty|] eqn:hty; [|discriminate].
     destruct (pi_names (xi_nparams i) ty) as [params|] eqn:hp; [|discriminate].
     destruct (omap (canon_ctor H ce params) (xi_ctors i)) as [ctors|] eqn:hc; [|discriminate].
-    destruct (omap (canon_rec_at H (map xk_name ctors) 0) (xi_recs i)) as [recs|] eqn:hr; [|discriminate].
+    destruct (omap (canon_rec_at H (map xk_name ctors) m) (xi_recs i)) as [recs|] eqn:hr; [|discriminate].
     intros [= <-]. cbn [canon_decl_at xi_univs xi_type xi_name xi_nparams xi_nindices xi_recursive xi_ctors xi_recs].
     pose proof (canon_term_tfix _ _ _ _ hg hty) as hty'.
     rewrite (cenv_at_fix _ _ _ hce), (tfix_canon_term _ _ _ _ hh hty'), hp.
@@ -1956,15 +1956,20 @@ Proof.
     rewrite omap_fix.
     2:{ apply omap_Forall2 in hr. apply Forall_forall. intros r' hin.
         apply (Permutation_in r' (sort_by_perm _ recs)) in hin.
-        destruct (Forall2_In_r _ _ _ _ hr hin) as (r & _ & hr'). now apply (canon_rec_idem H H' _ 0 r). }
+        destruct (Forall2_In_r _ _ _ _ hr hin) as (r & _ & hr'). now apply (canon_rec_idem H H' _ m r). }
     rewrite (sort_by_idem (fun r => render_name (xrec_name r)) recs hrk), canon_name_idem. reflexivity.
-  - destruct (cenv_at (xq_univs q) 0) as [ce|] eqn:hce; [|discriminate].
+  - destruct (cenv_at (xq_univs q) m) as [ce|] eqn:hce; [|discriminate].
     pose proof (proj1 (cenv_at_good _ _ _ hce)) as hg.
     destruct (canon_term H ce (xq_type q)) as [ty|] eqn:hty; [|discriminate].
     intros [= <-]. cbn [canon_decl_at xq_univs xq_type xq_name xq_kind].
     rewrite (cenv_at_fix _ _ _ hce), (tfix_canon_term _ _ _ _ hh (canon_term_tfix _ _ _ _ hg hty)).
     now rewrite canon_name_idem.
 Qed.
+
+Lemma canon_decl_idem H H' d d' :
+  heads_eq H H' -> NoDup (map name_key (names_of d')) ->
+  canon_decl_at H 0 d = Some d' -> canon_decl_at H' 0 d' = Some d'.
+Proof. apply canon_decl_idem_at. Qed.
 
 (** *** Files *)
 

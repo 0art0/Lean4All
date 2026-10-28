@@ -39,6 +39,9 @@
     tests it performs (a variable [tRel j], an inductive, a universe
     instance compared with [Instance.eqb]), or, for the parameter types
     of a constructor, by equality of the printed terms ([same_term]).
+    One test is not upstream's: [step_project] declines the projection of
+    an inductive that is not the first of its block, which no translated
+    environment has (a Lean block has one body).
 
     Extraction: [translator_pfix] extracts to a [let rec] over the call
     tree ([computational_image], a [Wf.Fix]) and [orec_inst] to a plain
@@ -830,6 +833,9 @@ Definition step_project (g : genv) (ctx : Env.context) (k : nat) (c : term) : M 
   match h with
   | tConst k _ => if is_quot_kn k then mreject "Quot has no source projection interface" else mreject "projection of a non-inductive"
   | tInd i u =>
+    (* a Lean block has one body: an internal invariant check, which
+       LeanTranslateRun.step_project_ok needs (do not remove) *)
+    if negb (Nat.eqb (inductive_ind i) 0) then mdecline "assert false" else
     mlet (m, d) := mlift (idecl g i) in
     match Env.ind_indices d with
     | _ :: _ => mreject "projection of an indexed inductive"
@@ -1128,6 +1134,57 @@ Fixpoint all_some {A} (l : list (option A)) : option (list A) :=
   | None :: _ => None
   end.
 
+(** The body of a recursor before its relevances are annotated
+    ([build_recursor]): one of three forms (the eta-record, the indexed
+    singleton, the elimination of the major premise) under the
+    abstractions over the products [ds] of its type [ty], under a fixpoint
+    for a recursive inductive. *)
+Definition rec_body (env : uenv) (i : xind) (r : xrec) (k : kername) (ii : inductive)
+    (m : Env.mutual_inductive_body) (d : Env.one_inductive_body) (ty : term) (ds : Env.context)
+    (total prefix ni : nat) (p : predicate term) (branches : list (branch term)) : ires term :=
+  let eta := match Env.ind_ctors d, Env.ind_indices d with
+    | [cd], [] => Nat.eqb (List.length (Env.ind_projs d)) (List.length (Env.cstr_args cd))
+    | _, _ => false
+    end in
+  ilet indexed_fields := (match Env.ind_ctors d, branches with
+    | [cd], [_] =>
+      let nf := List.length (Env.cstr_args cd) in
+      if Sort.is_sprop (Env.ind_sort d) && forallb is_relevant (Env.cstr_args cd) &&
+         indices_permute_fields (Env.cstr_indices cd) nf then
+        let indices := list_init ni (fun j => rel (total - 1 - prefix - j)) in
+        ilet fields := imap (fun j => find_rel (nf - 1 - j) indices (Env.cstr_indices cd) 0) (seq 0 nf) in
+        IOk (all_some fields)
+      else IOk None
+    | _, _ => IOk None
+    end) in
+  ilet body := (if eta then
+      ilet cd := hd_i (Env.ind_ctors d) in
+      let nf := List.length (Env.cstr_args cd) in
+      let projections := list_init nf (fun j =>
+        tProj {| proj_ind := ii; proj_npars := Env.ind_npars m; proj_arg := j |} (rel 0)) in
+      ilet b := hd_i branches in
+      IOk (lambdas ds (subst0 (List.rev projections) (bbody b)))
+    else match indexed_fields with
+    | Some fields =>
+      (* When all fields of an indexed proposition are already supplied by
+         its indices, the branch can be instantiated from those indices. The
+         checker verifies its type, including equality of the constructor's
+         computed indices and the actual indices and proof irrelevance. *)
+      ilet b := hd_i branches in
+      IOk (lambdas ds (subst0 (List.rev fields) (bbody b)))
+    | None =>
+      IOk (lambdas ds (tCase {| ci_ind := ii; ci_npar := Env.ind_npars m; ci_relevance := Relevant |}
+        p (rel 0) branches))
+    end) in
+  (* Abstract only recursive references at the recursor's own instance. *)
+  ilet own := instance_of (map snd env) in
+  if xi_recursive i then
+    let body := lift0 1 body in
+    if bad_self_reference k own body then IDecline "universe-changing recursive recursor call" else
+    IOk (tFix [{| dname := binder (xrec_name r); dtype := ty; dbody := abstract_self k 0 body;
+                  rarg := total - 1 |}] 0)
+  else IOk body.
+
 Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (i : xind) (r : xrec) :
     M istate :=
   if negb (Nat.eqb (xrec_nmotives r) 1) || negb (Nat.eqb (xrec_nparams r) (xi_nparams i))
@@ -1167,48 +1224,7 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
     mret ({| bcontext := map decl_name (Env.cstr_args cd);
              bbody := app rhs (map (lift0 nf) (vars prefix total) ++ vars nf nf)%list |}, st))
     st (xi_ctors i) (Env.ind_ctors d) in
-  let eta := match Env.ind_ctors d, Env.ind_indices d with
-    | [cd], [] => Nat.eqb (List.length (Env.ind_projs d)) (List.length (Env.cstr_args cd))
-    | _, _ => false
-    end in
-  mlet indexed_fields := mlift (match Env.ind_ctors d, branches with
-    | [cd], [_] =>
-      let nf := List.length (Env.cstr_args cd) in
-      if Sort.is_sprop (Env.ind_sort d) && forallb is_relevant (Env.cstr_args cd) &&
-         indices_permute_fields (Env.cstr_indices cd) nf then
-        let indices := list_init ni (fun j => rel (total - 1 - prefix - j)) in
-        ilet fields := imap (fun j => find_rel (nf - 1 - j) indices (Env.cstr_indices cd) 0) (seq 0 nf) in
-        IOk (all_some fields)
-      else IOk None
-    | _, _ => IOk None
-    end) in
-  mlet body := (if eta then
-      mlet cd := mlift (hd_i (Env.ind_ctors d)) in
-      let nf := List.length (Env.cstr_args cd) in
-      let projections := list_init nf (fun j =>
-        tProj {| proj_ind := ii; proj_npars := Env.ind_npars m; proj_arg := j |} (rel 0)) in
-      mlet b := mlift (hd_i branches) in
-      mret (lambdas ds (subst0 (List.rev projections) (bbody b)))
-    else match indexed_fields with
-    | Some fields =>
-      (* When all fields of an indexed proposition are already supplied by
-         its indices, the branch can be instantiated from those indices. The
-         checker verifies its type, including equality of the constructor's
-         computed indices and the actual indices and proof irrelevance. *)
-      mlet b := mlift (hd_i branches) in
-      mret (lambdas ds (subst0 (List.rev fields) (bbody b)))
-    | None =>
-      mret (lambdas ds (tCase {| ci_ind := ii; ci_npar := Env.ind_npars m; ci_relevance := Relevant |}
-        p (rel 0) branches))
-    end) in
-  (* Abstract only recursive references at the recursor's own instance. *)
-  mlet own := mlift (instance_of (map snd env)) in
-  mlet body := (if xi_recursive i then
-      let body := lift0 1 body in
-      if bad_self_reference k own body then mdecline "universe-changing recursive recursor call" else
-      mret (tFix [{| dname := binder (xrec_name r); dtype := ty; dbody := abstract_self k 0 body;
-                     rarg := total - 1 |}] 0)
-    else mret body) in
+  mlet body := mlift (rec_body env i r k ii m d ty ds total prefix ni p branches) in
   mlet body := annotate (st_globals st) [] body in
   mlet s := sort_of (st_globals st) [] ty in
   mret (push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;

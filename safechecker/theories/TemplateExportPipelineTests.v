@@ -5,7 +5,8 @@
     [nat]: the import is a [p_ret] (the [rocq4all] dialect), whose
     definedness [import_env_print] gives, and returns the canonical form of
     [nat]'s environment; if the checker returns that environment, the
-    round-trip check passes and the run is accepted.  The checker itself
+    run is accepted (acceptance depends on the checker alone,
+    [unified_main_accepted]).  The checker itself
     ([check_template_kernel_environment]) is a partial function evaluated
     under a certificate, so it is run by the extracted executable
     ([pipeline/run_tests.sh]), not here. *)
@@ -34,7 +35,8 @@ Example nat_file_imports :
   LeanTranslate.ImportOk (ExportJsonEnv.canon_env nat_env).
 Proof. vm_compute. reflexivity. Qed.
 
-Example nat_file_validated :
+(** The checked environment is printed. *)
+Example nat_file_accepted :
   export_checked nat_file nat_env = CheckAccepted nat_file.
 Proof. vm_compute. reflexivity. Qed.
 

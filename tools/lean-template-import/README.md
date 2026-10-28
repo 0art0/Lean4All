@@ -38,16 +38,21 @@ can be checked again (`--rocq`) and prints to the same bytes.
 `--reprint` prints INPUT back in its own dialect without checking it
 (lean4export's files come back byte for byte).  `--bisect` reports, after
 a rejection by the checker, the first declaration whose prefix is rejected.
-An input is accepted only if the checked environment, read back in the
-dialect of the input, is the input up to the normal form of that dialect
-(the round-trip check, "What is proven"); `--explain` reports, after
-`UNVALIDATED`, the first declaration that differs (for a Lean export, also
-a declaration that does not read back, or an input without a normal form),
-and after `ACCEPT` that the input was validated.  `--back FILE` writes, after
-`ACCEPT`, the back-translation that was compared to FILE, in the dialect of
-the input: for a Lean export a lean4export 3.1 file (lean4export's own
-reader parses it), which the checker accepts again and whose own `--back`
-is the same file.
+The verdict is the checker's, in both dialects.  That the checked
+environment, read back, is the input up to the normal form ("What is
+proven") is proved for an admissible input: for a Lean export, constants,
+inductive types with their recursors and quotients, projections in
+constants only, which every Lean export of the tests is except the
+fixtures that witness the exclusions (`export/FORMAT.md` section 15).  After `ACCEPT` the shell reports on stderr whether a Lean
+export is admissible, and whether a `rocq4all` file is plain or
+admissible.  `--explain`, after `ACCEPT` of a Lean export, compares the
+read-back with the normal form of the input and reports that they agree
+(`agrees:`) or the first declaration that differs (also a declaration
+that does not read back, or an input without a normal form); it is
+diagnostics and does not change the verdict.  `--back FILE` writes, after
+`ACCEPT`, the back-translation to FILE, in the dialect of the input: for a
+Lean export a lean4export 3.1 file (lean4export's own reader parses it),
+which the checker accepts again and whose own `--back` is the same file.
 
 The executable uses compact byte-string slices backed by a private,
 memory-mapped input snapshot (`pipeline/byte_string.ml`). The shell copies
@@ -95,11 +100,10 @@ Verdicts (stdout) and exit codes:
 
 | exit | verdict | meaning |
 |---|---|---|
-| 0 | `ACCEPT` | the checker accepts the translated environment and the round-trip check passes |
+| 0 | `ACCEPT` | the checker accepts the imported environment |
 | 1 | `REJECT` | the checker rejects it, or the translation finds the export ill-formed (`rejected: ...` on stderr) |
 | 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: mutual or nested inductives, string literals, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
 | 2 | `PARSE ERROR` | the file parses in neither dialect |
-| 2 | `UNVALIDATED` | the checker accepted, but the checked environment is not the input up to the normal form (section "What is proven"; `unvalidated: ...` on stderr, `--explain` names the first differing declaration); `OUTPUT` is not written |
 | 3 | usage | a bad command line |
 
 Only the word `ACCEPT` on stdout means that the file was accepted; scripts
@@ -190,14 +194,9 @@ point it at `run.sh` (same arguments, same exit codes).
   mk q`), which the kernel's proof irrelevance makes definitionally the
   quotient. `Quot.lift@2` (`α : Type`, `β : SProp`) is `Quot.ind@0` at the
   constant motive. Each specialisation also has its certificate.
-* `Quot.sound` is declined: an export that declares it (as an axiom or
-  otherwise) is `DECLINED` as a whole, and an export that uses it without
-  declaring it is declined as an unexported dependency. The kernel's
-  quotient declarations would support it as an axiom (Lean's `Quot.sound`
-  is one), but the read-back does not know it yet. Lean's `funext`, proved
-  from `Quot.sound`, is therefore not importable either. Only the name
-  `Quot.sound` is refused: an axiom of another name with its statement is
-  translated as is.
+* `Quot.sound` is an ordinary axiom: the quotients are the kernel's
+  primitives, which have no representative projection, and the set model
+  admits it (`setmodel/theories/ConsistencySpec.v`, `quot_sound_type`).
 
 Only the environment checker can produce acceptance. Translation and relevance
 discovery are unverified (Rocq code ported from the old OCaml importer, with no
@@ -242,6 +241,19 @@ theorems in full.
   file imports to `ImportParseError` exactly when neither parser accepts it;
   `import_env_print`:
   `exportable_env Σ = true -> import_env (print_env Σ) ↦ ImportOk (canon_env Σ)`.
+* Dialect specifications (`export/theories/DialectSpec.v`): a dialect states
+  what its normal form identifies (`equiv_d`, with `norm_kernel_d`:
+  `norm_d f = norm_d f' <-> equiv_d f f'`) and what its read-back does not
+  tell apart (`back_equiv_d`, with `back_inj_d`). `back_agrees_d`, the
+  comparison the tests compute on fixtures, decides (R2) (`back_agrees_d_spec`);
+  two environments that agree with one input are `back_equiv_d`
+  (`back_agrees_d_inj`). For
+  `rocq4all` both relations are `TemplateErase.env_erased` (below); for Lean,
+  `back_equiv_d` is `lean_back_equiv` (`lean_back_inj` and `lean_back_cover`,
+  below) and `equiv_d` is `LeanEquiv.lean_equiv`, proved to be the kernel of
+  `norm_lean` (below). The laws make these relations
+  the place to read what acceptance means; they do not by themselves exclude
+  a trivial instance, the stated relations do.
 * The pipeline (`safechecker/theories/TemplateExportPipeline.v`):
   `unified_main_sound`, about the extracted program: if
   `unified_main sprop certificate s h = CheckAccepted out`, then
@@ -252,30 +264,75 @@ theorems in full.
   conclusion of the checker's `check_template_kernel_environment_sound`);
   `Σt` is exportable; `out = print_env Σt`, and `out` is of the `rocq4all`
   dialect, imports back to `canon_env Σt`, which is `env_equiv` to `Σt`, and
-  reprints to itself; and the input passes the round-trip check against
-  `Σt`. The checker's theorem does not relate `Σt` to `raw`; the round trip,
-  checked at run time (`UNVALIDATED` otherwise), does. For a `rocq4all`
-  input `s`, `unified_roundtrip_rocq` states that `s` parses to `raw`, and
-  `print_env (norm_template Σt) = print_env (norm_template raw)`, which parses
-  back to `norm_template raw`.  `norm_template`
-  (`export/theories/TemplateContract.v`) removes casts, erases the `pinvert`
-  annotation of matches (it is not compared), contracts eta-expanded
-  inductive and constructor heads (`fun x1 .. xn => I x1 .. xn` becomes `I`,
-  on both sides: the checker eta-expands bare and under-applied heads) and
-  takes the canonical form of the universe sets. So the round trip is exact up
-  to these; in particular the types of an inductive block, of its
-  constructors and of its projections are compared as well. A cast's type is not checked against
-  anything, and neither are the binder types of a contracted chain nor the
-  values and types of the `let`s in it; the `let` values are not used by the
-  body, which mentions only the chain's variables (`I x1 .. xn`).
-  For a Lean export `s`, the round trip is `unified_roundtrip_lean`: `s`
-  parses to `f`, the translation of `f` is `raw`, and the Lean file
-  `back_lean f Σt` read back from `Σt` (`export/theories/LeanBack.v`) prints
-  as `norm_lean f` and parses back to it. `norm_lean`
+  reprints to itself. Acceptance depends on the checker alone
+  (`unified_main_accepted`). The checker's soundness theorem does not
+  relate `Σt` to `raw`; `check_template_kernel_environment_view`
+  (`safechecker/theories/TemplateKernelView.v`) does, for either dialect:
+  `Σt = kernel_env_view raw`, a function of the input computed without
+  checking. It keeps the universes, the retroknowledge and the names and
+  order of the declarations, copies what the checker does not elaborate
+  (universes, relevances, sorts, `ind_kelim`, `ind_projs`, names and
+  counts), and replaces every term by the checker's view of it: casts
+  removed, bare and under-applied inductive types and constructors
+  eta-expanded; arities rebuilt from the viewed parameters and indices
+  (the checker requires the input's arity to be their products);
+  constructor fields viewed with the references to their own block named
+  and abstracted back. `unified_roundtrip` states the round trip for both
+  dialects in one shape (instances `unified_roundtrip_rocq` and
+  `unified_roundtrip_lean`); its clauses (R1) to (R4), the admissibility
+  hypotheses `rocq_admissible` and `lean_admissible`, and the fixtures of
+  `pipeline/fixtures/lean/crafted` that witness the exclusions are in
+  `export/FORMAT.md` section 15. An accepted input that is not admissible
+  has (R1) only.
+
+  `rocq_admissible f` is `ctors_plain f`: the view leaves every
+  constructor unchanged. `types_plain f` (the view leaves every type
+  unchanged, that is, no cast and no bare or under-applied inductive or
+  constructor in the types of constants, parameters, indices, arities and
+  constructors, and constructors refer to their block by its variable)
+  implies it, and then every declaration of `f` is in `Σt` with the same
+  type, universes and relevance (a constant) or as the same block, whole
+  (an inductive) (`rocq_decls_verbatim`): names and types are verbatim,
+  and only the bodies of constants are viewed. On every input, `f` and
+  `Σt` are `env_erased` once every constructor names its own block
+  (`kernel_name_env`, `rocq_named_erased`). Both properties are computed
+  from `f` alone, and the executable reports them on acceptance (stderr,
+  not a verdict). An input that is not admissible names its own block in
+  a constructor (`pipeline/tests/named_block`). This is the remaining
+  artefact of the normal forms: the view abstracts the block to its
+  variable and `norm_template` does not name it back, unlike the Lean
+  read-back of constructor types.
+
+  The two equivalences of (R4) are the kernels of the normal forms.
+  `env_erased` (`export/theories/TemplateErase.v`) is the kernel of
+  `norm_template` (`export/theories/TemplateContract.v`), which removes
+  casts, erases the `pinvert` annotation of matches, contracts
+  eta-expanded inductive and constructor heads (`fun x1 .. xn => I x1 ..
+  xn` becomes `I`) and takes the canonical form of the universe sets:
+  `norm_template_erased`, `norm_template Σ = norm_template Σ'` exactly
+  when `env_erased Σ Σ'`, which compares the universe sets as sets and the
+  declarations field by field, with terms up to `erased`, the reflexive,
+  transitive and congruence closure of cast removal, application
+  flattening and the eta-contraction of inductive and constructor heads
+  over a telescope, with `pinvert` not compared. So what a reader cannot
+  rely on, in an input that is not plain, is what the erasure drops: the
+  type of a cast (checked by the checker, but not in `Σt`) and the binder
+  names and types of an eta-expanded head; in constant bodies, also in a
+  plain input. `lean_equiv` (`export/theories/LeanEquiv.v`) is the kernel
+  of `norm_lean`: `norm_lean_equiv`, `norm_lean f = norm_lean f'` exactly
+  when `lean_equiv f f'`, that is, both have no normal form, or their
+  declarations match one to one, with names that render alike, universe
+  parameters that render alike, levels of equal value (`lev_equiv_eval`),
+  and expressions `xequiv`: the least congruent equivalence with `natVal`
+  literals as `Nat.succ` chains and eta-expanded inductive and constructor
+  heads as the head; constructors in order, their parameter binder names
+  not compared; recursors and rules in any order, one rule per
+  constructor; the theorem flag not compared.
+  `norm_lean`
   (`export/theories/LeanNorm.v`, `export/FORMAT.md` section 15) is the
   declarations as `resolve` reads them in a normal form: names compared by
   their dotted rendering (`a.b` as one component equals `a.b` as two, so a file
-  with both is `UNVALIDATED`), levels normalised by an independent semantics
+  with both has no normal form), levels normalised by an independent semantics
   of Lean levels, `natVal` as successor chains, eta-expanded heads
   contracted, constructor parameter binder names from the arity, theorems
   as definitions, recursor rules in constructor order, declarations
@@ -284,13 +341,12 @@ theorems in full.
   not read back (`lean_readable`: an inductive without recursors whose
   reserved recursor name `I.rec` renders as another declaration's name, or a
   recursor not named after its inductive in normal form, as for the
-  inductive `[""]`, or a declaration named `Quot.sound` in normal form,
-  which `resolve` declines), and the others listed in FORMAT.md section 15;
-  `--explain` says which) is
-  `UNVALIDATED` for certain (`lean_validated_normal_form`), and so is a
-  file that declares `Quot`, `Quot.mk`, `Quot.lift` or `Quot.ind` other
-  than as the quotient primitives (or their specialisations at a sort mask),
-  or a file with quotients that declares `Eq` other than as an inductive. Every specialisation of a declaration at a sort mask (a universe
+  inductive `[""]`), and the others listed in FORMAT.md section 15;
+  `--explain` says which) does not round-trip, for certain
+  (`print_no_normal_form`), and neither does a file that declares `Quot`,
+  `Quot.mk`, `Quot.lift` or `Quot.ind` other than as the quotient
+  primitives.
+  Every specialisation of a declaration at a sort mask (a universe
   parameter at `SProp`) is compared with the input's declaration at that
   mask. Not compared: what `resolve` drops (`mdata`, binder infos, `nondep`,
   hints, safety, `all`, `isReflexive`, `k`), the `def`/`thm`/`opaque` tag,
@@ -303,7 +359,8 @@ theorems in full.
   with Lean's (by the same author as the translation's). The read-back cannot
   read two essentially different checked environments as one file
   (`export/theories/LeanBackInj.v`, FORMAT.md section 13):
-  `lean_back_inj f Σ Σ' g`, if `back_lean f Σ = Some g` and
+  `lean_back_inj f Σ Σ' g` (packaged with `lean_back_cover` as
+  `DialectSpec.lean_back_equiv Σ Σ'`), if `back_lean f Σ = Some g` and
   `back_lean f Σ' = Some g`, then any two declarations of `norm_template Σ`
   and `norm_template Σ'` with the same kernel name (after `canon_kn`, which
   identifies Lean names that render alike) are equal up to an erasure of
@@ -323,11 +380,14 @@ theorems in full.
   (`quot_const_ok`), and the
   `LeanDirectCtorParams` certificates, whose information is inlined into
   the constructor types (a residual, FORMAT.md section 15). This rests
-  on run-time checks of the read-back (kinds of references, every reading
+  on the checks the read-back makes (kinds of references, every reading
   in normal form, distinct kernel names, a structural comparison with the
   input's normal form); the declaration-level lemmas are in
   `export/theories/LeanErase.v`. `unified_roundtrip`
   states the round trip for both dialects at once.
+* The kernel of the Lean normal form (`export/theories/LeanEquiv.v`,
+  closed): `norm_lean_equiv`, `norm_lean f = norm_lean f' <-> lean_equiv f f'`,
+  with no side condition (above; FORMAT.md section 13).
 * The Lean normal form (`export/theories/LeanNormProps.v`): `norm_lean` is
   idempotent on files that have a normal form, and `resolve` reads the
   printed normal form back to the compared declarations
@@ -363,12 +423,12 @@ claimed. The consistency results in `setmodel/` instead concern
 
 This first implementation supports single inductives, ordinary and dependent
 recursors, recursive data, records, unit eta, SProp elimination, quotients
-without `Quot.sound`, and natural literals up to 100000 (the direct kernel
+with `Quot.sound`, and natural literals up to 100000 (the direct kernel
 checker's time and memory grow quadratically with the successor chain: a
 literal of 10000 takes about 25 s and 2.4 GB, one of 100000 does not finish
 within the tests' timeout). Mutually defined
-inductives, nested inductive encodings, string literals and `Quot.sound` (with
-everything that uses it, such as `funext`) are explicitly declined. Legacy text
+inductives, nested inductive encodings and string literals are explicitly
+declined. Legacy text
 exports are not read.
 
 Kernel restrictions still apply: reduction of recursive `Acc` over proofs is not
@@ -397,8 +457,6 @@ when both import, the same Template environment, except for:
 5. No budget: the old importer declined after 10^7 translation steps; here
    the translation runs until it finishes.  A stack overflow is `DECLINED`
    (2) in both.
-6. A declaration of `Quot.sound` is declined (2) here (added after the port,
-   see "What is constructed"); the old importer kept it as an axiom.
 
 The translation follows the old importer's last version (commit `acd934f5b`),
 including its constructor parameters, projection types, match indices and
@@ -422,8 +480,9 @@ The test driver also mutates proof bodies, recursor types/rules, declaration
 names, and universe parameters to check rejection.
 `tests/QuotImport.lean` covers the four quotient lift specializations, their
 computation rules, induction, and two theorems proved by `Quot.sound`; its
-export `QuotImport.ndjson` declares `Quot.sound` and is `DECLINED`, as are
-mutations declaring it at another type, as a theorem, or not at all.
+export `QuotImport.ndjson` declares `Quot.sound` and is accepted; mutations
+declaring it at another type or as a theorem are rejected, and one not
+declaring it is declined.
 `QuotNoSound.ndjson`, the export of the roots other than the two `Quot.sound`
 theorems (the first 447 lines of `QuotImport.ndjson`), is accepted; its
 mutations check primitive signatures, metadata, and the source elimination

@@ -9,8 +9,17 @@ The seed is fixed, so a run is reproducible.
 The mutations are those of the differential run of the port against the
 old OCaml importer (README.md): an id field of a record is replaced by an
 earlier id of the right table, a number is shifted, a boolean flipped.  The
-verdicts were compared with upstream's there; here only the absence of
-crashes is checked, and the verdict counts are printed."""
+verdicts were compared with upstream's there; here the absence of crashes
+is checked, the verdict counts are printed, and on an accepted mutant that
+is admissible (LeanAdmissible: its round trip is proved) the comparison of
+normal forms that --explain runs must agree.  The sources are admissible,
+so that their mutants often are: the exports DirectImport, QuotNoSound,
+AppliedProjection and ProofRecordEta and nine crafted fixtures
+(pipeline/fixtures/lean/crafted: constants, a constant at the sort mask 2,
+an inductive type without recursor, inductive types with recursors,
+constructor types the view eta-expands, inductive types with parameters, a
+constructor parameter certificate, a projection in either form, the
+quotient primitives)."""
 import argparse
 import copy
 import json
@@ -96,9 +105,18 @@ def mutate(rng, recs):
 
 
 failures = 0
-for index, fixture in enumerate(("DirectImport.ndjson", "QuotNoSound.ndjson")):
+CRAFTED = HERE.parent.parent.parent / "pipeline" / "fixtures" / "lean" / "crafted"
+admissible_checked = 0
+for index, source in enumerate((HERE / "DirectImport.ndjson", HERE / "QuotNoSound.ndjson",
+                                CRAFTED / "consts_admissible.ndjson", CRAFTED / "no_recs_nonrec.ndjson",
+                                CRAFTED / "recs_admissible.ndjson", CRAFTED / "ctor_bare_head.ndjson",
+                                CRAFTED / "recursors.ndjson", CRAFTED / "ctor_param_conv.ndjson",
+                                HERE / "AppliedProjection.ndjson", HERE / "ProofRecordEta.ndjson",
+                                CRAFTED / "record_dep_proj.ndjson", CRAFTED / "imax_mask.ndjson",
+                                CRAFTED / "quot_primitives.ndjson")):
+    fixture = source.name
     rng = random.Random(args.seed * 2 + index)
-    records = [json.loads(line) for line in (HERE / fixture).read_text().splitlines()]
+    records = [json.loads(line) for line in source.read_text().splitlines()]
     stats = {}
     for k in range(args.count):
         recs = None
@@ -108,10 +126,14 @@ for index, fixture in enumerate(("DirectImport.ndjson", "QuotNoSound.ndjson")):
             path = Path(directory) / "mutation.ndjson"
             path.write_text("".join(json.dumps(r) + "\n" for r in recs))
             try:
-                result = subprocess.run([str(executable), str(path)], capture_output=True,
+                result = subprocess.run([str(executable), "--explain", str(path)], capture_output=True,
                                         text=True, timeout=timeout)
                 verdict = (result.stdout.strip() or "no verdict") + f" ({result.returncode})"
                 bad = result.returncode not in (0, 1, 2) or not result.stdout.strip()
+                if result.stdout.strip() == "ACCEPT" and result.stderr.startswith("admissible:"):
+                    admissible_checked += 1
+                    if "\nagrees:" not in result.stderr:
+                        bad, verdict = True, "admissible ACCEPT whose normal forms differ"
             except subprocess.TimeoutExpired:
                 verdict, bad = "TIMEOUT", True
             stats[verdict] = stats.get(verdict, 0) + 1
@@ -122,5 +144,6 @@ for index, fixture in enumerate(("DirectImport.ndjson", "QuotNoSound.ndjson")):
                     args.keep.mkdir(parents=True, exist_ok=True)
                     (args.keep / f"fail_{args.seed}_{index}_{k}.ndjson").write_text(path.read_text())
     print(f"{fixture}: " + ", ".join(f"{v}: {n}" for v, n in sorted(stats.items())))
+print(f"admissible accepted mutants, round trip checked: {admissible_checked}")
 print(f"failures: {failures}")
 raise SystemExit(1 if failures else 0)

@@ -1,12 +1,12 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Dialect specifications: tests
 
-    [validate_d rocq_spec] accepts an environment against itself (quoted
+    [back_agrees_d rocq_spec] accepts an environment against itself (quoted
     environments with a primitive record, a cast and a match with
     [pinvert]), against its eta-expanded, cast or [pinvert]-annotated
     variants, and refuses a renamed constant, a dropped declaration and a
     changed body; [first_mismatch_rocq] names the declaration.
-    [validate_d lean_spec] accepts small checked Lean exports against
+    [back_agrees_d lean_spec] accepts small checked Lean exports against
     their exports ([LeanBackFixtures]) and refuses hand-made mismatches:
     another body, a missing declaration, another export, the type at a
     sort mask that a specialisation of the mask-0 normal form would give,
@@ -25,13 +25,13 @@ Import ListNotations.
 Local Open Scope bs_scope.
 Set Default Goal Selector "!".
 
-Example validate_point : validate_d rocq_spec (fst quoted_point) (fst quoted_point) = true.
+Example agrees_point : back_agrees_d rocq_spec (fst quoted_point) (fst quoted_point) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example validate_cofix : validate_d rocq_spec (fst quoted_cofix) (fst quoted_cofix) = true.
+Example agrees_cofix : back_agrees_d rocq_spec (fst quoted_cofix) (fst quoted_cofix) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example validate_inverted : validate_d rocq_spec (fst quoted_inverted) (fst quoted_inverted) = true.
+Example agrees_inverted : back_agrees_d rocq_spec (fst quoted_inverted) (fst quoted_inverted) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** Mutations of [Nat.add] *)
@@ -61,16 +61,16 @@ Definition set_body (b : term) (kd : kername * global_decl) : kername * global_d
 Definition changed : global_env :=
   map_first (set_body (tLambda (na "n") tnat (tLambda (na "m") tnat (tRel 0)))) add_env.
 
-Example add_validates : validate_d rocq_spec add_env add_env = true.
+Example add_agrees : back_agrees_d rocq_spec add_env add_env = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example renamed_refused : validate_d rocq_spec add_env renamed = false.
+Example renamed_refused : back_agrees_d rocq_spec add_env renamed = false.
 Proof. vm_compute. reflexivity. Qed.
 
-Example dropped_refused : validate_d rocq_spec add_env dropped = false.
+Example dropped_refused : back_agrees_d rocq_spec add_env dropped = false.
 Proof. vm_compute. reflexivity. Qed.
 
-Example changed_refused : validate_d rocq_spec add_env changed = false.
+Example changed_refused : back_agrees_d rocq_spec add_env changed = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example changed_explained :
@@ -116,21 +116,21 @@ Definition succ_case (inv : option (list term)) :=
        [{| bcontext := []; bbody := tApp succ [tRel 0] |};
         {| bcontext := [na "k"]; bbody := tApp succ_eta [tRel 1] |}]).
 
-Example eta_validates : validate_d rocq_spec (succ_env succ) (succ_env succ_eta) = true.
+Example eta_agrees : back_agrees_d rocq_spec (succ_env succ) (succ_env succ_eta) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example eta_validates_sym : validate_d rocq_spec (succ_env succ_eta) (succ_env succ) = true.
+Example eta_agrees_sym : back_agrees_d rocq_spec (succ_env succ_eta) (succ_env succ) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example cast_validates : validate_d rocq_spec (succ_env succ_cast) (succ_env succ) = true.
+Example cast_agrees : back_agrees_d rocq_spec (succ_env succ_cast) (succ_env succ) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example pinvert_validates :
-  validate_d rocq_spec (succ_env (succ_case None)) (succ_env (succ_case (Some []))) = true.
+Example pinvert_agrees :
+  back_agrees_d rocq_spec (succ_env (succ_case None)) (succ_env (succ_case (Some []))) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (** A different constructor is not identified. *)
-Example zero_refused : validate_d rocq_spec (succ_env succ) (succ_env (tConstruct ind_nat 0 [])) = false.
+Example zero_refused : back_agrees_d rocq_spec (succ_env succ) (succ_env (tConstruct ind_nat 0 [])) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** Lean exports *)
@@ -143,19 +143,19 @@ Definition lean_of (ls : list string) : lfile :=
 Definition env_of (ls : list string) : global_env :=
   match parse_env (LF.unlines ls) with Some Σ => Σ | None => empty_global_env end.
 
-Example lean_validates :
-  map (fun '(o, l) => validate_d lean_spec (lean_of l) (env_of o))
+Example lean_agrees :
+  map (fun '(o, l) => back_agrees_d lean_spec (lean_of l) (env_of o))
     [(LF.natVal_5_out, LF.natVal_5_lean); (LF.imax_mask_out, LF.imax_mask_lean);
      (LF.ctor_param_conv_out, LF.ctor_param_conv_lean)] = [true; true; true].
 Proof. vm_compute. reflexivity. Qed.
 
-Example spec_of_lean : validate_d (spec_of DLean) (lean_of LF.axiom_lean) (env_of LF.axiom_out) = true.
+Example spec_of_lean : back_agrees_d (spec_of DLean) (lean_of LF.axiom_lean) (env_of LF.axiom_out) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition five_body (t : term) : global_env := LF.update LF.five (LF.map_const (LF.with_body (fun _ => t)))
   (env_of LF.natVal_5_out).
 
-Example lean_other_body : validate_d lean_spec (lean_of LF.natVal_5_lean) (five_body (tRel 0)) = false.
+Example lean_other_body : back_agrees_d lean_spec (lean_of LF.natVal_5_lean) (five_body (tRel 0)) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition line (t : string) : string := t ^ String.String "010"%byte String.EmptyString.
@@ -174,14 +174,14 @@ Example lean_mask_explain :
 Proof. vm_compute. reflexivity. Qed.
 
 Example lean_missing :
-  validate_d lean_spec (lean_of LF.natVal_5_lean) (LF.without LF.five (env_of LF.natVal_5_out)) = false.
+  back_agrees_d lean_spec (lean_of LF.natVal_5_lean) (LF.without LF.five (env_of LF.natVal_5_out)) = false.
 Proof. vm_compute. reflexivity. Qed.
 
-Example lean_other_export : validate_d lean_spec (lean_of LF.axiom_lean) (env_of LF.natVal_5_out) = false.
+Example lean_other_export : back_agrees_d lean_spec (lean_of LF.axiom_lean) (env_of LF.natVal_5_out) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example lean_mask_specialised :
-  validate_d lean_spec (lean_of LF.imax_mask_lean)
+  back_agrees_d lean_spec (lean_of LF.imax_mask_lean)
     (match LF.imax_specialised with Some Σ => Σ | None => empty_global_env end) = false.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -197,17 +197,17 @@ Definition c_at_2_univs (us : universes_decl) : global_env :=
   LF.update LF.c_at_2 (LF.map_const (with_univs us)) (env_of LF.imax_mask_out).
 
 Example lean_mask_univs_same :
-  validate_d lean_spec (lean_of LF.imax_mask_lean) (c_at_2_univs (Polymorphic_ctx ([nNamed "u"], expected_constraints 1)))
+  back_agrees_d lean_spec (lean_of LF.imax_mask_lean) (c_at_2_univs (Polymorphic_ctx ([nNamed "u"], expected_constraints 1)))
   = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Example lean_mask_univs_name :
-  validate_d lean_spec (lean_of LF.imax_mask_lean) (c_at_2_univs (Polymorphic_ctx ([nNamed "w"], expected_constraints 1)))
+  back_agrees_d lean_spec (lean_of LF.imax_mask_lean) (c_at_2_univs (Polymorphic_ctx ([nNamed "w"], expected_constraints 1)))
   = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example lean_mask_univs_cstrs :
-  validate_d lean_spec (lean_of LF.imax_mask_lean) (c_at_2_univs (Polymorphic_ctx ([nNamed "u"], UnivConstraintSet.empty)))
+  back_agrees_d lean_spec (lean_of LF.imax_mask_lean) (c_at_2_univs (Polymorphic_ctx ([nNamed "u"], UnivConstraintSet.empty)))
   = false.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -225,7 +225,7 @@ Definition with_extra (Σ : global_env) : global_env :=
                        cst_relevance := Relevant; cst_quot := None |}) :: declarations Σ;
      retroknowledge := retroknowledge Σ |}.
 
-Example lean_extra_decl : validate_d lean_spec (lean_of LF.natVal_5_lean) (with_extra (env_of LF.natVal_5_out)) = false.
+Example lean_extra_decl : back_agrees_d lean_spec (lean_of LF.natVal_5_lean) (with_extra (env_of LF.natVal_5_out)) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example lean_extra_decl_explain :
@@ -245,10 +245,10 @@ Definition renamed_head (t : term) : term :=
 Definition box_rec_renamed : global_env :=
   LF.update (kn_rec LF.Box_rec 0) (LF.map_const (LF.with_body (LF.inside renamed_head))) (env_of LF.ctor_param_conv_out).
 
-Example lean_box_rec : validate_d lean_spec (lean_of LF.ctor_param_conv_lean) (env_of LF.ctor_param_conv_out) = true.
+Example lean_box_rec : back_agrees_d lean_spec (lean_of LF.ctor_param_conv_lean) (env_of LF.ctor_param_conv_out) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example lean_box_rec_renamed : validate_d lean_spec (lean_of LF.ctor_param_conv_lean) box_rec_renamed = false.
+Example lean_box_rec_renamed : back_agrees_d lean_spec (lean_of LF.ctor_param_conv_lean) box_rec_renamed = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example lean_box_rec_renamed_explain :

@@ -23,15 +23,15 @@
       [LevelExprSet.elements]; [Set] and named levels have no reading.
       [lean_of_instance] reads a universe instance back, putting level
       zero at the masked positions.
-    - Terms: [lean_of_term], including the inductive block of a
-      constructor type ([block_ctx]: its [tRel] is the inductive) and
-      both forms of a projection, [tProj] and the one-branch [tCase] of
-      [LeanTranslate.step_project] (never on [Quot]).  Fixpoints, casts
-      and every other shape have no reading.
+    - Terms: [lean_of_term], including both forms of a projection,
+      [tProj] and the one-branch [tCase] of [LeanTranslate.step_project]
+      (never on [Quot]).  Fixpoints, casts and every other shape have no
+      reading.
     - Declarations, read at a [back_env] and compared up to relevance
       ([erase_relevance], [same_upto_relevance]), which [annotate]
       computes: [back_ind] reads an inductive block ([build_inductive]),
-      its constructor types under the block's [tRel]; a constructor
+      its constructor types with the block in place of its [tRel], in
+      normal form ([back_ctor]); a constructor
       whose parameter types differ from the arity's has a certificate
       ([build_ctor], [is_ctor_params_cert]) whose shape is checked
       ([ctor_type_of_cert], [ctor_params_cert_ok]) and whose types are
@@ -42,10 +42,10 @@
       eta-record or indexed-singleton form; every applied variable,
       projection and field is checked, the rules are read in the order of
       the constructors ([rec_heads] is the structural part: the rule
-      heads, before they are read).  The [Quot] blocks and the constants
-      [Quot.lift] and [Quot.ind] are compared with the fixed terms of
-      [LeanQuotient] ([quot_block_ok], [quot_const_ok]), never read; the
-      quotient certificates give the exported types ([back_quot_cert]).
+      heads, before they are read).  The quotient primitives are compared
+      with the fixed constants of [LeanQuotient] ([quot_const_ok]), never
+      read; the quotient certificates give the exported types
+      ([back_quot_cert]).
       [back_const] reads a constant ([build_constant]; a theorem comes
       back as a definition).
       Universe constraints are not derived (a declaration is checked
@@ -72,8 +72,9 @@
       mask-0 declarations in normal form.
 
     Main results: [decode_kn_kn], [decode_kn_rec], [decode_kn_spec].  That
-    the readings read the translation's output back is not proved (nothing
-    is proved about the translation); their use is a run-time comparison.
+    the readings read the translation's output back is proved on an
+    admissible input ([LeanReadback], [TemplateLeanRoundtrip]); elsewhere
+    it is tested.
     What a reading determines is proved in [LeanErase] and [LeanBackInj]:
     two checked environments that read back as the same file are equal up
     to an erasure of derived data ([lean_of_term_inj], [lean_back_inj]). *)
@@ -286,13 +287,6 @@ Definition univ_arity (G : benv) (isind : bool) (k : kername) (m : N) : option n
 
 (** ** Terms *)
 
-(** Inside a constructor type: the inductive block [bc_kn] is [tRel
-    bc_depth], read as the inductive at its own instance [bc_us]. *)
-Record block_ctx := { bc_kn : kername; bc_depth : nat; bc_us : list xlev }.
-
-Definition under (blk : option block_ctx) : option block_ctx :=
-  option_map (fun b => {| bc_kn := b.(bc_kn); bc_depth := S b.(bc_depth); bc_us := b.(bc_us) |}) blk.
-
 (** The Lean name of a declaration that is not a recursor. *)
 Definition decl_name_of (k : kername) : option lean_name :=
   match decode_kn k with
@@ -333,18 +327,9 @@ Definition reference_of (G : benv) (be : back_env) (isind : bool) (k : kername) 
   | None => None
   end.
 
-Fixpoint lean_of_term (G : benv) (be : back_env) (blk : option block_ctx) (t : term) :
-    option xexpr :=
+Fixpoint lean_of_term (G : benv) (be : back_env) (t : term) : option xexpr :=
   match t with
-  | tRel i =>
-    match blk with
-    | None => Some (XBVar (N.of_nat i))
-    | Some b =>
-      if Nat.ltb i b.(bc_depth) then Some (XBVar (N.of_nat i))
-      else if Nat.eqb i b.(bc_depth) then
-        n <- decl_name_of b.(bc_kn) ;; Some (XConst n b.(bc_us))
-      else None
-    end
+  | tRel i => Some (XBVar (N.of_nat i))
   | tSort s => option_map XSort (lean_of_sort be s)
   | tConst k u =>
     match decode_kn k with
@@ -357,37 +342,33 @@ Fixpoint lean_of_term (G : benv) (be : back_env) (blk : option block_ctx) (t : t
   | tConstruct {| inductive_mind := k; inductive_ind := 0 |} j u =>
     n <- ctor_name G k j ;; r <- reference_of G be true k u ;; Some (XConst n (snd r))
   | tApp f args =>
-    f' <- lean_of_term G be blk f ;;
-    args' <- omap (lean_of_term G be blk) args ;;
+    f' <- lean_of_term G be f ;;
+    args' <- omap (lean_of_term G be) args ;;
     Some (fold_left XApp args' f')
   | tProd na A B =>
-    A' <- lean_of_term G be blk A ;; B' <- lean_of_term G be (under blk) B ;;
+    A' <- lean_of_term G be A ;; B' <- lean_of_term G be B ;;
     Some (XPi (name_of_binder na) A' B')
   | tLambda na A b =>
-    A' <- lean_of_term G be blk A ;; b' <- lean_of_term G be (under blk) b ;;
+    A' <- lean_of_term G be A ;; b' <- lean_of_term G be b ;;
     Some (XLam (name_of_binder na) A' b')
   | tLetIn na v A b =>
-    v' <- lean_of_term G be blk v ;; A' <- lean_of_term G be blk A ;;
-    b' <- lean_of_term G be (under blk) b ;;
+    v' <- lean_of_term G be v ;; A' <- lean_of_term G be A ;;
+    b' <- lean_of_term G be b ;;
     Some (XLet (name_of_binder na) A' v' b')
   | tProj {| proj_ind := {| inductive_mind := k; inductive_ind := 0 |}; proj_arg := j |} c =>
     (* [step_project] refuses the projections of [Quot] *)
     if is_quot_kn k then None else
-    n <- decl_name_of k ;; c' <- lean_of_term G be blk c ;; Some (XProj n (N.of_nat j) c')
+    n <- decl_name_of k ;; c' <- lean_of_term G be c ;; Some (XProj n (N.of_nat j) c')
   | tCase {| ci_ind := {| inductive_mind := k; inductive_ind := 0 |} |} p c
       [{| bcontext := bctx; bbody := tRel r |}] =>
     (* [step_project]'s elimination: one branch returning field
        [nf - 1 - r]; the predicate is derived data and is not read.  Not
        on [Quot]: the bodies of [Quot.lift] and [Quot.ind] contain such a
        case, and are checked as fixed terms instead. *)
-    match p.(pcontext) with
-    | [_] =>
-      if negb (is_quot_kn k) && Nat.ltb r (List.length bctx) then
-        n <- decl_name_of k ;; c' <- lean_of_term G be blk c ;;
-        Some (XProj n (N.of_nat (List.length bctx - 1 - r)) c')
-      else None
-    | _ => None
-    end
+    if negb (is_quot_kn k) && Nat.ltb r (List.length bctx) then
+      n <- decl_name_of k ;; c' <- lean_of_term G be c ;;
+      Some (XProj n (N.of_nat (List.length bctx - 1 - r)) c')
+    else None
   | _ => None
   end.
 
@@ -486,8 +467,9 @@ Definition univs_ok_at (plain : bool) (be : back_env) (u : universes_decl) : boo
 
 Definition univs_ok (be : back_env) (u : universes_decl) : bool := univs_ok_at false be u.
 
-(** [Eq] at mask 0 is the kernel's [Eq] of the quotient schema: no
-    constraints ([LeanTranslate.step_ensure]). *)
+(** A declaration named [Eq] at mask 0 has no constraints
+    ([LeanTranslate.step_ensure]: the kernel's [Eq] of the quotient
+    schema). *)
 Definition is_eq0 (k : kername) : bool :=
   match decode_kn k with Some (n, m, false) => N.eqb m 0 && name_eqb (canon_name n) eq_name | _ => false end.
 
@@ -501,14 +483,9 @@ Definition univs_eqb (u u' : universes_decl) : bool :=
   end.
 
 (** The instance of a declaration at its own universes ([instance_of] of
-    the sorts of [universe_context]), and the same as Lean levels: zero at
-    the masked parameters. *)
+    the sorts of [universe_context]). *)
 Definition own_instance (be : back_env) : Instance.t :=
   map (fun i => Universe.of_level (Level.lvar i)) (seq 0 (List.length (unmasked be))).
-
-Definition own_levels (be : back_env) : list xlev :=
-  map (fun '(i, n) => if N.testbit be.(be_mask) (N.of_nat i) then LvZero else LvParam n)
-    (combine (seq 0 (List.length be.(be_names))) be.(be_names)).
 
 (** *** Binders and abstraction *)
 
@@ -540,7 +517,8 @@ Definition same_head (r t : term) : bool :=
     of an inductive block in its constructor types): [tRel depth] is [r];
     a variable beyond it, a literal reference to what [r] refers to
     ([same_head]), or a subterm that [abstract_self] does not visit, has
-    no reading. *)
+    no reading. The predicate of a [tCase] is derived data and is copied
+    unchanged. *)
 Fixpoint unabstract (r : term) (depth : nat) (t : term) : option term :=
   match t with
   | tRel i => if Nat.eqb i depth then Some r else if Nat.ltb i depth then Some t else None
@@ -555,13 +533,10 @@ Fixpoint unabstract (r : term) (depth : nat) (t : term) : option term :=
     Some (tLetIn na v' a' b')
   | tApp f xs => f' <- unabstract r depth f ;; xs' <- omap (unabstract r depth) xs ;; Some (tApp f' xs')
   | tCase ci p c bs =>
-    pars <- omap (unabstract r depth) p.(pparams) ;;
-    ret <- unabstract r (depth + List.length p.(pcontext)) p.(preturn) ;;
     c' <- unabstract r depth c ;;
     bs' <- omap (fun b => body <- unabstract r (depth + List.length b.(bcontext)) b.(bbody) ;;
                           Some {| bcontext := b.(bcontext); bbody := body |}) bs ;;
-    Some (tCase ci {| puinst := p.(puinst); pparams := pars; pcontext := p.(pcontext);
-                      preturn := ret; pinvert := p.(pinvert) |} c' bs')
+    Some (tCase ci p c' bs')
   | tProj p c => c' <- unabstract r depth c ;; Some (tProj p c')
   | _ => None
   end.
@@ -612,20 +587,27 @@ Definition ctor_type_of_cert (m : Env.mutual_inductive_body) (b : Env.one_induct
   then replace_domains (map decl_type cps) cty
   else None.
 
+(** The block [k] at its own instance. *)
+Definition own_ind (be : back_env) (k : kername) : term :=
+  tInd {| inductive_mind := k; inductive_ind := 0 |} (own_instance be).
+
+(** A constructor type refers to its block [k] by [tRel 0]: it is read
+    with the block in place of the variable, in normal form, which
+    contracts the chains headed by the block, as the normal form of the
+    input does ([LeanNorm.canon_ctor]). *)
 Definition back_ctor (G : benv) (be : back_env) (m : Env.mutual_inductive_body)
-    (b : Env.one_inductive_body) (blk : block_ctx) (c : Env.constructor_body) : option xctor :=
+    (b : Env.one_inductive_body) (k : kername) (c : Env.constructor_body) : option xctor :=
   cert <- find_ctor_params G be.(be_mask) (Env.cstr_name c) ;;
   cty <- (match cert with
     | None => Some (Env.cstr_type c)
     | Some cb => ctor_type_of_cert m b cb (Env.cstr_type c)
     end) ;;
-  ty <- lean_of_term G be (Some blk) cty ;;
+  ty <- lean_of_term G be (norm_term (subst [own_ind be k] 0 cty)) ;;
   Some {| xk_name := name_of_string (Env.cstr_name c); xk_type := ty;
           xk_nfields := count_after (Env.ind_npars m) cty |}.
 
 (** The inductive block [k] read at [be] ([build_inductive]), without its
-    recursors; not [Quot].  The constructor types refer to the block by
-    [tRel] ([block_ctx]), at the block's own instance. *)
+    recursors; not [Quot]. *)
 Definition back_ind (G : benv) (be : back_env) (k : kername) (m : Env.mutual_inductive_body) :
     option xind :=
   if is_quot_kn k then None else
@@ -639,9 +621,8 @@ Definition back_ind (G : benv) (be : back_env) (k : kername) (m : Env.mutual_ind
       | BiFinite => Some false
       | CoFinite => None
       end) ;;
-    ty <- lean_of_term G be None (Env.ind_type b) ;;
-    let blk := {| bc_kn := k; bc_depth := 0; bc_us := own_levels be |} in
-    ctors <- omap (back_ctor G be m b blk) (Env.ind_ctors b) ;;
+    ty <- lean_of_term G be (Env.ind_type b) ;;
+    ctors <- omap (back_ctor G be m b k) (Env.ind_ctors b) ;;
     Some {| xi_name := canon_name n; xi_univs := unmasked be; xi_type := ty;
             xi_nparams := Env.ind_npars m; xi_nindices := count_after (Env.ind_npars m) (Env.ind_type b);
             xi_recursive := recursive; xi_ctors := ctors; xi_recs := [] |}
@@ -685,7 +666,7 @@ Definition split_args (n : nat) (t : term) : option (term * list term) :=
 (** The rule of constructor [cd] whose right-hand side is [rhs]. *)
 Definition rule_of (G : benv) (be : back_env) (npars : nat) (cd : Env.constructor_body) (rhs : term) :
     option xrule :=
-  x <- lean_of_term G be None rhs ;;
+  x <- lean_of_term G be rhs ;;
   Some {| xru_ctor := name_of_string (Env.cstr_name cd); xru_nfields := count_after npars (Env.cstr_type cd);
           xru_rhs := x |}.
 
@@ -763,7 +744,8 @@ Definition own_instance_of (u : universes_decl) : Instance.t :=
     type, under a fixpoint on the major premise exactly when the inductive
     is recursive, where the recursor's own references are the fixpoint's
     variable; [e] is one of the three forms above, so that swapped
-    branches give swapped heads. *)
+    branches give swapped heads.  The binders are compared with the
+    products one by one ([same_context]); the predicate of [e] is not. *)
 Definition rec_heads (G : benv) (k : kername) (c : Env.constant_body) :
     option (inductive * Env.context * list term) :=
   match decode_kn k with
@@ -791,7 +773,7 @@ Definition rec_heads (G : benv) (k : kername) (c : Env.constant_body) :
         | BiFinite, _ => Some body
         end) ;;
       r <- peel_lambdas total lam ;;
-      if negb (same_upto_relevance lam (lambdas ds (snd r))) then None else
+      if negb (same_context (fst r) ds) then None else
       heads <- (match case_heads ii npars prefix total ctors (snd r) with
         | Some hs => Some hs
         | None => single_head ii npars prefix total ni ctors (snd r)
@@ -817,7 +799,7 @@ Definition back_rec (G : benv) (be : back_env) (k : kername) (c : Env.constant_b
     let npars := Env.ind_npars m in
     let ctors := Env.ind_ctors b in
     rules <- omap (fun '(cd, h) => rule_of G be npars cd h) (combine ctors heads) ;;
-    tyx <- lean_of_term G be None (Env.cst_type c) ;;
+    tyx <- lean_of_term G be (Env.cst_type c) ;;
     Some (inductive_mind ii, {| xrec_name := canon_name n; xrec_univs := unmasked be; xrec_type := tyx;
                                 xrec_rules := rules; xrec_nparams := npars;
                                 xrec_nindices := count_after npars (Env.ind_type b);
@@ -882,7 +864,7 @@ Definition back_quot_cert (G : benv) (be : back_env) (k : kername) (c : Env.cons
   if N.eqb mask be.(be_mask) && Nat.eqb (List.length be.(be_names)) arity &&
      univs_ok_at (N.eqb mask 0) be (Env.cst_universes c) && same_upto_relevance body canonical
   then
-    ty <- lean_of_term G be None (Env.cst_type c) ;;
+    ty <- lean_of_term G be (Env.cst_type c) ;;
     Some {| xq_kind := kind; xq_name := canon_name n; xq_univs := unmasked be; xq_type := ty |}
   else None.
 
@@ -899,10 +881,10 @@ Definition names_at (G : benv) (k0 : kername) (isind : bool) : option (list lean
 Definition back_const (G : benv) (be : back_env) (k : kername) (c : Env.constant_body) : option xconst :=
   match decode_kn k with
   | Some (n, mask, false) =>
-    if negb (N.eqb mask be.(be_mask)) || negb (univs_ok be (Env.cst_universes c)) then None else
-    ty <- lean_of_term G be None (Env.cst_type c) ;;
+    if negb (N.eqb mask be.(be_mask)) || negb (univs_ok_at (is_eq0 k) be (Env.cst_universes c)) then None else
+    ty <- lean_of_term G be (Env.cst_type c) ;;
     body <- (match Env.cst_body c with
-      | Some b => b' <- lean_of_term G be None b ;; Some (Some b')
+      | Some b => b' <- lean_of_term G be b ;; Some (Some b')
       | None => Some None
       end) ;;
     Some {| xc_name := canon_name n; xc_univs := unmasked be; xc_type := ty; xc_body := body; xc_theorem := false |}
@@ -931,10 +913,10 @@ Definition attach (iname : lean_name) (r : xrec) (xs : list xdecl) : list xdecl 
       [lookup] finds the declaration being read;
     - every declaration must be recognised: an inductive block
       ([back_ind]), a recursor ([back_rec]), a constant ([back_const]), a
-      [Quot] block ([quot_block_ok]) or a constant [Quot.lift] or
-      [Quot.ind] ([quot_const_ok]) (any declaration that is not a
-      recursor and whose name is one of these in normal form,
-      [is_quot_primitive_name]), a quotient certificate
+      quotient primitive ([quot_const_ok]: any declaration that is not a
+      recursor and whose name is [Quot], [Quot.mk], [Quot.lift] or
+      [Quot.ind] in normal form, [is_quot_primitive_name]), a quotient
+      certificate
       ([back_quot_cert]) or a constructor-parameter certificate
       ([ctor_params_cert_ok]);
     - a declaration at a mask [m] needs the declaration of its name at
@@ -946,10 +928,8 @@ Definition attach (iname : lean_name) (r : xrec) (xs : list xdecl) : list xdecl 
       constructors of the inductive it is attached to): the translation
       writes declarations in normal form, and then two readings with one
       normal form are one reading;
-    - a [Quot] block or constant needs its certificate, and a certificate
-      of [Quot], [Quot.lift] or [Quot.ind] the declaration it certifies,
-      with the same universe context; the constructor of [Quot] reads
-      only with the certificate of [Quot.mk] at its mask ([ctor_name]);
+    - a quotient primitive needs its certificate, and a certificate the
+      primitive it certifies, with the same universe context;
     - a declaration at a mask [m <> 0], read back and brought to normal
       form at mask 0 of its own (unmasked) parameters, must be equal
       ([xdecl_eqb], [xrec_eqb]) to the input's declaration of the same
@@ -1055,12 +1035,8 @@ Definition back_entry (ri : raw_input) (G : benv) (st : bstate) (kd : kername * 
     _ <-- check k "universe parameters equal after canon_name" (names_unique ns) ;;
     q <-- need k "does not read back" (back_quot_cert G {| be_names := ns; be_mask := m |} k c) ;;
     _ <-- check k "not in normal form" (is_canon (ri_heads ri) (XDQuot q)) ;;
-    _ <-- (match xq_kind q with
-      | QCtor => inr tt
-      | _ =>
-        p <-- need k "certifies a missing primitive" (lookup G (kn n m)) ;;
-        check k "universes differ from the primitive's" (univs_eqb (decl_universes p) (Env.cst_universes c))
-      end) ;;
+    p <-- need k "certifies a missing primitive" (lookup G (kn n m)) ;;
+    _ <-- check k "universes differ from the primitive's" (univs_eqb (decl_universes p) (Env.cst_universes c)) ;;
     if N.eqb m 0 then inr (add_decl st (XDQuot q)) else
     r <-- need k "not a declaration of the input" (KernameMap.find (name_key (canon_name n)) (ri_decls ri)) ;;
     _ <-- check k "not the input's declaration at its mask" (same_at (ri_heads ri) m (XDQuot q) r) ;;

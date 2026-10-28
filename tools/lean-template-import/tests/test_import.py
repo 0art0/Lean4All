@@ -134,11 +134,11 @@ def defs(ids):
                              "safety": "safe", "all": [name]}} for name in ids]
 check("sparse ids, numeric names, and name component boundaries", defs((502, 609)), True)
 # With "7" next to 7 and "A.B" next to A.B, the translation keeps the four
-# names apart and the checker accepts, but the round-trip check compares
-# names by their rendering and identifies them: UNVALIDATED (exit 2), a
-# documented false negative of the Lean normal form (export/FORMAT.md 15).
+# names apart and the checker accepts; the Lean normal form compares names
+# by their rendering and identifies them, so the input is not admissible,
+# a documented false negative (export/FORMAT.md 15).
 check("names that render alike are kept apart by the checker, identified by the round trip",
-      defs((101, 502, 607, 609)), False, code=2)
+      defs((101, 502, 607, 609)), True, code=0)
 
 # Quot.sound is an ordinary axiom (TO_REVIEW 1.10, 1.11): an export declaring
 # it is accepted, with any type, and a theorem of its statement needs a proof.
@@ -316,11 +316,13 @@ try:
         path = Path(directory) / "input.ndjson"
         write(path, clash)
         result = run(path, "--explain")
-        ok = result.returncode == 2 and result.stdout.strip() == "UNVALIDATED"
+        ok = (result.returncode == 0 and result.stdout.strip() == "ACCEPT"
+              and result.stderr.startswith("not admissible:")
+              and "First differing declaration" in result.stderr)
         error = None if ok else f"unexpected verdict {result.returncode}\n{result.stdout}{result.stderr}"
 except Failure as e:
     error = str(e)
-report("names that render alike are UNVALIDATED", error)
+report("names that render alike are accepted, not admissible", error)
 
 if args.tutorial:
     # 055 declares its constructor parameter as `id Type`, convertible to the
