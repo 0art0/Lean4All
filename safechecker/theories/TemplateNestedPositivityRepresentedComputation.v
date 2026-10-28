@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  TemplateNestedPositivitySymbolicComputation TemplateNestedPositivityRepresentativeInvariant
  TemplateNestedPositivityNormalization TemplateNestedPositivityOpeningTermination
  PCUICNestedPositivitySourceAnnotations PCUICNestedPositivitySaturation
+ PCUICNestedPositivityTypeNormalization
  TemplateDirectKernelEnvironment.
 From Stdlib Require Import ssreflect ssrbool Relations.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
@@ -29,7 +30,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (signature:nested_head_signature)(models:nested_signature_models Σ signature)
  (full:global_env_ext)(wfFull:wf full)(extends_prefix:extends Σ.1 full.1)
- (assumptions:direct_kernel_assumptions)(prop_mode:use_sprop=false).
+ (assumptions:direct_kernel_assumptions).
 Theorem nested_represented_computation_transition kn child parent
  (edge:nested_computation_descent declarations kn child parent):
  nested_represented_request full signature parent -> nested_represented_request full signature child.
@@ -38,7 +39,7 @@ Proof.
  destruct(nested_computation_reflect wfΣ translated signature models kn child parent edge Γ source depth erased saturated)
    as[[Δ[t[count[reduced[valid matched]]]]]].
  apply sq. exists Δ,t. split;[exact count|]. split;[exact matched|]. split;[exact valid|].
- eapply nested_represented_source_transition;[exact wfFull|exact assumptions|exact prop_mode| |exact represented].
+ eapply nested_represented_source_transition;[exact wfFull|exact assumptions| |exact represented].
  apply nrt_computation. eapply nested_source_descent_extension;eassumption.
 Qed.
 Theorem nested_represented_computation_path kn child parent
@@ -50,6 +51,23 @@ Proof.
  - exact represented.
  - apply IHpath1,IHpath2,represented.
 Qed.
+(** Sorted sources need only the type-inspection relation, so their local
+    computation terminates under the existing contract in SProp mode too. *)
+Theorem nested_typed_sorted_request_accessible Γ source s q kn
+ (typed:typing full Γ source(tSort s))
+ (depth:#|Γ|=nested_inspection_depth q)
+ (erased:trans source=nested_inspection_term q)
+ (saturated:nested_head_saturated signature source):
+ Acc(nested_computation_descent declarations kn)q.
+Proof.
+ destruct(kernel_injectivity assumptions full wfFull)as[injectivity].
+ destruct(kernel_normalization assumptions full wfFull)as[normalization].
+ eapply nested_symbolic_type_computation_accessible;
+   [exact wfΣ|exact translated|exact models| |exact depth|exact erased|exact saturated].
+ eapply nested_type_accessibility_prefix;[exact wfFull|exact extends_prefix|].
+ exact(nested_sorted_type_accessible wfFull injectivity normalization _ _ _ typed).
+Qed.
+Context(prop_mode:use_sprop=false).
 Theorem nested_represented_computation_accessible kn q
  (represented:nested_represented_request full signature q):
  Acc(nested_computation_descent declarations kn)q.

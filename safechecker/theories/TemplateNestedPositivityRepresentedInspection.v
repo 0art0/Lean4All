@@ -20,6 +20,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityRepresentedComp
  TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel
  PCUICNestedPositivitySymbolicSignature PCUICNestedPositivitySaturationAbstraction
  PCUICNestedPositivitySourceTyping PCUICNestedPositivitySaturation
+ PCUICNestedPositivityTypeNormalization PCUICNestedPositivityConstructorNormalization PCUICNestedPositivityConstructorShape
  TemplateDirectKernelEnvironment TemplateNestedPositivityTotal
  PCUICNestedPositivityInitialSignature TemplateNestedPositivityFreshReflection.
 From Stdlib Require Import ssreflect ssrbool Lia Relations Operators_Properties.
@@ -33,7 +34,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body)
  (full:global_env_ext)(wfFull:wf full)(extension:extends Σ.1 full.1)
- (assumptions:direct_kernel_assumptions)(prop_mode:use_sprop=false).
+ (assumptions:direct_kernel_assumptions).
 Lemma nested_opening_abstraction_extension owner marker u nrec parameters Γ source output
  (abstraction:abstract_nested_constructor Σ owner marker u nrec parameters Γ source output):
  abstract_nested_constructor full owner marker u nrec parameters Γ source output.
@@ -43,7 +44,7 @@ Proof.
  eapply nested_positivity_reduction_universes.
  eapply weakening_env_positivity_reduction;eassumption.
 Qed.
-Theorem nested_represented_opening_transition signature heads depth raw ind u args rawmd rawbody marker nrec source output
+Theorem nested_represented_opening_transition_normal signature heads depth raw ind u args rawmd rawbody marker nrec source output
  (valid:nested_symbolic_signature Σ kn md heads signature)
  (represented:nested_represented_request full signature(nt_argument heads depth raw))
  (shape:AstUtils.decompose_app raw=(Ast.tInd ind u,args))
@@ -58,7 +59,10 @@ Theorem nested_represented_opening_transition signature heads depth raw ind u ar
  ∥∑ signature', nested_symbolic_signature Σ kn md ((mkInd marker 0,u)::heads)signature' *
  nested_represented_request full signature'
   (nt_constructor ((mkInd marker 0,u)::heads) depth(mkInd marker 0)u true
-    (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output)))∥.
+    (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output)))∥ /\
+ Acc(nested_computation_descent declarations kn)
+  (nt_constructor ((mkInd marker 0,u)::heads) depth(mkInd marker 0)u true
+    (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output))).
 Proof.
  destruct represented as[[Γ[t[depth_eq[erased[saturated represented]]]]]].
  cbn[nested_inspection_term] in erased. cbn[nested_inspection_depth] in depth_eq.
@@ -127,13 +131,44 @@ Proof.
  assert(field_represented:nested_represented_source full
   (Γ,nested_constructor_instance u(firstn container.(ind_npars)actual)result)).
  { eapply nested_represented_source_transition;
-   [exact wfFull|exact assumptions|exact prop_mode| |exact represented].
+   [exact wfFull|exact assumptions| |exact represented].
    eapply nrt_open with(marker:=mkInd marker 0)(nrec:=nrec);[exact ctor_full|exact missing_full|exact actual_fresh|].
    now apply nested_opening_abstraction_extension. }
- apply sq. exists(nested_signature_add signature(mkInd marker 0)(ind_realargs body-nrec)).
- split;[exact extended|]. apply sq. exists Γ,(nested_constructor_instance u(firstn container.(ind_npars)actual)result).
- split;[exact depth_eq|]. split;[|now split].
- cbn[nested_inspection_term]. rw nested_constructor_instance_trans result_erased -firstn_map arguments npars. reflexivity.
+ assert(field_normal:Acc(nested_type_descent full)
+  (Γ,nested_constructor_instance u(firstn container.(ind_npars)actual)result)).
+ { eapply nested_represented_opening_type_accessible with(marker:=mkInd marker 0)(nrec:=nrec);
+   [exact wfFull|exact assumptions|exact ctor_full|exact missing_full|exact actual_fresh| |exact represented].
+   now apply nested_opening_abstraction_extension. }
+ assert(field_erased:trans(nested_constructor_instance u(firstn container.(ind_npars)actual)result)=
+  Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output)).
+ { rw nested_constructor_instance_trans result_erased -firstn_map arguments npars. reflexivity. }
+ split.
+ - apply sq. exists(nested_signature_add signature(mkInd marker 0)(ind_realargs body-nrec)).
+   split;[exact extended|]. apply sq. exists Γ,(nested_constructor_instance u(firstn container.(ind_npars)actual)result).
+   split;[exact depth_eq|]. split;[exact field_erased|now split].
+ - eapply nested_symbolic_type_computation_accessible;
+   [exact wfΣ|exact translated|exact(nested_symbolic_models extended)| |exact depth_eq|exact field_erased|exact field_saturated].
+   eapply nested_type_accessibility_prefix;[exact wfFull|exact extension|exact field_normal].
+Qed.
+Theorem nested_represented_opening_transition signature heads depth raw ind u args rawmd rawbody marker nrec source output
+ (valid:nested_symbolic_signature Σ kn md heads signature)
+ (represented:nested_represented_request full signature(nt_argument heads depth raw))
+ (shape:AstUtils.decompose_app raw=(Ast.tInd ind u,args))
+ (lookup:template_inductive declarations ind=Some(rawmd,rawbody))
+ (opened:nested_raw_open_valid kn depth ind u args rawmd rawbody)
+ (fresh:nested_template_freshb declarations kn marker heads args
+   (map(nested_template_source ind rawmd)rawbody.(Ast.Env.ind_ctors)))
+ (member:In source(map(nested_template_source ind rawmd)rawbody.(Ast.Env.ind_ctors)))
+ (abstraction:nested_raw_abstraction declarations ind(mkInd marker 0)(nested_template_instance rawmd)nrec
+   (firstn nrec(map Ast.tRel(List.rev(seq 0 rawmd.(Ast.Env.ind_npars)))))source output)
+ (missing_full:lookup_env full marker=None):
+ ∥∑ signature', nested_symbolic_signature Σ kn md ((mkInd marker 0,u)::heads)signature' *
+ nested_represented_request full signature'
+  (nt_constructor ((mkInd marker 0,u)::heads) depth(mkInd marker 0)u true
+    (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output)))∥.
+Proof.
+ exact(proj1(nested_represented_opening_transition_normal signature heads depth raw ind u args rawmd rawbody marker nrec source output
+   valid represented shape lookup opened fresh member abstraction missing_full)).
 Qed.
 End Opening.
 Definition nested_inspection_heads q :=
@@ -148,7 +183,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body)(wfAr:wf(arities_env Σ kn md))
- (assumptions:direct_kernel_assumptions)(prop_mode:use_sprop=false).
+ (assumptions:direct_kernel_assumptions).
 Lemma nested_represented_arities_extension:extends Σ.1(arities_env Σ kn md).1.
 Proof.
  apply strictly_extends_decls_extends_subrel. split;cbn;try reflexivity.
@@ -177,11 +212,11 @@ Proof.
  try solve[apply sq;exists signature;split;[exact valid|];
   eapply nested_represented_computation_transition;
   [exact wfΣ|exact translated|exact(nested_symbolic_models valid)|exact wfAr|
-   exact nested_represented_arities_extension|exact assumptions|exact prop_mode|
+   exact nested_represented_arities_extension|exact assumptions|
    split;[exact original|reflexivity]|exact represented]].
  eapply nested_represented_opening_transition;
  [exact wfΣ|exact translated|exact wfAr|exact nested_represented_arities_extension|
-  exact assumptions|exact prop_mode|exact valid|exact represented|try eassumption..].
+  exact assumptions|exact valid|exact represented|try eassumption..].
  eapply nested_selected_marker_arities_missing;eassumption.
 Qed.
 Theorem nested_represented_inspection_path child parent
@@ -193,6 +228,83 @@ Proof.
  - exact represented.
  - apply IHpath1,IHpath2,represented.
 Qed.
+(** Every opening starts a locally terminating constructor inspection. This
+    follows from the declared source's sort, independently of the sort mode. *)
+Theorem nested_represented_opening_computation_accessible child parent
+ (edge:nested_container_descent declarations kn child parent)
+ (represented:nested_represented_inspection Σ kn md parent):
+ Acc(nested_computation_descent declarations kn)child.
+Proof.
+ destruct represented as[[signature[valid represented]]].
+ destruct edge as[edge opening]. destruct edge;
+ cbn[nested_opens_container]in opening;try discriminate opening.
+ eapply proj2. eapply nested_represented_opening_transition_normal;
+ [exact wfΣ|exact translated|exact wfAr|exact nested_represented_arities_extension|
+  exact assumptions|exact valid|exact represented|try eassumption..].
+ eapply nested_selected_marker_arities_missing;eassumption.
+Qed.
+Theorem nested_represented_inspection_computation_step child parent
+ (edge:nested_inspection_descent declarations kn child parent)
+ (represented:nested_represented_inspection Σ kn md parent)
+ (normal:Acc(nested_computation_descent declarations kn)parent):
+ Acc(nested_computation_descent declarations kn)child.
+Proof.
+ destruct(nested_opens_container child parent)eqn:opens.
+ - eapply nested_represented_opening_computation_accessible;[split;eassumption|exact represented].
+ - eapply Acc_inv;[exact normal|split;eassumption].
+Qed.
+Theorem nested_represented_inspection_normal_path child parent
+ (path:clos_refl_trans _ (nested_inspection_descent declarations kn)child parent):
+ nested_represented_inspection Σ kn md parent ->
+ Acc(nested_computation_descent declarations kn)parent ->
+ Acc(nested_computation_descent declarations kn)child.
+Proof.
+ induction path;intros represented normal.
+ - eapply nested_represented_inspection_computation_step;eassumption.
+ - exact normal.
+ - apply IHpath1.
+   + eapply nested_represented_inspection_path;[exact path2|exact represented].
+   + exact(IHpath2 represented normal).
+Qed.
+Theorem nested_represented_opening_normalization_from_root root
+ (represented:nested_represented_inspection Σ kn md root)
+ (normal:Acc(nested_computation_descent declarations kn)root):
+ nested_opening_local_normalization declarations kn root.
+Proof.
+ intros node path. eapply nested_represented_inspection_normal_path;
+ [|exact represented|exact normal].
+ clear represented normal. induction path.
+ - apply clos_t_clos_rt. eapply nested_frontier_inspection_path;exact H.
+ - apply rt_refl.
+ - eapply rt_trans;eassumption.
+Qed.
+Theorem nested_represented_inspection_opening_iff_from_root root
+ (represented:nested_represented_inspection Σ kn md root)
+ (normal:Acc(nested_computation_descent declarations kn)root):
+ Acc(nested_inspection_descent declarations kn)root <->
+ Acc(nested_opening_frontier declarations kn)root.
+Proof.
+ rw nested_inspection_accessibility_split. split;[tauto|].
+ intro openings. split;[exact openings|].
+ exact(nested_represented_opening_normalization_from_root root represented normal).
+Qed.
+Theorem nested_typed_constructor_inspection_local Γ source T q ind
+ (fresh:lookup_env Σ kn=None)
+ (shape:nested_constructor_telescope ind source)
+ (typed:typing(arities_env Σ kn md)Γ source T)
+ (depth:#|Γ|=nested_inspection_depth q)(erased:trans source=nested_inspection_term q):
+ Acc(nested_computation_descent declarations kn)q.
+Proof.
+ pose proof(nested_arities_symbolic_signature wfΣ kn md wfAr fresh)as signature.
+ destruct(kernel_injectivity assumptions(arities_env Σ kn md)wfAr)as[injectivity].
+ destruct(kernel_normalization assumptions(arities_env Σ kn md)wfAr)as[normalization].
+ eapply nested_symbolic_type_computation_accessible;
+ [exact wfΣ|exact translated|exact(nested_symbolic_models signature)| |exact depth|exact erased|].
+ - eapply nested_type_accessibility_prefix;[exact wfAr|exact nested_represented_arities_extension|].
+   exact(nested_constructor_type_accessible wfAr injectivity normalization ind Γ source T shape typed).
+ - exact(nested_typed_head_saturated wfAr typed).
+Qed.
+Context(prop_mode:use_sprop=false).
 Theorem nested_represented_inspection_local q
  (represented:nested_represented_inspection Σ kn md q):
  Acc(nested_computation_descent declarations kn)q.

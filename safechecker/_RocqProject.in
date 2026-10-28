@@ -238,6 +238,7 @@ theories/TemplateNestedPositivityRawSoundness.v
 theories/TemplateNestedPositivityAbstractionReflection.v
 theories/TemplateNestedPositivityInstantiation.v
 theories/PCUICNestedPositivitySourceTyping.v
+theories/PCUICNestedPositivitySortedSourceTyping.v
 theories/TemplateNestedPositivityDeclared.v
 theories/PCUICNestedPositivityAnnotations.v
 theories/PCUICNestedPositivityRenaming.v
@@ -296,6 +297,9 @@ theories/TemplateNestedPositivityNormalCheck.v
 theories/TemplateNestedPositivityHeadNormalization.v
 theories/PCUICNestedPositivityNormalizationOrder.v
 theories/PCUICNestedPositivitySourceNormalization.v
+theories/PCUICNestedPositivityTypeNormalization.v
+theories/PCUICNestedPositivityConstructorNormalization.v
+theories/PCUICNestedPositivityTypeRestoration.v
 theories/TemplateNestedPositivityPropNormalization.v
 
 theories/TemplateNestedPositivityInspectionGuards.v
