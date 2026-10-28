@@ -273,6 +273,9 @@ theories/TemplateNestedPositivityCorrectness.v
 theories/TemplateNestedPositivityEvidence.v
 theories/TemplateNestedPositivityAbstractionTotal.v
 theories/TemplateNestedPositivityNormalization.v
+theories/TemplateNestedPositivityHelperDomain.v
+theories/TemplateNestedPositivityHelperDomainTests.v
+theories/TemplateNestedPositivityTypedUniform.v
 theories/TemplateNestedPositivityReductionSimulation.v
 theories/TemplateNestedPositivityOrdinaryCompleteness.v
 theories/TemplateNestedPositivityTotal.v
@@ -325,6 +328,7 @@ theories/PCUICNestedPositivityBinderResidual.v
 theories/TemplateNestedPositivityBinderNormalForms.v
 
 theories/TemplateNestedPositivityAbstractionCandidates.v
+theories/TemplateNestedPositivityTypedAbstraction.v
 theories/TemplateNestedPositivityCandidateReflection.v
 theories/TemplateNestedPositivityCandidateTests.v
 theories/TemplateNestedPositivityCandidateSearch.v
@@ -370,4 +374,6 @@ theories/PCUICNestedPositivityParameterDescent.v
 theories/PCUICNestedPositivityHigherOrderDescent.v
 theories/PCUICNestedPositivityHigherOrderInstantiation.v
 theories/PCUICNestedPositivityProofCertificateTests.v
+theories/TemplateNestedPositivityTypedUniformTests.v
+theories/PCUICIrrelevantGuardBoundaryTests.v
 theories/PCUICConstantTrueGuardRefutationTests.v

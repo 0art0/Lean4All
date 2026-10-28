@@ -78,6 +78,10 @@ Proof.
  destruct(next loop_unfolded(sq(loop_fix_step Σ Γ)))as[back].
  exact(descend(back loop_term(sq(loop_beta_step Σ Γ)))).
 Qed.
+Module C:=TypingCertificates.
+(** Reuse the same typing witness with any guard accepting this one block. *)
+Section TypedCycle.
+Context {cycle_guard:GuardChecker}.
 Lemma loop_B Γ (local:wf_local cycle_env Γ):
  typing cycle_env Γ cycle_B(tSort Sort.type0).
 Proof.
@@ -131,11 +135,12 @@ Proof.
      * exact(loop_B_local _ loop_fix_local).
      * reflexivity.
 Qed.
+Context (accepted:PCUICGuard.guard Fix cycle_env [] [loop_def]).
 Lemma loop_fix_typed : typing cycle_env [] loop_fix loop_type.
 Proof.
  apply type_Fix with(decl:=loop_def).
  - constructor.
- - exact I.
+ - exact accepted.
  - reflexivity.
  - constructor;[exact(loop_type_judgment _ localenv_nil)|constructor].
  - constructor;[|constructor]. split;[exact loop_body_typed|]. exists sSProp.
@@ -158,7 +163,6 @@ Proof.
  - exact loop_fix_typed.
  - exact loop_value_typed.
 Qed.
-Module C:=TypingCertificates.
 Definition loop_P_normal := nfInd cycle_P (normal_instance []) nfNil.
 Lemma loop_P_normalized : C.deep_type cycle_env [] cycle_U loop_P_normal sSProp.
 Proof.
@@ -178,6 +182,8 @@ Theorem loop_normalized : C.deep_normal cycle_env [] loop_term(nfProof loop_P_no
  cycle_U loop_P_normal sSProp.
 Proof. apply C.dn_normal_proof;[exact loop_typed|exact loop_P_normalized]. Qed.
 
+End TypedCycle.
+
 Lemma loop_raw_fix_step declarations :
  direct_positivity_reduct declarations (trans loop_term)=Some(trans loop_unfolded).
 Proof. reflexivity. Qed.
@@ -191,7 +197,7 @@ Theorem proof_certificate_without_accessibility :
  typing cycle_env [] loop_term cycle_U *
  (C.deep_normal cycle_env [] loop_term(nfProof loop_P_normal)cycle_U loop_P_normal sSProp *
  (~Acc(fun next source=>∥positivity_step cycle_env [] source next∥)loop_term)).
-Proof. exact(loop_typed,(loop_normalized,loop_inaccessible _ _)). Qed.
+Proof. exact(loop_typed I,(loop_normalized I,loop_inaccessible _ _)). Qed.
 
 (** The concrete partial uniformity worker has no result on this input,
     including [false]. This is stronger than failure to prove accessibility. *)
@@ -229,6 +235,8 @@ Proof.
 Qed.
 End UniformCycle.
 
+Section Environment.
+Context {cycle_guard:GuardChecker}.
 Lemma empty_universes : on_global_univs ContextSet.empty.
 Proof.
  repeat split.
@@ -329,4 +337,5 @@ Proof.
    + apply cycle_P_wf.
 Qed.
 
+End Environment.
 End NestedSPropCycle.
