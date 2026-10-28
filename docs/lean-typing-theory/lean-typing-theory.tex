@@ -1,0 +1,847 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=23mm,headheight=14pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,tabularx,longtable,array,enumitem,microtype}
+\usepackage{xcolor,hyperref,fancyhdr}
+\hypersetup{colorlinks=true,linkcolor=blue!45!black,urlcolor=blue!45!black,
+ pdftitle={Typed Conversion and Almost Untyped Checking for Lean in Rocq4All},
+ pdfsubject={Typing rules, conversion rules, proof architecture and assumptions}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small Rocq4All: Lean-mode typing and conversion}
+\fancyhead[R]{\small\texttt{5582ad983}}
+\fancyfoot[C]{\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt plus 1pt}
+\setlist{nosep,leftmargin=*}
+\setlength{\emergencystretch}{2em}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\src}[2]{\href{https://github.com/tabareau/Rocq4All/blob/5582ad98373620525c9881603805a8d234a857d0/#1}{#2}}
+\newcommand{\ty}[3]{#1\vdash #2:#3}
+\newcommand{\cv}[4]{#1\vdash #2\equiv #3:#4}
+\newcommand{\Sort}[1]{\mathsf{Sort}(#1)}
+\newcommand{\PP}{\mathsf P}
+\newcommand{\UU}{\mathsf U}
+\newcommand{\WF}{\mathsf{wf}}
+\newcommand{\Inst}{\mathsf{Inst}}
+\newcommand{\sat}{\mathsf{Sat}}
+\newcommand{\sub}[2]{#1[#2/x]}
+\newcommand{\Prod}[4]{\Pi^{#1,#2}x{:}#3.\,#4}
+\newcommand{\Lam}[5]{\lambda^{#1,#2}(x{:}#3;#4).\,#5}
+\newcommand{\App}[5]{\mathsf{app}_{#1,#2}(#3,#4;#5)}
+\newcommand{\nf}{\mathsf{nf}}
+\newcommand{\whnf}{\mathsf{whnf}}
+\newcommand{\erase}[1]{\lvert #1\rvert}
+\newcommand{\sq}[1]{\lVert #1\rVert}
+\newcommand{\ruleof}[3]{\frac{\displaystyle #1}{\displaystyle #2}\;\textsc{#3}}
+\newcommand{\judgerule}[3]{\[\ruleof{#1}{#2}{#3}\]}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{assumption}[theorem]{Assumption}
+\newenvironment{proofidea}{\par\textit{Proof idea.}\ }{\hfill$\square$\par}
+\title{\vspace{-1.5em}Typed Conversion and Almost Untyped Checking for Lean\\
+\large Rules and proof architecture in Rocq4All}
+\author{Technical note based on the formal development}
+\date{28 October 2026}
+
+\begin{document}
+\maketitle\vspace{-1.5em}
+\begin{abstract}
+\noindent
+Rocq4All specifies an annotated dependent type theory with typed definitional
+equality, impredicative proof irrelevance, function and record $\eta$, and
+quotient computation. Its conversion checker operates on unannotated Template
+terms. This note presents the active typing and conversion rule families and
+the proof architecture connecting them to the one-context, almost untyped
+checker. Normalization existence and declarative injectivity remain explicit
+assumptions; the checker correctness theorems are proved relative to them.
+The account is restricted to Lean mode and excludes the alternative,
+proof-relevant Rocq \code{Prop} mode.
+\end{abstract}
+
+\section{Scope and conventions}
+
+The reference is \code{fully-annotated-syntax}, commit
+\href{https://github.com/tabareau/Rocq4All/tree/5582ad98373620525c9881603805a8d234a857d0}{\code{5582ad983}}
+[S1--S12]. This is an account of the calculus implemented in that revision,
+not a proof of equivalence with the complete Lean kernel. In particular,
+the separate cumulativity experiment is outside the scope.
+
+The global environment $\Sigma$ contains declarations, universe constraints,
+and quotient metadata. We suppress $\Sigma$ in judgments. The two principal
+judgments are
+\[
+  \ty\Gamma t A
+  \qquad\text{and}\qquad
+  \cv\Gamma t u A.
+\]
+They denote \code{typing} and
+\code{cumulSpec0 typing}\,$\Sigma$\,$\Gamma$\,\code{Conv}, respectively.
+The source retains the names \code{Cumul} and \code{type_Cumul}, but
+\emph{type change is by conversion, not by universe cumulativity}.
+All universe comparisons in the active conversion rules are equalities.
+
+We use named variables for readability; the implementation uses de Bruijn
+indices, explicit lifting, and simultaneous substitutions. Every displayed
+rule is understood in a well-formed global environment, with declared
+universe levels. Named-variable substitution includes the corresponding
+lifting operations. Rule schemas abbreviate checked declaration and telescope
+data; the essential side conditions are specified below. The source index
+identifies their full formal definitions.
+
+Lean's proof-irrelevant \code{Prop} is represented by \code{sSProp}, written
+$\PP$. The distinct sort \code{sProp} is disabled by
+\code{sprop_checker_flags}. Excluding Rocq \code{Prop} therefore does
+\emph{not} exclude proof irrelevance or singleton elimination: both are
+central to Lean-mode conversion.
+
+\section{Universes, syntax, and contexts}
+
+\paragraph{Sorts.}
+In Lean mode, sorts are $s ::= \PP\mid\UU(u)$, where $u$ is an algebraic
+universe expression. Let $s^+$ denote \code{Sort.super}, and let $s\star t$
+denote \code{Sort.sort_of_product}. Internally [S1],
+\[
+ \PP^+=\UU(1),\qquad \UU(u)^+=\UU(u+1),\qquad
+ s\star\PP=\PP,\qquad s\star\UU(v)=s\sqcup\UU(v),
+\]
+where $\PP\sqcup t=t$ and
+$\UU(u)\sqcup\UU(v)=\UU(\max(u,v))$.
+These are the repository's universe conventions, not a renumbering of Lean's
+\code{Type} notation. The importer sends Lean level zero to $\PP$, successor
+to $(-)^+$, maximum to $\sqcup$, and \code{imax} to the impredicative operation.
+Equality $s\simeq_\Sigma t$ means semantic equality under the environment's
+constraints. Universe-instance equality is pointwise; admissibility also
+checks declaredness and the declaration's instantiated constraints.
+
+\paragraph{Annotated syntax.}
+The core constructors are
+\begin{align*}
+ t ::= {}& x\mid\Sort{s}\mid\Prod{s_A}{s_B}A B
+       \mid\Lam{s_A}{s_B}A B t
+       \mid\mathsf{app}^{s_A,s_B}_{A,B}(f,a)\\
+       &\mid\mathsf{let}^{s_A}(x:=a:A;t:B)
+       \mid c[\vec u]\mid I[\vec u](\vec a)
+       \mid K_k[\vec u](\vec a)\\
+       &\mid\mathsf{case}(I,p,c,\vec b)
+       \mid\mathsf{proj}^{s}_{j,\vec u,\vec a}(c)
+       \mid\mathsf{fix}(\vec d,k)\mid\mathsf{cofix}(\vec d,k).
+\end{align*}
+Binder relevance is stored but suppressed in this notation. A product stores
+the sorts of its domain and codomain. A lambda additionally stores its
+codomain; an application stores both types and both sorts. A let stores its
+body's type. Cases store parameters, indices, universe instance, predicate
+context and result sort. Projections store their instance, parameters and
+result sort. Recursive declarations store a name/relevance, type, body,
+result sort and recursive-argument position.
+
+Inductive and constructor nodes are \emph{saturated}. Their plain argument
+lists instantiate the entire declared telescope. This avoids two annotated
+representations for the same partially applied global head. Template syntax
+has ordinary applications and bare global heads; its reader obtains their
+types from declarations.
+
+\paragraph{Contexts and telescopes.}
+Write $\Gamma,x{:}^{s}A$ for an assumption, and
+$\Gamma,x:=a{:}^{s}A$ for a definition. A valid extension requires
+$\ty\Gamma A{\Sort{s}}$, relevance matching $s$, and, for a definition,
+$\ty\Gamma a A$. Relevance is irrelevant exactly at $\PP$.
+Let $\Gamma\vdash\vec a:\Delta$ abbreviate \code{ctx_inst}: an assumption
+consumes an argument of its instantiated type; a local definition consumes
+none and substitutes its body. The comparison version, \code{cumul_ctx_inst},
+compares successive arguments at the telescope instantiated by the preceding
+\emph{left} arguments. This dependency convention is used throughout.
+
+\section{Typing rules}
+
+The following schemas cover every active typing constructor [S2]. Context
+well-formedness is implicit. Write $J_\Gamma(x{:}^{s}A)$ for the valid binder
+judgment just defined, and $P=\Prod{s_A}{s_B}A B$.
+
+\subsection{Dependent function core}
+\judgerule{x:A\in\Gamma}{\ty\Gamma x A}{Var}
+For de Bruijn index $n$, the actual conclusion type is the declaration's
+type lifted by $n+1$.
+\judgerule{\WF_\Sigma(s)}{\ty\Gamma{\Sort{s}}{\Sort{s^+}}}{Sort}
+\judgerule{J_\Gamma(x{:}^{s_A}A)\qquad
+ \ty{\Gamma,x{:}^{s_A}A}B{\Sort{s_B}}}
+ {\ty\Gamma P{\Sort{s_A\star s_B}}}{Prod}
+\judgerule{J_\Gamma(x{:}^{s_A}A)\qquad
+ \ty{\Gamma,x{:}^{s_A}A}B{\Sort{s_B}}\qquad
+ \ty{\Gamma,x{:}^{s_A}A}t B}
+ {\ty\Gamma{\Lam{s_A}{s_B}A B t}P}{Lam}
+\judgerule{J_\Gamma(x{:}^{s_A}A)\quad
+ \ty{\Gamma,x{:}^{s_A}A}B{\Sort{s_B}}\quad
+ \ty\Gamma f P\quad\ty\Gamma a A}
+ {\ty\Gamma{\mathsf{app}^{s_A,s_B}_{A,B}(f,a)}{B[a/x]}}{App}
+\judgerule{J_\Gamma(x:=a{:}^{s_A}A)\qquad
+ \ty{\Gamma,x:=a{:}^{s_A}A}t B\qquad
+ \ty{\Gamma,x:=a{:}^{s_A}A}B{\Sort{s_B}}}
+ {\ty\Gamma{\mathsf{let}^{s_A}(x:=a:A;t:B)}{B[a/x]}}{Let}
+\judgerule{\ty\Gamma t A\qquad\ty\Gamma B{\Sort{s}}\qquad
+ \cv\Gamma A B{\Sort{s}}}{\ty\Gamma t B}{Conv}
+The last rule is \code{type_Cumul}. There is no rule deriving
+$t:\Sort{\UU(v)}$ from $t:\Sort{\UU(u)}$ merely because $u\leq v$.
+
+\subsection{Global declarations and elimination}
+
+Let $\Inst(D,\vec u)$ mean that the universe instance is admissible for
+declaration $D$. Write $\Delta_I[\vec u]$ for the parameters and indices of
+$I$, and $\Delta_K[\vec u]$ for parameters and constructor fields.
+\judgerule{\Sigma(c)=(A,\ldots)\qquad\Inst(c,\vec u)}
+ {\ty\Gamma{c[\vec u]}{A[\vec u]}}{Const}
+\judgerule{I\text{ declared at }s_I\qquad\Inst(I,\vec u)\qquad
+ \Gamma\vdash\vec a:\Delta_I[\vec u]}
+ {\ty\Gamma{I[\vec u](\vec a)}{\Sort{s_I[\vec u]}}}{Ind}
+\judgerule{K_k\text{ declared for }I\qquad\Inst(I,\vec u)\qquad
+ \Gamma\vdash\vec a:\Delta_K[\vec u]}
+ {\ty\Gamma{K_k[\vec u](\vec a)}{\mathsf{cstrType}(K_k,\vec u,\vec a)}}{Constr}
+Here $\mathsf{cstrType}$ is $I[\vec u]$ applied to the instantiated parameters
+and declared result indices, expanding telescope definitions first.
+
+For a case predicate $p$, let $\Delta_p$ be its instantiated predicate
+context, $M_p$ the abstraction of its return expression over $\Delta_p$,
+and $R_p(\vec\imath,c)=M_p\,\vec\imath\,c$. These applications carry the
+annotations computed by \code{app_spine}. For constructor $k$, let
+$(\Delta_k,B_k)$ be its instantiated branch context and expected branch type.
+\judgerule{\begin{gathered}
+ I\text{ declared}\quad\ty{\Gamma,\Delta_p}{p.\mathsf{return}}{\Sort{s}}\quad
+ \ty\Gamma c{I[\vec u](\vec a,\vec\imath)}\\
+ \mathsf{CaseSide}(I,p,s,\vec\imath)\quad
+ \forall k,\ \ty{\Gamma,\Delta_k}{b_k}{B_k},\ \ty{\Gamma,\Delta_k}{B_k}{\Sort{s}}\quad
+ \ty\Gamma{R_p(\vec\imath,c)}{\Sort{s}}
+ \end{gathered}}
+ {\ty\Gamma{\mathsf{case}(I,p,c,\vec b)}{R_p(\vec\imath,c)}}{Case}
+The side conditions require: correct parameter and branch counts; admissible
+universe instance; well-formed predicate and branch contexts matching the
+declared caches up to binder names; allowed elimination into $s$; result
+relevance matching $s$; a typed telescope instance for parameters and indices;
+stored indices and result sort agreeing with those used in the rule.
+The family must be neither coinductive nor an $\eta$-record. These last
+restrictions are substantive, not omitted typing obligations.
+
+For a declared projection $j$, let
+$F_j(c,\vec a,\vec u)$ be its declared type with instance, parameters and
+scrutinee substituted, as in \code{type_Proj}.
+\judgerule{\begin{gathered}
+ j\text{ declared for }I\quad\Inst(I,\vec u)\quad
+ \ty\Gamma c{I[\vec u](\vec a)}\quad\Gamma\vdash\vec a:\Delta_{\rm pars}[\vec u]\\
+ |\vec a|=n_{\rm pars}\quad\ty\Gamma{F_j(c,\vec a,\vec u)}{\Sort{s}}\quad
+ s\simeq_\Sigma s_j[\vec u]
+ \end{gathered}}
+ {\ty\Gamma{\mathsf{proj}^{s}_{j,\vec u,\vec a}(c)}{F_j(c,\vec a,\vec u)}}{Proj}
+
+\subsection{Recursive blocks and environments}
+
+Let $\vec d=(f_i:A_i:=t_i)_i$ and let $\Gamma_{\vec d}$ be its recursive
+context, with the appropriate lifts. Define $\mathsf{Block}(\Gamma,\vec d)$
+to require all declared types to be sorted in $\Gamma$, all bodies to have
+their lifted declared types in $\Gamma,\Gamma_{\vec d}$, and the recorded
+sorts/relevances to be coherent. Then
+\judgerule{\mathsf{Block}(\Gamma,\vec d)\quad d_k\in\vec d\quad
+ \mathsf{wfFix}(\vec d)\quad\mathsf{guardFix}(\vec d)\quad
+ \mathsf{Obligations}(\Gamma,\vec d)}
+ {\ty\Gamma{\mathsf{fix}(\vec d,k)}{A_k}}{Fix}
+The shape check requires lambda bodies, a recursive argument of an inductive
+family, a common finite block for mutual recursion, and no recursion on
+$\eta$-records. The guard is a parameter, distinct from this shape check;
+its generated obligations must also be typed.
+\judgerule{\mathsf{Block}(\Gamma,\vec d)\quad d_k\in\vec d\quad
+ \mathsf{wfCoFix}(\vec d)\quad\mathsf{guardCoFix}(\vec d)}
+ {\ty\Gamma{\mathsf{cofix}(\vec d,k)}{A_k}}{CoFix}
+CoFix is a shared-kernel extension, not a Lean source constructor. Its shape
+check requires results in a common coinductive block. It is included here
+because the general comparison theorems quantify over it.
+
+Global well-formedness checks declarations in an accepted prefix. Constants
+have sorted declared types and, when present, bodies of those types.
+Inductive blocks require well-formed parameters, arities and constructors,
+strict positivity, universe bounds, allowed eliminations and coherent
+projections. Pending arities provide types during constructor checking but
+no eliminators; completion transports the resulting judgments [S10].
+Native primitive nodes have no active typing rule in this revision.
+
+\section{Typed definitional equality}
+
+Conversion is specified by typed equations and congruences, not as the
+closure of a previously defined untyped reduction [S3]. The full active
+constructor inventory appears in Appendix~\ref{sec:inventory}.
+
+\subsection{Equivalence, type change, and congruence}
+
+Reflexivity requires $\ty\Gamma t A$; symmetry reverses a conversion;
+transitivity composes at a common type and explicitly requires a closed
+context. Conversion itself changes its index by conversion:
+\judgerule{\cv\Gamma t u A\qquad\ty\Gamma B{\Sort{s}}\qquad
+ \cv\Gamma A B{\Sort{s}}}{\cv\Gamma t u B}{Eq-Conv}
+Sorts compare by $s\simeq_\Sigma s'$ at $\Sort{(s')^+}$.
+Constant heads must have the same name and equal admissible universe
+instances. Inductives and constructors additionally compare their saturated
+arguments along the declared telescope; constructor indices must agree.
+
+Congruence compares duplicated annotations. For example, abbreviating
+$P=\Prod{s_A}{s_B}A B$ and $\Gamma_A=\Gamma,x{:}^{s_A}A$:
+\judgerule{\begin{gathered}
+ s_A\simeq_\Sigma s'_A\quad s_B\simeq_\Sigma s'_B\quad
+ \cv\Gamma A{A'}{\Sort{s_A}}\quad\cv{\Gamma_A}B{B'}{\Sort{s_B}}\\
+ \cv\Gamma f{f'}P\quad\cv\Gamma a{a'}A
+ \end{gathered}}
+ {\cv\Gamma{\mathsf{app}^{s_A,s_B}_{A,B}(f,a)}
+ {\mathsf{app}^{s'_A,s'_B}_{A',B'}(f',a')}{B[a/x]}}{Eq-App}
+The rule also requires $J_\Gamma(x{:}^{s_A}A)$, equality of binder relevances,
+and well-formed right-hand stored sorts. Product congruence uses the first
+four premises; lambda congruence adds body conversion at $B$. Let congruence
+compares the assigned type, bound value, stored body type and body, with
+the latter two comparisons in the left definition context.
+
+Case congruence compares predicate metadata, indices, scrutinees and
+branches through the corresponding dependent context walks. Both cases
+satisfy their typing side conditions; the right case is explicitly typed at
+the left result type. Projection congruence compares stored sorts,
+instances, parameters and scrutinees. Fix/CoFix congruence compares block
+types and bodies, result sorts, relevances and recursive positions, and
+retains both blocks' guards and shape conditions. Fix also retains both
+sets of typed guard obligations. Thus a congruence conclusion always uses
+one type, computed from the left-hand data.
+
+\subsection{Computation equations}
+
+The basic equations are the following. Application and lambda annotations
+in the beta rule are aligned exactly; ordinary typing premises validate them.
+\begin{align*}
+ \mathsf{app}^{s_A,s_B}_{A,B}(\Lam{s_A}{s_B}A B t,a)
+   &\equiv t[a/x] : B[a/x], &&(\beta)\\
+ \mathsf{let}^{s_A}(x:=a:A;t:B)&\equiv t[a/x] : B[a/x], &&(\zeta)\\
+ x&\equiv a:A &&(x:=a:A\text{ in }\Gamma),\\
+ c[\vec u]&\equiv b[\vec u]:A[\vec u]
+   &&(\Sigma(c)=(A,b,\ldots)).
+\end{align*}
+The variable equation lifts the local definition's body in the actual syntax.
+
+For a relevant inductive scrutinee,
+\[
+ \mathsf{case}(I,p,K_k[\vec u](\vec a),\vec b)
+   \equiv b_k[\text{constructor fields}]:R_p(\vec\imath,K_k(\vec a)).
+\]
+Besides case typing, the rule requires agreement of constructor and predicate
+instances, the constructor argument telescope at the predicate instance,
+the equation identifying its result with the scrutinee's type, and matching
+branch arity. Substitution expands branch-local definitions.
+Projection of a record constructor selects field $j$ after the parameters;
+the selected field and redex are typed at the same result type. The rule
+also retains the telescope and constructor-result premises needed to
+establish the typing boundary without injectivity.
+
+A fixpoint spine unfolds when its designated structural argument is a
+constructor \emph{and that argument's type is relevant}. The result type's
+relevance is insufficient. A cofixpoint unfolds under a projection, with
+both projection endpoints typed at the same type; there is no cofix-case
+rule because case analysis excludes coinductive scrutinees.
+
+Quotient computation is keyed by checked declaration metadata
+(\code{QuotLift}, \code{QuotInd}, \code{QuotMk}), not identifier spelling:
+\begin{align*}
+ \mathsf{Quot.lift}\ f\ h\ (\mathsf{Quot.mk}\ r\ a)\ \vec z
+   &\equiv f\ a\ \vec z,\\
+ \mathsf{Quot.ind}\ h\ (\mathsf{Quot.mk}\ r\ a)\ \vec z
+   &\equiv h\ a\ \vec z.
+\end{align*}
+Implicit schema parameters are suppressed. The formal rules check the
+six-argument/five-argument eliminator spines and the three-argument
+constructor spine, and require typings of both endpoints at the common
+result. The matched quotient must be relevant; the lift rule additionally
+requires the matched element application's stored codomain sort to be
+nonpropositional. Thus these rules do not reproduce Lean's reduction of
+quotients in \code{Prop}. Quotient-reduct retyping is proved from type and
+neutral injectivity in \code{quot_reduct_retyping}; it is not an additional
+open contract [S6]. \code{Quot.sound} is an ordinary axiom declaration.
+
+\subsection{Proof irrelevance, singleton elimination, and eta}
+
+\judgerule{\ty\Gamma p A\qquad\ty\Gamma q A\qquad\ty\Gamma A{\Sort{\PP}}}
+ {\cv\Gamma p q A}{Proof-Irr}
+This identifies proofs of the \emph{same} proposition, not arbitrary
+propositions. In particular, a proposition $A:\Sort{\PP}$ is itself a
+relevant term, since $\Sort{\PP}$ has a relevant sort.
+
+An irrelevant singleton case has an additional computation rule. Assume
+its family permits elimination into every sort and the selected constructor's
+fields are all proofs. Let $(\Delta_b,B_b)$ be the unique branch's context
+and type, and let $R$ be the result type of the case. The reduction guard is
+the typed comparison
+\begin{equation}\label{eq:singleton}
+ \cv{\Gamma,\Delta_b}{\uparrow^{|\Delta_b|}R}{B_b}{\Sort{s}}.
+\end{equation}
+If it holds, replace the constructor fields by proof-valued projections
+obtained by singleton matches on the scrutinee and instantiate the branch.
+The scrutinee need not expose a constructor. The rule retains the ordinary
+case and branch typings. Index-determined data fields may be allowed by
+elimination checking, but this computation rule reconstructs only proof
+fields. Empty cases have no such reduction.
+
+Function eta is extensional typed conversion:
+\judgerule{\ty\Gamma f P\qquad\ty\Gamma g P\qquad
+ \cv{\Gamma,x{:}^{s_A}A}{f\,x}{g\,x}B}
+ {\cv\Gamma f g P}{Eta-Fun}
+Here $J_\Gamma(x{:}^{s_A}A)$ and $\ty{\Gamma,x{:}^{s_A}A}B{\Sort{s_B}}$
+are also required. The applications carry the lifted annotations of $P$.
+
+An eta-record has one constructor, no indices, and a projection for every
+field. Its expansion is
+$\eta_I(t)=K_0(\vec a,\pi_1t,\ldots,\pi_nt)$. The rule is
+\judgerule{\ty\Gamma t{I(\vec a)}\qquad\ty\Gamma u{I(\vec a)}\qquad
+ \cv\Gamma{\eta_I(t)}{\eta_I(u)}{I(\vec a)}}
+ {\cv\Gamma t u{I(\vec a)}}{Eta-Record}
+This includes records without fields. Conversion cannot treat all distinct
+neutral heads as unequal before excluding function types, record types and
+proof types.
+
+\section{Structural metatheory: why the annotations matter}
+
+The first layer proves renaming, weakening, instantiation, substitution,
+universe substitution and context conversion for typing and typed equality
+[S4]. Since typing contains conversion premises and conversion contains
+typing premises, their stability arguments are coordinated; the development
+provides simultaneous induction principles and derivation-size measures.
+For instance, well-typed substitution $\sigma:\Delta\to\Gamma$ transports
+$\ty\Gamma t A$ to $\ty\Delta{t\sigma}{A\sigma}$, and transports
+conversion at the substituted type. Typed telescope walks discharge the
+dependent arguments of cases, constructors and projections.
+
+\begin{proposition}[Boundaries and uniqueness]
+For a well-formed environment and a guard satisfying its transport contract:
+\begin{enumerate}
+\item $\ty\Gamma t A$ implies $\ty\Gamma A{\Sort{s}}$ for some $s$.
+\item $\cv\Gamma t u A$ implies both $\ty\Gamma t A$ and $\ty\Gamma u A$.
+\item Two types of the same annotated term are linked by a typed conversion
+chain, possibly with different sort indices on successive links.
+\end{enumerate}
+\end{proposition}
+\begin{proofidea}
+For (1), the final typing rule supplies the data needed to sort its
+conclusion; the application case uses substitution in the stored codomain.
+For (2), induction over conversion reconstructs both endpoint typings.
+Explicit side conditions on eliminators avoid assuming injectivity to
+establish this boundary. For (3), remove trailing type-change rules. The
+remaining \code{head_type} is a function of the annotated node and functional
+declaration lookup. Join the two resulting conversion chains at that same
+head type. These results do not assume normalization or declarative
+injectivity.
+\end{proofidea}
+This is the role of full annotation in the present, noncumulative theory.
+The uniqueness result would have to be replaced by a principality statement
+if type change were made cumulative.
+
+\section{Normalization and comparison proofs}
+
+\subsection{Computational derivations and certified derivations}
+
+The theory distinguishes \code{PCUICDeepNormal.normal_derivation}, whose
+rules describe computation without typing premises, from
+\code{TypingCertificates.certified_derivation}, which carries typing and
+conversion evidence [S5]. Write
+\[
+ \mathcal N_\Sigma(\Gamma;t\Downarrow n:A\Downarrow n_A;s)
+\]
+for certified deep normalization of $t:A$ with $A:\Sort{s}$.
+Certificates include weak-head steps, reductions, type normalization,
+neutral normalization, argument telescopes and term normalization.
+
+Relevant terms are weak-head reduced and recursively normalized according
+to their types. Functions are observed under a fresh binder; records through
+their projections. Proofs are represented by $\mathsf{nfProof}(n_A)$:
+their bodies are erased, but their proposition's normal form is retained.
+Normal forms preserve relevant annotations, universe data and dependent
+contexts. Their comparator $n\approx_\Sigma m$ is
+\code{normal_form_eqb}\,$\Sigma$\,$n$\,$m=\mathsf{true}$ and compares
+universes modulo constraints, rather than syntactic spelling.
+
+\subsection{Foundational hypotheses}
+
+Besides $\WF(\Sigma)$ and the guard transport contract, the general
+correctness result uses three substantive interfaces [S5--S7]:
+\begin{enumerate}
+\item \textbf{Normalization existence}, \code{DeepNormalizationIn}: from
+ $\ty\Gamma t A$ and $\ty\Gamma A{\Sort{s}}$, produce $n_A,n$ and
+ $\mathcal N_\Sigma(\Gamma;t\Downarrow n:A\Downarrow n_A;s)$.
+\item \textbf{Type-head agreement}, \code{Property1}: convertible sorted
+ weak-head-normal types agree as sorts, products, inductives, or neutral
+ types. Product components and saturated inductive arguments satisfy the
+ corresponding declarative comparisons.
+\item \textbf{Declarative comparison injectivity},
+ \code{DeclarativeComparisonInjectivity}: at positive result types,
+ convertible opaque heads agree structurally with typed conversions of
+ their components. The bundle also covers constructors of nonrecord
+ coinductive families. ``Positive'' here excludes proof, function and
+ eta-record types; this is unrelated to strict positivity of declarations.
+\end{enumerate}
+Opaque heads include ordinary neutrals and cofixpoint spines.
+\code{DeclarativeNeutralInjectivity} is the neutral component of the third
+bundle. Some interfaces take it separately; it is not a fourth independent
+foundational hypothesis.
+These assumptions remain open in the general development. Merely naming
+them ``properties'' or packaging them in certificates does not prove them.
+
+\subsection{Soundness and completeness of normal comparison}
+
+\begin{theorem}[Normal comparison]
+Given certified normalizations of $t$ and $u$ at a common type $A$,
+\[
+ n\approx_\Sigma m\quad\Longleftrightarrow\quad\cv\Gamma t u A.
+\]
+The soundness direction uses well-formedness and the guard contract;
+the general completeness direction additionally uses the three interfaces
+above. The source states an equivalence in \code{Type}; this display records
+its mathematical content.
+\end{theorem}
+\begin{proofidea}
+Soundness follows the certificates. Equal normal components reconstruct
+typed congruences; reduction certificates connect the sources to their
+heads. Proof forms use proof irrelevance; function and record forms use
+the eta rules. Type transport uses the boundaries and uniqueness chains.
+
+Completeness is a joint induction covering values, types, neutrals, dependent
+arguments, and context transport. Type-head agreement selects compatible
+normalization cases. Declarative injectivity supplies conversions of rigid
+components, to which smaller comparison cases apply. Constructor observations
+recover field comparisons where elimination is available; the coinductive
+interface supplies the cases without a case eliminator.
+
+A useful observer places terms below a fresh neutral function
+$z:A\to\Sort{\UU(0)}$. Conversion of $t$ and $u$ yields conversion of
+$z\,t$ and $z\,u$. Certified neutral-application comparison yields comparison
+of their argument forms; reflection through injective renaming removes the
+fresh variable. If the argument was normalized at a convertible type, retype
+the observer first. Its result has a relevant sort even when its argument
+is a proof. The joint induction establishes the required application
+comparison contract from declarative injectivity; that contract is not
+silently assumed as an independent completeness theorem.
+\end{proofidea}
+
+Computational certificates can be enriched with typing evidence while
+preserving their normal forms. In the current quotient-aware source, this
+bridge uses type-head and neutral injectivity as well as input typings.
+Consequently the computational normal-form comparison theorem follows from
+the certified one; it does not imply normalization existence without the
+normalization hypothesis.
+
+\section{From annotated theory to split Template conversion}
+
+Let $\erase t=\code{trans}(t)$ and
+$\erase\Gamma=\code{trans_local}(\Gamma)$ [S8]. Erasure removes extra
+sort and result-type annotations, turns saturated nodes into Template
+global applications, and preserves the information required by Template
+cases. Successful translation of the global declarations is a hypothesis
+of the comparison theorems.
+
+The split algorithm compares
+\[
+ (\Gamma,A,s,t)\quad\text{with}\quad(\Delta,B,r,u).
+\]
+It retains each operand's context and assigned type. This is useful under
+dependent binders, where each side initially has its own domain. Its call
+graph combines weak-head reduction, a type reader, a sort reader, value
+comparison and neutral comparison. The type reader is specified on typed
+inputs; it does not itself check every typing premise.
+
+Recursion is represented by an operation tree and
+\code{computational_pfix} from \code{rocq-partial}. A result
+$p\Downarrow v$ (source notation $p\mathbin{\mapsto}v$, or \code{hasdef})
+means that the partial computation is defined and returns $v$.
+The graph is functional. Proofs of its domain do not become runtime fuel.
+
+\begin{theorem}[Split conversion and readers]
+Under the hypotheses of Section 6 and successful declaration translation,
+typed $t,u:A$ with $A:\Sort{s}$ give a defined split comparison with answer
+$\mathsf{Some}(b)$, and
+\[
+ b=\mathsf{true}\quad\Longleftrightarrow\quad
+ \sq{\cv\Gamma t u A}.
+\]
+The reader returns $\erase X$ for some $X$ with $\ty\Gamma t X$.
+A sorted type has a terminating head-exposure request; a relevant typed
+value likewise has a terminating weak-head request.
+\end{theorem}
+\begin{proofidea}
+Annotated certificates provide a finite witness for each semantic query.
+Erasure simulations identify its steps with the raw Template call graph.
+A joint well-founded induction over supported certificate forests and
+auxiliary syntax ranks justifies interactions between comparison, reduction
+and the readers. In the local head/reader order, certificate size is primary
+and syntax size is secondary. This is necessary because beta substitution
+can enlarge raw terms. The public interfaces are
+\code{isconv_template_split_total} for comparison,
+\code{template_split_type_head_total} for type exposure,
+\code{template_split_value_head_total} for value exposure, and
+\code{template_split_reader_total} for inference.
+\end{proofidea}
+
+The squash $\sq X$ is a proposition asserting that evidence $X$ exists.
+Annotated terms and typing witnesses can therefore justify a call without
+being constructed by the extracted program. Erasure of proof arguments
+removes the assumptions from computation; it does not remove them from the
+logical statement of correctness.
+
+\section{The almost untyped checker}
+
+\subsection{Algorithm}
+
+The entry point [S9] has the computational interface
+\[
+ \mathsf U_\Sigma(\Gamma,t,u)
+   :\mathsf{partial}(\mathsf{option}(\mathsf{bool})).
+\]
+Its operands are Template terms in one context, with no assigned types
+passed to comparison. The following is a condensed description of
+\code{Untyped.conv_step} and its dispatch functions:
+\begin{enumerate}
+\item Accept a sound syntactic-equality shortcut.
+\item Read the left term's relevance from binders and declaration metadata.
+ If it is a proof, accept before reducing either proof body.
+\item Weak-head reduce both operands and retry the shortcut.
+\item Compare sorts by universe equality. Compare products by their domains
+ and then codomains in the left binder context, checking binder relevance.
+\item For two lambdas, compare bodies in the left domain context. For one
+ lambda, compare its body with the other operand applied to a fresh variable.
+\item For the remaining heads, infer the left head's type and expose it.
+ At a product, eta-expand both operands. At an eta-record, compare all
+ projections. Otherwise compare the neutral or rigid structures.
+\end{enumerate}
+Neutral comparison compares variable indices, constant names and instances,
+projection identifiers, and application spines. It recursively compares
+ordinary heads as neutrals and arguments as values. Saturated inductive and
+constructor heads are compared directly before their arguments. Cases
+compare instances, parameters, stored inversion indices, scrutinees,
+predicates and branch bodies. Recursive blocks compare lengths, selected
+indices, recursive positions, relevances, types and then bodies in the left
+recursive context. Unsupported shapes return \code{None}; ordinary
+inequality returns \code{Some false}.
+
+The algorithm is only \emph{almost} untyped. Relevance is read structurally,
+but the fallback type probe is necessary to discover eta behavior, including
+empty records and records below functions. Lambda comparison may omit
+domain checks precisely because its specification already assumes compatible
+operand types. It is not a typing algorithm on arbitrary raw inputs.
+
+\paragraph{The remaining split call.}
+Local reduction, inference and sorting are imported from the split
+checker, with its graph preserved. In particular, the irrelevant singleton
+guard~\eqref{eq:singleton} is still discharged by split conversion.
+Both sides of this guard are already typed by the certificate argument.
+The actual dependency is
+\[
+ \mathsf{almostUntyped}
+ \longrightarrow \mathsf{localWHNF}
+ \longrightarrow \mathsf{singletonGuard}
+ \longrightarrow \mathsf{splitComparison}.
+\]
+Thus the final theorem does not establish correctness of an implementation
+that replaces this call by a recursive almost-untyped comparison.
+
+\subsection{Specification and proof}
+
+Soundness uses a compatibility condition on the two input types:
+\[
+ \mathsf{Comparable}_\Gamma(A,B)\;:=\;
+ (\exists s,\ \cv\Gamma A B{\Sort{s}})
+ \;\lor\;
+ (\exists s,r,\ A=\Sort{s}\land B=\Sort{r}).
+\]
+The second alternative permits comparison of types living in different
+sorts. It does not permit arbitrary proofs of unrelated propositions.
+
+\begin{theorem}[Almost untyped soundness]
+Assume the global hypotheses of Section 6 and declaration translation.
+If
+$\mathsf U_\Sigma(\erase\Gamma,\erase t,\erase u)
+\Downarrow\mathsf{Some}(\mathsf{true})$,
+$\ty\Gamma t A$, $\ty\Gamma u B$, and
+$\mathsf{Comparable}_\Gamma(A,B)$, then
+$\sq{\cv\Gamma t u A}$.
+\end{theorem}
+\begin{proofidea}
+Induct over the execution graph, carrying a separate invariant for each
+request. Value comparison assumes compatible types. Neutral comparison has
+a stronger heterogeneous invariant: agreement of a rigid head recovers the
+type relation needed for its arguments. Product injectivity supplies argument
+types; context conversion places right-hand bodies in left-hand contexts.
+Proof acceptance uses the proved relevance reader and proof irrelevance;
+eta cases use the declarative eta rules. Case and recursive-block lemmas
+assemble the dependent congruences. Imported local requests carry split-graph
+derivations; split totality and graph functionality identify their returned
+values with typed witnesses. The final assembled theorem is
+\code{UntypedLocalSoundness.untyped_checker_sound}, with no remaining
+per-step obligation parameter.
+\end{proofidea}
+
+\begin{theorem}[Almost untyped termination and completeness]
+Under the same hypotheses, if $\ty\Gamma t A$, $\ty\Gamma u A$, and
+$\ty\Gamma A{\Sort{s}}$, then
+\[
+ \exists b,\quad
+ \mathsf U_\Sigma(\erase\Gamma,\erase t,\erase u)
+   \Downarrow\mathsf{Some}(b)
+ \quad\land\quad
+ \bigl(b=\mathsf{true}\ \Longleftrightarrow\ \sq{\cv\Gamma t u A}\bigr).
+\]
+\end{theorem}
+\begin{proofidea}
+Obtain a certified normalization of the left operand and induct on
+\emph{the size of its normal form}, \code{nf_size n}. This is the current
+\code{untyped_task}/\code{task_lt} measure, not raw term size and not the
+size of both source derivations. Each recursive value comparison observes
+a smaller component: a product component, eta body, record projection,
+argument, or branch. When context conversion requires a fresh certificate,
+normal-form agreement preserves its size. Local evaluation and reader
+calls terminate by transfer of the split graph. Shape disagreement is
+incompatible with declarative conversion by comparison completeness;
+agreement supplies the smaller comparisons. The constructor, case, record,
+fixpoint and opaque-cofix cases are discharged and assembled in
+\code{UntypedGlobalCompleteness.untyped_complete}.
+\end{proofidea}
+
+On these typed inputs the result is always a boolean, never \code{None},
+and a false answer certifies nonconversion. The theorem makes no totality
+claim for arbitrary ill-typed operands. In particular, accepting two
+structurally marked proofs is sound only under its typing and compatibility
+premises.
+
+\section{Relation to type checking and remaining boundaries}
+
+The direct Template type checker is a separate client of the conversion
+library [S10]. It recursively infers source subterms and validates the
+premises that the reader omits. For an application, it infers the function's
+type, exposes a product, infers and checks the argument, then substitutes it
+in the codomain. For a product it checks both sortings. Cases validate their
+parameters, motive, scrutinee and branches; recursive blocks validate types,
+bodies, shape and guard obligations.
+
+Its invariant is that every semantic comparison or head exposure receives
+terms already justified as typed by earlier successful checks. Structural
+induction on raw syntax, combined with semantic-call totality, proves
+all-input termination relative to the stated certificates and well-formed
+ambient context. A successful result has an annotated typing witness only
+under squash. The complete environment checker adds staged declaration
+checking and positivity. This differs from the almost untyped conversion
+theorem, whose inputs are assumed typed. The production direct checker uses
+the split backend; the separate \code{UntypedSafeChecker} result does not
+by itself replace that backend.
+
+Three boundaries delimit the result:
+\begin{enumerate}
+\item Normalization and declarative injectivity remain foundational
+ hypotheses. Their elimination from extracted data is not a proof of them.
+\item \code{GuardCheckerCorrect} is a transport/invariance contract, not
+ a termination theorem. The extracted pipeline uses \code{accept_all_guard}
+ with a Template shape checker. A structural guard with a proved contract
+ and a PCUIC set-model consistency result exists separately; those results
+ do not certify the default extracted guard [S11].
+\item The Lean importer is not a proved typing-preserving translation of the
+ full Lean kernel. In this revision it declines nested and mutual inductive
+ imports, although the internal theory supports mutual blocks. Quotient
+ reduction, record elimination and native primitive support also have the
+ restrictions stated above. Correctness is relative to the translated
+ calculus and environment, not unrestricted Lean input [S12].
+\end{enumerate}
+
+\clearpage
+\appendix
+\section{Rule inventory}\label{sec:inventory}
+
+All active typing and conversion constructors are listed below [S2, S3].
+Commented primitive rules are excluded; administrative premises remain in
+the cited definitions.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Typing constructors & Presentation \\
+\midrule
+\code{type_Rel}, \code{type_Sort} & Variables and universe formation.\\
+\code{type_Prod}, \code{type_Lambda}, \code{type_App} & Annotated dependent functions.\\
+\code{type_LetIn}, \code{type_Cumul} & Definitions and conversion of the assigned type.\\
+\code{type_Const}, \code{type_Ind}, \code{type_Construct} & Global declarations and saturated nodes.\\
+\code{type_Case}, \code{type_Proj} & Dependent elimination and primitive projections.\\
+\code{type_Fix}, \code{type_CoFix} & Guarded recursive blocks.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Conversion constructors & Presentation \\
+\midrule
+\code{cumul_Trans}, \code{cumul_Sym}, \code{cumul_Refl} & Equivalence at an assigned type.\\
+\code{cumul_Cumul} & Conversion of the judgment's type index.\\
+\code{cumul_Ind}, \code{cumul_Construct} & Saturated global-node congruences.\\
+\code{cumul_Sort}, \code{cumul_Const} & Sort and constant-instance equality.\\
+\code{cumul_App}, \code{cumul_Lambda}, \code{cumul_Prod} & Function congruences, including annotations.\\
+\code{cumul_LetIn} & Dependent definition congruence.\\
+\code{cumul_Case}, \code{cumul_Proj} & Eliminator congruences.\\
+\code{cumul_Fix}, \code{cumul_CoFix} & Recursive-block congruences.\\
+\code{cumul_beta}, \code{cumul_zeta}, \code{cumul_rel} & Beta, let and local-definition equations.\\
+\code{cumul_iota_rel}, \code{cumul_iota_irrel} & Relevant iota and guarded singleton elimination.\\
+\code{cumul_fix}, \code{cumul_cofix_proj} & Recursive computation under the stated guards.\\
+\code{cumul_delta}, \code{cumul_proj} & Constant unfolding and field selection.\\
+\code{cumul_quot_lift}, \code{cumul_quot_ind} & Metadata-directed quotient computation.\\
+\code{cumul_PI} & Definitional proof irrelevance.\\
+\texttt{cumul\_}$\eta$\texttt{\_fun}, \texttt{cumul\_}$\eta$\texttt{\_record} & Function and record eta.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Source index}
+
+All links below are pinned to the reference commit. Source definitions and
+assembled theorem bodies take precedence over historical progress notes.
+
+\begin{enumerate}[label={\textbf{[S\arabic*]}},itemsep=3pt]
+\item \src{common/theories/config.v}{Mode flags};
+ \src{common/theories/Universes.v}{universe operations};
+ \src{pcuic/theories/PCUICAst.v}{annotated syntax};
+ \src{export/theories/LeanTranslate.v}{Lean sort translation}.
+\item \src{pcuic/theories/PCUICTyping.v}{Typing and global well-formedness};
+ \src{common/theories/EnvironmentTyping.v}{declaration formation and elimination conditions}.
+\item \src{pcuic/theories/PCUICCumulativitySpec.v}{Typed conversion, telescopes, case conditions and eta}.
+\item \src{pcuic/theories/Typing/PCUICInstTyp.v}{Instantiation};
+ \src{pcuic/theories/PCUICSubstitution.v}{substitution};
+ \src{pcuic/theories/Typing/PCUICContextConversionTyp.v}{context conversion};
+ \src{pcuic/theories/PCUICAnnotatedTypingBoundary.v}{typing boundary};
+ \src{pcuic/theories/PCUICAnnotatedCumulTyping.v}{conversion boundary};
+ \src{pcuic/theories/PCUICAnnotatedTypingUnique.v}{typing uniqueness}.
+\item \src{pcuic/theories/Conversion/PCUICDeepNormal.v}{Computational normalization};
+ \src{pcuic/theories/Conversion/PCUICNormalCertificate.v}{certified normalization and its existence hypothesis};
+ \src{pcuic/theories/Conversion/PCUICNormalForms.v}{normal forms and comparison};
+ \src{pcuic/theories/Conversion/PCUICNormalInjectivity.v}{declarative injectivity interfaces}.
+\item \src{pcuic/theories/Conversion/PCUICNormalSound.v}{Certified comparison soundness};
+ \src{pcuic/theories/Conversion/PCUICComputationalNormalCertification.v}{computational certification};
+ \src{pcuic/theories/Conversion/PCUICQuotReductRetyping.v}{quotient-reduct retyping}.
+\item \src{pcuic/theories/Conversion/PCUICNormalComparisonInduction.v}{Joint comparison induction and injectivity bundle};
+ \src{pcuic/theories/Conversion/PCUICNormalComplete.v}{comparison completeness};
+ \src{pcuic/theories/Conversion/PCUICNormalComparisonEquivalence.v}{normal-comparison equivalence}.
+\item \src{template-pcuic/theories/PCUICToTemplate.v}{Erasure};
+ \src{safechecker/theories/TemplateConversionTwoContexts.v}{split algorithm};
+ \src{safechecker/theories/TemplateConversionPartial.v}{local reduction and singleton guard};
+ \src{safechecker/theories/TemplateConversionHeadRanks.v}{head and reader ranks};
+ \src{safechecker/theories/TemplateConversionSplitTotality.v}{split totality and reader theorems}.
+\item \src{UntypedSafeChecker/theories/UntypedConversion.v}{Almost untyped algorithm};
+ \src{UntypedSafeChecker/theories/UntypedRelevance.v}{relevance correctness};
+ \src{UntypedSafeChecker/theories/UntypedConversionSoundness.v}{soundness invariants};
+ \src{UntypedSafeChecker/theories/UntypedLocalSoundness.v}{assembled soundness};
+ \src{UntypedSafeChecker/theories/UntypedCompleteness.v}{normal-form-size induction};
+ \src{UntypedSafeChecker/theories/UntypedGlobalCompleteness.v}{assembled termination and completeness}.
+\item \src{safechecker/theories/TemplateDirectCheck.v}{Direct term inference};
+ \src{safechecker/theories/TemplateDirectKernelEnvironment.v}{public environment checker};
+ \src{safechecker/theories/TemplateDirectKernelCompleteness.v}{environment completeness};
+ \src{safechecker/theories/TemplateDirectInductiveCheck.v}{staged inductive checking};
+ \src{safechecker/theories/TemplateDirectPositivity.v}{positivity checking}.
+\item \src{pcuic/theories/PCUICGuardSpecification.v}{Guard contract};
+ \src{safechecker/theories/GuardChecker/PCUICUncheckedGuard.v}{accept-all instance};
+ \src{safechecker/theories/GuardChecker/PCUICStructuralGuardCorrect.v}{structural guard contract proof};
+ \src{safechecker/theories/GuardChecker/TemplateDirectUnguardedGuard.v}{executable Template guard};
+ \src{setmodel/README.md}{scope of the set-model result}.
+\item \src{export/theories/LeanTranslate.v}{Importer};
+ \src{tools/lean-template-import/README.md}{translation and implementation limits};
+ \src{safechecker/theories/TemplateExportPipeline.v}{pipeline specification}.
+\end{enumerate}
+\end{document}
