@@ -27,19 +27,20 @@ Definition nested_raw_open_valid kn depth ind u args md body :=
 Section RawJudgments.
 Context (declarations : Ast.Env.global_declarations) (kn : kername)
  (instance : Instance.t) (arities : list nat).
-Inductive nested_raw_argument : list nested_template_head -> nat -> Ast.term -> Type :=
-| nrp_closed heads depth t : nested_template_absent kn depth t -> nested_raw_argument heads depth t
+Context (abstraction : inductive -> inductive -> Ast.Env.mutual_inductive_body -> nat -> Ast.term -> Ast.term -> Type).
+Inductive nested_raw_argument_using : list nested_template_head -> nat -> Ast.term -> Type :=
+| nrp_closed heads depth t : nested_template_absent kn depth t -> nested_raw_argument_using heads depth t
 | nrp_product heads depth na A B : nested_template_absent kn depth A ->
- nested_raw_argument heads (S depth) B -> nested_raw_argument heads depth (Ast.tProd na A B)
-| nrp_let heads depth na b A B : nested_raw_argument heads depth (Ast.subst0 [b] B) ->
- nested_raw_argument heads depth (Ast.tLetIn na b A B)
+ nested_raw_argument_using heads (S depth) B -> nested_raw_argument_using heads depth (Ast.tProd na A B)
+| nrp_let heads depth na b A B : nested_raw_argument_using heads depth (Ast.subst0 [b] B) ->
+ nested_raw_argument_using heads depth (Ast.tLetIn na b A B)
 | nrp_head heads depth t ind u args : AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
- In (ind,u) heads -> forallb (nested_template_absent kn depth) args -> nested_raw_argument heads depth t
+ In (ind,u) heads -> forallb (nested_template_absent kn depth) args -> nested_raw_argument_using heads depth t
 | nrp_recursive heads depth t args ind u : AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
  direct_positive_occurrence kn instance arities t -> forallb (nested_template_absent kn depth) args ->
- nested_raw_argument heads depth t
+ nested_raw_argument_using heads depth t
 | nrp_reduction heads depth t next : nested_template_reduct declarations t = Some next ->
- nested_raw_argument heads depth next -> nested_raw_argument heads depth t
+ nested_raw_argument_using heads depth next -> nested_raw_argument_using heads depth t
 | nrp_nested heads depth t ind u args md body marker nrec :
  AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
  template_inductive declarations ind = Some (md,body) ->
@@ -49,25 +50,35 @@ Inductive nested_raw_argument : list nested_template_head -> nat -> Ast.term -> 
  In nrec (seq (nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))
    (S md.(Ast.Env.ind_npars) - nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))) ->
  All (fun source => ∑ abstracted,
-   nested_raw_abstraction declarations ind (mkInd marker 0) (nested_template_instance md) nrec
-     (firstn nrec (map Ast.tRel (List.rev (seq 0 md.(Ast.Env.ind_npars))))) source abstracted *
-   nested_raw_constructor ((mkInd marker 0,u)::heads) depth (mkInd marker 0) u true
+   abstraction ind (mkInd marker 0) md nrec source abstracted *
+   nested_raw_constructor_using ((mkInd marker 0,u)::heads) depth (mkInd marker 0) u true
      (Ast.subst0 (List.rev (firstn md.(Ast.Env.ind_npars) args)) (subst_instance u abstracted)))
    (map (nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
- nested_raw_argument heads depth t
-with nested_raw_constructor : list nested_template_head -> nat -> inductive -> Instance.t -> bool -> Ast.term -> Type :=
+ nested_raw_argument_using heads depth t
+with nested_raw_constructor_using : list nested_template_head -> nat -> inductive -> Instance.t -> bool -> Ast.term -> Type :=
 | nrc_conclusion heads depth head u reduce t args :
  AstUtils.decompose_app t = (Ast.tInd head u,args) ->
- forallb (nested_template_absent kn depth) args -> nested_raw_constructor heads depth head u reduce t
-| nrc_product heads depth head u reduce na A B : nested_raw_argument heads depth A ->
- nested_raw_constructor heads (S depth) head u reduce B ->
- nested_raw_constructor heads depth head u reduce (Ast.tProd na A B)
+ forallb (nested_template_absent kn depth) args -> nested_raw_constructor_using heads depth head u reduce t
+| nrc_product heads depth head u reduce na A B : nested_raw_argument_using heads depth A ->
+ nested_raw_constructor_using heads (S depth) head u reduce B ->
+ nested_raw_constructor_using heads depth head u reduce (Ast.tProd na A B)
 | nrc_let heads depth head u reduce na b A B :
- nested_raw_constructor heads depth head u reduce (Ast.subst0 [b] B) ->
- nested_raw_constructor heads depth head u reduce (Ast.tLetIn na b A B)
+ nested_raw_constructor_using heads depth head u reduce (Ast.subst0 [b] B) ->
+ nested_raw_constructor_using heads depth head u reduce (Ast.tLetIn na b A B)
 | nrc_reduction heads depth head u t next : nested_template_reduct declarations t = Some next ->
- nested_raw_constructor heads depth head u true next -> nested_raw_constructor heads depth head u true t.
+ nested_raw_constructor_using heads depth head u true next -> nested_raw_constructor_using heads depth head u true t.
 End RawJudgments.
+
+(** The inspection grammar is independent of the abstraction policy. The
+    original reduction-based API remains this specialization during migration. *)
+Definition nested_reduction_abstraction declarations ind marker md nrec source abstracted :=
+ nested_raw_abstraction declarations ind marker(nested_template_instance md)nrec
+   (firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars)))))source abstracted.
+Definition nested_raw_argument declarations kn instance arities :=
+ nested_raw_argument_using declarations kn instance arities(nested_reduction_abstraction declarations).
+Definition nested_raw_constructor declarations kn instance arities :=
+ nested_raw_constructor_using declarations kn instance arities(nested_reduction_abstraction declarations).
+
 
 Lemma nested_ind_step_strengthen {Q R} q (pre pre' : Q -> Prop)
  (post post' : forall q, R q -> Prop) (tree : orec Q R (R q))

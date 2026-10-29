@@ -226,7 +226,8 @@ Proof.
            nested_template_source (mkInd name 0) rawmd (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) cd) ::
            map (fun c=>nested_template_source (mkInd name 0) rawmd (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) c)) constructors) in order. injection order as source_equal tail_equal.
          destruct(nested_all_uncons typed_sources) as [[T typed] typed_tail].
-         pose proof abstracts as original. rw source_equal abstract_instance in original.
+         pose proof abstracts as original. unfold nested_reduction_abstraction in original.
+         rw source_equal abstract_instance in original.
          destruct(nested_instantiated_field_reflect signature name container body cd rawmd marker nrec raw_abstracted u actual (Γ:context) T
            (nested_symbolic_models valid) block parameters owner_count marker_missing length_actual actual_saturated closed_arguments typed original)
            as [[abstracted [[[[abstraction_here field_erased] field_closed] field_sat] field_shape]]].

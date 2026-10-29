@@ -3,10 +3,10 @@
     proposition types, but must not unfold either proof value. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuard.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedUniform TemplateNestedPositivityTypedAbstraction
- TemplateNestedPositivityHelperDomainTests PCUICNestedPositivityProofCertificateTests
+ TemplateNestedPositivityHelperDomainTests PCUICNestedPositivityTypedAbstraction PCUICNestedPositivityProofCertificateTests
  TemplateConversionTestFixtures TemplateConversionTwoContexts TemplateConversion
  TemplateConversionFoundations TemplateConversionEnvironmentModel PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
@@ -89,3 +89,18 @@ Proof.
    looping_proof_classified).
 Qed.
 End LoopUniform.
+
+(** The annotated specification accepts the same distinct proof variables as
+    the executable typed helper. This result holds for every guard. *)
+Section AnnotatedProofUniformity.
+Context {gc:GuardChecker}.
+#[local] Existing Instance sprop_checker_flags.
+Example proof_variables_annotated_uniform:
+ nested_typed_uniform_parameters
+  (empty_ext {|universes:=ContextSet.empty;declarations:=[];retroknowledge:=Retroknowledge.empty|})
+  proof_variables_context[tRel 0][tRel 1].
+Proof.
+ eapply nested_uniform_proof_parameter;
+ [exact proof_variables_second|exact proof_variables_first|exact proof_variables_sorted].
+Qed.
+End AnnotatedProofUniformity.

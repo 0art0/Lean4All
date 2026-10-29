@@ -32,9 +32,16 @@ Fixpoint nested_typed_parameter_context(params:Ast.Env.context):Ast.Env.context:
    end
  end.
 Definition nested_typed_container_reader declarations global_constraints(md:Ast.Env.mutual_inductive_body):=
- let universes:=template_constraint_universes(UnivConstraintSet.union global_constraints
-   (constraints_of_udecl md.(Ast.Env.ind_universes)))in
+ let universes:=template_constraint_universes(UnivConstraintSet.union
+   (constraints_of_udecl md.(Ast.Env.ind_universes))global_constraints)in
  @template_backend_run declarations universes(template_completed_backend declarations universes).
+(** Use exactly the abstract declaration environment's constraint order, so
+    the certified reader is reused by definitional equality. *)
+Lemma nested_typed_container_reader_environment declarations (Σ:global_env) md:
+ nested_typed_container_reader declarations(global_constraints Σ)md =
+ template_split_run declarations(template_constraint_universes
+   (global_ext_constraints(Σ,md.(Ast.Env.ind_universes)))).
+Proof. reflexivity. Qed.
 Definition nested_typed_constructor_search declarations global_constraints:nested_constructor_search:=
  fun ind marker md nrec formal source check=>
  nested_typed_candidate_preferred declarations(nested_typed_container_reader declarations global_constraints md)

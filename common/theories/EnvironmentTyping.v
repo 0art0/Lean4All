@@ -1565,6 +1565,55 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         abstract_nested_constructor Σ owner marker u nrec parameters Γ reduct abstracted ->
         abstract_nested_constructor Σ owner marker u nrec parameters Γ t abstracted.
 
+    (** Proof-aware abstraction uses typed conversion for uniform parameters.
+        Reflexive comparisons retain typing evidence without tying positivity
+        to the auxiliary predicate [P] used by generic environment inductions.
+        In PCUIC these comparisons are equivalent to typing their sources.
+        Every structural/computational rule excludes SProp proof inhabitants. *)
+    Definition nested_comparison_nonproof Σ Γ t :=
+      ∑ A s, (Pcmp Σ Γ Conv t t A × Pcmp Σ Γ Conv A A (tSort s)) × (s <> sSProp).
+
+    Definition nested_comparison_uniform Σ Γ :=
+      All2 (fun arg formal => ∑ A, Pcmp Σ Γ Conv arg formal A).
+
+    Inductive comparison_abstract_nested_constructor (Σ : global_env_ext)
+        (owner marker : inductive) (u : Instance.t) (nrec : nat) :
+        list term -> context -> term -> term -> Type :=
+    | canc_closed parameters Γ t :
+        no_ind_occ owner.(inductive_mind) t ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ t t
+    | canc_recursive parameters Γ args :
+        nested_comparison_nonproof Σ Γ (tInd owner u args) ->
+        nested_comparison_uniform Σ Γ (firstn nrec args) parameters ->
+        All (no_ind_occ owner.(inductive_mind)) args ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tInd owner u args) (tInd marker u (skipn nrec args))
+    | canc_inductive parameters Γ ind v args args' :
+        nested_comparison_nonproof Σ Γ (tInd ind v args) ->
+        ind.(inductive_mind) <> owner.(inductive_mind) ->
+        All2 (comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ) args args' ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tInd ind v args) (tInd ind v args')
+    | canc_product parameters Γ na sA sB A B A' B' :
+        nested_comparison_nonproof Σ Γ (tProd na sA sB A B) ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec
+          (map (lift 1 0) parameters) (vass na sA A :: Γ) B B' ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tProd na sA sB A B) (tProd na sA sB A' B')
+    | canc_lambda parameters Γ na sA sB A B b A' b' :
+        nested_comparison_nonproof Σ Γ (tLambda na sA sB A B b) ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec
+          (map (lift 1 0) parameters) (vass na sA A :: Γ) b b' ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tLambda na sA sB A B b) (tLambda na sA sB A' B b')
+    | canc_reduction parameters Γ t reduct abstracted :
+        nested_comparison_nonproof Σ Γ t ->
+        positivity_red Σ Γ t reduct ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ reduct abstracted ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ t abstracted.
+
     (** Eliminate parameter lets once, retaining only parameter assumptions. *)
     Definition nested_constructor_source kn md body cd :=
       expand_lets md.(ind_params)
@@ -1696,6 +1745,119 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - now apply npc_outer_conclusion.
       - now apply npc_outer_let.
       - eapply npc_outer_product; [now apply positive_argument_is_nested|assumption].
+    Qed.
+
+    (** Typed counterpart of nested positivity. Container restrictions and
+        non-nested rules are unchanged. Original constructor sources are
+        abstracted at their declaration's abstract universe context. *)
+    Inductive comparison_positive_argument (Σ : global_env_ext) (kn : kername)
+        (md : mutual_inductive_body) : list nesting_head -> context -> term -> Type :=
+    | cpa_closed heads Γ t :
+        no_block_occ kn Γ t -> comparison_positive_argument Σ kn md heads Γ t
+    | cpa_recursive heads Γ args ind body :
+        #|args| = ind_realargs body -> All (no_block_occ kn Γ) args ->
+        mdecl_at_i kn md body ind ->
+        comparison_positive_argument Σ kn md heads Γ
+          (tInd ind (abstract_ind_instance md) args)
+    | cpa_product heads Γ na sA sB A B :
+        no_block_occ kn Γ A ->
+        comparison_positive_argument Σ kn md heads (vass na sA A :: Γ) B ->
+        comparison_positive_argument Σ kn md heads Γ (tProd na sA sB A B)
+    | cpa_let heads Γ na s b A B T :
+        comparison_positive_argument Σ kn md heads Γ (subst [b] 0 B) ->
+        comparison_positive_argument Σ kn md heads Γ (tLetIn na s b A B T)
+    | cpa_reduction heads Γ t reduct :
+        positivity_red Σ Γ t reduct ->
+        comparison_positive_argument Σ kn md heads Γ reduct ->
+        comparison_positive_argument Σ kn md heads Γ t
+    | cpa_head heads Γ ind u args :
+        In (ind, u) heads -> All (no_block_occ kn Γ) args ->
+        comparison_positive_argument Σ kn md heads Γ (tInd ind u args)
+    | cpa_nested heads Γ ind u args container body nrec :
+        declared_inductive Σ ind container body ->
+        container.(ind_bodies) = [body] ->
+        nested_indices_nonrecursive kn u container.(ind_params) (firstn container.(ind_npars) args) body ->
+        ind.(inductive_ind) = 0 ->
+        ind.(inductive_mind) <> kn ->
+        container.(ind_npars) = context_assumptions container.(ind_params) ->
+        nrec <= container.(ind_npars) ->
+        #|args| = ind_realargs body ->
+        All (no_block_occ kn Γ) (skipn nrec args) ->
+        closedn #|Γ| (tInd ind u args) ->
+        (** Quantifying over fresh markers makes the witness independent of the
+            fresh name chosen by an environment extension. *)
+        (forall marker,
+          lookup_env Σ marker.(inductive_mind) = None ->
+          marker.(inductive_mind) <> kn -> marker.(inductive_ind) = 0 ->
+          All (fun head => marker.(inductive_mind) <> (fst head).(inductive_mind)) heads ->
+          All (no_ind_occ marker.(inductive_mind)) args ->
+          All (fun cd => no_ind_occ marker.(inductive_mind)
+            (nested_constructor_source ind.(inductive_mind) container body cd)) body.(ind_ctors) ->
+          All (fun cd => ∑ abstracted,
+            comparison_abstract_nested_constructor (Σ.1, container.(ind_universes)) ind marker (abstract_ind_instance container) nrec
+              (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
+              (smash_context [] container.(ind_params))
+              (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
+            comparison_positive_container Σ kn md ((marker, u) :: heads) Γ marker u
+              (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))
+            body.(ind_ctors)) ->
+        comparison_positive_argument Σ kn md heads Γ (tInd ind u args)
+    with comparison_positive_container (Σ : global_env_ext) (kn : kername)
+        (md : mutual_inductive_body) :
+        list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
+    | cpc_conclusion heads Γ marker u args :
+        All (no_block_occ kn Γ) args ->
+        comparison_positive_container Σ kn md heads Γ marker u (tInd marker u args)
+    | cpc_product heads Γ marker u na sA sB A B :
+        comparison_positive_argument Σ kn md heads Γ A ->
+        comparison_positive_container Σ kn md heads (vass na sA A :: Γ) marker u B ->
+        comparison_positive_container Σ kn md heads Γ marker u (tProd na sA sB A B)
+    | cpc_let heads Γ marker u na s b A B T :
+        comparison_positive_container Σ kn md heads Γ marker u (subst [b] 0 B) ->
+        comparison_positive_container Σ kn md heads Γ marker u (tLetIn na s b A B T)
+    | cpc_reduction heads Γ marker u t reduct :
+        positivity_red Σ Γ t reduct ->
+        comparison_positive_container Σ kn md heads Γ marker u reduct ->
+        comparison_positive_container Σ kn md heads Γ marker u t.
+
+    (** Public argument condition: temporary heads are introduced only by
+        the nesting rule, never supplied by a caller. *)
+    Definition comparison_positive_cstr_arg Σ kn md Γ t :=
+      comparison_positive_argument Σ kn md [] Γ t.
+
+    (** The public constructor condition starts with no temporary heads. *)
+    Inductive comparison_positive_constructor Σ kn md i Γ : term -> Type :=
+    | cpc_outer_conclusion args :
+        All (no_block_occ kn Γ) args ->
+        comparison_positive_constructor Σ kn md i Γ
+          (tInd (mkInd kn i) (abstract_ind_instance md) args)
+    | cpc_outer_product na sA sB A B :
+        comparison_positive_argument Σ kn md [] Γ A ->
+        comparison_positive_constructor Σ kn md i (vass na sA A :: Γ) B ->
+        comparison_positive_constructor Σ kn md i Γ (tProd na sA sB A B)
+    | cpc_outer_let na s b A B T :
+        comparison_positive_constructor Σ kn md i Γ (subst [b] 0 B) ->
+        comparison_positive_constructor Σ kn md i Γ (tLetIn na s b A B T).
+
+    Theorem positive_argument_is_comparison_nested Σ kn md Γ t :
+      positive_cstr_arg Σ kn md Γ t ->
+      forall heads, comparison_positive_argument Σ kn md heads Γ t.
+    Proof.
+      induction 1; intro heads.
+      - now apply cpa_closed.
+      - eapply cpa_recursive; eassumption.
+      - now apply cpa_let.
+      - eapply cpa_product; [eassumption|apply IHX].
+      - eapply cpa_reduction; [eassumption|apply IHX].
+    Qed.
+
+    Theorem positive_constructor_is_comparison_nested Σ kn md i Γ t :
+      positive_cstr Σ kn md i Γ t -> comparison_positive_constructor Σ kn md i Γ t.
+    Proof.
+      induction 1.
+      - now apply cpc_outer_conclusion.
+      - now apply cpc_outer_let.
+      - eapply cpc_outer_product; [now apply positive_argument_is_comparison_nested|assumption].
     Qed.
 
     Record on_constructor Σ kn mdecl i idecl ind_indices cdecl cunivs := {
@@ -2239,6 +2401,44 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     - apply pos_ass; [|assumption]. eapply positive_cstr_arg_red_impl; eassumption.
   Qed.
 
+  Section ComparisonAbstractionTransport.
+    Context {positivity_reduction : PositivityReduction}.
+    Context (cmp cmp' : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (Σ Σ' : global_env_ext).
+    Context (comparison : forall Γ pb t u A, cmp Σ Γ pb t u A -> cmp' Σ' Γ pb t u A).
+    Context (reduction : forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u).
+
+    Lemma nested_comparison_nonproof_impl Γ t :
+      nested_comparison_nonproof cmp Σ Γ t -> nested_comparison_nonproof cmp' Σ' Γ t.
+    Proof.
+      intros [A [s [[typed sorted] relevant]]]. exists A, s.
+      split; [split; now apply comparison | exact relevant].
+    Qed.
+
+    Lemma comparison_abstract_nested_constructor_impl owner marker u nrec :
+      forall parameters Γ t output,
+      comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ t output ->
+      comparison_abstract_nested_constructor cmp' Σ' owner marker u nrec parameters Γ t output.
+    Proof.
+      fix transport 5. intros parameters Γ t output abstracted.
+      destruct abstracted as [parameters Γ t absent |
+        parameters Γ args nonproof uniform absent |
+        parameters Γ ind v args outputs nonproof different children |
+        parameters Γ na sA sB A B A' B' nonproof domain codomain |
+        parameters Γ na sA sB A B b A' b' nonproof domain body |
+        parameters Γ t reduct output nonproof reduced rest].
+      - now apply canc_closed.
+      - apply canc_recursive; [now apply nested_comparison_nonproof_impl | | exact absent].
+        eapply All2_impl; [exact uniform |]. intros a b [A compared]. exists A. now apply comparison.
+      - apply canc_inductive; [now apply nested_comparison_nonproof_impl | exact different |].
+        clear nonproof. revert args outputs children. fix pairs 3. intros xs ys children.
+        destruct children; constructor; [eapply transport | eapply pairs]; eassumption.
+      - apply canc_product; [now apply nested_comparison_nonproof_impl | eapply transport | eapply transport]; eassumption.
+      - apply canc_lambda; [now apply nested_comparison_nonproof_impl | eapply transport | eapply transport]; eassumption.
+      - eapply canc_reduction; [now apply nested_comparison_nonproof_impl | now apply reduction | eapply transport; exact rest].
+    Qed.
+  End ComparisonAbstractionTransport.
+
   Section NestedPositivityTransport.
     Context {positivity_reduction : PositivityReduction}.
     Context (Σ Σ' : global_env_ext).
@@ -2327,6 +2527,76 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - now apply npc_outer_let.
     Qed.
   End NestedPositivityTransport.
+
+  Section ComparisonPositivityTransport.
+    Context {positivity_reduction : PositivityReduction}.
+    Context (cmp cmp' : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (Σ Σ' : global_env_ext).
+    Context (hr : forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u).
+    Context (hc : forall univs Γ pb t u A,
+      cmp (Σ.1, univs) Γ pb t u A -> cmp' (Σ'.1, univs) Γ pb t u A).
+    Context (ha : forall univs Γ t u,
+      positivity_red (Σ.1, univs) Γ t u -> positivity_red (Σ'.1, univs) Γ t u).
+    Context (hd : forall ind container body, declared_inductive Σ ind container body ->
+      declared_inductive Σ' ind container body).
+    Context (hf : forall name, lookup_env Σ' name = None -> lookup_env Σ name = None).
+    Context (kn : kername) (md : mutual_inductive_body).
+
+    Fixpoint comparison_positive_argument_impl heads Γ t
+        (positive : comparison_positive_argument cmp Σ kn md heads Γ t) {struct positive} :
+        comparison_positive_argument cmp' Σ' kn md heads Γ t
+    with comparison_positive_container_impl heads Γ marker u t
+        (positive : comparison_positive_container cmp Σ kn md heads Γ marker u t) {struct positive} :
+        comparison_positive_container cmp' Σ' kn md heads Γ marker u t.
+    Proof.
+      - destruct positive as [heads Γ t absent |
+          heads Γ args ind body count absent current |
+          heads Γ na sA sB A B absent codomain |
+          heads Γ na s b A B T rest |
+          heads Γ t reduct reduced rest |
+          heads Γ ind u args active absent |
+          heads Γ ind u args container body nrec declared single independent zero foreign
+            parameters prefix count absent closed constructors].
+        + now apply cpa_closed.
+        + eapply cpa_recursive; eassumption.
+        + apply cpa_product; [exact absent|eapply comparison_positive_argument_impl; exact codomain].
+        + apply cpa_let. eapply comparison_positive_argument_impl; exact rest.
+        + eapply cpa_reduction; [apply hr; exact reduced|eapply comparison_positive_argument_impl; exact rest].
+        + now apply cpa_head.
+        + eapply cpa_nested; try eassumption.
+          * now apply hd.
+          * intros marker fresh different index freshheads freshargs freshsources.
+            specialize (constructors marker (hf _ fresh) different index freshheads freshargs freshsources).
+            revert constructors. generalize (ind_ctors body).
+            fix fields 2. intros cds constructors. destruct constructors as [|cd cds payload rest].
+            -- constructor.
+            -- constructor; [|eapply fields; eassumption].
+               destruct payload as [abstracted [abstracted_ok checked]]. exists abstracted. split.
+               ++ eapply comparison_abstract_nested_constructor_impl; [apply hc | apply ha | exact abstracted_ok].
+               ++ eapply comparison_positive_container_impl; exact checked.
+      - destruct positive as [heads Γ marker u args absent |
+          heads Γ marker u na sA sB A B domain codomain |
+          heads Γ marker u na s b A B T rest |
+          heads Γ marker u t reduct reduced rest].
+        + now apply cpc_conclusion.
+        + apply cpc_product.
+          * eapply comparison_positive_argument_impl; exact domain.
+          * eapply comparison_positive_container_impl; exact codomain.
+        + apply cpc_let. eapply comparison_positive_container_impl; exact rest.
+        + eapply cpc_reduction; [apply hr; exact reduced|eapply comparison_positive_container_impl; exact rest].
+    Defined.
+
+    Lemma comparison_positive_constructor_impl i Γ t :
+      comparison_positive_constructor cmp Σ kn md i Γ t ->
+      comparison_positive_constructor cmp' Σ' kn md i Γ t.
+    Proof.
+      induction 1.
+      - now apply cpc_outer_conclusion.
+      - eapply cpc_outer_product; [eapply comparison_positive_argument_impl; eassumption|assumption].
+      - now apply cpc_outer_let.
+    Qed.
+  End ComparisonPositivityTransport.
+
 
   Lemma on_global_decl_impl_full {positivity_reduction : PositivityReduction} {cf : checker_flags} P1 P2 (Σ Σ':global_env_ext) kn d :
     (forall Γ j, P1 Σ Γ j -> P2 Σ' Γ j) ->
