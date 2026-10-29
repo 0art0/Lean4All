@@ -1,11 +1,13 @@
 (* Distributed under the terms of the MIT license. *)
 (** Native execution of the context-aware exhaustive entry point on the
     existing fixtures. The explicit definedness argument erases at extraction;
-    these runs do not assert universal termination or PCUIC reflection. *)
+    these runs do not assert universal termination. Block fixtures exercise the
+    Boolean API whose comparison-positivity soundness is proved separately. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import Universes.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivity
- TemplateNestedPositivityTypedExhaustive TemplateNestedPositivityExhaustiveTests.
+ TemplateNestedPositivityTypedExhaustive TemplateNestedPositivityExhaustiveTests
+ TemplateNestedPositivityTypedCorrectness.
 From Partial Require Import Util Partial PFix.
 Definition nte_compute(input:ne_input):partial bool:=
  let '(declarations,(kn,(instance,(arities,request)))):=input in
@@ -28,6 +30,13 @@ Definition nte_block_compute(env:Ast.Env.global_env):partial bool:=
  |(kn,Ast.Env.InductiveDecl md)::declarations=>
    template_nested_typed_positive_block declarations UnivConstraintSet.empty kn md
  |_=>p_ret false end.
-Definition nte_block_run env(terminates:defined(nte_block_compute env)):bool:=value(nte_block_compute env)terminates.
+Definition nte_block_run env(terminates:defined(nte_block_compute env)):bool.
+Proof.
+ unfold nte_block_compute in terminates.
+ destruct env.(Ast.Env.declarations)as[|[kn [constant|md]]declarations].
+ - exact false.
+ - exact false.
+ - exact(check_template_nested_typed_positive_block declarations UnivConstraintSet.empty kn md terminates).
+Defined.
 Definition nte_block_cases:=[(nested_env_positive,true);(nested_env_repeated,true);
  (nested_env_negative,false);(nested_env_mutual,true)].
