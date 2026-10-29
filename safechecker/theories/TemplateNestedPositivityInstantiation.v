@@ -121,7 +121,7 @@ Qed.
 Section TypedConstructorInstantiation.
 Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+ {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (declarations : Ast.Env.global_declarations)
  (view : template_environment_view Σ declarations).
 
@@ -149,7 +149,7 @@ Theorem nested_template_constructor_instantiation_sound
 Proof.
  destruct (nested_translated_block_data _ _ _ translated) as [_ [_ npars]].
  rw npars firstn_map (nested_constructor_source_trans _ _ body _ _ translated) in execution.
- destruct (nested_template_abstraction_typed_sound wfΣ hInj view
+ destruct (nested_template_abstraction_typed_sound wfΣ hInj hHeads view
    (mkInd container_name 0) marker (abstract_ind_instance md) nrec
    kn instance arities _ _ _ _ _ typed execution) as [[abstracted [checked erased]]].
  apply sq. exists abstracted. split.

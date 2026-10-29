@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Totality of typed preferred abstraction and exhaustive candidate generation
     on typed original sources. SProp leaves do not traverse proof bodies. *)
@@ -161,12 +162,12 @@ End RawTotal.
 
 Section Typed.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)
+ {Σ:global_env_ext}(valid:wf Σ){hretroW:RetroknowledgeWellformed Σ}(injectivity:Property1 Σ)
  (normalization:TypingCertificates.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Let view:=template_completed_environment_view valid declarations translated.
-Let run:=template_split_run declarations(template_constraint_universes Σ).
+Let run:=template_split_run declarations(template_universes Σ).
 Lemma nested_typed_call_reflect q parent(step:nested_typed_call_descent declarations q parent):
  forall Γ ps source T,typing Σ Γ source T->All(fun p=>∑ U,typing Σ Γ p U)ps->
  parent=(trans_local Γ,(map trans ps,trans source))->
@@ -203,7 +204,7 @@ Proof.
    apply sq. exists Γ,child,U,ps. split;[now constructor|]. split;[exact checked|]. split;[exact parameters|]. now rw same.
  - subst t. destruct(direct_positivity_reduct_sound valid injectivity view _ _ _ _ typed step)as[[child[reduced erased]]].
    apply sq. exists Γ,child,T,ps. split;[now constructor|]. split.
-   + exact(positivity_step_typing valid injectivity _ _ _ reduced _ typed).1.
+   + exact(positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) _ _ _ reduced _ typed).1.
    + split;[exact parameters|]. now rw erased.
 Qed.
 
@@ -235,7 +236,7 @@ Proof.
    destruct(template_trans_inductive_inv valid injectivity typed shape)as[actual[shapeT shapeArgs]].
    subst t. rw -shapeArgs firstn_map.
    destruct(nested_typed_uniform_total valid
-     (completed_direct_conversion_contract valid injectivity normalization comparison declarations translated)
+     (completed_direct_conversion_contract valid injectivity (comparison_neutral_injectivity comparison) normalization comparison declarations translated)
      Γ(firstn nrec actual)ps ltac:(apply All_firstn;exact(nested_inductive_arguments typed))parameters)
      as[answer[computed correct]]. exists answer. exact computed. }
  destruct s.
@@ -283,16 +284,16 @@ End Typed.
 
 Section Kernel.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(valid:wf Σ)(kernel:direct_kernel_assumptions)
+ {Σ:global_env_ext}(valid:wf Σ){hretroW:RetroknowledgeWellformed Σ}(kernel:direct_kernel_assumptions)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Theorem nested_kernel_helpers_total owner marker u nrec Γ t T ps
  (typed:typing Σ Γ t T)(parameters:All(fun p=>∑ U,typing Σ Γ p U)ps):
  (exists result,nested_typed_abstraction declarations
-   (template_split_run declarations(template_constraint_universes Σ))owner marker u nrec
+   (template_split_run declarations(template_universes Σ))owner marker u nrec
    (trans_local Γ)(map trans ps)(trans t) ↦ result)/\
  (exists results,nested_typed_candidates declarations
-   (template_split_run declarations(template_constraint_universes Σ))owner marker u nrec
+   (template_split_run declarations(template_universes Σ))owner marker u nrec
    (trans_local Γ)(map trans ps)(trans t) ↦ results).
 Proof.
  destruct(kernel_injectivity kernel Σ valid)as[injectivity].

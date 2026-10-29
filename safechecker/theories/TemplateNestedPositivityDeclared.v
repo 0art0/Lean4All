@@ -34,6 +34,7 @@ Theorem nested_declared_constructor_instantiation_sound
  (declared : declared_constructor Σ (mkInd container_name 0, c) md body cd)
  (translated : trans_minductive_body container_name md = Some raw)
  (source_injectivity : Property1 (Σ.1, md.(ind_universes)))
+ (source_heads : DeclarativeNeutralInjectivity (Σ.1, md.(ind_universes)))
  (view : template_environment_view Σ declarations)
  (execution : graph (nested_template_body declarations kn instance arities)
    (nt_abstract (mkInd container_name 0) marker (abstract_ind_instance md) nrec
@@ -52,7 +53,7 @@ Proof.
  pose proof (nested_template_environment_view_universes Σ md.(ind_universes) declarations view) as source_view.
  destruct (on_declared_constructor (wfΣ := wfΣ) declared) as [[formed _] _].
  destruct (nested_declared_constructor_source_typed (wfΣ := wfΣ) _ _ _ _ _ declared) as [T typed].
- destruct (nested_template_constructor_instantiation_sound (Σ := (Σ.1, md.(ind_universes))) wfΣ source_injectivity declarations source_view
+ destruct (nested_template_constructor_instantiation_sound (Σ := (Σ.1, md.(ind_universes))) wfΣ source_injectivity source_heads declarations source_view
    kn instance arities container_name md body cd raw marker nrec u actual T output
    translated (onNpars formed) typed execution) as [[abstracted [checked erased]]].
  apply sq. exists abstracted. split; [|exact erased].

@@ -7,6 +7,21 @@ From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativ
  PCUICNativeTypingConversionFields0Tests PCUICNativeTypingConversionFields1Tests
  PCUICNativeTypingConversionFields2Tests PCUICNativeTypingConversionFields3Tests.
 
+Lemma native_cumul_PI_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 28).
+Proof. native_conversion_constructor_witness. Qed.
+
+Lemma native_cumul_η_fun_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 29).
+Proof. native_conversion_constructor_witness. Qed.
+
+Lemma native_cumul_η_record_constructor_positive : forall marker,
+ marker.(inductive_mind) <> native_owner.(inductive_mind) ->
+ native_conversion_constructor_certificate marker (native_conversion_constructor 30).
+Proof. native_conversion_constructor_witness. Qed.
+
 (** Every constructor of the actual nested conversion declaration is covered;
     adding a constructor invalidates this list equality. *)
 Lemma native_conversion_all_constructors_positive marker :
@@ -15,7 +30,7 @@ Lemma native_conversion_all_constructors_positive marker :
 Proof.
  intro different.
  change (All (native_conversion_constructor_certificate marker)
-  [native_conversion_constructor 0; native_conversion_constructor 1; native_conversion_constructor 2; native_conversion_constructor 3; native_conversion_constructor 4; native_conversion_constructor 5; native_conversion_constructor 6; native_conversion_constructor 7; native_conversion_constructor 8; native_conversion_constructor 9; native_conversion_constructor 10; native_conversion_constructor 11; native_conversion_constructor 12; native_conversion_constructor 13; native_conversion_constructor 14; native_conversion_constructor 15; native_conversion_constructor 16; native_conversion_constructor 17; native_conversion_constructor 18; native_conversion_constructor 19; native_conversion_constructor 20; native_conversion_constructor 21; native_conversion_constructor 22; native_conversion_constructor 23; native_conversion_constructor 24; native_conversion_constructor 25; native_conversion_constructor 26; native_conversion_constructor 27]).
+  [native_conversion_constructor 0; native_conversion_constructor 1; native_conversion_constructor 2; native_conversion_constructor 3; native_conversion_constructor 4; native_conversion_constructor 5; native_conversion_constructor 6; native_conversion_constructor 7; native_conversion_constructor 8; native_conversion_constructor 9; native_conversion_constructor 10; native_conversion_constructor 11; native_conversion_constructor 12; native_conversion_constructor 13; native_conversion_constructor 14; native_conversion_constructor 15; native_conversion_constructor 16; native_conversion_constructor 17; native_conversion_constructor 18; native_conversion_constructor 19; native_conversion_constructor 20; native_conversion_constructor 21; native_conversion_constructor 22; native_conversion_constructor 23; native_conversion_constructor 24; native_conversion_constructor 25; native_conversion_constructor 26; native_conversion_constructor 27; native_conversion_constructor 28; native_conversion_constructor 29; native_conversion_constructor 30]).
  apply All_cons; [apply native_cumul_Trans_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_Sym_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_Refl_constructor_positive; exact different|].
@@ -32,6 +47,7 @@ Proof.
  apply All_cons; [apply native_cumul_Proj_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_Fix_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_CoFix_constructor_positive; exact different|].
+ apply All_cons; [apply native_cumul_Prim_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_beta_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_zeta_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_rel_constructor_positive; exact different|].
@@ -41,6 +57,8 @@ Proof.
  apply All_cons; [apply native_cumul_cofix_proj_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_delta_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_proj_constructor_positive; exact different|].
+ apply All_cons; [apply native_cumul_quot_lift_constructor_positive; exact different|].
+ apply All_cons; [apply native_cumul_quot_ind_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_PI_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_η_fun_constructor_positive; exact different|].
  apply All_cons; [apply native_cumul_η_record_constructor_positive; exact different|].
@@ -80,5 +98,5 @@ Ltac native_typing_conversion_witness :=
  | apply npc_outer_let; native_typing_conversion_witness
  | apply npc_outer_conclusion; all_blocks].
 Lemma typing_type_Cumul_positive : nested_positive_constructor
- typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 13).
+ typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 14).
 Proof. native_typing_conversion_witness. Qed.

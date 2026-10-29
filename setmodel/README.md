@@ -58,7 +58,8 @@ and `choice_safe_axiomsb` with reflection lemmas.
   `rel_block` (all types in `Type`, in any universes, recursive arguments of
   the form `forall Δ, I pars idx` with block-free, possibly non-uniform
   parameters, no later argument depending on a recursive one), and satisfies
-  `plain_decl`: positivity without reduction (`plain_positivity`) and, for a
+  `plain_decl`: direct recursive positivity without reduction or nested containers
+  (`plain_positivity`) and, for a
   strict proposition with non-propositional elimination, only proofs as
   fields (`sprop_elim_proofs`). The kernel accepts more: these two features
   are not covered by the model.
@@ -212,10 +213,10 @@ for the source and the changes.
 ## Known limits
 
 - Not covered: recursive mutual blocks mixing propositions and types in
-  `Type`; positivity up to reduction and large elimination of strict
+  `Type`; nested containers, positivity up to reduction, and large elimination of strict
   propositions with data fields determined by indices (`plain_decl`);
-  cofixpoints (the structural guard rejects them); primitive values (the
-  kernel has no typing rule for them); axioms outside `safe_axiom_type`, in
+  cofixpoints (the structural guard rejects them); primitive values (excluded by the
+  empty-retroknowledge hypothesis); axioms outside `safe_axiom_type`, in
   particular Rocq's `eq_rect_eq` and `JMeq_eq`.
 - Of the choice axioms of Rocq's standard library,
   `constructive_indefinite_description` (`IndefiniteDescription`,

@@ -59,18 +59,19 @@ Definition rel_block (kn : kername) (mdecl : mutual_inductive_body) : Prop :=
 Definition supported_decl (kn : kername) (mdecl : mutual_inductive_body) : Prop :=
   variant_decl kn mdecl \/ prop_block kn mdecl \/ rel_block kn mdecl.
 
-(** [forall Δ, I ...]. *)
-Fixpoint prod_ind_shape (t : term) : bool :=
+(** [forall Δ, I ...], where [I] belongs to the block being defined.
+    Nested containers require a separate semantic interpretation. *)
+Fixpoint prod_ind_shape (kn : kername) (t : term) : bool :=
   match t with
-  | tProd _ _ _ _ B => prod_ind_shape B
-  | tInd _ _ _ => true
+  | tProd _ _ _ _ B => prod_ind_shape kn B
+  | tInd ind _ _ => ind.(inductive_mind) == kn
   | _ => false
   end.
 
 (** Every [let] is block-free, every assumption block-free or [forall Δ, I ...]. *)
 Definition plain_tel (kn : kername) (Δ : context) : Prop :=
   Forall (fun d => option_default (no_ind_occ kn) d.(decl_body) true /\
-    (d.(decl_body) = None -> is_true (no_ind_occ kn d.(decl_type) || prod_ind_shape d.(decl_type)))) Δ.
+    (d.(decl_body) = None -> is_true (no_ind_occ kn d.(decl_type) || prod_ind_shape kn d.(decl_type)))) Δ.
 
 (** Positivity without reduction ([pos_arg_red] not needed). *)
 Definition plain_positivity (kn : kername) (mdecl : mutual_inductive_body) : Prop :=

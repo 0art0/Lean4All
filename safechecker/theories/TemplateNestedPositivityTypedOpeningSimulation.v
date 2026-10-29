@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Erase every declarative typed opening witness for executable candidate coverage. *)
 From MetaRocq.Utils Require Import utils.
@@ -17,7 +18,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Fields.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}
  (kernel:direct_kernel_assumptions)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
@@ -31,7 +32,7 @@ Lemma nested_original_comparison_abstraction_trans name container body rawmd raw
  (abstraction:comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
    (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
    (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) output) :
- ∥ nested_typed_constructor_abstraction declarations (global_constraints Σ.1) (mkInd name 0) marker rawmd nrec
+ ∥ nested_typed_constructor_abstraction declarations (nested_positivity_environment_of Σ.1) (mkInd name 0) marker rawmd nrec
   (nested_template_source (mkInd name 0) rawmd
     (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) cd))
   (trans output) ∥.
@@ -45,12 +46,12 @@ Proof.
  destruct(kernel_normalization kernel (Σ.1,container.(ind_universes)) wfΣ)as[normalization].
  destruct(kernel_comparison kernel (Σ.1,container.(ind_universes)) wfΣ)as[comparison].
  pose proof(nested_common_abstraction_to_typed (Σ:=(Σ.1,container.(ind_universes))) wfΣ _ _ _ _ _ _ _ _ abstraction)as concrete.
- destruct(nested_typed_abstraction_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ injectivity
+ destruct(nested_typed_abstraction_trans (Σ:=(Σ.1,container.(ind_universes))) (hretroW:=hretroW) wfΣ injectivity
    normalization comparison translated (mkInd name 0) marker (abstract_ind_instance container)nrec
    _ _ _ _ concrete _ typed)as[raw].
  rw(nested_constructor_formal_parameters _ _ _ (eq_sym parameters)) map_map in raw.
  apply sq. unfold nested_typed_constructor_abstraction.
- rw(nested_typed_container_reader_environment declarations Σ.1 rawmd) universes params
+ rw(nested_typed_container_reader_environment declarations Σ.1 rawmd translated) universes params
    nested_typed_parameter_context_trans instance npars
    (nested_constructor_source_trans name container body cd rawmd block) firstn_map.
  exact raw.
@@ -74,14 +75,14 @@ Lemma nested_typed_opening_payload_trans name u args container body rawmd rawbod
    P abstracted ->
    ∥ check(trans(nested_constructor_instance u(firstn container.(ind_npars) args) abstracted)) ∥) :
  ∥ All(fun source=>∑ abstracted,
-  nested_typed_constructor_abstraction declarations (global_constraints Σ.1) (mkInd name 0) marker rawmd nrec source abstracted *
+  nested_typed_constructor_abstraction declarations (nested_positivity_environment_of Σ.1) (mkInd name 0) marker rawmd nrec source abstracted *
   check(Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))(subst_instance u abstracted)))
   (map(nested_template_source (mkInd name 0) rawmd) rawbody.(Ast.Env.ind_ctors)) ∥.
 Proof.
  destruct(nested_translated_block_data _ _ _ block) as [params [instance npars]].
  pose proof(nested_declared_body_sources_typed (wfΣ:=wfΣ) name container body declared) as typed_sources.
  assert(paired:∥ All(fun cd=>∑ abstracted,
-  nested_typed_constructor_abstraction declarations (global_constraints Σ.1) (mkInd name 0) marker rawmd nrec
+  nested_typed_constructor_abstraction declarations (nested_positivity_environment_of Σ.1) (mkInd name 0) marker rawmd nrec
    (nested_template_source (mkInd name 0) rawmd
     (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) cd)) (trans abstracted) *
   check(Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))(subst_instance u(trans abstracted)))) body.(ind_ctors) ∥).

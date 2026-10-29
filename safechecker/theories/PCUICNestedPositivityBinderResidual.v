@@ -68,13 +68,14 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(name:kername)(md:mutual_inductive_body)
  (fresh:lookup_env Σ name=None)(staged:wf(arities_env Σ name md))
  (injectivity:Property1(arities_env Σ name md))
+ (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
  (marker:inductive)(u:Instance.t)(nrec:nat).
 Lemma nested_original_binders_absent Γ source target
  (steps:nested_binder_reduction(arities_env Σ name md)Γ source target) :
  forall T, typing(arities_env Σ name md)Γ source T -> no_ind_occ name source -> no_ind_occ name target.
 Proof.
  induction steps; intros T typed absent.
- - exact(nested_original_owner_absent_reduction valid name md fresh staged injectivity _ _ _ _ typed p absent).
+ - exact(nested_original_owner_absent_reduction valid name md fresh staged injectivity neutral_heads _ _ _ _ typed p absent).
  - cbn in absent |- *. apply andb_and in absent as [domain body]. apply andb_and; split.
    + exact(IHsteps1 _ (unlift_TypUniv(annotated_prod_decl typed))domain).
    + exact(IHsteps2 _ (inversion_Prod_codom typed)body).
@@ -84,7 +85,7 @@ Proof.
    + exact(IHsteps1 _ (unlift_TypUniv domain_typed) domain).
    + exact(IHsteps2 _ body_typed body).
  - apply IHsteps2 with(T:=T).
-   + exact(nested_binder_reduction_typing staged injectivity _ _ _ _ steps1 typed).
+   + exact(nested_binder_reduction_typing staged injectivity neutral_heads _ _ _ _ steps1 typed).
    + exact(IHsteps1 _ typed absent).
 Qed.
 Theorem nested_original_abstraction_binders Γ source target
@@ -95,7 +96,7 @@ Theorem nested_original_abstraction_binders Γ source target
  abstract_nested_constructor(arities_env Σ name md)(mkInd name 0)marker u nrec parameters Γ target result.
 Proof.
  induction steps; intros parameters output T typed abstraction.
- - destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec injectivity
+ - destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec injectivity neutral_heads
      _ _ _ p _ _ abstraction _ typed) as [result [reduced final]].
    exists result. split; [now apply nbr_head|exact final].
  - destruct(nested_abstraction_product_inv (arities_env Σ name md)(mkInd name 0)marker u nrec
@@ -116,7 +117,7 @@ Proof.
    + apply nbr_lambda; [exact domain_steps|]. eapply nested_binder_reduction_context; exact body_steps.
    + apply anc_lambda; [exact domain_final|]. eapply nested_abstraction_context; exact body_final.
  - destruct(IHsteps1 _ _ _ typed abstraction) as [middle [first abstract_middle]].
-   pose proof(nested_binder_reduction_typing staged injectivity _ _ _ _ steps1 typed) as typed_middle.
+   pose proof(nested_binder_reduction_typing staged injectivity neutral_heads _ _ _ _ steps1 typed) as typed_middle.
    destruct(IHsteps2 _ _ _ typed_middle abstract_middle) as [result [last final]].
    exists result. split; [eapply nbr_trans; eassumption|exact final].
 Qed.
@@ -144,6 +145,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(name:kername)(md:mutual_inductive_body)
  (fresh:lookup_env Σ name=None)(staged:wf(arities_env Σ name md))
  (injectivity:Property1(arities_env Σ name md))
+ (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1).
 Theorem nested_original_instantiated_binder_output marker u nrec parameters Γ source output T target
  (abstraction:abstract_nested_constructor(arities_env Σ name md)(mkInd name 0)marker u nrec parameters Γ source output)
@@ -155,7 +157,7 @@ Theorem nested_original_instantiated_binder_output marker u nrec parameters Γ s
  nested_binder_reduction completed Δ(nested_constructor_instance instance actual output)
    (nested_constructor_instance instance actual result).
 Proof.
- destruct(nested_original_abstraction_binders valid name md fresh staged injectivity marker u nrec
+ destruct(nested_original_abstraction_binders valid name md fresh staged injectivity neutral_heads marker u nrec
    _ _ _ steps _ _ _ typed abstraction) as [result [reduces residual]].
  exists result. split; [exact residual|].
  eapply nested_binder_reduction_constructor_instance.

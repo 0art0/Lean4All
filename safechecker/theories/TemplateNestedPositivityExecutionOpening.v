@@ -167,6 +167,7 @@ Section Execution.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
+ (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
@@ -226,7 +227,7 @@ Proof.
    sources fresh)as original_sources.
  pose proof(positive(mkInd selected 0)missing different eq_refl distinct actuals original_sources)as fields.
  apply sq. exists nrec. split;[exact candidate|].
- destruct(nested_opening_payload_trans wfΣ hInj translated name u args container body rawmd rawbody
+ destruct(nested_opening_payload_trans wfΣ hInj hHeads translated name u args container body rawmd rawbody
    (mkInd selected 0)nrec
    (fun abstracted=>nested_positive_container Σ kn md((mkInd selected 0,u)::heads)Γ(mkInd selected 0)u
      (nested_constructor_instance u(firstn container.(ind_npars)args)abstracted))

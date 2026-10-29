@@ -28,7 +28,7 @@ Proof. rw !map_map. apply map_ext. intro t. apply trans_lift. Qed.
 
 Section Typed.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ)
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations)
  (owner marker:inductive)(u:Instance.t)(nrec:nat).
 
@@ -50,7 +50,7 @@ Proof.
    + rw firstn_map. apply All2_map.
      pose proof(All2_All_mix_left (All_firstn (n:=nrec) (nested_inductive_arguments typed)) uniform) as paired.
      eapply All2_impl; [exact paired|]. intros a b [[U valid] reduced].
-     exact(nested_uniform_reduction_simulate wfΣ hInj view _ _ _ reduced _ valid).
+     exact(nested_uniform_reduction_simulate wfΣ hInj hHeads view _ _ _ reduced _ valid).
    + rw forallb_map. apply All_forallb. eapply All_impl; [exact absent|].
      intros a free. now rw no_ind_occ_trans.
  - cbn[trans]. eapply nra_inductive.
@@ -72,8 +72,8 @@ Proof.
    + exact(reflect _ _ _ _ domain _ (unlift_TypUniv domain_typed)).
    + rw -nested_trans_lifted_parameters. exact(reflect _ _ _ _ body _ body_typed).
  - eapply nested_raw_abstraction_reduction.
-   + exact(nested_uniform_reduction_simulate wfΣ hInj view _ _ _ reduction _ typed).
-   + exact(reflect _ _ _ _ rest _ (positivity_reduction_typing wfΣ hInj _ _ _ reduction _ typed)).
+   + exact(nested_uniform_reduction_simulate wfΣ hInj hHeads view _ _ _ reduction _ typed).
+   + exact(reflect _ _ _ _ rest _ (positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)).
 Defined.
 
 Corollary nested_typed_normal_abstraction_complete kn instance arities parameters Γ source output T
@@ -96,7 +96,7 @@ Theorem nested_typed_normal_abstraction_iff kn instance arities variables Γ sou
    (trans output=raw_output)).
 Proof.
  split.
- - exact(nested_template_abstraction_typed_sound wfΣ hInj view owner marker u nrec
+ - exact(nested_template_abstraction_typed_sound wfΣ hInj hHeads view owner marker u nrec
      kn instance arities variables Γ source T raw_output typed).
  - intros [[output [witness erased]]]. subst raw_output.
    change(map Ast.tRel variables) with (map (fun i=>trans(tRel i)) variables).
@@ -104,4 +104,3 @@ Proof.
    exact(nested_abstraction_trans _ _ _ _ witness _ typed).
 Qed.
 End Typed.
-

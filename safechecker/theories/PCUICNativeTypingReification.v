@@ -151,7 +151,7 @@ Definition annotate_global_uncached (d : kername * NT.Env.global_decl) : kername
  | NT.Env.InductiveDecl md => NEP.InductiveDecl (annotate_block d.1 md)
  | NT.Env.ConstantDecl cb => NEP.ConstantDecl
    {| NEP.cst_type := annotate cb.(NT.Env.cst_type); NEP.cst_body := option_map annotate cb.(NT.Env.cst_body);
-      NEP.cst_universes := cb.(NT.Env.cst_universes); NEP.cst_relevance := cb.(NT.Env.cst_relevance) |}
+      NEP.cst_universes := cb.(NT.Env.cst_universes); NEP.cst_relevance := cb.(NT.Env.cst_relevance); NEP.cst_quot := cb.(NT.Env.cst_quot) |}
  end).
 (** Memoize the few declaration bodies inspected by the witness tactics.
     Skipped environment entries retain lazy annotation; eager translation of
@@ -254,8 +254,13 @@ MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 12)) ;; ty <
 Definition actual_native_type_CoFix := ltac:(let T := type of (@PCUICTyping.type_CoFix) in exact T).
 Example actual_type_CoFix_preserved : actual_native_type_CoFix = annotated_CoFix := eq_refl.
 Example quoted_type_CoFix_preserved : original_CoFix = annotated_CoFix := eq_refl.
-MetaRocq Run (t <- tmEval lazy (source_constructor_type 13) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "original_Cumul" ty).
-MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 13)) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "annotated_Cumul" ty).
+MetaRocq Run (t <- tmEval lazy (source_constructor_type 13) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "original_Prim" ty).
+MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 13)) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "annotated_Prim" ty).
+Definition actual_native_type_Prim := ltac:(let T := type of (@PCUICTyping.type_Prim) in exact T).
+Example actual_type_Prim_preserved : actual_native_type_Prim = annotated_Prim := eq_refl.
+Example quoted_type_Prim_preserved : original_Prim = annotated_Prim := eq_refl.
+MetaRocq Run (t <- tmEval lazy (source_constructor_type 14) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "original_Cumul" ty).
+MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 14)) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "annotated_Cumul" ty).
 Definition actual_native_type_Cumul := ltac:(let T := type of (@PCUICTyping.type_Cumul) in exact T).
 Example actual_type_Cumul_preserved : actual_native_type_Cumul = annotated_Cumul := eq_refl.
 Example quoted_type_Cumul_preserved : original_Cumul = annotated_Cumul := eq_refl.

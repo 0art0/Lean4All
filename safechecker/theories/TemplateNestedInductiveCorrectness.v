@@ -3,7 +3,7 @@
     existing checker resources. No additional normalization premise is used. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlobalEnv PCUICCumulativitySpec.
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlobalEnv PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveTyping TemplateNestedInductiveCheck
@@ -43,7 +43,7 @@ Proof.
 Qed.
 
 Theorem nested_inductive_sound {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} guard
- (resources:direct_inductive_resources guard) (Σ:global_env_ext) decls
+ (resources:direct_inductive_resources guard) (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} decls
  (wfΣ:wf Σ) (translated:trans_global_decls Σ.1.(declarations)=Some decls)
  kn raw checked (own:raw.(Ast.Env.ind_universes)=Σ.2)
  (execution:nested_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ Some checked) :
@@ -59,7 +59,7 @@ Proof.
  pose proof(prefix:=staged_translation_completed _ _ translated).
  destruct(guarded Σ _ wfΣ prefix) as [guardPrefix].
  unfold nested_inductive,direct_raw_ext,direct_prefix in execution. cbn in execution. rw own in execution.
- unfold direct_arities_worker in execution. rw own in execution.
+ unfold direct_arities_worker, direct_prepared_arities_worker in execution. rw own in execution.
  apply nested_direct_bind_some_inv in execution as [signature [arities rest]].
  apply nested_direct_bind_some_inv in rest as [bodies [checkedBodies returned]].
  destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
@@ -68,11 +68,12 @@ Proof.
    destruct arities as [arity_domain impossible]. discriminate(impossible arity_domain). }
  assert(fresh:lookup_env Σ kn=None).
  { apply fresh_global_iff_lookup_global_None. exact(proj1(direct_freshb_spec _ _ _ translated) rawFresh). }
- destruct(direct_arities_correct wfΣ hInj hNorm hComparison translated
+ destruct(direct_arities_correct wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison translated
    (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
    (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
    (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) (stage_completed decls)) guardPrefix kn raw own)
    as [result [computed accepted]].
+ rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated) in arities.
  pose proof(direct_hasdef_unique _ _ _ computed arities) as same_result. subst result.
  destruct accepted as [[md [[wfAr erased] sameUniverses]]]. subst signature.
  pose proof(pending:=stage_arities_translation Σ decls kn md translated).

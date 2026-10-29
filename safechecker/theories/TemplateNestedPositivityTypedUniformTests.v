@@ -16,7 +16,9 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Definition typed_uniform_test_universes:template_universe_comparison:={|
  template_sort_compare:=fun s r=>Some(eqb s r);
- template_instance_compare:=fun u v=>Some(eqb u v)|}.
+ template_instance_compare:=fun u v=>Some(eqb u v);
+ template_retroknowledge:=MetaRocq.Common.Environment.Retroknowledge.empty;
+ template_quot_names:=[]|}.
 Lemma proof_variables_typed_uniform:
  nested_typed_uniform_with(template_split_run [] typed_uniform_test_universes)
  (trans_local proof_variables_context)[Ast.tRel 0][Ast.tRel 1] ↦ Some true.

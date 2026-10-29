@@ -1,3 +1,5 @@
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedExhaustive.
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Typed raw field certificates imply comparison-based Common positivity. Symbolic
     fields carry closure, saturation and telescope invariants; only original
@@ -24,7 +26,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Interpretation.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (kernel:direct_kernel_assumptions)
+ {Σ:global_env_ext} (wfΣ:wf Σ) {hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
  (declarations:Ast.Env.global_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername) (md:mutual_inductive_body).
@@ -41,7 +43,7 @@ Lemma nested_typed_instantiated_field_reflect signature name container body cd r
  (closed_arguments:forallb(closedn #|Γ|) actual)
  (typed:typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
    (nested_constructor_source name container body cd) T)
- (original:nested_typed_constructor_abstraction declarations(global_constraints Σ.1)
+ (original:nested_typed_constructor_abstraction declarations(nested_positivity_environment_of Σ.1)
    (mkInd name 0)(mkInd marker 0)rawmd nrec
    (nested_template_source (mkInd name 0) rawmd
      (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) cd)) raw_abstracted) :
@@ -82,13 +84,13 @@ Proof.
  apply sq. exists abstracted. repeat split; assumption.
 Qed.
 Fixpoint nested_typed_raw_argument_reflect heads depth raw
- (checked:nested_typed_raw_argument declarations(global_constraints Σ.1)kn instance arities heads depth raw) {struct checked} :
+ (checked:nested_typed_raw_argument declarations(nested_positivity_environment_of Σ.1)kn instance arities heads depth raw) {struct checked} :
  forall (Γ:context) t signature, #|Γ|=depth -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md heads signature ->
  All(fun h:nesting_head=>h.1.(inductive_mind)<>kn) heads ->
  ∥ comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ t ∥
 with nested_typed_raw_container_reflect heads depth head u reduce raw
- (checked:nested_typed_raw_constructor declarations(global_constraints Σ.1)kn instance arities heads depth head u reduce raw) {struct checked} :
+ (checked:nested_typed_raw_constructor declarations(nested_positivity_environment_of Σ.1)kn instance arities heads depth head u reduce raw) {struct checked} :
  forall (Γ:context) t signature, #|Γ|=depth -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md heads signature ->
  All(fun h:nesting_head=>h.1.(inductive_mind)<>kn) heads ->
@@ -263,7 +265,7 @@ Proof.
      apply sq. eapply cpc_reduction; [eapply pos_red_step; [exact reduces|apply pos_red_refl]|exact positive].
 Defined.
 Lemma nested_typed_raw_constructor_reflect i heads depth head u reduce raw
- (checked:nested_typed_raw_constructor declarations(global_constraints Σ.1)kn instance arities heads depth head u reduce raw) :
+ (checked:nested_typed_raw_constructor declarations(nested_positivity_environment_of Σ.1)kn instance arities heads depth head u reduce raw) :
  heads=[] -> head=mkInd kn i -> u=instance -> reduce=false ->
  forall (Γ:context) t signature, #|Γ|=depth -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md [] signature ->

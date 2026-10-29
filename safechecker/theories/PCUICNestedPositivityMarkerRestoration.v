@@ -70,7 +70,7 @@ Qed.
 
 Section Typed.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ).
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Lemma nested_inductive_arguments_conversion Γ ind u args args' T
  (typed:typing Σ Γ (tInd ind u args)T)
  (related:All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)args args'):
@@ -95,7 +95,7 @@ Proof.
    (skipn nrec args)(skipn nrec args)).
  { apply All2_refl. intros a A typed. now apply cumul_Refl. }
  pose proof(All2_app _ _ _ _ _ _ _
-   (All2_impl uniform (fun a b reduced=>nested_head_reduction_comparison wfΣ hInj Γ a b reduced))
+   (All2_impl uniform (fun a b reduced=>nested_head_reduction_comparison wfΣ hInj hHeads Γ a b reduced))
    tail) as compared.
  now rw firstn_skipn in compared.
 Qed.
@@ -161,11 +161,11 @@ Proof.
      - exact(typing_wf_sort wfΣ cod_typed).
      - now apply cumul_Refl. }
    exact(conversion_retype wfΣ compared typed).
- - pose proof(positivity_reduction_typing wfΣ hInj _ _ _ reduction _ typed)as next_typed.
+ - pose proof(positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)as next_typed.
    pose proof(nested_no_ind_occ_reduction wfΣ marker.(inductive_mind) fresh _ _ _ reduction missing)as next_missing.
    pose proof(restore _ _ _ _ rest _ next_typed next_missing)as compared.
    eapply cumul_Trans;[exact(typing_closed_context typed)| |exact compared].
-   exact(nested_head_reduction_comparison wfΣ hInj _ _ _ reduction _ typed).
+   exact(nested_head_reduction_comparison wfΣ hInj hHeads _ _ _ reduction _ typed).
 Qed.
 
 Corollary nested_fresh_abstraction_restoration owner marker u nrec parameters Γ source output T

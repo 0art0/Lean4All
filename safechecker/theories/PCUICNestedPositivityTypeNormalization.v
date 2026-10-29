@@ -33,7 +33,7 @@ Proof. destruct 1;constructor;assumption. Qed.
 End TypeDescent.
 Section Normalization.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(normalization:C.DeepNormalizationIn Σ).
+ {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)(normalization:C.DeepNormalizationIn Σ).
 Lemma nested_type_head_accessible Γ t n s (normal:C.deep_type Σ Γ t n s):
  Acc(fun next source=>∥positivity_step Σ Γ source next∥)t.
 Proof.
@@ -49,7 +49,7 @@ Proof.
    as[m[nS[term_normal size]]].
  exists m. split;[|exact size].
  eapply PCUICNormalComplete.deep_normal_sort_type;[exact valid|].
- exact(nested_normal_reduct valid injectivity normalization _ _ _ _ _ _ _ term_normal step).
+ exact(nested_normal_reduct valid injectivity neutral_heads normalization _ _ _ _ _ _ _ term_normal step).
 Qed.
 Theorem nested_type_normal_accessible Γ t n s (normal:C.deep_type Σ Γ t n s):
  Acc(nested_type_descent Σ)(Γ,t).

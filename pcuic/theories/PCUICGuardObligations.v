@@ -46,12 +46,12 @@ Class GuardObligationsCorrect `{checker_flags} {gc : GuardChecker} :=
     guard_obligations (Σ.1, univs) (subst_instance_mfix mfix u) =
       map (si_ob u) (guard_obligations Σ mfix) ;
 
-  guard_obligations_inst (Σ : global_env_ext) {wfΣ : wf Σ} Γ mfix σ :
+  guard_obligations_inst {pc : PositivityCriterion} (Σ : global_env_ext) {wfΣ : wf Σ} Γ mfix σ :
     fix_guard Σ Γ mfix ->
     All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
     guard_obligations Σ (inst_mfix mfix σ) = map (inst_ob σ) (guard_obligations Σ mfix) ;
 
-  guard_obligations_rename (Σ : global_env_ext) {wfΣ : wf Σ} Γ mfix f :
+  guard_obligations_rename {pc : PositivityCriterion} (Σ : global_env_ext) {wfΣ : wf Σ} Γ mfix f :
     fix_guard Σ Γ mfix ->
     All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
     guard_obligations Σ (rename_mfix mfix f) = map (inst_ob (ren f)) (guard_obligations Σ mfix) ;
@@ -103,7 +103,7 @@ Proof.
   apply All_map. eapply All_impl; [exact hP|exact hPQ].
 Qed.
 
-Lemma fix_obligations_All_inst (Σ : global_env_ext) (wfΣ : wf Σ) Γ mfix σ
+Lemma fix_obligations_All_inst {pc : PositivityCriterion} (Σ : global_env_ext) (wfΣ : wf Σ) Γ mfix σ
     {P Q : fix_obligation -> Type} :
   fix_guard Σ Γ mfix ->
   All P (guard_obligations Σ mfix) ->
@@ -115,7 +115,7 @@ Proof.
   apply All_map. eapply All_impl; [exact hP|exact hPQ].
 Qed.
 
-Lemma fix_obligations_All_rename (Σ : global_env_ext) (wfΣ : wf Σ) Γ mfix f
+Lemma fix_obligations_All_rename {pc : PositivityCriterion} (Σ : global_env_ext) (wfΣ : wf Σ) Γ mfix f
     {P Q : fix_obligation -> Type} :
   fix_guard Σ Γ mfix ->
   All P (guard_obligations Σ mfix) ->

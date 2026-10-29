@@ -19,7 +19,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Typed.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations).
 Theorem nested_typed_candidates_iff kn instance arities owner marker u nrec variables Γ t T results
  (typed:typing Σ Γ t T)
@@ -34,11 +34,11 @@ Proof.
  - intro member. destruct(proj1(nested_abstraction_candidates_iff declarations kn instance arities owner marker u nrec
      _ _ _ graph_exec output)member)as[raw].
    eapply nested_raw_abstraction_reflect;
-     [exact wfΣ|exact hInj|exact view|exact raw|reflexivity|exact typed|reflexivity].
+     [exact wfΣ|exact hInj|exact hHeads|exact view|exact raw|reflexivity|exact typed|reflexivity].
  - intros[[abstracted [abstraction erased]]].
    apply(proj2(nested_abstraction_candidates_iff declarations kn instance arities owner marker u nrec
      _ _ _ graph_exec output)).
-   pose proof(nested_abstraction_trans wfΣ hInj view owner marker u nrec _ _ _ _ abstraction _ typed)as raw.
+   pose proof(nested_abstraction_trans wfΣ hInj hHeads view owner marker u nrec _ _ _ _ abstraction _ typed)as raw.
    rw map_map in raw. cbn[trans]in raw. rw erased in raw. exact(sq raw).
 Qed.
 Context(hNorm:TypingCertificates.DeepNormalizationIn Σ)(hCompare:DeclarativeComparisonInjectivity Σ)
@@ -52,8 +52,8 @@ Theorem nested_typed_prop_candidates_correct kn instance arities owner marker u 
     (trans abstracted=output)∥.
 Proof.
  assert(accessible:Acc(nested_abstraction_descent declarations)(trans t)).
- { eapply nested_source_accessibility_trans; [exact wfΣ|exact hInj|exact view| |exact typed].
-   exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop_mode _ _ _ typed). }
+ { eapply nested_source_accessibility_trans; [exact wfΣ|exact hInj|exact hHeads|exact view| |exact typed].
+   exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop_mode _ _ _ typed). }
  destruct(nested_abstraction_candidates_correct declarations kn instance arities owner marker u nrec
    (map Ast.tRel variables)(trans t)accessible)as[results [execution complete]].
  exists results. split; [exact execution|]. intro output.

@@ -27,21 +27,21 @@ Module Type ConsistencySig.
 
   Axiom sprop_consistency : forall (Σ : global_env_ext) na t,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> axiom_free Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion sprop_checker_flags structural_guard_checker) sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> axiom_free Σ.1 ->
     @typing sprop_checker_flags structural_guard_checker Σ []
       t (tProd na (Sort.super sSProp) sSProp (tSort sSProp) (tRel 0)) ->
     False.
 
   Axiom prop_consistency : forall (Σ : global_env_ext) na t,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> axiom_free Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion prop_checker_flags structural_guard_checker) prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> axiom_free Σ.1 ->
     @typing prop_checker_flags structural_guard_checker Σ []
       t (tProd na (Sort.super sProp) sProp (tSort sProp) (tRel 0)) ->
     False.
 
   Axiom empty_inductive : forall {cf : checker_flags} (Σ : global_env_ext) ind u args t mdecl idecl,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext cf structural_guard_checker Σ -> only_supported Σ.1 -> axiom_free Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ -> only_supported Σ.1 -> axiom_free Σ.1 ->
     declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
     @typing cf structural_guard_checker Σ [] t (tInd ind u args) -> False.
 
@@ -389,21 +389,21 @@ Module Type ConsistencyAxiomsSig.
 
   Axiom sprop_consistency : forall (Σ : global_env_ext) na t,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion sprop_checker_flags structural_guard_checker) sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> safe_axioms Σ.1 ->
     @typing sprop_checker_flags structural_guard_checker Σ []
       t (tProd na (Sort.super sSProp) sSProp (tSort sSProp) (tRel 0)) ->
     False.
 
   Axiom prop_consistency : forall (Σ : global_env_ext) na t,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion prop_checker_flags structural_guard_checker) prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> safe_axioms Σ.1 ->
     @typing prop_checker_flags structural_guard_checker Σ []
       t (tProd na (Sort.super sProp) sProp (tSort sProp) (tRel 0)) ->
     False.
 
   Axiom empty_inductive : forall {cf : checker_flags} (Σ : global_env_ext) ind u args t mdecl idecl,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext cf structural_guard_checker Σ -> only_supported Σ.1 -> safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ -> only_supported Σ.1 -> safe_axioms Σ.1 ->
     declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
     @typing cf structural_guard_checker Σ [] t (tInd ind u args) -> False.
 
@@ -414,21 +414,21 @@ Module Type ConsistencyEMSig.
 
   Axiom sprop_consistency : forall (Σ : global_env_ext) na t,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> classical_safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion sprop_checker_flags structural_guard_checker) sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> classical_safe_axioms Σ.1 ->
     @typing sprop_checker_flags structural_guard_checker Σ []
       t (tProd na (Sort.super sSProp) sSProp (tSort sSProp) (tRel 0)) ->
     False.
 
   Axiom prop_consistency : forall (Σ : global_env_ext) na t,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> classical_safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion prop_checker_flags structural_guard_checker) prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> classical_safe_axioms Σ.1 ->
     @typing prop_checker_flags structural_guard_checker Σ []
       t (tProd na (Sort.super sProp) sProp (tSort sProp) (tRel 0)) ->
     False.
 
   Axiom empty_inductive : forall {cf : checker_flags} (Σ : global_env_ext) ind u args t mdecl idecl,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext cf structural_guard_checker Σ -> only_supported Σ.1 -> classical_safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ -> only_supported Σ.1 -> classical_safe_axioms Σ.1 ->
     declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
     @typing cf structural_guard_checker Σ [] t (tInd ind u args) -> False.
 
@@ -439,21 +439,21 @@ Module Type ConsistencyACSig.
 
   Axiom sprop_consistency : forall (Σ : global_env_ext) na t,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion sprop_checker_flags structural_guard_checker) sprop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
     @typing sprop_checker_flags structural_guard_checker Σ []
       t (tProd na (Sort.super sSProp) sSProp (tSort sSProp) (tRel 0)) ->
     False.
 
   Axiom prop_consistency : forall (Σ : global_env_ext) na t,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion prop_checker_flags structural_guard_checker) prop_checker_flags structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
     @typing prop_checker_flags structural_guard_checker Σ []
       t (tProd na (Sort.super sProp) sProp (tSort sProp) (tRel 0)) ->
     False.
 
   Axiom empty_inductive : forall {cf : checker_flags} (Σ : global_env_ext) ind u args t mdecl idecl,
     Σ.1.(retroknowledge) = Retroknowledge.empty ->
-    @wf_ext cf structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
+    @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ -> only_supported Σ.1 -> choice_safe_axioms Σ.1 ->
     declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
     @typing cf structural_guard_checker Σ [] t (tInd ind u args) -> False.
 

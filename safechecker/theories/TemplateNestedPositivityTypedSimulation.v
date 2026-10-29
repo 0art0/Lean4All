@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Typed abstraction erases to the executable grammar. Uniformity uses typed
     conversion and classification excludes reduction of proof inhabitants. *)
@@ -22,11 +23,11 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Simulation.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}(hInj:Property1 Σ)
  (hNorm:TypingCertificates.DeepNormalizationIn Σ)(hComparison:DeclarativeComparisonInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
-Let run:=template_split_run declarations(template_constraint_universes Σ).
+Let run:=template_split_run declarations(template_universes Σ).
 Let view:=template_completed_environment_view wfΣ declarations translated.
 Lemma nested_source_nonproof_classified Γ t(nonproof:nested_typed_nonproof Σ Γ t):
  ∥∑ s,(nested_source_sort_with run(trans_local Γ)(trans t) ↦ Some s)*(s<>sSProp)∥.
@@ -50,7 +51,7 @@ Proof.
  assert(right:All(fun t=>∑ A,typing Σ Γ t A)parameters).
  { eapply All2_All_right;[exact uniform|]. intros a b[A same]. exists A. exact(cumul_typing wfΣ Γ Conv a b A same).2. }
  destruct(nested_typed_uniform_total wfΣ
-   (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
+   (completed_direct_conversion_contract wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison declarations translated)
    Γ args parameters left right)as[answer[computed correct]].
  assert(answer=true)by(apply(proj2 correct);exact(sq converted)). now subst answer.
 Qed.
@@ -58,7 +59,7 @@ Lemma nested_typed_nonproof_step Γ t next(nonproof:nested_typed_nonproof Σ Γ 
  (step:positivity_step Σ Γ t next):nested_typed_nonproof Σ Γ next.
 Proof.
  destruct nonproof as[A[s[[typed sorted]relevant]]]. exists A,s. split;[split|];try assumption.
- exact(positivity_step_typing wfΣ hInj Γ t next step A typed).1.
+ exact(positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) Γ t next step A typed).1.
 Qed.
 Context(owner marker:inductive)(u:Instance.t)(nrec:nat).
 Lemma nested_typed_raw_reduction parameters Γ t next output
@@ -127,7 +128,7 @@ Proof.
    destruct(nested_source_nonproof_classified _ _ nonproof)as[[s[classified relevant]]].
    apply sq. cbn[trans]. eapply ntra_lambda;[exact classified|exact relevant|exact domain'|].
    rw -nested_trans_lifted_parameters. exact body'.
- - pose proof(positivity_reduction_typing wfΣ hInj _ _ _ reduction _ typed)as next_typed.
+ - pose proof(positivity_reduction_typing wfΣ hInj (comparison_neutral_injectivity hComparison) _ _ _ reduction _ typed)as next_typed.
    destruct(reflect _ _ _ _ rest _ next_typed)as[following].
    exact(nested_typed_raw_reduction _ _ _ _ _ nonproof reduction following).
 Qed.

@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** The production block checker terminates once repeated openings are
     accessible. All helper and local-computation premises are derived from
@@ -27,7 +28,7 @@ Definition nested_typed_block_openings_accessible declarations constraints kn(ra
   (nested_constructor_request kn rawmd i raw))body.(Ast.Env.ind_ctors))0 rawmd.(Ast.Env.ind_bodies).
 Section Certificate.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body)(wfAr:wf(arities_env Σ kn md))(fresh:lookup_env Σ kn=None)
@@ -49,7 +50,7 @@ Lemma nested_typed_checked_constructor_local rawmd i raw cd
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (input:nested_typed_constructor_input(Σ:=Σ)kn md i raw cd):
- Acc(nested_typed_computation_descent declarations(global_constraints Σ.1)kn)(nested_constructor_request kn rawmd i raw).
+ Acc(nested_typed_computation_descent declarations(nested_positivity_environment_of Σ.1)kn)(nested_constructor_request kn rawmd i raw).
 Proof.
  destruct input as[[[T typed]encoded]shape].
  unfold nested_constructor_request. rw instance bodycount -encoded.
@@ -62,10 +63,10 @@ Theorem nested_typed_checked_constructor_opening_local_normalization rawmd i raw
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (input:nested_typed_constructor_input(Σ:=Σ)kn md i raw cd):
- nested_typed_opening_local_normalization declarations(global_constraints Σ.1)kn(nested_constructor_request kn rawmd i raw).
+ nested_typed_opening_local_normalization declarations(nested_positivity_environment_of Σ.1)kn(nested_constructor_request kn rawmd i raw).
 Proof.
  eapply nested_represented_typed_opening_normalization_from_root;
- [exact wfΣ|exact translated|exact wfAr|exact assumptions| |].
+ [exact wfΣ|exact hretroW|exact translated|exact wfAr|exact assumptions| |].
  - exact(nested_typed_checked_constructor_represented rawmd i raw cd instance bodycount input).
  - exact(nested_typed_checked_constructor_local rawmd i raw cd instance bodycount input).
 Qed.
@@ -73,8 +74,8 @@ Lemma nested_typed_checked_constructors_opening_accessibility rawmd i raws const
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2(nested_typed_constructor_input(Σ:=Σ)kn md i)raws constructors)
- (openings:All(fun raw=>Acc(nested_typed_opening_frontier declarations(global_constraints Σ.1)kn)(nested_constructor_request kn rawmd i raw))raws):
- All(fun raw=>Acc(nested_typed_inspection_descent declarations(global_constraints Σ.1)kn)(nested_constructor_request kn rawmd i raw))raws.
+ (openings:All(fun raw=>Acc(nested_typed_opening_frontier declarations(nested_positivity_environment_of Σ.1)kn)(nested_constructor_request kn rawmd i raw))raws):
+ All(fun raw=>Acc(nested_typed_inspection_descent declarations(nested_positivity_environment_of Σ.1)kn)(nested_constructor_request kn rawmd i raw))raws.
 Proof.
  induction inputs as[|raw cd raws cds input inputs ih].
  - constructor.
@@ -89,9 +90,9 @@ Lemma nested_typed_checked_bodies_opening_accessibility rawmd start raws bodies
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
   raw.(Ast.Env.ind_ctors)body.(ind_ctors))start raws bodies)
- (openings:Alli(fun i body=>All(fun raw=>Acc(nested_typed_opening_frontier declarations(global_constraints Σ.1)kn)
+ (openings:Alli(fun i body=>All(fun raw=>Acc(nested_typed_opening_frontier declarations(nested_positivity_environment_of Σ.1)kn)
   (nested_constructor_request kn rawmd i raw))body.(Ast.Env.ind_ctors))start raws):
- Alli(fun i body=>All(fun raw=>Acc(nested_typed_inspection_descent declarations(global_constraints Σ.1)kn)
+ Alli(fun i body=>All(fun raw=>Acc(nested_typed_inspection_descent declarations(nested_positivity_environment_of Σ.1)kn)
   (nested_constructor_request kn rawmd i raw))body.(Ast.Env.ind_ctors))start raws.
 Proof.
  induction inputs as[|start raw body raws bodies head inputs ih].
@@ -104,14 +105,14 @@ Lemma nested_typed_checked_constructors_terminate rawmd arities i raws construct
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2(nested_typed_constructor_input(Σ:=Σ)kn md i)raws constructors)
- (openings:All(fun raw=>Acc(nested_typed_opening_frontier declarations(global_constraints Σ.1)kn)
+ (openings:All(fun raw=>Acc(nested_typed_opening_frontier declarations(nested_positivity_environment_of Σ.1)kn)
    (nested_constructor_request kn rawmd i raw))raws):
- exists result,nested_typed_exhaustive_check_constructors declarations(global_constraints Σ.1)kn rawmd arities i raws ↦ result.
+ exists result,nested_typed_exhaustive_check_constructors declarations(nested_positivity_environment_of Σ.1)kn rawmd arities i raws ↦ result.
 Proof.
  induction inputs as[|raw cd raws cds input inputs ih].
  - exists true;apply hasdef_ret.
  - destruct(nested_all_uncons openings)as[head tail].
-   assert(normal:nested_typed_opening_local_normalization declarations(global_constraints Σ.1)kn
+   assert(normal:nested_typed_opening_local_normalization declarations(nested_positivity_environment_of Σ.1)kn
      (nested_constructor_request kn rawmd i raw)).
    { eapply nested_typed_checked_constructor_opening_local_normalization;eassumption. }
    destruct(nested_kernel_opening_terminates wfΣ assumptions translated kn(nested_template_instance rawmd)arities
@@ -126,9 +127,9 @@ Lemma nested_typed_checked_bodies_terminate rawmd arities start raws bodies
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
    raw.(Ast.Env.ind_ctors)body.(ind_ctors))start raws bodies)
- (openings:Alli(fun i body=>All(fun raw=>Acc(nested_typed_opening_frontier declarations(global_constraints Σ.1)kn)
+ (openings:Alli(fun i body=>All(fun raw=>Acc(nested_typed_opening_frontier declarations(nested_positivity_environment_of Σ.1)kn)
    (nested_constructor_request kn rawmd i raw))body.(Ast.Env.ind_ctors))start raws):
- exists result,nested_typed_exhaustive_check_bodies declarations(global_constraints Σ.1)kn rawmd arities start raws ↦ result.
+ exists result,nested_typed_exhaustive_check_bodies declarations(nested_positivity_environment_of Σ.1)kn rawmd arities start raws ↦ result.
 Proof.
  induction inputs as[|i raw body raws bodies input inputs ih].
  - exists true;apply hasdef_ret.
@@ -144,8 +145,8 @@ Theorem nested_typed_checked_block_opening_domain rawmd
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
    raw.(Ast.Env.ind_ctors)body.(ind_ctors))0 rawmd.(Ast.Env.ind_bodies)md.(ind_bodies))
- (openings:nested_typed_block_openings_accessible declarations(global_constraints Σ.1)kn rawmd):
- defined(template_nested_typed_positive_block declarations(global_constraints Σ.1)kn rawmd).
+ (openings:nested_typed_block_openings_accessible declarations(nested_positivity_environment_of Σ.1)kn rawmd):
+ defined(template_nested_typed_positive_block declarations(nested_positivity_environment_of Σ.1)kn rawmd).
 Proof.
  destruct(nested_typed_checked_bodies_terminate rawmd
    (map(fun body=>(rawmd.(Ast.Env.ind_npars)+template_assumptions body.(Ast.Env.ind_indices))%nat)rawmd.(Ast.Env.ind_bodies))

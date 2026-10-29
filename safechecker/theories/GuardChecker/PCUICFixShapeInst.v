@@ -605,7 +605,7 @@ Proof.
   - intros h. right. now apply IH.
 Qed.
 
-Lemma closed_lookup_ind {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) {wfΣ : wf Σ} :
+Lemma closed_lookup_ind {pc : PositivityCriterion} {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) {wfΣ : wf Σ} :
   closed_lookup (lookup_ind Σ).
 Proof.
   intros kn mdecl. rw /lookup_ind. destruct (lookup_env Σ kn) as [[|m]|] eqn:e; try discriminate.
@@ -649,7 +649,7 @@ Proof.
     + erewrite forallb_ext; [exact hps|]. intros t. first [apply closedn_nl|symmetry; apply closedn_nl].
 Qed.
 
-Lemma closed_lookup_skeleton {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) {wfΣ : wf Σ} :
+Lemma closed_lookup_skeleton {pc : PositivityCriterion} {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) {wfΣ : wf Σ} :
   closed_lookup (skeleton_lookup_ind Σ).
 Proof.
   intros kn m. rw /skeleton_lookup_ind. destruct (lookup_ind Σ kn) as [m0|] eqn:e; cbn; [|discriminate].
@@ -1095,7 +1095,7 @@ Proof.
   eapply (def_obligations_inst _ _ _ _ _ _ σ (fs_nfixed sh)); eauto.
 Qed.
 
-Theorem fix_obligations_inst {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} mfix σ obs :
+Theorem fix_obligations_inst {pc : PositivityCriterion} {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} mfix σ obs :
   fix_obligations Σ mfix = Some obs ->
   fix_obligations Σ (inst_mfix mfix σ) = Some (map (inst_ob σ) obs).
 Proof. exact (fix_obligations_lk_inst _ (closed_lookup_ind Σ) mfix σ obs). Qed.
@@ -1363,7 +1363,7 @@ Proof.
   - rw rename_inst. apply inst_ext. intros j. now rw ren_shiftn.
 Qed.
 
-Lemma skeleton_accepted_inst {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) {wfΣ : wf Σ} mfix σ :
+Lemma skeleton_accepted_inst {pc : PositivityCriterion} {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) {wfΣ : wf Σ} mfix σ :
   skeleton_accepted Σ mfix -> skeleton_accepted Σ (inst_mfix mfix σ).
 Proof.
   rw /skeleton_accepted guard_skeleton_inst_mfix.
@@ -1375,7 +1375,7 @@ Section StructuralLaws.
 Context {cf : checker_flags}.
 #[local] Existing Instance structural_guard_checker.
 
-Lemma structural_fix_guard_inst (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix σ :
+Lemma structural_fix_guard_inst {pc : PositivityCriterion} (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix σ :
   fix_guard Σ Δ mfix -> fix_guard Σ Γ (inst_mfix mfix σ).
 Proof.
   rw /fix_guard !structural_guard_spec /=. exact (skeleton_accepted_inst Σ.1 (wfΣ := wfΣ) _ _).

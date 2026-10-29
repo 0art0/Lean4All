@@ -25,7 +25,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Opening.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(injectivity:Property1 Σ)
+ {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
  (universes:universes_decl)(instance:Instance.t)
  (consistent:consistent_instance_ext (Σ.1,universes)Σ.2 instance).
 Let target := (Σ.1,universes).
@@ -87,7 +87,7 @@ Theorem nested_opening_restored_representative_at entries owner marker owner_ins
    (nested_restore_marker marker owner(firstn nrec actual)(nested_constructor_instance instance actual output)))).
 Proof.
  eapply nested_opening_restored_representative_from_typing;try eassumption.
- eapply nested_fresh_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact fresh|exact abstraction|exact typed].
+ eapply nested_fresh_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact neutral_heads|exact fresh|exact abstraction|exact typed].
 Qed.
 Theorem nested_typed_opening_restored_representative_at entries owner marker owner_instance nrec parameters Γ actual restored_actual source output T
  (older:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
@@ -108,7 +108,7 @@ Theorem nested_typed_opening_restored_representative_at entries owner marker own
    (nested_restore_marker marker owner(firstn nrec actual)(nested_constructor_instance instance actual output)))).
 Proof.
  eapply nested_opening_restored_representative_from_typing;try eassumption.
- eapply nested_fresh_typed_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact fresh|exact abstraction|exact typed].
+ eapply nested_fresh_typed_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact neutral_heads|exact fresh|exact abstraction|exact typed].
 Qed.
 Theorem nested_opening_restored_representative entries owner marker owner_instance nrec parameters Γ actual restored_actual source output T
  (older:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
@@ -156,7 +156,7 @@ Proof.
  [exact wfΣ|exact fresh|].
  eapply nested_restorations_accessibility with(entries:=entries);[exact wfΣ|exact older|].
  eapply nested_source_accessibility_skeleton;[|exact same].
- exact(nested_typed_prop_source_accessible (Σ:=target) wfΣ target_injectivity normalization comparison prop_mode _ _ _ well_typed).
+ exact(nested_typed_prop_source_accessible (Σ:=target) wfΣ target_injectivity (comparison_neutral_injectivity comparison) normalization comparison prop_mode _ _ _ well_typed).
 Qed.
 End Opening.
 Lemma nested_skeleton_inductive_inv t ind u args
@@ -214,6 +214,7 @@ Proof.
    pose proof(f_equal (@List.length term)prefix_same)as lengths.
    rw !length_map in lengths. cbn in count. exact(eq_trans lengths count). }
  destruct(kernel_injectivity assumptions (global,md.(ind_universes))wfΣ)as[source_injectivity].
+ destruct(kernel_comparison assumptions (global,md.(ind_universes))wfΣ)as[source_comparison].
  pose proof(declared_inductive_wf_ext_wk global md name wfΣ(proj1(proj1 declared)))as source_wf.
  destruct(nested_declared_constructor_source_sorted (Σ:=(global,universes))(wfΣ:=wfΣ)name md body cd c declared)
    as[S source_typed].
@@ -223,7 +224,7 @@ Proof.
    (smash_context [] md.(ind_params))(nested_constructor_source name md body cd)output).
  { eapply abstract_nested_constructor_red_impl;[|exact abstraction].
    intros Δ a b reduced. exact(nested_positivity_reduction_universes global universes md.(ind_universes)Δ a b reduced). }
- destruct(nested_opening_restored_representative_at source_wf source_injectivity universes u consistent
+ destruct(nested_opening_restored_representative_at source_wf source_injectivity (comparison_neutral_injectivity source_comparison) universes u consistent
      entries (mkInd name 0)marker(abstract_ind_instance md)nrec md.(ind_params)Γ
      (firstn md.(ind_npars)args)(firstn md.(ind_npars)represented)
      (nested_constructor_source name md body cd)output (tSort S) older fresh count
@@ -263,10 +264,11 @@ Proof.
    pose proof(f_equal (@List.length term)prefix_same)as lengths.
    rw !length_map in lengths. cbn in count. exact(eq_trans lengths count). }
  destruct(kernel_injectivity assumptions (global,md.(ind_universes))wfΣ)as[source_injectivity].
+ destruct(kernel_comparison assumptions (global,md.(ind_universes))wfΣ)as[source_comparison].
  pose proof(declared_inductive_wf_ext_wk global md name wfΣ(proj1(proj1 declared)))as source_wf.
  destruct(nested_declared_constructor_source_sorted (Σ:=(global,universes))(wfΣ:=wfΣ)name md body cd c declared)
    as[S source_typed].
- destruct(nested_typed_opening_restored_representative_at source_wf source_injectivity universes u consistent
+ destruct(nested_typed_opening_restored_representative_at source_wf source_injectivity (comparison_neutral_injectivity source_comparison) universes u consistent
      entries (mkInd name 0)marker(abstract_ind_instance md)nrec md.(ind_params)Γ
      (firstn md.(ind_npars)args)(firstn md.(ind_npars)represented)
      (nested_constructor_source name md body cd)output (tSort S) older fresh count
@@ -314,11 +316,12 @@ Proof.
    older fresh marker_free declared typed represents abstraction)as[[field[s[sorted same]]]].
  destruct(kernel_injectivity assumptions Σ wfΣ)as[injectivity].
  destruct(kernel_normalization assumptions Σ wfΣ)as[normalization].
+ destruct(kernel_comparison assumptions Σ wfΣ)as[comparison].
  eapply nested_restoration_type_accessibility with(marker:=marker)(owner:=mkInd name 0)
    (parameters:=firstn nrec(firstn md.(ind_npars)args));[exact wfΣ|exact fresh|].
  eapply nested_restorations_type_accessibility with(entries:=entries);[exact wfΣ|exact older|].
  eapply nested_type_accessibility_skeleton;[|exact same].
- exact(nested_sorted_type_accessible wfΣ injectivity normalization _ _ _ sorted).
+ exact(nested_sorted_type_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ sorted).
 Qed.
 
 Theorem nested_declared_typed_opening_type_accessible entries name c md body cd marker nrec Γ u args representative T output
@@ -339,11 +342,12 @@ Proof.
    older fresh marker_free declared typed represents abstraction)as[[field[s[sorted same]]]].
  destruct(kernel_injectivity assumptions Σ wfΣ)as[injectivity].
  destruct(kernel_normalization assumptions Σ wfΣ)as[normalization].
+ destruct(kernel_comparison assumptions Σ wfΣ)as[comparison].
  eapply nested_restoration_type_accessibility with(marker:=marker)(owner:=mkInd name 0)
    (parameters:=firstn nrec(firstn md.(ind_npars)args));[exact wfΣ|exact fresh|].
  eapply nested_restorations_type_accessibility with(entries:=entries);[exact wfΣ|exact older|].
  eapply nested_type_accessibility_skeleton;[|exact same].
- exact(nested_sorted_type_accessible wfΣ injectivity normalization _ _ _ sorted).
+ exact(nested_sorted_type_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ sorted).
 Qed.
 
 Context(prop_mode:use_sprop=false).
@@ -376,14 +380,14 @@ Proof.
    (parameters:=firstn nrec(firstn md.(ind_npars)args));[exact wfΣ|exact fresh|].
  eapply nested_restorations_accessibility with(entries:=entries);[exact wfΣ|exact older|].
  eapply nested_source_accessibility_skeleton;[|exact same].
- exact(nested_typed_prop_source_accessible wfΣ injectivity normalization comparison prop_mode _ _ _ well_typed).
+ exact(nested_typed_prop_source_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization comparison prop_mode _ _ _ well_typed).
 Qed.
 End DeclaredOpeningResult.
 
 (** Selected computation between openings preserves the same representative
     invariant; it may rebuild caches while retaining their computational meaning. *)
 Theorem nested_typed_restorations_reduction {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(injectivity:Property1 Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
  entries Γ source target representative T
  (fresh:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
  (typed:typing Σ Γ representative T)

@@ -1069,7 +1069,7 @@ Proof.
   pose proof (cumul_typing wfΣ _ _ _ _ _ domains).2 as sortedA'.
   pose proof (conversion_retype wfΣ convA sortedA') as convA'.
   assert (converted0 : cumulSpec0 typing Σ Γ Conv A' A0 (tSort sA')).
-  { eapply cumul_Trans; [exact (@typing_closed_context _ _ _ wfΣ _ _ _ sortedA')|exact domains|exact convA']. }
+  { eapply cumul_Trans; [exact (typing_closed_context sortedA')|exact domains|exact convA']. }
   pose proof (injective Γ Conv A' A0 sA' sA sA' (dn_whnf_ne Σ Γ A' opaque') whnfA0
     (cumul_typing wfΣ _ _ _ _ _ domains).1 sortedA0 converted0) as agreement.
   exists A0. split; [exact redA'|]. split; [|exact (compared_sort_relevant _ _ sorts relevant')].

@@ -18,6 +18,7 @@ Local Open Scope type_scope.
 Section Sources.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
+ (hHeads:forall universes,∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 
@@ -57,7 +58,8 @@ Proof.
  apply All_map. eapply All_impl; [exact ready|]. intros cd [accessible [T typed]].
  rw(nested_constructor_source_trans name container body cd rawmd block).
  destruct(hInj container.(ind_universes)) as [container_injectivity].
- exact(nested_source_accessibility_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ container_injectivity source_view
+ destruct(hHeads container.(ind_universes)) as [container_heads].
+ exact(nested_source_accessibility_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ container_injectivity container_heads source_view
    _ _ accessible T typed).
 Qed.
 

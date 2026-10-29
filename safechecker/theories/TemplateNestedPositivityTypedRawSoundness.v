@@ -35,7 +35,7 @@ Definition nested_typed_raw_fields declarations constraints kn instance arities 
    nested_typed_raw_constructor declarations constraints kn instance arities((marker,u)::heads)depth marker u true
      (Ast.subst0(List.rev actual)(subst_instance u abstracted)))sources.
 Section Soundness.
-Context(declarations:Ast.Env.global_declarations)(constraints:UnivConstraintSet.t)(kn:kername)(instance:Instance.t)(arities:list nat).
+Context(declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)(kn:kername)(instance:Instance.t)(arities:list nat).
 Let worker:=nested_typed_exhaustive_body declarations constraints kn instance arities.
 Let search:=nested_typed_constructor_search declarations constraints.
 Let post:=nested_typed_raw_post declarations constraints kn instance arities.

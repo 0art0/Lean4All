@@ -130,7 +130,7 @@ Definition unified_main {gc : GuardChecker} {tgc : TemplateGuardChecker} (sprop 
     detected as the [rocq4all] dialect and imported back to that canonical
     form, and [out] reprints to itself. *)
 Definition kernel_checked {gc : GuardChecker} (Σt : Ast.Env.global_env) : Prop :=
-  ∥ ∑ (cf : checker_flags) (Σ : global_env), @wf cf gc Σ * (trans_global_env Σ = Some Σt) ∥.
+  ∥ ∑ (cf : checker_flags) (Σ : global_env), @wf (@pcuic_positivity_criterion cf gc) cf gc Σ * (trans_global_env Σ = Some Σt) ∥.
 
 Definition printed_check {gc : GuardChecker} (Σt : Ast.Env.global_env) (out : string) : Prop :=
   kernel_checked Σt /\

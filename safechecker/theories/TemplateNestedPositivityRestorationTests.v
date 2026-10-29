@@ -37,7 +37,7 @@ Proof.
  constructor;[|constructor]. eapply pos_red_step;[apply pos_zeta|]. cbn. apply pos_red_refl.
 Qed.
 Lemma restoration_nontrivial_uniform_conversion {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)Γ T
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(heads:DeclarativeNeutralInjectivity Σ)Γ T
  (fresh:lookup_env Σ restoration_marker.(inductive_mind)=None)
  (typed:typing Σ Γ(tInd restoration_owner [] [restoration_uniform_argument])T):
  cumulSpec0 typing Σ Γ Conv(tInd restoration_owner [] [restoration_uniform_argument])
@@ -46,7 +46,7 @@ Proof.
  change(cumulSpec0 typing Σ Γ Conv(tInd restoration_owner [] [restoration_uniform_argument])
   (nested_restore_marker restoration_marker restoration_owner [tRel 0](tInd restoration_marker [] []))T).
  eapply nested_fresh_abstraction_restoration;
-   [exact wfΣ|exact hInj|exact fresh|apply restoration_nontrivial_uniform|exact typed].
+   [exact wfΣ|exact hInj|exact heads|exact fresh|apply restoration_nontrivial_uniform|exact typed].
 Qed.
 
 Definition restoration_parameters_with_let : context :=

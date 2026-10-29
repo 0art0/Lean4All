@@ -7,8 +7,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
- PCUICCumulativitySpec PCUICAnnotatedTypingBoundary.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound.
+ PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICPrimitiveFree.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
  TemplateConversionBackend TemplateDirectConversionModel TemplateConversionFoundations TemplateDirectKernelEnvironment PartialFixpointGraph.
@@ -41,7 +41,7 @@ Section Correctness.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ){declarations backend}
  (conversion:direct_conversion_contract Σ declarations backend).
-Let run:=@template_backend_run declarations(template_constraint_universes Σ)backend.
+Let run:=@template_backend_run declarations(template_universes Σ)backend.
 Theorem nested_typed_uniform_total Γ args parameters
  (left:All(fun t=>∑ A,typing Σ Γ t A)args)
  (right:All(fun t=>∑ A,typing Σ Γ t A)parameters):
@@ -81,13 +81,13 @@ Definition nested_typed_uniform declarations universes Γ args parameters :=
  Γ args parameters.
 Theorem nested_kernel_uniform_total
  {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(valid:wf Σ)(assumptions:direct_kernel_assumptions)
+ {Σ:global_env_ext}(valid:wf Σ){hretroW:RetroknowledgeWellformed Σ}(assumptions:direct_kernel_assumptions)
  declarations(translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  Γ args parameters
  (left:All(fun t=>∑ A,typing Σ Γ t A)args)
  (right:All(fun t=>∑ A,typing Σ Γ t A)parameters):
  exists answer,
- nested_typed_uniform declarations(template_constraint_universes Σ)(trans_local Γ)
+ nested_typed_uniform declarations(template_universes Σ)(trans_local Γ)
    (map trans args)(map trans parameters) ↦ Some answer /\
  (answer=true <-> ∥nested_uniform_conversion Σ Γ args parameters∥).
 Proof.
@@ -95,7 +95,7 @@ Proof.
  destruct(kernel_normalization assumptions Σ valid)as[normalization].
  destruct(kernel_comparison assumptions Σ valid)as[comparison].
  exact(nested_typed_uniform_total valid
-   (completed_direct_conversion_contract valid injectivity normalization comparison declarations translated)
+   (completed_direct_conversion_contract valid injectivity (comparison_neutral_injectivity comparison) normalization comparison declarations translated)
    Γ args parameters left right).
 Qed.
 

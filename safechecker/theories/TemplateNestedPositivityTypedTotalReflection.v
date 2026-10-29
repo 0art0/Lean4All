@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Discharge all original helper obligations from existing kernel resources.
     The remaining hypotheses concern only the actual typed inspection graph. *)
@@ -20,7 +21,7 @@ Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Section Sources.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(kernel:direct_kernel_assumptions)
+ {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}(kernel:direct_kernel_assumptions)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Lemma nested_typed_opened_sources_ready
@@ -28,10 +29,10 @@ Lemma nested_typed_opened_sources_ready
  (lookup:template_inductive declarations ind=Some(rawmd,rawbody))
  (opened:nested_raw_open_valid kn depth ind u args rawmd rawbody) marker nrec :
  All(fun source=>
-   (exists output,nested_typed_abstraction declarations(nested_typed_container_reader declarations(global_constraints Σ.1)rawmd)
+   (exists output,nested_typed_abstraction declarations(nested_typed_container_reader declarations(nested_positivity_environment_of Σ.1)rawmd)
      ind marker(nested_template_instance rawmd)nrec(nested_typed_parameter_context rawmd.(Ast.Env.ind_params))
      (firstn nrec(map Ast.tRel(List.rev(seq 0 rawmd.(Ast.Env.ind_npars)))))source ↦ output)/\
-   (exists outputs,nested_typed_candidates declarations(nested_typed_container_reader declarations(global_constraints Σ.1)rawmd)
+   (exists outputs,nested_typed_candidates declarations(nested_typed_container_reader declarations(nested_positivity_environment_of Σ.1)rawmd)
      ind marker(nested_template_instance rawmd)nrec(nested_typed_parameter_context rawmd.(Ast.Env.ind_params))
      (firstn nrec(map Ast.tRel(List.rev(seq 0 rawmd.(Ast.Env.ind_npars)))))source ↦ outputs))
  (map(nested_template_source ind rawmd)rawbody.(Ast.Env.ind_ctors)).
@@ -55,28 +56,28 @@ Proof.
  pose proof(nested_declared_body_sources_typed (wfΣ:=wfΣ) name container body declared) as typed_sources.
  rw(template_translated_inductive_constructors _ _ _ _ _ _ body_translated)map_map single_source.
  apply All_map. eapply All_impl;[exact typed_sources|]. intros cd[T typed].
- eapply nested_original_typed_helpers_total;[exact wfΣ|exact kernel|exact translated|exact block| |exact typed].
+ eapply nested_original_typed_helpers_total;[exact wfΣ|exact hretroW|exact kernel|exact translated|exact block| |exact typed].
  symmetry. exact(declared_minductive_ind_npars(wfΣ:=wfΣ)(proj1 declared)).
 Qed.
 
-Lemma nested_kernel_sources_ready kn : nested_typed_sources_ready declarations(global_constraints Σ.1)kn.
+Lemma nested_kernel_sources_ready kn : nested_typed_sources_ready declarations(nested_positivity_environment_of Σ.1)kn.
 Proof. intros depth ind u args md body lookup opened marker nrec.
  exact(nested_typed_opened_sources_ready kn depth ind u args md body lookup opened marker nrec). Qed.
 
 Theorem nested_kernel_inspection_terminates kn instance arities q
- (accessible:Acc(nested_typed_inspection_descent declarations(global_constraints Σ.1)kn)q)
+ (accessible:Acc(nested_typed_inspection_descent declarations(nested_positivity_environment_of Σ.1)kn)q)
  (inspected:nested_inspection_request q):
- exists result,template_nested_typed_exhaustive declarations(global_constraints Σ.1)kn instance arities q ↦ result.
+ exists result,template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)kn instance arities q ↦ result.
 Proof.
- destruct(nested_typed_inspection_total declarations(global_constraints Σ.1)kn instance arities
+ destruct(nested_typed_inspection_total declarations(nested_positivity_environment_of Σ.1)kn instance arities
    (nested_kernel_sources_ready kn)q accessible inspected)as[result executed].
  exists result. now apply computational_pfix_graph_iff.
 Qed.
 Theorem nested_kernel_opening_terminates kn instance arities q
- (openings:Acc(nested_typed_opening_frontier declarations(global_constraints Σ.1)kn)q)
- (normal:nested_typed_opening_local_normalization declarations(global_constraints Σ.1)kn q)
+ (openings:Acc(nested_typed_opening_frontier declarations(nested_positivity_environment_of Σ.1)kn)q)
+ (normal:nested_typed_opening_local_normalization declarations(nested_positivity_environment_of Σ.1)kn q)
  (inspected:nested_inspection_request q):
- exists result,template_nested_typed_exhaustive declarations(global_constraints Σ.1)kn instance arities q ↦ result.
+ exists result,template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)kn instance arities q ↦ result.
 Proof.
  apply nested_kernel_inspection_terminates;[|exact inspected].
  apply(proj2(nested_typed_inspection_accessibility_split _ _ _ _)). now split.

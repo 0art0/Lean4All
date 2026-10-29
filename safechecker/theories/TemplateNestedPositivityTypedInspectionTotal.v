@@ -75,7 +75,7 @@ Definition nested_typed_sources_ready declarations constraints kn : Type :=
      (firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars)))))source ↦ outputs))
  (map(nested_template_source ind md)body.(Ast.Env.ind_ctors)).
 Section Total.
-Context(declarations:Ast.Env.global_declarations)(constraints:UnivConstraintSet.t)(kn:kername)(instance:Instance.t)(arities:list nat).
+Context(declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)(kn:kername)(instance:Instance.t)(arities:list nat).
 Let worker:=nested_typed_exhaustive_body declarations constraints kn instance arities.
 Let search:=nested_typed_constructor_search declarations constraints.
 Lemma nested_typed_fresh_total heads args sources candidate :

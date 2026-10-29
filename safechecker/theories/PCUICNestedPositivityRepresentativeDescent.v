@@ -42,7 +42,7 @@ Proof.
    + etransitivity;[exact matched|]. apply nested_restore_marker_same_skeleton;[reflexivity|exact aligned].
    + lia.
 Qed.
-Context(injectivity:Property1 Σ).
+Context(injectivity:Property1 Σ)(heads:DeclarativeNeutralInjectivity Σ).
 Lemma nested_source_descent_typing Γ source Δ child T
  (edge:nested_source_descent Σ(Δ,child)(Γ,source))
  (typed:typing Σ Γ source T):∥∑ U,typing Σ Δ child U∥.
@@ -54,7 +54,7 @@ Proof.
  - destruct(nested_lambda_inputs typed)as[domain body]. apply sq. eexists. exact body.
  - exact(All_In _ _ _ H(nested_inductive_arguments typed)).
  - apply sq. exists T. match goal with step:positivity_step _ _ _ _ |- _ =>
-    exact(positivity_step_typing wfΣ injectivity _ _ _ step _ typed).1 end.
+    exact(positivity_step_typing wfΣ injectivity heads _ _ _ step _ typed).1 end.
 Qed.
 Theorem nested_representative_source_descent entries Γ source Δ child represented_context representative T
  (edge:nested_source_descent Σ(Δ,child)(Γ,source))

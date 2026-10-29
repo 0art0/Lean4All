@@ -30,17 +30,30 @@ Fixpoint nested_typed_parameter_context(params:Ast.Env.context):Ast.Env.context:
      nested_typed_parameter_context params
    end
  end.
-Definition nested_typed_container_reader declarations global_constraints(md:Ast.Env.mutual_inductive_body):=
- let universes:=template_constraint_universes(UnivConstraintSet.union
-   (constraints_of_udecl md.(Ast.Env.ind_universes))global_constraints)in
+(** The reader needs the prefix's primitive registrations as well as its
+    constraints. Quotient names are read from the translated declarations. *)
+Record nested_positivity_environment := {
+ nested_global_constraints : UnivConstraintSet.t;
+ nested_retroknowledge : Retroknowledge.t
+}.
+Definition nested_positivity_environment_of (Σ : global_env) :=
+ {| nested_global_constraints := global_constraints Σ;
+    nested_retroknowledge := Σ.(retroknowledge) |}.
+Definition nested_typed_container_reader declarations environment(md:Ast.Env.mutual_inductive_body):=
+ let universes:=template_environment_universes(UnivConstraintSet.union
+   (constraints_of_udecl md.(Ast.Env.ind_universes)) environment.(nested_global_constraints))
+   environment.(nested_retroknowledge) (template_quot_names_of declarations) in
  @template_backend_run declarations universes(template_completed_backend declarations universes).
-(** Use exactly the abstract declaration environment's constraint order, so
-    the certified reader is reused by definitional equality. *)
-Lemma nested_typed_container_reader_environment declarations (Σ:global_env) md:
- nested_typed_container_reader declarations(global_constraints Σ)md =
- template_split_run declarations(template_constraint_universes
-   (global_ext_constraints(Σ,md.(Ast.Env.ind_universes)))).
-Proof. reflexivity. Qed.
+(** Keep the same abstract universe declaration and registered primitives as
+    the certified source reader. *)
+Lemma nested_typed_container_reader_environment declarations (Σ:global_env) md
+ (translated:trans_global_decls Σ.(PCUICEnvironment.declarations)=Some declarations):
+ nested_typed_container_reader declarations(nested_positivity_environment_of Σ)md =
+ template_split_run declarations(template_universes(Σ,md.(Ast.Env.ind_universes))).
+Proof.
+ unfold nested_typed_container_reader, nested_positivity_environment_of, template_universes.
+ now rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+Qed.
 Definition nested_typed_constructor_search declarations global_constraints:nested_constructor_search:=
  fun ind marker md nrec formal source check=>
  nested_typed_candidate_preferred declarations(nested_typed_container_reader declarations global_constraints md)

@@ -24,7 +24,7 @@ Qed.
 Section TypedUniformReduction.
 Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (view : template_positivity_view Σ declarations).
 
@@ -39,7 +39,7 @@ Proof.
  - apply sq. exists t. split; [constructor|]. split; [exact typed|reflexivity].
  - destruct (direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ typed step)
      as [[mid [source_step mid_erased]]].
-   pose proof (positivity_step_typing wfΣ hInj _ _ _ source_step _ typed).1 as mid_typed.
+   pose proof (positivity_step_typing wfΣ hInj hHeads _ _ _ source_step _ typed).1 as mid_typed.
    destruct (ih Γ mid T mid_typed mid_erased) as [[last [source_rest [last_typed last_erased]]]].
    apply sq. exists last. split; [eapply pos_red_step; eassumption|].
    split; assumption.
@@ -54,7 +54,7 @@ Proof.
  - constructor.
  - eapply nur_step.
    + exact (direct_positivity_step_trans wfΣ view _ _ _ step _ typed).
-   + apply (ih T). exact (positivity_step_typing wfΣ hInj _ _ _ step _ typed).1.
+   + apply (ih T). exact (positivity_step_typing wfΣ hInj hHeads _ _ _ step _ typed).1.
 Qed.
 (** Uniform parameters are formal variables after parameter lets have been
     eliminated. Reflection therefore recovers exactly the required endpoint,

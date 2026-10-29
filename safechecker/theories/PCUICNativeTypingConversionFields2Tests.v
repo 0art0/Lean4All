@@ -24,17 +24,17 @@ Lemma native_cumul_Fix_constructor_positive : forall marker,
  native_conversion_constructor_certificate marker (native_conversion_constructor 14).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_rel_constructor_positive : forall marker,
+Lemma native_cumul_zeta_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 18).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_cofix_proj_constructor_positive : forall marker,
+Lemma native_cumul_fix_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 22).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_η_fun_constructor_positive : forall marker,
+Lemma native_cumul_quot_lift_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 26).
 Proof. native_conversion_constructor_witness. Qed.

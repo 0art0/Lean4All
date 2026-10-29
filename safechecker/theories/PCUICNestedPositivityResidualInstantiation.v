@@ -98,6 +98,7 @@ Section ResidualInstantiation.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ) name md (fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md)) (injectivity:Property1(arities_env Σ name md))
+ (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1).
 Theorem nested_original_instantiated_output_reduction marker u nrec parameters Γ source output T target
  (abstraction:abstract_nested_constructor(arities_env Σ name md)(mkInd name 0) marker u nrec parameters Γ source output)
@@ -110,7 +111,7 @@ Theorem nested_original_instantiated_output_reduction marker u nrec parameters �
    (nested_constructor_instance instance actual result).
 Proof.
  destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec
-   injectivity Γ source target steps parameters output abstraction T typed) as [result [reduces residual]].
+   injectivity neutral_heads Γ source target steps parameters output abstraction T typed) as [result [reduces residual]].
  exists result. split; [exact residual|].
  eapply positivity_reduction_context. apply nested_positivity_reduction_constructor_instance.
  eapply nested_metadata_arities_reduction_completed; [exact staged|exact wfCompleted|exact extension|exact reduces|].

@@ -239,5 +239,3 @@ Corollary template_nested_normal_abstraction_terminates owner marker u nrec para
    (nt_abstract owner marker u nrec parameters source) ↦ result.
 Proof. apply template_nested_abstraction_terminates. now apply nested_abstraction_normal_accessible. Qed.
 End Executions.
-
-

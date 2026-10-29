@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (* Distributed under the terms of the MIT license. *)
 (** Reflect an abstraction computed in a completed declaration table in the
     older staged environment in which its constructor was checked. This retains
@@ -86,7 +87,8 @@ Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}.
 Theorem nested_original_raw_abstraction_reflect (prefix full:global_env_ext)
  name md (valid:wf full) (extension:extends prefix.1 full.1)
  (staged:wf(arities_env prefix name md))
- (injectivity:Property1(arities_env prefix name md)) declarations
+ (injectivity:Property1(arities_env prefix name md))
+ (heads:DeclarativeNeutralInjectivity(arities_env prefix name md)) declarations
  (view:template_positivity_view full declarations)
  marker u nrec variables source output Γ t T
  (abstraction:nested_raw_abstraction declarations (mkInd name 0) marker u nrec
@@ -96,7 +98,7 @@ Theorem nested_original_raw_abstraction_reflect (prefix full:global_env_ext)
    (mkInd name 0) marker u nrec (map tRel variables) Γ t result * (trans result=output)∥.
 Proof.
  eapply nested_raw_abstraction_reflect;
-   [exact staged|exact injectivity| |exact abstraction|reflexivity|exact typed|exact erased].
+   [exact staged|exact injectivity|exact heads| |exact abstraction|reflexivity|exact typed|exact erased].
  apply template_positivity_arities_view;[exact staged|].
  exact(template_positivity_prefix_view prefix full valid extension declarations view).
 Qed.
@@ -107,7 +109,7 @@ End Reflection.
     This includes names exposed by reduction under products and lambdas. *)
 Section Provenance.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext} (valid:wf Σ) (injectivity:Property1 Σ)
+ {Σ:global_env_ext} (valid:wf Σ) (injectivity:Property1 Σ)(heads:DeclarativeNeutralInjectivity Σ)
  (owner marker:inductive) (u:Instance.t) (nrec:nat)
  (name:kername) (missing:lookup_env Σ name=None)
  (different:name<>marker.(inductive_mind)).
@@ -141,7 +143,7 @@ Proof.
    + exact(provenance _ _ _ _ domain _ (unlift_TypUniv(nested_lambda_inputs typed).1)).
    + exact(provenance _ _ _ _ body _ (nested_lambda_inputs typed).2).
  - exact(provenance _ _ _ _ rest _
-     (positivity_reduction_typing valid injectivity _ _ _ reduction _ typed)).
+     (positivity_reduction_typing valid injectivity heads _ _ _ reduction _ typed)).
 Qed.
 End Provenance.
 
@@ -177,12 +179,13 @@ Proof.
  destruct(All_nth_error _ _ _ _ _ sources (proj2 declared))as[T typed].
  destruct(kernel_injectivity assumptions(arities_env(prefix,md.(ind_universes))name md)staged)
    as[injectivity].
+ destruct(kernel_comparison assumptions(arities_env(prefix,md.(ind_universes))name md)staged) as[comparison].
  destruct(on_declared_constructor(wfΣ:=valid)declared)as[[formed _]_].
  pose proof(template_completed_environment_view valid declarations translated)as view.
  destruct(nested_translated_block_data _ _ _ block)as[_[_ npars]].
  rw (nested_constructor_source_trans name md body cd raw block) npars firstn_map in abstraction.
  destruct(nested_original_raw_abstraction_reflect (prefix,md.(ind_universes)) Σ name md valid
-   (strictly_extends_decls_extends_subrel _ _ extension) staged injectivity declarations view
+   (strictly_extends_decls_extends_subrel _ _ extension) staged injectivity (comparison_neutral_injectivity comparison) declarations view
    marker(abstract_ind_instance md)nrec(firstn nrec(List.rev(seq 0 md.(ind_npars))))
    _ output _ _ T abstraction typed eq_refl)as[[result[witness erased]]].
  apply sq. exists prefix. split;[exact prefix_valid|]. split;[exact fresh|].
@@ -212,6 +215,7 @@ Proof.
    declared block abstraction)as[[prefix[prefix_valid[fresh[extension[staged[T[result[typed[witness erased]]]]]]]]]].
  destruct(kernel_injectivity assumptions(arities_env(prefix,md.(ind_universes))name md)staged)
    as[injectivity].
+ destruct(kernel_comparison assumptions(arities_env(prefix,md.(ind_universes))name md)staged) as[comparison].
  apply sq. exists prefix. split;[exact prefix_valid|]. split;[exact fresh|]. split;[exact extension|].
  split.
  - eapply nested_missing_prefix_shorter;[exact extension|exact fresh|].
@@ -222,7 +226,7 @@ Proof.
      { change((if eqb other name then Some(InductiveDecl(arities_decl md)) else lookup_env prefix other)=None).
        destruct(eqb_specT other name);[contradiction|exact missing]. }
      rw -erased no_ind_occ_trans.
-     exact(nested_abstraction_missing_name staged injectivity _ _ _ _ other absent different
+     exact(nested_abstraction_missing_name staged injectivity (comparison_neutral_injectivity comparison) _ _ _ _ other absent different
        _ _ _ _ witness _ typed).
 Qed.
 

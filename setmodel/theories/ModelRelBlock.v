@@ -122,7 +122,7 @@ Fixpoint pshape (t : term) : bool :=
   | _ => false
   end.
 
-Lemma prod_ind_pshape t : prod_ind_shape t -> pshape t.
+Lemma prod_ind_pshape kn t : prod_ind_shape kn t -> pshape t.
 Proof. induction t; cbn; try discriminate; [|reflexivity]. exact IHt2. Qed.
 
 Lemma no_ind_occ_subst_rev kn s k t : no_ind_occ kn (subst s k t) -> no_ind_occ kn t.
@@ -200,7 +200,7 @@ Lemma rec_args_pshape kn T q d :
   no_ind_occ kn d.(decl_type) = false -> pshape d.(decl_type).
 Proof.
   intros h hq hb hno. destruct (proj1 (Forall_forall _ _) h d (nth_error_In _ _ hq)) as [_ h2].
-  have h3 := h2 hb. rw hno in h3. exact (prod_ind_pshape _ h3).
+  have h3 := h2 hb. rw hno in h3. exact (prod_ind_pshape _ _ h3).
 Qed.
 
 (** A recursive block's constructor, checked positive, has recursive

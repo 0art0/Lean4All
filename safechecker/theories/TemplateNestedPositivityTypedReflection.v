@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Typed readers reflect the preferred abstraction and fallback search into
     annotated PCUIC judgments, with restoration preserving typing/conversion.
@@ -25,19 +26,19 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Reflection.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hNorm:TypingCertificates.DeepNormalizationIn Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}(hInj:Property1 Σ)(hNorm:TypingCertificates.DeepNormalizationIn Σ)
  (hComparison:DeclarativeComparisonInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
-Let run:=template_split_run declarations(template_constraint_universes Σ).
+Let run:=template_split_run declarations(template_universes Σ).
 Lemma nested_source_sort_total Γ t T(typed:typing Σ Γ t T):
  ∥∑ A s,typing Σ Γ t A * typing Σ Γ A(tSort s) *
  (nested_source_sort_with run(trans_local Γ)(trans t) ↦ Some s)∥.
 Proof.
- destruct(template_split_reader_total wfΣ hInj hNorm hComparison translated _ _ _ typed)
+ destruct(template_split_reader_total wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison translated _ _ _ typed)
    as[A[inferred read]].
  destruct(annotated_typing_boundary(wfΣ:=wfΣ)inferred)as[s sorted].
- destruct(template_split_sort_total wfΣ hInj hNorm hComparison translated sorted)
+ destruct(template_split_sort_total wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison translated sorted)
    as[r[sortedA readA]].
  apply sq. exists A,r. split;[split;assumption|].
  unfold nested_source_sort_with. eapply hasdef_bind.
@@ -77,7 +78,7 @@ Lemma nested_typed_uniform_reflect Γ args parameters
  ∥nested_typed_uniform_parameters Σ Γ args parameters∥.
 Proof.
  destruct(nested_typed_uniform_total wfΣ
-   (completed_direct_conversion_contract wfΣ hInj hNorm hComparison declarations translated)
+   (completed_direct_conversion_contract wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison declarations translated)
    Γ args parameters left right)as[answer[computed correct]].
  pose proof(nested_partial_result_unique _ _ _ computed execution)as same.
  injection same as same. subst answer. destruct(proj1 correct eq_refl)as[converted].
@@ -217,7 +218,7 @@ Proof.
    destruct (direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ typed
      ltac:(now rw erased)) as [[next_term [reduced next_erased]]].
    destruct (reflect _ _ _ _ rest variables formal Γ next_term T
-     (positivity_step_typing wfΣ hInj _ _ _ reduced _ typed).1 next_erased eq_refl params)
+     (positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) _ _ _ reduced _ typed).1 next_erased eq_refl params)
      as [[result [abstract_result result_erased]]].
    apply sq. exists result. split; [|exact result_erased].
    eapply tanc_reduction; [exact notproof|eapply pos_red_step; [exact reduced|apply pos_red_refl]|exact abstract_result].
@@ -257,7 +258,7 @@ Theorem nested_typed_abstraction_execution_restored Γ t T variables output
 Proof.
  destruct(nested_typed_abstraction_execution_reflect Γ t T variables output typed params execution)
    as[[result[abstracted erased]]].
- pose proof(nested_fresh_typed_abstraction_restoration wfΣ hInj owner marker u nrec (map tRel variables) Γ t result T fresh abstracted typed)as converted.
+ pose proof(nested_fresh_typed_abstraction_restoration wfΣ hInj (comparison_neutral_injectivity hComparison) owner marker u nrec (map tRel variables) Γ t result T fresh abstracted typed)as converted.
  apply sq. exists result. split;[split;[exact erased|]|exact converted].
  exact(cumul_typing wfΣ _ _ _ _ _ converted).2.
 Qed.
@@ -309,7 +310,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
     selected-head accessibility witness. *)
 Theorem nested_kernel_proof_abstraction_total owner marker u nrec Γ t P parameters
  (typed:typing Σ Γ t P)(sorted:typing Σ Γ P(tSort sSProp)):
- nested_typed_abstraction declarations(template_split_run declarations(template_constraint_universes Σ))
+ nested_typed_abstraction declarations(template_split_run declarations(template_universes Σ))
    owner marker u nrec(trans_local Γ)parameters(trans t) ↦
    (if template_no_ind_occ owner.(inductive_mind)(trans t)then Some(trans t)else None).
 Proof.

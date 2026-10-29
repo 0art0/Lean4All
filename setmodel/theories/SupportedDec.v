@@ -120,7 +120,7 @@ Qed.
 Definition plain_telb (kn : kername) (Δ : context) : bool :=
   forallb (fun d => option_default (no_ind_occ kn) d.(decl_body) true &&
     match d.(decl_body) with
-    | None => no_ind_occ kn d.(decl_type) || prod_ind_shape d.(decl_type)
+    | None => no_ind_occ kn d.(decl_type) || prod_ind_shape kn d.(decl_type)
     | Some _ => true
     end) Δ.
 

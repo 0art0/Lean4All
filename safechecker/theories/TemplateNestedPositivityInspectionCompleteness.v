@@ -58,6 +58,7 @@ Section Completeness.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
+ (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
@@ -166,7 +167,7 @@ Proof.
      rw sources in source_normal. rw single in metadata.
      pose proof(nested_declared_body_sources_typed (wfΣ:=wfΣ) name container body declared) as source_types.
      rw -scoped in present |- *.
-     eapply(nested_declarative_normal_open_complete wfΣ hInj translated kn md heads Γ0 name u args
+     eapply(nested_declarative_normal_open_complete wfΣ hInj hHeads translated kn md heads Γ0 name u args
        container body nrec); try eassumption.
      * rw scoped erased. constructor. exact smaller.
      * exact nested_normal_sources_accessible.
@@ -175,7 +176,7 @@ Proof.
          (map(nested_template_source(mkInd name 0) rawmd) rawbody.(Ast.Env.ind_ctors))).
        { now rw sources. }
        destruct(All_In _ _ _ member source_types) as [typed_source].
-       destruct(nested_original_abstraction_trans wfΣ hInj translated name container body rawmd rawbody
+       destruct(nested_original_abstraction_trans wfΣ hInj hHeads translated name container body rawmd rawbody
          (mkInd selected 0) nrec cd abstracted block parameters metadata typed_source abstraction) as [raw_abstraction].
        destruct(nested_translated_block_data _ _ _ block) as [params [instance npars]].
        assert(edge:nested_inspection_descent declarations kn
@@ -415,7 +416,7 @@ Theorem check_template_nested_normal_block_iff rawmd certificate
     body.(ind_ctors)) 0 md.(ind_bodies) ∥.
 Proof.
  split.
- - exact(check_template_nested_positive_block_sound wfΣ hInj kn md wfAr fresh declarations translated
+ - exact(check_template_nested_positive_block_sound wfΣ hInj hHeads kn md wfAr fresh declarations translated
     rawmd certificate instance bodycount arities inputs).
  - intros [positive]. destruct certificate as [[sources] [accessible]].
    apply(proj1(hasdef_equiv _ _ (nested_block_domain declarations kn rawmd
@@ -423,4 +424,3 @@ Proof.
    exact(template_nested_normal_block_complete rawmd instance bodycount arities inputs positive accessible).
 Qed.
 End Completeness.
-

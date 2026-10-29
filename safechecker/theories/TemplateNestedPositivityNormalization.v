@@ -38,7 +38,7 @@ Inductive nested_source_descent {cf:checker_flags} (Σ:global_env_ext) :
 Section Reflection.
 Context {cf:checker_flags} {gc:GuardChecker}
  {gcc:PCUICGuardSpecification.GuardCheckerCorrect} {Σ:global_env_ext}
- (wfΣ:wf Σ) (hInj:Property1 Σ)
+ (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
  (view:template_environment_view Σ declarations).
 
@@ -89,7 +89,7 @@ Proof.
      as [[next_term [reduced next_erased]]].
    apply sq. exists Γ,next_term,T. split; [split|].
    + now constructor.
-   + exact(positivity_step_typing wfΣ hInj _ _ _ reduced _ typed).1.
+   + exact(positivity_step_typing wfΣ hInj hHeads _ _ _ reduced _ typed).1.
    + exact next_erased.
 Qed.
 
@@ -128,7 +128,7 @@ Proof.
  destruct(direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ typed step)
    as [[next [reduced erased]]].
  rw -erased. apply (ih next (sq reduced) T).
- exact(positivity_step_typing wfΣ hInj _ _ _ reduced _ typed).1.
+ exact(positivity_step_typing wfΣ hInj hHeads _ _ _ reduced _ typed).1.
 Qed.
 
 Corollary nested_template_typed_uniform_terminates kn instance arities Γ args parameters :
@@ -163,6 +163,7 @@ Corollary nested_declared_abstraction_terminates kn instance arities
  (declared:declared_constructor Σ (mkInd container_name 0,c) md body cd)
  (translated:trans_minductive_body container_name md=Some raw)
  (injectivity:Property1(Σ.1,md.(ind_universes)))
+ (heads:DeclarativeNeutralInjectivity(Σ.1,md.(ind_universes)))
  (accessible:Acc(nested_source_descent (Σ.1,md.(ind_universes)))
    (smash_context [] md.(ind_params), nested_constructor_source container_name md body cd)) :
  exists result, template_nested_positivity declarations kn instance arities
@@ -176,7 +177,7 @@ Proof.
  destruct(nested_declared_constructor_source_typed (wfΣ:=wfΣ) _ _ _ _ _ declared)
    as [T typed].
  eapply (nested_template_typed_abstraction_terminates
-   (Σ:=(Σ.1,md.(ind_universes))) wfΣ injectivity
+   (Σ:=(Σ.1,md.(ind_universes))) wfΣ injectivity heads
    (nested_template_environment_view_universes Σ md.(ind_universes) declarations view));
    eassumption.
 Qed.
@@ -187,6 +188,7 @@ Theorem nested_declared_abstraction_correct kn instance arities
  (declared:declared_constructor Σ (mkInd container_name 0,c) md body cd)
  (translated:trans_minductive_body container_name md=Some raw)
  (injectivity:Property1(Σ.1,md.(ind_universes)))
+ (heads:DeclarativeNeutralInjectivity(Σ.1,md.(ind_universes)))
  (accessible:Acc(nested_source_descent (Σ.1,md.(ind_universes)))
    (smash_context [] md.(ind_params), nested_constructor_source container_name md body cd)) :
  exists result,
@@ -206,12 +208,12 @@ Theorem nested_declared_abstraction_correct kn instance arities
      Ast.subst0 (List.rev (map trans actual)) (subst_instance u output)) ∥).
 Proof.
  destruct(nested_declared_abstraction_terminates kn instance arities
-   container_name md body cd c raw marker nrec declared translated injectivity accessible)
+   container_name md body cd c raw marker nrec declared translated injectivity heads accessible)
    as [result execution].
  exists result. split; [exact execution|]. intros output ->.
  apply (proj2(computational_pfix_graph_iff _ _ _)) in execution.
  exact(nested_declared_constructor_instantiation_sound wfΣ declarations
    kn instance arities container_name md body cd c raw marker nrec u actual output
-   declared translated injectivity view execution).
+   declared translated injectivity heads view execution).
 Qed.
 End DeclaredSource.

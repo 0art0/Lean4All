@@ -1,3 +1,4 @@
+From Equations.Prop Require Import DepElim.
 (* Distributed under the terms of the MIT license. *)
 (** Structural full-application invariant for computational inductive and
     constructor nodes. Signatures may include symbolic heads; they need not be
@@ -108,6 +109,10 @@ Proof.
  - solve_all. unfold on_def_type in a0; unfold on_def_body in b;
    specialize (a0 signature H3); specialize (b signature H3); cbn in a0,b;
    apply andb_true_iff in b as [body ty]; unfold test_def; apply andb_true_iff; split; assumption.
+ - destruct p as [tag []]; cbn in *; try reflexivity.
+   depelim X0. rewrite (hty signature H3), (hdef signature H3), !andb_true_r.
+   apply All_forallb. eapply All_impl; [exact hvalue|].
+   intros x saturated. exact (saturated signature H3).
 Qed.
 
 Definition nested_declared_signature (Σ:global_env) : nested_head_signature :=

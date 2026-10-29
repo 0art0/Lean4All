@@ -29,7 +29,7 @@ Inductive nested_binder_normal {cf:checker_flags}(Σ:global_env_ext) : term -> P
  (forall Γ next, positivity_step Σ Γ t next -> False) -> nested_binder_normal Σ t.
 Section Existence.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations).
 Theorem nested_accessible_binder_normal_form Γ t
  (accessible:Acc(nested_source_descent Σ)(Γ,t)) :
@@ -41,7 +41,7 @@ Proof.
  destruct(direct_positivity_reduct declarations(trans t)) as [raw|] eqn:reduct.
  - destruct(direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ typed reduct)
      as [[next [step erased]]].
-   pose proof(positivity_step_typing wfΣ hInj _ _ _ step _ typed).1 as typed_next.
+   pose proof(positivity_step_typing wfΣ hInj hHeads _ _ _ step _ typed).1 as typed_next.
    destruct(ih (Γ,next) (nsd_reduction _ _ _ _ step) Γ next eq_refl _ typed_next)
      as [[target [reduced normal]]].
    apply sq. exists target. split; [|exact normal].
@@ -78,7 +78,7 @@ Corollary nested_typed_prop_binder_normal_form
  ∥ ∑ target, nested_binder_reduction Σ Γ t target * nested_binder_normal Σ target ∥.
 Proof.
  eapply nested_accessible_binder_normal_form; [|exact typed].
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop_mode _ _ _ typed).
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop_mode _ _ _ typed).
 Qed.
 End Existence.
 Section Abstraction.
@@ -145,9 +145,9 @@ Theorem nested_original_positive_binder_normal_form marker u nrec parameters Γ 
  nested_positive_container completed current block heads Δ head head_instance
    (nested_constructor_instance instance actual output_normal)))) ∥.
 Proof.
- destruct(nested_typed_prop_binder_normal_form staged injectivity view normalization comparison prop_mode _ _ _ typed)
+ destruct(nested_typed_prop_binder_normal_form staged injectivity (comparison_neutral_injectivity comparison) view normalization comparison prop_mode _ _ _ typed)
    as [[source_normal [reduced normal]]].
- destruct(nested_original_instantiated_positive_binder_residual valid name md fresh staged injectivity
+ destruct(nested_original_instantiated_positive_binder_residual valid name md fresh staged injectivity (comparison_neutral_injectivity comparison)
    completed wfCompleted extension marker u nrec parameters Γ source output T source_normal
    abstraction typed reduced instance actual Δ current block heads head head_instance fresh_current positive)
    as [output_normal [residual output_positive]].

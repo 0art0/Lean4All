@@ -93,10 +93,15 @@ Definition nt_native_type_CoFix := Eval vm_compute in
 Example native_CoFix_executes : nt_native_check nt_native_type_CoFix ↦ true.
 Proof. native_nested_exec 12. Qed.
 
-Definition nt_native_type_Cumul := Eval vm_compute in
+Definition nt_native_type_Prim := Eval vm_compute in
  List.nth 13 nt_native_types (Ast.tSort Sort.type0).
-Example native_Cumul_executes : nt_native_check nt_native_type_Cumul ↦ true.
+Example native_Prim_executes : nt_native_check nt_native_type_Prim ↦ true.
 Proof. native_nested_exec 13. Qed.
+
+Definition nt_native_type_Cumul := Eval vm_compute in
+ List.nth 14 nt_native_types (Ast.tSort Sort.type0).
+Example native_Cumul_executes : nt_native_check nt_native_type_Cumul ↦ true.
+Proof. native_nested_exec 14. Qed.
 
 Theorem native_typing_all_constructors_execute :
  All (fun t => nt_native_check t ↦ true) nt_native_types.
@@ -114,6 +119,7 @@ Proof.
  apply All_cons; [exact native_Proj_executes |].
  apply All_cons; [exact native_Fix_executes |].
  apply All_cons; [exact native_CoFix_executes |].
+ apply All_cons; [exact native_Prim_executes |].
  apply All_cons; [exact native_Cumul_executes |].
  apply All_nil.
 Qed.

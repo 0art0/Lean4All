@@ -216,7 +216,7 @@ Definition nt_delta_discarded_domain := nested_test_block nested_test_params
 Definition nt_discard_parameter := (nested_test_kn "discard_parameter", Ast.Env.ConstantDecl
  {| Ast.Env.cst_type:=Ast.tProd nested_test_name (Ast.tSort Sort.type0) (Ast.tSort Sort.type0);
     Ast.Env.cst_body:=Some(Ast.tLambda nested_test_name (Ast.tSort Sort.type0) (trans indexed_unit));
-    Ast.Env.cst_universes:=Monomorphic_ctx; Ast.Env.cst_relevance:=Relevant |}).
+    Ast.Env.cst_universes:=Monomorphic_ctx; Ast.Env.cst_relevance:=Relevant; Ast.Env.cst_quot:=None |}).
 Example delta_discarded_domain_accepts : nt_run
  [nt_declaration "discard" nt_delta_discarded_domain;nt_discard_parameter] 0
  (trans(tInd(nested_test_ind "discard") [] [nested_test_self])) ↦ true.

@@ -78,12 +78,12 @@ Record GuardFixCofixCorrect {cf : checker_flags} {gc : GuardChecker}
     guard_predicate Σ Γ mfix ->
     guard_predicate (Σ.1, univs) (subst_instance u Γ) (subst_instance_mfix mfix u) ;
 
-  guard_inst_condition `{checker_flags} (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix σ :
+  guard_inst_condition `{checker_flags} {pc : PositivityCriterion} (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix σ :
     Σ ;;; Γ ⊢ σ : Δ ->
     guard_predicate Σ Δ mfix ->
     guard_predicate Σ Γ (inst_mfix mfix σ) ;
 
-  guard_rename_condition `{checker_flags} P (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix f :
+  guard_rename_condition `{checker_flags} {pc : PositivityCriterion} P (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix f :
     urenaming P Γ Δ f ->
     guard_predicate Σ Γ mfix ->
     guard_predicate Σ Δ (rename_mfix mfix f) ;
@@ -145,27 +145,27 @@ Definition guard_subst_instance {cf : checker_flags} {gc : GuardChecker}
 Arguments guard_subst_instance {cf gc gcc H} b.
 
 Definition guard_inst {cf : checker_flags} {gc : GuardChecker}
-    {gcc : GuardCheckerCorrect} {H : checker_flags} (b : FixCoFix) :=
-  @guard_inst_condition cf gc b (guard b) (guard_correct_kind b) H.
-Arguments guard_inst {cf gc gcc H} b Σ {wfΣ}.
+    {gcc : GuardCheckerCorrect} {H : checker_flags} {pc : PositivityCriterion} (b : FixCoFix) :=
+  @guard_inst_condition cf gc b (guard b) (guard_correct_kind b) H pc.
+Arguments guard_inst {cf gc gcc H pc} b Σ {wfΣ}.
 
 Definition guard_rename {cf : checker_flags} {gc : GuardChecker}
-    {gcc : GuardCheckerCorrect} {H : checker_flags} (b : FixCoFix) :=
-  @guard_rename_condition cf gc b (guard b) (guard_correct_kind b) H.
-Arguments guard_rename {cf gc gcc H} b P Σ {wfΣ}.
+    {gcc : GuardCheckerCorrect} {H : checker_flags} {pc : PositivityCriterion} (b : FixCoFix) :=
+  @guard_rename_condition cf gc b (guard b) (guard_correct_kind b) H pc.
+Arguments guard_rename {cf gc gcc H pc} b P Σ {wfΣ}.
 
 Definition fix_guard_eq_term `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_eq_term Fix.
 Definition fix_guard_subst_instance `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_subst_instance Fix.
 Definition fix_guard_complete `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_complete Fix.
 Definition fix_guard_extends `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_extends Fix.
 Definition fix_guard_context_cumulativity `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_cumulativity Fix.
-Definition fix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_inst Fix.
-Definition fix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_rename Fix.
+Definition fix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_inst Fix.
+Definition fix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_rename Fix.
 
 Definition cofix_guard_eq_term `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_eq_term CoFix.
 Definition cofix_guard_subst_instance `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_subst_instance CoFix.
 Definition cofix_guard_complete `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_complete CoFix.
 Definition cofix_guard_extends `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_extends CoFix.
 Definition cofix_guard_context_cumulativity `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_cumulativity CoFix.
-Definition cofix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_inst CoFix.
-Definition cofix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_rename CoFix.
+Definition cofix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_inst CoFix.
+Definition cofix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_rename CoFix.

@@ -1,3 +1,4 @@
+From Equations.Prop Require Import DepElim.
 (* Distributed under the terms of the MIT license. *)
 (** Computational metadata for symbolic nested fields: constructor applications
     have their declared arity and cases have consistent elimination metadata.
@@ -167,6 +168,8 @@ Proof.
    apply andb_and in b as [body ty]. unfold test_def. apply andb_and; split; assumption.
  - solve_all. unfold on_def_type in a0; unfold on_def_body in b; cbn in a0,b.
    apply andb_and in b as [body ty]. unfold test_def. apply andb_and; split; assumption.
+ - destruct p as [tag []]; cbn in *; try reflexivity.
+   depelim X0. rw hty hdef !andb_true_r. now apply All_forallb.
 Qed.
 Lemma nested_typed_reduction_metadata {cf:checker_flags}{gc:GuardChecker}
  {Σ:global_env_ext}{Γ t T}(wfΣ:wf Σ)(typed:typing Σ Γ t T) : nested_reduction_metadata Σ.1 t.
@@ -239,7 +242,7 @@ Lemma nested_reduction_metadata_declared_constant c d b :
 Proof.
  intros declared body. pose proof(on_declared_constant wfΣ declared) as checked.
  unfold on_constant_decl in checked. rw body in checked. cbn in checked.
- exact(env_prop_typing typing_reduction_metadata (Σ.1,d.(cst_universes)) wfΣ [] b _ checked.1).
+ exact(env_prop_typing typing_reduction_metadata (Σ.1,d.(cst_universes)) wfΣ [] b _ checked.1.1).
 Qed.
 Lemma nested_reduction_metadata_declared_constructor_contexts ind md body cd c :
  declared_constructor Σ (ind,c) md body cd ->

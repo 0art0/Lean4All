@@ -41,7 +41,7 @@ Proof.
    - constructor.
    - rw (subst_reli_lift_id 0 0 b (Nat.le_refl 0)) lift0_id. reflexivity. }
  exists k,U,nV,sv. split.
- - exact(nested_normal_reduct valid injectivity normalization _ _ _ _ _ _ _ applied step).
+ - exact(nested_normal_reduct valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ _ _ _ _ applied step).
  - lia.
 Qed.
 Lemma nested_source_exact_context_rank Γ t Δ child n T nT s
@@ -50,12 +50,12 @@ Lemma nested_source_exact_context_rank Γ t Δ child n T nT s
  ∥ ((Δ=Γ)*positivity_step Σ Γ t child) + nested_term_below(Σ:=Σ)Δ child(nf_size n) ∥.
 Proof.
  depelim edge.
- - apply sq;right. exact(nested_product_term_children valid injectivity normalization comparison _ _ _ _ _ _ _ _ _ _ normal).1.
- - apply sq;right. exact(nested_product_term_children valid injectivity normalization comparison _ _ _ _ _ _ _ _ _ _ normal).2.
- - apply sq;right. exact(nested_lambda_normal_children valid injectivity normalization comparison _ _ _ _ _ _ _ _ _ _ _ normal).1.
+ - apply sq;right. exact(nested_product_term_children valid injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ _ _ _ _ _ _ _ normal).1.
+ - apply sq;right. exact(nested_product_term_children valid injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ _ _ _ _ _ _ _ normal).2.
+ - apply sq;right. exact(nested_lambda_normal_children valid injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ _ _ _ _ _ _ _ _ normal).1.
  - apply sq;right. exact(nested_lambda_body_context_rank _ _ _ _ _ _ _ _ _ _ _ normal).
  - match goal with member:In _ _|-_=>
-     destruct(All_In _ _ _ member(nested_inductive_term_children valid injectivity normalization comparison _ _ _ _ _ _ _ _ normal))as[below]end.
+     destruct(All_In _ _ _ member(nested_inductive_term_children valid injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ _ _ _ _ _ normal))as[below]end.
    apply sq;right;exact below.
  - apply sq;left;split;[reflexivity|assumption].
 Qed.
@@ -77,14 +77,14 @@ Proof.
  destruct(Sort.is_sprop s)eqn:proof_sort.
  - constructor. intros child[edge[nonproof]].
    pose proof(nested_nonproof_normal_sort _ _ _ _ _ _ normal nonproof). congruence.
- - pose proof(positivity_normal_accessible valid injectivity normalization _ _ _ _ _ _ normal proof_sort)as access.
+ - pose proof(positivity_normal_accessible valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ _ _ _ normal proof_sort)as access.
    revert n T nT s normal size proof_sort.
    induction access as[t below head_ih]. intros n T nT s normal size proof_sort.
    constructor. intros[Δ child][edge nonproof].
    destruct(nested_source_exact_context_rank _ _ _ _ _ _ _ _ normal edge)as[choice].
    destruct choice as[[same step]|[m[U[nU[su[next smaller]]]]]].
    + subst Δ. exact(head_ih child(sq step)n T nT s
-       (nested_normal_reduct valid injectivity normalization _ _ _ _ _ _ _ normal step)size proof_sort).
+       (nested_normal_reduct valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ _ _ _ _ normal step)size proof_sort).
    + exact(H(nf_size m)(ltac:(lia))Δ child m U nU su next eq_refl).
 Qed.
 Theorem nested_typed_source_accessible Γ t T(typed:typing Σ Γ t T):

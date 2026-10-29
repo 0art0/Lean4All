@@ -79,6 +79,10 @@ Proof.
   - solve_all. unfold on_def_type in a0; unfold on_def_body in b;
     specialize (a0 H3); specialize (b H3); cbn in a0, b;
     move/andP: b=> [body ty]; unfold test_def; apply/andP; split; assumption.
+  - destruct p as [tag []]; cbn in *; try reflexivity.
+    depelim X0. rw (hty H3) (hdef H3) !andb_true_r.
+    apply All_forallb. eapply All_impl; [exact hvalue|].
+    intros x absent. exact (absent H3).
 Qed.
 
 Theorem typing_subject_fresh_absent {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
@@ -102,7 +106,7 @@ Theorem declared_constant_body_fresh_absent {cf : checker_flags} {gc : GuardChec
 Proof.
   pose proof (on_declared_constant w declared) as checked.
   unfold on_constant_decl in checked. rw body in checked. cbn in checked.
-  exact (typing_subject_fresh_absent (Σ := (Σ, cst_universes d)) kn [] b _ w fresh checked.1).
+  exact (typing_subject_fresh_absent (Σ := (Σ, cst_universes d)) kn [] b _ w fresh checked.1.1).
 Qed.
 
 Theorem typing_undeclared_inductive_absent {cf : checker_flags} {gc : GuardChecker}

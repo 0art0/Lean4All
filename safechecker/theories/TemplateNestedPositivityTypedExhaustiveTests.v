@@ -12,9 +12,9 @@ From Partial Require Import Util Partial PFix.
 Definition nte_compute(input:ne_input):partial bool:=
  let '(declarations,(kn,(instance,(arities,request)))):=input in
  match request with
- |nt_argument heads depth t=>template_nested_typed_exhaustive declarations UnivConstraintSet.empty kn instance arities
+ |nt_argument heads depth t=>template_nested_typed_exhaustive declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn instance arities
    (nt_argument heads depth t)
- |nt_constructor heads depth head u reduce t=>template_nested_typed_exhaustive declarations UnivConstraintSet.empty kn instance arities
+ |nt_constructor heads depth head u reduce t=>template_nested_typed_exhaustive declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn instance arities
    (nt_constructor heads depth head u reduce t)
  |_=>p_ret false end.
 Definition nte_run input(terminates:defined(nte_compute input)):bool:=value(nte_compute input)terminates.
@@ -28,7 +28,7 @@ Definition nte_cases:=firstn 4 ne_cases.
 Definition nte_block_compute(env:Ast.Env.global_env):partial bool:=
  match env.(Ast.Env.declarations)with
  |(kn,Ast.Env.InductiveDecl md)::declarations=>
-   template_nested_typed_positive_block declarations UnivConstraintSet.empty kn md
+   template_nested_typed_positive_block declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn md
  |_=>p_ret false end.
 Definition nte_block_run env(terminates:defined(nte_block_compute env)):bool.
 Proof.
@@ -36,7 +36,7 @@ Proof.
  destruct env.(Ast.Env.declarations)as[|[kn [constant|md]]declarations].
  - exact false.
  - exact false.
- - exact(check_template_nested_typed_positive_block declarations UnivConstraintSet.empty kn md terminates).
+ - exact(check_template_nested_typed_positive_block declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn md terminates).
 Defined.
 Definition nte_block_cases:=[(nested_env_positive,true);(nested_env_repeated,true);
  (nested_env_negative,false);(nested_env_mutual,true)].

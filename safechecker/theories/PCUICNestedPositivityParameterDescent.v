@@ -81,7 +81,7 @@ Proof.
  - exact(nested_normal_lift _ _ _ _ _ _ _ local normal).
  - now rw nested_nf_rename_size.
 Qed.
-Context(injectivity:Property1 Σ)(normalization:C.DeepNormalizationIn Σ)
+Context(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)(normalization:C.DeepNormalizationIn Σ)
  (comparison:DeclarativeComparisonInjectivity Σ).
 Lemma nested_term_below_reduction Γ t result bound
  (steps:positivity_reduction Σ Γ t result):
@@ -90,7 +90,7 @@ Proof.
  induction steps as[t|t middle result step steps ih];intro below;[exact below|].
  apply ih. destruct below as[n[A[nA[s[normal smaller]]]]].
  exists n,A,nA,s. split;[|exact smaller].
- exact(nested_normal_reduct valid injectivity normalization _ _ _ _ _ _ _ normal step).
+ exact(nested_normal_reduct valid injectivity neutral_heads normalization _ _ _ _ _ _ _ normal step).
 Qed.
 
 Theorem nested_actual_parameter_rank Γ Ξ ind u args n T nT s count index parameter
@@ -100,7 +100,7 @@ Theorem nested_actual_parameter_rank Γ Ξ ind u args n T nT s count index param
  nested_term_below (Σ:=Σ)(Γ,,,Ξ)(lift0 #|Ξ| parameter)(nf_size n).
 Proof.
  apply nested_term_below_lift;[exact local|].
- pose proof(nested_inductive_term_children valid injectivity normalization comparison
+ pose proof(nested_inductive_term_children valid injectivity neutral_heads normalization comparison
    _ _ _ _ _ _ _ _ normal)as children.
  exact(All_nth_error _ _ _ _ _ (All_rev _ _ _ (All_firstn children))selected).
 Qed.
@@ -139,6 +139,7 @@ Section Residual.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
+ (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1).
 Theorem nested_original_parameter_reduction marker u nrec parameters Γ source output T
  offset index instance actual parameter Δ
@@ -151,7 +152,7 @@ Theorem nested_original_parameter_reduction marker u nrec parameters Γ source o
    (subst(List.rev actual)offset(subst_instance instance output))(lift0 offset parameter).
 Proof.
  destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec
-   injectivity Γ source(tRel(offset+index))steps parameters output abstraction T typed)
+   injectivity neutral_heads Γ source(tRel(offset+index))steps parameters output abstraction T typed)
    as[result[reduces residual]].
  pose proof(nested_abstraction_variable_inv _ _ _ _ _ _ _ _ _ residual _ eq_refl)as same.
  subst result.
@@ -192,6 +193,7 @@ Section ParameterRankResidual.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
+ (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1)
  (completed_injectivity:Property1 completed)
  (normalization:C.DeepNormalizationIn completed)
@@ -211,9 +213,9 @@ Theorem nested_original_parameter_descent marker u nrec parameters Γ source out
  nested_term_below(Σ:=completed)(rootΓ,,,Ξ)(lift0 #|Ξ| parameter)(nf_size n).
 Proof.
  split.
- - eapply(nested_original_parameter_reduction valid name md fresh staged injectivity
+ - eapply(nested_original_parameter_reduction valid name md fresh staged injectivity neutral_heads
      completed wfCompleted extension);eassumption.
- - exact(nested_actual_parameter_rank wfCompleted completed_injectivity normalization comparison
+ - exact(nested_actual_parameter_rank wfCompleted completed_injectivity (comparison_neutral_injectivity comparison) normalization comparison
      _ _ _ _ _ _ _ _ _ _ _ _ normal selected local).
 Qed.
 End ParameterRankResidual.
@@ -238,7 +240,7 @@ Proof.
  destruct(@C.deep_type_normalization_in _ _ Σ normalization _ _ _ _ typed sorted)
    as[nT[n normal]].
  apply sq. exists n,nT,s. split;[exact normal|]. intros target reduced.
- eapply nested_term_below_reduction;[exact valid|exact injectivity|exact normalization|exact reduced|].
- exact(nested_actual_parameter_rank valid injectivity normalization comparison
+ eapply nested_term_below_reduction;[exact valid|exact injectivity|exact(comparison_neutral_injectivity comparison)|exact normalization|exact reduced|].
+ exact(nested_actual_parameter_rank valid injectivity (comparison_neutral_injectivity comparison) normalization comparison
    _ _ _ _ _ _ _ _ _ _ _ _ normal selected local).
 Qed.

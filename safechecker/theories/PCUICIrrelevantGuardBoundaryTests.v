@@ -20,7 +20,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
 Module IrrelevantGuardBoundary.
 Definition guard_relevances (m:mfixpoint):=map(fun d=>binder_relevance(dname d))m.
 Definition irrelevant_guard {cf:checker_flags} : GuardChecker :=
- {|guard:=fun _ _ _ m=>forallb(fun r=>match r with Irrelevant=>true|Relevant=>false end)(guard_relevances m)=true|}.
+ {|guard:=fun _ _ _ m=>forallb(fun r=>match r with Irrelevant=>true|Relevant=>false end)(guard_relevances m)=true; guard_obligations:=fun _ _=>[]|}.
 Lemma guard_relevances_eq R S m m':eq_mfixpoint R S m m' -> guard_relevances m=guard_relevances m'.
 Proof.
  intro same. induction same;[reflexivity|]. unfold guard_relevances in *;cbn in *.
@@ -33,6 +33,7 @@ Proof. destruct b;intro names;depelim names;eapply guard_relevances_eq;eassumpti
 Proof.
  constructor;constructor;cbn;intros.
  all:try assumption.
+ all:try reflexivity.
  all:try match goal with same:map skeleton_def _=map skeleton_def _|-_=>
    apply(f_equal guard_relevances)in same;unfold guard_relevances in same;rw !map_map in same;
    change(guard_relevances mfix=guard_relevances out)in same;now rw -same end.
@@ -63,11 +64,11 @@ Proof. eapply rejects_relevant_member;[left;reflexivity|exact relevant]. Qed.
 Lemma accepts_proof_loop : PCUICGuard.guard Fix cycle_env [] [loop_def].
 Proof. reflexivity. Qed.
 Theorem irrelevant_loop_typed : typing cycle_env [] loop_term cycle_U.
-Proof. exact(loop_typed accepts_proof_loop). Qed.
+Proof. exact(loop_typed accepts_proof_loop eq_refl). Qed.
 Theorem irrelevant_loop_normalized :
  TypingCertificates.deep_normal cycle_env [] loop_term(nfProof loop_P_normal)
  cycle_U loop_P_normal sSProp.
-Proof. exact(loop_normalized accepts_proof_loop). Qed.
+Proof. exact(loop_normalized accepts_proof_loop eq_refl). Qed.
 Theorem irrelevant_guard_boundary :
  GuardCheckerCorrect /\ ∥wf cycle_env∥ /\
  (∥typing cycle_env [] loop_term cycle_U∥) /\

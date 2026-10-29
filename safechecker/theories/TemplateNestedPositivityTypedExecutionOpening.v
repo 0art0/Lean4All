@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Positive declarative openings imply acceptance whenever their calls return.
     All admissible source abstractions are covered, including earlier failed
@@ -29,7 +30,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
 Section RawStep.
-Context (constraints:UnivConstraintSet.t)(declarations:Ast.Env.global_declarations) (kn:kername) (instance:Instance.t) (arities:list nat).
+Context (constraints:nested_positivity_environment)(declarations:Ast.Env.global_declarations) (kn:kername) (instance:Instance.t) (arities:list nat).
 Context(post:forall q,nested_template_response q->Prop).
 Let search:=nested_typed_constructor_search declarations constraints.
 Let worker := nested_typed_exhaustive_body declarations constraints kn instance arities.
@@ -75,7 +76,7 @@ Proof.
 Qed.
 End RawStep.
 Section Raw.
-Context (constraints:UnivConstraintSet.t)(declarations:Ast.Env.global_declarations)(kn:kername)(instance:Instance.t)(arities:list nat).
+Context (constraints:nested_positivity_environment)(declarations:Ast.Env.global_declarations)(kn:kername)(instance:Instance.t)(arities:list nat).
 Context(post:forall q,nested_template_response q->Prop).
 Let worker:=nested_typed_exhaustive_body declarations constraints kn instance arities.
 Lemma nested_typed_exhaustive_container_step_post heads depth head u t next
@@ -101,7 +102,7 @@ Proof.
 Qed.
 End Raw.
 Section OpeningPost.
-Context(constraints:UnivConstraintSet.t)(declarations:Ast.Env.global_declarations)(kn:kername)(instance:Instance.t)(arities:list nat)
+Context(constraints:nested_positivity_environment)(declarations:Ast.Env.global_declarations)(kn:kername)(instance:Instance.t)(arities:list nat)
  (post:forall q,nested_template_response q->Prop).
 Let search:=nested_typed_constructor_search declarations constraints.
 Lemma nested_typed_exhaustive_constructors_post heads depth ind marker u md nrec actual sources
@@ -169,7 +170,7 @@ Qed.
 End OpeningPost.
 Section Execution.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}
  (kernel:direct_kernel_assumptions)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
@@ -177,7 +178,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
 Context(post:forall q,nested_template_response q->Prop)
  (freshness:forall candidate heads args sources selected,post(nt_fresh candidate heads args sources)selected ->
    nested_template_freshb declarations kn selected heads args sources=true).
-Let worker:=nested_typed_exhaustive_body declarations (global_constraints Σ.1) kn (abstract_ind_instance md)(map ind_realargs md.(ind_bodies)).
+Let worker:=nested_typed_exhaustive_body declarations (nested_positivity_environment_of Σ.1) kn (abstract_ind_instance md)(map ind_realargs md.(ind_bodies)).
 
 Lemma nested_typed_declarative_exhaustive_open_post heads Γ name u args container body nrec
  (declared:declared_inductive Σ (mkInd name 0) container body)

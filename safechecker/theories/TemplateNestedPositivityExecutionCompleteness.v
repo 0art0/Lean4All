@@ -32,6 +32,7 @@ Section Completeness.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes,∥Property1(Σ.1,universes)∥)
+ (hHeads:forall universes,∥DeclarativeNeutralInjectivity(Σ.1,universes)∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
@@ -124,7 +125,7 @@ Proof.
        pose proof(nested_executed_declared_head_inactive heads(mkInd name 0)u container body missing declared)as inactive.
        pose proof(nested_declared_body_sources_typed(wfΣ:=wfΣ)name container body declared)as source_types.
        rw -scoped in present|-*.
-       eapply(nested_declarative_exhaustive_open_post wfΣ hInj translated kn md post);
+       eapply(nested_declarative_exhaustive_open_post wfΣ hInj hHeads translated kn md post);
          try eassumption.
        * intros;assumption.
        * intros selected fresh cd member abstracted abstraction field_positive.
@@ -313,7 +314,7 @@ Theorem nested_executed_block_iff rawmd
 Proof.
  split.
  - intro accepted. subst result.
-   exact(template_nested_exhaustive_block_sound wfΣ hInj kn md wfAr fresh declarations translated rawmd
+   exact(template_nested_exhaustive_block_sound wfΣ hInj hHeads kn md wfAr fresh declarations translated rawmd
      instance bodycount arities inputs execution).
  - intros[positive]. eapply nested_executed_block_complete;eassumption.
 Qed.

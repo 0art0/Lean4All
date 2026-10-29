@@ -26,6 +26,10 @@ From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Section QuotReductRetyping.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
@@ -382,3 +386,5 @@ Proof.
     exact (quot_ind_reduct_retyping wfΣ hInj opaqueInjective Γ ind u decl mk u' decl'
       n1 n2 n3 n4 n5 mk1 mk2 mk3 na sA sB A B T d hk d' hk' e hdom h).
 Qed.
+
+End AbstractPositivity.

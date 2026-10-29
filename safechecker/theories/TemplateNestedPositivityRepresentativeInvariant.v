@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICNormalComparisonInduction.
 (* Distributed under the terms of the MIT license. *)
 (** A typed computational representative is preserved along annotated source
     descent and declared container openings. Context depth is preserved, while
@@ -58,7 +59,8 @@ Proof.
  intros[[entries[represented_context[representative[T[older[typed[same depth]]]]]]]];
  cbn in same,depth.
  - destruct(kernel_injectivity assumptions Σ wfΣ)as[injectivity].
-   destruct(nested_representative_source_descent wfΣ injectivity entries Γ source Δ child
+   destruct(kernel_comparison assumptions Σ wfΣ)as[comparison].
+   destruct(nested_representative_source_descent wfΣ injectivity (comparison_neutral_injectivity comparison) entries Γ source Δ child
      represented_context representative T edge older typed same depth)
     as[[entries'[Δ'[child'[U[names[child_typed[aligned count]]]]]]]].
    apply sq. exists entries',Δ',child',U. split;[exact names|]. split;[exact child_typed|now split].
@@ -107,7 +109,7 @@ Proof.
  destruct(kernel_comparison assumptions Σ wfΣ)as[comparison].
  apply(nested_restorations_accessibility wfΣ entries Γ source older).
  eapply nested_source_accessibility_skeleton;[|exact same].
- exact(nested_typed_prop_source_accessible wfΣ injectivity normalization comparison prop_mode _ _ _ typed).
+ exact(nested_typed_prop_source_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization comparison prop_mode _ _ _ typed).
 Qed.
 Corollary nested_represented_path_source_accessible child parent
  (path:clos_refl_trans _ nested_representative_transition child parent)

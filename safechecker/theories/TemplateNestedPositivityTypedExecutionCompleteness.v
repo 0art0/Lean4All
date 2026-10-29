@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** On typed constructor inputs, completed runs reject exactly the nonpositive
     blocks. Functional
@@ -33,12 +34,12 @@ Set Default Goal Selector "!".
 
 Section Completeness.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}
  (kernel:direct_kernel_assumptions)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
-Let worker:=nested_typed_exhaustive_body declarations (global_constraints Σ.1) kn(abstract_ind_instance md)(map ind_realargs md.(ind_bodies)).
+Let worker:=nested_typed_exhaustive_body declarations (nested_positivity_environment_of Σ.1) kn(abstract_ind_instance md)(map ind_realargs md.(ind_bodies)).
 Definition nested_typed_exhaustive_acceptance_post q : nested_template_response q->Prop :=
  match q as q return nested_template_response q->Prop with
  | nt_argument heads depth raw=>fun result=>forall Γ t,#|Γ|=depth->trans t=raw->
@@ -253,7 +254,7 @@ Theorem nested_typed_executed_constructors_complete rawmd i rawconstructors cons
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2(nested_typed_constructor_input(Σ:=Σ)kn md i)rawconstructors constructors):
  forall result,All(fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))constructors->
- nested_typed_exhaustive_check_constructors declarations (global_constraints Σ.1) kn rawmd(map ind_realargs md.(ind_bodies))i rawconstructors ↦ result->result=true.
+ nested_typed_exhaustive_check_constructors declarations (nested_positivity_environment_of Σ.1) kn rawmd(map ind_realargs md.(ind_bodies))i rawconstructors ↦ result->result=true.
 Proof.
  induction inputs as[|raw cd raws cds[[typed encoded]shape]inputs ih];intros result positive execution.
  - destruct execution as[domain returned]. now symmetry;apply(returned domain).
@@ -279,7 +280,7 @@ Theorem nested_typed_executed_bodies_complete rawmd start rawbodies bodies
    raw.(Ast.Env.ind_ctors)body.(ind_ctors))start rawbodies bodies):
  forall result,Alli(fun i body=>All(fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors))start bodies->
- nested_typed_exhaustive_check_bodies declarations (global_constraints Σ.1) kn rawmd(map ind_realargs md.(ind_bodies))start rawbodies ↦ result->result=true.
+ nested_typed_exhaustive_check_bodies declarations (nested_positivity_environment_of Σ.1) kn rawmd(map ind_realargs md.(ind_bodies))start rawbodies ↦ result->result=true.
 Proof.
  induction inputs as[|start raw body raws bodies head inputs ih];intros result positive execution.
  - destruct execution as[domain returned]. now symmetry;apply(returned domain).
@@ -297,7 +298,7 @@ Theorem nested_typed_executed_block_complete rawmd
    raw.(Ast.Env.ind_ctors)body.(ind_ctors))0 rawmd.(Ast.Env.ind_bodies)md.(ind_bodies))
  result(positive:Alli(fun i body=>All(fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors))0 md.(ind_bodies))
- (execution:template_nested_typed_positive_block declarations (global_constraints Σ.1) kn rawmd ↦ result):result=true.
+ (execution:template_nested_typed_positive_block declarations (nested_positivity_environment_of Σ.1) kn rawmd ↦ result):result=true.
 Proof.
  unfold template_nested_typed_positive_block in execution. rw arities in execution.
  eapply nested_typed_executed_bodies_complete;eassumption.
@@ -309,7 +310,7 @@ Theorem nested_typed_executed_block_iff rawmd
    rawmd.(Ast.Env.ind_bodies)=map ind_realargs md.(ind_bodies))
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
    raw.(Ast.Env.ind_ctors)body.(ind_ctors))0 rawmd.(Ast.Env.ind_bodies)md.(ind_bodies))
- result(execution:template_nested_typed_positive_block declarations (global_constraints Σ.1) kn rawmd ↦ result):
+ result(execution:template_nested_typed_positive_block declarations (nested_positivity_environment_of Σ.1) kn rawmd ↦ result):
  result=true <-> ∥Alli(fun i body=>All(fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors))0 md.(ind_bodies)∥.
 Proof.

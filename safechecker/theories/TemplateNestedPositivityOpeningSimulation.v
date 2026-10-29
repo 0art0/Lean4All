@@ -113,6 +113,7 @@ Section Fields.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
+ (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 
@@ -132,6 +133,7 @@ Lemma nested_original_abstraction_trans name container body rawmd rawbody marker
   (trans output) ∥.
 Proof.
  destruct(hInj container.(ind_universes)) as [injectivity].
+ destruct(hHeads container.(ind_universes)) as [heads].
  destruct(nested_translated_block_data _ _ _ block) as [params [instance npars]].
  destruct typed as [T typed].
  assert(at_source:abstract_nested_constructor (Σ.1,container.(ind_universes)) (mkInd name 0) marker
@@ -143,7 +145,7 @@ Proof.
    exact(nested_positivity_reduction_universes global universes container.(ind_universes) Δ a b reduces). }
  pose proof(nested_template_environment_view_universes Σ container.(ind_universes) declarations
    (template_completed_environment_view wfΣ declarations translated)) as view.
- pose proof(nested_abstraction_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ injectivity view
+ pose proof(nested_abstraction_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ injectivity heads view
    (mkInd name 0) marker (abstract_ind_instance container) nrec _ _ _ _ at_source _ typed) as raw.
  rw(nested_constructor_formal_parameters _ _ _ (eq_sym parameters)) map_map in raw.
  change(nested_raw_abstraction declarations (mkInd name 0) marker (abstract_ind_instance container) nrec
@@ -207,6 +209,7 @@ Section Execution.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
+ (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
@@ -287,7 +290,7 @@ Proof.
      sources fresh) as original_sources.
    pose proof(positive (mkInd selected 0) missing different eq_refl distinct actuals original_sources) as fields.
    apply sq. exists nrec. split; [exact candidate|].
-   destruct(nested_opening_payload_trans wfΣ hInj translated name u args container body rawmd rawbody
+   destruct(nested_opening_payload_trans wfΣ hInj hHeads translated name u args container body rawmd rawbody
        (mkInd selected 0) nrec
        (fun abstracted=>nested_positive_container Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
           (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted))

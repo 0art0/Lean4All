@@ -167,8 +167,19 @@ Definition recovered_typing_CoFix_native :=
 Example recovered_typing_CoFix_source :
  actual_native_type_CoFix = recovered_typing_CoFix_native := eq_refl.
 
-Definition recovered_typing_Cumul_type : NP.term :=
+Definition recovered_typing_Prim_type : NP.term :=
  ltac:(let source := eval vm_compute in (native_annotation_constructor_source 13) in
+   lazymatch source with Some ?raw =>
+   native_annotation_synthesize (@nil NT.Env.context_decl) raw ltac:(fun term => exact term)
+   end).
+Definition recovered_typing_Prim_native :=
+ ltac:(let source := eval vm_compute in (PCUICToTemplate.trans recovered_typing_Prim_type) in
+   denote_term source ltac:(fun value => exact value)).
+Example recovered_typing_Prim_source :
+ actual_native_type_Prim = recovered_typing_Prim_native := eq_refl.
+
+Definition recovered_typing_Cumul_type : NP.term :=
+ ltac:(let source := eval vm_compute in (native_annotation_constructor_source 14) in
    lazymatch source with Some ?raw =>
    native_annotation_synthesize (@nil NT.Env.context_decl) raw ltac:(fun term => exact term)
    end).
@@ -192,6 +203,7 @@ Definition recovered_typing_constructor_types :=
   recovered_typing_Proj_type;
   recovered_typing_Fix_type;
   recovered_typing_CoFix_type;
+  recovered_typing_Prim_type;
   recovered_typing_Cumul_type].
 Example recovered_typing_constructor_universes :
  forallb (@wf_universes prop_checker_flags native_annotation_universe_sigma)

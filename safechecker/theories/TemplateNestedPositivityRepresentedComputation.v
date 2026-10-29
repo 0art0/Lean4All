@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICNormalComparisonInduction.
 (* Distributed under the terms of the MIT license. *)
 (** Raw non-opening calls preserve the represented-source invariant and terminate
     locally. The representative may be typed in a checked extension (including
@@ -61,11 +62,12 @@ Theorem nested_typed_sorted_request_accessible Γ source s q kn
  Acc(nested_computation_descent declarations kn)q.
 Proof.
  destruct(kernel_injectivity assumptions full wfFull)as[injectivity].
+ destruct(kernel_comparison assumptions full wfFull)as[comparison].
  destruct(kernel_normalization assumptions full wfFull)as[normalization].
  eapply nested_symbolic_type_computation_accessible;
    [exact wfΣ|exact translated|exact models| |exact depth|exact erased|exact saturated].
  eapply nested_type_accessibility_prefix;[exact wfFull|exact extends_prefix|].
- exact(nested_sorted_type_accessible wfFull injectivity normalization _ _ _ typed).
+ exact(nested_sorted_type_accessible wfFull injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ typed).
 Qed.
 Context(prop_mode:use_sprop=false).
 Theorem nested_represented_computation_accessible kn q

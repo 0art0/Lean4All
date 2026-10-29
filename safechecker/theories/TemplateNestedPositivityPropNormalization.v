@@ -17,7 +17,7 @@ Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Section Abstraction.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
  (hNorm:TypingCertificates.DeepNormalizationIn Σ)(hCompare:DeclarativeComparisonInjectivity Σ)
  (prop_mode:use_sprop=false)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations).
@@ -26,8 +26,8 @@ Corollary nested_template_prop_abstraction_terminates kn instance arities
  exists result, template_nested_positivity declarations kn instance arities
    (nt_abstract owner marker u nrec parameters(trans t)) ↦ result.
 Proof.
- eapply nested_template_typed_abstraction_terminates; [exact wfΣ|exact hInj|exact view|exact typed|].
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop_mode _ _ _ typed).
+ eapply nested_template_typed_abstraction_terminates; [exact wfΣ|exact hInj|exact hHeads|exact view|exact typed|].
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop_mode _ _ _ typed).
 Qed.
 End Abstraction.
 Section DeclaredSources.
@@ -43,7 +43,7 @@ Proof.
  destruct(kernel_normalization assumptions (Σ.1,md.(ind_universes)) wfΣ) as [normalization].
  destruct(kernel_comparison assumptions (Σ.1,md.(ind_universes)) wfΣ) as [comparison].
  exact(nested_typed_prop_source_accessible (Σ:=(Σ.1,md.(ind_universes)))
-   wfΣ injectivity normalization comparison prop_mode _ _ _ typed).
+   wfΣ injectivity (comparison_neutral_injectivity comparison) normalization comparison prop_mode _ _ _ typed).
 Qed.
 Context {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
@@ -51,16 +51,24 @@ Corollary template_nested_prop_block_terminates kn rawmd
  (fields:nested_block_accessible declarations kn rawmd) :
  exists result, template_nested_positive_block declarations kn rawmd ↦ result.
 Proof.
+ assert(heads:forall universes,∥DeclarativeNeutralInjectivity(Σ.1,universes)∥).
+ { intro universes. destruct(kernel_comparison assumptions (Σ.1,universes) wfΣ) as [comparison].
+   exact(sq(comparison_neutral_injectivity comparison)). }
  exact(template_nested_block_source_terminates wfΣ
    (fun universes=>kernel_injectivity assumptions (Σ.1,universes) wfΣ)
+   heads
    translated nested_prop_declared_sources_normal kn rawmd fields).
 Qed.
 Corollary nested_prop_block_certificate kn rawmd
  (fields:nested_block_accessible declarations kn rawmd) :
  nested_block_termination_certificate declarations kn rawmd.
 Proof.
+ assert(heads:forall universes,∥DeclarativeNeutralInjectivity(Σ.1,universes)∥).
+ { intro universes. destruct(kernel_comparison assumptions (Σ.1,universes) wfΣ) as [comparison].
+   exact(sq(comparison_neutral_injectivity comparison)). }
  exact(nested_block_source_certificate wfΣ
    (fun universes=>kernel_injectivity assumptions (Σ.1,universes) wfΣ)
+   heads
    translated kn rawmd nested_prop_declared_sources_normal fields).
 Qed.
 End DeclaredSources.

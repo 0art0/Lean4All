@@ -25,7 +25,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Normalization.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (hNorm:TypingCertificates.DeepNormalizationIn Σ)(hCompare:DeclarativeComparisonInjectivity Σ)
  (prop_mode:use_sprop=false)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations).
@@ -36,8 +36,8 @@ Lemma nested_typed_substitution_accessible Γ Γ' Δ σ t T
  Acc(nested_abstraction_descent declarations)(trans(subst σ #|Δ| t)).
 Proof.
  pose proof(substitution (wfΣ:=wfΣ) valid typed) as instantiated.
- eapply nested_source_accessibility_trans; [exact wfΣ|exact hInj|exact view| |exact instantiated].
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop_mode _ _ _ instantiated).
+ eapply nested_source_accessibility_trans; [exact wfΣ|exact hInj|exact hHeads|exact view| |exact instantiated].
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop_mode _ _ _ instantiated).
 Qed.
 
 Theorem nested_substituted_abstraction_accessible owner marker u nrec :
@@ -80,13 +80,13 @@ Proof.
        (trans(subst σ #|(vass na sA A::Δ)| b'))).
      eapply reflect; [exact body| |exact valid|exact body_typed]. now rw context_eq.
  - exact(reflect _ _ _ _ rest Γ Γ' Δ σ T context_eq valid
-     (positivity_reduction_typing wfΣ hInj _ _ _ reduction _ typed)).
+     (positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)).
 Qed.
 End Normalization.
 
 Section Instantiation.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (universes:universes_decl)(v:Instance.t)
  (consistent:consistent_instance_ext (Σ.1,universes) Σ.2 v)
  (target_injectivity:Property1(Σ.1,universes))
@@ -109,8 +109,8 @@ Proof.
  rw -app_assoc in weakened.
  pose proof(substitution (Σ:=(Σ.1,universes)) (wfΣ:=wfΣ) valid weakened) as applied.
  len in applied.
- eapply (nested_source_accessibility_trans (Σ:=(Σ.1,universes))); [exact wfΣ|exact target_injectivity|exact view| |exact applied].
- exact(nested_typed_prop_source_accessible (Σ:=(Σ.1,universes)) wfΣ target_injectivity
+ eapply (nested_source_accessibility_trans (Σ:=(Σ.1,universes))); [exact wfΣ|exact target_injectivity|exact(comparison_neutral_injectivity hCompare)|exact view| |exact applied].
+ exact(nested_typed_prop_source_accessible (Σ:=(Σ.1,universes)) wfΣ target_injectivity (comparison_neutral_injectivity hCompare)
    hNorm hCompare prop_mode _ _ _ applied).
 Qed.
 Theorem nested_instantiated_abstraction_accessible owner marker u nrec :
@@ -154,7 +154,7 @@ Proof.
        (trans(subst σ #|(vass na sA A::Δ)| (subst_instance v b')))).
      eapply reflect; [exact body| |exact local|exact valid|exact body_typed]. now rw context_eq.
  - exact(reflect _ _ _ _ rest Γ Γ' Δ σ T context_eq local valid
-     (positivity_reduction_typing wfΣ hInj _ _ _ reduction _ typed)).
+     (positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)).
 Qed.
 End Instantiation.
 
@@ -179,6 +179,7 @@ Theorem nested_declared_instantiated_source_accessible name c md body cd marker 
 Proof.
  destruct Σ as [global universes].
  destruct(kernel_injectivity assumptions (global,md.(ind_universes)) wfΣ) as [source_injectivity].
+ destruct(kernel_comparison assumptions (global,md.(ind_universes)) wfΣ) as [source_comparison].
  destruct(kernel_injectivity assumptions (global,universes) wfΣ) as [target_injectivity].
  destruct(kernel_normalization assumptions (global,universes) wfΣ) as [normalization].
  destruct(kernel_comparison assumptions (global,universes) wfΣ) as [comparison].
@@ -193,7 +194,7 @@ Proof.
    intros Δ a b reduces. exact(nested_positivity_reduction_universes global universes
      md.(ind_universes) Δ a b reduces). }
  exact(@nested_instantiated_abstraction_accessible cf gc gcc (global,md.(ind_universes))
-   source_wf source_injectivity universes u consistent target_injectivity normalization comparison
+   source_wf source_injectivity (comparison_neutral_injectivity source_comparison) universes u consistent target_injectivity normalization comparison
    prop_mode declarations view (mkInd name 0) marker (abstract_ind_instance md) nrec
    _ _ _ _ source_abstraction Γ (smash_context [] md.(ind_params)) [] (List.rev actual) T
    eq_refl local parameters_typed typed).
@@ -275,9 +276,10 @@ Theorem nested_executed_typed_field_accessible kn instance arities
    (Ast.subst0 (List.rev(map trans(firstn md.(ind_npars) args))) (subst_instance u output)).
 Proof.
  destruct(kernel_injectivity assumptions (Σ.1,md.(ind_universes)) wfΣ) as [injectivity].
+ destruct(kernel_comparison assumptions (Σ.1,md.(ind_universes)) wfΣ) as [comparison].
  destruct(nested_declared_constructor_instantiation_sound wfΣ declarations
    kn instance arities name md body cd c raw marker nrec u (firstn md.(ind_npars) args) output
-   declared translated injectivity view execution) as [[abstracted [abstraction erased]]].
+   declared translated injectivity (comparison_neutral_injectivity comparison) view execution) as [[abstracted [abstraction erased]]].
  rw -erased. exact(nested_typed_opening_field_accessible name c md body cd marker nrec Γ u args T
    abstracted declared typed abstraction).
 Qed.

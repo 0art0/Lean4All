@@ -119,12 +119,13 @@ Qed.
     helper termination and successive openings remain separate. *)
 Theorem nested_sorted_computation_accessible
  (injectivity:PCUICNormalInjectivity.Property1 Σ)
+ (neutral_heads:PCUICNormalInjectivity.DeclarativeNeutralInjectivity Σ)
  (normalization:TypingCertificates.DeepNormalizationIn Σ) Γ source s
  (typed:typing Σ Γ source(tSort s)):
  forall q,#|Γ|=nested_inspection_depth q -> trans source=nested_inspection_term q ->
  nested_head_saturated signature source -> forall kn,Acc(nested_computation_descent declarations kn)q.
 Proof.
  apply nested_symbolic_type_computation_accessible.
- exact(nested_sorted_type_accessible wfΣ injectivity normalization _ _ _ typed).
+ exact(nested_sorted_type_accessible wfΣ injectivity neutral_heads normalization _ _ _ typed).
 Qed.
 End Reflection.

@@ -18,7 +18,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Normalization.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hNorm:C.DeepNormalizationIn Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ)
  (hCompare:DeclarativeComparisonInjectivity Σ).
 Lemma nested_lambda_domain_rank Γ na sa sb A B b na' sa' sb' A' B' s nA
  (typed:typing Σ Γ (tLambda na sa sb A B b) (tProd na' sa' sb' A' B'))
@@ -124,7 +124,7 @@ Proof.
          (subst0 [tRel 0] (lift 1 1 b))) by constructor.
        rw (subst_reli_lift_id 0 0 b (Nat.le_refl 0)) lift0_id in contracted.
        exists(vass na0 sA A0::Γ),nf,B0,nB,sB. split.
-       -- exact(nested_normal_reduct wfΣ hInj hNorm _ _ _ _ _ _ _ normal3 contracted).
+       -- exact(nested_normal_reduct wfΣ hInj hHeads hNorm _ _ _ _ _ _ _ normal3 contracted).
        -- cbn[nf_size];lia.
    + exfalso. eapply nested_lambda_not_ind; eassumption.
    + exfalso. match goal with H:C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
@@ -208,7 +208,7 @@ Proof.
  remember(nf_size n) as bound eqn:rank.
  revert Γ t n T nT s cert rank.
  induction bound using lt_wf_ind. intros Γ t n T nT s cert rank.
- pose proof(positivity_normal_accessible wfΣ hInj hNorm _ _ _ _ _ _ cert
+ pose proof(positivity_normal_accessible wfΣ hInj hHeads hNorm _ _ _ _ _ _ cert
    (nested_normal_prop_sort prop_mode _ _ _ _ _ _ cert)) as access.
  revert n T nT s cert rank.
  induction access as [t below head_ih]. intros n T nT s cert rank.
@@ -218,7 +218,7 @@ Proof.
  destruct choice as [step | [Ξ [m [U [nU [su [next smaller]]]]]]].
  - eapply nested_source_accessibility_context.
    exact(head_ih child (sq step) n T nT s
-     (nested_normal_reduct wfΣ hInj hNorm _ _ _ _ _ _ _ cert step) rank).
+     (nested_normal_reduct wfΣ hInj hHeads hNorm _ _ _ _ _ _ _ cert step) rank).
  - eapply nested_source_accessibility_context.
    exact(H (nf_size m) (ltac:(lia)) Ξ child m U nU su next eq_refl).
 Qed.
@@ -230,7 +230,3 @@ Proof.
  exact(nested_source_normal_accessible prop_mode _ _ _ _ _ _ normal).
 Qed.
 End Normalization.
-
-
-
-

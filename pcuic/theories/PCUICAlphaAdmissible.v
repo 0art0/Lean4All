@@ -660,7 +660,7 @@ Lemma alpha_Prim {Γ pb p p' T T'} :
   onPrims (fun t t' => alpha_ih t t') (compare_universe Σ Conv) p p' ->
   Σ ;;; Γ |- tPrim p : T -> Σ ;;; Γ |- tPrim p' : T' ->
   cumulSpec0 typing Σ Γ pb (tPrim p) (tPrim p') T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hp hl hr.
   destruct (inversion_tPrim hl) as (prim_ty & cdecl & wfΓ & hprim & hdecl & hinv & hyps).
   destruct (inversion_tPrim hr) as (prim_ty' & cdecl' & _ & hprim' & hdecl' & hinv' & hyps').

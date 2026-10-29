@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICNormalComparisonInduction.
 (* Distributed under the terms of the MIT license. *)
 (** Every raw inspection edge preserves a typed computational representative in
     staged arities and a symbolic head signature over the completed prefix.
@@ -106,9 +107,10 @@ Proof.
  pose proof(template_completed_environment_view wfΣ declarations translated)as view.
  pose proof(nested_template_environment_view_universes Σ container.(ind_universes)declarations view)as source_view.
  destruct(kernel_injectivity assumptions(Σ.1,container.(ind_universes))wfΣ)as[injectivity].
+ destruct(kernel_comparison assumptions(Σ.1,container.(ind_universes))wfΣ)as[comparison].
  rw -equal abstract_instance in abstraction.
  destruct(nested_original_abstraction_raw_reflect(Σ:=(Σ.1,container.(ind_universes)))
-  wfΣ injectivity declarations source_view name container body cd rawmd(mkInd marker 0)nrec output T
+  wfΣ injectivity (comparison_neutral_injectivity comparison) declarations source_view name container body cd rawmd(mkInd marker 0)nrec output T
   block(onNpars formed)typed abstraction)as[[result[abstracted result_erased]]].
  assert(here:abstract_nested_constructor Σ(mkInd name 0)(mkInd marker 0)(abstract_ind_instance container)nrec
   (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
@@ -297,11 +299,12 @@ Theorem nested_typed_constructor_inspection_local Γ source T q ind
 Proof.
  pose proof(nested_arities_symbolic_signature wfΣ kn md wfAr fresh)as signature.
  destruct(kernel_injectivity assumptions(arities_env Σ kn md)wfAr)as[injectivity].
+ destruct(kernel_comparison assumptions(arities_env Σ kn md)wfAr)as[comparison].
  destruct(kernel_normalization assumptions(arities_env Σ kn md)wfAr)as[normalization].
  eapply nested_symbolic_type_computation_accessible;
  [exact wfΣ|exact translated|exact(nested_symbolic_models signature)| |exact depth|exact erased|].
  - eapply nested_type_accessibility_prefix;[exact wfAr|exact nested_represented_arities_extension|].
-   exact(nested_constructor_type_accessible wfAr injectivity normalization ind Γ source T shape typed).
+   exact(nested_constructor_type_accessible wfAr injectivity (comparison_neutral_injectivity comparison) normalization ind Γ source T shape typed).
  - exact(nested_typed_head_saturated wfAr typed).
 Qed.
 Context(prop_mode:use_sprop=false).

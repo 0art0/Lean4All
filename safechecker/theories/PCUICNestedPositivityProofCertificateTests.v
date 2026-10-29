@@ -24,9 +24,9 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Module NestedSPropCycle.
 #[local] Existing Instance sprop_checker_flags.
-#[local] Instance loop_guard : GuardChecker := {|PCUICGuard.guard:=fun _ _ _ _=>True|}.
+#[local] Instance loop_guard : GuardChecker := {|PCUICGuard.guard:=fun _ _ _ _=>True; PCUICGuard.guard_obligations:=fun _ _=>[]|}.
 #[local] Instance loop_guard_correct : GuardCheckerCorrect.
-Proof. constructor;constructor;intros;exact I. Qed.
+Proof. constructor;constructor;intros;try exact I;reflexivity. Qed.
 Definition cycle_name : aname := {|binder_name:=nAnon;binder_relevance:=Relevant|}.
 Definition cycle_irrelevant_name : aname := {|binder_name:=nAnon;binder_relevance:=Irrelevant|}.
 Definition cycle_N : inductive := mkInd (MPfile [],"CycleInput") 0.
@@ -135,7 +135,8 @@ Proof.
      * exact(loop_B_local _ loop_fix_local).
      * reflexivity.
 Qed.
-Context (accepted:PCUICGuard.guard Fix cycle_env [] [loop_def]).
+Context (accepted:PCUICGuard.guard Fix cycle_env [] [loop_def])
+ (obligations:guard_obligations cycle_env [loop_def]=[]).
 Lemma loop_fix_typed : typing cycle_env [] loop_fix loop_type.
 Proof.
  apply type_Fix with(decl:=loop_def).
@@ -146,6 +147,7 @@ Proof.
  - constructor;[|constructor]. split;[exact loop_body_typed|]. exists sSProp.
    split;[exact(loop_type_typed _ loop_fix_local)|]. split;[exact I|reflexivity].
  - reflexivity.
+ - rw obligations. constructor.
 Qed.
 Lemma loop_value_typed : typing cycle_env [] cycle_value cycle_B.
 Proof.
@@ -197,7 +199,7 @@ Theorem proof_certificate_without_accessibility :
  typing cycle_env [] loop_term cycle_U *
  (C.deep_normal cycle_env [] loop_term(nfProof loop_P_normal)cycle_U loop_P_normal sSProp *
  (~Acc(fun next source=>∥positivity_step cycle_env [] source next∥)loop_term)).
-Proof. exact(loop_typed I,(loop_normalized I,loop_inaccessible _ _)). Qed.
+Proof. exact(loop_typed I eq_refl,(loop_normalized I eq_refl,loop_inaccessible _ _)). Qed.
 
 (** The concrete partial uniformity worker has no result on this input,
     including [false]. This is stronger than failure to prove accessibility. *)

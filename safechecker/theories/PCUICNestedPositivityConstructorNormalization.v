@@ -22,7 +22,7 @@ Lemma nested_constructor_leading_lets_subst ind t values k:
 Proof. intro shape. induction shape in k|-*;cbn;try reflexivity. now rw IHshape. Qed.
 Section Accessibility.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)
+ {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
  (normalization:TypingCertificates.DeepNormalizationIn Σ).
 Theorem nested_constructor_type_accessible ind Γ t T
  (shape:nested_constructor_telescope ind t)(typed:typing Σ Γ t T):
@@ -35,12 +35,12 @@ Proof.
  - constructor. intros[Δ child]edge. depelim edge.
    exfalso. exact(step_shape Σ Γ _ _ X).
  - eapply nested_sorted_type_accessible;
-     [exact valid|exact injectivity|exact normalization|].
+     [exact valid|exact injectivity|exact neutral_heads|exact normalization|].
    clear -typed. depind typed;[apply type_Prod;assumption|eauto].
  - constructor. intros[Δ child]edge. depelim edge.
    pose proof(let_step_inv _ _ _ _ _ _ _ _ _ X)as next.
    subst child.
-   destruct(positivity_step_typing valid injectivity _ _ _ X _ typed)as[child_typed _].
+   destruct(positivity_step_typing valid injectivity neutral_heads _ _ _ X _ typed)as[child_typed _].
    eapply H;[|eapply nested_constructor_telescope_subst;exact shape|exact child_typed|reflexivity].
    rw(nested_constructor_leading_lets_subst ind B [b] 0 shape). cbn in rank;lia.
 Qed.

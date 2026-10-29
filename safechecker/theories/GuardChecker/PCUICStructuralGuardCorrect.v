@@ -43,9 +43,9 @@ Proof.
              (answers_alike_arities_swap Σ kn md md') h).
   - intros Σ Γ mfix u univs _ hty. apply (structural_obligations_eq Σ (Σ.1, univs) Γ mfix); [exact hty|].
     intros obs e. exact (fix_obligations_lk_si _ mfix u obs e).
-  - intros Σ wfΣ Γ mfix σ _ hty. apply (structural_obligations_eq Σ Σ Γ mfix); [exact hty|].
+  - intros pc Σ wfΣ Γ mfix σ _ hty. apply (structural_obligations_eq Σ Σ Γ mfix); [exact hty|].
     intros obs e. exact (fix_obligations_inst (wfΣ := wfΣ) mfix σ obs e).
-  - intros Σ wfΣ Γ mfix f _ hty. rw rename_mfix_inst.
+  - intros pc Σ wfΣ Γ mfix f _ hty. rw rename_mfix_inst.
     apply (structural_obligations_eq Σ Σ Γ mfix); [exact hty|].
     intros obs e. exact (fix_obligations_inst (wfΣ := wfΣ) mfix (ren f) obs e).
 Qed.
@@ -66,8 +66,8 @@ Proof.
     + intros cf' Σ Γ Γ' mfix _. exact (guard_local_context Fix Σ Γ Γ' mfix).
     + intros cf' Σ Γ mfix u univs _ h.
       exact (structural_fix_guard_subst_instance Σ Γ mfix u univs h).
-    + intros cf' Σ wfΣ Γ Δ mfix σ _ h. exact (structural_fix_guard_inst Σ Γ Δ mfix σ h).
-    + intros cf' P Σ wfΣ Γ Δ mfix f _ h; rw rename_mfix_inst.
+    + intros cf' pc Σ wfΣ Γ Δ mfix σ _ h. exact (structural_fix_guard_inst Σ Γ Δ mfix σ h).
+    + intros cf' pc P Σ wfΣ Γ Δ mfix f _ h; rw rename_mfix_inst.
       exact (structural_fix_guard_inst Σ Δ Γ mfix (ren f) h).
   - (* No block of cofixpoints is guarded. *)
     constructor; intros;

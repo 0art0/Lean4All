@@ -16,7 +16,7 @@ Fixpoint native_constructor_fields (ctx : PCUICEnvironment.context) (t : NP.term
 Definition native_conversion_field := Eval vm_compute in
  List.find (fun p => match snd p with
  | NP.tInd i _ _ => eqb (snd i.(inductive_mind)) "cumulSpec0"
- | _ => false end) (native_constructor_fields [] (typing_ctype 13)).
+ | _ => false end) (native_constructor_fields [] (typing_ctype 14)).
 Definition native_conversion_context :=
  match native_conversion_field with Some p => fst p | None => [] end.
 Definition native_conversion_term :=

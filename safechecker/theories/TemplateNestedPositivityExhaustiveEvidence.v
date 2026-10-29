@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Recover the typed canonical inputs and formation callback for the nested
     checker from the existing direct constructor checks. *)
@@ -18,7 +19,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Theorem template_nested_exhaustive_checked_constructors_sound
  {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (kernel:direct_kernel_assumptions)
+ {Σ:global_env_ext} (wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
  kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  declarations (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  rawmd i body raws datas
@@ -27,7 +28,7 @@ Theorem template_nested_exhaustive_checked_constructors_sound
  (relevant:isSortRel body.(ind_sort) body.(ind_relevance))
  (evidence:All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
    (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raws datas)
- (execution:nested_typed_exhaustive_check_constructors declarations (global_constraints Σ.1) kn rawmd
+ (execution:nested_typed_exhaustive_check_constructors declarations (nested_positivity_environment_of Σ.1) kn rawmd
     (map ind_realargs md.(ind_bodies)) i (map direct_constructor_checked datas) ↦ true) :
  ∥ ∑ cds,
    on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds

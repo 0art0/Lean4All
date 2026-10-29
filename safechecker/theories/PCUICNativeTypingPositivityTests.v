@@ -30,6 +30,7 @@ Proof.
  apply All_cons; [exact typing_type_Proj_positive|].
  apply All_cons; [exact typing_type_Fix_positive|].
  apply All_cons; [exact typing_type_CoFix_positive|].
+ apply All_cons; [exact typing_type_Prim_positive|].
  apply All_cons; [exact typing_type_Cumul_positive|].
  apply All_nil.
 Qed.

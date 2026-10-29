@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
 (** Accepted typed exhaustive executions imply the comparison-based Common
     positivity judgment in the completed prefix. The Boolean entry point retains
@@ -29,14 +30,14 @@ Proof. apply(proj2(hasdef_equiv _ _ domain)). reflexivity. Qed.
 
 Section Correctness.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (kernel:direct_kernel_assumptions)
+ {Σ:global_env_ext} (wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
  (kn:kername) (md:mutual_inductive_body)
  (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (declarations:Ast.Env.global_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Theorem template_nested_typed_argument_sound Γ t T
  (typed:typing (arities_env Σ kn md) Γ t T)
- (execution:template_nested_typed_exhaustive declarations(global_constraints Σ.1)kn (abstract_ind_instance md)
+ (execution:template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies))(nt_argument [] #|Γ| (trans t)) ↦ true) :
  ∥ comparison_positive_argument (cumulSpec0 typing) Σ kn md [] Γ t ∥.
 Proof.
@@ -50,7 +51,7 @@ Qed.
 Theorem template_nested_typed_constructor_sound i t T
  (typed:typing (arities_env Σ kn md) [] t T)
  (shape:nested_constructor_telescope(mkInd kn i) t)
- (execution:template_nested_typed_exhaustive declarations(global_constraints Σ.1)kn (abstract_ind_instance md)
+ (execution:template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies))(nt_constructor [] 0 (mkInd kn i) (abstract_ind_instance md) false (trans t)) ↦ true) :
  ∥ comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] t ∥.
 Proof.
@@ -70,7 +71,7 @@ Theorem template_nested_typed_constructors_sound rawmd i rawconstructors constru
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2 (nested_typed_constructor_input i) rawconstructors constructors)
- (execution:nested_typed_exhaustive_check_constructors declarations(global_constraints Σ.1)kn rawmd
+ (execution:nested_typed_exhaustive_check_constructors declarations(nested_positivity_environment_of Σ.1)kn rawmd
    (map ind_realargs md.(ind_bodies)) i rawconstructors ↦ true) :
  ∥ All (fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type)) constructors ∥.
 Proof.
@@ -90,7 +91,7 @@ Theorem template_nested_typed_bodies_sound rawmd start rawbodies bodies
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2i (fun i raw body=>All2 (nested_typed_constructor_input i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) start rawbodies bodies)
- (execution:nested_typed_exhaustive_check_bodies declarations(global_constraints Σ.1)kn rawmd
+ (execution:nested_typed_exhaustive_check_bodies declarations(nested_positivity_environment_of Σ.1)kn rawmd
    (map ind_realargs md.(ind_bodies)) start rawbodies ↦ true) :
  ∥ Alli (fun i body=>All (fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors)) start bodies ∥.
@@ -110,7 +111,7 @@ Theorem template_nested_typed_block_sound rawmd
     rawmd.(Ast.Env.ind_bodies)=map ind_realargs md.(ind_bodies))
  (inputs:All2i (fun i raw body=>All2 (nested_typed_constructor_input i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies))
- (execution:template_nested_typed_positive_block declarations(global_constraints Σ.1)kn rawmd ↦ true) :
+ (execution:template_nested_typed_positive_block declarations(nested_positivity_environment_of Σ.1)kn rawmd ↦ true) :
  ∥ Alli (fun i body=>All (fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors)) 0 md.(ind_bodies) ∥.
 Proof.
@@ -124,12 +125,12 @@ Theorem check_template_nested_typed_positive_block_sound rawmd domain
    rawmd.(Ast.Env.ind_bodies)=map ind_realargs md.(ind_bodies))
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies)) :
- check_template_nested_typed_positive_block declarations(global_constraints Σ.1)kn rawmd domain=true ->
+ check_template_nested_typed_positive_block declarations(nested_positivity_environment_of Σ.1)kn rawmd domain=true ->
  ∥ Alli(fun i body=>All(fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors)) 0 md.(ind_bodies) ∥.
 Proof.
  intro accepted.
- pose proof(check_template_nested_typed_positive_block_executes declarations(global_constraints Σ.1)kn rawmd domain)as execution.
+ pose proof(check_template_nested_typed_positive_block_executes declarations(nested_positivity_environment_of Σ.1)kn rawmd domain)as execution.
  rw accepted in execution. eapply template_nested_typed_block_sound; eassumption.
 Qed.
 End Correctness.

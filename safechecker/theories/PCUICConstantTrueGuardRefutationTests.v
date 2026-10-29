@@ -83,6 +83,7 @@ Proof.
  - constructor;[|constructor]. split;[exact relevant_loop_body_typed|]. exists(Sort.sort_of_product Sort.type0 Sort.type0).
    split;[exact(relevant_loop_type_typed _ relevant_loop_fix_local)|]. split;[exact I|reflexivity].
  - reflexivity.
+ - constructor.
 Qed.
 Lemma relevant_loop_typed : typing cycle_env [] relevant_loop_term cycle_B.
 Proof.
@@ -99,8 +100,10 @@ Proof.
  intro assumptions.
  destruct(kernel_injectivity assumptions cycle_env cycle_env_wf)as[injectivity].
  destruct(kernel_normalization assumptions cycle_env cycle_env_wf)as[normalization].
+ destruct(kernel_comparison assumptions cycle_env cycle_env_wf)as[comparison].
  apply(relevant_loop_inaccessible cycle_env []).
- exact(positivity_typed_nonproof_accessible cycle_env_wf injectivity normalization
+ exact(positivity_typed_nonproof_accessible cycle_env_wf injectivity
+   (PCUICNormalComparisonInduction.comparison_neutral_injectivity comparison) normalization
    [] relevant_loop_term cycle_B Sort.type0 relevant_loop_typed
    (loop_B [] localenv_nil) eq_refl).
 Qed.

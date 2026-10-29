@@ -110,7 +110,7 @@ Proof.
  rename normal1 into type_reduces. rename normal2 into term_reduces. rename normal3 into head.
  unfold C.deep_red_type in type_reduces. depelim type_reduces.
  unfold C.whred in type_reduces1. depelim type_reduces1.
- - unfold C.deep_normal_whnf in head. depelim head;try contradiction.
+ - unfold C.deep_normal_whnf in head. depelim head;try contradiction;try discriminate.
    unfold C.deep_red_term in term_reduces. depelim term_reduces.
    pose proof(eta_application_head_conversion valid codomain c0)as converted.
    pose proof(PCUICNormalComplete.deep_normal_comparison_complete valid normalization injectivity
@@ -185,7 +185,7 @@ Lemma nested_parameter_residual_expansion Γ f Δ source result T
 Proof.
  induction reduces in residual,typed|-*.
  - exact residual.
- - destruct(positivity_step_typing valid injectivity _ _ _ p _ typed)as[next converted].
+ - destruct(positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) _ _ _ p _ typed)as[next converted].
    eapply npr_conversion;[exact(IHreduces residual next)|].
    now apply cumul_Sym.
 Qed.
@@ -228,7 +228,7 @@ Lemma nested_parameter_residual_below Γ f Δ target bound
 Proof.
  induction residual;intro below.
  - exact below.
- - eapply nested_term_below_reduction;[exact valid|exact injectivity|exact normalization|eassumption|].
+ - eapply nested_term_below_reduction;[exact valid|exact injectivity|exact(comparison_neutral_injectivity comparison)|exact normalization|eassumption|].
    now apply IHresidual.
  - eapply nested_term_below_conversion;[exact valid|exact injectivity|exact normalization|exact comparison| |eassumption].
    now apply IHresidual.
@@ -286,7 +286,7 @@ Proof.
    as[nT[n normal]].
  apply sq. exists n,nT,s. split;[exact normal|]. intros Δ target residual.
  eapply nested_parameter_residual_below;[exact valid|exact injectivity|exact normalization|exact comparison|exact residual|].
- pose proof(nested_inductive_term_children valid injectivity normalization comparison
+ pose proof(nested_inductive_term_children valid injectivity (comparison_neutral_injectivity comparison) normalization comparison
    _ _ _ _ _ _ _ _ normal)as children.
  exact(All_nth_error _ _ _ _ _ (All_rev _ _ _ (All_firstn children))selected).
 Qed.

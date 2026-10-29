@@ -58,7 +58,7 @@ Inductive typed_abstract_nested_constructor (Σ:global_env_ext)(owner marker:ind
 End Specification.
 Section Restoration.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ).
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 (** The shared specification is independent of the environment induction's
     auxiliary typing predicate. Reflexive comparisons encode the same typing
     evidence as the concrete PCUIC nonproof witness. *)
@@ -156,13 +156,13 @@ Proof.
      apply map_ext_in. intros arg member.
      destruct(All_In _ _ _ member (All_skipn (n:=nrec) arguments))as[free].
      now apply nested_restore_marker_absent. }
-   rw unchanged. eapply(nested_inductive_arguments_conversion wfΣ hInj);[exact typed|].
+   rw unchanged. eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads);[exact typed|].
    now apply nested_typed_uniform_arguments_conversion.
  - cbn[nested_restore_marker].
    assert(different:ind<>marker).
    { intro same;subst ind. cbn in missing. rw eqb_refl in missing. discriminate. }
    destruct(eqb_specT ind marker);[contradiction|].
-   eapply(nested_inductive_arguments_conversion wfΣ hInj);[exact typed|].
+   eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads);[exact typed|].
    cbn in missing. apply andb_and in missing as [_ free]. apply forallb_All in free.
    clear typed nonproof foreign different n. revert free.
    induction fields as[|arg out args outputs child children ih];intro free;cbn;[constructor|].
@@ -194,11 +194,11 @@ Proof.
      - exact(typing_wf_sort wfΣ cod_typed).
      - now apply cumul_Refl. }
    exact(conversion_retype wfΣ compared typed).
- - pose proof(positivity_reduction_typing wfΣ hInj _ _ _ reduction _ typed)as next_typed.
+ - pose proof(positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)as next_typed.
    pose proof(nested_no_ind_occ_reduction wfΣ marker.(inductive_mind) fresh _ _ _ reduction missing)as next_missing.
    pose proof(restore _ _ _ _ rest _ next_typed next_missing)as compared.
    eapply cumul_Trans;[exact(typing_closed_context typed)| |exact compared].
-   exact(nested_head_reduction_comparison wfΣ hInj _ _ _ reduction _ typed).
+   exact(nested_head_reduction_comparison wfΣ hInj hHeads _ _ _ reduction _ typed).
 Qed.
 
 Corollary nested_fresh_typed_abstraction_restoration owner marker u nrec parameters Γ source output T
@@ -224,7 +224,7 @@ End Restoration.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalComplete.
 Section ProofOpacity.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (hNorm:TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_typed_nonproof_excludes_proof Γ t P
  (nonproof:nested_typed_nonproof Σ Γ t)(proof:typing Σ Γ t P)

@@ -48,7 +48,7 @@ Proof.
 Qed.
 Section Source.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (declarations:Ast.Env.global_declarations)
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (declarations:Ast.Env.global_declarations)
  (view:template_environment_view Σ declarations).
 Lemma nested_original_abstraction_raw_reflect name md body cd raw marker nrec output T
  (translated:trans_minductive_body name md=Some raw)
@@ -65,7 +65,7 @@ Proof.
  destruct(nested_translated_block_data _ _ _ translated) as [_ [_ npars]].
  rw (nested_constructor_source_trans name md body cd raw translated) npars firstn_map in abstraction.
  rw (nested_constructor_formal_parameters _ _ _ count).
- eapply (nested_raw_abstraction_reflect wfΣ hInj view); try eassumption; reflexivity.
+ eapply (nested_raw_abstraction_reflect wfΣ hInj hHeads view); try eassumption; reflexivity.
 Qed.
 Lemma nested_declared_signature_count signature (models:nested_signature_models Σ signature)
  ind container body (declared:declared_inductive Σ ind container body) :

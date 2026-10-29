@@ -76,7 +76,7 @@ Lemma nested_saturated_declared_constant c d b :
 Proof.
  intros declared body. pose proof (on_declared_constant wfΣ declared) as checked.
  unfold on_constant_decl in checked. rewrite body in checked. cbn in checked.
- exact (env_prop_typing typing_head_saturation (Σ.1,d.(cst_universes)) wfΣ [] b _ checked.1 signature models).
+ exact (env_prop_typing typing_head_saturation (Σ.1,d.(cst_universes)) wfΣ [] b _ checked.1.1 signature models).
 Qed.
 Lemma nested_saturated_declared_constructor_contexts ind md body cd c :
  declared_constructor Σ (ind,c) md body cd ->

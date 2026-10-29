@@ -47,6 +47,7 @@ Proof. apply(proj2(hasdef_equiv _ _ (nested_exhaustive_block_domain declarations
 Section Soundness.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
+ (hHeads:forall universes,∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
  (kn:kername) (md:mutual_inductive_body)
  (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (declarations:Ast.Env.global_declarations)
@@ -64,7 +65,7 @@ Theorem check_template_nested_exhaustive_block_sound rawmd certificate
 Proof.
  intro accepted. pose proof(check_template_nested_exhaustive_block_executes declarations kn rawmd certificate) as execution.
  rw accepted in execution.
- exact(template_nested_exhaustive_block_sound wfΣ hInj kn md wfAr fresh declarations translated rawmd
+ exact(template_nested_exhaustive_block_sound wfΣ hInj hHeads kn md wfAr fresh declarations translated rawmd
    instance bodycount arities inputs execution).
 Qed.
 Theorem check_template_nested_exhaustive_defined_block_iff rawmd terminates

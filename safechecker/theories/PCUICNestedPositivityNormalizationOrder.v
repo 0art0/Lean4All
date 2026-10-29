@@ -32,7 +32,7 @@ Module C:=TypingCertificates.
 Local Open Scope type_scope.
 Section Rank.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hNorm:C.DeepNormalizationIn Σ).
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ).
 Lemma nested_normal_reduct Γ t u n A nA s
  (cert:C.deep_normal Σ Γ t n A nA s)(step:positivity_step Σ Γ t u) :
  C.deep_normal Σ Γ u n A nA s.
@@ -40,8 +40,8 @@ Proof.
  unfold C.deep_normal in cert. depelim cert.
  - rename cert2 into reducing. unfold C.deep_red_term in reducing. depelim reducing.
    match goal with H:typing _ _ t _ |- _ => pose proof H as source_typed end.
-   pose proof(positivity_step_certified wfΣ hInj _ _ _ step _ source_typed) as checked.
-   destruct(positivity_step_typing wfΣ hInj _ _ _ step _ source_typed) as [typed converted].
+   pose proof(positivity_step_certified wfΣ hInj hHeads _ _ _ step _ source_typed) as checked.
+   destruct(positivity_step_typing wfΣ hInj hHeads _ _ _ step _ source_typed) as [typed converted].
    unfold C.whred in reducing1. depelim reducing1.
    + exfalso. exact(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj reducing2 checked).
    + pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ reducing1_1 checked) as same.
@@ -53,7 +53,7 @@ Proof.
      eapply C.dn_red_term; eassumption.
  - match goal with H:typing _ _ t _ |- _ => pose proof H as source_typed end.
    apply C.dn_normal_proof; [|exact cert].
-   exact(positivity_step_typing wfΣ hInj _ _ _ step _ source_typed).1.
+   exact(positivity_step_typing wfΣ hInj hHeads _ _ _ step _ source_typed).1.
 Qed.
 Lemma nested_normal_args_smaller Γ args Δ nargs
  (cert:C.deep_args Σ Γ args Δ nargs) :

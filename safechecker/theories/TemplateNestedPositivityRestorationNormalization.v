@@ -34,7 +34,7 @@ Proof.
 Qed.
 Section Source.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations).
 Theorem nested_candidate_restoration kn instance arities owner marker u nrec variables Γ source T results raw
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
@@ -47,7 +47,7 @@ Theorem nested_candidate_restoration kn instance arities owner marker u nrec var
    cumulSpec0 typing Σ Γ Conv source(nested_restore_marker marker owner(map tRel variables)output)T *
    typing Σ Γ(nested_restore_marker marker owner(map tRel variables)output)T∥.
 Proof.
- destruct(proj1(nested_typed_candidates_iff wfΣ hInj view kn instance arities owner marker u nrec
+ destruct(proj1(nested_typed_candidates_iff wfΣ hInj hHeads view kn instance arities owner marker u nrec
    variables Γ source T results typed execution raw)member)as[[output[abstraction erased]]].
  apply sq;exists output;repeat split;try assumption.
  - eapply nested_fresh_abstraction_restoration;eassumption.
@@ -61,9 +61,9 @@ Theorem nested_restored_source_accessible owner marker u nrec parameters Γ sour
  (typed:typing Σ Γ source T):
  Acc(nested_abstraction_descent declarations)(trans(nested_restore_marker marker owner parameters output)).
 Proof.
- pose proof(nested_fresh_abstraction_restoration_typing wfΣ hInj _ _ _ _ _ _ _ _ _ fresh abstraction typed)as restored.
- eapply nested_source_accessibility_trans;[exact wfΣ|exact hInj|exact view| |exact restored].
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop_mode _ _ _ restored).
+ pose proof(nested_fresh_abstraction_restoration_typing wfΣ hInj hHeads _ _ _ _ _ _ _ _ _ fresh abstraction typed)as restored.
+ eapply nested_source_accessibility_trans;[exact wfΣ|exact hInj|exact hHeads|exact view| |exact restored].
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop_mode _ _ _ restored).
 Qed.
 Theorem nested_candidate_normalizable_restoration kn instance arities owner marker u nrec variables Γ source T results raw
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
@@ -84,7 +84,7 @@ Qed.
 End Source.
 Section Instantiation.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(hInj:Property1 Σ)
+ {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(hInj:Property1 Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
  (universes:universes_decl)(v:Instance.t)
  (consistent:consistent_instance_ext (Σ.1,universes)Σ.2 v)
  (target_injectivity:Property1(Σ.1,universes))
@@ -104,7 +104,7 @@ Proof.
    [exact source_wf|exact consistent|exact target_injectivity|exact hNorm|exact hCompare|
     exact prop_mode|exact view|exact local|exact valid|].
  eapply nested_fresh_abstraction_restoration_typing;
-   [exact(wf_ext_wk_wf _ source_wf)|exact hInj|exact fresh|exact abstraction|exact typed].
+   [exact(wf_ext_wk_wf _ source_wf)|exact hInj|exact hHeads|exact fresh|exact abstraction|exact typed].
 Qed.
 Corollary nested_universe_restored_field_accessible owner marker u nrec parameters Γ Γ' Δ σ source output T
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
@@ -165,7 +165,7 @@ Proof.
  eapply nested_source_accessibility_skeleton;[|exact same].
  eapply Acc_inv;[exact normal|]. now apply nsd_reduction.
 Qed.
-Context {gc:GuardChecker}{gcc:GuardCheckerCorrect}(wfΣ:wf Σ)(hInj:Property1 Σ)
+Context {gc:GuardChecker}{gcc:GuardCheckerCorrect}(wfΣ:wf Σ)(hInj:Property1 Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
  (hNorm:TypingCertificates.DeepNormalizationIn Σ)(hCompare:DeclarativeComparisonInjectivity Σ)
  (prop:use_sprop=false).
 Theorem nested_typed_restoration_substitution_accessible marker owner parameters values k t Γ T
@@ -176,7 +176,7 @@ Theorem nested_typed_restoration_substitution_accessible marker owner parameters
    (Γ,nested_restore_marker marker owner(map(lift k 0)parameters)(subst values k t)).
 Proof.
  apply nested_restoration_substitution_accessible.
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop _ _ _ typed).
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop _ _ _ typed).
 Qed.
 Theorem nested_typed_restoration_non_iota_accessible marker owner parameters Γ source target T
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
@@ -189,7 +189,7 @@ Proof.
    as[actual[steps same]].
  eapply nested_source_accessibility_skeleton;[|exact same].
  eapply nested_source_accessibility_reduction;[|exact steps].
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop _ _ _ typed).
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop _ _ _ typed).
 Qed.
 Theorem nested_typed_restoration_accessible marker owner parameters Γ source target T
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
@@ -201,7 +201,7 @@ Proof.
    as[actual[steps same]].
  eapply nested_source_accessibility_skeleton;[|exact same].
  eapply nested_source_accessibility_reduction;[|exact steps].
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop _ _ _ typed).
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop _ _ _ typed).
 Qed.
 Theorem nested_typed_symbolic_source_accessible marker owner parameters Γ source T
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
@@ -210,7 +210,7 @@ Theorem nested_typed_symbolic_source_accessible marker owner parameters Γ sourc
 Proof.
  eapply nested_restoration_accessibility with(marker:=marker)(owner:=owner)(parameters:=parameters);
  [exact wfΣ|exact fresh|].
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop _ _ _ typed).
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop _ _ _ typed).
 Qed.
 Theorem nested_typed_symbolic_reduct_accessible marker owner parameters Γ source target T
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
@@ -237,6 +237,6 @@ Theorem nested_typed_restorations_source_accessible entries Γ source T
  Acc(nested_source_descent Σ)(Γ,source).
 Proof.
  eapply nested_restorations_accessibility;[exact wfΣ|exact fresh|].
- exact(nested_typed_prop_source_accessible wfΣ hInj hNorm hCompare prop _ _ _ typed).
+ exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop _ _ _ typed).
 Qed.
 End Accessibility.

@@ -16,7 +16,7 @@ Definition nested_finish_constructor_checks ds prefix_constraints constraints kn
    (direct_finish_constructor_metadata constraints kn signature i body raw datas).
 
 Definition nested_inductive_body ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i body raw :=
- direct_bind (staged_block_constructors ds levels constraints valid_sort guard kn
+ direct_bind (staged_block_constructors ds levels constraints prefix_constraints.(nested_retroknowledge) valid_sort guard kn
    #|signature.(signature_bodies)| i (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
    signature.(signature_params) body.(signature_indices) raw.(Ast.Env.ind_ctors))
    (nested_finish_constructor_checks ds prefix_constraints constraints kn signature rawmd i body raw).
@@ -41,10 +41,9 @@ Definition nested_inductive (sprop : bool) (guard : direct_staged_guard)
   let valid_sort := direct_sortb sprop levels in
   let prefix := stage_completed declarations in
   let guarded := guard univs udecl env.1.(Ast.Env.retroknowledge) in
-  direct_bind (direct_arities_worker declarations univs valid_sort (guarded prefix) kn raw)
+  direct_bind (direct_arities_worker declarations univs env.1.(Ast.Env.retroknowledge) valid_sort (guarded prefix) kn raw)
     (fun signature =>
       let pending := stage_arities declarations kn signature in
-      direct_bind (nested_inductive_bodies pending univs.2 levels constraints valid_sort (guarded pending)
+      direct_bind (nested_inductive_bodies pending {| nested_global_constraints := univs.2; nested_retroknowledge := env.1.(Ast.Env.retroknowledge) |} levels constraints valid_sort (guarded pending)
         kn signature raw 0 signature.(signature_bodies) raw.(Ast.Env.ind_bodies))
         (fun bodies => p_ret (Some (direct_finished_block signature bodies)))).
-

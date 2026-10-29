@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICNormalComparisonInduction.
 (* Distributed under the terms of the MIT license. *)
 (** Reuse existing Prop-mode normalization for the computation part of the
     opening/computation split. Typed openings normalize their instantiated
@@ -29,8 +30,8 @@ Proof.
  destruct(kernel_injectivity assumptions Σ wfΣ)as[injectivity].
  destruct(kernel_normalization assumptions Σ wfΣ)as[normalization].
  destruct(kernel_comparison assumptions Σ wfΣ)as[comparison].
- eapply nested_source_accessibility_trans;[exact wfΣ|exact injectivity|exact view| |exact typed].
- exact(nested_typed_prop_source_accessible wfΣ injectivity normalization comparison
+ eapply nested_source_accessibility_trans;[exact wfΣ|exact injectivity|exact(comparison_neutral_injectivity comparison)|exact view| |exact typed].
+ exact(nested_typed_prop_source_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization comparison
    prop_mode _ _ _ typed).
 Qed.
 Lemma nested_typed_opening_computation_accessible kn heads depth name c md body cd marker nrec Γ u args T abstracted

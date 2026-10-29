@@ -94,6 +94,7 @@ Section Residual.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
+ (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1).
 Theorem nested_original_parameter_spine_reduction marker u nrec parameters Γ source output T
  offset index instance actual parameter Δ args
@@ -109,7 +110,7 @@ Theorem nested_original_parameter_spine_reduction marker u nrec parameters Γ so
      (map(map_annot_k(subst(List.rev actual))offset)(map(subst_instance instance)args))).
 Proof.
  destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec
-   injectivity Γ source _ steps parameters output abstraction T typed)
+   injectivity neutral_heads Γ source _ steps parameters output abstraction T typed)
    as[result[reduces residual]].
  pose proof(nested_abstraction_parameter_spine_inv _ _ _ _ _ _ _ _ _ residual
    _ _ eq_refl)as same. subst result.
@@ -151,6 +152,7 @@ Section OpeningRank.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
+ (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1)
  (completed_injectivity:Property1 completed)
  (normalization:TypingCertificates.DeepNormalizationIn completed)
@@ -188,7 +190,7 @@ Theorem nested_original_converted_parameter_spine_descent
  nested_term_below(Σ:=completed)Ξ target(nf_size n).
 Proof.
  split.
- - exact(nested_original_parameter_spine_reduction valid name md fresh staged injectivity
+ - exact(nested_original_parameter_spine_reduction valid name md fresh staged injectivity neutral_heads
      completed wfCompleted extension marker u nrec parameters Γ source output T
      offset index instance(firstn count actual)parameter Δ args abstraction typed steps selected).
  - eapply nested_parameter_residual_below;
@@ -197,7 +199,7 @@ Proof.
      [exact wfCompleted|exact completed_injectivity|exact normalization|exact comparison| |exact converted].
    eapply nested_parameter_residual_below;
      [exact wfCompleted|exact completed_injectivity|exact normalization|exact comparison|exact origin|].
-   pose proof(nested_inductive_term_children wfCompleted completed_injectivity normalization comparison
+   pose proof(nested_inductive_term_children wfCompleted completed_injectivity (comparison_neutral_injectivity comparison) normalization comparison
      _ _ _ _ _ _ _ _ normal)as children.
    exact(All_nth_error _ _ _ _ _ (All_rev _ _ _ (All_firstn children))rank_selected).
 Qed.
@@ -232,7 +234,7 @@ Theorem nested_original_fresh_parameter_application_descent
  nested_term_below(Σ:=completed)Δ target(nf_size n).
 Proof.
  split.
- - pose proof(nested_original_parameter_application_reduction valid name md fresh staged injectivity
+ - pose proof(nested_original_parameter_application_reduction valid name md fresh staged injectivity neutral_heads
      completed wfCompleted extension marker u nrec parameters Γ source output T
      offset index instance(firstn count actual)parameter
      ((rootΓ,,,Ξ),,vass binder domain_sort domain)na sa sb A B arg abstraction typed steps selected)as reduced.
@@ -241,7 +243,7 @@ Proof.
    now rw application_shape in reduced.
  - eapply nested_parameter_residual_below;[exact wfCompleted|exact completed_injectivity|exact normalization|exact comparison|exact residual|].
    eapply nested_fresh_application_below;[exact wfCompleted|exact completed_injectivity|exact normalization|exact comparison| |exact function_typed].
-   exact(nested_actual_parameter_rank wfCompleted completed_injectivity normalization comparison
+   exact(nested_actual_parameter_rank wfCompleted completed_injectivity (comparison_neutral_injectivity comparison) normalization comparison
      _ _ _ _ _ _ _ _ _ _ _ _ normal selected local).
 Qed.
 End OpeningRank.

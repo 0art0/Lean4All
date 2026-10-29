@@ -131,6 +131,7 @@ Section Completeness.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
+ (hHeads:forall universes,∥DeclarativeNeutralInjectivity(Σ.1,universes)∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
@@ -168,13 +169,13 @@ Proof.
    destruct(nested_exhaustive_inspection_total declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) sources_accessible _ accessible I)
      as [result executed].
    assert(result=true).
-   { eapply(nested_executed_argument_complete wfΣ hInj translated kn md);eassumption. }
+   { eapply(nested_executed_argument_complete wfΣ hInj hHeads translated kn md);eassumption. }
    now subst result.
  - destruct reduce;cbn;[|exact I]. intros Γ t scoped erased missing valid positive. subst depth raw.
    destruct(nested_exhaustive_inspection_total declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) sources_accessible _ accessible I)
      as [result executed].
    assert(result=true).
-   { eapply(nested_executed_container_complete wfΣ hInj translated kn md);eassumption. }
+   { eapply(nested_executed_container_complete wfΣ hInj hHeads translated kn md);eassumption. }
    now subst result.
 Qed.
 
@@ -201,7 +202,7 @@ Proof.
  destruct(nested_exhaustive_inspection_total declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) sources_accessible _ accessible I)
    as [result executed].
  assert(result=true).
- { eapply(nested_executed_constructor_complete wfΣ hInj translated kn md);eassumption. }
+ { eapply(nested_executed_constructor_complete wfΣ hInj hHeads translated kn md);eassumption. }
  now subst result.
 Qed.
 

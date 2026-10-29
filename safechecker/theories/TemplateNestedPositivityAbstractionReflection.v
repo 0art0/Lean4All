@@ -69,7 +69,7 @@ Proof. induction variables; cbn; congruence. Qed.
 Section TypedAbstraction.
 Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations)
  (owner marker : inductive) (u : Instance.t) (nrec : nat).
 
@@ -98,7 +98,7 @@ Proof.
    pose proof (nested_inductive_arguments typed) as typed_inputs.
    pose proof (nested_template_uniform_complete declarations owner.(inductive_mind) u []
       _ _ uniform) as execution.
-   destruct (nested_uniform_parameters_sound wfΣ hInj view owner.(inductive_mind) u []
+   destruct (nested_uniform_parameters_sound wfΣ hInj hHeads view owner.(inductive_mind) u []
      Γ (firstn nrec inputs) variables (All_firstn typed_inputs) execution) as [reductions].
    pose proof (All_map_inv _ _ _ (forallb_All _ _ absent)) as free.
    apply sq. exists (tInd marker u (skipn nrec inputs)). split.
@@ -159,7 +159,7 @@ Proof.
  - destruct (direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ typed
      ltac:(now rewrite erased)) as [[next_term [reduced next_erased]]].
    destruct (reflect _ _ _ rest variables formal Γ next_term T
-     (positivity_step_typing wfΣ hInj _ _ _ reduced _ typed).1 next_erased)
+     (positivity_step_typing wfΣ hInj hHeads _ _ _ reduced _ typed).1 next_erased)
      as [[result [abstract_result result_erased]]].
    apply sq. exists result. split; [|exact result_erased].
    eapply anc_reduction; [eapply pos_red_step; [exact reduced|apply pos_red_refl]|exact abstract_result].

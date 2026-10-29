@@ -291,6 +291,7 @@ Proof.
     apply kernel_direct_bind_inv in hone as [datas [hdatas hone]].
     unfold direct_prepared_finish_constructor_checks in hone.
     apply kernel_bind_inv in hone as [positive [_ hone]].
+    unfold direct_prepared_finish_constructor_metadata in hone.
     destruct (_ && _ && _); [|kernel_none].
     apply kernel_ret_inv in hone. injection hone as <-.
     unfold direct_finished_body, kernel_body_view. f_equal.

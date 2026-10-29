@@ -54,12 +54,12 @@ Qed.
 End Syntax.
 Section Typed.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ).
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Lemma nested_head_reduction_comparison Γ t u (reduced:positivity_reduction Σ Γ t u) :
  forall T, typing Σ Γ t T -> cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
  induction reduced; intros T typed; [now apply cumul_Refl|].
- destruct(positivity_step_typing wfΣ hInj _ _ _ p _ typed) as [typed_next comparison].
+ destruct(positivity_step_typing wfΣ hInj hHeads _ _ _ p _ typed) as [typed_next comparison].
  eapply cumul_Trans; [exact(typing_closed_context typed)|exact comparison|now apply IHreduced].
 Qed.
 Theorem nested_binder_reduction_comparison Γ t u (reduced:nested_binder_reduction Σ Γ t u) :
