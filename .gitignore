@@ -150,6 +150,8 @@ export/metarocq-config
 
 pipeline/extracted/
 pipeline/_build/
+pipeline/extracted_ref/
+pipeline/_build_ref/
 pipeline/tests/
 pipeline/*.exe
 

@@ -2,6 +2,7 @@
 -R ../utils/theories MetaRocq.Utils
 
 theories/Primitive.v
+theories/NatLit.v
 theories/UnivConstraintType.v
 theories/config.v
 theories/Kernames.v

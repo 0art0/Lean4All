@@ -10,8 +10,10 @@
 #                   output is a fixpoint, run the negative tests, the Lean
 #                   fixtures and crafted exports (fixtures/lean), --reprint,
 #                   --bisect, --explain, --back and the usage errors
-#                   (run_tests.sh), compact-runtime tests and the original/
-#                   fused reader differential tests (test_streaming.py)
+#                   (run_tests.sh), compact-runtime tests, the differential
+#                   test of the Zarith natural number literals against their
+#                   plain extraction (natlit_tests.ml, NatLitRef.v) and the
+#                   original/fused reader differential tests (test_streaming.py)
 #   ./checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE]
 #                 [--reprint] INPUT [OUTPUT]
 #                   check INPUT, a file of the rocq4all dialect of the
@@ -32,8 +34,8 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-PKGS := rocq-runtime.kernel,unix
-SHELL_ML := byte_string.ml shell.ml main.ml export_tests.ml
+PKGS := rocq-runtime.kernel,unix,zarith
+SHELL_ML := byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -70,17 +72,30 @@ export_tests.exe: _build/.stamp
 runtime_tests.exe: _build/.stamp runtime_tests.ml
 	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa runtime_tests.ml -o $@
 
+# NatLitRef.v extracts NatLit without the Zarith directives of Driver.v.
+extracted_ref/natlit_ref.ml: NatLitRef.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
+	rm -rf extracted_ref && mkdir -p extracted_ref
+	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitRef.v
+
+natlit_tests.exe: _build/.stamp extracted_ref/natlit_ref.ml natlit_tests.ml
+	rm -rf _build_ref && mkdir -p _build_ref
+	cp extracted_ref/natlit_ref.ml extracted_ref/natlit_ref.mli natlit_tests.ml _build_ref/
+	cd _build_ref && ocamlfind ocamlopt -w -a -I ../_build -package $(PKGS) -linkpkg \
+	  ../_build/pipeline.cmxa natlit_ref.mli natlit_ref.ml natlit_tests.ml -o ../$@
+
 legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all runtime_tests.exe legacy_checker.exe
+test: all runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	./runtime_tests.exe
+	./natlit_tests.exe
 	sh run_tests.sh
 	python3 test_streaming.py
 
 clean:
-	rm -rf extracted _build tests checker.exe export_tests.exe runtime_tests.exe legacy_checker.exe \
+	rm -rf extracted extracted_ref _build _build_ref tests checker.exe export_tests.exe \
+	  runtime_tests.exe natlit_tests.exe legacy_checker.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
 .PHONY: all test clean

@@ -15,6 +15,7 @@ import sys
 LOCAL = {
     "pipeline/Driver.v": "pipeline",
     "pipeline/Inputs.v": "pipeline",
+    "pipeline/NatLitRef.v": "pipeline",
     "safechecker/benchmarks/ConversionBenchmarks.v": "conversion-benchmarks",
 }
 EXTERNAL = {
