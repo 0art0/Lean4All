@@ -2,8 +2,8 @@
 (** Typed uniformity compares arguments by conversion, including proof
     irrelevance, instead of reducing them to formal variables. The context is
     required: inference checks both argument types before value comparison.
-    Typed abstraction and exhaustive candidate search use this interface;
-    the certified declaration API still uses the older reduction-based path. *)
+    Typed abstraction, exhaustive candidate search, and the certified
+    declaration API use this interface. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification

@@ -34,7 +34,7 @@ Set Default Goal Selector "!".
 Lemma on_constructor_nested_positivity {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) kn md i body indices cd sorts
     (formed : on_constructor (lift_typing typing) Σ kn md i body indices cd sorts) :
-    nested_positive_constructor Σ kn md i [] cd.(cstr_type).
+    comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type).
 Proof. exact (on_ctype_positive formed). Qed.
 
 (** Finishing constructor metadata preserves positivity when the current block's
@@ -108,3 +108,73 @@ Proof.
   - now apply npc_outer_let.
 Qed.
 End BlockTransport.
+
+Section ComparisonBlockTransport.
+Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+Context (Σ : global_env_ext) (kn : kername) (source target : mutual_inductive_body)
+  (universes : source.(ind_universes) = target.(ind_universes))
+  (arities : All2 (fun body body' => ind_realargs body = ind_realargs body')
+    source.(ind_bodies) target.(ind_bodies)).
+
+Fixpoint comparison_positive_argument_block_transport heads Γ t
+    (positive : comparison_positive_argument cmp Σ kn source heads Γ t) {struct positive} :
+    comparison_positive_argument cmp Σ kn target heads Γ t
+with comparison_positive_container_block_transport heads Γ marker u t
+    (positive : comparison_positive_container cmp Σ kn source heads Γ marker u t) {struct positive} :
+    comparison_positive_container cmp Σ kn target heads Γ marker u t.
+Proof.
+  - destruct positive as [heads Γ t absent |
+      heads Γ args ind body count absent current |
+      heads Γ na sA sB A B absent codomain |
+      heads Γ na s b A B T rest |
+      heads Γ t reduct reduced rest |
+      heads Γ ind u args active absent |
+      heads Γ ind u args container body nrec declared single independent zero foreign
+        parameters prefix count absent closed constructors].
+    + now apply cpa_closed.
+    + destruct current as [name lookup].
+      destruct (All2_nth_error_Some _ _ arities lookup) as [body' [found counts]].
+      assert (instance : abstract_ind_instance source = abstract_ind_instance target).
+      { unfold abstract_ind_instance. now rw universes. }
+      rw instance. eapply cpa_recursive with (body := body').
+      * now rw -counts.
+      * exact absent.
+      * now split.
+    + apply cpa_product; [exact absent|eapply comparison_positive_argument_block_transport; exact codomain].
+    + apply cpa_let. eapply comparison_positive_argument_block_transport; exact rest.
+    + eapply cpa_reduction; [exact reduced|eapply comparison_positive_argument_block_transport; exact rest].
+    + now apply cpa_head.
+    + eapply cpa_nested; try eassumption.
+      intros marker fresh different index freshheads freshargs freshsources.
+      specialize (constructors marker fresh different index freshheads freshargs freshsources).
+      revert constructors. generalize (ind_ctors body).
+      fix fields 2. intros cds constructors. destruct constructors as [|cd cds payload rest].
+      * constructor.
+      * constructor; [|eapply fields; eassumption].
+        destruct payload as [abstracted [abstracted_ok checked]]. exists abstracted. split.
+        -- exact abstracted_ok.
+        -- eapply comparison_positive_container_block_transport; exact checked.
+  - destruct positive as [heads Γ marker u args absent |
+      heads Γ marker u na sA sB A B domain codomain |
+      heads Γ marker u na s b A B T rest |
+      heads Γ marker u t reduct reduced rest].
+    + now apply cpc_conclusion.
+    + apply cpc_product.
+      * eapply comparison_positive_argument_block_transport; exact domain.
+      * eapply comparison_positive_container_block_transport; exact codomain.
+    + apply cpc_let. eapply comparison_positive_container_block_transport; exact rest.
+    + eapply cpc_reduction; [exact reduced|eapply comparison_positive_container_block_transport; exact rest].
+Defined.
+
+Lemma comparison_positive_constructor_block_transport i Γ t :
+  comparison_positive_constructor cmp Σ kn source i Γ t ->
+  comparison_positive_constructor cmp Σ kn target i Γ t.
+Proof.
+  induction 1.
+  - assert (instance : abstract_ind_instance source = abstract_ind_instance target).
+    { unfold abstract_ind_instance. now rw universes. }
+    rw instance. now apply cpc_outer_conclusion.
+  - eapply cpc_outer_product; [eapply comparison_positive_argument_block_transport; eassumption|assumption].
+  - now apply cpc_outer_let.
+Qed.
+End ComparisonBlockTransport.

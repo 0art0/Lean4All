@@ -1,8 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
 (** Accepted typed exhaustive executions imply the comparison-based Common
     positivity judgment in the completed prefix. The Boolean entry point retains
-    an explicit domain proof; general termination and migration of constructor
-    well-formedness to this judgment remain separate obligations. *)
+    an explicit domain proof. This is the judgment used by constructor
+    well-formedness; general termination remains a separate obligation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.

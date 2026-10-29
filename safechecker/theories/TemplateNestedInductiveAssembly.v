@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateStagedEnviro
  TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateDirectInductiveSorts
  TemplateDirectProjectionFields TemplateNestedPositivity TemplateNestedPositivityEvidence
  TemplateNestedPositivityExhaustiveEvidence TemplateNestedPositivityRawSoundness TemplateIndCheck PCUICTelescopeType.
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -19,7 +20,7 @@ Local Open Scope type_scope.
 
 Section Assembly.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
- (Σ:global_env_ext) (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
+ (Σ:global_env_ext) (wfΣ:wf Σ) (kernel:direct_kernel_assumptions)
  kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (ds:template_staged_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some(staged_completed_view ds))
@@ -30,7 +31,7 @@ Theorem nested_finish_constructor_checks_sound rawmd i body raw datas checked
  (bodyValid:on_ind_body (lift_typing typing) Σ kn (arities_decl md) i (arities_body body))
  (evidence:All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
    (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raw.(Ast.Env.ind_ctors) datas)
- (execution:nested_finish_constructor_checks ds Σ kn (trans_mutual_signature md) rawmd i
+ (execution:nested_finish_constructor_checks ds (global_constraints Σ.1) Σ kn (trans_mutual_signature md) rawmd i
    (trans_inductive_signature body) raw datas ↦ Some checked) :
  ∥ ∑ completed,
    direct_same_signature body completed *
@@ -59,7 +60,7 @@ Proof.
  2:{ destruct finish as [domain impossible]; discriminate(impossible domain). }
  destruct finish as [domain finished]. specialize(finished domain). cbn in finished.
  injection finished as same. subst checked.
- destruct(template_nested_exhaustive_checked_constructors_sound wfΣ hInj kn md wfAr fresh
+ destruct(template_nested_exhaustive_checked_constructors_sound wfΣ kernel kn md wfAr fresh
    (staged_completed_view ds) translated rawmd i body _ datas instance bodycount
    (ind_relevance_compat bodyValid) evidence accepted) as [[cds [[constructors encoded] readback]]].
  eapply direct_finished_body_correct; eassumption.

@@ -109,7 +109,7 @@ From MetaRocq.Common Require Import UniversesDec.
 Definition clean_uctx (uctx : ContextSet.t) :=
   (LevelSet.remove Level.lzero uctx.1, uctx.2).
 
-Definition wf_global_uctx_invariants {cf:checker_flags} {P} Σ :
+Definition wf_global_uctx_invariants {cf:checker_flags} {gc:GuardChecker} {P} Σ :
   on_global_env P Σ ->
   global_uctx_invariants (clean_uctx (global_uctx Σ)).
 Proof.
@@ -134,7 +134,7 @@ Proof.
   right. now apply LevelSet.union_spec.
 Qed.
 
-Definition wf_ext_global_uctx_invariants {cf:checker_flags} {P} Σ :
+Definition wf_ext_global_uctx_invariants {cf:checker_flags} {gc:GuardChecker} {P} Σ :
   on_global_env_ext P Σ ->
   global_uctx_invariants (clean_uctx (global_ext_uctx Σ)).
 Proof.

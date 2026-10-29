@@ -121,3 +121,38 @@ Proof.
 Qed.
 End Saturation.
 End Invariants.
+
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivityReductionMetadata.
+Section ComparisonMetadata.
+Context (cmp:global_env_ext -> context -> conv_pb -> term -> term -> term -> Type)
+ {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}{Σ:global_env_ext}(wfΣ:wf Σ).
+Fixpoint nested_comparison_abstraction_reduction_metadata owner marker u nrec parameters Γ source output
+ (abstracted:comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source output){struct abstracted} :
+ nested_reduction_metadata Σ.1 source -> nested_reduction_metadata Σ.1 output.
+Proof.
+ destruct abstracted as
+ [parameters0 Γ0 source absent
+ |parameters0 Γ0 args nonproof uniform absent
+ |parameters0 Γ0 ind v args outputs nonproof other fields
+ |parameters0 Γ0 na sa sb A B A' B' nonproof domain body
+ |parameters0 Γ0 na sa sb A B b A' b' nonproof domain body
+ |parameters0 Γ0 source next output nonproof reduces field]; intro valid.
+ - exact valid.
+ - cbn in valid |- *. now apply forallb_skipn.
+ - cbn in valid |- *. apply All_forallb. apply forallb_All in valid.
+   clear nonproof. revert args outputs fields valid. fix traverse 3.
+   intros args outputs fields valid. destruct fields as [|a b args outputs field rest].
+   + constructor.
+   + destruct(nested_all_uncons valid) as [valid_a valid_args]. constructor.
+     * exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field valid_a).
+     * exact(traverse _ _ rest valid_args).
+ - cbn in valid |- *. apply andb_and in valid as [valid_A valid_B]. apply andb_and; split.
+   + exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ domain valid_A).
+   + exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ body valid_B).
+ - cbn in valid |- *. apply andb_and in valid as [valid_A valid_b]. apply andb_and; split.
+   + exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ domain valid_A).
+   + exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ body valid_b).
+ - apply(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field).
+   eapply nested_reduction_metadata_reduction; eassumption.
+Defined.
+End ComparisonMetadata.

@@ -8,7 +8,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCheck TemplateNestedInductiveTyping
  TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectBlockConstructors
  TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateNestedPositivity
- TemplateNestedPositivityExhaustiveOrdinary TemplateNestedPositivityRawSoundness
+ TemplateNestedPositivityTypedOrdinary TemplateNestedPositivityRawSoundness
  TemplateDirectCheckAcceptanceHelpers TemplateConversionEnvironmentModel TemplateStagedEnvironment
  TemplateDirectConversionModel TemplateStagedBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive
  TemplateDirectArityCheck TemplateIndCheck TemplateConversionTwoContexts TemplateDirectInductiveMetadata
@@ -31,7 +31,7 @@ Theorem nested_finish_preserves_direct_acceptance rawmd i body raw datas checked
    (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raw.(Ast.Env.ind_ctors) datas)
  (execution:direct_finish_constructor_checks ds Σ kn (trans_mutual_signature md) i
    (trans_inductive_signature body) raw datas ↦ Some checked) :
- nested_finish_constructor_checks ds Σ kn (trans_mutual_signature md) rawmd i
+ nested_finish_constructor_checks ds (global_constraints Σ.1) Σ kn (trans_mutual_signature md) rawmd i
    (trans_inductive_signature body) raw datas ↦ Some checked.
 Proof.
  unfold direct_finish_constructor_checks in execution.
@@ -52,7 +52,7 @@ Proof.
  destruct(sound eq_refl) as [positive].
  unfold nested_finish_constructor_checks. rw(direct_arities_signature_counts Σ kn md formed).
  eapply hasdef_bind; [|exact finish].
- eapply template_nested_exhaustive_ordinary_checked_constructors_complete; try eassumption.
+ eapply template_nested_typed_exhaustive_ordinary_checked_constructors_complete; try eassumption.
  now rw bodycount.
 Qed.
 End Finish.
@@ -79,7 +79,7 @@ Theorem nested_body_preserves_direct_acceptance rawmd i body raw checked
  (wfindices:wf_local (arities_env Σ kn md) (md.(ind_params),,,body.(ind_indices)))
  (execution:direct_inductive_body ds (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
    valid_sort guard kn (trans_mutual_signature md) i (trans_inductive_signature body) raw ↦ Some checked) :
- nested_inductive_body ds (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
+ nested_inductive_body ds (global_constraints Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
    valid_sort guard kn (trans_mutual_signature md) rawmd i (trans_inductive_signature body) raw ↦ Some checked.
 Proof.
  unfold direct_inductive_body in execution.
@@ -117,7 +117,7 @@ Theorem nested_bodies_preserves_direct_acceptance rawmd i bodies raws checked
  (selected:Alli (fun j body=>nth_error md.(ind_bodies) j=Some body) i bodies)
  (execution:direct_inductive_bodies ds (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
    valid_sort guard kn (trans_mutual_signature md) i (map trans_inductive_signature bodies) raws ↦ Some checked) :
- nested_inductive_bodies ds (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
+ nested_inductive_bodies ds (global_constraints Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
    valid_sort guard kn (trans_mutual_signature md) rawmd i (map trans_inductive_signature bodies) raws ↦ Some checked.
 Proof.
  induction selected as [i|i body bodies found selected ih] in raws,checked,execution |- *;

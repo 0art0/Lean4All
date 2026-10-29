@@ -114,7 +114,7 @@ Lemma direct_evidence_on_nested_constructor {cf : checker_flags} {gc : GuardChec
     (evidence : direct_constructor_evidence (arities_env Σ kn md)
       kn ninds i (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort) raw data)
     (relevant : isSortRel body.(ind_sort) body.(ind_relevance))
-    (positive : nested_positive_constructor Σ kn md i [] (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_type)) :
+    (positive : comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_type)) :
   on_constructor (lift_typing typing) Σ kn md i body body.(ind_indices)
     (constructor_source _ _ _ _ _ _ _ _ _ _ evidence)
     (assumption_sorts (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_args)).
@@ -143,7 +143,7 @@ Lemma direct_evidence_on_constructor {cf : checker_flags} {gc : GuardChecker} {g
     (assumption_sorts (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_args)).
 Proof.
   apply (direct_evidence_on_nested_constructor Σ kn md ninds i body raw data wfAr evidence relevant).
-  exact (positive_constructor_is_nested _ _ _ _ _ _ positive).
+  exact (positive_constructor_is_comparison_nested (cumulSpec0 typing) _ _ _ _ _ _ positive).
 Qed.
 
 Lemma direct_constructor_evidence_list {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)

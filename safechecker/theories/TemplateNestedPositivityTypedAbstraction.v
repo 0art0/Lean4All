@@ -4,9 +4,8 @@
     opaque leaves: preserve an owner-free proof, otherwise reject it without
     reducing it. Uniform parameters use typed conversion.
 
-    The typed exhaustive worker uses this implementation and its typed
-    candidate fallback. The certified declaration API still requires migration
-    of the PCUIC abstraction relation and its reflection proof.
+    The typed exhaustive worker and certified declaration API use this
+    implementation and its typed candidate fallback.
 
     Recursive calls keep the ORIGINAL binder domains in their contexts:
     abstraction outputs may contain fresh symbolic markers, which are not

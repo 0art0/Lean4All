@@ -41,7 +41,7 @@ Proof.
 Qed.
 
 Section ExtendsWf.
-  Context {cf : checker_flags}.
+  Context {cf : checker_flags} {gc : GuardChecker}.
   Context {P: global_env_ext -> context -> judgment -> Type}.
 
   Let wf := on_global_env P.
@@ -53,7 +53,7 @@ Lemma global_variance_sigma_mon {Σ Σ'} gr napp :
   | AllEqual => True
   | AllIrrelevant => global_variance Σ' gr napp = AllIrrelevant
   end.
-Proof using P cf.
+Proof using P cf gc.
   intros wfΣ' ext.
   rw /global_variance_gen /lookup_constructor /lookup_constructor_gen
     /lookup_inductive /lookup_inductive_gen /lookup_minductive /lookup_minductive_gen.
@@ -123,7 +123,7 @@ Lemma cmp_global_instance_weaken_env Σ Σ' cmp_universe cmp_universe' pb pb' gr
   RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
   RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
   subrelation (cmp_global_instance Σ cmp_universe pb gr napp) (cmp_global_instance Σ' cmp_universe' pb' gr napp).
-Proof using P cf.
+Proof using P cf gc.
   intros wfΣ ext sub_conv sub_pb t t'.
   unfold cmp_global_instance_gen.
   move: (global_variance_sigma_mon gr napp wfΣ ext).
@@ -145,7 +145,7 @@ Instance eq_term_upto_univ_weaken_env Σ Σ' cmp_universe cmp_universe' cmp_sort
   RelationClasses.subrelation (cmp_sort pb) (cmp_sort' pb') ->
   CRelationClasses.subrelation (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp)
     (eq_term_upto_univ_napp Σ' cmp_universe' cmp_sort' pb' napp).
-Proof using P cf.
+Proof using P cf gc.
   intros wfΣ ext univ_sub_conv univ_sub_pb sort_sub_conv sort_sub_pb t t'.
   induction t in napp, t', pb, pb', univ_sub_pb, sort_sub_pb, t' |- * using PCUICInduction.term_forall_list_ind;
     try (inversion 1; subst; constructor;

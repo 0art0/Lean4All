@@ -6,26 +6,26 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCheck TemplateStagedEnvironment
  TemplateStagedBlockConstructors TemplateDirectConstructorCheck TemplateNestedPositivity
  TemplateDirectDeclarationCheck TemplateDirectConversionModel TemplateDirectCheck
- TemplateDirectArityCheck TemplateDirectEnvCheck TemplateNestedPositivityExhaustive.
+ TemplateDirectArityCheck TemplateDirectEnvCheck TemplateNestedPositivityTypedExhaustive.
 From Partial Require Import Util Partial PFix.
 
-Definition nested_finish_constructor_checks ds constraints kn signature rawmd i body raw datas :=
- p_bind (nested_exhaustive_check_constructors (staged_completed_view ds) kn rawmd
+Definition nested_finish_constructor_checks ds prefix_constraints constraints kn signature rawmd i body raw datas :=
+ p_bind (nested_typed_exhaustive_check_constructors (staged_completed_view ds) prefix_constraints kn rawmd
    (map (direct_signature_realargs signature.(signature_params)) signature.(signature_bodies)) i
    (map direct_constructor_checked datas))
    (direct_finish_constructor_metadata constraints kn signature i body raw datas).
 
-Definition nested_inductive_body ds levels constraints valid_sort guard kn signature rawmd i body raw :=
+Definition nested_inductive_body ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i body raw :=
  direct_bind (staged_block_constructors ds levels constraints valid_sort guard kn
    #|signature.(signature_bodies)| i (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
    signature.(signature_params) body.(signature_indices) raw.(Ast.Env.ind_ctors))
-   (nested_finish_constructor_checks ds constraints kn signature rawmd i body raw).
-Fixpoint nested_inductive_bodies ds levels constraints valid_sort guard kn signature rawmd i bodies raws :=
+   (nested_finish_constructor_checks ds prefix_constraints constraints kn signature rawmd i body raw).
+Fixpoint nested_inductive_bodies ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws :=
  match bodies,raws with
  | [],[] => p_ret (Some [])
  | body::bodies,raw::raws =>
-   direct_bind (nested_inductive_body ds levels constraints valid_sort guard kn signature rawmd i body raw)
-     (fun checked => direct_bind (nested_inductive_bodies ds levels constraints valid_sort guard kn signature rawmd (S i) bodies raws)
+   direct_bind (nested_inductive_body ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i body raw)
+     (fun checked => direct_bind (nested_inductive_bodies ds prefix_constraints levels constraints valid_sort guard kn signature rawmd (S i) bodies raws)
        (fun tail=>p_ret(Some(checked::tail))))
  | _,_ => p_ret None
  end.
@@ -44,7 +44,7 @@ Definition nested_inductive (sprop : bool) (guard : direct_staged_guard)
   direct_bind (direct_arities_worker declarations univs valid_sort (guarded prefix) kn raw)
     (fun signature =>
       let pending := stage_arities declarations kn signature in
-      direct_bind (nested_inductive_bodies pending levels constraints valid_sort (guarded pending)
+      direct_bind (nested_inductive_bodies pending univs.2 levels constraints valid_sort (guarded pending)
         kn signature raw 0 signature.(signature_bodies) raw.(Ast.Env.ind_bodies))
         (fun bodies => p_ret (Some (direct_finished_block signature bodies)))).
 

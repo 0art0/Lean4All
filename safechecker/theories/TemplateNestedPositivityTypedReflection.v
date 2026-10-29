@@ -2,8 +2,8 @@
 (** Typed readers reflect the preferred abstraction and fallback search into
     annotated PCUIC judgments, with restoration preserving typing/conversion.
     Well-typed SProp proofs take the opaque branch under the existing kernel
-    contract. No proof-head accessibility premise is used. The production
-    constructor-positivity obligation still awaits migration to this relation. *)
+    contract. No proof-head accessibility premise is used. Reflection targets
+    the comparison abstraction used by production constructor positivity. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICAnnotatedTypingBoundary

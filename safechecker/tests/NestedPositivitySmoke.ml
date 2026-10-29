@@ -53,8 +53,8 @@ let () =
   check_exhaustive_native 0 TemplateNestedPositivityExhaustiveTests.ne_native_cases
 
 (* The typed replacement uses the same opening guards, but comparison-aware
-   abstraction and fallback. These executions test its partial entry point;
-   the certified environment API above still uses the previous specification. *)
+   abstraction and fallback. The certified environment API above now uses
+   this same implementation and comparison-based specification. *)
 let rec check_typed_exhaustive index = function
   | Datatypes.Rocq_nil -> Printf.printf "PASS %d typed exhaustive fixtures\n" index
   | Datatypes.Rocq_cons ((input, expected), rest) ->
@@ -80,3 +80,9 @@ let rec check_typed_blocks index = function
         failwith (Printf.sprintf "typed exhaustive block %d: expected %b, got %b" index expected actual);
       check_typed_blocks (index + 1) rest
 let () = check_typed_blocks 0 TemplateNestedPositivityTypedExhaustiveTests.nte_block_cases
+
+let () =
+  let open TemplateNestedKernelEnvironmentTests in
+  match nested_env_sprop_run nested_env_sprop_uniform with
+  | Some _ -> print_endline "PASS nested environment: distinct SProp proof parameters"
+  | None -> failwith "nested environment rejected proof-irrelevant uniform parameters"

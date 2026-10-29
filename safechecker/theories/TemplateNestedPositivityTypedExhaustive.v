@@ -4,10 +4,9 @@
     with [TemplateNestedPositivityExhaustive]. Original constructor sources
     are read in the container's parameter context and abstract universes.
 
-    This partial entry point is not yet the certified declaration checker's
-    entry point: its raw judgments still need reflection into the revised
-    PCUIC positivity specification. The older certified entry point is kept
-    separately until that proof migration is complete. *)
+    The certified declaration checker uses this partial entry point. Accepted
+    executions satisfy comparison-based constructor positivity; completed
+    executions also preserve rejection. General definedness remains separate. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.

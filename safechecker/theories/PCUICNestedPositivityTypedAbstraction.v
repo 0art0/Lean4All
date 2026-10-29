@@ -4,9 +4,8 @@
     may traverse children or take selected reductions. Restoration preserves
     typing and conversion without asking proof parameters to reduce.
 
-    This is the target of the typed worker's reflection theorem; replacing the
-    older relation in constructor well-formedness requires its transport and
-    opening proofs to be migrated as well. *)
+    This is the target of typed worker reflection and is equivalent to the
+    comparison abstraction used by constructor well-formedness. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification

@@ -33,12 +33,12 @@ Proof.
  destruct(eqb_specT name kn) as [same|other].
  - subst name. injection found as same. subst declaration.
    exists(mk_global_env univs decls retro). split.
-   + split; [exact(universes,checked)|exact (on_udecl_udecl _ _ _ _ _ _ data)].
+   + split; [exact(universes,checked)|exact (on_udecl_udecl _ _ _ _ _ _ _ data)].
    + split.
-     * apply fresh_global_iff_lookup_global_None. exact (kn_fresh _ _ _ _ _ _ data).
+     * apply fresh_global_iff_lookup_global_None. exact (kn_fresh _ _ _ _ _ _ _ data).
      * split.
        -- split; cbn; auto. exists [(kn,decl)]. reflexivity.
-       -- exact (on_global_decl_d _ _ _ _ _ _ data).
+       -- exact (on_global_decl_d _ _ _ _ _ _ _ data).
  - destruct(ih found) as [prefix [valid [fresh [extension formed]]]].
    exists prefix. split; [exact valid|]. split; [exact fresh|]. split; [|exact formed].
    destruct extension as [same_universes [suffix same_declarations] same_retro].

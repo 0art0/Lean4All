@@ -11,13 +11,14 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveTyping TemplateN
  TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectArityCheck TemplateDirectEnvCheck
  TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers
  TemplateNestedPositivity TemplateDirectConversionModel.
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma nested_inductive_bodies_length ds levels constraints valid_sort guard kn signature rawmd i bodies raws checked :
- nested_inductive_bodies ds levels constraints valid_sort guard kn signature rawmd i bodies raws ↦ Some checked ->
+Lemma nested_inductive_bodies_length ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws checked :
+ nested_inductive_bodies ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws ↦ Some checked ->
  #|bodies|=#|raws|.
 Proof.
  induction bodies as [|body bodies ih] in i,raws,checked |- *; destruct raws as [|raw raws];
@@ -49,6 +50,10 @@ Theorem nested_inductive_sound {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCh
  ∥ ∑ source,on_inductive (lift_typing typing) Σ kn source *
    (trans_minductive_body kn source=Some checked) * (source.(ind_universes)=Σ.2) ∥.
 Proof.
+ assert (kernel : direct_kernel_assumptions).
+ { destruct resources as [injectivity normalization comparison guarded].
+   exact {| kernel_injectivity := injectivity; kernel_normalization := normalization;
+     kernel_comparison := comparison |}. }
  destruct resources as [injectivity normalization comparison guarded].
  destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].
  pose proof(prefix:=staged_translation_completed _ _ translated).
@@ -79,10 +84,10 @@ Proof.
  assert(instance:nested_template_instance raw=abstract_ind_instance md).
  { unfold nested_template_instance,abstract_ind_instance. now rw own sameUniverses. }
  assert(bodycount:#|raw.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|).
- { pose proof(nested_inductive_bodies_length _ _ _ _ _ _ _ _ _ _ _ _ checkedBodies) as dimensions.
+ { pose proof(nested_inductive_bodies_length _ _ _ _ _ _ _ _ _ _ _ _ _ checkedBodies) as dimensions.
    cbn[trans_mutual_signature signature_bodies] in dimensions. rw length_map in dimensions. symmetry. exact dimensions. }
  destruct(nested_inductive_bodies_sound Σ kn md wfΣ wfAr sameUniverses fresh
-   (fun universes=>injectivity (Σ.1,universes) wfΣ) hInjAr hNormAr hComparisonAr _ pending prefixCompleted
+   kernel hInjAr hNormAr hComparisonAr _ pending prefixCompleted
    (direct_sortb use_sprop (global_ext_levels(arities_env Σ kn md)))
    (direct_sortb_spec(arities_env Σ kn md)) _ guardPending raw 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies) bodies
    instance bodycount (direct_all_bodies_selected md.(ind_bodies)) checkedBodies)

@@ -20,17 +20,22 @@ Lemma declared_projection_closed_ind {cf:checker_flags} {gc : GuardChecker} {Σ 
   closedn (S (ind_npars mdecl)) pdecl.(proj_type).
 Proof.
   intros isdecl X0.
-  pose proof (declared_projection_inv weaken_env_prop_closed
-                weaken_arities_strictly_decls_prop_closed wfΣ X0 isdecl) as onp.
-  set (declared_inductive_inv _ _ wfΣ X0 _) as oib in *.
-  clearbody oib. unfold declared_projection in isdecl.
-  have onpars := onParams (declared_minductive_inv weaken_env_prop_closed
-    weaken_arities_strictly_decls_prop_closed wfΣ X0 isdecl.p1.p1.p1).
-  have parslen := onNpars (declared_minductive_inv weaken_env_prop_closed
-    weaken_arities_strictly_decls_prop_closed wfΣ X0 isdecl.p1.p1.p1).
-  simpl in onp.
+  pose proof (declared_minductive_to_gen (P:=lift_typing typing)
+    (wfΣ:=wfΣ) isdecl.p1.p1.p1) as found.
+  destruct (lookup_on_global_env X0 found) as [prefix [valid [extends formed]]].
+  change (on_inductive (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
+    prefix p.(proj_ind).(inductive_mind) mdecl) in formed.
+  pose proof (onParams formed) as onpars.
+  pose proof (onNpars formed) as parslen.
+  pose proof isdecl.p1.p1.p2 as selected.
+  pose proof (nth_error_alli selected (onInductives formed)) as oib.
+  pose proof (onProjections oib) as projections.
+  pose proof isdecl.p2.p1 as projection_found.
+  destruct (ind_projs idecl) as [|projection rest] eqn:projected.
+  { destruct p.(proj_arg); discriminate projection_found. }
   destruct (ind_ctors idecl) as [|? []] eqn:Heq; try contradiction.
-  destruct onp as [_ onp].
+  apply on_projs in projections. rw projected in projections.
+  pose proof (nth_error_alli projection_found projections) as onp.
   red in onp.
   destruct (nth_error (smash_context [] _) _) eqn:Heq'; try contradiction.
   destruct onp as [onna onp]. rw {}onp.
@@ -87,13 +92,12 @@ Qed.
 Lemma declared_decl_closed_ind {cf : checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {cst decl} :
   lookup_env Σ cst = Some decl ->
   on_global_env (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
-  on_global_decl (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
-                 (Σ, universes_decl_of_decl decl) cst decl.
+  ∑ prefix, on_global_decl (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
+                 prefix cst decl.
 Proof.
   intros hl hg.
-  eapply weaken_lookup_on_global_env; tea.
-  - exact weaken_env_prop_closed.
-  - exact weaken_arities_strictly_decls_prop_closed.
+  destruct (lookup_on_global_env hg hl) as [prefix [valid [extends checked]]].
+  now exists prefix.
 Qed.
 
 Lemma declared_minductive_closed_ind {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ}{mdecl mind} :
@@ -104,7 +108,7 @@ Proof.
   intros HΣ decl. pose proof (decl_ := decl).
   unshelve eapply declared_minductive_to_gen in decl; tea.
   pose proof (declared_decl_closed_ind decl) as decl'.
-  specialize (decl' HΣ).
+  destruct (decl' HΣ) as [prefix checked]. clear decl'. rename checked into decl'.
   red in decl'.
   unfold closed_inductive_decl.
   apply andb_and. split. apply onParams in decl'.

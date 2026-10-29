@@ -281,7 +281,7 @@ Proof.
    rw (closedu_subst_instance_univ [] s closed) in typed. exact typed.
  - reflexivity.
  - constructor.
- - change(nested_positive_constructor Σ kn
+ - change(comparison_positive_constructor (cumulSpec0 typing) Σ kn
     (cycle_block(cycle_body(mkInd kn 0)s rel)) 0 []
     (tInd(mkInd kn 0)(abstract_ind_instance(cycle_block(cycle_body(mkInd kn 0)s rel)))[])).
    constructor. constructor.

@@ -241,7 +241,7 @@ Proof.
   - now rw env.
   - now rw env.
   - now rw env.
-  - exact (nested_positive_constructor_block_transport Σ kn md (direct_source_finished_block md bodies)
+  - exact (comparison_positive_constructor_block_transport (cumulSpec0 typing) Σ kn md (direct_source_finished_block md bodies)
       eq_refl arities i [] _ positive).
   - exact lets.
 Qed.
