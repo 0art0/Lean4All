@@ -1299,8 +1299,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   (** The declaration lookup relation needed by positivity, including typed
       comparison. It does not assume well-formedness of the target. *)
-  Definition positivity_lookup_agree (Σ Σ' : global_env) :=
-    [× Σ.(universes) ⊂_cs Σ'.(universes),
+  (* Keep this proof-only relation in Prop: an informative, template-polymorphic
+     product instantiated in Prop cannot be extracted to OCaml. *)
+  Definition positivity_lookup_agree (Σ Σ' : global_env) : Prop :=
+    [/\ Σ.(universes) ⊂_cs Σ'.(universes),
        (forall c d, lookup_env Σ c = Some d -> lookup_env Σ' c = Some d),
        (forall x, In x Σ.(declarations) -> In x Σ'.(declarations)) &
        Retroknowledge.extends Σ.(retroknowledge) Σ'.(retroknowledge)].
