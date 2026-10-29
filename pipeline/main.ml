@@ -12,11 +12,14 @@
    guard checkers [Driver.executable_guard] and [Driver.executable_template_guard]
    (which check recursive-block shape, not termination or productivity), and,
    on acceptance, writes the printed environment to OUTPUT if given, in the
-   rocq4all dialect. INPUT is accepted only if the checked environment,
-   read back in the dialect of INPUT, is INPUT up to the normal form of
-   that dialect (the round-trip check of
-   [TemplateExportPipeline.validated]: TemplateContract for rocq4all,
-   LeanNorm and LeanBack for a Lean export).
+   rocq4all dialect.  The verdict is the checker's, in
+   both dialects; the round trip of an admissible input is proved
+   ([TemplateRocqRoundtrip], [TemplateLeanRoundtrip]).  On ACCEPT the
+   shell reports on stderr whether a rocq4all INPUT is plain (the checked
+   environment has its declarations with their types) or admissible (it
+   is INPUT up to the erasure) ([Driver.plain_report]), and whether a Lean
+   INPUT is admissible ([Driver.lean_report], [LeanAdmissible]); this is a
+   remark, not a verdict.
    [unified_main_sound] specifies it; what is trusted besides is this file,
    [shell.ml] and what [Driver.v] lists.  The certificate and definedness
    arguments of the entry points are proofs, erased by extraction, which
@@ -31,20 +34,20 @@
                      input cannot be read, or the stack or the memory is
                      exhausted
      PARSE ERROR  2  the file parses in neither dialect
-     UNVALIDATED  2  the checker accepts, but the checked environment is not
-                     the input up to the normal form (message on stderr)
      usage        3
    --reprint prints INPUT back in its own dialect (to OUTPUT, or stdout),
    exit 0, or PARSE ERROR (2).  --bisect, on REJECT by the checker, reports
    the first declaration whose prefix the checker rejects.  --explain, on
-   UNVALIDATED, prints the first declaration whose normal forms differ (the
-   file printing it, from the input and from the checked environment; for a
-   Lean export, the two declarations in normal form, or the declaration of
-   the checked environment that does not read back); on ACCEPT it reports
-   on stderr that the input was validated.  --back FILE, on ACCEPT, writes
-   the back-translation of the checked environment that was compared
-   ([Driver.back_of]) to FILE, in the dialect of INPUT (for a Lean export, a
-   lean4export 3.1 file); it is diagnostics, not covered by the theorem. *)
+   ACCEPT of a Lean export, compares the read-back of the checked
+   environment with the normal form of INPUT ([Driver.explain]) and
+   reports on stderr that they agree, or the first declaration that
+   differs (the two declarations in normal form, or the declaration of the
+   checked environment that does not read back); this is diagnostics, a
+   test of the proof on an admissible input, and does not change the
+   verdict.  --back FILE, on ACCEPT, writes the back-translation of the
+   checked environment ([Driver.back_of]) to FILE, in the dialect of INPUT
+   (for a Lean export, a lean4export 3.1 file); it is diagnostics, not
+   covered by the theorem. *)
 open TemplateExportPipeline
 
 let usage () =
@@ -56,11 +59,11 @@ let usage () =
     \  --rocq     require the rocq4all dialect (otherwise DECLINED)\n\
     \  --lean     require a Lean export (otherwise DECLINED)\n\
     \  --bisect   on REJECT, report the first rejected declaration\n\
-    \  --explain  on UNVALIDATED, report the first declaration that differs\n\
+    \  --explain  on ACCEPT of a Lean export, compare it with its read-back\n\
     \  --back FILE  on ACCEPT, write the back-translation (in INPUT's dialect)\n\
     \  --reprint  print INPUT back in its dialect, without checking\n\
     \  OUTPUT     where the checked environment (rocq4all) is written\n\
-    exit codes: 0 ACCEPT, 1 REJECT, 2 DECLINED, PARSE ERROR or UNVALIDATED, 3 usage";
+    exit codes: 0 ACCEPT, 1 REJECT, 2 DECLINED or PARSE ERROR, 3 usage";
   exit 3
 
 type options = {
@@ -135,26 +138,36 @@ let run o input output =
   match Driver.streamed_main gc tgc sprop s with
   | CheckAccepted out ->
     write output out;
-    if o.explain then
-      prerr_endline "validated: the checked environment is the input up to the normal form";
+    (match Driver.plain_report s with
+     | Some (true, _) ->
+       prerr_endline "plain: the checked environment has the input's declarations with the input's types"
+     | Some (false, true) ->
+       prerr_endline "not plain, admissible: the checked environment is the input up to the erasure; \
+                      some types are changed by the checker's view (casts, eta-expanded heads)"
+     | Some (false, false) ->
+       prerr_endline "not plain, not admissible: a constructor is changed by the checker's view; \
+                      the checked environment is the input up to the erasure once constructors name their block"
+     | None ->
+       let lean = Driver.lean_report s in
+       (match lean with
+        | Some true -> prerr_endline "admissible: the round trip is proved (lean_roundtrip_proved)"
+        | Some false ->
+          prerr_endline "not admissible: the round trip is not proved for this input \
+                         (lean_admissible, export/FORMAT.md section 15)"
+        | None -> ());
+       if o.explain && lean <> None then
+         (match Driver.explain gc tgc sprop s with
+          | None -> prerr_endline "agrees: the checked environment is the input up to the normal form"
+          | Some ((name, input), checked) ->
+            Printf.eprintf "First differing declaration: %s\n  input:\n%s  checked:\n%s%!"
+              (Shell.of_bytestring name) (Shell.of_bytestring input) (Shell.of_bytestring checked)));
     (match o.back with
      | Some path ->
        (match Driver.back_of s out with
         | Some b -> write (Some path) b
-        | None -> prerr_endline "back: no back-translation (unexpected after ACCEPT)")
+        | None -> prerr_endline "back: no back-translation (possible only for a Lean export that is not admissible)")
      | None -> ());
     verdict "ACCEPT" 0
-  | CheckUnvalidated d ->
-    prerr_endline ("unvalidated: the checked environment is not the input up to the normal form of "
-                   ^ dialect_name d ^ "; run with --explain");
-    if o.explain then begin
-      match Driver.explain gc tgc sprop s with
-      | Some ((name, input), checked) ->
-        Printf.eprintf "First unvalidated declaration: %s\n  input:\n%s  checked:\n%s%!"
-          (Shell.of_bytestring name) (Shell.of_bytestring input) (Shell.of_bytestring checked)
-      | None -> prerr_endline "explain: no differing declaration found"
-    end;
-    verdict "UNVALIDATED" 2
   | CheckRejected ->
     if o.bisect then begin
       match Driver.bisect gc tgc sprop s with

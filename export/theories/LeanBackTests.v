@@ -161,11 +161,17 @@ Definition poly (names : list string) : universes_decl :=
 Definition cstr (name : string) : constructor_body :=
   {| cstr_name := name; cstr_args := []; cstr_indices := []; cstr_type := dummy; cstr_arity := 0 |}.
 
+Definition block_body (name : string) (ctors : list string) : one_inductive_body :=
+  {| ind_name := name; ind_indices := []; ind_sort := Sort.sSProp; ind_type := dummy;
+     ind_kelim := IntoAny; ind_ctors := map cstr ctors; ind_projs := []; ind_relevance := Relevant |}.
+
+Definition block_mib (name : string) (npars : nat) (ctors : list string) (names : list string) :
+    mutual_inductive_body :=
+  {| ind_finite := Finite; ind_npars := npars; ind_params := []; ind_bodies := [block_body name ctors];
+     ind_universes := poly names; ind_variance := None |}.
+
 Definition block (name : string) (npars : nat) (ctors : list string) (names : list string) : global_decl :=
-  InductiveDecl {| ind_finite := Finite; ind_npars := npars; ind_params := [];
-    ind_bodies := [{| ind_name := name; ind_indices := []; ind_sort := Sort.sSProp; ind_type := dummy;
-      ind_kelim := IntoAny; ind_ctors := map cstr ctors; ind_projs := []; ind_relevance := Relevant |}];
-    ind_universes := poly names; ind_variance := None |}.
+  InductiveDecl (block_mib name npars ctors names).
 
 Definition constant (names : list string) : global_decl :=
   ConstantDecl {| cst_type := dummy; cst_body := None; cst_universes := poly names;
@@ -187,7 +193,7 @@ Definition Σ : global_env :=
 Definition nat_ind : inductive := ind (kn Nat 0).
 Definition prod_ind : inductive := ind (kn Prod 0).
 Definition U0 : Universe.t := Universe.of_level (Level.lvar 0).
-Definition back (t : term) : option xexpr := lean_of_term (benv_of Σ) be0 None t.
+Definition back (t : term) : option xexpr := lean_of_term (benv_of Σ) be0 t.
 Definition named (s : string) : aname := {| binder_name := nNamed s; binder_relevance := Relevant |}.
 Definition anon : aname := {| binder_name := nAnon; binder_relevance := Irrelevant |}.
 
@@ -285,23 +291,6 @@ Example back_fix :
 Proof. vm_compute. reflexivity. Qed.
 
 Example back_prop : back (tSort Sort.sProp) = None.
-Proof. vm_compute. reflexivity. Qed.
-
-(** The type of [Nat.succ] in its block: [tRel] at the depth of the
-    binders is [Nat]; a higher one is not a term of a constructor type. *)
-Definition nat_block : option block_ctx := Some {| bc_kn := kn Nat 0; bc_depth := 0; bc_us := [] |}.
-
-Example back_ctor_type :
-  lean_of_term (benv_of Σ) be0 nat_block (tProd (named "n") (tRel 0) (tRel 1)) =
-  Some (XPi [NStr "n"] (XConst Nat []) (XConst Nat [])).
-Proof. vm_compute. reflexivity. Qed.
-
-Example back_ctor_type_bound :
-  lean_of_term (benv_of Σ) be0 nat_block (tProd (named "n") (tRel 0) (tRel 0)) =
-  Some (XPi [NStr "n"] (XConst Nat []) (XBVar 0)).
-Proof. vm_compute. reflexivity. Qed.
-
-Example back_ctor_type_free : lean_of_term (benv_of Σ) be0 nat_block (tProd (named "n") (tRel 0) (tRel 2)) = None.
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** Inductive blocks and recursors *)
@@ -593,15 +582,16 @@ Proof. split; vm_compute; reflexivity. Qed.
 Example erase_fields_differ : erase_term (proj_case 1) <> erase_term (proj_case 0).
 Proof. vm_compute. discriminate. Qed.
 
-(** The hypothesis of [back_ind_inj] on [Prod] (parameters [u], [v], at
-    mask 0), and [read_blk]: a constructor type read in its block is the
-    reading of the type with the block in place of its variable. *)
-Example reference_own_prod : reference_of (benv_of Σ) be0 true (kn Prod 0) (own_instance be0) = Some (0%N, own_levels be0).
-Proof. vm_compute. reflexivity. Qed.
-
-Example read_blk_prod :
-  let t := tProd (named "x") (tRel 0) (tApp (tRel 1) [tRel 0]) in
-  lean_of_term (benv_of Σ) be0 (Some (blk_at be0 (kn Prod 0) 0)) t =
-  lean_of_term (benv_of Σ) be0 None (subst [self be0 (kn Prod 0)] 0 t) /\
-  lean_of_term (benv_of Σ) be0 None (subst [self be0 (kn Prod 0)] 0 t) <> None.
+(** A constructor type of [Prod] (parameters [u], [v], at mask 0) is
+    read with the block in place of its variable, in normal form: the
+    chain [fun a b => Prod a b] is [Prod]. *)
+Example back_ctor_self_chain :
+  let ctor ty := {| cstr_name := "Prod.mk"; cstr_args := []; cstr_indices := []; cstr_type := ty;
+    cstr_arity := 0 |} in
+  let chain := tLambda (named "a") dummy (tLambda (named "b") dummy (tApp (tRel 2) [tRel 1; tRel 0])) in
+  let read ty := back_ctor (benv_of Σ) be0 (block_mib "Prod" 2 ["Prod.mk"] ["u"; "v"])
+    (block_body "Prod" ["Prod.mk"]) (kn Prod 0) (ctor ty) in
+  read (tProd (named "p") chain (tApp (tRel 1) [tRel 0; tRel 0])) =
+  read (tProd (named "p") (tRel 0) (tApp (tRel 1) [tRel 0; tRel 0])) /\
+  read (tProd (named "p") (tRel 0) (tApp (tRel 1) [tRel 0; tRel 0])) <> None.
 Proof. split; vm_compute; [reflexivity|discriminate]. Qed.

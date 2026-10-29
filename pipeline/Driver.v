@@ -50,9 +50,15 @@
     prints a file back in its dialect ([ImportUnified.reprint]),
     [detect_dialect] serves the shell's [--rocq]/[--lean], [bisect] locates
     the first declaration whose prefix the checker rejects, [explain] the
-    first declaration that fails the round-trip check
-    ([DialectSpec.first_mismatch_rocq], [first_mismatch_lean]), and
-    [back_of] prints the back-translation of an accepted file.
+    first declaration whose normal forms differ, for the shell's
+    [--explain] ([DialectSpec.first_mismatch_rocq], [first_mismatch_lean]),
+    [back_of] prints the back-translation of an accepted file,
+    [plain_report] computes, for a [rocq4all] file, the two properties of
+    the input on which the conclusions of [unified_roundtrip_rocq]
+    depend ([types_plain], [rocq_admissible]), and [lean_report], for a
+    Lean export, the property on which those of [unified_roundtrip_lean]
+    depend ([lean_admissible]); the shell reports them on acceptance, as
+    a remark, not as a verdict.
 
     [Inputs.v] holds the test inputs and the extraction command. *)
 From Partial Require Import Util Partial.
@@ -61,9 +67,9 @@ From MetaRocq.Common Require Import config Kernames.
 From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateExportPipeline.
+  TemplateExportPipeline TemplateKernelViewErase TemplateRocqRoundtrip.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICUncheckedGuard TemplateDirectUnguardedGuard.
-From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream.
+From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
 Import ImportUnified(dialect(..), detect_dialect, import_env, reprint).
 From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63
@@ -98,6 +104,29 @@ Theorem streamed_main_equiv {gc : GuardChecker} {tgc : TemplateGuardChecker}
 Proof.
   unfold streamed_main, unified_main. f_equal.
   apply value_cong. apply LeanStream.import_env_stream_spec.
+Qed.
+
+(** [unified_roundtrip] for the entry point the executable runs. *)
+Corollary streamed_roundtrip {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop certificate s h out :
+  streamed_main sprop certificate s h = CheckAccepted out ->
+  exists d (f : DialectSpec.F (DialectSpec.spec_of d)) raw Σt,
+    detect_dialect s = Some d /\ DialectSpec.parse_d (DialectSpec.spec_of d) s = Some f /\
+    import_env s ↦ ImportOk raw /\
+    check_template_kernel_environment sprop raw certificate = Some Σt /\
+    kernel_checked Σt /\
+    Σt = TemplateKernelView.kernel_env_view raw /\
+    out = ExportJsonEnv.print_env Σt /\ ExportJsonEnv.parse_env out = Some (ExportJsonEnv.canon_env Σt) /\
+    reprint out = Some out /\
+    (admitted d f = true ->
+      DialectSpec.back_d (DialectSpec.spec_of d) f Σt = Some (DialectSpec.norm_d (DialectSpec.spec_of d) f) /\
+      (forall Σ', DialectSpec.back_d (DialectSpec.spec_of d) f Σ' = Some (DialectSpec.norm_d (DialectSpec.spec_of d) f) ->
+        DialectSpec.back_equiv_d (DialectSpec.spec_of d) Σt Σ') /\
+      DialectSpec.equiv_d (DialectSpec.spec_of d) f (DialectSpec.norm_d (DialectSpec.spec_of d) f) /\
+      decls_in_d d f Σt /\
+      decls_cover_d d f Σt).
+Proof.
+  assert (h' : defined (import_env s)) by (rewrite <- LeanStream.import_env_stream_spec; exact h).
+  rewrite (streamed_main_equiv sprop certificate s h h'). apply unified_roundtrip.
 Qed.
 
 (** ** Bisection (diagnostics only)
@@ -148,7 +177,7 @@ Definition bisect (s : string) (h : defined (import_env s)) : option (nat * stri
   | _ => None
   end.
 
-(** ** Explaining [CheckUnvalidated] (diagnostics only)
+(** ** Comparing normal forms (diagnostics only)
 
     The checker is run again as in [bisect], and the normal forms of the
     input and of the environment the checker returned are compared
@@ -179,9 +208,9 @@ End Diagnostics.
     [back_of s out]: the read-back ([DialectSpec.back_d]) of the output
     [out] of an accepted input [s], printed in the dialect of [s] (for a
     Lean input, a lean4export 3.1 file).  [out] parses to the canonical
-    form of the environment [Σt] the checker returned, and the read-back does not see
-    the canonical form ([DialectSpec.back_d_canon]): this is the
-    read-back of [Σt] that the round-trip check compared. *)
+    form of the environment [Σt] the checker returned, and the read-back
+    does not see the canonical form ([DialectSpec.back_d_canon]): this is
+    the read-back of [Σt]. *)
 Definition back_of (s out : string) : option string :=
   match ImportUnified.detect_dialect s, ExportJsonEnv.parse_env out with
   | Some d, Some Σ =>
@@ -190,5 +219,31 @@ Definition back_of (s out : string) : option string :=
     | Some f => option_map (DialectSpec.print_d D) (DialectSpec.back_d D f Σ)
     | None => None
     end
+  | _, _ => None
+  end.
+
+(** ** What an accepted [rocq4all] file is (reported, not a verdict)
+
+    [plain_report s]: for a [rocq4all] file [s] that parses to [f],
+    [Some (types_plain f, rocq_admissible f)]: whether the checked
+    environment has the declarations of [f] with their types
+    ([TemplateRocqRoundtrip.rocq_decls_verbatim]), and whether it is [f]
+    up to the erasure ([rocq_decls_in], [rocq_roundtrip_proved]); both are
+    computed from [f] alone. *)
+Definition plain_report (s : string) : option (bool * bool) :=
+  match ImportUnified.detect_dialect s, ExportJsonEnv.parse_env s with
+  | Some ImportUnified.DRocq, Some f => Some (types_plain f, rocq_admissible f)
+  | _, _ => None
+  end.
+
+(** ** What an accepted Lean export is (reported, not a verdict)
+
+    [lean_report s]: for a Lean export [s] that parses to [f],
+    [Some (lean_admissible f)]: whether its round trip is proved
+    ([TemplateLeanRoundtrip.lean_roundtrip_proved]); computed from [f]
+    alone. *)
+Definition lean_report (s : string) : option bool :=
+  match ImportUnified.detect_dialect s, LeanFormat.parse_lean s with
+  | Some ImportUnified.DLean, Some f => Some (LeanAdmissible.lean_admissible f)
   | _, _ => None
   end.

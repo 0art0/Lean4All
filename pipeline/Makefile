@@ -19,7 +19,7 @@
 #                   export (detected from the meta line), with
 #                   sprop_checker_flags (the default) or prop_checker_flags:
 #                   ACCEPT (exit 0, OUTPUT written if given), REJECT (1),
-#                   DECLINED, PARSE ERROR or UNVALIDATED (2), usage (3); see main.ml
+#                   DECLINED or PARSE ERROR (2), usage (3); see main.ml
 
 -include ../Makefile.conf
 

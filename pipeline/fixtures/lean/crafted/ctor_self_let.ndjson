@@ -1,0 +1,19 @@
+{"meta": {"exporter": {"name": "lean4export", "version": "3.1.0"}, "format": {"version": "3.1.0"}, "lean": {"githash": "819816b2e0a3bf405af45ae5c7af2491d8f5bee6", "version": "4.33.1"}}}
+{"il": 1, "succ": 0}
+{"ie": 0, "sort": 1}
+{"in": 1, "str": {"pre": 0, "str": "Nat"}}
+{"ie": 1, "const": {"name": 1, "us": []}}
+{"in": 2, "str": {"pre": 0, "str": "n"}}
+{"ie": 2, "forallE": {"binderInfo": "default", "name": 2, "type": 1, "body": 1}}
+{"in": 3, "str": {"pre": 1, "str": "zero"}}
+{"in": 4, "str": {"pre": 1, "str": "succ"}}
+{"inductive": {"types": [{"name": 1, "levelParams": [], "type": 0, "numParams": 0, "numIndices": 0, "all": [1], "ctors": [3, 4], "numNested": 0, "isRec": true, "isUnsafe": false, "isReflexive": false}], "ctors": [{"name": 3, "levelParams": [], "type": 1, "induct": 1, "cidx": 0, "numParams": 0, "numFields": 0, "isUnsafe": false}, {"name": 4, "levelParams": [], "type": 2, "induct": 1, "cidx": 1, "numParams": 0, "numFields": 1, "isUnsafe": false}], "recs": []}}
+{"in": 5, "str": {"pre": 0, "str": "J"}}
+{"ie": 3, "const": {"name": 5, "us": []}}
+{"ie": 4, "const": {"name": 3, "us": []}}
+{"in": 6, "str": {"pre": 0, "str": "x"}}
+{"ie": 5, "letE": {"name": 6, "type": 1, "value": 4, "body": 3, "nondep": false}}
+{"in": 7, "str": {"pre": 0, "str": "h"}}
+{"ie": 6, "forallE": {"binderInfo": "default", "name": 7, "type": 5, "body": 3}}
+{"in": 8, "str": {"pre": 5, "str": "mk"}}
+{"inductive": {"types": [{"name": 5, "levelParams": [], "type": 0, "numParams": 0, "numIndices": 0, "all": [5], "ctors": [8], "numNested": 0, "isRec": true, "isUnsafe": false, "isReflexive": false}], "ctors": [{"name": 8, "levelParams": [], "type": 6, "induct": 5, "cidx": 0, "numParams": 0, "numFields": 1, "isUnsafe": false}], "recs": []}}

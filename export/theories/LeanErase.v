@@ -44,18 +44,19 @@
       [None]), the arity, the constructors' names and types; a
       constructor type is the one [back_ctor] reads (with its
       certificate's parameter types, [ctor_type_read]), with the block in
-      place of the block's variable ([read_blk]); the name of the body
+      place of the block's variable, in normal form, so up to the chains
+      that [norm_term] contracts (those headed by the block included,
+      [LeanNorm.canon_ctor]); the name of the body
       (not read: the kernel name carries it), its sort, indices,
       eliminations, projections, relevance, the parameters and the
       constructors' arguments, indices and arities are derived;
     - recursors ([back_rec_inj], [erase_rec]): the type, and the body as
       its rule heads ([rec_heads]): the shape around the heads is checked
-      at run time by [rec_heads], not characterised by a theorem.
+      by [rec_heads], not characterised by a theorem.
 
     The environment level, which discharges [heads_agree] and the
     hypotheses on the [back_env], is [LeanBackInj.lean_back_inj].  Not
-    proved: the [Quot] blocks and
-    constants (fixed terms, compared up to relevance and [norm_term]),
+    proved: the quotient primitives (fixed constants, compared up to relevance and [norm_term]),
     and the constructor-parameter certificates themselves, a residual:
     they are compared by [same_upto_relevance], which [erase_term] does
     not refine ([canon_kn], the projection forms, [nNamed ""]), so "the
@@ -68,7 +69,7 @@
 
     Main results: [name_of_string_inj], [lean_of_universe_inj],
     [lean_of_sort_inj], [lean_of_instance_inj], [lean_of_term_inj],
-    [read_blk], [back_const_inj], [back_quot_cert_inj], [back_ind_inj],
+    [back_const_inj], [back_quot_cert_inj], [back_ind_inj],
     [back_rec_inj]. *)
 From Stdlib Require Import List NArith Bool Lia.
 From MetaRocq.Utils Require Import utils bytestring ByteCompare ByteCompareSpec.
@@ -383,14 +384,10 @@ Definition erase_binder (na : aname) : aname :=
 Definition case_projection (ci : case_info) (p : predicate term) (brs : list (branch term)) : option projection :=
   match ci, brs with
   | {| ci_ind := {| inductive_mind := k; inductive_ind := 0 |} |}, [{| bcontext := bctx; bbody := tRel r |}] =>
-    match p.(pcontext) with
-    | [_] =>
-      if negb (is_quot_kn k) && Nat.ltb r (List.length bctx) then
-        Some {| proj_ind := {| inductive_mind := proj_kn k; inductive_ind := 0 |}; proj_npars := 0;
-                proj_arg := List.length bctx - 1 - r |}
-      else None
-    | _ => None
-    end
+    if negb (is_quot_kn k) && Nat.ltb r (List.length bctx) then
+      Some {| proj_ind := {| inductive_mind := proj_kn k; inductive_ind := 0 |}; proj_npars := 0;
+              proj_arg := List.length bctx - 1 - r |}
+    else None
   | _, _ => None
   end.
 
@@ -479,7 +476,7 @@ Proof. intros h. destruct t; cbn [ref_kn] in h; try (now contradiction h); refle
 (** What a reference reads as: its name, and the levels of its instance
     at its mask. *)
 Lemma lean_of_term_ref G be t x :
-  ref_kn t <> None -> lean_of_term G be None t = Some x ->
+  ref_kn t <> None -> lean_of_term G be t = Some x ->
   exists n m a us, ref_name G t = Some n /\ ref_mask t = Some m /\ x = XConst n us /\
     N.shiftr m (N.of_nat a) = 0%N /\ lean_of_instance be m a (ref_instance t) = Some us.
 Proof.
@@ -549,13 +546,13 @@ Local Ltac destruct_matches h :=
 (** What a term reads as: the reading of the head of its spine applied
     to the readings of its arguments. *)
 Lemma read_flat G be t x :
-  lean_of_term G be None t = Some x ->
-  exists xh xs, lean_of_term G be None (fst (flat t)) = Some xh /\
-    omap (lean_of_term G be None) (snd (flat t)) = Some xs /\ x = fold_left XApp xs xh.
+  lean_of_term G be t = Some x ->
+  exists xh xs, lean_of_term G be (fst (flat t)) = Some xh /\
+    omap (lean_of_term G be) (snd (flat t)) = Some xs /\ x = fold_left XApp xs xh.
 Proof.
   induction t in x |- *; cbn [flat fst snd]; try (intros h; exists x, []; split; [exact h|now split]).
-  cbn [lean_of_term]. destruct (lean_of_term G be None t) as [f'|] eqn:hf; [|discriminate].
-  destruct (omap (lean_of_term G be None) args) as [args'|] eqn:ha; [|discriminate]. intros [= <-].
+  cbn [lean_of_term]. destruct (lean_of_term G be t) as [f'|] eqn:hf; [|discriminate].
+  destruct (omap (lean_of_term G be) args) as [args'|] eqn:ha; [|discriminate]. intros [= <-].
   destruct (IHt f' eq_refl) as (xh & xs & h1 & h2 & ->).
   destruct (flat t) as [h l]. cbn [fst snd] in *. exists xh, (xs ++ args'). split; [exact h1|split].
   - now apply omap_app.
@@ -599,10 +596,10 @@ Qed.
     inductive's name in normal form: its erasure is the projection [j] of
     [kn n 0]. *)
 Lemma read_proj G be t n j c :
-  not_app t = true -> lean_of_term G be None t = Some (XProj n j c) ->
+  not_app t = true -> lean_of_term G be t = Some (XProj n j c) ->
   exists c0 arg, erase_term t =
     tProj {| proj_ind := {| inductive_mind := kn n 0; inductive_ind := 0 |}; proj_npars := 0; proj_arg := arg |}
-      (erase_term c0) /\ N.of_nat arg = j /\ lean_of_term G be None c0 = Some c.
+      (erase_term c0) /\ N.of_nat arg = j /\ lean_of_term G be c0 = Some c.
 Proof.
   intros hna h. destruct t; try discriminate hna;
     try (exfalso; cbn [lean_of_term] in h; unfold option_map in h; destruct_matches h; discriminate h).
@@ -611,19 +608,18 @@ Proof.
     destruct ci as [[k ii] npar rel]. destruct ii as [|ii]; [|discriminate h].
     destruct branches as [|[bctx body] brs]; [discriminate h|].
     destruct body; try discriminate h. destruct brs; [|discriminate h].
-    destruct (pcontext type_info) as [|na [|]] eqn:hp; try discriminate h.
     destruct (negb (is_quot_kn k) && Nat.ltb n0 (List.length bctx)) eqn:hc; [|discriminate h].
     destruct (decl_name_of k) as [n'|] eqn:hn; [|discriminate h].
-    destruct (lean_of_term G be None t) as [c'|] eqn:hcd; [|discriminate h].
+    destruct (lean_of_term G be t) as [c'|] eqn:hcd; [|discriminate h].
     injection h as <- <- <-. exists t, (List.length bctx - 1 - n0). split; [|split; [reflexivity|exact hcd]].
-    cbn [erase_term case_projection]. rewrite hp, hc. unfold proj_kn. unfold decl_name_of in hn.
+    cbn [erase_term case_projection]. rewrite hc. unfold proj_kn. unfold decl_name_of in hn.
     destruct (decode_kn k) as [[[n0' m] []]|]; try discriminate. now injection hn as <-.
   - (* tProj *)
     cbn [lean_of_term] in h.
     destruct proj as [[k ii] npars arg]. destruct ii as [|ii]; [|discriminate h].
     destruct (is_quot_kn k); [discriminate h|].
     destruct (decl_name_of k) as [n'|] eqn:hn; [|discriminate h].
-    destruct (lean_of_term G be None t) as [c'|] eqn:hcd; [|discriminate h].
+    destruct (lean_of_term G be t) as [c'|] eqn:hcd; [|discriminate h].
     injection h as <- <- <-. exists t, arg. split; [|split; [reflexivity|exact hcd]].
     cbn [erase_term]. unfold proj_kn. unfold decl_name_of in hn. cbn [inductive_mind inductive_ind proj_ind proj_arg].
     destruct (decode_kn k) as [[[n0' m] []]|]; try discriminate. now injection hn as <-.
@@ -637,7 +633,7 @@ Local Ltac destruct_matches_eqn h :=
   end.
 
 Lemma read_bvar G be t i :
-  not_app t = true -> lean_of_term G be None t = Some (XBVar i) -> exists i0, t = tRel i0 /\ N.of_nat i0 = i.
+  not_app t = true -> lean_of_term G be t = Some (XBVar i) -> exists i0, t = tRel i0 /\ N.of_nat i0 = i.
 Proof.
   intros hna h. destruct t; try discriminate hna; cbn [lean_of_term] in h; unfold option_map in h;
     destruct_matches_eqn h; try discriminate h.
@@ -645,7 +641,7 @@ Proof.
 Qed.
 
 Lemma read_sort G be t l :
-  not_app t = true -> lean_of_term G be None t = Some (XSort l) -> exists s, t = tSort s /\ lean_of_sort be s = Some l.
+  not_app t = true -> lean_of_term G be t = Some (XSort l) -> exists s, t = tSort s /\ lean_of_sort be s = Some l.
 Proof.
   intros hna h. destruct t; try discriminate hna; cbn [lean_of_term] in h; unfold option_map in h;
     destruct_matches_eqn h; try discriminate h.
@@ -653,7 +649,7 @@ Proof.
 Qed.
 
 Lemma read_const G be t n us :
-  not_app t = true -> lean_of_term G be None t = Some (XConst n us) -> ref_kn t <> None.
+  not_app t = true -> lean_of_term G be t = Some (XConst n us) -> ref_kn t <> None.
 Proof.
   intros hna h. destruct t; try discriminate hna; try (cbn; discriminate);
     cbn [lean_of_term] in h; unfold option_map in h; destruct_matches_eqn h; try discriminate h;
@@ -661,9 +657,9 @@ Proof.
 Qed.
 
 Lemma read_pi G be t n A B :
-  not_app t = true -> lean_of_term G be None t = Some (XPi n A B) ->
+  not_app t = true -> lean_of_term G be t = Some (XPi n A B) ->
   exists na A0 B0, t = tProd na A0 B0 /\ name_of_binder na = n /\
-    lean_of_term G be None A0 = Some A /\ lean_of_term G be None B0 = Some B.
+    lean_of_term G be A0 = Some A /\ lean_of_term G be B0 = Some B.
 Proof.
   intros hna h. destruct t; try discriminate hna; cbn [lean_of_term] in h; unfold option_map in h;
     destruct_matches_eqn h; try discriminate h.
@@ -671,9 +667,9 @@ Proof.
 Qed.
 
 Lemma read_lam G be t n A B :
-  not_app t = true -> lean_of_term G be None t = Some (XLam n A B) ->
+  not_app t = true -> lean_of_term G be t = Some (XLam n A B) ->
   exists na A0 B0, t = tLambda na A0 B0 /\ name_of_binder na = n /\
-    lean_of_term G be None A0 = Some A /\ lean_of_term G be None B0 = Some B.
+    lean_of_term G be A0 = Some A /\ lean_of_term G be B0 = Some B.
 Proof.
   intros hna h. destruct t; try discriminate hna; cbn [lean_of_term] in h; unfold option_map in h;
     destruct_matches_eqn h; try discriminate h.
@@ -681,9 +677,9 @@ Proof.
 Qed.
 
 Lemma read_let G be t n A v B :
-  not_app t = true -> lean_of_term G be None t = Some (XLet n A v B) ->
+  not_app t = true -> lean_of_term G be t = Some (XLet n A v B) ->
   exists na v0 A0 B0, t = tLetIn na v0 A0 B0 /\ name_of_binder na = n /\
-    lean_of_term G be None A0 = Some A /\ lean_of_term G be None v0 = Some v /\ lean_of_term G be None B0 = Some B.
+    lean_of_term G be A0 = Some A /\ lean_of_term G be v0 = Some v /\ lean_of_term G be B0 = Some B.
 Proof.
   intros hna h. destruct t; try discriminate hna; cbn [lean_of_term] in h; unfold option_map in h;
     destruct_matches_eqn h; try discriminate h.
@@ -692,7 +688,7 @@ Proof.
 Qed.
 
 Lemma read_not_lit G be t x :
-  not_app t = true -> lean_of_term G be None t = Some x -> match x with XNat _ | XStr _ | XApp _ _ => False | _ => True end.
+  not_app t = true -> lean_of_term G be t = Some x -> match x with XNat _ | XStr _ | XApp _ _ => False | _ => True end.
 Proof.
   intros hna h. destruct x; trivial; destruct t; try discriminate hna; cbn [lean_of_term] in h; unfold option_map in h;
     destruct_matches_eqn h; discriminate h.
@@ -702,12 +698,12 @@ Section Inj.
   Context (G G' : benv) (be : back_env) (hnd : NoDup (unmasked be)) (hagree : heads_agree G G').
 
   Definition inj_below (n : nat) : Prop :=
-    forall y, xsize y < n -> forall t t', lean_of_term G be None t = Some y ->
-      lean_of_term G' be None t' = Some y -> erase_term t = erase_term t'.
+    forall y, xsize y < n -> forall t t', lean_of_term G be t = Some y ->
+      lean_of_term G' be t' = Some y -> erase_term t = erase_term t'.
 
   Lemma heads_inj h h' x :
     not_app h = true -> not_app h' = true -> inj_below (xsize x) ->
-    lean_of_term G be None h = Some x -> lean_of_term G' be None h' = Some x -> erase_term h = erase_term h'.
+    lean_of_term G be h = Some x -> lean_of_term G' be h' = Some x -> erase_term h = erase_term h'.
   Proof.
     intros hna hna' ih hx hx'.
     pose proof (read_not_lit _ _ _ _ hna hx) as hlit.
@@ -748,7 +744,7 @@ Section Inj.
 
   Lemma args_inj l l' xs n :
     (forall a, In a xs -> xsize a < n) -> inj_below n ->
-    omap (lean_of_term G be None) l = Some xs -> omap (lean_of_term G' be None) l' = Some xs ->
+    omap (lean_of_term G be) l = Some xs -> omap (lean_of_term G' be) l' = Some xs ->
     map erase_term l = map erase_term l'.
   Proof.
     intros hs ih h h'. apply omap_Forall2 in h, h'.
@@ -762,7 +758,7 @@ Section Inj.
   (** Two terms read as the same Lean expression are equal up to the
       erasure. *)
   Theorem lean_of_term_inj t t' x :
-    lean_of_term G be None t = Some x -> lean_of_term G' be None t' = Some x -> erase_term t = erase_term t'.
+    lean_of_term G be t = Some x -> lean_of_term G' be t' = Some x -> erase_term t = erase_term t'.
   Proof.
     assert (H : forall n, inj_below n).
     { induction n as [|n ih]; intros y hy t0 t0' r r'; [lia|].
@@ -826,25 +822,27 @@ Proof.
   intros hnd hag. unfold back_const.
   destruct (decode_kn k) as [[[n m] []]|] eqn:hk; try discriminate.
   destruct (decode_kn k') as [[[n' m'] []]|] eqn:hk'; try discriminate.
-  destruct (negb (m =? be_mask be)%N || negb (univs_ok be (cst_universes c))) eqn:hc; [discriminate|].
-  destruct (negb (m' =? be_mask be)%N || negb (univs_ok be (cst_universes c'))) eqn:hc'; [discriminate|].
+  destruct (negb (m =? be_mask be)%N || negb (univs_ok_at (is_eq0 k) be (cst_universes c))) eqn:hc; [discriminate|].
+  destruct (negb (m' =? be_mask be)%N || negb (univs_ok_at (is_eq0 k') be (cst_universes c'))) eqn:hc'; [discriminate|].
   apply orb_false_iff in hc as [hm hu]. apply orb_false_iff in hc' as [hm' hu'].
   apply negb_false_iff in hm, hu, hm', hu'. apply N.eqb_eq in hm, hm'. subst m m'.
-  destruct (lean_of_term G be None (cst_type c)) as [ty|] eqn:ht; [|discriminate].
-  destruct (lean_of_term G' be None (cst_type c')) as [ty'|] eqn:ht'; [|discriminate].
+  destruct (lean_of_term G be (cst_type c)) as [ty|] eqn:ht; [|discriminate].
+  destruct (lean_of_term G' be (cst_type c')) as [ty'|] eqn:ht'; [|discriminate].
   match goal with |- (match ?o with _ => _ end) = _ -> (match ?o' with _ => _ end) = _ -> _ =>
     destruct o as [bo|] eqn:hbo; [|discriminate]; destruct o' as [bo'|] eqn:hbo'; [|discriminate] end.
   intros [= <-] e. injection e as en et eb. subst ty' bo'.
   rewrite (decode_canon_kn _ _ _ _ hk), (decode_canon_kn _ _ _ _ hk'), en. split; [reflexivity|].
   unfold erase_const, constant_equiv; cbn [cst_type cst_body cst_universes cst_relevance cst_quot].
   split; [exact (lean_of_term_inj G G' be hnd hag _ _ _ ht ht')|].
+  assert (e0 : is_eq0 k = is_eq0 k') by (unfold is_eq0; rewrite hk, hk'; cbn [andb]; congruence).
+  rewrite e0 in hu.
   split; [|split; [exact (univs_ok_equiv _ _ _ _ hu hu')|split; reflexivity]].
   destruct (cst_body c) as [b|], (cst_body c') as [b'|]; cbn [option_map].
-  - destruct (lean_of_term G be None b) as [bx|] eqn:hbx; [|discriminate].
-    destruct (lean_of_term G' be None b') as [bx'|] eqn:hbx'; [|discriminate].
+  - destruct (lean_of_term G be b) as [bx|] eqn:hbx; [|discriminate].
+    destruct (lean_of_term G' be b') as [bx'|] eqn:hbx'; [|discriminate].
     injection hbo as <-. injection hbo' as ->. f_equal. exact (lean_of_term_inj G G' be hnd hag _ _ _ hbx hbx').
-  - destruct (lean_of_term G be None b); [|discriminate]. injection hbo as <-. discriminate.
-  - destruct (lean_of_term G' be None b'); [|discriminate]. injection hbo' as <-. discriminate.
+  - destruct (lean_of_term G be b); [|discriminate]. injection hbo as <-. discriminate.
+  - destruct (lean_of_term G' be b'); [|discriminate]. injection hbo' as <-. discriminate.
   - reflexivity.
 Qed.
 
@@ -917,8 +915,8 @@ Proof.
   destruct (cst_body c') as [b'|] eqn:hb'; [|discriminate].
   match goal with |- (if ?a then _ else _) = _ -> (if ?a' then _ else _) = _ -> _ =>
     destruct a eqn:ha; [|discriminate]; destruct a' eqn:ha'; [|discriminate] end.
-  destruct (lean_of_term G be None (cst_type c)) as [ty|] eqn:ht; [|discriminate].
-  destruct (lean_of_term G' be None (cst_type c')) as [ty'|] eqn:ht'; [|discriminate].
+  destruct (lean_of_term G be (cst_type c)) as [ty|] eqn:ht; [|discriminate].
+  destruct (lean_of_term G' be (cst_type c')) as [ty'|] eqn:ht'; [|discriminate].
   intros [= <-] e. injection e as eq en et. subst q' ty'.
   pose proof (quot_kind_of_inj _ _ _ hk hk') as <-.
   apply andb_prop in ha as [ha hs]. apply andb_prop in ha as [ha hu]. apply andb_prop in ha as [hm _].
@@ -935,26 +933,10 @@ Qed.
 
 (** *** Inductive blocks
 
-    Inside a constructor type, [lean_of_term] reads the block's variable
-    as the inductive at its own instance ([block_ctx]): that is the reading
-    of the type in which the variable is the inductive ([read_blk]), so a
-    literal reference to the block at its own instance and the variable
-    are identified. *)
-
-Fixpoint tsize (t : term) : nat :=
-  match t with
-  | tApp f args => S (tsize f + fold_right (fun a n => tsize a + n) 0 args)
-  | tProd _ a b | tLambda _ a b => S (tsize a + tsize b)
-  | tLetIn _ a b c => S (tsize a + tsize b + tsize c)
-  | tProj _ c => S (tsize c)
-  | tCase _ _ c _ => S (tsize c)
-  | _ => 1
-  end.
-
-Lemma tsize_arg f args a : In a args -> tsize a < tsize (tApp f args).
-Proof.
-  cbn. induction args as [|b args ih]; [intros []|]. intros [<-|h]; cbn; [lia|]. specialize (ih h). lia.
-Qed.
+    A constructor type is read with the block in place of its variable,
+    in normal form ([back_ctor]): a literal reference to the block at its
+    own instance and the variable are identified, and so are the chains
+    that [norm_term] contracts. *)
 
 Lemma omap_app_eq {A B} (f : A -> option B) l l' :
   omap f (l ++ l') = (ys <- omap f l ;; ys' <- omap f l' ;; Some (ys ++ ys')).
@@ -966,96 +948,17 @@ Proof.
 Qed.
 
 Lemma read_mkApps G be f args :
-  lean_of_term G be None (mkApps f args) =
-  (f' <- lean_of_term G be None f ;; args' <- omap (lean_of_term G be None) args ;; Some (fold_left XApp args' f')).
+  lean_of_term G be (mkApps f args) =
+  (f' <- lean_of_term G be f ;; args' <- omap (lean_of_term G be) args ;; Some (fold_left XApp args' f')).
 Proof.
   destruct args as [|a args].
-  - cbn. destruct (lean_of_term G be None f); reflexivity.
+  - cbn. destruct (lean_of_term G be f); reflexivity.
   - destruct f; try reflexivity. cbn [mkApps lean_of_term]. rewrite omap_app_eq.
-    destruct (lean_of_term G be None f); [|reflexivity].
-    destruct (omap (lean_of_term G be None) args0); [|reflexivity]. cbn.
-    destruct (lean_of_term G be None a); [|reflexivity].
-    destruct (omap (lean_of_term G be None) args); [|reflexivity]. cbn. now rewrite fold_left_app.
+    destruct (lean_of_term G be f); [|reflexivity].
+    destruct (omap (lean_of_term G be) args0); [|reflexivity]. cbn.
+    destruct (lean_of_term G be a); [|reflexivity].
+    destruct (omap (lean_of_term G be) args); [|reflexivity]. cbn. now rewrite fold_left_app.
 Qed.
-
-Section Block.
-  Context (G : benv) (be : back_env) (k : kername).
-  Context (href : reference_of G be true k (own_instance be) = Some (be_mask be, own_levels be)).
-
-  Definition blk_at (d : nat) : block_ctx := {| bc_kn := k; bc_depth := d; bc_us := own_levels be |}.
-
-  Definition self : term := tInd {| inductive_mind := k; inductive_ind := 0 |} (own_instance be).
-
-  Lemma read_blk_n n : forall t d x, tsize t < n ->
-    lean_of_term G be (Some (blk_at d)) t = Some x -> lean_of_term G be None (subst [self] d t) = Some x.
-  Proof.
-    induction n as [|n ih]; intros t d x hs; [lia|].
-    destruct t; cbn [lean_of_term subst]; change (under None) with (@None block_ctx);
-      try discriminate; try (intros h; exact h).
-    - (* tRel *)
-      unfold blk_at; cbn [bc_depth bc_kn bc_us].
-      destruct (Nat.ltb n0 d) eqn:hl.
-      + apply Nat.ltb_lt in hl. replace (Nat.leb d n0) with false by (symmetry; apply Nat.leb_gt; lia).
-        intros h. exact h.
-      + destruct (Nat.eqb n0 d) eqn:he; [|discriminate]. apply Nat.eqb_eq in he. subst n0.
-        rewrite Nat.leb_refl, Nat.sub_diag. cbn [nth_error]. unfold self. cbn [lift lean_of_term].
-        destruct (decl_name_of k); [|discriminate]. rewrite href. exact (fun h => h).
-    - (* tProd *)
-      destruct (lean_of_term G be (Some (blk_at d)) t1) as [A|] eqn:h1; [|discriminate].
-      destruct (lean_of_term G be (under (Some (blk_at d))) t2) as [B|] eqn:h2; [|discriminate].
-      intros [= <-]. cbn in hs.
-      rewrite (ih t1 d A ltac:(lia) h1). rewrite (ih t2 (S d) B ltac:(lia) h2). reflexivity.
-    - (* tLambda *)
-      destruct (lean_of_term G be (Some (blk_at d)) t1) as [A|] eqn:h1; [|discriminate].
-      destruct (lean_of_term G be (under (Some (blk_at d))) t2) as [B|] eqn:h2; [|discriminate].
-      intros [= <-]. cbn in hs.
-      rewrite (ih t1 d A ltac:(lia) h1). rewrite (ih t2 (S d) B ltac:(lia) h2). reflexivity.
-    - (* tLetIn *)
-      destruct (lean_of_term G be (Some (blk_at d)) t1) as [v|] eqn:h1; [|discriminate].
-      destruct (lean_of_term G be (Some (blk_at d)) t2) as [A|] eqn:h2; [|discriminate].
-      destruct (lean_of_term G be (under (Some (blk_at d))) t3) as [B|] eqn:h3; [|discriminate].
-      intros [= <-]. cbn in hs.
-      rewrite (ih t1 d v ltac:(lia) h1), (ih t2 d A ltac:(lia) h2), (ih t3 (S d) B ltac:(lia) h3). reflexivity.
-    - (* tApp *)
-      destruct (lean_of_term G be (Some (blk_at d)) t) as [f'|] eqn:hf; [|discriminate].
-      destruct (omap (lean_of_term G be (Some (blk_at d))) args) as [args'|] eqn:ha; [|discriminate].
-      intros [= <-]. rewrite read_mkApps. cbn in hs.
-      rewrite (ih t d f' ltac:(lia) hf).
-      assert (omap (lean_of_term G be None) (map (subst [self] d) args) = Some args') as ->; [|reflexivity].
-      assert (hsz : forall a, In a args -> tsize a < n).
-      { intros a hin. pose proof (tsize_arg t args a hin). cbn in H. lia. }
-      clear hf hs. induction args as [|a args iha] in args', ha, hsz |- *; cbn in ha |- *; [now injection ha as <-|].
-      destruct (lean_of_term G be (Some (blk_at d)) a) as [a'|] eqn:hx; [|discriminate].
-      destruct (omap (lean_of_term G be (Some (blk_at d))) args) as [r|] eqn:hr; [|discriminate].
-      injection ha as <-. rewrite (ih a d a' (hsz a (or_introl eq_refl)) hx).
-      rewrite (iha r eq_refl (fun b hb => hsz b (or_intror hb))). reflexivity.
-    - (* tCase *)
-      destruct ci as [[k0 [|ii]] npar rel]; [|discriminate].
-      destruct branches as [|[bctx body] brs]; [discriminate|].
-      destruct body; try discriminate. destruct brs; [|discriminate].
-      cbn [map_predicate pcontext map_branches_k map map_branch bcontext bbody subst].
-      destruct (Nat.leb (List.length bctx + d) n0) eqn:hle.
-      { apply Nat.leb_le in hle. destruct (pcontext type_info) as [|? [|]]; try discriminate.
-        replace (Nat.ltb n0 (List.length bctx)) with false by (symmetry; apply Nat.ltb_ge; lia).
-        rewrite andb_false_r. discriminate. }
-      cbv beta iota.
-      destruct (pcontext type_info) as [|na [|]]; try discriminate.
-      destruct (negb (is_quot_kn k0) && Nat.ltb n0 (List.length bctx)); [|discriminate].
-      destruct (decl_name_of k0); [|discriminate].
-      destruct (lean_of_term G be (Some (blk_at d)) t) as [c'|] eqn:hcd; [|discriminate].
-      intros [= <-]. cbn in hs. rewrite (ih t d c' ltac:(lia) hcd). reflexivity.
-    - (* tProj *)
-      destruct proj as [[k0 [|ii]] npars arg]; [|discriminate].
-      destruct (is_quot_kn k0); [discriminate|].
-      destruct (decl_name_of k0); [|discriminate].
-      destruct (lean_of_term G be (Some (blk_at d)) t) as [c'|] eqn:hcd; [|discriminate].
-      intros [= <-]. cbn in hs. rewrite (ih t d c' ltac:(lia) hcd). reflexivity.
-  Qed.
-
-  Lemma read_blk t x :
-    lean_of_term G be (Some (blk_at 0)) t = Some x -> lean_of_term G be None (subst [self] 0 t) = Some x.
-  Proof. apply (read_blk_n (S (tsize t))). lia. Qed.
-End Block.
 
 (** The constructor type that [back_ctor] reads: with the parameter types
     of the constructor's certificate, if it has one. *)
@@ -1068,14 +971,14 @@ Definition ctor_type_read (G : benv) (mask : N) (m : mutual_inductive_body) (b :
   end.
 
 (** A constructor: its name and its type as read (with the block itself
-    in place of its variable); its arguments, indices and arity are
-    derived. *)
+    in place of its variable, in normal form); its arguments, indices and
+    arity are derived. *)
 Definition erase_ctor (G : benv) (be : back_env) (k : kername) (m : mutual_inductive_body)
     (b : one_inductive_body) (c : constructor_body) : constructor_body :=
   match ctor_type_read G (be_mask be) m b c with
   | Some cty =>
     {| cstr_name := cstr_name c; cstr_args := []; cstr_indices := [];
-       cstr_type := erase_term (subst [self be k] 0 cty); cstr_arity := 0 |}
+       cstr_type := erase_term (norm_term (subst [own_ind be k] 0 cty)); cstr_arity := 0 |}
   | None => c
   end.
 
@@ -1095,14 +998,15 @@ Definition erase_ind (G : benv) (be : back_env) (k : kername) (m : mutual_induct
      ind_variance := ind_variance m |}.
 
 Lemma back_ctor_spec G be m b k c xc :
-  back_ctor G be m b (blk_at be k 0) c = Some xc ->
+  back_ctor G be m b k c = Some xc ->
   exists cty, ctor_type_read G (be_mask be) m b c = Some cty /\
-    lean_of_term G be (Some (blk_at be k 0)) cty = Some (xk_type xc) /\ xk_name xc = name_of_string (cstr_name c).
+    lean_of_term G be (norm_term (subst [own_ind be k] 0 cty)) = Some (xk_type xc) /\
+    xk_name xc = name_of_string (cstr_name c).
 Proof.
   unfold back_ctor, ctor_type_read.
   destruct (find_ctor_params G (be_mask be) (cstr_name c)) as [cert|]; [|discriminate].
   match goal with |- (match ?o with _ => _ end) = _ -> _ => destruct o as [cty|]; [|discriminate] end.
-  destruct (lean_of_term G be (Some (blk_at be k 0)) cty) as [ty|] eqn:h; [|discriminate].
+  destruct (lean_of_term G be (norm_term (subst [own_ind be k] 0 cty))) as [ty|] eqn:h; [|discriminate].
   intros [= <-]. exists cty. now split.
 Qed.
 
@@ -1117,17 +1021,13 @@ Lemma Forall2_map_eq {A A' B} (g : A -> B) (g' : A' -> B) l l' :
 Proof. induction 1; cbn; congruence. Qed.
 
 (** Two blocks read as the same Lean inductive at [be] have the same
-    name in normal form and are equal up to the erasure.  [href]: each
-    block, referred to at its own instance, reads as itself at its own
-    levels (its environment holds it at the mask of [be]). *)
+    name in normal form and are equal up to the erasure. *)
 Theorem back_ind_inj G G' be k k' m m' x :
   NoDup (unmasked be) -> heads_agree G G' ->
-  reference_of G be true k (own_instance be) = Some (be_mask be, own_levels be) ->
-  reference_of G' be true k' (own_instance be) = Some (be_mask be, own_levels be) ->
   back_ind G be k m = Some x -> back_ind G' be k' m' = Some x ->
   canon_kn k = canon_kn k' /\ mib_equiv (erase_ind G be k m) (erase_ind G' be k' m').
 Proof.
-  intros hnd hag href href'. unfold back_ind.
+  intros hnd hag. unfold back_ind.
   destruct (is_quot_kn k); [discriminate|]. destruct (is_quot_kn k'); [discriminate|].
   destruct (decode_kn k) as [[[n mk] []]|] eqn:hk; try discriminate.
   destruct (decode_kn k') as [[[n' mk'] []]|] eqn:hk'; try discriminate.
@@ -1142,13 +1042,11 @@ Proof.
   destruct (ind_bodies m) as [|b [|]] eqn:hb; try discriminate.
   destruct (ind_bodies m') as [|b' [|]] eqn:hb'; try discriminate.
   destruct (ind_finite m) eqn:hf; try discriminate; destruct (ind_finite m') eqn:hf'; try discriminate.
-  all: destruct (lean_of_term G be None (ind_type b)) as [ty|] eqn:ht; [|discriminate].
-  all: destruct (lean_of_term G' be None (ind_type b')) as [ty'|] eqn:ht'; [|discriminate].
+  all: destruct (lean_of_term G be (ind_type b)) as [ty|] eqn:ht; [|discriminate].
+  all: destruct (lean_of_term G' be (ind_type b')) as [ty'|] eqn:ht'; [|discriminate].
   all: cbv zeta.
-  all: destruct (omap (back_ctor G be m b {| bc_kn := k; bc_depth := 0; bc_us := own_levels be |}) (ind_ctors b))
-    as [cs|] eqn:hcs; [|discriminate].
-  all: destruct (omap (back_ctor G' be m' b' {| bc_kn := k'; bc_depth := 0; bc_us := own_levels be |}) (ind_ctors b'))
-    as [cs'|] eqn:hcs'; [|discriminate].
+  all: destruct (omap (back_ctor G be m b k) (ind_ctors b)) as [cs|] eqn:hcs; [|discriminate].
+  all: destruct (omap (back_ctor G' be m' b' k') (ind_ctors b')) as [cs'|] eqn:hcs'; [|discriminate].
   all: intros [= <-] e; injection e; intros; subst; try discriminate.
   all: rewrite (decode_canon_kn _ _ _ _ hk), (decode_canon_kn _ _ _ _ hk'); split; [congruence|].
   all: unfold mib_equiv; cbn [ind_finite ind_npars ind_params ind_bodies ind_universes ind_variance map].
@@ -1164,7 +1062,7 @@ Proof.
   all: destruct (back_ctor_spec _ _ _ _ _ _ _ hx') as (cty' & hr' & hty' & hn').
   all: unfold erase_ctor; rewrite hr, hr'; f_equal;
     [apply name_of_string_inj; congruence|
-     exact (lean_of_term_inj G G' be hnd hag _ _ _ (read_blk G be k href cty _ hty) (read_blk G' be k' href' cty' _ hty'))].
+     exact (lean_of_term_inj G G' be hnd hag _ _ _ hty hty')].
 Qed.
 
 (** *** Recursors
@@ -1233,18 +1131,18 @@ Qed.
 Lemma omap_rules G be npars ctors hs rules :
   List.length hs = List.length ctors ->
   omap (fun '(cd, h) => rule_of G be npars cd h) (combine ctors hs) = Some rules ->
-  omap (lean_of_term G be None) hs = Some (map xru_rhs rules).
+  omap (lean_of_term G be) hs = Some (map xru_rhs rules).
 Proof.
   induction ctors as [|cd ctors ih] in hs, rules |- *; destruct hs as [|h hs]; cbn; try discriminate.
   - now intros _ [= <-].
-  - intros hl. unfold rule_of at 1. destruct (lean_of_term G be None h) as [x|]; [|discriminate].
+  - intros hl. unfold rule_of at 1. destruct (lean_of_term G be h) as [x|]; [|discriminate].
     destruct (omap _ (combine ctors hs)) as [rs|] eqn:hr; [|discriminate]. intros [= <-].
     rewrite (ih hs rs ltac:(lia) hr). reflexivity.
 Qed.
 
 Lemma omap_inj G G' be l l' xs :
   NoDup (unmasked be) -> heads_agree G G' ->
-  omap (lean_of_term G be None) l = Some xs -> omap (lean_of_term G' be None) l' = Some xs ->
+  omap (lean_of_term G be) l = Some xs -> omap (lean_of_term G' be) l' = Some xs ->
   map erase_term l = map erase_term l'.
 Proof.
   intros hnd hag h h'. apply Forall2_map_eq. pose proof (omap_pair _ _ _ _ _ h h') as hp.
@@ -1273,8 +1171,8 @@ Proof.
   rewrite hb, hb'.
   destruct (omap _ (combine (ind_ctors b) hs)) as [rules|] eqn:hrs; [|discriminate].
   destruct (omap _ (combine (ind_ctors b') hs')) as [rules'|] eqn:hrs'; [|discriminate].
-  destruct (lean_of_term G be None (cst_type c)) as [ty|] eqn:ht; [|discriminate].
-  destruct (lean_of_term G' be None (cst_type c')) as [ty'|] eqn:ht'; [|discriminate].
+  destruct (lean_of_term G be (cst_type c)) as [ty|] eqn:ht; [|discriminate].
+  destruct (lean_of_term G' be (cst_type c')) as [ty'|] eqn:ht'; [|discriminate].
   intros [= <- <-] e. injection e; intros; subst.
   rewrite (decode_canon_kn _ _ _ _ hk), (decode_canon_kn _ _ _ _ hk'). split; [congruence|].
   unfold erase_rec, constant_equiv. cbn [cst_type cst_body cst_universes cst_relevance cst_quot]. rewrite hr, hr'.

@@ -19,10 +19,9 @@
       primitive ([quot_fixed]), has one of the same name (after
       [canon_kn]) in [norm_template Σ'].
 
-    Left out: the [Quot] block and the constants [Quot.lift] and
-    [Quot.ind] ([quot_fixed]: compared with fixed terms, up to relevance
-    and [norm_term], not read), and the constructor-parameter
-    certificates (their information is inlined into the constructor
+    Left out: the quotient primitives ([quot_fixed]: compared with fixed
+    constants, up to relevance and [norm_term], not read), and the
+    constructor-parameter certificates (their information is inlined into the constructor
     types that [erase_ind] keeps; they are inert otherwise).
     [lean_back_cover] is for mask 0 only, and leaves out the kernel names
     that do not decode (the quotient certificates and the
@@ -30,7 +29,7 @@
     [m <> 0] that no term refers to may be present in one environment and
     absent in the other.
 
-    The proof rests on the run-time checks of [LeanBack]:
+    The proof rests on the checks the read-back makes ([LeanBack]):
     references and specialisations have the kind of the declaration they
     name, every reading is its own normal form, the result is
     structurally the normal form of the input, the kernel names are
@@ -42,11 +41,10 @@
     hypothesis of [LeanErase.lean_of_term_inj]); a declaration at mask 0
     is its reading in the read-back, and one at a mask [m <> 0] is
     pinned to the input's declaration at [m] ([gen_reading],
-    [cert_reading]); a block refers to itself at its own instance
-    ([own_reference], the hypothesis of [back_ind_inj]).
+    [cert_reading]).
 
     Main results: [lean_back_inj], [lean_back_cover],
-    [heads_agree_of_back], [own_reference]. *)
+    [heads_agree_of_back]. *)
 From Stdlib Require Import List NArith Bool Lia.
 From MetaRocq.Utils Require Import utils bytestring ByteCompare ByteCompareSpec.
 From MetaRocq.Common Require Import BasicAst Kernames Universes.
@@ -594,9 +592,8 @@ Proof.
   destruct (back_quot_cert G _ k c) as [q|] eqn:hb; [|discriminate h].
   destruct (is_canon _ (XDQuot q)) eqn:h3; [|discriminate h].
   exists n, m, c, ns, q. do 6 (split; [first [reflexivity|eassumption]|]).
-  destruct (xq_kind q).
-  all: try (destruct (lookup G (kn n m)) as [p|]; [|discriminate h];
-            destruct (univs_eqb _ _); [|discriminate h]).
+  destruct (lookup G (kn n m)) as [p|]; [|discriminate h].
+  destruct (univs_eqb _ _); [|discriminate h].
   all: destruct (m =? 0)%N eqn:hm;
         [injection h as <-; apply N.eqb_eq in hm; split; [now intros _|intros e; contradiction]|].
   all: apply N.eqb_neq in hm; split; [intros e; contradiction|intros _].
@@ -637,7 +634,7 @@ Proof.
   unfold back_const. destruct (decode_kn k) as [[[n m] []]|]; try discriminate.
   destruct (negb (m =? be_mask be)%N || _) eqn:hc; [discriminate|].
   apply orb_false_iff in hc as [hm _]. apply negb_false_iff, N.eqb_eq in hm. subst m.
-  destruct (lean_of_term _ _ _ _); [|discriminate].
+  destruct (lean_of_term _ _ _); [|discriminate].
   match goal with |- (match ?o with _ => _ end) = _ -> _ => destruct o; [|discriminate] end.
   intros [= <-]. now exists n.
 Qed.
@@ -645,7 +642,7 @@ Qed.
 Lemma back_ind_name G be k mb x :
   back_ind G be k mb = Some x -> exists n, decode_kn k = Some (n, be_mask be, false) /\
     xi_name x = canon_name n /\ xi_univs x = unmasked be /\ xi_recs x = [] /\
-    exists b, Env.ind_bodies mb = [b] /\ omap (back_ctor G be mb b (blk_at be k 0)) (Env.ind_ctors b) = Some (xi_ctors x).
+    exists b, Env.ind_bodies mb = [b] /\ omap (back_ctor G be mb b k) (Env.ind_ctors b) = Some (xi_ctors x).
 Proof.
   unfold back_ind. destruct (is_quot_kn k); [discriminate|].
   destruct (decode_kn k) as [[[n m] []]|]; try discriminate.
@@ -655,7 +652,7 @@ Proof.
   unfold block_body. destruct (Env.ind_bodies mb) as [|b [|]] eqn:hb; try discriminate.
   destruct (match Env.ind_finite mb with Finite => Some true | BiFinite => Some false | CoFinite => None end);
     [|discriminate].
-  destruct (lean_of_term _ _ _ _); [|discriminate]. cbv zeta.
+  destruct (lean_of_term _ _ _); [|discriminate]. cbv zeta.
   destruct (omap _ (Env.ind_ctors b)) as [cs|] eqn:hcs; [|discriminate].
   intros [= <-]. exists n. split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
   exists b. split; [reflexivity|exact hcs].
@@ -670,7 +667,7 @@ Proof.
   apply orb_false_iff in hc as [hm _]. apply negb_false_iff, N.eqb_eq in hm. subst m.
   destruct (rec_heads G k c) as [[[ii ds'] hs]|]; [|discriminate].
   destruct (block_of G (inductive_mind ii)) as [[mb b]|]; [|discriminate].
-  destruct (omap _ _); [|discriminate]. destruct (lean_of_term _ _ _ _); [|discriminate].
+  destruct (omap _ _); [|discriminate]. destruct (lean_of_term _ _ _); [|discriminate].
   intros [= <- <-]. now exists n.
 Qed.
 
@@ -685,7 +682,7 @@ Proof.
   match goal with |- (if ?c then _ else _) = _ -> _ => destruct c eqn:hc; [|discriminate] end.
   apply andb_prop in hc as [hc _]. apply andb_prop in hc as [hc _]. apply andb_prop in hc as [hm _].
   apply N.eqb_eq in hm. subst m.
-  destruct (lean_of_term _ _ _ _); [|discriminate]. intros [= <-]. now exists n.
+  destruct (lean_of_term _ _ _); [|discriminate]. intros [= <-]. now exists n.
 Qed.
 
 (** *** Kernel names of the translation *)
@@ -1082,102 +1079,6 @@ Proof.
   now rewrite (has_class_unique _ _ hLnd hLx _ _ _ hcl hcl').
 Qed.
 
-(** ** A block refers to itself at its own instance *)
-
-Lemma popcount_div2 m : popcount m = (if N.testbit m 0 then 1 else 0) + popcount (N.div2 m).
-Proof. destruct m as [|[p|p|]]; reflexivity. Qed.
-
-Lemma length_filter_map {A B} (f : B -> bool) (g : A -> B) l :
-  List.length (filter f (map g l)) = List.length (filter (fun x => f (g x)) l).
-Proof. induction l as [|a l ih]; cbn; [reflexivity|]. destruct (f (g a)); cbn; now rewrite ih. Qed.
-
-Lemma popcount_count n m :
-  N.shiftr m (N.of_nat n) = 0%N -> popcount m = List.length (filter (fun i => N.testbit m (N.of_nat i)) (seq 0 n)).
-Proof.
-  induction n as [|n ih] in m |- *.
-  - rewrite N.shiftr_0_r. now intros ->.
-  - intros hs. rewrite popcount_div2. change (seq 0 (S n)) with (0 :: seq 1 n). rewrite <- seq_shift.
-    rewrite (ih (N.div2 m)).
-    + assert (e : forall i, N.testbit m (N.of_nat (S i)) = N.testbit (N.div2 m) (N.of_nat i)).
-      { intros i. rewrite N.div2_div, N.div2_bits. f_equal. lia. }
-      cbn [filter]. change (N.of_nat 0) with 0%N.
-      destruct (N.testbit m 0); cbn [List.length]; rewrite length_filter_map; cbv beta;
-        rewrite (filter_ext (fun x => N.testbit m (N.of_nat (S x))) (fun i => N.testbit (N.div2 m) (N.of_nat i)) e);
-        reflexivity.
-    + rewrite N.div2_spec, N.shiftr_shiftr. replace (1 + N.of_nat n)%N with (N.of_nat (S n)) by lia. exact hs.
-Qed.
-
-Lemma length_filter_negb {A} (f : A -> bool) l :
-  List.length (filter f l) + List.length (filter (fun x => negb (f x)) l) = List.length l.
-Proof. induction l as [|a l ih]; cbn; [reflexivity|]. destruct (f a); cbn; lia. Qed.
-
-Lemma length_filter_combine {B} (p : nat -> bool) (l : list nat) (ns : list B) :
-  List.length l = List.length ns ->
-  List.length (filter (fun '(i, _) => p i) (combine l ns)) = List.length (filter p l).
-Proof.
-  induction l as [|i l ih] in ns |- *; destruct ns as [|n ns]; cbn; try discriminate; [reflexivity|].
-  intros e. destruct (p i); cbn; rewrite ih; auto.
-Qed.
-
-Lemma length_unmasked_at ns m :
-  List.length (unmasked_at ns m) = List.length (filter (fun i => negb (N.testbit m (N.of_nat i))) (seq 0 (List.length ns))).
-Proof.
-  unfold unmasked_at. rewrite length_map.
-  apply (length_filter_combine (fun i => negb (N.testbit m (N.of_nat i)))). now rewrite length_seq.
-Qed.
-
-Lemma lean_of_universe_lvar be x n :
-  nth_error (unmasked be) x = Some n -> lean_of_universe be (Universe.of_level (Level.lvar x)) = Some (LvParam n).
-Proof. intros h. unfold lean_of_universe. cbn. now rewrite h. Qed.
-
-Definition unm (m : N) : nat * lean_name -> bool := fun '(i, _) => negb (N.testbit m (N.of_nat i)).
-
-Lemma instance_own be (l : list (nat * lean_name)) i j :
-  map fst l = seq i (List.length l) ->
-  (forall p n, nth_error (map snd (filter (unm (be_mask be)) l)) p = Some n -> nth_error (unmasked be) (j + p) = Some n) ->
-  lean_of_instance_from be (be_mask be) i (List.length l)
-    (map (fun x => Universe.of_level (Level.lvar x)) (seq j (List.length (filter (unm (be_mask be)) l)))) =
-  Some (map (fun '(i, n) => if N.testbit (be_mask be) (N.of_nat i) then LvZero else LvParam n) l).
-Proof.
-  induction l as [|[i0 n0] l ih] in i, j |- *; cbn [List.length map lean_of_instance_from]; intros hf hn;
-    [reflexivity|].
-  cbn [map fst seq] in hf. injection hf as -> hf.
-  cbn [filter unm] in hn |- *. destruct (N.testbit (be_mask be) (N.of_nat i)) eqn:hb; cbn [negb] in hn |- *.
-  - rewrite (ih (S i) j hf hn). reflexivity.
-  - cbn [List.length seq map]. rewrite (lean_of_universe_lvar be j n0).
-    + rewrite (ih (S i) (S j) hf); [reflexivity|]. intros p n h. replace (S j + p) with (j + S p) by lia. apply (hn (S p)). exact h.
-    + rewrite <- (Nat.add_0_r j). apply (hn 0). reflexivity.
-Qed.
-
-Lemma map_fst_combine {A B} (l : list A) (l' : list B) : List.length l = List.length l' -> map fst (combine l l') = l.
-Proof.
-  induction l as [|a l ih] in l' |- *; destruct l'; cbn; try discriminate; [reflexivity|]. intros e. f_equal. auto.
-Qed.
-
-(** The hypothesis of [back_ind_inj]. *)
-Lemma own_reference G be k mb n :
-  lookup G k = Some (Env.InductiveDecl mb) -> univs_ok_at (is_eq0 k) be (Env.ind_universes mb) = true ->
-  decode_kn k = Some (n, be_mask be, false) ->
-  reference_of G be true k (own_instance be) = Some (be_mask be, own_levels be).
-Proof.
-  intros hl hu hd. unfold reference_of, univ_arity. rewrite hd, hl. cbn [is_ind_decl Bool.eqb decl_universes].
-  unfold univs_ok_at in hu. destruct (Env.ind_universes mb) as [|[names cs]]; [discriminate|].
-  apply andb_prop in hu as [hu _]. apply andb_prop in hu as [hu _]. apply andb_prop in hu as [hs hn].
-  apply N.eqb_eq in hs. apply Nat.eqb_eq in hn.
-  set (N := List.length (be_names be)) in *.
-  assert (ha : List.length names + popcount (be_mask be) = N).
-  { rewrite hn. unfold unmasked. rewrite length_unmasked_at, (popcount_count _ _ hs), Nat.add_comm.
-    rewrite (length_filter_negb (fun i => N.testbit (be_mask be) (N.of_nat i))). apply length_seq. }
-  rewrite ha. replace (N.shiftr (be_mask be) (N.of_nat N) =? 0)%N with true by (symmetry; now apply N.eqb_eq).
-  unfold lean_of_instance, own_instance, own_levels.
-  set (l := combine (seq 0 N) (be_names be)).
-  assert (hlen : List.length l = N) by (unfold l; rewrite length_combine, length_seq; lia).
-  assert (hfst : map fst l = seq 0 (List.length l)) by (rewrite hlen; apply map_fst_combine; now rewrite length_seq).
-  assert (hum : unmasked be = map snd (filter (unm (be_mask be)) l)) by reflexivity.
-  rewrite hum, length_map. rewrite <- hlen at 1. rewrite (instance_own be l 0 0 hfst); [reflexivity|].
-  intros p n' h. now rewrite hum.
-Qed.
-
 (** ** Declarations read back alike *)
 
 Lemma entry_decodes ri G s k d s' :
@@ -1186,14 +1087,6 @@ Lemma entry_decodes ri G s k d s' :
 Proof.
   unfold back_entry, need, check, bfail. intros h hq hc. rewrite hq, hc in h. cbv beta iota zeta in h.
   destruct (decode_kn k) as [[[n m] r]|]; [now exists n, m, r|discriminate h].
-Qed.
-
-Lemma back_ind_univs G be k mb x : back_ind G be k mb = Some x -> univs_ok_at (is_eq0 k) be (Env.ind_universes mb) = true.
-Proof.
-  unfold back_ind. destruct (is_quot_kn k); [discriminate|].
-  destruct (decode_kn k) as [[[n m] []]|]; try discriminate.
-  match goal with |- (if ?c then _ else _) = _ -> _ => destruct c eqn:hc; [discriminate|] end.
-  apply orb_false_iff in hc as [hc _]. apply orb_false_iff in hc as [_ hu]. now apply negb_false_iff in hu.
 Qed.
 
 Lemma canon_kn_cert k : is_quot_cert k = true -> canon_kn k = k.
@@ -1336,9 +1229,9 @@ End EnvRead2.
 
 (** ** The theorem *)
 
-(** The [Quot] block and the constants [Quot.lift] and [Quot.ind]: fixed
-    terms, compared with [LeanQuotient]'s, not read (recognised as
-    [back_entry] does, [is_quot_primitive_name]). *)
+(** The quotient primitives: fixed constants, compared with
+    [LeanQuotient]'s, not read (recognised as [back_entry] does,
+    [is_quot_primitive_name]). *)
 Definition quot_fixed (k : kername) : bool :=
   match decode_kn k with
   | Some (n, _, false) => is_quot_primitive_name n
@@ -1498,9 +1391,7 @@ Section Two.
         exists {| be_names := ns; be_mask := m |}.
         split; [exact (decl_env_gen _ _ _ _ _ _ _ hq hd hns)|]. split; [exact (decl_env_gen _ _ _ _ _ _ _ hq' hd' hns')|].
         split; [exact hu|]. cbn [decl_equiv].
-        refine (proj2 (back_ind_inj _ _ _ _ _ _ _ _ hndu hag _ _ hb hb')).
-        * exact (own_reference _ _ _ _ n (In_lookup _ _ _ hnd hin) (back_ind_univs _ _ _ _ _ hb) hd).
-        * exact (own_reference _ _ _ _ n' (In_lookup _ _ _ hnd' hin') (back_ind_univs _ _ _ _ _ hb') hd').
+        exact (proj2 (back_ind_inj _ _ _ _ _ _ _ _ hndu hag hb hb')).
   Qed.
 End Two.
 
@@ -1508,8 +1399,8 @@ End Two.
     file of the same input: their declarations of the same name (after
     [canon_kn]) are equal up to the erasure, at the same universe
     parameters and mask ([be], which [decl_env] determines on either
-    side; its parameters are distinct); the [Quot] block, [Quot.lift] and
-    [Quot.ind] (fixed terms) and the constructor-parameter certificates
+    side; its parameters are distinct); the quotient primitives (fixed
+    constants) and the constructor-parameter certificates
     (inlined into the constructor types) are left out. *)
 Theorem lean_back_inj f Σ Σ' g :
   back_lean f Σ = Some g -> back_lean f Σ' = Some g ->

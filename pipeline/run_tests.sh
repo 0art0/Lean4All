@@ -13,10 +13,9 @@
 #      dialect name or version, a second meta line, a Lean declaration
 #      line in a Rocq file are parse errors;
 #   4. Lean exports (fixtures/lean): of the files of lean4export 3.1,
-#      DirectImport.ndjson and QuotNoSound.ndjson are accepted, that is,
-#      validated against their normal form (and their outputs are
-#      fixpoints), as is QuotImport.ndjson (which declares Quot.sound as
-#      an axiom); Features.ndjson (with partial and unsafe declarations) is
+#      DirectImport.ndjson and QuotNoSound.ndjson are accepted (and their
+#      outputs are fixpoints), as is QuotImport.ndjson (which declares
+#      Quot.sound as an axiom); Features.ndjson (with partial and unsafe declarations) is
 #      rejected; all are DECLINED under --rocq; a Rocq file is DECLINED
 #      under --lean;
 #   5. --reprint prints the lean4export files back byte for byte (the
@@ -25,16 +24,19 @@
 #   6. the crafted Lean exports of fixtures/lean/crafted, against the
 #      verdicts of their manifest (the same exit codes as upstream's OCaml
 #      importer, see the manifest);
-#   7. --bisect names the failing declaration, --explain reports an
-#      accepted Rocq file as validated, and names the reason of the crafted
-#      UNVALIDATED Lean export name_clash (the checker is faithful on every
-#      fixture; name_clash is a false negative of the Lean normal form,
-#      which identifies names that render alike); --back on every accepted
-#      Lean export writes a file that is accepted and whose own --back is
-#      identical (the normal form is a fixpoint end to end), and on a Rocq
-#      file the same file as --back on its checked output (the Rocq normal
-#      form drops match indices, which the checker requires, so it is not
-#      checked again); a run out of stack is DECLINED, and a bad command line is a
+#   7. --bisect names the failing declaration, an accepted Rocq file is
+#      reported (stderr) as plain, admissible or neither, an accepted Lean
+#      export as admissible (its round trip proved; --explain compares the
+#      normal forms anyway, which must agree) or not admissible (the
+#      documented exclusions of export/FORMAT.md section 15), and --explain
+#      names the reason why the excluded name_clash and quot_named_axiom do
+#      not round-trip; --back on every accepted Lean export but these writes
+#      a file that is accepted and whose own --back is identical (the normal
+#      form is a fixpoint end to end), on the exclusions that do not
+#      round-trip it writes nothing, and on a Rocq file it writes the same
+#      file as --back on its checked output (the Rocq normal form drops
+#      match indices, which the checker requires, so it is not checked
+#      again); a run out of stack is DECLINED, and a bad command line is a
 #      usage error (3).
 #   8. optional, skipped with a message when Lean or lean4export is not
 #      available: lean4export's own reader (Export/Parse.lean, compiled
@@ -193,24 +195,95 @@ case "$bisect" in
   *) fail "--bisect did not name a declaration" ;;
 esac
 
-# --explain on an accepted Rocq file (eta_heads: the checker eta-expands
-# its heads, the round-trip check contracts them back).
-explain=$(timeout "$LIMIT" ./checker.exe --explain tests/eta_heads.ndjson 2>&1)
-code=$?
-printf '%-26s explain    %s (%d)\n' eta_heads "$(echo $explain)" "$code"
-case "$explain" in
-  *"validated: the checked environment is the input"*ACCEPT*) [ "$code" -eq 0 ] || fail "--explain: exit $code, expected 0" ;;
-  *) fail "--explain did not report the input as validated" ;;
-esac
+# The report on an accepted Rocq file (stderr, not a verdict): plain
+# (eta_heads: only constant bodies are eta-expanded), not plain but
+# admissible (unplain_type: a bare inductive in a type; cast_type: a cast
+# as a type), not admissible (named_block: a constructor naming its block).
+report() { # report NAME EXPECTED
+  out=$(timeout "$LIMIT" ./checker.exe "tests/$1.ndjson" 2>&1)
+  code=$?
+  printf '%-26s report     %s (%d)\n' "$1" "$(echo "$out" | head -n 1 | cut -c1-40)..." "$code"
+  case "$out" in
+    "$2"*ACCEPT*) [ "$code" -eq 0 ] || fail "$1: exit $code, expected 0" ;;
+    *) fail "$1: not reported as $2" ;;
+  esac
+}
+report eta_heads "plain:"
+report add "plain:"
+report unplain_type "not plain, admissible:"
+report cast_type "not plain, admissible:"
+report named_block "not plain, not admissible:"
+# The report on an accepted Lean export: admissible (consts_admissible,
+# constants; imax_mask, a constant also used at the sort mask 2;
+# no_recs_nonrec, an inductive type without recursor; recs_admissible,
+# parameter-free inductive types with recursors; ctor_bare_head, constructor
+# types the view eta-expands; ctor_self_*, constructor types with a chain
+# headed by their own block; recursors, inductive types with parameters;
+# ctor_param_conv, a constructor parameter of a type convertible to the
+# arity's, with its certificate; DirectImport, AppliedProjection,
+# ProofRecordEta and record_dep_proj, projections in either form;
+# QuotNoSound and quot_primitives, the quotient primitives: the round trip is
+# proved; --explain compares the normal forms anyway, which must agree).
+lean_report() { # lean_report NAME INPUT EXPECTED
+  out=$(timeout "$LIMIT" ./checker.exe --explain "$2" 2>&1)
+  code=$?
+  printf '%-26s report     %s (%d)\n' "$1" "$(echo "$out" | head -n 1 | cut -c1-40)..." "$code"
+  case "$out" in
+    "$3"*"agrees:"*ACCEPT*) [ "$code" -eq 0 ] || fail "$1: exit $code, expected 0" ;;
+    *) fail "$1: not reported as $3 and agreeing" ;;
+  esac
+}
+lean_report consts_admissible fixtures/lean/crafted/consts_admissible.ndjson "admissible:"
+lean_report no_recs_nonrec fixtures/lean/crafted/no_recs_nonrec.ndjson "admissible:"
+lean_report imax_mask fixtures/lean/crafted/imax_mask.ndjson "admissible:"
+lean_report recs_admissible fixtures/lean/crafted/recs_admissible.ndjson "admissible:"
+lean_report ctor_bare_head fixtures/lean/crafted/ctor_bare_head.ndjson "admissible:"
+for name in ctor_self_chain ctor_self_let ctor_self_letfun ctor_self_bare; do
+  lean_report "$name" "fixtures/lean/crafted/$name.ndjson" "admissible:"
+done
+lean_report recursors fixtures/lean/crafted/recursors.ndjson "admissible:"
+lean_report ctor_param_conv fixtures/lean/crafted/ctor_param_conv.ndjson "admissible:"
+lean_report DirectImport fixtures/lean/DirectImport.ndjson "admissible:"
+lean_report AppliedProjection ../tools/lean-template-import/tests/AppliedProjection.ndjson "admissible:"
+lean_report ProofRecordEta ../tools/lean-template-import/tests/ProofRecordEta.ndjson "admissible:"
+lean_report record_dep_proj fixtures/lean/crafted/record_dep_proj.ndjson "admissible:"
+lean_report QuotNoSound fixtures/lean/QuotNoSound.ndjson "admissible:"
+lean_report quot_primitives fixtures/lean/crafted/quot_primitives.ndjson "admissible:"
+lean_report QuotImport fixtures/lean/QuotImport.ndjson "admissible:"
+lean_report quot_sound_axiom fixtures/lean/crafted/quot_sound_axiom.ndjson "admissible:"
 
-# --explain on an UNVALIDATED Lean export: the input has no normal form.
+# Accepted Lean exports that are not admissible (export/FORMAT.md, section
+# 15): ctor_proj, a projection in a constructor type (outside the proved
+# fragment, round-trips), and the false negatives, which do not round-trip.
+no_roundtrip="name_clash quot_named_axiom"
+for name in ctor_proj $no_roundtrip; do
+  out=$(timeout "$LIMIT" ./checker.exe "fixtures/lean/crafted/$name.ndjson" 2>&1)
+  code=$?
+  printf '%-26s report     %s (%d)\n' "$name" "$(echo "$out" | head -n 1 | cut -c1-40)..." "$code"
+  case "$out" in
+    "not admissible:"*ACCEPT) [ "$code" -eq 0 ] || fail "$name: exit $code, expected 0" ;;
+    *) fail "$name: not reported as not admissible" ;;
+  esac
+done
+
+# --explain on Lean exports that do not round-trip: name_clash has no normal
+# form; quot_named_axiom declares an axiom Quot.lift, which the read-back
+# takes for the quotient primitive.
 explain=$(timeout "$LIMIT" ./checker.exe --explain fixtures/lean/crafted/name_clash.ndjson 2>&1)
 code=$?
 printf '%-26s explain    %s (%d)\n' name_clash "$(echo $explain | cut -c1-60)..." "$code"
 case "$explain" in
-  *"First unvalidated declaration: input"*"no normal form"*"equal after canon_name"*UNVALIDATED*)
-    [ "$code" -eq 2 ] || fail "--explain: exit $code, expected 2" ;;
+  *"First differing declaration: input"*"no normal form"*"equal after canon_name"*ACCEPT)
+    [ "$code" -eq 0 ] || fail "--explain: exit $code, expected 0" ;;
   *) fail "--explain did not explain name_clash" ;;
+esac
+explain=$(timeout "$LIMIT" ./checker.exe --explain fixtures/lean/crafted/quot_named_axiom.ndjson 2>&1)
+code=$?
+printf '%-26s explain    %s (%d)\n' quot_named_axiom "$(echo $explain | cut -c1-60)..." "$code"
+case "$explain" in
+  "not admissible:"*"First differing declaration: back-translation"*"not the quotient primitive"*ACCEPT)
+    [ "$code" -eq 0 ] || fail "--explain: exit $code, expected 0" ;;
+  *) fail "--explain did not explain quot_named_axiom" ;;
 esac
 
 # --back: the back-translation of an accepted file is accepted, and its own
@@ -231,8 +304,18 @@ back_fixpoint QuotNoSound fixtures/lean/QuotNoSound.ndjson
 back_fixpoint AppliedProjection ../tools/lean-template-import/tests/AppliedProjection.ndjson
 while read -r name code verdict; do
   case "$name" in '#'*|'') continue ;; esac
+  case " $no_roundtrip " in *" $name "*) continue ;; esac
   [ "$verdict" = ACCEPT ] && back_fixpoint "$name" "fixtures/lean/crafted/$name.ndjson"
 done < fixtures/lean/crafted/manifest
+# The false negatives have no back-translation.
+for name in $no_roundtrip; do
+  b=tests/out/$name.back.ndjson
+  rm -f "$b"
+  timeout "$LIMIT" ./checker.exe --back "$b" "fixtures/lean/crafted/$name.ndjson" > /dev/null 2>&1
+  if [ -f "$b" ]; then
+    printf '%-26s back       written\n' "$name"; fail "--back of $name: expected no back-translation"
+  else printf '%-26s back       none\n' "$name"; fi
+done
 # A Rocq file: the --back of the input and of its checked output agree.
 back_rocq() { # back_rocq NAME INPUT
   b=tests/out/$1.back.ndjson; o=tests/out/$1.checked.ndjson

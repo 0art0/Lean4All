@@ -164,13 +164,52 @@ MetaRocq Quote Recursively Definition quoted_stdlib_nat :=
    PeanoNat.Nat.le_trans).
 
 (** Bare and under-applied inductive types and constructors, which the
-    checker eta-expands over their telescope; the round-trip check
-    contracts them back ([TemplateContract.contract_heads]). *)
+    checker eta-expands over their telescope; they are in constant bodies
+    only, so the input is plain ([TemplateKernelViewErase.types_plain]). *)
 Inductive box_set (A : Set) : Set := mk_box_set : A -> box_set A.
 Definition box_alias := box_set.
 Definition mk_box_nat := mk_box_set nat.
 Definition succ_alias := S.
 MetaRocq Quote Recursively Definition quoted_eta_heads := (box_alias, mk_box_nat, succ_alias).
+
+(** Inputs that are not plain ([TemplateKernelViewErase.types_plain]).
+    [unplain_type]: a type with a bare inductive in argument position,
+    which the checker eta-expands. [cast_type]: a type that is a cast,
+    which the checker removes; both are admissible. [named_block]: [nat]
+    whose successor names [nat] instead of the block's variable; the
+    checker returns the variable, so the input is not admissible; it is
+    accepted with (R1). *)
+Definition apply_set (F : Set -> Set) : Set := F nat.
+Definition boxed_zero : apply_set box_set := mk_box_set nat 0.
+MetaRocq Quote Recursively Definition quoted_unplain_type := boxed_zero.
+Definition env_cast_type : Ast.Env.global_env :=
+  nat_with "cast_type" (Ast.tCast (Ast.tInd nat_ind []) Cast (Ast.tSort Sort.type0))
+    (Some (Ast.tConstruct nat_ind 0 [])).
+Definition anon : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.
+Definition name_successor (c : Ast.Env.constructor_body) : Ast.Env.constructor_body :=
+  if Nat.eqb c.(Ast.Env.cstr_arity) 1 then
+    {| Ast.Env.cstr_name := c.(Ast.Env.cstr_name);
+       Ast.Env.cstr_args := [Ast.Env.vass anon (Ast.tInd nat_ind [])]; Ast.Env.cstr_indices := [];
+       Ast.Env.cstr_type := Ast.tProd anon (Ast.tInd nat_ind []) (Ast.tInd nat_ind []);
+       Ast.Env.cstr_arity := 1 |}
+  else c.
+Definition env_named_block : Ast.Env.global_env :=
+  let Σ := ExportTests.quoted_nat.1 in
+  {| Ast.Env.universes := Σ.(Ast.Env.universes); Ast.Env.retroknowledge := Σ.(Ast.Env.retroknowledge);
+     Ast.Env.declarations := map (fun '(kn, d) => (kn, match d with
+       | Ast.Env.InductiveDecl m => Ast.Env.InductiveDecl
+           {| Ast.Env.ind_finite := m.(Ast.Env.ind_finite); Ast.Env.ind_npars := m.(Ast.Env.ind_npars);
+              Ast.Env.ind_params := m.(Ast.Env.ind_params);
+              Ast.Env.ind_bodies := map (fun b =>
+                {| Ast.Env.ind_name := b.(Ast.Env.ind_name); Ast.Env.ind_indices := b.(Ast.Env.ind_indices);
+                   Ast.Env.ind_sort := b.(Ast.Env.ind_sort); Ast.Env.ind_type := b.(Ast.Env.ind_type);
+                   Ast.Env.ind_kelim := b.(Ast.Env.ind_kelim);
+                   Ast.Env.ind_ctors := map name_successor b.(Ast.Env.ind_ctors);
+                   Ast.Env.ind_projs := b.(Ast.Env.ind_projs);
+                   Ast.Env.ind_relevance := b.(Ast.Env.ind_relevance) |}) m.(Ast.Env.ind_bodies);
+              Ast.Env.ind_universes := m.(Ast.Env.ind_universes);
+              Ast.Env.ind_variance := m.(Ast.Env.ind_variance) |}
+       | d => d end)) Σ.(Ast.Env.declarations) |}.
 
 (** A synthetic environment over [nat] and [Nat.add], for timing: [c n]
     adds its argument to the results of up to [width] earlier constants,
@@ -234,6 +273,10 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
    ("logic", prop, ACCEPT, quoted_logic.1);
    ("le_trans", prop, ACCEPT, quoted_le_trans.1);
    ("eta_heads", sprop, ACCEPT, quoted_eta_heads.1);
+   (* Not plain: an eta-expanded head and a cast in a type, a named block *)
+   ("unplain_type", sprop, ACCEPT, quoted_unplain_type.1);
+   ("cast_type", sprop, ACCEPT, env_cast_type);
+   ("named_block", sprop, ACCEPT, env_named_block);
    ("synthetic_500", sprop, ACCEPT, synthetic_env 8 500);
    ("synthetic_2000", sprop, ACCEPT, synthetic_env 8 2000);
    (* A mutual block *)
@@ -252,9 +295,12 @@ Definition export_tests : list (string * string * string * string) :=
 
 Set Extraction Output Directory "extracted".
 (* [Driver.streamed_main] (proved equal to [TemplateExportPipeline.unified_main]),
-   the guards, reprint, dialect detection and diagnostics are the executable's
-   entry points; [export_tests] is the test generator's. The original main is
-   retained solely for the differential regression executable. *)
+   with [Driver.executable_guard], [Driver.executable_template_guard],
+   [reprint], [detect_dialect], [Driver.bisect], [Driver.explain],
+   [Driver.back_of], [Driver.plain_report] and [Driver.lean_report], are the
+   executable's entry points, [export_tests] the test generator's. The
+   original main is retained solely for the differential regression
+   executable. *)
 Separate Extraction streamed_main TemplateExportPipeline.unified_main executable_guard executable_template_guard
   ImportUnified.reprint ImportUnified.detect_dialect
-  bisect explain back_of export_tests.
+  bisect explain back_of plain_report lean_report export_tests.

@@ -23,6 +23,28 @@ Lemma primitive_free_constant Σ tag :
   primitive_free Σ -> primitive_constant Σ tag = None.
 Proof. intro h. unfold primitive_constant. rewrite h. now destruct tag. Qed.
 
+(** The weaker condition the export of a checked environment needs: no
+    primitive type is registered, so no primitive value is typable.  Unlike
+    [primitive_free], it leaves the other fields of the retroknowledge
+    (Lean's quotient interface) free. *)
+Definition no_primitive_types (Σ : global_env) : Prop :=
+  forall tag, primitive_constant Σ tag = None.
+
+Definition no_primitive_types_retro (r : Retroknowledge.t) : Prop :=
+  r.(Retroknowledge.retro_int63) = None /\ r.(Retroknowledge.retro_float64) = None /\
+  r.(Retroknowledge.retro_string) = None /\ r.(Retroknowledge.retro_array) = None.
+
+Lemma no_primitive_types_retro_spec Σ :
+  no_primitive_types Σ <-> no_primitive_types_retro Σ.(retroknowledge).
+Proof.
+  unfold no_primitive_types, no_primitive_types_retro, primitive_constant. split.
+  - intros h. repeat split; [exact (h primInt)|exact (h primFloat)|exact (h primString)|exact (h primArray)].
+  - intros (h1 & h2 & h3 & h4) []; assumption.
+Qed.
+
+Lemma primitive_free_no_primitive_types Σ : primitive_free Σ -> no_primitive_types Σ.
+Proof. intros h tag. exact (primitive_free_constant Σ tag h). Qed.
+
 Lemma typing_tPrim_absurd {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   {hfree : PrimitiveFree Σ} {Γ p T} : Σ ;;; Γ |- tPrim p : T -> False.
 Proof.

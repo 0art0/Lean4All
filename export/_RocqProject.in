@@ -9,6 +9,8 @@ theories/ExportJsonEnv.v
 theories/TemplateContract.v
 theories/ExportTests.v
 theories/TemplateContractTests.v
+theories/TemplateErase.v
+theories/TemplateEraseTests.v
 theories/LeanAst.v
 theories/LeanFormat.v
 theories/LeanTests.v
@@ -20,6 +22,15 @@ theories/LeanNormPropsTests.v
 theories/LeanBack.v
 theories/LeanErase.v
 theories/LeanBackInj.v
+theories/LeanEquiv.v
+theories/LeanBackSpec.v
+theories/LeanTranslateRun.v
+theories/LeanReadbackTerm.v
+theories/LeanReadbackRec.v
+theories/LeanReadbackCtor.v
+theories/LeanReadback.v
+theories/LeanAdmissible.v
+theories/LeanEquivTests.v
 theories/LeanBackTests.v
 theories/LeanNormTests.v
 theories/LeanBackFixtures.v
