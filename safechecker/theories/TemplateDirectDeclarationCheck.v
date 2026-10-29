@@ -433,6 +433,7 @@ Proof.
   destruct raw as [ty body univs rel quot]; cbn in *. subst quot.
   destruct body as [b|]; [discriminate|].
   apply sq.
+  try (revert computed; rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated); intro computed).
   destruct (direct_quot_sorts_sound _ hsorts) as [hsP [hsu hsv]].
   have names := direct_quot_names_sound _ _ hnames.
   have typed := quot_schema_typed wfΣ q m e hrq hrm hre k kn hsP hsu hsv names.
@@ -656,7 +657,7 @@ End Completeness.
     context and environment witnesses. *)
 Definition direct_declaration_domain {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ relevance rawA rawb
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) :
-    defined (direct_declaration declarations (template_environment_universes constraints retro)
+    defined (direct_declaration declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb).
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [hComparison] [translated]
@@ -667,18 +668,19 @@ Proof.
     (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded Δ wfΔ relevance rawA rawb) as [result [[domain computed] sound]].
+  try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
   exact domain.
 Qed.
 
 Definition check_template_direct_declaration {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ relevance rawA rawb
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) : option sort :=
-  value (direct_declaration declarations (template_environment_universes constraints retro)
+  value (direct_declaration declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
     valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb)
     (direct_declaration_domain declarations levels constraints retro valid_sort guard Γ relevance rawA rawb certificate).
 
 Definition direct_context_domain {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ raw
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) :
-    defined (direct_context declarations (template_environment_universes constraints retro)
+    defined (direct_context declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) guard Γ raw).
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [hComparison] [translated]
@@ -689,11 +691,12 @@ Proof.
     (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded Δ wfΔ raw) as [result [[domain computed] sound]].
+  try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
   exact domain.
 Qed.
 
 Definition check_template_direct_context {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ raw
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) : option (list sort) :=
-  value (direct_context declarations (template_environment_universes constraints retro)
+  value (direct_context declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
     valid_sort (direct_instanceb levels constraints) guard Γ raw)
     (direct_context_domain declarations levels constraints retro valid_sort guard Γ raw certificate).

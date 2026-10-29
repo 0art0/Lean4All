@@ -74,6 +74,9 @@ From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63
 Extract Inductive bytestring.String.t => "Byte_string.t"
   [ "Byte_string.empty" "Byte_string.cons" ] "Byte_string.case".
 Extract Constant bytestring.String.append => "Byte_string.append".
+Extract Constant bytestring.String.eqb => "Byte_string.eqb".
+Extract Constant bytestring.String.compare =>
+  "(fun a b -> match Byte_string.compare a b with 0 -> Eq | n -> if n < 0 then Lt else Gt)".
 
 (** ** The executable *)
 

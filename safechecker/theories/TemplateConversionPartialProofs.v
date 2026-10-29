@@ -354,7 +354,7 @@ Qed.
 Lemma template_generic_whnf_application Γ f args head prefix h result :
  template_local_call (request_whnf Γ f) (Some h) ->
  AstUtils.decompose_app h = (head, prefix) ->
- exec (TemplatePartial.p_application_step Σ Γ head (prefix ++ args)) result ->
+ exec (TemplatePartial.p_application_step Σ universes Γ head (prefix ++ args)) result ->
  template_local_call (request_whnf Γ (Ast.tApp f args)) result.
 Proof.
  intros exposed decomposed continued. template_local_execution.
@@ -377,7 +377,7 @@ Qed.
 
 Lemma template_generic_application_beta Γ na A t a args result :
  template_local_call (request_whnf Γ (Ast.mkApps (Ast.subst0 [a] t) args)) result ->
- exec (TemplatePartial.p_application_step Σ Γ (Ast.tLambda na A t) (a :: args)) result.
+ exec (TemplatePartial.p_application_step Σ universes Γ (Ast.tLambda na A t) (a :: args)) result.
 Proof. apply template_generic_head. Qed.
 
 Lemma template_generic_projection_constructor Γ pr ind k inst args c result :
@@ -603,7 +603,7 @@ Lemma template_generic_application_blocked Γ f args :
  (match f,args with
   | T.tLambda _ _ _,_ :: _ | T.tFix _ _,_ | T.tConst _ _,_ => False
   | _,_ => True end) ->
- exec (TemplatePartial.p_application_step Σ Γ f args) (Some (T.mkApps f args)).
+ exec (TemplatePartial.p_application_step Σ universes Γ f args) (Some (T.mkApps f args)).
 Proof.
  intro blocked. destruct f; try contradiction; try template_local_constructor.
  destruct args; [template_local_constructor|contradiction].
@@ -616,20 +616,23 @@ Lemma template_generic_application_constant_plain Γ kn inst args cb :
  (match cb.(E.cst_quot) with
   | Some MetaRocq.Common.Environment.QuotLift | Some MetaRocq.Common.Environment.QuotInd => False
   | _ => True end) ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tConst kn inst) args)
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tConst kn inst) args)
    (Some (T.mkApps (T.tConst kn inst) args)).
 Proof.
  intros lookup plain.
- cbn [TemplatePartial.p_application_step]. rw lookup.
+ cbn [TemplatePartial.p_application_step].
+ destruct (template_quot_registered universes kn); [|template_local_constructor].
+ rw lookup.
  destruct cb.(E.cst_quot) as [[]|]; try contradiction; template_local_constructor.
 Qed.
 
 Lemma template_generic_application_constant_missing Γ kn inst args :
  (match template_lookup Σ kn with Some (E.ConstantDecl _) => False | _ => True end) ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tConst kn inst) args)
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tConst kn inst) args)
    (Some (T.mkApps (T.tConst kn inst) args)).
 Proof.
  intro missing. cbn [TemplatePartial.p_application_step].
+ destruct (template_quot_registered universes kn); [|template_local_constructor].
  destruct (template_lookup Σ kn) as [[]|]; try contradiction; template_local_constructor.
 Qed.
 
@@ -641,7 +644,12 @@ Definition template_quot_matched (cb : E.constant_body) matched : Prop :=
  | _ => False end.
 
 Local Ltac quot_dispatch lookup kind :=
- cbn [TemplatePartial.p_application_step]; rw lookup;
+ cbn [TemplatePartial.p_application_step];
+ lazymatch goal with
+ | r : template_quot_registered _ _ = true |- _ => rw r
+ | |- template_quot_registered _ _ = true -> _ =>
+   let r := fresh "registered" in intro r; rw r
+ end; rw lookup;
  unfold template_quot_matched in kind;
  let shape := fresh "shape" in
  destruct (E.cst_quot _) as [[]|] eqn:shape; try contradiction; subst;
@@ -651,7 +659,8 @@ Local Ltac quot_dispatch lookup kind :=
 Lemma template_generic_application_quot_short Γ kn inst args cb matched :
  template_lookup Σ kn = Some (E.ConstantDecl cb) -> template_quot_matched cb matched ->
  nth_error args matched = None ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tConst kn inst) args)
+ template_quot_registered universes kn = true ->
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tConst kn inst) args)
    (Some (T.mkApps (T.tConst kn inst) args)).
 Proof.
  intros lookup kind short. quot_dispatch lookup kind.
@@ -662,7 +671,8 @@ Lemma template_generic_application_quot_irrelevant Γ kn inst args cb matched ar
  template_lookup Σ kn = Some (E.ConstantDecl cb) -> template_quot_matched cb matched ->
  nth_error args matched = Some arg ->
  TemplatePartial.template_quot_relevance cb inst matched = Some Irrelevant ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tConst kn inst) args)
+ template_quot_registered universes kn = true ->
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tConst kn inst) args)
    (Some (T.mkApps (T.tConst kn inst) args)).
 Proof.
  intros lookup kind selected relevance. quot_dispatch lookup kind.
@@ -676,7 +686,8 @@ Lemma template_generic_application_quot Γ kn inst args cb matched arg arg' m3 f
  template_local_call (request_whnf Γ arg) (Some arg') ->
  TemplatePartial.p_quot_mk_spine Σ arg' = Some m3 -> nth_error args 3 = Some fn ->
  template_local_call (request_whnf Γ (T.mkApps fn (m3 :: skipn (S matched) args))) result ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tConst kn inst) args) result.
+ template_quot_registered universes kn = true ->
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tConst kn inst) args) result.
 Proof.
  intros lookup kind selected relevance argument spine function child. quot_dispatch lookup kind.
  all: rw selected relevance.
@@ -691,7 +702,8 @@ Lemma template_generic_application_quot_stuck Γ kn inst args cb matched arg arg
  template_local_call (request_whnf Γ arg) (Some arg') ->
  TemplatePartial.p_quot_mk_spine Σ arg' = None ->
  args' = firstn matched args ++ arg' :: skipn (S matched) args ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tConst kn inst) args)
+ template_quot_registered universes kn = true ->
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tConst kn inst) args)
    (Some (T.mkApps (T.tConst kn inst) args')).
 Proof.
  intros lookup kind selected relevance argument stuck split. subst args'. quot_dispatch lookup kind.
@@ -704,7 +716,7 @@ Lemma template_generic_application_fix_irrelevant Γ ds idx args rarg value arg 
  template_unfold false ds idx = Some (rarg,value) ->
  nth_error args rarg = Some arg ->
  template_fix_relevance ds idx = Some Irrelevant ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tFix ds idx) args)
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tFix ds idx) args)
    (Some (T.mkApps (T.tFix ds idx) args)).
 Proof.
  intros unfolded selected relevance.
@@ -714,7 +726,7 @@ Qed.
 
 Lemma template_generic_application_fix_short Γ ds idx args rarg value :
  template_unfold false ds idx = Some (rarg,value) -> nth_error args rarg = None ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tFix ds idx) args)
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tFix ds idx) args)
    (Some (T.mkApps (T.tFix ds idx) args)).
 Proof.
  intros unfolded short.
@@ -729,7 +741,7 @@ Lemma template_generic_application_fix Γ ds idx args rarg value arg arg' ind k 
  AstUtils.decompose_app arg' = (T.tConstruct ind k inst,fields) ->
  template_local_call (request_whnf Γ
    (T.mkApps value (firstn rarg args ++ arg' :: skipn (S rarg) args))) result ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tFix ds idx) args) result.
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tFix ds idx) args) result.
 Proof.
  intros unfolded selected relevance argument constructor child.
  cbn [TemplatePartial.p_application_step TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
@@ -744,7 +756,7 @@ Lemma template_generic_application_fix_stuck Γ ds idx args rarg value arg arg' 
  template_local_call (request_whnf Γ arg) (Some arg') ->
  AstUtils.decompose_app arg' = (head,fields) ->
  (match head with T.tConstruct _ _ _ => False | _ => True end) ->
- exec (TemplatePartial.p_application_step Σ Γ (T.tFix ds idx) args)
+ exec (TemplatePartial.p_application_step Σ universes Γ (T.tFix ds idx) args)
    (Some (T.mkApps (T.tFix ds idx) (firstn rarg args ++ arg' :: skipn (S rarg) args))).
 Proof.
  intros unfolded selected relevance argument decomposed stuck.
@@ -1026,7 +1038,8 @@ End LocalSimulation.
 Section Delta.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations} (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
- (universes : template_universe_comparison).
+ (universes : template_universe_comparison)
+ (quots : template_quot_complete declarations universes).
 Context `{model : template_local_model declarations universes}.
 
 Lemma template_partial_simulate_delta Γ kn cb value inst :
@@ -1245,12 +1258,12 @@ Lemma template_generic_application_dispatch Γ f args h head prefix result
  (exposed : template_local_call (request_whnf Γ f) (Some h))
  (parts : AstUtils.decompose_app h = (head,prefix))
  (execution : template_local_call (request_whnf Γ (Ast.tApp f args)) result) :
- exec (TemplatePartial.p_application_step declarations Γ head (prefix ++ args)) result.
+ exec (TemplatePartial.p_application_step declarations universes Γ head (prefix ++ args)) result.
 Proof.
  template_local_unfold execution.
  change (exec (TemplatePartial.action_bind (TemplatePartial.call_whnf Γ f)
    (fun h => let '(head,prefix) := AstUtils.decompose_app h in
-     TemplatePartial.p_application_step declarations Γ head (prefix ++ args))) result) in execution.
+     TemplatePartial.p_application_step declarations universes Γ head (prefix ++ args))) result) in execution.
  destruct (template_generic_bind_inv declarations universes _ _ _ execution)
    as [[failed same]|[h' [called continued]]].
  - apply template_generic_head_inv in failed.
@@ -1332,6 +1345,7 @@ Qed.
 (** The matched node of a quotient eliminator is reduced the same way. *)
 Lemma template_generic_quot_argument_prefix Γ kn inst cb pre arg suffix arg'
  (lookup : template_lookup declarations kn = Some (Ast.Env.ConstantDecl cb))
+ (registered : template_quot_registered universes kn = true)
  (axiom : cb.(Ast.Env.cst_body) = None)
  (matched : template_quot_matched cb #|pre|)
  (relevant : TemplatePartial.template_quot_relevance cb inst #|pre| = Some Relevant)
@@ -1357,7 +1371,7 @@ Proof.
  { destruct cb.(Ast.Env.cst_quot) as [[]|]; try contradiction.
    all: rw nth_error_app1; [lia|]; rw nth_error_app1; [lia|]; reflexivity. }
  cbn [TemplatePartial.p_application_step] in continued |- *.
- rw lookup in continued |- *.
+ rw registered in continued |- *. rw lookup in continued |- *.
  destruct cb.(Ast.Env.cst_quot) as [[]|] eqn:shape; try contradiction.
  all: rw matched in selected selected' first first' last last' relevant.
  all: unfold TemplatePartial.p_quot_step in continued |- *;
@@ -1370,6 +1384,7 @@ Qed.
 
 Lemma template_generic_head_equal_quot_argument Γ kn inst cb pre arg suffix arg'
  (lookup : template_lookup declarations kn = Some (Ast.Env.ConstantDecl cb))
+ (registered : template_quot_registered universes kn = true)
  (axiom : cb.(Ast.Env.cst_body) = None)
  (matched : template_quot_matched cb #|pre|)
  (relevant : TemplatePartial.template_quot_relevance cb inst #|pre| = Some Relevant) :
@@ -1603,7 +1618,7 @@ Proof.
 Qed.
 
 Lemma template_partial_fix_spine_stop Γ ds idx args
- (continued : template_local_exec (TemplatePartial.p_application_step declarations Γ (Ast.tFix ds idx) args)
+ (continued : template_local_exec (TemplatePartial.p_application_step declarations universes Γ (Ast.tFix ds idx) args)
    (Some (Ast.mkApps (Ast.tFix ds idx) args))) :
  template_local_call (request_whnf Γ (Ast.mkApps (Ast.tFix ds idx) args))
    (Some (Ast.mkApps (Ast.tFix ds idx) args)).
@@ -1618,7 +1633,7 @@ Qed.
 (** A constant spine stops when its application step stops. *)
 Lemma template_partial_constant_spine_stop Γ kn inst args
  (bare : template_local_call (request_whnf Γ (Ast.tConst kn inst)) (Some (Ast.tConst kn inst)))
- (continued : template_local_exec (TemplatePartial.p_application_step declarations Γ (Ast.tConst kn inst) args)
+ (continued : template_local_exec (TemplatePartial.p_application_step declarations universes Γ (Ast.tConst kn inst) args)
    (Some (Ast.mkApps (Ast.tConst kn inst) args))) :
  template_local_call (request_whnf Γ (Ast.mkApps (Ast.tConst kn inst) args))
    (Some (Ast.mkApps (Ast.tConst kn inst) args)).
@@ -1726,6 +1741,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Context `{model : template_local_model declarations universes}.
+Context (quots : template_quot_complete declarations universes).
 
 Definition template_partial_endpoint_guards bound : Prop :=
  forall Γ A B n m s
@@ -1800,12 +1816,12 @@ Proof.
    + exfalso. apply incomplete. split; [lia|].
      assert (5 < S #|args|) by (change (5 < #|a :: args|); apply nth_error_Some; rw selected; discriminate). lia.
    + eapply template_generic_application_quot_short with (cb := trans_constant_body decl);
-       [exact lookup|unfold template_quot_matched; cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; reflexivity|exact selected].
+       [exact lookup|unfold template_quot_matched; cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; reflexivity|exact selected|exact (quots _ _ lookup ltac:(cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; discriminate))].
  - destruct (nth_error (a :: args) 4) as [arg|] eqn:selected.
    + exfalso. apply incomplete. split; [lia|].
      assert (4 < S #|args|) by (change (4 < #|a :: args|); apply nth_error_Some; rw selected; discriminate). lia.
    + eapply template_generic_application_quot_short with (cb := trans_constant_body decl);
-       [exact lookup|unfold template_quot_matched; cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; reflexivity|exact selected].
+       [exact lookup|unfold template_quot_matched; cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; reflexivity|exact selected|exact (quots _ _ lookup ltac:(cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; discriminate))].
 Qed.
 
 (** An eliminator whose application step stops on every extension of its
@@ -1814,7 +1830,7 @@ Lemma template_partial_endpoint_quot Γ c u decl k nodes
  (lookup : template_lookup declarations c = Some (Ast.Env.ConstantDecl (trans_constant_body decl)))
  (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
  (stuck : forall extra, template_local_exec
-   (TemplatePartial.p_application_step declarations (trans_local Γ) (Ast.tConst c u)
+   (TemplatePartial.p_application_step declarations universes (trans_local Γ) (Ast.tConst c u)
      (map (fun a => trans a.(aa_arg)) nodes ++ extra))
    (Some (Ast.mkApps (Ast.tConst c u) (map (fun a => trans a.(aa_arg)) nodes ++ extra)))) :
  template_partial_neutral_endpoint Γ (mkApps (tConst c u) nodes).
@@ -1882,11 +1898,13 @@ Proof.
     + exact bare.
     + exact (template_quot_mk_spine_none wfΣ constants _ blocked).
     + exact (template_spine_selected_split _ _ _ selected').
+    + exact (quots _ _ lookup ltac:(cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; discriminate)).
   - eapply template_generic_application_quot_irrelevant with (cb := trans_constant_body decl) (matched := matched).
     + exact lookup.
     + unfold template_quot_matched. cbn [trans_constant_body Ast.Env.cst_quot]. rw kind. exact index.
     + exact selected'.
     + exact relevance.
+    + exact (quots _ _ lookup ltac:(cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; discriminate)).
 Qed.
 
 Lemma template_partial_endpoint_quot_irrelevant (constants : template_constants_translated Σ declarations)
@@ -1908,6 +1926,7 @@ Proof.
   - rw nth_error_app1; [rw length_map; apply nth_error_Some; rw selected; discriminate|].
     now rw nth_error_map selected.
   - exact relevance.
+  - exact (quots _ _ lookup ltac:(cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; discriminate)).
 Qed.
 
 Local Ltac quot_stuck_endpoint stuck typed cert IH ready :=
@@ -2042,7 +2061,7 @@ Proof.
      destruct (AstUtils.decompose_app (trans annot.(aa_arg))) as [h fields] eqn:parts.
      rw parts in shape. cbn [fst] in shape.
      assert (blocked : template_local_exec
-       (TemplatePartial.p_application_step declarations (trans_local Γ)
+       (TemplatePartial.p_application_step declarations universes (trans_local Γ)
          (Ast.tFix (map template_erased_definition mfix) idx)
          (map (fun a => trans a.(aa_arg)) args))
        (Some (Ast.mkApps (Ast.tFix (map template_erased_definition mfix) idx)
@@ -2248,6 +2267,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Local Abbreviation universes := (template_universes Σ).
 Context `{model : template_local_model declarations universes}.
+Context (quots : template_quot_complete declarations universes).
 
 (** The head evaluator makes head tasks and singleton type comparisons.
     Value comparison requests belong to the comparison part of the induction. *)
@@ -2496,8 +2516,10 @@ Proof.
      (map (fun a => trans a.(aa_arg)) pre ++ trans a.(aa_arg) :: map (fun a => trans a.(aa_arg)) suffix))
    (Ast.mkApps (Ast.tConst c u)
      (map (fun a => trans a.(aa_arg)) pre ++ trans a' :: map (fun a => trans a.(aa_arg)) suffix))).
- eapply template_generic_head_equal_quot_argument with (cb := trans_constant_body decl); [| | | |exact equal].
+ eapply template_generic_head_equal_quot_argument with (cb := trans_constant_body decl); [| | | | |exact equal].
  - exact (constants.1 c decl declared).
+ - exact (quots _ _ (constants.1 c decl declared)
+     ltac:(cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; discriminate)).
  - change (option_map trans decl.(cst_body) = None).
    now rw (PCUICNormalComplete.quot_constant_body wfΣ declared kind).
  - unfold template_quot_matched. cbn. rw kind length_map. exact index.
@@ -2656,7 +2678,7 @@ Lemma template_partial_quot_mk_stop (constants : template_constants_translated �
  template_local_call (request_whnf (trans_local Γ) (trans (mkApps (tConst mk u') nodes)))
    (Some (trans (mkApps (tConst mk u') nodes))).
 Proof.
- destruct (template_partial_endpoint_constant wfΣ Γ mk u' decl' (constants.1 mk decl' declared) declared
+ destruct (template_partial_endpoint_constant wfΣ quots Γ mk u' decl' (constants.1 mk decl' declared) declared
    (PCUICNormalComplete.quot_constant_body wfΣ declared kind)) as [_ spine].
  rw trans_mkApps. apply (spine eq_refl).
  unfold template_spine_completes. cbn [decompose_app decompose_app_rec fst].
@@ -2700,6 +2722,7 @@ Proof.
    + exact spine.
    + exact raw_function.
    + exact continued.
+   + exact (quots _ _ (constants.1 c decl declared) ltac:(cbn [trans_constant_body Ast.Env.cst_quot]; rw kind; discriminate)).
 Qed.
 
 Theorem template_partial_head_step j (cert : C.certified_derivation Σ j) :
@@ -2905,7 +2928,7 @@ Lemma template_partial_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
      head_task_stop := normal |}).
 Proof.
  intros T typed.
- eapply (template_partial_certified_whnf_endpoint wfΣ hInj translated Γ t normal); [|exact typed].
+ eapply (template_partial_certified_whnf_endpoint wfΣ hInj translated quots Γ t normal); [|exact typed].
  intros Δ A B n m r left right lower.
  pose (guard_task := ({| type_task_left := left; type_task_right := right |} :
    template_type_task (Σ := Σ) Δ A B r)).

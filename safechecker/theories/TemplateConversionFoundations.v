@@ -608,6 +608,74 @@ Proof.
       rw other. exact (ih rest tail).
 Qed.
 
+(** Quotient constants survive translation by name, so the names registered
+    by [template_universes] cover every Template declaration carrying a
+    quotient kind. *)
+Lemma template_quot_names_translated ds raw :
+  trans_global_decls ds = Some raw ->
+  template_quot_names_of raw = pcuic_quot_names_of ds.
+Proof.
+  induction ds as [|[name d] ds ih] in raw |- *.
+  - cbn. intros same. inversion same. reflexivity.
+  - unfold trans_global_decls. cbn [map map_option_out option_map fst snd].
+    destruct (trans_global_decl name d) as [rd|] eqn:decl;
+      cbn [option_map]; [|discriminate].
+    destruct (map_option_out _) as [rest|] eqn:tail; [|discriminate].
+    intros same. inversion same; subst raw.
+    unfold template_quot_names_of, pcuic_quot_names_of. cbn [filter snd].
+    specialize (ih rest tail). unfold template_quot_names_of, pcuic_quot_names_of in ih.
+    destruct d as [cb|md]; cbn [trans_global_decl] in decl.
+    + injection decl as <-. cbn [trans_constant_body Ast.Env.cst_quot].
+      destruct (cst_quot cb); cbn [map fst]; now rw ih.
+    + destruct (trans_minductive_body name md); cbn [option_map] in decl; [|discriminate].
+      injection decl as <-. exact ih.
+Qed.
+
+Lemma template_quot_registered_of_names ds kn cb :
+  template_lookup ds kn = Some (Ast.Env.ConstantDecl cb) -> cb.(Ast.Env.cst_quot) <> None ->
+  existsb (fun c => eqb c kn) (template_quot_names_of ds) = true.
+Proof.
+  induction ds as [|[name d] ds ih]; cbn [template_lookup]; [discriminate|].
+  unfold template_quot_names_of. cbn [filter snd].
+  destruct (eqb name kn) eqn:test.
+  - apply ReflectEq.eqb_eq in test. subst name. intros found quot. injection found as ->.
+    destruct (Ast.Env.cst_quot cb); [|contradiction]. cbn [map fst existsb].
+    apply Bool.orb_true_iff. left. apply ReflectEq.eqb_refl.
+  - intros found quot. specialize (ih found quot).
+    unfold template_quot_names_of in ih.
+    destruct d as [cb'|]; [destruct (Ast.Env.cst_quot cb')|]; cbn in ih |- *; try exact ih.
+    rw ih. apply Bool.orb_true_r.
+Qed.
+
+Lemma pcuic_quot_registered_of_lookup ds kn d :
+  lookup_global ds kn = Some (PCUICEnvironment.ConstantDecl d) -> d.(cst_quot) <> None ->
+  existsb (fun c => eqb c kn) (pcuic_quot_names_of ds) = true.
+Proof.
+  induction ds as [|[name decl] ds ih]; cbn [lookup_global fst snd]; [discriminate|].
+  unfold pcuic_quot_names_of. cbn [filter snd].
+  destruct (eqb kn name) eqn:test.
+  - apply ReflectEq.eqb_eq in test. subst name. intros found quot. injection found as ->.
+    destruct (cst_quot d); [|contradiction]. cbn [map fst existsb].
+    apply Bool.orb_true_iff. left. apply ReflectEq.eqb_refl.
+  - intros found quot. specialize (ih found quot). unfold pcuic_quot_names_of in ih.
+    destruct decl as [d'|]; [destruct (cst_quot d')|]; cbn in ih |- *; try exact ih.
+    rw ih. apply Bool.orb_true_r.
+Qed.
+
+Definition template_quot_complete (ds : Ast.Env.global_declarations) (universes : template_universe_comparison) : Prop :=
+  forall kn cb, template_lookup ds kn = Some (Ast.Env.ConstantDecl cb) -> cb.(Ast.Env.cst_quot) <> None ->
+    template_quot_registered universes kn = true.
+
+Lemma template_universes_quot_complete {cf : checker_flags} (Σ : global_env_ext) declarations :
+  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ->
+  template_quot_complete declarations (template_universes Σ).
+Proof.
+  intros translated kn cb found quot. unfold template_quot_registered.
+  change (template_quot_names (template_universes Σ))
+    with (pcuic_quot_names_of Σ.1.(PCUICEnvironment.declarations)).
+  rw -(template_quot_names_translated _ _ translated). exact (template_quot_registered_of_names _ _ _ found quot).
+Qed.
+
 Lemma template_lookup_translated_some ds raw kn d :
   trans_global_decls ds = Some raw -> lookup_global ds kn = Some d ->
   {rd : Ast.Env.global_decl &
@@ -1421,8 +1489,8 @@ Qed.
 
 End CaseReaders.
 
-Lemma template_constraint_instance_eqb constraints retro inst inst' :
-  (template_environment_universes constraints retro).(template_instance_compare) inst inst' =
+Lemma template_constraint_instance_eqb constraints retro quots inst inst' :
+  (template_environment_universes constraints retro quots).(template_instance_compare) inst inst' =
   Some (normal_form_eqb constraints (normal_instance inst) (normal_instance inst')).
 Proof.
   change (Some (forallb2 (normal_universe_eqb constraints) inst inst') =

@@ -222,7 +222,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
           | [] =>
             let prepared := prepare_universes constraints in
             let valid_instance := direct_prepared_instanceb levels prepared in
-            direct_bind (direct_constant_declaration decls (template_prepared_universes prepared retro)
+            direct_bind (direct_constant_declaration decls (template_prepared_universes prepared retro (template_quot_names_of decls))
               (direct_sortb sprop levels) valid_instance (guard Σ) retro kn c)
               (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
           | tags =>
@@ -377,7 +377,7 @@ Proof.
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded kn rawc)
       as [[s|] [computed sound]].
     + eexists. split.
-      * eapply direct_bind_some; [exact computed|apply hasdef_ret].
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
       * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
         { exact (f_equal Ast.Env.cst_universes erased). }
@@ -390,11 +390,11 @@ Proof.
         -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
-    + exists None. split; [now apply direct_bind_none|exact I].
+    + exists None. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). split; [now apply direct_bind_none|exact I].
   - destruct (resources.(direct_env_inductive) Σ decls wfΣ translated kn rawm eq_refl)
       as [[checked|] [computed sound]].
     + exists (Some (Ast.Env.InductiveDecl checked)). split.
-      * eapply direct_bind_some; [exact computed|apply hasdef_ret].
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
       * destruct sound as [[m [[[typed erased] equal] adapted]]].
         apply sq. exists (InductiveDecl m). split; [split; [split|]|].
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
@@ -425,7 +425,7 @@ Proof.
     destruct (direct_global_declaration_correct ds decls wfds translated hretro kn raw)
       as [[checked|] [accepted sound]].
     + exists (Some ((kn, checked) :: decls)). split.
-      * eapply direct_bind_some; [exact computed|].
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|].
         eapply direct_bind_some; [exact accepted|apply hasdef_ret].
       * destruct sound as [[d [[[typed erased] adapted_head] hretro']]]. apply sq. exists ((kn, d) :: ds).
         split; [|exact hretro']. split.
@@ -558,7 +558,7 @@ Proof.
     exists rd. split; [exact erased|exact found]. }
   destruct (direct_constant_declaration_complete settings forward kn c typed)
     as [view [s computed]].
-  eapply direct_bind_some; [exact computed|].
+  try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|].
   change (p_ret (Some (Ast.Env.ConstantDecl
     (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body c)))) ↦
     Some (Ast.Env.ConstantDecl (trans_constant_body c))).

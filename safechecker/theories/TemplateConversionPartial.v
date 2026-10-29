@@ -307,13 +307,15 @@ Definition p_application_step Γ f args : action T.term :=
  match f,args with
    | T.tLambda _ _ body,a::rest => call_whnf Γ (T.mkApps (T.subst0 [a] body) rest)
    | T.tConst kn inst,_ =>
-     match template_lookup Σ kn with
+     if template_quot_registered universes kn then
+     (match template_lookup Σ kn with
      | Some (E.ConstantDecl cb) =>
        match cb.(E.cst_quot) with
        | Some MetaRocq.Common.Environment.QuotLift => p_quot_step Γ f cb inst args 5
        | Some MetaRocq.Common.Environment.QuotInd => p_quot_step Γ f cb inst args 4
        | _ => Some (T.mkApps f args) end
-     | _ => Some (T.mkApps f args) end
+     | _ => Some (T.mkApps f args) end : action T.term)
+     else lift_option (Some (T.mkApps f args))
    | T.tFix ds idx,_ =>
      let* (rarg,body) := template_unfold false ds idx in
      match nth_error args rarg with

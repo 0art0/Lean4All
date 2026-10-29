@@ -421,6 +421,18 @@ Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Context `{model : template_local_model declarations universes}.
 
+Lemma staged_quot_complete : template_quot_complete declarations universes.
+Proof.
+  intros kn cb found quot. unfold declarations in found. rw staged_completed_view_lookup in found.
+  destruct (staged_completed_lookup_translation _ _ _ _ translated found) as [d [look erased]].
+  destruct d as [d|m]; cbn [trans_global_decl] in erased; [|destruct (trans_minductive_body kn m); discriminate].
+  injection erased as <-.
+  unfold template_quot_registered.
+  change (template_quot_names universes) with (pcuic_quot_names_of Σ.1.(PCUICEnvironment.declarations)).
+  apply (pcuic_quot_registered_of_lookup _ _ _ look).
+  cbn [trans_constant_body Ast.Env.cst_quot] in quot. exact quot.
+Qed.
+
 Theorem staged_certified_neutral_endpoint j (cert : C.certified_derivation Σ j) :
  template_partial_neutral_endpoint_statement j cert.
 Proof.
@@ -432,7 +444,7 @@ Proof.
    + unfold trans_local. now rw nth_error_map selected.
    + change (option_map trans decl.(decl_body) = None). now rw empty.
  - intros ready T typed.
-   exact (template_partial_endpoint_constant wfΣ Γ c u decl (staged_declared_constant wfΣ ds translated c decl d) d e).
+   exact (template_partial_endpoint_constant wfΣ staged_quot_complete Γ c u decl (staged_declared_constant wfΣ ds translated c decl d) d e).
  - intros ready T typed.
    destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
    assert (child_ready : template_partial_endpoint_guards (csize cert)).
@@ -522,7 +534,7 @@ Proof.
      destruct (AstUtils.decompose_app (trans annot.(aa_arg))) as [h fields] eqn:parts.
      rw parts in shape. cbn [fst] in shape.
      assert (blocked : template_local_exec
-       (TemplatePartial.p_application_step declarations (trans_local Γ)
+       (TemplatePartial.p_application_step declarations universes (trans_local Γ)
          (Ast.tFix (map template_erased_definition mfix) idx)
          (map (fun a => trans a.(aa_arg)) args))
        (Some (Ast.mkApps (Ast.tFix (map template_erased_definition mfix) idx)
@@ -546,10 +558,10 @@ Proof.
    + exact (template_typed_fix_relevance wfΣ hInj typed e e0 t i).
  (** The eliminators stuck on their matched node are bodyless constant spines,
      which the Template weak head step leaves untouched. *)
- - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
- - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj (staged_constants_translated wfΣ ds translated)) typed.
- - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
- - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj (staged_constants_translated wfΣ ds translated)) typed.
+ - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
+ - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
+ - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
+ - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
 Qed.
 
 Theorem staged_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)

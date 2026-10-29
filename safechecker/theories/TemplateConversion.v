@@ -24,8 +24,29 @@ Record template_universe_comparison := {
   template_instance_compare : Instance.t -> Instance.t -> option bool;
   (** The primitive types registered by the environment; literals are typed
       by the constants recorded here. *)
-  template_retroknowledge : MetaRocq.Common.Environment.Retroknowledge.t
+  template_retroknowledge : MetaRocq.Common.Environment.Retroknowledge.t;
+  (** The names of the constants declared as quotient primitives. The weak
+      head step consults a constant's declaration only when its name is
+      listed here, so ordinary heads cost no environment lookup. *)
+  template_quot_names : list kername
 }.
+
+(** A constant is a candidate quotient eliminator when its name is registered. *)
+Definition template_quot_registered (universes : template_universe_comparison) (kn : kername) : bool :=
+  existsb (fun c => eqb c kn) universes.(template_quot_names).
+
+(** The quotient constants of Template declarations. *)
+Definition template_quot_names_of (ds : E.global_declarations) : list kername :=
+  map fst (filter (fun kd => match kd.2 with
+    | E.ConstantDecl cb => match cb.(E.cst_quot) with Some _ => true | None => false end
+    | _ => false end) ds).
+
+(** The same list read off PCUIC declarations. *)
+Definition pcuic_quot_names_of (ds : PCUICAst.PCUICEnvironment.global_declarations) : list kername :=
+  map fst (filter (fun kd => match kd.2 with
+    | PCUICAst.PCUICEnvironment.ConstantDecl cb =>
+        match cb.(PCUICAst.PCUICEnvironment.cst_quot) with Some _ => true | None => false end
+    | _ => false end) ds).
 
 (** Exact equality settles equal universes. Unequal Type universes and
     instances require a constraint-aware oracle, rather than syntactic rejection. *)
@@ -34,29 +55,33 @@ Definition template_exact_universes : template_universe_comparison :=
       if eqb s s' then Some true else
       match s,s' with Sort.sType _,Sort.sType _ => None | _,_ => Some false end;
     template_instance_compare := fun u v => if eqb u v then Some true else None;
-    template_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |}.
+    template_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty;
+    template_quot_names := [] |}.
 
 (** Reuse the universe decisions of the certified checker. These operations
     consume only universe constraints, sorts and instances; they construct no
     annotated terms or computational term normal forms. *)
 Definition template_prepared_universes (prepared : prepared_universes) (retro : MetaRocq.Common.Environment.Retroknowledge.t)
-  : template_universe_comparison :=
+  (quots : list kername) : template_universe_comparison :=
   let compare := prepared_universe_eq_dec prepared in
   let compare_sort := eq_sort__dec compare in
   {| template_sort_compare := fun s t => Some (if compare_sort s t then true else false);
      template_instance_compare := fun u v =>
        Some (forallb2 (fun x y => if compare x y then true else false) u v);
-     template_retroknowledge := retro |}.
+     template_retroknowledge := retro;
+     template_quot_names := quots |}.
 (** Constraint-only universes register no primitive types. *)
 Definition template_constraint_universes constraints :=
-  template_prepared_universes (prepare_universes constraints) MetaRocq.Common.Environment.Retroknowledge.empty.
+  template_prepared_universes (prepare_universes constraints) MetaRocq.Common.Environment.Retroknowledge.empty [].
 (** The universes of an environment also carry its registered primitive types. *)
-Definition template_environment_universes constraints (retro : MetaRocq.Common.Environment.Retroknowledge.t) :=
-  template_prepared_universes (prepare_universes constraints) retro.
+Definition template_environment_universes constraints (retro : MetaRocq.Common.Environment.Retroknowledge.t)
+  (quots : list kername) :=
+  template_prepared_universes (prepare_universes constraints) retro quots.
 (** The universes and primitive types of a PCUIC environment. *)
 Definition template_universes (Σ : PCUICAst.PCUICEnvironment.global_env_ext) :=
   template_environment_universes (PCUICAst.PCUICLookup.global_ext_constraints Σ)
-    Σ.1.(PCUICAst.PCUICEnvironment.retroknowledge).
+    Σ.1.(PCUICAst.PCUICEnvironment.retroknowledge)
+    (pcuic_quot_names_of Σ.1.(PCUICAst.PCUICEnvironment.declarations)).
 
 Lemma template_universes_retroknowledge (Σ : PCUICAst.PCUICEnvironment.global_env_ext) :
   (template_universes Σ).(template_retroknowledge) = Σ.1.(PCUICAst.PCUICEnvironment.retroknowledge).

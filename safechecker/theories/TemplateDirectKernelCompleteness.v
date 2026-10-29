@@ -65,7 +65,7 @@ Proof.
       destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased' found]].
       exists rd. split; [exact erased'|exact found]. }
     destruct (direct_constant_declaration_complete settings forward kn cd valid) as [view [s computed]].
-    eapply direct_bind_some; [exact computed|]. rw view. apply hasdef_ret.
+    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|]. rw view. apply hasdef_ret.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
     assert (res : direct_inductive_resources guard) by (constructor; assumption).

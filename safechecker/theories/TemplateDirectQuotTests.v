@@ -344,7 +344,7 @@ Definition quot_test_lift :=
     [quot_test_bool; quot_test_r; quot_test_bool; quot_test_f; quot_test_h; quot_test_mk].
 
 Definition quot_test_isconv t u :=
-  isconv_template_split quot_test_declarations (template_constraint_universes UnivConstraintSet.empty)
+  isconv_template_split quot_test_declarations (template_environment_universes UnivConstraintSet.empty MetaRocq.Common.Environment.Retroknowledge.empty (template_quot_names_of quot_test_declarations))
     [] quot_test_bool Sort.type0 t u.
 
 Example quot_lift_mk_reduces :

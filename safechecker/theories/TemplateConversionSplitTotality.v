@@ -1038,7 +1038,7 @@ Local Instance completed_source_reader : template_split_source_reader Σ declara
   template_completed_source_reader wfΣ declarations translated universes.
 Let completed_view := template_completed_environment_view wfΣ declarations translated.
 Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
-  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes).
+  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes) (TemplateConversionFoundations.TemplateConversionEnvironment.template_universes_quot_complete Σ declarations translated).
 
 (** Independent binder contexts and assigned types are retained throughout
     the proof. The runtime request contains only their Template erasures. *)
@@ -1208,7 +1208,7 @@ Local Instance completed_source_reader : template_split_source_reader Σ declara
   template_completed_source_reader wfΣ declarations translated universes.
 Let completed_view := template_completed_environment_view wfΣ declarations translated.
 Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
-  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes).
+  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes) (TemplateConversionFoundations.TemplateConversionEnvironment.template_universes_quot_complete Σ declarations translated).
 Let body := TemplateSplit.step declarations universes.
 Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
 
@@ -1548,7 +1548,7 @@ Local Instance completed_source_reader : template_split_source_reader Σ declara
   template_completed_source_reader wfΣ declarations translated universes.
 Let completed_view := template_completed_environment_view wfΣ declarations translated.
 Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
-  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes).
+  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes) (TemplateConversionFoundations.TemplateConversionEnvironment.template_universes_quot_complete Σ declarations translated).
 Let body := TemplateSplit.step declarations universes.
 
 Lemma template_split_types_total (parent : template_type_origin (Σ := Σ)) :

@@ -125,7 +125,7 @@ Proof.
   cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.u
     TemplateDirectInductiveCheck.params trans_mutual_signature trans_inductive_signature
     signature_bodies signature_params signature_universes signature_indices].
-  rw length_map rawctors. exact checked.
+  try unfold TemplateStagedBlockConstructors.staged_prepared_block_constructors. try rw (staged_quot_names_translated _ _ translated). rw length_map rawctors. exact checked.
 Qed.
 
 Theorem direct_inductive_bodies_complete i bodies raws
@@ -190,7 +190,7 @@ Proof.
     _ guardPending completePending 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies)
     (direct_all_bodies_selected md.(ind_bodies)) (onInductives valid) (direct_translated_bodies kn md raw erased)).
   unfold direct_inductive, direct_raw_ext, direct_prefix. cbn. rw rawown.
-  unfold direct_arities_worker, direct_prepared_arities_worker. rw rawown.
+  unfold direct_arities_worker, direct_prepared_arities_worker. rw rawown. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
   eapply direct_bind_some; [exact arity|]. eapply direct_bind_some; [exact bodies|].
   unfold direct_finished_block. rw -signature. destruct raw. apply hasdef_ret.
 Qed.

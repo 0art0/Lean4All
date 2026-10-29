@@ -129,7 +129,7 @@ Proof.
     (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) valid_sort valid_instance
     sorts instances guard guard_sound params wfparams raw.(Ast.Env.ind_indices))
     as [[ss|] [checked sound]].
-  2: { exists None. split; [rw -params_view; now apply direct_bind_none|exact I]. }
+  all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [rw -params_view; now apply direct_bind_none|exact I]. }
   destruct sound as [[indices [[wfindices erased] recorded]]].
   eexists. split.
   - rw -params_view. eapply direct_bind_some; [exact checked|apply hasdef_ret].
@@ -156,9 +156,9 @@ Proof.
   - cbn [direct_arity_bodies].
     destruct (direct_arity_body_correct params raw_params raw wfparams params_view)
       as [[signature|] [head sound]].
-    2: { exists None. split; [now apply direct_bind_none|exact I]. }
+    all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [now apply direct_bind_none|exact I]. }
     destruct ih as [[signatures|] [tail restSound]].
-    2: { exists None. split; [eapply direct_bind_some; [exact head|now apply direct_bind_none]|exact I]. }
+    all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [eapply direct_bind_some; [exact head|now apply direct_bind_none]|exact I]. }
     exists (Some (signature :: signatures)). split.
     + eapply direct_bind_some; [exact head|]. eapply direct_bind_some; [exact tail|apply hasdef_ret].
     + destruct sound as [[indices [[[wfindices sorted] relevant] erased]]].
@@ -196,12 +196,12 @@ Proof.
     (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) valid_sort valid_instance
     sorts instances guard guard_sound [] localenv_nil raw.(Ast.Env.ind_params))
     as [[ss|] [checked sound]].
-  2: { exists None. split; [now apply direct_bind_none|exact I]. }
+  all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [now apply direct_bind_none|exact I]. }
   destruct sound as [[params [[wfparams erased] recorded]]].
   rw app_context_nil_l in wfparams.
   destruct (direct_arity_bodies_correct params raw.(Ast.Env.ind_params) raw.(Ast.Env.ind_bodies)
     wfparams erased) as [[signatures|] [checkedBodies bodiesSound]].
-  2: { exists None. split; [eapply direct_bind_some; [exact checked|now apply direct_bind_none]|exact I]. }
+  all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [eapply direct_bind_some; [exact checked|now apply direct_bind_none]|exact I]. }
   eexists. split.
   - eapply direct_bind_some; [exact checked|].
     eapply direct_bind_some; [exact checkedBodies|apply hasdef_ret].
@@ -360,7 +360,7 @@ Inductive direct_arity_certificate {gc : GuardChecker} (declarations : Ast.Env.g
     direct_arity_certificate declarations univs udecl retro valid_sort guard.
 
 Definition direct_prepared_arities_worker declarations univs prepared retro valid_sort guard kn raw :=
-  direct_arities declarations (template_prepared_universes prepared retro)
+  direct_arities declarations (template_prepared_universes prepared retro (template_quot_names_of declarations))
     valid_sort (direct_prepared_instanceb (direct_ext_levels univs raw.(Ast.Env.ind_universes)) prepared)
     guard kn univs raw.
 
@@ -378,7 +378,7 @@ Proof.
   destruct (direct_arities_correct wfΣ hInj hHeads hNorm hComparison translated valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _) guard guarded kn raw own)
     as [result [[domain computed] sound]].
-  exact domain.
+  try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exact domain.
 Qed.
 
 Definition check_template_direct_arities {gc : GuardChecker} declarations univs retro valid_sort guard kn raw certificate :
@@ -401,6 +401,7 @@ Proof.
   destruct (direct_arities_correct wfΣ hInj hHeads hNorm hComparison translated valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _) guard guarded kn raw own)
     as [result [actual sound]].
+  revert computed. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). intro computed.
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
   destruct sound as [[m [[wfAr erased] univsM]]]. apply sq. exists cf, Σ, m.
   split; [split; [split; assumption|exact univsM]|].
@@ -422,5 +423,6 @@ Theorem check_template_direct_arities_complete {cf : checker_flags} {gc : GuardC
 Proof.
   apply (proj1 (hasdef_equiv _ _ _)). unfold direct_arities_worker, direct_prepared_arities_worker. rw own.
   pose proof (complete := direct_arities_complete settings translated kn md raw typed fresh udecl erased).
+  revert complete. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). intro complete.
   rw valid_instance in complete. exact complete.
 Qed.

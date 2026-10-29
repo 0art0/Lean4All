@@ -79,7 +79,7 @@ Proof.
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded kn rawc)
       as [[s|] [computed sound]].
     + eexists. split.
-      * eapply direct_bind_some; [exact computed|apply hasdef_ret].
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
       * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
         { exact (f_equal Ast.Env.cst_universes erased). }
@@ -91,19 +91,19 @@ Proof.
         -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
-    + exists None. split; [now apply direct_bind_none|exact I].
+    + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exists None. split; [now apply direct_bind_none|exact I].
   - assert (res : direct_inductive_resources guard) by (constructor; assumption).
     destruct (direct_inductive_sound guard res Σ decls wfΣ translated kn rawm eq_refl (hretroW := retroknowledge_wellformed_of_env Σ hretro))
       as [[checked|] [computed sound]].
     + exists (Some (Ast.Env.InductiveDecl checked)). split.
-      * eapply direct_bind_some; [exact computed|apply hasdef_ret].
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
       * destruct sound as [[m [[typed erased] equal]]]. apply sq. exists (InductiveDecl m). split; [split|].
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. rw equal. exact udecl.
            ++ cbn. rw equal. exact typed.
         -- cbn. now rw erased.
         -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl _ e. discriminate e.
-    + exists None. split; [now apply direct_bind_none|exact I].
+    + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
 Theorem direct_kernel_declarations_correct raws :
@@ -121,16 +121,16 @@ Proof.
   - exists (Some []). split; [apply hasdef_ret|]. apply sq. exists [].
     split; [split; [constructor|reflexivity]|apply retroknowledge_wellformed_nil].
   - destruct ih as [[decls|] [computed sound]].
-    2: { exists None. split; [now apply direct_bind_none|exact I]. }
+    all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [now apply direct_bind_none|exact I]. }
     destruct sound as [[ds [[wfds translated] hretro]]].
     destruct (direct_kernel_declaration_correct ds decls wfds translated hretro kn raw)
       as [[checked|] [accepted sound]].
     + exists (Some ((kn, checked) :: decls)). split.
-      * eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact accepted|apply hasdef_ret].
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact accepted|apply hasdef_ret].
       * destruct sound as [[d [[typed erased] hretro']]]. apply sq. exists ((kn, d) :: ds). split; [split|exact hretro'].
         -- constructor; assumption.
         -- now apply trans_global_declarations_cons.
-    + exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|now apply direct_bind_none].
+    + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|now apply direct_bind_none].
 Qed.
 End Correctness.
 
@@ -147,12 +147,12 @@ Proof.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   destruct (direct_kernel_declarations_correct guard resources raw.(Ast.Env.universes)
     raw.(Ast.Env.retroknowledge) univs raw.(Ast.Env.declarations)) as [[ds|] [computed sound]].
-  - eexists. split; [eapply direct_bind_some; [exact computed|apply hasdef_ret]|].
+  - try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eexists. split; [eapply direct_bind_some; [exact computed|apply hasdef_ret]|].
     destruct sound as [[decls [[wfdecls translated] hretro]]]. apply sq.
     exists (mk_global_env raw.(Ast.Env.universes) decls raw.(Ast.Env.retroknowledge)). split; [split|exact hretro].
     + exact (univs, wfdecls).
     + unfold trans_global_env. cbn [declarations universes retroknowledge]. now rw translated.
-  - exists None. split; [now apply direct_bind_none|exact I].
+  - try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
 (** What the checker assumes besides the guard, whose coincidence with the

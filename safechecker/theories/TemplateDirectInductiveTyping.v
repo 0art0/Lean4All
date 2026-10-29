@@ -66,12 +66,12 @@ Proof.
     cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.u
       TemplateDirectInductiveCheck.params trans_mutual_signature trans_inductive_signature
       signature_bodies signature_params signature_universes signature_indices].
-    rw length_map. exact computed.
+    try unfold staged_prepared_block_constructors. try rw (staged_quot_names_translated _ _ translated). rw length_map. exact computed.
   - exists None. split; [|exact I]. unfold direct_inductive_body. apply direct_bind_none.
     cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.u
       TemplateDirectInductiveCheck.params trans_mutual_signature trans_inductive_signature
       signature_bodies signature_params signature_universes signature_indices].
-    rw length_map. exact computed.
+    try unfold staged_prepared_block_constructors. try rw (staged_quot_names_translated _ _ translated). rw length_map. exact computed.
 Qed.
 End Body.
 

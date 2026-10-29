@@ -18,8 +18,8 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition staged_prepared_named_constructor ds levels prepared retro valid_sort guard kn i u params indices raw :=
-  @direct_named_constructor (staged_completed_view ds) (template_prepared_universes prepared retro)
-    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared retro))
+  @direct_named_constructor (staged_completed_view ds) (template_prepared_universes prepared retro (staged_quot_names_of ds))
+    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared retro (staged_quot_names_of ds)))
     valid_sort (direct_prepared_instanceb levels prepared) guard kn i u params indices raw.
 
 Definition staged_named_constructor ds levels constraints retro valid_sort guard kn i u params indices raw :=
@@ -61,6 +61,7 @@ Proof.
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded kn i u md.(ind_params)@[u] id.(ind_indices)@[u] id.(ind_sort)@[u] raw parameters_wf context)
     as [result [computed sound]].
+  try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_quot_names_translated _ _ translated).
   destruct computed as [domain computed]. exact domain.
 Qed.
 
@@ -99,7 +100,7 @@ Proof.
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded kn i u md.(ind_params)@[u] id.(ind_indices)@[u] id.(ind_sort)@[u] raw parameters_wf context)
     as [result [execution sound]].
-  assert (result = Some data) by (eapply direct_hasdef_unique; [exact execution|exact computed]).
+  try unfold staged_named_constructor in computed; try unfold staged_prepared_named_constructor in computed; try rw (staged_quot_names_translated _ _ translated) in computed. try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_quot_names_translated _ _ translated). assert (result = Some data) by (eapply direct_hasdef_unique; [exact execution|exact computed]).
   subst result.
   destruct (direct_named_constructor_formation wfΣ kn i u _ _ md id raw data declared consistent eq_refl eq_refl sound)
     as [[cd [[[[[[[shape arity] wfargs] inst] typed] erased] args_sorts] adapted]]].
@@ -133,6 +134,6 @@ Proof.
     ds translated valid_sort sorts guard sound_guard complete_guard).
   destruct (direct_named_constructor_complete settings kn i u params indices args xs s r raw
     wfargs wfindices inst typed rawargs rawindices rawtype rawarity) as [ss computed].
-  exists ss. exact (proj1 (hasdef_equiv _ _ _) computed).
+  exists ss. try unfold check_template_staged_named_constructor; try (match goal with |- value _ ?d = _ => generalize d end); try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_quot_names_translated _ _ translated); try intro hdom. exact (proj1 (hasdef_equiv _ _ _) computed).
 Qed.
 End Completeness.

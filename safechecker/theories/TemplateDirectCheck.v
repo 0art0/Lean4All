@@ -780,13 +780,14 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 
 Definition template_direct_infer_domain raw Γ
     (context_certificate : ∥ ∑ Δ, wf_local Σ Δ * (trans_local Δ = Γ) ∥) :
-    defined (template_direct_infer declarations (template_environment_universes constraints retro)
+    defined (template_direct_infer declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) raw Γ).
 Proof.
   destruct wfΣ as [wfΣ0], hInj as [hInj0], hHeads as [hQuot0], hretroW as [retro0], hNorm as [hNorm0],
     hComparison as [hComparison0], translated as [translated0],
     context_certificate as [[Δ [wfΔ erased]]].
   subst Γ levels constraints retro.
+  try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated0).
   exact (template_direct_infer_total wfΣ0 hInj0 hNorm0 hComparison0
     (completed_direct_environment_contract wfΣ0 declarations translated0)
     (completed_direct_conversion_contract wfΣ0 hInj0 hQuot0 hNorm0 hComparison0 declarations translated0)
@@ -812,7 +813,7 @@ Inductive direct_checking_certificate {gc : GuardChecker} (declarations : E.glob
 
 Definition direct_certificate_domain {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) :
-    defined (template_direct_infer declarations (template_environment_universes constraints retro)
+    defined (template_direct_infer declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) raw Γ).
 Proof.
   destruct certificate as [cf gcc Σ wfΣ hInj hHeads hretroW hNorm hComparison translated lvs agrees retroEq sorts context].
@@ -822,7 +823,7 @@ Qed.
 
 Definition infer_template_direct {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) : option T.term :=
-  value (template_direct_infer declarations (template_environment_universes constraints retro)
+  value (template_direct_infer declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
     valid_sort (direct_instanceb levels constraints) raw Γ)
     (direct_certificate_domain declarations levels constraints retro valid_sort raw Γ certificate).
 
@@ -837,6 +838,7 @@ Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [hComparison] [translated]
     lvs agrees retroEq sorts [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
+  revert computed. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). intro computed.
   destruct (template_direct_infer_sound wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
     (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated)

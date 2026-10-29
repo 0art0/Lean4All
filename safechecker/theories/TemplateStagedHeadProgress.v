@@ -210,9 +210,9 @@ Proof.
         dmk : declared_constant _ ?mk ?decl', kmk : cst_quot ?decl' = Some QuotMk,
         d : declared_constant _ c ?decl, kd : cst_quot ?decl = Some QuotLift,
         targ : typing _ _ (aa_arg n6) ?Tq, rel : is_relevant _ _ _ ?Tq |- _ =>
-        refine (template_partial_constructor_quot wfΣ hInj (staged_constants_translated wfΣ ds translated) Γ c u decl QuotLift ([n1; n2; n3; n4; n5; n6] ++ outer)
+        refine (template_partial_constructor_quot wfΣ hInj (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ c u decl QuotLift ([n1; n2; n3; n4; n5; n6] ++ outer)
           X 5 n6 mk3 n4 Tq (Some value) d kd eq_refl typed_flat eq_refl eq_refl _ _ targ rel next);
-        rw spine; [exact (template_partial_quot_mk_stop wfΣ (staged_constants_translated wfΣ ds translated) Γ mk u' decl' [mk1; mk2; mk3'] dmk kmk)
+        rw spine; [exact (template_partial_quot_mk_stop wfΣ (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ mk u' decl' [mk1; mk2; mk3'] dmk kmk)
                   |exact (template_quot_mk_spine_some (staged_constants_translated wfΣ ds translated) mk u' decl' mk1 mk2 mk3' dmk kmk)]
       end
     end.
@@ -227,7 +227,7 @@ Proof.
       apply readback;
       destruct (template_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison (pre := [n1; n2; n3; n4; n5]) (suffix := outer) n6 d kd eq_refl
         (Tq; (targ, rel)) flat_parent) as [inner smaller];
-      exact (template_partial_reducing_quot_argument wfΣ hInj hHeads hNorm hComparison (staged_constants_translated wfΣ ds translated) Γ c u decl QuotLift [n1; n2; n3; n4; n5] n6 outer Tq
+      exact (template_partial_reducing_quot_argument wfΣ hInj hHeads hNorm hComparison (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ c u decl QuotLift [n1; n2; n3; n4; n5] n6 outer Tq
         d kd eq_refl targ rel
         (fun x y typed step => template_head_step_mkApps Γ _ _ outer
           (C.dn_quot_lift_arg Σ Γ c u decl n1 n2 n3 n4 n5 (template_replace_argument n6 x) y Tq d kd typed rel step))
@@ -254,9 +254,9 @@ Proof.
         dmk : declared_constant _ ?mk ?decl', kmk : cst_quot ?decl' = Some QuotMk,
         d : declared_constant _ c ?decl, kd : cst_quot ?decl = Some QuotInd,
         targ : typing _ _ (aa_arg n5) ?Tq, rel : is_relevant _ _ _ ?Tq |- _ =>
-        refine (template_partial_constructor_quot wfΣ hInj (staged_constants_translated wfΣ ds translated) Γ c u decl QuotInd ([n1; n2; n3; n4; n5] ++ outer)
+        refine (template_partial_constructor_quot wfΣ hInj (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ c u decl QuotInd ([n1; n2; n3; n4; n5] ++ outer)
           X 4 n5 mk3 n4 Tq (Some value) d kd eq_refl typed_flat eq_refl eq_refl _ _ targ rel next);
-        rw spine; [exact (template_partial_quot_mk_stop wfΣ (staged_constants_translated wfΣ ds translated) Γ mk u' decl' [mk1; mk2; mk3'] dmk kmk)
+        rw spine; [exact (template_partial_quot_mk_stop wfΣ (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ mk u' decl' [mk1; mk2; mk3'] dmk kmk)
                   |exact (template_quot_mk_spine_some (staged_constants_translated wfΣ ds translated) mk u' decl' mk1 mk2 mk3' dmk kmk)]
       end
     end.
@@ -271,7 +271,7 @@ Proof.
       apply readback;
       destruct (template_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison (pre := [n1; n2; n3; n4]) (suffix := outer) n5 d kd eq_refl
         (Tq; (targ, rel)) flat_parent) as [inner smaller];
-      exact (template_partial_reducing_quot_argument wfΣ hInj hHeads hNorm hComparison (staged_constants_translated wfΣ ds translated) Γ c u decl QuotInd [n1; n2; n3; n4] n5 outer Tq
+      exact (template_partial_reducing_quot_argument wfΣ hInj hHeads hNorm hComparison (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ c u decl QuotInd [n1; n2; n3; n4] n5 outer Tq
         d kd eq_refl targ rel
         (fun x y typed step => template_head_step_mkApps Γ _ _ outer
           (C.dn_quot_ind_arg Σ Γ c u decl n1 n2 n3 n4 (template_replace_argument n5 x) y Tq d kd typed rel step))
