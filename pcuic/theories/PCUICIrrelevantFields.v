@@ -7,6 +7,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICEquality PCUICRenameTyp PCUICUnivSubst PCUICLiftSubst.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 Definition assumptions_prop (Δ : context) :=
@@ -54,7 +59,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma irrelevant_ind_sort {ind md id} :
   declared_inductive Σ ind md id ->
   id.(ind_relevance) = Irrelevant -> id.(ind_sort) = sSProp.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hr. pose proof (h := ind_relevance_compat (on_declared_inductive hd).2).
   rw hr in h. destruct id.(ind_sort); [reflexivity|discriminate h|discriminate h].
 Qed.
@@ -64,7 +69,7 @@ Lemma irrelevant_ind_singleton {ind md id cd} :
   id.(ind_relevance) = Irrelevant ->
   (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   nth_error id.(ind_ctors) 0 = Some cd -> id.(ind_ctors) = [cd].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hr helim hn.
   pose proof (hsort := irrelevant_ind_sort hd hr).
   assert (hkelim : id.(ind_kelim) = Some IntoAny).
@@ -79,7 +84,7 @@ Lemma irrelevant_constructor_indices_cover {ind md id cd} :
   declared_inductive Σ ind md id -> id.(ind_relevance) = Irrelevant ->
   (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   nth_error id.(ind_ctors) 0 = Some cd -> constructor_indices_cover cd.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hr helim hn.
   pose proof (hsort := irrelevant_ind_sort hd hr).
   pose proof (hctors := irrelevant_ind_singleton hd hr helim hn).
@@ -114,7 +119,7 @@ Lemma irrelevant_constructor_fields {ind md id cd} :
   (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   nth_error id.(ind_ctors) 0 = Some cd ->
   constructor_fields_are_proofs cd = true -> assumptions_prop cd.(cstr_args).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hr helim hn fields.
   assert (hdc : declared_constructor Σ (ind, 0) md id cd) by exact (conj hd hn).
   destruct (on_declared_constructor hdc) as [[_ _] [cs [ecs onc]]].
@@ -129,7 +134,7 @@ Lemma irrelevant_branch_fields {ind md id cd p br} :
   constructor_fields_are_proofs cd = true ->
   eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd) ->
   assumptions_prop (case_branch_context ind md p (forget_types br.(bcontext)) cd).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hr helim hn fields ha.
   rw (case_branch_context_eq ha) /inst_case_branch_context /inst_case_context /subst_context.
   apply assumptions_prop_fold, assumptions_prop_instance.
@@ -143,7 +148,7 @@ Lemma irrelevant_constructor_fields_no_indices {ind md id cd} :
   (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   nth_error id.(ind_ctors) 0 = Some cd -> id.(ind_indices) = [] ->
   assumptions_prop cd.(cstr_args).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hr helim hn noindices.
   pose proof (covered := irrelevant_constructor_indices_cover hd hr helim hn).
   assert (hdc : declared_constructor Σ (ind, 0) md id cd) by exact (conj hd hn).
@@ -174,3 +179,7 @@ Proof.
 Qed.
 
 End Fields.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

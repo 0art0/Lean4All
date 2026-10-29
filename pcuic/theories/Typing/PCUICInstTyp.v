@@ -21,6 +21,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Equations With UIP.
 
 Open Scope sigma_scope.
@@ -41,7 +46,7 @@ Lemma well_subst_Up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ na sA A} :
   wf_local Σ (Δ ,, vass na sA A.[σ]) ->
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Δ ,, vass na sA A.[σ] ⊢ ⇑ σ : Γ ,, vass na sA A.
-Proof using Type gcc.
+Proof using Type gcc positivity_stable.
   intros hΔ h. split.
   - intros [|n] decl e.
     + simpl in *. inversion e. subst. clear e. simpl.
@@ -63,7 +68,7 @@ Lemma well_subst_Up' {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ na sA t A} :
   wf_local Σ (Δ ,, vdef na sA t.[σ] A.[σ]) ->
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Δ ,, vdef na sA t.[σ] A.[σ] ⊢ ⇑ σ : Γ ,, vdef na sA t A.
-Proof using Type gcc.
+Proof using Type gcc positivity_stable.
   intros wf h. split.
   - intros [|n] decl e.
     * simpl in *. inversion e. subst. clear e. simpl.
@@ -89,7 +94,7 @@ Lemma well_subst_app {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
   wf_local Σ (Δ ,,, inst_context σ Δ') ->
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Δ ,,, inst_context σ Δ' ⊢ ⇑^#|Δ'| σ : Γ ,,, Δ'.
-Proof using Type gcc.
+Proof using Type gcc positivity_stable.
   induction Δ' as [|[na [b|] ty] Δ']; simpl => hwf hsub.
   - eapply well_subst_ext; eauto.
     now rw Upn_0.
@@ -115,7 +120,7 @@ Lemma well_subst_app_up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
   wf_local Σ (Δ ,,, inst_context σ Δ') ->
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Δ ,,, inst_context σ Δ' ⊢ up #|Δ'| σ : Γ ,,, Δ'.
-Proof using Type gcc.
+Proof using Type gcc positivity_stable.
   intros wf Hσ.
   eapply well_subst_ext.
   2:now rw up_Upn.
@@ -233,7 +238,7 @@ Lemma wf_local_app_inst_P Γ Ξ :
   forall Δ σ,
   wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros X Δ σ hΔ hσ.
   induction X using All_local_rel_ind1.
   1: assumption.
@@ -263,7 +268,7 @@ Lemma wfl_inst {Γ Ξ Δ σ} :
     (Γ ,,, Ξ) ->
   wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros X hΔ hσ.
   eapply (wf_local_app_inst_P Γ Ξ); [|exact hΔ|exact hσ].
   refine (snd (All_local_env_app_inv (Γ := Γ) (Γ' := Ξ) _)).
@@ -369,7 +374,7 @@ Lemma csc_inst {Γ ci p ps mdecl idecl indices Δ σ} :
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci
     (inst_predicate σ p) ps mdecl idecl (map (inst σ) indices)
     (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros isdecl Hside hΔ hσ.
   destruct Hside as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
   assert (epctx : inst_context σ (case_predicate_context ci.(ci_ind) mdecl idecl p)
@@ -410,7 +415,7 @@ Lemma cbt_inst {Γ ci p ps mdecl idecl brs Δ σ} :
        (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p))
        (inst_predicate σ p))
     (map (inst_branch σ) brs).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros isdecl wfp Hbrty hΔ hσ.
   destruct Hbrty as [wfbrs Hbrs].
   assert (epctx : inst_context σ (case_predicate_context ci.(ci_ind) mdecl idecl p)
@@ -501,7 +506,7 @@ Lemma cumul_branches_inst {Γ p brs brs' typs Δ σ} :
   cumul_branches (fun Γ' t u A => cumulSpec0 typing Σ Γ' Conv t u A) Δ
     (inst_predicate σ p) (map (inst_branch σ) brs) (map (inst_branch σ) brs')
     (map2 (fun br ty => inst (⇑^#|br.(bcontext)| σ) ty) brs typs).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hall h hΔ hσ.
   unfold cumul_branches, cumul_branch.
   induction h as [|br br' ty l l' l'' r rs ih] in hall |- *; [constructor|].
@@ -1628,7 +1633,7 @@ Lemma type_inst {Γ Δ σ t A} :
   Σ ;;; Δ ⊢ σ : Γ ->
   Σ ;;; Γ |- t : A ->
   Σ ;;; Δ |- t.[σ] : A.[σ].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hΔ hσ h. exact (fst typing_cumulSpec0_inst _ _ _ h _ _ hΔ hσ).
 Qed.
 
@@ -1638,8 +1643,16 @@ Lemma cumulSpec0_inst {Γ Δ σ pb t u A} :
   is_closed_context Γ ->
   @cumulSpec0 cf gc typing Σ Γ pb t u A ->
   @cumulSpec0 cf gc typing Σ Δ pb t.[σ] u.[σ] A.[σ].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hΔ hσ hΓ h. exact (snd typing_cumulSpec0_inst _ _ _ _ _ h _ _ hΔ hσ hΓ).
 Qed.
 
 End InstTyping.
+
+End AbstractPositivity.
+
+Set Equations With UIP.
+Set Keyed Unification.
+Set Default Goal Selector "!".
+
+Open Scope sigma_scope.

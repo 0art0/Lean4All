@@ -12,6 +12,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
 From MetaRocq.PCUIC.Typing Require Import PCUICUnivInstanceCongr.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 Fixpoint record_projections ind npars u pars sorts c k :=
@@ -390,7 +395,7 @@ Qed.
 Lemma annotated_scrutinee_instance {Γ ind u args c md id} :
   declared_inductive Σ ind md id -> Σ ;;; Γ |- c : tInd ind u args ->
   consistent_instance_ext Σ md.(ind_universes) u.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hc. destruct (annotated_typing_boundary hc) as [s hs].
   exact (annotated_ind_instance hd hs).
 Qed.
@@ -421,7 +426,7 @@ Lemma declared_projection_sorting {Γ p md id cd pd u pars c} :
   ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params))) ->
   Σ ;;; Γ |- subst0 (c :: List.rev pars) pd.(proj_type)@[u]
     : tSort (subst_instance_sort u pd.(proj_sort)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hc hlen hi.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
@@ -449,7 +454,7 @@ Lemma declared_projection_typing {Γ p md id cd pd u pars c} :
   ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params))) ->
   Σ ;;; Γ |- tProj p u pars (subst_instance_sort u pd.(proj_sort)) c
     : subst0 (c :: List.rev pars) pd.(proj_type)@[u].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hc hlen hi.
   eapply type_Proj;
     [exact hd|exact (annotated_scrutinee_instance (proj1 (proj1 hd)) hc)
@@ -508,7 +513,7 @@ Lemma projection_field_data {pd k} :
     (forall w, consistent_instance_ext Σ md.(ind_universes) w ->
       subst0 (c :: List.rev pars) pd.(proj_type)@[w] =
       subst0 (rprojs w k ++ List.rev pars) A@[w]).
-Proof using hd hlenpars hps wfΣ gc gcc.
+Proof using hd hlenpars hps wfΣ gc gcc positivity_stable.
   intros hpd hk.
   pose proof (hp := nth_error_alli hpd (on_projs _ _ _ _ _ _ hps)).
   change (match nth_error fields (nfields - S k) with
@@ -663,3 +668,7 @@ Proof.
   pose proof (h := nth_error_Some_length hpd).
   rw (on_projs_all _ _ _ _ _ _ hps) in h. exact h.
 Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

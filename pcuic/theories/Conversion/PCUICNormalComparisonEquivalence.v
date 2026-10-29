@@ -44,6 +44,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICComputationalNormalComparison PCUICComputationalNormalCertification
   PCUICNormalComparisonInduction.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -723,3 +728,7 @@ Proof.
 Qed.
 
 End RelevantCaseEquivalence.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

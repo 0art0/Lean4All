@@ -12,6 +12,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICIndu
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 (** Typed substitution lists and their context operations. This layer precedes
    the substitution theorem and supplies its bridge to [well_subst]. *)
 
@@ -21,8 +26,7 @@ Local Set Keyed Unification.
 
 Set Default Goal Selector "!".
 
-#[global]
-Hint Rewrite @app_context_length : wf.
+#[local] Hint Rewrite @app_context_length : wf.
 
 Generalizable Variables Σ Γ t T.
 
@@ -50,7 +54,7 @@ Inductive subslet {cf:checker_flags} {gc : GuardChecker} Σ (Γ : context) : lis
     subslet Σ Γ (subst0 s t :: s) (Δ ,, vdef na sT t T).
 
 Derive Signature for subslet.
-#[global] Hint Constructors subslet : pcuic.
+#[local] Hint Constructors subslet : pcuic.
 
 Lemma subslet_def {cf} {gc : GuardChecker} {Σ : global_env_ext} {Γ Δ s na sT t T t'} :
   subslet Σ Γ s Δ ->
@@ -77,7 +81,7 @@ Proof.
   all:now rw !subst_empty.
 Qed.
 
-#[global] Hint Resolve subslet_ass_tip subslet_def_tip : pcuic.
+#[local] Hint Resolve subslet_ass_tip subslet_def_tip : pcuic.
 
 Lemma subslet_nth_error {cf:checker_flags} {gc : GuardChecker} {Σ Γ s Δ decl n} :
   subslet Σ Γ s Δ ->
@@ -122,10 +126,8 @@ Proof.
 Qed.
 
 Create HintDb subst.
-#[global]
-Hint Unfold subst1 : subst.
-#[global]
-Hint Rewrite subst_mkApps distr_subst: subst.
+#[local] Hint Unfold subst1 : subst.
+#[local] Hint Rewrite subst_mkApps distr_subst: subst.
 
 (** ** Untyped substitution lists *)
 
@@ -144,8 +146,7 @@ Proof.
 Qed.
 Coercion subslet_untyped_subslet : subslet >-> untyped_subslet.
 
-#[global]
-Hint Rewrite idsn_length : len.
+#[local] Hint Rewrite idsn_length : len.
 
 Lemma untyped_subslet_nth_error Γ s Δ decl n t :
   untyped_subslet Γ s Δ ->
@@ -472,3 +473,20 @@ Qed.
 
     These are pure syntax (they do not mention reduction nor the untyped
     cumulativity relation this branch deleted), so they are kept. *)
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
+
+Create HintDb subst.
+
+#[global]
+Hint Rewrite @app_context_length : wf.
+#[global] Hint Constructors subslet : pcuic.
+#[global] Hint Resolve subslet_ass_tip subslet_def_tip : pcuic.
+#[global]
+Hint Unfold subst1 : subst.
+#[global]
+Hint Rewrite subst_mkApps distr_subst: subst.
+#[global]
+Hint Rewrite idsn_length : len.

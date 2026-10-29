@@ -5,6 +5,10 @@ the calculus, their stability properties, and the deep normalization theory
 used to decide conversion. The list of compiled files is
 [`../_RocqProject.in`](../_RocqProject.in); every file below is in it.
 
+Global declaration well-formedness is parameterized by `PositivityCriterion`.
+The default conversion-aware criterion and the ordinary nested alternative
+implement `PositivityStable`; see [the interface and its logical boundary](../../docs/abstract-positivity.md).
+
 ## Conventions
 
 - **Fully annotated syntax.** Every variable that occurs in a node's type

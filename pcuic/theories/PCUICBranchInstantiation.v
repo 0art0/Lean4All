@@ -9,6 +9,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICCaseInstantiation PCUICAnnotatedBeta PCUICAnnotatedSpine PCUICConversionBoundary.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 Lemma subst_context_lift_cancel σ k n Δ :
@@ -87,7 +92,7 @@ Lemma case_branch_substitution {Γ ind md cd p br args indices} :
     context_subst md.(ind_params)@[p.(puinst)] p.(pparams) sp ×
     context_subst Δ (skipn (context_assumptions md.(ind_params)) args) sb ×
     subslet Σ Γ sb Δ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros Δ hnp halpha hi he hw.
   pose proof (cstr_node_type_parameters hnp hi he) as [hpars hindices].
   pose proof (hfull := ctx_inst_context_subst hi).
@@ -223,7 +228,7 @@ Lemma iota_rel_conv_boundary {Γ ci md id cd k u args p ps brs br indices} :
   conv_boundary (Σ := Σ) Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
     (iota_red ci.(ci_npar) p args br)
     (case_type predctx p indices (tConstruct ci.(ci_ind) k u args)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros predctx ptm hd hu hc hcd hi he hp hs hb hcase hbr.
   split; [now eapply type_Case|].
   pose proof (hw := typing_wf_local hc).
@@ -267,3 +272,7 @@ Proof using wfΣ gc gcc.
 Qed.
 
 End BranchInstantiation.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

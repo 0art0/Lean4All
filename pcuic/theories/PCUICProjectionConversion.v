@@ -12,6 +12,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICAnnotatedBeta.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 Lemma projection_assumption_context_instance u (Δ : context) :
@@ -76,7 +81,7 @@ Lemma projection_observations_subslet {Γ ind md id cd u pars pars' c c'} :
     (projection_arguments ind md id u pars c k)
     (projection_arguments ind md id u pars' c' k)
     (projection_prefix md cd u k).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hps hu hc hc' hl hl' hi hi' hp hobs k hk.
   induction k as [|k ih].
   - unfold projection_arguments, projection_prefix. cbn [record_projections app].
@@ -128,7 +133,7 @@ Lemma projection_scrutinee_right {Γ p md id cd pd u args args' c c'} :
   Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
   Σ ;;; Γ |- c' : tInd p.(proj_ind) u args ->
   Σ ;;; Γ |- c' : tInd p.(proj_ind) u args'.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hi' hargs hc hc'.
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
@@ -164,7 +169,7 @@ Lemma projection_type_conversion {Γ p md id cd pd u args args' c c'} :
     (subst0 (c :: List.rev args) pd.(proj_type)@[u])
     (subst0 (c' :: List.rev args') pd.(proj_type)@[u])
     (tSort (subst_instance_sort u pd.(proj_sort))).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hc hc' hlen hlen' hi hi' hargs hpars hcc.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
@@ -247,7 +252,7 @@ Lemma projection_scrutinee_instance {Γ p md id cd pd u u' args args' c'} :
   (Σ ;;; Γ |- c' : tInd p.(proj_ind) u' args')
   × ctx_inst (typing Σ) Γ args'
       (List.rev (subst_instance u' md.(ind_params))).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd hui hu hu' hw hargs hc'.
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
@@ -293,7 +298,7 @@ Lemma conv_boundary_Proj {Γ p md id cd pd u u' args args' s s' c c'} :
   compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ->
   conv_boundary (Σ := Σ) Γ (tProj p u args s c) (tProj p u' args' s' c')
     (subst0 (c :: List.rev args) pd.(proj_type)@[u]).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd eqs ws' hui hu hu' hlen hs hargs hcc [hc hc0'] hsort.
   pose proof (hi := cumul_ctx_inst_left hargs).
   pose proof (hwpars := conv_boundary_cstr_telescope (typing_wf_local hc) (proj1 hd)
@@ -580,3 +585,7 @@ Proof using All.
 Qed.
 
 End ProjectedFields.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

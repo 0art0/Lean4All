@@ -491,7 +491,7 @@ Definition check_template_direct_environment {gc : GuardChecker} sprop guard che
 
 Theorem check_template_direct_environment_sound {gc : GuardChecker} sprop guard check_ind raw certificate checked :
   check_template_direct_environment sprop guard check_ind raw certificate = Some checked ->
-  ∥ ∑ (cf : checker_flags) Σ, @wf cf gc Σ * (trans_global_env Σ = Some checked) *
+  ∥ ∑ (cf : checker_flags) Σ, @wf _ cf gc Σ * (trans_global_env Σ = Some checked) *
     direct_environment_adaptation raw checked ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).

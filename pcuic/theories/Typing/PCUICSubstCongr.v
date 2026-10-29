@@ -28,6 +28,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
 
 From Equations Require Import Equations.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 
 Implicit Types (cf : checker_flags).
@@ -107,7 +112,7 @@ Abbreviation sc_conj :=
 Lemma inst_conj_of {Γ t T} :
   Σ ;;; Γ |- t : T ->
   ((Σ ;;; Γ |- t : T) × PCUICInstTyp.inst_typing_pred (Σ := Σ) Γ t T)%type.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro ht. split; [exact ht|].
   intros Δ σ hΔ hσ. exact (type_inst (wfΣ := wfΣ) hΔ hσ ht).
 Qed.
@@ -117,20 +122,20 @@ Qed.
     what that relation is in the record for. *)
 Lemma cs_src_typing {Γ Γ' t T σ σ' Δ Δ'} (h : conv_subst Γ Γ' σ σ' Δ Δ') :
   Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- t : T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   exact (context_cumulativity_typing (cs_src h) (cs_srcwf h)).
 Qed.
 
 Lemma cs_src_lt {Γ Γ' j σ σ' Δ Δ'} (h : conv_subst Γ Γ' σ σ' Δ Δ') :
   lift_typing1 (typing Σ) Γ j -> lift_typing1 (typing Σ) Γ' j.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro X. eapply lift_typing_impl; [exact X|].
   intros t T ht. exact (cs_src_typing h ht).
 Qed.
 
 Lemma cs_prime {Γ Γ' t T Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ') :
   Σ ;;; Γ |- t : T -> Σ ;;; Δ |- t.[σ'] : T.[σ'].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro ht.
   exact (context_cumulativity_typing (cs_cc h) (cs_wf h)
            (type_inst (wfΣ := wfΣ) (cs_wf' h) (cs_right h) (cs_src_typing h ht))).
@@ -139,7 +144,7 @@ Qed.
 Lemma lt_sc_inst {Γ j Δ σ} :
   lift_typing1 (typing Σ) Γ j -> wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
   lift_typing0 (typing Σ Δ) (judgment_map (inst σ) j).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros X hΔ hσ.
   exact (lt_inst (Σ := Σ) (wfΣ := wfΣ)
            (lift_typing_impl X (fun t T ht => inst_conj_of ht)) hΔ hσ).
@@ -162,7 +167,7 @@ Abbreviation inst_conj' :=
 Lemma sc_to_inst_wfl {Ξ} :
   All_local_env (lift_typing1 sc_conj) Ξ ->
   All_local_env (lift_typing1 inst_conj') Ξ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro X. eapply All_local_env_impl; [exact X|].
   intros Γ' j Hj. eapply lift_typing_impl; [exact Hj|].
   intros t T ht. exact (inst_conj_of ht.1).
@@ -177,7 +182,7 @@ Lemma csc_to_inst {Γ ci p ps mdecl idecl indices predctx} :
     (fun _ Ξ => All_local_env (lift_typing1 inst_conj') Ξ)
     (fun (_ : global_env_ext) Ξ t T => inst_conj' Ξ t T)
     Σ Γ ci p ps mdecl idecl indices predctx.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
   econstructor; tea.
   - exact (sc_to_inst_wfl wfpctx).
@@ -193,7 +198,7 @@ Lemma cbt_to_inst {Γ ci p ps mdecl idecl ptm brs} :
     (fun _ Ξ => All_local_env (lift_typing1 inst_conj') Ξ)
     (fun (_ : global_env_ext) Ξ t T => inst_conj' Ξ t T)
     Σ Γ ci p ps mdecl idecl ptm brs.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros [wfbrs Hbrs]. constructor; [exact wfbrs|].
   eapply All2i_impl; [exact Hbrs|].
   intros i cdecl br (eqbctx & wfbrctx & hbod & hbty).
@@ -205,7 +210,7 @@ Qed.
 (** The same three transports from a PLAIN record, which is what a record that
     has been moved across a context conversion is. *)
 Lemma wfl_of_plain {Ξ} : wf_local Σ Ξ -> All_local_env (lift_typing1 inst_conj') Ξ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro X. eapply All_local_env_impl; [exact X|].
   intros Γ' j Hj. eapply lift_typing_impl; [exact Hj|].
   intros t T ht. exact (inst_conj_of ht).
@@ -218,7 +223,7 @@ Lemma csc_of_plain {Γ ci p ps mdecl idecl indices predctx} :
     (fun _ Ξ => All_local_env (lift_typing1 inst_conj') Ξ)
     (fun (_ : global_env_ext) Ξ t T => inst_conj' Ξ t T)
     Σ Γ ci p ps mdecl idecl indices predctx.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
   econstructor; tea.
   - exact (wfl_of_plain wfpctx).
@@ -232,7 +237,7 @@ Lemma cbt_of_plain {Γ ci p ps mdecl idecl ptm brs} :
     (fun _ Ξ => All_local_env (lift_typing1 inst_conj') Ξ)
     (fun (_ : global_env_ext) Ξ t T => inst_conj' Ξ t T)
     Σ Γ ci p ps mdecl idecl ptm brs.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros [wfbrs Hbrs]. constructor; [exact wfbrs|].
   eapply All2i_impl; [exact Hbrs|].
   intros i cdecl br (eqbctx & wfbrctx & hbod & hbty).
@@ -250,7 +255,7 @@ Lemma conv_subst_Up_gen {Γ Γ' Δ Δ' σ σ' d} (h : conv_subst Γ Γ' σ σ' �
   (forall x decl, nth_error (Γ ,, d) x = Some decl ->
      @cumulSpec0 cf gc typing Σ (Δ ,, map_decl (inst σ) d) Conv ((⇑ σ) x) ((⇑ σ') x)
        (((lift0 (S x)) (decl_type decl)).[⇑ σ])).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hΔ.
   assert (hclΔ : is_closed_context Δ)
     by exact (wf_local_closed_context (Σ := Σ) (All_local_env_tip hΔ).1).
@@ -278,7 +283,7 @@ Lemma cs_cc_vass {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ') {n
   Σ ;;; Γ |- A : tSort s ->
   @cumulSpec0 cf gc typing Σ Δ Conv A.[σ] A.[σ'] (tSort s) ->
   cumul_ctx Σ (Δ ,, vass na s A.[σ]) (Δ' ,, vass na s A.[σ']).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hA hconv.
   constructor; [exact (cs_cc h)|].
   eapply all_decls_alpha_vass; [reflexivity|reflexivity|].
@@ -295,7 +300,7 @@ Lemma conv_subst_Up {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ')
   @cumulSpec0 cf gc typing Σ Δ Conv A.[σ] A.[σ'] (tSort s) ->
   conv_subst (Γ ,, vass na s A) (Γ' ,, vass na s A) (⇑ σ) (⇑ σ')
     (Δ ,, vass na s A.[σ]) (Δ' ,, vass na s A.[σ']).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hj hA hconv.
   pose proof (hj' := cs_src_lt h hj).
   pose proof (hA' := cs_src_typing h hA).
@@ -330,7 +335,7 @@ Lemma conv_subst_Up' {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ'
   @cumulSpec0 cf gc typing Σ Δ Conv b.[σ] b.[σ'] B.[σ] ->
   conv_subst (Γ ,, vdef na s b B) (Γ' ,, vdef na s b B) (⇑ σ) (⇑ σ')
     (Δ ,, vdef na s b.[σ] B.[σ]) (Δ' ,, vdef na s b.[σ'] B.[σ']).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hj hB hb hconvB hconvb.
   pose proof (hj' := cs_src_lt h hj).
   pose proof (hB' := cs_src_typing h hB).
@@ -391,7 +396,7 @@ Lemma conv_subst_app {Γ Γ' Ξ Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ 
   All_local_env (lift_typing1 sc_conj) (Γ ,,, Ξ) ->
   conv_subst (Γ ,,, Ξ) (Γ' ,,, Ξ) (⇑^#|Ξ| σ) (⇑^#|Ξ| σ')
     (Δ ,,, inst_context σ Ξ) (Δ' ,,, inst_context σ' Ξ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro w. apply All_local_env_app_inv in w as [_ w].
   induction w using All_local_rel_ind1.
   - cbn.
@@ -1058,7 +1063,7 @@ Qed.
 Lemma conv_subslet_conv_subst {Γ Δ s s'} :
   wf_local Σ Γ -> wf_local Σ (Γ ,,, Δ) -> conv_subslet Γ s s' Δ ->
   conv_subst (Γ ,,, Δ) (Γ ,,, Δ) (s ⋅n ids) (s' ⋅n ids) Γ Γ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ wfΓΔ h.
   assert (hlen : #|s| = #|Δ|) by exact (subslet_length (conv_subslet_left h)).
   assert (hlen' : #|s'| = #|Δ|) by exact (subslet_length (conv_subslet_right h)).
@@ -1089,7 +1094,7 @@ Lemma conv_subslet_subst_conv {Γ Ξ s pb t u A} :
   wf_local Σ Γ -> wf_local Σ (Γ ,,, Ξ) -> subslet Σ Γ s Ξ ->
   @cumulSpec0 cf gc typing Σ (Γ ,,, Ξ) pb t u A ->
   @cumulSpec0 cf gc typing Σ Γ pb (subst0 s t) (subst0 s u) (subst0 s A).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ wfΞ hs h.
   assert (hw : well_subst Σ (Γ ,,, Ξ) (s ⋅n ids) Γ).
   { pose proof (hw := subslet_well_subst (Δ := []) hs wfΓ).
@@ -1108,7 +1113,7 @@ Lemma cumulSpec0_weaken_ctx {Γ Ξ pb M N A} :
   closedn #|Ξ| M -> closedn #|Ξ| N -> closedn #|Ξ| A ->
   @cumulSpec0 cf gc typing Σ Ξ pb M N A ->
   @cumulSpec0 cf gc typing Σ (Γ ,,, Ξ) pb M N A.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ wfΞ hM hN hA h.
   assert (hclΞ : closedn_ctx 0 Ξ) by exact (closed_wf_local wfΣ wfΞ).
   pose proof (X := weakening_cumulSpec0 (Σ := Σ) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)
@@ -1125,7 +1130,7 @@ Qed.
 (** Weakening a [wf_local] by a context on the left, the same way. *)
 Lemma wf_local_weaken {Γ Ξ} :
   wf_local Σ Γ -> wf_local Σ Ξ -> wf_local Σ (Γ ,,, Ξ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ wfΞ.
   pose proof (X := weakening_wf_local (Σ := Σ) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)).
   rw !app_context_nil_l in X.
@@ -1166,7 +1171,7 @@ Lemma conv_subslet_conv_ctx {Γ} (Ξ0 Ξ1 : context) {ss ss'} :
   wf_local Σ Γ -> wf_local Σ (Γ ,,, Ξ0) -> assumption_context Ξ0 ->
   conv_ctx_rel Γ Ξ0 Ξ1 ->
   conv_subslet Γ ss ss' Ξ1 -> conv_subslet Γ ss ss' Ξ0.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ wfΞ hass hrel. revert ss ss' wfΞ hass.
   induction hrel as [|d0 d1 Ξ0 Ξ1 hrel ih hd];
     intros ss ss' wfΞ hass h.
@@ -1318,7 +1323,7 @@ Lemma conv_subslet2_conv_subst {Γ Δ Δ' s s'} :
   cumul_ctx Σ (Γ ,,, Δ') (Γ ,,, Δ) ->
   conv_subslet2 Γ s s' Δ Δ' ->
   conv_subst (Γ ,,, Δ) (Γ ,,, Δ') (s ⋅n ids) (s' ⋅n ids) Γ Γ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ wfΔ wfΔ' hcc h.
   assert (hlen : #|s| = #|Δ|) by exact (subslet_length (conv_subslet2_left h)).
   assert (hlen' : #|s'| = #|s|) by (symmetry; exact (conv_subslet2_length h)).
@@ -1480,7 +1485,7 @@ Lemma conv_subst_Up2 {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ'
   @cumulSpec0 cf gc typing Σ Δ Conv A.[σ] A'.[σ'] (tSort s) ->
   conv_subst (Γ ,, vass na s A) (Γ' ,, vass na' s A') (⇑ σ) (⇑ σ')
     (Δ ,, vass na s A.[σ]) (Δ' ,, vass na' s A'.[σ']).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna hj hj' hA hA' hsrc htgt.
   pose proof (hjp := cs_src_lt h hj').
   pose proof (hA'p := cs_src_typing h hA').
@@ -1520,7 +1525,7 @@ Lemma conv_subst_Up2' {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ
   @cumulSpec0 cf gc typing Σ Δ Conv b.[σ] b'.[σ'] B.[σ] ->
   conv_subst (Γ ,, vdef na s b B) (Γ' ,, vdef na' s b' B') (⇑ σ) (⇑ σ')
     (Δ ,, vdef na s b.[σ] B.[σ]) (Δ' ,, vdef na' s b'.[σ'] B'.[σ']).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna hj hj' hB hB' hsrcB hsrcb htgtB htgtb.
   pose proof (hjp := cs_src_lt h hj').
   pose proof (hB'p := cs_src_typing h hB').
@@ -1568,7 +1573,7 @@ Qed.
 Lemma lt_cumul_ctx {Γ Γ' j} :
   cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
   lift_typing1 (typing Σ) Γ j -> lift_typing1 (typing Σ) Γ' j.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hc w X. eapply lift_typing_impl; [exact X|].
   intros t T ht. exact (context_cumulativity_typing hc w ht).
 Qed.
@@ -1725,7 +1730,7 @@ Lemma conv_subslet2_of_conv_subslet {Γ} (Ξ0 Ξ1 : context) {ss ss'} :
   conv_ctx_rel Γ Ξ0 Ξ1 ->
   conv_subslet Γ ss ss' Ξ0 ->
   conv_subslet2 Γ ss ss' Ξ0 Ξ1.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ wf0 hass hrel. revert ss ss' wf0 hass.
   induction hrel as [|d0 d1 Ξ0 Ξ1 hrel ih hd];
     intros ss ss' wf0 hass h.
@@ -1983,3 +1988,7 @@ Proof using Type.
 Qed.
 
 End SubstCongrGen.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

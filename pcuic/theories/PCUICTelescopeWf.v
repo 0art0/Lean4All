@@ -15,6 +15,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
 
 From Stdlib Require Import ssreflect ssrbool.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion}.
+
+
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -82,3 +87,7 @@ Proof using All.
       exact (IH Δ0 ltac:(len; lia) _ _ _ _ hbody).
 Qed.
 End TelescopeWfLocal.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

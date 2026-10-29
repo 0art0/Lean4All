@@ -562,11 +562,19 @@ Arguments lexprod [A B].
 
 (** We make these well-formedness conditions type-classes as they are genrally
     globally available. *)
+(** The production criterion follows the typed, proof-opaque nested checker.
+    Abstract metatheory sections override this default with their parameter. *)
+#[global] Instance pcuic_positivity_criterion {cf : checker_flags} {gc : GuardChecker} :
+    PositivityCriterion := comparison_positivity_criterion (cumulSpec0 typing).
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion}.
+
 Definition wf `{checker_flags} {gc : GuardChecker} := on_global_env (lift_typing typing).
 Existing Class wf.
 
-#[global]
-Hint Mode wf + + + : typeclass_instances.
+#[local] Hint Mode wf + + + : typeclass_instances.
 
 Lemma wf_env_non_var_levels (Σ : global_env) `{checker_flags} {gc : GuardChecker} (hΣ : ∥ wf Σ ∥) :
   LS.For_all (negb ∘ Level.is_var) (PCUICLookup.global_levels Σ).
@@ -574,22 +582,19 @@ Proof. now destruct hΣ as [[[_ [? _]] _]]. Qed.
 
 Definition wf_ext `{checker_flags} {gc : GuardChecker} := on_global_env_ext (lift_typing typing).
 Existing Class wf_ext.
-#[global]
-Hint Mode wf_ext + + + : typeclass_instances.
+#[local] Hint Mode wf_ext + + + : typeclass_instances.
 Lemma wf_ext_wf {cf:checker_flags} {gc : GuardChecker} Σ : wf_ext Σ -> wf Σ.
 
 Proof. intro H; apply H. Qed.
 #[global]
 Existing Instance wf_ext_wf.
 Coercion wf_ext_wf : wf_ext >-> wf.
-#[global]
-Hint Resolve wf_ext_wf : core.
+#[local] Hint Resolve wf_ext_wf : core.
 
 Lemma wf_ext_consistent {cf:checker_flags} {gc : GuardChecker} Σ :
   wf_ext Σ -> consistent Σ.
 Proof. intros [_ [_ [_ ?]]]. assumption. Qed.
-#[global]
-Hint Resolve wf_ext_consistent : core.
+#[local] Hint Resolve wf_ext_consistent : core.
 
 (** ** The environment a constructor is typed in is well formed
 
@@ -662,7 +667,7 @@ Proof.
   induction Γ'. auto.
   simpl. intros H'; inv H'; eauto.
 Defined.
-#[global] Hint Immediate wf_local_app_l : wf.
+#[local] Hint Immediate wf_local_app_l : wf.
 
 Lemma typing_wf_local `{cf : checker_flags} {gc : GuardChecker} {Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> wf_local Σ Γ.
@@ -680,8 +685,7 @@ Proof.
   now apply typing_wf_local in Hs.
 Defined.
 
-#[global]
-Hint Extern 4 (wf_local _ ?Γ) =>
+#[local] Hint Extern 4 (wf_local _ ?Γ) =>
   match goal with
   | [ H : typing _ _ _ _ |- _ ] => exact (typing_wf_local H)
   | [ H : PCUICTypingDef.typing _ _ _ _ _ |- _ ] => exact (typing_wf_local H)
@@ -689,11 +693,9 @@ Hint Extern 4 (wf_local _ ?Γ) =>
   | [ H : PCUICEnvTyping.lift_typing (typing _ _) _ |- _ ] => exact (lift_typing_wf_local H)
   end : pcuic.
 
-#[global]
-Hint Resolve typing_wf_local : wf.
+#[local] Hint Resolve typing_wf_local : wf.
 
-#[global]
-Hint Resolve lift_typing_wf_local : wf.
+#[local] Hint Resolve lift_typing_wf_local : wf.
 
 Definition env_prop `{checker_flags} {gc : GuardChecker} (P : forall Σ Γ t T, Type) (Pj : forall Σ Γ j, Type) (PΓ : forall Σ Γ, Type) :=
   forall Σ (wfΣ : wf Σ.1) Γ t T (ty : Σ ;;; Γ |- t : T),
@@ -1587,6 +1589,8 @@ Proof.
   apply typing_ind_env_app_size; eauto.
 Qed.
 
+End AbstractPositivity.
+
 Ltac my_rename_hyp h th :=
   match th with
   | (wf ?E) => fresh "wf" E
@@ -1603,3 +1607,26 @@ Ltac my_rename_hyp h th :=
   end.
 
 Ltac rename_hyp h ht ::= my_rename_hyp h ht.
+
+
+#[global]
+Hint Mode wf + + + + : typeclass_instances.
+#[global]
+Hint Mode wf_ext + + + + : typeclass_instances.
+#[global]
+Hint Resolve wf_ext_wf : core.
+#[global]
+Hint Resolve wf_ext_consistent : core.
+#[global] Hint Immediate wf_local_app_l : wf.
+#[global]
+Hint Extern 4 (wf_local _ ?Γ) =>
+  match goal with
+  | [ H : typing _ _ _ _ |- _ ] => exact (typing_wf_local H)
+  | [ H : PCUICTypingDef.typing _ _ _ _ _ |- _ ] => exact (typing_wf_local H)
+  | [ H : lift_typing0 (typing _ _) _ |- _ ] => exact (lift_typing_wf_local H)
+  | [ H : PCUICEnvTyping.lift_typing (typing _ _) _ |- _ ] => exact (lift_typing_wf_local H)
+  end : pcuic.
+#[global]
+Hint Resolve typing_wf_local : wf.
+#[global]
+Hint Resolve lift_typing_wf_local : wf.

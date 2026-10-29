@@ -12,6 +12,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICInduct
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
 Lemma sorts_local_ctx_Pclosed Σ Γ Δ s :
@@ -162,3 +167,5 @@ Proof.
   now move/andP: Hs => [] /= -> _.
 Qed.
 
+
+End AbstractPositivity.

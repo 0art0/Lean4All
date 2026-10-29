@@ -8,6 +8,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICGlobalEnv PCUICTyping
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 
 Section CumulTyping.
@@ -105,3 +110,7 @@ Proof.
 Qed.
 
 End CumulTyping.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

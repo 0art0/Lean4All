@@ -6,6 +6,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICLiftSu
   PCUICOnFreeVars PCUICClosed PCUICSigmaCalculus PCUICCumulativitySpec PCUICTyping
   PCUICClosedTyp PCUICClosedConv PCUICGlobalEnv.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 (** ** [iota_red] *)
 
 Lemma on_free_vars_iota_red P npar p args br :
@@ -898,3 +903,5 @@ Proof.
   - intros ind i mdecl idecl cdecl hd.
     exact (closed_cstr_branch_context_npars hd).
 Qed.
+
+End AbstractPositivity.

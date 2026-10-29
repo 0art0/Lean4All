@@ -38,7 +38,13 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalRenaming PCUICNormalCertificateRename.
 
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
+
 Import TypingCertificates.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -4509,3 +4515,24 @@ Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 Context (happ : CertifiedNeutralAppComparison Σ).
 
 End AnnotationInvariance.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
+
+Ltac step_absurd :=
+  exfalso;
+  match goal with
+  | H : certified_derivation _ (nj_step _ (mkApps (tCoFix _ _) _) _) |- _ =>
+      exact (step_not_mkApps_cofix _ _ _ _ _ H)
+  | H : certified_derivation _ (nj_step _ _ _) |- _ =>
+      pose proof (step_not_value_former _ _ _ H) as hvf; discriminate hvf
+  end.
+
+Ltac relevance_clash_det :=
+  exfalso;
+  match goal with
+  | Hd : declared_inductive _ _ _ ?id, Hr : ind_relevance ?id = Relevant,
+    D : irrelevant_case_data _ _ _ _ _ _ |- _ =>
+      exact (relevance_absurd Hd (ic_declared D) Hr (ic_relevance D))
+  end.

@@ -389,7 +389,7 @@ Definition check_template_direct_arities {gc : GuardChecker} declarations univs 
 Theorem check_template_direct_arities_sound {gc : GuardChecker} declarations univs retro valid_sort guard kn raw certificate signature :
   check_template_direct_arities declarations univs retro valid_sort guard kn raw certificate = Some signature ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) m,
-      @wf cf gc (arities_env Σ kn m) * (trans_mutual_signature m = signature) *
+      @wf _ cf gc (arities_env Σ kn m) * (trans_mutual_signature m = signature) *
       (m.(ind_universes) = Σ.2) *
       staged_declarations_translation (arities_env Σ kn m).1.(PCUICEnvironment.declarations)
         (stage_arities declarations kn signature) ∥.

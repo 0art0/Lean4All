@@ -9,6 +9,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
 From MetaRocq.PCUIC.Typing Require Import PCUICUnivInstanceCongr.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 (** Three facts about [firstn], [skipn] and [List.rev] that the walks below
@@ -287,7 +292,7 @@ Lemma ctx_inst_subslet {Γ Δ args} :
   wf_local Σ (Γ ,,, Δ) ->
   forall ci : ctx_inst (typing Σ) Γ args (List.rev Δ),
   subslet Σ Γ (ctx_inst_sub ci) Δ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΔ ci.
   pose proof (ctx_inst_context_subst ci) as msub.
   move: ci msub.
@@ -335,7 +340,7 @@ Lemma ctx_inst_of_smash {Γ} {Δ : context} {args} :
   #|args| = context_assumptions Δ ->
   subslet Σ Γ (List.rev args) (smash_context [] Δ) ->
   ctx_inst (typing Σ) Γ args (List.rev Δ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   revert args. induction Δ using ctx_length_rev_ind; intros args hw hlen hs.
   1:{ destruct args; [constructor|discriminate hlen]. }
   rw context_assumptions_app in hlen.
@@ -437,7 +442,7 @@ Lemma cumul_ctx_inst_subslet_aux Γ (tel : context) :
     ∑ ss ss', context_subst (Δ ,,, List.rev tel) (pars ++ args) ss ×
       context_subst (Δ ,,, List.rev tel) (pars' ++ args') ss' ×
       conv_subslet2 (Σ := Σ) Γ ss ss' (Δ ,,, List.rev tel) (Δ ,,, List.rev tel).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   induction tel as [|[na [b|] T sd] tel ih];
     intros Δ s s' pars pars' args args' hw hp hp' hsub hc.
   - cbn in hc. depelim hc. cbn. rw !app_nil_r.
@@ -498,7 +503,7 @@ Lemma cumul_ctx_inst_subslet {Γ Δ args args'} :
   ctx_inst (typing Σ) Γ args' (List.rev Δ) ×
   ∑ s s', context_subst Δ args s × context_subst Δ args' s' ×
     conv_subslet2 (Σ := Σ) Γ s s' Δ Δ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hc.
   pose proof (h := cumul_ctx_inst_subslet_aux Γ (List.rev Δ)
     [] [] [] [] [] args args').
@@ -776,3 +781,7 @@ Proof.
   all: try reflexivity; try (rw firstn_length_le; lia).
   all: now rw Nat.add_0_r.
 Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

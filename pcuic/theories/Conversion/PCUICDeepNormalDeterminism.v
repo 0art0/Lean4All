@@ -35,6 +35,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalFormEquality
   PCUICDeepNormal.
 From Stdlib Require Import ssreflect ssrbool.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -2641,3 +2646,16 @@ Corollary deep_normal_form_unique : DeepNormalUnique.
 Proof. intros Γ t A n m nA mA s s' h h'. exact (deep_normal_unique h h').1. Qed.
 
 End Determinism.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
+
+Ltac step_absurd :=
+  exfalso;
+  match goal with
+  | H : normal_derivation _ (nj_step _ (mkApps (tCoFix _ _) _) _) |- _ =>
+      exact (step_not_mkApps_cofix _ _ _ _ _ H)
+  | H : normal_derivation _ (nj_step _ _ _) |- _ =>
+      pose proof (step_not_value_former _ _ _ H) as hvf; discriminate hvf
+  end.

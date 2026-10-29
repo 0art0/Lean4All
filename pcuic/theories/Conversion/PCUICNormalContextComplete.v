@@ -9,6 +9,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalRenaming PCUICNormalCertificateRename PCUICNormalInjectivity
   PCUICNormalSound PCUICNormalComplete PCUICNormalFormEquality.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Import TypingCertificates.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -92,3 +97,7 @@ Proof.
       now rw e eqb_refl normal_sort_eqb_refl ety eb erest.
 Qed.
 End AlphaComparison.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

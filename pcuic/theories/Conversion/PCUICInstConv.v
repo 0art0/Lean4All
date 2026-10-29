@@ -14,6 +14,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICTactics PCUICAstUtil
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Equations With UIP.
 Set Keyed Unification.
 Set Default Goal Selector "!".
@@ -64,8 +69,7 @@ Lemma inst_context_snoc s Γ d : inst_context s (Γ ,, d) = inst_context s Γ ,,
 Proof.
   unfold snoc. apply inst_context_snoc0.
 Qed.
-#[global]
-Hint Rewrite inst_context_snoc : sigma.
+#[local] Hint Rewrite inst_context_snoc : sigma.
 
 Lemma inst_context_alt s Γ :
   inst_context s Γ =
@@ -76,8 +80,7 @@ Qed.
 
 Lemma inst_context_length s Γ : #|inst_context s Γ| = #|Γ|.
 Proof. apply fold_context_k_length. Qed.
-#[global]
-Hint Rewrite inst_context_length : sigma wf.
+#[local] Hint Rewrite inst_context_length : sigma wf.
 
 (** Substitution in contexts is just a particular kind of instantiation. *)
 
@@ -99,8 +102,7 @@ Qed.
 
 Lemma lift0_inst n t : lift0 n t = t.[↑^n].
 Proof. by rw lift_rename rename_inst lift_renaming_0 -ren_shiftk. Qed.
-#[global]
-Hint Rewrite lift0_inst : sigma.
+#[local] Hint Rewrite lift0_inst : sigma.
 
 Lemma rename_decl_inst_decl : forall f d, rename_decl f d = inst_decl (ren f) d.
 Proof.
@@ -111,8 +113,7 @@ Proof.
   f_equal.
 Qed.
 
-#[global]
-Hint Rewrite rename_decl_inst_decl : sigma.
+#[local] Hint Rewrite rename_decl_inst_decl : sigma.
 
 (* Upstream proves this by induction using the [rename_context_snoc] sigma
    hint, which lives in PCUICRenameConv; here we go through [fold_context_k_ext]
@@ -127,8 +128,7 @@ Proof.
   rw rename_inst. apply inst_ext.
   now rw -ren_shiftn up_Upn.
 Qed.
-#[global]
-Hint Rewrite rename_context_inst_context : sigma.
+#[local] Hint Rewrite rename_context_inst_context : sigma.
 
 Lemma inst_subst0 a b τ : (subst0 a b).[τ] = (subst0 (map (inst τ) a) b.[⇑^#|a| τ]).
 Proof.
@@ -136,15 +136,13 @@ Proof.
   apply inst_ext.
   rw Upn_comp //; now len.
 Qed.
-#[global]
-Hint Rewrite inst_subst0 : sigma.
+#[local] Hint Rewrite inst_subst0 : sigma.
 
 Lemma subst10_inst a b τ : (b {0 := a}).[τ] = (b.[⇑ τ] {0 := a.[τ]}).
 Proof.
   unfold subst10. sigma. simpl. rw subst_consn_tip /= //.
 Qed.
-#[global]
-Hint Rewrite subst10_inst : sigma.
+#[local] Hint Rewrite subst10_inst : sigma.
 
 
 Lemma inst_closed0 σ t : closedn 0 t -> t.[σ] = t.
@@ -1452,3 +1450,26 @@ Definition on_free_vars_ctxs P Γ Δ :=
   All2_fold (fun Δ Δ' => on_free_vars_decls (shiftnP #|Δ| P)) Γ Δ.
 
 End Sigma.
+
+End AbstractPositivity.
+
+Set Equations With UIP.
+Set Keyed Unification.
+Set Default Goal Selector "!".
+
+Open Scope sigma_scope.
+
+#[global]
+Hint Rewrite inst_context_snoc : sigma.
+#[global]
+Hint Rewrite inst_context_length : sigma wf.
+#[global]
+Hint Rewrite lift0_inst : sigma.
+#[global]
+Hint Rewrite rename_decl_inst_decl : sigma.
+#[global]
+Hint Rewrite rename_context_inst_context : sigma.
+#[global]
+Hint Rewrite inst_subst0 : sigma.
+#[global]
+Hint Rewrite subst10_inst : sigma.

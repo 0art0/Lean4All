@@ -19,6 +19,10 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From MetaRocq.PCUIC Require PCUICWeakeningEnv.
 From Stdlib Require Import ssreflect ssrbool Lia Arith.Wf_nat.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 Import TypingCertificates.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -3168,3 +3172,10 @@ Proof.
 Qed.
 
 End ComparisonInduction.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
+
+Arguments comparison_neutral_injectivity {cf gc Σ} _.
+Arguments comparison_coinductive_constructor_injectivity {cf gc Σ} _.

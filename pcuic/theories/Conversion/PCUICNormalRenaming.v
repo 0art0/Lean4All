@@ -38,6 +38,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICRenameConv PCUICWeakeningConv
   PCUICNormalForms.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 
 (** The length of a [nfCons] list, which is the number of declarations a
@@ -606,3 +611,7 @@ End RenamingHypothesis.
 Lemma rename_nf_normal_instance f u :
   rename_nf f (normal_instance u) = normal_instance u.
 Proof. induction u; cbn; congruence. Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

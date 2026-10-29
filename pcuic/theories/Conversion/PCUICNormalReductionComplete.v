@@ -9,6 +9,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalSound PCUICNormalComplete PCUICNormalInjectivity
   PCUICNormalFormEquality.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Import TypingCertificates.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -106,3 +111,7 @@ Proof.
   exact (deep_normal_joinable_comparison whred_joinable_refl types left right).1.
 Qed.
 End ReductionComparison.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

@@ -10,6 +10,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICUnivSubstitutionConv PCUICEquality.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 Lemma subst_annotated_lambda σ k Δ T s t :
@@ -33,7 +38,7 @@ Lemma annotated_beta_step {Γ Δ na sd A t T s a} :
       (it_mkLambda_or_LetIn (Δ ++ [vass na sd A]) T s t) a)
     ((it_mkLambda_or_LetIn Δ T s t){0 := a})
     ((it_mkProd_or_LetIn Δ s T){0 := a}).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros ht hT ha.
   pose proof (hw := typing_wf_local ht).
   pose proof (hwd := (All_local_env_app_inv hw).1).
@@ -140,7 +145,7 @@ Lemma annotated_zeta_step {Γ Δ na sd b A t T s} :
     (it_mkLambda_or_LetIn (Δ ++ [vdef na sd b A]) T s t)
     ((it_mkLambda_or_LetIn Δ T s t){0 := b})
     ((it_mkProd_or_LetIn Δ s T){0 := b}).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros ht hT.
   pose proof (hw := (All_local_env_app_inv (typing_wf_local ht)).1).
   destruct (type_annotated_lambda ht hT) as [hL hC].
@@ -162,7 +167,7 @@ Lemma annotated_beta_telescope {Γ Δ args t T s} :
     cumulSpec0 typing Σ Γ Conv
       (mkApps (it_mkLambda_or_LetIn Δ T s t) (app_spine Δ s T args))
       (subst0 τ t) (subst0 τ T).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   revert args t T s.
   refine (PCUICInduction.ctx_length_rev_ind (fun Δ => forall args t T s,
     ctx_inst (typing Σ) Γ args (List.rev Δ) ->
@@ -280,7 +285,7 @@ Lemma case_type_beta {Γ ci p c indices ps md id τ} :
   context_subst Δ (indices ++ [c]) τ ->
   cumulSpec0 typing Σ Γ Conv (case_type Δ p indices c)
     (subst0 τ p.(preturn)) (tSort ps).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros Δ hd hp hs hc hτ.
   pose proof (hw := typing_wf_local hc).
   pose proof (hi := case_predicate_ctx_inst hw hd hs hc).
@@ -303,7 +308,7 @@ Lemma case_type_scrutinee_conv {Γ ci p c c' indices ps md id} :
   cumulSpec0 typing Σ Γ Conv c c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
   cumulSpec0 typing Σ Γ Conv (case_type Δ p indices c)
     (case_type Δ p indices c') (tSort ps).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros Δ hd hp hs hc hc' he.
   pose proof (hw := typing_wf_local hc).
   pose proof (hcl := wf_local_closed_context hw).
@@ -348,7 +353,7 @@ Lemma case_result_type_conv {Γ ci p p' c c' indices indices' ps ps' md id
   cumulSpec0 typing Σ Γ Conv
     (case_type predctx p indices c) (case_type predctx' p' indices' c')
     (tSort ps).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros predctx predctx' hd hret hside hc hret' hside' hc' hτ hτ' hsub
     hretΞ hcc hcc2 cret es.
   pose proof (hw := typing_wf_local hc).
@@ -406,7 +411,7 @@ Lemma case_conv_boundary {Γ ci p p' c c' brs' indices indices' ps ps' md id
   cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
   compare_sort Σ Conv ps' ps ->
   Σ ;;; Γ |- tCase ci p' c' brs' : case_type predctx p indices c.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros predctx predctx' hd hret hside hc hret' hside' hbr' hc'
     hτ hτ' hsub hretΞ hcc hcc2 cret es.
   pose proof (hsortR := case_type_sorting hd hret' hside' hc').
@@ -457,7 +462,7 @@ Lemma case_comparison_step {Γ ci p p' c c' brs brs' indices indices'
   compare_sort Σ Conv ps' ps ->
   cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p' c' brs')
     (case_type predctx p indices c).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros predctx predctx' hd hret hside hbr hc hret' hside' hbr' hc'
     esort cpred cscrut cbrs hτ hτ' hsub hretΞ hcc hcc2 cret es.
   eapply cumul_Case;
@@ -469,3 +474,7 @@ Proof using wfΣ gc gcc.
 Qed.
 
 End CaseResult.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

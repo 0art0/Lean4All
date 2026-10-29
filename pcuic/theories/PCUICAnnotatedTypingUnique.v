@@ -8,6 +8,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst PCUICUnivSubst
   PCUICTyping PCUICGlobalEnv
   PCUICCumulativitySpec PCUICConversionChain PCUICAnnotatedCumulTyping.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -137,3 +142,7 @@ Proof.
   intros hA hB. pose proof (ch := typing_unique wfΣ Γ t A B hA hB).
   exact (existT _ ch (chain_target_sortings_of wfΣ ch)).
 Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

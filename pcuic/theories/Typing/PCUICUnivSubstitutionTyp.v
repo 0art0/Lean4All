@@ -20,6 +20,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 
 Implicit Types (cf : checker_flags).
@@ -1248,3 +1253,7 @@ Proof using All.
 Qed.
 
 End Decl.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

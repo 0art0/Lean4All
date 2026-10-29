@@ -8,6 +8,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICUnivSubstitutionConv PCUICSubstitution PCUICRenameTyp PCUICSigmaCalculus.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 Set Default Goal Selector "!".
 Lemma assumption_context_hd d (Δ : context) :
@@ -265,7 +270,7 @@ Lemma predicate_spine_subst_split {Γ ci p indices mdecl idecl} :
               (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
     × (subst0 sind ty
        = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros predctx.
   intros wfΓ isdecl wfpred cu wfpctx convpctx indinst.
   pose proof wfpctx as wfpctx0.
@@ -365,7 +370,7 @@ Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
               (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
     × (subst0 sind ty
        = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros predctx hwΓ declared side typed.
   destruct side.
   eapply predicate_spine_subst_split; eassumption.
@@ -383,7 +388,7 @@ Lemma predicate_ctx_inst {Γ ci p c indices md id} :
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   ctx_inst (typing Σ) Γ (indices ++ [c])
     (List.rev (case_predicate_context ci.(ci_ind) md id p)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd pred instance hwPredicate cache arguments hc.
   destruct (predicate_spine_subst_split hw hd pred instance hwPredicate cache arguments)
     as [na [sd [ty [Δ [s [he [hcs [hci [hs [ha hty]]]]]]]]]].
@@ -400,7 +405,7 @@ Lemma case_predicate_ctx_inst {Γ ci p c indices ps md id} :
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   ctx_inst (typing Σ) Γ (indices ++ [c])
     (List.rev (case_predicate_context ci.(ci_ind) md id p)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hside hc.
   destruct (case_predicate_spine_subst_split hw hd hside hc)
     as [na [sd [ty [Δ [s [he [hcs [hci [hs [ha hty]]]]]]]]]].
@@ -411,3 +416,7 @@ Proof using wfΣ gc gcc.
 Qed.
 
 End CasePredicate.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

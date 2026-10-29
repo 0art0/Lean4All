@@ -40,6 +40,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICUnfinishedInductives PCUICCompletion PCUICContextSubst.
 From MetaRocq.PCUIC.Typing Require Import PCUICUnivInstanceCongr.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 
 Implicit Types (cf : checker_flags).
@@ -231,7 +236,7 @@ Lemma conv_boundary_beta {Γ na A t a B sA sB} :
   Σ ;;; Γ ,, vass na sA A |- t : B ->
   Σ ;;; Γ |- a : A ->
   conv_boundary Γ (tApp na sA sB A B (tLambda na sA sB A B t) a) (t {0 := a}) (B {0 := a}).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hj hB ht ha.
   split; [now eapply typing_beta_redex|].
   exact (substitution0 (wfΣ := wfΣ) ht ha).
@@ -242,7 +247,7 @@ Lemma conv_boundary_zeta {Γ na A t a B sA sB} :
   Σ ;;; Γ ,, vdef na sA a A |- t : B ->
   Σ ;;; Γ ,, vdef na sA a A |- B : tSort sB ->
   conv_boundary Γ (tLetIn na sA a A t B) (t {0 := a}) (B {0 := a}).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hj ht hB.
   split; [now eapply typing_zeta_redex|].
   (* the let's own body, substituted for the variable it binds *)
@@ -258,7 +263,7 @@ Lemma conv_boundary_rel {Γ i body decl} :
   nth_error Γ i = Some decl ->
   decl.(decl_body) = Some body ->
   conv_boundary Γ (tRel i) (lift0 (S i) body) (lift0 (S i) decl.(decl_type)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hΓ hnth hbody.
   split; [now eapply typing_rel_redex|].
   pose proof (hj := All_local_env_nth_error_weaken wfΣ hΓ hnth).
@@ -272,7 +277,7 @@ Lemma conv_boundary_fix {Γ mfix idx args narg fn T} :
   Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
   unfold_fix mfix idx = Some (narg, fn) ->
   conv_boundary Γ (mkApps (tFix mfix idx) args) (mkApps fn args) T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros ht hu. split; [exact ht|].
   exact (unfold_fix_apps_typing ht hu).
 Qed.
@@ -294,7 +299,7 @@ Lemma conv_boundary_delta {Γ c decl body u} :
   Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
   decl.(cst_body) = Some body ->
   conv_boundary Γ (tConst c u) body@[u] decl.(cst_type)@[u].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hd ht hb. split; [exact ht|].
   pose proof (ond := on_declared_constant wfΣ hd).
   destruct (conv_boundary_Const_consistent ht) as [decl' [hd' cu]].
@@ -318,7 +323,7 @@ Lemma conv_boundary_decl_sorting {Γ t s c decl u} :
   (Σ.1, universes_decl_of_decl decl) ;;; [] |- t : tSort s ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   Σ ;;; Γ |- t@[u] : tSort s@[u].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd ht hu.
   eapply (weaken_ctx (Γ := []) Γ hw).
   exact (typing_subst_instance_decl Σ [] t (tSort s) c decl u wfΣ hd ht hu).
@@ -332,7 +337,7 @@ Lemma conv_boundary_decl_type_conv {Γ t s c decl u u'} :
   consistent_instance_ext Σ (universes_decl_of_decl decl) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
   cumulSpec0 typing Σ Γ Conv t@[u'] t@[u] (tSort s@[u]).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd ht hu hu' hc.
   pose proof (hleft := conv_boundary_decl_sorting hw hd ht hu).
   pose proof (hright := conv_boundary_decl_sorting hw hd ht hu').
@@ -357,7 +362,7 @@ Lemma conv_boundary_Const {Γ c decl u u'} :
   consistent_instance_ext Σ decl.(cst_universes) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
   conv_boundary Γ (tConst c u) (tConst c u') decl.(cst_type)@[u].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu hu' hc. split; [now eapply type_Const|].
   destruct (on_declared_constant wfΣ hd) as ((_ & s & hs & _) & _).
   cbn in hs.
@@ -376,7 +381,7 @@ Lemma conv_boundary_ind_telescope {Γ i mdecl idecl u} :
   wf_local Σ Γ -> declared_inductive Σ i mdecl idecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   wf_local Σ (Γ ,,, ind_telescope mdecl idecl u) × wf_sort Σ idecl.(ind_sort)@[u].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu.
   destruct (on_declared_inductive hd) as [_ oib].
   destruct (onArity oib) as (_ & s & hs & _). cbn in hs.
@@ -403,7 +408,7 @@ Lemma conv_boundary_ind_telescope_decl {i mdecl idecl} :
   declared_inductive Σ i mdecl idecl ->
   wf_local (Σ.1, mdecl.(ind_universes))
     (mdecl.(ind_params) ,,, idecl.(ind_indices)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro hd.
   destruct (on_declared_inductive hd) as [_ oib].
   destruct (onArity oib) as (_ & s & hs & _). cbn in hs.
@@ -416,7 +421,7 @@ Qed.
 Lemma conv_boundary_cstr_telescope_decl {i k md id cd} :
   declared_constructor Σ (i,k) md id cd ->
   wf_local (Σ.1, md.(ind_universes)) (md.(ind_params) ,,, cd.(cstr_args)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro hd.
   destruct (on_declared_constructor hd) as [[omi oib] [cs [hcs oc]]].
   destruct (on_ctype oc) as (_ & s & hs & _). cbn in hs.
@@ -486,7 +491,7 @@ Lemma conv_boundary_cstr_conclusion_decl {i k mdecl idecl cdecl} :
   (Σ.1, mdecl.(ind_universes)) ;;; mdecl.(ind_params) ,,, cdecl.(cstr_args) |-
     cstr_concl i.(inductive_mind) mdecl i.(inductive_ind) cdecl
       : tSort idecl.(ind_sort)@[abstract_ind_instance mdecl].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro hd.
   destruct (on_declared_constructor hd) as [[omi oib] [cs [hcs oc]]].
   destruct (on_ctype oc) as (_ & s & hs & _). cbn in hs.
@@ -534,7 +539,7 @@ Lemma conv_boundary_cstr_conclusion {Γ i k mdecl idecl cdecl u} :
   Σ ;;; Γ ,,, cstr_telescope i mdecl cdecl u |-
     (cstr_concl i.(inductive_mind) mdecl i.(inductive_ind) cdecl)@[u]
       : tSort idecl.(ind_sort)@[u].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu.
   destruct (on_declared_constructor hd) as [[omi oib] [cs [hcs oc]]].
   destruct (on_ctype oc) as (_ & s & hs & _). cbn in hs.
@@ -563,7 +568,7 @@ Lemma conv_boundary_cstr_telescope {Γ i k md id cd u} :
   wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   wf_local Σ (Γ ,,, cstr_telescope i md cd u).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu. exact (typing_wf_local (conv_boundary_cstr_conclusion hw hd hu)).
 Qed.
 
@@ -572,7 +577,7 @@ Lemma conv_boundary_cstr_type_sorting {Γ i k md id cd u args} :
   consistent_instance_ext Σ md.(ind_universes) u ->
   ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope i md cd u)) ->
   Σ ;;; Γ |- cstr_node_type i md cd u args : tSort id.(ind_sort)@[u].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu hc.
   pose proof (hbody := conv_boundary_cstr_conclusion hw hd hu).
   pose proof (hs := ctx_inst_subslet (typing_wf_local hbody) hc).
@@ -591,7 +596,7 @@ Lemma conv_boundary_Ind {Γ i u u' args args' mdecl idecl} :
   cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
     (List.rev (ind_telescope mdecl idecl u)) ->
   conv_boundary Γ (tInd i u args) (tInd i u' args') (tSort idecl.(ind_sort)@[u]).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu hu' he hc.
   destruct (conv_boundary_ind_telescope hw hd hu) as [hwu wsu].
   destruct (conv_boundary_ind_telescope hw hd hu') as [hwu' wsu'].
@@ -618,7 +623,7 @@ Lemma conv_boundary_Construct {Γ i k u u' args args' md id cd} :
     (List.rev (cstr_telescope i md cd u)) ->
   conv_boundary Γ (tConstruct i k u args) (tConstruct i k u' args')
     (cstr_node_type i md cd u args).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu hu' he hc.
   pose proof (hwu := conv_boundary_cstr_telescope hw hd hu).
   pose proof (hl := cumul_ctx_inst_left hc).
@@ -753,7 +758,7 @@ Lemma conv_boundary_dom_conv {Γ} {na na' : aname} {s A A' t T} :
   cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
   Σ ;;; Γ ,, vass na s A |- t : T ->
   Σ ;;; Γ ,, vass na' s A' |- t : T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna hj hA' cA ht.
   destruct (conv_boundary_dom_cc eqna hj hA' cA) as [hcc wf'].
   exact (context_cumulativity_typing hcc wf' ht).
@@ -771,7 +776,7 @@ Lemma conv_boundary_dom_cc_sort {Γ} {na na' : aname} {s s' A A'} :
   cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
   (cumul_ctx Σ (Γ ,, vass na' s' A') (Γ ,, vass na s A)
    × wf_local Σ (Γ ,, vass na' s' A'))%type.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna eqs ws' hj hA' cA.
   pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (wfΓ := typing_wf_local hA).
@@ -796,7 +801,7 @@ Lemma conv_boundary_subst0_cong {Γ} {na : aname} {s A B B' sB a a'} :
   Σ ;;; Γ |- a : A -> Σ ;;; Γ |- a' : A ->
   cumulSpec0 typing Σ Γ Conv a a' A ->
   cumulSpec0 typing Σ Γ Conv (B {0 := a}) (B' {0 := a'}) (tSort sB).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hB cB ha ha' ca.
   pose proof (wfext := typing_wf_local hB).
   pose proof (wfΓ := fst (All_local_env_tip wfext)).
@@ -832,7 +837,7 @@ Qed.
     cumulSpec0 typing Σ Γ Conv u u' A ->
     conv_boundary Γ u u' A ->
     conv_boundary Γ (tApp na sA sB A B t u) (tApp na' sA' sB' A' B' t' u') (B {0 := u}).
-  Proof using wfΣ gc gcc.
+  Proof using wfΣ gc gcc positivity_stable.
     intros eqna esA wsA' esB wsB' hj cA [hA hA'] cB [hB hB'] [ht ht'] cu [hu hu'].
     (* The left endpoint is [type_App] on the left halves, and nothing else. *)
     split; [now eapply type_App|].
@@ -879,7 +884,7 @@ Lemma conv_boundary_Prod {Γ} {na na' : aname} {A A' B B' sA sA' sB sB'} :
   conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
   conv_boundary Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B')
       (tSort (Sort.sort_of_product sA sB)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA wsA' esB wsB' hj cA [hA hA'] [hB hB'].
   pose proof (wfΓ := typing_wf_local hA).
   pose proof (wsA := typing_wf_sort wfΣ hA).
@@ -910,7 +915,7 @@ Lemma conv_boundary_Lambda {Γ} {na na' : aname} {A A' B B' t t' sA sA' sB sB'} 
   conv_boundary (Γ ,, vass na sA A) t t' B ->
   conv_boundary Γ (tLambda na sA sB A B t) (tLambda na' sA' sB' A' B' t')
       (tProd na sA sB A B).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA wsA' esB wsB' hj cA [hA hA'] cB [hB hB'] [ht ht'].
   pose proof (wfΓ := typing_wf_local hA).
   pose proof (wsA := typing_wf_sort wfΣ hA).
@@ -957,7 +962,7 @@ Lemma conv_boundary_vdef_cc {Γ} {na na' : aname} {s s' t t' A A'} :
   cumulSpec0 typing Σ Γ Conv t t' A ->
   (cumul_ctx Σ (Γ ,, vdef na' s' t' A') (Γ ,, vdef na s t A)
    × wf_local Σ (Γ ,, vdef na' s' t' A'))%type.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna eqs ws' hj hA' ht' cA ct.
   destruct hj as [ht (s0 & hA & e & hrel)]. cbn in ht, hA, e. subst s0.
   pose proof (wfΓ := typing_wf_local hA).
@@ -998,7 +1003,7 @@ Lemma conv_boundary_LetIn {Γ} {na na' : aname} {s s' s2 t t' A A' u u' B B'} :
   conv_boundary (Γ ,, vdef na s t A) B B' (tSort s2) ->
   conv_boundary (Γ ,, vdef na s t A) u u' B ->
   conv_boundary Γ (tLetIn na s t A u B) (tLetIn na' s' t' A' u' B') (B {0 := t}).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna eqs ws' hj ct [ht ht'] cA [hA hA'] cB [hB hB'] [hu hu'].
   destruct (conv_boundary_vdef_cc eqna eqs ws' hj hA' ht' cA ct) as [hcc wf'].
   pose proof (ws := typing_wf_sort wfΣ hA).
@@ -1109,3 +1114,7 @@ Proof using wfΣ gc.
 Qed.
 
 End ConversionBoundary.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

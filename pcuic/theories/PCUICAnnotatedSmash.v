@@ -8,6 +8,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICUnivSubst PCUICUnivSubstitutionConv PCUICSubstCongr PCUICInstDef PCUICInstTyp PCUICSigmaCalculus PCUICProofSubstitution.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 Lemma annotated_smash_instance u (Δ Γ : context) :
@@ -44,7 +49,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma annotated_wf_smash_gen {Γ Δ Δ'} :
   wf_local Σ (Δ' ,,, Γ) -> wf_local_rel Σ (Δ' ,,, Γ) Δ ->
   wf_local_rel Σ Δ' (smash_context Δ Γ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   induction Γ as [|[na [b|] A sd] Γ ih] in Δ |- *; intros hw hΔ; cbn; [exact hΔ| |].
   - pose proof (hj := (All_local_env_tip hw).2).
     apply ih; [exact (All_local_env_tip hw).1|].
@@ -63,7 +68,7 @@ Qed.
 
 Lemma annotated_wf_smash {Γ Δ} :
   wf_local Σ (Γ ,,, Δ) -> wf_local Σ (Γ ,,, smash_context [] Δ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro hw. apply All_local_env_app; [exact (All_local_env_app_inv hw).1|].
   eapply annotated_wf_smash_gen; [exact hw|constructor].
 Qed.
@@ -137,3 +142,7 @@ Proof using Type.
 Qed.
 
 End Smash.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

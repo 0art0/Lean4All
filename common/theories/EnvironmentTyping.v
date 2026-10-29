@@ -1288,9 +1288,27 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Class PositivityReduction :=
     positivity_red : global_env_ext -> context -> term -> term -> Type.
 
+  (** A certificate for a closed constructor type. The interface deliberately
+      does not expose the implementation's reduction, local contexts, or
+      container markers. As for other declaration certificates, its sort is
+      [Type]; executable checker boundaries squash the evidence. *)
+  Class PositivityCriterion := {
+    positive_constructor : global_env_ext -> kername -> mutual_inductive_body ->
+      nat -> term -> Type
+  }.
+
+  (** The declaration lookup relation needed by positivity, including typed
+      comparison. It does not assume well-formedness of the target. *)
+  Definition positivity_lookup_agree (Σ Σ' : global_env) :=
+    [× Σ.(universes) ⊂_cs Σ'.(universes),
+       (forall c d, lookup_env Σ c = Some d -> lookup_env Σ' c = Some d),
+       (forall x, In x Σ.(declarations) -> In x Σ'.(declarations)) &
+       Retroknowledge.extends Σ.(retroknowledge) Σ'.(retroknowledge)].
+
   Section GlobalMaps.
 
     Context {cf: checker_flags}.
+    Context {pc : PositivityCriterion}.
     Context {positivity_reduction : PositivityReduction}.
     Context (Pcmp: global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
     Context (P : global_env_ext -> context -> judgment -> Type).
@@ -1860,6 +1878,35 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - eapply cpc_outer_product; [now apply positive_argument_is_comparison_nested|assumption].
     Qed.
 
+    (** Concrete criteria; the consuming calculus selects its production
+        default without changing term typing or conversion. *)
+    Definition nested_positivity_criterion : PositivityCriterion :=
+      {| positive_constructor Σ kn md i T :=
+           nested_positive_constructor Σ kn md i [] T |}.
+
+    Definition comparison_positivity_criterion : PositivityCriterion :=
+      {| positive_constructor Σ kn md i T :=
+           comparison_positive_constructor Σ kn md i [] T |}.
+
+
+  (** Structural stability only: these laws do not assert normalization or
+      consistency of an arbitrary criterion. Those require a semantic
+      justification of the selected instance. *)
+  Class PositivityStable := {
+    positive_constructor_weaken : forall Σ Σ' φ kn md i T,
+      positivity_lookup_agree Σ Σ' ->
+      positive_constructor (Σ, φ) kn md i T ->
+      positive_constructor (Σ', φ) kn md i T;
+    positive_constructor_complete : forall Σ kn source target i T,
+      source.(ind_universes) = target.(ind_universes) ->
+      All2 (fun body body' => ind_realargs body = ind_realargs body')
+        source.(ind_bodies) target.(ind_bodies) ->
+      positive_constructor Σ kn source i T ->
+      positive_constructor Σ kn target i T
+  }.
+
+
+
     Record on_constructor Σ kn mdecl i idecl ind_indices cdecl cunivs := {
       (* cdecl.1 fresh ?? *)
       cstr_args_length : context_assumptions (cstr_args cdecl) = cstr_arity cdecl;
@@ -1891,7 +1938,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                       (List.rev (lift_context #|cdecl.(cstr_args)| 0 ind_indices));
 
       on_ctype_positive : (* The constructor type is positive *)
-        comparison_positive_constructor Σ kn mdecl i [] (cstr_type cdecl);
+        positive_constructor Σ kn mdecl i (cstr_type cdecl);
 
       on_lets_in_type : True
     }.
@@ -2278,25 +2325,27 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   End GlobalMaps.
 
-  Arguments cstr_args_length {_ Pcmp P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments cstr_eq {_ Pcmp P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype {_ Pcmp P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cargs {_ Pcmp P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cindices {_ Pcmp P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype_positive {_ Pcmp P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
 
-  Arguments ind_arity_eq {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_type_sort_eq {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_cunivs {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments onArity {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments onConstructors {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments onProjections {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_sorts {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_relevance_compat {_ Pcmp P Σ mind mdecl i idecl}.
 
-  Arguments onInductives {_ _ _ Σ mind mdecl}.
-  Arguments onParams {_ _ _ Σ mind mdecl}.
-  Arguments onNpars {_ _ _ Σ mind mdecl}.
+  Arguments cstr_args_length {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_eq {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cargs {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cindices {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype_positive {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+
+  Arguments ind_arity_eq {_ P Σ mind mdecl i idecl}.
+  Arguments ind_type_sort_eq {_ P Σ mind mdecl i idecl}.
+  Arguments ind_cunivs {_ P Σ mind mdecl i idecl}.
+  Arguments onArity {_ P Σ mind mdecl i idecl}.
+  Arguments onConstructors {_ P Σ mind mdecl i idecl}.
+  Arguments onProjections {_ P Σ mind mdecl i idecl}.
+  Arguments ind_sorts {_ P Σ mind mdecl i idecl}.
+  Arguments ind_relevance_compat {_ P Σ mind mdecl i idecl}.
+
+  Arguments onInductives {_ _ Σ mind mdecl}.
+  Arguments onParams {_ _ Σ mind mdecl}.
+  Arguments onNpars {_ _ Σ mind mdecl}.
 
 
   Local Ltac destr_prod :=
@@ -2598,9 +2647,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   End ComparisonPositivityTransport.
 
 
-  Section GlobalEnvironmentMaps.
-  Context (Pcmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
-  Lemma on_global_decl_impl_full {positivity_reduction : PositivityReduction} {cf : checker_flags} P1 P2 (Σ Σ':global_env_ext) kn d :
+  Lemma on_global_decl_impl_full {pc : PositivityCriterion} {cf : checker_flags} P1 P2 (Σ Σ':global_env_ext) kn d :
     (forall Γ j, P1 Σ Γ j -> P2 Σ' Γ j) ->
     (forall mdecl Γ j, d = InductiveDecl mdecl ->
       P1 (arities_env Σ kn mdecl) Γ j -> P2 (arities_env Σ' kn mdecl) Γ j) ->
@@ -2608,18 +2655,13 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (forall l s, @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ') l s) ->
-    (forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u) ->
-    (forall universes Γ pb t u A,
-      Pcmp (Σ.1,universes) Γ pb t u A -> Pcmp (Σ'.1,universes) Γ pb t u A) ->
-    (forall universes Γ t u,
-      positivity_red (Σ.1,universes) Γ t u -> positivity_red (Σ'.1,universes) Γ t u) ->
-    (forall ind md body, declared_inductive Σ ind md body -> declared_inductive Σ' ind md body) ->
-    (forall name, lookup_env Σ' name = None -> lookup_env Σ name = None) ->
+    (forall md i T, positive_constructor Σ kn md i T ->
+      positive_constructor Σ' kn md i T) ->
     Retroknowledge.extends Σ.1.(retroknowledge) Σ'.1.(retroknowledge) ->
     (forall c decl, lookup_env Σ.1 c = Some decl -> lookup_env Σ'.1 c = Some decl) ->
-    @on_global_decl _ Pcmp P1 Σ kn d -> @on_global_decl _ Pcmp P2 Σ' kn d.
+    @on_global_decl _ P1 Σ kn d -> @on_global_decl _ P2 Σ' kn d.
   Proof.
-    intros XP XPar Xu Xc Xr Xcmp Xabstract Xd Xf Xretro Xlookup Xv.
+    intros XP XPar Xu Xc Xpos Xretro Xlookup Xv.
     destruct d; simpl.
     - destruct Xv as [Xv Xq]. split; [apply XP => //|].
       move: Xq. rw /on_quot_decl. destruct c.(cst_quot) as [k|] => //.
@@ -2665,7 +2707,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           intros; apply XPar => //.
         * eapply ctx_inst_impl with (1 := on_cindices0).
           intros; apply XPar => //.
-        * eapply comparison_positive_constructor_impl; eassumption.
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
         destruct X1 as [permissions bounds]. split; [exact permissions|].
@@ -2673,15 +2714,15 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + apply (ind_relevance_compat X).
   Qed.
 
-  Lemma on_global_decl_impl_only_config {positivity_reduction : PositivityReduction}  P Q Σ kn d :
+  Lemma on_global_decl_impl_only_config {pc : PositivityCriterion}  P Q Σ kn d :
     (forall Γ j,
-      @on_global_env _ Pcmp P Σ.1 ->
+      @on_global_env _ P Σ.1 ->
       P Σ Γ j -> Q Σ Γ j) ->
     (forall mdecl Γ j, d = InductiveDecl mdecl ->
-      @on_global_env _ Pcmp P Σ.1 ->
+      @on_global_env _ P Σ.1 ->
       P (arities_env Σ kn mdecl) Γ j -> Q (arities_env Σ kn mdecl) Γ j) ->
-    @on_global_env _ Pcmp P Σ.1 ->
-    @on_global_decl _ Pcmp P Σ kn d -> @on_global_decl _ Pcmp Q Σ kn d.
+    @on_global_env _ P Σ.1 ->
+    @on_global_decl _ P Σ kn d -> @on_global_decl _ Q Σ kn d.
   Proof.
     destruct Σ as [Σ u]. cbn.
     intros HP HPar wfΣ valid.
@@ -2691,21 +2732,17 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     - intros. assumption.
     - intros l s positive _. exact positive.
     - intros. assumption.
-    - intros. assumption.
-    - intros. assumption.
-    - intros ind md body declared. exact declared.
-    - intros name fresh. exact fresh.
     - apply Retroknowledge.extends_refl.
     - intros; assumption.
     - exact valid.
   Qed.
 
-  Lemma on_global_decl_impl_simple {positivity_reduction : PositivityReduction} P Q Σ kn d :
-    (forall Γ j, on_global_env Pcmp P Σ.1 -> P Σ Γ j -> Q Σ Γ j) ->
-    (forall mdecl Γ j, d = InductiveDecl mdecl -> on_global_env Pcmp P Σ.1 ->
+  Lemma on_global_decl_impl_simple {pc : PositivityCriterion} P Q Σ kn d :
+    (forall Γ j, on_global_env P Σ.1 -> P Σ Γ j -> Q Σ Γ j) ->
+    (forall mdecl Γ j, d = InductiveDecl mdecl -> on_global_env P Σ.1 ->
       P (arities_env Σ kn mdecl) Γ j -> Q (arities_env Σ kn mdecl) Γ j) ->
-    on_global_env Pcmp P Σ.1 ->
-    on_global_decl Pcmp P Σ kn d -> on_global_decl Pcmp Q Σ kn d.
+    on_global_env P Σ.1 ->
+    on_global_decl P Σ kn d -> on_global_decl Q Σ kn d.
   Proof.
     intros X Xar.
     apply on_global_decl_impl_only_config; tas.
@@ -2723,10 +2760,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       the block's constructors are typed in.  That is what makes the
       environment a constructor is typed in well-formed, and so what keeps the
       well-formedness of a global environment from depending on itself. *)
-  Lemma on_global_decl_arities_decl {positivity_reduction : PositivityReduction} P Q Σ kn mdecl :
+  Lemma on_global_decl_arities_decl {pc : PositivityCriterion} P Q Σ kn mdecl :
     (forall Γ j, P Σ Γ j -> Q Σ Γ j) ->
-    @on_global_decl _ Pcmp P Σ kn (InductiveDecl mdecl) ->
-    @on_global_decl _ Pcmp Q Σ kn (InductiveDecl (arities_decl mdecl)).
+    @on_global_decl _ P Σ kn (InductiveDecl mdecl) ->
+    @on_global_decl _ Q Σ kn (InductiveDecl (arities_decl mdecl)).
   Proof.
     intros XP [onI onP onNP]. constructor; cbn.
     - apply Alli_map_gen. eapply Alli_impl; tea => n idecl X.
@@ -2744,12 +2781,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     - exact onNP.
   Qed.
 
-  Lemma on_global_env_impl_config {positivity_reduction : PositivityReduction} P Q :
+  Lemma on_global_env_impl_config {pc : PositivityCriterion} P Q :
     (forall Σ Γ j,
-        @on_global_env _ Pcmp P Σ.1 ->
-        @on_global_env _ Pcmp Q Σ.1 ->
+        @on_global_env _ P Σ.1 ->
+        @on_global_env _ Q Σ.1 ->
         P Σ Γ j -> Q Σ Γ j) ->
-    forall Σ, @on_global_env _ Pcmp P Σ -> @on_global_env _ Pcmp Q Σ.
+    forall Σ, @on_global_env _ P Σ -> @on_global_env _ Q Σ.
   Proof.
     intros X Σ [cu IH]. split; auto.
     revert cu IH; generalize (universes Σ) as univs, (retroknowledge Σ) as retro, (declarations Σ). clear Σ.
@@ -2773,18 +2810,18 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       intros Γ' j' h. eapply X; [split; tea|split; tea|exact h].
   Qed.
 
-  Lemma on_global_env_impl {positivity_reduction : PositivityReduction} P Q :
+  Lemma on_global_env_impl {pc : PositivityCriterion} P Q :
     (forall Σ Γ j,
-        on_global_env Pcmp P Σ.1 ->
-        on_global_env Pcmp Q Σ.1 ->
+        on_global_env P Σ.1 ->
+        on_global_env Q Σ.1 ->
         P Σ Γ j -> Q Σ Γ j) ->
-    forall Σ, on_global_env Pcmp P Σ -> on_global_env Pcmp Q Σ.
+    forall Σ, on_global_env P Σ -> on_global_env Q Σ.
   Proof. intros; eapply on_global_env_impl_config; eauto; reflexivity. Qed.
 
-  Lemma lookup_on_global_env {positivity_reduction : PositivityReduction} {P} {Σ : global_env} {c decl} :
-    on_global_env Pcmp P Σ ->
+  Lemma lookup_on_global_env {pc : PositivityCriterion} {P} {Σ : global_env} {c decl} :
+    on_global_env P Σ ->
     lookup_env Σ c = Some decl ->
-    ∑ Σ' : global_env_ext, on_global_env Pcmp P Σ' × strictly_extends_decls Σ' Σ × on_global_decl Pcmp P Σ' c decl.
+    ∑ Σ' : global_env_ext, on_global_env P Σ' × strictly_extends_decls Σ' Σ × on_global_decl P Σ' c decl.
   Proof.
     unfold on_global_env.
     destruct Σ as [univs Σ retro]; cbn. intros [cu ond].
@@ -2801,8 +2838,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       cbn in ext. destruct ext as [Σ'' ->]. cbn in *.
       now exists ((kn, d) :: Σ'').
   Qed.
-
-  End GlobalEnvironmentMaps.
 
 
 End GlobalMaps.
@@ -2847,26 +2882,6 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   Import T E L TU ET CT GM CS Ty.
 
-  Abbreviation on_constructor := (GM.on_constructor (cumul_gen typing)).
-  Abbreviation on_constructors := (GM.on_constructors (cumul_gen typing)).
-  Abbreviation on_ind_body := (GM.on_ind_body (cumul_gen typing)).
-  Abbreviation on_inductive := (GM.on_inductive (cumul_gen typing)).
-  Abbreviation on_global_decl := (GM.on_global_decl (cumul_gen typing)).
-  Abbreviation on_global_decls_data := (GM.on_global_decls_data (cumul_gen typing)).
-  Abbreviation on_global_decls := (GM.on_global_decls (cumul_gen typing)).
-  Abbreviation on_global_env := (GM.on_global_env (cumul_gen typing)).
-  Abbreviation on_global_env_ext := (GM.on_global_env_ext (cumul_gen typing)).
-  Abbreviation on_global_env_ext_empty_ext := (GM.on_global_env_ext_empty_ext (cumul_gen typing)).
-  Abbreviation on_global_decl_impl_full := (GM.on_global_decl_impl_full (cumul_gen typing)).
-  Abbreviation on_global_decl_impl_only_config := (GM.on_global_decl_impl_only_config (cumul_gen typing)).
-  Abbreviation on_global_decl_impl_simple := (GM.on_global_decl_impl_simple (cumul_gen typing)).
-  Abbreviation on_global_decl_arities_decl := (GM.on_global_decl_arities_decl (cumul_gen typing)).
-  Abbreviation on_global_env_impl_config := (GM.on_global_env_impl_config (cumul_gen typing)).
-  Abbreviation on_global_env_impl := (GM.on_global_env_impl (cumul_gen typing)).
-  Abbreviation lookup_on_global_env := (GM.lookup_on_global_env (cumul_gen typing)).
-  Abbreviation NoDup_on_global_decls := (GM.NoDup_on_global_decls (cumul_gen typing)).
-
-
   Definition isTypeRel `{checker_flags} {gc : guard_checker} (Σ : global_env_ext) (Γ : context) (t : term) (rel : relevance) :=
     on_type_rel (lift_typing typing) Σ Γ t rel.
 
@@ -2880,7 +2895,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   (** This predicate enforces that there exists typing derivations for every typable term in env. *)
 
-  Definition Forall_decls_typing {positivity_reduction : PositivityReduction} `{checker_flags} {gc : guard_checker}
+  Definition Forall_decls_typing {pc : PositivityCriterion} `{checker_flags}
             (P : global_env_ext -> context -> term -> term -> Type)
     := on_global_env (lift_typing P).
 
@@ -2901,13 +2916,13 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   (** Functoriality of global environment typing derivations + folding of the well-formed
     environment assumption. *)
-  Lemma on_wf_global_env_impl_config {positivity_reduction : PositivityReduction} {cf1 : checker_flags} {gc : guard_checker} {Σ : global_env} 
-    {wfΣ : on_global_env (lift_typing (@typing cf1 gc)) Σ} P Q :
-    (forall Σ Γ j, on_global_env (lift_typing (@typing cf1 gc)) Σ.1 ->
-        on_global_env (lift_typing P) Σ.1 ->
-        on_global_env (lift_typing Q) Σ.1 ->
+  Lemma on_wf_global_env_impl_config {pc : PositivityCriterion} {cf1 : checker_flags} {gc : guard_checker} {Σ : global_env}
+    {wfΣ : @on_global_env _ (lift_typing (@typing cf1 gc)) Σ} P Q :
+    (forall Σ Γ j, @on_global_env _ (lift_typing (@typing cf1 gc)) Σ.1 ->
+        @on_global_env _ (lift_typing P) Σ.1 ->
+        @on_global_env _ (lift_typing Q) Σ.1 ->
         lift_typing P Σ Γ j -> lift_typing Q Σ Γ j) ->
-    on_global_env (lift_typing P) Σ -> on_global_env (lift_typing Q) Σ.
+    @on_global_env _ (lift_typing P) Σ -> @on_global_env _ (lift_typing Q) Σ.
   Proof.
     intros X [cu IH]. destruct wfΣ as [_ wfΣ]. split; auto.
     revert cu IH wfΣ; generalize (universes Σ) as univs, (retroknowledge Σ) as retro, (declarations Σ). clear Σ.
@@ -2923,7 +2938,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
        arities themselves are typed in the environment the block is declared
        in. *)
     intros mdecl Γ j -> wfP hP.
-    pose proof (ond := on_global_decl_d _ _ _ _ _ _ _ o0).
+    pose proof (ond := on_global_decl_d _ _ _ _ _ _ o0).
     eapply X; [..|exact hP].
     all: rw /arities_env /on_global_env /=; split; auto.
     all: constructor; auto.
@@ -2934,7 +2949,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
       intros Γ' j' h. eapply X; [split; tea|split; tea|split; tea|exact h].
   Qed.
 
-  Lemma on_wf_global_env_impl {positivity_reduction : PositivityReduction} `{checker_flags} {gc : guard_checker} {Σ : global_env} {wfΣ : on_global_env (lift_typing typing) Σ} P Q :
+  Lemma on_wf_global_env_impl {pc : PositivityCriterion} `{checker_flags} {gc : guard_checker} {Σ : global_env} {wfΣ : on_global_env (lift_typing typing) Σ} P Q :
     (forall Σ Γ j, on_global_env (lift_typing typing) Σ.1 ->
         on_global_env (lift_typing P) Σ.1 ->
         on_global_env (lift_typing Q) Σ.1 ->
@@ -2945,8 +2960,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
   Qed.
 
   Section Properties.
-    Context {cf : checker_flags} {gc : guard_checker}.
-    Context {positivity_reduction : PositivityReduction}.
+    Context {pc : PositivityCriterion}.
     Context {P: global_env_ext -> context -> judgment -> Type}.
 
   Let wf := on_global_env P.
@@ -2965,7 +2979,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
   {wfΣ : wf Σ} :
   declared_constant Σ kn cdecl ->
   declared_constant_gen (lookup_env Σ) kn cdecl.
-  Proof using P positivity_reduction.
+  Proof using P pc.
     intro H; eapply lookup_global_Some_iff_In_NoDup in H.
     - apply lookup_constant_declared_gen => //.
       unfold lookup_constant_gen, lookup_env.
@@ -2978,7 +2992,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
    {wfΣ : wf Σ} :
     declared_minductive Σ ind mdecl ->
     declared_minductive_gen (lookup_env Σ) ind mdecl.
-  Proof using P positivity_reduction.
+  Proof using P pc.
     intro H; eapply lookup_global_Some_iff_In_NoDup in H.
     - apply lookup_minductive_declared_gen => //.
       unfold lookup_minductive_gen, lookup_env.
@@ -3000,7 +3014,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
   {wfΣ : wf Σ} :
     declared_inductive Σ ind mdecl idecl ->
     declared_inductive_gen (lookup_env Σ) ind mdecl idecl.
-  Proof using P positivity_reduction.
+  Proof using P pc.
     intros []; split => //.
     eapply declared_minductive_to_gen; eauto.
     Unshelve. all:eauto.
@@ -3018,7 +3032,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
     {wfΣ : wf Σ} :
     declared_constructor Σ id mdecl idecl cdecl ->
     declared_constructor_gen (lookup_env Σ) id mdecl idecl cdecl.
-  Proof using P positivity_reduction.
+  Proof using P pc.
     intros []; split => //.
     eapply declared_inductive_to_gen; eauto.
     Unshelve. all:eauto.
@@ -3036,7 +3050,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
     {wfΣ : wf Σ} :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     declared_projection_gen (lookup_env Σ) p mdecl idecl cdecl pdecl.
-  Proof using P positivity_reduction.
+  Proof using P pc.
     intros [? []]. split => //.
     eapply declared_constructor_to_gen; eauto.
     Unshelve. all:eauto.

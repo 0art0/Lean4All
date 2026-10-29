@@ -16,6 +16,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICIndu
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
 Local Set Keyed Unification.
@@ -36,7 +41,7 @@ Lemma inst_wf_local {Γ Ξ Δ σ} :
   wf_local Σ Δ ->
   Σ ;;; Δ ⊢ σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wf hΔ hσ.
   eapply (wf_local_app_inst_P (Σ := Σ) Γ Ξ); [|exact hΔ|exact hσ].
   eapply All_local_env_impl.
@@ -52,7 +57,7 @@ Lemma substitution_wf_local {Γ Γ' s Δ} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, Γ' ,,, Δ) ->
   wf_local Σ (Γ ,,, subst_context s 0 Δ).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hs wf.
   assert (wfΓ : wf_local Σ Γ).
   { apply All_local_env_app_inv in wf as [wf' _].
@@ -71,7 +76,7 @@ Lemma substitution_prop {Γ Γ' Δ s t T} :
   wf_local Σ (Γ ,,, subst_context s 0 Δ) ->
   Σ ;;; Γ ,,, Γ' ,,, Δ |- t : T ->
   Σ ;;; Γ ,,, subst_context s 0 Δ |- subst s #|Δ| t : subst s #|Δ| T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hs wf ht.
   rw !subst_inst.
   eapply type_inst; [exact wf| |exact ht].
@@ -82,7 +87,7 @@ Corollary substitution {Γ Γ' s Δ t T} :
   subslet Σ Γ s Γ' ->
   Σ ;;; Γ ,,, Γ' ,,, Δ |- t : T ->
   Σ ;;; Γ ,,, subst_context s 0 Δ |- subst s #|Δ| t : subst s #|Δ| T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hs ht.
   eapply substitution_prop; [exact hs| |exact ht].
   eapply substitution_wf_local; [exact hs|].
@@ -93,7 +98,7 @@ Corollary lift_typing_substitution {Γ Γ' s Δ} j :
   subslet Σ Γ s Γ' ->
   lift_typing typing Σ (Γ ,,, Γ' ,,, Δ) j ->
   lift_typing typing Σ (Γ ,,, subst_context s 0 Δ) (judgment_map (subst s #|Δ|) j).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros Hs HT.
   apply lift_typing_f_impl with (1 := HT) => // ?? Ht.
   eapply substitution in Ht; tea.
@@ -103,14 +108,14 @@ Corollary lift_typing_subst {Γ Γ' s} j :
   subslet Σ Γ s Γ' ->
   lift_typing typing Σ (Γ ,,, Γ') j ->
   lift_typing typing Σ Γ (judgment_map (subst0 s) j).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   now apply @lift_typing_substitution with (Δ := []).
 Qed.
 
 Lemma substitution0 {Γ n sU u U t T} :
   Σ ;;; Γ ,, vass n sU U |- t : T -> Σ ;;; Γ |- u : U ->
   Σ ;;; Γ |- t {0 := u} : T {0 := u}.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros Ht Hu.
   assert (wfΓ : wf_local Σ Γ).
   { apply typing_wf_local in Hu; eauto. }
@@ -121,7 +126,7 @@ Qed.
 Lemma substitution_let {Γ n sU u U t T} :
   Σ ;;; Γ ,, vdef n sU u U |- t : T ->
   Σ ;;; Γ |- t {0 := u} : T {0 := u}.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros Ht.
   assert ((wf_local Σ Γ) * (Σ ;;; Γ |- u : U)%type) as [wfΓ tyu].
   { apply typing_wf_local in Ht; eauto with wf.
@@ -140,7 +145,7 @@ Lemma substitution_cumulSpec0 {Γ Γ' Δ s pb M N A} :
   @cumulSpec0 cf gc typing Σ (Γ ,,, Γ' ,,, Δ) pb M N A ->
   @cumulSpec0 cf gc typing Σ (Γ ,,, subst_context s 0 Δ) pb
     (subst s #|Δ| M) (subst s #|Δ| N) (subst s #|Δ| A).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hs wf h.
   rw !subst_inst.
   eapply cumulSpec0_inst; [| |exact (wf_local_closed_context wf)|exact h].
@@ -154,9 +159,13 @@ Corollary substitution_cumulSpec0_0 {Γ Γ' s pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   @cumulSpec0 cf gc typing Σ (Γ ,,, Γ') pb M N A ->
   @cumulSpec0 cf gc typing Σ Γ pb (subst0 s M) (subst0 s N) (subst0 s A).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hs wf h.
   exact (substitution_cumulSpec0 (Δ := []) hs wf h).
 Qed.
 
 End Substitution.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

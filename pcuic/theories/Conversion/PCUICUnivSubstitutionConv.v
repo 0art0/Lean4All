@@ -17,6 +17,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICInduct
 From Equations.Prop Require Import DepElim.
 From Equations Require Import Equations.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Implicit Types (cf : checker_flags).
 
 Local Set Keyed Unification.
@@ -38,7 +43,7 @@ Proof.
   apply equal_exprsets => l.
   rw Universe.map_spec.
   setoid_rewrite levelexpr_add_0.
-  now firstorder subst.
+  now (try clear positivity_stable; try clear positivity_criterion; firstorder subst).
 Qed.
 
 
@@ -239,7 +244,7 @@ Proof.
   apply equal_exprsets => -[l k]; rw /subst_instance_universe.
   rw /Universe.concat_map Universe.fold_union_spec.
   rw Universe.map_spec. setoid_rewrite Universe.map_spec.
-  setoid_rewrite Universe.fold_union_spec. firstorder.
+  setoid_rewrite Universe.fold_union_spec. (try clear positivity_stable; try clear positivity_criterion; firstorder).
   - subst. destruct x0; noconf H1. destruct x1. cbn in H0. cbn.
     exists (t0, n1 + n0).
     split => //.
@@ -449,7 +454,7 @@ Proof.
   intros φ1 φ2 H H2 c Hc; now apply H2, H.
 Qed.
 
-#[global] Hint Resolve subst_instance_cstrs_two
+#[local] Hint Resolve subst_instance_cstrs_two
      satisfies_equal_sets satisfies_subsets : univ_subst.
 
 Lemma satisfies0_subst_instance_ctr u v c
@@ -483,8 +488,7 @@ Definition wf_ext_wk {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_e
 Lemma wf_ext_wk_wf {cf:checker_flags} {gc : GuardChecker} Σ : wf_ext_wk Σ -> wf Σ.
 Proof. intro H; apply H. Qed.
 
-#[global]
-Hint Resolve wf_ext_wk_wf : core.
+#[local] Hint Resolve wf_ext_wk_wf : core.
 
 Lemma not_var_global_ext_levels {cf : checker_flags} {gc : GuardChecker} Σ (hΣ : wf_ext_wk (Σ, Monomorphic_ctx)) :
   LS.For_all (negb ∘ Level.is_var) (global_ext_levels (Σ, Monomorphic_ctx)).
@@ -542,7 +546,7 @@ Proof.
   - now apply LevelSet.for_all_spec; tc => l /H2 /not_var_global_ext_levels.
 Qed.
 
-#[global] Hint Resolve monomorphic_global_constraint monomorphic_global_constraint_ext
+#[local] Hint Resolve monomorphic_global_constraint monomorphic_global_constraint_ext
   : univ_subst.
 
 
@@ -558,14 +562,14 @@ Lemma subst_instance_level_spec x i l :
   else x = (Level.lzero, 0).
 Proof.
   destruct l.
-  - cbn. setoid_rewrite LevelExprSet.singleton_spec. firstorder.
+  - cbn. setoid_rewrite LevelExprSet.singleton_spec. (try clear positivity_stable; try clear positivity_criterion; firstorder).
     congruence.
-  - cbn; rw LevelExprSet.singleton_spec. firstorder congruence.
+  - cbn; rw LevelExprSet.singleton_spec. (try clear positivity_stable; try clear positivity_criterion; firstorder congruence).
   - cbn. destruct nth_error eqn:hnth => //.
-    * firstorder subst; auto => //.
+    * (try clear positivity_stable; try clear positivity_criterion; firstorder subst); auto => //.
       + right. exists n; split => //. now rw hnth.
       + now noconf H; rw hnth in H0.
-    * rw LevelExprSet.singleton_spec. firstorder subst.
+    * rw LevelExprSet.singleton_spec. (try clear positivity_stable; try clear positivity_criterion; firstorder subst).
       + right. exists n. split => //; rw hnth. reflexivity.
       + now elim H.
       + noconf H. rw hnth in H0. subst. reflexivity.
@@ -583,7 +587,7 @@ Proof.
   setoid_rewrite subst_instance_level_spec.
   split.
   - move=> -[] e.
-    firstorder subst.
+    (try clear positivity_stable; try clear positivity_criterion; firstorder subst).
     * left. now rw add_make.
     * right. exists x0, k. split => //. destruct nth_error => //.
       + rw Universe.map_spec. exists e; split => //.
@@ -649,7 +653,7 @@ Proof.
     + exists c. rw subst_instance_monom_cstr; aa.
 Qed.
 
-#[global] Hint Unfold UCS.For_all : univ_subst.
+#[local] Hint Unfold UCS.For_all : univ_subst.
 
 Definition sub_context_set (φ φ' : ContextSet.t)
   := LS.Subset φ.1 φ'.1 /\ UCS.Subset φ.2 φ'.2.
@@ -747,7 +751,7 @@ Proof.
     eapply consistent_ext_trans_polymorphic_cases; eassumption.
 Qed.
 
-#[global] Hint Resolve consistent_ext_trans : univ_subst.
+#[local] Hint Resolve consistent_ext_trans : univ_subst.
 
 Lemma consistent_instance_valid_constraints {cf : checker_flags} {gc : GuardChecker} Σ φ u univs :
   wf_ext_wk (Σ, φ) ->
@@ -772,7 +776,7 @@ Proof.
     rw equal_subst_instance_cstrs_mono; aa.
 Qed.
 
-#[global] Hint Resolve consistent_instance_valid_constraints : univ_subst.
+#[local] Hint Resolve consistent_instance_valid_constraints : univ_subst.
 
 Class SubstUnivPreserved {cf : checker_flags} {A} `{UnivSubst A} (R : UnivConstraintSet.t -> crelation A)
   := Build_SubstUnivPreserved :
@@ -881,7 +885,7 @@ Proof.
     now rw -map_map_compose IHΓ.
 Qed.
 Create Rewrite HintDb substu.
-#[global] Hint Rewrite subst_instance_extended_subst : substu.
+#[local] Hint Rewrite subst_instance_extended_subst : substu.
 
 Lemma expand_lets_subst_instance u Γ t :
   subst_instance u (expand_lets Γ t) =
@@ -891,7 +895,7 @@ Proof.
   rw subst_instance_subst subst_instance_lift.
   now rw subst_instance_extended_subst /=; len.
 Qed.
-#[global] Hint Rewrite expand_lets_subst_instance : substu.
+#[local] Hint Rewrite expand_lets_subst_instance : substu.
 
 (** ** Application spines under an instance
 
@@ -913,7 +917,7 @@ Proof.
   destruct d as [na [b|] ty ds]; cbn; auto.
   apply product_subst_instance.
 Qed.
-#[global] Hint Rewrite subst_instance_it_sort_of_prod : substu.
+#[local] Hint Rewrite subst_instance_it_sort_of_prod : substu.
 
 Lemma subst_instance_app_spine_tel u Δt s T σ args :
   subst_instance u (app_spine_tel Δt s T σ args)
@@ -956,7 +960,7 @@ Proof.
   rw /app_spine subst_instance_app_spine_tel.
   do 3 f_equal. symmetry. apply rev_subst_instance.
 Qed.
-#[global] Hint Rewrite subst_instance_app_spine : substu.
+#[local] Hint Rewrite subst_instance_app_spine : substu.
 
 (* The predicate records the SORT of its return type, so the map takes a
    function for it, between the instance and the two term functions.  This is
@@ -1202,7 +1206,7 @@ Qed.
    context of arities, is gone, since a fully applied constructor's type names
    its own block instead of binding it. *)
 
-#[global] Hint Rewrite subst_instance_subst_context subst_instance_lift_context
+#[local] Hint Rewrite subst_instance_subst_context subst_instance_lift_context
   subst_instance_lift subst_instance_mkApps
   subst_instance_subst
   subst_instance_it_mkProd_or_LetIn
@@ -1323,7 +1327,7 @@ Proof.
   rw subst_instance_lift. len; f_equal.
 Qed.
 
-#[global] Hint Rewrite subst_instance_expand_lets closedn_subst_instance : substu.
+#[local] Hint Rewrite subst_instance_expand_lets closedn_subst_instance : substu.
 
 Lemma subst_instance_expand_lets_ctx u Γ Δ :
   subst_instance u (expand_lets_ctx Γ Δ) =
@@ -1331,7 +1335,7 @@ Lemma subst_instance_expand_lets_ctx u Γ Δ :
 Proof.
   now rw /expand_lets_ctx /expand_lets_k_ctx; substu; len.
 Qed.
-#[global] Hint Rewrite subst_instance_expand_lets_ctx : substu.
+#[local] Hint Rewrite subst_instance_expand_lets_ctx : substu.
 
 (** The motive is [case_motive], which abstracts the return type over the
     predicate context and records the sorts it puts on the nodes it builds, so
@@ -1411,7 +1415,7 @@ Proof.
   unfold wf_branches, wf_branches_gen.
   intros h. solve_all.
 Qed.
-#[global] Hint Resolve subst_instance_wf_predicate
+#[local] Hint Resolve subst_instance_wf_predicate
   subst_instance_wf_branch subst_instance_wf_branches : pcuic.
 
 Lemma subst_instance_predicate_set_pparams u p params :
@@ -1792,3 +1796,39 @@ Proof.
 Qed.
 
 End InstancesAgree.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
+Set SimplIsCbn.
+
+Create HintDb univ_subst.
+Create HintDb substu.
+
+Ltac substu := autorewrite with substu.
+Infix "$" := Basics.compose (at level 20).
+Infix "@@" := Basics.apply (at level 20).
+
+#[global] Hint Resolve subst_instance_cstrs_two
+     satisfies_equal_sets satisfies_subsets : univ_subst.
+#[global]
+Hint Resolve wf_ext_wk_wf : core.
+#[global] Hint Resolve monomorphic_global_constraint monomorphic_global_constraint_ext
+  : univ_subst.
+#[global] Hint Unfold UCS.For_all : univ_subst.
+#[global] Hint Resolve consistent_ext_trans : univ_subst.
+#[global] Hint Resolve consistent_instance_valid_constraints : univ_subst.
+#[global] Hint Rewrite subst_instance_extended_subst : substu.
+#[global] Hint Rewrite expand_lets_subst_instance : substu.
+#[global] Hint Rewrite subst_instance_it_sort_of_prod : substu.
+#[global] Hint Rewrite subst_instance_app_spine : substu.
+#[global] Hint Rewrite subst_instance_subst_context subst_instance_lift_context
+  subst_instance_lift subst_instance_mkApps
+  subst_instance_subst
+  subst_instance_it_mkProd_or_LetIn
+  subst_instance_it_mkLambda_or_LetIn
+  : substu.
+#[global] Hint Rewrite subst_instance_expand_lets closedn_subst_instance : substu.
+#[global] Hint Rewrite subst_instance_expand_lets_ctx : substu.
+#[global] Hint Resolve subst_instance_wf_predicate
+  subst_instance_wf_branch subst_instance_wf_branches : pcuic.

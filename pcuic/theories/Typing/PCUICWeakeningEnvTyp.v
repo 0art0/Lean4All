@@ -9,7 +9,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
   PCUICWeakeningEnv PCUICWeakeningEnvConv.
 From Equations Require Import Equations.
 
+From MetaRocq.PCUIC Require Export PCUICPositivitySpecification.
 From Stdlib Require Import ssreflect.
+
+
+
 
 Set Default Goal Selector "!".
 Implicit Types (cf : checker_flags).
@@ -24,6 +28,10 @@ Ltac my_rename_hyp h th :=
   end.
 
 Ltac rename_hyp h ht ::= my_rename_hyp h ht.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 
 Lemma extends_wf_local_gen `{cf : checker_flags} {gc : GuardChecker} R Σ Γ (wfΓ : wf_local Σ Γ) :
   All_local_env_over (typing Σ)
@@ -45,8 +53,7 @@ Definition extends_wf_local `{cf : checker_flags} {gc : GuardChecker} := extends
 Definition extends_decls_wf_local `{cf : checker_flags} {gc : GuardChecker} := extends_wf_local_gen extends_decls.
 Definition extends_strictly_on_decls_wf_local `{cf : checker_flags} {gc : GuardChecker} := extends_wf_local_gen extends_strictly_on_decls.
 Definition strictly_extends_decls_wf_local `{cf : checker_flags} {gc : GuardChecker} := extends_wf_local_gen strictly_extends_decls.
-#[global]
-Hint Resolve extends_wf_local extends_decls_wf_local extends_strictly_on_decls_wf_local strictly_extends_decls_wf_local : extends.
+#[local] Hint Resolve extends_wf_local extends_decls_wf_local extends_strictly_on_decls_wf_local strictly_extends_decls_wf_local : extends.
 
 (* Along LOOKUP AGREEMENT: the test reads the environment only through
    [lookup_env], so the agreement component is all it needs, and in particular it
@@ -86,8 +93,7 @@ Proof.
   move/andb_and => [->] /=.
   now apply (lookup_agree_check_recursivity_kind _ _ _ _ agr).
 Qed.
-#[global]
-Hint Resolve lookup_agree_wf_fixpoint lookup_agree_wf_cofixpoint : extends.
+#[local] Hint Resolve lookup_agree_wf_fixpoint lookup_agree_wf_cofixpoint : extends.
 
 Lemma lookup_agree_primitive_constant Σ Σ' p t :
   lookup_agree Σ Σ' ->
@@ -105,38 +111,24 @@ Proof.
 Qed.
 Local Hint Resolve lookup_agree_primitive_constant : extends.
 
-(** Typing and typed conversion weaken simultaneously below; declaration
-    transport then uses the conversion result for comparison-based positivity. *)
+(* [weakening_env] (the env_prop giving weakening of typing over global env
+   extension) is DROPPED: its [type_Cumul] case must transport the stored
+   [cumulSpec0] derivation, which in this fork requires the simultaneous
+   induction principle [typing_cumulSpec0_ind].  Nothing in stage 0 needs it.
+   Consequently [weaken_env_prop_typing] and the [on_declared_*] /
+   [weaken_wf_local] family built on it are dropped too. *)
 
 (** The reduction positivity checking uses only reads declarations, so it
     survives an extension of the environment. *)
-Lemma weakening_env_positivity_step `{checker_flags} {gc : GuardChecker} {P} (Σ Σ' : global_env) φ Γ t u :
+Lemma weakening_env_positivity_step `{checker_flags} {P} (Σ Σ' : global_env) φ Γ t u :
   on_global_env P Σ' -> extends Σ Σ' ->
   positivity_step (Σ, φ) Γ t u -> positivity_step (Σ', φ) Γ t u.
 Proof.
-  intros wfΣ' ext step.
-  assert (lookup : forall c d, lookup_env Σ c = Some d -> lookup_env Σ' c = Some d).
-  { intros c d found. exact (extends_lookup (P := P) Σ Σ' c d wfΣ' ext found). }
-  assert (inductive : forall ind md id, lookup_inductive Σ ind = Some (md, id) ->
-    lookup_inductive Σ' ind = Some (md, id)).
-  { intros ind md idecl. unfold lookup_inductive, lookup_inductive_gen, lookup_minductive_gen.
-    destruct (lookup_env Σ (inductive_mind ind)) as [d|] eqn:found; [|discriminate].
-    rw (lookup _ _ found). exact (fun h => h). }
-  induction step.
-  - apply pos_beta.
-  - apply pos_zeta.
-  - eapply pos_delta; [|eassumption..]. now apply lookup.
-  - eapply pos_iota; [|eassumption..]. now apply inductive.
-  - eapply pos_cofix_proj; eassumption.
-  - eapply pos_proj; eassumption.
-  - eapply pos_fix; eassumption.
-  - eapply pos_fix_arg; eassumption.
-  - now apply pos_step_app.
-  - eapply pos_step_case; [|eassumption..]. now apply inductive.
-  - now apply pos_step_proj.
+  intros wfΣ' ext step. eapply positivity_step_lookup; [|exact step].
+  eapply extends_lookup_agree; eassumption.
 Qed.
 
-Lemma weakening_env_positivity_reduction `{checker_flags} {gc : GuardChecker} {P} (Σ Σ' : global_env) φ Γ t u :
+Lemma weakening_env_positivity_reduction `{checker_flags} {P} (Σ Σ' : global_env) φ Γ t u :
   on_global_env P Σ' -> extends Σ Σ' ->
   positivity_reduction (Σ, φ) Γ t u -> positivity_reduction (Σ', φ) Γ t u.
 Proof.
@@ -145,6 +137,224 @@ Proof.
   - eapply pos_red_step; [|eassumption].
     eapply weakening_env_positivity_step; eassumption.
 Qed.
+
+(* The arities premise of [on_global_decl_impl_full] is a HYPOTHESIS of this
+   lemma, [weaken_arities_prop_gen], rather than something read off
+   [weaken_env_prop_gen].  Its shape is forced by the conclusion, whose
+   [on_ctype] field is [P (arities_env (Σ', φ) kn mdecl) [] _], and it does not
+   follow from the ambient weakening; see the comment on the property. *)
+Lemma weakening_on_global_decl_gen `{checker_flags} {gc : GuardChecker} R P Σ Σ' φ kn decl :
+  CRelationClasses.subrelation R extends ->
+  weaken_env_prop_gen (lift_typing typing) R P ->
+  weaken_arities_prop_gen (lift_typing typing) R P ->
+  wf Σ -> wf Σ' -> R Σ Σ' ->
+  on_global_decl P (Σ, φ) kn decl ->
+  on_global_decl P (Σ', φ) kn decl.
+Proof.
+  unfold weaken_env_prop_gen, weaken_arities_prop_gen.
+  intros HRext HPΣ HPar wfΣ wfΣ' Hext.
+  apply on_global_decl_impl_full.
+  - intros Γ j. now eapply HPΣ.
+  - intros mdecl Γ j _. now eapply HPar.
+  - intro. eapply (extends_wf_sort (Σ:=(Σ,φ)) Σ'); auto.
+  - unfold check_constructors_smaller. intros l s Hs _.
+    eapply Forall_impl; tea; cbn. intros.
+    eapply Forall_impl; tea; simpl; intros ? [prop|small]; [now left|right].
+    eapply leq_sort_subset; tea.
+    apply weakening_env_global_ext_constraints; tea. now apply HRext.
+  - intros md i T. apply positive_constructor_weaken.
+    eapply extends_lookup_agree; [exact wfΣ'|now apply HRext].
+Qed.
+
+Definition weakening_on_global_decl `{checker_flags} {gc : GuardChecker} P Σ Σ' φ kn decl :
+  weaken_env_prop (lift_typing typing) P ->
+  weaken_arities_prop (lift_typing typing) P ->
+  wf Σ -> wf Σ' -> extends Σ Σ' ->
+  on_global_decl P (Σ, φ) kn decl ->
+  on_global_decl P (Σ', φ) kn decl.
+Proof.
+  intros HP HPar wfΣ wfΣ' ext hd.
+  eapply (weakening_on_global_decl_gen extends);
+    [tc|exact HP|exact HPar|exact wfΣ|exact wfΣ'|exact ext|exact hd].
+Qed.
+
+Import CRelationClasses CMorphisms.
+Lemma weakening_env_gen_lookup_on_global_env `{checker_flags} {gc : GuardChecker} R P Σ Σ' c decl :
+  subrelation R extends ->
+  subrelation strictly_extends_decls R ->
+  Transitive R ->
+  weaken_env_prop_gen (lift_typing typing) R P ->
+  weaken_arities_prop_gen (lift_typing typing) R P ->
+  wf Σ' -> wf Σ -> R Σ Σ' -> on_global_env P Σ ->
+  lookup_env Σ c = Some decl ->
+  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
+Proof.
+  intros HRext1 HRext2 HTR HP HPar wfΣ' wfΣ Hext HΣ.
+  destruct HΣ as [onu onΣ].
+  destruct Σ as [univs Σ retro]; cbn in *.
+  induction onΣ; simpl. 1: congruence.
+  assert (HH: R {| universes := univs; declarations := Σ; retroknowledge := retro |} Σ'). {
+    etransitivity; [ eapply HRext2 | exact Hext ].
+    split; cbv [snoc]; cbn; auto.
+    eexists [_]; cbn; reflexivity.
+  }
+  case: eqb_specT; intro eq; subst.
+  - intros [= ->]. subst. destruct o.
+    (* The last premise is given explicitly, so that the lemma's source
+       environment is the PREFIX rather than the whole [Σ ,, (kn, decl)]. *)
+    clear Hext.
+    eapply weakening_on_global_decl_gen;
+      [tc|exact HP|exact HPar| |exact wfΣ'|exact HH|exact on_global_decl_d].
+    destruct wfΣ as [? wfΣ]; inversion wfΣ; subst; split; tea.
+  - destruct o. apply IHonΣ; auto.
+    destruct wfΣ. split => //. now depelim o0.
+Qed.
+
+Lemma weakening_env_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
+  weaken_env_prop (lift_typing typing) P ->
+  weaken_arities_prop (lift_typing typing) P ->
+  wf Σ' -> wf Σ -> extends Σ Σ' -> on_global_env P Σ ->
+  lookup_env Σ c = Some decl ->
+  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
+Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
+Lemma weakening_env_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
+  weaken_env_decls_prop (lift_typing typing) P ->
+  weaken_arities_decls_prop (lift_typing typing) P ->
+  wf Σ' -> wf Σ -> extends_decls Σ Σ' -> on_global_env P Σ ->
+  lookup_env Σ c = Some decl ->
+  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
+Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
+Lemma weakening_env_strictly_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
+  weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
+  wf Σ' -> wf Σ -> strictly_extends_decls Σ Σ' -> on_global_env P Σ ->
+  lookup_env Σ c = Some decl ->
+  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
+Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
+Lemma weakening_env_strictly_on_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
+  weaken_env_strictly_on_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_on_decls_prop (lift_typing typing) P ->
+  wf Σ' -> wf Σ -> extends_strictly_on_decls Σ Σ' -> on_global_env P Σ ->
+  lookup_env Σ c = Some decl ->
+  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
+Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
+
+(* we can fill weaken_env_strictly_decls_prop with any other weaken_env_*_prop, so we only include this version *)
+Lemma weaken_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ c decl :
+  weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
+  wf Σ -> on_global_env P Σ ->
+  lookup_env Σ c = Some decl ->
+  on_global_decl P (Σ, universes_decl_of_decl decl) c decl.
+Proof.
+  intros. eapply weakening_env_strictly_decls_lookup_on_global_env; tea; tc; reflexivity.
+Qed.
+
+Lemma declared_constant_inv `{checker_flags} {gc : GuardChecker} Σ P cst decl :
+  weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
+  wf Σ -> on_global_env P Σ ->
+  declared_constant Σ cst decl ->
+  on_constant_decl P (Σ, cst_universes decl) cst decl.
+Proof.
+  intros HP HPar wfΣ HΣ Hd.
+  unshelve eapply declared_constant_to_gen in Hd; tea.
+  eapply weaken_lookup_on_global_env in HΣ; eauto. apply HΣ.
+Qed.
+
+Lemma declared_minductive_inv `{checker_flags} {gc : GuardChecker} {Σ P ind mdecl} :
+  weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
+  wf Σ -> on_global_env P Σ ->
+  declared_minductive Σ ind mdecl ->
+  on_inductive P (Σ, ind_universes mdecl) ind mdecl.
+Proof.
+  intros HP HPar wfΣ HΣ Hd.
+  unshelve eapply declared_minductive_to_gen in Hd; tea.
+  eapply weaken_lookup_on_global_env in HΣ; eauto. apply HΣ.
+Qed.
+
+Lemma declared_inductive_inv `{checker_flags} {gc : GuardChecker} {Σ P ind mdecl idecl} :
+  weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
+  wf Σ -> on_global_env P Σ ->
+  declared_inductive Σ ind mdecl idecl ->
+  on_ind_body P (Σ, ind_universes mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
+Proof.
+  intros HP HPar wfΣ HΣ Hd.
+  destruct Hd as [Hmdecl Hidecl].
+  eapply declared_minductive_inv in Hmdecl; eauto.
+  apply onInductives in Hmdecl.
+  eapply nth_error_alli in Hidecl; eauto.
+  apply Hidecl.
+Qed.
+
+Lemma declared_constructor_inv `{checker_flags} {gc : GuardChecker} {Σ P mdecl idecl ref cdecl}
+  (HP : weaken_env_strictly_decls_prop (lift_typing typing) P)
+  (HPar : weaken_arities_strictly_decls_prop (lift_typing typing) P)
+  (wfΣ : wf Σ)
+  (HΣ : on_global_env P Σ)
+  (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
+  ∑ cs,
+  let onib := declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in x) in
+  nth_error onib.(ind_cunivs) ref.2 = Some cs
+  (* [on_constructor] names the BLOCK now, since a constructor's type refers to
+     its own inductives by name rather than through a context of arities. *)
+  × on_constructor P (Σ, ind_universes mdecl) (inductive_mind ref.1) mdecl
+                   (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
+Proof.
+  intros.
+  destruct Hdecl as [Hidecl Hcdecl].
+  set (declared_inductive_inv HP HPar wfΣ HΣ Hidecl) as HH.
+  clearbody HH. pose proof HH.(onConstructors) as HH'.
+  eapply All2_nth_error_Some in Hcdecl; tea.
+Defined.
+
+Lemma declared_projection_inv `{checker_flags} {gc : GuardChecker} {Σ P mdecl idecl cdecl ref pdecl} :
+  forall (HP : weaken_env_strictly_decls_prop (lift_typing typing) P)
+  (HPar : weaken_arities_strictly_decls_prop (lift_typing typing) P)
+  (wfΣ : wf Σ)
+  (HΣ : on_global_env P Σ)
+  (Hdecl : declared_projection Σ ref mdecl idecl cdecl pdecl),
+  match idecl.(ind_ctors) return Type with
+  | [c] =>
+    let oib := declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in
+      let (x, _) := x in x) in
+    (* [on_cargs] is stated in the ARITIES environment and in a context holding
+       the parameters alone: a constructor argument names the block instead of
+       taking it from a context of arities, which is gone. *)
+    (match oib.(ind_cunivs) with
+     | [cs] => sorts_local_ctx P
+                 (arities_env (Σ, ind_universes mdecl)
+                    (inductive_mind ref.(proj_ind)) mdecl)
+                 (ind_params mdecl) (cstr_args c) cs
+     | _ => False
+    end) *
+    on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) c *
+    (ref.(proj_arg) < context_assumptions c.(cstr_args)) *
+    on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) c ref.(proj_arg) pdecl
+  | _ => False
+  end.
+Proof.
+  intros.
+  destruct (declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in let (x, _) := x in x)) in *.
+  destruct Hdecl as [Hidecl [Hcdecl Hnpar]]. simpl.
+  move: onProjections. generalize (nth_error_Some_length Hcdecl).
+  case: (ind_projs idecl) => //= .
+  { lia. }
+  destruct (ind_ctors idecl) as [|? []]; try contradiction.
+  destruct ind_cunivs as [|? []]; try contradiction; depelim onConstructors.
+  2:{ depelim onConstructors. }
+  intuition auto.
+  - destruct onProjections.
+    destruct (ind_ctors idecl) as [|? []]; simpl in *; try discriminate.
+    inv onConstructors. now eapply on_cargs in o.
+  - destruct onProjections. eapply nth_error_Some_length in Hcdecl. lia.
+  - destruct onProjections.
+    eapply nth_error_alli in Hcdecl; eauto.
+    eapply Hcdecl.
+Qed.
+
 
 (** [extends_primitive_constant] and the guard transports are only [Local]
     hints upstream; the weakening proof needs them in the [extends] database. *)
@@ -455,7 +665,8 @@ Theorem weakening_env_all {cf : checker_flags} {gc : GuardChecker} {gcc : GuardC
   (forall Γ t T, (Σ0, φ) ;;; Γ |- t : T -> weaken_ty (Σ0, φ) Γ t T)
   × (forall Γ pb t u A, @cumulSpec0 cf gc typing (Σ0, φ) Γ pb t u A ->
        weaken_cu (Σ0, φ) Γ pb t u A).
-Proof.
+Proof using Type.
+  clear positivity_stable positivity_criterion.
   apply typing_cumulSpec0_ind; unfold weaken_ty, weaken_cu.
   all: intros; spec_ih.
   (* --- the 15 typing constructors ------------------------------------ *)
@@ -541,236 +752,6 @@ Proof.
   now eapply extends_lookup_agree.
 Qed.
 
-(* The arities premise of [on_global_decl_impl_full] is a HYPOTHESIS of this
-   lemma, [weaken_arities_prop_gen], rather than something read off
-   [weaken_env_prop_gen].  Its shape is forced by the conclusion, whose
-   [on_ctype] field is [P (arities_env (Σ', φ) kn mdecl) [] _], and it does not
-   follow from the ambient weakening; see the comment on the property. *)
-Lemma weakening_on_global_decl_gen `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} R P Σ Σ' φ kn decl :
-  CRelationClasses.subrelation R extends ->
-  weaken_env_prop_gen (lift_typing typing) R P ->
-  weaken_arities_prop_gen (lift_typing typing) R P ->
-  wf Σ -> wf Σ' -> R Σ Σ' ->
-  on_global_decl P (Σ, φ) kn decl ->
-  on_global_decl P (Σ', φ) kn decl.
-Proof.
-  unfold weaken_env_prop_gen, weaken_arities_prop_gen.
-  intros HRext HPΣ HPar wfΣ wfΣ' Hext.
-  apply on_global_decl_impl_full.
-  - intros Γ j. now eapply HPΣ.
-  - intros mdecl Γ j _. now eapply HPar.
-  - intro. eapply (extends_wf_sort (Σ:=(Σ,φ)) Σ'); auto.
-  - unfold check_constructors_smaller. intros l s Hs _.
-    eapply Forall_impl; tea; cbn. intros.
-    eapply Forall_impl; tea; simpl; intros ? [prop|small]; [now left|right].
-    eapply leq_sort_subset; tea.
-    apply weakening_env_global_ext_constraints; tea. now apply HRext.
-  - intros Γ t u. eapply weakening_env_positivity_reduction; tea. now apply HRext.
-  - intros universes Γ pb t u A compared.
-    eapply (weakening_env_cumulSpec0 (Σ,universes)); [exact compared|exact wfΣ'|now apply HRext].
-  - intros universes Γ t u. eapply weakening_env_positivity_reduction; tea. now apply HRext.
-  - intros ind md body declared. eapply weakening_env_declared_inductive; tea.
-    now apply HRext.
-  - intros name fresh. change (lookup_env Σ name = None).
-    change (lookup_env Σ' name = None) in fresh.
-    destruct (lookup_env Σ name) as [declared|] eqn:found; [|reflexivity].
-    exfalso. pose proof (kept := extends_lookup Σ Σ' name declared wfΣ' (HRext _ _ Hext) found).
-    now rewrite fresh in kept.
-  - now apply HRext.
-  - intros c d. eapply extends_lookup; [exact wfΣ'|now apply HRext].
-Qed.
-
-Definition weakening_on_global_decl `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} P Σ Σ' φ kn decl :
-  weaken_env_prop (lift_typing typing) P ->
-  weaken_arities_prop (lift_typing typing) P ->
-  wf Σ -> wf Σ' -> extends Σ Σ' ->
-  on_global_decl P (Σ, φ) kn decl ->
-  on_global_decl P (Σ', φ) kn decl.
-Proof.
-  intros HP HPar wfΣ wfΣ' ext hd.
-  eapply (weakening_on_global_decl_gen extends);
-    [tc|exact HP|exact HPar|exact wfΣ|exact wfΣ'|exact ext|exact hd].
-Qed.
-
-Import CRelationClasses CMorphisms.
-Lemma weakening_env_gen_lookup_on_global_env `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} R P Σ Σ' c decl :
-  subrelation R extends ->
-  subrelation strictly_extends_decls R ->
-  Transitive R ->
-  weaken_env_prop_gen (lift_typing typing) R P ->
-  weaken_arities_prop_gen (lift_typing typing) R P ->
-  wf Σ' -> wf Σ -> R Σ Σ' -> on_global_env P Σ ->
-  lookup_env Σ c = Some decl ->
-  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
-Proof.
-  intros HRext1 HRext2 HTR HP HPar wfΣ' wfΣ Hext HΣ.
-  destruct HΣ as [onu onΣ].
-  destruct Σ as [univs Σ retro]; cbn in *.
-  induction onΣ; simpl. 1: congruence.
-  assert (HH: R {| universes := univs; declarations := Σ; retroknowledge := retro |} Σ'). {
-    etransitivity; [ eapply HRext2 | exact Hext ].
-    split; cbv [snoc]; cbn; auto.
-    eexists [_]; cbn; reflexivity.
-  }
-  case: eqb_specT; intro eq; subst.
-  - intros [= ->]. subst. destruct o.
-    (* The last premise is given explicitly, so that the lemma's source
-       environment is the PREFIX rather than the whole [Σ ,, (kn, decl)]. *)
-    clear Hext.
-    eapply weakening_on_global_decl_gen;
-      [tc|exact HP|exact HPar| |exact wfΣ'|exact HH|exact on_global_decl_d].
-    destruct wfΣ as [? wfΣ]; inversion wfΣ; subst; split; tea.
-  - destruct o. apply IHonΣ; auto.
-    destruct wfΣ. split => //. now depelim o0.
-Qed.
-
-Lemma weakening_env_lookup_on_global_env `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} P Σ Σ' c decl :
-  weaken_env_prop (lift_typing typing) P ->
-  weaken_arities_prop (lift_typing typing) P ->
-  wf Σ' -> wf Σ -> extends Σ Σ' -> on_global_env P Σ ->
-  lookup_env Σ c = Some decl ->
-  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
-Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
-Lemma weakening_env_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} P Σ Σ' c decl :
-  weaken_env_decls_prop (lift_typing typing) P ->
-  weaken_arities_decls_prop (lift_typing typing) P ->
-  wf Σ' -> wf Σ -> extends_decls Σ Σ' -> on_global_env P Σ ->
-  lookup_env Σ c = Some decl ->
-  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
-Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
-Lemma weakening_env_strictly_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} P Σ Σ' c decl :
-  weaken_env_strictly_decls_prop (lift_typing typing) P ->
-  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
-  wf Σ' -> wf Σ -> strictly_extends_decls Σ Σ' -> on_global_env P Σ ->
-  lookup_env Σ c = Some decl ->
-  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
-Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
-Lemma weakening_env_strictly_on_decls_lookup_on_global_env `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} P Σ Σ' c decl :
-  weaken_env_strictly_on_decls_prop (lift_typing typing) P ->
-  weaken_arities_strictly_on_decls_prop (lift_typing typing) P ->
-  wf Σ' -> wf Σ -> extends_strictly_on_decls Σ Σ' -> on_global_env P Σ ->
-  lookup_env Σ c = Some decl ->
-  on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
-Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
-
-(* we can fill weaken_env_strictly_decls_prop with any other weaken_env_*_prop, so we only include this version *)
-Lemma weaken_lookup_on_global_env `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} P Σ c decl :
-  weaken_env_strictly_decls_prop (lift_typing typing) P ->
-  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
-  wf Σ -> on_global_env P Σ ->
-  lookup_env Σ c = Some decl ->
-  on_global_decl P (Σ, universes_decl_of_decl decl) c decl.
-Proof.
-  intros. eapply weakening_env_strictly_decls_lookup_on_global_env; tea; tc; reflexivity.
-Qed.
-
-Lemma declared_constant_inv `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} Σ P cst decl :
-  weaken_env_strictly_decls_prop (lift_typing typing) P ->
-  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
-  wf Σ -> on_global_env P Σ ->
-  declared_constant Σ cst decl ->
-  on_constant_decl P (Σ, cst_universes decl) decl.
-Proof.
-  intros HP HPar wfΣ HΣ Hd.
-  unshelve eapply declared_constant_to_gen in Hd; tea.
-  eapply weaken_lookup_on_global_env in HΣ; eauto. apply HΣ.
-Qed.
-
-Lemma declared_minductive_inv `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ P ind mdecl} :
-  weaken_env_strictly_decls_prop (lift_typing typing) P ->
-  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
-  wf Σ -> on_global_env P Σ ->
-  declared_minductive Σ ind mdecl ->
-  on_inductive P (Σ, ind_universes mdecl) ind mdecl.
-Proof.
-  intros HP HPar wfΣ HΣ Hd.
-  unshelve eapply declared_minductive_to_gen in Hd; tea.
-  eapply weaken_lookup_on_global_env in HΣ; eauto. apply HΣ.
-Qed.
-
-Lemma declared_inductive_inv `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ P ind mdecl idecl} :
-  weaken_env_strictly_decls_prop (lift_typing typing) P ->
-  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
-  wf Σ -> on_global_env P Σ ->
-  declared_inductive Σ ind mdecl idecl ->
-  on_ind_body P (Σ, ind_universes mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
-Proof.
-  intros HP HPar wfΣ HΣ Hd.
-  destruct Hd as [Hmdecl Hidecl].
-  eapply declared_minductive_inv in Hmdecl; eauto.
-  apply onInductives in Hmdecl.
-  eapply nth_error_alli in Hidecl; eauto.
-  apply Hidecl.
-Qed.
-
-Lemma declared_constructor_inv `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ P mdecl idecl ref cdecl}
-  (HP : weaken_env_strictly_decls_prop (lift_typing typing) P)
-  (HPar : weaken_arities_strictly_decls_prop (lift_typing typing) P)
-  (wfΣ : wf Σ)
-  (HΣ : on_global_env P Σ)
-  (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
-  ∑ cs,
-  let onib := declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in x) in
-  nth_error onib.(ind_cunivs) ref.2 = Some cs
-  (* [on_constructor] names the BLOCK now, since a constructor's type refers to
-     its own inductives by name rather than through a context of arities. *)
-  × on_constructor P (Σ, ind_universes mdecl) (inductive_mind ref.1) mdecl
-                   (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
-Proof.
-  intros.
-  destruct Hdecl as [Hidecl Hcdecl].
-  set (declared_inductive_inv HP HPar wfΣ HΣ Hidecl) as HH.
-  clearbody HH. pose proof HH.(onConstructors) as HH'.
-  eapply All2_nth_error_Some in Hcdecl; tea.
-Defined.
-
-Lemma declared_projection_inv `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ P mdecl idecl cdecl ref pdecl} :
-  forall (HP : weaken_env_strictly_decls_prop (lift_typing typing) P)
-  (HPar : weaken_arities_strictly_decls_prop (lift_typing typing) P)
-  (wfΣ : wf Σ)
-  (HΣ : on_global_env P Σ)
-  (Hdecl : declared_projection Σ ref mdecl idecl cdecl pdecl),
-  match idecl.(ind_ctors) return Type with
-  | [c] =>
-    let oib := declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in
-      let (x, _) := x in x) in
-    (* [on_cargs] is stated in the ARITIES environment and in a context holding
-       the parameters alone: a constructor argument names the block instead of
-       taking it from a context of arities, which is gone. *)
-    (match oib.(ind_cunivs) with
-     | [cs] => sorts_local_ctx P
-                 (arities_env (Σ, ind_universes mdecl)
-                    (inductive_mind ref.(proj_ind)) mdecl)
-                 (ind_params mdecl) (cstr_args c) cs
-     | _ => False
-    end) *
-    on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) c *
-    (ref.(proj_arg) < context_assumptions c.(cstr_args)) *
-    on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) c ref.(proj_arg) pdecl
-  | _ => False
-  end.
-Proof.
-  intros.
-  destruct (declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in let (x, _) := x in x)) in *.
-  destruct Hdecl as [Hidecl [Hcdecl Hnpar]]. simpl.
-  move: onProjections. generalize (nth_error_Some_length Hcdecl).
-  case: (ind_projs idecl) => //= .
-  { lia. }
-  destruct (ind_ctors idecl) as [|? []]; try contradiction.
-  destruct ind_cunivs as [|? []]; try contradiction; depelim onConstructors.
-  2:{ depelim onConstructors. }
-  intuition auto.
-  - destruct onProjections.
-    destruct (ind_ctors idecl) as [|? []]; simpl in *; try discriminate.
-    inv onConstructors. now eapply on_cargs in o.
-  - destruct onProjections. eapply nth_error_Some_length in Hcdecl. lia.
-  - destruct onProjections.
-    eapply nth_error_alli in Hcdecl; eauto.
-    eapply Hcdecl.
-Qed.
-
-
-
 Lemma weakening_env_cumulSpec {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t u A :
   Σ ;;; Γ |- t <=s u : A ->
   forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t <=s u : A.
@@ -846,8 +827,7 @@ Proof.
   now eapply (weakening_env_lift_typing (Σ, φ)).
 Qed.
 
-#[global]
-Hint Unfold weaken_env_prop weaken_env_prop_gen : pcuic.
+#[local] Hint Unfold weaken_env_prop weaken_env_prop_gen : pcuic.
 
 (** ** The arities obligation, discharged
 
@@ -965,5 +945,49 @@ Qed.
 
 End ArityWeakening.
 
+#[local] Hint Resolve weaken_wf_local | 100 : pcuic.
+
+End AbstractPositivity.
+
+Ltac spec_ih :=
+  repeat match goal with
+  | H : forall Σ'' : global_env, lookup_agree _ Σ'' -> _ |- _ =>
+      specialize (H _ ltac:(eassumption))
+  end.
+
+Abbreviation TPw Σ :=
+  (fun Δ t T => ((Σ ;;; Δ |- t : T) × weaken_ty Σ Δ t T)%type).
+Abbreviation TPwΣ Σ :=
+  (fun (_ : global_env_ext) Δ t T =>
+     ((Σ ;;; Δ |- t : T) × weaken_ty Σ Δ t T)%type).
+Abbreviation CPw Σ pb :=
+  (fun Δ t u A => ((@cumulSpec0 _ _ typing Σ Δ pb t u A)
+                   × weaken_cu Σ Δ pb t u A)%type).
+Create HintDb wk.
+
+#[global]
+Hint Resolve extends_wf_local extends_decls_wf_local extends_strictly_on_decls_wf_local strictly_extends_decls_wf_local : extends.
+#[global]
+Hint Resolve lookup_agree_wf_fixpoint lookup_agree_wf_cofixpoint : extends.
+#[global]
+Hint Unfold weaken_env_prop weaken_env_prop_gen : pcuic.
 #[export]
 Hint Resolve weaken_wf_local | 100 : pcuic.
+
+(** Stability of the production criterion uses lookup weakening. *)
+#[global] Instance comparison_positivity_stable
+    {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
+    @PositivityStable (comparison_positivity_criterion (cumulSpec0 typing)).
+Proof.
+  constructor.
+  - intros Σ Σ' φ kn md i T agreement positive.
+    eapply comparison_positive_constructor_impl; [| | | | |exact positive].
+    + intros. now eapply positivity_reduction_lookup.
+    + intros univs Γ pb t u A converted.
+      exact (weakening_env_cumulSpec0_lookup (Σ, univs) Γ pb t u A converted Σ' agreement).
+    + intros. now eapply positivity_reduction_lookup.
+    + intros. now eapply lookup_agree_declared_inductive.
+    + intros. now eapply positivity_lookup_fresh.
+  - intros Σ kn source target i T universes arities positive.
+    eapply comparison_positive_constructor_block_transport; eassumption.
+Qed.

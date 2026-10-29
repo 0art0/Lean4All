@@ -40,6 +40,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICConversionBoundary PCUICCtxInst PCUICAnnotatedTypingBoundary
   PCUICConversionChain PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -55,7 +60,7 @@ Lemma conv_retarget {Γ pb t u A B} :
   cumulSpec0 typing Σ Γ pb t u A ->
   Σ ;;; Γ |- t : B ->
   cumulSpec0 typing Σ Γ pb t u B.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros h hB.
   pose proof (e := cumul_typing wfΣ Γ pb t u A h).
   exact (conversion_along_cumul_path Γ pb t u A B
@@ -229,7 +234,7 @@ Lemma alpha_vass_cc {Γ} {na na' : aname} {sA sA' A A'} :
   cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
   cumul_ctx Σ (Γ ,, vass na sA A) (Γ ,, vass na' sA' A')
   × wf_local Σ (Γ ,, vass na sA A).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cA.
   pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (hA' := conv_boundary_vass_typ hj').
@@ -253,7 +258,7 @@ Lemma alpha_vass_typ {Γ} {na na' : aname} {sA sA' A A' t T} :
   cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
   Σ ;;; Γ ,, vass na' sA' A' |- t : T ->
   Σ ;;; Γ ,, vass na sA A |- t : T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cA ht.
   destruct (alpha_vass_cc eqna es hj hj' cA) as [hcc wf'].
   exact (context_cumulativity_typing hcc wf' ht).
@@ -271,7 +276,7 @@ Lemma alpha_vdef_cc {Γ} {na na' : aname} {sB sB' b b' B B'} :
   cumulSpec0 typing Σ Γ Conv b b' B ->
   cumul_ctx Σ (Γ ,, vdef na sB b B) (Γ ,, vdef na' sB' b' B')
   × wf_local Σ (Γ ,, vdef na sB b B).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cB cb.
   pose proof (hb := unlift_TermTyp hj).
   pose proof (hjc := hj'). destruct hj as [_ (sb & hB & eb & hrel)].
@@ -304,7 +309,7 @@ Lemma alpha_vdef_typ {Γ} {na na' : aname} {sB sB' b b' B B' t T} :
   cumulSpec0 typing Σ Γ Conv b b' B ->
   Σ ;;; Γ ,, vdef na' sB' b' B' |- t : T ->
   Σ ;;; Γ ,, vdef na sB b B |- t : T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cB cb ht.
   destruct (alpha_vdef_cc eqna es hj hj' cB cb) as [hcc wf'].
   exact (context_cumulativity_typing hcc wf' ht).
@@ -361,7 +366,7 @@ Lemma alpha_fix_context_cc_gen Γ :
     × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
   cumul_ctx Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
               (Γ ,,, Θ' ,,, fix_context_gen #|Θ| mfix').
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   induction mfix as [|d ds ih]; intros mfix' Θ Θ' hcc hwL hall.
   - depelim hall. exact hcc.
   - depelim hall. destruct p as (cty & hty' & ename & esort).
@@ -395,7 +400,7 @@ Lemma alpha_fix_context_cc {Γ mfix mfix'} :
     × eq_binder_annot d.(dname) d'.(dname)
     × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
   cumul_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix').
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hwL hall.
   pose proof (hwΓ := wf_local_app_l _ _ _ hwL).
   exact (alpha_fix_context_cc_gen Γ mfix mfix' [] []
@@ -408,7 +413,7 @@ Lemma alpha_Sort {Γ pb s s' A B} :
   compare_sort Σ Conv s s' ->
   Σ ;;; Γ |- tSort s : A -> Σ ;;; Γ |- tSort s' : B ->
   cumulSpec0 typing Σ Γ pb (tSort s) (tSort s') A.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros es hl hr.
   eapply conv_retarget; [|exact hl].
   eapply cumul_Sort.
@@ -428,7 +433,7 @@ Lemma alpha_Const {Γ pb c ui ui' A B} :
   cmp_universe_instance (compare_universe Σ Conv) ui ui' ->
   Σ ;;; Γ |- tConst c ui : A -> Σ ;;; Γ |- tConst c ui' : B ->
   cumulSpec0 typing Σ Γ pb (tConst c ui) (tConst c ui') A.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eui hl hr.
   destruct (inversion_tConst hl) as (decl & wfΓ & hdecl & cons).
   destruct (inversion_tConst hr) as (decl' & _ & hdecl' & cons').
@@ -454,7 +459,7 @@ Lemma alpha_Prod {Γ pb na na' sA sA' sB sB' A A' B B' T T'} :
   Σ ;;; Γ |- tProd na sA sB A B : T ->
   Σ ;;; Γ |- tProd na' sA' sB' A' B' : T' ->
   cumulSpec0 typing Σ Γ pb (tProd na sA sB A B) (tProd na' sA' sB' A' B') T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB hl hr.
   destruct (inversion_tProd hl) as [hj hB].
   destruct (inversion_tProd hr) as [hj' hB'].
@@ -479,7 +484,7 @@ Lemma alpha_Lambda {Γ pb na na' sA sA' sB sB' A A' B B' t t' T T'} :
   Σ ;;; Γ |- tLambda na' sA' sB' A' B' t' : T' ->
   cumulSpec0 typing Σ Γ pb
     (tLambda na sA sB A B t) (tLambda na' sA' sB' A' B' t') T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB iht hl hr.
   destruct (inversion_tLambda hl) as (hj & hB & ht).
   destruct (inversion_tLambda hr) as (hj' & hB' & ht').
@@ -510,7 +515,7 @@ Lemma alpha_App {Γ pb na na' sA sA' sB sB' A A' B B' f f' a a' T T'} :
   Σ ;;; Γ |- tApp na' sA' sB' A' B' f' a' : T' ->
   cumulSpec0 typing Σ Γ pb
     (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB ihf iha hl hr.
   destruct (inversion_tApp hl) as (hj & hB & hf & ha).
   destruct (inversion_tApp hr) as (hj' & hB' & hf' & ha').
@@ -542,7 +547,7 @@ Lemma alpha_LetIn {Γ pb na na' sB sB' b b' B B' t t' T T' U U'} :
   Σ ;;; Γ |- tLetIn na' sB' b' B' t' T' : U' ->
   cumulSpec0 typing Σ Γ pb
     (tLetIn na sB b B t T) (tLetIn na' sB' b' B' t' T') U.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eqna es ihb ihB iht ihT hl hr.
   destruct (inversion_tLetIn hl) as (sT & hj & hT & ht).
   destruct (inversion_tLetIn hr) as (sT' & hj' & hT' & ht').
@@ -577,7 +582,7 @@ Lemma alpha_mfixpoint {Γ mfix mfix'} :
     × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
   cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
     (compare_sort Σ Conv) Γ mfix mfix'.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ hty1 hbod1 hty2 hbod2 hall.
   (* the declared types, compared at the sort the left definition records *)
   pose proof (hmix := All2_All_mix_right hty2 (All2_All_mix_left hty1 hall)).
@@ -620,7 +625,7 @@ Lemma alpha_Fix {Γ pb mfix mfix' idx T T'} :
     × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
   Σ ;;; Γ |- tFix mfix idx : T -> Σ ;;; Γ |- tFix mfix' idx : T' ->
   cumulSpec0 typing Σ Γ pb (tFix mfix idx) (tFix mfix' idx) T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hall hl hr.
   destruct (inversion_tFix hl) as (decl & wfΓ & g1 & hnth & hty1 & hbod1 & hwf1 & hob1).
   destruct (inversion_tFix hr) as (decl' & _ & g2 & _ & hty2 & hbod2 & hwf2 & hob2).
@@ -636,7 +641,7 @@ Lemma alpha_CoFix {Γ pb mfix mfix' idx T T'} :
     × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
   Σ ;;; Γ |- tCoFix mfix idx : T -> Σ ;;; Γ |- tCoFix mfix' idx : T' ->
   cumulSpec0 typing Σ Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hall hl hr.
   destruct (inversion_tCoFix hl) as (decl & wfΓ & g1 & hnth & hty1 & hbod1 & hwf1).
   destruct (inversion_tCoFix hr) as (decl' & _ & g2 & _ & hty2 & hbod2 & hwf2).
@@ -726,7 +731,7 @@ Lemma alpha_Ind {Γ pb i u u' args args' T T'} :
   All2 alpha_ih args args' ->
   Σ ;;; Γ |- tInd i u args : T -> Σ ;;; Γ |- tInd i u' args' : T' ->
   cumulSpec0 typing Σ Γ pb (tInd i u args) (tInd i u' args') T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eui hih hl hr.
   destruct (inversion_tInd hl) as (md & id & wfΓ & hdecl & cons & hci).
   destruct (inversion_tInd hr) as (md' & id' & _ & hdecl' & cons' & hci').
@@ -749,7 +754,7 @@ Lemma alpha_Construct {Γ pb i k u u' args args' T T'} :
   Σ ;;; Γ |- tConstruct i k u args : T ->
   Σ ;;; Γ |- tConstruct i k u' args' : T' ->
   cumulSpec0 typing Σ Γ pb (tConstruct i k u args) (tConstruct i k u' args') T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros eui hih hl hr.
   destruct (inversion_tConstruct hl) as (md & id & cd & wfΓ & hdecl & cons & hci).
   destruct (inversion_tConstruct hr) as (md' & id' & cd' & _ & hdecl' & cons' & hci').
@@ -784,7 +789,7 @@ Lemma alpha_Proj {Γ pb pr u u' pars pars' s s' c c' T T'} :
   Σ ;;; Γ |- tProj pr u' pars' s' c' : T' ->
   cumulSpec0 typing Σ Γ pb
     (tProj pr u pars s c) (tProj pr u' pars' s' c') T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros ihpars ihc eui es hl hr.
   destruct (inversion_tProj hl)
     as (md & id & cd & pd & hd & cu & hc & hlen & hi & hfield & hsort).
@@ -948,3 +953,7 @@ Proof using All.
 Qed.
 
 End AlphaAdmissible.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

@@ -22,6 +22,11 @@ From Stdlib Require Import ssreflect ssrbool.
 (** These existing proofs concern the typing-certified relation.
     Computational normalization is defined independently in [PCUICDeepNormal]. *)
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Import TypingCertificates.
 
 Set Default Goal Selector "!".
@@ -5823,3 +5828,7 @@ Proof.
   exact (hs Γ Γ t u A A m nA mA s s' A
     (normal_ctx_bridge_refl (typing_wf_local hT)) ht hu e hT).
 Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

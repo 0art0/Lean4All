@@ -7,6 +7,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
   PCUICReflect PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnfinishedInductives.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 Implicit Types (cf : checker_flags).
 
@@ -333,7 +338,7 @@ Section Helpers.
   Proof using cf Σ0 φ Σ' ext. apply (completes_wf_cofixpoint Σ0 Σ' φ); tea. Qed.
 
   Lemma fixg_cp Γ mfix : fix_guard Σ Γ mfix -> fix_guard Σx Γ mfix.
-  Proof using cf gc gcc Σ0 φ Σ' ext. destruct ext; exact (fix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
+  Proof using cf gc gcc Σ0 φ Σ' ext positivity_stable. destruct ext; exact (fix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
 
   Lemma obs_cp Γ mfix : fix_guard Σ Γ mfix ->
     All (fun ob => TPc Σ Γ (ob_lambda ob) (ob_pi ob) × TPc Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
@@ -345,7 +350,7 @@ Section Helpers.
   Qed.
 
   Lemma cofixg_cp Γ mfix : cofix_guard Σ Γ mfix -> cofix_guard Σx Γ mfix.
-  Proof using cf gc gcc Σ0 φ Σ' ext. destruct ext; exact (cofix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
+  Proof using cf gc gcc Σ0 φ Σ' ext positivity_stable. destruct ext; exact (cofix_guard_complete (Σ, φ) kn md Γ mfix d). Qed.
 
   Lemma dconst_cp c decl : declared_constant Σ c decl -> declared_constant Σx c decl.
   Proof using cf Σ0 φ Σ' ext. intro; eapply completes_constant; tea. Qed.
@@ -488,3 +493,23 @@ Proof.
   destruct Σ as [Σ φ].
   exact ((completion_all _ _).2 _ _ _ _ _ ht Σ (completes_intro _ _ _ hd hl hn)).
 Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
+
+Ltac spec_ih :=
+  repeat match goal with
+  | H : forall Σ'' : global_env, completes _ Σ'' -> _ |- _ =>
+      specialize (H _ ltac:(eassumption))
+  end.
+
+Abbreviation TPc Σ :=
+  (fun Δ t T => ((Σ ;;; Δ |- t : T) × complete_ty Σ Δ t T)%type).
+Abbreviation TPcΣ Σ :=
+  (fun (_ : global_env_ext) Δ t T =>
+     ((Σ ;;; Δ |- t : T) × complete_ty Σ Δ t T)%type).
+Abbreviation CPc Σ pb :=
+  (fun Δ t u A => ((@cumulSpec0 _ _ typing Σ Δ pb t u A)
+                   × complete_cu Σ Δ pb t u A)%type).
+Create HintDb cp.

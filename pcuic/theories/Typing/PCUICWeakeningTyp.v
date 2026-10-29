@@ -14,6 +14,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICInduct
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 Implicit Types cf : checker_flags.
 
 Open Scope sigma_scope.
@@ -249,3 +254,9 @@ Proof.
   intros wfΓ' hcl h.
   exact (weakening_cumulSpec0 (Γ' := []) (Γ'' := Γ') wfΓ' hcl h).
 Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
+
+Open Scope sigma_scope.

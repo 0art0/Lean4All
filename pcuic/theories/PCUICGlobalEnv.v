@@ -5,6 +5,11 @@ From MetaRocq.Common Require Import config uGraph.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
      PCUICReflect PCUICTyping.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion}.
+
+
 (** Injectivity of declared_*, inversion lemmas on declared global references and
     universe consistency of the global environment.
 *)
@@ -54,8 +59,7 @@ Lemma declared_inductive_minductive' {Σ ind mdecl idecl} :
   declared_inductive Σ ind mdecl idecl -> declared_minductive Σ (inductive_mind ind) mdecl.
 Proof. now intros []. Qed.
 
-#[global]
-Hint Extern 0 => eapply declared_inductive_minductive : pcuic core.
+#[local] Hint Extern 0 => eapply declared_inductive_minductive : pcuic core.
 
 Coercion declared_inductive_minductive : declared_inductive_gen >-> declared_minductive_gen.
 Coercion declared_inductive_minductive' : declared_inductive >-> declared_minductive.
@@ -109,7 +113,7 @@ From MetaRocq.Common Require Import UniversesDec.
 Definition clean_uctx (uctx : ContextSet.t) :=
   (LevelSet.remove Level.lzero uctx.1, uctx.2).
 
-Definition wf_global_uctx_invariants {cf:checker_flags} {gc:GuardChecker} {P} Σ :
+Definition wf_global_uctx_invariants {cf:checker_flags} {P} Σ :
   on_global_env P Σ ->
   global_uctx_invariants (clean_uctx (global_uctx Σ)).
 Proof.
@@ -134,7 +138,7 @@ Proof.
   right. now apply LevelSet.union_spec.
 Qed.
 
-Definition wf_ext_global_uctx_invariants {cf:checker_flags} {gc:GuardChecker} {P} Σ :
+Definition wf_ext_global_uctx_invariants {cf:checker_flags} {P} Σ :
   on_global_env_ext P Σ ->
   global_uctx_invariants (clean_uctx (global_ext_uctx Σ)).
 Proof.
@@ -165,3 +169,8 @@ Proof.
 Qed.
 
 
+
+End AbstractPositivity.
+
+#[global]
+Hint Extern 0 => eapply declared_inductive_minductive : pcuic core.

@@ -12,6 +12,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICSubstitution.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -128,3 +133,7 @@ Proof.
   intros ht eu. eapply typing_mkApps_function; [|exact ht].
   intros A ha. exact (unfold_cofix_typing ha _ _ _ _ eq_refl eu).
 Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

@@ -22,6 +22,11 @@ Local Open Scope type_scope.
 
 Module ComputationalSoundness.
 
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 (** Inverting typing of an annotated node should retain a typing at its
     principal type, not merely the conversion chain to the assigned type. *)
 Lemma typing_principal {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
@@ -1085,7 +1090,7 @@ Context (hip : ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_
 Context (eu : unfold_cofix mfix idx = Some (narg, fn)).
 Let fields := smash_context [] (md.(ind_params) ,,, cd.(cstr_args)).
 Let nfields := context_assumptions cd.(cstr_args).
-Let rprojs x k := record_projections ind md.(ind_npars) u pars
+Let rprojs x k := PCUICAnnotatedProjection.record_projections ind md.(ind_npars) u pars
   (map (fun pd => subst_instance_sort u pd.(proj_sort)) id.(ind_projs)) x k.
 
 (** Earlier fields justify the change of scrutinee in the next field's type.
@@ -1097,7 +1102,7 @@ Lemma cofix_projection_prefix_comparison k : k <= nfields ->
 Proof.
   pose proof (unfold_cofix_apps_typing hc eu) as hc'.
   induction k as [|k ih]; intro hk.
-  - cbn [rprojs record_projections app]. rw Nat.sub_0_r.
+  - cbn [rprojs PCUICAnnotatedProjection.record_projections app]. rw Nat.sub_0_r.
     unfold fields, nfields. rw projection_parameters_suffix.
     apply conv_subslet_refl. exact (projection_parameters_subslet hd hps hu hc hlen hip).
   - specialize (ih ltac:(lia)).
@@ -1117,7 +1122,7 @@ Proof.
     pose proof (projection_prefix_subslet hd hps hu hc' hlen hip (S k) hk) as hsr.
     rw hskip in hsl, hsr.
     cbn [subst_instance subst_instance_context map_context_su] in hsl, hsr.
-    cbn [record_projections] in hsl, hsr.
+    cbn [PCUICAnnotatedProjection.record_projections] in hsl, hsr.
     rw nth_error_map hpd in hsl, hsr. cbn [option_map app] in hsl, hsr.
     pose proof (annotated_subslet_ass_head hsl) as htl.
     pose proof (annotated_subslet_ass_head hsr) as htr.
@@ -1164,7 +1169,7 @@ Proof.
         [exact (declared_projection_typing hdp hc hlen hip)|exact hright|exact eu]. }
     rw (hinst u hu) in hnode.
     rw hskip. cbn [subst_instance subst_instance_context map_context_su].
-    unfold rprojs. cbn [record_projections]. rw nth_error_map hpd. cbn [option_map app].
+    unfold rprojs. cbn [PCUICAnnotatedProjection.record_projections]. rw nth_error_map hpd. cbn [option_map app].
     eapply conv_subslet_ass; [exact ih|exact htl|exact htr|exact hnode].
 Qed.
 
@@ -1185,7 +1190,7 @@ Proof.
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
   pose proof (cofix_projection_prefix_comparison (wfΣ := wfΣ)
     (proj1 hd) hps cu hc hlen hi eu (S p.(proj_arg)) ltac:(lia)) as hprefix.
-  cbn [record_projections] in hprefix.
+  cbn [PCUICAnnotatedProjection.record_projections] in hprefix.
   rw nth_error_map (proj1 (proj2 hd)) in hprefix. cbn [option_map app] in hprefix.
   assert (ep : mkProjection p.(proj_ind) md.(ind_npars) p.(proj_arg) = p).
   { rw (proj2 (proj2 hd)). destruct p; reflexivity. }
@@ -2039,4 +2044,6 @@ Proof.
   - now apply cumul_Sym.
 Qed.
 
+
+End AbstractPositivity.
 End ComputationalSoundness.

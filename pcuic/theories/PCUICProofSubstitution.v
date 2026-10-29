@@ -8,6 +8,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICContextConversionTyp PCUICSubslet PCUICSubstitution PCUICWeakeningTyp.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 Section ProofSubstitution.
@@ -38,7 +43,7 @@ Qed.
 
 Lemma well_subst_compose_annotated {Ξ Δ Δ2 σ ρ} :
   wf_local Σ Δ2 -> Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ2 ⊢ ρ : Δ -> Σ ;;; Δ2 ⊢ σ ∘s ρ : Ξ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros w2 [hσ uσ] hρ. split; [|exact (usubst_compose_annotated uσ hρ.2)].
   intros x decl hn. unfold subst_compose at 1.
   pose proof (type_inst w2 hρ (hσ x decl hn)) as h. now rw inst_assoc in h.
@@ -73,14 +78,14 @@ Qed.
 Lemma typing_alpha_context {Γ Δ t T} :
   eq_context_upto_names Γ Δ -> wf_local Σ Δ ->
   Σ ;;; Γ |- t : T -> Σ ;;; Δ |- t : T.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros he hw ht. pose proof (h := type_inst hw (well_subst_alpha_identity he hw) ht).
   now rw !subst_ids in h.
 Qed.
 
 Lemma wf_local_alpha_context {Γ Δ} :
   eq_context_upto_names Γ Δ -> wf_local Σ Γ -> wf_local Σ Δ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intro he. induction he as [|d d' Γ Δ hd he ih]; intro hw; [exact hw|].
   destruct (All_local_env_tip hw) as [hw0 hj].
   pose proof (hw' := ih hw0). apply All_local_env_snoc; [exact hw'|].
@@ -124,7 +129,7 @@ Lemma well_subst_def_conv {Γ Δ na sd b A σ} :
   wf_local Σ (Γ ,, vdef na sd b A) -> wf_local Σ Δ ->
   Σ ;;; Δ ⊢ σ : Γ ,, vdef na sd b A ->
   cumulSpec0 typing Σ Δ Conv (σ 0) b.[↑ ∘s σ] A.[↑ ∘s σ].
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hw hΔ hσ.
   assert (hc : cumulSpec0 typing Σ (Γ ,, vdef na sd b A) Conv (tRel 0)
     (lift0 1 b) (lift0 1 A)).
@@ -138,7 +143,7 @@ Lemma proof_context_substitutions {Γ Ξ Δ σ τ} :
   Σ ;;; Δ ⊢ σ : Γ ,,, Ξ -> Σ ;;; Δ ⊢ τ : Γ ,,, Ξ ->
   (forall x, #|Ξ| <= x -> σ x = τ x) ->
   conv_subst (Σ := Σ) (Γ ,,, Ξ) (Γ ,,, Ξ) σ τ Δ Δ.
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   induction Ξ as [|[na [b|] A sd] Ξ ih] in σ, τ |- *;
     intros hp hw hΔ hσ hτ heq.
   - refine {| cs_wf := hΔ; cs_wf' := hΔ; cs_srcwf := hw;
@@ -203,7 +208,7 @@ Lemma proof_context_constant {Γ Ξ s t T} :
   Σ ;;; Γ ,,, Ξ |- t : T ->
   cumulSpec0 typing Σ (Γ ,,, Ξ) Conv
     (lift0 #|Ξ| (subst0 s t)) t (lift0 #|Ξ| (subst0 s T)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hp hs ht.
   pose proof (hw := typing_wf_local ht).
   pose proof (hwΓ := (All_local_env_app_inv hw).1).
@@ -228,7 +233,7 @@ Lemma proof_context_constant_weaken {Γ Ξ Δ s t T} :
   cumulSpec0 typing Σ (Γ ,,, Ξ ,,, Δ) Conv
     (lift0 (#|Ξ| + #|Δ|) (subst0 s t)) (lift0 #|Δ| t)
     (lift0 (#|Ξ| + #|Δ|) (subst0 s T)).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros hp hs hw ht.
   pose proof (hc := proof_context_constant hp hs ht).
   pose proof (hh := cumulSpec0_inst hw (well_subst_shift hw)
@@ -243,7 +248,7 @@ Lemma proof_context_variable {Γ Ξ pre rest na sd A s} :
   assumptions_prop rest -> subslet Σ Γ s rest ->
   wf_local Σ (Γ ,,, Ξ) -> Σ ;;; Γ ,,, rest |- A : tSort sd ->
   Σ ;;; Γ ,,, Ξ |- tRel #|pre| : lift0 #|Ξ| (subst0 s A).
-Proof using wfΣ gc gcc.
+Proof using wfΣ gc gcc positivity_stable.
   intros he hp hs hw hA.
   assert (hw' : wf_local Σ (Γ ,,, rest ,,, (pre ++ [vass na sd A]))).
   { replace (Γ ,,, rest ,,, (pre ++ [vass na sd A])) with (Γ ,,, Ξ); [exact hw|].
@@ -268,3 +273,7 @@ Proof using wfΣ gc gcc.
 Qed.
 
 End ProofSubstitution.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

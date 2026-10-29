@@ -13,6 +13,11 @@ From Stdlib Require Import ssreflect ssrbool.
 
 From MetaRocq.PCUIC Require Import PCUICInduction.
 
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
+
 
 
 (** ** Universe substitution preliminaries.
@@ -22,13 +27,13 @@ From MetaRocq.PCUIC Require Import PCUICInduction.
     lemmas below can be stated as upstream states them. *)
 
 Lemma subset_levels l s : LevelSet.Subset (Universe.levels l) s <-> (forall lk, LevelExprSet.In lk l -> LevelSet.In lk.1 s).
-Proof. rw /LevelSet.Subset. setoid_rewrite Universe.levels_spec. firstorder.
+Proof. clear positivity_stable; try clear positivity_criterion. rw /LevelSet.Subset. setoid_rewrite Universe.levels_spec. (try clear positivity_stable; try clear positivity_criterion; firstorder).
   apply H. exists lk.2; destruct lk => //.
 Qed.
 
 Lemma monomorphic_level_notin_AUContext s φ :
   ~ LevelSet.In (Level.level s) (AUContext.levels φ).
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   destruct φ as [φ1 φ2].
   intro H. apply (proj1 (LevelSetProp.of_list_1 _ _)) in H. cbn in H.
   apply SetoidList.InA_alt in H.
@@ -42,7 +47,7 @@ Qed.
 
 Lemma monomorphic_level_notin_levels_of_udecl s udecl :
   LevelSet.In (Level.level s) (levels_of_udecl udecl) -> False.
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   destruct udecl; cbn.
   - lsets.
   - apply monomorphic_level_notin_AUContext.
@@ -50,7 +55,7 @@ Qed.
 
 Lemma not_var_global_levels {cf : checker_flags} {gc : GuardChecker} {Σ} (hΣ : wf Σ) :
   LevelSet.For_all (negb ∘ Level.is_var) (global_levels Σ).
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   destruct hΣ as [onu ond]. apply onu.
 Qed.
 
@@ -58,7 +63,7 @@ Lemma in_var_global_ext {cf : checker_flags} {gc : GuardChecker} n Σ :
   wf Σ.1 ->
   LevelSet.In (Level.lvar n) (global_ext_levels Σ) ->
   LevelSet.In (Level.lvar n) (levels_of_udecl Σ.2).
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   intros wfΣ Hin.
   eapply LevelSet.union_spec in Hin.
   destruct Hin; auto.
@@ -71,28 +76,28 @@ Lemma In_subst_instance x u (l : Universe.t) :
   LevelExprSet.In x (subst_instance u l) <->
   (exists x', LevelExprSet.In x' l /\
     LevelExprSet.In x (subst_instance_level_expr u x')).
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   unfold subst_instance; cbn.
   unfold subst_instance_universe.
   rw Universe.fold_union_spec.
-  firstorder.
+  (try clear positivity_stable; try clear positivity_criterion; firstorder).
 Qed.
 
 Lemma levels_zero : Universe.levels Universe.zero =_lset LevelSet.singleton Level.lzero.
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   now intros l; rw Universe.levels_singleton.
 Qed.
 
 Lemma subset_singleton x s : LevelSet.Subset (LevelSet.singleton x) s <-> LevelSet.In x s.
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   rw /LevelSet.Subset. setoid_rewrite LevelSet.singleton_spec.
-  now firstorder subst.
+  now (try clear positivity_stable; try clear positivity_criterion; firstorder subst).
 Qed.
 
 Lemma udecl_prop_in_var_poly {cf : checker_flags} {Σ : global_env_ext} {n} :
   on_udecl_prop Σ.1 Σ.2 -> LevelSet.In (Level.lvar n) (levels_of_udecl Σ.2) ->
   ∑ ctx, Σ.2 = Polymorphic_ctx ctx.
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   intros onu lin.
   destruct (Σ.2); intuition eauto.
   simpl in lin, onu. lsets.
@@ -102,7 +107,7 @@ Lemma LevelIn_subst_instance {cf : checker_flags} Σ l u univs :
   LevelSet.In l (global_ext_levels Σ) ->
   forallb (fun l : Universe.t => LevelSet.subset (Universe.levels l) (global_ext_levels (Σ.1, univs))) u ->
   LevelSet.Subset (Universe.levels (subst_instance_level u l)) (global_ext_levels (Σ.1, univs)).
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   intros H H'. destruct l.
   - cbn -[Universe.levels]. rw levels_zero subset_singleton.
     apply global_ext_levels_InSet.
@@ -122,7 +127,7 @@ Qed.
 Lemma test_primu_mapu {term term'} pu pt fu (ft : term -> term') p :
   test_primu pu pt (mapu_prim fu ft p) =
   test_primu (pu ∘ fu) (pt ∘ ft) p.
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   destruct p as [? []] => //=. cbn.
   now rw forallb_map.
 Qed.
@@ -132,7 +137,7 @@ Lemma test_primu_primProp {term} P pu (pt : term -> bool) pu' (pt' : term -> boo
   (forall x, pu x = pu' x) ->
   (forall x, P x -> pt x = pt' x) ->
   test_primu pu pt p = test_primu pu' pt' p.
-Proof.
+Proof. clear positivity_stable; try clear positivity_criterion.
   destruct p as [? []] => //=. cbn.
   intuition eauto. do 3 f_equal; eauto.
   solve_all.
@@ -315,7 +320,7 @@ Section CheckerFlags.
     on_udecl_prop Σ (Monomorphic_ctx) ->
     Forall (wf_universe (Σ, Monomorphic_ctx)) u ->
     forallb (fun x => LevelSet.for_all (negb ∘ Level.is_var) (Universe.levels x)) u.
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     move=> wf onu hf.
     rw All_forallb => //. solve_all.
     apply/LevelSet.for_all_spec => l /Universe.levels_spec [k] /H //=.
@@ -325,7 +330,7 @@ Section CheckerFlags.
   Lemma wf_level_sub Σ univs u :
     wf_level (Σ, Monomorphic_ctx) u ->
     wf_level (Σ, univs) u.
-  Proof using cf gc gcc.
+  Proof using cf gc gcc positivity_stable.
     intros wfx.
     red in wfx |- *.
     eapply LevelSet.union_spec in wfx; simpl in *.
@@ -336,7 +341,7 @@ Section CheckerFlags.
   Lemma wf_universe_sub Σ univs u :
     wf_universe (Σ, Monomorphic_ctx) u ->
     wf_universe (Σ, univs) u.
-  Proof using cf gc gcc.
+  Proof using cf gc gcc positivity_stable.
     intros wfx.
     red in wfx |- *.
     move=> l /wfx /wf_level_sub. apply.
@@ -345,7 +350,7 @@ Section CheckerFlags.
   Lemma wf_instance_sub Σ univs u :
     wf_instance (Σ, Monomorphic_ctx) u ->
     wf_instance (Σ, univs) u.
-  Proof using cf gc gcc.
+  Proof using cf gc gcc positivity_stable.
     intros wfu.
     red in wfu |- *.
     eapply Forall_impl; eauto.
@@ -375,7 +380,7 @@ Section CheckerFlags.
     wf_instance (Σ, univs) u' ->
     wf_instance (Σ, φ) u ->
     wf_instance (Σ, φ) (subst_instance u u').
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     intros wfΣ onup Hs cu.
     destruct univs.
     - red in Hs |- *.
@@ -585,7 +590,7 @@ Section CheckerFlags.
       formed at the instance, and so is an instance of them.  What is left is
       the traversal, and the nodes that carry a list of plain terms or a sort
       beside their subterms are then closed by [solve_all]. *)
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     intros wfΣ onudecl cu.
     destruct Σ as [Σ0 univs']. cbn in *.
     assert (hsort : forall s, on_sortb (wf_universeb (Σ0, univs)) s ->
@@ -932,7 +937,7 @@ Section CheckerFlags.
     wf_ctx_universes Σ Γ -> wf_universes Σ T -> wf_sortb Σ s ->
     wf_universes Σ t ->
     wf_universes Σ (it_mkLambda_or_LetIn Γ T s t).
-  Proof using cf gc gcc.
+  Proof using cf gc gcc positivity_stable.
     induction Γ as [|d Γ ih] in T, s, t |- *; cbn; auto.
     rw /wf_ctx_universes /= => /andP[] hd hΓ hT hs ht.
     rw it_mkLambda_or_LetIn_cons. apply ih => //.
@@ -985,7 +990,7 @@ Section CheckerFlags.
     wf_instance Σ u ->
     wf_ctx_universes (Σ.1, univs) Δ ->
     wf_ctx_universes Σ (subst_instance u Δ).
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     intros wfΣ ond cu.
     rw /wf_ctx_universes /subst_instance /subst_instance_context /map_context_su
        forallb_map.
@@ -1049,7 +1054,7 @@ Section CheckerFlags.
     All (fun t => wf_universes Σ t) σ ->
     All (fun t => wf_universes Σ t) args ->
     forallb (wf_annot_universes Σ) (app_spine_tel Δt s T σ args).
-  Proof using cf gc gcc.
+  Proof using cf gc gcc positivity_stable.
     induction Δt as [|d Δt ih] in T, s, σ, args |- *; cbn; auto.
     rw /wf_ctx_universes /= => /andP[] hd hΔ hs hT hσ hargs.
     move: hd; rw /wf_decl_universes /on_decl_universes.
@@ -1081,7 +1086,7 @@ Section CheckerFlags.
     wf_ctx_universes Σ Δ -> wf_sortb Σ s -> wf_universes Σ T ->
     All (fun t => wf_universes Σ t) args ->
     forallb (wf_annot_universes Σ) (app_spine Δ s T args).
-  Proof using cf gc gcc.
+  Proof using cf gc gcc positivity_stable.
     intros hΔ hs hT hargs. rw /app_spine.
     apply wf_universes_app_spine_tel => //; try constructor.
     rw /wf_ctx_universes forallb_rev. exact hΔ.
@@ -1365,7 +1370,7 @@ Section CheckerFlags.
     env_prop (fun Σ Γ t T => wf_universes Σ t && wf_universes Σ T)
       (fun Σ _ j => lift_wfbu_term (wf_universes Σ) (wf_sortb Σ) j)
       (fun Σ Γ => wf_ctx_universes Σ Γ).
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     apply typing_ind_env; unfold lift_wfbu_term; intros; rename_all_hyps; cbn;
       rw -!/(wf_universes _ _); specIH; to_prop; cbn; auto.
     (* the judgement *)
@@ -1550,7 +1555,7 @@ Qed.
   Lemma typing_wf_universes {Σ : global_env_ext} {Γ t T} :
     wf Σ ->
     Σ ;;; Γ |- t : T -> wf_universes Σ t && wf_universes Σ T.
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     intros wfΣ Hty.
     exact (env_prop_typing wf_types _ wfΣ _ _ _ Hty).
   Qed.
@@ -1558,7 +1563,7 @@ Qed.
   Lemma typing_sort_wf {Σ : global_env_ext} {Γ s T} :
     wf Σ ->
     Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     intros wfΣ Hty.
     apply typing_wf_universes in Hty as [wfs _]%andb_and; auto.
     cbn in wfs. now to_wfu.
@@ -1570,7 +1575,7 @@ Qed.
     wf Σ ->
     Σ ;;; Γ |- tSort sProp : T ->
     Σ ;;; Δ |- tSort sSProp : U -> False.
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     intros wfΣ hProp hSProp.
     apply (wf_sort_propositional_exclusive Σ).
     split; eapply typing_sort_wf; eassumption.
@@ -1579,22 +1584,32 @@ Qed.
   Lemma typing_wf_sort {Σ : global_env_ext} {Γ t s} :
     wf Σ ->
     Σ ;;; Γ |- t : tSort s -> wf_sort Σ s.
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     intros wfΣ Hty.
     apply typing_wf_universes in Hty as [_ wfs]%andb_and; auto.
     cbn in wfs. now to_wfu.
   Qed.
 
   Lemma isType_wf_universes {Σ Γ T} : wf Σ.1 -> isType Σ Γ T -> wf_universes Σ T.
-  Proof using Type gcc.
+  Proof using Type gcc positivity_stable.
     intros wfΣ (_ & s & Hs & _). now eapply typing_wf_universes in Hs as [HT _]%andb_and.
   Qed.
 
 End CheckerFlags.
 
 Arguments wf_universeP {Σ u}.
-#[global] Hint Resolve wf_sort_type1 wf_sort_super wf_sort_sup wf_sort_product : pcuic.
+#[local] Hint Resolve wf_sort_type1 wf_sort_super wf_sort_sup wf_sort_product : pcuic.
 
+#[local] Hint Extern 4 (wf_sort _ ?u) =>
+  match goal with
+  [ H : typing _ _ _ (tSort u) |- _ ] => apply (typing_wf_sort _ H)
+  end : pcuic.
+
+End AbstractPositivity.
+
+Arguments wf_universeP {Σ u}.
+
+#[global] Hint Resolve wf_sort_type1 wf_sort_super wf_sort_sup wf_sort_product : pcuic.
 #[global]
 Hint Extern 4 (wf_sort _ ?u) =>
   match goal with

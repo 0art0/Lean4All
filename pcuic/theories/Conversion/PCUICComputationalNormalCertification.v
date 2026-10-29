@@ -34,6 +34,11 @@ Definition ComputationalNormalCertification
 
 Module ComputationalCertification.
 Module C := TypingCertificates.
+
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 Import ComputationalSoundness ComputationalComparison.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -830,9 +835,14 @@ Proof.
     - exact (IHh3 hw htys hbods). }
 Qed.
 End Certification.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
 End ComputationalCertification.
 
 Theorem computational_normal_certification
+    {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) :
   ComputationalNormalCertification Σ.

@@ -9,6 +9,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICGlobalEnv PCUICUnivSubstitutionTyp PCUICUnivSubstitutionConv.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 
 
@@ -136,3 +141,7 @@ Proof.
       exact (prim_type_sorting hw d inv hyps) end.
   - exists s. exact ht2.
 Qed.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".

@@ -24,6 +24,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Equations With UIP.
 
 Open Scope sigma_scope.
@@ -2001,3 +2006,11 @@ Qed.
 
 
 End RenameTyping.
+
+End AbstractPositivity.
+
+Set Equations With UIP.
+Set Keyed Unification.
+Set Default Goal Selector "!".
+
+Open Scope sigma_scope.

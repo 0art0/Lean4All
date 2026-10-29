@@ -197,7 +197,7 @@ Definition check_template_kernel_environment {gc : GuardChecker} {tgc : Template
 
 Theorem check_template_kernel_environment_sound {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw certificate checked :
   check_template_kernel_environment sprop raw certificate = Some checked ->
-  ∥ ∑ (cf : checker_flags) Σ, @wf cf gc Σ * (trans_global_env Σ = Some checked) ∥.
+  ∥ ∑ (cf : checker_flags) Σ, @wf _ cf gc Σ * (trans_global_env Σ = Some checked) ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
   destruct certificate as [cf gcc tgco tgob -> assumptions].

@@ -13,6 +13,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity
   PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations Require Import Equations.
+
+Section AbstractPositivity.
+#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -116,3 +121,7 @@ Proof.
   exact (cumul_typing wfΣ _ Conv _ _ _ types).2.
 Qed.
 End ProjectionRetyping.
+
+End AbstractPositivity.
+
+Set Default Goal Selector "!".
