@@ -89,13 +89,20 @@ Proof.
  intro accepted. destruct(nested_kernel_executes_on_direct_acceptance sprop raw certificate checked accepted)
    as [domain computed]. exact domain.
 Qed.
+Theorem run_template_nested_preserves_direct_acceptance {gc:GuardChecker} {tgc:TemplateGuardChecker}
+ sprop raw certificate checked :
+ check_template_kernel_environment sprop raw certificate=Some checked ->
+ run_template_nested_kernel_environment sprop raw ↦ Some checked.
+Proof.
+ exact(nested_kernel_executes_on_direct_acceptance sprop raw certificate checked).
+Qed.
 Theorem check_template_nested_preserves_direct_acceptance {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw certificate terminates checked :
  check_template_kernel_environment sprop raw certificate=Some checked ->
  check_template_nested_kernel_environment sprop raw certificate terminates=Some checked.
 Proof.
  intro accepted. apply(proj1(hasdef_equiv _ _ terminates)).
- exact(nested_kernel_executes_on_direct_acceptance sprop raw certificate checked accepted).
+ exact(run_template_nested_preserves_direct_acceptance sprop raw certificate checked accepted).
 Qed.
 
 (** Declarative completeness and termination for the ordinary fragment follow

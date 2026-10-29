@@ -101,21 +101,37 @@ Proof.
 Qed.
 
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment.
-(** The existing kernel certificate supplies the unchanged typing resources.
-    Definedness remains explicit until nested inspection is known to terminate
-    from those resources. Both arguments are erased by extraction. *)
+(** Public partial API. Running the checker does not require a kernel
+    certificate or a proof that this input terminates. Correctness resources
+    belong to the acceptance theorem, not to the executable interface.
+    [None] is a completed refusal; absence of a result is not [None]. *)
+Definition run_template_nested_kernel_environment {tgc:TemplateGuardChecker}
+ sprop raw : partial (option Ast.Env.global_env) :=
+ nested_kernel_environment sprop template_guard raw.
+
+Theorem run_template_nested_kernel_environment_sound {gc:GuardChecker} {tgc:TemplateGuardChecker}
+ sprop raw (certificate:direct_kernel_environment_certificate sprop) checked :
+ run_template_nested_kernel_environment sprop raw ↦ Some checked ->
+ ∥ ∑ (cf:checker_flags) Σ,wf Σ * (trans_global_env Σ=Some checked) ∥.
+Proof.
+ intro computed. destruct certificate as [cf gcc tgco -> assumptions].
+ destruct(nested_kernel_environment_sound template_guard (template_guard_resources assumptions) raw checked computed)
+   as [[Σ [wellformed translated]]].
+ apply sq. exists cf,Σ. now split.
+Qed.
+
+(** Compatibility value API for callers that already have definedness of
+    this particular run. This is not the entry point for arbitrary inputs;
+    erasing its proof arguments does not discharge their logical obligations. *)
 Definition check_template_nested_kernel_environment {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw (_:direct_kernel_environment_certificate sprop)
  (terminates:defined(nested_kernel_environment sprop template_guard raw)) : option Ast.Env.global_env :=
- value (nested_kernel_environment sprop template_guard raw) terminates.
+ value (run_template_nested_kernel_environment sprop raw) terminates.
 Theorem check_template_nested_kernel_environment_sound {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw certificate terminates checked :
  check_template_nested_kernel_environment sprop raw certificate terminates=Some checked ->
  ∥ ∑ (cf:checker_flags) Σ,wf Σ * (trans_global_env Σ=Some checked) ∥.
 Proof.
  intro accepted. pose proof(computed:=proj2(hasdef_equiv _ _ terminates) accepted).
- destruct certificate as [cf gcc tgco -> assumptions].
- destruct(nested_kernel_environment_sound template_guard (template_guard_resources assumptions) raw checked computed)
-   as [[Σ [wellformed translated]]].
- apply sq. exists cf,Σ. now split.
+ exact(run_template_nested_kernel_environment_sound sprop raw certificate checked computed).
 Qed.

@@ -17,21 +17,7 @@ let () =
     failwith "actual PCUIC typing block rejected";
   print_endline "PASS actual PCUIC typing block (all 14 constructors)"
 
-(* The public environment API erases both resource and definedness proofs.
-   These are native regression runs, not a proof of universal termination. *)
-let check_environment label expected env =
-  let actual = match TemplateNestedKernelEnvironmentTests.nested_env_run env with
-    | Some _ -> true | None -> false in
-  if actual <> expected then
-    failwith (Printf.sprintf "%s: expected %b, got %b" label expected actual);
-  Printf.printf "PASS %s\n" label
-let () =
-  let open TemplateNestedKernelEnvironmentTests in
-  check_environment "nested environment: container field" true nested_env_positive;
-  check_environment "nested environment: repeated container" true nested_env_repeated;
-  check_environment "nested environment: negative field rejected" false nested_env_negative;
-  check_environment "nested environment: ill-typed field rejected" false nested_env_bad_type;
-  check_environment "nested environment: mutual nested recursion" true nested_env_mutual
+let () = NestedKernelEnvironmentSmoke.run ()
 
 (* The exhaustive worker is tested on the same retained fixtures and native
    constructor syntax. Its explicit definedness argument erases in this run. *)
@@ -80,9 +66,3 @@ let rec check_typed_blocks index = function
         failwith (Printf.sprintf "typed exhaustive block %d: expected %b, got %b" index expected actual);
       check_typed_blocks (index + 1) rest
 let () = check_typed_blocks 0 TemplateNestedPositivityTypedExhaustiveTests.nte_block_cases
-
-let () =
-  let open TemplateNestedKernelEnvironmentTests in
-  match nested_env_sprop_run nested_env_sprop_uniform with
-  | Some _ -> print_endline "PASS nested environment: distinct SProp proof parameters"
-  | None -> failwith "nested environment rejected proof-irrelevant uniform parameters"

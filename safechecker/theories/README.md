@@ -372,11 +372,26 @@ termination of general nested searches or preservation of ordinary rejections.
 checking dependencies before their users. `nested_kernel_environment_sound`
 recovers a well-formed PCUIC environment with exact erasure from every accepted
 execution under the unchanged `direct_inductive_resources`.
-`check_template_nested_kernel_environment` exposes the extracted API using the
-existing kernel certificate plus an explicit proof that this execution is
-defined. Both proof arguments erase. Existing `check_template_kernel_environment`
-continues to use ordinary positivity; automatic definedness for the nested API
-has not been derived from its normalization contract.
+`run_template_nested_kernel_environment` is the public partial entry point:
+it takes the Template guard, sort mode and raw environment, and returns
+`partial (option global_env)`. It needs neither a kernel certificate nor a
+definedness argument. Its acceptance theorem takes the existing kernel
+certificate separately and derives a well-formed PCUIC environment from
+`run_template_nested_kernel_environment ... ↦ Some checked`. General nested
+termination is not required for this guarantee and is deferred.
+
+Only an accepted result permits subsequent use of the checked environment.
+A returned `None` is a completed refusal; divergence, interruption or a resource
+limit is an incomplete check, not a positivity verdict. A runtime may stop an
+incomplete run without accepting its input. This partial API does not assert
+that every run finishes or that a timeout certifies a negative result.
+
+`check_template_nested_kernel_environment` remains a compatibility value API
+for callers with a kernel certificate and a proof of definedness for that
+specific input. Erasure of those proofs is not a substitute for establishing
+them. Existing `check_template_kernel_environment` continues to use ordinary
+positivity. `run_template_nested_preserves_direct_acceptance` supplies a
+successful partial execution for every input accepted by that ordinary checker.
 
 `TemplateNestedInductiveExecution.v` proves that every completed check of a
 well-formed nested inductive returns its exact erasure. It uses constructor-list
@@ -392,10 +407,19 @@ derive universal definedness.
 
 `TemplateNestedKernelEnvironmentTests.v` supplies native end-to-end fixtures for
 container fields, repeated containers, mutual nested recursion, negative fields
-and ill-typed fields. The extraction smoke harness checks their computed results;
+and ill-typed fields. The extraction smoke harness runs the partial entry point
+without resource or definedness parameters and checks its computed results;
 these runtime regressions do not claim a proof of general termination. Nested
 soundness requires only pointwise squashed injectivity, matching existing kernel
 resources without a simultaneous choice of Type-valued witnesses.
+
+Run `python3 tools/test-nested-positivity.py --environment-only` from the
+repository root for the public partial API's six end-to-end fixtures. The native
+runner forces the extracted partial computation; its erased proof placeholder
+does not supply a Rocq definedness theorem. A runtime timeout exits with status
+124 and reports an incomplete check. The broader fixture extraction currently
+hits Rocq 9.4+alpha's unsupported Prop instance of the sort-polymorphic
+`MRProd.and4`; the focused mode does not depend on those fixtures.
 
 `PCUICPositivityDeterminism.v` proves selected-step uniqueness without typing
 premises, including exclusion of overlapping fixpoint contractions and argument

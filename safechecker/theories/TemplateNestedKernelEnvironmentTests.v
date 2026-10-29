@@ -41,8 +41,8 @@ Definition nested_env_bad_type := nested_env_with
 Definition nested_env_mutual := nested_env_with
  [nested_env_tree_body 2 0 (nested_env_box(nested_env_self 1));
   nested_env_tree_body 2 1 (nested_env_box(nested_env_self 0))].
-Definition nested_env_run := @check_template_nested_kernel_environment
- inductive_test_kernel_guard inductive_test_template_guard false.
+Definition nested_env_run := @run_template_nested_kernel_environment
+ inductive_test_template_guard false.
 
 (** The recursive container uses q:P where its formal proof parameter is p:P.
     Instantiating p with [proof_intro Tree] forces the abstraction prefix to
@@ -79,5 +79,5 @@ Definition nested_env_sprop_uniform := inductive_test_environment
      (Ast.mkApps (Ast.tConstruct (mkInd nested_env_proof_kn 0) 0 []) [nested_env_self 0]))]));
   (nested_env_proof_container_kn,Ast.Env.InductiveDecl nested_env_proof_container_block);
   (nested_env_proof_kn,Ast.Env.InductiveDecl nested_env_proof_block)].
-Definition nested_env_sprop_run := @check_template_nested_kernel_environment
- inductive_test_kernel_guard inductive_test_template_guard true.
+Definition nested_env_sprop_run := @run_template_nested_kernel_environment
+ inductive_test_template_guard true.

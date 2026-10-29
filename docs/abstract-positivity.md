@@ -62,6 +62,22 @@ existing normalization and injectivity hypotheses remain relative to the
 selected well-formed environments. The interface introduces no axioms and does
 not claim to discharge those hypotheses.
 
+## Acceptance without universal termination
+
+The production nested checker can be used before proving general termination.
+`run_template_nested_kernel_environment` returns a partial result; its
+soundness theorem turns a successful execution into a well-formed PCUIC
+environment under the existing kernel assumptions. Constructor positivity,
+declaration formation and environment soundness are already composed in this
+theorem. No nested-inspection accessibility premise is added.
+
+The kernel certificate is a premise of the theorem, not an input to this
+executable entry point. A completed acceptance permits continuing with the
+checked environment. Refusal or interruption does not. Resource exhaustion
+must be reported as an incomplete check, rather than evidence of nonpositivity.
+The compatibility value API still requires definedness for its particular
+input; it is not a total checker for arbitrary nested declarations.
+
 ## Regression checks
 
 `PCUICAbstractPositivityTests.v` checks that an explicitly rejecting criterion
