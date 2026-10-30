@@ -569,16 +569,16 @@ Proof.
 Qed.
 
 (** (R2). *)
-Theorem lean_roundtrip_proved {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f raw certificate Σt :
+Theorem lean_roundtrip_of_view f raw Σt :
   lean_admissible f = true -> import_lean f ↦ ImportOk raw ->
-  check_template_kernel_environment sprop raw certificate = Some Σt ->
+  (Σt = kernel_env_view raw /\ kernel_env_ok raw) ->
   back_lean f Σt = Some (norm_lean f).
 Proof.
   intros hadm himp hcheck.
   destruct (lean_admissible_spec f hadm)
     as (ds & xs & hr & hc & hds & hcoreI & hquot & hctor & hcoreR & hrecs & hrecn & hnames).
   pose proof (LeanTranslateRun.import_lean_ok_retro f raw himp) as hretro.
-  destruct (import_lean_ok f raw himp) as (ds' & st & R & hr' & hg & ->).
+  destruct (import_lean_ok f raw (LeanAdmissible.lean_admissible_ordinary f hadm) himp) as (ds' & st & R & hr' & hg & ->).
   (* The Lean import registers no primitive type: the checker views every
      constant. *)
   assert (hR : forall k, TemplateDirectEnvCheck.direct_registered_tags R k = []).
@@ -605,7 +605,7 @@ Proof.
       apply (LeanTranslateRun.run_qcert_prim ds hnames st q mk hinv hnb h1).
       rewrite <- h2. apply in_map_iff. now exists (k, d). }
   pose proof (LeanTranslateRun.run_refs ds hnames st hinv hnb) as hrefs.
-  destruct (check_template_kernel_environment_view sprop _ certificate Σt hcheck) as [-> hok].
+  destruct hcheck as [-> hok].
   unfold kernel_env_ok in hok. cbn [Ast.Env.declarations] in hok.
   assert (hdecls : Ast.Env.declarations (norm_template (kernel_env_view
       {| Ast.Env.universes := ContextSet.empty; Ast.Env.declarations := LeanTranslate.st_decls st;
@@ -633,25 +633,44 @@ Proof.
     now exists dv.
 Qed.
 
+Theorem lean_roundtrip_proved {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f raw certificate Σt :
+  lean_admissible f = true -> import_lean f ↦ ImportOk raw ->
+  check_template_kernel_environment sprop raw certificate = Some Σt ->
+  back_lean f Σt = Some (norm_lean f).
+Proof.
+  intros; eapply lean_roundtrip_of_view; eauto using check_template_kernel_environment_view.
+Qed.
+
 (** The checked environment of a Lean import is exportable: it is the
     translation of a well-formed PCUIC environment
     ([check_template_kernel_environment_sound]) with the import's
     retroknowledge, which registers no primitive type
     ([LeanTranslateRun.import_lean_ok_retro]); hence
     [TemplateExportSupport.wf_trans_global_env_supported_noprim]. *)
-Lemma lean_checked_exportable {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f raw certificate Σt :
+Lemma lean_exportable_of_view {gc : GuardChecker} f raw Σt :
   import_lean f ↦ ImportOk raw ->
-  check_template_kernel_environment sprop raw certificate = Some Σt ->
+  (Σt = kernel_env_view raw /\ kernel_env_ok raw) ->
+  ∥ ∑ (cf : checker_flags) (Σ : global_env), wf Σ * (trans_global_env Σ = Some Σt) ∥ ->
   ExportJsonEnv.exportable_env Σt = true.
 Proof.
-  intros himp hcheck.
+  intros himp hcheck hsound.
   pose proof (LeanTranslateRun.import_lean_ok_retro f raw himp) as hretro.
-  destruct (check_template_kernel_environment_view sprop raw certificate Σt hcheck) as [eΣt _].
-  destruct (check_template_kernel_environment_sound sprop raw certificate Σt hcheck) as [[cf [Σ [wfΣ tr]]]].
+  destruct hcheck as [eΣt _].
+  destruct hsound as [[cf [Σ [wfΣ tr]]]].
   apply (TemplateExportSupport.wf_trans_global_env_supported_noprim Σ Σt wfΣ); [|exact tr].
   apply PCUICPrimitiveFree.no_primitive_types_retro_spec.
   assert (e : Σ.(PCUICEnvironment.retroknowledge) = raw.(Ast.Env.retroknowledge)).
   { subst Σt. unfold trans_global_env in tr. destruct trans_global_decls; cbn in tr; [|discriminate].
     injection tr; intros; assumption. }
   rewrite e. exact hretro.
+Qed.
+
+Lemma lean_checked_exportable {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f raw certificate Σt :
+  import_lean f ↦ ImportOk raw ->
+  check_template_kernel_environment sprop raw certificate = Some Σt ->
+  ExportJsonEnv.exportable_env Σt = true.
+Proof.
+  intros himp hcheck. eapply lean_exportable_of_view; [exact himp| |].
+  - exact (check_template_kernel_environment_view sprop raw certificate Σt hcheck).
+  - exact (check_template_kernel_environment_sound sprop raw certificate Σt hcheck).
 Qed.

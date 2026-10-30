@@ -817,8 +817,10 @@ quotient primitive `Quot`, `Quot.mk`, `Quot.lift`, `Quot.ind` (`quot_ok`), and:
 no other declaration is named, in normal form, `Quot`, `Quot.mk`, `Quot.lift` or `Quot.ind`;
 constructor and recursor types and rule right-hand sides are closed, and the major premise of a recursor is its inductive at
 its own universe parameters (`rec_major_ok`); projections occur in constants only
-(`core_x`). Mutual and nested recursors (several motives) are declined by the translation
-(`build_recursor`), so `lean_admissible` need not exclude them. Then the translation pushes
+(`core_x`). Mutual inductive blocks are declined by the translation; nested recursors
+(several motives) use a separate nested-fixpoint translation and are outside
+this ordinary-recursor read-back theorem. On admissible inputs the original
+translator is selected (`lean_admissible_ordinary`). Then the translation pushes
 each declaration at mask 0 and at every sort mask at which it is referred to
 (`LeanTranslateRun.run_import`), each projection as the primitive projection or the
 one-branch elimination that `step_project` computes for the type `annotate` inferred
@@ -948,7 +950,7 @@ documented false negatives (`LeanNormPropsTests`). `lfile_of` prints declaration
 
 Not compared at all: what `resolve` drops (`mdata`, binder infos, `nondep`, the hints and
 `safety` of definitions, `all`, `isReflexive`, `k`, `isUnsafe`, which `resolve` checks
-false, and `numNested`, which it checks 0) and the `def`/`thm`/`opaque` tag: a theorem or an
+false, and `numNested`, which determines the nested recursor group size) and the `def`/`thm`/`opaque` tag: a theorem or an
 opaque definition is accepted as a definition (the translation checks that a theorem proves
 a proposition, but the normal form forgets the tag). The reducibility hints are not
 compared.

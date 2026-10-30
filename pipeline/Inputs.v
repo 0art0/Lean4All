@@ -21,6 +21,7 @@ From MetaRocq.Template Require Import Loader.
 From MetaRocq.Template Require Ast.
 From MetaRocq.Export Require ExportJsonEnv ExportTests ImportUnified.
 From MetaRocq.Pipeline Require Import Driver.
+From MetaRocq.SafeChecker Require Import TemplateNestedKernelEnvironmentTests.
 Import ListNotations.
 Local Open Scope bs_scope.
 
@@ -287,20 +288,26 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
    (* Outside what the checker accepts: cumulativity *)
    ("stdlib_nat", prop, REJECT, quoted_stdlib_nat.1);
    ("bad_ill_typed", sprop, REJECT, env_ill_typed);
-   ("bad_unbound", sprop, REJECT, env_unbound)].
+   ("bad_unbound", sprop, REJECT, env_unbound);
+   ("nested_container", prop, ACCEPT, nested_env_positive);
+   ("nested_repeated", prop, ACCEPT, nested_env_repeated);
+   ("nested_negative", prop, REJECT, nested_env_negative);
+   ("nested_ill_typed", prop, REJECT, nested_env_bad_type);
+   ("nested_mutual", prop, ACCEPT, nested_env_mutual);
+   ("nested_sprop", sprop, ACCEPT, nested_env_sprop_uniform)].
 
 Definition export_tests : list (string * string * string * string) :=
   map (fun '(name, flags, verdict, Σ) => (name, flags, verdict, ExportJsonEnv.print_env Σ))
     test_environments.
 
 Set Extraction Output Directory "extracted".
-(* [Driver.streamed_main] (proved equal to [TemplateExportPipeline.unified_main]),
-   with [Driver.executable_guard], [Driver.executable_template_guard],
+(* [Driver.streamed_main] (proved equal to [TemplateNestedExportPipeline.run_unified_main]),
+   with [Driver.executable_template_guard],
    [reprint], [detect_dialect], [Driver.bisect], [Driver.explain],
    [Driver.back_of], [Driver.plain_report] and [Driver.lean_report], are the
    executable's entry points, [export_tests] the test generator's. The
    original main is retained solely for the differential regression
    executable. *)
-Separate Extraction streamed_main TemplateExportPipeline.unified_main executable_guard executable_template_guard
+Separate Extraction streamed_main TemplateNestedExportPipeline.run_unified_main executable_template_guard
   ImportUnified.reprint ImportUnified.detect_dialect
   bisect explain back_of plain_report lean_report export_tests.

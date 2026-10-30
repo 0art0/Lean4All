@@ -324,6 +324,47 @@ except Failure as e:
     error = str(e)
 report("names that render alike are accepted, not admissible", error)
 
+# Genuine Lean exports exercise record helpers, recursive List helpers,
+# repeated nesting, indexed containers and universe-polymorphic parameters.
+nested = [json.loads(line) for line in
+          (HERE.parents[2] / "pipeline/fixtures/lean/NestedPipeline.ndjson").read_text().splitlines()]
+check("nested eliminators and eight constructor computation proofs", nested, True)
+
+def nested_group(data):
+    return next(r["inductive"] for r in data
+                if "inductive" in r and r["inductive"]["types"][0]["numNested"] > 0)
+
+bad = copy.deepcopy(nested)
+ordinary = next(r["inductive"] for r in bad if "inductive" in r and r["inductive"]["types"][0]["numNested"] == 0)
+ordinary["recs"][0]["numMotives"] += 1
+check("ordinary recursor metadata still checked beside nested groups", bad, False, code=1)
+bad = copy.deepcopy(nested)
+nested_group(bad)["recs"].pop()
+check("incomplete nested recursor group", bad, False, code=1)
+bad = copy.deepcopy(nested)
+nested_group(bad)["recs"][0]["numMotives"] += 1
+check("inconsistent nested motive count", bad, False, code=1)
+bad = copy.deepcopy(nested)
+nested_group(bad)["recs"][0]["name"] = nested_group(bad)["recs"][1]["name"]
+check("duplicate nested recursor name", bad, False, code=1)
+bad = copy.deepcopy(nested)
+nested_group(bad)["recs"][0]["rules"][0]["nfields"] += 1
+check("wrong nested recursor field count", bad, False, code=1)
+bad = copy.deepcopy(nested)
+ng = nested_group(bad)
+ng["recs"][0]["rules"][0]["ctor"] = ng["ctors"][0]["name"]
+check("nested helper rule for the wrong constructor", bad, False, code=1)
+bad = copy.deepcopy(nested)
+nested_group(bad)["recs"][0]["rules"][0]["rhs"] = next(r["ie"] for r in bad if r.get("sort") == 0)
+check("ill-typed nested helper rule", bad, False)
+# Every claimed reduction is independently checked; changing only its proof
+# must fail, even though all inductives and recursor definitions are valid.
+for j, theorem in enumerate(r["thm"] for r in nested if "thm" in r):
+    bad = copy.deepcopy(nested)
+    thm = next(r["thm"] for r in bad if "thm" in r and r["thm"]["name"] == theorem["name"])
+    thm["value"] = next(r["ie"] for r in bad if r.get("sort") == 0)
+    check(f"wrong nested computation proof {j + 1}", bad, False, code=1)
+
 if args.tutorial:
     # 055 declares its constructor parameter as `id Type`, convertible to the
     # arity's `Type`. Replacing it by `Type 1` must be rejected even though the

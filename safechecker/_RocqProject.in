@@ -409,3 +409,6 @@ theories/TemplateNestedPositivityTypedUniformTests.v
 theories/TemplateNestedPositivityTypedCandidatesTests.v
 theories/PCUICIrrelevantGuardBoundaryTests.v
 theories/PCUICConstantTrueGuardRefutationTests.v
+
+theories/TemplateNestedKernelView.v
+theories/TemplateNestedExportPipeline.v

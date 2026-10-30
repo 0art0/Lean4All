@@ -78,6 +78,22 @@ Definition lean_admissible (f : lfile) : bool :=
   | _ => false
   end.
 
+(** The existing read-back theorem applies to ordinary recursors. Nested
+    exports are checked, but do not claim that ordinary-recursor read-back. *)
+Lemma lean_admissible_ordinary f : lean_admissible f = true ->
+  forall ds, resolve f = IOk ds -> ordinary_recursors ds = true.
+Proof.
+  unfold lean_admissible. destruct (resolve f) as [decls| |] eqn:hr; try discriminate.
+  destruct (canon_x decls); try discriminate. intros h ds [= <-].
+  unfold ordinary_recursors. apply forallb_forall. intros d hd.
+  apply forallb_forall with (x := d) in h; [|exact hd].
+  destruct d as [c|i|q]; [reflexivity| |reflexivity].
+  unfold core_decl in h. apply andb_prop in h as [_ h].
+  unfold ordinary_inductive_recursors. apply forallb_forall. intros r hin.
+  apply forallb_forall with (x := r) in h; [|exact hin].
+  unfold rec_ok in h. now apply andb_prop in h as [_ h].
+Qed.
+
 Lemma rec_ok_spec i r : rec_ok i r = true ->
   (core_e (xrec_type r) /\ Forall (fun q => core_e (xru_rhs q)) (xrec_rules r)) /\ rec_shape i r /\
   xrec_name r <> eq_name.

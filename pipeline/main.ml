@@ -5,12 +5,12 @@
    lean4export NDJSON format (export/FORMAT.md) or a Lean export of
    lean4export 3.1 (the dialect is detected from the meta line; --rocq or
    --lean insists on one: a file of the other dialect is DECLINED), runs
-   [Driver.streamed_main], proved equal to [TemplateExportPipeline.unified_main],
-   with the direct kernel checker
-   ([check_template_kernel_environment]) at sprop = true (--sprop, the
+   [Driver.streamed_main], proved equal to [TemplateNestedExportPipeline.run_unified_main],
+   with the partial nested kernel checker
+   ([run_template_nested_kernel_environment]) at sprop = true (--sprop, the
    default: SProp and no Prop) or false (--prop: Prop and no SProp), and the
-   guard checkers [Driver.executable_guard] and [Driver.executable_template_guard]
-   (which check recursive-block shape, not termination or productivity), and,
+   Template guard [Driver.executable_template_guard]
+   (recursive-block shape is checked, termination and productivity are not), and,
    on acceptance, writes the printed environment to OUTPUT if given, in the
    rocq4all dialect.  The verdict is the checker's, in
    both dialects; the round trip of an admissible input is proved
@@ -20,11 +20,9 @@
    is INPUT up to the erasure) ([Driver.plain_report]), and whether a Lean
    INPUT is admissible ([Driver.lean_report], [LeanAdmissible]); this is a
    remark, not a verdict.
-   [unified_main_sound] specifies it; what is trusted besides is this file,
-   [shell.ml] and what [Driver.v] lists.  The certificate and definedness
-   arguments of the entry points are proofs, erased by extraction, which
-   evaluates [(import_env s).value __] (a run that does not terminate gives
-   no verdict).
+   [run_unified_main_sound] specifies it; what is trusted besides is this
+   file, [shell.ml] and what [Driver.v] lists. The shell forces the extracted
+   partial computation; a run that does not terminate gives no verdict.
    Verdicts on stdout and exit codes:
      ACCEPT       0
      REJECT       1  the checker rejects, or the translation of a Lean
@@ -49,6 +47,10 @@
    (for a Lean export, a lean4export 3.1 file); it is diagnostics, not
    covered by the theorem. *)
 open TemplateExportPipeline
+
+(* Force an extracted partial computation. This erased proof-position dummy
+   does not assert Rocq definedness; if execution diverges there is no verdict. *)
+let execute computation = computation.Partial.value (Obj.repr ())
 
 let usage () =
   prerr_endline "usage: checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE] [--reprint] INPUT [OUTPUT]\n\
@@ -133,9 +135,8 @@ let run o input output =
     | None -> verdict "PARSE ERROR" 2
   end;
   let sprop = o.prop <> Some true in
-  let gc = Driver.executable_guard
-  and tgc = Driver.executable_template_guard in
-  match Driver.streamed_main gc tgc sprop s with
+  let tgc = Driver.executable_template_guard in
+  match execute (Driver.streamed_main tgc sprop s) with
   | CheckAccepted out ->
     write output out;
     (match Driver.plain_report s with
@@ -156,7 +157,7 @@ let run o input output =
                          (lean_admissible, export/FORMAT.md section 15)"
         | None -> ());
        if o.explain && lean <> None then
-         (match Driver.explain gc tgc sprop s with
+         (match execute (Driver.explain tgc sprop s) with
           | None -> prerr_endline "agrees: the checked environment is the input up to the normal form"
           | Some ((name, input), checked) ->
             Printf.eprintf "First differing declaration: %s\n  input:\n%s  checked:\n%s%!"
@@ -170,7 +171,7 @@ let run o input output =
     verdict "ACCEPT" 0
   | CheckRejected ->
     if o.bisect then begin
-      match Driver.bisect gc tgc sprop s with
+      match execute (Driver.bisect tgc sprop s) with
       | Some (k, name) ->
         Printf.eprintf "First failing declaration #%d: %s\n%!"
           (Shell.int_of_nat k) (Shell.of_bytestring name)

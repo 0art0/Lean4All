@@ -86,7 +86,8 @@ natVal_100001 2 DECLINED
 natVal_5 0 ACCEPT
 natVal_huge 2 DECLINED
 natVal_int_7 0 ACCEPT
-nested 2 DECLINED
+# numNested requests a helper recursor missing from this malformed group.
+nested 1 REJECT
 no_recs_nonrec 0 ACCEPT
 opaque 0 ACCEPT
 partial_def 1 REJECT

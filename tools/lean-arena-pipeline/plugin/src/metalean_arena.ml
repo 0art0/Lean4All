@@ -51,13 +51,16 @@ let bisect check genv =
   Feedback.msg_notice Pp.(str "MetaLean: the first failing declaration is #" ++ int k ++
                           str " of " ++ int n ++ str ": " ++ str (kername_to_string kn))
 
-(* The recovery-free direct checker is the only supported implementation. *)
+(* Run the partial nested checker. The erased proof-position dummy only
+   forces extraction; a nonterminating run produces no verdict. "direct" is
+   retained as a compatibility alias for this recovery-free checker. *)
 let environment_checker () =
   match Sys.getenv_opt "METALEAN_CHECKER" with
-  | None | Some "direct" ->
-    fun genv -> MC.TemplateDirectKernelEnvironment.check_template_kernel_environment
-        MC.PCUICUncheckedGuard.accept_all_guard
-        MC.TemplateDirectUnguardedGuard.direct_unguarded_template_guard true genv <> None
+  | None | Some "nested" | Some "direct" ->
+    fun genv ->
+      let run = MC.TemplateNestedKernelEnvironment.run_template_nested_kernel_environment
+          MC.TemplateDirectUnguardedGuard.direct_unguarded_template_guard true genv in
+      run.MC.Partial.value (Obj.repr ()) <> None
   | Some c -> CErrors.user_err Pp.(str "MetaLean: unknown METALEAN_CHECKER " ++ str c)
 
 let check_roots env roots =

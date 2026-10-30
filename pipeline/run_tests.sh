@@ -155,6 +155,9 @@ expect lean_QuotNoSound_forced "sprop lean" ACCEPT fixtures/lean/QuotNoSound.ndj
 # Quot.sound is an ordinary axiom (TO_REVIEW 1.10, 1.11).
 expect lean_QuotImport sprop ACCEPT fixtures/lean/QuotImport.ndjson
 expect lean_Features sprop REJECT fixtures/lean/Features.ndjson
+# Genuine nested eliminators, including their constructor computation proofs.
+expect lean_NestedPipeline sprop ACCEPT fixtures/lean/NestedPipeline.ndjson
+expect lean_NestedPipeline_forced "sprop lean" ACCEPT fixtures/lean/NestedPipeline.ndjson
 for f in fixtures/lean/*.ndjson; do
   expect "lean_$(basename "$f" .ndjson)_rocq" rocq DECLINED "$f"
 done

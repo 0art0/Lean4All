@@ -107,7 +107,7 @@ Definition import_lean_stream (s : string) : partial import_result :=
   | None => p_ret ImportParseError
   | Some (IReject msg) => p_ret (ImportRejected msg)
   | Some (IDecline msg) => p_ret (ImportDeclined msg)
-  | Some (IOk ds) => p_bind (translator_pfix (step (symbol_table ds)) (CImport st_init ds))
+  | Some (IOk ds) => p_bind (translator_pfix (import_step ds) (CImport st_init ds))
       (fun r : ires istate => p_ret (import_of_ires r))
   end.
 Theorem import_lean_stream_spec s : import_lean_stream s =

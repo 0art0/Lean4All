@@ -1,8 +1,19 @@
 # Direct Lean export to Template import
 
 This executable reads Lean 4's NDJSON export (format 3.1.0), builds a Template
-environment, and runs the extracted Rocq4All environment checker. Proof bodies
-reach the checker as exported; an `rfl` proof using unit eta is checked as is.
+environment, and runs the extracted partial nested Rocq4All environment checker.
+The backend accepts nested Template blocks without a universal termination
+proof. Lean nested eliminators (`rec`, `rec_1`, ...) are translated together:
+container helpers are placed inside the main recursive definition, recursive
+containers use their own fixpoints, and record containers use projections.
+This preserves the kernel restriction that a fixpoint recurses over one
+inductive block. Temporary recursor signatures are never emitted as axioms.
+`pipeline/fixtures/lean/NestedPipeline.ndjson`, exported with Lean 4.34.1 from
+`tests/NestedPipeline.lean`, exercises Box, List, repeated nesting, indexed
+containers and universe-polymorphic parameters. Its eight `rfl` computation
+proofs are checked unchanged. General read-back of nested eliminators is not
+yet covered by the admissible round-trip theorem; ordinary inputs retain that
+theorem. A declined import remains distinct from positivity rejection.
 
 ```text
 Lean NDJSON → Template environment → extracted Rocq4All environment checker
@@ -87,9 +98,9 @@ limit, the original `468296f5c` executable aborted after 48 seconds with
 23.2 GiB peak RSS. The compact incremental reader completed the scan in
 6 minutes 41 seconds with 3.65 GiB peak RSS, returning `DECLINED` for nested
 inductives. `Lean.Syntax` is the first unsupported nested inductive in the
-export. This fixes ingestion memory; CSLib still needs nested-inductive
-support. The scan continues after that refusal to preserve later parse-error
-precedence. Reproduce the resource limit with:
+export. This historical measurement predates nested-eliminator support; the
+full CSLib export has not yet been revalidated with that support. The scan
+continued after the refusal to preserve later parse-error precedence. Reproduce the resource limit with:
 
 ```sh
 (ulimit -s unlimited; ulimit -v 25165824
@@ -102,7 +113,7 @@ Verdicts (stdout) and exit codes:
 |---|---|---|
 | 0 | `ACCEPT` | the checker accepts the imported environment |
 | 1 | `REJECT` | the checker rejects it, or the translation finds the export ill-formed (`rejected: ...` on stderr) |
-| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: mutual or nested inductives, string literals, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
+| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: mutual inductive blocks, unsupported nested universe telescopes, string literals, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
 | 2 | `PARSE ERROR` | the file parses in neither dialect |
 | 3 | usage | a bad command line |
 
@@ -207,7 +218,7 @@ typing. The kernel's ban on unfolding fixpoints over proofs is unchanged.
 
 The format theorems (`export/theories`) are closed up to the axioms of Rocq's
 primitive integers, floats and strings. The pipeline theorems rely on
-exactly the axioms of the checker's `check_template_kernel_environment_sound`:
+exactly the axioms of the checker's `run_template_nested_kernel_environment_sound`:
 these and `proof_irrelevance`. Like it, they take the guard checkers as
 parameters and the checker's certificate as a hypothesis (checker flags
 with the given `sprop`, the correctness of the PCUIC guard, the coincidence
@@ -254,20 +265,20 @@ theorems in full.
   `norm_lean` (below). The laws make these relations
   the place to read what acceptance means; they do not by themselves exclude
   a trivial instance, the stated relations do.
-* The pipeline (`safechecker/theories/TemplateExportPipeline.v`):
-  `unified_main_sound`, about the extracted program: if
-  `unified_main sprop certificate s h = CheckAccepted out`, then
+* The partial pipeline (`safechecker/theories/TemplateNestedExportPipeline.v`):
+  `run_unified_main_sound`, under the kernel certificate: if
+  `run_unified_main sprop s ↦ CheckAccepted out`, then
   `import_env s ↦ ImportOk raw`, the checker returns an environment `Σt`
-  (`check_template_kernel_environment sprop raw certificate = Some Σt`), and
+  (`run_template_nested_kernel_environment sprop raw ↦ Some Σt`), and
   `exported_check s Σt out` holds: there are checker flags `cf` and a PCUIC
   environment `Σ` with `wf Σ` and `trans_global_env Σ = Some Σt` (the
-  conclusion of the checker's `check_template_kernel_environment_sound`);
+  conclusion of the checker's `run_template_nested_kernel_environment_sound`);
   `Σt` is exportable; `out = print_env Σt`, and `out` is of the `rocq4all`
   dialect, imports back to `canon_env Σt`, which is `env_equiv` to `Σt`, and
   reprints to itself. Acceptance depends on the checker alone
-  (`unified_main_accepted`). The checker's soundness theorem does not
-  relate `Σt` to `raw`; `check_template_kernel_environment_view`
-  (`safechecker/theories/TemplateKernelView.v`) does, for either dialect:
+  (`run_unified_main_accepted`). The checker's soundness theorem does not
+  relate `Σt` to `raw`; `run_template_nested_kernel_environment_view`
+  (`safechecker/theories/TemplateNestedKernelView.v`) does, for either dialect:
   `Σt = kernel_env_view raw`, a function of the input computed without
   checking. It keeps the universes, the retroknowledge and the names and
   order of the declarations, copies what the checker does not elaborate
@@ -277,9 +288,8 @@ theorems in full.
   eta-expanded; arities rebuilt from the viewed parameters and indices
   (the checker requires the input's arity to be their products);
   constructor fields viewed with the references to their own block named
-  and abstracted back. `unified_roundtrip` states the round trip for both
-  dialects in one shape (instances `unified_roundtrip_rocq` and
-  `unified_roundtrip_lean`); its clauses (R1) to (R4), the admissibility
+  and abstracted back. `run_unified_roundtrip` states the round trip for both
+  dialects in one shape; its clauses (R1) to (R4), the admissibility
   hypotheses `rocq_admissible` and `lean_admissible`, and the fixtures of
   `pipeline/fixtures/lean/crafted` that witness the exclusions are in
   `export/FORMAT.md` section 15. An accepted input that is not admissible
@@ -411,8 +421,8 @@ correctness of the PCUIC guard, the coincidence of the Template guard with
 it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
 obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `Property1`, `DeepNormalizationIn` and
 `DeclarativeComparisonInjectivity` of every well-formed environment), and
-the guard parameters: the executable uses `accept_all_guard` with
-`direct_unguarded_template_guard`. The latter checks the syntactic recursive-block
+the runtime guard parameter `direct_unguarded_template_guard`. Its specification
+is relative to `accept_all_guard`; it checks the syntactic recursive-block
 restrictions, with typed soundness `direct_unguarded_guard_spec`, but does not
 check termination or productivity. The separate certificate premises are still
 assumed; no closed normalization certificate for this unguarded kernel is
@@ -422,12 +432,12 @@ claimed. The consistency results in `setmodel/` instead concern
 ## Current coverage
 
 This first implementation supports single inductives, ordinary and dependent
-recursors, recursive data, records, unit eta, SProp elimination, quotients
+recursors, nested eliminators, recursive data, records, unit eta, SProp elimination, quotients
 with `Quot.sound`, and natural literals up to 100000 (the direct kernel
 checker's time and memory grow quadratically with the successor chain: a
 literal of 10000 takes about 25 s and 2.4 GB, one of 100000 does not finish
 within the tests' timeout). Mutually defined
-inductives, nested inductive encodings and string literals are explicitly
+inductive blocks and string literals are explicitly
 declined. Legacy text
 exports are not read.
 
@@ -531,7 +541,7 @@ the same extracted checker, side by side on every input:
   exports now in `pipeline/fixtures/lean/crafted` (natural literals, string
   literals, `mdata`, `imax`/`max`, unbound universes, odd names, `letE`,
   unexported and cyclic references, universe arity, 12/13 universes, axioms,
-  unsafe/partial declarations, opaque, a theorem of a type, mutual, nested,
+  unsafe/partial declarations, opaque, a theorem of a type, mutual blocks, malformed nested groups,
   constructor metadata, the reserved `rec` name): the same exit codes (the
   manifest records them), and the same environment whenever both imported,
   except difference 1 above;

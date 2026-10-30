@@ -15,7 +15,8 @@
       them: unsafe and partial declarations, duplicate declarations,
       duplicate universe parameters, quotient names and arities, the
       constructor and recursor metadata of an inductive are rejections;
-      mutual and nested inductives are refusals.
+      mutual inductive blocks remain refusals. Nested single-block recursor
+      groups are resolved together.
     - [step]: the translation proper ([direct_template.ml]): the
       functions [whnf], [infer], [annotate], [project], [translate] and
       [ensure] of upstream are one call type [call], run by the Partial
@@ -23,7 +24,8 @@
       of [MetaRocq.SafeChecker.PartialFixpoint], copied here because the
       export library comes before the safe checker).  There is no fuel
       and no step budget (upstream had a budget of 10^7 steps); a
-      diverging translation does not terminate.
+      diverging translation does not terminate. Nested-recursion closure is
+      bounded by the finite recursor group size, independently of reduction.
     - [import_lean]: [resolve], then the translation, as an
       [import_result].
 
@@ -276,12 +278,57 @@ Fixpoint r_recs (iname : lean_name) (p : rstate * list xrec) (rs : list lrec_val
   | r :: rs => ilet p := r_rec iname p r in r_recs iname p rs
   end.
 
+(** Nested exports contain one recursor per motive, with auxiliary names
+    [rec_1], ..., [rec_n]. Keep the exported rules, including calls between
+    those recursors; translation will close them into nested fixpoints. *)
+Definition nested_rec_name (iname : lean_name) (j : nat) : lean_name :=
+  (iname ++ [NStr (match j with 0 => "rec" | _ => "rec_" ^ string_of_nat j end)])%list.
+
+Definition r_nested_rec (p : rstate * list xrec) (r : lrec_val) : ires (rstate * list xrec) :=
+  let '(st, acc) := p in
+  ilet _ := r_unsafe (rv_isUnsafe r) in
+  ilet rname := r_name st (rv_name r) in
+  ilet st := reserve st rname in
+  ilet rules := imap (r_rule st) (rv_rules r) in
+  ilet t := r_expr st (rv_type r) in
+  ilet univs := r_params st (rv_levelParams r) in
+  IOk (st, (acc ++ [{| xrec_name := rname; xrec_univs := univs; xrec_type := t; xrec_rules := rules;
+    xrec_nparams := N.to_nat (rv_numParams r); xrec_nindices := N.to_nat (rv_numIndices r);
+    xrec_nmotives := N.to_nat (rv_numMotives r); xrec_nminors := N.to_nat (rv_numMinors r) |}])%list).
+
+Fixpoint r_nested_recs (p : rstate * list xrec) (rs : list lrec_val) : ires (rstate * list xrec) :=
+  match rs with
+  | [] => IOk p
+  | r :: rs => ilet p := r_nested_rec p r in r_nested_recs p rs
+  end.
+
+Definition r_nested_inductive (st : rstate) (i : linductive_val) (ctors : list lctor_val)
+    (recs : list lrec_val) : ires rstate :=
+  if negb (N.eqb (N.of_nat (List.length recs)) (N.succ (iv_numNested i)))
+    || negb (iv_isRec i) then IReject "incomplete nested recursor group" else
+  ilet iname := r_name st (iv_name i) in
+  ilet st := reserve st iname in
+  ilet (st, xctors) := r_ctors iname i (st, []) ctors 0 in
+  ilet (st, xrecs) := r_nested_recs (st, []) recs in
+  let expected := map (nested_rec_name iname) (seq 0 (List.length recs)) in
+  if negb (forallb (fun n => existsb (fun r => name_eqb (xrec_name r) n) xrecs) expected)
+  then IReject "misnamed nested recursor" else
+  let minors := fold_left (fun n r => n + List.length (xrec_rules r)) xrecs 0 in
+  if negb (forallb (fun r => Nat.eqb (xrec_nmotives r) (List.length recs) &&
+      Nat.eqb (xrec_nparams r) (N.to_nat (iv_numParams i)) && Nat.eqb (xrec_nminors r) minors) xrecs)
+  then IReject "inconsistent nested recursor metadata" else
+  ilet t := r_expr st (iv_type i) in
+  ilet univs := r_params st (iv_levelParams i) in
+  IOk (push_decl st (XDInd {| xi_name := iname; xi_univs := univs; xi_type := t;
+    xi_nparams := N.to_nat (iv_numParams i); xi_nindices := N.to_nat (iv_numIndices i);
+    xi_recursive := iv_isRec i; xi_ctors := xctors; xi_recs := xrecs |})).
+
 Definition r_inductive (st : rstate) (types : list linductive_val) (ctors : list lctor_val)
     (recs : list lrec_val) : ires rstate :=
   ilet i := (match types with [i] => IOk i
     | _ => IDecline "mutual inductives are not implemented by the direct importer" end) in
   ilet _ := r_unsafe (iv_isUnsafe i) in
-  if negb (N.eqb (iv_numNested i) 0) then IDecline "nested inductives are not implemented by the direct importer" else
+  if negb (N.eqb (iv_numNested i) 0) then r_nested_inductive st i ctors recs else
   ilet iname := r_name st (iv_name i) in
   ilet st := reserve st iname in
   ilet (st, xctors) := r_ctors iname i (st, []) ctors 0 in
@@ -1354,6 +1401,169 @@ Definition step (c : call) : orec call cret (cret c) :=
   | CImport st ds => step_import st ds
   end.
 
+(** Close a nested recursor group into nested single-block fixpoints.
+    Signatures live only in [st_globals] during construction: they are never
+    emitted as axioms. Every emitted recursor has a checked computational body. *)
+Definition nested_rec_signature (env : uenv) (uctx : universes_decl) (mask : N)
+    (st : istate) (r : xrec) : M (term * istate) :=
+  if negb (forallb2 name_eqb (xrec_univs r) (map fst env))
+  then mdecline "nested recursors with different universe telescopes" else
+  mlet (ty, st) := translate_annotated st env (xrec_type r) in
+  mlet s := sort_of (st_globals st) [] ty in
+  mret (ty, add_global st (kn_rec (xrec_name r) mask)
+    (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := None;
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |})).
+
+(** Capture-avoiding replacement also traverses nested fixpoint bodies. *)
+Fixpoint nested_replace (k : kername) (v : term) (depth : nat) (t : term) : term :=
+  match t with
+  | tConst k' _ => if Kername.eqb k k' then lift0 depth v else t
+  | tProd n a b => tProd n (nested_replace k v depth a) (nested_replace k v (S depth) b)
+  | tLambda n a b => tLambda n (nested_replace k v depth a) (nested_replace k v (S depth) b)
+  | tLetIn n a ty b => tLetIn n (nested_replace k v depth a) (nested_replace k v depth ty) (nested_replace k v (S depth) b)
+  | tCast a ck ty => tCast (nested_replace k v depth a) ck (nested_replace k v depth ty)
+  | tApp f xs => app (nested_replace k v depth f) (map (nested_replace k v depth) xs)
+  | tCase ci p c bs => tCase ci
+      {| puinst := puinst p; pparams := map (nested_replace k v depth) (pparams p);
+         pcontext := pcontext p; preturn := nested_replace k v (depth + List.length (pcontext p)) (preturn p);
+         pinvert := option_map (map (nested_replace k v depth)) (pinvert p) |}
+      (nested_replace k v depth c)
+      (map (fun b => {| bcontext := bcontext b;
+         bbody := nested_replace k v (depth + List.length (bcontext b)) (bbody b) |}) bs)
+  | tProj p c => tProj p (nested_replace k v depth c)
+  | tFix ds j => tFix (map (fun d => {| dname := dname d; dtype := nested_replace k v depth (dtype d);
+      dbody := nested_replace k v (depth + List.length ds) (dbody d); rarg := rarg d |}) ds) j
+  | tCoFix ds j => tCoFix (map (fun d => {| dname := dname d; dtype := nested_replace k v depth (dtype d);
+      dbody := nested_replace k v (depth + List.length ds) (dbody d); rarg := rarg d |}) ds) j
+  | t => t
+  end.
+
+Fixpoint nested_occurs (k : kername) (t : term) : bool :=
+  match t with
+  | tConst k' _ => Kername.eqb k k'
+  | tProd _ a b | tLambda _ a b | tCast a _ b => nested_occurs k a || nested_occurs k b
+  | tLetIn _ a ty b => nested_occurs k a || nested_occurs k ty || nested_occurs k b
+  | tApp f xs => nested_occurs k f || existsb (nested_occurs k) xs
+  | tCase _ p c bs => existsb (nested_occurs k) (pparams p) || nested_occurs k (preturn p) ||
+      match pinvert p with Some xs => existsb (nested_occurs k) xs | None => false end ||
+      nested_occurs k c || existsb (fun b => nested_occurs k (bbody b)) bs
+  | tProj _ c => nested_occurs k c
+  | tFix ds _ | tCoFix ds _ => existsb (fun d => nested_occurs k (dtype d) || nested_occurs k (dbody d)) ds
+  | _ => false
+  end.
+
+(** Bekic-style closure: a helper is placed inside the calling fixpoint.
+    Every recursive call removes one available group member; [fuel] is the
+    finite group size, not reduction fuel. Only genuine self references
+    introduce a fixpoint, so record helpers remain projection functions. *)
+Fixpoint close_nested_rec (fuel : nat) (available : list (kername * def term))
+    (kd : kername * def term) : ires term :=
+  match fuel with
+  | 0 => IReject "nested recursor closure exhausted its group"
+  | S fuel =>
+    let '(k, d) := kd in
+    let rest := filter (fun kd => negb (Kername.eqb k (fst kd))) available in
+    ilet body := fold_left (fun acc child =>
+      ilet body := acc in
+      if nested_occurs (fst child) body then
+        ilet helper := close_nested_rec fuel rest child in
+        IOk (nested_replace (fst child) helper 0 body)
+      else IOk body) rest (IOk (dbody d)) in
+    if nested_occurs k body then IOk (tFix [{| dname := dname d; dtype := dtype d;
+      dbody := nested_replace k (rel 0) 0 (lift0 1 body); rarg := rarg d |}] 0)
+    else IOk body
+  end.
+
+Definition nonrecursive_inductive (i : xind) : xind :=
+  {| xi_name := xi_name i; xi_univs := xi_univs i; xi_type := xi_type i;
+     xi_nparams := xi_nparams i; xi_nindices := xi_nindices i; xi_recursive := false;
+     xi_ctors := xi_ctors i; xi_recs := xi_recs i |}.
+
+Definition nested_rec_body (i : xind) (env : uenv) (st : istate) (r : xrec) (ty : term) : M (def term * istate) :=
+  let '(ds, result) := products ty in
+  let total := List.length ds in
+  let prefix := xrec_nparams r + xrec_nmotives r + xrec_nminors r in
+  if negb (Nat.eqb total (prefix + xrec_nindices r + 1))
+  then mreject "nested recursor telescope length mismatch" else
+  mlet major := mlift (nth_i ds (total - 1)) in
+  mlet major_type := whnf (st_globals st) (decl_type major) in
+  let '(head, args) := deapp major_type in
+  mlet (ii, iu) := (match head with tInd ii iu => mret (ii, iu)
+    | _ => mdecline "nested recursor major premise is not inductive" end) in
+  mlet (mb, ib) := mlift (idecl (st_globals st) ii) in
+  let npars := Env.ind_npars mb in
+  let ni := List.length (Env.ind_indices ib) in
+  if negb (Nat.eqb ni (xrec_nindices r)) ||
+     negb (Nat.eqb (List.length args) (npars + ni)) ||
+     negb (Nat.eqb (List.length (xrec_rules r)) (List.length (Env.ind_ctors ib)))
+  then mreject "nested recursor major premise metadata mismatch" else
+  let '(motive, _) := deapp result in
+  let p := {| puinst := iu; pparams := map (lift0 1) (firstn npars args);
+    pcontext := with_relevance (binder []) (Env.ind_relevance ib) :: map decl_name (Env.ind_indices ib);
+    preturn := app (lift0 (ni + 1) motive) (vars ni (ni + 1) ++ [rel 0])%list;
+    pinvert := Some (vars ni (ni + 1)) |} in
+  mlet (branches, st) := smap (fun st cd =>
+    mlet q := (match filter (fun q => String.eqb (show_name (xru_ctor q)) (Env.cstr_name cd)) (xrec_rules r) with
+      | [q] => mret q | _ => mreject "missing/duplicate nested recursor rule" end) in
+    let nf := List.length (Env.cstr_args cd) in
+    if negb (Nat.eqb (xru_nfields q) nf) then mreject "nested recursor rule field count mismatch" else
+    mlet (rhs, st) := translate st env (xru_rhs q) in
+    mret ({| bcontext := map decl_name (Env.cstr_args cd);
+      bbody := app rhs (map (lift0 nf) (vars prefix total) ++ vars nf nf)%list |}, st))
+    st (Env.ind_ctors ib) in
+  mlet body := mlift (rec_body env (nonrecursive_inductive i) r (kn_rec (xrec_name r) 0)
+    ii mb ib ty ds total prefix ni p branches) in
+  mret ({| dname := binder (xrec_name r); dtype := ty; dbody := body; rarg := total - 1 |}, st).
+
+Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_decl)
+    (mask : N) (i : xind) : M istate :=
+  let main := kn_rec (nested_rec_name (xi_name i) 0) mask in
+  let is_main := fun r => Kername.eqb (kn_rec (xrec_name r) mask) main in
+  let rs := (filter is_main (xi_recs i) ++ filter (fun r => negb (is_main r)) (xi_recs i))%list in
+  let keys := map (fun r => kn (xrec_name r) mask) rs in
+  let rec_keys := map (fun r => kn_rec (xrec_name r) mask) rs in
+  let st := set_busy st (fold_left (fun b k => KernameSet.add k b) keys (st_busy st)) in
+  mlet (types, st) := smap (nested_rec_signature env uctx mask) st rs in
+  mlet (bodies, st) := smap2 (nested_rec_body i env) st rs types in
+  mlet own := mlift (instance_of (map snd env)) in
+  if existsb (fun d => existsb (fun k => bad_self_reference k own (dbody d)) rec_keys) bodies
+  then mdecline "universe-changing nested recursor call" else
+  let group := combine rec_keys bodies in
+  let auxiliaries := filter (fun kd => negb (Kername.eqb (fst kd) main)) group in
+  mlet (_, st) := smap (fun st kd =>
+    let '(k, d) := kd in
+    let available := if Kername.eqb k main then group else auxiliaries in
+    mlet body := mlift (close_nested_rec (S (List.length rs)) available kd) in
+    mlet body := annotate (st_globals st) [] body in
+    mlet s := sort_of (st_globals st) [] (dtype d) in
+    mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |}))) st group in
+  let st := set_busy st (fold_left (fun b k => KernameSet.remove k b) keys (st_busy st)) in
+  mret (set_done st (fold_left (fun b k => KernameSet.add k b) keys (st_done st))).
+
+Definition ordinary_inductive_recursors (i : xind) : bool :=
+  forallb (fun r => name_eqb (xrec_name r) (xi_name i ++ [NStr "rec"])%list) (xi_recs i).
+
+Definition step_nested_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
+  match symbol_of n with
+  | IOk (SymR i r) =>
+    if ordinary_inductive_recursors i then step_ensure st n mask else
+    let key := kn n mask in
+    if KernameSet.mem key (st_done st) then mret st else
+    if KernameSet.mem key (st_busy st) then
+      if KernameMap.mem (kn_rec n mask) (st_globals st) then mret st
+      else mreject "cyclic nested recursor signature" else
+    mlet (env, uctx) := mlift (universe_context (xrec_univs r) mask) in
+    build_nested_recursors st env uctx mask i
+  | _ => step_ensure st n mask
+  end.
+
+Definition step_nested (c : call) : orec call cret (cret c) :=
+  match c as c return orec call cret (cret c) with
+  | CEnsure st n mask => step_nested_ensure st n mask
+  | c => step c
+  end.
+
 End Translate.
 
 (** ** Entry point *)
@@ -1381,11 +1591,21 @@ Definition import_of_ires (r : ires istate) : import_result :=
 (** The translation of a parsed Lean file ([parse_lean]); never
     [ImportParseError].  Partial only because the translation may not
     terminate; the executable evaluates [value (import_lean f) _]. *)
+(** Keep the original translator and its read-back theorem on ordinary
+    recursors. Auxiliary names select the extended nested-recursion path. *)
+Definition ordinary_recursors (ds : list xdecl) : bool :=
+  forallb (fun d => match d with
+    | XDInd i => ordinary_inductive_recursors i
+    | _ => true end) ds.
+
+Definition import_step (ds : list xdecl) :=
+  if ordinary_recursors ds then step (symbol_table ds) else step_nested (symbol_table ds).
+
 Definition import_lean (f : lfile) : partial import_result :=
   match resolve f with
   | IReject msg => p_ret (ImportRejected msg)
   | IDecline msg => p_ret (ImportDeclined msg)
   | IOk ds =>
-    p_bind (translator_pfix (step (symbol_table ds)) (CImport st_init ds))
+    p_bind (translator_pfix (import_step ds) (CImport st_init ds))
       (fun r : ires istate => p_ret (import_of_ires r))
   end.

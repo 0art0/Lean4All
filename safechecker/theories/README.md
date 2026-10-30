@@ -380,6 +380,16 @@ certificate separately and derives a well-formed PCUIC environment from
 `run_template_nested_kernel_environment ... ↦ Some checked`. General nested
 termination is not required for this guarantee and is deferred.
 
+`TemplateNestedKernelView.v` proves that an accepted execution returns
+`kernel_env_view raw`. `TemplateNestedExportPipeline.v` combines this with
+acceptance soundness to prove `run_unified_main_sound` and
+`run_unified_roundtrip`, preserving exportability, canonical reimport, and the
+admissible read-back and declaration-coverage guarantees. The extracted
+`pipeline/checker.exe`, its bisection/diagnostics, and the arena adapter use
+this partial nested path by default. The original ordinary checker APIs remain
+available. The six nested environment fixtures also run through import, check,
+print and output rechecking in `make -C pipeline test`.
+
 Only an accepted result permits subsequent use of the checked environment.
 A returned `None` is a completed refusal; divergence, interruption or a resource
 limit is an incomplete check, not a positivity verdict. A runtime may stop an

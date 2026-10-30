@@ -2249,6 +2249,28 @@ Proof.
   eapply reserve_decls; eassumption.
 Qed.
 
+Lemma r_nested_recs_decls rs : forall st acc st' acc',
+  r_nested_recs (st, acc) rs = IOk (st', acc') -> rs_decls st' = rs_decls st.
+Proof.
+  induction rs as [|r rs ih]; intros st acc st' acc' h; cbn [r_nested_recs] in h; [now injection h as <- _|].
+  destruct (r_nested_rec (st, acc) r) as [[st1 acc1]| |] eqn:e; cbn [ibind] in h; try discriminate.
+  rewrite (ih _ _ _ _ h). clear h. unfold r_nested_rec in e. ibind_steps. injection e as <- _.
+  eapply reserve_decls; eassumption.
+Qed.
+
+Lemma r_nested_inductive_quot_ok st i cs rs st' :
+  r_nested_inductive st i cs rs = IOk st' -> Forall quot_ok (rs_decls st) -> Forall quot_ok (rs_decls st').
+Proof.
+  intros h hst. unfold r_nested_inductive in h. ibind_steps. injection h as <-.
+  cbn [rs_decls LeanTranslate.push_decl]. constructor; [exact I|].
+  repeat match goal with
+  | e : reserve _ _ = IOk _ |- _ => rewrite (reserve_decls _ _ _ e); clear e
+  | e : r_nested_recs _ _ = IOk _ |- _ => rewrite (r_nested_recs_decls _ _ _ _ _ e); clear e
+  | e : r_ctors _ _ _ _ _ = IOk _ |- _ => rewrite (r_ctors_decls _ _ _ _ _ _ _ _ e); clear e
+  | e : IOk _ = IOk _ |- _ => injection e as e; subst
+  end; assumption.
+Qed.
+
 Lemma r_decl_quot_ok st d st' : r_decl st d = IOk st' -> Forall quot_ok (rs_decls st) -> Forall quot_ok (rs_decls st').
 Proof.
   intros h hst. destruct d as [a|df|t|o|q|types ctors recs]; cbn [r_decl] in h.
@@ -2259,7 +2281,7 @@ Proof.
     cbn [quot_ok xq_name xq_kind xq_univs]. rewrite hqs. cbn [fst snd].
     repeat match goal with h : negb _ = false |- _ => apply Bool.negb_false_iff in h end.
     split; [apply name_eqb_eq|apply Nat.eqb_eq]; assumption.
-  - unfold r_inductive in h. ibind_steps; injection h as <-; cbn [rs_decls LeanTranslate.push_decl];
+  - unfold r_inductive in h. ibind_steps; try (eapply r_nested_inductive_quot_ok; eassumption); injection h as <-; cbn [rs_decls LeanTranslate.push_decl];
     (constructor; [exact I|]);
     repeat match goal with
     | e : reserve _ _ = IOk _ |- _ => rewrite (reserve_decls _ _ _ e); clear e

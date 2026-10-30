@@ -30,12 +30,14 @@ Lemma translator_pfix_graph {A B} (f : forall x : A, orec A B (B x)) a v :
 Proof. intros [h e]. rewrite <- (e h). exact (proj2_sig (translator_image f a h)). Qed.
 
 Lemma import_lean_ok f raw :
+  (forall ds, resolve f = IOk ds -> ordinary_recursors ds = true) ->
   import_lean f ↦ ImportOk raw ->
   exists ds st R, resolve f = IOk ds /\ graph (step (symbol_table ds)) (CImport st_init ds) (IOk st) /\
     raw = {| Env.universes := ContextSet.empty; Env.declarations := st_decls st; Env.retroknowledge := R |}.
 Proof.
-  unfold import_lean. destruct (resolve f) as [ds|m|m] eqn:hr.
+  intros hord. unfold import_lean. destruct (resolve f) as [ds|m|m] eqn:hr.
   2,3: intros [_ e]; specialize (e I); discriminate.
+  unfold import_step. rewrite (hord ds eq_refl).
   intros h. destruct (translator_pfix (step (symbol_table ds)) (CImport st_init ds)) as [d v] eqn:hp.
   destruct h as [[dp hdp] e]. cbn in dp, hdp, e.
   specialize (e (ex_intro _ dp hdp)). cbn in e.
@@ -58,7 +60,7 @@ Lemma import_lean_ok_retro f raw :
 Proof.
   unfold import_lean. destruct (resolve f) as [ds|m|m].
   2,3: intros [_ e]; specialize (e I); discriminate.
-  intros h. destruct (translator_pfix (step (symbol_table ds)) (CImport st_init ds)) as [d v].
+  intros h. destruct (translator_pfix (import_step ds) (CImport st_init ds)) as [d v].
   destruct h as [[dp hdp] e]. cbn in dp, hdp, e.
   specialize (e (ex_intro _ dp hdp)). cbn in e.
   destruct (v dp) as [st|m|m]; cbn in e; try discriminate.
