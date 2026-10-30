@@ -1,11 +1,15 @@
 -R theories MetaRocq.SetModel
 
 theories/SetLogic.v
+theories/NestedFixedPoint.v
 theories/SetTheory.v
 theories/ZFLibrary.v
 theories/ZFNat.v
 theories/ZFAcc.v
 theories/ModelSets.v
+theories/ModelCountable.v
+theories/ModelNested.v
+theories/ModelNestedRose.v
 theories/ModelPCUICLemmas.v
 theories/ModelInterp.v
 theories/ModelQuot.v
@@ -21,6 +25,7 @@ theories/AccNExample.v
 theories/AxiomExamples.v
 theories/ModelSound.v
 theories/ModelRecursive.v
+theories/ModelNestedFamilies.v
 theories/ModelW.v
 theories/ModelRel.v
 theories/ModelFix.v

@@ -45,6 +45,68 @@ Each theorem has three variants with axioms, stated after the axiom shapes:
 `ConsistencyACSig`/`CheckerConsistencyACSig` (every model of `IZFU_AC`,
 `choice_safe_axioms`, adding excluded middle and the axiom of choice).
 
+### Nested inductives: semantic mutualization
+
+The `nested-inductive-set-model` development follows the specialization encoding
+of Lamiaux, Forster, Sozeau, and Tabareau, *Nested Inductive Types: Justified and
+Usable Nested Inductive Types in Lean and Rocq*, §3.1
+([DOI](https://doi.org/10.1145/3808322),
+[author manuscript](https://hal.science/hal-05366368v2/document)).
+It provides a semantic foundation and a concrete rose-tree model; the existing
+PCUIC consistency theorem's supported fragment has **not** been extended yet.
+
+For a main constructor operator `F` and a container constructor operator `G`,
+the nested interpretation is
+
+```
+Container(X) = μ Y. G(X, Y)
+Nested       = μ X. F(X, Container(X))
+```
+
+Specialization makes the container a second mutual component:
+
+```
+(Main, Specialized) = μ (X, Y). (F(X, Y), G(X, Y))
+```
+
+[`NestedFixedPoint.v`](theories/NestedFixedPoint.v) proves that
+`Nested = Main` and `Container(Nested) = Specialized` pointwise, together with
+simultaneous induction. Both operators must be monotone; this obligation is
+explicit. The proof uses SProp-valued predicates and introduces no axioms.
+Indices of both components are arbitrary fixed sets, so they can represent the
+nonrecursive variables captured by a nesting parameter as well as ordinary
+container indices. This does not permit indices whose types depend on the new
+recursive family.
+
+[`ModelNested.v`](theories/ModelNested.v) realizes the equivalence as equality of
+indexed sets under a closed, universe-small mutual bound. Such a bound is the
+interface to the existing mutual W-type construction; the module does not assume
+that every syntactic nested declaration supplies one.
+[`ModelNestedFamilies.v`](theories/ModelNestedFamilies.v) proves that the indexed
+predicate representation agrees with the existing `ModelRecursive.lfp_fam`.
+
+[`ModelNestedRose.v`](theories/ModelNestedRose.v) proves the paper's rose-tree/list
+example concretely. For any label set `A ∈ 𝕍 n`, `rose_set_model` constructs tree
+and list sets in **the same** `𝕍 n`. Their memberships agree with the nested and
+mutual fixed points, and the list set is the ordinary semantic list construction
+applied to the resulting tree set. List copies preserve the existing local
+constructor tags and encoded argument tuples. `rose_induction` provides the
+nested induction rule; the empty node and a node with two leaves are checked
+examples. A small bound is constructed from finite pairing stages, using the
+existing countable-union lemma factored into
+[`ModelCountable.v`](theories/ModelCountable.v). `ModelW` reuses that lemma.
+No excluded middle, choice, or additional set-theoretic assumption is introduced.
+
+To extend PCUIC soundness, the remaining work is to build the specialization
+translation on constructor views, retain captured nonrecursive variables as
+indices, prove its typing/positivity and universe preservation, and relate the
+translated constructors, cases, and recursive eliminators to the original
+interpretation. The repository's comparison-based positivity criterion is not
+assumed equivalent to the paper's structural criterion: a bridge is still
+required, particularly for reduction-mediated and higher-order nesting.
+`SupportedSpec.plain_decl`, `only_supported`, and the consistency theorem keep
+their current restrictions until that connection is proved.
+
 ### The side conditions
 
 These are syntactic and decidable: [`theories/SupportedDec.v`](theories/SupportedDec.v)
