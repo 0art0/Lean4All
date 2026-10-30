@@ -275,7 +275,7 @@ Proof.
 Qed.
 
 Ltac typj h :=
-  exact (tt, (_; (h, conj eq_refl eq_refl))).
+  exact (tt, (_; (h, box (conj eq_refl eq_refl)))).
 
 Ltac wfs :=
   repeat first [assumption | apply wf_sort_super | apply wf_sort_product].

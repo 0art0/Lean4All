@@ -27,21 +27,21 @@ Lemma proof_type_context:wf_local Σ[proof_type_decl].
 Proof.
  constructor;[constructor|]. split;[exact tt|]. exists(Sort.super sSProp). split.
  - apply type_Sort;[constructor|reflexivity].
- - split;reflexivity.
+ - constructor;split;reflexivity.
 Qed.
 Lemma proof_first_context:wf_local Σ[proof_first_decl;proof_type_decl].
 Proof.
  constructor;[exact proof_type_context|]. split;[exact tt|]. exists sSProp. split.
  - change(typing Σ[proof_type_decl](tRel 0)(lift0 1(tSort sSProp))).
    apply type_Rel with(decl:=proof_type_decl);[exact proof_type_context|reflexivity].
- - split;reflexivity.
+ - constructor;split;reflexivity.
 Qed.
 Lemma proof_variables_local:wf_local Σ proof_variables_context.
 Proof.
  constructor;[exact proof_first_context|]. split;[exact tt|]. exists sSProp. split.
  - change(typing Σ[proof_first_decl;proof_type_decl](tRel 1)(lift0 2(tSort sSProp))).
    apply type_Rel with(decl:=proof_type_decl);[exact proof_first_context|reflexivity].
- - split;reflexivity.
+ - constructor;split;reflexivity.
 Qed.
 Lemma proof_variables_sorted:typing Σ proof_variables_context(tRel 2)(tSort sSProp).
 Proof.

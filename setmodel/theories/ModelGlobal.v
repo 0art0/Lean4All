@@ -602,7 +602,7 @@ Proof.
   - destruct us as [|u us]; [destruct sorted|].
     destruct sorted as [tail [typed equal]]. cbn in proofs. apply andb_prop in proofs as [proofs rest].
     cbn. rw (ih _ tail rest) andb_true_r. cbn in equal. subst sd.
-    destruct typed as [_ [v [_ [same relevance]]]]. cbn in same. subst v.
+    destruct typed as [_ [v [_ [[same relevance]]]]]. cbn in same. subst v.
     destruct na as [name [|]]; try discriminate proofs.
     destruct u; [reflexivity|discriminate relevance|discriminate relevance].
 Qed.

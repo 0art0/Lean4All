@@ -664,7 +664,7 @@ Proof.
     rw sameInstance subst_instance_to_extended_list subst_instance_app_ctx.
     rw subst_instance_length in typedInductive.
     exact typedInductive.
-  - split; [reflexivity|]. apply relevance_subst.
+  - constructor; split; [reflexivity|]. apply relevance_subst.
     exact (ind_relevance_compat (on_declared_inductive declared).2).
 Qed.
 
@@ -1210,7 +1210,7 @@ Proof.
     cbn -[to_extended_list subst_instance subst_context].
     rw cachedArguments to_extended_list_subst_instance observer_expand_lets_context_variables.
     exact typedInductive.
-  - split; [reflexivity|]. apply relevance_subst.
+  - constructor; split; [reflexivity|]. apply relevance_subst.
     exact (ind_relevance_compat (on_declared_inductive declared).2).
 Qed.
 
@@ -1234,7 +1234,7 @@ Proof.
   destruct hit; [exact typed0|].
   assert (judge : lift_typing typing Σ Γ
       (j_vass_s observer_tag_name (tSort Sort.type0) observer_tag_sort)).
-  { split; [exact tt|]. exists observer_tag_sort. split; [exact typed0|]. now split. }
+  { split; [exact tt|]. exists observer_tag_sort. split; [exact typed0|]. constructor; now split. }
   pose proof (type_Sort Σ (Γ ,, vass observer_tag_name observer_tag_sort (tSort Sort.type0))
     Sort.type0 (localenv_cons_abs wfΓ judge) (wf_sort_type0 Σ)) as codomain.
   pose proof (type_Prod Σ Γ observer_tag_name (tSort Sort.type0) (tSort Sort.type0)

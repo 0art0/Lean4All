@@ -69,7 +69,7 @@ Lemma transport_reader_definition Γ (wfΓ : wf_local Σ Γ) b
      (Some (Sort.super typed_test_arrow_sort)) (Some Relevant)).
 Proof.
  split; [exact typed|]. exists (Sort.super typed_test_arrow_sort).
- split; [exact (transport_reader_sort Γ wfΓ)|]. split; reflexivity.
+ split; [exact (transport_reader_sort Γ wfΓ)|]. constructor; split; reflexivity.
 Qed.
 
 Lemma transport_reader_type_sorted depth Γ (wfΓ : wf_local Σ Γ) :
@@ -114,7 +114,7 @@ Proof.
  constructor; [exact typed_test_context_wf|]. split; [exact tt|].
  exists typed_test_arrow_sort. split.
  - exact (transport_reader_type_sorted depth _ typed_test_context_wf).
- - split; reflexivity.
+ - constructor; split; reflexivity.
 Qed.
 
 Lemma transport_reader_contexts depth :

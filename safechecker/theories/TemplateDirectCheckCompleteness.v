@@ -228,21 +228,21 @@ Proof.
     + apply sq. now apply type_Sort.
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer]. cbn [direct_complete_sort]. rw (proj2 (sorts s) valid). apply hasdef_ret.
   - intros Σ wfΣ Γ hw na A B sa sb ready hdecl [[u [hu domain]] unused] hB codomain.
-    pose proof hdecl as declaration. destruct hdecl as [unused' [sd [hA [equal rel]]]]. cbn in equal, rel. subst sd.
+    pose proof hdecl as declaration. destruct hdecl as [unused' [sd [hA [[equal rel]]]]]. cbn in equal, rel. subst sd.
     direct_settings. destruct (domain config) as [viewA acceptA]. destruct (codomain config) as [viewB acceptB].
     apply (direct_ready_success config (type_Prod Σ Γ na A B sa sb declaration hB)).
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewB.
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA.
       eapply (direct_product_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion Γ na A B sa sb _ _); eassumption.
   - intros Σ wfΣ Γ hw na A b B sa sb ready hdecl [[u [hu domain]] unused] hB codomain hb bodies.
-    pose proof hdecl as declaration. destruct hdecl as [unused' [sd [hA [equal rel]]]]. cbn in equal, rel. subst sd.
+    pose proof hdecl as declaration. destruct hdecl as [unused' [sd [hA [[equal rel]]]]]. cbn in equal, rel. subst sd.
     direct_settings. destruct (domain config) as [viewA acceptA]. destruct (bodies config) as [viewb acceptb].
     apply (direct_ready_success config (type_Lambda Σ Γ na A b B sa sb declaration hB hb)).
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewb.
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA.
       eapply (direct_lambda_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion Γ na A b sa _ _); eassumption.
   - intros Σ wfΣ Γ hw na b A t B sa sb ready hdecl [[u [hu domain]] values] hB codomain hb bodies.
-    pose proof hdecl as declaration. destruct hdecl as [hvalue [sd [hA [equal rel]]]]. cbn in equal, rel. subst sd.
+    pose proof hdecl as declaration. destruct hdecl as [hvalue [sd [hA [[equal rel]]]]]. cbn in equal, rel. subst sd.
     direct_settings. destruct (domain config) as [viewA acceptA]. destruct (values config) as [viewb acceptb].
     destruct (bodies config) as [viewt acceptt].
     apply (direct_ready_success config (type_LetIn Σ Γ na b A t B sa sb declaration hB hb)).

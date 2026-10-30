@@ -117,7 +117,7 @@ Proof using Type.
   | hn : nth_error mfix _ = Some ?decl, hall : All (on_def_type _ _) mfix |- _ =>
     exists decl, decl.(dsort); split; [exact hn|]; split; [now eapply type_Fix|];
     split; [|assumption];
-    destruct (nth_error_all hn hall) as [_ [s' [typed [equal _]]]]; cbn in equal; now subst s'
+    destruct (nth_error_all hn hall) as [_ [s' [typed [[equal _]]]]]; cbn in equal; now subst s'
   end.
 Qed.
 
@@ -176,7 +176,7 @@ Proof using wfΣ hInj gc pc pst gcc.
        discriminate (whne_not_value_former _ _ h) end.
   destruct k as [|k]; cbn in selected.
   - injection selected as <-. subst na0.
-    destruct domain_sorting as [_ [sd [dom_sorted [equal relevant]]]]. cbn in equal. subst sd.
+    destruct domain_sorting as [_ [sd [dom_sorted [[equal relevant]]]]]. cbn in equal. subst sd.
     pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ value argument dom_sorted).
     exists b.(aa_sdom). split; [exact (cumul_typing wfΣ _ Conv _ _ _ types).2|].
     match goal with h : eq_binder_annot _ _ |- _ => unfold eq_binder_annot in h; now rw -h end.

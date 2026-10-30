@@ -131,6 +131,20 @@ the alias `(Level.t * nat)`. This is a dependency/universe-translation boundary,
 not a reported failure of the `typing` inductive's positivity. These results
 do not establish acceptance of `PCUICTyping.v`.
 
+The `boxed-prop` probe exercises the explicit embedding
+`Box@{u} : Prop -> Type@{u}` from `MRSquash`, together with its `box` and
+`unbox` operations. `lift_sorting` stores its logical side conditions in
+`Box`, avoiding an implicit use of `Prop` as a `Type`-valued product
+component. The universe is explicit in the probe so that it does not also
+request unrelated universe cumulativity. This repository-owned change does
+not modify Equations' external `NoConfusionPackage`.
+The focused `pcuic-lift-sorting` probe checks the changed definition and its
+dependency closure. It passes the separate universe-bypassed diagnostic
+(335 declarations), while the normal run still stops earlier at
+`LevelExprSet.Raw.elt`. Diagnostic acceptance is not a soundness claim for
+the original environment. With the same diagnostic, `pcuic-typing` now passes
+`lift_sorting` and stops at the external `Equations.Prop.Classes.NoConfusionPackage`.
+
 ## Sort specialization
 
 The arena quoter duplicates a sort-polymorphic declaration for each concrete

@@ -739,13 +739,13 @@ Section ConjImplHelpers.
   Lemma lt_conj_sort_pred {Γ tm ty s r} :
     lift_typing1 TP Γ (Judge tm ty (Some s) r) -> Ptyping Γ ty (tSort s).
   Proof using Σ Ptyping gc.
-    intros [_ (sX & hX & eX & _)]. cbn in eX. subst. exact hX.2.
+    intro X. exact (unlift_TypUniv X).2.
   Qed.
 
   Lemma lt_conj_sort_typing {Γ tm ty s r} :
     lift_typing1 TP Γ (Judge tm ty (Some s) r) -> Σ ;;; Γ |- ty : tSort s.
   Proof using Σ Ptyping gc.
-    intros [_ (sX & hX & eX & _)]. cbn in eX. subst. exact hX.1.
+    intro X. exact (unlift_TypUniv X).1.
   Qed.
 
   Lemma lt_conj_term_pred {Γ tm ty ju r} :

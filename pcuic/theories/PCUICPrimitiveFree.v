@@ -127,7 +127,7 @@ Lemma prim_scalar_decl_typed {cf : checker_flags} {gc : GuardChecker} (Σ : glob
   on_constant_decl (lift_typing typing) (Σ, Monomorphic_ctx) kn prim_scalar_decl.
 Proof.
   unfold on_constant_decl. split; [|exact I]. cbn. split; [exact tt|].
-  exists (Sort.super Sort.type0). split; [|split; [exact I|apply relevance_super]].
+  exists (Sort.super Sort.type0). split; [|constructor; split; [exact I|apply relevance_super]].
   apply type_Sort; [constructor|apply wf_sort_type0].
 Qed.
 
@@ -149,9 +149,9 @@ Proof.
   assert (dom : lift_typing typing (Σ, Polymorphic_ctx array_uctx) []
     (j_vass_s na (tSort prim_array_sort) (Sort.super prim_array_sort))).
   { split; [exact tt|]. exists (Sort.super prim_array_sort).
-    split; [apply type_Sort; [constructor|exact wfs]|split; [reflexivity|apply relevance_super]]. }
+    split; [apply type_Sort; [constructor|exact wfs]|constructor; split; [reflexivity|apply relevance_super]]. }
   unfold on_constant_decl. split; [|exact I]. cbn. split; [exact tt|].
-  eexists. split; [|split; [exact I|]].
+  eexists. split; [|constructor; split; [exact I|]].
   - unfold tImpl. cbn [lift]. eapply type_Prod; [exact dom|].
     apply type_Sort; [|exact wfs]. constructor; [constructor|exact dom].
   - reflexivity.

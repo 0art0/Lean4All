@@ -104,12 +104,12 @@ Proof using Type.
   destruct d as [na [b|] T sd]; destruct d' as [na' [b'|] T' sd'];
     cbn in ename, esort, ebody, etype |- *; try discriminate ebody.
   - injection ebody as <-. subst T'.
-    destruct hjd as [hb (s & hT & e & _)]. cbn in hb, hT, e. subst s.
+    destruct hjd as [hb (s & hT & [[e _]])]. cbn in hb, hT, e. subst s.
     eapply all_decls_alpha_vdef; [exact ename|exact esort| |].
     + split; [exact (cumul_spec_refl _ _ _ _ _ _ hb)|exact hb].
     + split; [exact (cumul_spec_refl _ _ _ _ _ _ hT)|exact hT].
   - subst T'.
-    destruct hjd as [_ (s & hT & e & _)]. cbn in hT, e. subst s.
+    destruct hjd as [_ (s & hT & [[e _]])]. cbn in hT, e. subst s.
     eapply all_decls_alpha_vass; [exact ename|exact esort|].
     split; [exact (cumul_spec_refl _ _ _ _ _ _ hT)|exact hT].
 Qed.
@@ -183,7 +183,7 @@ Proof using wfΣ gc gcc positivity_stable.
   rw subst_instance_context_cons. cbn. constructor; [exact ihh|].
   destruct d as [na [b|] ty sd]; cbn in hjd |- *.
   - (* a definition: its body is at the declaration's own type *)
-    destruct hjd as [hb (s0 & hty & es & _)]. cbn in hb, hty, es. subst s0.
+    destruct hjd as [hb (s0 & hty & [[es _]])]. cbn in hb, hty, es. subst s0.
     pose proof (hTu := conv_boundary_decl_typing look hty cu wfΓ).
     pose proof (hTv := decl_type_at_left look hty cu cv hcmp wfΓ).
     pose proof (cT := instance_conv_decl_ctx look hty cu cv hcmp wfΓ).
@@ -194,7 +194,7 @@ Proof using wfΣ gc gcc positivity_stable.
     rw subst_instance_app_ctx app_context_assoc in hTu, hTv, cT, hbu, hbv, cb.
     eapply all_decls_alpha_vdef;
       [reflexivity|reflexivity|exact ((cb, hbu), hbv)|exact ((cT, hTu), hTv)].
-  - destruct hjd as [_ (s0 & hty & es & _)]. cbn in hty, es. subst s0.
+  - destruct hjd as [_ (s0 & hty & [[es _]])]. cbn in hty, es. subst s0.
     pose proof (hTu := conv_boundary_decl_typing look hty cu wfΓ).
     pose proof (hTv := decl_type_at_left look hty cu cv hcmp wfΓ).
     pose proof (cT := instance_conv_decl_ctx look hty cu cv hcmp wfΓ).

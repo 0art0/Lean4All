@@ -43,7 +43,7 @@ Lemma template_binder_relevance_sort {cf : checker_flags} {gc : GuardChecker} {p
  (binder : lift_typing typing Σ Γ (j_vass_s na A s)) :
  Sort.is_sprop (template_relevance_sort na.(binder_relevance)) = Sort.is_sprop s.
 Proof.
- destruct binder as [_ (s0 & _ & e & relevant)]. cbn in e. subst s0.
+ destruct binder as [_ (s0 & _ & [[e relevant]])]. cbn in e. subst s0.
  rw -relevant. apply template_relevance_sort_of.
 Qed.
 

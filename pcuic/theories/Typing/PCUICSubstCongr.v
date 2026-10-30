@@ -405,19 +405,19 @@ Proof using wfΣ gc gcc positivity_stable.
     (* the declaration records its sort, and [wf_local] types it AT that sort,
        so the judgement the extension asks for is the one in hand *)
     destruct decl as [na [b|] A ds]; cbn in hd |- *.
-    + destruct hd as [hb (s & hA & e & rA)]; cbn in hb, hA, e; subst s.
+    + destruct hd as [hb (s & hA & [[e rA]])]; cbn in hb, hA, e; subst s.
       assert (hj : lift_typing1 (typing Σ) (Γ ,,, Δ0)
                      (Judge (Some b) A (Some ds) (Some na.(binder_relevance)))).
       { split; [exact hb.1|]. exists ds. split; [exact hA.1|].
-        split; [reflexivity|exact rA]. }
+        constructor; split; [reflexivity|exact rA]. }
       eapply conv_subst_ext;
         [symmetry; exact (Upn_S σ #|Δ0|)|symmetry; exact (Upn_S σ' #|Δ0|)|].
       exact (conv_subst_Up' IHw hj hA.1 hb.1
                (hA.2 _ _ _ _ _ IHw) (hb.2 _ _ _ _ _ IHw)).
-    + destruct hd as [_ (s & hA & e & rA)]; cbn in hA, e; subst s.
+    + destruct hd as [_ (s & hA & [[e rA]])]; cbn in hA, e; subst s.
       assert (hj : lift_typing1 (typing Σ) (Γ ,,, Δ0) (j_vass_s na A ds)).
       { split; [exact tt|]. exists ds. split; [exact hA.1|].
-        split; [reflexivity|exact rA]. }
+        constructor; split; [reflexivity|exact rA]. }
       eapply conv_subst_ext;
         [symmetry; exact (Upn_S σ #|Δ0|)|symmetry; exact (Upn_S σ' #|Δ0|)|].
       exact (conv_subst_Up IHw hj hA.1 (hA.2 _ _ _ _ _ IHw)).
@@ -483,7 +483,7 @@ Ltac subst_fix_congr rule guard_inst guard_cc wf_inst :=
   | unfold cumul_mfixpoint; apply All2_map;
     eapply All_All2; [exact (All_prod _ _ _ _ hmfixt hmfixb)|];
     intros d [Hdt Hdb]; unfold on_def_type, on_def_body in Hdt, Hdb;
-    destruct Hdt as [_ (sd & hdt & edt & _)]; cbn in hdt, edt; subst sd;
+    destruct Hdt as [_ (sd & hdt & [[edt _]])]; cbn in hdt, edt; subst sd;
     repeat split;
     [ exact (hdt.2 _ _ _ _ _ h)
     | rw inst_fix_context_up;
@@ -527,9 +527,9 @@ Proof using All.
   (* T4. type_Lambda.  [cumul_Lambda] sorts the codomain, which the typing boundary
      supplies; the sort of the domain is read off the judgement. *)
   - intros Γ na A t B sA sB X hB ihB ht iht Γ' Δ Δ' σ σ' h.
-    destruct X as [_ (s0 & hA & e0 & rA)]. cbn in hA, e0. subst s0.
+    destruct X as [_ (s0 & hA & [[e0 rA]])]. cbn in hA, e0. subst s0.
     assert (hjAs : lift_typing1 (typing Σ) Γ (j_vass_s na A sA)).
-    { split; [exact tt|]. exists sA. split; [exact hA.1|]. split; [reflexivity|exact rA]. }
+    { split; [exact tt|]. exists sA. split; [exact hA.1|]. constructor; split; [reflexivity|exact rA]. }
     pose proof (hconvA := hA.2 _ _ _ _ _ h). cbn in hconvA.
     pose proof (hjAi := lt_sc_inst (j := j_vass_s na A sA) hjAs (cs_wf h) (cs_left h)).
     assert (wext : wf_local Σ (Δ ,, vass na sA A.[σ]))
@@ -553,11 +553,11 @@ Proof using All.
      too and [cumul_LetIn] compares the two copies; that comparison is the
      induction hypothesis for the sorting premise [type_LetIn] carries. *)
   - intros Γ na b B t A sB sA X hA ihA ht iht Γ' Δ Δ' σ σ' h.
-    destruct X as [hb (s0 & hB & e0 & rB)]. cbn in hb, hB, e0. subst s0.
+    destruct X as [hb (s0 & hB & [[e0 rB]])]. cbn in hb, hB, e0. subst s0.
     assert (hjBs : lift_typing1 (typing Σ) Γ
                      (Judge (Some b) B (Some sB) (Some na.(binder_relevance)))).
     { split; [exact hb.1|]. exists sB. split; [exact hB.1|].
-      split; [reflexivity|exact rB]. }
+      constructor; split; [reflexivity|exact rB]. }
     pose proof (hconvB := hB.2 _ _ _ _ _ h). cbn in hconvB.
     pose proof (hconvb := hb.2 _ _ _ _ _ h).
     pose proof (hup := conv_subst_Up' h hjBs hB.1 hb.1 hconvB hconvb).
@@ -882,7 +882,7 @@ Proof using All.
     + unfold cumul_mfixpoint. apply All2_map.
       eapply All_All2; [exact (All_prod _ _ _ _ hmfixt hmfixb)|].
       intros d [Hdt Hdb]. unfold on_def_type, on_def_body in Hdt, Hdb.
-      destruct Hdt as [_ (sd & hdt & edt & _)]; cbn in hdt, edt. subst sd.
+      destruct Hdt as [_ (sd & hdt & [[edt _]])]; cbn in hdt, edt. subst sd.
       repeat split.
       * exact (hdt.2 _ _ _ _ _ h).
       * rw inst_fix_context_up.

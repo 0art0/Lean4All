@@ -365,7 +365,7 @@ Proof.
            repeat split; try now cbn; rw ?erasedA ?erasedB.
            apply type_Prod; [|exact typedB].
            split; [exact tt|]. exists sa. split; [exact typedA|].
-           split; [reflexivity|exact rel].
+           constructor; split; [reflexivity|exact rel].
       * exists None. split; [|exact I].
         unfold direct_product. eapply direct_bind_some; [exact sortedA|].
         rw relevant. apply direct_bind_none.
@@ -401,7 +401,7 @@ Proof.
            split; [split|]; try now cbn; rw ?erasedA ?erasedb ?erasedB.
            apply type_Lambda; [|exact sortedB|exact typedb].
            split; [exact tt|]. exists sa. split; [exact typedA|].
-           split; [reflexivity|exact rel].
+           constructor; split; [reflexivity|exact rel].
       * exists None. split; [|exact I]. unfold direct_lambda.
         eapply direct_bind_some; [exact sortedA|]. rw relevant.
         now apply direct_bind_none.
@@ -439,7 +439,7 @@ Proof.
               split; [split|].
               ** eapply type_LetIn; [|exact sortedB|exact typedt].
                  split; [exact typedb|]. exists s. split; [exact typedA|].
-                 split; [reflexivity|exact rel].
+                 constructor; split; [reflexivity|exact rel].
               ** cbn [trans]. now rw erasedb erasedA erasedt.
               ** rw trans_subst. cbn. now rw erasedb erasedB.
         -- exists None. split; [|exact I]. unfold direct_let.
@@ -709,19 +709,19 @@ Proof.
     rw -erasedA -(trans_local_assumption na sa A Γ).
     apply ih. apply All_local_env_snoc; [exact wfΓ|].
     split; [exact tt|]. exists sa. split; [exact typedA|].
-    split; [reflexivity|exact rel].
+    constructor; split; [reflexivity|exact rel].
   - apply direct_lambda_correct; [now apply ih|].
     intros sa A typedA erasedA rel.
     rw -erasedA -(trans_local_assumption na sa A Γ).
     apply ih. apply All_local_env_snoc; [exact wfΓ|].
     split; [exact tt|]. exists sa. split; [exact typedA|].
-    split; [reflexivity|exact rel].
+    constructor; split; [reflexivity|exact rel].
   - apply direct_let_correct; [now apply ih|now apply ih|].
     intros s b A typedA typedb erasedA erasedb rel.
     rw -erasedA -erasedb -(trans_local_definition na s b A Γ).
     apply ih. apply All_local_env_snoc; [exact wfΓ|].
     split; [exact typedb|]. exists s. split; [exact typedA|].
-    split; [reflexivity|exact rel].
+    constructor; split; [reflexivity|exact rel].
   - destruct (T.isApp raw) eqn:canonical;
       [exists None; split; [apply hasdef_ret|exact I]|].
     destruct args as [|a args]; [exists None; split; [apply hasdef_ret|exact I]|].

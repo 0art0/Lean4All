@@ -1043,7 +1043,7 @@ Proof.
     assert (hwhead : wf_local Σ (Γ ,,, Δ ,, vass na sd T)).
     { exact (All_local_env_app_inv hw).1. }
     destruct (All_local_env_tip hwhead) as [hwΔ hj].
-    destruct hj as [_ (sd' & hT & es & rel)]. cbn in es. subst sd'.
+    destruct hj as [_ (sd' & hT & [[es rel]])]. cbn in es. subst sd'.
     pose proof (substitution (Δ := []) hsub hT) as hTs. cbn in hTs.
     assert (hsub' : subslet Σ Γ (i :: ss) (Δ ,, vass na sd T)).
     { constructor; eassumption. }
@@ -1479,8 +1479,8 @@ Proof.
            pose proof (All_local_env_tip hwL) as [hwLΘ hjL].
            pose proof (All_local_env_tip hwR) as [hwRΘ hjR].
            cbn in hjL, hjR.
-           destruct hjL as [hbL [sdL [hAtyL [esL relL]]]].
-           destruct hjR as [hbR [sdR [hAtyR [esR relR]]]].
+           destruct hjL as [hbL [sdL [hAtyL [[esL relL]]]]].
+           destruct hjR as [hbR [sdR [hAtyR [[esR relR]]]]].
            cbn in esL, esR. subst sdL sdR.
            destruct (ih Θ' nΘ0 nΘ0' hΘ hΘ' hm0 he0 hw0 hwLΘ hwRΘ eTail hrest
              resΘ resΘ') as [Ξ [hmΞ [heΞ hwΞ]]].
@@ -1525,8 +1525,8 @@ Proof.
            pose proof (All_local_env_tip hwL) as [hwLΘ hjL].
            pose proof (All_local_env_tip hwR) as [hwRΘ hjR].
            cbn in hjL, hjR.
-           destruct hjL as [_ (sdL & hAtyL & esL & relL)].
-           destruct hjR as [_ (sdR & hAtyR & esR & relR)].
+           destruct hjL as [_ (sdL & hAtyL & [[esL relL]])].
+           destruct hjR as [_ (sdR & hAtyR & [[esR relR]])].
            cbn in esL, esR. subst sdL sdR.
            destruct (ih Θ' nΘ0 nΘ0' hΘ hΘ' hm0 he0 hw0 hwLΘ hwRΘ eTail hrest
              resΘ resΘ') as [Ξ [hmΞ [heΞ hwΞ]]].
@@ -2528,8 +2528,8 @@ Proof.
       cbn [comp_mfix_comparison_sound] in hsound.
       destruct hsound as [hTy [_ hrestSound]].
       depelim htyL. depelim htyR.
-      destruct o as [_ (sL0 & hdtyL & eL0 & _)]. cbn in hdtyL, eL0. subst sL0.
-      destruct o0 as [_ (sR0 & hdtyR & eR0 & _)]. cbn in hdtyR, eR0. subst sR0.
+      destruct o as [_ (sL0 & hdtyL & [[eL0 _]])]. cbn in hdtyL, eL0. subst sL0.
+      destruct o0 as [_ (sR0 & hdtyR & [[eR0 _]])]. cbn in hdtyR, eR0. subst sR0.
       constructor;
         [|exact (ih ds' nds0 nds0' hrest hrest' hm resrest resrest' eTail
             hrestSound htyL htyR)].
@@ -2584,8 +2584,8 @@ Proof.
       cbn [comp_mfix_comparison_sound] in hsound.
       destruct hsound as [hTy [hBody hrestSound]].
       depelim htyL. depelim htyR. depelim hbodL. depelim hbodR.
-      destruct o as [_ (sL0 & hdtyL & eL0 & _)]. cbn in hdtyL, eL0. subst sL0.
-      destruct o0 as [_ (sR0 & hdtyR & eR0 & _)]. cbn in hdtyR, eR0. subst sR0.
+      destruct o as [_ (sL0 & hdtyL & [[eL0 _]])]. cbn in hdtyL, eL0. subst sL0.
+      destruct o0 as [_ (sR0 & hdtyR & [[eR0 _]])]. cbn in hdtyR, eR0. subst sR0.
       pose proof (unlift_TermTyp o1) as hbL. cbn in hbL.
       pose proof (unlift_TermTyp o2) as hbR. cbn in hbR.
       pose proof (weakening Σ Γ Ξ d.(dtype) (tSort d.(dsort)) wfΣ

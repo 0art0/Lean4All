@@ -410,7 +410,7 @@ Proof using All.
   constructor; [exact ih|].
   destruct decl as [na [b|] ty sd]; cbn in X |- *; rename X into hj.
   - (* a let-bound declaration *)
-    destruct hj as [hb (s & hty & es & rel)]. cbn in hb, hty, es. subst s.
+    destruct hj as [hb (s & hty & [[es rel]])]. cbn in hb, hty, es. subst s.
     assert (cty : @cumulSpec0 cf gc typing Σ' Γ@[u] Conv ty@[u] ty@[u']
                     (tSort sd@[u]))
       by exact (hty.2 _ _ _ cu cu' hcmp).
@@ -432,7 +432,7 @@ Proof using All.
       * eapply cumul_Sym. exact cty.
     + split; [now apply cumul_conv_pb|exact htyu'].
   - (* an assumption *)
-    destruct hj as [_ (s & hty & es & rel)]. cbn in hty, es. subst s.
+    destruct hj as [_ (s & hty & [[es rel]])]. cbn in hty, es. subst s.
     eapply all_decls_alpha_vass; [reflexivity|exact (sort_ui hcmp)|].
     split.
     + apply (cumul_conv_pb (pb := Cumul)). exact (hty.2 _ _ _ cu cu' hcmp).
@@ -1134,7 +1134,7 @@ Proof using wfΣ gc gcc positivity_stable.
   constructor; [exact ih|].
   destruct decl0 as [na [b|] ty sd]; cbn in X |- *; rename X into hj.
   - (* a let-bound declaration *)
-    destruct hj as [hb (s0 & hty & es & rel)]. cbn in hb, hty, es. subst s0.
+    destruct hj as [hb (s0 & hty & [[es rel]])]. cbn in hb, hty, es. subst s0.
     pose proof (cty := instance_conv_decl_ctx look hty cu cv hcmp wfΓ).
     cbn in cty.
     assert (htyv : Σ ;;; Γ ,,, Γ0@[u] |- ty@[v] : tSort sd@[u]).
@@ -1155,7 +1155,7 @@ Proof using wfΣ gc gcc positivity_stable.
       * eapply cumul_Sym. exact cty.
     + split; [now apply cumul_conv_pb|exact htyv].
   - (* an assumption *)
-    destruct hj as [_ (s0 & hty & es & rel)]. cbn in hty, es. subst s0.
+    destruct hj as [_ (s0 & hty & [[es rel]])]. cbn in hty, es. subst s0.
     eapply all_decls_alpha_vass; [reflexivity|exact (sort_decl hcmp)|].
     split.
     + apply (cumul_conv_pb (pb := Cumul)).

@@ -22,6 +22,12 @@ EXTERNAL = {
         "tools/lean-arena-pipeline/extraction/extract.sh (external extraction setup)",
     "tools/lean-arena-pipeline/plugin/theories/Loader.v":
         "tools/lean-arena-pipeline/build_all.sh (external metalean-arena.plugin)",
+    "tools/lean-arena-pipeline/tests/SortPoly.v":
+        "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
+    "tools/lean-arena-pipeline/tests/SortPolySProp.v":
+        "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
+    "tools/lean-arena-pipeline/tests/SortPolyConstraints.v":
+        "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
 }
 IGNORED_DIRS = {".git", "_build", "_opam", "extracted"}
 
@@ -111,7 +117,7 @@ def main():
     if errors:
         return 1
     print(f"{len(sources)} Rocq sources accounted for: {len(registrations)} in make all, "
-          f"{len(LOCAL)} additional in make all-local, {len(EXTERNAL)} external arena adapters.")
+          f"{len(LOCAL)} additional in make all-local, {len(EXTERNAL)} external arena sources.")
     for source, route in EXTERNAL.items():
         print(f"  External: {source}: {route}")
     if args.built:

@@ -4376,7 +4376,7 @@ Proof.
   set (fn := {| binder_name := nAnon; binder_relevance := relevance_of_sort S |}).
   set (dd := vass fn S P).
   assert (hj : lift_typing typing Σ Γ (j_vass_s na A s)).
-  { split; [exact tt|]. exists s. split; [exact hA|]. split; reflexivity. }
+  { split; [exact tt|]. exists s. split; [exact hA|]. constructor; split; reflexivity. }
   assert (hwA : wf_local Σ (Γ ,, vass na s A)).
   { apply localenv_cons_abs; assumption. }
   pose proof (hProp := type_Sort Σ (Γ ,, vass na s A) Sort.type0 hwA (wf_sort_type0 Σ)).
@@ -4388,7 +4388,7 @@ Proof.
     apply cumul_Refl. exact hProp. }
   assert (hw : wf_local Σ (Γ ,, dd)).
   { apply localenv_cons_abs; [exact hwΓ|].
-    split; [exact tt|]. exists S. split; [exact hP|]. split; reflexivity. }
+    split; [exact tt|]. exists S. split; [exact hP|]. constructor; split; reflexivity. }
   pose proof (hr := nren_weaken (Ξ := [dd]) hw).
   pose proof (htn := certified_derivation_rename hn _ _ hr).
   pose proof (hum := certified_derivation_rename hm _ _ hr).

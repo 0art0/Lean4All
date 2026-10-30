@@ -97,7 +97,7 @@ Proof.
       Some (vass na (subst_instance_sort u sd) A@[u])).
     rewrite nth_error_map, hfield. reflexivity. }
   pose proof (hj := All_local_env_nth_error hw hn).
-  destruct hj as [_ (s1 & _ & e & hrel')]. cbn in e, hrel'. subst s1.
+  destruct hj as [_ (s1 & _ & [[e hrel']])]. cbn in e, hrel'. subst s1.
   rewrite hsort, hrel, <- hrel'. symmetry. apply relevance_subst_eq.
 Qed.
 
@@ -122,7 +122,7 @@ Proof.
     match goal with e : nth_error Γ n = Some decl |- _ => rewrite e end. cbn [option_map trans_decl].
     f_equal.
     match goal with w : wf_local _ _, e : nth_error Γ n = Some decl |- _ =>
-      destruct (All_local_env_nth_error_weaken wfΣ w e) as [_ (s1 & hs & e1 & hrel)] end.
+      destruct (All_local_env_nth_error_weaken wfΣ w e) as [_ (s1 & hs & [[e1 hrel]])] end.
     cbn in hs, e1, hrel. rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* sorts *)
     cbn [trans Untyped.template_relevance]. f_equal.
@@ -163,7 +163,7 @@ Proof.
     cbn [trans Untyped.template_relevance].
     match goal with d : declared_constant _ cst decl |- _ =>
       pose proof (look := declared_constant_to_gen (wfΣ := wfΣ) d);
-      destruct (on_declared_constant wfΣ d) as [[_ (s1 & hs & _ & hrel)] _] end.
+      destruct (on_declared_constant wfΣ d) as [[_ (s1 & hs & [[_ hrel]])] _] end.
     unfold declared_constant_gen in look.
     rewrite (template_lookup_translated _ _ cst translated). unfold lookup_env in look.
     match goal with |- context [lookup_global ?d cst] =>
@@ -215,13 +215,13 @@ Proof.
   - (* fixpoints: the definition's binder *)
     cbn [trans Untyped.template_relevance]. rewrite nth_error_map.
     match goal with e : nth_error mfix n = Some decl, a : All (on_def_type _ _) mfix |- _ =>
-      rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & e1 & hrel)] end.
+      rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & [[e1 hrel]])] end.
     cbn in hs, e1, hrel. cbn [option_map]. f_equal.
     rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* cofixpoints *)
     cbn [trans Untyped.template_relevance]. rewrite nth_error_map.
     match goal with e : nth_error mfix n = Some decl, a : All (on_def_type _ _) mfix |- _ =>
-      rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & e1 & hrel)] end.
+      rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & [[e1 hrel]])] end.
     cbn in hs, e1, hrel. cbn [option_map]. f_equal.
     rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* primitive values: their types are positive, hence relevant *)

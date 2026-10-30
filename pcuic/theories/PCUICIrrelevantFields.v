@@ -107,7 +107,7 @@ Proof.
   - destruct us as [|u us]; [contradiction|].
     destruct sorted as [tail [typed equal]]. move/andP: proofs => [proofs rest].
     constructor; [|exact (ih _ tail rest)]. intros _. cbn in equal. subst sd.
-    destruct typed as [_ [v [_ [same relevance]]]]. cbn in same. subst v.
+    destruct typed as [_ [v [_ [[same relevance]]]]]. cbn in same. subst v.
     destruct na as [name [|]]; try discriminate proofs.
     destruct u; [reflexivity|discriminate relevance|discriminate relevance].
 Qed.

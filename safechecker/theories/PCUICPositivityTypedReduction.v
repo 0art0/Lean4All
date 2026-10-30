@@ -77,7 +77,7 @@ Proof.
   - injection selected as <-. destruct (annotated_mkApps_head typed) as [U head].
     destruct (annotated_app_inversion head) as [domain [codomain [function argument]]].
     split; [exact argument|].
-    destruct domain.2 as [s [sorted [equal relevance]]]. cbn in equal. now subst s.
+    destruct domain.2 as [s [sorted [[equal relevance]]]]. cbn in equal. now subst s.
   - exact (ih _ _ _ typed selected).
 Qed.
 

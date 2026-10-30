@@ -24,13 +24,13 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Definition recursive_declaration_type {Γ d}
     (typed : on_def_type (lift_typing1 (typing Σ)) Γ d) :
   typing Σ Γ d.(dtype) (tSort d.(dsort)).
-Proof. destruct typed as [_ [s [sorted [equal relevance]]]]. cbn in equal. subst s. exact sorted. Defined.
+Proof. destruct typed as [_ [s [sorted [[equal relevance]]]]]. cbn in equal. subst s. exact sorted. Defined.
 
 Definition recursive_declaration_relevance {Γ d}
     (typed : on_def_type (lift_typing1 (typing Σ)) Γ d) :
   isSortRel d.(dsort) d.(dname).(binder_relevance).
 Proof.
-  destruct typed as [_ [s [sorted [equal relevance]]]]. cbn in equal, relevance.
+  destruct typed as [_ [s [sorted [[equal relevance]]]]]. cbn in equal, relevance.
   subst s. exact relevance.
 Defined.
 

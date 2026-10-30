@@ -310,7 +310,7 @@ Proof.
    (j_vass_s annotation_query_name (NP.tSort Sort.type0) (Sort.super Sort.type0))).
  { split; [exact tt|]. exists (Sort.super Sort.type0). split.
    - apply type_Sort; [constructor|apply wf_sort_type0].
-   - split; reflexivity. }
+   - constructor; split; reflexivity. }
  change (Σ ;;; [] |- NP.tProd annotation_query_name
    (Sort.super Sort.type0) (Sort.super Sort.type0)
    (NP.tSort Sort.type0) (NP.tSort Sort.type0) :
@@ -344,12 +344,12 @@ Proof.
  assert (hA : lift_typing typing Σ [] (j_vass_s na A (Sort.super Sort.type0))).
  { split; [exact tt|]. exists (Sort.super Sort.type0). split.
    - apply type_Sort; [constructor|apply wf_sort_type0].
-   - split; reflexivity. }
+   - constructor; split; reflexivity. }
  assert (wfA : wf_local Σ ΓA) by (constructor; [constructor|exact hA]).
  assert (hRelA : Σ ;;; ΓA |- NP.tRel 0 : NP.tSort Sort.type0).
  { eapply type_Rel with (decl := BasicAst.mkdecl na None A (Sort.super Sort.type0)); [exact wfA|reflexivity]. }
  assert (hX : lift_typing typing Σ ΓA (j_vass_s na (NP.tRel 0) Sort.type0)).
- { split; [exact tt|]. exists Sort.type0. split; [exact hRelA|]. split; reflexivity. }
+ { split; [exact tt|]. exists Sort.type0. split; [exact hRelA|]. constructor; split; reflexivity. }
  assert (wfX : wf_local Σ Γx) by (constructor; [exact wfA|exact hX]).
  assert (hRelXA : Σ ;;; Γx |- NP.tRel 1 : NP.tSort Sort.type0).
  { eapply type_Rel with (decl := BasicAst.mkdecl na None A (Sort.super Sort.type0)); [exact wfX|reflexivity]. }
@@ -399,7 +399,7 @@ Proof.
    - apply type_Sort; [constructor|exact valid0].
    - exists s2. split.
      + apply type_Sort; [constructor|exact valid1].
-     + split; reflexivity. }
+     + constructor; split; reflexivity. }
  assert (local : wf_local Σ [d]) by (constructor; [constructor|exact bound]).
  change (Σ ;;; [] |- NP.tLetIn annotation_query_name s2
    (NP.tSort Sort.type0) (NP.tSort s1) (NP.tSort s1) (NP.tSort s2)

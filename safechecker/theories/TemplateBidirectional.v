@@ -311,7 +311,7 @@ Definition recovered_assumption {Γ : context} {na : aname} {A : term} {s : sort
     (hA : typing Σ Γ A (tSort s)) (hr : isSortRel s na.(binder_relevance)) :
     lift_typing typing Σ Γ (j_vass_s na A s).
 Proof.
-  split; [exact tt|]. exists s. split; [exact hA|]. split; [reflexivity|exact hr].
+  split; [exact tt|]. exists s. split; [exact hA|]. constructor; split; [reflexivity|exact hr].
 Defined.
 
 Definition recovered_definition {Γ : context} {na : aname} {value A : term} {s : sort}
@@ -319,7 +319,7 @@ Definition recovered_definition {Γ : context} {na : aname} {value A : term} {s 
     (hb : typing Σ Γ value A) :
     lift_typing typing Σ Γ (Judge (Some value) A (Some s) (Some na.(binder_relevance))).
 Proof.
-  split; [exact hb|]. exists s. split; [exact hA|]. split; [reflexivity|exact hr].
+  split; [exact hb|]. exists s. split; [exact hA|]. constructor; split; [reflexivity|exact hr].
 Defined.
 
 Definition recovered_body {Γ : context} {na : aname} {value A : term} {s : sort}
@@ -327,7 +327,7 @@ Definition recovered_body {Γ : context} {na : aname} {value A : term} {s : sort
     (hb : typing Σ Γ value A) :
     lift_typing typing Σ Γ (TermTypRel value A na.(binder_relevance)).
 Proof.
-  split; [exact hb|]. exists s. split; [exact hA|]. split; [exact I|exact hr].
+  split; [exact hb|]. exists s. split; [exact hA|]. constructor; split; [exact I|exact hr].
 Defined.
 
 Lemma recovered_product_codom {Γ na sA sB A B U}

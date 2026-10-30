@@ -278,9 +278,9 @@ Lemma alpha_vdef_cc {Γ} {na na' : aname} {sB sB' b b' B B'} :
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cB cb.
   pose proof (hb := unlift_TermTyp hj).
-  pose proof (hjc := hj'). destruct hj as [_ (sb & hB & eb & hrel)].
+  pose proof (hjc := hj'). destruct hj as [_ (sb & hB & [[eb hrel]])].
   cbn in hB, eb. subst sb.
-  destruct hj' as [hb' (sb' & hB' & eb' & hrel')]. cbn in hb', hB', eb'. subst sb'.
+  destruct hj' as [hb' (sb' & hB' & [[eb' hrel']])]. cbn in hb', hB', eb'. subst sb'.
   pose proof (wfΓ := typing_wf_local hB).
   pose proof (ws := typing_wf_sort wfΣ hB).
   pose proof (ws' := typing_wf_sort wfΣ hB').
@@ -320,7 +320,7 @@ Lemma judge_type_sorting {Γ} {na : aname} {s b B} :
     (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
   Σ ;;; Γ |- B : tSort s.
 Proof using Type.
-  intros [_ (s0 & hB & e & _)]. cbn in e. subst s0. exact hB.
+  intros [_ (s0 & hB & [[e _]])]. cbn in e. subst s0. exact hB.
 Qed.
 
 
@@ -592,8 +592,8 @@ Proof using wfΣ gc gcc positivity_stable.
       × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix').
   { eapply All2_impl; [exact hmix|].
     intros d d' ((jty & ihty & _ & _ & ename & esort) & jty').
-    destruct jty as [_ (s0 & hdty & e & _)]. cbn in hdty, e. subst s0.
-    destruct jty' as [_ (s1 & hdty' & e' & _)]. cbn in hdty', e'. subst s1.
+    destruct jty as [_ (s0 & hdty & [[e _]])]. cbn in hdty, e. subst s0.
+    destruct jty' as [_ (s1 & hdty' & [[e' _]])]. cbn in hdty', e'. subst s1.
     pose proof (c := ihty Γ Conv (tSort d.(dsort)) (tSort d'.(dsort)) hdty hdty').
     exact (c, (snd (cumul_typing wfΣ Γ Conv _ _ _ c), (ename, esort))). }
   (* the two blocks' own contexts, related by those comparisons *)

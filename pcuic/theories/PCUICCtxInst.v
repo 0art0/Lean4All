@@ -475,7 +475,7 @@ Proof using wfΣ gc gcc positivity_stable.
     assert (hwhead : wf_local Σ (Γ ,,, Δ ,, vass na sd T)).
     { exact (All_local_env_app_inv hw).1. }
     destruct (All_local_env_tip hwhead) as [hwΔ hj].
-    destruct hj as [_ (sd' & hT & es & rel)]. cbn in es. subst sd'.
+    destruct hj as [_ (sd' & hT & [[es rel]])]. cbn in es. subst sd'.
     pose proof (hwΓ := (All_local_env_app_inv hwΔ).1).
     pose proof (hT' := substitution (Δ := []) (conv_subslet2_right hsub) hT).
     pose proof (cT := typing_subst_congr_list2 hwΓ hwΔ
@@ -572,7 +572,7 @@ Proof using All.
     rw subst_telescope_cons.
     destruct d as [na [b|] ty sd]; cbn in hjd |- *; cbn in hc.
     + (* a let: it consumes no argument and contributes its own body *)
-      destruct hjd as [hb (s0 & hty & es & rel)]. cbn in hb, hty, es. subst s0.
+      destruct hjd as [hb (s0 & hty & [[es rel]])]. cbn in hb, hty, es. subst s0.
       depelim hc.
       assert (cty : cumulSpec0 typing Σ Γ Conv (subst0 s ty@[u])
                       (subst0 s' ty@[v]) (subst0 s (tSort sd@[u]))).
@@ -608,7 +608,7 @@ Proof using All.
         rw -(subst_app_telescope [subst0 s' b@[v]] s' 0 tel0@[v]). exact hr'.
       * exists ss, ss'. rw -!app_assoc. exact (h1, (h2, h3)).
     + (* an assumption: each side keeps its own argument, retyped *)
-      destruct hjd as [_ (s0 & hty & es & rel)]. cbn in hty, es. subst s0.
+      destruct hjd as [_ (s0 & hty & [[es rel]])]. cbn in hty, es. subst s0.
       depelim hc. destruct t0 as [ca [ha ha']].
       cbn in ca, ha, ha'.
       assert (cty : cumulSpec0 typing Σ Γ Conv (subst0 s ty@[u])

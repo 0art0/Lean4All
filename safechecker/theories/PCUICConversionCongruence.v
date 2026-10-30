@@ -707,7 +707,7 @@ Definition def_type_typing {Γ d}
     (h : ∥ on_def_type (lift_typing1 (typing Σ)) Γ d ∥) :
     ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥.
 Proof.
-  destruct h as [[_ (s0 & hA & e & _)]]. cbn in e. subst s0. exact (sq hA).
+  destruct h as [[_ (s0 & hA & [[e _]])]]. cbn in e. subst s0. exact (sq hA).
 Qed.
 
 Definition def_body_typing {Γ Δ d}
@@ -1291,7 +1291,7 @@ Definition vdef_type_typing {Γ} {na : aname} {sd body ty}
       (Judge (Some body) ty (Some sd) (Some na.(binder_relevance)))) :
     typing Σ Γ ty (tSort sd).
 Proof.
-  destruct hj as [_ (s0 & hA & e & _)]. cbn in e. subst s0. exact hA.
+  destruct hj as [_ (s0 & hA & [[e _]])]. cbn in e. subst s0. exact hA.
 Qed.
 
 Lemma it_mkLambda_or_LetIn_conv (w : wf Σ) Γ (l : context) :

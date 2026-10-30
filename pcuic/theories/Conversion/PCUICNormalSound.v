@@ -438,7 +438,7 @@ Proof.
   pose proof (All_local_env_tip hwL).2 as hjL.
   pose proof (All_local_env_tip hwR).2 as hjR.
   pose proof (typing_wf_sort wfΣ (conv_boundary_vass_typ hjL)) as ws.
-  destruct hjR as [_ [sr [hR [eqsr hr]]]].
+  destruct hjR as [_ [sr [hR [[eqsr hr]]]]].
   cbn in eqsr. subst sr.
   pose proof (normal_ctx_data_eq_typing wfΣ he hwΞ hR) as hRΞ.
   pose proof (typing_retype_sort_eqb ws es hRΞ) as hRΞs.
@@ -448,7 +448,7 @@ Proof.
   cbn in hjL, hR, hr, ws, hRΞs.
   assert (hjΞ : lift_typing typing Σ Ξ (j_vass_s na' A' s)).
   { split; [exact tt|].
-    exists s. exact (hRΞs, (conj eq_refl hr')). }
+    exists s. exact (hRΞs, (box (conj eq_refl hr'))). }
   assert (hwΞ' : wf_local Σ (Ξ ,, vass na' s A')).
   { apply All_local_env_snoc; [exact hwΞ|].
     cbn. exact hjΞ. }
@@ -492,8 +492,8 @@ Proof.
   pose proof (All_local_env_tip hwL).2 as hjL.
   pose proof (All_local_env_tip hwR).2 as hjR.
   cbn in hjL, hjR.
-  destruct hjL as [htL [sL [hAL [esL hrL]]]].
-  destruct hjR as [htR [sR [hAR [esR hrR]]]].
+  destruct hjL as [htL [sL [hAL [[esL hrL]]]]].
+  destruct hjR as [htR [sR [hAR [[esR hrR]]]]].
   cbn in esL, esR, hrL, hrR. subst sL sR.
   cbn in htL, hAL, htR, hAR.
   pose proof (typing_wf_sort wfΣ hAL) as ws.
@@ -506,7 +506,7 @@ Proof.
   assert (hwΞ' : wf_local Σ (Ξ ,, vdef na' s b' A')).
   { apply All_local_env_snoc; [exact hwΞ|].
     cbn. split; [exact htRΞ|].
-    exists s. exact (hARΞs, (conj eq_refl hr')). }
+    exists s. exact (hARΞs, (box (conj eq_refl hr'))). }
   split; [|split].
   - exact (normal_ctx_move_vdef wfΣ hm hwL er cb cA
       (cumul_typing wfΣ _ _ _ _ _ cA).2).
@@ -3841,8 +3841,8 @@ Proof.
       destruct d as [na' [b'|] T' sd']; cbn; repeat split; reflexivity.
     - clear. induction Γ as [|d Γ ih]; [constructor|].
       constructor; [|exact ih]. repeat split; reflexivity. }
-  destruct hdu as [hbu [su [hTu [esu hrelu]]]].
-  destruct hdv as [hb [s [hT [es hrel]]]].
+  destruct hdu as [hbu [su [hTu [[esu hrelu]]]]].
+  destruct hdv as [hb [s [hT [[es hrel]]]]].
   cbn in hTu, esu, hrelu, hT, es, hrel.
   rw -esu in hTu. rw -es in hT. rw -es in hrel.
   destruct d as [na [b|] T sd]; cbn in hb, hTu, hT, hrel |- *.
@@ -3860,10 +3860,10 @@ Proof.
                    exact ecmp]]).
   - split; [exact (typing_sorts_eq wfΣ hcs hw hb)|].
     exists sd@[u]. split; [exact hTat|].
-    split; [reflexivity|destruct sd; cbn in hrel |- *; exact hrel].
+    constructor; split; [reflexivity|destruct sd; cbn in hrel |- *; exact hrel].
   - split; [exact tt|].
     exists sd@[u]. split; [exact hTat|].
-    split; [reflexivity|destruct sd; cbn in hrel |- *; exact hrel].
+    constructor; split; [reflexivity|destruct sd; cbn in hrel |- *; exact hrel].
 Qed.
 
 Lemma conv_subslet2_retype_right {cf : checker_flags} {gc : GuardChecker}

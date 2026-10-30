@@ -103,9 +103,9 @@ Lemma conv_boundary_vass_sort {Γ} {na na' : aname} {s s' A A'} :
   Σ ;;; Γ |- A' : tSort s' ->
   lift_typing typing Σ Γ (j_vass_s na' A' s').
 Proof using Type.
-  intros eqna eqs [_ (s0 & _ & e & hrel)] hA'. cbn in e. subst s0.
+  intros eqna eqs [_ (s0 & _ & [[e hrel]])] hA'. cbn in e. subst s0.
   rw /eq_binder_annot in eqna. rw -eqna.
-  refine (tt, (s'; (hA', (conj eq_refl _)))).
+  refine (tt, (s'; (hA', (box (conj eq_refl _))))).
   rw -(compare_sort_relevance eqs). exact hrel.
 Qed.
 
@@ -716,16 +716,16 @@ Lemma conv_boundary_vass_conv {Γ} {na na' : aname} {s A A'} :
   Σ ;;; Γ |- A' : tSort s ->
   lift_typing typing Σ Γ (j_vass_s na' A' s).
 Proof using Type.
-  intros eqna [_ (s0 & _ & e & hrel)] hA'. cbn in e. subst s0.
+  intros eqna [_ (s0 & _ & [[e hrel]])] hA'. cbn in e. subst s0.
   rw /eq_binder_annot in eqna. rw -eqna.
-  exact (tt, (s; (hA', (conj eq_refl hrel)))).
+  exact (tt, (s; (hA', (box (conj eq_refl hrel))))).
 Qed.
 
 (** The domain's own typing, read off the binder's judgement. *)
 Lemma conv_boundary_vass_typ {Γ} {na : aname} {s A} :
   lift_typing typing Σ Γ (j_vass_s na A s) -> Σ ;;; Γ |- A : tSort s.
 Proof using Type.
-  intros [_ (s0 & hA & e & _)]. cbn in e. subst s0. exact hA.
+  intros [_ (s0 & hA & [[e _]])]. cbn in e. subst s0. exact hA.
 Qed.
 
 (** The two contexts a binder congruence compares, related and well formed.
@@ -963,7 +963,7 @@ Lemma conv_boundary_vdef_cc {Γ} {na na' : aname} {s s' t t' A A'} :
    × wf_local Σ (Γ ,, vdef na' s' t' A'))%type.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna eqs ws' hj hA' ht' cA ct.
-  destruct hj as [ht (s0 & hA & e & hrel)]. cbn in ht, hA, e. subst s0.
+  destruct hj as [ht (s0 & hA & [[e hrel]])]. cbn in ht, hA, e. subst s0.
   pose proof (wfΓ := typing_wf_local hA).
   pose proof (ws := typing_wf_sort wfΣ hA).
   assert (ht'' : Σ ;;; Γ |- t' : A')
@@ -986,7 +986,7 @@ Proof using wfΣ gc gcc positivity_stable.
       * exact (typing_sort_move ws ws' eqs wfΓ hA).
   - apply (All_local_env_snoc wfΓ). cbn.
     rw /eq_binder_annot in eqna. rw -eqna.
-    refine (ht'', (s'; ((typing_sort_move ws ws' eqs wfΓ hA'), (conj eq_refl _)))).
+    refine (ht'', (s'; ((typing_sort_move ws ws' eqs wfΓ hA'), (box (conj eq_refl _))))).
     rw -(compare_sort_relevance eqs). exact hrel.
 Qed.
 
@@ -1013,10 +1013,10 @@ Proof using wfΣ gc gcc positivity_stable.
   split; [now eapply type_LetIn|].
   eapply type_Cumul with (A := B' {0 := t'}) (s := s2).
   - eapply type_LetIn.
-    + destruct hj as [_ (s0 & _ & e & hrel)]. cbn in e. subst s0.
+    + destruct hj as [_ (s0 & _ & [[e hrel]])]. cbn in e. subst s0.
       rw /eq_binder_annot in eqna. rw -eqna.
       refine (_, (s'; ((typing_sort_move ws ws' eqs (typing_wf_local hA) hA'),
-                       (conj eq_refl _)))).
+                       (box (conj eq_refl _))))).
       2:{ rw -(compare_sort_relevance eqs). exact hrel. }
       eapply type_Cumul; [exact ht'|exact hA'|exact cA].
     + exact (context_cumulativity_typing hcc wf' hB').
@@ -1063,7 +1063,7 @@ Lemma conv_boundary_dtype_sorting {Γ mfix idx decl} :
 Proof using Type.
   intros hty hnth.
   eapply nth_error_all in hnth; [|exact hty].
-  destruct hnth as [_ (s0 & hdty & e & _)]. cbn in hdty, e. subst s0. exact hdty.
+  destruct hnth as [_ (s0 & hdty & [[e _]])]. cbn in hdty, e. subst s0. exact hdty.
 Qed.
 
 Lemma conv_boundary_Fix {Γ mfix mfix' idx decl} :

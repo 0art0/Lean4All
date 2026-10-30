@@ -125,12 +125,12 @@ Proof.
   refine {| cstr_args_length := arity; cstr_eq := shape; on_ctype := _;
     on_cargs := sorts_local_ctx_of_wf_local _ context; on_cindices := _;
     on_ctype_positive := positive; on_lets_in_type := I |}.
-  - split; [exact tt|]. eexists. split; [exact typed|]. split; [exact I|].
+  - split; [exact tt|]. eexists. split; [exact typed|]. constructor; split; [exact I|].
     now rw !relevance_it_sort_of_prod.
   - eapply ctx_inst_impl; [exact indices|]. intros t A termTyped.
     split; [exact termTyped|].
     destruct (annotated_typing_boundary (wfΣ := wfAr) termTyped) as [s sorted].
-    exists s. split; [exact sorted|]. split; exact I.
+    exists s. split; [exact sorted|]. constructor; split; exact I.
 Qed.
 
 Lemma direct_evidence_on_constructor {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)

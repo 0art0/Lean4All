@@ -152,7 +152,7 @@ Proof.
   intros hw hs. split; [exact tt|].
   exists (ind_arity_sort params indices s).
   split; [exact (type_ind_arity hw hs)|].
-  split; [exact Logic.I|].
+  constructor; split; [exact Logic.I|].
   unfold ind_arity_sort.
   rw !relevance_it_sort_of_prod relevance_super. reflexivity.
 Qed.

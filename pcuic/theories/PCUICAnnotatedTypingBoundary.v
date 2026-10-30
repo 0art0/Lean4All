@@ -76,7 +76,7 @@ Proof.
   set (s := sType a.(array_universe)).
   assert (wfs : wf_sort Σ s) by exact wfl.
   assert (hj : lift_typing typing Σ Γ (j_vass_s {| binder_name := nAnon; binder_relevance := rel_of_Type |} (tSort s) (Sort.super s))).
-  { refine (tt, (Sort.super s; (type_Sort _ _ _ wfΓ wfs, conj eq_refl _))).
+  { refine (tt, (Sort.super s; (type_Sort _ _ _ wfΓ wfs, box (conj eq_refl _)))).
     apply relevance_super. }
   rw prim_type_equation_4. cbn zeta. fold s.
   change (tSort s) with ((tSort s){0 := a.(array_type)}) at 2.

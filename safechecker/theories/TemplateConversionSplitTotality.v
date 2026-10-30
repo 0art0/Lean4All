@@ -1443,7 +1443,7 @@ Proof.
  - apply template_split_reader_immediate; [exact I|exact (template_rel_immediate_complete wfΣ declarations typed)].
  - apply template_split_reader_immediate; [exact I|exact (template_sort_immediate_complete wfΣ declarations typed)].
  - destruct (inversion_tProd typed) as [judge codomain].
-   destruct judge as [_ [sx [domain [same relevance]]]]. cbn in same. subst sx.
+   destruct judge as [_ [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
    destruct (template_split_reader_sort domain (ih A ltac:(unfold ltof; cbn; lia) Γ _ domain))
      as [readA [typedA completeA]].
    destruct (template_split_reader_sort codomain (ih B ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ codomain))
@@ -1459,7 +1459,7 @@ Proof.
      * apply template_split_import_sort. rw -(trans_local_assumption na sa A Γ). exact completeB.
      * constructor.
  - destruct (inversion_tLambda typed) as [judge [cached typedBody]].
-   destruct judge as [_ [sx [domain [same relevance]]]]. cbn in same. subst sx.
+   destruct judge as [_ [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
    destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ typedBody) as [X [inferred read]].
    destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX sortedX].
    exists (tProd na sa sX A X). split.
@@ -1472,7 +1472,7 @@ Proof.
      * apply template_split_import_infer. rw -(trans_local_assumption na sa A Γ). exact read.
      * constructor.
  - destruct (inversion_tLetIn typed) as [sortB [judge [cached typedBody]]].
-   destruct judge as [value [sx [domain [same relevance]]]]. cbn in same. subst sx.
+   destruct judge as [value [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
    destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vdef na sa a A) _ typedBody) as [X [inferred read]].
    destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX sortedX].
    exists (subst0 [a] X). split.

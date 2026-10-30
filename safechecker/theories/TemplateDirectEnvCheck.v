@@ -202,13 +202,13 @@ Lemma direct_primitive_shape_complete {cf : checker_flags} {gc : GuardChecker} {
   primitive_invariants tag c /\ c.(cst_quot) = None -> on_constant_decl (lift_typing typing) (Σ, c.(cst_universes)) kn c ->
   direct_primitive_shape tag (trans_constant_body c) = true.
 Proof.
-  intros [inv hq] [typed _]. destruct typed as [_ [s [typedT [_ rel]]]].
+  intros [inv hq] [typed _]. destruct typed as [_ [s [typedT [[_ rel]]]]].
   destruct tag; destruct c as [ty [b|] univs crel q]; cbn in inv, hq; subst q; destruct inv as [ety eb eu];
     try discriminate eb; subst ty univs; cbn in typedT, rel, wfΣ, hNorm, hInj.
   1-3: assert (relevant : crel = rel_of_Type) by
     exact (direct_constant_relevance (Σ, Monomorphic_ctx) wfΣ hNorm hInj _ _ _ _ typedT rel
       (type_Sort _ [] Sort.type0 localenv_nil (wf_sort_type0 _)) (relevance_super _)).
-  4: destruct (prim_array_decl_typed (gc := gc) Σ kn) as [[_ [s0 [h0 [_ e0]]]] _];
+  4: destruct (prim_array_decl_typed (gc := gc) Σ kn) as [[_ [s0 [h0 [[_ e0]]]]] _];
      assert (relevant : crel = rel_of_Type) by
        exact (direct_constant_relevance (Σ, Polymorphic_ctx array_uctx) wfΣ hNorm hInj _ _ _ _ typedT rel h0 e0).
   all: subst crel; unfold direct_primitive_shape, tImpl, prim_array_sort, direct_array_sort;

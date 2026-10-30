@@ -105,7 +105,7 @@ Proof.
 Qed.
 Lemma loop_B_judgment Γ (local:wf_local cycle_env Γ):
  lift_typing typing cycle_env Γ(j_vass_s cycle_name cycle_B Sort.type0).
-Proof. split;[exact tt|]. exists Sort.type0. split;[exact(loop_B _ local)|]. split;reflexivity. Qed.
+Proof. split;[exact tt|]. exists Sort.type0. split;[exact(loop_B _ local)|]. constructor;split;reflexivity. Qed.
 Lemma loop_B_local Γ (local:wf_local cycle_env Γ):
  wf_local cycle_env(Γ,,vass cycle_name Sort.type0 cycle_B).
 Proof. constructor;[exact local|exact(loop_B_judgment _ local)]. Qed.
@@ -114,7 +114,7 @@ Lemma loop_type_typed Γ (local:wf_local cycle_env Γ):
 Proof. apply type_Prod;[exact(loop_B_judgment _ local)|exact(loop_P _ (loop_B_local _ local))]. Qed.
 Lemma loop_type_judgment Γ (local:wf_local cycle_env Γ):
  lift_typing typing cycle_env Γ(j_vass_s cycle_irrelevant_name loop_type sSProp).
-Proof. split;[exact tt|]. exists sSProp. split;[exact(loop_type_typed _ local)|]. split;reflexivity. Qed.
+Proof. split;[exact tt|]. exists sSProp. split;[exact(loop_type_typed _ local)|]. constructor;split;reflexivity. Qed.
 Lemma loop_fix_local : wf_local cycle_env(fix_context [loop_def]).
 Proof. change(wf_local cycle_env [vass cycle_irrelevant_name sSProp loop_type]).
  constructor;[constructor|exact(loop_type_judgment _ localenv_nil)]. Qed.
@@ -146,7 +146,7 @@ Proof.
  - reflexivity.
  - constructor;[exact(loop_type_judgment _ localenv_nil)|constructor].
  - constructor;[|constructor]. split;[exact loop_body_typed|]. exists sSProp.
-   split;[exact(loop_type_typed _ loop_fix_local)|]. split;[exact I|reflexivity].
+   split;[exact(loop_type_typed _ loop_fix_local)|]. constructor;split;[exact I|reflexivity].
  - reflexivity.
  - rw obligations. constructor.
 Qed.
@@ -269,7 +269,7 @@ Proof.
  constructor.
  - reflexivity.
  - reflexivity.
- - split;[exact tt|]. exists s. split;[|split;[exact I|exact relevance]].
+ - split;[exact tt|]. exists s. split;[|constructor;split;[exact I|exact relevance]].
    assert(typed:typing
      (arities_env Σ kn (cycle_block(cycle_body(mkInd kn 0)s rel))) []
      (tInd(mkInd kn 0)[][])(tSort(subst_instance [] s))).
@@ -299,7 +299,7 @@ Proof.
  - reflexivity.
  - reflexivity.
  - split;[exact tt|]. exists(Sort.super Sort.type0).
-   split;[apply type_Sort;[constructor|apply wf_sort_type0]|]. split;[exact I|reflexivity].
+   split;[apply type_Sort;[constructor|apply wf_sort_type0]|]. constructor;split;[exact I|reflexivity].
  - constructor;[apply cycle_constructor_wf;reflexivity|].
    constructor;[apply cycle_constructor_wf;reflexivity|constructor].
  - exact I.
@@ -315,7 +315,7 @@ Proof.
  - reflexivity.
  - reflexivity.
  - split;[exact tt|]. exists(Sort.super sSProp).
-   split;[apply type_Sort;[constructor|reflexivity]|]. split;[exact I|reflexivity].
+   split;[apply type_Sort;[constructor|reflexivity]|]. constructor;split;[exact I|reflexivity].
  - constructor;[apply cycle_constructor_wf;reflexivity|constructor].
  - exact I.
  - split;[left;reflexivity|]. intros k d impossible. destruct k;discriminate.

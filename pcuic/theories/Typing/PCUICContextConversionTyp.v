@@ -79,7 +79,7 @@ Proof using Type.
   (* the declaration records the sort its two types are compared at, and
      [wf_local] types it AT that sort, so the judgement's universe field pins
      the sort the typing hands back *)
-  destruct decl as [na [b|] ty ds]; intros (Htm & s & Hty & e & _); cbn in *;
+  destruct decl as [na [b|] ty ds]; intros (Htm & s & Hty & [[e _]]); cbn in *;
     subst s.
   - eapply all_decls_alpha_vdef.
     + reflexivity.

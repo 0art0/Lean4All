@@ -60,7 +60,7 @@ Lemma obs_context_wf : wf_local Σ obs_Γ.
 Proof using All.
   constructor; [constructor|].
   split; [exact tt|].
-  exists (Sort.super s1). split; [|split].
+  exists (Sort.super s1). split; [|constructor; split].
   - apply type_Sort; [constructor|exact hw1].
   - reflexivity.
   - exact obs_sort_super.
@@ -76,7 +76,7 @@ Lemma obs_judge_s1 :
   lift_typing typing Σ obs_Γ (j_vass_s obs_na obs_dom s1).
 Proof using All.
   split; [exact tt|].
-  exists s1. split; [exact obs_dom_s1|split; [reflexivity|exact hrel1]].
+  exists s1. split; [exact obs_dom_s1|constructor; split; [reflexivity|exact hrel1]].
 Qed.
 
 Lemma obs_cod_typing s (hj : lift_typing typing Σ obs_Γ (j_vass_s obs_na obs_dom s)) :

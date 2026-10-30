@@ -35,7 +35,7 @@ Definition computational_decl_relevance (d : context_decl) : Prop :=
 
 Lemma computational_lift_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ Γ tm A s r} :
   lift_typing typing Σ Γ (Judge tm A (Some s) (Some r)) -> isSortRel s r.
-Proof. intros [_ [s' [typed [equal relevant]]]]. cbn in equal. now subst. Qed.
+Proof. intros [_ [s' [typed [[equal relevant]]]]]. cbn in equal. now subst. Qed.
 
 Lemma computational_context_relevances {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ Γ Δ} :
   wf_local Σ (Γ ,,, Δ) -> All computational_decl_relevance Δ.

@@ -25,6 +25,8 @@ PCUIC_DEFINITIONS = (
 )
 
 CASES = {
+    "pcuic-lift-sorting": ("From MetaRocq.PCUIC Require Import PCUICAst.",
+                           "Definition subject := @PCUICEnvTyping.lift_sorting."),
     "pcuic-isarity": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.isArity."),
     "pcuic-typing": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.typing."),
     "pcuic-conversion": (PCUIC_IMPORT, "Definition subject := @cumulSpec0."),
@@ -32,6 +34,10 @@ CASES = {
     "pcuic-definitions": (PCUIC_IMPORT, "\n".join(
         "Definition subject_" + name + " := @PCUICTyping." + name + "."
         for name in PCUIC_DEFINITIONS)),
+    "boxed-prop": ("From MetaRocq.Utils Require Import MRSquash.",
+                   "Polymorphic Definition lifted@{u} (P : Prop) : Type@{u} := Box@{u} P.\n"
+                   "Definition packed (P : Prop) (p : P) : Box P := box p.\n"
+                   "Definition unpacked (P : Prop) (b : Box P) : P := unbox b."),
     "rocq-prop": ("", "Unset Elimination Schemes.\nInductive subject : Prop := witness."),
     "natural": ("", "Definition subject := Nat.add."),
     "ground-product": ("", "Definition subject := (O, O)."),

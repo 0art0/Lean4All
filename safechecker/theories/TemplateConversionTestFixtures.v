@@ -192,7 +192,7 @@ Proof.
  { constructor; [exact typed_test_context_wf|]. split; [exact tt|].
    exists transport_dependent_product_sort. split.
    - exact (cumul_typing wfΣ _ Conv _ _ _ transport_dependent_conversion).1.
-   - split; reflexivity. }
+   - constructor; split; reflexivity. }
  constructor; [exact function_context|]. apply transport_dependent_assumption.
  exact (type_Rel Σ _ 1 typed_test_decl function_context eq_refl).
 Qed.
@@ -247,7 +247,7 @@ Proof.
    (Judge (Some a) (tRel 2) (Some Sort.type0) (Some Relevant))).
  { split; [exact typed|]. exists Sort.type0. split.
    - exact (type_Rel Σ _ 2 typed_test_decl transport_dependent_context_wf eq_refl).
-   - split; reflexivity. }
+   - constructor; split; reflexivity. }
  pose proof (extended := localenv_cons_def (na := typed_test_name) transport_dependent_context_wf declaration).
  change (typing Σ transport_dependent_context (transport_dependent_identity_let a) ((tRel 3){0 := a})).
  eapply type_LetIn; [exact declaration| |].

@@ -141,7 +141,7 @@ Proof.
  - exact (conv_subst_identity w).
  - pose proof (All_local_env_tip w).1 as wt.
    specialize (ih wt).
-   destruct (All_local_env_tip w).2 as [hb [s' [hA [eqs rel]]]].
+   destruct (All_local_env_tip w).2 as [hb [s' [hA [[eqs rel]]]]].
    cbn in eqs. noconf eqs.
    pose proof (typing_subst_congr hA _ _ _ _ _ ih) as convA.
    rw subst_ids in convA. cbn in convA.

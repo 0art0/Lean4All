@@ -295,21 +295,21 @@ Proof.
     rw -erasedA -(trans_local_assumption na sa A Γ).
     apply ih. apply All_local_env_snoc; [exact wfΓ|].
     split; [exact tt|]. exists sa. split; [exact typedA|].
-    split; [reflexivity|exact rel].
+    constructor; split; [reflexivity|exact rel].
   - cbn [template_direct_infer_terms direct_cast_view].
     apply (direct_lambda_correct wfΣ hInj hNorm hComparison translated conversion); [now apply ih|].
     intros sa A typedA erasedA rel.
     rw -erasedA -(trans_local_assumption na sa A Γ).
     apply ih. apply All_local_env_snoc; [exact wfΓ|].
     split; [exact tt|]. exists sa. split; [exact typedA|].
-    split; [reflexivity|exact rel].
+    constructor; split; [reflexivity|exact rel].
   - cbn [template_direct_infer_terms direct_cast_view].
     apply (direct_let_correct wfΣ hInj hNorm hComparison translated conversion); [now apply ih|now apply ih|].
     intros s b A typedA typedb erasedA erasedb rel.
     rw -erasedA -erasedb -(trans_local_definition na s b A Γ).
     apply ih. apply All_local_env_snoc; [exact wfΓ|].
     split; [exact typedb|]. exists s. split; [exact typedA|].
-    split; [reflexivity|exact rel].
+    constructor; split; [reflexivity|exact rel].
   - cbn [template_direct_infer_terms direct_cast_view].
     destruct (Ast.isApp raw) eqn:canonical;
       [exists None; split; [apply hasdef_ret|exact I]|].

@@ -53,7 +53,7 @@ Lemma relevant_loop_type_typed Γ (local:wf_local cycle_env Γ):
 Proof. apply type_Prod;[exact(loop_B_judgment _ local)|exact(loop_B _ (loop_B_local _ local))]. Qed.
 Lemma relevant_loop_type_judgment Γ (local:wf_local cycle_env Γ):
  lift_typing typing cycle_env Γ(j_vass_s cycle_name relevant_loop_type (Sort.sort_of_product Sort.type0 Sort.type0)).
-Proof. split;[exact tt|]. exists(Sort.sort_of_product Sort.type0 Sort.type0). split;[exact(relevant_loop_type_typed _ local)|]. split;reflexivity. Qed.
+Proof. split;[exact tt|]. exists(Sort.sort_of_product Sort.type0 Sort.type0). split;[exact(relevant_loop_type_typed _ local)|]. constructor;split;reflexivity. Qed.
 Lemma relevant_loop_fix_local : wf_local cycle_env(fix_context [relevant_loop_def]).
 Proof. change(wf_local cycle_env [vass cycle_name (Sort.sort_of_product Sort.type0 Sort.type0) relevant_loop_type]).
  constructor;[constructor|exact(relevant_loop_type_judgment _ localenv_nil)]. Qed.
@@ -83,7 +83,7 @@ Proof.
  - reflexivity.
  - constructor;[exact(relevant_loop_type_judgment _ localenv_nil)|constructor].
  - constructor;[|constructor]. split;[exact relevant_loop_body_typed|]. exists(Sort.sort_of_product Sort.type0 Sort.type0).
-   split;[exact(relevant_loop_type_typed _ relevant_loop_fix_local)|]. split;[exact I|reflexivity].
+   split;[exact(relevant_loop_type_typed _ relevant_loop_fix_local)|]. constructor;split;[exact I|reflexivity].
  - reflexivity.
  - constructor.
 Qed.

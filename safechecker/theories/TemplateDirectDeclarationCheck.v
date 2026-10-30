@@ -277,13 +277,13 @@ Proof.
       * destruct soundb as [[b [typedb erasedb]]]. apply sq. exists A, (Some b).
         split; [split|]; [|exact erasedA|now cbn; rw erasedb].
         split; [exact typedb|]. exists s. split; [exact typedA|].
-        split; [reflexivity|]. now apply eqb_eq in rel.
+        constructor; split; [reflexivity|]. now apply eqb_eq in rel.
     + exists None. split; [|exact I]. eapply direct_bind_some; [exact sorted|]. rw rel -erasedA.
       now apply direct_bind_none.
   - exists (Some s). split.
     + eapply direct_bind_some; [exact sorted|]. rw rel. apply hasdef_ret.
     + apply sq. exists A, None. split; [split|]; [|exact erasedA|reflexivity].
-      split; [exact tt|]. exists s. split; [exact typedA|]. split; [reflexivity|]. now apply eqb_eq in rel.
+      split; [exact tt|]. exists s. split; [exact typedA|]. constructor; split; [reflexivity|]. now apply eqb_eq in rel.
 Qed.
 
 Lemma direct_context_correct Γ (wfΓ : wf_local Σ Γ) raw :
@@ -442,7 +442,7 @@ Proof.
             cst_relevance := rel; cst_quot := Some k |}.
   split.
   - split.
-    + split; [exact tt|]. exists (quot_sort q m e k). split; [exact typed|]. split; [exact I|exact hrel].
+    + split; [exact tt|]. exists (quot_sort q m e k). split; [exact typed|]. constructor; split; [exact I|exact hrel].
     + cbn. split; [reflexivity|]. split; [now apply PCUICEnvironment.quot_universesb_spec|].
       split; [|exact names]. unfold quot_schema. now rw hrq hrm hre.
   - unfold trans_constant_body, direct_constant_view. cbn. now rw hty.
@@ -469,8 +469,8 @@ Proof.
   exists {| cst_type := A; cst_body := b; cst_universes := raw.(Ast.Env.cst_universes);
     cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None |}. split.
   - split; [|exact I].
-    destruct typed as [value [r [typeA [equal rel]]]]. cbn in equal, rel. subst r.
-    split; [exact value|]. exists s. split; [exact typeA|]. split; [exact I|exact rel].
+    destruct typed as [value [r [typeA [[equal rel]]]]]. cbn in equal, rel. subst r.
+    split; [exact value|]. exists s. split; [exact typeA|]. constructor; split; [exact I|exact rel].
   - unfold trans_constant_body, direct_constant_view. rw erasedA erasedb. cbn. now rw plain.
 Qed.
 End Correctness.
@@ -490,7 +490,7 @@ Lemma direct_declaration_complete Γ relevance A b s
   exists r, direct_declaration declarations universes valid_sort valid_instance guard
     (trans_local Γ) relevance (trans A) (option_map trans b) ↦ Some r /\ compare_sort Σ Conv s r.
 Proof.
-  destruct typed as [typedb [sa [typedA [equal rel]]]]. cbn in equal, rel. subst sa.
+  destruct typed as [typedb [sa [typedA [[equal rel]]]]]. cbn in equal, rel. subst sa.
   pose proof (readyA := template_direct_infer_terms_complete settings typedA).
   destruct (direct_sort_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity) (direct_complete_heads settings)
     settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
@@ -515,7 +515,7 @@ Proof.
   - destruct (All_local_env_tip typed) as [tail decl].
     destruct (ih tail) as [erased [ss computed]].
     destruct (direct_declaration_complete _ _ _ _ _ decl) as [r [checked same]].
-    pose proof decl as decl0. destruct decl0 as [typedb [sa [typedA [equal rel]]]].
+    pose proof decl as decl0. destruct decl0 as [typedb [sa [typedA [[equal rel]]]]].
     cbn in equal, rel. subst sa.
     pose proof (viewA := direct_cast_view_typed_erasure settings typedA).
     assert (viewb : option_map (direct_cast_view declarations valid_instance) (option_map trans b) = option_map trans b).
@@ -612,7 +612,7 @@ Lemma direct_constant_declaration_complete (forward : direct_forward_translation
   exists s, direct_constant_declaration declarations universes valid_sort valid_instance guard
     Σ.1.(retroknowledge) kn (trans_constant_body d) ↦ Some s.
 Proof.
-  destruct typed as [[body [s [sorted [unused rel]]]] quot].
+  destruct typed as [[body [s [sorted [[unused rel]]]]] quot].
   destruct d as [ty bd univs rl qt]. cbn in body, sorted, rel, quot.
   unfold direct_constant_declaration. cbn [Ast.Env.cst_quot trans_constant_body].
   split.
@@ -647,7 +647,7 @@ Proof.
       have -> : direct_quot_checks a b c d e f g h i j = true by exact checks
     end.
     apply hasdef_ret.
-  - destruct (direct_declaration_complete [] rl ty bd s (body, (s; (sorted, (conj eq_refl rel)))))
+  - destruct (direct_declaration_complete [] rl ty bd s (body, (s; (sorted, (box (conj eq_refl rel))))))
       as [r [checked same]].
     exists r. exact checked.
 Qed.

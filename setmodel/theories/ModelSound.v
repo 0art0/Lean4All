@@ -510,7 +510,7 @@ Section Sound.
     lift_typing0 Q (Judge tm A (Some s) r) ->
     Q A (tSort s) × option_default (fun t => Q t A) tm unit.
   Proof.
-    intros [h1 [s' [h2 [e _]]]]. cbn in e. subst s'. split; [exact h2|exact h1].
+    intros [h1 [s' [h2 [[e _]]]]]. cbn in e. subst s'. split; [exact h2|exact h1].
   Qed.
 
   (** ** The typed replacement property

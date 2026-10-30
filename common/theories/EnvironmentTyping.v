@@ -357,11 +357,13 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
   Definition lift_wfbu_term wfb_term wfb_univ (j : judgment) := option_default wfb_term (j_term j) true && wfb_term (j_typ j) && option_default wfb_univ (j_univ j) true.
 
+  (** Logical side conditions are explicit Type-valued data, rather than
+      propositions supplied to a Type-polymorphic product. *)
   Definition lift_sorting checking sorting : judgment -> Type :=
     fun j => option_default (fun tm => checking tm (j_typ j)) (j_term j) (unit : Type) ×
                                 ∑ s, sorting (j_typ j) s ×
-                                  option_default (fun u => u = s) (j_univ j) True /\
-                                  isSortRelOpt s (j_rel j).
+                                  Box (option_default (fun u => u = s) (j_univ j) True /\
+                                       isSortRelOpt s (j_rel j)).
 
   Abbreviation lift_sorting1 checking sorting := (fun Γ => lift_sorting (checking Γ) (sorting Γ)).
   Abbreviation lift_sorting2 checking sorting := (fun Σ Γ => lift_sorting (checking Σ Γ) (sorting Σ Γ)).
@@ -456,25 +458,27 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
   Definition unlift_TypUniv {Pc Ps tm ty u r} :
     lift_sorting Pc Ps (Judge tm ty (Some u) r) ->
     Ps ty u
-    := fun H => eq_rect_r _ H.2.π2.1 H.2.π2.2.p1.
+    := fun H => eq_rect_r _ H.2.π2.1 (unbox H.2.π2.2).p1.
 
   Definition lift_sorting_extract {c s tm ty r} (w : lift_sorting c s (Judge tm ty None r)) :
     lift_sorting c s (Judge tm ty (Some w.2.π1) r)
-    := (w.1, (w.2.π1; (w.2.π2.1, (conj eq_refl w.2.π2.2.p2)))).
+    := (w.1, (w.2.π1; (w.2.π2.1, (box (conj eq_refl (unbox w.2.π2.2).p2))))).
 
   Lemma lift_sorting_forget_univ {Pc Ps tm ty u r} :
     lift_sorting Pc Ps (Judge tm ty u r) ->
     lift_sorting Pc Ps (Judge tm ty None r).
   Proof.
-    intros (? & ? & ? & ? & ?).
-    repeat (eexists; tea).
+    intros (checked & s & sorted & conditions).
+    split; [exact checked|].
+    exists s. split; [exact sorted|].
+    exact (box_map (fun h => conj I h.p2) conditions).
   Qed.
 
   Lemma lift_sorting_forget_body {Pc Ps tm ty u r} :
     lift_sorting Pc Ps (Judge tm ty u r) ->
     lift_sorting Pc Ps (Judge None ty u r).
   Proof.
-    intros (? & ? & ? & ? & ?).
+    intros (? & ? & ? & [[? ?]]).
     repeat (eexists; tea).
   Qed.
 
@@ -482,7 +486,7 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     lift_sorting Pc Ps (Judge tm ty u r) ->
     lift_sorting Pc Ps (Judge tm ty u None).
   Proof.
-    intros (? & ? & ? & ? & ?).
+    intros (? & ? & ? & [[? ?]]).
     repeat (eexists; tea).
   Qed.
 
@@ -493,7 +497,7 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     (Ps t s -> isSortRelOpt s r -> ∑ s', Qs t' s' × isSortRelOpt s' r') ->
     lift_sorting Qc Qs (Judge tm' t' None r').
   Proof.
-    intros (? & ? & Hs & e & er) s HPQc HPQs.
+    intros (? & ? & Hs & [[e er]]) s HPQc HPQs.
     split.
     - destruct tm, tm' => //=. now apply HPQc.
     - specialize (HPQs Hs er) as (s' & H & He).
@@ -522,11 +526,11 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     (Ps t s -> Qs (f t) (fu s)) ->
     lift_sorting Qc Qs (Judge (option_map f tm) (f t) (option_map fu u) r).
   Proof.
-    intros ?? (? & ? & Hs & e & er) s Hr HPQc HPQs.
+    intros ?? (? & ? & Hs & [[e er]]) s Hr HPQc HPQs.
     split.
     - destruct tm => //=. now apply HPQc.
     - eexists. split; [now apply HPQs|].
-      split.
+      constructor; split.
       + destruct u => //.
         cbn. f_equal => //.
       + destruct r => //.
@@ -669,7 +673,7 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     (forall u, Q (tSort u) -> Q' u) ->
     lift_wfu_term Q Q' j.
   Proof.
-    intros (Htm & s & Hty & e & er) HPQ HQQ'.
+    intros (Htm & s & Hty & [[e er]]) HPQ HQQ'.
     repeat split.
     - destruct j_term => //=. eapply fst, HPQ, Htm.
     - eapply fst, HPQ, Hty.
