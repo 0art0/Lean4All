@@ -34,6 +34,32 @@ CASES = {
     "pcuic-definitions": (PCUIC_IMPORT, "\n".join(
         "Definition subject_" + name + " := @PCUICTyping." + name + "."
         for name in PCUIC_DEFINITIONS)),
+    "boxed-noconfusion": ("From MetaRocq.Utils Require Import MRNoConfusion.",
+                          "Definition package := @MRNoConfusion.NoConfusionPackage.\n"
+                          "Definition eliminate := @MRNoConfusion.apply_noConfusion."),
+    "boxed-noconfusion-derived": (
+        "From Equations Require Import Equations.\n"
+        "From MetaRocq.Utils Require Import MRNoConfusion.",
+        "Unset Elimination Schemes.\nInductive sample := zero | next : sample -> sample.\n"
+        "Derive NoConfusion for sample.\n"
+        "Lemma next_injective a b : next a = next b -> a = b.\n"
+        "Proof. intro h; noconf h; reflexivity. Qed.\n"
+        "Definition next_boxed a b (h : next a = next b) : Box (a = b).\n"
+        "Proof. noconf h; constructor; reflexivity. Defined."),
+    "boxed-noconfusion-partial": (
+        "From MetaRocq.SafeChecker Require Import PartialFixpointGraph.",
+        "Definition package := @PartialFixpointGraph.NoConfusionPackage_orec.\n"
+        "Definition homogeneous := @PartialFixpointGraph.NoConfusionHomPackage_orec."),
+    "boxed-noconfusion-byte": (
+        "From MetaRocq.Utils Require Import ByteCompareSpec.",
+        "Definition subject := @ByteCompareSpec.compare_eq."),
+    "boxed-noconfusion-indexed": (
+        "From Equations Require Import Equations.\n"
+        "From MetaRocq.Utils Require Import MRNoConfusion.",
+        "Unset Elimination Schemes.\nInductive indexed (A : Type) : nat -> Type :=\n"
+        "| empty : indexed A 0\n"
+        "| more : forall n, A -> indexed A n -> indexed A (S n).\n"
+        "Derive Signature NoConfusionHom for indexed."),
     "boxed-prop": ("From MetaRocq.Utils Require Import MRSquash.",
                    "Polymorphic Definition lifted@{u} (P : Prop) : Type@{u} := Box@{u} P.\n"
                    "Definition packed (P : Prop) (p : P) : Box P := box p.\n"

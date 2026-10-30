@@ -26,6 +26,8 @@ Inductive cumul_ctx_inst (cumul : context -> term -> term -> term -> Type)
 | cumul_ctx_inst_def na s b t inst inst' Δ :
     cumul_ctx_inst cumul Γ inst inst' (subst_telescope [b] 0 Δ) ->
     cumul_ctx_inst cumul Γ inst inst' (vdef na s b t :: Δ).
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive Signature NoConfusion for cumul_ctx_inst.
 Scheme All for cumul_ctx_inst.
 

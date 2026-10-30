@@ -12,6 +12,8 @@ Record array_model {term : Type} :=
     array_default : term;
     array_value : list term }.
 (* Scheme All for array_model. *)
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion for array_model.
 
 Arguments array_model : clear implicits.

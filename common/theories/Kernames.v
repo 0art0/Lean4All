@@ -19,6 +19,8 @@ Definition qualid  := string. (* e.g. Datatypes.nat *)
     order is reversed to improve sharing. E.g. A.B.C is ["C";"B";"A"] *)
 Definition dirpath := list ident.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Module IdentOT := StringOT.
 Module IdentOTOrig := OrdersAlt.Backport_OT IdentOT.
 

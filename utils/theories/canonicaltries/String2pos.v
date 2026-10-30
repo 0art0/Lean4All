@@ -3,6 +3,7 @@
 
 From Stdlib Require Import String Ascii ZArith Extraction.
 From Equations Require Import Equations.
+From MetaRocq.Utils Require Export MRNoConfusion.
 
 Inductive positive : Set :=
   | xI : positive -> positive

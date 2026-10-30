@@ -61,6 +61,8 @@ Proof.
     intros []; constructor; [apply auxt|apply aux_indices].
 Defined.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion NoConfusionHom for term.
 
 (** The equality is evaluated by [vm_compute] in the conversion tests, which

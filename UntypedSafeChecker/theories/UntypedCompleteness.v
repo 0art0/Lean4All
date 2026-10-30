@@ -26,6 +26,8 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSplitTotality.TemplateConversionTwoContextsTotal.
 Set Default Goal Selector "!".
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Module C := TypingCertificates.
 Derive NoConfusion NoConfusionHom for orec.
 

@@ -46,6 +46,8 @@ Record app_annot_ {term} := mk_app_annot {
   aa_cod : term ;
   aa_arg : term }.
 #[local] Unset Primitive Projections.
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion for app_annot_.
 Arguments app_annot_ : clear implicits.
 Arguments mk_app_annot {_}.

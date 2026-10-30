@@ -183,6 +183,8 @@ Inductive eq_decl_upto_names : context_decl -> context_decl -> Type :=
     eq_binder_annot na na' -> eq_decl_upto_names (vass na s T) (vass na' s T)
   | compare_vdef {na na' s b T} :
     eq_binder_annot na na' -> eq_decl_upto_names (vdef na s b T) (vdef na' s b T).
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive Signature NoConfusion for eq_decl_upto_names.
 #[global] Hint Constructors eq_decl_upto_names : pcuic.
 

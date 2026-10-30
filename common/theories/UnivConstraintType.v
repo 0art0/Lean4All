@@ -5,6 +5,8 @@ From MetaRocq.Common Require Import BasicAst config.
 From Stdlib Require Import ssreflect.
 
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Module ConstraintType.
   Inductive t_ : Set := Le | Eq.
   Derive NoConfusion EqDec for t_.

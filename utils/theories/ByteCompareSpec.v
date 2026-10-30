@@ -2,10 +2,12 @@ From Stdlib Require Import Strings.Byte NArith Eqdep_dec.
 From MetaRocq.Utils Require Import ReflectEq ByteCompare.
 From Equations Require Import Equations.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion for comparison.
 
 Section ByteNoConf.
-  Local Ltac solve_noconf ::= idtac.
+  Local Ltac Equations.Init.solve_noconf ::= idtac.
   (** The NoConfusion definition is quite large, so we define a much more compact version of it that is nevertheless convertible *)
   Definition eta_byte {A} (f : forall b : byte, A b) (b : byte) : A b
     := Eval cbv in
@@ -25,11 +27,13 @@ Section ByteNoConf.
     destruct b; cbn; exact I.
   Defined.
   Next Obligation.
-    lazymatch goal with |- ?f _ _ ?g = ?e => generalize g; revert e end; intros e g; subst; revert e.
+    lazymatch goal with |- box (?f _ _ ?g) = box ?e => generalize g; revert e end; intros e g; subst; revert e.
     destruct b; vm_compute; intros []; reflexivity.
   Qed.
   Next Obligation.
-    apply UIP_dec, byte_eq_dec.
+    lazymatch goal with |- box ?e = _ => rewrite <- (box_eq_transport e) end.
+    symmetry. exact (@eq_rect_eq_dec byte byte_eq_dec b
+      (fun c => Box (b = c)) (box eq_refl) _).
   Qed.
 End ByteNoConf.
 

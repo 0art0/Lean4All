@@ -42,6 +42,8 @@ Record valuation_inf :=
 Class EvaluableInf (A : Type) := val_inf : valuation_inf -> A -> option nat.
 
 (** Levels are Set or Level or lvar *)
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Module Level.
   Inductive t_ : Set :=
   | lzero
@@ -1090,6 +1092,8 @@ Variant opt_variance :=
 Inductive universes_decl : Type :=
 | Monomorphic_ctx
 | Polymorphic_ctx (cst : AUContext.t).
+
+From MetaRocq.Utils Require Import MRNoConfusion.
 
 Derive NoConfusion for universes_decl.
 

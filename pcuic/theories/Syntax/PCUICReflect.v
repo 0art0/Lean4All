@@ -46,6 +46,8 @@ Local Ltac term_dec_tac term_dec :=
          | x : projection, y : projection |- _ => fcase (eq_dec x y)
          end.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion NoConfusionHom for term.
 
 (** The conjunctions below are written as [if] rather than [andb]. Call-by-value
@@ -139,10 +141,10 @@ Proof.
   intros eqpq; split; intros []; constructor; intuition.
 Qed.
 
-Lemma reflectProp_noConfusion {A} {noconf : NoConfusionPackage A} (x y : A) b : reflectProp (x = y) b <-> reflectProp (NoConfusion x y) b.
+Lemma reflectProp_noConfusion {A} {noconf : MRNoConfusion.NoConfusionPackage A} (x y : A) b : reflectProp (x = y) b <-> reflectProp (MRNoConfusion.NoConfusion x y) b.
 Proof.
   eapply reflectProp_equiv.
-  split. eapply noConfusion_inv. eapply noConfusion.
+  split. eapply MRNoConfusion.noConfusion_inv. eapply MRNoConfusion.noConfusion.
 Qed.
 
 Lemma reflect_prop_list {A} {l l' : list A} {p : A -> A -> bool} :

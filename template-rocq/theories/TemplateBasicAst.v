@@ -17,6 +17,8 @@ Arguments dtype {term} _.
 Arguments dbody {term} _.
 Arguments rarg {term} _.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion for def.
 #[global] Instance def_eq_dec {A} : Classes.EqDec A -> Classes.EqDec (def A).
 Proof. ltac:(Equations.Prop.Tactics.eqdec_proof). Qed.

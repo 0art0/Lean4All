@@ -19,6 +19,8 @@ Arguments All {A} P%_type _.
 Arguments All_nil {_ _}.
 Arguments All_cons {_ _ _ _}.
 (* Scheme All for All. *)
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive Signature NoConfusion for All.
 #[global] Hint Constructors All : core.
 

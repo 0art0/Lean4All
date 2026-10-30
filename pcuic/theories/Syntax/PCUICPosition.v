@@ -18,6 +18,8 @@ Inductive context_decl_choice :=
 | choose_decl_body
 | choose_decl_type.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion NoConfusionHom EqDec for context_decl_choice.
 
 Definition context_choice := nat * context_decl_choice.

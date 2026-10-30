@@ -9,6 +9,8 @@ From Equations Require Import Equations.
 Inductive name : Set :=
 | nAnon
 | nNamed (_ : ident).
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion EqDec for name.
 
 Inductive relevance : Set := Relevant | Irrelevant.

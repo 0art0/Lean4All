@@ -3,6 +3,11 @@
     result type need not be one of the recursive request's response types. *)
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.
+From MetaRocq.Utils Require Import MRNoConfusion.
+
+(** The external Partial package supplies instances for Equations' original
+    class. Derive local instances for the boxed compatibility interface. *)
+Derive NoConfusion NoConfusionHom for orec.
 Set Default Goal Selector "!".
 
 Section Graph.

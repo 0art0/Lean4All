@@ -14,6 +14,8 @@ Next Obligation.
   now apply (Numbers.Cyclic.Int63.Uint63.eqb_false_spec x y) in eq.
 Qed.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion EqDec for SpecFloat.spec_float.
 
 Local Obligation Tactic := idtac.

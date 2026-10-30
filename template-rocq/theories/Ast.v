@@ -25,6 +25,8 @@ Record predicate {term} := mk_predicate {
 Arguments predicate : clear implicits.
 Arguments mk_predicate {_}.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion for predicate.
 Global Instance predicate_eq_dec term :
   Classes.EqDec term ->

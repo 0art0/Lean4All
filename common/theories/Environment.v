@@ -6,6 +6,8 @@ From Equations.Prop Require Import Classes EqDecInstances.
 
 Ltac Tauto.intuition_solver ::= auto with *.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Module Type Term.
 
   Parameter Inline term : Type.

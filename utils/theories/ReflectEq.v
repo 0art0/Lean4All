@@ -1,5 +1,6 @@
 From Stdlib Require Import ssreflect ssrbool List.
 From Equations Require Import Equations.
+From MetaRocq.Utils Require Export MRNoConfusion.
 Import ListNotations.
 
 (* Some reflection / EqDec lemmata *)

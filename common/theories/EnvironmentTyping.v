@@ -5,6 +5,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst UnivConstraintType Universes Environment Reflect Primitive.
 From Equations Require Import Equations.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Module Lookup (T : Term) (E : EnvironmentSig T).
 
   Import T E.

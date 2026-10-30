@@ -143,6 +143,8 @@ Ltac cofix_spine_inj :=
       noconf he
   end.
 
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Module Export NormalizationJudgments.
 
 (** All mutually recursive normalization judgments share one index, as in

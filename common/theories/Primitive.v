@@ -9,4 +9,6 @@ Variant prim_tag :=
   | primFloat
   | primString
   | primArray.
+From MetaRocq.Utils Require Import MRNoConfusion.
+
 Derive NoConfusion EqDec for prim_tag.

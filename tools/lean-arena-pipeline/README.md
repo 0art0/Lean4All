@@ -136,14 +136,50 @@ The `boxed-prop` probe exercises the explicit embedding
 `unbox` operations. `lift_sorting` stores its logical side conditions in
 `Box`, avoiding an implicit use of `Prop` as a `Type`-valued product
 component. The universe is explicit in the probe so that it does not also
-request unrelated universe cumulativity. This repository-owned change does
-not modify Equations' external `NoConfusionPackage`.
+request unrelated universe cumulativity.
 The focused `pcuic-lift-sorting` probe checks the changed definition and its
 dependency closure. It passes the separate universe-bypassed diagnostic
 (335 declarations), while the normal run still stops earlier at
 `LevelExprSet.Raw.elt`. Diagnostic acceptance is not a soundness claim for
-the original environment. With the same diagnostic, `pcuic-typing` now passes
-`lift_sorting` and stops at the external `Equations.Prop.Classes.NoConfusionPackage`.
+the original environment. Before the compatibility layer below, the same
+diagnostic passed `lift_sorting` and stopped at the external
+`Equations.Prop.Classes.NoConfusionPackage`.
+
+`MRNoConfusion` supplies a repository-local replacement for that package.
+Its discrimination relation stays in `Prop`, while section/retraction laws
+compare `box`ed proofs. Its elimination interface transports over `Box`,
+and its derivation tactics keep propositional elimination motives boxed
+until elimination is complete. The `noconf` tactic similarly boxes a
+propositional motive and restores the original goal after elimination.
+Repository derivation sites explicitly import this layer after Equations; the installed dependency is unchanged. The layer
+supports both `Derive NoConfusion` and `Derive NoConfusionHom`, including
+indexed families, without proof irrelevance or additional axioms.
+
+The `boxed-noconfusion`, `boxed-noconfusion-derived`, and
+`boxed-noconfusion-indexed` probes check the package/eliminator, an ordinary
+instance with constructor injectivity, and an indexed instance respectively.
+All three pass the separate universe-bypassed diagnostic. The
+`boxed-noconfusion-byte` probe additionally checks `ByteCompareSpec.compare_eq`,
+including its use of `noconf`; it also passes that diagnostic. Normal checking
+still encounters the independent universe/template-specialization boundary;
+these diagnostic results do not establish ordinary checker acceptance.
+With the compatibility layer, the larger `pcuic-typing` diagnostic passes
+the former package failure and reaches `LevelSet.Raw.join` (the recursive
+argument type is hidden by an alias). With the final `noconf` wrapper,
+`pcuic-conversion` passes `ByteCompareSpec.compare_eq` and reaches the external
+`Stdlib.PArith.BinPos.Pos.peano_ind`. These results do not establish full
+self-checking.
+The indexed fixture disables automatically generated elimination schemes
+so that the probe targets the derived package rather than unrelated SProp
+schemes. Generic Equations elimination on proposition-valued hypotheses can
+still introduce proposition-valued sigma fields; replacing that broader
+interface is separate from this no-confusion compatibility layer.
+
+`PartialFixpointGraph` derives matching local instances for external
+`Partial.orec`, preserving its dependent-elimination proofs. The
+`boxed-noconfusion-partial` probe records a separate earlier rejection at
+`Partial.Util.hProp`, whose original definition uses equality on a
+proposition-valued carrier; this external definition is unchanged.
 
 ## Sort specialization
 

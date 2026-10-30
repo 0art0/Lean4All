@@ -1,6 +1,7 @@
 From Corelib Require Import ssreflect ssrfun.
 From Stdlib Require Import Ascii String ZArith Lia Morphisms.
 From Equations Require Import Equations.
+From MetaRocq.Utils Require Export MRNoConfusion.
 Set Equations Transparent.
 
 (* Do not change, [ascii_dec] and [string_dec] are extracted specifically *)

@@ -23,6 +23,7 @@ theories/MRProd.v
 theories/MRPred.v
 theories/MRRelations.v
 theories/MRSquash.v
+theories/MRNoConfusion.v
 theories/MRString.v
 theories/MRUtils.v
 theories/ReflectEq.v
