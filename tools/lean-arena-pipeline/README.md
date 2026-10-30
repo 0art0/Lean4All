@@ -41,6 +41,9 @@ The default checker and `METALEAN_CHECKER=nested` use nested positivity;
 is rejection; an interrupted or nonterminating run gives no rejection verdict.
 The runtime accepts no kernel certificate; acceptance soundness assumes that
 certificate separately, including guard correctness.
+`METALEAN_SORT_MODE=sprop` (the default) selects the sort discipline used by
+Lean imports; `METALEAN_SORT_MODE=rocq` selects ordinary Rocq `Prop`. Use the
+latter when probing this repository's Rocq definitions.
 
 ## Layout
 
@@ -82,6 +85,85 @@ variables: `METALEAN_BISECT=1`
 goes straight to Template syntax through MetaLean's
 `tools/lean-template-import` (build it with that directory's `build.sh`;
 `METALEAN_SOURCE` selects the checkout). The default, `host`, is the path above.
+
+## Repository self-checking probes
+
+With local `.vo` files and a built plugin, run:
+
+```sh
+python3 tools/lean-arena-pipeline/selfcheck.py \
+  --plugin-lib /path/to/plugin/_build/install/default/lib \
+  --output /tmp/rocq4all-selfcheck --timeout 180
+```
+
+This runs aliases of the checker definition, its soundness theorem, and smaller
+controls through the recursive quoter and extracted checker in Rocq mode.
+Each alias brings its transitive dependencies, including opaque proof bodies.
+It is not an exhaustive traversal of all repository declarations. `--case`
+selects individual probes. Sources, logs, and `results.json` are retained;
+rejection, quoting refusal, compilation errors, and timeouts have separate
+statuses. Any non-acceptance gives the script a nonzero exit code.
+
+Self-checking is not yet established. `Nat.add` and the Rocq `Prop` control
+are accepted. `MRProd.map_pair` is rejected at its dependency
+`Corelib.Init.Datatypes.fst`: the quoter emits template inductives as
+monomorphic, losing the specialization used by their clients. The preceding
+`prod` declaration passes after repairing its universe-level footprint.
+Even the ground pair probe is rejected at its wrapper definition.
+
+Sort-polymorphism specialization now makes the `ssr_have_upoly` probe pass.
+The checker-definition and soundness-theorem probes still exceed their
+180-second limits; a timeout is neither acceptance nor rejection. The
+`pcuic-typing`, `pcuic-conversion`, `pcuic-wf`, and `pcuic-definitions` cases
+probe the declarative theory separately; `pcuic-isarity` is a smaller control.
+The last collects the 22 explicit
+computational/inductive definitions and positivity instance in
+`PCUICTyping.v`, rather than claiming coverage of its imported module exports
+or all its lemmas. Their dependencies are quoted with proof bodies.
+
+In the recorded run, all four larger PCUIC probes exceeded 180 seconds.
+`typing` quotation itself completed in about 10 seconds. Its 2,735-declaration
+closure has 334 global universe levels and 7,014 constraints; validating that
+universe context alone also exceeded a 60-second diagnostic run, without
+checking any declarations. The smaller `isArity` probe returned rejection:
+its first failing dependency is `MetaRocq.Common.Universes.LevelExprSet.Raw.elt`,
+the alias `(Level.t * nat)`. This is a dependency/universe-translation boundary,
+not a reported failure of the `typing` inductive's positivity. These results
+do not establish acceptance of `PCUICTyping.v`.
+
+## Sort specialization
+
+The arena quoter duplicates a sort-polymorphic declaration for each concrete
+quality vector reached by quotation. `__sort_P`, `__sort_S`, and `__sort_T`
+encode `Prop`, `SProp`, and `Type`; names are checked against existing and
+already generated declarations. Copies share universe-level polymorphism,
+so different universe instances of the same quality vector reuse a copy.
+Definition bodies, including opaque proofs, are specialized along with their
+types. Inductive copies specialize constructor and projection metadata,
+relevance, and elimination permissions; references in constructors, matches,
+and projections select the same copy. Quality elimination constraints are
+checked before removing quality binders. Unresolved qualities cause refusal.
+
+An explicitly requested polymorphic root has no caller choosing its sorts,
+so the adapter enumerates all constraint-satisfying concrete quality vectors.
+It does not silently omit instances incompatible with the selected target
+sort discipline. Consequently, a root requiring both `Prop` and `SProp`
+instances may still be rejected by either target mode. Concrete dependencies
+using `Prop`/`Type` or `SProp`/`Type` are tested separately. Template universe
+polymorphism remains a different translation problem.
+
+Run the adapter regressions with a freshly built plugin:
+
+```sh
+python3 tools/lean-arena-pipeline/test-sort-specialization.py \
+  --plugin-lib /path/to/plugin/_build/install/default/lib
+```
+
+They cover multiple quality vectors, universe-level reuse, name collisions,
+opaque definitions, mutual inductives, matches, recursive functions,
+primitive projections, computation equalities, and constrained root selection.
+The equality fixture uses an explicitly universe-polymorphic inductive to
+avoid the separate template-polymorphism limitation.
 
 ## Historical annotated-checker comparisons
 

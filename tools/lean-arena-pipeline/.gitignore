@@ -16,6 +16,7 @@
 !/extraction-plugin/
 /extraction-plugin/_build/
 !/patches/
+!/tests/
 !/plugin/
 /plugin/_build/
 !/reference/
