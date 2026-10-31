@@ -11,7 +11,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateNestedPositivity
  TemplateNestedPositivityTotal TemplateNestedPositivityTotalReflection
  TemplateNestedPositivityCorrectness TemplateNestedPositivityAPI TemplateNestedPositivityExhaustive
- TemplateNestedPositivityExhaustiveTotal TemplateNestedPositivityExhaustiveCorrectness TemplateNestedPositivityExhaustiveCompleteness TemplateNestedPositivityExecutionCompleteness.
+ TemplateNestedPositivityExhaustiveTotal TemplateNestedPositivityExhaustiveCorrectness TemplateNestedPositivityExhaustiveCompleteness TemplateNestedPositivityExecutionCompleteness TemplateNestedPositivityFixfree.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -68,32 +68,36 @@ Proof.
  exact(template_nested_exhaustive_block_sound wfΣ hInj hHeads kn md wfAr fresh declarations translated rawmd
    instance bodycount arities inputs execution).
 Qed.
-Theorem check_template_nested_exhaustive_defined_block_iff rawmd terminates
+Theorem check_template_nested_exhaustive_defined_block_correct rawmd terminates
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (arities:map(fun body=>(rawmd.(Ast.Env.ind_npars)+template_assumptions body.(Ast.Env.ind_indices))%nat)
    rawmd.(Ast.Env.ind_bodies)=map ind_realargs md.(ind_bodies))
  (inputs:All2i(fun i raw body=>All2(nested_constructor_input (Σ:=Σ) kn md i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies)) :
- check_template_nested_exhaustive_defined_block declarations kn rawmd terminates=true <->
- ∥ Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
-   body.(ind_ctors)) 0 md.(ind_bodies) ∥.
+ (check_template_nested_exhaustive_defined_block declarations kn rawmd terminates=true ->
+  ∥ Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies) ∥) /\ (∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies) ∥ ->
+  check_template_nested_exhaustive_defined_block declarations kn rawmd terminates=true).
 Proof.
- eapply nested_executed_block_iff;try eassumption.
+ eapply nested_executed_block_correct;try eassumption.
  apply check_template_nested_exhaustive_defined_block_executes.
 Qed.
-Theorem check_template_nested_exhaustive_block_iff rawmd certificate
+Theorem check_template_nested_exhaustive_block_correct rawmd certificate
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (arities:map(fun body=>(rawmd.(Ast.Env.ind_npars)+template_assumptions body.(Ast.Env.ind_indices))%nat)
    rawmd.(Ast.Env.ind_bodies)=map ind_realargs md.(ind_bodies))
  (inputs:All2i(fun i raw body=>All2(nested_constructor_input (Σ:=Σ) kn md i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies)) :
- check_template_nested_exhaustive_block declarations kn rawmd certificate=true <->
- ∥ Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
-   body.(ind_ctors)) 0 md.(ind_bodies) ∥.
+ (check_template_nested_exhaustive_block declarations kn rawmd certificate=true ->
+  ∥ Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies) ∥) /\ (∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies) ∥ ->
+  check_template_nested_exhaustive_block declarations kn rawmd certificate=true).
 Proof.
- eapply nested_executed_block_iff;try eassumption.
+ eapply nested_executed_block_correct;try eassumption.
  apply check_template_nested_exhaustive_block_executes.
 Qed.
 End Soundness.

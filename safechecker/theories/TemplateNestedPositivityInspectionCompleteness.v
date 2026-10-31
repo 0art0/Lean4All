@@ -287,14 +287,15 @@ Proof.
 Qed.
 
 Theorem nested_normal_constructor_graph_complete i Γ t
- (positive:nested_positive_constructor Σ kn md i Γ t)(free:nested_outer_fixfree Σ kn md positive) :
+ (positive:nested_positive_constructor Σ kn md i Γ t)(nofix:nested_outer_fixfree Σ kn md positive) :
  Acc(nested_inspection_descent declarations kn)
   (nt_constructor [] #|Γ| (mkInd kn i) (abstract_ind_instance md) false(trans t)) ->
  nested_reduction_metadata Σ.1 t ->
  graph worker(nt_constructor [] #|Γ| (mkInd kn i) (abstract_ind_instance md) false(trans t)) true.
 Proof.
+ revert nofix.
  induction positive as [Γ args free|Γ na sA sB A B positiveA positiveB ih|Γ na sort b A B T positive ih];
- intros accessible valid_term.
+ intros nofix accessible valid_term; cbn in nofix.
  - pose proof(nested_free_arguments kn Γ args free) as absent.
    unfold graph,worker. cbn[nested_template_body]. unfold nested_template_constructor_body.
    cbn[trans]. destruct args; cbn[map Ast.mkApps AstUtils.decompose_app] in absent |- *;
@@ -309,8 +310,8 @@ Proof.
      (nt_constructor [] #|Γ| (mkInd kn i)(abstract_ind_instance md) false(trans(tProd na sA sB A B)))).
    { apply nid_constructor_body. }
    pose proof(nested_normal_inspection_complete _ (Acc_inv accessible domain_edge)
-     Γ A eq_refl eq_refl All_nil valid_A positiveA) as domain.
-   pose proof(ih (Acc_inv accessible body_edge)
+     Γ A eq_refl eq_refl All_nil valid_A positiveA (proj1 nofix)) as domain.
+   pose proof(ih (proj2 nofix) (Acc_inv accessible body_edge)
      valid_B) as body.
    unfold graph,worker. cbn[nested_template_body nested_template_constructor_body trans].
    apply orec_returns_graph. eapply returns_call; [exact domain|].
@@ -321,7 +322,7 @@ Proof.
      (nt_constructor [] #|Γ| (mkInd kn i)(abstract_ind_instance md) false(trans(subst0 [b] B)))
      (nt_constructor [] #|Γ| (mkInd kn i)(abstract_ind_instance md) false(trans(tLetIn na sort b A B T)))).
    { rw trans_subst. apply nid_constructor_let. }
-   pose proof(ih (Acc_inv accessible edge) valid_next) as accepted.
+   pose proof(ih nofix (Acc_inv accessible edge) valid_next) as accepted.
    unfold graph,worker. cbn[nested_template_body nested_template_constructor_body trans].
    rw -(trans_subst B [b] 0). apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
 Qed.
@@ -407,7 +408,7 @@ Proof.
  eapply template_nested_normal_bodies_complete; eassumption.
 Qed.
 
-Theorem check_template_nested_normal_block_iff rawmd certificate
+Theorem check_template_nested_normal_block_correct rawmd certificate
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (arities:map(fun body=>(rawmd.(Ast.Env.ind_npars)+template_assumptions body.(Ast.Env.ind_indices))%nat)
@@ -415,9 +416,12 @@ Theorem check_template_nested_normal_block_iff rawmd certificate
  (inputs:All2i(fun i raw body=>All2(nested_constructor_input (Σ:=Σ) kn md i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies))
   :
- check_template_nested_positive_block declarations kn rawmd certificate=true <->
- ∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
-    body.(ind_ctors)) 0 md.(ind_bodies) ∥.
+ (check_template_nested_positive_block declarations kn rawmd certificate=true ->
+  ∥ Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies) ∥) /\
+ (∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies) ∥ ->
+  check_template_nested_positive_block declarations kn rawmd certificate=true).
 Proof.
  split.
  - exact(check_template_nested_positive_block_sound wfΣ hInj hHeads kn md wfAr fresh declarations translated

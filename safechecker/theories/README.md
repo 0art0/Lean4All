@@ -404,14 +404,17 @@ positivity. `run_template_nested_preserves_direct_acceptance` supplies a
 successful partial execution for every input accepted by that ordinary checker.
 
 `TemplateNestedInductiveExecution.v` proves that every completed check of a
-well-formed nested inductive returns its exact erasure. It uses constructor-list
+well-formed nested inductive whose block is fixpoint-free (`nested_block_fixfree`)
+returns its exact erasure. It uses constructor-list
 result completeness and shares sort/projection completion through
 `direct_finish_constructor_metadata_complete`. `TemplateNestedKernelExecution.v`
 lifts this through constants, dependency lists and entire environments, with no
-ordinary-positivity restriction. Its `check_template_nested_kernel_environment_iff`
-characterizes exact acceptance as existence of a well-formed PCUIC environment
-with that erasure; its rejection corollary excludes such an environment whenever
-the checker returns `None`. These results use existing normalization, comparison
+ordinary-positivity restriction. Its `check_template_nested_kernel_environment_correct`
+shows that exact acceptance yields a well-formed PCUIC environment with that
+erasure, and conversely that such an environment is accepted when every
+inductive block is fixpoint-free at its prefix (`nested_env_fixfree`); its
+rejection corollary excludes such a fixpoint-free environment whenever the
+checker returns `None`. These results use existing normalization, comparison
 and guard completeness, plus the API's explicit definedness proof. They do not
 derive universal definedness.
 
@@ -746,10 +749,11 @@ instantiated-container, outer-constructor, constructor-list and whole-block
 acceptance from nested positivity. Active heads remain globally missing as fresh
 markers are added. The proof carries computational metadata through every field,
 so the former reachable-request guard hypothesis is removed.
-`check_template_nested_normal_block_iff` combines this completeness with block
+`check_template_nested_normal_block_correct` combines this completeness with block
 soundness: for typed checked inputs, normal original constructor sources and an
-existing termination certificate, the Boolean API accepts exactly the declaratively
-positive block. Source normality and recursive inspection accessibility remain
+existing termination certificate, acceptance implies declarative positivity, and
+every block with fixpoint-free positivity derivations (`nested_fixfree_constructor`)
+is accepted. Source normality and recursive inspection accessibility remain
 explicit obligations; no separate guard-passage premise or stronger public kernel
 assumption is required.
 
@@ -856,15 +860,18 @@ guard.
 postconditions of completed candidate and prefix searches, without requiring
 termination of unexplored calls. ExecutionCompleteness lifts them through all
 recursive argument/container calls and initial constructor/body lists. Its
-`nested_executed_block_iff` proves that **any returned Boolean** agrees exactly
-with the full declarative criterion on typed inputs: neither source accessibility
-nor inspection accessibility is a premise. Rejection is therefore justified as
-well as acceptance. This is correctness of completed executions, not a proof that
-every execution completes.
+`nested_executed_block_correct` proves that **any returned Boolean** is correct on
+typed inputs: acceptance implies the full declarative criterion, and rejection
+refutes every fixpoint-free derivation (`TemplateNestedPositivityFixfree.v`).
+Inside an opened container the checker refuses to unfold a fixpoint, so it can
+reject blocks whose only derivations unfold one there. Neither source
+accessibility nor inspection accessibility is a premise. This is correctness of
+completed executions, not a proof that every execution completes.
 
-`check_template_nested_exhaustive_defined_block_iff` exposes this characterization
-for any proof of definedness; callers need not construct the stronger accessibility
-certificate. The existing certificate-based API and its iff remain available.
+`check_template_nested_exhaustive_defined_block_correct` exposes this for any
+proof of definedness; callers need not construct the stronger accessibility
+certificate. The certificate-based `check_template_nested_exhaustive_block_correct`
+remains available.
 In Prop mode, source accessibility follows from existing kernel assumptions;
 repeated-opening accessibility and general definedness remain to be proved.
 

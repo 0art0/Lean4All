@@ -302,7 +302,7 @@ Proof.
  unfold template_nested_exhaustive_block in execution. rw arities in execution.
  eapply nested_executed_bodies_complete;eassumption.
 Qed.
-Theorem nested_executed_block_iff rawmd
+Theorem nested_executed_block_correct rawmd
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (arities:map(fun body=>(rawmd.(Ast.Env.ind_npars)+template_assumptions body.(Ast.Env.ind_indices))%nat)
