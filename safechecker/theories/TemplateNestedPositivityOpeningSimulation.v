@@ -227,7 +227,7 @@ Proof.
  eapply All_impl; [exact fresh|]. intros cd absent. now rw no_ind_occ_trans in absent.
 Qed.
 
-Lemma nested_declarative_normal_open_complete heads Γ name u args container body nrec
+Lemma nested_declarative_normal_open_complete (Pc:list nesting_head->context->inductive->Instance.t->term->Type) heads Γ name u args container body nrec
  (declared:declared_inductive Σ (mkInd name 0) container body)
  (single:container.(ind_bodies)=[body])
  (indices:nested_indices_nonrecursive kn u container.(ind_params)(firstn container.(ind_npars) args) body)
@@ -253,7 +253,7 @@ Lemma nested_declarative_normal_open_complete heads Γ name u args container bod
     abstract_nested_constructor Σ (mkInd name 0) marker (abstract_ind_instance container) nrec
      (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
-    nested_positive_container Σ kn md ((marker,u)::heads) Γ marker u
+    Pc ((marker,u)::heads) Γ marker u
      (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted)) body.(ind_ctors))
  (complete:forall selected,
    nested_template_freshb declarations kn selected heads(map trans args)
@@ -262,7 +262,7 @@ Lemma nested_declarative_normal_open_complete heads Γ name u args container bod
     abstract_nested_constructor Σ (mkInd name 0) (mkInd selected 0) (abstract_ind_instance container) nrec
      (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted ->
-    nested_positive_container Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
+    Pc ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
      (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted) ->
     graph worker(nt_constructor ((mkInd selected 0,u)::heads) #|Γ| (mkInd selected 0) u true
      (trans(nested_constructor_instance u(firstn container.(ind_npars) args) abstracted))) true) :
@@ -292,7 +292,7 @@ Proof.
    apply sq. exists nrec. split; [exact candidate|].
    destruct(nested_opening_payload_trans wfΣ hInj hHeads translated name u args container body rawmd rawbody
        (mkInd selected 0) nrec
-       (fun abstracted=>nested_positive_container Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
+       (fun abstracted=>Pc ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
           (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted))
        (fun output=>graph worker(nt_constructor ((mkInd selected 0,u)::heads) #|Γ| (mkInd selected 0) u true output) true)
        declared parameters block metadata_one fields) as [executions].

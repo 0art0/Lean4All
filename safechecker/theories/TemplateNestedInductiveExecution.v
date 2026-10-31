@@ -27,7 +27,7 @@ Local Open Scope type_scope.
 From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCompleteness
  TemplateStagedBlockConstructors TemplateNestedInductiveCheck TemplateNestedInductiveTyping TemplateNestedInductiveCorrectness
  TemplateNestedPositivity TemplateNestedPositivityRawSoundness TemplateNestedPositivityTypedCorrectness
- TemplateNestedPositivityTypedExecutionCompleteness TemplateDirectKernelEnvironment PCUICNestedPositivityConstructorShape.
+ TemplateNestedPositivityTypedExecutionCompleteness TemplateNestedPositivityFixfree TemplateDirectKernelEnvironment PCUICNestedPositivityConstructorShape.
 Import TemplateConversionEnvironment.
 
 Lemma nested_direct_bind_known_some {A B}(p:partial(option A))(k:A->partial(option B)) x result:
@@ -47,6 +47,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
   ds (translated : staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds).
+Context (fixfree : nested_block_fixfree (cumulSpec0 typing) Σ kn md).
 Context (kernel:direct_kernel_assumptions)
  (fresh:lookup_env Σ kn=None)
  (completed:trans_global_decls Σ.1.(declarations)=Some(staged_completed_view ds))
@@ -54,6 +55,7 @@ Context (kernel:direct_kernel_assumptions)
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|).
 Lemma nested_finish_constructor_execution_complete i body raw datas result
+    (free : All (fun cd => nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type)) body.(ind_ctors))
     (valid : on_ind_body (lift_typing typing) Σ kn md i body)
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
     (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
@@ -79,8 +81,7 @@ Proof.
    destruct(ih(TemplateDirectBlockPositivity.All_tl formed))as[tail].
    apply sq. constructor;[split;[split|];assumption|exact tail]. }
  destruct inputs as[inputs].
- assert(positive:All(fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i []cd.(cstr_type))body.(ind_ctors)).
- { eapply All_impl;[exact formed|]. intros cd [[typed shape]positive]. exact positive. }
+ pose proof free as positive.
  unfold nested_finish_constructor_checks in execution.
  cbv beta iota zeta delta[trans_mutual_signature signature_bodies signature_params]in execution.
  rw (direct_arities_signature_counts Σ kn md(direct_arities_formation Σ kn md own wfAr))in execution.
@@ -139,6 +140,7 @@ Proof.
     unfold staged_block_constructors, staged_prepared_block_constructors.
     rw (staged_quot_names_translated _ _ translated). exact checked. }
   pose proof(nested_direct_bind_known_some _ _ datas result first execution)as finished.
+  pose proof (fixfree i body selected) as free.
   eapply nested_finish_constructor_execution_complete; eassumption.
 Qed.
 
@@ -170,6 +172,7 @@ Theorem nested_inductive_execution_complete {cf : checker_flags} {gc : GuardChec
     kn md raw result (own : md.(ind_universes) = Σ.2)
     (fresh : fresh_global kn Σ.1.(declarations)) (universesValid : on_udecl Σ.1.(universes) md.(ind_universes))
     (valid : on_inductive (lift_typing typing) Σ kn md)
+    (fixfree : nested_block_fixfree (cumulSpec0 typing) Σ kn md)
     (erased : trans_minductive_body kn md = Some raw) :
   nested_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ result -> result=Some raw.
 Proof.
@@ -207,7 +210,7 @@ Proof.
   unfold direct_bind in rest. apply nested_partial_bind_inv in rest as[bodies[checked returned]].
   assert(bodies=Some raw.(Ast.Env.ind_bodies)).
   { eapply(nested_inductive_bodies_execution_complete Σ kn md wfΣ wfAr own hInjAr hNormAr hComparisonAr
-      _ pending kernel missing prefixCompleted raw instance bodycount
+      _ pending fixfree kernel missing prefixCompleted raw instance bodycount
       (direct_sortb use_sprop(global_ext_levels(arities_env Σ kn md)))(direct_sortb_spec(arities_env Σ kn md))
       _ guardPending completePending 0 md.(ind_bodies)raw.(Ast.Env.ind_bodies)
       (direct_all_bodies_selected md.(ind_bodies))(onInductives valid)(direct_translated_bodies kn md raw erased));

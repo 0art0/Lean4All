@@ -30,7 +30,7 @@ Lemma nested_typed_argument_reduction_accessible declarations constraints kn hea
    (nt_argument heads depth next)):
  Acc(nested_typed_inspection_descent declarations constraints kn)(nt_argument heads depth t).
 Proof.
- constructor. intros child edge. inversion edge;subst;clear edge.
+ constructor. intros child edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
  - discriminate reduced.
  - cbn[nested_template_reduct nested_template_reduction_guard direct_positivity_reduct]in reduced.
    injection reduced as <-. exact normal.
@@ -45,7 +45,7 @@ Lemma nested_typed_constructor_reduction_accessible declarations constraints kn 
    (nt_constructor heads depth head u true next)):
  Acc(nested_typed_inspection_descent declarations constraints kn)(nt_constructor heads depth head u true t).
 Proof.
- constructor. intros child edge. inversion edge;subst;clear edge.
+ constructor. intros child edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
  - discriminate reduced.
  - discriminate reduced.
  - cbn[nested_template_reduct nested_template_reduction_guard direct_positivity_reduct]in reduced.

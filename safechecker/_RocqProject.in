@@ -386,6 +386,7 @@ theories/TemplateNestedPositivityExhaustiveOrdinary.v
 theories/TemplateNestedPositivityExhaustiveEvidence.v
 theories/TemplateNestedPositivityExecutionPost.v
 theories/TemplateNestedPositivityExecutionOpening.v
+theories/TemplateNestedPositivityFixfree.v
 theories/TemplateNestedPositivityExecutionCompleteness.v
 
 theories/TemplateNestedInductiveExecution.v

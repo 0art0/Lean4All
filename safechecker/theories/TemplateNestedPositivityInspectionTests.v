@@ -135,45 +135,17 @@ Proof.
  - exact(loop_abstraction marker).
 Qed.
 
-Lemma loop_field_root_accessible heads
- (accessible:Acc(nested_inspection_descent loop_declarations nested_env_tree_kn)
-   (nt_argument heads 0 loop_field)) :
- Acc(nested_inspection_descent loop_declarations nested_env_tree_kn)
-   (nt_argument heads 0 loop_root).
+(** The loop's field is a fixpoint application.  The field is only inspected
+    after the container [Loop] has been opened, and inside an opened container
+    the checker refuses to unfold a fixpoint, so the former infinite descent
+    stops here. *)
+Lemma loop_fixpoint_refused_when_opened heads
+ (opened:nested_opened nested_env_tree_kn heads=true) :
+ nested_inspection_reduct loop_declarations nested_env_tree_kn heads loop_field=None.
 Proof.
- pose (first:=match loop_after_fix with Some t=>t|None=>loop_root end).
- pose (second:=match loop_after_beta with Some t=>t|None=>loop_root end).
- eapply Acc_inv with (x:=nt_argument heads 0 second).
- - eapply Acc_inv with (x:=nt_argument heads 0 first).
-   + eapply Acc_inv; [exact accessible|].
-     apply nid_argument_reduction; vm_compute; reflexivity.
-   + apply nid_argument_reduction; vm_compute; reflexivity.
- - apply nid_argument_reduction; vm_compute; reflexivity.
-Defined.
-
-Theorem loop_inspection_not_accessible (heads:list nested_template_head)
- (inactive:existsb(fun h=>eqb h (mkInd loop_kn 0,[])) heads=false) :
- ~Acc(nested_inspection_descent loop_declarations nested_env_tree_kn)
-   (nt_argument heads 0 loop_root).
-Proof.
- revert heads inactive. unfold not. fix descend 3. intros heads inactive accessible.
- destruct(nested_template_fresh_total loop_declarations nested_env_tree_kn [] [0]
-   heads [loop_function] [loop_source] (nested_env_tree_kn.1,(nested_env_tree_kn.2++"_nested")%bs))
-   as [marker generated].
- pose proof(nested_template_fresh_sound loop_declarations nested_env_tree_kn [] [0]
-   _ _ _ _ _ generated) as fresh.
- pose proof(loop_marker_not_owner _ _ fresh) as different.
- assert(inactive':existsb(fun h=>eqb h (mkInd loop_kn 0,[])) ((mkInd marker 0,[])::heads)=false).
- { change(eqb (mkInd marker 0,([]:Instance.t)) (mkInd loop_kn 0,([]:Instance.t)) ||
-     existsb(fun h=>eqb h (mkInd loop_kn 0,[])) heads=false).
-   destruct(eqb (mkInd marker 0,([]:Instance.t)) (mkInd loop_kn 0,([]:Instance.t))) eqn:same.
-   - apply eqb_eq in same. inversion same. contradiction.
-   - exact inactive. }
- destruct accessible as [below].
- specialize(below _ (loop_open_edge _ _ inactive fresh)).
- destruct below as [below].
- specialize(below _ (nid_constructor_domain _ _ _ _ _ _ _ _ _ _)).
- exact(descend _ inactive' (loop_field_root_accessible _ below)).
+ unfold nested_inspection_reduct.
+ replace(nested_elimination_head loop_field) with true by (vm_compute; reflexivity).
+ rw opened. reflexivity.
 Qed.
 
 Lemma loop_declared_sources_accessible : nested_sources_accessible loop_declarations nested_env_tree_kn.
@@ -194,15 +166,10 @@ Proof.
    + destruct index; discriminate found.
 Qed.
 
-Example loop_sources_do_not_imply_field_accessibility :
+Example loop_sources_and_normal_root :
  nested_sources_accessible loop_declarations nested_env_tree_kn *
- nested_abstraction_normal loop_declarations loop_root *
- (~Acc(nested_inspection_descent loop_declarations nested_env_tree_kn)
-   (nt_argument [] 0 loop_root)).
-Proof. split.
- - split; [exact loop_declared_sources_accessible|exact loop_root_normal].
- - apply loop_inspection_not_accessible. reflexivity.
-Qed.
+ nested_abstraction_normal loop_declarations loop_root.
+Proof. split; [exact loop_declared_sources_accessible|exact loop_root_normal]. Qed.
 
 Lemma loop_abstraction_executes marker :
  template_nested_positivity loop_declarations nested_env_tree_kn [] [0]

@@ -97,8 +97,8 @@ Theorem nested_typed_application_field_container_accessible heads depth ind u f 
  Acc descent(nt_argument heads depth(Ast.mkApps(Ast.tInd ind u)[trans f;trans actual])).
 Proof.
  destruct container as[md[body[lookup[npars fields]]]].
- constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge.
- - match goal with step:nested_template_reduct _ _=Some _ |- _=>discriminate step end.
+ constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
+ - match goal with step:nested_inspection_reduct _ _ _ _=Some _ |- _=>apply nested_inspection_reduct_selected in step;discriminate step | step:nested_template_reduct _ _=Some _ |- _=>discriminate step end.
  - match goal with shape:AstUtils.decompose_app _=(_,_) |- _=>
      cbn[AstUtils.decompose_app]in shape;injection shape as <- <- end.
    match goal with found:template_inductive declarations ind=Some _ |- _=>

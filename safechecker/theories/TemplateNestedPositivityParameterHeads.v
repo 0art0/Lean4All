@@ -56,6 +56,21 @@ Lemma nested_heads_incl_cons (head:nested_template_head) small large
  (included:incl small large):incl(head::small)(head::large).
 Proof. intros h[<-|member];[now left|right;now apply included]. Qed.
 
+Lemma nested_inspection_reduct_heads_incl declarations kn small large t result
+ (included:incl small large)
+ (reduced:nested_inspection_reduct declarations kn large t=Some result):
+ nested_inspection_reduct declarations kn small t=Some result.
+Proof.
+ unfold nested_inspection_reduct in *.
+ destruct(nested_elimination_head t);cbn in *;[|exact reduced].
+ destruct(nested_opened kn large)eqn:open_large;[discriminate reduced|].
+ destruct(nested_opened kn small)eqn:open_small;[|exact reduced].
+ unfold nested_opened in *. apply existsb_exists in open_small as[h[member test]].
+ assert(contra:existsb(fun h=>negb(eqb(fst h).(inductive_mind)kn))large=true)
+   by(apply existsb_exists;exists h;split;[now apply included|exact test]).
+ congruence.
+Qed.
+
 Section Transport.
 Context(declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)(kn:kername).
 Let descent:=nested_typed_inspection_descent declarations constraints kn.
@@ -67,7 +82,7 @@ Lemma nested_typed_inspection_heads_step small large child
 Proof.
  destruct edge;inversion extended;subst.
  all: eexists;split;[|econstructor;first[eassumption|eapply nested_heads_incl_cons;eassumption]].
- all: econstructor;eauto using nested_heads_inactive_incl,nested_fresh_heads_incl.
+ all: econstructor;eauto using nested_heads_inactive_incl,nested_fresh_heads_incl,nested_inspection_reduct_heads_incl.
 Qed.
 
 Theorem nested_typed_inspection_heads_accessible small
@@ -100,7 +115,7 @@ Lemma nested_typed_argument_active_accessible (heads:list nested_template_head) 
  Acc descent(nt_argument heads depth(Ast.mkApps(Ast.tInd ind u)args)).
 Proof.
  constructor. intros child edge. destruct args;cbn[Ast.mkApps]in edge;
- inversion edge;subst;clear edge.
+ inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
  all: try match goal with reduced:nested_template_reduct _ _=Some _ |- _ =>
    cbn[nested_template_reduct nested_template_reduction_guard direct_positivity_reduct]in reduced;
    discriminate reduced end.
@@ -113,7 +128,7 @@ Lemma nested_typed_constructor_inductive_accessible heads depth head u reduce in
  Acc descent(nt_constructor heads depth head u reduce(Ast.mkApps(Ast.tInd ind v)args)).
 Proof.
  constructor. intros child edge. destruct args;cbn[Ast.mkApps]in edge;
- inversion edge;subst;clear edge.
+ inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
  all: match goal with reduced:nested_template_reduct _ _=Some _ |- _ =>
    cbn[nested_template_reduct nested_template_reduction_guard direct_positivity_reduct]in reduced;
    discriminate reduced end.

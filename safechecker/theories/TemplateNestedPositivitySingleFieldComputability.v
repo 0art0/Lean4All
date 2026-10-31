@@ -77,7 +77,7 @@ Lemma nested_typed_constructor_product_accessible heads depth head u reduce na A
  Acc descent(nt_constructor heads depth head u reduce(Ast.tProd na A B)).
 Proof.
  constructor. intros child edge. inversion edge;subst;clear edge;try assumption.
- match goal with step:nested_template_reduct _ _=Some _ |- _=>discriminate step end.
+ match goal with step:nested_inspection_reduct _ _ _ _=Some _ |- _=>apply nested_inspection_reduct_selected in step;discriminate step | step:nested_template_reduct _ _=Some _ |- _=>discriminate step end.
 Qed.
 
 Lemma nested_typed_instantiated_inductive_accessible heads depth head u reduce actual v ind w args:
@@ -121,8 +121,8 @@ Theorem nested_typed_single_field_container_accessible heads depth ind u actual
  Acc descent(nt_argument heads depth(Ast.mkApps(Ast.tInd ind u)[trans actual])).
 Proof.
  destruct container as[md[body[lookup[npars fields]]]].
- constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge.
- - match goal with step:nested_template_reduct _ _=Some _ |- _=>discriminate step end.
+ constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
+ - match goal with step:nested_inspection_reduct _ _ _ _=Some _ |- _=>apply nested_inspection_reduct_selected in step;discriminate step | step:nested_template_reduct _ _=Some _ |- _=>discriminate step end.
  - match goal with shape:AstUtils.decompose_app _=(_,_) |- _=>
      cbn[AstUtils.decompose_app]in shape;injection shape as <- <- end.
    match goal with found:template_inductive declarations ind=Some _ |- _=>

@@ -21,6 +21,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivityAbstractionReflection PCUICPositivityReduce PartialFixpointGraph
  TemplateNestedPositivityCorrectness TemplateNestedPositivityAPI TemplateBlockReadback TemplateIndCheck
  PCUICNestedPositivityReductionMetadata TemplateNestedPositivityGuardConditions.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityFixfree.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionBlock.
@@ -80,10 +81,10 @@ Definition nested_request_complete q : Prop :=
  match q with
  | nt_argument heads depth raw=>forall Γ t, #|Γ|=depth -> trans t=raw ->
    All(fun h=>lookup_env Σ h.1.(inductive_mind)=None) heads ->
-   nested_reduction_metadata Σ.1 t -> nested_positive_argument Σ kn md heads Γ t -> graph worker(nt_argument heads depth raw) true
+   nested_reduction_metadata Σ.1 t -> forall p:nested_positive_argument Σ kn md heads Γ t, nested_argument_fixfree Σ kn md p -> graph worker(nt_argument heads depth raw) true
  | nt_constructor heads depth head u true raw=>forall Γ t, #|Γ|=depth -> trans t=raw ->
    All(fun h=>lookup_env Σ h.1.(inductive_mind)=None) heads ->
-   nested_reduction_metadata Σ.1 t -> nested_positive_container Σ kn md heads Γ head u t -> graph worker(nt_constructor heads depth head u true raw) true
+   nested_reduction_metadata Σ.1 t -> forall p:nested_positive_container Σ kn md heads Γ head u t, nested_container_fixfree Σ kn md p -> graph worker(nt_constructor heads depth head u true raw) true
  | _=>True end.
 
 Lemma nested_declared_head_inactive (heads:list nesting_head) ind (u:Instance.t) container body
@@ -106,8 +107,8 @@ Proof.
  - assert(interpret:forall (incoming_heads:list nesting_head) Γ t,
      incoming_heads=heads -> #|Γ|=depth -> trans t=raw ->
      All(fun h=>lookup_env Σ h.1.(inductive_mind)=None) incoming_heads ->
-     nested_reduction_metadata Σ.1 t -> nested_positive_argument Σ kn md incoming_heads Γ t -> graph worker(nt_argument heads depth raw) true).
-   { fix complete 9. intros incoming_heads Γ t heads_equal scoped erased missing valid_term positive.
+     nested_reduction_metadata Σ.1 t -> forall positive:nested_positive_argument Σ kn md incoming_heads Γ t, nested_argument_fixfree Σ kn md positive -> graph worker(nt_argument heads depth raw) true).
+   { fix complete 9. intros incoming_heads Γ t heads_equal scoped erased missing valid_term positive fixfree.
    rw -erased.
    destruct(nested_template_absent kn depth(trans t)) eqn:present.
    { now apply nested_argument_absent_complete. }
@@ -119,7 +120,7 @@ Proof.
     |heads0 Γ0 t0 reduct reduction positive
     |heads0 Γ0 ind u args member free
     |heads0 Γ0 ind u args container body nrec declared single indices index foreign parameters bounded arity absent closed positive].
-   all: subst heads0.
+   all: subst heads0. all: cbn[nested_argument_fixfree] in fixfree.
    + rw -scoped (nested_absent_trans kn Γ0 t0 free) in present; discriminate.
    + cbn[trans]. apply nested_argument_occurrence_complete.
      * exact(proj1 current).
@@ -131,7 +132,7 @@ Proof.
      { rw -erased. cbn[trans]. apply nid_argument_product; [exact present|].
        rw -scoped. now apply nested_absent_trans. }
      pose proof(ih _ edge
-       (vass na sA A::Γ0) B (f_equal S scoped) eq_refl missing valid_B positive) as accepted.
+       (vass na sA A::Γ0) B (f_equal S scoped) eq_refl missing valid_B positive fixfree) as accepted.
      unfold graph,worker. cbn[nested_template_body]. unfold nested_template_argument_body.
      rw present. cbn[trans]. rw -scoped (nested_absent_trans kn Γ0 A free).
      rw -scoped in accepted.
@@ -142,19 +143,20 @@ Proof.
        (nt_argument heads depth(trans(subst0 [b] B)))(nt_argument heads depth raw)).
      { rw -erased trans_subst. now apply nid_argument_let. }
      pose proof(ih _ edge
-       Γ0 (subst0 [b] B) scoped eq_refl missing valid_next positive) as accepted.
+       Γ0 (subst0 [b] B) scoped eq_refl missing valid_next positive fixfree) as accepted.
      unfold graph,worker. cbn[nested_template_body]. unfold nested_template_argument_body.
      rw present. cbn[trans]. rw -(trans_subst B [b] 0).
      apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
    + destruct reduction as [t0|t0 next reduct step tail].
-     * rw erased. exact(complete heads Γ0 t0 eq_refl scoped erased missing valid_term positive).
+     * rw erased. exact(complete heads Γ0 t0 eq_refl scoped erased missing valid_term positive (proj2 fixfree)).
      * pose proof(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term) as raw_step.
+       pose proof(eq_trans(nested_inspection_reduct_ungated _ _ _ _ (proj1 (proj1 fixfree))) raw_step) as gated_step.
        pose proof(nested_reduction_metadata_step wfΣ _ _ _ step valid_term) as valid_next.
        assert(edge:nested_inspection_descent declarations kn
          (nt_argument heads depth(trans next))(nt_argument heads depth raw)).
        { rw -erased. now apply nid_argument_reduction. }
        pose proof(ih _ edge
-         Γ0 next scoped eq_refl missing valid_next (npa_reduction _ _ _ _ _ _ _ tail positive)) as accepted.
+         Γ0 next scoped eq_refl missing valid_next (npa_reduction _ _ _ _ _ _ _ tail positive) (conj (proj2 (proj1 fixfree)) (proj2 fixfree))) as accepted.
        eapply nested_argument_step_complete; eassumption.
    + cbn[trans]. apply nested_argument_active_complete; [exact member|].
      rw -scoped. now apply nested_free_arguments.
@@ -167,8 +169,9 @@ Proof.
      rw sources in source_normal. rw single in metadata.
      pose proof(nested_declared_body_sources_typed (wfΣ:=wfΣ) name container body declared) as source_types.
      rw -scoped in present |- *.
-     eapply(nested_declarative_normal_open_complete wfΣ hInj hHeads translated kn md heads Γ0 name u args
+     eapply(nested_declarative_normal_open_complete wfΣ hInj hHeads translated kn md (nested_fixfree_container Σ kn md) heads Γ0 name u args
        container body nrec); try eassumption.
+     all: try (intros marker h1 h2 h3 h4 h5 h6; exact(nested_fixfree_opening_pack Σ kn md _ _ _ _ _ _ _ (positive marker h1 h2 h3 h4 h5 h6) (fixfree marker h1 h2 h3 h4 h5 h6))).
      * rw scoped erased. constructor. exact smaller.
      * exact nested_normal_sources_accessible.
      * intros selected fresh cd member abstracted abstraction field_positive.
@@ -209,23 +212,23 @@ Proof.
            exact(nested_typed_reduction_metadata (Σ:=(Σ.1,container.(ind_universes))) wfΣ source_typed).
          - apply All_forallb, All_firstn. now apply forallb_All. }
        rw scoped. exact(ih _ edge
-         Γ0 _ scoped eq_refl missing_extended valid_field field_positive).
-   } intros Γ t scoped erased missing valid_term positive.
-   exact(interpret heads Γ t eq_refl scoped erased missing valid_term positive).
+         Γ0 _ scoped eq_refl missing_extended valid_field (projT1 field_positive) (projT2 field_positive)).
+   } intros Γ t scoped erased missing valid_term positive fixfree.
+   exact(interpret heads Γ t eq_refl scoped erased missing valid_term positive fixfree).
  - destruct reduce; [|exact I].
    assert(interpret:forall (incoming_heads:list nesting_head) incoming_head incoming_u Γ t,
      incoming_heads=heads -> incoming_head=head -> incoming_u=u -> #|Γ|=depth -> trans t=raw ->
      All(fun h=>lookup_env Σ h.1.(inductive_mind)=None) incoming_heads ->
-     nested_reduction_metadata Σ.1 t -> nested_positive_container Σ kn md incoming_heads Γ incoming_head incoming_u t ->
+     nested_reduction_metadata Σ.1 t -> forall positive:nested_positive_container Σ kn md incoming_heads Γ incoming_head incoming_u t, nested_container_fixfree Σ kn md positive ->
      graph worker(nt_constructor heads depth head u true raw) true).
    { fix complete 13. intros incoming_heads incoming_head incoming_u Γ t
-       heads_equal head_equal instance_equal scoped erased missing valid_term positive. rw -erased.
+       heads_equal head_equal instance_equal scoped erased missing valid_term positive fixfree. rw -erased.
    destruct positive as
     [heads0 Γ0 marker u0 args free
     |heads0 Γ0 marker u0 na sA sB A B positiveA positiveB
     |heads0 Γ0 marker u0 na sort b A B T positive
     |heads0 Γ0 marker u0 t0 reduct reduction positive].
-   all: subst heads0 marker u0.
+   all: subst heads0 marker u0. all: cbn[nested_container_fixfree] in fixfree.
    + pose proof(nested_free_arguments kn Γ0 args free) as absent. rw scoped in absent.
      unfold graph,worker. cbn[nested_template_body]. unfold nested_template_constructor_body.
      cbn[trans]. destruct args; cbn[map Ast.mkApps AstUtils.decompose_app] in absent |- *;
@@ -239,9 +242,9 @@ Proof.
        (nt_constructor heads depth head u true raw)).
      { rw -erased. apply nid_constructor_body. }
      pose proof(ih _ domain_edge
-       Γ0 A scoped eq_refl missing valid_A positiveA) as domain.
+       Γ0 A scoped eq_refl missing valid_A positiveA (proj1 fixfree)) as domain.
      pose proof(ih _ body_edge
-       (vass na sA A::Γ0) B (f_equal S scoped) eq_refl missing valid_B positiveB) as body.
+       (vass na sA A::Γ0) B (f_equal S scoped) eq_refl missing valid_B positiveB (proj2 fixfree)) as body.
      unfold graph,worker. cbn[nested_template_body nested_template_constructor_body trans].
      apply orec_returns_graph. eapply returns_call; [exact domain|].
      eapply returns_call; [exact body|constructor].
@@ -252,26 +255,27 @@ Proof.
        (nt_constructor heads depth head u true raw)).
      { rw -erased trans_subst. apply nid_constructor_let. }
      pose proof(ih _ edge
-       Γ0 (subst0 [b] B) scoped eq_refl missing valid_next positive) as accepted.
+       Γ0 (subst0 [b] B) scoped eq_refl missing valid_next positive fixfree) as accepted.
      unfold graph,worker. cbn[nested_template_body nested_template_constructor_body trans].
      rw -(trans_subst B [b] 0). apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
    + destruct reduction as [t0|t0 next reduct step tail].
-     * rw erased. exact(complete heads head u Γ0 t0 eq_refl eq_refl eq_refl scoped erased missing valid_term positive).
+     * rw erased. exact(complete heads head u Γ0 t0 eq_refl eq_refl eq_refl scoped erased missing valid_term positive (proj2 fixfree)).
      * pose proof(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term) as raw_step.
+       pose proof(eq_trans(nested_inspection_reduct_ungated _ _ _ _ (proj1 (proj1 fixfree))) raw_step) as gated_step.
        pose proof(nested_reduction_metadata_step wfΣ _ _ _ step valid_term) as valid_next.
        assert(edge:nested_inspection_descent declarations kn
          (nt_constructor heads depth head u true(trans next))
          (nt_constructor heads depth head u true raw)).
        { rw -erased. now apply nid_constructor_reduction. }
        pose proof(ih _ edge
-         Γ0 next scoped eq_refl missing valid_next (npc_reduction _ _ _ _ _ _ _ _ _ tail positive)) as accepted.
+         Γ0 next scoped eq_refl missing valid_next (npc_reduction _ _ _ _ _ _ _ _ _ tail positive) (conj (proj2 (proj1 fixfree)) (proj2 fixfree))) as accepted.
        eapply nested_container_step_complete; eassumption.
-   } intros Γ t scoped erased missing valid_term positive.
-   exact(interpret heads head u Γ t eq_refl eq_refl eq_refl scoped erased missing valid_term positive).
+   } intros Γ t scoped erased missing valid_term positive fixfree.
+   exact(interpret heads head u Γ t eq_refl eq_refl eq_refl scoped erased missing valid_term positive fixfree).
 Qed.
 
 Theorem nested_normal_argument_complete heads Γ t
- (positive:nested_positive_argument Σ kn md heads Γ t)
+ (positive:nested_positive_argument Σ kn md heads Γ t)(free:nested_argument_fixfree Σ kn md positive)
  (missing:All(fun h=>lookup_env Σ h.1.(inductive_mind)=None) heads)
  (accessible:Acc(nested_inspection_descent declarations kn)(nt_argument heads #|Γ|(trans t)))
  (valid_term:nested_reduction_metadata Σ.1 t) :
@@ -279,11 +283,11 @@ Theorem nested_normal_argument_complete heads Γ t
   (nt_argument heads #|Γ|(trans t)) ↦ true.
 Proof.
  apply template_nested_positivity_graph_value.
- exact(nested_normal_inspection_complete _ accessible Γ t eq_refl eq_refl missing valid_term positive).
+ exact(nested_normal_inspection_complete _ accessible Γ t eq_refl eq_refl missing valid_term positive free).
 Qed.
 
 Theorem nested_normal_constructor_graph_complete i Γ t
- (positive:nested_positive_constructor Σ kn md i Γ t) :
+ (positive:nested_positive_constructor Σ kn md i Γ t)(free:nested_outer_fixfree Σ kn md positive) :
  Acc(nested_inspection_descent declarations kn)
   (nt_constructor [] #|Γ| (mkInd kn i) (abstract_ind_instance md) false(trans t)) ->
  nested_reduction_metadata Σ.1 t ->
@@ -323,7 +327,7 @@ Proof.
 Qed.
 
 Theorem template_nested_normal_constructor_complete i t
- (positive:nested_positive_constructor Σ kn md i [] t)
+ (positive:nested_positive_constructor Σ kn md i [] t)(free:nested_outer_fixfree Σ kn md positive)
  (accessible:Acc(nested_inspection_descent declarations kn)
   (nt_constructor [] 0 (mkInd kn i)(abstract_ind_instance md) false(trans t)))
  (valid_term:nested_reduction_metadata Σ.1 t) :
@@ -331,7 +335,7 @@ Theorem template_nested_normal_constructor_complete i t
   i(trans t) ↦ true.
 Proof.
  apply template_nested_positivity_graph_value.
- exact(nested_normal_constructor_graph_complete i [] t positive accessible valid_term).
+ exact(nested_normal_constructor_graph_complete i [] t positive free accessible valid_term).
 Qed.
 
 Context(wfAr:wf(arities_env Σ kn md))(fresh:lookup_env Σ kn=None).
@@ -340,7 +344,7 @@ Theorem template_nested_normal_constructors_complete rawmd i rawconstructors con
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2(nested_constructor_input (Σ:=Σ) kn md i) rawconstructors constructors)
- (positive:All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type)) constructors)
+ (positive:All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type)) constructors)
  (accessible:All(fun cd=>Acc(nested_inspection_descent declarations kn)
   (nt_constructor [] 0(mkInd kn i)(nested_template_instance rawmd) false
    (name_inductive_block kn #|rawmd.(Ast.Env.ind_bodies)| 0
@@ -359,7 +363,7 @@ Proof.
    destruct(translated_constructor_naming kn #|md.(ind_bodies)| #|md.(ind_params)|
     (abstract_ind_instance md) cd) as [args [indices erased]].
    rw erased in head_access |- *.
-   apply(template_nested_normal_constructor_complete i _ first head_access).
+   apply(template_nested_normal_constructor_complete i _ (projT1 first) (projT2 first) head_access).
    destruct typed as [source_sort source_typed].
    exact(nested_typed_arities_reduction_metadata kn md _ _ _ wfAr fresh source_typed).
 Qed.
@@ -369,7 +373,7 @@ Theorem template_nested_normal_bodies_complete rawmd start rawbodies bodies
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2i(fun i raw body=>All2(nested_constructor_input (Σ:=Σ) kn md i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) start rawbodies bodies)
- (positive:Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
+ (positive:Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors)) start bodies)
  (accessible:Alli(fun i body=>All(fun cd=>Acc(nested_inspection_descent declarations kn)
   (nt_constructor [] 0(mkInd kn i)(nested_template_instance rawmd) false
@@ -393,7 +397,7 @@ Theorem template_nested_normal_block_complete rawmd
    rawmd.(Ast.Env.ind_bodies)=map ind_realargs md.(ind_bodies))
  (inputs:All2i(fun i raw body=>All2(nested_constructor_input (Σ:=Σ) kn md i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies))
- (positive:Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
+ (positive:Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors)) 0 md.(ind_bodies))
  (accessible:nested_block_accessible declarations kn rawmd)
   :
@@ -412,7 +416,7 @@ Theorem check_template_nested_normal_block_iff rawmd certificate
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies))
   :
  check_template_nested_positive_block declarations kn rawmd certificate=true <->
- ∥ Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
+ ∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
     body.(ind_ctors)) 0 md.(ind_bodies) ∥.
 Proof.
  split.

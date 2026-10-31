@@ -176,7 +176,9 @@ Context(post:forall q,nested_template_response q->Prop)
    nested_template_freshb declarations kn selected heads args sources=true).
 Let worker:=nested_exhaustive_body declarations kn (abstract_ind_instance md)(map ind_realargs md.(ind_bodies)).
 
-Lemma nested_declarative_exhaustive_open_post heads Γ name u args container body nrec
+Lemma nested_declarative_exhaustive_open_post
+ (Pc:list nesting_head->context->inductive->Instance.t->term->Type)
+ heads Γ name u args container body nrec
  (declared:declared_inductive Σ (mkInd name 0) container body)
  (single:container.(ind_bodies)=[body])
  (indices:nested_indices_nonrecursive kn u container.(ind_params)(firstn container.(ind_npars) args) body)
@@ -197,7 +199,7 @@ Lemma nested_declarative_exhaustive_open_post heads Γ name u args container bod
     abstract_nested_constructor Σ (mkInd name 0) marker (abstract_ind_instance container) nrec
      (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
-    nested_positive_container Σ kn md ((marker,u)::heads) Γ marker u
+    Pc ((marker,u)::heads) Γ marker u
      (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted)) body.(ind_ctors))
  (complete:forall selected,
    nested_template_freshb declarations kn selected heads(map trans args)
@@ -206,7 +208,7 @@ Lemma nested_declarative_exhaustive_open_post heads Γ name u args container bod
     abstract_nested_constructor Σ (mkInd name 0) (mkInd selected 0) (abstract_ind_instance container) nrec
      (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted ->
-    nested_positive_container Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
+    Pc ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
      (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted) ->
     nested_orec_post post(nested_template_call(nt_constructor((mkInd selected 0,u)::heads)#|Γ|
       (mkInd selected 0)u true(trans(nested_constructor_instance u(firstn container.(ind_npars)args)abstracted)))o_ret)
@@ -229,7 +231,7 @@ Proof.
  apply sq. exists nrec. split;[exact candidate|].
  destruct(nested_opening_payload_trans wfΣ hInj hHeads translated name u args container body rawmd rawbody
    (mkInd selected 0)nrec
-   (fun abstracted=>nested_positive_container Σ kn md((mkInd selected 0,u)::heads)Γ(mkInd selected 0)u
+   (fun abstracted=>Pc((mkInd selected 0,u)::heads)Γ(mkInd selected 0)u
      (nested_constructor_instance u(firstn container.(ind_npars)args)abstracted))
    (fun output=>nested_orec_post post(nested_template_call(nt_constructor((mkInd selected 0,u)::heads)#|Γ|
       (mkInd selected 0)u true output)o_ret)(fun result=>result=true))

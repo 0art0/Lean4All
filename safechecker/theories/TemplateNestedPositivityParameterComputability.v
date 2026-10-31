@@ -31,7 +31,7 @@ Lemma nested_typed_argument_beta_accessible heads depth na A body arg rest
  Acc descent(nt_argument heads depth
    (Ast.mkApps(Ast.tLambda na A body)(arg::rest))).
 Proof.
- constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge.
+ constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
  - match goal with reduced:nested_template_reduct _ _=Some _ |- _ =>
      cbn[nested_template_reduct nested_template_reduction_guard direct_positivity_reduct]in reduced;
      injection reduced as <- end. exact normal.
@@ -44,7 +44,7 @@ Lemma nested_typed_constructor_beta_accessible heads depth head u na A body arg 
  Acc descent(nt_constructor heads depth head u true
    (Ast.mkApps(Ast.tLambda na A body)(arg::rest))).
 Proof.
- constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge.
+ constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
  match goal with reduced:nested_template_reduct _ _=Some _ |- _ =>
    cbn[nested_template_reduct nested_template_reduction_guard direct_positivity_reduct]in reduced;
    injection reduced as <- end. exact normal.
