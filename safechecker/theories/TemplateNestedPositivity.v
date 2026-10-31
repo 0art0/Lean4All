@@ -219,7 +219,7 @@ if nested_template_absent kn depth t then o_ret true else
          o_ret (direct_positive_occurrence kn block_instance arities t &&
            forallb (nested_template_absent kn depth) args)
        else nested_template_open declarations kn heads depth ind u args
-     | _ => match nested_template_reduct declarations t with
+     | _ => match nested_inspection_reduct declarations kn heads t with
        | Some reduct => nested_template_call (nt_argument heads depth reduct) o_ret
        | None => o_ret false end
      end
@@ -236,7 +236,7 @@ match t with
      let conclusion := match h with Ast.tInd i v => eqb i head && eqb v u &&
        forallb (nested_template_absent kn depth) args | _ => false end in
      if conclusion then o_ret true else if reduce then
-       match nested_template_reduct declarations t with
+       match nested_inspection_reduct declarations kn heads t with
        | Some reduct => nested_template_call (nt_constructor heads depth head u reduce reduct) o_ret
        | None => o_ret false end
      else o_ret false

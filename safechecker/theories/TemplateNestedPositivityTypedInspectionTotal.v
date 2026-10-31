@@ -28,7 +28,7 @@ Inductive nested_typed_inspection_descent declarations constraints kn :
  nested_typed_inspection_descent declarations constraints kn (nt_argument heads depth (Ast.subst0 [b] B))
    (nt_argument heads depth (Ast.tLetIn na b A B))
 | ntid_argument_reduction heads depth t next :
- nested_template_reduct declarations t=Some next ->
+ nested_inspection_reduct declarations kn heads t=Some next ->
  nested_template_absent kn depth t=false ->
  nested_typed_inspection_descent declarations constraints kn (nt_argument heads depth next) (nt_argument heads depth t)
 | ntid_constructor_domain heads depth head u reduce na A B :
@@ -42,7 +42,7 @@ Inductive nested_typed_inspection_descent declarations constraints kn :
    (nt_constructor heads depth head u reduce (Ast.subst0 [b] B))
    (nt_constructor heads depth head u reduce (Ast.tLetIn na b A B))
 | ntid_constructor_reduction heads depth head u t next :
- nested_template_reduct declarations t=Some next ->
+ nested_inspection_reduct declarations kn heads t=Some next ->
  nested_typed_inspection_descent declarations constraints kn (nt_constructor heads depth head u true next)
    (nt_constructor heads depth head u true t)
 | ntid_nested heads depth t ind u args md body marker nrec source abstracted :
@@ -199,10 +199,10 @@ Proof.
    { unfold nested_exhaustive_argument_body_with.
      destruct(nested_template_absent kn depth t) eqn:present; [exists true; constructor|].
      assert(reduce_total:exists result, orec_returns worker
-       (match nested_template_reduct declarations t with
+       (match nested_inspection_reduct declarations kn heads t with
         | Some next=>nested_template_call(nt_argument heads depth next) o_ret
         | None=>o_ret false end) result).
-     { destruct(nested_template_reduct declarations t) as [next|] eqn:reduced.
+     { destruct(nested_inspection_reduct declarations kn heads t) as [next|] eqn:reduced.
        - destruct(ih (nt_argument heads depth next) (ntid_argument_reduction _ _ _ _ _ _ _ reduced present) I)
            as [result checked]. exists result. eapply returns_call; [exact checked|constructor].
        - exists false. constructor. }
@@ -214,7 +214,7 @@ Proof.
           else if eqb ind.(inductive_mind) kn then
             o_ret(direct_positive_occurrence kn instance arities t && forallb(nested_template_absent kn depth) args)
           else nested_exhaustive_open_with declarations kn search heads depth ind u args
-        | _=>match nested_template_reduct declarations t with
+        | _=>match nested_inspection_reduct declarations kn heads t with
           | Some next=>nested_template_call(nt_argument heads depth next) o_ret
           | None=>o_ret false end end) result).
      { destruct(AstUtils.decompose_app t) as [head args] eqn:shape.
@@ -233,11 +233,11 @@ Proof.
      (nested_template_constructor_body declarations kn heads depth head u reduce t) result).
    { unfold nested_template_constructor_body.
      assert(reduce_total:exists result, orec_returns worker
-       (if reduce then match nested_template_reduct declarations t with
+       (if reduce then match nested_inspection_reduct declarations kn heads t with
         | Some next=>nested_template_call(nt_constructor heads depth head u reduce next) o_ret
         | None=>o_ret false end else o_ret false) result).
      { destruct reduce; [|exists false; constructor].
-       destruct(nested_template_reduct declarations t) as [next|] eqn:reduced.
+       destruct(nested_inspection_reduct declarations kn heads t) as [next|] eqn:reduced.
        - destruct(ih (nt_constructor heads depth head u true next)
            (ntid_constructor_reduction _ _ _ _ _ _ _ _ _ reduced) I) as [result checked].
          exists result. eapply returns_call; [exact checked|constructor].
@@ -246,7 +246,7 @@ Proof.
        (let '(h,args):=AstUtils.decompose_app t in
         if match h with Ast.tInd i v=>eqb i head && eqb v u && forallb(nested_template_absent kn depth) args
            | _=>false end then o_ret true else
-        if reduce then match nested_template_reduct declarations t with
+        if reduce then match nested_inspection_reduct declarations kn heads t with
           | Some next=>nested_template_call(nt_constructor heads depth head u reduce next) o_ret
           | None=>o_ret false end else o_ret false) result).
      { destruct(AstUtils.decompose_app t) as [h args]. destruct h; try exact reduce_total.

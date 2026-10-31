@@ -55,7 +55,7 @@ Proof.
  - assert(step:nested_template_reduct declarations(trans original)=Some(Ast.subst0[b]B))by(now rw erased).
    destruct(nested_symbolic_raw_type_reduct Γ original _ saturated step)as[[source_next[reduced[valid same]]]].
    apply sq. exists Γ,source_next. split;[exact context_depth|]. split;[exact reduced|now split].
- - rw -erased in H. destruct(nested_symbolic_raw_type_reduct Γ original _ saturated H)as[[source_next[reduced[valid same]]]].
+ - rw -erased in H. destruct(nested_symbolic_raw_type_reduct Γ original _ saturated (nested_inspection_reduct_selected _ _ _ _ _ H))as[[source_next[reduced[valid same]]]].
    apply sq. exists Γ,source_next. split;[exact context_depth|]. split;[exact reduced|now split].
  - destruct(template_trans_product_inv _ _ _ _ erased)as[sa[sb[domain[body[[same domain_erased]body_erased]]]]]. subst original.
    apply andb_and in saturated as[left right]. apply sq. exists Γ,domain.
@@ -66,7 +66,7 @@ Proof.
  - assert(step:nested_template_reduct declarations(trans original)=Some(Ast.subst0[b]B))by(now rw erased).
    destruct(nested_symbolic_raw_type_reduct Γ original _ saturated step)as[[source_next[reduced[valid same]]]].
    apply sq. exists Γ,source_next. split;[exact context_depth|]. split;[exact reduced|now split].
- - rw -erased in H. destruct(nested_symbolic_raw_type_reduct Γ original _ saturated H)as[[source_next[reduced[valid same]]]].
+ - rw -erased in H. destruct(nested_symbolic_raw_type_reduct Γ original _ saturated (nested_inspection_reduct_selected _ _ _ _ _ H))as[[source_next[reduced[valid same]]]].
    apply sq. exists Γ,source_next. split;[exact context_depth|]. split;[exact reduced|now split].
 Qed.
 Theorem nested_symbolic_type_computation_accessible Γ source

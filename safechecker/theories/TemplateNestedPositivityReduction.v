@@ -57,3 +57,33 @@ Lemma nested_template_reduct_selected declarations t result :
  nested_template_reduct declarations t=Some result ->
  direct_positivity_reduct declarations t=Some result.
 Proof. unfold nested_template_reduct. destruct nested_template_reduction_guard; congruence. Qed.
+
+(** Inside a container opening some active head is a fresh marker rather than
+    an inductive of the block being checked. There the checker refuses to
+    reduce a match, projection or fixpoint at the head of a field type: such a
+    field computes its type by eliminating a value, possibly an argument of
+    the opened container, and termination of the inspection would then depend
+    on the termination of that recursion. Outside openings reductions are
+    unrestricted, so ordinary positivity is unaffected. *)
+Definition nested_opened kn (heads : list (inductive * Instance.t)) :=
+ existsb (fun h => negb (eqb (fst h).(inductive_mind) kn)) heads.
+(** Inside an opened container, unfolding a fixpoint is refused: recursion on a
+    container argument is the case the termination argument cannot bound. Case
+    and projection redexes stay allowed, since they compute on data the field
+    itself builds, as in [lift_sorting] on [j_vass na t]. *)
+Definition nested_elimination_head (t:Ast.term) :=
+ match fst (AstUtils.decompose_app t) with
+ | Ast.tFix _ _ => true
+ | _ => false
+ end.
+Definition nested_inspection_reduct declarations kn heads t :=
+ if nested_elimination_head t && nested_opened kn heads then None
+ else nested_template_reduct declarations t.
+Lemma nested_inspection_reduct_selected declarations kn heads t result :
+ nested_inspection_reduct declarations kn heads t=Some result ->
+ nested_template_reduct declarations t=Some result.
+Proof. unfold nested_inspection_reduct. destruct (_ && _); congruence. Qed.
+Lemma nested_inspection_reduct_unopened declarations kn heads t :
+ nested_opened kn heads=false ->
+ nested_inspection_reduct declarations kn heads t=nested_template_reduct declarations t.
+Proof. intro closed. unfold nested_inspection_reduct. rewrite closed, andb_false_r. reflexivity. Qed.

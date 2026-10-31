@@ -22,7 +22,7 @@ Lemma nested_active_argument_accessible declarations kn heads depth t ind u args
  Acc(nested_inspection_descent declarations kn) (nt_argument heads depth t).
 Proof.
  constructor. intros child edge. dependent destruction edge; try discriminate.
- - apply nested_template_reduct_selected in H.
+ - apply nested_inspection_reduct_selected in H; apply nested_template_reduct_selected in H.
    rw (nested_inductive_reduct_none _ _ _ _ _ shape) in H. discriminate.
  - rw shape in H0. injection H0 as -> -> ->. congruence.
 Qed.

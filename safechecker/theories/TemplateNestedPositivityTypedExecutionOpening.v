@@ -35,11 +35,11 @@ Context(post:forall q,nested_template_response q->Prop).
 Let search:=nested_typed_constructor_search declarations constraints.
 Let worker := nested_typed_exhaustive_body declarations constraints kn instance arities.
 Lemma nested_typed_exhaustive_argument_step_post heads depth t next
- (reduced:nested_template_reduct declarations t=Some next)
+ (reduced:nested_inspection_reduct declarations kn heads t=Some next)
  (accepted:nested_orec_post post (nested_template_call (nt_argument heads depth next) o_ret)(fun result=>result=true)) :
  nested_orec_post post (worker (nt_argument heads depth t))(fun result=>result=true).
 Proof.
- pose proof(nested_template_reduct_selected _ _ _ reduced) as selected.
+ pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  change(nested_orec_post post (nested_exhaustive_argument_body_with declarations kn instance arities search heads depth t)(fun result=>result=true)).
  unfold nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth t); [constructor|].
@@ -51,7 +51,7 @@ Proof.
       else if eqb ind.(inductive_mind) kn then
         o_ret(direct_positive_occurrence kn instance arities t && forallb(nested_template_absent kn depth) args)
       else nested_exhaustive_open_with declarations kn search heads depth ind u args
-    | _=>match nested_template_reduct declarations t with
+    | _=>match nested_inspection_reduct declarations kn heads t with
       | Some next=>nested_template_call(nt_argument heads depth next) o_ret
       | None=>o_ret false end end)(fun result=>result=true)).
  { destruct(AstUtils.decompose_app t) as [head args] eqn:shape.
@@ -80,18 +80,18 @@ Context (constraints:nested_positivity_environment)(declarations:Ast.Env.global_
 Context(post:forall q,nested_template_response q->Prop).
 Let worker:=nested_typed_exhaustive_body declarations constraints kn instance arities.
 Lemma nested_typed_exhaustive_container_step_post heads depth head u t next
- (reduced:nested_template_reduct declarations t=Some next)
+ (reduced:nested_inspection_reduct declarations kn heads t=Some next)
  (accepted:nested_orec_post post (nested_template_call (nt_constructor heads depth head u true next) o_ret)(fun result=>result=true)) :
  nested_orec_post post (worker (nt_constructor heads depth head u true t))(fun result=>result=true).
 Proof.
- pose proof(nested_template_reduct_selected _ _ _ reduced) as selected.
+ pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  change(nested_orec_post post(nested_template_constructor_body declarations kn heads depth head u true t)(fun result=>result=true)).
  unfold nested_template_constructor_body.
  assert(fallback:nested_orec_post post
   (let '(h,args):=AstUtils.decompose_app t in
    if match h with Ast.tInd i v=>eqb i head && eqb v u && forallb(nested_template_absent kn depth) args
       | _=>false end then o_ret true else
-   match nested_template_reduct declarations t with
+   match nested_inspection_reduct declarations kn heads t with
    | Some next=>nested_template_call(nt_constructor heads depth head u true next) o_ret
    | None=>o_ret false end)(fun result=>result=true)).
  { destruct(AstUtils.decompose_app t) as [h args] eqn:shape.

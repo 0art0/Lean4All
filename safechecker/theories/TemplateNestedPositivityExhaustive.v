@@ -80,7 +80,7 @@ if nested_template_absent kn depth t then o_ret true else
          o_ret (direct_positive_occurrence kn block_instance arities t &&
            forallb (nested_template_absent kn depth) args)
        else nested_exhaustive_open_with declarations kn search heads depth ind u args
-     | _ => match nested_template_reduct declarations t with
+     | _ => match nested_inspection_reduct declarations kn heads t with
        | Some reduct => nested_template_call (nt_argument heads depth reduct) o_ret
        | None => o_ret false end
      end

@@ -49,11 +49,11 @@ Proof.
  cbn[nested_inspection_term].
  - apply nad_product_body.
  - apply nad_reduction. reflexivity.
- - apply nad_reduction. now apply nested_template_reduct_selected.
+ - apply nad_reduction. apply nested_template_reduct_selected; first [eassumption|eapply nested_inspection_reduct_selected; eassumption].
  - apply nad_product_domain.
  - apply nad_product_body.
  - apply nad_reduction. reflexivity.
- - apply nad_reduction. now apply nested_template_reduct_selected.
+ - apply nad_reduction. apply nested_template_reduct_selected; first [eassumption|eapply nested_inspection_reduct_selected; eassumption].
 Qed.
 Lemma nested_source_computation_accessible declarations kn q :
  Acc(nested_abstraction_descent declarations)(nested_inspection_term q) ->
