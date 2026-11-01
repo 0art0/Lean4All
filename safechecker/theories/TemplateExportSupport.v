@@ -34,6 +34,7 @@ Import ExportJsonTerm(exportable, is_nil) ExportJsonEnv(exportable_oterm,
   TemplateContract(app_shaped, not_app_shaped, mkApps_app_shaped, exportable_mkApps).
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

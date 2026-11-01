@@ -13,6 +13,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCorrectness Temp
  TemplateDirectConversionModel TemplateStagedEnvironment TemplateEnvUniverses TemplateEnvWalk.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Definition nested_kernel_environment sprop guard :=
@@ -112,6 +113,19 @@ Proof.
  destruct(nested_kernel_environment_sound template_recursive_guard (template_guard_resources assumptions) raw checked computed)
    as [[Σ [[wellformed translated] hretro]]].
  apply sq. exists cf,Σ. now split.
+Qed.
+
+(** Criterion-generic acceptance: see
+    [check_template_kernel_environment_criterion_sound]. *)
+Theorem run_template_nested_kernel_environment_criterion_sound {gc:GuardChecker} {tgc:TemplateGuardChecker}
+ {pc:PositivityCriterion} (accepts:forall cf,@accepts_production_positivity cf gc pc)
+ sprop raw (certificate:direct_kernel_environment_certificate sprop) checked :
+ run_template_nested_kernel_environment sprop raw ↦ Some checked ->
+ ∥ ∑ (cf:checker_flags) Σ,@wf pc cf gc Σ * (trans_global_env Σ=Some checked) ∥.
+Proof.
+ intro computed.
+ destruct(run_template_nested_kernel_environment_sound sprop raw certificate checked computed) as [[cf [Σ [wfΣ translated]]]].
+ apply sq. exists cf,Σ. split;[exact(wf_production_transfer(accepts cf) Σ wfΣ)|exact translated].
 Qed.
 
 (** Compatibility value API for callers that already have definedness of

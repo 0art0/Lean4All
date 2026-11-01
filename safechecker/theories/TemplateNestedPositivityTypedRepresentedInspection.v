@@ -28,6 +28,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityRepresentedComp
  PCUICNestedPositivityTypedAbstraction PCUICNestedPositivityRestorationStack
  PCUICNestedPositivityTypeRestoration PCUICNestedPositivityRestorationAccessibility.
 From Stdlib Require Import ssreflect ssrbool Lia Relations Operators_Properties Wellfounded.Inclusion.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".

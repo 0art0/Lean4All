@@ -18,7 +18,6 @@ From Equations.Prop Require Import DepElim.
 From Equations Require Import Equations.
 
 Section AbstractPositivity.
-#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 
 

@@ -10,6 +10,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
  PCUICNormalComplete PCUICNormalComparisonInduction PCUICComputationalNormalSound PCUICComputationalNormalCertification.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICConversionCongruence.
 From Stdlib Require Import Arith.Peano_dec Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Section StepProgress.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)

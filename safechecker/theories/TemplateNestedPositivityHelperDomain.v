@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectPositivity TemplateNested
  TemplateNestedPositivityUniform PartialFixpoint PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Domain.

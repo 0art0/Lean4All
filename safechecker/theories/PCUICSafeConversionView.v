@@ -29,6 +29,7 @@ From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICConstruc
 From MetaRocq.SafeChecker Require Export PCUICCertifiedComparisonOrder.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
 From Stdlib Require Import Init.Wf Arith.Wf_nat Logic.Eqdep_dec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

@@ -10,7 +10,6 @@ From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 
 Section AbstractPositivity.
-#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).

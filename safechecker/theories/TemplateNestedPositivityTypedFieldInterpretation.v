@@ -21,6 +21,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  TemplateNestedPositivityTypedFieldReadback TemplateNestedPositivityTypedRawSoundness
  PCUICNestedPositivityComparisonInvariants TemplateDirectKernelEnvironment.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".

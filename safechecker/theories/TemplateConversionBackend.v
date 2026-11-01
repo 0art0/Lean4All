@@ -5,6 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionVerdicts TemplateConversionTwoContexts TemplateConversionOrigins TemplateConversionPartialProofs
   PartialFixpoint PartialFixpointGraph.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionLocalModel TemplateConversionTwoContextsGraph.

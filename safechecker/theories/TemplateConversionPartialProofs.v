@@ -13,6 +13,7 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalSound.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require PCUICCertifiedComparisonOrder PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionHeadRanks TemplateConversionOrigins TemplateConversionComparisonRanks.
 From Stdlib Require ssreflect Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionPartialOrder.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Head evaluation and comparisons use one accessibility order. Comparisons

@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversion
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 
 Definition direct_test_name := mkBindAnn nAnon Relevant.

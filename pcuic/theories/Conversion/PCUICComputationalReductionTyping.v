@@ -19,7 +19,6 @@ Local Open Scope type_scope.
 Module ComputationalReductionTyping.
 
 Section AbstractPositivity.
-#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 
 Import ComputationalSoundness.

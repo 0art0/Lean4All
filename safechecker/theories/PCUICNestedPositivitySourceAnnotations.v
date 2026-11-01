@@ -9,6 +9,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICWeake
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton TemplateNestedPositivityNormalization PCUICNestedPositivitySourceTyping.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool Program.Equality Wellfounded.Inclusion.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Transport.

@@ -16,6 +16,7 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjecti
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionOrigins TemplateConversionPrincipalReaders TemplateConversionPartialProofs TemplateConversionAgreements TemplateConversionFoundations PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionTwoContexts TemplateConversionSplitNeutrals PartialFixpointGraph.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From Partial Require Partial PFix.
 From Equations Require Equations.
 From Stdlib Require ssreflect Lia.

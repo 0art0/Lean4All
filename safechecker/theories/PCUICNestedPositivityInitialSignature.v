@@ -5,6 +5,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv PCUICGuar
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySaturation PCUICNestedPositivitySymbolicSignature
  TemplateNestedPositivityFieldReadback.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Initial.

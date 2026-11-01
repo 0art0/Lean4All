@@ -38,6 +38,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity PCUICNormalStructuralComplete.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 

@@ -37,6 +37,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 Module C := TypingCertificates.

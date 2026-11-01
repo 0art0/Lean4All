@@ -19,6 +19,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion.
 From Equations.Prop Require Import DepElim.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
 

@@ -8,6 +8,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  TemplateDirectPositivityReflection TemplateDirectPositivityReduction
  PCUICPositivityTypedReduction TemplateNestedPositivity TemplateNestedPositivityUniform.
 From Partial Require Import Util Partial PFix.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionEnvironment.
 Local Open Scope type_scope.
 

@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton PCUICPositivityReduce
  PCUICNestedPositivityRenaming PCUICNestedPositivityMarkerReduction
  PCUICNestedPositivityAbstractionAnnotations TemplateNestedPositivityAbstractionReflection.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 
 Section FreshAbstraction.

@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton
  PCUICNestedPositivityRenaming PCUICNestedPositivityMarkerContexts
  PCUICNestedPositivityMarkerReduction PCUICNestedPositivityAnnotations.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_map_context_occurrence f (injective : forall x y, f x=f y -> x=y) kn (Γ:context) :
  test_context (no_ind_occ (f kn)) (map_context (nested_map_names f) Γ) =

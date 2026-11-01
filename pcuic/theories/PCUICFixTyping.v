@@ -14,7 +14,6 @@ From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 
 Section AbstractPositivity.
-#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 
 Local Open Scope type_scope.

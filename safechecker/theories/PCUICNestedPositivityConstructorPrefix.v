@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySourceTyping
  PCUICPositivityStaged PCUICNestedPositivityAbsenceReduction PCUICPositivityReduce
  PCUICPositivityDeterminism PCUICPositivityTypedReduction.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Prefix.

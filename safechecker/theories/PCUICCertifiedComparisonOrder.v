@@ -12,6 +12,7 @@ From MetaRocq.PCUIC Require Import PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
 From Stdlib Require Import List Lia Arith.Wf_nat Init.Wf Relations.Relation_Operators.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import ListNotations.
 Local Open Scope type_scope.
 Module CC := TypingCertificates.

@@ -28,6 +28,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCompleteness
  TemplateStagedBlockConstructors TemplateNestedInductiveCheck TemplateNestedInductiveTyping TemplateNestedInductiveCorrectness
  TemplateNestedPositivity TemplateNestedPositivityRawSoundness TemplateNestedPositivityTypedCorrectness
  TemplateNestedPositivityTypedExecutionCompleteness TemplateNestedPositivityFixfree TemplateDirectKernelEnvironment PCUICNestedPositivityConstructorShape.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionEnvironment.
 
 Lemma nested_direct_bind_known_some {A B}(p:partial(option A))(k:A->partial(option B)) x result:

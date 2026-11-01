@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNested
  TemplateDirectPositivity PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Section Raw.
 Context (declarations:Ast.Env.global_declarations)(kn:kername)(instance:Instance.t)(arities:list nat).

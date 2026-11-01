@@ -5,7 +5,9 @@ the calculus, their stability properties, and the deep normalization theory
 used to decide conversion. The list of compiled files is
 [`../_RocqProject.in`](../_RocqProject.in); every file below is in it.
 
-Global declaration well-formedness is parameterized by `PositivityCriterion`.
+Global declaration well-formedness is parameterized by `PositivityCriterion`,
+like the guard by `GuardChecker`; the production instance is opt-in through
+[PCUICPositivityDefault](PCUICPositivityDefault.v).
 The default conversion-aware criterion and the ordinary nested alternative
 implement `PositivityStable`; see [the interface and its logical boundary](../../docs/abstract-positivity.md).
 

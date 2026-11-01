@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICCa
      PCUICGuardCorrectSpec PCUICGuardSpecification PCUICAnnotationSkeleton.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICFixShapeSubst
      PCUICFixShapeSkeleton PCUICGuardCorrectProofs PCUICFixShapeInst PCUICStructuralGuard.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import FixShape.
 
 (** * Recursor-shaped fixpoints under universe instantiation

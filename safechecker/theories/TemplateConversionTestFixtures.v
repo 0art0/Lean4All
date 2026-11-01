@@ -14,6 +14,7 @@ From Partial Require Partial PFix.
 From Partial Require Import Util Partial PFix.
 
 From MetaRocq.SafeChecker Require Import PartialFixpointGraph.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Inductive test_trace := trace_ret | trace_call (called rest : test_trace).
 Fixpoint trace_run {Q R} (body : forall q : Q, orec Q R (R q))
  (trace : test_trace) {C} (tree : orec Q R C) : option C :=

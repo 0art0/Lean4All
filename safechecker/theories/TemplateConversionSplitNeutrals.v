@@ -25,6 +25,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionSimulations TemplateConversionVerdicts TemplateSyntaxEquality TemplateConversionPartial PCUICConversionCongruence.
 From Stdlib Require ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionShortcutSoundness.
 Arguments existT {A P}.
 (** Sound finite equality and surface-reduction probes on established inputs. *)

@@ -16,6 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  PCUICNestedPositivityTypeNormalization
  TemplateDirectKernelEnvironment.
 From Stdlib Require Import ssreflect ssrbool Relations.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".

@@ -10,6 +10,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.SafeChecker Require Import PCUICPositivityTypedReduction TemplateNestedPositivityNormalization TemplateNestedPositivityUniform TemplateNestedPositivity TemplateConversionFoundations TemplateConversionEnvironmentModel.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module C:=TypingCertificates.
 Local Open Scope type_scope.
 Import TemplateConversionEnvironment.

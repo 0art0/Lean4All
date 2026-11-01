@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import  PCUICGuardAnnotationInterface
    PCUICConstructorType TemplateIndCheck TemplateBlockReadback.
 From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 (** The declaration's sorted type supplies the full argument context,

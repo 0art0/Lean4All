@@ -17,6 +17,7 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete
 From MetaRocq.SafeChecker Require Import PCUICNormalization
     TemplateAnnotationSearch.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

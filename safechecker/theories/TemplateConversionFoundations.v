@@ -12,6 +12,7 @@ From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion.
 From Stdlib Require ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionTranslation.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Erasure commutes with the syntactic operations used by direct reduction. *)

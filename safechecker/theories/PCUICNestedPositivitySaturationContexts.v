@@ -6,6 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCases PCUICWeakeningEnvTyp PCUICCompletion PCUICGuardSpecification.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySaturation PCUICPositivitySkeleton.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_telescope_saturation signature Γ s t :
  nested_head_saturated signature (it_mkProd_or_LetIn Γ s t) =

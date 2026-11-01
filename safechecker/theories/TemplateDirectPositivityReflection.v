@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateDirectPositivityReduction PCUICPositivityTypedReduction PCUICPositivityReduce.
 From MetaRocq.SafeChecker Require Export TemplateDirectPositivityReduction.
 From Stdlib Require Import ssreflect ssrbool Lia Wf_nat.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionEnvironment

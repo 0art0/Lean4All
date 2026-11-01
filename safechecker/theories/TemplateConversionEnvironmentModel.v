@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionAgreements PartialFixpointGraph.
 From Partial Require Import Util PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionEnvironment TemplateConversionTranslation TemplateConversionRecordTelescope.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".

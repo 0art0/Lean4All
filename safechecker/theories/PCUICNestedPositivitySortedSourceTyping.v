@@ -8,6 +8,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICLiftSubst PCUICInduction PCUICTelescopeWf PCUICCompletion PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySourceTyping.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Sorted.

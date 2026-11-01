@@ -77,6 +77,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
   TemplateCaseTyping TemplateDirectCheckCaseContext TemplateAnnotationSearch.
 From Equations Require Import Equations.
 From Stdlib Require Import Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Arguments existT {A P}.
 
 Section Correctness.

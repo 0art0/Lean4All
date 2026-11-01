@@ -11,6 +11,7 @@ From MetaRocq.SafeChecker Require Import PCUICNormalization
 
   PCUICSafeConversionView TemplateAnnotationSearch.
 From Stdlib Require Import ssreflect ssrbool Eqdep_dec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

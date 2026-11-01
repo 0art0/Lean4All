@@ -18,6 +18,7 @@ From MetaRocq.SafeChecker Require Import  PCUICGuardAnnotationInterface
 From MetaRocq.Template Require Ast.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

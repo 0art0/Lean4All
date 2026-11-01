@@ -10,6 +10,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionSplitTotality
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations Require Import Equations.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import utils config BasicAst Universes Reflect PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICGlobalEnv PCUICCases PCUICConversionBoundary PCUICAnnotatedCumulTyping
   PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete

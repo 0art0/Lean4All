@@ -11,6 +11,7 @@ From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation
  PCUICNestedPositivityAbsenceReduction PCUICPositivitySkeleton
  PCUICNestedPositivityBinderNormalization.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_occurrence_improves name (t u:term) := no_ind_occ name t -> no_ind_occ name u.

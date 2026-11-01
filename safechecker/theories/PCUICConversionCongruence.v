@@ -32,6 +32,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICInstConv
   PCUICConstructorObserver PCUICNormalComparisonSteps.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

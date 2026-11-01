@@ -8,6 +8,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelRecursive ModelW ModelRel ModelFix ModelFixOk ModelFixSol ModelFixType ModelQuot
   ConsistencySpec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 (** * The interpretation of a global environment
 

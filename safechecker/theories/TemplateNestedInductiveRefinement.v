@@ -16,6 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCheck TemplateNe
  TemplateDirectInductiveCorrectness TemplateDirectInductiveTyping TemplateDirectEnvCheck.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Finish.

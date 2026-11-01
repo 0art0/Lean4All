@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionComplete
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Abbreviation whnf := PCUICDeepNormal.whnf.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

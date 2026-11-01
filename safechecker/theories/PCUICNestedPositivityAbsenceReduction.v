@@ -6,6 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICTyping PCUICGlobalEnv PCUICGuardSpecification PCUICPositivityReduction.
 From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation PCUICNestedPositivityMarkerContexts PCUICNestedPositivityFreshness PCUICPositivitySkeleton.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_absent_spine name t args :
  no_ind_occ name (mkApps t args) = (no_ind_occ name t && forallb (fun a => no_ind_occ name a.(aa_arg)) args).

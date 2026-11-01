@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
  PCUICAnnotationSkeleton PCUICCases PCUICWeakeningEnvTyp PCUICCompletion PCUICGuardSpecification.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityFreshness
  PCUICNestedPositivitySourceTyping PCUICPositivityPreservation.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_telescope_occurrence name Γ s t :
  no_ind_occ name (it_mkProd_or_LetIn Γ s t) =

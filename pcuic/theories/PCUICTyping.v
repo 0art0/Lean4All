@@ -562,13 +562,10 @@ Arguments lexprod [A B].
 
 (** We make these well-formedness conditions type-classes as they are genrally
     globally available. *)
-(** The production criterion follows the typed, proof-opaque nested checker.
-    Abstract metatheory sections override this default with their parameter. *)
-#[global] Instance pcuic_positivity_criterion {cf : checker_flags} {gc : GuardChecker} :
-    PositivityCriterion := comparison_positivity_criterion (cumulSpec0 typing).
-
+(** The positivity criterion is a parameter of the whole development, like
+    the guard condition. The production instance is opt-in, in
+    [PCUICPositivityDefault]. *)
 Section AbstractPositivity.
-#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
 Context {positivity_criterion : PositivityCriterion}.
 
 Definition wf `{checker_flags} {gc : GuardChecker} := on_global_env (lift_typing typing).

@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivityReductionSimulation TemplateNestedPositivityCaseReadback
  TemplateNestedPositivityInstantiation PCUICNestedPositivitySaturation.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment
  TemplateConversionHeadReduction TemplateConversionCase TemplateConversionSimulation.
 Local Open Scope type_scope.

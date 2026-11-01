@@ -13,6 +13,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICPositivityReduce PCUICNestedPositivityUniverseReduction
  PCUICNestedPositivityPreservation.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Local Open Scope nat_scope.
 Set Default Goal Selector "!".

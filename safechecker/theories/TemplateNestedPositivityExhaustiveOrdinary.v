@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNested
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityExhaustive TemplateNestedPositivityExhaustiveCompleteness TemplateNestedPositivityOrdinaryCompleteness.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation.
 

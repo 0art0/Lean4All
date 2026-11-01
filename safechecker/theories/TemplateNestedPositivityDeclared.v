@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  TemplateNestedPositivity TemplateNestedPositivityInstantiation PCUICNestedPositivitySourceTyping.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Lemma nested_template_environment_view_universes {cf : checker_flags}

@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityMarkerRestoration
  PCUICNestedPositivityRestorationSubstitution PCUICPositivitySkeleton
  PCUICPositivityReduce PCUICNestedPositivityFreshness PCUICPositivityPreservation.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Local Open Scope nat_scope.
 Set Default Goal Selector "!".

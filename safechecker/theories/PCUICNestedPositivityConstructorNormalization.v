@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityConstructorShape
  PCUICPositivityReduce PCUICPositivityTypedReduction.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Fixpoint nested_constructor_leading_lets t:nat:=

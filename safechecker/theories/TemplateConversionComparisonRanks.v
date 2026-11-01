@@ -30,6 +30,7 @@ From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICConversionChain PCUI
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICDeepNormal.
 From MetaRocq.SafeChecker Require TemplateConversionAgreements TemplateConversionVerdicts TemplateFixpointCompleteness PCUICNormalizationCompleteness.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionSingletonProgress.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Reader dependencies and guard progress for singleton elimination. *)

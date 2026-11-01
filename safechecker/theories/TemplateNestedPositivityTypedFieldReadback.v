@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNested
  PCUICNestedPositivityTypedAbstraction TemplateDirectKernelEnvironment
  TemplateConversionFoundations TemplateConversionTwoContexts.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".

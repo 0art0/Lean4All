@@ -13,6 +13,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalFormEquality.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
 From MetaRocq.SafeChecker Require Import PCUICNormalizationCompleteness.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 
 (** Translation at the sort recorded by the certified derivation. *)

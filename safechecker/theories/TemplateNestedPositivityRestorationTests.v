@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICNestedPositivityTests PCUICTypi
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityRestorationStack PCUICNestedPositivityRestorationAccessibility PCUICNestedPositivityRestorationReduction PCUICNestedPositivityRestorationComputation PCUICPositivitySkeleton PCUICNestedPositivityMarkerRestoration PCUICNestedPositivityRestorationSubstitution.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition restoration_marker:=mkInd (MPfile [],"restoration_marker"%bs)0.

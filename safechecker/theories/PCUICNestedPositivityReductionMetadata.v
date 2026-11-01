@@ -13,6 +13,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySaturation
  TemplateNestedPositivityAbstractionReflection.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_case_head_metadata (Σ:global_env) ci (p:predicate term) : bool :=

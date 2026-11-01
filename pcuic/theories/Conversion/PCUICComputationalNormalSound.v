@@ -24,7 +24,6 @@ Module ComputationalSoundness.
 
 
 Section AbstractPositivity.
-#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 
 (** Inverting typing of an annotated node should retain a typing at its

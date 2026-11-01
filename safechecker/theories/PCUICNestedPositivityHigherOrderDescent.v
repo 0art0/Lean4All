@@ -23,6 +23,7 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityParameterDescent
  PCUICPositivityTypedReduction PCUICNestedPositivitySourceNormalization PCUICNestedPositivityNormalizationOrder
  TemplateDirectKernelEnvironment.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Module C:=TypingCertificates.

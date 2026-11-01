@@ -16,6 +16,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityProofCertificateTests.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
 Module IrrelevantGuardBoundary.
 Definition guard_relevances (m:mfixpoint):=map(fun d=>binder_relevance(dname d))m.

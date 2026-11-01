@@ -13,6 +13,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNested
  PCUICNestedPositivitySaturation PCUICNestedPositivitySymbolicSignature PCUICNestedPositivityConstructorShape
  PCUICNestedPositivitySourceTyping.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
 Lemma nested_trans_let_inv t na b A B : trans t=Ast.tLetIn na b A B ->

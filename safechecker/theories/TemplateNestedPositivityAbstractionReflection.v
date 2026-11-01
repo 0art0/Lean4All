@@ -18,6 +18,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionSimulations
 From Partial Require Import Util Partial PFix.
 From MetaRocq.SafeChecker Require Export TemplateDirectPositivityReduction.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
 

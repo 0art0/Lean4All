@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
  PCUICLiftSubst PCUICCases PCUICClosed PCUICTyping PCUICGuardSpecification PCUICGlobalEnv PCUICAnnotationSkeleton PCUICPositivityReduction.
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton
  PCUICNestedPositivityRenaming PCUICNestedPositivityFreshness PCUICNestedPositivityMarkerContexts PCUICPositivityPreservation.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 
 Definition nested_map_annot f (a : app_annot) :=

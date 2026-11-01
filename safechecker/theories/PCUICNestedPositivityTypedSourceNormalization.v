@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 (* Distributed under the terms of the MIT license. *)
 (** Source traversal for typed abstraction. Proof inhabitants are leaves;
     nonproof head steps consume their certified weak-head reduction, and

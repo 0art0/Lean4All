@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateCaseTyping TemplateCaseComplete
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICWeakeningTyp PCUICRenameTyp PCUICWeakeningEnvTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

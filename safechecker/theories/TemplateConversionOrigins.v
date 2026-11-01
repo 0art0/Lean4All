@@ -23,6 +23,7 @@ End TemplateConversionOriginProgress.
 From MetaRocq.PCUIC Require PCUICAnnotatedTypingBoundary PCUICEquality.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require PCUICCertifiedComparisonOrder.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionTypeOrigins.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Type comparisons retain independent sorting judgments. Unlike a value

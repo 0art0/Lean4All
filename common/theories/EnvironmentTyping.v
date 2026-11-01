@@ -2820,6 +2820,43 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     forall Σ, on_global_env P Σ -> on_global_env Q Σ.
   Proof. intros; eapply on_global_env_impl_config; eauto; reflexivity. Qed.
 
+  (** The positivity criterion enters well-formedness only through the
+      positivity field of constructors, so a pointwise inclusion of criteria
+      transports declarations and whole environments. This is how a kernel
+      proved sound for one executable criterion serves any criterion that
+      accepts at least what it certifies. *)
+  Lemma on_global_decl_criterion_transfer {pc pc' : PositivityCriterion} P Σ kn d :
+    (forall md i T, positive_constructor (PositivityCriterion:=pc) Σ kn md i T ->
+      positive_constructor (PositivityCriterion:=pc') Σ kn md i T) ->
+    on_global_decl (pc:=pc) P Σ kn d -> on_global_decl (pc:=pc') P Σ kn d.
+  Proof.
+    intros link valid. destruct d; [exact valid|].
+    destruct valid as [onI onP onNP]. constructor; auto.
+    eapply Alli_impl; tea. intros i body X.
+    refine {| ind_arity_eq := X.(ind_arity_eq);
+              ind_type_sort_eq := X.(ind_type_sort_eq);
+              ind_cunivs := X.(ind_cunivs) |}.
+    - exact (onArity X).
+    - apply All2_impl with (1 := X.(onConstructors)).
+      intros cd sorts [? ? ? ? ? ?]. unshelve econstructor; eauto.
+    - exact (onProjections X).
+    - exact (ind_sorts X).
+    - exact (ind_relevance_compat X).
+  Qed.
+
+  Lemma on_global_env_criterion_transfer {pc pc' : PositivityCriterion} P :
+    (forall Σ kn md i T, positive_constructor (PositivityCriterion:=pc) Σ kn md i T ->
+      positive_constructor (PositivityCriterion:=pc') Σ kn md i T) ->
+    forall Σ, on_global_env (pc:=pc) P Σ -> on_global_env (pc:=pc') P Σ.
+  Proof.
+    intros link Σ [cu IH]. split; auto.
+    revert cu IH; generalize (universes Σ) as univs, (retroknowledge Σ) as retro, (declarations Σ). clear Σ.
+    induction g; intros; auto; [constructor|].
+    depelim IH. constructor; auto.
+    destruct o. constructor; auto.
+    eapply (on_global_decl_criterion_transfer (pc:=pc) (pc':=pc')); [|exact on_global_decl_d0]. intros. now apply link.
+  Qed.
+
   Lemma lookup_on_global_env {pc : PositivityCriterion} {P} {Σ : global_env} {c decl} :
     on_global_env P Σ ->
     lookup_env Σ c = Some decl ->

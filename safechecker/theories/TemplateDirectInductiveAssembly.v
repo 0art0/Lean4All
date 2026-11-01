@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 (* Distributed under the terms of the MIT license. *)
 (** Proof-only completion of a pending signature. *)
 From MetaRocq.Utils Require Import utils.

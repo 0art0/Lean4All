@@ -18,6 +18,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICLiftSubst PCUICUniv
   PCUICWfUniverses PCUICWeakeningEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 

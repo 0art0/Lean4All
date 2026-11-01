@@ -14,7 +14,6 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICInduction.
 
 Section AbstractPositivity.
-#[local] Remove Hints pcuic_positivity_criterion : typeclass_instances.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 
 

@@ -10,6 +10,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICContextSelfInstantiation PCUI
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
 From MetaRocq.SafeChecker Require Import PCUICTelescopeType.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

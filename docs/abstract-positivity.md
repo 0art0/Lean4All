@@ -25,9 +25,25 @@ certificate APIs without adding runtime recovery of positivity witnesses.
 
 ## Instances
 
-`pcuic_positivity_criterion` is the production default. It selects
+`pcuic_positivity_criterion` is the production instance. It selects
 `comparison_positivity_criterion (cumulSpec0 typing)`, preserving the typed,
 proof-opaque constructor specification and checker from `nested-inductive-types`.
+Like the guard condition, the criterion has no global instance: the production
+one is `#[export]` in `PCUICPositivityDefault.v`, imported only by files that
+mean that specific criterion. A file that forgets its criterion binder fails to
+find an instance instead of silently using the default.
+
+`on_global_env_criterion_transfer` (in `EnvironmentTyping.v`) transports
+well-formedness along a pointwise inclusion of criteria: the criterion enters
+only through `on_ctype_positive`, and typing does not depend on it.
+`wf_production_transfer` specializes it to any criterion satisfying
+`accepts_production_positivity`. The kernels' positivity checks certify the
+production criterion, so their acceptance theorems lift to every such
+criterion (`check_template_kernel_environment_criterion_sound`,
+`run_template_nested_kernel_environment_criterion_sound`), as they hold for
+every `GuardChecker` the executable guard meets. Completeness remains specific
+to the production criterion, since an arbitrary criterion may accept
+constructors the checkers reject.
 Its stability proof, `comparison_positivity_stable`, follows conversion lookup
 weakening in `PCUICWeakeningEnvTyp.v` and is re-exported by
 `PCUICComparisonPositivity.v`. Transport checks every container's universe

@@ -15,6 +15,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalComparisonSteps PCUICNormalComparisonInduction PCUICComputationalNormalSound
   PCUICConstructorObserver.
 From MetaRocq.SafeChecker Require Import PCUICConversionCongruence.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Local Transparent relevance_of_family.

@@ -9,6 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalForms PCUICNormalInjectivity PCUICNormalComparisonInduction
   PCUICNormalComparisonEquivalence.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Definition rejecting_positivity : PositivityCriterion :=
   {| positive_constructor _ _ _ _ _ := Empty_set |}.

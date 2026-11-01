@@ -20,6 +20,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import  PCUICPositivityAnnotations.
 From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 
 Lemma source_arities_declared {Σ kn m i body} :

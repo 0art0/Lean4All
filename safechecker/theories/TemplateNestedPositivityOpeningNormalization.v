@@ -16,6 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  TemplateDirectKernelEnvironment TemplateNestedPositivityAPI TemplateNestedPositivityExhaustiveAPI.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Section Normalization.

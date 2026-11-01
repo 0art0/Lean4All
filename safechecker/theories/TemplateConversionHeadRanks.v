@@ -14,6 +14,7 @@ From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversionSimulations PCUICSafeConversionHeadComparison TemplateConversion TemplateConversionFoundations TemplateConversionVerdicts TemplateFixpointCompleteness.
 From Stdlib Require ssreflect ssrbool.
 From Equations Require Equations.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionTypeHeadShape.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Every certified weak-head type has a head supported by comparison. *)

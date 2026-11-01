@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityNormalizationOrder
  TemplateNestedPositivityNormalization TemplateNestedPositivityHeadNormalization
  PCUICNestedPositivitySourceTyping.
 From Stdlib Require Import ssreflect ssrbool Lia Wellfounded.Inclusion.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Module C:=TypingCertificates.
 Set Default Goal Selector "!".

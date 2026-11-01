@@ -47,6 +47,7 @@ From MetaRocq.Export Require ExportJsonEnv TemplateContract LeanAst LeanQuotient
   LeanBack LeanTranslateRun LeanReadbackTerm LeanReadbackRec LeanReadbackCtor LeanReadback LeanAdmissible.
 From Partial Require Import Util Partial.
 From MetaRocq.Export Require TemplateErase.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateContract(norm_term, norm_template, map_decl_terms, norm_env, map_env_terms, map_cst_terms,
   map_mib_terms, map_ibody_terms, map_cbody_terms, is_head, contract_node, contract_node_cases, map_id_IH).
 Import TemplateErase(norm_prod, norm_lambda, norm_letin, norm_app, norm_head).

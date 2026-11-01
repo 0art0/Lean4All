@@ -13,6 +13,7 @@ From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton PCUICPositivity
  PCUICNestedPositivityAnnotations PCUICNestedPositivitySourceTyping PCUICNestedPositivityFreshness
  TemplateNestedPositivityInstantiation TemplateNestedPositivityAbstractionReflection.
 From Stdlib Require Import Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section CheckedSwap.

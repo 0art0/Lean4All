@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateConversionAgreements TemplateBidirectional TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckArguments TemplateDirectConversionModel TemplateConversionTwoContexts TemplateStagedEnvironment.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.

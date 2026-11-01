@@ -11,6 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivityReductionReflection TemplateNestedPositivityFieldReadback
  TemplateNestedPositivitySaturation TemplateNestedPositivityInstantiation TemplateNestedPositivityFreshReflection.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Lemma nested_recursive_field_readback Σ kn md heads signature t ind u args

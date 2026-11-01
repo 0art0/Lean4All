@@ -5,6 +5,7 @@ From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICWfUniverses PCUICUnivSubst
   PCUICWeakeningEnv PCUICUnivSubstitutionConv.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import Universe.NES.
 
 Section Identity.

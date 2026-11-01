@@ -20,6 +20,7 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionView
   PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress
   PCUICSafeConversionComplete.
 From Stdlib Require Import Init.Wf.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.

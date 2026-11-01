@@ -5,6 +5,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.SetModel Require Import ConsistencySpec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 (** * Consistency of well-formed global environments
 

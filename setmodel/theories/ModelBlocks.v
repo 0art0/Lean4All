@@ -7,6 +7,7 @@ From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelSound ModelQuot ModelRecursive ModelW
   ModelRel ModelGlobal ModelRelBlock ModelAxioms ConsistencySpec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 (** * The interpretation of a well-formed environment is a model
 

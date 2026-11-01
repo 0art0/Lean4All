@@ -7,6 +7,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICPositivityReduction PCUICNestedPositivity.
 From MetaRocq.SafeChecker Require Import PCUICPositivityReduce PCUICPositivityDeterminism PCUICNestedPositivityAbsenceReduction.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Section Checked.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}

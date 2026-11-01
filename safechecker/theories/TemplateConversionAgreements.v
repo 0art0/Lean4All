@@ -14,6 +14,7 @@ From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateMetadataCompleteness TemplateElaborationCompleteness PCUICFixArgumentRelevance.
 From Stdlib Require ssreflect ssrbool Lia.
 From Equations Require Equations.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionPositive.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Acceptance soundness for direct comparison wrappers and application spines. *)

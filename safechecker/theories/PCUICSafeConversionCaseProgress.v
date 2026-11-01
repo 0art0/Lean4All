@@ -6,6 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxInst PCUICEquality.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComplete PCUICNormalComparisonInduction.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICConversionCongruence.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 (** Analyze each result through a small opaque lemma. Destructing the
     entire dependent computation repeatedly copies its typing evidence. *)
 Local Lemma option_case_total {A B} (input : option A) (next : A -> option B) :

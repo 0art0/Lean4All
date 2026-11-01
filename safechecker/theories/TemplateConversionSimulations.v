@@ -15,6 +15,7 @@ From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations.
 From Stdlib Require ssreflect ssrbool Lia.
 From Equations.Prop Require DepElim.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionTelescope.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Interpreting declared telescopes in the direct reader. *)

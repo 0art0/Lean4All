@@ -71,6 +71,7 @@ Import ImportUnified(dialect(..), detect_dialect, import_env, detect_rocq, detec
   import_env_rocq, import_env_lean_eq, import_env_ok_inv, reprint, reprint_print_env, hasdef_bind_inv,
   hasdef_ret_inv, hasdef_fun).
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

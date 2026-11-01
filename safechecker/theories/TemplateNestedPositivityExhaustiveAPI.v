@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateNestedPositi
  TemplateNestedPositivityExhaustiveTotal TemplateNestedPositivityExhaustiveCorrectness TemplateNestedPositivityExhaustiveCompleteness TemplateNestedPositivityExecutionCompleteness TemplateNestedPositivityFixfree.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 
 Definition check_template_nested_exhaustive_defined_block declarations kn rawmd

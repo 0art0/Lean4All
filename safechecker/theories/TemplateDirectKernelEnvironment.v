@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
   TemplateEnvUniverses  TemplateEnvWalk TemplateDirectArityCheck PCUICEqualityDec.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -205,4 +206,19 @@ Proof.
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
   destruct sound as [[Σ sound]]. apply sq. exists cf, Σ. exact (fst sound).
+Qed.
+
+(** The kernel's positivity checks certify the production criterion, so an
+    accepted environment is well formed for every criterion that accepts at
+    least as much, just as it is for every [GuardChecker] the executable guard
+    meets. *)
+Theorem check_template_kernel_environment_criterion_sound {gc : GuardChecker} {tgc : TemplateGuardChecker}
+    {pc : PositivityCriterion} (accepts : forall cf, @accepts_production_positivity cf gc pc)
+    sprop raw certificate checked :
+  check_template_kernel_environment sprop raw certificate = Some checked ->
+  ∥ ∑ (cf : checker_flags) Σ, @wf pc cf gc Σ * (trans_global_env Σ = Some checked) ∥.
+Proof.
+  intro accepted.
+  destruct (check_template_kernel_environment_sound sprop raw certificate checked accepted) as [[cf [Σ [wfΣ translated]]]].
+  apply sq. exists cf, Σ. split; [exact (wf_production_transfer (accepts cf) Σ wfΣ)|exact translated].
 Qed.

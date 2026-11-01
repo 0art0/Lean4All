@@ -6,6 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelRecursive
   ModelW ModelRel ModelGlobal ConsistencySpec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 (** * The values of a recursive block in [Type] form small sets
 

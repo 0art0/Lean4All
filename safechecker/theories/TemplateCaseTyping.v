@@ -6,6 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCases PCUICEquality
   PCUICConversionBoundary PCUICCtxInst PCUICSubslet PCUICSubstitution
   PCUICProofSubstitution PCUICCaseInstantiation PCUICUnivSubst PCUICGlobalEnv PCUICWfUniverses
   PCUICContextSubst PCUICLiftSubst PCUICClosed.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker Require Import TemplateBidirectional PCUICCaseParameters.
 From MetaRocq.PCUIC.Conversion Require Import PCUICAlphaCase PCUICUnivSubstitutionConv PCUICInstConv.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp PCUICWeakeningEnvTyp PCUICSubstCongr

@@ -9,6 +9,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast AstUtils.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 
 Lemma constructor_context_sorts {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ Δ us

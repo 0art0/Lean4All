@@ -9,6 +9,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.SafeChecker Require Import PCUICPositivityReduce PCUICNestedPositivityAbsenceReduction
  PCUICNestedPositivityPreservation PCUICNestedPositivityContextTransport PCUICPositivitySkeleton.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_absent_product_parts kn Γ na sa sb A B :

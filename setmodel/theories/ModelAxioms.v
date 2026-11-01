@@ -6,6 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCtxInst PCUICAlphaA
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelSound ModelGlobal
   ModelRelBlock ConsistencySpec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 (** * Axioms in the model
 

@@ -13,6 +13,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
   PCUICNormalComplete PCUICComputationalNormalSound.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICSubstCongr.
 From MetaRocq.SafeChecker Require Import PCUICEqualityDec PCUICConversionCongruence PCUICSafeConversionView.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Section Components.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
 Lemma try_recursive_application_with_origins_total

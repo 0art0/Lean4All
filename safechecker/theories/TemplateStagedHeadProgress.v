@@ -12,6 +12,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionPartialProofs
   TemplateConversionComparisonRanks PCUICFixArgumentRelevance TemplateFixpointCompleteness
   TemplateConversionTwoContexts TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedReaders.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations Require Import Equations.

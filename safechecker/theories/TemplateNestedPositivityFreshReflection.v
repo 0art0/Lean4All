@@ -8,6 +8,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
  TemplateNestedPositivity TemplateNestedPositivityFresh PCUICNestedPositivityFreshness.
 From Partial Require Import Util Partial PFix.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionEnvironment.
 
 Lemma nested_translated_fresh ds raw name

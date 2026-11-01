@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionVerdicts
   TemplateConversionHeadRanks TemplateConversionTwoContexts TemplateMetadataCompleteness
   TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReaders.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICAnnotatedProjection.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate
   PCUICComputationalNormalCertification PCUICNormalInjectivity PCUICNormalComparisonInduction.

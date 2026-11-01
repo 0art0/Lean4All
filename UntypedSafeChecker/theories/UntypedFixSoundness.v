@@ -22,6 +22,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
   UntypedConversionSoundness.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionFoundations.TemplateConversionContexts.
 Set Default Goal Selector "!".

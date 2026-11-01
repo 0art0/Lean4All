@@ -14,6 +14,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertifi
 From MetaRocq.SafeChecker Require Import TemplateConversionFoundations PCUICFixArgumentRelevance
   PCUICCertifiedComparisonOrder TemplateConversionHeadRanks.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module D := PCUICDeepNormal.

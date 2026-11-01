@@ -22,6 +22,7 @@ Local Open Scope type_scope.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveExecution TemplateNestedInductiveCheck
  TemplateNestedKernelEnvironment TemplateNestedPositivityRawSoundness TemplateNestedPositivityFixfree.
 From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 (** Completeness holds for environments whose inductive blocks are
     fixpoint-free ([nested_block_fixfree]) at their own prefix. *)

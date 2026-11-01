@@ -10,6 +10,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICComput
 From MetaRocq.SafeChecker Require Import PCUICPositivityTypedReduction PCUICPositivityReduce
   TemplateConversionEnvironmentModel.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
