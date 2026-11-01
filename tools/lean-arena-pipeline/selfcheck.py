@@ -117,6 +117,12 @@ CASES = {
         "From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.",
         "Definition subject := @is_relevant.\n"
         "Definition irrelevant := @is_irrelevant."),
+    "boxed-positivity-premises": (
+        "From MetaRocq.PCUIC Require Import PCUICAst.",
+        "Definition abstraction := @PCUICGlobalMaps.abstract_nested_constructor.\n"
+        "Definition compared_abstraction := @PCUICGlobalMaps.comparison_abstract_nested_constructor.\n"
+        "Definition arguments := @PCUICGlobalMaps.comparison_positive_argument.\n"
+        "Definition constructors := @PCUICGlobalMaps.comparison_positive_constructor."),
     "boxed-inductive-conditions": (
         "From MetaRocq.PCUIC Require Import PCUICAst.",
         "Definition subject := @PCUICGlobalMaps.on_projections.\n"

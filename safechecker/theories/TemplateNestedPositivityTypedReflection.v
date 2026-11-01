@@ -147,7 +147,7 @@ Proof.
    pose proof (All_map_inv _ _ _ (forallb_All _ _ absent)) as free.
    apply sq. exists (tInd marker u (skipn nrec inputs)). split.
    + apply tanc_recursive; [exact notproof|exact conversions|].
-     eapply All_impl; [exact free|]. intros t absent_t.
+     eapply All_impl; [exact free|]. intros t absent_t. constructor.
      rw -no_ind_occ_trans. exact absent_t.
    + cbn [trans]. rw skipn_map. reflexivity.
  - destruct(nested_source_nonproof_reflect Γ original T _ typed

@@ -59,14 +59,14 @@ Proof.
 Qed.
 End Checked.
 Lemma nested_extended_subst_absent name Γ k :
- test_context (no_ind_occ name) Γ -> All (no_ind_occ name) (extended_subst Γ k).
+ test_context (no_ind_occ name) Γ -> All (fun occurrence_term => Box (no_ind_occ name occurrence_term)) (extended_subst Γ k).
 Proof.
  induction Γ as [|[na [b|] A s] Γ ih] in k |- *; cbn; intro absent; [constructor| |];
  apply andb_and in absent as [tail head];
  unfold test_decl in head; cbn in head.
  - apply andb_and in head as [body domain]. constructor; [|now apply ih].
-   apply no_ind_occ_subst; [apply All_forallb; now apply ih|]. now rewrite no_ind_occ_lift.
- - constructor; [reflexivity|now apply ih].
+   constructor. apply no_ind_occ_subst; [apply All_box_forallb; now apply ih|]. now rewrite no_ind_occ_lift.
+ - constructor; [constructor; reflexivity|now apply ih].
 Qed.
 
 Lemma nested_fold_context_absent name (F : nat -> term -> term) (Γ : context) :
@@ -88,7 +88,7 @@ Proof.
  intros parameters source. unfold expand_lets_ctx, expand_lets_k_ctx, subst_context.
  apply nested_fold_context_absent.
  - intros k t absent. apply no_ind_occ_subst; [|exact absent].
-   apply All_forallb. now apply nested_extended_subst_absent.
+   apply All_box_forallb. now apply nested_extended_subst_absent.
  - unfold lift_context. apply nested_fold_context_absent; [|exact source].
    intros k t absent. now rewrite no_ind_occ_lift.
 Qed.

@@ -117,7 +117,7 @@ Proof.
                  |Γ na sA sB ty ty' hty _ IH|Γ ty ty' hr _ IH]; intros hpre.
   - apply mpos_closed. unfold no_block_occ in hty. now rtoProp.
   - apply (mpos_concl _ _ _ _ _ idecl); [exact hl| |exact hat].
-    eapply All_impl; [exact hall|]. intros x hx. unfold no_block_occ in hx. now rtoProp.
+    eapply All_impl; [exact hall|]. intros x [hx]. unfold no_block_occ in hx. now rtoProp.
   - destruct (no_ind_occ kn (tLetIn na s b ty ty' T)) eqn:h; [exact (mpos_closed _ _ _ _ h)|discriminate hpre].
   - destruct (no_ind_occ kn (tProd na sA sB ty ty')) eqn:h; [exact (mpos_closed _ _ _ _ h)|].
     apply mpos_ass; [unfold no_block_occ in hty; now rtoProp|]. apply IH.
@@ -138,7 +138,7 @@ Proof.
  cbn in hpre. depelim positive.
  - apply mpos_closed. unfold no_block_occ in i. now rtoProp.
  - eapply mpos_concl; [eassumption| |eassumption].
-   eapply All_impl; [eassumption|]. intros x hx. unfold no_block_occ in hx. now rtoProp.
+   eapply All_impl; [eassumption|]. intros x [hx]. unfold no_block_occ in hx. now rtoProp.
  - apply mpos_ass; [unfold no_block_occ in i; now rtoProp|].
    apply (IH _ _ positive). cbn in hpre. now rw hpre orb_true_r.
  - discriminate hpre.
@@ -239,7 +239,7 @@ End Positive.
 Inductive postel (kn : kername) (mdecl : mutual_inductive_body) (i : nat) :
     list context_decl -> term -> Type :=
 | pt_nil (Σ : global_env_ext) Γ t :
-    (forall ind u args, t = tInd ind u args -> All (no_block_occ kn Γ) args) ->
+    (forall ind u args, t = tInd ind u args -> All (fun occurrence_term => MRSquash.Box (no_block_occ kn Γ occurrence_term)) args) ->
     postel kn mdecl i [] t
 | pt_ass Γ d T t : d.(decl_body) = None -> mpos_arg kn mdecl Γ d.(decl_type) ->
     postel kn mdecl i T t -> postel kn mdecl i (d :: T) t
@@ -365,7 +365,7 @@ Section PosSem.
     - split; [easy|]. cbn.
       have hl := hp ind u l eq_refl.
       apply map_interp_gfam_noocc.
-      eapply All_impl; [exact hl|]. intros t ht. exact (no_block_occ_noocc _ _ _ ht).
+      eapply All_impl; [exact hl|]. intros t ht. exact (no_block_occ_noocc _ _ _ (MRSquash.unbox ht)).
     - cbn. rw hb. destruct (IH ind u l eq_refl R R' hR v (scons (hd ∅ bs) γ) (tl bs)) as [h1 h2].
       split; [|exact h2]. intros [hx hs]. split; [|exact (h1 hs)].
       exact (pos_arg_mono g0 kn bnd mdecl Γ _ ha R R' hR v γ _ hx).
@@ -443,7 +443,7 @@ Section Pos2.
     - split; [easy|]. cbn.
       have hl := hp ind u l eq_refl.
       apply map_noocc_eq2.
-      eapply All_impl; [exact hl|]. intros t ht. exact (no_block_occ_noocc _ _ _ ht).
+      eapply All_impl; [exact hl|]. intros t ht. exact (no_block_occ_noocc _ _ _ (MRSquash.unbox ht)).
     - cbn. rw hb. destruct (IH ind u l eq_refl (scons (hd ∅ bs) γ) (tl bs)) as [h1 h2].
       split; [|exact h2]. intros [hx hs]. split; [|exact (h1 hs)].
       exact (pos_arg_sub2 Γ _ hpa γ _ hx).

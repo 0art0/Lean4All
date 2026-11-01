@@ -28,13 +28,13 @@ Ltac all_absent :=
  lazymatch goal with |- All ?p ?xs => let ys := eval vm_compute in xs in change (All p ys) end;
  lazymatch goal with
  | |- All _ [] => apply All_nil
- | |- All _ (_ :: _) => apply All_cons; [absent_compute|all_absent]
+ | |- All _ (_ :: _) => apply All_cons; [lazymatch goal with |- Box _ => constructor; absent_compute | _ => absent_compute end|all_absent]
  end.
 Ltac all_blocks :=
  lazymatch goal with |- All ?p ?xs => let ys := eval vm_compute in xs in change (All p ys) end;
  lazymatch goal with
  | |- All _ [] => apply All_nil
- | |- All _ (_ :: _) => apply All_cons; [no_block_compute|all_blocks]
+ | |- All _ (_ :: _) => apply All_cons; [lazymatch goal with |- Box _ => constructor; no_block_compute | _ => no_block_compute end|all_blocks]
  end.
 Ltac marker_inequality :=
  first [assumption |

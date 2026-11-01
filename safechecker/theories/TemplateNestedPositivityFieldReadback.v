@@ -39,12 +39,12 @@ Qed.
 Lemma nested_field_absent kn Γ t : closedn #|Γ| t -> template_no_ind_occ kn (trans t) -> no_block_occ kn Γ t.
 Proof. intros closed absent. unfold no_block_occ. apply andb_and; split; [exact closed|now rw no_ind_occ_trans in absent]. Qed.
 Lemma nested_field_arguments_absent kn Γ args : forallb (closedn #|Γ|) args ->
- forallb (nested_template_absent kn #|Γ|) (map trans args) -> All(no_block_occ kn Γ) args.
+ forallb (nested_template_absent kn #|Γ|) (map trans args) -> All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term)) args.
 Proof.
  intros closed absent. apply forallb_All in closed, absent.
  apply All_map_inv in absent. pose proof(All_mix closed absent) as combined.
  eapply All_impl; [exact combined|]. intros t [ct nt]. unfold nested_template_absent in nt.
- apply andb_and in nt as [_ nt]. now apply nested_field_absent.
+ apply andb_and in nt as [_ nt]. constructor. now apply nested_field_absent.
 Qed.
 Section Source.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}

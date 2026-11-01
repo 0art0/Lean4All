@@ -100,7 +100,7 @@ Proof.
       _ _ uniform) as execution.
    destruct (nested_uniform_parameters_sound wfΣ hInj hHeads view owner.(inductive_mind) u []
      Γ (firstn nrec inputs) variables (All_firstn typed_inputs) execution) as [reductions].
-   pose proof (All_map_inv _ _ _ (forallb_All _ _ absent)) as free.
+   pose proof (All_map_inv _ _ _ (forallb_All_box _ _ absent)) as free.
    apply sq. exists (tInd marker u (skipn nrec inputs)). split.
    + apply anc_recursive; [exact reductions|].
      eapply All_impl; [exact free|]. intros t absent_t.

@@ -1457,7 +1457,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
     | pos_arg_concl l ind idecl :
       (** Mutual inductive references in the conclusion are ok *)
-      #|l| = ind_realargs idecl -> All (no_block_occ kn Γ) l ->
+      #|l| = ind_realargs idecl -> All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) l ->
       mdecl_at_i kn mdecl idecl ind ->
       positive_cstr_arg Σ kn mdecl Γ (tInd ind (abstract_ind_instance mdecl) l)
 
@@ -1492,7 +1492,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         be manifest products ending in the inductive. *)
     Inductive positive_cstr Σ kn mdecl i Γ : term -> Type :=
     | pos_concl l :
-      All (no_block_occ kn Γ) l ->
+      All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) l ->
       positive_cstr Σ kn mdecl i Γ (tInd (mkInd kn i) (abstract_ind_instance mdecl) l)
 
     | pos_let na s b ty ty' T :
@@ -1562,7 +1562,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         abstract_nested_constructor Σ owner marker u nrec parameters Γ t t
     | anc_recursive parameters Γ args :
         All2 (positivity_red Σ Γ) (firstn nrec args) parameters ->
-        All (no_ind_occ owner.(inductive_mind)) args ->
+        All (fun occurrence_term => Box (no_ind_occ owner.(inductive_mind) occurrence_term)) args ->
         abstract_nested_constructor Σ owner marker u nrec parameters Γ
           (tInd owner u args) (tInd marker u (skipn nrec args))
     | anc_inductive parameters Γ ind v args args' :
@@ -1611,7 +1611,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | canc_recursive parameters Γ args :
         nested_comparison_nonproof Σ Γ (tInd owner u args) ->
         nested_comparison_uniform Σ Γ (firstn nrec args) parameters ->
-        All (no_ind_occ owner.(inductive_mind)) args ->
+        All (fun occurrence_term => Box (no_ind_occ owner.(inductive_mind) occurrence_term)) args ->
         comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ
           (tInd owner u args) (tInd marker u (skipn nrec args))
     | canc_inductive parameters Γ ind v args args' :
@@ -1668,7 +1668,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | npa_closed heads Γ t :
         no_block_occ kn Γ t -> nested_positive_argument Σ kn md heads Γ t
     | npa_recursive heads Γ args ind body :
-        #|args| = ind_realargs body -> All (no_block_occ kn Γ) args ->
+        #|args| = ind_realargs body -> All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
         mdecl_at_i kn md body ind ->
         nested_positive_argument Σ kn md heads Γ
           (tInd ind (abstract_ind_instance md) args)
@@ -1684,7 +1684,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         nested_positive_argument Σ kn md heads Γ reduct ->
         nested_positive_argument Σ kn md heads Γ t
     | npa_head heads Γ ind u args :
-        In (ind, u) heads -> All (no_block_occ kn Γ) args ->
+        In (ind, u) heads -> All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
         nested_positive_argument Σ kn md heads Γ (tInd ind u args)
     | npa_nested heads Γ ind u args container body nrec :
         declared_inductive Σ ind container body ->
@@ -1695,17 +1695,17 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         container.(ind_npars) = context_assumptions container.(ind_params) ->
         nrec <= container.(ind_npars) ->
         #|args| = ind_realargs body ->
-        All (no_block_occ kn Γ) (skipn nrec args) ->
+        All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) (skipn nrec args) ->
         closedn #|Γ| (tInd ind u args) ->
         (** Quantifying over fresh markers makes the witness independent of the
             fresh name chosen by an environment extension. *)
         (forall marker,
           lookup_env Σ marker.(inductive_mind) = None ->
           marker.(inductive_mind) <> kn -> marker.(inductive_ind) = 0 ->
-          All (fun head => marker.(inductive_mind) <> (fst head).(inductive_mind)) heads ->
-          All (no_ind_occ marker.(inductive_mind)) args ->
-          All (fun cd => no_ind_occ marker.(inductive_mind)
-            (nested_constructor_source ind.(inductive_mind) container body cd)) body.(ind_ctors) ->
+          All (fun head => Box (marker.(inductive_mind) <> (fst head).(inductive_mind))) heads ->
+          All (fun occurrence_term => Box (no_ind_occ marker.(inductive_mind) occurrence_term)) args ->
+          All (fun cd => Box (no_ind_occ marker.(inductive_mind)
+            (nested_constructor_source ind.(inductive_mind) container body cd))) body.(ind_ctors) ->
           All (fun cd => ∑ abstracted,
             abstract_nested_constructor Σ ind marker (abstract_ind_instance container) nrec
               (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
@@ -1719,7 +1719,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
     | npc_conclusion heads Γ marker u args :
-        All (no_block_occ kn Γ) args ->
+        All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
         nested_positive_container Σ kn md heads Γ marker u (tInd marker u args)
     | npc_product heads Γ marker u na sA sB A B :
         nested_positive_argument Σ kn md heads Γ A ->
@@ -1741,7 +1741,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (** The public constructor condition starts with no temporary heads. *)
     Inductive nested_positive_constructor Σ kn md i Γ : term -> Type :=
     | npc_outer_conclusion args :
-        All (no_block_occ kn Γ) args ->
+        All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
         nested_positive_constructor Σ kn md i Γ
           (tInd (mkInd kn i) (abstract_ind_instance md) args)
     | npc_outer_product na sA sB A B :
@@ -1781,7 +1781,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | cpa_closed heads Γ t :
         no_block_occ kn Γ t -> comparison_positive_argument Σ kn md heads Γ t
     | cpa_recursive heads Γ args ind body :
-        #|args| = ind_realargs body -> All (no_block_occ kn Γ) args ->
+        #|args| = ind_realargs body -> All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
         mdecl_at_i kn md body ind ->
         comparison_positive_argument Σ kn md heads Γ
           (tInd ind (abstract_ind_instance md) args)
@@ -1797,7 +1797,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         comparison_positive_argument Σ kn md heads Γ reduct ->
         comparison_positive_argument Σ kn md heads Γ t
     | cpa_head heads Γ ind u args :
-        In (ind, u) heads -> All (no_block_occ kn Γ) args ->
+        In (ind, u) heads -> All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
         comparison_positive_argument Σ kn md heads Γ (tInd ind u args)
     | cpa_nested heads Γ ind u args container body nrec :
         declared_inductive Σ ind container body ->
@@ -1808,17 +1808,17 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         container.(ind_npars) = context_assumptions container.(ind_params) ->
         nrec <= container.(ind_npars) ->
         #|args| = ind_realargs body ->
-        All (no_block_occ kn Γ) (skipn nrec args) ->
+        All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) (skipn nrec args) ->
         closedn #|Γ| (tInd ind u args) ->
         (** Quantifying over fresh markers makes the witness independent of the
             fresh name chosen by an environment extension. *)
         (forall marker,
           lookup_env Σ marker.(inductive_mind) = None ->
           marker.(inductive_mind) <> kn -> marker.(inductive_ind) = 0 ->
-          All (fun head => marker.(inductive_mind) <> (fst head).(inductive_mind)) heads ->
-          All (no_ind_occ marker.(inductive_mind)) args ->
-          All (fun cd => no_ind_occ marker.(inductive_mind)
-            (nested_constructor_source ind.(inductive_mind) container body cd)) body.(ind_ctors) ->
+          All (fun head => Box (marker.(inductive_mind) <> (fst head).(inductive_mind))) heads ->
+          All (fun occurrence_term => Box (no_ind_occ marker.(inductive_mind) occurrence_term)) args ->
+          All (fun cd => Box (no_ind_occ marker.(inductive_mind)
+            (nested_constructor_source ind.(inductive_mind) container body cd))) body.(ind_ctors) ->
           All (fun cd => ∑ abstracted,
             comparison_abstract_nested_constructor (Σ.1, container.(ind_universes)) ind marker (abstract_ind_instance container) nrec
               (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
@@ -1832,7 +1832,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
     | cpc_conclusion heads Γ marker u args :
-        All (no_block_occ kn Γ) args ->
+        All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
         comparison_positive_container Σ kn md heads Γ marker u (tInd marker u args)
     | cpc_product heads Γ marker u na sA sB A B :
         comparison_positive_argument Σ kn md heads Γ A ->
@@ -1854,7 +1854,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (** The public constructor condition starts with no temporary heads. *)
     Inductive comparison_positive_constructor Σ kn md i Γ : term -> Type :=
     | cpc_outer_conclusion args :
-        All (no_block_occ kn Γ) args ->
+        All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
         comparison_positive_constructor Σ kn md i Γ
           (tInd (mkInd kn i) (abstract_ind_instance md) args)
     | cpc_outer_product na sA sB A B :

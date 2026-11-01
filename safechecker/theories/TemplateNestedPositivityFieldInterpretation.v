@@ -178,7 +178,7 @@ Proof.
      assert(bounded:nrec<=container.(ind_npars)) by (rw -npars; lia).
      pose proof(nested_template_prefix_suffix_monotone _ _ _ _ _ lower suffix) as tail_absent.
      assert(closed_arguments:forallb(closedn #|Γ|) actual) by exact closed.
-     assert(absent_arguments:All(no_block_occ kn Γ)(skipn nrec actual)).
+     assert(absent_arguments:All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term))(skipn nrec actual)).
      { apply nested_field_arguments_absent; [now apply forallb_skipn|]. now rw -skipn_map arguments. }
      assert(actual_fresh:nested_template_freshb declarations kn marker heads (map trans actual)
         (map(nested_template_source (mkInd name 0) rawmd) rawbody.(Ast.Env.ind_ctors))) by now rw arguments.
@@ -239,7 +239,9 @@ Proof.
          apply sq. constructor; [exists abstracted;split;assumption|exact tail]. }
      destruct interpreted as [interpreted]. apply sq.
      eapply nested_positive_argument_one_marker with (container:=container) (body:=body) (nrec:=nrec) (selected:=marker);
-       try eassumption; reflexivity.
+       try eassumption; try reflexivity.
+     * eapply All_impl; [exact head_fresh|]. intros h evidence. exact (box evidence).
+     * eapply All_impl; [exact argument_fresh|]. intros t evidence. exact (box evidence).
  - destruct checked as
    [heads depth head u reduce raw args erased_head absent|
     heads depth head u reduce na A B domain body|

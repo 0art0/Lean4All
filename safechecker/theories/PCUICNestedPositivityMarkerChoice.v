@@ -22,33 +22,33 @@ Let map_head (h:nesting_head) : nesting_head := (nested_map_inductive f h.1,h.2)
 Lemma nested_choice_current_fixed : f kn = kn.
 Proof. apply nested_swap_name_fixed; congruence. Qed.
 Lemma nested_choice_heads_fixed heads :
- All (fun h:nesting_head => left <> h.1.(inductive_mind)) heads ->
- All (fun h:nesting_head => right <> h.1.(inductive_mind)) heads ->
+ All (fun h:nesting_head => Box (left <> h.1.(inductive_mind))) heads ->
+ All (fun h:nesting_head => Box (right <> h.1.(inductive_mind))) heads ->
  map map_head heads = heads.
 Proof.
- intros hl hr. induction hl as [|[ind u] heads first rest ih]; [reflexivity|].
- destruct (nested_all_uncons hr) as [next tail]. cbn in *.
+ intros hl hr. induction hl as [|[ind u] heads [first] rest ih]; [reflexivity|].
+ destruct (nested_all_uncons hr) as [[next] tail]. cbn in *.
  change (map_head (ind,u)::map map_head heads = (ind,u)::heads).
  rewrite (ih tail). unfold map_head, nested_map_inductive; cbn.
  destruct ind as [name idx]; cbn in *. f_equal. f_equal. f_equal.
  apply nested_swap_name_fixed; congruence.
 Qed.
 Lemma nested_choice_arguments_fixed args :
- All (no_ind_occ left) args -> All (no_ind_occ right) args ->
+ All (fun occurrence_term => Box (no_ind_occ left occurrence_term)) args -> All (fun occurrence_term => Box (no_ind_occ right occurrence_term)) args ->
  map annotation_skeleton (map (nested_map_names f) args) = map annotation_skeleton args.
 Proof.
- intros hl hr. induction hl as [|a args first rest ih]; [reflexivity|].
- destruct (nested_all_uncons hr) as [next tail]. cbn. rewrite (ih tail).
+ intros hl hr. induction hl as [|a args [first] rest ih]; [reflexivity|].
+ destruct (nested_all_uncons hr) as [[next] tail]. cbn. rewrite (ih tail).
  f_equal. exact (nested_swap_fresh_skeleton left right a first next).
 Qed.
 
 Theorem nested_fresh_constructor_field_choice
  heads Γ owner original_u nrec variables source_context source u actual abstracted :
  owner.(inductive_mind) <> left -> owner.(inductive_mind) <> right ->
- All (fun h:nesting_head => left <> h.1.(inductive_mind)) heads ->
- All (fun h:nesting_head => right <> h.1.(inductive_mind)) heads ->
+ All (fun h:nesting_head => Box (left <> h.1.(inductive_mind))) heads ->
+ All (fun h:nesting_head => Box (right <> h.1.(inductive_mind))) heads ->
  no_ind_occ left source -> no_ind_occ right source ->
- All (no_ind_occ left) actual -> All (no_ind_occ right) actual ->
+ All (fun occurrence_term => Box (no_ind_occ left occurrence_term)) actual -> All (fun occurrence_term => Box (no_ind_occ right occurrence_term)) actual ->
  closedn #|actual| source -> forallb (closedn #|Γ|) actual ->
  abstract_nested_constructor Σ owner (mkInd left 0) original_u nrec
    (map tRel variables) source_context source abstracted ->

@@ -109,10 +109,10 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
  (kn:kername) (md:mutual_inductive_body).
 Let worker := nested_template_body declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)).
 
-Lemma nested_free_arguments Γ args (free:All(no_block_occ kn Γ) args) :
+Lemma nested_free_arguments Γ args (free:All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term)) args) :
  forallb(nested_template_absent kn #|Γ|)(map trans args)=true.
 Proof.
- induction free as [|a args free rest ih]; [reflexivity|].
+ induction free as [|a args [free] rest ih]; [reflexivity|].
  cbn. rw (nested_absent_trans _ _ _ free) ih. reflexivity.
 Qed.
 

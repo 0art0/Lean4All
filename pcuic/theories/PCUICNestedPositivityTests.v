@@ -258,7 +258,7 @@ Proof.
   apply positive_argument_is_nested.
   eapply pos_arg_concl with (idecl := ordinary_indexed_body).
   - reflexivity.
-  - constructor; [no_occurrence|constructor].
+  - constructor; [constructor; no_occurrence|constructor].
   - split; reflexivity.
 Qed.
 
@@ -280,9 +280,10 @@ Qed.
 (** A recursive occurrence in an index cannot satisfy the nesting rule's
     non-uniform suffix condition, even with all parameters uniform. *)
 Example reject_recursive_index :
-  All (no_block_occ (nested_test_kn "rose") [])
+  All (fun occurrence_term => Box (no_block_occ (nested_test_kn "rose") [] occurrence_term))
     (skipn 1 [tSort Sort.type0; nested_test_self]) -> False.
-Proof. intro h. inversion h. vm_compute in *. discriminate. Qed.
+Proof. intro h. pose proof (All_box_forallb _ _ h) as absent.
+  vm_compute in absent. discriminate. Qed.
 
 Example reject_equality_nesting
   (eq_signature : forall container body,

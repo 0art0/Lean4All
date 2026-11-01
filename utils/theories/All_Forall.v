@@ -676,6 +676,23 @@ Proof.
   move/All_Forall. apply forallb_Forall.
 Qed.
 
+(** Boolean side conditions carried in [Type] without a Prop-to-Type coercion. *)
+Lemma forallb_All_box {A} (p : A -> bool) l :
+  forallb p l -> All (fun x => Box (p x)) l.
+Proof.
+  induction l as [|x xs IH]; cbn; intro h.
+  - constructor.
+  - apply andb_true_iff in h as [hx hxs].
+    constructor; [exact (box hx)|exact (IH hxs)].
+Qed.
+
+Lemma All_box_forallb {A} (p : A -> bool) l :
+  All (fun x => Box (p x)) l -> forallb p l.
+Proof.
+  induction 1 as [|x xs [hx] tail IH]; cbn; auto.
+Qed.
+
+
 Lemma All_firstn {A} {P : A -> Type} {l} {n} : All P l -> All P (firstn n l).
 Proof. intros HPL; induction HPL in n |- * ; simpl; destruct n; try econstructor; eauto. Qed.
 

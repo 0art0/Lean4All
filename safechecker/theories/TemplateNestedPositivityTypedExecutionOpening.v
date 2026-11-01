@@ -190,15 +190,15 @@ Lemma nested_typed_declarative_exhaustive_open_post
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
  (bounded:nrec<=container.(ind_npars))
  (arity:#|args|=ind_realargs body)
- (absent:All(no_block_occ kn Γ)(skipn nrec args))
+ (absent:All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term))(skipn nrec args))
  (closed:closedn #|Γ| (tInd (mkInd name 0) u args))
  (present:nested_template_absent kn #|Γ| (trans(tInd (mkInd name 0) u args))=false)
  (inactive:existsb(fun h=>eqb h (mkInd name 0,u)) heads=false)
  (positive:forall marker,
    lookup_env Σ marker.(inductive_mind)=None -> marker.(inductive_mind)<>kn -> marker.(inductive_ind)=0 ->
-   All(fun head=>marker.(inductive_mind)<>head.1.(inductive_mind)) heads ->
-   All(no_ind_occ marker.(inductive_mind)) args ->
-   All(fun cd=>no_ind_occ marker.(inductive_mind)(nested_constructor_source name container body cd)) body.(ind_ctors) ->
+   All(fun head=>Box(marker.(inductive_mind)<>head.1.(inductive_mind))) heads ->
+   All(fun t=>Box(no_ind_occ marker.(inductive_mind) t)) args ->
+   All(fun cd=>Box(no_ind_occ marker.(inductive_mind)(nested_constructor_source name container body cd))) body.(ind_ctors) ->
    All(fun cd=>∑ abstracted,
     comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
      (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
@@ -232,7 +232,8 @@ Proof.
    as[[[missing different]distinct]actuals].
  pose proof(nested_selected_constructor_sources_fresh kn selected heads args name container body rawmd rawbody
    sources fresh)as original_sources.
- pose proof(positive(mkInd selected 0)missing different eq_refl distinct actuals original_sources)as fields.
+ pose proof(positive(mkInd selected 0)missing different eq_refl (All_impl distinct (fun _ h=>box h))
+     (All_impl actuals (fun _ h=>box h)) (All_impl original_sources (fun _ h=>box h)))as fields.
  apply sq. exists nrec. split;[exact candidate|].
  destruct(nested_typed_opening_payload_trans wfΣ kernel translated name u args container body rawmd rawbody
    (mkInd selected 0)nrec

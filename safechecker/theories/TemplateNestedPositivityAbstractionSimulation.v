@@ -51,7 +51,7 @@ Proof.
      pose proof(All2_All_mix_left (All_firstn (n:=nrec) (nested_inductive_arguments typed)) uniform) as paired.
      eapply All2_impl; [exact paired|]. intros a b [[U valid] reduced].
      exact(nested_uniform_reduction_simulate wfΣ hInj hHeads view _ _ _ reduced _ valid).
-   + rw forallb_map. apply All_forallb. eapply All_impl; [exact absent|].
+   + rw forallb_map. apply All_box_forallb. eapply All_impl; [exact absent|].
      intros a free. now rw no_ind_occ_trans.
  - cbn[trans]. eapply nra_inductive.
    + apply AstUtils.decompose_app_mkApps. reflexivity.

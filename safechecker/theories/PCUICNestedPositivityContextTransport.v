@@ -16,8 +16,8 @@ Lemma nested_no_block_occ_context Γ Δ t (size:#|Γ|=#|Δ|) :
  no_block_occ kn Γ t -> no_block_occ kn Δ t.
 Proof. rw(no_block_occ_context kn Γ Δ t size). trivial. Qed.
 Lemma nested_absent_arguments_context Γ Δ args (size:#|Γ|=#|Δ|) :
- All(no_block_occ kn Γ)args -> All(no_block_occ kn Δ)args.
-Proof. intro absent. eapply All_impl; [exact absent|]. intros t free.
+ All(fun t => Box(no_block_occ kn Γ t))args -> All(fun t => Box(no_block_occ kn Δ t))args.
+Proof. intro absent. eapply All_impl; [exact absent|]. intros t [free]. constructor.
  exact(nested_no_block_occ_context _ _ _ size free). Qed.
 Fixpoint nested_positive_argument_context heads Γ t
  (positive:nested_positive_argument Σ kn md heads Γ t) {struct positive} :

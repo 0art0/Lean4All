@@ -16,7 +16,7 @@ Lemma nested_absent_expand_lets name Γ t :
  test_context (no_ind_occ name) Γ -> no_ind_occ name t -> no_ind_occ name (expand_lets Γ t).
 Proof.
  intros context source. unfold expand_lets,expand_lets_k. apply no_ind_occ_subst.
- - apply All_forallb. now apply nested_extended_subst_absent.
+ - apply All_box_forallb. now apply nested_extended_subst_absent.
  - now rewrite no_ind_occ_lift.
 Qed.
 Lemma nested_absent_subst_context name values k Γ :

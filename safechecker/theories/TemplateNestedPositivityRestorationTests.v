@@ -35,7 +35,7 @@ Lemma restoration_nontrivial_uniform {cf:checker_flags}(Σ:global_env_ext)Γ:
  abstract_nested_constructor Σ restoration_owner restoration_marker [] 1 [tRel 0] Γ
    (tInd restoration_owner [] [restoration_uniform_argument])(tInd restoration_marker [] []).
 Proof.
- eapply anc_recursive with(args:=[restoration_uniform_argument]);[|constructor;[reflexivity|constructor]].
+ eapply anc_recursive with(args:=[restoration_uniform_argument]);[|constructor;[constructor; reflexivity|constructor]].
  constructor;[|constructor]. eapply pos_red_step;[apply pos_zeta|]. cbn. apply pos_red_refl.
 Qed.
 Lemma restoration_nontrivial_uniform_conversion {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}

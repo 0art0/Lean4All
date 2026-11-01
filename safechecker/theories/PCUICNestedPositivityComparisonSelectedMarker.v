@@ -21,10 +21,10 @@ Theorem comparison_positive_argument_one_marker heads Γ ind u args container bo
  ind.(inductive_ind) = 0 -> ind.(inductive_mind) <> kn ->
  container.(ind_npars) = context_assumptions container.(ind_params) ->
  nrec <= container.(ind_npars) -> #|args| = ind_realargs body ->
- All (no_block_occ kn Γ) (skipn nrec args) -> closedn #|Γ| (tInd ind u args) ->
+ All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) (skipn nrec args) -> closedn #|Γ| (tInd ind u args) ->
  lookup_env Σ selected = None -> selected <> kn ->
- All (fun h:nesting_head => selected <> h.1.(inductive_mind)) heads ->
- All (no_ind_occ selected) args ->
+ All (fun h:nesting_head => Box (selected <> h.1.(inductive_mind))) heads ->
+ All (fun occurrence_term => Box (no_ind_occ selected occurrence_term)) args ->
  All (fun cd => ∑ abstracted,
    comparison_abstract_nested_constructor cmp (Σ.1,container.(ind_universes)) ind (mkInd selected 0) (abstract_ind_instance container) nrec
      (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
@@ -58,7 +58,7 @@ Proof.
  revert fields marker_sources sources. generalize body.(ind_ctors) as constructors.
  intro constructors. induction constructors as [|cd constructors ih]; intros fields marker_sources sources; [constructor|].
  destruct (nested_all_uncons fields) as [[abstracted [abstracts positive]] remaining].
- destruct (nested_all_uncons marker_sources) as [target_source target_remaining].
+ destruct (nested_all_uncons marker_sources) as [[target_source] target_remaining].
  destruct (nested_all_uncons sources) as [[T typed] source_remaining].
  constructor; [|exact (ih remaining target_remaining source_remaining)].
  rewrite formal in abstracts |- *.

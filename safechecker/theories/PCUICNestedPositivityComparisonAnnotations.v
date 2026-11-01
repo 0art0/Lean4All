@@ -85,7 +85,7 @@ Proof.
        -- exact absent.
      * exact closed.
      * intros marker missing different zero fresh_heads fresh_arguments fresh_sources.
-       assert (old_fresh : All (no_ind_occ marker.(inductive_mind)) args).
+       assert (old_fresh : All (fun occurrence_term => Box (no_ind_occ marker.(inductive_mind) occurrence_term)) args).
        { eapply nested_same_occurrences; [symmetry; exact arguments|exact fresh_arguments]. }
        specialize (constructors marker missing different zero fresh_heads old_fresh fresh_sources).
        assert (count : #|firstn container.(ind_npars) args'| = #|smash_context [] container.(ind_params)|).

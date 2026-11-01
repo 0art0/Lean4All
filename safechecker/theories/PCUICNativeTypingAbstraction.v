@@ -75,7 +75,7 @@ Proof.
    apply anc_recursive.
    + apply uniform_variables_sound in variables. rewrite <- variables.
      apply All2_refl. intros. apply pos_red_refl.
-   + now apply forallb_All.
+   + now apply forallb_All_box.
  - destruct (negb (eqb ind.(inductive_mind) owner.(inductive_mind))) eqn:foreign;
      try discriminate.
    destruct (abstraction_collect

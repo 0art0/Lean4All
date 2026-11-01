@@ -40,7 +40,7 @@ Proof.
  now rewrite fixed in equal; rewrite equal.
 Qed.
 Lemma nested_swap_block_arguments Γ Γ' args : #|Γ'| = #|Γ| ->
- All (no_block_occ kn Γ) args -> All (no_block_occ kn Γ') (map (nested_map_names f) args).
+ All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args -> All (fun occurrence_term => Box (no_block_occ kn Γ' occurrence_term)) (map (nested_map_names f) args).
 Proof.
  intros lengths checked. apply All_map. eapply All_impl; [exact checked|].
  intros t present. now rewrite (nested_swap_block_occurrence Γ Γ' t lengths).
@@ -128,12 +128,12 @@ Proof.
        { intro equal. apply different. change (f marker.(inductive_mind) = kn) in equal.
          apply (f_equal f) in equal. change (f (f marker.(inductive_mind)) = f kn) in equal.
          rewrite nested_swap_twice, fixed in equal. exact equal. }
-       assert (old_heads : All (fun h => oldmarker.(inductive_mind) <> h.1.(inductive_mind)) heads).
+       assert (old_heads : All (fun h => Box (oldmarker.(inductive_mind) <> h.1.(inductive_mind))) heads).
        { apply All_map_inv in fresh_heads. eapply All_impl; [exact fresh_heads|].
-         intros [h hu] excludes equal. apply excludes. cbn in equal |- *.
+         intros [h hu] [excludes]. constructor. intro equal. apply excludes. cbn in equal |- *.
          apply (f_equal f) in equal. change (f (f marker.(inductive_mind)) = f h.(inductive_mind)) in equal.
          now rewrite nested_swap_twice in equal. }
-       assert (old_args : All (no_ind_occ oldmarker.(inductive_mind)) args).
+       assert (old_args : All (fun occurrence_term => Box (no_ind_occ oldmarker.(inductive_mind) occurrence_term)) args).
        { apply All_map_inv in fresh_args. eapply All_impl; [exact fresh_args|].
          intros term present. cbn beta in present. now rewrite nested_swap_arg_absence in present. }
        assert (typed_sources : All (fun cd => ∑ T,
@@ -141,10 +141,10 @@ Proof.
            (nested_constructor_source ind.(inductive_mind) container body cd) T) body.(ind_ctors)).
        { destruct ind as [name idx]. cbn in index. subst idx.
          exact (nested_declared_body_sources_typed (wfΣ:=wfΣ) _ _ _ declared). }
-       assert (old_sources : All (fun cd => no_ind_occ oldmarker.(inductive_mind)
-          (nested_constructor_source ind.(inductive_mind) container body cd)) body.(ind_ctors)).
+       assert (old_sources : All (fun cd => Box (no_ind_occ oldmarker.(inductive_mind)
+          (nested_constructor_source ind.(inductive_mind) container body cd))) body.(ind_ctors)).
        { pose proof (All_mix typed_sources fresh_sources) as together.
-         eapply All_impl; [exact together|]. intros cd [[T typed] present].
+         eapply All_impl; [exact together|]. intros cd [[T typed] [present]]. constructor.
          apply nested_swap_absence_fresh; [| |exact present];
          eapply (typing_undeclared_inductive_absent (Σ := (Σ.1,container.(ind_universes)))); [exact wfΣ|exact left_missing|exact typed|exact wfΣ|exact right_missing|exact typed]. }
        specialize (constructors oldmarker old_missing old_different zero old_heads old_args old_sources).

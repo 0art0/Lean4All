@@ -66,14 +66,14 @@ Proof. unfold same_computational_annotations in *. now rw !annotation_skeleton_s
 Lemma same_annotations_arguments kn Γ Γ' args args'
     (same : map annotation_skeleton args = map annotation_skeleton args')
     (closed : forallb (closedn #|Γ'|) args')
-    (absent : All (no_block_occ kn Γ) args) :
-  All (no_block_occ kn Γ') args'.
+    (absent : All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args) :
+  All (fun occurrence_term => Box (no_block_occ kn Γ' occurrence_term)) args'.
 Proof.
   induction absent in args', same, closed |- *; destruct args'; cbn in same; try discriminate.
   - constructor.
   - injection same as head tail. cbn in closed. move/andP: closed=> [hc ht].
     constructor; [|now apply IHabsent].
-    unfold no_block_occ in *. move/andP: p=> [_ ha]. apply/andP. split; [exact hc|].
+    destruct p as [p]. constructor. unfold no_block_occ in *. move/andP: p=> [_ ha]. apply/andP. split; [exact hc|].
     now rw -(same_annotations_occurrence kn _ _ head).
 Qed.
 

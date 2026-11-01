@@ -32,7 +32,7 @@ Inductive typed_abstract_nested_constructor (Σ:global_env_ext)(owner marker:ind
 | tanc_recursive parameters Γ args:
  nested_typed_nonproof Σ Γ(tInd owner u args) ->
  nested_typed_uniform_parameters Σ Γ(firstn nrec args)parameters ->
- All(no_ind_occ owner.(inductive_mind))args ->
+ All(fun t => Box(no_ind_occ owner.(inductive_mind) t))args ->
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ
    (tInd owner u args)(tInd marker u(skipn nrec args))
 | tanc_inductive parameters Γ ind v args outputs:

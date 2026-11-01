@@ -21,15 +21,15 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (kn : kername) (md : mutual_inductive_body).
 Let worker := direct_positivity_body declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)).
 
-Lemma direct_positive_free_arguments Γ args (free : All (no_block_occ kn Γ) args) :
+Lemma direct_positive_free_arguments Γ args (free : All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args) :
   forallb (template_no_ind_occ kn) (map trans args) = true.
 Proof.
-  induction free as [|a args free rest ih]; cbn; [reflexivity|]. rw no_ind_occ_trans ih Bool.andb_true_r.
+  induction free as [|a args [free] rest ih]; cbn; [reflexivity|]. rw no_ind_occ_trans ih Bool.andb_true_r.
   move/andP: free => [_ free]. exact free.
 Qed.
 
 Lemma direct_positive_occurrence_complete Γ ind args id
-  (count : #|args| = ind_realargs id) (free : All (no_block_occ kn Γ) args)
+  (count : #|args| = ind_realargs id) (free : All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args)
   (declared : mdecl_at_i kn md id ind) :
   direct_positive_occurrence kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies))
     (trans (tInd ind (abstract_ind_instance md) args)) = true.
@@ -41,7 +41,7 @@ Proof.
   rw length_map count Nat.eqb_refl. cbn. exact (direct_positive_free_arguments _ _ free).
 Qed.
 
-Lemma direct_positive_conclusion_complete i Γ args (free : All (no_block_occ kn Γ) args) :
+Lemma direct_positive_conclusion_complete i Γ args (free : All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args) :
   direct_positive_conclusion kn (abstract_ind_instance md) i
     (trans (tInd (mkInd kn i) (abstract_ind_instance md) args)) = true.
 Proof.

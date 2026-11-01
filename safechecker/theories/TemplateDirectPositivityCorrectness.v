@@ -32,12 +32,12 @@ Qed.
 
 Lemma direct_positive_closed_arguments Γ args :
   forallb (template_no_ind_occ kn) (map trans args) = true ->
-  forallb (closedn #|Γ|) args = true -> All (no_block_occ kn Γ) args.
+  forallb (closedn #|Γ|) args = true -> All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args.
 Proof.
   induction args as [|a args ih]; cbn; intros free closed; [constructor|].
   move/andP: free => [free rest]. move/andP: closed => [closed others].
   constructor; [|exact (ih rest others)].
-  unfold no_block_occ. rw -no_ind_occ_trans. now apply/andP.
+  constructor. unfold no_block_occ. rw -no_ind_occ_trans. now apply/andP.
 Qed.
 
 Lemma direct_positive_occurrence_sound Γ t T (typed : typing Σ Γ t T) :

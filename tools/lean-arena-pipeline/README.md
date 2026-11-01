@@ -228,11 +228,20 @@ normal checker with universe validation enabled.
 These focused results verify removal of particular rejection points, not
 full self-checking. Universe validation remains enabled in every production
 executable. The combined 22-definition probe additionally reaches the concrete
-nested-positivity criterion and currently rejects
-`comparison_abstract_nested_constructor`: its occurrence premises use a
-Prop-valued predicate through the Type-valued `All` interface. This is separate
-from the three accepted parametric definitions. `isWfArity` now boxes its
-arity-equality witness as well. Use `--no-bisect` for expensive probes when only
+nested-positivity criterion. Its previous rejection at
+`comparison_abstract_nested_constructor` came from Prop-valued occurrence
+predicates supplied to Type-valued `All`. Occurrence and marker-freshness
+premises now use `All` of explicit `Box` witnesses in both ordinary and
+comparison-based positivity. The `boxed-positivity-premises` probe isolates
+these definitions; `forallb_All_box` and `All_box_forallb` connect the new
+representation to the unchanged boolean checks. The focused positivity probe
+accepted 2,309 declarations under the diagnostic universe bypass. The combined
+22-definition probe then accepted all 2,884 declarations: approximately 13.5
+seconds for quotation and 254.2 seconds for checking. These runs do not validate
+universe consistency or comparison; normal-universe acceptance remains open.
+The combined probe with a freshly built normal checker reached its 600-second
+limit without a verdict. This is a timeout, not rejection or acceptance.
+`isWfArity` now boxes its arity-equality witness as well. Use `--no-bisect` for expensive probes when only
 the initial verdict is needed; a bisection timeout must not obscure an earlier
 reported rejection.
 The indexed fixture disables automatically generated elimination schemes

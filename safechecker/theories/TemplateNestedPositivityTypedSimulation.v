@@ -98,7 +98,7 @@ Proof.
    + exact relevant.
    + apply AstUtils.decompose_app_mkApps. reflexivity.
    + rw firstn_map. exact(nested_typed_uniform_simulate _ _ _ uniform).
-   + rw forallb_map. apply All_forallb. eapply All_impl;[exact absent|].
+   + rw forallb_map. apply All_box_forallb. eapply All_impl;[exact absent|].
      intros a free. now rw no_ind_occ_trans.
  - assert(fields':∥All2(nested_typed_raw_abstraction declarations run owner marker u nrec
        (trans_local Γ)(map trans parameters))(map trans args)(map trans outputs)∥).

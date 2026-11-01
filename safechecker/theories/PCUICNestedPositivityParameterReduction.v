@@ -68,10 +68,10 @@ Proof.
 Qed.
 Lemma nested_parameters_absent_reduction Γ parameters results
  (reduces:All2(positivity_reduction Σ Γ)parameters results) :
- All(no_block_occ name Γ)parameters -> All(no_block_occ name Γ)results.
+ All(fun occurrence_term => Box(no_block_occ name Γ occurrence_term))parameters -> All(fun occurrence_term => Box(no_block_occ name Γ occurrence_term))results.
 Proof.
  intro absent. pose proof(All2_All_mix_left absent reduces) as paired.
- eapply All2_All_right; [exact paired|]. intros a b [free steps].
+ eapply All2_All_right; [exact paired|]. intros a b [[free] steps]. constructor.
  induction steps; [exact free|]. apply IHsteps. eapply nested_no_block_occ_step; eassumption.
 Qed.
 Lemma nested_parameters_closed_reduction Γ parameters results k
@@ -85,10 +85,10 @@ Qed.
 Theorem nested_opening_side_conditions_reduction Γ parameters results u parameter_context body nrec ind
  (reduces:All2(positivity_reduction Σ Γ)parameters results) :
  nested_indices_nonrecursive name u parameter_context(firstn(context_assumptions parameter_context)parameters)body ->
- All(no_block_occ name Γ)(skipn nrec parameters) ->
+ All(fun occurrence_term => Box(no_block_occ name Γ occurrence_term))(skipn nrec parameters) ->
  closedn #|Γ|(tInd ind u parameters) ->
  nested_indices_nonrecursive name u parameter_context(firstn(context_assumptions parameter_context)results)body *
- All(no_block_occ name Γ)(skipn nrec results) *
+ All(fun occurrence_term => Box(no_block_occ name Γ occurrence_term))(skipn nrec results) *
  closedn #|Γ|(tInd ind u results) * (#|parameters|=#|results|).
 Proof.
  intros indices suffix closed. repeat split.
@@ -105,10 +105,10 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
 Theorem nested_opening_side_conditions_binders Γ parameters results u parameter_context body nrec ind
  (reduces:All2(nested_binder_reduction Σ Γ)parameters results) :
  nested_indices_nonrecursive name u parameter_context(firstn(context_assumptions parameter_context)parameters)body ->
- All(no_block_occ name Γ)(skipn nrec parameters) ->
+ All(fun occurrence_term => Box(no_block_occ name Γ occurrence_term))(skipn nrec parameters) ->
  closedn #|Γ|(tInd ind u parameters) ->
  nested_indices_nonrecursive name u parameter_context(firstn(context_assumptions parameter_context)results)body *
- All(no_block_occ name Γ)(skipn nrec results) *
+ All(fun occurrence_term => Box(no_block_occ name Γ occurrence_term))(skipn nrec results) *
  closedn #|Γ|(tInd ind u results) * (#|parameters|=#|results|).
 Proof.
  intros indices suffix closed.
@@ -120,7 +120,7 @@ Proof.
    eapply nested_substitution_context_occurrence_improves; [|exact indices].
    apply All2_rev,All2_firstn. exact improves.
  - pose proof(All2_All_mix_left suffix (All2_skipn _ _ _ _ _ nrec reduces)) as paired.
-   eapply All2_All_right; [exact paired|]. intros a b [free steps].
+   eapply All2_All_right; [exact paired|]. intros a b [[free] steps]. constructor.
    eapply nested_binder_reduction_block_absent; eassumption.
  - cbn in closed |- *.
    pose proof(All2_All_mix_left (forallb_All _ _ closed) reduces) as paired.
