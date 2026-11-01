@@ -43,10 +43,12 @@ Lemma nested_kernel_inductive_inv sprop guard positivity (env : Ast.Env.global_e
   checked = kernel_inductive_view env.1.(Ast.Env.universes) env.1.(Ast.Env.declarations) kn raw /\
   kernel_decl_ok (Ast.Env.InductiveDecl raw).
 Proof.
-  unfold nested_inductive, direct_arities_worker, direct_prepared_arities_worker. intros h.
+  unfold nested_inductive. cbv zeta.
+  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. intros h.
   apply kernel_direct_bind_inv in h as [signature [hsignature h]].
   apply kernel_arities_inv in hsignature as [-> hok].
   apply kernel_direct_bind_inv in h as [bodies [hbodies h]].
+  rw nested_prepared_inductive_bodies_prepare in hbodies.
   apply kernel_ret_inv in h. injection h as <-.
   apply (nested_kernel_inductive_bodies_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _) in hbodies as ->. split; [reflexivity|exact hok].
 Qed.
@@ -55,7 +57,7 @@ Lemma nested_kernel_global_declaration_inv sprop guard iguard positivity univs r
   direct_global_declaration sprop guard (nested_inductive sprop iguard positivity) univs retro decls kn raw ↦ Some d ->
   d = kernel_decl_view univs retro decls kn raw /\ kernel_decl_ok raw.
 Proof.
-  unfold direct_global_declaration. intros h.
+  unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs). intros h.
   destruct (direct_freshb _ _); [|kernel_none].
   destruct (on_udecl_dec _ _); [|kernel_none].
   destruct raw as [c|m].

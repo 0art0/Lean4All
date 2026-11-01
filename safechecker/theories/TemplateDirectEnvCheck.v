@@ -44,6 +44,19 @@ Definition direct_ext_levels (univs : ContextSet.t) (udecl : universes_decl) :=
 Definition direct_ext_constraints (univs : ContextSet.t) (udecl : universes_decl) :=
   UnivConstraintSet.union (constraints_of_udecl udecl) (snd univs).
 
+(** Share the ambient model across monomorphic constants. Polymorphic
+    declarations keep independent models of their own full constraint sets. *)
+Definition direct_declaration_universes univs ambient udecl :=
+ match udecl with
+ | Monomorphic_ctx => ambient
+ | Polymorphic_ctx _ => prepare_universes (direct_ext_constraints univs udecl)
+ end.
+
+Lemma direct_declaration_universes_prepare univs udecl :
+ direct_declaration_universes univs (prepare_ambient_universes univs) udecl =
+ prepare_universes (direct_ext_constraints univs udecl).
+Proof. destruct udecl; reflexivity. Qed.
+
 Definition direct_freshb (kn : kername) (decls : Ast.Env.global_declarations) :=
   forallb (fun kd => negb (eqb kd.1 kn)) decls.
 
@@ -211,7 +224,8 @@ Definition direct_prefix (decls : Ast.Env.global_declarations) : Ast.Env.global_
 
 Definition direct_global_declaration : Ast.Env.global_declarations ->
     kername -> Ast.Env.global_decl -> partial (option Ast.Env.global_decl) :=
-  let check_universes := on_udecl_dec univs in
+  let ambient := prepare_ambient_universes univs in
+  let check_universes := on_prepared_udecl_dec univs ambient (prepare_ambient_universes_constraints univs) in
   fun decls kn raw => if direct_freshb kn decls then
     if check_universes (raw_universes_decl raw) then
       let udecl := raw_universes_decl raw in
@@ -222,7 +236,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
       | Ast.Env.ConstantDecl c =>
           match direct_registered_tags retro kn with
           | [] =>
-            let prepared := prepare_universes constraints in
+            let prepared := direct_declaration_universes univs ambient udecl in
             let valid_instance := direct_prepared_instanceb levels prepared in
             direct_bind (direct_constant_declaration decls (template_prepared_universes prepared retro (template_quot_names_of decls))
               (direct_sortb sprop levels) valid_instance (guard Σ) retro kn c)
@@ -336,7 +350,7 @@ Lemma direct_global_declaration_correct ds decls
         retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) ∥
     end.
 Proof.
-  unfold direct_global_declaration.
+  unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs).
   destruct (direct_freshb kn decls) eqn:fresh.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   apply (direct_freshb_spec _ _ _ translated) in fresh.
@@ -531,7 +545,7 @@ Proof.
   destruct typed as [freshdata udecl udecl_valid typed].
   assert (fresh : direct_freshb kn decls = true).
   { apply (direct_freshb_spec _ _ _ translated). exact freshdata. }
-  unfold direct_global_declaration. rw fresh.
+  unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs). rw fresh.
   destruct (on_udecl_dec _ _) as [ok|bad]; [|exfalso; exact (bad udecl_valid)].
   pose (Σ := (mk_global_env univs ds retro, c.(cst_universes)) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
@@ -588,7 +602,7 @@ Proof.
     assert (equal : rm.(Ast.Env.ind_universes) = m.(ind_universes)).
     { unfold trans_minductive_body in body. destruct (map_option_out _) as [bs|]; [|discriminate].
       injection body as <-. reflexivity. }
-    unfold direct_global_declaration. rw fresh.
+    unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs). rw fresh.
     cbn [raw_universes_decl]. rw equal.
     destruct (on_udecl_dec _ _) as [ok|bad]; [|exfalso; exact (bad udecl_valid)].
     eapply direct_bind_some; [|apply hasdef_ret].

@@ -217,8 +217,8 @@ Proof.
     (direct_sortb use_sprop (global_ext_levels (arities_env Σ kn md))) (direct_sortb_spec (arities_env Σ kn md))
     _ guardPending completePending 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies)
     (direct_all_bodies_selected md.(ind_bodies)) (onInductives valid) ordinary (direct_translated_bodies kn md raw erased)).
-  unfold direct_inductive, direct_raw_ext, direct_prefix. cbn. rw rawown.
-  unfold direct_arities_worker, direct_prepared_arities_worker. rw rawown. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+  unfold direct_inductive, direct_raw_ext, direct_prefix. cbn.
+  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw rawown. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
   eapply direct_bind_some; [exact arity|]. eapply direct_bind_some; [exact bodies|].
   unfold direct_finished_block. rw -signature. destruct raw. apply hasdef_ret.
 Qed.

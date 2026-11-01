@@ -31,7 +31,7 @@ Lemma nested_declaration_preserves_direct_acceptance ds decls
  direct_global_declaration use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard template_nested_positivity_check)
    univs retro decls kn raw ↦ Some checked.
 Proof.
- unfold direct_global_declaration in execution |- *.
+ unfold direct_global_declaration in execution |- *. try rw direct_declaration_universes_prepare in execution |- *. fold (on_udecl_dec univs) in execution |- *.
  destruct(direct_freshb kn decls).
  2:{ destruct execution as [domain impossible]. discriminate(impossible domain). }
  destruct(on_udecl_dec univs(raw_universes_decl raw)) as [udecl|bad].

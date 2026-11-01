@@ -44,8 +44,8 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guarded Σ _ wfΣ prefix) as [guardPrefix].
-  unfold direct_inductive, direct_raw_ext, direct_prefix. cbn. rw own.
-  unfold direct_arities_worker, direct_prepared_arities_worker. rw own.
+  unfold direct_inductive, direct_raw_ext, direct_prefix. cbn.
+  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
   destruct (direct_arities_correct wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
     (direct_sortb_spec Σ) (direct_instanceb_spec _ _)

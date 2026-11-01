@@ -82,7 +82,7 @@ Proof.
   { cbn in erased.
     destruct (trans_minductive_body kn d) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. exact (f_equal signature_universes (completed_mutual_signature_trans _ _ _ body)). }
-  unfold direct_global_declaration in execution. rw freshb in execution.
+  unfold direct_global_declaration in execution. try rw direct_declaration_universes_prepare in execution. fold (on_udecl_dec univs) in execution. rw freshb in execution.
   destruct (on_udecl_dec univs (raw_universes_decl raw)) as [udecl|bad].
   2: { exfalso. apply bad. now rw universes. }
   pose (Σ := (mk_global_env univs ds retro, universes_decl_of_decl (InductiveDecl d)) : global_env_ext).

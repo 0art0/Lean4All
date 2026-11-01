@@ -72,10 +72,10 @@ Fixpoint direct_arity_bodies params (raws : list Ast.Env.one_inductive_body) :
       direct_bind (direct_arity_bodies params rest) (fun bs => p_ret (Some (b :: bs))))
   end.
 
-Definition direct_arities (kn : kername) (univs : ContextSet.t)
+Definition direct_arities_with_universe_check (valid_universes : unit -> bool) (kn : kername)
     (raw : Ast.Env.mutual_inductive_body) : partial (option template_mutual_signature) :=
   if direct_freshb kn declarations then
-    if on_udecl_dec univs raw.(Ast.Env.ind_universes) then
+    if valid_universes tt then
       if Nat.eqb (direct_context_assumptions raw.(Ast.Env.ind_params)) raw.(Ast.Env.ind_npars) then
         direct_bind (check_context [] raw.(Ast.Env.ind_params)) (fun _ =>
           direct_bind (direct_arity_bodies raw.(Ast.Env.ind_params) raw.(Ast.Env.ind_bodies)) (fun bodies =>
@@ -83,6 +83,19 @@ Definition direct_arities (kn : kername) (univs : ContextSet.t)
       else p_ret None
     else p_ret None
   else p_ret None.
+Definition direct_arities (kn : kername) (univs : ContextSet.t)
+    (raw : Ast.Env.mutual_inductive_body) :=
+  direct_arities_with_universe_check (fun _ => is_left (on_udecl_dec univs raw.(Ast.Env.ind_universes))) kn raw.
+
+Lemma direct_arities_with_prepared_universes kn univs raw :
+  direct_arities_with_universe_check
+    (fun _ => on_full_prepared_udeclb univs raw.(Ast.Env.ind_universes)
+      (prepare_universes (direct_ext_constraints univs raw.(Ast.Env.ind_universes)))) kn raw =
+  direct_arities kn univs raw.
+Proof.
+  unfold direct_arities, direct_arities_with_universe_check, direct_ext_constraints.
+  rw on_full_prepared_udeclb_prepare. reflexivity.
+Qed.
 End Algorithm.
 
 Lemma direct_arity_signature_trans params indices raw :
@@ -182,7 +195,7 @@ Theorem direct_arities_correct kn raw
         (m.(ind_universes) = Σ.2) ∥
     end.
 Proof.
-  unfold direct_arities.
+  unfold direct_arities, direct_arities_with_universe_check.
   destruct (direct_freshb kn declarations) eqn:fresh.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   apply (direct_freshb_spec _ _ _ translated) in fresh.
@@ -329,7 +342,7 @@ Proof.
   cbn in params, bodies, npars.
   destruct (direct_context_complete settings [] md.(ind_params)) as [paramsView [ss checked]].
   { rw app_context_nil_l. exact (onParams typed). }
-  unfold direct_arities.
+  unfold direct_arities, direct_arities_with_universe_check.
   rw (proj2 (direct_freshb_spec _ _ _ translated) fresh).
   destruct (on_udecl_dec _ _) as [valid|invalid]; [|contradiction].
   rw params direct_context_assumptions_trans (onNpars typed) npars Nat.eqb_refl.
@@ -360,9 +373,9 @@ Inductive direct_arity_certificate {gc : GuardChecker} {pc : PositivityCriterion
     direct_arity_certificate declarations univs udecl retro valid_sort guard.
 
 Definition direct_prepared_arities_worker declarations univs prepared retro valid_sort guard kn raw :=
-  direct_arities declarations (template_prepared_universes prepared retro (template_quot_names_of declarations))
+  direct_arities_with_universe_check declarations (template_prepared_universes prepared retro (template_quot_names_of declarations))
     valid_sort (direct_prepared_instanceb (direct_ext_levels univs raw.(Ast.Env.ind_universes)) prepared)
-    guard kn univs raw.
+    guard (fun _ => on_full_prepared_udeclb univs raw.(Ast.Env.ind_universes) prepared) kn raw.
 
 Definition direct_arities_worker declarations univs retro valid_sort guard kn raw :=
   let prepared := prepare_universes (direct_ext_constraints univs raw.(Ast.Env.ind_universes)) in
@@ -374,7 +387,7 @@ Definition direct_arities_domain {gc : GuardChecker} {pc : PositivityCriterion} 
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [hComparison] [translated]
     univsEqual own retroEq sorts guarded].
-  unfold direct_arities_worker, direct_prepared_arities_worker. rw univsEqual own retroEq.
+  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw univsEqual own retroEq.
   destruct (direct_arities_correct wfΣ hInj hHeads hNorm hComparison translated valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _) guard guarded kn raw own)
     as [result [[domain computed] sound]].
@@ -397,7 +410,7 @@ Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted).
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [hComparison] [translated]
     univsEqual own retroEq sorts guarded].
-  unfold direct_arities_worker, direct_prepared_arities_worker in computed. rw univsEqual own retroEq in computed.
+  unfold direct_arities_worker, direct_prepared_arities_worker in computed. rw direct_arities_with_prepared_universes in computed. rw univsEqual own retroEq in computed.
   destruct (direct_arities_correct wfΣ hInj hHeads hNorm hComparison translated valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _) guard guarded kn raw own)
     as [result [actual sound]].
@@ -421,7 +434,7 @@ Theorem check_template_direct_arities_complete {pc : PositivityCriterion} {pst :
   check_template_direct_arities settings.(direct_complete_declarations) Σ.1.(PCUICEnvironment.universes)
     Σ.1.(PCUICEnvironment.retroknowledge) settings.(direct_complete_sort) settings.(direct_complete_guard) kn raw certificate = Some (trans_mutual_signature md).
 Proof.
-  apply (proj1 (hasdef_equiv _ _ _)). unfold direct_arities_worker, direct_prepared_arities_worker. rw own.
+  apply (proj1 (hasdef_equiv _ _ _)). unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
   pose proof (complete := direct_arities_complete settings translated kn md raw typed fresh udecl erased).
   revert complete. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). intro complete.
   rw valid_instance in complete. exact complete.

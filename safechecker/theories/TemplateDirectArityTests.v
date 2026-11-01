@@ -30,7 +30,7 @@ Definition arity_test_index := [Ast.Env.vass declaration_test_name (Ast.tRel 0)]
 Definition arity_test_let := [Ast.Env.vdef declaration_test_name (Ast.tRel 0) declaration_test_type].
 
 Ltac arity_test_exec :=
-  cbv beta iota zeta delta [arity_test_run direct_arities direct_arity_bodies direct_arity_body
+  cbv beta iota zeta delta [arity_test_run direct_arities direct_arities_with_universe_check is_left direct_arity_bodies direct_arity_body
     arity_test_block arity_test_body arity_test_canonical arity_test_param arity_test_index arity_test_let
     direct_context_assumptions template_assumptions direct_freshb forallb
     Ast.Env.ind_params Ast.Env.ind_indices Ast.Env.ind_type Ast.Env.ind_sort
@@ -106,7 +106,7 @@ Example arity_rejects_duplicate_before_checking_raw raw :
   direct_arities [(declaration_test_kn "arity", Ast.Env.InductiveDecl raw)]
     (template_constraint_universes UnivConstraintSet.empty) declaration_test_sort declaration_test_instance
     (fun _ _ _ => false) (declaration_test_kn "arity") declaration_test_univs raw ↦ None.
-Proof. unfold direct_arities. cbn [direct_freshb forallb].
+Proof. unfold direct_arities, direct_arities_with_universe_check. cbn [direct_freshb forallb].
   replace (eqb (declaration_test_kn "arity") (declaration_test_kn "arity")) with true by reflexivity.
   apply hasdef_ret.
 Qed.

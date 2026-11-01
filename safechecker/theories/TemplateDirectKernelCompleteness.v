@@ -58,7 +58,7 @@ Proof.
     - injection erased as <-. reflexivity.
     - destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
       injection erased as <-. exact (f_equal signature_universes (completed_mutual_signature_trans _ _ _ body)). }
-  unfold direct_global_declaration. rw freshb.
+  unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs). rw freshb.
   destruct (on_udecl_dec univs (raw_universes_decl raw)) as [udecl|bad].
   2: { exfalso. apply bad. now rw universes. }
   pose (Σ := (mk_global_env univs ds retro, universes_decl_of_decl d) : global_env_ext).

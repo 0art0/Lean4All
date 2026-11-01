@@ -115,7 +115,7 @@ Example environment_rejects_duplicate_before_checking_declaration retro guard wo
   direct_global_declaration false guard worker declaration_test_univs retro
     [(declaration_test_kn "A", Ast.Env.ConstantDecl (declaration_test_constant declaration_test_type None))]
     (declaration_test_kn "A") bad ↦ None.
-Proof. unfold direct_global_declaration. cbn [direct_freshb forallb].
+Proof. unfold direct_global_declaration. try rw direct_declaration_universes_prepare. cbn [direct_freshb forallb].
   replace (eqb (declaration_test_kn "A") (declaration_test_kn "A")) with true by reflexivity.
   apply hasdef_ret.
 Qed.

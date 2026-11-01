@@ -169,8 +169,8 @@ Proof.
  destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].
  pose proof(prefix:=staged_translation_completed _ _ translated).
  destruct(guarded Σ _ wfΣ prefix) as [guardPrefix].
- unfold direct_inductive,direct_raw_ext,direct_prefix in execution. cbn in execution. rw own in execution.
- unfold direct_arities_worker, direct_prepared_arities_worker in execution. rw own in execution.
+ unfold direct_inductive,direct_raw_ext,direct_prefix in execution. cbn in execution.
+ unfold direct_arities_worker, direct_prepared_arities_worker in execution. rw direct_arities_with_prepared_universes in execution. rw own in execution.
  apply nested_direct_bind_some_inv in execution as [signature [arities rest]].
  apply nested_direct_bind_some_inv in rest as [bodies [checkedBodies returned]].
  destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
@@ -190,10 +190,13 @@ Proof.
  assert(bodycount:#|raw.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|).
  { pose proof(direct_inductive_bodies_length _ _ _ _ _ _ _ _ _ _ _ _ checkedBodies) as dimensions.
    cbn[trans_mutual_signature signature_bodies] in dimensions. rw length_map in dimensions. symmetry. exact dimensions. }
- unfold nested_inductive,direct_raw_ext,direct_prefix. cbn. rw own.
- unfold direct_arities_worker, direct_prepared_arities_worker. rw own.
+ unfold nested_inductive,direct_raw_ext,direct_prefix.
+  cbv zeta.
+ cbn.
+ unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
  rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
  eapply direct_bind_some; [exact arities|].
+ rw nested_prepared_inductive_bodies_prepare.
  eapply direct_bind_some; [|apply hasdef_ret].
  eapply (nested_bodies_preserves_direct_acceptance Σ kn md wfΣ wfAr sameUniverses); try eassumption.
  - exact(direct_sortb_spec(arities_env Σ kn md)).

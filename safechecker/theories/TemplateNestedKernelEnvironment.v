@@ -41,7 +41,7 @@ Proof.
    assert (same : result = Some checked).
    { eapply direct_hasdef_unique; [exact computed|exact execution]. }
    now subst result.
- - unfold direct_global_declaration in execution.
+ - unfold direct_global_declaration in execution. try rw direct_declaration_universes_prepare in execution. fold (on_udecl_dec univs) in execution.
    destruct(direct_freshb kn decls) eqn:fresh.
    2:{ destruct execution as [domain impossible]. discriminate(impossible domain). }
    apply(direct_freshb_spec _ _ _ translated) in fresh.

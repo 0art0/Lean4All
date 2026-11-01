@@ -23,12 +23,38 @@ constraints cannot escape into sibling declarations. This is persistent model
 reuse; query-result memoization is not implemented.
 
 `UniversesDec.prepared_universes` bundles the model and its correctness proof.
-A constant's conversion and instance checks share one bundle. An inductive block
-passes one bundle through arity checking, all constructor lists and mutual bodies,
-and the final constructor-sort bounds. Standalone staged-constructor and arity
-entry points prepare the same bundle once. Declaration-universe admissibility
-continues to use its independently extended global state; it does not leak local
-constraints between declarations.
+A constant's conversion and instance checks share one bundle. Monomorphic
+constants also share the ambient bundle captured by the environment walk; each
+polymorphic constant prepares its own full constraint context. Both the direct
+and nested inductive workers pass one bundle through arity checking, all
+constructor lists and mutual bodies, and the final constructor-sort bounds.
+Arity validation also borrows that complete declaration model through
+`on_full_prepared_udeclb`, preserving freshness and constraint-declaration checks
+while reading consistency from the existing model. Its equivalence to the
+standalone decision is proved. Standalone staged-constructor and arity entry
+points prepare the same bundle once. Declaration-universe admissibility
+borrows the ambient prepared bundle through
+`on_prepared_udecl_dec`; local extensions remain independent, so constraints do
+not leak between declarations.
+
+Run `python3 tools/test-nested-universe-sharing.py` after building to compare
+the nested environment regressions, monomorphic constants, and incompatible
+polymorphic siblings against the pre-sharing algorithm. It
+checks identical results and counts `prepare_universe_state` calls in temporary
+extracted code, with universe validation and comparison enabled. The standalone nested
+body API is retained, with a proved equality to the shared-body worker.
+The current fixtures reduce preparations from 5 to 1 for four monomorphic
+constants, 13 to 5 for mutual nesting, and 6 to 3 for mixed monomorphic and
+polymorphic declarations. Opposing local constraints in separate siblings remain
+accepted; combining them in one declaration remains rejected. These are model
+preparation counts, rather than full-library checking timings.
+
+A profile of the normal 2,884-declaration self-check closure found eight redundant
+arity-validator preparations. Reusing the complete block model reduces
+`prepare_universe_state` calls from 17 to 9 and their cumulative CPU time from
+18.20s to 10.25s in local runs. Initial checking wall time drops from 19.80s to
+11.96s before the existing conversion rejection; quotation time is separate.
+Universe validation and comparison remain enabled.
 
 All operations retain their existing specifications. The new state and decision
 proofs are closed under the global context. The general algebraic solver is retained,
