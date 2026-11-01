@@ -1,0 +1,124 @@
+(* Distributed under the terms of the MIT license. *)
+(** Positivity's weak-head reduction preserves arbitrary capture support. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICClosed
+ PCUICOnFreeVars PCUICPositivityReduction.
+From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton.
+From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning
+ NestedCaptureNonrecursive NestedCaptureIndependence.
+From Stdlib Require Import ssreflect ssrbool Lia.
+Set Default Goal Selector "!".
+
+Lemma capture_support_iota P ind mdecl cdecl npar (p : predicate term) args br :
+ forallb (on_free_vars P) p.(pparams) -> forallb (on_free_vars P) args ->
+ on_free_vars (shiftnP #|br.(bcontext)| P) br.(bbody) ->
+ #|args| = npar + context_assumptions cdecl.(cstr_args) ->
+ #|p.(pparams)| = mdecl.(ind_npars) ->
+ closedn_ctx mdecl.(ind_npars) (cstr_branch_context ind mdecl cdecl) ->
+ #|br.(bcontext)| = #|cdecl.(cstr_args)| ->
+ on_free_vars P (positivity_iota_red ind mdecl cdecl npar p args br).
+Proof.
+ intros params_supported args_supported body_supported count params context binders.
+ unfold positivity_iota_red.
+ set (ctx := pre_case_branch_context_gen ind mdecl cdecl p.(pparams) p.(puinst)).
+ assert (context_supported : on_free_vars_ctx P ctx).
+ { unfold ctx, pre_case_branch_context_gen.
+   eapply on_free_vars_ctx_inst_case_context; [symmetry; exact params|exact params_supported|].
+   rw test_context_k_closed_on_free_vars_ctx -closedn_ctx_on_free_vars. exact context. }
+ apply on_free_vars_subst.
+ - rw forallb_rev. now apply forallb_skipn.
+ - rw List.length_rev length_skipn count.
+   replace (npar + context_assumptions cdecl.(cstr_args) - npar)
+     with (context_assumptions ctx) by
+     (unfold ctx, pre_case_branch_context_gen, inst_case_context;
+      rw context_assumptions_subst_context context_assumptions_subst_instance
+        cstr_branch_context_assumptions; lia).
+   unfold expand_lets. eapply on_free_vars_expand_lets_k; [reflexivity|exact context_supported|].
+   unfold ctx, pre_case_branch_context_gen, inst_case_context.
+   rw subst_context_length subst_instance_length cstr_branch_context_length -binders.
+   exact body_supported.
+Qed.
+
+Section Reduction.
+Context (Σ : global_env_ext).
+Theorem capture_support_step Γ t u : positivity_step Σ Γ t u ->
+ forall P, on_free_vars P t -> on_free_vars P u.
+Proof.
+ induction 1 as [na sA sB A B na' sA' sB' A' B' b a
+   |na sB b B t T
+   |c decl body u lookup has_body bodyclosed
+   |ci k u args p brs br mdecl idecl cdecl lookup relevant ctor branch count params closed binders
+   |p u pars s mfix idx args narg fn unfold
+   |p u pars s args u' arg found
+   |mfix idx args narg fn fixrel unfold constructor
+   |mfix idx pre a suffix a' narg fn fixrel unfold count step IH
+   |na sA sB A B f f' a notfix step IH
+   |ci p c c' brs mdecl idecl lookup relevant step IH
+   |p u pars s c c' step IH]; intros P supported.
+ - cbn in supported. rtoProp. apply on_free_vars_subst1; assumption.
+ - cbn in supported. rtoProp. apply on_free_vars_subst1; assumption.
+ - rw on_free_vars_subst_instance. now apply closed_on_free_vars.
+ - cbn in supported. rtoProp.
+   apply forallb_All in H3. eapply All_nth_error in H3; [|exact branch].
+   move/andP: H3=> [_ body_supported].
+   eapply capture_support_iota; eassumption.
+ - cbn in supported |- *. move/andP: supported=> [pars_supported spine]. rw pars_supported /=.
+   rw on_free_vars_mkApps in spine. rw on_free_vars_mkApps. move/andP: spine=> [head arguments].
+   rw arguments andb_true_r. eapply on_free_vars_unfold_cofix; eassumption.
+ - cbn in supported. move/andP: supported=> [_ args_supported].
+   apply forallb_All in args_supported. eapply All_nth_error in args_supported; [|exact found].
+   exact args_supported.
+ - rw on_free_vars_mkApps in supported. rw on_free_vars_mkApps. move/andP: supported=> [head arguments].
+   rw arguments andb_true_r. eapply on_free_vars_unfold_fix; eassumption.
+ - rw on_free_vars_mkApps in supported. rw on_free_vars_mkApps. move/andP: supported=> [head arguments].
+   rw forallb_app in arguments. move/andP: arguments=> [before rest].
+   cbn in rest. move/andP: rest=> [annot after].
+   unfold on_free_vars_annot in annot. move/and3P: annot=> [dom cod arg].
+   rw head forallb_app before /= after andb_true_r.
+   unfold on_free_vars_annot. cbn. rw dom cod /=. now apply IH.
+ - cbn in supported |- *. rtoProp. repeat split; try assumption. now apply IH.
+ - cbn in supported |- *. rtoProp. repeat split; try assumption. now apply IH.
+ - cbn in supported |- *. move/andP: supported=> [pars_supported scrutinee].
+   rw pars_supported /=. now apply IH.
+Qed.
+Corollary capture_support_reduction Γ t u : positivity_reduction Σ Γ t u ->
+ forall P, on_free_vars P t -> on_free_vars P u.
+Proof.
+ induction 1 as [t|t u v step steps IH]; intros P supported; [exact supported|].
+ apply IH. exact (capture_support_step Γ t u step P supported).
+Qed.
+End Reduction.
+
+(** A reduction-mediated opening inherits the same valid nonrecursive mask as
+    its unreduced source field. No independence check on a reduct is assumed. *)
+Theorem capture_rec_args_reduced_opening_nonrecursive Σ kn Γ na s t ind u args mask :
+ All (fun d => d.(decl_body) = None) Γ -> closedn_ctx 0 Γ -> closedn #|Γ| t ->
+ rec_args_ok kn [] (List.rev Γ ++ [vass na s t]) ->
+ positivity_reduction Σ Γ t (tInd ind u args) ->
+ capture_prune Γ args (fun _ => false) = Some mask ->
+ All (fun d => capture_block_free kn d) (capture_context mask Γ).
+Proof.
+ intros assumptions scoped field_scoped independent reduced computed.
+ destruct (capture_rec_args_field kn Γ na s t assumptions scoped field_scoped independent)
+   as [deps supported].
+ pose proof (capture_support_reduction Σ Γ _ _ reduced _ supported) as arguments.
+ eapply capture_prune_nonrecursive; [exact computed| |apply capture_nonrecursive_mask_only].
+ unfold capture_check. apply/andP; split; [now apply/andP; split|].
+ apply forallb_forall. intros i _. reflexivity.
+Qed.
+Theorem capture_rec_args_reduced_opening_total Σ kn Γ na s t ind u args :
+ All (fun d => d.(decl_body) = None) Γ -> closedn_ctx 0 Γ -> closedn #|Γ| t ->
+ rec_args_ok kn [] (List.rev Γ ++ [vass na s t]) ->
+ positivity_reduction Σ Γ t (tInd ind u args) ->
+ { mask : list bool &
+   ((capture_prune Γ args (fun _ => false) = Some mask) *
+    All (fun d => capture_block_free kn d) (capture_context mask Γ))%type }.
+Proof.
+ intros assumptions scoped field_scoped independent reduced.
+ pose proof (positivity_reduction_closed Σ Γ _ _ reduced #|Γ| field_scoped) as args_scoped.
+ destruct (capture_prune_total Γ args (fun _ => false) scoped args_scoped) as [mask computed].
+ exists mask. split; [exact computed|].
+ exact (capture_rec_args_reduced_opening_nonrecursive Σ kn Γ na s t ind u args mask
+   assumptions scoped field_scoped independent reduced computed).
+Defined.

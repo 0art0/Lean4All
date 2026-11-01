@@ -106,8 +106,296 @@ closed bound are proved. `specialized_signature_set_model` constructs both
 families in the requested universe, proves constructor closure, and identifies
 the container family with the original container operator applied to the new
 main **sets**. Only family names are tagged to separate the mutual components;
-constructor values are unchanged. This supports signatures after specialization,
+constructor values are unchanged by this semantic signature construction. This supports signatures after specialization,
 not a theorem that arbitrary PCUIC positivity certificates supply such signatures.
+
+[`ModelNestedPaths.v`](theories/ModelNestedPaths.v),
+[`ModelNestedPathBound.v`](theories/ModelNestedPathBound.v), and
+[`ModelNestedFibres.v`](theories/ModelNestedFibres.v) remove the global-small-kind
+requirement for finite indexed signatures. A path stores constructor/position
+tags and small local data, and decodes its family index separately. The decoded
+index can be an arbitrarily large set. Reachable paths at each depth are small;
+`ModelW.W_bound_nat` then supplies a closed bound for each path. Intersecting these
+bounds through least-fixed-point induction proves that each valid family fibre
+is small, without choosing a bound function over all root indices.
+
+The resulting family satisfies its full constructor equation and induction
+principle. Local data/domain smallness, value smallness/extensionality,
+within-fibre injectivity, and preservation of a valid-index predicate remain
+explicit signature obligations. `nested_fibre_guard_irrelevant` proves that
+restricting the bound construction to this invariant predicate does not change
+the **unrestricted** least fixed point at valid indices. This permits separate
+bounds for reachable small copies without bounding unrelated larger families.
+Constructor values are supplied by the signature, so administrative indices do
+not have to be encoded in values. These results provide semantic bounds; they do
+not derive the signature or its obligations from arbitrary PCUIC declarations.
+
+[`ModelNestedFibresTests.v`](theories/ModelNestedFibresTests.v) checks a recursive
+family whose administrative index changes to its powerset at every edge, even
+starting above the value universe. It also constructs all captured-type box
+fibres in one universe and characterizes their values exactly as the tagged
+single-field tuples. The latter uses only smallness of each captured type, not
+smallness of the collection of all possible captured types.
+
+[`ModelNestedStratified.v`](theories/ModelNestedStratified.v) connects the
+reachable-fibre bounds to nested/mutual specialization when original and copy
+families have different value-universe levels. Original and container indices
+may have different Rocq types; their encodings as sets need not be small. Each
+family supplies its universe level and validity at that cutoff. Local signature
+obligations must hold at each cutoff, and validity must be preserved along
+recursive children. No universe level is decoded from a semantic set index.
+
+The construction gives explicit main/container sets, constructor closure, and
+simultaneous induction. The main sets realize the nested least fixed point;
+the container sets realize the ordinary container least fixed point instantiated
+at those **actual main sets**. Their smallness bounds use each family's own
+level. Pointwise uniqueness shows that choosing different valid bounds does not
+change those source equations' realization, without function extensionality.
+This is still a semantic-signature theorem: extracting its operators and local
+obligations from arbitrary checked PCUIC declarations remains open.
+
+[`ModelNestedStratifiedTests.v`](theories/ModelNestedStratifiedTests.v) supplies
+all obligations for two alternating recursive families with a captured small
+type and an unrestricted administrative key. Each edge replaces the key by its
+powerset. The model places the main family in `𝕍 (S n)` and the container family
+in `𝕍 n`, identifies the ordinary container at the main sets, and checks a leaf
+and calls in both recursive directions. The bounds need not be minimal; the
+local validity and value-smallness premises justify every recursive edge.
+
+[`ModelNestedTelescopeSignature.v`](theories/ModelNestedTelescopeSignature.v)
+extracts finite signature data from PCUIC constructor-field telescopes. It uses
+the existing `ModelRelBlock` decomposition into nonrecursive data and recursive
+children: `tset` supplies data, `domw` recursive domains, `cargw`/`cbw` child
+indices, and `merge` the original field tuple. Captured parameters remain in the
+family assignment and are not encoded as constructor fields. Local smallness,
+child validity, extensionality, and within-family injectivity are derived from
+positive field shapes, semantic local typing, the trivial recursive base
+interpretation, and constructor-tag injectivity within each family.
+
+A guard restricts data to constructors of the current family. Its smallness
+proof bounds only admissible telescopes; it does not assume that other
+families' data are small at this cutoff, decide the guard, or select a bound.
+`telescope_checked_local_typing` derives the local typing premise from checked
+field-sort judgments, sort bounds, and typing/conversion soundness in the
+arities environment, with explicit bottom-value and recursive-index validity
+premises. `telescope_source_constructor_step` uses recursive-field independence
+and source telescope satisfaction to construct a signature step with the
+**same source constructor value**.
+
+Result-index constraints are retained as a predicate on the reconstructed
+actual fields. The unconstrained signature is only a universe bound.
+`stratified_suboperator_set_model` and `telescope_selected_nested_set_model`
+realize the constrained operators, including the ordinary container fixed
+point at the actual main sets. The forward source-step theorem includes this
+result predicate.
+
+[`ModelNestedTelescopeReconstruction.v`](theories/ModelNestedTelescopeReconstruction.v)
+proves the converse under explicit semantic reconstruction premises.
+`telescope_recompose` rebuilds a source-satisfying telescope from signature data
+and recursive children, handling lets and recursive-field independence.
+`telescope_source_selected_equation` identifies the source and selected
+constructor operators, including their result predicates and unchanged values.
+Recursive children must belong to the source's bounded recursive fibres.
+For function fields, codomain values must stay within the annotated product
+universe; the whole codomain fibre need not itself belong to that universe.
+Propositional product annotations instead require the empty proof value in
+each codomain. `recursive_rebuild_typed` derives readiness for relevant spines
+from typing/conversion soundness and satisfied contexts.
+
+[`ModelNestedTypedReconstruction.v`](theories/ModelNestedTypedReconstruction.v)
+derives readiness for typed recursive fields ending in informative families,
+including propositional product annotations. This case uses the semantic
+incompatibility between a universe and the universe of propositions, followed
+by product semantics; it never evaluates a proof body. The informative-family
+premise follows from a well-formed environment and the existing `rel_block`
+condition. `recursive_checked_telescope_ready` derives the telescope readiness
+certificate from checked field sorts and the existing recursive-field shape
+condition. `telescope_checked_selected_source_step` consequently obtains the
+reverse source step without a separate reconstruction-readiness premise.
+`telescope_checked_source_selected_equation` combines this with forward
+decomposition to identify the two constructor operators, retaining their
+result constraints and constructor values.
+Typing/conversion soundness for the candidate-family interpretation and
+recursive-child correspondence remain inputs to this result.
+
+[`ModelNestedTypedReduction.v`](theories/ModelNestedTypedReduction.v),
+[`ModelNestedMarker.v`](theories/ModelNestedMarker.v), and
+[`ModelNestedAbstraction.v`](theories/ModelNestedAbstraction.v) give semantics
+for the fresh-marker abstraction itself. Positivity reductions are justified
+through typed conversion, using the existing well-formedness and
+normal/neutral injectivity premises. The marker interpretation restores the
+fixed parameter prefix, preserves the residual arguments, and matches the
+exact inductive and universe instance. Lifting formal parameters under binders
+preserves their enclosing values; newly bound values do not become captures.
+`nested_abstraction_interpretation` handles the complete abstraction tree,
+including products, lambdas, foreign applications, and reductions. Only the
+original source is required to be typed. The symbolic target is interpreted in
+the alias environment, not assumed to be a declared inductive. The modeled
+wrapper derives conversion soundness from the existing environment model.
+
+[`ModelNestedInstantiation.v`](theories/ModelNestedInstantiation.v) carries
+this equality through universe instantiation and actual-argument substitution.
+It obtains instantiated source typing from the original checked declaration
+and a consistent instance. Actual arguments must omit the fresh marker, and
+their semantic substitution must satisfy the source parameter context.
+`nested_declared_abstraction_instantiated` then equates the fully instantiated
+source and abstracted constructor in the corresponding alias interpretation.
+Tests cover changed residual arguments, exact name/instance matching, binder
+capture avoidance, and a checked box source before and after instantiation.
+[`ModelNestedConstructorObservation.v`](theories/ModelNestedConstructorObservation.v)
+observes constructor fields and result arguments directly: assumptions consume
+values and check membership, definitions extend the assignment without consuming
+values, and conclusions compare the interpreted result arguments. Its telescope
+equation is exactly field count, `tsat`, and result matching; its source equation
+uses the existing `ctor_fits`. Substitution and constructor-shaped positivity
+reduction preserve these observations.
+
+[`ModelNestedConstructorAbstraction.v`](theories/ModelNestedConstructorAbstraction.v)
+proves that fresh-marker abstraction preserves those witnesses, removes exactly
+the fixed parameter prefix from results, and keeps residual parameters and
+indices. It derives domain interpretation from typed source abstraction and
+transports alias assignments under binders. The symbolic output is not assumed
+typed. Modeled, actual-substitution, and consistent-universe-instance versions
+are provided. For assumption-only source parameters,
+`nested_constructor_abstraction_fits` identifies actual `ctor_fits` with the
+abstracted observation; `nested_abstraction_container_observation` lifts this
+through all constructor alternatives to existing `ind_sem` membership. It
+preserves constructor numbering and `ctor_val`, including propositional values.
+The latter theorem carries source typing/abstraction evidence for each original
+constructor and retains the satisfying-valuation/context premises.
+
+Eleven regressions cover a defined field, rejection of an extra argument,
+result matching, zeta, telescope semantics, checked box abstraction, fixed and
+residual parameters, actual instantiation, and existing container membership.
+The instantiated bridge also covers parameter definitions; the supplied-residual
+and modeled-opening results below compose it with the actual container
+interpretation. Recursive-family realization and generic opening across an
+entire checked block remain separate; these results do not extend the production
+model.
+
+[`ModelNestedGenericObservation.v`](theories/ModelNestedGenericObservation.v)
+relates generic constructor observations to fully instantiated source
+constructors. Residual parameter values are consumed by the generic telescope,
+checked against their domains, and retained in result matching, while `ctor_val`
+encodes only the original fields. Residual telescope satisfaction follows from
+the instantiated smashed source context, using source typing and marker
+freshness to transport it into the alias interpretation. Thus
+`nested_generic_container_source` gives an equivalence with actual `ind_sem`
+membership, including parameter definitions, without a separate residual
+satisfaction premise. `nested_source_parameters_fit` derives the model's
+`pars_fit`, and `nested_modeled_generic_application` reaches membership in the
+interpretation of the actual `tInd` application.
+
+[`ModelNestedModeledOpening.v`](theories/ModelNestedModeledOpening.v) derives the
+source scope, parameter-count metadata, and original-constructor typing needed
+by that equation from a well-formed modeled declaration. Its
+`nested_modeled_generic_opening` retains declaration lookup, informative-body
+metadata, consistent universes, marker freshness, source abstraction witnesses,
+actual-argument count/absence, and valuation/context satisfaction. It assumes no
+target typing. `nested_typed_generic_opening` instead takes ordinary typing of
+the original parameter arguments, including parameter definitions. It derives
+argument counts, fresh-marker absence, and satisfaction of the instantiated
+smashed context using typing soundness and parameter-let semantics.
+`nested_typed_application_opening` starts with typing of the complete source
+inductive application: inversion supplies universe-instance consistency and the
+typed parameter prefix, while the remaining arguments stay as result indices.
+Only satisfaction of the caller's ordinary source context remains. Six
+regressions exercise fixed/residual parameter-alias opening, typed parameter and
+complete-application entry points, and concrete constructor values.
+
+`nested_modeled_opening_operator` and `nested_modeled_opening_lfp` transport this
+equation when the local assignment depends on a recursive predicate. Source
+parameter-context satisfaction is retained as an admissibility guard on both
+operators; proving that guard uniformly for a newly constructed recursive family
+is a surrounding-block obligation. These are pointwise and least-fixed-point
+equalities, not a claim that arbitrary generic operators are monotone or that
+`only_supported` has been extended.
+
+[`ModelNestedRecursiveOpening.v`](theories/ModelNestedRecursiveOpening.v)
+connects generic opening to `gAr`, the interpretation used while constructing a
+recursive block. The old modeled prefix determines every existing container;
+agreement on its declared names transports parameter fitting and constructor
+semantics into the changed interpretation. The new recursive family is not
+assumed to satisfy an environment-model equation. Its universe invariance and
+small fibres supply the existing arities typing/conversion theorem, with
+structural guard obligations derived from kernel checks. Source declaration
+checking also constructs the well-formed modeled arities-only stage through
+`nested_recursive_stage_model`.
+
+`nested_recursive_generic_opening` accepts typed original parameter arguments,
+including definitions; `nested_recursive_application_opening` obtains those
+arguments and universe consistency from typing of the entire application.
+Both preserve constructor values, residual parameter observations, and result
+indices. Six regressions change the recursive fibre between empty and singleton,
+open an existing parameter-alias container at the new recursive type, and
+transport an actual constructor value. The proofs require the smallness and
+invariance obligations of the candidate recursive family; they do not derive
+those obligations for arbitrary compiled blocks, nor replace the production
+positivity criterion or extend `only_supported`.
+
+[`NestedUniformTelescope.v`](theories/NestedUniformTelescope.v) and
+[`ModelNestedUniformTelescope.v`](theories/ModelNestedUniformTelescope.v) connect
+partial parameter instantiation to source constructor semantics. Supplying the
+residual actuals recovers the fully instantiated field context and result terms,
+including dependencies and local definitions. Field satisfaction, result-index
+matching, and the constructor's field tuple are preserved. The theorem
+`nested_uniform_model_constructor_fits` uses the existing `ctor_fits` predicate;
+`nested_uniform_container_membership` identifies the corresponding generic
+constructor relation with membership in `ind_sem`, retaining `ctor_val` for both
+propositional and ordinary constructors. It assumes a universe-respecting global
+interpretation, scoped source parameters/fields/indices, and the stated parameter
+substitution. Reversed actuals give that substitution for assumption-only
+parameter contexts; `nested_uniform_parameter_substitution` also constructs it
+for smashed contexts. The parameter-let extension below connects this to original parameter definitions.
+Constructor-field lets are covered directly.
+
+`nested_uniform_existing_container_lfp` lifts this pointwise equation to the
+least fixed point of the existing container operator. These results use the same
+global interpretation on both sides. The fresh-marker abstraction equations
+above supply a separate interpretation change; their composition with these
+constructor-fitting and fixed-point equations remains to be proved.
+The regressions cover dependent fields/results, a field definition, changed
+residual values, zero/full uniform prefixes, rejected result-index mismatches,
+and membership in the existing constructor-set model.
+
+[`NestedParameterLetInstantiation.v`](theories/NestedParameterLetInstantiation.v)
+and [`ModelNestedParameterLets.v`](theories/ModelNestedParameterLets.v) remove
+the assumption-only-parameter restriction from that bridge. They prove that
+expanding parameter definitions commutes with field/result substitution and
+with constructor-telescope decomposition. The resulting generic relation agrees
+with the original parameter environment, `ctor_fits`, and `ind_sem`; defined
+parameters and defined fields remain absent from the encoded argument tuple.
+`nested_parameter_lets_computed_membership` computes the expanded substitution
+using the kernel's `mk_ctx_subst`, requiring only the declared parameter count
+and actual-argument count, alongside interpretation/scope premises.
+`nested_parameter_lets_container_lfp` transports the existing container least
+fixed point with those same premises, without a separately supplied substitution.
+Regressions exercise parameter aliases in result indices, field definitions,
+fixed and residual parameters separated by a definition, and membership in the
+existing set interpretation. This is still a same-global-interpretation theorem:
+semantic transport through fresh-marker abstraction remains separate.
+
+[`NestedFixedPointTransport.v`](theories/NestedFixedPointTransport.v) transports
+pointwise operator correspondence to least fixed points, nested main families,
+and containers at the actual main values, without equality of predicate
+functions or extensionality. Existing membership predicates can therefore be
+reused when both source operator equations have been established.
+[`ModelNestedTelescopeReconstructionTests.v`](theories/ModelNestedTelescopeReconstructionTests.v)
+checks exact list-operator correspondence, constructor satisfaction,
+higher-order reconstruction (including a universe-bounded recursive fibre),
+and the obstruction from a propositional annotation with an empty codomain.
+Transport through generic expansion and discharge of these typing, readiness,
+and child-correspondence premises for arbitrary checked nested source blocks
+remain open; these results do not extend `only_supported`.
+
+[`ModelNestedTelescopeSignatureTests.v`](theories/ModelNestedTelescopeSignatureTests.v)
+discharges all signature obligations for a list telescope with a captured small
+type. It checks recursive placeholders, recovery of child parameters,
+constructor values without the captured type, small nested main/container sets
+with arbitrary result constraints, and rejection by a false result constraint
+even though the broader bound admits the nullary constructor. It also checks
+that inadmissible data can be empty and small without bounding the original
+telescope's data.
 
 [`NestedCapturedParameters.v`](theories/NestedCapturedParameters.v) handles the
 extra indices needed for captured nonrecursive arguments. Recursive calls in a
@@ -175,8 +463,30 @@ PCUIC typing derivations for all generated rose/list arities and constructor
 types, checking the latter in the arities-only staging environment. A dependent
 capture example substitutes two distinct formal parameters by the same captured
 type and proves typing of the assembled specialized arity. These are typing
-regressions, not full `on_inductive` or global environment certificates; in
-particular they do not supply elimination or constructor-universe checks.
+regressions; the full declaration checks are supplied by the following layer.
+
+[`NestedMutualChecking.v`](theories/NestedMutualChecking.v) assembles full
+`on_constructor`, `on_ind_body`, and `on_inductive` certificates. It computes
+constructor-universe lists from the field annotations and derives their local
+sort judgments from field typing. It also proves relevance of the reconstructed
+product sorts, supplies parameter and constructor reconstruction, and installs
+the result in a well-formed global environment. Inputs are the existing view
+validation and local typing evidence, typed result indices, and explicit
+elimination/universe and body-relevance checks; output declaration checking is
+not assumed. [`NestedMutualCheckingTests.v`](theories/NestedMutualCheckingTests.v)
+discharges these inputs for the rose/list block and the parameterized box,
+including full production positivity, universe bounds, and elimination checks.
+The rose/list block also satisfies `supported_decl` and `plain_decl`.
+
+[`ModelNestedChecking.v`](theories/ModelNestedChecking.v) connects these checked
+views to `ModelBlocks`: when the generated block passes the existing decidable
+support predicates, installing it preserves both environment well-formedness
+and the environment model. [`ModelNestedCheckingTests.v`](theories/ModelNestedCheckingTests.v)
+proves this for rose/list over any well-formed modeled base with a fresh target
+name, then derives soundness of typing and conversion in the extended environment,
+including cases and guarded recursive eliminators. These are results for the
+generated mutual block. They do not yet relate evaluation or interpretation of
+the original nested source to the generated block.
 
 [`NestedPositivitySelection.v`](theories/NestedPositivitySelection.v) supplies
 the first general translation pass. It extracts source selections from the
@@ -196,6 +506,9 @@ each assigned copy has the expected arity and scoped, nonrecursive capture/index
 arguments. Under those explicit construction conditions, the compiled constructor
 has ordinary and production comparison positivity. Context transport here uses
 only binder counts for syntactic validation; it is not a typing-conversion proof.
+Materialization removes exactly `nor_uniform` parameters, retaining any later
+parameters as copy indices. `NestedPositivityMaterializationTests.v` checks this
+with a two-parameter container and a one-parameter specialization prefix.
 
 [`NestedFreshMarkers.v`](theories/NestedFreshMarkers.v) constructs a marker
 absent from the environment, current active heads, supplied arguments, and
@@ -211,6 +524,21 @@ no fuel, choice, accessibility premise, or disabled guard checking is used.
 This is an expansion of a successful certificate, not a termination theorem for
 the checker searching for one.
 
+[`NestedExpansionNumbering.v`](theories/NestedExpansionNumbering.v) turns these
+finite trees into a numbered copy inventory. Each opening receives its own copy
+number, with one counter spanning all constructors and bodies. The numbers are
+unique and form a gap-free range. Explicit active references resolve through
+lexical bindings to the inventory entry with the matching marker and universe
+instance; sibling openings may reuse a marker without sharing a copy number.
+Erasing the numbers recovers the exact expansion, including all terms and
+original-family indices. `nested_number_checked_block` constructs this plan from
+an arbitrary checked block and proves that numbering cannot fail on its
+expansions. The executable pass can reject unbound references in arbitrary
+uncertified trees. The regression suite checks marker reuse, ancestor references,
+cross-constructor numbering, products, and universe-instance mismatches.
+This is copy identity and reference resolution, not capture selection or
+translation of residual heads inside fields classified as closed.
+
 [`NestedCapturePruning.v`](theories/NestedCapturePruning.v) implements a general
 capture-pruning pass. Starting with the full context, it tries deleting binders
 newest first, retaining a deletion only when all requested terms and all retained
@@ -220,6 +548,41 @@ The pass succeeds on every well-scoped input, preserves protected positions,
 and produces a scoped compressed context. Renaming retained variables back
 restores each requested term exactly. `nested_typed_capture_prune_total` derives
 success from source context/term typing, without asserting output typing.
+
+[`NestedCaptureSupport.v`](theories/NestedCaptureSupport.v) proves intersection
+of support predicates for the complete annotated syntax.
+[`NestedCaptureMinimality.v`](theories/NestedCaptureMinimality.v) uses this to
+prove that pruning computes the **least valid mask**: every retained variable
+is required by every mask satisfying the same roots, declaration dependencies,
+and protected positions. Thus if any valid mask excludes a variable, the
+computed mask excludes it too. The proof uses the newest-first order and the
+fact that an older declaration cannot depend on a newer one.
+[`NestedCaptureNonrecursive.v`](theories/NestedCaptureNonrecursive.v) specializes
+this result to declarations whose types and optional bodies satisfy the existing
+`no_ind_occ` predicate. It either certifies the compressed context as block-free,
+or proves that no valid mask for these roots and protected positions can retain
+only block-free declarations. Renaming preserves this property. This is a
+complete test for dependency-preserving pruning, not a new production positivity
+restriction or a claim that the chosen roots are semantically minimal.
+
+[`NestedCaptureIndependence.v`](theories/NestedCaptureIndependence.v) derives a
+valid nonrecursive candidate mask from the existing `rec_args_ok` condition on
+an assumption-only constructor prefix. A direct container opening satisfying
+that condition therefore has nonrecursive computed captures.
+[`NestedCaptureReduction.v`](theories/NestedCaptureReduction.v) proves that every
+positivity reduction preserves arbitrary free-variable support, including
+parameter-let expansion in declared branch contexts, fix/cofix unfolding, and
+all term annotations. This extends the result to openings exposed by reduction.
+The direct/beta regressions also reject a dependency on a preceding recursive
+field. These results do not yet derive the independence premise for all copied
+container constructors from production positivity.
+
+[`NestedCaptureBinders.v`](theories/NestedCaptureBinders.v) converts a scoped,
+nonrecursive compressed assumption context into validated declaration-assembly
+binders, preserving names, sorts, types, and dependency order. Its reconstructed
+context is exactly the compressed context. Copy-origin recovery now proves that
+all generated source contexts contain assumptions only: telescope lets are
+substituted during expansion. Forward typing remains a separate obligation.
 
 [`NestedCaptureRenaming.v`](theories/NestedCaptureRenaming.v) proves that pruning
 induces the kernel's partial renaming on retained variables, including lifted
@@ -251,8 +614,34 @@ with instantiation using the compressed actual parameters. For constructors of a
 checked container, the parameter-scope premise is derived from existing source
 typing and abstraction preservation;
 `nested_checked_opening_capture` supplies the resulting certificate for each
-selected constructor. Assigning copy identities and translating residual active
-heads remain separate obligations.
+selected constructor.
+
+[`NestedCopyCaptures.v`](theories/NestedCopyCaptures.v) connects capture pruning
+to the complete numbered inventory. For each opening, including openings inside
+specialized constructors, it recovers the exact source context, its scope, the
+declared container, and the constructor abstraction/expansion witnesses. Scope
+propagates through products, let substitution, and positivity reductions.
+`nested_capture_checked_block` derives all scope premises from a well-formed base,
+a fresh source block with valid universes, and its `on_inductive` certificate.
+It constructs a capture mask for every numbered copy with independently protected
+variables. Every instantiated abstracted constructor remains scoped after
+compression, restores exactly, and commutes with instantiation using compressed
+actual parameters. `nested_capture_checked_block_assessed` additionally gives
+every copy either a block-free-context certificate or the proved obstruction
+above. Showing that arbitrary accepted source declarations always admit the
+successful branch remains open, as does typing of the compressed contexts.
+
+[`ModelCopyCaptures.v`](theories/ModelCopyCaptures.v) proves that those instantiated
+constructors have the same set interpretation under the selected local
+assignments. `nested_capture_checked_block_interpreted` supplies this result for
+the entire computed inventory. Both sides use the same global interpretation;
+translation of symbolic heads and source-to-target environment correspondence
+remain separate. Regressions cover removal of an unused dependent binder,
+protected variables, capture renumbering, a captured type used in both a
+constructor field and result index, and the checked rose/list block.
+The minimality regressions also prove that required recursive captures cannot
+be removed by any valid mask, including transitive and protected dependencies;
+unused recursive binders are removed, and definition bodies are checked.
 
 [`ModelCaptureContext.v`](theories/ModelCaptureContext.v) connects pruning to
 `ModelSound.sat_ctx`: every satisfying source assignment projects to a satisfying
@@ -261,18 +650,352 @@ of interpreted terms in their types is preserved under this projection. This
 does not assert that every compressed assignment can be extended to the source
 context, nor replace the missing syntactic strengthening theorem.
 
+A prerequisite for the general bridge is now exposed by
+[`TemplateNestedNonuniformCounterexample.v`](../safechecker/theories/TemplateNestedNonuniformCounterexample.v).
+The current raw positivity search accepts nesting a quoted, kernel-checked
+container `shifting A F` at `F := fun X => X`, although its recursive calls change
+`F` to `fun X => X -> bool`. Checking constructors only at the initial `F` misses
+the negative occurrence at the recursive call. The file proves, without axioms,
+that the resulting nested type equation cannot have constructor/case maps with
+the round-trip law, and the host kernel rejects that nested declaration. This is
+an executable raw-search counterexample, not yet a full `on_inductive`
+counterexample. Existing consistency results still require `only_supported`.
+The current actual-argument opening evidence must not be treated as proof of
+positivity for arbitrary remaining parameters.
+
+[`NestedUniformInstantiation.v`](theories/NestedUniformInstantiation.v) provides
+the substitution basis for checking those parameters generically: it fixes only
+the uniform prefix, retains the residual parameter telescope and variables,
+and proves that supplying the residual arguments recovers the original full
+instance. Both the residual context and generic instance are independent of the
+chosen suffix. Wrapping the residual parameters into a constructor telescope
+commutes with prefix instantiation and preserves source scope. The corresponding
+tests check suffix retention, composition, and dependent residual parameter types.
+[`TemplateNestedGenericPositivity.v`](../safechecker/theories/TemplateNestedGenericPositivity.v)
+implements generic opening with the existing abstraction and recursive inspection
+machinery. Each recursive opening uses the same generic policy. Its kernel-checked
+execution regressions reject the quoted counterexample and contravariance, and
+accept lists, double lists, phantom containers, and a quoted container whose data
+parameter changes recursively. It therefore does not require all parameters to
+be uniform. The policy adapter also accepts alternative abstraction searches.
+[`TemplateNestedGenericPositivitySoundness.v`](../safechecker/theories/TemplateNestedGenericPositivitySoundness.v)
+proves that every successful run produces structural certificates using this
+policy at **every** recursive opening. Each abstraction witness records the
+original abstraction and its generic telescope adapter, so it cannot be confused
+with the older actual-only abstraction certificate.
+[`NestedUniformInstantiationTemplate.v`](theories/NestedUniformInstantiationTemplate.v)
+proves that its full-substitution callback is exactly the Template translation of
+the proved PCUIC generic telescope instance.
+[`NestedUniformInstantiationInvariants.v`](theories/NestedUniformInstantiationInvariants.v)
+proves scope, saturated heads, and constructor-telescope shape for that instance.
+[`NestedGenericFieldReadback.v`](theories/NestedGenericFieldReadback.v) reflects a
+generic abstraction certificate into a PCUIC abstraction and proves exact
+readback plus those three invariants. It types only the original checked
+container source, without assuming the symbolic copy is typed. Its comparison
+reflection uses the existing normal and neutral injectivity premises.
+[`NestedGenericPositivity.v`](theories/NestedGenericPositivity.v) defines the
+corresponding PCUIC argument, container, and complete-constructor certificates,
+with explicit fresh markers and generic residual telescopes. Ordinary positivity
+embeds into this relation; fully uniform opening reduces to the existing full
+constructor instantiation.
+[`NestedGenericReflection.v`](theories/NestedGenericReflection.v) reflects entire
+recursive generic certificates, including every child opening. Successful generic
+argument and constructor executions yield these PCUIC certificates under the
+stated environment, scope, saturation, and symbolic-signature premises.
+[`NestedGenericExpansion.v`](theories/NestedGenericExpansion.v) expands them
+structurally into finite trees, preserving the generic residual telescopes.
+[`NestedGenericNumbering.v`](theories/NestedGenericNumbering.v) proves the existing
+executable numbering pass total for those trees and for whole generically positive
+blocks. Its numbering witnesses retain the existing exact erasure, dense unique
+copy identifiers, and reference-lookup guarantees.
+[`NestedGenericCopyCaptures.v`](theories/NestedGenericCopyCaptures.v) recovers
+scoped assumption-only origins for every numbered generic copy and computes
+capture plans for a whole generically positive block. Its checked-block wrapper
+derives root scope from declaration checking. Captures use only the fixed uniform
+prefix: supplied residual parameter values remain indices, rather than being
+captured as constants. [`NestedGenericCaptureInstance.v`](theories/NestedGenericCaptureInstance.v)
+proves scope, support, exact restoration, and commutation with compression for the
+entire residual telescope. The planner either yields validated capture binders
+for a fresh target or proves that no valid mask for the fixed roots and protected
+positions can exclude recursive declarations; forward typing is still separate.
+[`ModelGenericCopyCaptures.v`](theories/ModelGenericCopyCaptures.v) preserves
+interpretation of every generic child constructor under the projected local
+assignment, keeping the same global environment. Regressions check dependent
+residual parameter types and omit a supplied suffix value that all-argument
+capture would unnecessarily retain.
+
+The shared scope and instance transport lemmas live in
+[`NestedCaptureSourceScope.v`](theories/NestedCaptureSourceScope.v) and
+[`NestedCaptureInstantiation.v`](theories/NestedCaptureInstantiation.v); generic
+capture does not depend on the legacy actual-only opening rule. Integration into
+production declaration checking and source-to-model preservation are still required.
+
+The supporting declaration-completion proof in
+[`PCUICCompletion.v`](../pcuic/theories/Typing/PCUICCompletion.v) compares names
+and uses declaration uniqueness from the well-formed environment, instead of
+comparing proof-bearing universe sets inside whole declarations. The public
+typing and conversion completion theorems retain their original assumptions.
+
+[`NestedHeadTranslation.v`](theories/NestedHeadTranslation.v) rewrites symbolic
+arity heads throughout terms and their ambient annotations, inserting explicit
+capture prefixes under the correct binder depth. It leaves constructor, case,
+and projection metadata and their closed declaration contexts unchanged; those
+operations do not belong to a symbolic arity declaration. This is a translation
+of arity references, not an elimination translation.
+[`NestedHeadTranslationRenaming.v`](theories/NestedHeadTranslationRenaming.v)
+proves commutation with arbitrary variable renaming and capture compression.
+[`NestedHeadCaptureSupport.v`](theories/NestedHeadCaptureSupport.v) adds the
+inserted prefixes to pruning roots, proving compressed scope and exact restoration
+of the translated term. A closed source field may acquire free capture variables
+when its marker is translated, so its own free variables alone are insufficient.
+The finite binding table currently conservatively roots every stored prefix;
+selecting only used bindings is separate. The interpretation theorem in
+[`ModelHeadCaptureSupport.v`](theories/ModelHeadCaptureSupport.v) uses the same
+target global environment on both sides. None of these syntax and capture results
+assumes or establishes positivity or typing of arbitrary head substitutions.
+
+[`ModelHeadTranslation.v`](theories/ModelHeadTranslation.v) gives the corresponding
+semantic head substitution: a symbolic arity denotes the target family applied
+to prefix values from its outer local assignment. Interpreting a term in that
+explicit alias environment equals interpreting its translation in the target
+environment, including under products, lambdas, cases, and mutual fixpoints.
+The proof also composes with the capture plan above. It adds no extensionality
+axiom. Proving that these aliases denote the original nested declarations still
+requires their fixed-point correspondence; no source environment model is
+assumed to coincide with the aliases by definition.
+
+[`NestedGenericHeadCaptures.v`](theories/NestedGenericHeadCaptures.v) combines
+this translation with generic copy origins. Roots contain fixed uniform actuals
+and external head prefixes. The current copy's self prefix is constructed
+**after** pruning, as outermost-first references to the selected source variables;
+compression maps it to the corresponding consecutive target variables. Thus
+self references do not force retention of otherwise unused captures. Every child
+keeps its source abstraction and expansion witness, with scope and exact
+restoration of the translated constructor. The whole-block theorem preserves
+numbering and assigns copy `i` to target family `original_count + i`.
+Its policy-based interface remains available, while
+[`NestedGenericLexicalCaptures.v`](theories/NestedGenericLexicalCaptures.v) derives
+those bindings directly from the expansion tree. It starts with the original
+families mapped to the same target family numbers, plans each opening before its
+children, and pushes its computed self binding. Constructor and function binders
+lift inherited prefixes; siblings resume the enclosing binding stack. No
+external-binding policy is required by `generic_lexical_capture_block` or its
+checked-block entry point. [`NestedGenericOpeningOrigin.v`](theories/NestedGenericOpeningOrigin.v)
+recovers the current origin before descending, and
+[`NestedLexicalHeadBindings.v`](theories/NestedLexicalHeadBindings.v) proves scope
+and lookup preservation for the binding operations.
+
+[`ModelGenericHeadCaptures.v`](theories/ModelGenericHeadCaptures.v) carries these
+plans to interpretation equalities between symbolic alias environments and
+compressed target constructors. Its whole-block theorem retains the same source,
+numbering, and computed-mask witnesses. The nonempty box-copy regression in
+[`NestedGenericHeadCapturesTests.v`](theories/NestedGenericHeadCapturesTests.v)
+contains an ancestor marker in a field closed relative to the original owner:
+old capture roots discard a variable needed after translation, whereas the new
+plan retains it and also correctly lifts the self prefix under that field.
+[`ModelGenericHeadCapturesTests.v`](theories/ModelGenericHeadCapturesTests.v)
+checks interpretation of the explicit resulting constructor. These fixtures
+certify syntax and semantics, not generated-declaration typing.
+
+[`ModelGenericLexicalCaptures.v`](theories/ModelGenericLexicalCaptures.v) derives
+whole-block interpretation preservation for the automatically computed bindings,
+retaining source expansions, numbering, masks, and per-constructor witnesses.
+[`NestedGenericLexicalCapturesTests.v`](theories/NestedGenericLexicalCapturesTests.v)
+computes a nonempty parent/child plan under a function binder and checks capture
+masks, shifted ancestor prefixes, original/copy target numbers, and popping a
+reused marker before a sibling. These computations work with an abstract proof
+of base well-formedness; scope proofs are not inspected to choose captures.
+The source-to-alias fixed-point correspondence and generated typing remain open.
+
+[`NestedNumberedCompilation.v`](theories/NestedNumberedCompilation.v) now emits
+constructor candidates from numbered trees and computed capture plans. Explicit
+openings become their numbered target-family calls with selected captures and
+the nonuniform suffix; recursive results and residual symbolic heads use the
+lexical bindings. Copy constructor bodies are compressed under their source
+capture contexts. The pass preserves original family tags and copy identifiers,
+and its call table covers every descendant opening.
+[`NestedGenericCompilation.v`](theories/NestedGenericCompilation.v) composes
+expansion, numbering, lexical planning, and emission into a total pipeline from
+scoped generic-positive blocks, retaining the actual computation equations and
+source witnesses. Its checked-block entry derives the initial scope from
+`on_inductive`; a separate generic positivity certificate is still required.
+
+Copies also record `ncompiled_erased_prefix`: the selected capture count plus
+unfixed source parameters. `nested_emit_copy_erased_prefix` proves this metadata
+agrees with the originating capture plan. It specifies the administrative prefix
+for the semantic encoding below; it is not a proof of generated constructor typing.
+[`NestedCompiledArity.v`](theories/NestedCompiledArity.v) proves the corresponding
+constructor counts through source abstraction, generic instantiation, expansion,
+numbering, emission, and compression. Products inside a field type do not add
+constructor arguments; parameter lets and positivity reductions preserve the
+original field count. After wrapping the emitted capture context, every output
+constructor has exactly `ncompiled_erased_prefix + cstr_arity` assumptions, where
+`cstr_arity` comes from its original checked container declaration. Saturated
+argument tuples consequently split into exactly that administrative prefix and
+the original number of fields, as required by constructor-value erasure. This count
+holds independently of the capture-support flag and does not imply typing or
+support. [`NestedCompiledArityTests.v`](theories/NestedCompiledArityTests.v)
+checks function fields, zeta, residual versus fully uniform parameters, and the
+concrete parent/child/sibling constructor counts.
+
+[`NestedCompiledConclusion.v`](theories/NestedCompiledConclusion.v) additionally
+proves that every emitted copy constructor concludes in its assigned target
+family and universe instance. Its capture arguments are exactly the declaration's
+outermost-first variables, lifted past all constructor fields; compression
+preserves that order. The resulting `to_extended_list_k` prefix equation is
+available for constructor reconstruction. Original constructors conclude in their
+unchanged family positions in the target block. Both facts are exported for every
+`generic_compilation_candidate`, without an additional head-layout premise.
+[`NestedCompiledConclusionTests.v`](theories/NestedCompiledConclusionTests.v)
+checks multiple binder shifts, rejects stale capture variables and wrong result
+families, and checks the computed parent/child/sibling conclusions. These proofs
+establish result shape and capture uniformity, not field positivity, result-index
+typing, or canonical product-sort annotations.
+
+[`NestedConstructorRecords.v`](theories/NestedConstructorRecords.v) turns those
+spines into `constructor_body` records, keeping original constructor names and
+order. Captures are explicit arguments and indices; the reconstruction theorem
+uses a target block with no shared parameters. Record construction derives the
+field context, result arguments, and argument count and recomputes product sort
+annotations from the result sort. It proves the canonical reconstruction equation,
+assigned family/instance, and correspondence of recorded arities with the source
+constructor arity plus the erased prefix. Reannotation is **not** assumed to
+preserve interpretation: an explicit annotation invariant proves when the input
+syntax is unchanged. Newly reconstructed assumption telescopes satisfy that
+invariant, but their typing remains to be proved.
+
+The whole compilation candidate now includes these records and their computation
+equations. Record emission is total for the automatically planned forest, and its
+IDs, erasure counts, capture contexts, support flags, and constructor counts agree
+with the preceding emitted candidates. In particular, it retains a false support
+flag rather than treating record construction as certification. These are
+constructor records, not yet well-formed mutual declarations.
+[`NestedConstructorRecordsTests.v`](theories/NestedConstructorRecordsTests.v)
+checks canonical versus stale annotations, malformed spines, mismatched source
+lists, concrete parent/child/sibling metadata, and the protected-child failure.
+
+[`NestedOriginalConstructorRecords.v`](theories/NestedOriginalConstructorRecords.v)
+also records the original families. Their shared source parameters become explicit
+constructor fields and result indices in the parameter-free intermediate records. Names,
+family positions, universe instances, and list alignment are proved; with source
+checking, each recorded arity is exactly `ind_npars + cstr_arity`. This count follows
+through parameter lets, generic expansion, numbering, and emission. The whole
+compilation candidate now contains both original and copied constructor records,
+with computation equations and exported provenance/arity guarantees.
+[`NestedOriginalConstructorRecordsTests.v`](theories/NestedOriginalConstructorRecordsTests.v)
+checks a parameterized box and computes the full certificate-to-record pipeline
+for that box and a two-family rose/list block. Expansion and source-list flattening
+use transparent traversals, so these computations do not depend on inspecting
+opaque proof helpers. Arity records and executable emission still do not establish
+generated typing or interpretation preservation.
+
+[`NestedFamilyArity.v`](theories/NestedFamilyArity.v) constructs family arity
+candidates from the same origins and capture plans. Original parameters become
+indices in these intermediate candidates. Copies keep residual parameters generic, expand parameter lets in the
+original index context, substitute only the fixed prefix, translate symbolic
+heads, and compress the ambient variables before prepending captures. The arity
+term and its stored sort are reconstructed from this context. Copy origins retain
+the original saturated-argument equation; together with checked source metadata,
+it proves that each arity accepts exactly its emitted captures and argument
+suffix. `generic_compiled_family_arities` exposes original and copy arities in
+one table, with proved consecutive, unique family positions.
+
+Supplying the residual actuals recovers full parameter substitution in the index
+context. Generic contexts are scoped from checked origins. A local substitution
+theorem also derives their well-formedness from a typed fixed prefix and a
+well-formed instantiated formal context. This typing result precedes symbolic-head
+translation and capture compression: it does not establish typing of the final
+target arity, or exclude recursive dependencies in that arity. Capture declaration
+types still need their source-to-target justification.
+[`NestedFamilyArityTests.v`](theories/NestedFamilyArityTests.v) checks dependent
+residual parameters and indices, parameter lets, omitted suffix values, full
+specialization, a typed partial substitution, and computed box, rose/list, and
+parent/child/sibling family layouts.
+
+[`NestedSharedParameters.v`](theories/NestedSharedParameters.v) restores a common
+outer parameter telescope when assembling family and constructor records. It
+preserves the complete arity and constructor terms, removes the common telescope
+from the local field/index metadata, and proves the kernel's constructor
+reconstruction equation from explicit common-context and uniform-result premises.
+For a copy whose capture context ends in the shared parameters, the existing
+result-spine invariant supplies the required uniform prefix. The pass does not
+infer that every capture plan has this common context, and its nonrecord body
+assembly does not synthesize projections or variance information.
+
+This addresses a concrete universe obstruction: moving `A : Set` from a shared
+parameter into a constructor field prevents a box from retaining result sort
+`Set`. [`NestedSharedParametersTests.v`](theories/NestedSharedParametersTests.v)
+checks that boundary with the host kernel and computes the full compiler output
+back to a shared-parameter box with a complete `on_inductive` certificate.
+[`ModelSharedParametersTests.v`](theories/ModelSharedParametersTests.v) installs
+that computed output over a well-formed modeled base with a fresh name and proves
+typing/conversion soundness. The constructor-erasure model also proves that
+restoring shared parameters, which ordinary constructor interpretation already
+drops, commutes with erasing the remaining administrative prefix.
+
+Restoration alone does not resolve all universes. A second host-kernel regression
+accepts a nested declaration with a locally captured type and rejects its
+parameter-free mutual specialization at the original auxiliary sort. Thus
+unchanged-sort declaration checking of all current candidates is false, rather
+than merely missing a proof. The general bridge needs a universe-correct target
+representation or direct semantic universe arguments for administrative captures.
+The reachable-fibre bounds above provide the latter for explicit signatures;
+deriving their local obligations and source correspondence from arbitrary
+declarations remains open.
+
+Each emitted copy reports `ncompiled_capture_supported`, computed on the
+materialized bodies **before** compression. A true result proves scope and exact
+restoration. It is not implied merely by successful capture planning: protecting
+a variable in a child can require a variable omitted by its parent's mask.
+[`NestedNumberedCompilationTests.v`](theories/NestedNumberedCompilationTests.v)
+checks concrete parent/child/sibling output, suffix retention, differing source
+and target universe instances, missing-copy rejection, and this negative support
+case. The compressed capture contexts still contain their source declaration
+types. These are constructor candidates, not checked mutual declarations; in
+particular, the earlier alias-interpretation theorems do not yet justify replacing
+explicit container applications by copy-family applications.
+
+[`ModelNestedConstructorErasure.v`](theories/ModelNestedConstructorErasure.v)
+handles a constructor-value difference that ordinary declaration checking alone
+does not resolve. Captures and unfixed source parameters become binders of a
+copy's constructors, while the source container omits its parameters from the
+encoded tuple. Even one extra capture changes that tuple. For nonpropositional
+constructors, erasing the administrative prefix recovers the actual source
+`ctor_sem`; `emitted_copy_source_constructor` connects this equation to the
+computed prefix count in an emitted candidate. Branch decoding recovers the
+source fields, and reinserting the family-determined prefix gives the generated
+branch environment and interpretation.
+
+Erasure remains injective within a family when its index determines the erased
+prefix and the constructor determines the field count. The module proves this
+and applies the existing W-bound and nested fixed-point theorem to derive
+`erased_specialized_signature_set_model`. Its signature obligations include the
+family-index equations, field smallness/extensionality, and injectivity of the
+full constructor encoding; they still need to be obtained from arbitrary PCUIC
+source declarations. It does not equate ordinary generated constructor values
+with source values. [`ModelNestedConstructorErasureTests.v`](theories/ModelNestedConstructorErasureTests.v)
+checks the parameterized-box constructor and branch equations and discharges all
+signature obligations for its universe-small erased-value model. These results
+cover the representation of constructors; they do not yet prove compatibility
+of every source operator with the compiled copy operator.
+
 The opening tree is not yet a mutual declaration. In particular, a field marked
 closed with respect to the original owner can still contain active symbolic
 heads. These residual occurrences must be translated using the container's own
 positivity information, not passed through as constant target fields. The
-general remaining work is to choose captures and copy identities, translate
-those residual occurrences, and prove the assignment conditions from the source
-declarations. We must also derive the capture/index
-types, prove typing and universe preservation across the environment translation,
+general remaining work is to integrate generic nonuniform-parameter opening into
+production declaration checking, derive nonrecursive capture feasibility and inter-copy support from the
+source for the fixed-prefix roots, prove positivity of translated residual occurrences, and turn the
+numbered copy inventory into mutual declarations with assignment conditions
+proved from the source declarations. We must also derive the capture/index
+types, resolve the demonstrated administrative-parameter universe obstruction,
+and prove the needed typing/semantic universe guarantees across the environment translation,
 discharge elimination and recursive-field-independence checks,
 and relate translated constructors, cases, and recursive eliminators to the
-original interpretation. The view certificates do not establish source
-uniformity or a correspondence between each copy and its container declaration.
+original interpretation. The local view certificates do not themselves establish source uniformity or
+semantic correspondence between a generated mutual family and its declared
+container. The copy origins above record the source declarations and their
+constructor abstractions, without yet establishing that correspondence.
 The repository's comparison-based positivity criterion is not
 assumed equivalent to the paper's structural criterion: a bridge is still
 required, particularly for reduction-mediated and higher-order nesting. The
@@ -408,6 +1131,77 @@ excluded middle and `CA`/`KA` for choice. The expected assumptions are
 only the model parameters and axioms (`Z.*`, `ZE.*`, `ZA.*`) and Rocq's
 primitive-type axioms.
 
+The generic worker's certificate theorem can be audited independently:
+
+```coq
+From MetaRocq.SafeChecker Require Import
+  TemplateNestedGenericPositivitySoundness TemplateNestedGenericPositivityTests.
+Print Assumptions template_nested_generic_argument_certified.
+Print Assumptions generic_safe_nonuniform_certificate.
+```
+
+These results use only the existing primitive syntax operations and specifications.
+They establish structural generic certificates, not full typed checker soundness.
+The field readback and its completion dependency can be audited with:
+
+```coq
+From MetaRocq.PCUIC.Typing Require Import PCUICCompletion.
+From MetaRocq.SetModel Require Import
+  NestedUniformInstantiationInvariants NestedGenericFieldReadback
+  NestedGenericPositivity NestedGenericReflection NestedGenericExpansion NestedGenericNumbering.
+Print Assumptions typing_complete.
+Print Assumptions cumul_complete.
+Print Assumptions nested_uniform_callback_invariants.
+Print Assumptions nested_generic_field_reflect.
+Print Assumptions template_nested_generic_argument_reflected.
+Print Assumptions template_nested_generic_constructor_reflected.
+Print Assumptions generic_expand_block.
+Print Assumptions generic_number_block.
+```
+
+Generic capture planning and same-environment interpretation can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import NestedGenericCopyCaptures ModelGenericCopyCaptures.
+Print Assumptions generic_capture_checked_block.
+Print Assumptions generic_copy_capture_binders.
+Declare Module GenericCaptureSets : IZFU.
+Module GenericCaptureModel := ModelGenericCopyCaptures.ModelGenericCopyCaptures GenericCaptureSets.
+Print Assumptions GenericCaptureModel.generic_capture_block_interpreted.
+```
+
+The checked nested-specialization results can be audited independently:
+
+```coq
+From MetaRocq.SetModel Require Import
+  NestedExpansionNumbering NestedCaptureMinimality NestedCaptureNonrecursive
+  NestedCopyCaptures ModelCopyCaptures NestedCaptureIndependence
+  NestedCaptureReduction NestedCaptureBinders
+  NestedMutualCheckingTests ModelNestedCheckingTests.
+Print Assumptions capture_prune_least.
+Print Assumptions capture_rec_args_reduced_opening_total.
+Print Assumptions capture_support_reduction.
+Print Assumptions nested_capture_binders_checked.
+Print Assumptions capture_prune_nonrecursive_decision.
+Print Assumptions nested_capture_checked_block_assessed.
+Print Assumptions nested_capture_checked_block.
+Module CP := ModelCopyCaptures.ModelCopyCaptures Z.
+Print Assumptions CP.nested_capture_checked_block_interpreted.
+Print Assumptions nested_number_checked_block.
+Print Assumptions nested_numbered_reference_lookup.
+Print Assumptions nmc_rose_checked.
+Print Assumptions nmc_parameter_checked.
+Module NC := NoChoice Z.
+Module N := ModelNestedCheckingTests.ModelNestedCheckingTests Z NC.
+Print Assumptions N.rose_environment_sound.
+```
+
+The numbering and declaration checks depend only on the primitive syntax
+types. Checked-block capture planning additionally uses the existing primitive
+operations and specifications through the closed-typing theorem. The model
+results add the existing `IZFU` assumptions. These theorems need no propositional
+proof-irrelevance, excluded-middle, or choice axiom.
+
 To inspect the guard results in the same session:
 
 ```coq
@@ -480,3 +1274,333 @@ for the source and the changes.
 - `quot_sound_type` requires the two `Quot.mk` to be the same constant at the
   same universe instance; the annotations and the type argument of `Eq` are
   not matched.
+
+Head translation and capture audits (with the same set-model load paths):
+
+```coq
+From MetaRocq.SetModel Require Import SetTheory NestedHeadTranslation
+  NestedHeadTranslationRenaming NestedHeadCaptureSupport ModelHeadTranslation.
+Print Assumptions nested_translate_heads_supported.
+Print Assumptions nested_translate_heads_rename.
+Print Assumptions nested_head_capture_total.
+Declare Module Z : IZFU.
+Module H := ModelHeadTranslation.ModelHeadTranslation Z.
+Print Assumptions H.nested_head_alias_interpretation.
+Print Assumptions H.nested_head_alias_capture_interpretation.
+```
+
+Combined generic head/capture audit:
+
+```coq
+From MetaRocq.SetModel Require Import NestedGenericHeadCaptures
+  ModelGenericHeadCaptures ModelGenericHeadCapturesTests.
+Print Assumptions nested_capture_arguments_compress.
+Print Assumptions generic_head_capture_total.
+Print Assumptions generic_head_capture_block.
+Module GH := ModelGenericHeadCaptures.ModelGenericHeadCaptures Z.
+Print Assumptions GH.generic_head_capture_block_interpreted.
+Module GHT := ModelGenericHeadCapturesTests.ModelGenericHeadCapturesTests Z.
+Print Assumptions GHT.ngh_hidden_head_interpretation.
+```
+
+The automatic lexical planner can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import NestedLexicalHeadBindings
+  NestedGenericLexicalCaptures NestedGenericLexicalCapturesTests
+  ModelGenericLexicalCaptures.
+Print Assumptions nested_original_head_lookup.
+Print Assumptions generic_lexical_capture_checked_block.
+Print Assumptions ngl_sibling_pops_reused_marker.
+Print Assumptions ngl_family_numbers_and_lexical_stack.
+Module GL := ModelGenericLexicalCaptures.ModelGenericLexicalCaptures Z.
+Print Assumptions GL.generic_lexical_capture_block_interpreted.
+```
+
+Constructor candidate compilation can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import NestedNumberedCompilation
+  NestedGenericCompilation NestedNumberedCompilationTests.
+Print Assumptions nested_emit_planned_forest_total.
+Print Assumptions nested_emit_copy_restores.
+Print Assumptions nested_emit_copy_scoped.
+Print Assumptions generic_compile_checked_block.
+Print Assumptions generic_compiled_copy_ids_unique.
+Print Assumptions nnc_nested_copy_constructors.
+Print Assumptions nnc_protected_child_reports_missing_parent_capture.
+```
+
+Constructor-prefix erasure audit (continuing with `Z : IZFU`):
+
+```coq
+From MetaRocq.SetModel Require Import ModelNestedConstructorErasure
+  ModelNestedConstructorErasureTests.
+Module CE := ModelNestedConstructorErasure.ModelNestedConstructorErasure Z.
+Print Assumptions CE.emitted_copy_source_constructor.
+Print Assumptions CE.erased_branch_interpretation.
+Print Assumptions CE.erased_signature_injective.
+Print Assumptions CE.erased_specialized_signature_set_model.
+Module CET := ModelNestedConstructorErasureTests.ModelNestedConstructorErasureTests Z.
+Print Assumptions CET.nce_erased_box_set_model.
+```
+
+Source-to-emitted constructor counts can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import NestedCompiledArity.
+Print Assumptions nested_abstraction_arity.
+Print Assumptions nested_generic_instance_arity.
+Print Assumptions nested_origin_child_arities.
+Print Assumptions nested_emit_copy_constructor_counts.
+Print Assumptions nested_emit_copy_declared_arities.
+Print Assumptions nested_emit_copy_argument_split.
+```
+
+Constructor conclusion and uniform-capture certificates can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import NestedCompiledConclusion NestedGenericCompilation.
+Print Assumptions nested_compiled_result_spine.
+Print Assumptions nested_emit_copy_uniform_arguments.
+Print Assumptions generic_compiled_original_conclusions.
+Print Assumptions generic_compiled_copy_conclusions.
+```
+
+The constructor-record layer can be audited separately:
+
+```coq
+From MetaRocq.SetModel Require Import NestedConstructorRecords NestedGenericCompilation.
+Print Assumptions nested_record_constructor_reconstruction.
+Print Assumptions nested_record_constructor_unchanged.
+Print Assumptions nested_record_constructor_annotations.
+Print Assumptions nested_emit_recorded_forest_total.
+Print Assumptions nested_recorded_copy_declared_arities.
+Print Assumptions generic_compiled_records_metadata.
+```
+
+Original-constructor recording and executable pipeline regressions:
+
+```coq
+From MetaRocq.SetModel Require Import NestedOriginalConstructorRecords
+ NestedOriginalConstructorRecordsTests NestedGenericCompilation.
+Print Assumptions nested_checked_original_metadata.
+Print Assumptions nested_compiled_original_arities.
+Print Assumptions nested_record_originals_total.
+Print Assumptions generic_compiled_original_record_families.
+Print Assumptions generic_compiled_original_record_arities.
+
+From MetaRocq.SetModel Require Import NestedSharedParameters NestedSharedParametersTests
+ ModelSharedParametersTests.
+Print Assumptions nested_restore_constructor_reconstruction.
+Print Assumptions nested_record_capture_parameter_layout.
+Print Assumptions nsp_pipeline_checked.
+Module SharedParameterModel := ModelSharedParametersTests.ModelSharedParametersTests Z NC.
+Print Assumptions SharedParameterModel.shared_parameter_compiler_sound.
+
+From MetaRocq.SetModel Require Import NestedFamilyArity NestedFamilyArityTests.
+Print Assumptions nested_family_indices_complete.
+Print Assumptions nested_family_generic_substitution.
+Print Assumptions nested_family_generic_context_typed.
+Print Assumptions generic_copy_family_source_scoped.
+Print Assumptions generic_copy_family_call_count.
+Print Assumptions generic_compiled_family_ids.
+Print Assumptions nfa_partial_context_typed.
+
+Print Assumptions nor_pipeline_records_compute.
+Print Assumptions nor_mutual_pipeline_records_compute.
+```
+
+Reachable-family universe bounds and their unrestricted fixed-point agreement:
+
+```coq
+From MetaRocq.SetModel Require Import ModelNestedFibres ModelNestedFibresTests.
+Module NF := ModelNestedFibres.ModelNestedFibres Z.
+Print Assumptions NF.nested_paths_small.
+Print Assumptions NF.nested_reachable_bound.
+Print Assumptions NF.nested_fibre_set_small.
+Print Assumptions NF.nested_fibre_set_equation.
+Print Assumptions NF.nested_fibre_set_induction.
+Print Assumptions NF.nested_fibre_guard_irrelevant.
+Print Assumptions NF.nested_fibre_source_membership.
+Module NFT := ModelNestedFibresTests.ModelNestedFibresTests Z.
+Print Assumptions NFT.nfp_large_index_small_values.
+Print Assumptions NFT.nfb_exact_values.
+Print Assumptions NFT.nfb_unrestricted_source.
+```
+
+Nested specialization with separate universe cutoffs:
+
+```coq
+From MetaRocq.SetModel Require Import ModelNestedStratified ModelNestedStratifiedTests.
+Module NS := ModelNestedStratified.ModelNestedStratified Z.
+Print Assumptions NS.stratified_main_bound_small.
+Print Assumptions NS.stratified_container_bound_small.
+Print Assumptions NS.stratified_mutual_bound.
+Print Assumptions NS.stratified_nested_set_model.
+Print Assumptions NS.stratified_suboperator_set_model.
+Print Assumptions NS.stratified_main_set_closed.
+Print Assumptions NS.stratified_container_set_closed.
+Print Assumptions NS.stratified_nested_induction.
+Print Assumptions NS.stratified_nested_model_unique.
+Module NST := ModelNestedStratifiedTests.ModelNestedStratifiedTests Z.
+Print Assumptions NST.nst_nested_different_universes.
+Print Assumptions NST.nst_recursive_change.
+Print Assumptions NST.nst_main_leaf.
+Print Assumptions NST.nst_main_calls_container.
+Print Assumptions NST.nst_container_calls_main.
+```
+
+The telescope-signature adapter and its source-step correspondence can be audited
+without adding choice:
+
+```coq
+From MetaRocq.SetModel Require Import ModelNestedTelescopeSignature ModelNestedTelescopeSignatureTests.
+Module NTChoice := NoChoice Z.
+Module NT := ModelNestedTelescopeSignature.ModelNestedTelescopeSignature Z NTChoice.
+Print Assumptions NT.nested_guarded_small.
+Print Assumptions NT.telescope_checked_local_typing.
+Print Assumptions NT.telescope_value_inj.
+Print Assumptions NT.telescope_source_constructor_step.
+Print Assumptions NT.telescope_selected_nested_set_model.
+Module NTT := ModelNestedTelescopeSignatureTests.ModelNestedTelescopeSignatureTests Z.
+Print Assumptions NTT.nts_captured_list_set_model.
+Print Assumptions NTT.nts_result_constraint_not_forgotten.
+```
+
+
+Reverse telescope reconstruction and fixed-point transport can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import NestedFixedPointTransport
+  ModelNestedTelescopeReconstruction ModelNestedTelescopeReconstructionTests.
+Module NTR := ModelNestedTelescopeReconstruction.ModelNestedTelescopeReconstruction Z NTChoice.
+Print Assumptions NTR.recursive_lam_membership.
+Print Assumptions NTR.recursive_rebuild_typed.
+Print Assumptions NTR.telescope_recompose.
+Print Assumptions NTR.telescope_source_selected_equation.
+Print Assumptions nested_realization_correspondence.
+Print Assumptions specialized_container_correspondence.
+Module NTRT := ModelNestedTelescopeReconstructionTests.ModelNestedTelescopeReconstructionTests Z.
+Print Assumptions NTRT.ntr_exact_operator.
+Print Assumptions NTRT.ntr_function_bounded_fibre.
+Print Assumptions NTRT.ntr_propositional_annotation_requires_inhabitation.
+```
+
+Uniform constructor semantics and its existing-container fixed-point bridge can
+be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import SetTheory NestedUniformTelescope
+  ModelNestedUniformTelescope ModelNestedUniformTelescopeTests.
+Print Assumptions nested_uniform_fields_complete.
+Print Assumptions nested_uniform_result_complete.
+Declare Module Z : IZFU.
+Module U := ModelNestedUniformTelescope.ModelNestedUniformTelescope Z.
+Print Assumptions U.nested_uniform_source_constructor_fits.
+Print Assumptions U.nested_uniform_model_constructor_fits.
+Print Assumptions U.nested_uniform_container_membership.
+Print Assumptions U.nested_uniform_existing_container_lfp.
+Module UT := ModelNestedUniformTelescopeTests.ModelNestedUniformTelescopeTests Z.
+Print Assumptions UT.nut_existing_model_membership.
+```
+
+Parameter definitions in the uniform-opening bridge can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import SetTheory NestedParameterLetInstantiation
+  ModelNestedParameterLets ModelNestedParameterLetsTests.
+Print Assumptions nested_parameter_lets_telescope.
+Print Assumptions nested_parameter_lets_fields.
+Print Assumptions nested_parameter_lets_result.
+Declare Module Z : IZFU.
+Module PL := ModelNestedParameterLets.ModelNestedParameterLets Z.
+Print Assumptions PL.nested_parameter_lets_model_fits.
+Print Assumptions PL.nested_parameter_lets_computed_membership.
+Print Assumptions PL.nested_parameter_lets_container_lfp.
+Module PLT := ModelNestedParameterLetsTests.ModelNestedParameterLetsTests Z.
+Print Assumptions PLT.npl_existing_model.
+Print Assumptions PLT.npl_mixed_source.
+```
+
+Fresh-marker abstraction, typed normalization, and instantiation can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import SetTheory ModelNestedInstantiation
+ ModelNestedMarkerTests ModelNestedAbstractionTests ModelNestedInstantiationTests.
+Declare Module Z : IZFU.
+Module NC := NoChoice Z.
+Module Abs := ModelNestedInstantiation.ModelNestedInstantiation Z NC.
+Print Assumptions Abs.nested_head_reduction_interpretation.
+Print Assumptions Abs.nested_marker_under_binders_interpretation.
+Print Assumptions Abs.nested_abstraction_interpretation.
+Print Assumptions Abs.nested_modeled_abstraction.
+Print Assumptions Abs.nested_declared_abstraction_instantiated.
+Module AbsTest := ModelNestedInstantiationTests.ModelNestedInstantiationTests Z.
+Print Assumptions AbsTest.nmi_checked_box.
+```
+
+
+Constructor observations and actual container membership can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import SetTheory ModelNestedConstructorAbstraction
+ ModelNestedConstructorAbstractionTests.
+Declare Module Z : IZFU.
+Module NC := NoChoice Z.
+Module CA := ModelNestedConstructorAbstraction.ModelNestedConstructorAbstraction Z NC.
+Print Assumptions CA.nested_observation_substitution.
+Print Assumptions CA.nested_observation_reduction.
+Print Assumptions CA.nested_observation_source_fits.
+Print Assumptions CA.nested_constructor_abstraction_observation.
+Print Assumptions CA.nested_declared_constructor_observation.
+Print Assumptions CA.nested_constructor_abstraction_fits.
+Print Assumptions CA.nested_abstraction_container_observation.
+Module CAT := ModelNestedConstructorAbstractionTests.ModelNestedConstructorAbstractionTests Z.
+Print Assumptions CAT.nca_existing_residual_fits.
+Print Assumptions CAT.nca_instantiated_box.
+Print Assumptions CAT.nca_existing_container.
+```
+
+
+Supplied residuals and modeled generic opening can be audited with:
+
+```coq
+From MetaRocq.SetModel Require Import SetTheory ModelNestedModeledOpening
+ ModelNestedModeledOpeningTests.
+Declare Module Z : IZFU.
+Module NC := NoChoice Z.
+Module Opening := ModelNestedModeledOpening.ModelNestedModeledOpening Z NC.
+Print Assumptions Opening.nested_residual_parameters_satisfied.
+Print Assumptions Opening.nested_residual_marker_satisfied.
+Print Assumptions Opening.nested_generic_container_source.
+Print Assumptions Opening.nested_source_parameters_fit.
+Print Assumptions Opening.nested_modeled_generic_opening.
+Print Assumptions Opening.nested_typed_smashed_assignment.
+Print Assumptions Opening.nested_typed_generic_opening.
+Print Assumptions Opening.nested_typed_application_opening.
+Print Assumptions Opening.nested_modeled_opening_operator.
+Print Assumptions Opening.nested_modeled_opening_lfp.
+Module OpeningTests := ModelNestedModeledOpeningTests.ModelNestedModeledOpeningTests Z.
+Print Assumptions OpeningTests.nmo_actual_constructor.
+```
+
+Recursive-arity opening can be audited without a choice operator:
+
+```coq
+From MetaRocq.SetModel Require Import SetTheory ModelNestedRecursiveOpening
+ ModelNestedRecursiveOpeningTests.
+Declare Module Z : IZFU.
+Module NC := NoChoice Z.
+Module RO := ModelNestedRecursiveOpening.ModelNestedRecursiveOpening Z NC.
+Print Assumptions RO.nested_realized_generic_opening.
+Print Assumptions RO.nested_recursive_stage_model.
+Print Assumptions RO.nested_recursive_container_realized.
+Print Assumptions RO.nested_recursive_arity_sound.
+Print Assumptions RO.nested_recursive_generic_opening.
+Print Assumptions RO.nested_recursive_application_opening.
+Module ROT := ModelNestedRecursiveOpeningTests.ModelNestedRecursiveOpeningTests Z.
+Print Assumptions ROT.nro_empty_family.
+Print Assumptions ROT.nro_typed_application.
+Print Assumptions ROT.nro_constructor_at_recursive_family.
+```

@@ -170,7 +170,9 @@ Proof.
  intros result body valid. eapply nested_select_checked_constructors. exact (onConstructors valid).
 Qed.
 
-(** Copy/capture assignment is deliberately a separate pass. This total map
+(** Only the uniformly fixed prefix disappears. Remaining parameters become
+    indices, as in the marker application produced by [canc_recursive].
+    Copy/capture assignment is deliberately a separate pass. This total map
     makes no assertion that an arbitrary assignment is well typed or valid. *)
 Context (assign : nested_opening_request -> list term * nat).
 Fixpoint nested_materialize_field selected : nested_field_view :=
@@ -179,8 +181,8 @@ Fixpoint nested_materialize_field selected : nested_field_view :=
  | nsf_recursive i args => nfv_recursive i args
  | nsf_product na sA sB A B => nfv_product na sA sB A (nested_materialize_field B)
  | nsf_nested request => nfv_container request.(nor_ind) request.(nor_instance)
-     (firstn request.(nor_block).(ind_npars) request.(nor_arguments)) (assign request).1
-     (skipn request.(nor_block).(ind_npars) request.(nor_arguments)) (assign request).2
+     (firstn request.(nor_uniform) request.(nor_arguments)) (assign request).1
+     (skipn request.(nor_uniform) request.(nor_arguments)) (assign request).2
  end.
 Fixpoint nested_materialize_constructor selected : nested_constructor_view :=
  match selected with

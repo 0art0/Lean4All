@@ -75,9 +75,9 @@ Definition nested_original_layout := forall i body, nth_error md.(ind_bodies) i 
 Record nested_copy_assignment_valid (r : request) := {
  ncav_body : one_inductive_body;
  ncav_lookup : nth_error output.(ind_bodies) (#|md.(ind_bodies)| + (assign r).2) = Some ncav_body;
- ncav_arity : #|(assign r).1 ++ skipn r.(nor_block).(ind_npars) r.(nor_arguments)| = ind_realargs ncav_body;
+ ncav_arity : #|(assign r).1 ++ skipn r.(nor_uniform) r.(nor_arguments)| = ind_realargs ncav_body;
  ncav_arguments : All (nested_retained owner target r.(nor_context))
-   ((assign r).1 ++ skipn r.(nor_block).(ind_npars) r.(nor_arguments))
+   ((assign r).1 ++ skipn r.(nor_uniform) r.(nor_arguments))
 }.
 
 Lemma nested_selected_arguments_retained Γ args : All (no_block_occ owner Γ) args ->

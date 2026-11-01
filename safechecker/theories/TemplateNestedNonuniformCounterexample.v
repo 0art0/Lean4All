@@ -16,8 +16,17 @@
     regressions [nested_nonuniform_bad] (rejected) and
     [nested_nonuniform_safe_environment] (accepted) are in
     [TemplateNestedKernelTests] and run by [tools/test-nested-positivity.py]. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICNestedPositivityTests.
+From MetaRocq.Template Require Import Loader Ast TemplateMonad.Common TemplateMonad.Core.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivity
+ TemplateNestedPositivityTests TemplateConversionTestFixtures.
+From Partial Require Import Util Partial PFix.
 From Stdlib Require Import Bool.
+Import MRMonadNotation.
 
+Unset Implicit Arguments.
 Module NonuniformContainer.
 Inductive shifting (A : Type) (F : Type -> Type) : Type :=
  | stop : shifting A F
@@ -48,3 +57,18 @@ Qed.
 End NoRoundTrip.
 Print Assumptions no_constructor_case_roundtrip.
 End NonuniformContainer.
+Set Implicit Arguments.
+
+MetaRocq Run (p <- tmQuoteRecTransp NonuniformContainer.shifting false ;;
+ tmDefinition "nnc_quoted" p).
+Definition nnc_ind := match nnc_quoted.2 with
+ | Ast.tInd ind _ => ind | _ => nested_test_ind "invalid" end.
+Definition nnc_identity := Ast.tLambda nested_test_name (Ast.tSort Sort.type0) (Ast.tRel 0).
+Example current_search_accepts_unsafe_nonuniform_specialization :
+ nt_run nnc_quoted.1.(Ast.Env.declarations) 0
+   (Ast.mkApps (Ast.tInd nnc_ind []) [nt_self;nnc_identity]) ↦ true.
+Proof. nested_exec. Qed.
+Example generic_nonuniform_parameter_exposes_obstruction :
+ nt_run nnc_quoted.1.(Ast.Env.declarations) 1
+   (Ast.mkApps (Ast.tInd nnc_ind []) [nt_self;Ast.tRel 0]) ↦ false.
+Proof. nested_exec. Qed.
