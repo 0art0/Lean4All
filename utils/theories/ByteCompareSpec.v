@@ -32,7 +32,7 @@ Section ByteNoConf.
   Qed.
   Next Obligation.
     lazymatch goal with |- box ?e = _ => rewrite <- (box_eq_transport e) end.
-    symmetry. exact (@eq_rect_eq_dec byte byte_eq_dec b
+    symmetry. exact (@BoxedEquality.boxed_eq_rect_eq_dec byte byte_eq_dec b
       (fun c => Box (b = c)) (box eq_refl) _).
   Qed.
 End ByteNoConf.

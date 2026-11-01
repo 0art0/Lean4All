@@ -313,7 +313,7 @@ End LevelExprSet_fun.
     u = v :> LevelExprSet.t -> u = v.
   Proof.
     destruct u as [u1 u2], v as [v1 v2]; cbn. intros X; destruct X.
-    now rw (uip_bool _ _ u2 v2).
+    apply BoxedEquality.map_box_eq. apply BoxedEquality.unique_dec. decide equality.
   Qed.
 
   Definition eq_univ (u v : t) : u = v :> LevelExprSet.t -> u = v := eq_exprsets u v.

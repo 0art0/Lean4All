@@ -56,6 +56,198 @@ let hnf_type env ty =
   in
   hnf_type true ty
 
+(* A local, checked Prop-only proof can replace the Stdlib induction body.
+   Keep the source declaration's name and type, and quote/check the replacement
+   dependency normally. The compatibility modules register each source/target pair. *)
+let registered_induction_body env c key =
+  match Rocqlib.lib_ref_opt (key ^ ".source"),
+        Rocqlib.lib_ref_opt (key ^ ".target") with
+  | Some (GlobRef.ConstRef source), Some (GlobRef.ConstRef target)
+    when KerName.equal (Constant.canonical c) (Constant.canonical source) ->
+      let original = Environ.lookup_constant c env in
+      let replacement = Environ.lookup_constant target env in
+      begin match original.const_universes, replacement.const_universes,
+                  replacement.const_body with
+      | Monomorphic, Monomorphic, Def _ ->
+          if not (Reductionops.is_conv env (Evd.from_env env)
+            (EConstr.of_constr original.const_type)
+            (EConstr.of_constr replacement.const_type)) then
+            CErrors.user_err (str "Induction quotation replacement has a different type");
+          Some (Constr.mkConst target)
+      | _ -> CErrors.user_err
+          (str "Induction quotation replacement must be transparent and monomorphic")
+      end
+  | _ -> None
+
+let induction_body env c =
+  let rec find = function
+    | [] -> None
+    | key :: rest ->
+        match registered_induction_body env c key with
+        | Some body -> Some body
+        | None -> find rest
+  in
+  find ["metarocq.quotation.positive_induction";
+        "metarocq.quotation.integer_induction";
+        "metarocq.quotation.natural_induction";
+        "metarocq.quotation.natural_bi_induction";
+        "metarocq.quotation.natural_strong_induction"]
+
+(* Reduce only fully applied equality transports whose proof computes to
+   reflexivity. In particular, equal endpoints alone do not justify this step.
+   Keep the transported value unexpanded, and preserve any extra arguments.
+   Kernel conversion checks the result, including the registered identities. *)
+let reflexive_transport env sigma f args original =
+  match Constr.kind f, Rocqlib.lib_ref_opt "core.eq.rect",
+        Rocqlib.lib_ref_opt "core.eq.refl" with
+  | Constr.Const (c, _), Some (GlobRef.ConstRef rect),
+    Some (GlobRef.ConstructRef refl)
+    when Array.length args >= 6 &&
+      KerName.equal (Constant.canonical c) (Constant.canonical rect) ->
+      let proof = Reduction.whd_all env args.(5) in
+      let head, _ = Constr.decompose_app proof in
+      begin match Constr.kind head with
+      | Constr.Construct (ctor, _) when Names.Construct.CanOrd.equal ctor refl ->
+          let result = Constr.mkApp (args.(3), Array.sub args 6 (Array.length args - 6)) in
+          if Reductionops.is_conv env sigma (EConstr.of_constr original)
+              (EConstr.of_constr result) then Some result else None
+      | _ -> None
+      end
+  | _ -> None
+
+(* Specialize transparent helper applications at a proposition or propositional family.
+   This removes the implicit Prop-to-Type use at their interface by ordinary
+   reduction, without changing the declaration or coercing any sort. Opaque
+   helpers and data-valued families remain untouched. *)
+let propositional_helper env sigma f args original =
+  let rec family_sort env depth ty =
+    match Constr.kind (Reduction.whd_all env ty) with
+    | Constr.Prod (na, domain, codomain) ->
+        family_sort (Environ.push_rel
+          (Context.Rel.Declaration.LocalAssum (na, domain)) env) (depth + 1) codomain
+    | Constr.Sort s -> Some (depth, s)
+    | _ -> None in
+  let rec needs_specialization ty index =
+    if index >= Array.length args then false else
+    match Constr.kind (Reduction.whd_all env ty) with
+    | Constr.Prod (_, domain, codomain) ->
+        let specializes = match family_sort env 0 domain with
+          | Some (arity, s) when (match s with Sorts.Type _ | Sorts.Set -> true | _ -> false) ->
+              let actual = EConstr.to_constr sigma
+                (Retyping.get_type_of env sigma (EConstr.of_constr args.(index))) in
+              begin match family_sort env 0 actual with
+              | Some (actual_arity, actual_sort) ->
+                  actual_arity = arity && Sorts.is_prop actual_sort
+              | _ -> false end
+          | _ -> false in
+        specializes || needs_specialization (Vars.subst1 args.(index) codomain) (index + 1)
+    | _ -> false in
+  match Constr.kind f with
+  | Constr.Const (c, u) ->
+      begin match (Environ.lookup_constant c env).const_body with
+      | Def _ when needs_specialization (Typeops.type_of_constant_in env (c, u)) 0 ->
+          let result = Reduction.whd_all env original in
+          if not (Constr.equal original result) &&
+              Reductionops.is_conv env sigma (EConstr.of_constr original)
+                (EConstr.of_constr result) then Some result else None
+      | _ -> None end
+  | _ -> None
+
+(* A registered Prop-only proof may replace an applied Type-valued order-case
+   helper. Unlike reduction, this reconstructs a proof: check the candidate in
+   the kernel and compare its type with the original proposition. Never use it
+   for a Type-valued predicate or without the predicate argument. *)
+let propositional_case_proof env sigma f args original =
+  let key = "metarocq.quotation.positive_max_case" in
+  match Constr.kind f, Rocqlib.lib_ref_opt (key ^ ".source"),
+        Rocqlib.lib_ref_opt (key ^ ".target") with
+  | Constr.Const (c, _), Some (GlobRef.ConstRef source),
+    Some (GlobRef.ConstRef target)
+    when Array.length args >= 3 &&
+      KerName.equal (Constant.canonical c) (Constant.canonical source) ->
+      let predicate_type = (Typeops.infer env args.(2)).Environ.uj_type in
+      let is_prop = match Constr.kind (Reduction.whd_all env predicate_type) with
+        | Constr.Prod (na, domain, codomain) ->
+            let extended = Environ.push_rel
+              (Context.Rel.Declaration.LocalAssum (na, domain)) env in
+            begin match Constr.kind (Reduction.whd_all extended codomain) with
+            | Constr.Sort s -> Sorts.is_prop s | _ -> false end
+        | _ -> false in
+      if not is_prop then None else
+      let () = if KerName.equal (Constant.canonical source) (Constant.canonical target) then
+        CErrors.user_err (str "Proposition quotation replacement must differ from its source") in
+      let replacement = Environ.lookup_constant target env in
+      begin match replacement.const_universes, replacement.const_body with
+      | Monomorphic, Def _ ->
+          let expected = (Typeops.infer env original).Environ.uj_type in
+          begin match Constr.kind (Reduction.whd_all env
+              (Typeops.infer env expected).Environ.uj_type) with
+          | Constr.Sort s when Sorts.is_prop s ->
+              let result = Constr.mkApp (Constr.mkConst target, args) in
+              let actual = try (Typeops.infer env result).Environ.uj_type
+                with e when CErrors.noncritical e ->
+                  CErrors.user_err (str "Proposition quotation replacement is not well typed") in
+              if not (Reductionops.is_conv env sigma (EConstr.of_constr actual)
+                  (EConstr.of_constr expected)) then
+                CErrors.user_err (str "Proposition quotation replacement has a different type");
+              Some result
+          | _ -> None end
+      | _ -> CErrors.user_err
+          (str "Proposition quotation replacement must be transparent and monomorphic")
+      end
+  | _ -> None
+
+let normalize_eliminator_application env sigma f args original =
+  match propositional_case_proof env sigma f args original with
+  | Some _ as result -> result
+  | None ->
+      match reflexive_transport env sigma f args original with
+      | Some _ as result -> result
+      | None -> propositional_helper env sigma f args original
+
+(* An immediate proof let may become dead after elimination reduction. Avoid
+   retaining its now-unused type/dependencies, but keep bindings used by the
+   transported value. Inspect one body node, not entire let spines. *)
+let normalize_eliminator env sigma trm =
+  match Constr.kind trm with
+  | Constr.App (f, args) -> normalize_eliminator_application env sigma f args trm
+  | Constr.LetIn (na, value, ty, body) ->
+      begin match Constr.kind body with
+      | Constr.App (f, args) ->
+          let env = Environ.push_rel
+            (Context.Rel.Declaration.LocalDef (na, value, ty)) env in
+          begin match normalize_eliminator_application env sigma f args body with
+          | Some body -> Some (if Vars.noccurn 1 body then Vars.subst1 value body
+                              else Constr.mkLetIn (na, value, ty, body))
+          | None -> None
+          end
+      | _ -> None
+      end
+  | _ -> None
+
+(* PCUIC reads recursive argument/result heads syntactically. Expose only
+   those parts of the declared type while quoting an already typed Rocq block.
+   Reduction follows the local telescope, including let-bound aliases. This
+   changes annotations by conversion; the exported block is still checked by
+   the ordinary recursive-shape and guard checks. [None] selects a cofixpoint
+   result, [Some n] a fixpoint's decreasing argument. *)
+let rec expose_recursive_type env argument ty =
+  let ty = Reduction.whd_all env ty in
+  match Constr.kind ty with
+  | Constr.Prod (na, domain, codomain) ->
+      begin match argument with
+      | Some 0 ->
+          let exposed = Reduction.whd_all env domain in
+          if exposed == domain then ty else Constr.mkProd (na, exposed, codomain)
+      | _ ->
+          let env = Environ.push_rel
+            (Context.Rel.Declaration.LocalAssum (na, domain)) env in
+          let argument = Option.map (fun n -> n - 1) argument in
+          let exposed = expose_recursive_type env argument codomain in
+          if exposed == codomain then ty else Constr.mkProd (na, domain, exposed)
+      end
+  | _ -> ty
+
 (* The indices of a scrutinee's type, which MetaLean's direct checker expects
    on every match while Rocq records them only for [CaseInvert]. *)
 let case_indices env ci discr =
@@ -306,19 +498,40 @@ struct
      nesting depth, so each physically shared subterm is quoted once and its
      quotation shared. A quotation depends on the declaration's universe names
      (polymorphic levels are decoded through them), so the table is scoped to
-     one declaration. It ignores [env]: binders only extend the local context,
-     and quoting a de Bruijn index or a global reference does not read it. *)
+     one declaration. Open terms also depend on the local context: recursive
+     annotation exposure, case indices and projection instances read it.
+     Closed terms still share across contexts. Free de Bruijn depths are
+     computed once per physical node, so this test also preserves DAG sharing. *)
   module Shared = Hashtbl.Make (struct
     type t = Constr.t
     let equal = (==)
     let hash c = Hashtbl.hash_param 40 200 c
   end)
-  let shared = ref (Shared.create 1024)
+  module ContextShared = Hashtbl.Make (struct
+    type t = Constr.t * Constr.rel_context
+    let equal (t, ctx) (t', ctx') = t == t' && ctx == ctx'
+    let hash (t, _) = Hashtbl.hash_param 40 200 t
+  end)
+  let shared = ref (ContextShared.create 1024)
+  let free_depths = ref (Shared.create 1024)
+  let rec free_depth t =
+    match Shared.find_opt !free_depths t with
+    | Some depth -> depth
+    | None ->
+        let depth = match Constr.kind t with
+          | Constr.Rel n -> n
+          | _ -> Constr.fold_constr_with_binders succ
+              (fun binders depth child -> max depth (free_depth child - binders))
+              0 0 t in
+        Shared.add !free_depths t depth;
+        depth
+  let with_fresh_sharing f =
+    let saved, saved_depths = !shared, !free_depths in
+    shared := ContextShared.create 1024;
+    free_depths := Shared.create 1024;
+    Fun.protect ~finally:(fun () -> shared := saved; free_depths := saved_depths) f
   let with_names names f =
-    Q.with_universe_names names (fun () ->
-      let saved = !shared in
-      shared := Shared.create 1024;
-      Fun.protect ~finally:(fun () -> shared := saved) f)
+    Q.with_universe_names names (fun () -> with_fresh_sharing f)
   let worth_sharing c =
     match Constr.kind c with
     | Constr.Rel _ | Constr.Var _ | Constr.Sort _ | Constr.Const _
@@ -341,18 +554,25 @@ struct
     aux Univ.Level.Set.empty c
 
   let quote_term_remember
+      ?(remember_universes = fun _ -> ())
       (add_constant : KerName.t -> UVars.Instance.t -> 'a -> KerName.t * 'a)
       (add_inductive : Names.inductive -> UVars.Instance.t -> Declarations.mutual_inductive_body -> 'a -> Names.inductive * 'a) =
     let rec quote_term (acc : 'a) env sigma trm =
       if not (worth_sharing trm) then quote_term_node acc env sigma trm else
-      match Shared.find_opt !shared trm with
+      let ctx = if free_depth trm = 0 then [] else Environ.rel_context (snd env) in
+      let key = (trm, ctx) in
+      match ContextShared.find_opt !shared key with
       | Some q -> (q, acc)
       | None ->
         let (q, acc) = quote_term_node acc env sigma trm in
-        Shared.add !shared trm q; (q, acc)
+        ContextShared.add !shared key q; (q, acc)
     and quote_term_node (acc : 'a) env sigma trm =
       let aux acc env trm =
-      match Constr.kind trm with
+      match normalize_eliminator (snd env) sigma trm with
+      | Some reduced ->
+          remember_universes (universes_of_dag reduced);
+          quote_term acc env sigma reduced
+      | None -> match Constr.kind trm with
       | Constr.Rel i -> (Q.mkRel (Q.quote_int (i - 1)), acc)
       | Constr.Var v -> (Q.mkVar (Q.quote_ident v), acc)
       | Constr.Evar (n,args) ->
@@ -470,23 +690,32 @@ struct
         Q.mkArray (Q.universe_of_level (Q.quote_univ_level u)) arr' ~default:def' ~ty:ty', acc
       in
       aux acc env trm
-    and quote_recdecl (acc : 'a) env sigma b (ns,ts,ds) =
+    and quote_recdecl (acc : 'a) env sigma b (ns,ts,ds) exposed_types =
       let ctxt =
         CArray.map2_i (fun i na t -> (Context.Rel.Declaration.LocalAssum (na, Vars.lift i t))) ns ts in
       let envfix = push_rel_context (CArray.rev_to_list ctxt) env in
       let ns' = Array.map quote_binder ns in
       let b' = Q.quote_int b in
-      let ts', acc = quote_terms quote_term acc env sigma ts in
+      (* Retain dependencies and universe levels from the original annotation,
+         even when exposure removes its only reference to an alias. Keep the
+         original recursive context for kernel retyping during body quotation. *)
+      let original_types, acc = quote_terms quote_term acc env sigma ts in
+      let ts', acc =
+        if CArray.for_all2 (==) ts exposed_types then original_types, acc
+        else quote_terms quote_term acc env sigma exposed_types in
       let ds', acc = quote_terms quote_term acc envfix sigma ds in
       ((b',(ns',ts',ds')), acc)
-    and quote_fixpoint acc env sigma ((a,b),decl) =
+    and quote_fixpoint acc env sigma ((a,b),(_,ts,_ as decl)) =
       let a' = Array.map Q.quote_int a in
-      let (b',decl'),acc = quote_recdecl acc env sigma b decl in
+      let exposed = CArray.map2 (fun arg ty ->
+        expose_recursive_type (snd env) (Some arg) ty) a ts in
+      let (b',decl'),acc = quote_recdecl acc env sigma b decl exposed in
       (Q.mkFix ((a',b'),decl'), acc)
     and quote_cofixpoint acc env sigma (a,(_, ts, _ as decl)) =
-      let arities = cofixpoint_arities ts in
+      let exposed = Array.map (expose_recursive_type (snd env) None) ts in
+      let arities = cofixpoint_arities exposed in
       let qarities = Array.map Q.quote_int arities in
-      let (a',decl'),acc = quote_recdecl acc env sigma a decl in
+      let (a',decl'),acc = quote_recdecl acc env sigma a decl exposed in
       (Q.mkCoFix ((qarities,a'),decl'), acc)
     and quote_minductive_type (acc : 'a) env sigma (t : MutInd.t) mib inst =
       with_names (universe_names mib.Declarations.mind_universes) (fun () ->
@@ -581,7 +810,7 @@ struct
 
   let quote_term env sigma trm =
     let (fn,_) = quote_term_remember (fun k u () -> require_plain_instance u; k, ()) (fun i u _ () -> require_plain_instance u; i, ()) in
-    fst (fn () env sigma trm)
+    with_fresh_sharing (fun () -> fst (fn () env sigma trm))
 
   let quote_mind_decl env sigma trm mib =
     let (_,fn) = quote_term_remember (fun k u () -> require_plain_instance u; k, ()) (fun i u _ () -> require_plain_instance u; i, ()) in
@@ -625,6 +854,7 @@ struct
       univs mib.mind_packets
 
   let quote_term_rec ~bypass ~opaque_access ?(with_universes=true) ?(with_restriction=true) env sigma trm =
+    with_fresh_sharing (fun () ->
     let specialized_name = Sort_specialization.allocator env in
     let visited_terms = ref Names.KNset.empty in
     let visited_types = ref Mindset.empty in
@@ -666,7 +896,9 @@ struct
             let specialize = if Array.length (Sort_specialization.qualities u) = 0
               then (fun t -> t) else Vars.subst_instance_constr subst in
             with_names (universe_names cd.const_universes) (fun () ->
-            let body = match cd.const_body with
+            let body = match induction_body env c with
+              | Some body -> Some body
+              | None -> (match cd.const_body with
               | Undef _ -> None
               | Primitive t ->
                   warn_primitive_turned_into_axiom (CPrimitives.to_string t);
@@ -685,7 +917,7 @@ struct
                       if not (Univ.ContextSet.is_empty csts) then
                         warn_ignoring_private_polymorphic_universes ()
                     in Some c
-                else None
+                else None)
             in
             let tm, acc =
               match body with
@@ -720,7 +952,8 @@ struct
       let a = ref (fun _ _ _ -> assert false) in
       let b = ref (fun _ _ _ -> assert false) in
       let (x,y) =
-	      quote_term_remember
+	      quote_term_remember ~remember_universes:(fun levels ->
+            universes := Univ.Level.Set.union levels !universes)
           (fun k u () -> add !a !b (Const (k,u)) (); specialized_name k u, ())
           (fun (mi,i) u mib () -> add !a !b (Ind ((mi,i), u, mib)) ();
             let kn = specialized_name (MutInd.canonical mi) u in (MutInd.make kn kn, i), ())
@@ -754,7 +987,7 @@ struct
       in Q.quote_retroknowledge pre
     in
     let env = Q.mk_global_env univs decls retro in
-    Q.mk_program env tm
+    Q.mk_program env tm)
 
   let quote_rel_context env sigma ctx =
     fst (quote_rel_context (fun acc env sigma t -> (quote_term (snd env) sigma t, acc)) () ((), env) sigma ctx)

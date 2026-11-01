@@ -81,4 +81,43 @@ Ltac Equations.Prop.DepElim.noconf H ::=
     end
   end.
 
-Derive NoConfusion for unit bool nat option sum Datatypes.prod list sigT sig.
+Derive NoConfusion for unit bool nat option sum Datatypes.prod list sigT.
+
+(** The generated [sig] relation puts its Prop-valued predicate into a
+    Type-valued sigma. Pack the proof field explicitly instead. The endpoint
+    transports below prove both inverse laws without comparing unboxed proofs. *)
+Module SigBox.
+Section S.
+Context {A : Type} {P : A -> Prop}.
+Definition packed := @Equations.Init.sigma A (fun x => Box (P x)).
+Definition pack (u : sig P) : packed :=
+  match u with exist _ x p => @Equations.Init.sigmaI A (fun x => Box (P x)) x (box p) end.
+Definition unpack (v : packed) : sig P :=
+  match v with @Equations.Init.sigmaI _ _ x b => exist P x (unbox b) end.
+Definition eta (v : packed) : pack (unpack v) = v.
+Proof. destruct v as [x [p]]. reflexivity. Defined.
+Lemma path_eta (u v : packed) (e : u = v) :
+  box (eq_ind (pack (unpack u)) (fun w => w = v)
+    (eq_ind (pack (unpack v)) (fun w => pack (unpack u) = w)
+      (f_equal pack (f_equal unpack e)) v (eta v)) u (eta u)) = box e.
+Proof. destruct e. destruct u as [x [p]]. reflexivity. Defined.
+Definition conf (u v : sig P) : Prop := pack u = pack v.
+Definition decode (u v : sig P) (e : conf u v) : u = v.
+Proof. destruct u as [x p], v as [y q]. exact (f_equal unpack e). Defined.
+Definition encode (u v : sig P) (e : u = v) : conf u v := f_equal pack e.
+Lemma section (u v : sig P) (e : conf u v) : box (encode _ _ (decode _ _ e)) = box e.
+Proof. destruct u as [x p], v as [y q]. exact (path_eta _ _ e). Defined.
+Lemma retraction (u v : sig P) (e : u = v) : box (decode _ _ (encode _ _ e)) = box e.
+Proof. destruct e. destruct u. reflexivity. Defined.
+Definition package : MRNoConfusion.NoConfusionPackage (sig P) :=
+  {| MRNoConfusion.NoConfusion := conf;
+     MRNoConfusion.noConfusion := decode;
+     MRNoConfusion.noConfusion_inv := encode;
+     MRNoConfusion.noConfusion_sect := section;
+     MRNoConfusion.noConfusion_retr := retraction |}.
+End S.
+End SigBox.
+
+Definition NoConfusion_sig (A : Type) (P : A -> Prop) := @SigBox.conf A P.
+#[export] Instance NoConfusionPackage_sig (A : Type) (P : A -> Prop) :
+  NoConfusionPackage (sig P) := @SigBox.package A P.

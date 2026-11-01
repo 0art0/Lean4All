@@ -86,6 +86,28 @@ goes straight to Template syntax through MetaLean's
 `tools/lean-template-import` (build it with that directory's `build.sh`;
 `METALEAN_SOURCE` selects the checkout). The default, `host`, is the path above.
 
+## Recursive type aliases
+
+Both the arena quoter and the standard Template quoter expose recursive type
+annotations of already typed Rocq terms. They unfold the function telescope
+and the declared decreasing argument's type for a fixpoint, or the result type
+for a cofixpoint. Reduction follows local binders and let definitions. Original
+alias dependencies and universe levels are retained; bodies and decreasing
+argument indices are unchanged. The exported block still goes through the
+existing recursive-shape and guard checks. This resolves aliases such as
+`LevelSet.Raw.t := tree` in AVL `join` without relaxing the target theory.
+
+The arena's sharing cache distinguishes local contexts for open terms and
+continues sharing closed terms across contexts. A memoized free-variable-depth
+calculation avoids expanding shared syntax into trees.
+
+`export/theories/RecursiveAliasExamples.v` covers transparent chains, applied,
+function-type and local aliases, mutual and indexed recursion, cofixpoint result
+aliases, computation proofs, and identical syntax under different local aliases.
+It is checked through both the arena regression runner below and the main
+quotation/export/import pipeline. Coinductive elimination remains a separate
+target-theory limitation; the cofixpoint tests check declarations themselves.
+
 ## Repository self-checking probes
 
 With local `.vo` files and a built plugin, run:
@@ -164,11 +186,27 @@ including its use of `noconf`; it also passes that diagnostic. Normal checking
 still encounters the independent universe/template-specialization boundary;
 these diagnostic results do not establish ordinary checker acceptance.
 With the compatibility layer, the larger `pcuic-typing` diagnostic passes
-the former package failure and reaches `LevelSet.Raw.join` (the recursive
-argument type is hidden by an alias). With the final `noconf` wrapper,
-`pcuic-conversion` passes `ByteCompareSpec.compare_eq` and reaches the external
-`Stdlib.PArith.BinPos.Pos.peano_ind`. These results do not establish full
-self-checking.
+the former package failure. Recursive annotation exposure now also gets past
+`LevelSet.Raw.join`; the `pcuic-avl-join` probe accepts its full dependency
+closure with the diagnostic universe bypass. Those probes next encountered
+`Stdlib.PArith.BinPos.Pos.peano_ind`. The Prop-only replacement described below
+gets the `pcuic-typing`, `pcuic-conversion`, and `pcuic-wf` diagnostics past it
+and past `Z.strong_right_induction` with the Prop-only replacement below.
+Reflexive transport reduction also gets past `RingMicromega.check_inconsistent_sound`.
+The natural-induction replacements below also get past `N.bi_induction` and
+`N.strong_right_induction`. Specializing transparent applications at Prop
+arguments also removes the transport boundary in `RingMicromega.eval_Psatz_Sound`
+and the well-founded elimination boundary in `Z.strong_left_induction`.
+`ZMicromega.max_var_nformulae_mono_aux` then exposed another boundary:
+its `Pos.max_case_strong` wrapper builds an equality in `Type` between `P x`
+and `P y`, even when `P` returns `Prop`. The checked proof reconstruction below
+gets past it. Boxed subset/equality and list-order repairs remove the following
+dependency failures. The latest universe-bypassed runs stop at
+`PCUICCumulativitySpec.cumul_predicate` for typing and conversion, and at
+`PCUICGlobalMaps.on_constant_decl` for `wf`. Their proposition-valued side
+conditions still occur inside Type-valued products and need explicit boxing.
+Universe validation remains enabled in every production executable.
+These results do not establish full self-checking.
 The indexed fixture disables automatically generated elimination schemes
 so that the probe targets the derived package rather than unrelated SProp
 schemes. Generic Equations elimination on proposition-valued hypotheses can
@@ -180,6 +218,170 @@ interface is separate from this no-confusion compatibility layer.
 `boxed-noconfusion-partial` probe records a separate earlier rejection at
 `Partial.Util.hProp`, whose original definition uses equality on a
 proposition-valued carrier; this external definition is unchanged.
+
+## Propositional positive induction
+
+`MRPositive.positive_peano_ind` is a direct Prop-only specialization of the
+binary-positive induction algorithm. It keeps its motive in `Prop`, avoiding
+the `Prop`-to-`Type` application in Stdlib's `Pos.peano_ind`. Its proof is
+closed under the global context. `MRArith` exports it and uses it directly.
+
+Importing `MRPositive` also registers the original and replacement constants
+for both quoters. On encountering `Pos.peano_ind`, quotation retains its
+name and declared type, and supplies a reference to the local proof as its
+body. The quoters require a transparent, monomorphic replacement and check
+that its type is convertible to the original type. The local definition is
+included as a dependency and checked normally; no axiom or positive checker
+verdict is substituted. Self-check results concern this translated environment,
+including the replacement proof. Installed Stdlib files remain unchanged.
+
+The `positive-induction` self-check probe exercises the local principle, the
+standard-library name, and an application proving every positive reachable
+by successors. It passes with normal universe checking. The production
+pipeline has a corresponding `positive_induction` fixture. The quotation
+regression runner additionally verifies refusal of replacements with an
+incompatible type or an opaque body.
+
+## Propositional well-founded induction
+
+`MRWellFounded.acc_ind_prop` recurses directly over accessibility evidence
+with a Prop-valued motive. `well_founded_ind_prop` uses it with a well-founded
+relation, and `integer_strong_right_induction` reconstructs the statement of
+`Z.strong_right_induction` using the bounded integer relation and `Z.lt_wf`.
+All three proofs are closed under the global context.
+
+`MRArith` exports this module. Its registrations select the integer replacement
+in both quoters, under the same transparency, monomorphism, and type-conversion
+checks as positive induction. Export regression tests verify that the quoted
+standard-library constant points to the local proof; the quotation runner
+also checks refusal of an incompatible integer replacement.
+
+The `well-founded-induction` and `integer-induction` probes pass with the
+**temporary universe bypass only**. Normal runs still reject at `acc_ind_prop`
+and an earlier `le` dependency, respectively. This removes the Prop-motive
+boundary without claiming that the independent universe/template translation
+issues, or complete repository self-checking, are solved.
+
+## Propositional induction on binary naturals
+
+`MRNatural.natural_peano_ind` splits zero from positive naturals and uses the
+Prop-only positive induction principle. `natural_bi_induction` retains the
+standard statement, using the forward implication of each successor step.
+`natural_strong_right_induction` uses Prop-only well-founded induction over
+`N.lt_wf`. All three proofs are closed under the global context.
+
+`MRArith` exports their registrations for `N.peano_ind`, `N.bi_induction`, and
+`N.strong_right_induction`. Both quoters preserve the source name and declared
+type, check the replacement's type by kernel conversion, and include its
+transparent definition as an ordinary checked dependency. Export tests check
+all three replacement bodies and dependencies; arena tests reject incompatible
+registrations for each entry.
+
+The `natural-induction` probe passes with normal universe checking. Normal
+`natural-bi-induction` and `natural-strong-induction` runs still reject at the
+local bidirectional principle and an earlier `le` dependency, respectively.
+All three focused probes pass with the temporary universe bypass. These
+results are diagnostic and do not establish self-checking.
+
+## Reflexive transports
+
+Both quoters reduce fully applied `eq_rect` when its proof weak-head reduces
+to `eq_refl`. They verify kernel convertibility, preserve extra application
+arguments, and leave the transported value unexpanded. Equal endpoints alone
+do not trigger reduction: opaque/unknown proofs and partial applications stay
+unchanged. An immediate enclosing let is removed only if the reduced body no
+longer uses its binding; otherwise the binding remains.
+
+This removes the reflexive Prop-motive transport in
+`RingMicromega.check_inconsistent_sound` without treating Prop as Type or
+changing the checker. Shared `ReflexiveTransportExamples.v` covers direct,
+local, transparent, nested, and overapplied transports, plus data and retained
+bindings. Main-quoter tests verify preservation of opaque/unknown equality
+proofs, unspecialized partial applications, and distinct local proof contexts. The arena and pipeline
+fixtures pass with normal universe checks; the larger PCUIC runs still require
+the separate diagnostic universe bypass and do not establish self-checking.
+
+## Transparent helpers applied to propositions
+
+Both quoters inspect applications of transparent constants. When an argument
+is a proposition or a Prop-valued family but its formal parameter expects
+Type (or Set), they weak-head reduce the applied helper and check that the
+result is kernel-convertible to the original term. This specializes equality
+and accessibility eliminators, including partially applied recursors whose
+motive is already supplied, without treating Prop and Type as convertible.
+It also covers ordinary transparent helper functions at the same boundary.
+Opaque helper heads and Type-valued family arguments do not trigger this
+specialization.
+
+An unknown or opaque equality proof remains the scrutinee of the specialized
+match; it is not replaced by reflexivity. Arguments after the elimination are
+retained, and an immediate let is removed only when its reduced body no longer
+uses the binding. The exported universe context includes levels introduced by
+unfolding helper bodies, even when the helper declaration itself disappears
+from the dependency closure.
+
+`ReflexiveTransportExamples.v` exercises dependent, opaque-proof, overapplied,
+and local-motive transports, three well-founded interfaces, and a transparent
+helper with a universe level used only in its body. Main-quoter tests check proof
+scrutinees, preserved data/opaque applications, exposed accessibility recursion,
+and the universe footprint. The `closed_wf` and `closed_prop_choice` production
+fixtures pass normal checking. The broader `prop-transport` and
+`prop-wf-application` probes distinguish the independent universe/template
+boundary from these normalization tests.
+
+## Boxed subset and decidable-equality proofs
+
+`MRNoConfusion.NoConfusionPackage_sig` packs the subset proof field in
+`Box` before using Equations' Type-valued sigma. Its discrimination relation
+compares the packed values; unpacking recovers equality of the original
+subset values. Explicit endpoint transports prove both inverse laws.
+This replaces the generated relation that supplied `P : A -> Prop` directly
+to the sigma's Type-valued family parameter.
+
+`MRSquash.BoxedEquality` implements Hedberg's argument with boxed equalities
+between paths. It derives proof uniqueness from a decision procedure; it
+assumes neither proof irrelevance nor UIP. The byte no-confusion retraction,
+the universe-sort comparison, list-set Leibniz equality, and nonempty-set
+equality proofs use these boxed lemmas instead of
+Stdlib's unboxed `eq_rect_eq_dec`/`UIP_dec` proof dependencies. The old
+`uip_bool` helper is removed after replacing its sole caller. These proofs,
+the subset instance, and the max-case proof are closed under the global
+context.
+
+The `boxed-noconfusion-sig`, `boxed-equality-transport`, and
+`boxed-noconfusion-byte` probes pass with the diagnostic universe bypass.
+The subset probe also exercises `noconf` on a subset equality.
+The `boxed-level-set-equality` diagnostic accepts its 1,954-declaration
+closure. `MRCompare` also explicitly selects the boxed no-confusion layer
+and uses ordinary induction/inversion in its list-order proofs, avoiding
+both the original Equations list instance and Prop-valued families passed
+through Type-valued dependent-elimination interfaces. The focused
+`boxed-list-comparison` diagnostic accepts. Full normal
+self-checking remains subject to the separately documented universe/template
+limitations.
+
+## Propositional max-case proofs
+
+`MRMaxCase.v` proves `positive_max_case_strong` directly in Prop, using
+`Pos.max_spec` and propositional equality elimination. `MRArith` exports it
+and registers the source/target pair for quotation. No installed library is
+changed and the proof is closed under the global context.
+
+Both quoters recognize applications of `Pos.max_case_strong` after its
+predicate argument is supplied. Only a Prop-valued predicate selects the
+replacement. The candidate is checked by Rocq's kernel, its type must be
+convertible to the original proposition, and the replacement declaration
+must be transparent and monomorphic. This reconstructs a proof of the same
+statement; it does not assert that the two proof bodies are convertible.
+The local proof is emitted with its body and dependencies and checked normally.
+Type-valued predicates and applications missing the predicate are unchanged.
+
+Main-quoter tests cover full/partial proof applications, unchanged data uses,
+replacement-body inclusion, and export roundtrip. Arena tests refuse an
+ill-typed target, a well-typed proof of the wrong proposition, an opaque
+target, and a self-referential registration. The `positive-max-case` normal
+probe still rejects earlier at `le`, an independent universe/template boundary;
+the temporary universe-bypassed `max_var_nformulae_mono_aux` probe accepts.
 
 ## Sort specialization
 
@@ -212,6 +414,7 @@ python3 tools/lean-arena-pipeline/test-sort-specialization.py \
 They cover multiple quality vectors, universe-level reuse, name collisions,
 opaque definitions, mutual inductives, matches, recursive functions,
 primitive projections, computation equalities, and constrained root selection.
+The runner also checks the recursive-alias fixture described above.
 The equality fixture uses an explicitly universe-polymorphic inductive to
 avoid the separate template-polymorphism limitation.
 

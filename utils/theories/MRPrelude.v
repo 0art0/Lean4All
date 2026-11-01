@@ -145,11 +145,6 @@ Definition inspect {A} (x : A) : { y : A | x = y } := exist x eq_refl.
 
 Arguments symmetry {A R Symmetric} {x y}.
 
-Lemma uip_bool (b1 b2 : bool) (p q : b1 = b2) : p = q.
-Proof.
-  destruct q. apply Eqdep_dec.UIP_refl_bool.
-Qed.
-
 Lemma iff_forall {A} B C (H : forall x : A, B x <-> C x)
   : (forall x, B x) <-> (forall x, C x).
   Proof.

@@ -1,4 +1,5 @@
 From Stdlib Require Import Arith ZArith Lia.
+From MetaRocq.Utils Require Export MRMaxCase.
 
 Inductive BoolSpecSet (P Q : Prop) : bool -> Set :=
     BoolSpecT : P -> BoolSpecSet P Q true | BoolSpecF : Q -> BoolSpecSet P Q false.
@@ -54,7 +55,7 @@ Qed.
 
 Lemma Z_of_pos_alt p : Z.of_nat (Pos.to_nat p) = Z.pos p.
 Proof.
-  induction p using Pos.peano_ind.
+  induction p using positive_peano_ind.
   rewrite Pos2Nat.inj_1. reflexivity.
   rewrite Pos2Nat.inj_succ. cbn. f_equal. lia.
 Qed.

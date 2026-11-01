@@ -25,8 +25,89 @@ PCUIC_DEFINITIONS = (
 )
 
 CASES = {
+    "boxed-noconfusion-sig": (
+        "From Equations Require Import Equations.\n"
+        "From MetaRocq.Utils Require Import MRNoConfusion.",
+        "Definition package := @MRNoConfusion.NoConfusionPackage_sig.\n"
+        "Lemma first_equal {A} {P : A -> Prop} x (p : P x) y (q : P y)\n"
+        "  (h : exist P x p = exist P y q) : x = y.\n"
+        "Proof. noconf h. reflexivity. Qed."),
+    "boxed-list-comparison": (
+        "From Stdlib Require Import Structures.OrdersEx.\n"
+        "From MetaRocq.Utils Require Import MRCompare.",
+        "Module Ordered := ListOrderedType Nat_as_OT.\n"
+        "Definition subject := Ordered.compare_spec.\n"
+        "Definition order := Ordered.lt_strorder."),
+    "boxed-level-set-equality": (
+        "From MetaRocq.Common Require Import Universes.",
+        "Definition subject := @LevelExprSet.eq_leibniz.\n"
+        "Definition nonempty := @Universe.NES.eq_exprsets."),
+    "boxed-equality-transport": (
+        "From MetaRocq.Utils Require Import MRSquash.",
+        "Definition subject := @BoxedEquality.boxed_eq_rect_eq_dec."),
+    "max-variable-monotonicity": (
+        "From Stdlib Require Import micromega.ZMicromega.\n"
+        "From MetaRocq.Utils Require Import MRMaxCase.",
+        "Definition subject := @ZMicromega.max_var_nformulae_mono_aux."),
+    "positive-max-case": (
+        "From Stdlib Require Import PArith.BinPos.\n"
+        "From MetaRocq.Utils Require Import MRMaxCase.",
+        "Definition local_case := positive_max_case_strong.\n"
+        "Definition subject (n m : positive) (P : positive -> Prop)\n"
+        "  (left : (m <= n)%positive -> P n) (right : (n <= m)%positive -> P m) :=\n"
+        "  Pos.max_case_strong n m P left right."),
+    "natural-induction": (
+        "From Stdlib Require Import NArith.BinNat.\n"
+        "From MetaRocq.Utils Require Import MRNatural.",
+        "Unset Elimination Schemes.\n"
+        "Inductive Reachable : N -> Prop :=\n"
+        "| zero : Reachable N0\n"
+        "| next : forall n, Reachable n -> Reachable (N.succ n).\n"
+        "Definition local_induction := @natural_peano_ind.\n"
+        "Definition standard_induction := @N.peano_ind.\n"
+        "Definition all_naturals : forall n, Reachable n := N.peano_ind Reachable zero next."),
+    "natural-bi-induction": (
+        "From Stdlib Require Import NArith.BinNat.\n"
+        "From MetaRocq.Utils Require Import MRNatural.",
+        "Definition local_induction := @natural_bi_induction.\n"
+        "Definition standard_induction := @N.bi_induction."),
+    "natural-strong-induction": (
+        "From Stdlib Require Import NArith.BinNat.\n"
+        "From MetaRocq.Utils Require Import MRNatural.",
+        "Definition local_induction := @natural_strong_right_induction.\n"
+        "Definition standard_induction := @N.strong_right_induction."),
+    "well-founded-induction": (
+        "From MetaRocq.Utils Require Import MRWellFounded.",
+        "Definition principle := @well_founded_ind_prop.\n"
+        "Definition accessibility_induction := @acc_ind_prop."),
+    "integer-induction": (
+        "From Stdlib Require Import ZArith.\n"
+        "From MetaRocq.Utils Require Import MRWellFounded.",
+        "Definition local_induction := @integer_strong_right_induction.\n"
+        "Definition standard_induction := @Z.strong_right_induction."),
+    "positive-induction": (
+        "From Stdlib Require Import PArith.BinPos.\n"
+        "From MetaRocq.Utils Require Import MRPositive.",
+        "Unset Elimination Schemes.\n"
+        "Inductive Reachable : positive -> Prop :=\n"
+        "| one : Reachable xH\n"
+        "| next : forall p, Reachable p -> Reachable (Pos.succ p).\n"
+        "Definition local_induction := @positive_peano_ind.\n"
+        "Definition standard_induction := @Pos.peano_ind.\n"
+        "Definition all_positive : forall p, Reachable p :=\n"
+        "  Pos.peano_ind Reachable one next."),
     "pcuic-lift-sorting": ("From MetaRocq.PCUIC Require Import PCUICAst.",
                            "Definition subject := @PCUICEnvTyping.lift_sorting."),
+    "prop-wf-application": (
+        "From MetaRocq.Export Require Import ReflexiveTransportExamples.",
+        "Definition typed := @ReflexiveTransportExamples.Propositional.induction_unknown.\n"
+        "Definition small := @ReflexiveTransportExamples.Propositional.induction_set_interface.\n"
+        "Definition logical := @ReflexiveTransportExamples.Propositional.induction_prop_interface."),
+    "prop-transport": (
+        "From MetaRocq.Export Require Import ReflexiveTransportExamples.",
+        "Definition subject := @ReflexiveTransportExamples.Propositional.use_propositional_transports."),
+    "pcuic-avl-join": ("From MetaRocq.Common Require Import Universes.",
+                       "Definition subject := @LevelSet.Raw.join."),
     "pcuic-isarity": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.isArity."),
     "pcuic-typing": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.typing."),
     "pcuic-conversion": (PCUIC_IMPORT, "Definition subject := @cumulSpec0."),

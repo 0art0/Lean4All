@@ -270,6 +270,12 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
    (* Polymorphic definitions, a cumulative inductive, constraints *)
    ("universes", sprop, ACCEPT, ExportTests.quoted_universes.1);
    ("cofix", sprop, ACCEPT, ExportTests.quoted_cofix.1);
+   ("recursive_aliases", prop, ACCEPT, ExportTests.quoted_recursive_aliases.1);
+   ("reflexive_transports", prop, ACCEPT, ExportTests.quoted_reflexive_transports.1);
+   ("closed_wf", prop, ACCEPT, ExportTests.quoted_closed_wf.1);
+   ("closed_prop_choice", prop, ACCEPT, ExportTests.exported_closed_prop_choice.1);
+   ("natural_induction", prop, ACCEPT, ExportTests.quoted_natural_induction.1);
+   ("positive_induction", prop, ACCEPT, ExportTests.quoted_positive_induction.1);
    ("inverted", sprop, ACCEPT, quoted_inverted_set.1);
    ("logic", prop, ACCEPT, quoted_logic.1);
    ("le_trans", prop, ACCEPT, quoted_le_trans.1);

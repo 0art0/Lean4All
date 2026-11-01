@@ -343,7 +343,31 @@ Module LevelExpr.
 End LevelExpr.
 
 Module LevelExprSet.
-  Include MSetList.MakeWithLeibniz LevelExpr.
+  (* Same raw implementation as Stdlib's [MakeWithLeibniz]; its final
+     proof-field equality uses boxed decidable equality here. *)
+  Module E := LevelExpr.
+  Module Raw := MSetList.MakeRaw LevelExpr.
+  Include Raw2SetsOn LevelExpr Raw.
+
+  Lemma eq_leibniz_list : forall xs ys, eqlistA LevelExpr.eq xs ys -> xs = ys.
+  Proof.
+    induction xs as [|x xs]; intros [|y ys] H; inversion H; [ | ].
+    - reflexivity.
+    - f_equal.
+      + apply LevelExpr.eq_leibniz; congruence.
+      + apply IHxs; subst; assumption.
+  Qed.
+
+  Lemma eq_leibniz : forall s s', eq s s' -> s = s'.
+  Proof.
+    intros [xs Hxs] [ys Hys] Heq.
+    change (equivlistA LevelExpr.eq xs ys) in Heq.
+    assert (H : eqlistA LevelExpr.eq xs ys).
+    { rewrite <- Raw.isok_iff in Hxs, Hys.
+      apply SortA_equivlistA_eqlistA with LevelExpr.lt; auto with *. }
+    apply eq_leibniz_list in H. subst ys.
+    apply BoxedEquality.map_box_eq. apply BoxedEquality.unique_dec. decide equality.
+  Qed.
 
   #[program] Instance reflect_eq : ReflectEq t :=
     {| eqb := equal |}.
@@ -1742,7 +1766,7 @@ Module Sort.
             | _ => idtac
             end.
       all: repeat constructor; try apply f_equal; try assumption.
-      f_equal; apply Eqdep_dec.UIP_dec; decide equality.
+      apply BoxedEquality.map_box_eq. apply BoxedEquality.unique_dec. decide equality.
     Qed.
     Definition eq_dec (x y : t) : {x = y} + {x <> y}.
     Proof. repeat decide equality. apply Universe.eq_dec_univ0. Defined.

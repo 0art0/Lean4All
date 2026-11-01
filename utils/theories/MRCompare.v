@@ -1,5 +1,6 @@
 From Stdlib Require Import ssreflect Extraction OrderedType Orders.
 From Equations Require Import Equations.
+From MetaRocq.Utils Require Import MRNoConfusion.
 
 Lemma CompareSpec_Proper : Proper (iff ==> iff ==> iff ==> Logic.eq ==> iff) CompareSpec.
 Proof.
@@ -136,17 +137,13 @@ Module ListOrderedType (A : UsualOrderedType) <: UsualOrderedType.
   Global Instance lt_strorder : StrictOrder lt.
   Proof.
     constructor.
-    - intros x X. depind X.
-      * now eapply irreflexivity in H.
-      * now apply IHX.
-    - intros x y z.
-      induction 1 in z |- *.
-      * intros H; depelim H; constructor.
-      * intros H'; depelim H'; constructor; auto.
-        now transitivity hd'.
-      * intros H'; depelim H'.
-        + constructor; auto.
-        + constructor 3. now apply IHlt_.
+    - intros x. induction x; intros H; inversion H; subst; auto.
+      exfalso. match goal with H : A.lt ?x ?x |- _ => now apply irreflexivity in H end.
+    - intros x y z Hxy. revert z.
+      induction Hxy; intros z Hyz; inversion Hyz; subst.
+      all: try now constructor.
+      all: try solve [constructor 2; eauto; etransitivity; eassumption].
+      constructor 3. apply IHHxy. assumption.
   Qed.
 
   Global Instance lt_compat : Proper (eq ==> eq ==> iff) lt.
@@ -164,10 +161,12 @@ Module ListOrderedType (A : UsualOrderedType) <: UsualOrderedType.
       5: eapply IHx. 4: reflexivity.
       intuition auto; congruence.
       * intuition auto.
-        { depelim H; auto. now apply irreflexivity in H. }
+        { inversion H; subst; auto.
+          exfalso. match goal with H : A.lt ?x ?x |- _ => now apply irreflexivity in H end. }
         { now constructor 3. }
       * intuition auto.
-        { depelim H; auto. now apply irreflexivity in H. }
+        { inversion H; subst; auto.
+          exfalso. match goal with H : A.lt ?x ?x |- _ => now apply irreflexivity in H end. }
         { constructor 3; auto. }
     - cbn. repeat constructor; auto.
     - cbn. repeat constructor; auto.
