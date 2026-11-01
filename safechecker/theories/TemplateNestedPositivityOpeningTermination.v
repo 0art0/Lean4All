@@ -4,8 +4,9 @@
     followed by one opening. The accessibility split is an equivalence for the
     existing inspection relation; it neither strengthens its obligations nor
     claims universal termination of well-typed inputs. Computation accessibility
-    follows from the existing source-normalization results. A well-founded
-    opening measure remains to be supplied. No bound enters the algorithm. *)
+    follows from the existing source-normalization results. The opening measure
+    is the boundary bound each request carries: the checker opens a container
+    only below the bound of the enclosing opening. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast AstUtils.
@@ -15,17 +16,17 @@ From MetaRocq.SafeChecker Require Import TemplateIndCheck TemplateDirectPositivi
  TemplateNestedPositivityExhaustive PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Program.Equality Relations Operators_Properties
- Wellfounded.Inclusion Wellfounded.Transitive_Closure.
+ Wellfounded.Inclusion Wellfounded.Inverse_Image Wellfounded.Transitive_Closure.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
 Definition nested_inspection_term q : Ast.term :=
  match q with
- | nt_argument _ _ t | nt_constructor _ _ _ _ _ t => t
+ | nt_argument _ _ _ t | nt_constructor _ _ _ _ _ _ t => t
  | _ => Ast.tRel 0 end.
 Definition nested_opens_container child parent : bool :=
  match parent,child with
- | nt_argument _ _ _,nt_constructor _ _ _ _ _ _ => true
+ | nt_argument _ _ _ _,nt_constructor _ _ _ _ _ _ _ => true
  | _,_ => false end.
 Definition nested_computation_descent declarations kn child parent : Prop :=
  nested_inspection_descent declarations kn child parent /\
@@ -164,7 +165,7 @@ Qed.
 
 Definition nested_block_opening_conditions declarations kn (rawmd:Ast.Env.mutual_inductive_body):Type:=
  Alli(fun i body=>All(fun cd=>
-   let root:=nt_constructor [] 0 (mkInd kn i) (nested_template_instance rawmd) false
+   let root:=nt_constructor [] None 0 (mkInd kn i) (nested_template_instance rawmd) false
      (TemplateIndCheck.name_inductive_block kn #|rawmd.(Ast.Env.ind_bodies)| 0
        (nested_template_instance rawmd) cd.(Ast.Env.cstr_type)) in
    Acc(nested_opening_frontier declarations kn)root /\
@@ -183,4 +184,44 @@ Proof.
  intro conditions. eapply Alli_impl;[exact conditions|]. intros i body fields.
  eapply All_impl;[exact fields|]. intros cd ready.
  now apply(proj1(nested_inspection_accessibility_split declarations kn _)).
+Qed.
+
+(** The bound a request carries; requests outside inspection carry none. *)
+Definition nested_request_bound q : nested_bound :=
+ match q with
+ | nt_argument _ bound _ _ | nt_constructor _ bound _ _ _ _ _ => bound
+ | _ => None end.
+
+Lemma nested_computation_bound declarations kn child parent :
+ nested_computation_descent declarations kn child parent ->
+ nested_request_bound child=nested_request_bound parent.
+Proof. intros[edge opening]. revert opening. destruct edge;cbn;trivial;discriminate. Qed.
+
+Lemma nested_container_bound declarations kn child parent :
+ nested_container_descent declarations kn child parent ->
+ nested_bound_lt(nested_request_bound child)(nested_request_bound parent).
+Proof.
+ intros[edge opening]. revert opening. destruct edge;cbn;try discriminate.
+ intros _. now apply nested_bound_admits_lt.
+Qed.
+
+Lemma nested_frontier_bound declarations kn child parent :
+ nested_opening_frontier declarations kn child parent ->
+ nested_bound_lt(nested_request_bound child)(nested_request_bound parent).
+Proof.
+ intros[boundary[path opening]].
+ assert(same:nested_request_bound boundary=nested_request_bound parent).
+ { clear opening. induction path as[x y step| |x y z _ first _ second].
+   - exact(nested_computation_bound _ _ _ _ step).
+   - reflexivity.
+   - now rw first. }
+ rw -same. exact(nested_container_bound _ _ _ _ opening).
+Qed.
+
+(** Repeated openings terminate for every request. *)
+Theorem nested_opening_frontier_wf declarations kn :
+ well_founded(nested_opening_frontier declarations kn).
+Proof.
+ eapply wf_incl;[|exact(wf_inverse_image _ _ _ nested_request_bound nested_bound_lt_wf)].
+ intros child parent frontier. exact(nested_frontier_bound _ _ _ _ frontier).
 Qed.

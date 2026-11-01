@@ -10,6 +10,7 @@ From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectPositivity TemplateNestedPositivityReduction
   TemplateIndCheck TemplateConstructorReadback PartialFixpoint.
+From MetaRocq.SafeChecker Require Export TemplateNestedPositivityPathOrder.
 From Partial Require Import Util Partial PFix.
 Import MRMonadNotation.
 Local Open Scope type_scope.
@@ -52,8 +53,8 @@ Definition nested_template_indices kn u params actual (indices : Ast.Env.context
    | None => true | Some b => template_no_ind_occ kn b end) instantiated.
 
 Inductive nested_template_request :=
-| nt_argument (heads : list nested_template_head) (depth : nat) (t : Ast.term)
-| nt_constructor (heads : list nested_template_head) (depth : nat)
+| nt_argument (heads : list nested_template_head) (bound : nested_bound) (depth : nat) (t : Ast.term)
+| nt_constructor (heads : list nested_template_head) (bound : nested_bound) (depth : nat)
     (head : inductive) (u : Instance.t) (reduce : bool) (t : Ast.term)
 | nt_abstract (owner marker : inductive) (u : Instance.t) (nrec : nat)
     (parameters : list Ast.term) (t : Ast.term)
@@ -80,7 +81,7 @@ Fixpoint nested_template_abstract_args owner marker u nrec parameters args :
    end)
  end.
 
-Fixpoint nested_template_constructors heads depth ind marker u md nrec actual sources :
+Fixpoint nested_template_constructors heads bound depth ind marker u md nrec actual sources :
  orec nested_template_request nested_template_response bool :=
  match sources with
  | [] => o_ret true
@@ -91,9 +92,9 @@ Fixpoint nested_template_constructors heads depth ind marker u md nrec actual so
      (fun result => match result with
      | None => o_ret false
      | Some abstracted =>
-       nested_template_call (nt_constructor ((marker,u)::heads) depth marker u true
+       nested_template_call (nt_constructor ((marker,u)::heads) bound depth marker u true
          (Ast.subst0 (List.rev actual) (subst_instance u abstracted))) (fun accepted =>
-         if accepted then nested_template_constructors heads depth ind marker u md nrec actual sources
+         if accepted then nested_template_constructors heads bound depth ind marker u md nrec actual sources
          else o_ret false)
      end)
  end.
@@ -102,17 +103,17 @@ Fixpoint nested_template_constructors heads depth ind marker u md nrec actual so
     parameter may contain a reducible occurrence of an earlier parameter, so
     retaining it on the temporary head can reject an otherwise positive type.
     Enumerate the finite declared-parameter positions; these are not fuel. *)
-Fixpoint nested_template_prefixes heads depth ind marker u md actual sources candidates :
+Fixpoint nested_template_prefixes heads bound depth ind marker u md actual sources candidates :
  orec nested_template_request nested_template_response bool :=
  match candidates with
  | [] => o_ret false
  | nrec :: candidates =>
-   orec_bind (nested_template_constructors heads depth ind marker u md nrec actual sources)
+   orec_bind (nested_template_constructors heads bound depth ind marker u md nrec actual sources)
     (fun accepted => if accepted then o_ret true else
-      nested_template_prefixes heads depth ind marker u md actual sources candidates)
+      nested_template_prefixes heads bound depth ind marker u md actual sources candidates)
  end.
 
-Definition nested_template_open declarations kn heads depth ind u args :
+Definition nested_template_open declarations kn heads bound depth ind u args :
  orec nested_template_request nested_template_response bool :=
  match template_inductive declarations ind with
  | None => o_ret false
@@ -126,11 +127,12 @@ Definition nested_template_open declarations kn heads depth ind u args :
      nested_template_indices kn u md.(Ast.Env.ind_params) actual body.(Ast.Env.ind_indices) &&
      forallb (nested_template_absent kn depth) (skipn nrec args) &&
      Ast.closedn depth (Ast.mkApps (Ast.tInd ind u) args)
-   then
+   then if nested_bound_admits bound (nested_boundary declarations ind u args) then
      let sources := map (nested_template_source ind md) body.(Ast.Env.ind_ctors) in
      nested_template_call (nt_fresh (kn.1, (kn.2 ++ "_nested")%bs) heads args sources) (fun name =>
-       nested_template_prefixes heads depth ind (mkInd name 0) u md actual sources
+       nested_template_prefixes heads (Some (nested_boundary declarations ind u args)) depth ind (mkInd name 0) u md actual sources
          (seq nrec (S md.(Ast.Env.ind_npars) - nrec)))
+     else o_ret false
    else o_ret false
  end.
 
@@ -202,13 +204,13 @@ if nested_template_abstraction_shortcut owner parameters t then o_ret (Some t) e
      end
    end.
 
-Definition nested_template_argument_body declarations kn block_instance arities heads depth t :
+Definition nested_template_argument_body declarations kn block_instance arities heads bound depth t :
  orec nested_template_request nested_template_response (bool) :=
 if nested_template_absent kn depth t then o_ret true else
    match t with
    | Ast.tProd _ A B => if nested_template_absent kn depth A
-     then nested_template_call (nt_argument heads (S depth) B) o_ret else o_ret false
-   | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads depth (Ast.subst0 [b] B)) o_ret
+     then nested_template_call (nt_argument heads bound (S depth) B) o_ret else o_ret false
+   | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads bound depth (Ast.subst0 [b] B)) o_ret
    | _ =>
      let '(head,args) := AstUtils.decompose_app t in
      match head with
@@ -218,26 +220,26 @@ if nested_template_absent kn depth t then o_ret true else
        else if eqb ind.(inductive_mind) kn then
          o_ret (direct_positive_occurrence kn block_instance arities t &&
            forallb (nested_template_absent kn depth) args)
-       else nested_template_open declarations kn heads depth ind u args
+       else nested_template_open declarations kn heads bound depth ind u args
      | _ => match nested_inspection_reduct declarations kn heads t with
-       | Some reduct => nested_template_call (nt_argument heads depth reduct) o_ret
+       | Some reduct => nested_template_call (nt_argument heads bound depth reduct) o_ret
        | None => o_ret false end
      end
    end.
 
-Definition nested_template_constructor_body declarations kn heads depth head u (reduce : bool) (t : Ast.term) :
+Definition nested_template_constructor_body declarations kn heads bound depth head u (reduce : bool) (t : Ast.term) :
  orec nested_template_request nested_template_response (bool) :=
 match t with
-   | Ast.tProd _ A B => nested_template_call (nt_argument heads depth A) (fun accepted =>
-     if accepted then nested_template_call (nt_constructor heads (S depth) head u reduce B) o_ret else o_ret false)
-   | Ast.tLetIn _ b _ B => nested_template_call (nt_constructor heads depth head u reduce (Ast.subst0 [b] B)) o_ret
+   | Ast.tProd _ A B => nested_template_call (nt_argument heads bound depth A) (fun accepted =>
+     if accepted then nested_template_call (nt_constructor heads bound (S depth) head u reduce B) o_ret else o_ret false)
+   | Ast.tLetIn _ b _ B => nested_template_call (nt_constructor heads bound depth head u reduce (Ast.subst0 [b] B)) o_ret
    | _ =>
      let '(h,args) := AstUtils.decompose_app t in
      let conclusion := match h with Ast.tInd i v => eqb i head && eqb v u &&
        forallb (nested_template_absent kn depth) args | _ => false end in
      if conclusion then o_ret true else if reduce then
        match nested_inspection_reduct declarations kn heads t with
-       | Some reduct => nested_template_call (nt_constructor heads depth head u reduce reduct) o_ret
+       | Some reduct => nested_template_call (nt_constructor heads bound depth head u reduce reduct) o_ret
        | None => o_ret false end
      else o_ret false
    end.
@@ -249,16 +251,16 @@ Definition nested_template_body declarations kn block_instance arities
  | nt_fresh candidate heads args sources => nested_template_fresh_body declarations kn candidate heads args sources
  | nt_uniform args parameters => nested_template_uniform_body declarations args parameters
  | nt_abstract owner marker u nrec parameters t => nested_template_abstraction_body declarations owner marker u nrec parameters t
- | nt_argument heads depth t => nested_template_argument_body declarations kn block_instance arities heads depth t
- | nt_constructor heads depth head u reduce t => nested_template_constructor_body declarations kn heads depth head u reduce t
+ | nt_argument heads bound depth t => nested_template_argument_body declarations kn block_instance arities heads bound depth t
+ | nt_constructor heads bound depth head u reduce t => nested_template_constructor_body declarations kn heads bound depth head u reduce t
  end.
 
 Definition template_nested_positivity declarations kn u arities :=
  computational_pfix (nested_template_body declarations kn u arities).
 Definition template_nested_positive_argument declarations kn u arities depth t :=
- template_nested_positivity declarations kn u arities (nt_argument [] depth t).
+ template_nested_positivity declarations kn u arities (nt_argument [] None depth t).
 Definition template_nested_positive_constructor declarations kn u arities i t :=
- template_nested_positivity declarations kn u arities (nt_constructor [] 0 (mkInd kn i) u false t).
+ template_nested_positivity declarations kn u arities (nt_constructor [] None 0 (mkInd kn i) u false t).
 Lemma template_nested_positivity_graph_value declarations kn u arities q result :
  graph (nested_template_body declarations kn u arities) q result ->
  template_nested_positivity declarations kn u arities q ↦ result.

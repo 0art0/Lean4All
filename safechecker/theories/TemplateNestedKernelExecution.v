@@ -27,8 +27,13 @@ From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.
     fixpoint-free ([nested_block_fixfree]) at their own prefix. *)
 Definition nested_decl_fixfree {cf : checker_flags} {gc : GuardChecker} univs retro ds kn d : Type :=
   match d with
-  | InductiveDecl md => nested_block_fixfree (cumulSpec0 typing)
-      (mk_global_env univs ds retro, universes_decl_of_decl (InductiveDecl md)) kn md
+  | InductiveDecl md =>
+      match trans_global_decls ds with
+      | Some decls => nested_block_fixfree (cumulSpec0 typing)
+          (mk_global_env univs ds retro, universes_decl_of_decl (InductiveDecl md)) kn md
+          (nested_checked_declarations decls kn md)
+      | None => unit
+      end
   | ConstantDecl _ => unit
   end.
 Fixpoint nested_decls_fixfree {cf : checker_flags} {gc : GuardChecker} univs retro (ds : global_declarations) : Type :=
@@ -79,7 +84,7 @@ Proof.
     unfold direct_bind in execution. apply nested_partial_bind_inv in execution as[value[checked returned]].
     assert(value=Some rawmd).
     { eapply(nested_inductive_execution_complete guard resources complete (hretroW := retroknowledge_wellformed_of_env Σ hprefix) Σ decls wfΣ translated
-        kn d rawmd value eq_refl fresh universesValid valid fixfree body). exact checked. }
+        kn d rawmd value eq_refl fresh universesValid valid (ltac:(cbn in fixfree; rw translated in fixfree; exact fixfree)) body). exact checked. }
     subst value. symmetry. eapply direct_hasdef_unique;[apply hasdef_ret|exact returned].
 Qed.
 

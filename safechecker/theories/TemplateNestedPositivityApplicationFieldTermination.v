@@ -24,11 +24,11 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardChe
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 
-Theorem nested_kernel_application_field_wrappers_terminate kn instance arities heads depth layers fn sa sb A B ind u args
+Theorem nested_kernel_application_field_wrappers_terminate kn instance arities heads bound depth layers fn sa sb A B ind u args
  (descriptors:Forall(nested_application_field_layer declarations)layers)
  (active:existsb(fun h:nested_template_head=>eqb h(ind,u))heads=true):
  exists result,template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)
-   kn instance arities(nt_argument heads depth
+   kn instance arities(nt_argument heads bound depth
      (trans(nested_application_field_wrappers layers fn sa sb A B(PCUICAst.tInd ind u args)))) ↦ result.
 Proof.
  eapply nested_kernel_inspection_terminates;[exact wfΣ|exact hretroW|exact kernel|exact translated| |exact I].
@@ -36,11 +36,11 @@ Proof.
 Qed.
 
 Corollary nested_kernel_application_field_constructor_terminates
- kn instance arities heads depth layers fn sa sb A B ind u args na result_args
+ kn instance arities heads bound depth layers fn sa sb A B ind u args na result_args
  (descriptors:Forall(nested_application_field_layer declarations)layers)
  (active:existsb(fun h:nested_template_head=>eqb h(ind,u))heads=true):
  exists result,template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)
-   kn instance arities(nt_constructor heads depth ind u true
+   kn instance arities(nt_constructor heads bound depth ind u true
      (Ast.tProd na(trans(nested_application_field_wrappers layers fn sa sb A B(PCUICAst.tInd ind u args)))
        (Ast.mkApps(Ast.tInd ind u)result_args))) ↦ result.
 Proof.
@@ -55,14 +55,14 @@ Qed.
     abstract function-computability premise. The computation to a suitable
     representative remains explicit; general typed computability is unproved. *)
 Theorem nested_kernel_reduced_application_field_terminates
- kn instance arities heads depth container cu source wrappers fn sa sb A B ind u args
+ kn instance arities heads bound depth container cu source wrappers fn sa sb A B ind u args
  (descriptor:nested_application_field_container declarations container)
  (descriptors:Forall(fun h=>nested_single_field_container declarations h.1)wrappers)
  (steps:clos_refl_trans _ (nested_parameter_head_step declarations)(trans source)
    (trans(PCUICAst.tLambda fn sa sb A B(nested_single_field_wrappers wrappers(PCUICAst.tRel 0)))))
  (active:existsb(fun h:nested_template_head=>eqb h(ind,u))heads=true):
  exists result,template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)
-   kn instance arities(nt_argument heads depth
+   kn instance arities(nt_argument heads bound depth
      (Ast.mkApps(Ast.tInd container cu)[trans source;trans(PCUICAst.tInd ind u args)])) ↦ result.
 Proof.
  eapply nested_kernel_inspection_terminates;
@@ -70,6 +70,6 @@ Proof.
  eapply nested_reduced_application_field_accessible;
    [exact descriptor|exact steps| |].
  - now apply nested_wrapping_lambda_computable.
- - now apply nested_typed_argument_active_accessible.
+ - intro. now apply nested_typed_argument_active_accessible.
 Qed.
 End Kernel.

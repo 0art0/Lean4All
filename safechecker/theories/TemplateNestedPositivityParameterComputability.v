@@ -25,10 +25,10 @@ Context (declarations:Ast.Env.global_declarations)
  (constraints:nested_positivity_environment)(kn:kername).
 Let descent:=nested_typed_inspection_descent declarations constraints kn.
 
-Lemma nested_typed_argument_beta_accessible heads depth na A body arg rest
- (normal:Acc descent(nt_argument heads depth
+Lemma nested_typed_argument_beta_accessible heads bound depth na A body arg rest
+ (normal:Acc descent(nt_argument heads bound depth
    (Ast.mkApps(Ast.subst0[arg]body)rest))):
- Acc descent(nt_argument heads depth
+ Acc descent(nt_argument heads bound depth
    (Ast.mkApps(Ast.tLambda na A body)(arg::rest))).
 Proof.
  constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
@@ -38,10 +38,10 @@ Proof.
  - match goal with shape:AstUtils.decompose_app _=(_,_) |- _ => discriminate shape end.
 Qed.
 
-Lemma nested_typed_constructor_beta_accessible heads depth head u na A body arg rest
- (normal:Acc descent(nt_constructor heads depth head u true
+Lemma nested_typed_constructor_beta_accessible heads bound depth head u na A body arg rest
+ (normal:Acc descent(nt_constructor heads bound depth head u true
    (Ast.mkApps(Ast.subst0[arg]body)rest))):
- Acc descent(nt_constructor heads depth head u true
+ Acc descent(nt_constructor heads bound depth head u true
    (Ast.mkApps(Ast.tLambda na A body)(arg::rest))).
 Proof.
  constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
@@ -66,9 +66,9 @@ Definition nested_argument_candidate (declarations:Ast.Env.global_declarations)
  (heads:list nested_template_head)(depth:nat) :
  nested_parameter_candidate.
 Proof.
- refine {|nested_parameter_holds:=fun t=>
-   Acc(nested_typed_inspection_descent declarations constraints kn)(nt_argument heads depth t)|}.
- intros. eapply nested_typed_argument_beta_accessible;eassumption.
+ refine {|nested_parameter_holds:=fun t=>forall bound,
+   Acc(nested_typed_inspection_descent declarations constraints kn)(nt_argument heads bound depth t)|}.
+ intros ? ? ? ? ? computed bound. eapply nested_typed_argument_beta_accessible;exact(computed bound).
 Defined.
 
 Definition nested_constructor_candidate (declarations:Ast.Env.global_declarations)
@@ -76,9 +76,9 @@ Definition nested_constructor_candidate (declarations:Ast.Env.global_declaration
  (heads:list nested_template_head)(depth:nat)(head:inductive)(u:Instance.t) :
  nested_parameter_candidate.
 Proof.
- refine {|nested_parameter_holds:=fun t=>
-   Acc(nested_typed_inspection_descent declarations constraints kn)(nt_constructor heads depth head u true t)|}.
- intros. eapply nested_typed_constructor_beta_accessible;eassumption.
+ refine {|nested_parameter_holds:=fun t=>forall bound,
+   Acc(nested_typed_inspection_descent declarations constraints kn)(nt_constructor heads bound depth head u true t)|}.
+ intros ? ? ? ? ? computed bound. eapply nested_typed_constructor_beta_accessible;exact(computed bound).
 Defined.
 
 Definition nested_opaque_candidate : nested_parameter_candidate.

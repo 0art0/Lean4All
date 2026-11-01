@@ -77,7 +77,7 @@ Theorem check_template_nested_exhaustive_defined_block_correct rawmd terminates
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies)) :
  (check_template_nested_exhaustive_defined_block declarations kn rawmd terminates=true ->
   ∥ Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
-    body.(ind_ctors)) 0 md.(ind_bodies) ∥) /\ (∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies) ∥) /\ (∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md declarations i [] cd.(cstr_type))
     body.(ind_ctors)) 0 md.(ind_bodies) ∥ ->
   check_template_nested_exhaustive_defined_block declarations kn rawmd terminates=true).
 Proof.
@@ -93,7 +93,7 @@ Theorem check_template_nested_exhaustive_block_correct rawmd certificate
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies)) :
  (check_template_nested_exhaustive_block declarations kn rawmd certificate=true ->
   ∥ Alli(fun i body=>All(fun cd=>nested_positive_constructor Σ kn md i [] cd.(cstr_type))
-    body.(ind_ctors)) 0 md.(ind_bodies) ∥) /\ (∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md i [] cd.(cstr_type))
+    body.(ind_ctors)) 0 md.(ind_bodies) ∥) /\ (∥ Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md declarations i [] cd.(cstr_type))
     body.(ind_ctors)) 0 md.(ind_bodies) ∥ ->
   check_template_nested_exhaustive_block declarations kn rawmd certificate=true).
 Proof.

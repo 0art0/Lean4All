@@ -11,15 +11,15 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectPositi
 From Stdlib Require Import ssreflect ssrbool Program.Equality.
 Local Open Scope type_scope.
 
-Lemma nested_absent_argument_accessible declarations kn heads depth t
+Lemma nested_absent_argument_accessible declarations kn heads bound depth t
  (absent:nested_template_absent kn depth t=true) :
- Acc(nested_inspection_descent declarations kn) (nt_argument heads depth t).
+ Acc(nested_inspection_descent declarations kn) (nt_argument heads bound depth t).
 Proof. constructor. intros child edge. dependent destruction edge; congruence. Qed.
 
-Lemma nested_active_argument_accessible declarations kn heads depth t ind u args
+Lemma nested_active_argument_accessible declarations kn heads bound depth t ind u args
  (shape:AstUtils.decompose_app t=(Ast.tInd ind u,args))
  (active:existsb(fun h=>eqb h (ind,u)) heads=true) :
- Acc(nested_inspection_descent declarations kn) (nt_argument heads depth t).
+ Acc(nested_inspection_descent declarations kn) (nt_argument heads bound depth t).
 Proof.
  constructor. intros child edge. dependent destruction edge; try discriminate.
  - apply nested_inspection_reduct_selected in H; apply nested_template_reduct_selected in H.

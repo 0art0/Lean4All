@@ -1,8 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 (** The production opening frontier uses typed abstraction. This module proves
     the exact split between local computation and repeated openings, and
-    connects that split to executions. It does not supply a decreasing measure
-    for the opening frontier. *)
+    connects that split to executions. The decreasing measure for the opening
+    frontier is the boundary bound carried by each request: the checker opens
+    a container only below the bound of the enclosing opening. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast AstUtils.
@@ -13,7 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateIndCheck TemplateDirectPositivi
  TemplateNestedPositivityTypedInspectionTotal TemplateNestedPositivityTypedExhaustive PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Program.Equality Relations Operators_Properties
- Wellfounded.Inclusion Wellfounded.Transitive_Closure.
+ Wellfounded.Inclusion Wellfounded.Inverse_Image Wellfounded.Transitive_Closure.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -116,4 +117,48 @@ Corollary nested_typed_exhaustive_opening_terminates declarations constraints kn
 Proof.
  eapply nested_typed_inspection_total;[exact sources| |exact inspected].
  apply(proj2(nested_typed_inspection_accessibility_split declarations constraints kn q)). now split.
+Qed.
+
+Lemma nested_typed_computation_bound declarations constraints kn child parent :
+ nested_typed_computation_descent declarations constraints kn child parent ->
+ nested_request_bound child=nested_request_bound parent.
+Proof. intros[edge opening]. revert opening. destruct edge;cbn;trivial;discriminate. Qed.
+
+Lemma nested_typed_container_bound declarations constraints kn child parent :
+ nested_typed_container_descent declarations constraints kn child parent ->
+ nested_bound_lt(nested_request_bound child)(nested_request_bound parent).
+Proof.
+ intros[edge opening]. revert opening. destruct edge;cbn;try discriminate.
+ intros _. now apply nested_bound_admits_lt.
+Qed.
+
+Lemma nested_typed_frontier_bound declarations constraints kn child parent :
+ nested_typed_opening_frontier declarations constraints kn child parent ->
+ nested_bound_lt(nested_request_bound child)(nested_request_bound parent).
+Proof.
+ intros[boundary[path opening]].
+ assert(same:nested_request_bound boundary=nested_request_bound parent).
+ { clear opening. induction path as[x y step| |x y z _ first _ second].
+   - exact(nested_typed_computation_bound _ _ _ _ _ step).
+   - reflexivity.
+   - now rw first. }
+ rw -same. exact(nested_typed_container_bound _ _ _ _ _ opening).
+Qed.
+
+(** Repeated openings terminate for every request. *)
+Theorem nested_typed_opening_frontier_wf declarations constraints kn :
+ well_founded(nested_typed_opening_frontier declarations constraints kn).
+Proof.
+ eapply wf_incl;[|exact(wf_inverse_image _ _ _ nested_request_bound nested_bound_lt_wf)].
+ intros child parent frontier. exact(nested_typed_frontier_bound _ _ _ _ _ frontier).
+Qed.
+
+(** Inspection therefore terminates wherever local computation does. *)
+Corollary nested_typed_inspection_bounded_accessible declarations constraints kn root
+ (normal:nested_typed_opening_local_normalization declarations constraints kn root):
+ Acc(nested_typed_inspection_descent declarations constraints kn)root.
+Proof.
+ exact(nested_typed_inspection_opening_measure declarations constraints kn root
+   nested_bound_lt nested_bound_lt_wf nested_request_bound
+   (nested_typed_frontier_bound declarations constraints kn) normal).
 Qed.

@@ -404,15 +404,16 @@ positivity. `run_template_nested_preserves_direct_acceptance` supplies a
 successful partial execution for every input accepted by that ordinary checker.
 
 `TemplateNestedInductiveExecution.v` proves that every completed check of a
-well-formed nested inductive whose block is fixpoint-free (`nested_block_fixfree`)
-returns its exact erasure. It uses constructor-list
+well-formed nested inductive whose block is fixpoint-free with decreasing
+openings (`nested_block_fixfree`) returns its exact erasure. It uses constructor-list
 result completeness and shares sort/projection completion through
 `direct_finish_constructor_metadata_complete`. `TemplateNestedKernelExecution.v`
 lifts this through constants, dependency lists and entire environments, with no
 ordinary-positivity restriction. Its `check_template_nested_kernel_environment_correct`
 shows that exact acceptance yields a well-formed PCUIC environment with that
 erasure, and conversely that such an environment is accepted when every
-inductive block is fixpoint-free at its prefix (`nested_env_fixfree`); its
+inductive block is fixpoint-free with decreasing openings at its prefix
+(`nested_env_fixfree`); its
 rejection corollary excludes such a fixpoint-free environment whenever the
 checker returns `None`. These results use existing normalization, comparison
 and guard completeness, plus the API's explicit definedness proof. They do not
@@ -662,9 +663,16 @@ The block-level conditions convert in both directions to the existing
 `TemplateNestedPositivityOpeningNormalization.v` supplies local computation
 accessibility for typed requests and typed container openings from the existing
 Prop-mode assumptions, including instantiated symbolic outputs. Its block-domain
-corollary combines the split with declared-source normalization. A decreasing
-measure for successive openings is still required for universal termination;
-the represented inspection invariant above now supplies propagation of local
+corollary combines the split with declared-source normalization. The decreasing
+measure for successive openings is enforced by the checker: every inspection
+request carries a bound, the erased boundary of the last opened container
+(`TemplateNestedPositivityPathOrder.v`), and a container is opened only when its
+boundary is strictly smaller in a well-founded lexicographic path order.
+`nested_opening_frontier_wf` and `nested_typed_opening_frontier_wf` derive
+frontier accessibility from this bound, so `nested_checked_block_domain` and
+`nested_typed_checked_block_domain` give block termination without an
+accessibility premise. Completeness correspondingly requires that the
+derivation's openings decrease (part of `nested_block_fixfree`); the represented inspection invariant above now supplies propagation of local
 normalization across all raw openings in Prop mode.
 `TemplateNestedPositivityOpeningTerminationTests.v` checks both boundaries on raw
 untyped syntax: a beta loop has no openings but fails local accessibility, while
@@ -752,8 +760,8 @@ so the former reachable-request guard hypothesis is removed.
 `check_template_nested_normal_block_correct` combines this completeness with block
 soundness: for typed checked inputs, normal original constructor sources and an
 existing termination certificate, acceptance implies declarative positivity, and
-every block with fixpoint-free positivity derivations (`nested_fixfree_constructor`)
-is accepted. Source normality and recursive inspection accessibility remain
+every block with fixpoint-free positivity derivations whose openings decrease
+(`nested_fixfree_constructor`) is accepted. Source normality and recursive inspection accessibility remain
 explicit obligations; no separate guard-passage premise or stronger public kernel
 assumption is required.
 

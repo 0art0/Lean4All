@@ -17,11 +17,22 @@ Fixpoint nested_tree_eqb s t := match s,t with nested_node f ss, nested_node g t
  Nat.eqb f g && (fix go ss ts := match ss,ts with [],[] => true | s::ss,t::ts => nested_tree_eqb s t && go ss ts | _,_ => false end) ss ts end.
 Fixpoint nested_lex (gt : nested_tree -> nested_tree -> bool) ss ts := match ss,ts with
  | s::ss,t::ts => if nested_tree_eqb s t then nested_lex gt ss ts else gt s t | _,_ => false end.
+(** Short-circuiting list tests: [vm_compute] evaluates both arguments of
+    [orb] and [andb], which makes the path order exponential there. *)
+Fixpoint nested_any {A} (p : A -> bool) l := match l with [] => false | x :: l => if p x then true else nested_any p l end.
+Fixpoint nested_all {A} (p : A -> bool) l := match l with [] => true | x :: l => if p x then nested_all p l else false end.
+Lemma nested_any_existsb {A} (p : A -> bool) l : nested_any p l = existsb p l.
+Proof. induction l as [|x l ih]; cbn; [reflexivity|now rewrite ih]. Qed.
+Lemma nested_all_forallb {A} (p : A -> bool) l : nested_all p l = forallb p l.
+Proof. induction l as [|x l ih]; cbn; [reflexivity|rewrite ih; now destruct (p x)]. Qed.
+
 Fixpoint nested_lpo s := match s with nested_node f ss => fix above t := match t with nested_node g ts =>
- existsb (fun si => nested_tree_eqb si t || nested_lpo si t) ss ||
- (forallb above ts && ((g <? f) || (Nat.eqb f g && ((length ts <? length ss) ||
-   (Nat.eqb (length ss) (length ts) && (fix lex ss ts := match ss,ts with
-   | s::ss,t::ts => if nested_tree_eqb s t then lex ss ts else nested_lpo s t | _,_ => false end) ss ts))))) end end.
+ if nested_any (fun si => if nested_tree_eqb si t then true else nested_lpo si t) ss then true
+ else if (if g <? f then true else if Nat.eqb f g then (if length ts <? length ss then true
+   else if Nat.eqb (length ss) (length ts) then (fix lex ss ts := match ss,ts with
+   | s::ss,t::ts => if nested_tree_eqb s t then lex ss ts else nested_lpo s t | _,_ => false end) ss ts
+   else false) else false)
+ then nested_all above ts else false end end.
 
 Fixpoint nested_tree_rect' (P : nested_tree -> Prop) (step : forall f ss, Forall P ss -> P (nested_node f ss)) t : P t :=
  match t with nested_node f ss => step f ss ((fix go ss := match ss return Forall P ss with
@@ -44,9 +55,13 @@ Fixpoint nested_lpo_lex ss ts := match ss,ts with
 
 Lemma nested_lpo_node f ss g ts : nested_lpo (nested_node f ss) (nested_node g ts) =
  existsb (fun si => nested_tree_eqb si (nested_node g ts) || nested_lpo si (nested_node g ts)) ss ||
- (forallb (nested_lpo (nested_node f ss)) ts && ((g <? f) || (Nat.eqb f g && ((length ts <? length ss) ||
-   (Nat.eqb (length ss) (length ts) && nested_lpo_lex ss ts))))).
-Proof. reflexivity. Qed.
+ (((g <? f) || (Nat.eqb f g && ((length ts <? length ss) ||
+   (Nat.eqb (length ss) (length ts) && nested_lpo_lex ss ts)))) && forallb (nested_lpo (nested_node f ss)) ts).
+Proof.
+ rewrite <- nested_any_existsb, <- nested_all_forallb. cbn [nested_lpo].
+ destruct (nested_any _ ss), (g <? f), (Nat.eqb f g), (length ts <? length ss), (Nat.eqb (length ss) (length ts));
+ reflexivity.
+Qed.
 
 Definition nested_lex_lt ts ss := length ts = length ss /\ Forall (Acc nested_lpo_lt) ts /\ nested_lpo_lex ss ts = true.
 
@@ -70,7 +85,7 @@ Proof.
  intros ss len accessible. pose proof (nested_lex_accessible n ss len accessible) as lexacc.
  revert len accessible. induction lexacc as [ss lexacc ihlex]. intros len accessible.
  constructor. intro t. refine (nested_tree_rect' (fun t => nested_lpo_lt t _ -> Acc nested_lpo_lt t) (fun g ts iht => _) t). intro order0. unfold nested_lpo_lt in order0. rewrite nested_lpo_node in order0. revert order0.
- intros [above|[children order]%andb_true_iff]%orb_true_iff.
+ intros [above|[order children]%andb_true_iff]%orb_true_iff.
  - apply existsb_exists in above as [si [inside here]]. apply Forall_forall with (x:=si) in accessible; [|exact inside].
    apply orb_true_iff in here as [same|smaller].
    + apply nested_tree_eqb_eq in same. now subst.
@@ -136,6 +151,9 @@ Fixpoint nested_erase declarations (t : Ast.term) : nested_tree :=
  | Ast.tCase _ _ _ brs => nested_node 0 (map (fun br => nested_erase declarations br.(Ast.bbody)) brs)
  | _ => nested_leaf
  end.
+
+Definition nested_boundary declarations ind u args :=
+ nested_erase declarations (Ast.mkApps (Ast.tInd ind u) args).
 
 (** Boundaries: [None] is the root of an inspection, above every tree. *)
 Definition nested_bound := option nested_tree.

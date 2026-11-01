@@ -1,9 +1,9 @@
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 (* Distributed under the terms of the MIT license. *)
-(** The production block checker terminates once repeated openings are
-    accessible. All helper and local-computation premises are derived from
-    the existing kernel contract, including for SProp. The remaining opening
-    accessibility premise is explicit and has not been proved universally. *)
+(** The production block checker terminates. All helper and local-computation
+    premises are derived from the existing kernel contract, including for
+    SProp; repeated openings are accessible because each opening lowers the
+    boundary bound of its request ([nested_typed_opening_frontier_wf]). *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
@@ -26,6 +26,12 @@ Set Default Goal Selector "!".
 Definition nested_typed_block_openings_accessible declarations constraints kn(rawmd:Ast.Env.mutual_inductive_body):Type:=
  Alli(fun i body=>All(fun raw=>Acc(nested_typed_opening_frontier declarations constraints kn)
   (nested_constructor_request kn rawmd i raw))body.(Ast.Env.ind_ctors))0 rawmd.(Ast.Env.ind_bodies).
+Lemma nested_typed_block_openings_accessible_all declarations constraints kn rawmd :
+ nested_typed_block_openings_accessible declarations constraints kn rawmd.
+Proof.
+ unfold nested_typed_block_openings_accessible. generalize 0. induction(Ast.Env.ind_bodies rawmd)as[|body bodies ih];intro start;constructor;[|exact(ih(S start))].
+ induction(Ast.Env.ind_ctors body);constructor;[apply nested_typed_opening_frontier_wf|assumption].
+Qed.
 Section Certificate.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}
@@ -152,5 +158,15 @@ Proof.
    (map(fun body=>(rawmd.(Ast.Env.ind_npars)+template_assumptions body.(Ast.Env.ind_indices))%nat)rawmd.(Ast.Env.ind_bodies))
    _ _ _ instance bodycount inputs openings)
    as[result[domain execution]]. exact domain.
+Qed.
+Corollary nested_typed_checked_block_domain rawmd
+ (instance:nested_template_instance rawmd=abstract_ind_instance md)
+ (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
+ (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
+   raw.(Ast.Env.ind_ctors)body.(ind_ctors))0 rawmd.(Ast.Env.ind_bodies)md.(ind_bodies)):
+ defined(template_nested_typed_positive_block declarations(nested_positivity_environment_of Σ.1)kn rawmd).
+Proof.
+ exact(nested_typed_checked_block_opening_domain rawmd instance bodycount inputs
+   (nested_typed_block_openings_accessible_all _ _ _ rawmd)).
 Qed.
 End Certificate.

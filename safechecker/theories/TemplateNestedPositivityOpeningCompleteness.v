@@ -18,29 +18,29 @@ Section Completeness.
 Context (declarations:Ast.Env.global_declarations)(kn:kername)(instance:Instance.t)(arities:list nat).
 Let worker:=nested_template_body declarations kn instance arities.
 
-Lemma nested_argument_open_complete heads depth ind u args
+Lemma nested_argument_open_complete heads bound depth ind u args
  (present:nested_template_absent kn depth(Ast.mkApps(Ast.tInd ind u) args)=false)
  (inactive:existsb(fun h=>eqb h(ind,u)) heads=false)
  (foreign:ind.(inductive_mind)<>kn)
- (opened:orec_returns worker(nested_template_open declarations kn heads depth ind u args) true) :
- graph worker(nt_argument heads depth(Ast.mkApps(Ast.tInd ind u) args)) true.
+ (opened:orec_returns worker(nested_template_open declarations kn heads bound depth ind u args) true) :
+ graph worker(nt_argument heads bound depth(Ast.mkApps(Ast.tInd ind u) args)) true.
 Proof.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_template_argument_body declarations kn instance arities heads depth
+ change(orec_returns worker (nested_template_argument_body declarations kn instance arities heads bound depth
    (Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_template_argument_body. rw present.
  destruct args as [|arg args]; cbn[Ast.mkApps AstUtils.decompose_app]; rw inactive;
  destruct(eqb_spec ind.(inductive_mind) kn); [contradiction|exact opened|contradiction|exact opened].
 Qed.
 
-Lemma nested_normal_executable_constructors_complete heads depth ind marker u md nrec actual sources
+Lemma nested_normal_executable_constructors_complete heads bound depth ind marker u md nrec actual sources
  (normal:All(nested_abstraction_normal declarations) sources)
  (fields:All(fun source=>∑ abstracted,
    nested_raw_abstraction declarations ind marker (nested_template_instance md) nrec
     (firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars))))) source abstracted *
-   graph worker(nt_constructor ((marker,u)::heads) depth marker u true
+   graph worker(nt_constructor ((marker,u)::heads) bound depth marker u true
     (Ast.subst0(List.rev actual)(subst_instance u abstracted))) true) sources) :
- orec_returns worker(nested_template_constructors heads depth ind marker u md nrec actual sources) true.
+ orec_returns worker(nested_template_constructors heads bound depth ind marker u md nrec actual sources) true.
 Proof.
  induction fields as [|source sources [abstracted [abstraction executed]] tail ih].
  - constructor.
@@ -50,7 +50,7 @@ Proof.
    + eapply returns_call; [exact executed|]. now apply ih.
 Qed.
 
-Lemma nested_normal_constructors_complete heads depth ind marker u md nrec actual sources
+Lemma nested_normal_constructors_complete heads bound depth ind marker u md nrec actual sources
  (normal:All(nested_abstraction_normal declarations) sources)
  (fields:nested_raw_fields declarations kn instance arities heads depth ind marker u md nrec actual sources)
  (complete:forall source, In source sources -> forall abstracted,
@@ -58,9 +58,9 @@ Lemma nested_normal_constructors_complete heads depth ind marker u md nrec actua
      (firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars))))) source abstracted ->
    nested_raw_constructor declarations kn instance arities ((marker,u)::heads) depth marker u true
      (Ast.subst0(List.rev actual)(subst_instance u abstracted)) ->
-   graph worker(nt_constructor ((marker,u)::heads) depth marker u true
+   graph worker(nt_constructor ((marker,u)::heads) bound depth marker u true
      (Ast.subst0(List.rev actual)(subst_instance u abstracted))) true) :
- orec_returns worker(nested_template_constructors heads depth ind marker u md nrec actual sources) true.
+ orec_returns worker(nested_template_constructors heads bound depth ind marker u md nrec actual sources) true.
 Proof.
  unfold nested_raw_fields in fields. induction fields as [|source sources [abstracted [abstraction positive]] tail ih].
  - constructor.
@@ -74,34 +74,34 @@ Proof.
 Qed.
 
 Context (sources_accessible:nested_sources_accessible declarations kn).
-Lemma nested_open_complete heads depth t ind u args md body
+Lemma nested_open_complete heads bound depth t ind u args md body
  (present:nested_template_absent kn depth t=false)
  (shape:AstUtils.decompose_app t=(Ast.tInd ind u,args))
  (inactive:existsb(fun h=>eqb h (ind,u)) heads=false)
  (declared:template_inductive declarations ind=Some(md,body))
  (valid:nested_raw_open_valid kn depth ind u args md body)
- (accessible:Acc(nested_inspection_descent declarations kn)(nt_argument heads depth t))
+ (accessible:Acc(nested_inspection_descent declarations kn)(nt_argument heads bound depth t))
  (positive:forall marker,
    nested_template_freshb declarations kn marker heads args
      (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
    ∥ ∑ nrec,
    In nrec (seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))
      (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) *
-   orec_returns worker(nested_template_constructors heads depth ind (mkInd marker 0) u md nrec
+   orec_returns worker(nested_template_constructors heads (Some (nested_boundary declarations ind u args)) depth ind (mkInd marker 0) u md nrec
      (firstn md.(Ast.Env.ind_npars) args)(map(nested_template_source ind md) body.(Ast.Env.ind_ctors))) true ∥)
- :
- orec_returns worker(nested_template_open declarations kn heads depth ind u args) true.
+ (admits:nested_bound_admits bound (nested_boundary declarations ind u args)=true) :
+ orec_returns worker(nested_template_open declarations kn heads bound depth ind u args) true.
 Proof.
  unfold nested_template_open. rw declared.
- change(orec_returns worker (if nested_raw_open_valid kn depth ind u args md body then
+ change(orec_returns worker (if nested_raw_open_valid kn depth ind u args md body then if nested_bound_admits bound (nested_boundary declarations ind u args) then
    nested_template_call (nt_fresh (kn.1,(kn.2++"_nested")%bs) heads args
      (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)))
-    (fun marker=>nested_template_prefixes heads depth ind (mkInd marker 0) u md
+    (fun marker=>nested_template_prefixes heads (Some (nested_boundary declarations ind u args)) depth ind (mkInd marker 0) u md
      (firstn md.(Ast.Env.ind_npars) args)(map(nested_template_source ind md) body.(Ast.Env.ind_ctors))
      (seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))
       (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))))
-   else o_ret false) true).
- rw valid.
+   else o_ret false else o_ret false) true).
+ rw valid admits.
  destruct(nested_template_fresh_total declarations kn instance arities heads args
    (map(nested_template_source ind md) body.(Ast.Env.ind_ctors))(kn.1,(kn.2++"_nested")%bs))
    as [marker fresh].
@@ -117,7 +117,7 @@ Proof.
    exists nrec. split; assumption.
 Qed.
 
-Lemma nested_normal_open_complete heads depth t ind u args md body
+Lemma nested_normal_open_complete heads bound depth t ind u args md body
  (present:nested_template_absent kn depth t=false)
  (shape:AstUtils.decompose_app t=(Ast.tInd ind u,args))
  (inactive:existsb(fun h=>eqb h (ind,u)) heads=false)
@@ -125,7 +125,7 @@ Lemma nested_normal_open_complete heads depth t ind u args md body
  (valid:nested_raw_open_valid kn depth ind u args md body)
  (normal:All(nested_abstraction_normal declarations)
    (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)))
- (accessible:Acc(nested_inspection_descent declarations kn)(nt_argument heads depth t))
+ (accessible:Acc(nested_inspection_descent declarations kn)(nt_argument heads bound depth t))
  (positive:forall marker,
    nested_template_freshb declarations kn marker heads args
      (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
@@ -145,9 +145,10 @@ Lemma nested_normal_open_complete heads depth t ind u args md body
    nested_raw_constructor declarations kn instance arities ((mkInd marker 0,u)::heads) depth
      (mkInd marker 0) u true
      (Ast.subst0(List.rev(firstn md.(Ast.Env.ind_npars) args))(subst_instance u abstracted)) ->
-   graph worker(nt_constructor ((mkInd marker 0,u)::heads) depth (mkInd marker 0) u true
-     (Ast.subst0(List.rev(firstn md.(Ast.Env.ind_npars) args))(subst_instance u abstracted))) true) :
- orec_returns worker(nested_template_open declarations kn heads depth ind u args) true.
+   graph worker(nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) depth (mkInd marker 0) u true
+     (Ast.subst0(List.rev(firstn md.(Ast.Env.ind_npars) args))(subst_instance u abstracted))) true)
+ (admits:nested_bound_admits bound (nested_boundary declarations ind u args)=true) :
+ orec_returns worker(nested_template_open declarations kn heads bound depth ind u args) true.
 Proof.
  eapply nested_open_complete; try eassumption.
  intros marker fresh. destruct(positive marker fresh) as [[nrec [candidate fields]]].

@@ -48,10 +48,10 @@ Proof. rewrite in_seq. lia. Qed.
 
 Section PrefixSearch.
 Context (f : forall q, orec nested_template_request nested_template_response (nested_template_response q))
- (heads : list nested_template_head) (depth : nat) (ind marker : inductive)
+ (heads : list nested_template_head) (bound : nested_bound) (depth : nat) (ind marker : inductive)
  (u : Instance.t) (md : Ast.Env.mutual_inductive_body) (actual sources : list Ast.term).
-Let attempt n := nested_template_constructors heads depth ind marker u md n actual sources.
-Let search candidates := nested_template_prefixes heads depth ind marker u md actual sources candidates.
+Let attempt n := nested_template_constructors heads bound depth ind marker u md n actual sources.
+Let search candidates := nested_template_prefixes heads bound depth ind marker u md actual sources candidates.
 
 Lemma nested_template_prefixes_sound candidates :
  orec_returns f (search candidates) true ->

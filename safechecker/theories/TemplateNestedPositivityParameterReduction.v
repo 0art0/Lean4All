@@ -24,11 +24,11 @@ Proof.
  inversion shape;subst;reflexivity.
 Qed.
 
-Lemma nested_typed_argument_reduction_accessible declarations constraints kn heads depth t next
+Lemma nested_typed_argument_reduction_accessible declarations constraints kn heads bound depth t next
  (reduced:nested_template_reduct declarations t=Some next)
  (normal:Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_argument heads depth next)):
- Acc(nested_typed_inspection_descent declarations constraints kn)(nt_argument heads depth t).
+   (nt_argument heads bound depth next)):
+ Acc(nested_typed_inspection_descent declarations constraints kn)(nt_argument heads bound depth t).
 Proof.
  constructor. intros child edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
  - discriminate reduced.
@@ -39,11 +39,11 @@ Proof.
      rw(nested_reduct_inductive_head_none _ _ _ _ _ shape)in reduced;discriminate end.
 Qed.
 
-Lemma nested_typed_constructor_reduction_accessible declarations constraints kn heads depth head u t next
+Lemma nested_typed_constructor_reduction_accessible declarations constraints kn heads bound depth head u t next
  (reduced:nested_template_reduct declarations t=Some next)
  (normal:Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_constructor heads depth head u true next)):
- Acc(nested_typed_inspection_descent declarations constraints kn)(nt_constructor heads depth head u true t).
+   (nt_constructor heads bound depth head u true next)):
+ Acc(nested_typed_inspection_descent declarations constraints kn)(nt_constructor heads bound depth head u true t).
 Proof.
  constructor. intros child edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
  - discriminate reduced.
@@ -90,14 +90,14 @@ Definition nested_parameter_reduction_closed declarations(candidate:nested_param
 Lemma nested_argument_candidate_reduction_closed declarations constraints kn heads depth:
  nested_parameter_reduction_closed declarations(nested_argument_candidate declarations constraints kn heads depth).
 Proof.
- intros source target step normal. eapply nested_typed_argument_reduction_accessible;[|exact normal].
+ intros source target step normal bound. eapply nested_typed_argument_reduction_accessible;[|exact(normal bound)].
  specialize(step []). now rw !AstUtils.mkApps_nil in step.
 Qed.
 
 Lemma nested_constructor_candidate_reduction_closed declarations constraints kn heads depth head u:
  nested_parameter_reduction_closed declarations(nested_constructor_candidate declarations constraints kn heads depth head u).
 Proof.
- intros source target step normal. eapply nested_typed_constructor_reduction_accessible;[|exact normal].
+ intros source target step normal bound. eapply nested_typed_constructor_reduction_accessible;[|exact(normal bound)].
  specialize(step []). now rw !AstUtils.mkApps_nil in step.
 Qed.
 

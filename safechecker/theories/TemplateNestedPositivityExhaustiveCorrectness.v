@@ -32,7 +32,7 @@ Theorem template_nested_exhaustive_argument_sound Γ t T
  ∥ nested_positive_argument Σ kn md [] Γ t ∥.
 Proof.
  apply (proj2(computational_pfix_graph_iff _ _ _)) in execution.
- destruct(nested_exhaustive_argument_raw_sound _ _ _ _ _ _ _ execution) as [checked].
+ destruct(nested_exhaustive_argument_raw_sound _ _ _ _ _ _ _ _ execution) as [checked].
  exact(nested_raw_argument_reflect wfΣ hInj hHeads declarations translated kn md _ _ _ checked
    Γ t _ eq_refl eq_refl (subject_closed (wfΣ:=wfAr) typed)
    (nested_typed_head_saturated wfAr typed)
@@ -46,7 +46,7 @@ Theorem template_nested_exhaustive_constructor_sound i t T
  ∥ nested_positive_constructor Σ kn md i [] t ∥.
 Proof.
  apply (proj2(computational_pfix_graph_iff _ _ _)) in execution.
- destruct(nested_exhaustive_constructor_raw_sound _ _ _ _ _ _ _ _ _ _ execution) as [checked].
+ destruct(nested_exhaustive_constructor_raw_sound _ _ _ _ _ _ _ _ _ _ _ execution) as [checked].
  exact(nested_raw_constructor_reflect wfΣ hInj hHeads declarations translated kn md i _ _ _ _ _ _ checked
    eq_refl eq_refl eq_refl eq_refl [] t _ eq_refl eq_refl (subject_closed (wfΣ:=wfAr) typed)
    (nested_typed_head_saturated wfAr typed)

@@ -62,9 +62,9 @@ Definition nested_typed_constructor_search declarations global_constraints:neste
 Definition nested_typed_exhaustive_body declarations global_constraints kn instance arities
  (request:nested_template_request):orec nested_template_request nested_template_response(nested_template_response request):=
  match request as q return orec nested_template_request nested_template_response(nested_template_response q)with
- |nt_argument heads depth t=>nested_exhaustive_argument_body_with declarations kn instance arities
-   (nested_typed_constructor_search declarations global_constraints)heads depth t
- |nt_constructor heads depth head u reduce t=>nested_template_constructor_body declarations kn heads depth head u reduce t
+ |nt_argument heads bound depth t=>nested_exhaustive_argument_body_with declarations kn instance arities
+   (nested_typed_constructor_search declarations global_constraints)heads bound depth t
+ |nt_constructor heads bound depth head u reduce t=>nested_template_constructor_body declarations kn heads bound depth head u reduce t
  |nt_fresh candidate heads args sources=>nested_template_fresh_body declarations kn candidate heads args sources
  (* Typed abstraction/uniformity run through the context-aware provider; these
     obsolete, context-free request variants cannot call the raw helpers. *)
@@ -75,7 +75,7 @@ Definition template_nested_typed_exhaustive declarations global_constraints kn i
  computational_pfix(nested_typed_exhaustive_body declarations global_constraints kn instance arities).
 Definition template_nested_typed_exhaustive_constructor declarations global_constraints kn instance arities i t:=
  template_nested_typed_exhaustive declarations global_constraints kn instance arities
-   (nt_constructor [] 0(mkInd kn i)instance false t).
+   (nt_constructor [] None 0(mkInd kn i)instance false t).
 Fixpoint nested_typed_exhaustive_check_constructors declarations global_constraints kn md arities i
  (constructors:list Ast.Env.constructor_body):partial bool:=
  match constructors with

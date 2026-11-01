@@ -108,20 +108,21 @@ Proof.
  intro same. subst marker. vm_compute in fresh. discriminate.
 Qed.
 
-Lemma loop_open_edge (heads:list nested_template_head) marker
+Lemma loop_open_edge (heads:list nested_template_head) (bound : nested_bound) marker
  (inactive:existsb(fun h=>eqb h (mkInd loop_kn 0,[])) heads=false)
  (fresh:nested_template_freshb loop_declarations nested_env_tree_kn marker heads
-   [loop_function] [loop_source]) :
+   [loop_function] [loop_source])
+ (admits:nested_bound_admits bound (nested_boundary loop_declarations (mkInd loop_kn 0) [] [loop_function])=true) :
  nested_inspection_descent loop_declarations nested_env_tree_kn
-   (nt_constructor ((mkInd marker 0,[])::heads) 0 (mkInd marker 0) [] true
+   (nt_constructor ((mkInd marker 0,[])::heads) (Some (nested_boundary loop_declarations (mkInd loop_kn 0) [] [loop_function])) 0 (mkInd marker 0) [] true
      (Ast.tProd declaration_test_name loop_field (Ast.tInd(mkInd marker 0) [])))
-   (nt_argument heads 0 loop_root).
+   (nt_argument heads bound 0 loop_root).
 Proof.
  rw -loop_instantiation.
  change(nested_inspection_descent loop_declarations nested_env_tree_kn
-   (nt_constructor ((mkInd marker 0,[])::heads) 0 (mkInd marker 0) [] true
+   (nt_constructor ((mkInd marker 0,[])::heads) (Some (nested_boundary loop_declarations (mkInd loop_kn 0) [] [loop_function])) 0 (mkInd marker 0) [] true
      (Ast.subst0 [loop_function] (subst_instance [] (loop_abstracted marker))))
-   (nt_argument heads 0 loop_root)).
+   (nt_argument heads bound 0 loop_root)).
  eapply nid_nested with (ind:=mkInd loop_kn 0) (md:=loop_block) (body:=loop_body)
    (args:=[loop_function]) (nrec:=1) (source:=loop_source).
  - exact loop_parameter_is_relevant.
@@ -129,6 +130,7 @@ Proof.
  - exact inactive.
  - vm_compute. reflexivity.
  - exact loop_opening.
+ - exact admits.
  - rw loop_sources. exact fresh.
  - vm_compute. auto.
  - rw loop_sources. left. reflexivity.

@@ -39,6 +39,11 @@ Proof.
  now subst value.
 Qed.
 
+(** The declarations the positivity checker of block [kn] runs against:
+    the environment extended with the arities of the block. *)
+Definition nested_checked_declarations decls kn md :=
+  staged_completed_view (stage_arities decls kn (trans_mutual_signature md)).
+
 Section Bodies.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
   (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md))
@@ -47,7 +52,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
   (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
   ds (translated : staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds).
-Context (fixfree : nested_block_fixfree (cumulSpec0 typing) Σ kn md).
+Context (fixfree : nested_block_fixfree (cumulSpec0 typing) Σ kn md (staged_completed_view ds)).
 Context (kernel:direct_kernel_assumptions)
  (fresh:lookup_env Σ kn=None)
  (completed:trans_global_decls Σ.1.(declarations)=Some(staged_completed_view ds))
@@ -55,7 +60,7 @@ Context (kernel:direct_kernel_assumptions)
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|).
 Lemma nested_finish_constructor_execution_complete i body raw datas result
-    (free : All (fun cd => nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type)) body.(ind_ctors))
+    (free : All (fun cd => nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md (staged_completed_view ds) i [] cd.(cstr_type)) body.(ind_ctors))
     (valid : on_ind_body (lift_typing typing) Σ kn md i body)
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
     (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
@@ -172,7 +177,7 @@ Theorem nested_inductive_execution_complete {cf : checker_flags} {gc : GuardChec
     kn md raw result (own : md.(ind_universes) = Σ.2)
     (fresh : fresh_global kn Σ.1.(declarations)) (universesValid : on_udecl Σ.1.(universes) md.(ind_universes))
     (valid : on_inductive (lift_typing typing) Σ kn md)
-    (fixfree : nested_block_fixfree (cumulSpec0 typing) Σ kn md)
+    (fixfree : nested_block_fixfree (cumulSpec0 typing) Σ kn md (nested_checked_declarations decls kn md))
     (erased : trans_minductive_body kn md = Some raw) :
   nested_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ result -> result=Some raw.
 Proof.

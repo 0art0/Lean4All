@@ -2,10 +2,9 @@
 (** Checked constructor inputs initialize the represented inspection invariant.
     The existing kernel resources discharge every local computation obligation
     in either sort mode. In Prop mode they also discharge source-helper
-    normalization. Opening-frontier accessibility alone
-    therefore constructs the existing termination certificate and exhaustive
-    block domain. It remains an explicit proof obligation, not an added kernel
-    assumption or a claim that all checked inputs have finite opening paths. *)
+    normalization. Opening-frontier accessibility, proved from the boundary
+    bound ([nested_opening_frontier_wf]), constructs the termination certificate and exhaustive
+    block domain for every checked block. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
@@ -23,11 +22,17 @@ Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_constructor_request kn(rawmd:Ast.Env.mutual_inductive_body)i(raw:Ast.Env.constructor_body):=
- nt_constructor [] 0(mkInd kn i)(nested_template_instance rawmd)false
+ nt_constructor [] None 0(mkInd kn i)(nested_template_instance rawmd)false
   (name_inductive_block kn #|rawmd.(Ast.Env.ind_bodies)| 0(nested_template_instance rawmd)raw.(Ast.Env.cstr_type)).
 Definition nested_block_openings_accessible declarations kn(rawmd:Ast.Env.mutual_inductive_body):Type:=
  Alli(fun i body=>All(fun raw=>Acc(nested_opening_frontier declarations kn)
   (nested_constructor_request kn rawmd i raw))body.(Ast.Env.ind_ctors))0 rawmd.(Ast.Env.ind_bodies).
+Lemma nested_block_openings_accessible_all declarations kn rawmd :
+ nested_block_openings_accessible declarations kn rawmd.
+Proof.
+ unfold nested_block_openings_accessible. generalize 0. induction(Ast.Env.ind_bodies rawmd)as[|body bodies ih];intro start;constructor;[|exact(ih(S start))].
+ induction(Ast.Env.ind_ctors body);constructor;[apply nested_opening_frontier_wf|assumption].
+Qed.
 Section Certificate.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
@@ -125,5 +130,15 @@ Corollary nested_checked_block_opening_domain rawmd
 Proof.
  apply nested_exhaustive_block_domain.
  eapply nested_checked_block_opening_certificate;eassumption.
+Qed.
+Corollary nested_checked_block_domain rawmd
+ (instance:nested_template_instance rawmd=abstract_ind_instance md)
+ (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
+ (inputs:All2i(fun i raw body=>All2(nested_constructor_input(Σ:=Σ)kn md i)
+  raw.(Ast.Env.ind_ctors)body.(ind_ctors))0 rawmd.(Ast.Env.ind_bodies)md.(ind_bodies)):
+ defined(template_nested_exhaustive_block declarations kn rawmd).
+Proof.
+ exact(nested_checked_block_opening_domain rawmd instance bodycount inputs
+   (nested_block_openings_accessible_all _ _ rawmd)).
 Qed.
 End Certificate.

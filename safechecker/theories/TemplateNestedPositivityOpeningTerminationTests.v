@@ -18,8 +18,8 @@ Definition phase_binder := {|binder_name:=nAnon;binder_relevance:=Relevant|}.
 Definition phase_self := Ast.tInd(mkInd phase_name 0) [].
 Definition phase_lambda := Ast.tLambda phase_binder phase_self (Ast.mkApps(Ast.tRel 0)[Ast.tRel 0]).
 Definition phase_omega := Ast.mkApps phase_lambda [phase_lambda].
-Definition phase_loop := nt_argument [] 0 phase_omega.
-Definition phase_terminal := nt_argument [] 0 (Ast.tLambda phase_binder phase_self phase_omega).
+Definition phase_loop := nt_argument [] None 0 phase_omega.
+Definition phase_terminal := nt_argument [] None 0 (Ast.tLambda phase_binder phase_self phase_omega).
 
 Lemma phase_loop_reduces : nested_template_reduct [] phase_omega=Some phase_omega.
 Proof. vm_compute. reflexivity. Qed.

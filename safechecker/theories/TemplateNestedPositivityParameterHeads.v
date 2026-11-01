@@ -46,11 +46,11 @@ Qed.
 
 Inductive nested_inspection_heads_extension :
  nested_template_request -> nested_template_request -> Prop :=
-| nihe_argument small large depth t : incl small large ->
- nested_inspection_heads_extension(nt_argument small depth t)(nt_argument large depth t)
-| nihe_constructor small large depth head u reduce t : incl small large ->
- nested_inspection_heads_extension(nt_constructor small depth head u reduce t)
-   (nt_constructor large depth head u reduce t).
+| nihe_argument small large bound depth t : incl small large ->
+ nested_inspection_heads_extension(nt_argument small bound depth t)(nt_argument large bound depth t)
+| nihe_constructor small large bound depth head u reduce t : incl small large ->
+ nested_inspection_heads_extension(nt_constructor small bound depth head u reduce t)
+   (nt_constructor large bound depth head u reduce t).
 
 Lemma nested_heads_incl_cons (head:nested_template_head) small large
  (included:incl small large):incl(head::small)(head::large).
@@ -100,19 +100,19 @@ Corollary nested_argument_candidate_heads small large depth t
  (included:incl small large)
  (computed:nested_parameter_holds(nested_argument_candidate declarations constraints kn small depth)t):
  nested_parameter_holds(nested_argument_candidate declarations constraints kn large depth)t.
-Proof. eapply nested_typed_inspection_heads_accessible;[exact computed|now constructor]. Qed.
+Proof. intro bound. eapply nested_typed_inspection_heads_accessible;[exact(computed bound)|now constructor]. Qed.
 
 Corollary nested_constructor_candidate_heads small large depth head u t
  (included:incl small large)
  (computed:nested_parameter_holds(nested_constructor_candidate declarations constraints kn small depth head u)t):
  nested_parameter_holds(nested_constructor_candidate declarations constraints kn large depth head u)t.
-Proof. eapply nested_typed_inspection_heads_accessible;[exact computed|now constructor]. Qed.
+Proof. intro bound. eapply nested_typed_inspection_heads_accessible;[exact(computed bound)|now constructor]. Qed.
 
 (** An active recursive head is terminal for argument inspection regardless
     of its supplied arguments. This states termination, not acceptance. *)
-Lemma nested_typed_argument_active_accessible (heads:list nested_template_head) depth ind u args
+Lemma nested_typed_argument_active_accessible (heads:list nested_template_head) (bound : nested_bound) depth ind u args
  (active:existsb(fun h=>eqb h(ind,u))heads=true):
- Acc descent(nt_argument heads depth(Ast.mkApps(Ast.tInd ind u)args)).
+ Acc descent(nt_argument heads bound depth(Ast.mkApps(Ast.tInd ind u)args)).
 Proof.
  constructor. intros child edge. destruct args;cbn[Ast.mkApps]in edge;
  inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
@@ -124,8 +124,8 @@ Proof.
  all: congruence.
 Qed.
 
-Lemma nested_typed_constructor_inductive_accessible heads depth head u reduce ind v args:
- Acc descent(nt_constructor heads depth head u reduce(Ast.mkApps(Ast.tInd ind v)args)).
+Lemma nested_typed_constructor_inductive_accessible heads bound depth head u reduce ind v args:
+ Acc descent(nt_constructor heads bound depth head u reduce(Ast.mkApps(Ast.tInd ind v)args)).
 Proof.
  constructor. intros child edge. destruct args;cbn[Ast.mkApps]in edge;
  inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
