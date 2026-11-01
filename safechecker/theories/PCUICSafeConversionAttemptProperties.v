@@ -888,7 +888,7 @@ Lemma irrelevant_annotation {Γ ds idx args narg a T Targ}
  (irrelevant : is_irrelevant typing Σ Γ Targ) : a.(aa_sdom) = Sort.sSProp.
 Proof.
  destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [argument sorted].
- destruct irrelevant as [s [sortedT relevance]].
+ destruct irrelevant as [s [sortedT [relevance]]].
  destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
  pose proof (PCUICNormalComplete.chain_sort_indices w norm inj
    (typing_unique w Γ _ _ _ inferred argument) sortedT sorted) as sorts.
@@ -898,7 +898,7 @@ Lemma irrelevant_argument_sprop {Γ a A sA Tq}
  (argument : typing Σ Γ a A) (sorted : typing Σ Γ A (tSort sA))
  (inferred : typing Σ Γ a Tq) (irrelevant : is_irrelevant typing Σ Γ Tq) : Sort.is_sprop sA = true.
 Proof.
- destruct irrelevant as [s [sortedT relevance]].
+ destruct irrelevant as [s [sortedT [relevance]]].
  destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
  pose proof (PCUICNormalComplete.chain_sort_indices w norm inj
    (typing_unique w Γ _ _ _ inferred argument) sortedT sorted) as sorts.
@@ -927,7 +927,7 @@ Proof.
    destruct typed as [typed].
    destruct (ComputationalSoundness.annotated_mkApps_argument
      (f := f) (args := [mk_app_annot na sa sb A B a]) (n := 0) typed eq_refl) as [argument sorted].
-   exact (sq (argument, existT _ sa (sorted, nonsprop_relevant sa sprop))).
+   exact (sq (argument, existT _ sa (sorted, box (nonsprop_relevant sa sprop)))).
  - eapply boolean_cases_progress; intro sprop; [discriminate|].
    exfalso. destruct typed as [typed].
    destruct (ComputationalSoundness.annotated_mkApps_argument
@@ -1027,7 +1027,7 @@ Proof.
    intros q position. eapply rgp_fix; [apply decompose_app_mkApps; reflexivity|exact e|exact selected| |exact position].
    destruct typed as [typed].
    destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [argument sorted].
-   exact (sq (argument, existT _ annot.(aa_sdom) (sorted, relevant))).
+   exact (sq (argument, existT _ annot.(aa_sdom) (sorted, box relevant))).
  - apply guarded_neutral_body_fix_total. eapply computational_fix_head_irrel_total; [eassumption|eassumption|].
    destruct typed as [typed]. eapply irrelevant_annotation; eassumption.
  - assert (neutral : TypingCertificates.whne Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))
@@ -1340,7 +1340,7 @@ Lemma annotated_relevant_argument {Γ t ds idx args narg a T Targ}
 Proof.
  rewrite shape in typed.
  destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [annotated sorted].
- destruct relevant as [s [sortedT relevance]].
+ destruct relevant as [s [sortedT [relevance]]].
  destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
  pose proof (PCUICNormalComplete.chain_sort_indices w norm inj
    (typing_unique w Γ _ _ _ argument annotated) sortedT sorted) as sorts.

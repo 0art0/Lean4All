@@ -188,7 +188,7 @@ Proof.
  intro execution.
   assert (wfAr : wf (arities_env Σ kn md)).
   { destruct Σ as [[univs source retro] udecl]. cbn in *. subst udecl.
-    exact (wf_arities_env wfΣ.1 wfΣ.2 fresh universesValid valid). }
+    exact (wf_arities_env (unbox wfΣ.1) wfΣ.2 fresh universesValid valid). }
   pose proof (signature := completed_mutual_signature_trans kn md raw erased).
   assert (rawown : raw.(Ast.Env.ind_universes) = Σ.2).
   { pose proof (equal := f_equal signature_universes signature). cbn in equal. now rw equal. }

@@ -63,7 +63,7 @@ Proof.
   2: { exfalso. apply bad. now rw universes. }
   pose (Σ := (mk_global_env univs ds retro, universes_decl_of_decl d) : global_env_ext).
   pose proof (retroI := retroknowledge_wellformed_of_env Σ hprefix).
-  assert (wfΣ : wf Σ) by exact (hunivs, wfds).
+  assert (wfΣ : wf Σ) by exact (box hunivs, wfds).
   destruct resources as [injectivity normalization comparison guardCorrect].
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
@@ -132,9 +132,9 @@ Proof.
   destruct (trans_global_decls ds) as [decls|] eqn:translated; [|discriminate].
   cbn in erased. injection erased as <-.
   unfold direct_kernel_environment, direct_global_environment. cbn.
-  destruct (on_global_univs_dec univs) as [universes|bad]; [|exact (False_rect _ (bad valid.1))].
+  destruct (on_global_univs_dec univs) as [universes|bad]; [|exact (False_rect _ (bad (unbox valid.1)))].
   eapply direct_bind_some.
-  - exact (direct_kernel_declarations_complete guard resources complete univs retro valid.1 ds decls valid.2 ordinary translated hdecls).
+  - exact (direct_kernel_declarations_complete guard resources complete univs retro (unbox valid.1) ds decls valid.2 ordinary translated hdecls).
   - apply hasdef_ret.
 Qed.
 

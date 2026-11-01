@@ -778,7 +778,7 @@ Proof using All.
         { unfold ind_telescope. rw -rev_subst_instance.
           now rw subst_instance_two_context. }
         rw !map_app etel in cw. exact cw.
-      - now eapply subst_equal_inst_inst; [tc|].
+      - constructor. now eapply subst_equal_inst_inst; [tc|].
       - apply eq_ctx_names_refl.
       - pose proof (h := IHpret _ _ _ cu cu' hcmp).
         rw subst_instance_app_ctx in h.

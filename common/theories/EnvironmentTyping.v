@@ -1334,10 +1334,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
        exactly as [All_local_env] would leave them. *)
     Fixpoint type_local_ctx Σ (Γ Δ : context) (u : sort) : Type :=
       match Δ with
-      | [] => wf_sort Σ u
+      | [] => Box (wf_sort Σ u)
       | {| decl_name := na; decl_body := None; decl_type := t; decl_sort := s |} :: Δ =>
           type_local_ctx Σ Γ Δ u ×
-          P Σ (Γ ,,, Δ) (TypUnivRel t s na.(binder_relevance)) × (s = u)
+          P Σ (Γ ,,, Δ) (TypUnivRel t s na.(binder_relevance)) × Box (s = u)
       | {| decl_body := Some _; |} as d :: Δ =>
           type_local_ctx Σ Γ Δ u × P Σ (Γ ,,, Δ) (j_decl_s d (Some d.(decl_sort)))
       end.
@@ -1347,10 +1347,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       | [], [] => unit
       | {| decl_name := na; decl_body := None; decl_type := t; decl_sort := s |} :: Δ, u :: us =>
         sorts_local_ctx Σ Γ Δ us ×
-        P Σ (Γ ,,, Δ) (TypUnivRel t s na.(binder_relevance)) × (s = u)
+        P Σ (Γ ,,, Δ) (TypUnivRel t s na.(binder_relevance)) × Box (s = u)
       | {| decl_body := Some _ |} as d :: Δ, us =>
         sorts_local_ctx Σ Γ Δ us × P Σ (Γ ,,, Δ) (j_decl_s d (Some d.(decl_sort)))
-      | _, _ => False
+      | _, _ => Empty_set
       end.
 
     Implicit Types (mdecl : mutual_inductive_body) (idecl : one_inductive_body) (cdecl : constructor_body).
@@ -1597,7 +1597,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         In PCUIC these comparisons are equivalent to typing their sources.
         Every structural/computational rule excludes SProp proof inhabitants. *)
     Definition nested_comparison_nonproof Σ Γ t :=
-      ∑ A s, (Pcmp Σ Γ Conv t t A × Pcmp Σ Γ Conv A A (tSort s)) × (s <> sSProp).
+      ∑ A s, (Pcmp Σ Γ Conv t t A × Pcmp Σ Γ Conv A A (tSort s)) × Box (s <> sSProp).
 
     Definition nested_comparison_uniform Σ Γ :=
       All2 (fun arg formal => ∑ A, Pcmp Σ Γ Conv arg formal A).
@@ -2016,7 +2016,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         on_projs_all : #|idecl.(ind_projs)| = context_assumptions (cstr_args cdecl);
         (** There are as many projections as (non-let) constructor arguments *)
 
-        on_projs : Alli (on_projection mdecl idecl mind i cdecl) 0 idecl.(ind_projs) }.
+        on_projs : Alli (fun k p => Box (on_projection mdecl idecl mind i cdecl k p)) 0 idecl.(ind_projs) }.
 
     (** As in Rocq, a propositional argument counts as living in [Set], so it
         fits in every predicative inductive sort. *)
@@ -2082,17 +2082,17 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
     Definition check_ind_sorts (Σ : global_env_ext)
               kelim (ctors : list constructor_body) cdecls ind_finite ind_sort : Type :=
-      ((is_allowed_ind_elimination kelim ind_sort = true) \/
+      Box ((is_allowed_ind_elimination kelim ind_sort = true) \/
         (kelim = None /\ cdecls = [])) ×
-      match Sort.to_family ind_sort with
+      Box (match Sort.to_family ind_sort with
       | Sort.fSProp =>
-        (check_sprop_elimination kelim ctors : Type)
+        (check_sprop_elimination kelim ctors : Prop)
       | Sort.fProp =>
-        (ind_eliminations_subset kelim (elim_sort_prop_ind ind_finite cdecls) : Type)
+        (ind_eliminations_subset kelim (elim_sort_prop_ind ind_finite cdecls) : Prop)
       | Sort.fType =>
         (** Predicative constructor arguments are bounded by the inductive sort. *)
         check_constructors_smaller Σ cdecls ind_sort
-      end.
+      end).
 
     Record on_ind_body Σ mind mdecl i idecl :=
       { (** The type of the inductive must be an arity, sharing the same params
@@ -2121,10 +2121,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         (** Projections, if any, are well-typed *)
         onProjections :
           match idecl.(ind_projs), idecl.(ind_ctors) return Type with
-          | [], _ => True
+          | [], _ => unit
           | _, [ o ] =>
               on_projections mdecl mind i idecl idecl.(ind_indices) o
-          | _, _ => False
+          | _, _ => Empty_set
           end;
 
         (** The universes and elimination sorts must be correct w.r.t.
@@ -2245,7 +2245,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
     Definition on_constant_decl Σ kn d :=
       P Σ [] (TermoptTypRel d.(cst_body) d.(cst_type) d.(cst_relevance))
-      × on_quot_decl Σ kn d.
+      × Box (on_quot_decl Σ kn d).
 
     Definition on_global_decl Σ kn decl :=
       match decl with
@@ -2313,10 +2313,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       consistent cstrs.
 
     Definition on_global_env (g : global_env) : Type :=
-      on_global_univs g.(universes) × on_global_decls g.(universes) g.(retroknowledge) g.(declarations).
+      Box (on_global_univs g.(universes)) × on_global_decls g.(universes) g.(retroknowledge) g.(declarations).
 
     Definition on_global_env_ext (Σ : global_env_ext) :=
-      on_global_env Σ.1 × on_udecl Σ.(universes) Σ.2.
+      on_global_env Σ.1 × Box (on_udecl Σ.(universes) Σ.2).
 
     Lemma on_global_env_ext_empty_ext g :
       on_global_env g -> on_global_env_ext (empty_ext g).
@@ -2326,7 +2326,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - unfold levels_of_udecl. intros x e. lsets.
       - unfold constraints_of_udecl. intros x e. ucsets.
       - unfold satisfiable_udecl, univs_ext_constraints, constraints_of_udecl, fst_ctx, fst => //.
-        destruct H as ((cstrs & _ & consistent) & decls).
+        destruct H as [[Hglob] decls]. destruct Hglob as (cstrs & _ & consistent).
         destruct consistent; eexists.
         intros v e. specialize (H v e); tea.
     Qed.
@@ -2373,12 +2373,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       forward IHΔ => //=; [].
       destruct Hexists as [? Hexists].
       all: destruct a as [na [b|] ty].
-      all: repeat match goal with H : _ × _ |- _ => destruct H end.
+      all: repeat match goal with H : _ × _ |- _ => destruct H | H : Box _ |- _ => destruct H end.
       all: repeat split; eauto.
       all: simpl in *.
       all: first [ eapply IHΔ; clear IHΔ | apply HP; clear HP ]; tea.
       all: eapply All_impl; tea => //=; intros.
-      all: repeat match goal with H : _ × _ |- _ => destruct H end => //=. }
+      all: repeat match goal with H : _ × _ |- _ => destruct H | H : Box _ |- _ => destruct H end => //=. }
   Qed.
 
   Lemma type_local_ctx_impl {cf : checker_flags} (P Q : global_env_ext -> context -> judgment -> Type) Σ Σ' Γ Δ u :
@@ -2387,9 +2387,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (forall Γ j, P Σ Γ j -> Q Σ' Γ j) ->
     type_local_ctx Q Σ' Γ Δ u.
   Proof.
-    intros HP HPQ. revert HP; induction Δ in Γ, HPQ |- *; simpl; auto.
-    destruct a as [na [b|] ty].
-    all: intros (? & ?); now split.
+    intros HP HPQ Hmap. induction Δ in Γ, HP |- *; simpl in *.
+    - exact (box_map (HPQ u) HP).
+    - destruct a as [na [b|] ty]; cbn in HP |- *.
+      all: destruct HP as [Hctx Hdecl]; split; [now apply IHΔ|].
+      + exact (Hmap _ _ Hdecl).
+      + destruct Hdecl as [Hdecl Heq]. exact (Hmap _ _ Hdecl, Heq).
   Qed.
 
   Lemma sorts_local_ctx_impl_gen Σ Γ Δ u args P :
@@ -2407,12 +2410,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       forward IHΔ => //=; []; cbn in *.
       destruct Hexists as [? Hexists].
       destruct a as [na [b|] ty]; [ | destruct u ].
-      all: repeat match goal with H : _ × _ |- _ => destruct H end.
+      all: repeat match goal with H : _ × _ |- _ => destruct H | H : Box _ |- _ => destruct H end.
       all: repeat split; eauto.
       all: simpl in *.
       all: first [ eapply IHΔ; clear IHΔ | apply HP; clear HP ]; tea.
       all: eapply All_impl; tea => //=; intros.
-      all: repeat match goal with H : _ × _ |- _ => destruct H end => //=. }
+      all: repeat match goal with H : _ × _ |- _ => destruct H | H : Box _ |- _ => destruct H end => //=. }
   Qed.
 
   Lemma sorts_local_ctx_impl (P Q : global_env_ext -> context -> judgment -> Type) Σ Σ' Γ Δ u :
@@ -2671,7 +2674,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Proof.
     intros XP XPar Xu Xc Xpos Xretro Xlookup Xv.
     destruct d; simpl.
-    - destruct Xv as [Xv Xq]. split; [apply XP => //|].
+    - destruct Xv as [Xv [Xq]]. split; [apply XP => //|]. constructor.
       move: Xq. rw /on_quot_decl. destruct c.(cst_quot) as [k|] => //.
       intros [hb [hu [hs hn]]]. split; [exact hb|]. split; [exact hu|].
       split; [eapply quot_schema_extends; eassumption|].
@@ -2717,8 +2720,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           intros; apply XPar => //.
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
-        destruct X1 as [permissions bounds]. split; [exact permissions|].
-        destruct Sort.to_family; auto.
+        destruct X1 as [permissions [bounds]]. split; [exact permissions|].
+        constructor. destruct Sort.to_family; auto.
       + apply (ind_relevance_compat X).
   Qed.
 
@@ -2780,10 +2783,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + exact X.(ind_type_sort_eq).
       + apply XP. exact X.(onArity).
       + constructor.
-      + exact I.
+      + exact tt.
       + rw /check_ind_sorts /=.
-        split; [right; split; reflexivity|].
-        destruct Sort.to_family; constructor.
+        split; [constructor; right; split; reflexivity|].
+        constructor. destruct Sort.to_family; constructor.
       + apply (ind_relevance_compat X).
     - eapply All_local_env_impl with (1 := onP). intros; apply XP => //.
     - exact onNP.

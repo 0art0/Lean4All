@@ -35,7 +35,7 @@ Proof.
  destruct(eqb_specT name kn) as [same|other].
  - subst name. injection found as same. subst declaration.
    exists(mk_global_env univs decls retro). split.
-   + split; [exact(universes,checked)|exact (on_udecl_udecl _ _ _ _ _ _ data)].
+   + split; [exact(universes,checked)|exact (box (on_udecl_udecl _ _ _ _ _ _ data))].
    + split.
      * apply fresh_global_iff_lookup_global_None. exact (kn_fresh _ _ _ _ _ _ data).
      * split.
@@ -61,7 +61,7 @@ Lemma nested_checking_prefix_sources (prefix:global_env) name md body
  body.(ind_ctors).
 Proof.
  assert(staged:wf(arities_env (prefix,md.(ind_universes)) name md)).
- { destruct prefix as [univs declarations retro]. destruct valid as [[universes declarations_valid] legal].
+ { destruct prefix as [univs declarations retro]. destruct valid as [[[universes] declarations_valid] [legal]].
    eapply wf_arities_env; try eassumption.
    now apply fresh_global_iff_lookup_global_None. }
  split; [exact staged|].

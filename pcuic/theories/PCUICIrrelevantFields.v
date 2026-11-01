@@ -73,7 +73,7 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (hsort := irrelevant_ind_sort hd hr).
   assert (hkelim : id.(ind_kelim) = Some IntoAny).
   { pose proof (h := helim Sort.type0). destruct id.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity. }
-  pose proof (hs := (ind_sorts (on_declared_inductive hd).2).2).
+  pose proof (hs := unbox (ind_sorts (on_declared_inductive hd).2).2).
   rw hsort in hs. cbn in hs. rw hkelim in hs.
   destruct id.(ind_ctors) as [|x [|y l]]; cbn in hn, hs; try discriminate hn; try contradiction.
   now injection hn as <-.
@@ -87,7 +87,7 @@ Proof using wfΣ gc gcc positivity_stable.
   intros hd hr helim hn.
   pose proof (hsort := irrelevant_ind_sort hd hr).
   pose proof (hctors := irrelevant_ind_singleton hd hr helim hn).
-  pose proof (hs := (ind_sorts (on_declared_inductive hd).2).2).
+  pose proof (hs := unbox (ind_sorts (on_declared_inductive hd).2).2).
   rw hsort in hs. cbn in hs.
   assert (hkelim : id.(ind_kelim) = Some IntoAny).
   { pose proof (h := helim Sort.type0). destruct id.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity. }
@@ -105,7 +105,7 @@ Proof.
   induction Δ as [|[na [b|] A sd] Δ ih] in us |- *; intros sorted proofs; [constructor| |].
   - destruct sorted as [tail typed]. constructor; [discriminate|now apply (ih _ tail)].
   - destruct us as [|u us]; [contradiction|].
-    destruct sorted as [tail [typed equal]]. move/andP: proofs => [proofs rest].
+    destruct sorted as [tail [typed [equal]]]. move/andP: proofs => [proofs rest].
     constructor; [|exact (ih _ tail rest)]. intros _. cbn in equal. subst sd.
     destruct typed as [_ [v [_ [[same relevance]]]]]. cbn in same. subst v.
     destruct na as [name [|]]; try discriminate proofs.
@@ -172,7 +172,7 @@ Proof.
   - destruct us; [reflexivity|contradiction].
   - exact (ih _ sorted.1 (Forall_inv_tail proofs)).
   - destruct us as [|u us]; [contradiction|].
-    destruct sorted as [tail [typed equal]].
+    destruct sorted as [tail [typed [equal]]].
     pose proof (field := Forall_inv proofs eq_refl). cbn in field, equal. subst sd u.
     cbn. exact (ih _ tail (Forall_inv_tail proofs)).
 Qed.

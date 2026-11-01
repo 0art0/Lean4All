@@ -1045,7 +1045,7 @@ Ltac rename_fix_cumul rule guard_rename wf_rename :=
       relativize (lift0 _ _); [exact icbod|];
       len; rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk;
       f_equal; apply (rename_ext _ _ (shiftn0 f))
-    | exact hrarg | exact hname | exact hsort ] ].
+    | exact (unbox hrarg) | exact (unbox hname) | exact (unbox hsort) ] ].
 
 (** Renaming commutes with the type of a primitive value: a scalar's type is a
     constant and an array's type applies the array constant to the element
@@ -1671,9 +1671,9 @@ Proof.
         relativize (lift0 _ _); [exact icbod|].
         len. rw -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
         f_equal. apply (rename_ext _ _ (shiftn0 f)).
-      * exact hrarg.
-      * exact hname.
-      * exact hsort.
+      * exact (unbox hrarg).
+      * exact (unbox hname).
+      * exact (unbox hsort).
     + eapply (fix_obligations_All_rename Σ wfΣ Γ mfix f g1 hob1); [|obligations_typed].
       intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_rename ob_pi_rename ob_pi_sort_inst. exact (ih _ _ _ hf, ihs _ _ _ hf).
     + eapply (fix_obligations_All_rename Σ wfΣ Γ mfix' f g2 hob2); [|obligations_typed].

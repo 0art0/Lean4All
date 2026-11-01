@@ -246,8 +246,8 @@ Lemma template_split_recursive_body_entry d e nT nTl nx nU nUl ny
  (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv d.(dtype) e.(dtype) (tSort d.(dsort)) ×
    cumulSpec0 typing Σ (Γ ,,, fix_context block) Conv d.(dbody) e.(dbody)
      (lift0 #|fix_context block| d.(dtype)) ×
-   (d.(rarg) = e.(rarg)) × eq_binder_annot d.(dname) e.(dname) ×
-   compare_sort Σ Conv d.(dsort) e.(dsort) ∥).
+   Box (d.(rarg) = e.(rarg)) × Box (eq_binder_annot d.(dname) e.(dname)) ×
+   Box (compare_sort Σ Conv d.(dsort) e.(dsort)) ∥).
 Proof.
  destruct types as [index [names [types]]].
  pose (left_type := C.deep_type_has_type Σ _ _ _ _ typeL).
@@ -277,7 +277,7 @@ Proof.
      |symmetry; exact (template_binder_relevance_sort declR)|exact computed].
  - split.
    + intro accepted. destruct (proj1 correct accepted) as [bodies].
-     exact (sq (types, (bodies, (index, (names, sorts))))).
+     exact (sq (types, (bodies, (box index, (box names, box sorts))))).
    + intros [entry]. apply (proj2 correct). exact (sq entry.2.1).
 Qed.
 
@@ -380,7 +380,7 @@ Proof.
    + unfold TemplateSplit.recursive_block. apply template_backend_and_false. exact types_run.
    + split; [discriminate|]. intros [converted]. apply (proj2 types_correct).
      apply sq. eapply All2_impl; [exact converted|].
-     intros d e [types [bodies [index [names sorts]]]].
+     intros d e [types [bodies [[index] [[names] [sorts]]]]].
      exact (conj index (conj names (sq types))).
 Qed.
 End Blocks.

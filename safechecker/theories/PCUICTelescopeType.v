@@ -113,7 +113,7 @@ Proof.
   destruct (All_local_env_tip hw) as [hwΔ hd].
   destruct d as [na [b|] ty ds]; cbn in hd |- *.
   - exact (ih hwΔ, hd).
-  - exact (ih hwΔ, (hd, eq_refl)).
+  - exact (ih hwΔ, (hd, box eq_refl)).
 Qed.
 
 (** ** An inductive's arity
@@ -187,8 +187,8 @@ Lemma check_ind_sorts_none finite s :
   check_ind_sorts Σ None [] [] finite s.
 Proof.
   unfold check_ind_sorts.
-  split; [right; split; reflexivity|].
-  destruct (Sort.to_family s); constructor.
+  split; [constructor; right; split; reflexivity|].
+  constructor. destruct (Sort.to_family s); constructor.
 Qed.
 
 Lemma on_ind_body_arity {kn mdecl i params indices s name kelim r} :
@@ -206,7 +206,7 @@ Proof.
   - cbn. rw eparams. reflexivity.
   - exact (arity_on_type_rel hw hs).
   - exact All2_nil.
-  - exact Logic.I.
+  - exact tt.
   - exact (check_ind_sorts_none _ _).
   - exact hrel.
 Qed.

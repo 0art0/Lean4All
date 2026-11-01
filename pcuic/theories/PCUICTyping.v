@@ -48,7 +48,7 @@ Lemma check_ind_elimination Σ kelim ctors cdecls finite s :
   cdecls <> [] -> check_ind_sorts Σ kelim ctors cdecls finite s ->
   is_allowed_ind_elimination kelim s = true.
 Proof.
-  intros nonempty [permissions bounds].
+  intros nonempty [[permissions] bounds].
   destruct permissions as [allowed|[_ empty]]; [exact allowed|contradiction].
 Qed.
 
@@ -61,7 +61,7 @@ Lemma check_completed_ind_elimination Σ kelim ctors cdecls finite s :
   check_ind_sorts Σ (Some kelim) ctors cdecls finite s ->
   is_allowed_elimination kelim s = true.
 Proof.
-  intros [[allowed|[unfinished _]] _];
+  intros [[[allowed|[unfinished _]]] _];
     [exact allowed|discriminate unfinished].
 Qed.
 
@@ -347,7 +347,7 @@ Defined.
 Global Hint Resolve has_sort_isTypeRel : pcuic.
 
 Definition isWfArity {cf:checker_flags} {gc : GuardChecker} Σ (Γ : context) T :=
-  (isType Σ Γ T × { ctx & { s & (destArity [] T = Some (ctx, s)) } }).
+  (isType Σ Γ T × { ctx & { s & Box (destArity [] T = Some (ctx, s)) } }).
 
 Definition tybranches {cf} {gc : GuardChecker} Σ Γ ci mdecl idecl p ps ptm n ctors brs :=
   All2i
@@ -575,7 +575,7 @@ Existing Class wf.
 
 Lemma wf_env_non_var_levels (Σ : global_env) `{checker_flags} {gc : GuardChecker} (hΣ : ∥ wf Σ ∥) :
   LS.For_all (negb ∘ Level.is_var) (PCUICLookup.global_levels Σ).
-Proof. now destruct hΣ as [[[_ [? _]] _]]. Qed.
+Proof. destruct hΣ as [[[Hglob] decls]]. now destruct Hglob as [_ [? _]]. Qed.
 
 Definition wf_ext `{checker_flags} {gc : GuardChecker} := on_global_env_ext (lift_typing typing).
 Existing Class wf_ext.
@@ -590,7 +590,7 @@ Coercion wf_ext_wf : wf_ext >-> wf.
 
 Lemma wf_ext_consistent {cf:checker_flags} {gc : GuardChecker} Σ :
   wf_ext Σ -> consistent Σ.
-Proof. intros [_ [_ [_ ?]]]. assumption. Qed.
+Proof. intros [_ [hu]]. destruct hu as [_ [_ consistent]]. exact consistent. Qed.
 #[local] Hint Resolve wf_ext_consistent : core.
 
 (** ** The environment a constructor is typed in is well formed
@@ -621,11 +621,11 @@ Proof.
   - exact X.(ind_type_sort_eq).
   - exact X.(onArity).
   - constructor.
-  - exact I.
+  - exact tt.
   - (* No constructor sorts need checking, and no elimination is permitted. *)
     unfold check_ind_sorts. cbn.
-    split; [right; split; reflexivity|].
-    destruct Sort.to_family; constructor.
+    split; [constructor; right; split; reflexivity|].
+    constructor. destruct Sort.to_family; constructor.
   - exact X.(ind_relevance_compat).
 Qed.
 
@@ -653,7 +653,7 @@ Lemma wf_arities_env `{cf : checker_flags} {gc : GuardChecker} {univs retro Σde
         kn mdecl).1.
 Proof.
   intros hu hd hfresh hudecl X.
-  split; [exact hu|]. cbn. constructor; [exact hd|]. constructor.
+  split; [exact (box hu)|]. cbn. constructor; [exact hd|]. constructor.
   - exact hfresh.
   - exact hudecl.
   - exact (on_inductive_arities X).
@@ -1032,9 +1032,9 @@ Proof.
     red. cbn. do 2 red in wfΣ. cbn in wfΣ.
     destruct Σ as [univs Σ]; cbn in *.
     set (Σg:= {| universes := univs; declarations := Σ |}) in *.
-    destruct wfΣ; split => //.
-    unfold Σg in o |- *; cbn in o.
-    rename o into ongu. rename o0 into o. cbn in o |- *.
+    destruct wfΣ as [ongu o]; split => //.
+    unfold Σg in ongu |- *; cbn in ongu.
+    cbn in o |- *.
     destruct o. { constructor. }
     rename o0 into Xg.
     set (wfΣ := (ongu, o) : on_global_env (lift_typing typing) {| universes := univs; declarations := Σ |}).
@@ -1059,7 +1059,7 @@ Proof.
            indices are typed in is well formed, whatever the block. *)
         assert (wfar : wf (arities_env (Σ', udecl) kn m).1)
           by (subst Σ' udecl;
-              exact (wf_arities_env ongu o kn_fresh on_udecl_udecl Xg)).
+              exact (wf_arities_env (unbox ongu) o kn_fresh on_udecl_udecl Xg)).
         destruct Xg as [onI onP onNP]; constructor; eauto.
         { (* The block's bodies.  Two induction hypotheses are needed, and the
              general [IH] is kept for that reason: one at the tail environment,

@@ -805,7 +805,7 @@ Proof.
     try (intros proofNF eProof; discriminate eProof); try assumption.
   - intros proofNF eProof. exfalso. exact (IHh3 proofNF eProof).
   - intros p ep. split; [exact t0|].
-    exists sSProp. split; [exact (deep_type_has_type Σ Γ A nA sSProp h)|reflexivity].
+    exists sSProp. split; [exact (deep_type_has_type Σ Γ A nA sSProp h)|constructor; reflexivity].
 Qed.
 
 Definition normalization_proof_type {cf : checker_flags} {gc : GuardChecker} Σ j : Type :=
@@ -4075,7 +4075,7 @@ Proof.
   destruct hside' as [eqnpars' wfpred' cu' wfpctx' convpctx' allowelim'
                       elimrel' indinst' notcofin' noprojs' eqindices' eqsort'].
   rw (case_predicate_context_eq convpctx) in hret.
-  refine (cumul_ctx_inst_impl hargs (fun _ _ _ h => h.1), (hu, (_, hret))).
+  refine (cumul_ctx_inst_impl hargs (fun _ _ _ h => h.1), (box hu, (_, hret))).
   etransitivity; [exact convpctx|]. symmetry. exact convpctx'.
 Qed.
 
@@ -4626,9 +4626,9 @@ Theorem deep_mfix_comparison {cf : checker_flags} {gc : GuardChecker}
     cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
     cumulSpec0 typing Σ (Γ ,,, Ξ) Conv d.(dbody) d'.(dbody)
       (lift0 #|Ξ| d.(dtype)) ×
-    d.(rarg) = d'.(rarg) ×
-    eq_binder_annot d.(dname) d'.(dname) ×
-    compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix'.
+    Box (d.(rarg) = d'.(rarg)) ×
+    Box (eq_binder_annot d.(dname) d'.(dname)) ×
+    Box (compare_sort Σ Conv d.(dsort) d'.(dsort))) mfix mfix'.
 Proof.
   induction mfix as [|d ds ih];
     intros mfix' nds nds' hm hmΞ hL hR e hsound.
@@ -4655,7 +4655,7 @@ Proof.
       destruct hsound as [hTy [hBody hrestSound]].
       constructor; [|exact (ih ds' nds0 nds0' hm hmΞ hrest hrest' eTail
         hrestSound)].
-      refine (hTy Γ Δ _ _ nty' _ _ hm hty hty' eType, (_, (eRarg, (eRel, _)))).
+      refine (hTy Γ Δ _ _ nty' _ _ hm hty hty' eType, (_, (box eRarg, (box eRel, box _)))).
       * exact (hBody (Γ ,,, Ξ) (Δ ,,, Ξ') _ _ _ _ nb' ntyl ntyl' _ _ _
           hmΞ hbody hbody' eBody (normal_derivation_typing Σ _ hbody)).
       * now apply normal_sort_eqb_spec.

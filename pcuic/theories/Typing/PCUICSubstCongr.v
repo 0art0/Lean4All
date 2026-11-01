@@ -752,7 +752,7 @@ Proof using All.
                (cs_cc h) (cs_wf h)).
     + (* cumul_predicate *)
       refine (hpty, (_, (_, _))).
-      * reflexivity.
+      * constructor. reflexivity.
       * reflexivity.
       * pose proof (hpeq2 := case_predicate_context_eq (ci := ci.(ci_ind))
                                (mdecl := mdecl) (idecl := idecl) (p := p) conv_pctx).

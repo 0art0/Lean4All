@@ -66,13 +66,13 @@ Lemma nested_typed_nonproof_to_comparison Γ t:
  nested_typed_nonproof Σ Γ t -> nested_comparison_nonproof(cumulSpec0 typing)Σ Γ t.
 Proof.
  intros[A[s[[typed sorted]nonproof]]]. exists A,s.
- split;[split;now apply cumul_Refl|exact nonproof].
+ split;[split;now apply cumul_Refl|exact (box nonproof)].
 Qed.
 Lemma nested_comparison_nonproof_to_typed Γ t:
  nested_comparison_nonproof(cumulSpec0 typing)Σ Γ t -> nested_typed_nonproof Σ Γ t.
 Proof.
  intros[A[s[[typed sorted]nonproof]]]. exists A,s.
- split;[split|exact nonproof].
+ split;[split|exact (unbox nonproof)].
  - exact(cumul_typing wfΣ _ _ _ _ _ typed).1.
  - exact(cumul_typing wfΣ _ _ _ _ _ sorted).1.
 Qed.
@@ -232,8 +232,8 @@ Lemma nested_typed_nonproof_excludes_proof Γ t P
 Proof.
  destruct nonproof as[A[s[[typed sorted]different]]].
  eapply(term_relevance_unique wfΣ hNorm hInj typed proof).
- - exists s. split;[exact sorted|]. destruct s;cbn in *;try congruence;reflexivity.
- - exists sSProp. split;[exact proposition|reflexivity].
+ - exists s. split;[exact sorted|]. constructor. destruct s;cbn in *;try congruence;reflexivity.
+ - exists sSProp. split;[exact proposition|constructor;reflexivity].
 Qed.
 Theorem nested_typed_proof_abstraction_identity owner marker u nrec parameters Γ t output P
  (abstracted:typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ t output):
@@ -257,5 +257,5 @@ Lemma nested_uniform_proof_parameter {cf:checker_flags}{gc:GuardChecker} {pc : P
  nested_typed_uniform_parameters Σ Γ[p][q].
 Proof.
  constructor;[|constructor]. exists P. apply cumul_PI;[exact typed_p|exact typed_q|].
- exists sSProp. split;[exact sorted|reflexivity].
+ exists sSProp. split;[exact sorted|constructor;reflexivity].
 Qed.

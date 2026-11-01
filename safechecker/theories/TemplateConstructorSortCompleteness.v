@@ -19,7 +19,7 @@ Proof.
   - destruct us; [reflexivity|contradiction].
   - exact (ih _ typed.1).
   - destruct us as [|u us]; [contradiction|].
-    destruct typed as [tail [_ equal]]. now rw (ih _ tail) equal.
+    destruct typed as [tail [_ [equal]]]. now rw (ih _ tail) equal.
 Qed.
 
 Lemma source_constructor_sorts {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)

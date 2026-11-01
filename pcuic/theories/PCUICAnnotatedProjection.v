@@ -154,7 +154,7 @@ Proof using All.
     assert (hplen : #|id.(ind_projs)| = nfields) by exact (on_projs_all _ _ _ _ _ _ hps).
     destruct (nth_error id.(ind_projs) k) as [pd|] eqn:hpd.
     2:{ apply nth_error_None in hpd. lia. }
-    pose proof (hp := nth_error_alli hpd (on_projs _ _ _ _ _ _ hps)).
+    pose proof (hp := unbox (nth_error_alli hpd (on_projs _ _ _ _ _ _ hps))).
     change (on_projection md id ind.(inductive_mind) ind.(inductive_ind) cd k pd) in hp.
     change (match nth_error fields (nfields - S k) with
       | Some d => on_proj md id ind.(inductive_mind) ind.(inductive_ind) k pd d
@@ -514,7 +514,7 @@ Lemma projection_field_data {pd k} :
       subst0 (rprojs w k ++ List.rev pars) A@[w]).
 Proof using hd hlenpars hps wfΣ gc gcc positivity_stable.
   intros hpd hk.
-  pose proof (hp := nth_error_alli hpd (on_projs _ _ _ _ _ _ hps)).
+  pose proof (hp := unbox (nth_error_alli hpd (on_projs _ _ _ _ _ _ hps))).
   change (match nth_error fields (nfields - S k) with
     | Some d => on_proj md id ind.(inductive_mind) ind.(inductive_ind) k pd d
     | None => False end) in hp.

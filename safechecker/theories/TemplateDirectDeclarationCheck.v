@@ -443,7 +443,7 @@ Proof.
   split.
   - split.
     + split; [exact tt|]. exists (quot_sort q m e k). split; [exact typed|]. constructor; split; [exact I|exact hrel].
-    + cbn. split; [reflexivity|]. split; [now apply PCUICEnvironment.quot_universesb_spec|].
+    + constructor. cbn. split; [reflexivity|]. split; [now apply PCUICEnvironment.quot_universesb_spec|].
       split; [|exact names]. unfold quot_schema. now rw hrq hrm hre.
   - unfold trans_constant_body, direct_constant_view. cbn. now rw hty.
 Qed.
@@ -468,7 +468,7 @@ Proof.
   destruct sound as [[A [b [[typed erasedA] erasedb]]]]. apply sq.
   exists {| cst_type := A; cst_body := b; cst_universes := raw.(Ast.Env.cst_universes);
     cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None |}. split.
-  - split; [|exact I].
+  - split; [|exact (box I)].
     destruct typed as [value [r [typeA [[equal rel]]]]]. cbn in equal, rel. subst r.
     split; [exact value|]. exists s. split; [exact typeA|]. constructor; split; [exact I|exact rel].
   - unfold trans_constant_body, direct_constant_view. rw erasedA erasedb. cbn. now rw plain.
@@ -612,7 +612,7 @@ Lemma direct_constant_declaration_complete (forward : direct_forward_translation
   exists s, direct_constant_declaration declarations universes valid_sort valid_instance guard
     Σ.1.(retroknowledge) kn (trans_constant_body d) ↦ Some s.
 Proof.
-  destruct typed as [[body [s [sorted [[unused rel]]]]] quot].
+  destruct typed as [[body [s [sorted [[unused rel]]]]] [quot]].
   destruct d as [ty bd univs rl qt]. cbn in body, sorted, rel, quot.
   unfold direct_constant_declaration. cbn [Ast.Env.cst_quot trans_constant_body].
   split.

@@ -192,7 +192,7 @@ Proof.
     match goal with d : declared_constructor _ (?ind, _) ?mdecl ?idecl _ |- _ =>
       pose proof (node := ComputationalSoundness.annotated_ind_declared_relevance wfΣ (proj1 d) eq_refl sorted0) end.
     rewrite found, (template_translated_relevance _ _ _ _ _ _ one). f_equal.
-    destruct node as [s1 [hs hrel]].
+    destruct node as [s1 [hs [hrel]]].
     rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* cases: the case's own mark *)
     cbn [trans Untyped.template_relevance]. f_equal.
@@ -228,7 +228,7 @@ Proof.
     match goal with hd : declared_constant _ _ _, hinv : primitive_invariants _ _,
       hyps : primitive_typing_hyps typing _ _ _ |- _ =>
       pose proof (positive := prim_type_positive wfΣ (typing_wf_local sorted0) hd hinv hyps) end.
-    destruct (positive_type_relevant wfΣ positive sorted0) as [s' [hs' rel']].
+    destruct (positive_type_relevant wfΣ positive sorted0) as [s' [hs' [rel']]].
     destruct p as [? []]; cbn; rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs'), rel'; reflexivity.
   - (* conversion of the type *)
     match goal with c : cumulSpec0 _ _ _ Conv A B (tSort s), IH : forall s, typing _ _ A (tSort s) -> _ |- _ =>

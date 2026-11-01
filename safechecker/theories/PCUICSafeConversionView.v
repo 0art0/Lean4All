@@ -800,7 +800,7 @@ Proof.
   destruct (eq_dec t u) as [same|different].
   - exact (ViewReflexive same).
   - destruct s.
-    + apply ViewProof. sq. exists sSProp. exact (hAs, eq_refl).
+    + apply ViewProof. sq. exists sSProp. exact (hAs, box eq_refl).
     + exact (reduction_view Γ A t u).
     + exact (reduction_view Γ A t u).
 Defined.
@@ -1214,9 +1214,9 @@ Definition definition_body_relation Γ mfix (ds ds' : mfixpoint) : Type :=
       cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))
       × cumulSpec0 typing Σ (Γ ,,, fix_context mfix) Conv d.(dbody) d'.(dbody)
           (lift0 #|fix_context mfix| d.(dtype))
-      × d.(rarg) = d'.(rarg)
-      × eq_binder_annot d.(dname) d'.(dname)
-      × compare_sort Σ Conv d.(dsort) d'.(dsort)) ds ds'.
+      × Box (d.(rarg) = d'.(rarg))
+      × Box (eq_binder_annot d.(dname) d'.(dname))
+      × Box (compare_sort Σ Conv d.(dsort) d'.(dsort))) ds ds'.
 
 Record definition_walk_support : Type := {
   definitions_covered : mfixpoint -> Prop;
@@ -2331,7 +2331,7 @@ Proof.
   - exact (ConvSuccess (reflexivity_conversion ht same)).
   - destruct (Sort.is_sprop s) eqn:proof_sort.
     + apply ConvSuccess. sq. apply cumul_PI; try assumption.
-      exists s. split; [exact hAs|].
+      exists s. split; [exact hAs|]. constructor.
       destruct s; cbn in proof_sort |- *; try discriminate; reflexivity.
     + exact (@compare_head_pair ordinary_head_step false Γ t A s
         (fun t' u' ht' hu' _ => compare Γ t' u' A s ht' hu' hAs)
@@ -2350,7 +2350,7 @@ Proof.
   - exact (Some (ConvSuccess (reflexivity_conversion ht same))).
   - destruct (Sort.is_sprop s) eqn:proof_sort.
     + refine (Some (ConvSuccess _)). sq. apply cumul_PI; try assumption.
-      exists s. split; [exact hAs|].
+      exists s. split; [exact hAs|]. constructor.
       destruct s; cbn in proof_sort |- *; try discriminate; reflexivity.
     + exact (@compare_head_pair_mapped option (fun P Q f x => option_map f x)
         (fun P x => Some x) head_step false Γ t A s
@@ -6067,7 +6067,7 @@ Proof.
     refine (C.dn_fix_arg Σ Γ mfix idx pre a suffix a' narg fn a.(aa_dom) unfolding _ ha _ step).
     + unfold pre. rewrite length_firstn. apply Nat.min_l.
       pose proof (nth_error_Some_length selected). lia.
-    + exists a.(aa_sdom). exact (hA, rel).
+    + exists a.(aa_sdom). exact (hA, box rel).
   - destruct wfΣ as [w], typed as [typed], judgement as [[ha' converted]]. apply sq.
     rewrite shape, (head_argument_split args narg a selected) in typed |- *.
     assert (conv : cumulSpec0 typing Σ Γ Conv
@@ -6108,7 +6108,7 @@ Proof.
       [n1; n2; n3; n4; n5; mk_app_annot n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) n6.(aa_dom) n6.(aa_cod) a']) (_, _))).
     + destruct step as [step], argument as [[ha hA]]. apply sq. rewrite shape.
       refine (C.dn_quot_lift_arg Σ Γ k ui decl n1 n2 n3 n4 n5 n6 a' n6.(aa_dom) declared kind ha _ step).
-      exists n6.(aa_sdom). exact (hA, rel).
+      exists n6.(aa_sdom). exact (hA, box rel).
     + destruct wfΣ as [w], typed as [typed], judgement as [[ha' converted]]. apply sq.
       rewrite shape in typed |- *.
       assert (conv : cumulSpec0 typing Σ Γ Conv (mkApps (tConst k ui) [n1; n2; n3; n4; n5; n6])
@@ -6132,7 +6132,7 @@ Proof.
       [n1; n2; n3; n4; mk_app_annot n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) n5.(aa_dom) n5.(aa_cod) a']) (_, _))).
     + destruct step as [step], argument as [[ha hA]]. apply sq. rewrite shape.
       refine (C.dn_quot_ind_arg Σ Γ k ui decl n1 n2 n3 n4 n5 a' n5.(aa_dom) declared kind ha _ step).
-      exists n5.(aa_sdom). exact (hA, rel).
+      exists n5.(aa_sdom). exact (hA, box rel).
     + destruct wfΣ as [w], typed as [typed], judgement as [[ha' converted]]. apply sq.
       rewrite shape in typed |- *.
       assert (conv : cumulSpec0 typing Σ Γ Conv (mkApps (tConst k ui) [n1; n2; n3; n4; n5])
@@ -6340,7 +6340,7 @@ Lemma relevant_argument_nonproof Γ a A sA Targ :
   typing Σ Γ a A -> typing Σ Γ A (tSort sA) -> typing Σ Γ a Targ ->
   is_relevant typing Σ Γ Targ -> Sort.is_sprop sA = false.
 Proof.
-  intros argument sorted inferred [s [sortedT relevance]].
+  intros argument sorted inferred [s [sortedT [relevance]]].
   destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
   pose proof (PCUICNormalComplete.chain_sort_indices w norm inj
     (typing_unique w Γ _ _ _ inferred argument) sortedT sorted) as sorts.
@@ -6364,7 +6364,7 @@ Proof.
       (f := f) (args := [mk_app_annot na sa sb A B a]) (n := 0) typed eq_refl). }
   destruct (Sort.is_sprop sa) eqn:sprop.
   { refine (Some _). destruct argument as [[ha hA]]. apply sq.
-    exact (quot_eliminator_whne_irrel Γ f na sa sb A B a A elim ha (existT _ sa (hA, sprop_irrelevant sa sprop))). }
+    exact (quot_eliminator_whne_irrel Γ f na sa sb A B a A elim ha (existT _ sa (hA, box (sprop_irrelevant sa sprop)))). }
   destruct (quot_mk_spineb Σ a) eqn:mk; [exact None|].
   destruct (later a ltac:(cbn; lia) A (map_squash fst argument)) as [head|]; [|exact None].
   refine (Some _). destruct head as [head]. apply sq.
@@ -6821,7 +6821,7 @@ Proof.
   refine (option_map (lift_retained_guard_query Γ t a.(aa_arg) _)
     (later a.(aa_arg) smaller a.(aa_dom) (map_squash fst argument))).
   intros query pos. refine (rgp_fix Γ t mfix idx args narg fn a a.(aa_dom) query spine unfolding selected _ pos).
-  destruct argument as [[ha hA]]. exact (sq (ha, existT _ a.(aa_sdom) (hA, rel))).
+  destruct argument as [[ha hA]]. exact (sq (ha, existT _ a.(aa_sdom) (hA, box rel))).
 Defined.
 
 Definition find_retained_guard_query_body Γ t
@@ -6845,7 +6845,7 @@ Proof.
         { destruct typed as [typed]. apply sq.
           destruct (ComputationalSoundness.annotated_mkApps_argument
             (f := f) (args := [mk_app_annot na sa sb A B a]) (n := 0) typed eq_refl) as [ha hA].
-          exact (ha, existT _ sa (hA, rel)). }
+          exact (ha, existT _ sa (hA, box rel)). }
         exact (option_map (lift_retained_guard_query Γ _ a
           (fun query pos => rgp_quot Γ na sa sb A B f a A query elim relevant pos))
           (later a smaller A (map_squash fst relevant))).
@@ -9306,7 +9306,7 @@ Proof.
    + apply ConvSuccess. pose proof parent.(problem_left_typed) as ht.
      pose proof parent.(problem_right_typed) as hu. pose proof parent.(problem_type_sorted) as hs.
      destruct ht as [ht], hu as [hu], hs as [hs]. apply sq. apply cumul_PI; try assumption.
-     exists parent.(problem_sort). exact (hs, sprop_relevance _ nonproof).
+     exists parent.(problem_sort). exact (hs, box (sprop_relevance _ nonproof)).
    + pose (finish_heads := fun retained_guards =>
        match try_head_shapes _ _ _ _ _ parent.(problem_left_typed) parent.(problem_right_typed) parent.(problem_type_sorted) with
        | Some answer => answer
@@ -10034,7 +10034,7 @@ Proof.
      pose proof parent.(origin_request).(problem_right_typed) as [hu].
      pose proof parent.(origin_request).(problem_type_sorted) as [hs]. apply sq.
      apply cumul_PI; try assumption. exists parent.(origin_request).(problem_sort).
-     exact (hs, sprop_relevance _ nonproof).
+     exact (hs, box (sprop_relevance _ nonproof)).
    + destruct (bilateral_ordinary_head_step _
        parent.(origin_request).(problem_left_typed)) as [[u [step judgement]]|].
      { exact (compare_origin_left_step parent (later guards) value nonproof supported u step judgement). }
@@ -10538,7 +10538,7 @@ Lemma recursive_frames_conversion Γ ds ds'
       (compare_sort Σ Conv) Γ ds ds') : recursive_frames_agree ds ds' = true.
 Proof.
   induction related as [|x y xs ys parts rest IHrelated]; cbn; [reflexivity|].
-  destruct parts as [types [bodies [rarg [annot sorts]]]].
+  destruct parts as [types [bodies [[rarg] [[annot] [sorts]]]]].
   unfold eq_binder_annot in annot.
   rewrite rarg, annot, !eqb_refl, (proj2 (normal_sort_eqb_spec _ _ _) sorts), IHrelated.
   reflexivity.
@@ -10562,7 +10562,7 @@ Proof.
   - now apply normal_instance_eqb_spec.
   - apply andb_true_iff. split.
     + apply normal_instance_eqb_spec.
-      match goal with h : cumul_predicate _ _ _ _ _ _ _ |- _ => exact h.2.1 end.
+      match goal with h : cumul_predicate _ _ _ _ _ _ _ |- _ => exact (unbox h.2.1) end.
     + now apply normal_sort_eqb_spec.
   - apply andb_true_iff. split; [now apply normal_instance_eqb_spec|now apply normal_sort_eqb_spec].
   - rewrite eqb_refl. cbn. eapply recursive_frames_conversion; eassumption.
@@ -11564,7 +11564,7 @@ Proof.
   - destruct (Sort.is_sprop p.(problem_sort)) eqn:nonproof.
     + refine (Some (RetainedDecision (ConvSuccess _))). pose proof p.(problem_left_typed) as [ht].
       pose proof p.(problem_right_typed) as [hu]. pose proof p.(problem_type_sorted) as [hs]. apply sq.
-      apply cumul_PI; try assumption. exists p.(problem_sort). exact (hs, sprop_relevance _ nonproof).
+      apply cumul_PI; try assumption. exists p.(problem_sort). exact (hs, box (sprop_relevance _ nonproof)).
     + pose (compare_heads := fun retained_guards =>
         @compare_head_pair_mapped option (fun P Q f x => option_map f x)
         (fun P x => Some x) (guarded_head_step_using retained_guards) true
@@ -14543,7 +14543,7 @@ Proof.
    + refine (Some (RetainedDecision (ConvSuccess _))).
      pose proof p.(problem_left_typed) as [ht]. pose proof p.(problem_right_typed) as [hu].
      pose proof p.(problem_type_sorted) as [hs]. apply sq. apply cumul_PI; try assumption.
-     exists p.(problem_sort). exact (hs, sprop_relevance _ nonproof).
+     exists p.(problem_sort). exact (hs, box (sprop_relevance _ nonproof)).
    + pose (left_step := fun retained_guards u step judgement =>
        option_map (fun answer => RetainedDecision answer)
          (try_compare_origin_left_step parent (later retained_guards) kind nonproof supported u step judgement)).
@@ -14579,7 +14579,7 @@ Proof.
    { refine (Some (RetainedDecision (ConvSuccess _))).
      pose proof p.(problem_left_typed) as [ht]. pose proof p.(problem_right_typed) as [hu].
      pose proof p.(problem_type_sorted) as [hs]. apply sq. apply cumul_PI; try assumption.
-     exists p.(problem_sort). exact (hs, sprop_relevance _ nonproof). }
+     exists p.(problem_sort). exact (hs, box (sprop_relevance _ nonproof)). }
    destruct (try_origin_neutral_rejection guards parent nonproof) as [answer|];
      [exact (Some answer)|].
    destruct (neutral_heads_eqb p.(problem_left) p.(problem_right)) eqn:heads.

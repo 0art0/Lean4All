@@ -443,7 +443,7 @@ Proof.
   intros d hk.
   unshelve eapply declared_constant_to_gen in d; tea.
   destruct (lookup_on_global_env wfΣ d) as [Σ' [_ [_ [_ hq]]]].
-  unfold on_quot_decl in hq. rw hk in hq. exact (proj1 hq).
+  destruct hq as [hq]. unfold on_quot_decl in hq. rw hk in hq. exact (proj1 hq).
 Qed.
 
 (** The boolean tests of the neutral rules agree with the declarations the

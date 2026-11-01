@@ -465,7 +465,7 @@ Proof.
   - intros [hΔ _] v hv hq γ hγ. apply tallD_app; [exact (IH _ hΔ v hv hq γ hγ)|].
     intros bs _. cbn. exact ttS.
   - destruct us as [|u us]; [intros []|].
-    intros [hΔ [hj e]] v hv hq γ hγ.
+    intros [hΔ [hj [e]]] v hv hq γ hγ.
     apply tallD_app; [exact (IH _ hΔ v hv (fun Γ' t s ht hs => hq Γ' t s ht (or_intror hs)) γ hγ)|].
     intros bs hbs. cbn. split; [|intros a _; exact ttS].
     set (E := tenv g v (List.rev Δ) γ bs).
@@ -1891,7 +1891,7 @@ Proof.
   induction Δ as [|[na [b|] ty s] Δ IH] in us |- *; cbn.
   - destruct us; [reflexivity|intros []].
   - intros [h _]. exact (IH _ h).
-  - destruct us as [|u us]; [intros []|]. intros [h [_ e]]. rw (IH _ h). now rw e.
+  - destruct us as [|u us]; [intros []|]. intros [h [_ [e]]]. rw (IH _ h). now rw e.
 Qed.
 
 Section Props.
@@ -2006,7 +2006,7 @@ Lemma ro_hq i idecl k cdecl v (hn : nth_error (ind_bodies mdecl) i = Some idecl)
   forall X, X ∈ interp_sort v s -> X ∈ 𝕍 (lvl v (ind_sort idecl)).
 Proof.
   destruct (ro_hctor i idecl k cdecl hn hk) as [hb [cunivs [hcu oc]]]. cbn.
-  intros hv hps. pose proof (ind_sorts hb) as [_ hsm]. revert hsm hps.
+  intros hv hps. pose proof (ind_sorts hb) as [_ [hsm]]. revert hsm hps.
   destruct (ind_sort idecl) as [| |u']; cbn; [discriminate|discriminate|].
   intros hsm _ s hs X hX.
   have hall := proj1 (Forall_forall _ _) hsm cunivs (nth_error_In _ _ hcu).

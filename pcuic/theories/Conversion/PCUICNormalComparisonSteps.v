@@ -238,7 +238,7 @@ Proof.
   eapply normal_ctx_bridge_fix_context;
     [exact wfΣ|exact bridge|exact wfLeft|exact wfRight|].
   eapply All2_impl; [exact agreement|].
-  intros d d' [types [bodies [args [names sorts]]]].
+  intros d d' [types [bodies [[args] [[names] [sorts]]]]].
   split; [exact types|]. split; [exact names|].
   now apply normal_sort_eqb_spec.
 Qed.
@@ -299,15 +299,15 @@ Proof.
     cumulSpec0 typing Σ Γ Conv (dtype d) (dtype d') (tSort (dsort d)) ×
     cumulSpec0 typing Σ (Γ ,,, fix_context defs) Conv (dbody d) (dbody d')
       (lift0 #|fix_context defs| (dtype d)) ×
-    rarg d = rarg d' × eq_binder_annot (dname d) (dname d') ×
-    compare_sort Σ Conv (dsort d) (dsort d')) defs defs') in agreement.
+    Box (rarg d = rarg d') × Box (eq_binder_annot (dname d) (dname d')) ×
+    Box (compare_sort Σ Conv (dsort d) (dsort d'))) defs defs') in agreement.
   generalize (fix_context defs) (fix_context defs') extended agreement.
   clear agreement extended wfLeft wfRight.
   intros Ξ Ξ' extended entries.
   induction entries in n, m |- *; intros left right smaller.
   - unfold deep_mfix in left, right. depelim left. depelim right.
     apply normal_form_eqb_refl.
-  - destruct r as [types [bodies [args [names sorts]]]].
+  - destruct r as [types [bodies [[args] [[names] [sorts]]]]].
     unfold deep_mfix in left, right. depelim left. depelim right.
     assert (ety : normal_form_eqb Σ nty nty0 = true).
     { eapply typesComplete;
@@ -1301,7 +1301,7 @@ Proof.
     subst t'. exact (positive_cofix_whnf_form injective positive typed cert3).
   - exfalso. eapply (positive_type_not_irrelevant wfΣ injective normalizes);
       [exact positive|exact typed|eassumption|].
-    exists sSProp. split; [exact (deep_type_has_type Σ _ _ _ _ cert)|reflexivity].
+    exists sSProp. split; [exact (deep_type_has_type Σ _ _ _ _ cert)|constructor; reflexivity].
 Qed.
 
 (** Cofixpoint block types, bodies, and application annotations may all
@@ -2445,7 +2445,7 @@ Proof.
       pose proof (normal_derivation_neutral_nf Σ _ H) as impossible;
       discriminate impossible
     end.
-  - exists sSProp. split; [exact (deep_type_has_type Σ _ _ _ _ cert)|reflexivity].
+  - exists sSProp. split; [exact (deep_type_has_type Σ _ _ _ _ cert)|constructor; reflexivity].
 Qed.
 
 (** Proof erasure cannot identify a cofixpoint form with a proof form.
@@ -2887,7 +2887,7 @@ Lemma predicate_declarative_context_conversion
   cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
     Conv p.(preturn) p'.(preturn) (tSort p.(psort)).
 Proof.
-  intros wfΓ declared side side' [parameters [instances [names returns]]].
+  intros wfΓ declared side side' [parameters [[instances] [names returns]]].
   destruct side as [_ pred instance wfPred predNames _ _ _ _ _ _ _].
   destruct side' as [_ pred' instance' wfPred' predNames' _ _ _ _ _ _ _].
   assert (len : context_assumptions md.(ind_params) = #|p.(pparams)|).
@@ -2957,7 +2957,7 @@ Proof.
   { rw -(declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 declared)).
     symmetry. exact (proj1 pred'). }
   pose proof (branches_declarative_agreement_of_typing wfΓ declared
-    instance instance' predicates.2.1 len len' predicates.1 typed typed' converted)
+    instance instance' (unbox predicates.2.1) len len' predicates.1 typed typed' converted)
     as agreement.
   exact (branches_declarative_comparison_step typesComplete termsComplete
     bridge agreement).
@@ -3001,7 +3001,7 @@ Proof.
   pose proof (typing_wf_local returnR) as wfPred'.
   pose proof (case_comparison_assembled wfΣ wfΓ declared returnL sideL branchesL scrutineeL
     returnR sideR branchesR scrutineeR predicateSorts
-    reverseSorts predicates.2.1 parameters
+    reverseSorts (unbox predicates.2.1) parameters
     (conversion_retype wfΣ scrutinees scrutineeL) branchConversions returns
     normal_ctx_data_eq_refl wfPred'
     (conv_ctx_cumul_ctx (conv_ctx_sym wfPred wfPred' contexts))
@@ -3131,7 +3131,7 @@ Proof.
   { now apply normal_sort_eqb_spec. }
   assert (instancesEqual : normal_form_eqb Σ
     (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true).
-  { apply normal_instance_eqb_spec. exact predicates.2.1. }
+  { apply normal_instance_eqb_spec. exact (unbox predicates.2.1). }
   cbn [normal_form_eqb].
   now rw !eqb_refl sortsEqual instancesEqual argsEqual contextsEqual
     returnsEqual branchesEqual scrutineesEqual.
@@ -3202,7 +3202,7 @@ Proof.
   { now apply normal_sort_eqb_spec. }
   assert (instancesEqual : normal_form_eqb Σ
     (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true).
-  { apply normal_instance_eqb_spec. exact predicates.2.1. }
+  { apply normal_instance_eqb_spec. exact (unbox predicates.2.1). }
   cbn [normal_form_eqb].
   now rw !eqb_refl sortsEqual instancesEqual argsEqual contextsEqual
     returnsEqual scrutineesEqual.
@@ -3439,7 +3439,7 @@ Proof.
   { rw -(declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 declared)).
     symmetry. exact (proj1 predR). }
   pose proof (branches_declarative_agreement_of_typing wfΓ declared
-    instanceL instanceR predicates.2.1 lenL lenR predicates.1
+    instanceL instanceR (unbox predicates.2.1) lenL lenR predicates.1
     typedBranchesL typedBranchesRHere branchConversions) as branchAgreement.
   assert (oneBranch :
     conv_ctx Σ (Γ ,,, (case_branch_result ci md id p dL.(ic_branch) dL.(ic_cdecl)).1)
@@ -3473,7 +3473,7 @@ Proof.
   { now apply normal_sort_eqb_spec. }
   assert (instancesEqual : normal_form_eqb Σ
     (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true).
-  { apply normal_instance_eqb_spec. exact predicates.2.1. }
+  { apply normal_instance_eqb_spec. exact (unbox predicates.2.1). }
   cbn [normal_form_eqb].
   now rw !eqb_refl sortsEqual instancesEqual argsEqual contextsEqual
     returnsEqual branchesEqual scrutineesEqual leftTestsEqual rightTestsEqual.

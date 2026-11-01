@@ -959,13 +959,13 @@ Definition def_comparison_types {Γ Δ d d'}
     ∥ cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))
       × cumulSpec0 typing Σ (Γ ,,, Δ) Conv d.(dbody) d'.(dbody)
           (lift0 #|Δ| d.(dtype))
-      × d.(rarg) = d'.(rarg)
-      × eq_binder_annot d.(dname) d'.(dname)
-      × compare_sort Σ Conv d.(dsort) d'.(dsort) ∥.
+      × Box (d.(rarg) = d'.(rarg))
+      × Box (eq_binder_annot d.(dname) d'.(dname))
+      × Box (compare_sort Σ Conv d.(dsort) d'.(dsort)) ∥.
 Proof.
   destruct e as [[rarg [annots sorts]]].
   destruct types as [ct]. destruct bodies as [cb]. apply sq.
-  exact (ct, (cb, (rarg, (annots, sorts)))).
+  exact (ct, (cb, (box rarg, (box annots, box sorts)))).
 Qed.
 
 (** The right definition's declared type, read at the LEFT definition's sort,
@@ -2295,7 +2295,7 @@ Proof.
     (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A)
     (compare_universe Σ Conv) Γ p p'
     (List.rev (ind_telescope md id p.(puinst))) p.(psort)).
-  { refine (cumul_ctx_inst_impl cw (fun _ _ _ d => d.1), (euinst, (_, cret))).
+  { refine (cumul_ctx_inst_impl cw (fun _ _ _ d => d.1), (box euinst, (_, cret))).
     rw (pred_frame_context eframe). exact (eq_context_upto_names_refl _). }
   destruct (case_predicate_conv_subslet w wfΓ hd hside hside' hc hc' euinst
     cw cscrut) as [sind [sind' [hτ [hτ' hsubp]]]].

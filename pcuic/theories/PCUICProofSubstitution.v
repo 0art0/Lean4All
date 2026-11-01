@@ -198,7 +198,7 @@ Proof using wfΣ gc gcc positivity_stable.
     intros [|x] decl hn.
     + cbn in hn. injection hn as <-. cbn. sigma.
       eapply cumul_PI; [exact ha|exact ha''|].
-      exists sSProp. split; [exact hAσ|reflexivity].
+      exists sSProp. split; [exact hAσ|constructor; reflexivity].
     + pose proof (hc := cs_conv _ _ _ _ _ _ hconv x decl hn). sigma in hc. sigma. exact hc.
 Qed.
 

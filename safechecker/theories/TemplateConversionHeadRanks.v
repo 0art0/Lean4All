@@ -104,10 +104,10 @@ Lemma template_typed_fix_relevance {Γ ds idx args T narg body a Targ r}
  (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
  (unfolded : unfold_fix ds idx = Some (narg, body))
  (selected : nth_error args narg = Some a) (argument : typing Σ Γ a.(aa_arg) Targ)
- (sorted : ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s r) :
+ (sorted : ∑ s, typing Σ Γ Targ (tSort s) × Box (isSortRel s r)) :
  template_fix_relevance (map template_erased_definition ds) idx = Some r.
 Proof.
- destruct sorted as [s [sorted relevance]].
+ destruct sorted as [s [sorted [relevance]]].
  rw (template_fix_relevance_typed wfΣ hInj typed unfolded selected argument sorted).
  now rw relevance.
 Qed.
@@ -931,8 +931,8 @@ Definition template_relevant_argument Γ x : Type :=
 Lemma template_relevant_not_irrelevant {Γ x T} (relevant : template_relevant_argument Γ x)
   (typed : typing Σ Γ x T) (irrelevant : is_irrelevant typing Σ Γ T) : False.
 Proof.
-  destruct relevant as [U [typedU [s [sortedU relevantU]]]].
-  destruct irrelevant as [s' [sortedT irrelevantT]].
+  destruct relevant as [U [typedU [s [sortedU [relevantU]]]]].
+  destruct irrelevant as [s' [sortedT [irrelevantT]]].
   pose proof (ComputationalSoundness.typing_types_comparison wfΣ typedU typed sortedU) as converted.
   pose proof ((cumul_typing wfΣ _ Conv _ _ _ converted).2) as sortedTs.
   pose proof (sort_relevance_unique wfΣ hInj sortedTs sortedT) as same.

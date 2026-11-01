@@ -302,8 +302,8 @@ Proof.
    split;[apply type_Sort;[constructor|apply wf_sort_type0]|]. constructor;split;[exact I|reflexivity].
  - constructor;[apply cycle_constructor_wf;reflexivity|].
    constructor;[apply cycle_constructor_wf;reflexivity|constructor].
- - exact I.
- - split;[left;reflexivity|]. repeat constructor.
+ - exact tt.
+ - split;[constructor;left;reflexivity|]. constructor. repeat constructor.
  - reflexivity.
 Qed.
 Lemma cycle_P_body_wf Σ kn :
@@ -317,8 +317,8 @@ Proof.
  - split;[exact tt|]. exists(Sort.super sSProp).
    split;[apply type_Sort;[constructor|reflexivity]|]. constructor;split;[exact I|reflexivity].
  - constructor;[apply cycle_constructor_wf;reflexivity|constructor].
- - exact I.
- - split;[left;reflexivity|]. intros k d impossible. destruct k;discriminate.
+ - exact tt.
+ - split;[constructor;left;reflexivity|]. constructor. intros k d impossible. destruct k;discriminate.
  - reflexivity.
 Qed.
 Lemma cycle_N_wf Σ :
@@ -329,7 +329,7 @@ Lemma cycle_P_wf Σ :
 Proof. constructor;[constructor;[apply cycle_P_body_wf|constructor]|constructor|reflexivity]. Qed.
 Lemma cycle_env_wf : wf cycle_env.
 Proof.
- split;[exact empty_universes|].
+ split;[exact (box empty_universes)|].
  constructor.
  - constructor.
    + constructor.

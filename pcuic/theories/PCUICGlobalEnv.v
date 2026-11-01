@@ -122,7 +122,7 @@ Proof.
    simpl. intros [[l ct] l'] Hctr. simpl in *.
    rewrite levelset_add_remove.
    induction Σ in HΣ, l, ct, l', Hctr |- *.
-   destruct HΣ. cbn in *.
+   destruct HΣ as [[o] decls0]. cbn in *.
    destruct o as [decls cu].
    specialize (decls _ Hctr).
    split; apply levelset_subset_add, decls.
@@ -143,7 +143,7 @@ Definition wf_ext_global_uctx_invariants {cf:checker_flags} {P} Σ :
 Proof.
  intros HΣ. split.
  - cbn. lsets.
- - destruct Σ as [Σ φ]. destruct HΣ as [HΣ Hφ].
+ - destruct Σ as [Σ φ]. destruct HΣ as [HΣ [Hφ]].
    destruct (wf_global_uctx_invariants _ HΣ) as [_ XX].
    unfold global_ext_uctx, global_ext_levels, global_ext_constraints.
    simpl. intros [[l ct] l'] Hctr. simpl in *. apply UnivConstraintSet.union_spec in Hctr.
@@ -164,7 +164,7 @@ Definition global_ext_uctx_consistent {cf:checker_flags} {gc : GuardChecker} {P}
 Proof.
   intros HΣ. cbn. unfold global_ext_constraints.
   unfold wf_ext, on_global_env_ext in HΣ.
-  destruct HΣ as (_ & _ & _ & HH). apply HH.
+  destruct HΣ as [_ [Hφ]]. destruct Hφ as (_ & _ & HH). apply HH.
 Qed.
 
 

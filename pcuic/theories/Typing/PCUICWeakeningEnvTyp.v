@@ -208,7 +208,7 @@ Proof.
       [tc|exact HP|exact HPar| |exact wfΣ'|exact HH|exact on_global_decl_d].
     destruct wfΣ as [? wfΣ]; inversion wfΣ; subst; split; tea.
   - destruct o. apply IHonΣ; auto.
-    destruct wfΣ. split => //. now depelim o0.
+    destruct wfΣ as [hu hdecls]. split => //. now depelim hdecls.
 Qed.
 
 Lemma weakening_env_lookup_on_global_env `{checker_flags} {gc : GuardChecker} P Σ Σ' c decl :
@@ -504,10 +504,10 @@ Section Helpers.
     cumul_predicate (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
       (compare_universe Σx Conv) Γ p p' ptel ps.
   Proof using cf gc Σ0 φ Σ' ext.
-    intros [Hpars [Huniv [Hctx [_ Hret]]]].
+    intros [Hpars [[Huniv] [Hctx [_ Hret]]]].
     refine (_ , (_ , (Hctx , _))).
     - now apply cumul_ctx_inst_wk.
-    - eapply cmp_universe_instance_impl; tea.
+    - constructor. eapply cmp_universe_instance_impl; tea.
       now eapply subrel_lookup_agree_cmp_universe.
     - now apply Hret.
   Qed.
@@ -532,17 +532,17 @@ Section Helpers.
     All2 (fun d d' =>
       (CPw Σ Conv Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
       (CPw Σ Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
-      d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-      × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
+      Box (d.(rarg) = d'.(rarg)) × Box (eq_binder_annot d.(dname) d'.(dname))
+      × Box (compare_sort Σ Conv d.(dsort) d'.(dsort))) mfix mfix' ->
     All2 (fun d d' =>
       (@cumulSpec0 cf gc typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
       (@cumulSpec0 cf gc typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
-      d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-      × compare_sort Σx Conv d.(dsort) d'.(dsort)) mfix mfix'.
+      Box (d.(rarg) = d'.(rarg)) × Box (eq_binder_annot d.(dname) d'.(dname))
+      × Box (compare_sort Σx Conv d.(dsort) d'.(dsort))) mfix mfix'.
   Proof using cf gc Σ0 φ Σ' ext.
     intro H. induction H as [|x y l l' r rs IH]; constructor.
     - destruct r as [[_ Hty] [[_ Hbod] [Hrarg [Hname Hsort]]]].
-      refine (_ , (_ , (Hrarg , (Hname , csort_wk Conv _ _ Hsort)))).
+      refine (_ , (_ , (Hrarg , (Hname , box (csort_wk Conv _ _ (unbox Hsort)))))).
       + now apply Hty.
       + now apply Hbod.
     - exact IH.

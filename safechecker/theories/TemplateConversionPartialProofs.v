@@ -1693,10 +1693,10 @@ Lemma template_typed_quot_relevance {Γ c u decl args T matched a Targ r} k
  (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
  (index : match k with QuotLift => matched = 5 | QuotInd => matched = 4 | _ => False end)
  (typed : typing Σ Γ (mkApps (tConst c u) args) T) (selected : nth_error args matched = Some a)
- (argument : typing Σ Γ a.(aa_arg) Targ) (sorted : ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s r) :
+ (argument : typing Σ Γ a.(aa_arg) Targ) (sorted : ∑ s, typing Σ Γ Targ (tSort s) × Box (isSortRel s r)) :
  TemplatePartial.template_quot_relevance (trans_constant_body decl) u matched = Some r.
 Proof.
- destruct sorted as [s [sorted relevance]].
+ destruct sorted as [s [sorted [relevance]]].
  rw (template_quot_relevance_typed k declared kind index typed selected argument sorted).
  now rw relevance.
 Qed.

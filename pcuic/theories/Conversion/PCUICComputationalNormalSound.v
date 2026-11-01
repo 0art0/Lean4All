@@ -106,7 +106,7 @@ Theorem deep_normal_proof_comparison_sound {cf : checker_flags} {gc : GuardCheck
   normal_form_eqb Σ n m = true -> cumulSpec0 typing Σ Γ Conv t u A.
 Proof.
   intros ht hu hA hn hm e. eapply cumul_PI; [exact ht|exact hu|].
-  exists sSProp. split; [exact hA|reflexivity].
+  exists sSProp. split; [exact hA|constructor; reflexivity].
 Qed.
 
 Lemma let_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -295,7 +295,7 @@ Proof.
   intros ht eu ec ea er.
   destruct (annotated_mkApps_argument ht ea) as [ha hA].
   eapply cumul_fix; [exact ht|exact eu|exact ec|exact ea|exact ha|].
-  exists a.(aa_sdom). exact (hA, er).
+  exists a.(aa_sdom). exact (hA, box er).
 Qed.
 
 Lemma app_argument_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -498,11 +498,11 @@ Lemma annotated_ind_declared_relevance {cf : checker_flags} {gc : GuardChecker} 
   declared_inductive Σ i mdecl idecl ->
   idecl.(ind_relevance) = r ->
   typing Σ Γ (tInd i u args) T ->
-  ∑ s, typing Σ Γ (tInd i u args) (tSort s) × isSortRel s r.
+  ∑ s, typing Σ Γ (tInd i u args) (tSort s) × Box (isSortRel s r).
 Proof.
   intros hd hr ht.
   exists idecl.(ind_sort)@[u]. split; [exact (annotated_ind_node_sort wfΣ hd ht)|].
-  rw relevance_subst_eq -hr.
+  constructor. rw relevance_subst_eq -hr.
   exact (ind_relevance_compat (on_declared_inductive hd).2).
 Qed.
 
@@ -1741,7 +1741,7 @@ Proof.
       (m3 := mk3) (args := []);
       [| | | |eassumption|reflexivity|eassumption|exact ha| |exact ht|exact (hre Ty ht)];
       [eassumption|eassumption|eassumption|eassumption|].
-    exists n6.(aa_sdom). split; assumption.
+    exists n6.(aa_sdom). split; [assumption|now constructor].
   - intros he Ty ht.
     apply (mkApps_argument_comparison_sound wfΣ (pre := [n1; n2; n3; n4; n5])
       (suffix := []) ht).
@@ -1752,7 +1752,7 @@ Proof.
       (args := []);
       [| | | |eassumption|reflexivity|exact ha| |exact ht|exact (hre Ty ht)];
       [eassumption|eassumption|eassumption|eassumption|].
-    exists n5.(aa_sdom). split; assumption.
+    exists n5.(aa_sdom). split; [assumption|now constructor].
   - intros he Ty ht.
     apply (mkApps_argument_comparison_sound wfΣ (pre := [n1; n2; n3; n4])
       (suffix := []) ht).

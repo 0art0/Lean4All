@@ -489,7 +489,7 @@ Proof.
   intros d hk.
   unshelve eapply declared_constant_to_gen in d; tea.
   destruct (lookup_on_global_env wfΣ d) as [Σ' [_ [_ [_ hq]]]].
-  unfold on_quot_decl in hq. rw hk in hq. exact (proj1 hq).
+  destruct hq as [hq]. unfold on_quot_decl in hq. rw hk in hq. exact (proj1 hq).
 Qed.
 
 (** The boolean tests of the neutral rules agree with the declarations the
@@ -1009,7 +1009,7 @@ Lemma term_relevance_unique {Γ t A B} :
   typing Σ Γ t A -> typing Σ Γ t B ->
   is_relevant typing Σ Γ A -> is_irrelevant typing Σ Γ B -> False.
 Proof.
-  intros ht ht' [s [hs hr]] [s' [hs' hr']].
+  intros ht ht' [s [hs [hr]]] [s' [hs' [hr']]].
   pose proof (chain_sort_indices (typing_unique wfΣ Γ t A B ht ht') hs hs') as c.
   pose proof (compare_sort_relevance _ _ _ c) as e. congruence.
 Qed.

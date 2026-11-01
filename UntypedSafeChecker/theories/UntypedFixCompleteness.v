@@ -411,7 +411,7 @@ Proof.
        d.(rarg) = e.(rarg) × eq_binder_annot d.(dname) e.(dname)) ds0 es0).
   { intro agree. unfold cumul_mfixpoint, lift_mfix in agree. apply All2_map_inv in agree.
     eapply All2_impl; [exact agree|]. intros d e (convT & _ & er & en & _).
-    cbn [map_def dtype dsort rarg dname] in *. exact (convT, (er, en)). }
+    cbn [map_def dtype dsort rarg dname] in *. exact (convT, (unbox er, unbox en)). }
   destruct a.
   2:{ exists false. split.
       - unfold Untyped.and_then. exact (graph_bind _ _ _ _ graphT (returns_ret _)).

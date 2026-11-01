@@ -196,15 +196,15 @@ Lemma direct_projections_sound m body kn i indices raws
       (trans_local indices) body.(ind_kelim) m.(ind_finite)
       (map direct_named_constructor_erasure body.(ind_ctors)) raws = true) :
   ∥ (match body.(ind_projs), body.(ind_ctors) return Type with
-      | [], _ => True
+      | [], _ => unit
       | _, [cd] => on_projections m kn i body indices cd
-      | _, _ => False
+      | _, _ => Empty_set
       end) * (map trans_projection_body body.(ind_projs) = raws) ∥.
 Proof.
   destruct raws as [|raw raws].
   - assert (empty : body.(ind_projs) = []).
     { rw generated. destruct body.(ind_ctors) as [|cd [|cd' cds]]; reflexivity. }
-    apply sq. rw empty. split; [exact Logic.I|reflexivity].
+    apply sq. rw empty. split; [exact tt|reflexivity].
   - destruct body.(ind_ctors) as [|cd [|cd' cds]] eqn:ctors;
       cbn [map direct_projections] in checked; try discriminate checked.
     apply andb_true_iff in checked as [checks fields].
@@ -231,15 +231,15 @@ Proof.
         exact (proj1 (direct_projection_fields_nth kn i m.(ind_npars)
           (trans_local m.(ind_params)) (trans_local cd.(cstr_args)) (raw :: raws) 0) fields k p found). }
     apply sq. split.
-    + destruct body.(ind_projs); [exact Logic.I|exact valid].
+    + destruct body.(ind_projs); [exact tt|exact valid].
     + rw generated. exact erased.
 Qed.
 
 Lemma direct_projections_complete m body kn i indices
     (checked : match body.(ind_projs), body.(ind_ctors) return Type with
-      | [], _ => True
+      | [], _ => unit
       | _, [cd] => on_projections m kn i body indices cd
-      | _, _ => False
+      | _, _ => Empty_set
       end) :
   direct_projections kn i m.(ind_npars) (trans_local m.(ind_params)) (trans_local indices)
     body.(ind_kelim) m.(ind_finite) (map direct_named_constructor_erasure body.(ind_ctors))
@@ -259,7 +259,7 @@ Proof.
   intros k raw found. rw nth_error_map in found.
   destruct (nth_error (p :: ps) k) as [src|] eqn:position; cbn in found; [|discriminate found].
   injection found as <-. apply (direct_projection_field_complete m body cd kn i k src).
-  rw projs in fields. exact (Alli_nth_error _ _ 0 _ k src fields position).
+  rw projs in fields. exact (unbox (Alli_nth_error _ _ 0 _ k src fields position)).
 Qed.
 
 Definition direct_block_projections kn ninds i u npars params indices permission finite
@@ -273,9 +273,9 @@ Lemma direct_block_projections_sound m body kn ninds i u indices datas raws
     (checked : direct_block_projections kn ninds i u m.(ind_npars) (trans_local m.(ind_params))
       (trans_local indices) body.(ind_kelim) m.(ind_finite) datas raws = true) :
   ∥ (match body.(ind_projs), body.(ind_ctors) return Type with
-      | [], _ => True
+      | [], _ => unit
       | _, [cd] => on_projections m kn i body indices cd
-      | _, _ => False
+      | _, _ => Empty_set
       end) * (map trans_projection_body body.(ind_projs) = raws) ∥.
 Proof.
   unfold direct_block_projections in checked. rw trans_local_length in checked.
@@ -286,9 +286,9 @@ Qed.
 Lemma direct_block_projections_complete m body kn ninds i u indices datas
     (encoded : All2 (direct_constructor_encoding kn ninds #|m.(ind_params)| u) body.(ind_ctors) datas)
     (checked : match body.(ind_projs), body.(ind_ctors) return Type with
-      | [], _ => True
+      | [], _ => unit
       | _, [cd] => on_projections m kn i body indices cd
-      | _, _ => False
+      | _, _ => Empty_set
       end) :
   direct_block_projections kn ninds i u m.(ind_npars) (trans_local m.(ind_params))
     (trans_local indices) body.(ind_kelim) m.(ind_finite) datas (map trans_projection_body body.(ind_projs)) = true.

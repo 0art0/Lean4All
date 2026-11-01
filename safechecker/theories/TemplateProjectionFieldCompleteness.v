@@ -41,9 +41,9 @@ Theorem generated_projection_fields m body cd kn i raws
       {d & (nth_error (field_decls m.(ind_params) cd.(cstr_args))
         (context_assumptions cd.(cstr_args) - S k) = Some d) *
         (binder_name d.(decl_name) = nNamed rp.(Ast.Env.proj_name))}) :
-  Alli (on_projection m body kn i cd) 0 body.(ind_projs).
+  Alli (fun k p => Box (on_projection m body kn i cd k p)) 0 body.(ind_projs).
 Proof.
-  rw projections. apply forall_nth_error_Alli. intros k p lookup.
+  rw projections. apply forall_nth_error_Alli. intros k p lookup. constructor.
   unfold proj_bodies in lookup. rw nth_error_mapi in lookup.
   destruct (nth_error raws k) as [rp|] eqn:raw_lookup; cbn in lookup;
     [|discriminate lookup]. injection lookup as <-.

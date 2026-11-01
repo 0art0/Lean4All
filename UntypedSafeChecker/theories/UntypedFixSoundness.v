@@ -118,9 +118,9 @@ Lemma block_definitions Γ ds0 es0
  ∥ All2 (fun d d' =>
      cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))
      × cumulSpec0 typing Σ (Γ ,,, fix_context ds0) Conv d.(dbody) d'.(dbody) (lift0 #|fix_context ds0| d.(dtype))
-     × d.(rarg) = d'.(rarg)
-     × eq_binder_annot d.(dname) d'.(dname)
-     × compare_sort Σ Conv d.(dsort) d'.(dsort)) ds es ∥.
+     × Box (d.(rarg) = d'.(rarg))
+     × Box (eq_binder_annot d.(dname) d'.(dname))
+     × Box (compare_sort Σ Conv d.(dsort) d'.(dsort))) ds es ∥.
 Proof.
  assert (context : template_fix_context (map template_erased_definition ds0) ++ trans_local Γ
    = trans_local (Γ ,,, fix_context ds0)).
@@ -145,7 +145,7 @@ Proof.
    destruct (check eq_refl (Γ ,,, fix_context ds0) _ _ context eq_refl eq_refl _ _ bodyL moved
      (inl (d.(dsort); cumul_Refl typing Σ _ Conv _ _ sorted))) as [bodies].
    apply sq. constructor; [|exact tail].
-   exact (conv, (bodies, (rargs, (names, sorts)))).
+   exact (conv, (bodies, (box rargs, (box names, box sorts)))).
 Qed.
 
 Lemma recursive_block_sound Γ ds0 es0

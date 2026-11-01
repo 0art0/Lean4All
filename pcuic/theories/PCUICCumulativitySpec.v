@@ -205,7 +205,7 @@ Definition cumul_predicate (cumul : context -> term -> term -> term -> Type) cum
      [cumul_spine_inst]. *)
   cumul_ctx_inst cumul Γ (p.(pparams) ++ p.(pindices))
     (p'.(pparams) ++ p'.(pindices)) ptel ×
-  cmp_universe_instance cumul_universe p.(puinst) p'.(puinst) ×
+  Box (cmp_universe_instance cumul_universe p.(puinst) p'.(puinst)) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
   cumul (Γ ,,, inst_case_predicate_context p) p.(preturn) p'.(preturn) (tSort ps).
 
@@ -218,7 +218,7 @@ Definition cumul_predicate_dep
   (cumul_universe' : forall x y, cumul_universe x y -> Prop)
   : Type :=
   cumul_ctx_inst_dep cumul' _ _ _ H.1
-  × (cmp_universe_instance_dep cumul_universe cumul_universe' H.2.1
+  × (Box (cmp_universe_instance_dep cumul_universe cumul_universe' (unbox H.2.1))
      × (cumul' _ _ _ _ H.2.2.2)).
 (* Projections rather than [let '(...) := H in ...] so that the definition
    still computes on a non-constructor [H]. *)
@@ -252,9 +252,9 @@ Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type
     cumul_term Γ d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
     cumul_term (Γ ,,, fix_context mfix) d.(dbody) d'.(dbody)
       (lift0 #|fix_context mfix| d.(dtype)) ×
-    d.(rarg) = d'.(rarg) ×
-    eq_binder_annot d.(dname) d'.(dname) ×
-    cmp_sort d.(dsort) d'.(dsort)
+    Box (d.(rarg) = d'.(rarg)) ×
+    Box (eq_binder_annot d.(dname) d'.(dname)) ×
+    Box (cmp_sort d.(dsort) d'.(dsort))
   ) mfix mfix'.
 
 (* Dependent liftings and non-dependent [impl] lemmas for the combinators
@@ -397,11 +397,11 @@ Definition cumul_Construct_univ {cf} (Σ : global_env_ext) pb  i k napp :=
 
 Definition is_relevant (typing : forall (Σ:global_env_ext) (Γ : context), term -> term -> Type) 
   (Σ : global_env_ext) Γ A :=
-  ∑ s, typing Σ Γ A (tSort s) * isSortRel s Relevant.
+  ∑ s, typing Σ Γ A (tSort s) * Box (isSortRel s Relevant).
 
 Definition is_irrelevant (typing : forall (Σ:global_env_ext) (Γ : context), term -> term -> Type) 
   (Σ : global_env_ext) Γ A :=
-  ∑ s, typing Σ Γ A (tSort s) * isSortRel s Irrelevant.
+  ∑ s, typing Σ Γ A (tSort s) * Box (isSortRel s Irrelevant).
 
 (** [bctx] stores the uninstantiated branch context; indices refer to the
    instantiated [ctx]. Emit one projection per assumption, skipping lets.
@@ -3191,7 +3191,7 @@ Section CumulSpec0Rect.
                               r cc (aux _ _ _ _ _ r) (aux' _ _ _ cc)). }
                    { exact (cumul_ctx_inst_dep_def _ na sd b ty inst inst' _ cc
                               (aux' _ _ _ cc)). } }
-                 { apply Forall2_dep_from_nth_error. intros. exact I. } }
+                 { constructor. apply Forall2_dep_from_nth_error. intros. exact I. } }
                { (* cumul_branches_dep *)
                  clear -Hbrs aux.
                  unfold cumul_branches_dep, cumul_branches in *.

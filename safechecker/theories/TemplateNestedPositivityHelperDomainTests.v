@@ -62,7 +62,7 @@ Theorem proof_variables_convertible:
  cumulSpec0 typing Σ proof_variables_context Conv(tRel 0)(tRel 1)(tRel 2).
 Proof.
  apply cumul_PI;[exact proof_variables_second|exact proof_variables_first|].
- exists sSProp. split;[exact proof_variables_sorted|reflexivity].
+ exists sSProp. split;[exact proof_variables_sorted|constructor;reflexivity].
 Qed.
 End ProofVariables.
 Theorem proof_variables_uniform_rejected declarations kn u arities:

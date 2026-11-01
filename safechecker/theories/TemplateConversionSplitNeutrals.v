@@ -1932,7 +1932,7 @@ Proof.
    destruct p.(origin_request).(problem_type_sorted) as [sorted].
    apply sq. apply cumul_PI; [exact left|exact right|].
    exists p.(origin_request).(problem_sort). split; [exact sorted|].
-   destruct p.(origin_request).(problem_sort); try discriminate proof_sort; reflexivity.
+   constructor. destruct p.(origin_request).(problem_sort); try discriminate proof_sort; reflexivity.
 Qed.
 
 Section Arguments.

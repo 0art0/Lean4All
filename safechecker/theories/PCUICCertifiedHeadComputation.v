@@ -30,10 +30,10 @@ Lemma certified_argument_relevance Γ (a : app_annot) T r :
   typing Σ Γ a.(aa_arg) T ->
   typing Σ Γ a.(aa_arg) a.(aa_dom) ->
   typing Σ Γ a.(aa_dom) (tSort a.(aa_sdom)) ->
-  (∑ s, typing Σ Γ T (tSort s) * (relevance_of_sort s = r)) ->
+  (∑ s, typing Σ Γ T (tSort s) * Box (relevance_of_sort s = r)) ->
   isSortRel a.(aa_sdom) r.
 Proof.
-  intros inferred annotated sorted [s [sortedT relevant]].
+  intros inferred annotated sorted [s [sortedT [relevant]]].
   pose proof (PCUICNormalComplete.chain_sort_indices wfΣ hNorm hInj
     (typing_unique wfΣ Γ _ _ _ inferred annotated) sortedT sorted) as equal.
   pose proof (PCUICNormalComplete.compare_sort_relevance _ _ _ equal).

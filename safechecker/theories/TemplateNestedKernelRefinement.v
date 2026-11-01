@@ -39,7 +39,7 @@ Proof.
  destruct raw as [rawc|rawm]; [exact execution|].
  apply nested_direct_bind_some_inv in execution as [result [computed returned]].
  pose(Σ:=(mk_global_env univs ds retro,rawm.(Ast.Env.ind_universes)):global_env_ext).
- assert(wfΣ:wf Σ) by exact(hunivs,wfds).
+ assert(wfΣ:wf Σ) by exact(box hunivs,wfds).
  eapply direct_bind_some; [|exact returned].
  exact(nested_inductive_preserves_direct_acceptance guard resources (hretroW := retroknowledge_wellformed_of_env Σ hretro) Σ decls wfΣ translated
    kn rawm result eq_refl computed).

@@ -39,7 +39,7 @@ Proof.
   { destruct p.(proj_arg); discriminate projection_found. }
   destruct (ind_ctors idecl) as [|? []] eqn:Heq; try contradiction.
   apply on_projs in projections. rw projected in projections.
-  pose proof (nth_error_alli projection_found projections) as onp.
+  pose proof (unbox (nth_error_alli projection_found projections)) as onp.
   red in onp.
   destruct (nth_error (smash_context [] _) _) eqn:Heq'; try contradiction.
   destruct onp as [onna onp]. rw {}onp.

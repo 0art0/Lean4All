@@ -336,7 +336,7 @@ Proof.
      eapply cumul_Trans; [exact closed|apply cumul_Sym; exact types|exact toX]. }
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
    apply cumul_PI; [exact typedX|exact right'|].
-   exists s. split; [exact sorted|exact (sprop_irrelevant s sprop)].
+   exists s. split; [exact sorted|exact (box (sprop_irrelevant s sprop))].
  - destruct (irrelevant_sort_absurd Γ t sa X s left typedX sorted sprop).
 Qed.
 

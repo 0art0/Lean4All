@@ -44,11 +44,11 @@ Proof.
   intros hretro.
   destruct Σ as [[univs decls retro] φ].
   intros [hwf hud] hov hna hs ht.
-  have hwf' := hwf. destruct hwf' as [hu hdecls].
+  have hwf' := hwf. destruct hwf' as [[hu] hdecls].
   pose proof (env_model_wf em ac hem hac univs retro decls hretro hu hdecls hov hna) as hm.
   destruct (sound_in _ φ _ hm hwf eq_refl) as [snd _].
   destruct (snd [] _ _ ht) as [_ [hsem]].
-  destruct hud as [_ [_ [v hv]]].
+  destruct hud as [[_ [_ [v hv]]]].
   pose proof (hsem v (fun _ => ∅) hv ttS) as h. cbn in h. rw hs in h.
   assert (hempty : ∅ ∈ interp_sort v s).
   { rw interp_sort_prop; [exact hs|]. apply empty_in_power. }
@@ -68,11 +68,11 @@ Proof.
   intros hretro.
   destruct Σ as [[univs decls retro] φ].
   intros [hwf hud] hov hna hd hc ht.
-  have hwf' := hwf. destruct hwf' as [hu hdecls].
+  have hwf' := hwf. destruct hwf' as [[hu] hdecls].
   pose proof (env_model_wf em ac hem hac univs retro decls hretro hu hdecls hov hna) as hm.
   destruct (sound_in _ φ _ hm hwf eq_refl) as [snd _].
   destruct (snd [] _ _ ht) as [_ [hsem]].
-  destruct hud as [_ [_ [v hv]]].
+  destruct hud as [[_ [_ [v hv]]]].
   enough (hF : FalseS) by destruct hF.
   pose proof (hsem v (fun _ => ∅) hv ttS) as h. cbn in h.
   destruct (em_noctors _ hm ind mdecl idecl u v _ _ hd hc h) as [hF]. exact hF.

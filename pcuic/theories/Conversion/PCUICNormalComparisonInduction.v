@@ -907,7 +907,7 @@ Proof.
   intros d hk hkind.
   unshelve eapply declared_constant_to_gen in d; tea.
   destruct (lookup_on_global_env wfΣ d) as [Σ' [wfΣ' [ext [_ hq]]]].
-  unfold on_quot_decl in hq. rw hk in hq. destruct hq as [_ [_ [hs hn]]].
+  destruct hq as [hq]. unfold on_quot_decl in hq. rw hk in hq. destruct hq as [_ [_ [hs hn]]].
   unfold quot_schema in hs.
   assert (look : forall q dq, lookup_env Σ' q = Some (ConstantDecl dq) -> declared_constant Σ q dq).
   { intros q dq lq. apply declared_constant_from_gen.
@@ -1280,7 +1280,7 @@ Proof.
   intros declared relevant typed normal.
   destruct (annotated_typing_boundary typed) as [r sorted].
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_ind_is_relevant
-    wfΣ declared relevant sorted) as [r' [sorted' relevance]].
+    wfΣ declared relevant sorted) as [r' [sorted' [relevance]]].
   pose proof (chain_sort_indices wfΣ normalizes injective
     (typing_unique wfΣ Γ t _ _ typed (deep_normal_soundness Σ _ _ _ _ _ _ normal))
     sorted' (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ normal)))
@@ -1451,7 +1451,7 @@ Proof.
     2:{ exfalso.
         exact (term_relevance_unique wfΣ normalizes injective
           (normal_derivation_typing Σ _ h5) argTq
-          (sA; (normal_derivation_type_sorting Σ _ h3, relevant)) irrelevant). }
+          (sA; (normal_derivation_type_sorting Σ _ h3, box relevant)) irrelevant). }
     apply (quot_eliminator_whne_stuck Δ f na sA sB A B a eliminator); [|exact notMk].
     eapply (snd IHh5); try eassumption.
     + exact (relevant_sort_not_sprop sA relevant).
@@ -2516,7 +2516,7 @@ Lemma comparison_reduct_type_relevant {Γ t t' A s} :
   deep_red_term Σ Γ t t' A s -> Sort.is_sprop s = false -> is_relevant typing Σ Γ A.
 Proof.
   intros cert relevant. unfold deep_red_term in cert. depelim cert.
-  exists s. split; [assumption|].
+  exists s. split; [assumption|]. constructor.
   destruct s; [discriminate relevant|reflexivity|reflexivity].
 Qed.
 

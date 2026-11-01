@@ -733,7 +733,7 @@ Proof.
   { intro agree.
     destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _ & esort & cpred & convC & cbranches).
     rewrite lift_tCase in e. inversion e. subst pA cA brsA.
-    destruct cpred as [walk [inst [names ret]]].
+    destruct cpred as [walk [[inst] [names ret]]].
     cbn [lift_predicate map_predicate_k pparams pindices preturn psort puinst pcontext] in walk, inst, names, ret, esort, cbranches.
     rewrite <- !map_app in walk.
     rewrite (lift_inst_case_predicate_context #|Δ| declared wfpred cache) in ret.

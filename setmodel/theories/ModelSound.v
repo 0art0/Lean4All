@@ -1791,7 +1791,7 @@ Section Sound.
     intros hop hj. destruct hop as [_ _ _ _ hall hprojs].
     have hjl : j < context_assumptions cdecl.(cstr_args) by (apply nth_error_Some_length in hj; lia).
     split; [exact hjl|].
-    have hon := Alli_nth_error _ _ _ _ _ _ hprojs hj. cbn in hon. unfold on_projection in hon.
+    have hon := unbox (Alli_nth_error _ _ _ _ _ _ hprojs hj). cbn in hon. unfold on_projection in hon.
     destruct (nth_error (smash_context [] (cstr_args cdecl ++ ind_params mdecl)) _) as [decl|] eqn:hd; [|destruct hon].
     destruct hon as [_ _ hs _]. rw hs. exact (smash_field_sort _ _ _ _ hjl hd).
   Qed.
@@ -1862,7 +1862,7 @@ Section Sound.
     split; [|intros hps; apply hfp; [lia|now rw -hks]].
     (* the projection's type *)
     pose proof hop as [_ _ _ _ hall hprojs].
-    have hon := Alli_nth_error _ _ _ _ _ _ hprojs hpi. cbn in hon. unfold on_projection in hon.
+    have hon := unbox (Alli_nth_error _ _ _ _ _ _ hprojs hpi). cbn in hon. unfold on_projection in hon.
     destruct (nth_error (smash_context [] (cstr_args c ++ ind_params mdecl)) (context_assumptions (cstr_args c) - S k))
       as [decl|] eqn:hdecl; [|destruct hon].
     destruct hon as [_ hty _ _]. rw hty.
@@ -2643,7 +2643,7 @@ Section Sound.
       rw -e1 -e2. exact (fequal (firstn _) (hpe v γ hv hγ)). }
     destruct (hc v γ hv hγ) as [hcm hce].
     refine (trans _ (case_val_cong v γ ci p p' brs' pv _ cv _
-                       (inst_agree_cmp v _ _ hv hu) hpv hce)).
+                       (inst_agree_cmp v _ _ hv (unbox hu)) hpv hce)).
     cbn [interp] in hcm. rw map_app in hcm.
     pose proof (fstS (sndS (hind_sub _ _ _ _ v _ cv hd (allowed_informative _ _ allowed_elim) hcm))) as hcm'.
     apply ind_sem_elim in hcm'; [|unfold pv; rw length_map; exact hpp].
@@ -3330,7 +3330,7 @@ Section Sound.
       apply pcm_intro; [exact (box ht)|].
       constructor. intros v γ hv hγ.
       pose proof (hA v γ hv hγ) as hAv. cbn in hAv.
-      rw (interp_sort_prop v s (irrelevant_propositional s hrel)) in hAv.
+      rw (interp_sort_prop v s (irrelevant_propositional s (unbox hrel))) in hAv.
       apply ZFinpower in hAv.
       exact (oneS_unique _ _ _ hAv (ht v γ hv hγ) (hu v γ hv hγ)).
     - (* cumul_η_fun *)

@@ -72,8 +72,8 @@ Proof.
   destruct (safe_axioms_decls_suffix _ _ _ _ _ _ hna) as [hax hna'].
   exists pre, decls'. split; [reflexivity|]. cbn.
   split; [exact (only_supported_suffix _ _ _ _ _ hov)|]. split; [exact hna'|].
-  split; [constructor; split; [split; [exact hu|exact hrest]|exact hud]|].
-  unfold on_constant_decl in hon. destruct hon as [[hbody' [s [hty _]]] hq]. cbn in hbody', hty.
+  split; [constructor; split; [split; [exact hu|exact hrest]|exact (MRSquash.box hud)]|].
+  unfold on_constant_decl in hon. destruct hon as [[hbody' [s [hty _]]] [hq]]. cbn in hbody', hty.
   destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'.
   - left. exists b. split; [reflexivity|]. constructor. exact hbody'.
   - right. unfold on_quot_decl in hq. destruct (cst_quot cb) as [k|] eqn:hk.
@@ -118,10 +118,10 @@ Proof.
   destruct (wf_constant_prefix em ac Σ kn cb hwf hov hna hin) as (pre & decls' & hsplit & hov' & hna' & [hwf'] & hc).
   exists pre, decls'. split; [exact hsplit|]. cbn. split; [exact hov'|]. split; [exact hna'|].
   split; [constructor; exact hwf'|].
-  destruct hwf' as [hwf' hud]. have hwf'' := hwf'. destruct hwf'' as [hu hdecls].
+  destruct hwf' as [hwf' hud]. have hwf'' := hwf'. destruct hwf'' as [[hu] hdecls].
   pose proof (env_model_wf em ac hem hac _ _ decls' hretro hu hdecls hov' hna') as hm.
   destruct (sound_in _ cb.(cst_universes) _ hm hwf' eq_refl) as [snd _].
-  destruct hud as [_ [_ [v hv]]].
+  destruct hud as [[_ [_ [v hv]]]].
   exists v. split; [exact hv|]. constructor.
   destruct hc as [[b [_ [hb]]]|[[_ [_ [hT [s [hty]]]]]|[k [hk [hb [hs [hn [s [hty]]]]]]]]].
   - destruct (snd [] _ _ hb) as [_ [hsem]].
@@ -186,7 +186,7 @@ Proof.
   destruct (constant_sem em ac hem hac Σ kn cb hretro hwf hov hna hin)
     as (pre & decls' & hsplit & hov' & hna' & [[hwf' _]] & v & _ & [hx]).
   revert hx. rw hty. intros hx.
-  have hwf'' := hwf'. destruct hwf'' as [hu hdecls].
+  have hwf'' := hwf'. destruct hwf'' as [[hu] hdecls].
   pose proof (env_model_wf em ac hem hac _ _ decls' hretro hu hdecls hov' hna') as hm.
   enough (hF : FalseS) by destruct hF.
   destruct hx as [x h]. cbn in h.

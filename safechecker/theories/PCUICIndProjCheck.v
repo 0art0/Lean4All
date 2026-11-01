@@ -68,7 +68,7 @@ Proof.
   destruct (nth_error (smash_context [] (cdecl.(cstr_args) ++ mdecl.(ind_params)))
     (context_assumptions cdecl.(cstr_args) - S k)) as [decl|].
   - exact (on_proj_dec mdecl idecl mind i k p decl).
-  - right. exact (fun h => h).
+  - right. intros [].
 Defined.
 
 Definition on_projections_dec mdecl mind i idecl ind_indices cdecl :
@@ -85,9 +85,14 @@ Proof.
   destruct (computable_eq_dec #|idecl.(ind_projs)|
     (context_assumptions cdecl.(cstr_args))) as [e4|n4];
     [|right; intros []; contradiction].
-  destruct (Alli_sum_dec (on_projection mdecl idecl mind i cdecl)
-    (fun n x => on_projection_dec mdecl idecl mind i cdecl n x)
-    idecl.(ind_projs) 0) as [yes|no]; [|right; intros []; contradiction].
+  destruct (Alli_sum_dec (fun n x => Box (on_projection mdecl idecl mind i cdecl n x))
+    (fun n x =>
+      match on_projection_dec mdecl idecl mind i cdecl n x with
+      | inl yes => inl (box yes)
+      | inr no => inr (fun h => no (unbox h))
+      end)
+    idecl.(ind_projs) 0) as [yes|no].
+  2: { right. intro h. apply no. exact (on_projs _ _ _ _ _ _ h). }
   left. exact {| on_projs_record := e1; on_projs_noidx := e2;
                  on_projs_elim := e3; on_projs_bifinite := e5; on_projs_all := e4; on_projs := yes |}.
 Defined.
@@ -97,16 +102,16 @@ Defined.
     has exactly one constructor, and nothing to be done otherwise. *)
 Definition on_projections_field_dec mdecl mind i idecl ind_indices :
   sum_dec (match idecl.(ind_projs), idecl.(ind_ctors) return Type with
-           | [], _ => True
+           | [], _ => unit
            | _, [o] => on_projections mdecl mind i idecl ind_indices o
-           | _, _ => False
+           | _, _ => Empty_set
            end).
 Proof.
-  destruct idecl.(ind_projs) as [|p ps]; [left; exact Logic.I|].
+  destruct idecl.(ind_projs) as [|p ps]; [left; exact tt|].
   destruct idecl.(ind_ctors) as [|cd [|cd' cds]].
-  - right. exact (fun h => h).
+  - right. intros [].
   - exact (on_projections_dec mdecl mind i idecl ind_indices cd).
-  - right. exact (fun h => h).
+  - right. intros [].
 Defined.
 
 End Projections.

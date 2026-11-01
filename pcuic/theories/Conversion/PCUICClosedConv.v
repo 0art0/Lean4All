@@ -28,7 +28,7 @@ Proof.
     rw List.length_rev. 2:constructor.
     rw app_context_length Nat.add_comm in b.
     apply b.
-  - destruct s as [|u us]; auto. destruct X as [X b].
+  - destruct s as [|u us]; [destruct X|]. destruct X as [X b].
     apply Alli_app_inv; eauto. constructor. simpl.
     rw List.length_rev. 2:constructor.
     rw app_context_length Nat.add_comm in b.

@@ -89,7 +89,7 @@ Proof using wfΣ gc gcc positivity_stable.
     pose proof (hplen := on_projs_all _ _ _ _ _ _ hps).
     destruct (nth_error id.(ind_projs) k) as [pd|] eqn:hpd.
     2:{ apply nth_error_None in hpd. lia. }
-    pose proof (hpd0 := nth_error_alli hpd (on_projs _ _ _ _ _ _ hps)).
+    pose proof (hpd0 := unbox (nth_error_alli hpd (on_projs _ _ _ _ _ _ hps))).
     set (Sctx := smash_context [] (md.(ind_params) ,,, cd.(cstr_args))).
     set (N := context_assumptions cd.(cstr_args)) in *.
     change (match nth_error Sctx (N - S k) with
@@ -174,7 +174,7 @@ Proof using wfΣ gc gcc positivity_stable.
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
   pose proof (hpd := proj1 (proj2 hd)).
   pose proof (hplen := on_projs_all _ _ _ _ _ _ hps).
-  pose proof (hp := nth_error_alli hpd (on_projs _ _ _ _ _ _ hps)).
+  pose proof (hp := unbox (nth_error_alli hpd (on_projs _ _ _ _ _ _ hps))).
   set (fields := smash_context [] (md.(ind_params) ,,, cd.(cstr_args))) in *.
   set (N := context_assumptions cd.(cstr_args)) in *.
   change (match nth_error fields (N - S p.(proj_arg)) with

@@ -48,7 +48,7 @@ Proof.
   destruct (on_udecl_dec univs (raw_universes_decl (Ast.Env.ConstantDecl rawc))) as [udecl|bad].
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   pose (Σ := (mk_global_env univs ds retro, raw_universes_decl (Ast.Env.ConstantDecl rawc)) : global_env_ext).
-  assert (wfΣ : wf Σ) by exact (hunivs, wfds).
+  assert (wfΣ : wf Σ) by exact (box hunivs, wfds).
   destruct resources as [injectivity normalization comparison guardCorrect].
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
     (comparison Σ wfΣ) as [hComparison].
@@ -127,7 +127,7 @@ Proof.
     destruct (on_udecl_dec univs (raw_universes_decl (Ast.Env.InductiveDecl rawm))) as [udecl|bad].
     2: { exists None. split; [apply hasdef_ret|exact I]. }
     pose (Σ := (mk_global_env univs ds retro, raw_universes_decl (Ast.Env.InductiveDecl rawm)) : global_env_ext).
-    assert (wfΣ : wf Σ) by exact (hunivs, wfds).
+    assert (wfΣ : wf Σ) by exact (box hunivs, wfds).
     destruct resources as [injectivity normalization comparison guardCorrect].
     destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
       (comparison Σ wfΣ) as [hComparison].
@@ -191,7 +191,7 @@ Proof.
   - try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eexists. split; [eapply direct_bind_some; [exact computed|apply hasdef_ret]|].
     destruct sound as [[decls [[wfdecls translated] hretro]]]. apply sq.
     exists (mk_global_env raw.(Ast.Env.universes) decls raw.(Ast.Env.retroknowledge)). split; [split|exact hretro].
-    + exact (univs, wfdecls).
+    + exact (box univs, wfdecls).
     + unfold trans_global_env. cbn [declarations universes retroknowledge]. now rw translated.
   - try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exists None. split; [now apply direct_bind_none|exact I].
 Qed.

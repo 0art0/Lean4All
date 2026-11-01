@@ -48,7 +48,7 @@ Proof.
    destruct(on_udecl_dec univs(raw_universes_decl (Ast.Env.InductiveDecl rawm))) as [udecl|bad].
    2:{ destruct execution as [domain impossible]. discriminate(impossible domain). }
    pose(Σ:=(mk_global_env univs ds retro,raw_universes_decl (Ast.Env.InductiveDecl rawm)):global_env_ext).
-   assert(wfΣ:wf Σ) by exact(hunivs,wfds).
+   assert(wfΣ:wf Σ) by exact(box hunivs,wfds).
    apply nested_direct_bind_some_inv in execution as [result [computed returned]].
    destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
    destruct(nested_inductive_sound guard resources positivity psound Σ decls wfΣ translated kn rawm result eq_refl
@@ -93,7 +93,7 @@ Proof.
  destruct(nested_kernel_declarations_sound guard resources positivity psound raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge)
    univs raw.(Ast.Env.declarations) decls computed) as [[sources [[wfdecls translated] hretro]]].
  apply sq. exists(mk_global_env raw.(Ast.Env.universes) sources raw.(Ast.Env.retroknowledge)). split; [split|exact hretro].
- - exact(univs,wfdecls).
+ - exact(box univs,wfdecls).
  - unfold trans_global_env. cbn[declarations universes retroknowledge]. now rw translated.
 Qed.
 

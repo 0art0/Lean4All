@@ -977,7 +977,7 @@ Proof.
   destruct (def_body_typing (sq typed_right)) as [br].
   pose proof (moved := context_conversion_typing (wfΣ := wfΣ) contexts left_context br).
   destruct (bodies _ _ _ bl moved) as [compared].
-  apply sq. exact (types.1, (compared, (rarg, (annots, types.2.2.2)))).
+  apply sq. exact (types.1, (compared, (box rarg, (box annots, box types.2.2.2)))).
 Qed.
 
 Theorem template_recursive_heterogeneous_conversion {Γ ds es k} is_cofix

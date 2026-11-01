@@ -253,7 +253,7 @@ Lemma direct_finished_projections_transport md bodies kn i body indices cd
 Proof.
   destruct formed as [record noidx elim finite count fields].
   constructor; [exact record|exact noidx|exact elim|exact finite|exact count|].
-  eapply Alli_impl; [exact fields|]. intros k p valid.
+  eapply Alli_impl; [exact fields|]. intros k p [valid]. constructor.
   unfold on_projection in *. cbn.
   destruct (nth_error (smash_context [] (cstr_args cd ++ ind_params md))
     (context_assumptions (cstr_args cd) - S k)) as [decl|]; [|exact valid].
@@ -272,7 +272,7 @@ Proof.
   - exact typed.
   - eapply All2_impl; [exact constructors|]. intros cd us valid.
     exact (direct_finished_constructor_transport Σ kn md bodies same i body body.(ind_indices) cd us valid).
-  - destruct (ind_projs body); [exact I|]. destruct (ind_ctors body) as [|cd [|cd' rest]];
+  - destruct (ind_projs body); [exact tt|]. destruct (ind_ctors body) as [|cd [|cd' rest]];
       try exact projections.
     exact (direct_finished_projections_transport md bodies kn i body body.(ind_indices) cd projections).
   - exact sorts.

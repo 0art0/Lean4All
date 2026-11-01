@@ -479,7 +479,7 @@ Proof.
   - intros [hΔ _] v hv hq γ hγ. apply tall_app; [exact (IH _ hΔ v hv hq γ hγ)|].
     intros bs _. cbn. exact ttS.
   - destruct us as [|u us]; [intros []|].
-    intros [hΔ [hj e]] v hv hq γ hγ.
+    intros [hΔ [hj [e]]] v hv hq γ hγ.
     apply tall_app; [exact (IH _ hΔ v hv (fun s hs => hq s (or_intror hs)) γ hγ)|].
     intros bs hbs. cbn. split; [|intros a _; exact ttS].
     set (E := tenv g v (List.rev Δ) γ bs).
@@ -570,7 +570,7 @@ Lemma singleton_elim (Σ : global_env_ext) kelim ctors cunivs fin (sort s : Sort
   is_allowed_ind_elimination kelim s ->
   cunivs = [] \/ exists ss, cunivs = [ss] /\ forallb Sort.is_propositional ss.
 Proof.
-  intros [_ hm] hl hsp hp hs ha.
+  intros [_ [hm]] hl hsp hp hs ha.
   destruct kelim as [a|]; [|discriminate ha].
   destruct a; cbn in ha; [destruct s; discriminate|rw hs in ha; discriminate|].
   destruct sort; try discriminate hp; cbn in hm.
@@ -600,7 +600,7 @@ Proof.
   - destruct us; [reflexivity|destruct sorted].
   - destruct sorted as [tail typed]. exact (ih _ tail proofs).
   - destruct us as [|u us]; [destruct sorted|].
-    destruct sorted as [tail [typed equal]]. cbn in proofs. apply andb_prop in proofs as [proofs rest].
+    destruct sorted as [tail [typed [equal]]]. cbn in proofs. apply andb_prop in proofs as [proofs rest].
     cbn. rw (ih _ tail rest) andb_true_r. cbn in equal. subst sd.
     destruct typed as [_ [v [_ [[same relevance]]]]]. cbn in same. subst v.
     destruct na as [name [|]]; try discriminate proofs.

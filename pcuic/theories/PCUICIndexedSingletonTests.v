@@ -74,8 +74,8 @@ Example indexed_data_allows_large_elimination {cf : checker_flags} Σ :
     [indexed_constructor two_data_fields [tRel 0; tRel 1]]
     [[Sort.type0; Sort.type0]] Finite sSProp.
 Proof.
-  split; [left; reflexivity|].
-  apply constructor_arguments_recoverable_spec. reflexivity.
+  split; [constructor; left; reflexivity|].
+  constructor. apply constructor_arguments_recoverable_spec. reflexivity.
 Qed.
 
 Example accessibility_fields_allow_large_elimination {cf : checker_flags} Σ A H :
@@ -83,21 +83,21 @@ Example accessibility_fields_allow_large_elimination {cf : checker_flags} Σ A H
     [indexed_constructor (accessibility_fields A H) [tRel 1]]
     [[sSProp; Sort.type0]] Finite sSProp.
 Proof.
-  split; [left; reflexivity|].
-  apply constructor_arguments_recoverable_spec. reflexivity.
+  split; [constructor; left; reflexivity|].
+  constructor. apply constructor_arguments_recoverable_spec. reflexivity.
 Qed.
 
 Example unforced_data_cannot_have_large_elimination {cf : checker_flags} Σ :
   check_ind_sorts Σ (Some IntoAny) [indexed_constructor two_data_fields []]
     [[Sort.type0; Sort.type0]] Finite sSProp -> False.
 Proof.
-  intros [_ covered].
+  intros [_ [covered]].
   exact (covered 0 (vass data_name Sort.type0 (tRel 1)) eq_refl eq_refl eq_refl).
 Qed.
 
 Example multiple_constructors_cannot_have_large_elimination {cf : checker_flags} Σ :
   check_ind_sorts Σ (Some IntoAny)
     [indexed_constructor [] []; indexed_constructor [] []] [[]; []] Finite sSProp -> False.
-Proof. exact snd. Qed.
+Proof. intros [_ [impossible]]. exact impossible. Qed.
 
 End IndexedSingletonTests.

@@ -63,7 +63,7 @@ Theorem isconv_term_view_proof {Γ t u A}
   conversion_answer (isconv_term_view ht hu hAs) = true.
 Proof.
   apply isconv_term_view_iff. sq. apply cumul_PI; try assumption.
-  exists sSProp. exact (hAs, eq_refl).
+  exists sSProp. exact (hAs, box eq_refl).
 Qed.
 
 (** Rejection is exactly the absence of declarative conversion. *)

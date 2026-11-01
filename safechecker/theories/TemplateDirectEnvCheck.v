@@ -357,7 +357,7 @@ Proof.
   destruct (on_udecl_dec univs (raw_universes_decl raw)) as [udecl|bad].
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   pose (Σ := (mk_global_env univs ds retro, raw_universes_decl raw) : global_env_ext).
-  assert (wfΣ : wf Σ) by exact (hunivs, wfds).
+  assert (wfΣ : wf Σ) by exact (box hunivs, wfds).
   destruct (resources.(direct_env_injectivity) _ wfΣ) as [hInj].
   pose proof (retroI := retroknowledge_wellformed_of_env Σ hretro).
   destruct (resources.(direct_env_normalization) _ wfΣ) as [hNorm].
@@ -481,7 +481,7 @@ Proof.
     exists (mk_global_env raw.(Ast.Env.universes) decls raw.(Ast.Env.retroknowledge)). split; [|exact hretro]. split.
     2: { split; [split; reflexivity|exact adapted]. }
     split.
-    + exact (univs, wfdecls).
+    + exact (box univs, wfdecls).
     + unfold trans_global_env. cbn [declarations universes retroknowledge]. now rw translated.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
@@ -548,7 +548,7 @@ Proof.
   unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs). rw fresh.
   destruct (on_udecl_dec _ _) as [ok|bad]; [|exfalso; exact (bad udecl_valid)].
   pose (Σ := (mk_global_env univs ds retro, c.(cst_universes)) : global_env_ext).
-  assert (wfΣ : wf Σ) by exact (hunivs, wfds).
+  assert (wfΣ : wf Σ) by exact (box hunivs, wfds).
   destruct (resources.(direct_env_injectivity) _ wfΣ) as [hInj].
   pose proof (retroI := retroknowledge_wellformed_of_env Σ hretro).
   destruct (resources.(direct_env_normalization) _ wfΣ) as [hNorm].
@@ -607,7 +607,7 @@ Proof.
     destruct (on_udecl_dec _ _) as [ok|bad]; [|exfalso; exact (bad udecl_valid)].
     eapply direct_bind_some; [|apply hasdef_ret].
     exact (ind_complete (mk_global_env univs ds retro, m.(ind_universes)) decls
-      (hunivs, wfds) translated kn m rm eq_refl typed body).
+      (box hunivs, wfds) translated kn m rm eq_refl typed body).
 Qed.
 
 Theorem direct_global_declarations_complete ds decls
@@ -675,10 +675,10 @@ Proof.
   destruct (trans_global_decls Σ.(declarations)) as [decls|] eqn:ds; [|discriminate].
   injection translated as <-.
   unfold direct_global_environment. cbn [Ast.Env.universes Ast.Env.declarations Ast.Env.retroknowledge].
-  destruct (on_global_univs_dec _) as [valid|invalid]; [|exfalso; exact (invalid typed.1)].
+  destruct (on_global_univs_dec _) as [valid|invalid]; [|exfalso; exact (invalid (unbox typed.1))].
   eapply direct_bind_some; [|apply hasdef_ret].
   exact (direct_global_declarations_complete guard check_ind resources guard_complete ind_complete
-    Σ.(universes) Σ.(retroknowledge) typed.1 Σ.(declarations) decls typed.2 ds
+    Σ.(universes) Σ.(retroknowledge) (unbox typed.1) Σ.(declarations) decls typed.2 ds
     (retroknowledge_wellformed_decls Σ hretro)).
 Qed.
 
@@ -701,10 +701,10 @@ Proof.
   destruct (trans_global_decls Σ.(declarations)) as [decls|] eqn:ds; [|discriminate].
   injection translated as <-.
   unfold direct_global_environment. cbn [Ast.Env.universes Ast.Env.declarations Ast.Env.retroknowledge].
-  destruct (on_global_univs_dec _) as [valid|invalid]; [|exfalso; exact (invalid typed.1)].
+  destruct (on_global_univs_dec _) as [valid|invalid]; [|exfalso; exact (invalid (unbox typed.1))].
   eapply direct_bind_some; [|apply hasdef_ret].
   exact (direct_constant_declarations_complete guard check_ind resources guard_complete
-    Σ.(universes) Σ.(retroknowledge) typed.1 Σ.(declarations) decls typed.2 constants ds
+    Σ.(universes) Σ.(retroknowledge) (unbox typed.1) Σ.(declarations) decls typed.2 constants ds
     (retroknowledge_wellformed_decls Σ hretro)).
 Qed.
 

@@ -181,7 +181,7 @@ Proof.
   destruct (lookup_env Σ.1 c) as [[d|]|] eqn:hl => //. intros hk.
   exists c, d.
   destruct (lookup_on_global_env wfΣ hl) as [Σ' [wfΣ' [ext [_ hq]]]].
-  unfold on_quot_decl in hq. rw hk in hq. destruct hq as [_ [hun [hs _]]].
+  destruct hq as [hq]. unfold on_quot_decl in hq. rw hk in hq. destruct hq as [_ [hun [hs _]]].
   unfold quot_schema in hs.
   assert (hretro : Σ'.1.(retroknowledge) = Σ.1.(retroknowledge)).
   { destruct ext as [_ _ e]. exact e. }

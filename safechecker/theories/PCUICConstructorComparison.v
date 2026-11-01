@@ -45,7 +45,7 @@ Proof.
   destruct hl as [hl]. destruct hr as [hr]. destruct sorted as [sorted].
   destruct converted as [converted].
   assert (source_relevant : is_relevant typing Σ Γ A).
-  { exists s. split; [exact sorted|].
+  { exists s. split; [exact sorted|]. constructor.
     destruct s; cbn in nonproof |- *; congruence. }
   assert (relevant : id.(ind_relevance) = Relevant).
   { destruct id.(ind_relevance) eqn:relevance; [reflexivity|].

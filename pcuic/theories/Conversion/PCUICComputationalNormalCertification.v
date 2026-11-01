@@ -228,7 +228,7 @@ Lemma certification_irrelevant_ind_sort {Γ ind u args md id T} :
   typing Σ Γ (tInd ind u args) T -> typing Σ Γ (tInd ind u args) (tSort sSProp).
 Proof.
   intros hd hr ht.
-  destruct (annotated_ind_declared_relevance wfΣ hd hr ht) as [s [hs he]].
+  destruct (annotated_ind_declared_relevance wfΣ hd hr ht) as [s [hs [he]]].
   destruct s; [exact hs|discriminate he|discriminate he].
 Qed.
 
@@ -323,13 +323,13 @@ Proof.
   1:{ intros T ht.
     destruct (annotated_mkApps_argument ht e1) as [ha hA].
     eapply C.dn_fix; try eassumption.
-    exists a.(aa_sdom). split; assumption. }
+    exists a.(aa_sdom). split; [assumption|now constructor]. }
   1:{ intros T ht.
     assert (hnth : nth_error (pre ++ a :: suffix) narg = Some a).
     { rw -e0 nth_error_app2; [lia|]. rw Nat.sub_diag. reflexivity. }
     destruct (annotated_mkApps_argument ht hnth) as [ha hA].
     eapply C.dn_fix_arg; try eassumption.
-    - exists a.(aa_sdom). split; assumption.
+    - exists a.(aa_sdom). split; [assumption|now constructor].
     - exact (IHh _ ha). }
   (* the quotient reductions: the matched node's typing is read off the spine
      and the reduct's off the retyping statement *)
@@ -338,25 +338,25 @@ Proof.
     eapply C.dn_quot_lift with (Tq := n6.(aa_dom));
       [| | | | |exact ha| | | |exact ht|]; [| | | |eassumption| |eassumption|eassumption|];
       [eassumption|eassumption|eassumption|eassumption| |].
-    - exists n6.(aa_sdom). split; assumption.
+    - exists n6.(aa_sdom). split; [assumption|now constructor].
     - eapply (fst hQuot); [| | | | | |exact ht]; [| | | |eassumption|]; eassumption. }
   1:{ intros T ht.
     destruct (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl) as [ha hA].
     eapply C.dn_quot_lift_arg with (Tq := n6.(aa_dom));
       [eassumption|eassumption|exact ha| |exact (IHh _ ha)].
-    exists n6.(aa_sdom). split; assumption. }
+    exists n6.(aa_sdom). split; [assumption|now constructor]. }
   1:{ intros T ht.
     destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
     eapply C.dn_quot_ind with (Tq := n5.(aa_dom));
       [| | | | |exact ha| | |exact ht|]; [| | | |eassumption| |eassumption|];
       [eassumption|eassumption|eassumption|eassumption| |].
-    - exists n5.(aa_sdom). split; assumption.
+    - exists n5.(aa_sdom). split; [assumption|now constructor].
     - eapply (snd hQuot); [| | | | | |exact ht]; [| | | |eassumption|]; eassumption. }
   1:{ intros T ht.
     destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
     eapply C.dn_quot_ind_arg with (Tq := n5.(aa_dom));
       [eassumption|eassumption|exact ha| |exact (IHh _ ha)].
-    exists n5.(aa_sdom). split; assumption. }
+    exists n5.(aa_sdom). split; [assumption|now constructor]. }
   1:{ intros T ht.
     destruct (inversion_App_parts ht) as [hj [hB [hf ha]]].
     apply C.dn_step_app. exact (IHh _ hf). }
@@ -398,7 +398,7 @@ Proof.
   1:{ intros T ht.
     destruct (annotated_mkApps_argument ht e0) as [ha hA].
     eapply C.dn_whne_fix_irrel; try eassumption.
-    exists a.(aa_sdom). split; assumption. }
+    exists a.(aa_sdom). split; [assumption|now constructor]. }
   1:{ intros T ht.
     pose proof (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl).1 as ha.
     eapply C.dn_whne_quot_lift_stuck; [eassumption|eassumption|exact (IHh _ ha)|eassumption]. }
@@ -406,7 +406,7 @@ Proof.
     destruct (annotated_mkApps_argument ht (n := 5) (a := n6) eq_refl) as [ha hA].
     eapply C.dn_whne_quot_lift_irrel with (Tq := n6.(aa_dom));
       [eassumption|eassumption|exact ha|].
-    exists n6.(aa_sdom). split; assumption. }
+    exists n6.(aa_sdom). split; [assumption|now constructor]. }
   1:{ intros T ht.
     pose proof (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl).1 as ha.
     eapply C.dn_whne_quot_ind_stuck; [eassumption|eassumption|exact (IHh _ ha)|eassumption]. }
@@ -414,7 +414,7 @@ Proof.
     destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
     eapply C.dn_whne_quot_ind_irrel with (Tq := n5.(aa_dom));
       [eassumption|eassumption|exact ha|].
-    exists n5.(aa_sdom). split; assumption. }
+    exists n5.(aa_sdom). split; [assumption|now constructor]. }
   1:{ intros T ht. apply C.dn_whnf_ne. exact (IHh _ ht). }
   1:{ intros hA.
     destruct (computation_red_sound h1 hA) as [hA' hc].

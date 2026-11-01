@@ -109,6 +109,35 @@ CASES = {
     "pcuic-avl-join": ("From MetaRocq.Common Require Import Universes.",
                        "Definition subject := @LevelSet.Raw.join."),
     "pcuic-isarity": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.isArity."),
+    "boxed-recursive-comparison": (
+        "From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.",
+        "Definition subject := @cumul_mfixpoint.\n"
+        "Definition dependent := @cumul_mfixpoint_dep."),
+    "boxed-relevance": (
+        "From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.",
+        "Definition subject := @is_relevant.\n"
+        "Definition irrelevant := @is_irrelevant."),
+    "boxed-inductive-conditions": (
+        "From MetaRocq.PCUIC Require Import PCUICAst.",
+        "Definition subject := @PCUICGlobalMaps.on_projections.\n"
+        "Definition sorts := @PCUICGlobalMaps.check_ind_sorts.\n"
+        "Definition body := @PCUICGlobalMaps.on_ind_body."),
+    "boxed-environment-conditions": (
+        "From MetaRocq.PCUIC Require Import PCUICAst.",
+        "Definition subject := @PCUICGlobalMaps.on_global_env.\n"
+        "Definition extension := @PCUICGlobalMaps.on_global_env_ext.\n"
+        "Definition nonproof := @PCUICGlobalMaps.nested_comparison_nonproof."),
+    "boxed-context-sorts": (
+        "From MetaRocq.PCUIC Require Import PCUICAst.",
+        "Definition subject := @PCUICGlobalMaps.sorts_local_ctx.\n"
+        "Definition single_sort := @PCUICGlobalMaps.type_local_ctx."),
+    "boxed-cumul-predicate": (
+        "From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.",
+        "Definition subject := @cumul_predicate.\n"
+        "Definition dependent := @cumul_predicate_dep."),
+    "boxed-constant-declaration": (
+        "From MetaRocq.PCUIC Require Import PCUICAst.",
+        "Definition subject := @PCUICGlobalMaps.on_constant_decl."),
     "pcuic-typing": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.typing."),
     "pcuic-conversion": (PCUIC_IMPORT, "Definition subject := @cumulSpec0."),
     "pcuic-wf": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.wf."),
@@ -167,6 +196,8 @@ def main():
     parser.add_argument("--case", action="append", choices=CASES, dest="cases")
     parser.add_argument("--timeout", type=float, default=180)
     parser.add_argument("--switch", default="rocq-dev")
+    parser.add_argument("--no-bisect", action="store_true",
+                        help="skip repeated prefix checks after rejection")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
@@ -176,7 +207,11 @@ def main():
     env = os.environ.copy()
     env["OCAMLPATH"] = os.pathsep.join(filter(None, [str(args.plugin_lib.resolve()),
                                 str(root / "template-rocq"), env.get("OCAMLPATH")]))
-    env.update(METALEAN_SORT_MODE="rocq", METALEAN_CHECKER="nested", METALEAN_BISECT="1")
+    env.update(METALEAN_SORT_MODE="rocq", METALEAN_CHECKER="nested")
+    if args.no_bisect:
+        env.pop("METALEAN_BISECT", None)
+    else:
+        env["METALEAN_BISECT"] = "1"
     cmd = ["opam", "exec", "--switch=" + args.switch, "--", "rocq", "compile"]
     for directory, namespace in [("utils", "Utils"), ("common", "Common"),
             ("pcuic", "PCUIC"), ("template-rocq", "Template"),

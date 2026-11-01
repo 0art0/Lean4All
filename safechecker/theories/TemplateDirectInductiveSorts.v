@@ -140,16 +140,16 @@ Proof.
   unfold direct_inductive_sorts, direct_prepared_inductive_sorts, check_ind_sorts. rw andb_true_iff direct_inductive_permission.
   destruct (Sort.to_family s); cbn.
   - rw direct_sprop_elimination_spec. split.
-    + intros [permission allowed]. apply sq. split; assumption.
-    + intros [[permission allowed]]. split; assumption.
+    + intros [permission allowed]. apply sq. split; constructor; assumption.
+    + intros [[[permission] [allowed]]]. split; assumption.
   - split.
-    + intros [permission allowed]. apply sq. split; assumption.
-    + intros [[permission allowed]]. split; assumption.
+    + intros [permission allowed]. apply sq. split; constructor; assumption.
+    + intros [[[permission] [allowed]]]. split; assumption.
   - destruct (prepared_constructors_smaller_dec (prepare_universes Σ) sorts s) as [small|large]; split.
-    + intros [permission _]. apply sq. split; assumption.
-    + intros [[permission allowed]]. split; [assumption|reflexivity].
+    + intros [permission _]. apply sq. split; constructor; assumption.
+    + intros [[[permission] [allowed]]]. split; [assumption|reflexivity].
     + intros [_ impossible]. discriminate.
-    + intros [[permission allowed]]. contradiction.
+    + intros [[[permission] [allowed]]]. contradiction.
 Qed.
 
 Fixpoint direct_constructor_sortss (datas : list direct_constructor_data) : option (list (list sort)) :=

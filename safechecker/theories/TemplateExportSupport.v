@@ -452,7 +452,7 @@ Proof.
     rw ectors in cs. depelim cs.
     pose proof (sorts_local_ctx_supported _ _ _ _ o.(on_cargs)) as hargs.
     pose proof (on_projs _ _ _ _ _ _ ps) as hps. rw eprojs in hps.
-    eapply Alli_All in hps; [|intros n x h; exact (projection_supported _ _ _ _ _ _ _ hpars hargs h)].
+    eapply Alli_All in hps; [|intros n x h; exact (projection_supported _ _ _ _ _ _ _ hpars hargs (unbox h))].
     now apply All_forallb.
 Qed.
 
@@ -505,7 +505,7 @@ Proof.
     eapply on_global_decl_impl_only_config with (4 := on_global_decl_d _ _ _ _ _ _ data).
     - intros Γ j _ h. exact (h hretro).
     - intros mdecl Γ j _ _ h. exact (h hretro).
-    - split; [exact cu|exact rest]. }
+    - split; [exact (box cu)|exact rest]. }
   apply All_forallb. eapply All2_All_right; [exact (All2_All_mix_left hall tr)|].
   intros [kn d] [kn' d'] [[Σ h] tr']; cbn in *.
   destruct (trans_global_decl kn d) as [d''|] eqn:e; cbn in tr'; [|discriminate].
@@ -525,7 +525,7 @@ Proof.
   apply no_primitive_types_retro_spec in hfree.
   unfold trans_global_env in tr.
   destruct trans_global_decls as [decls'|] eqn:e; cbn in tr; [|discriminate].
-  injection tr as <-. exact (on_global_decls_supported _ _ _ cu hfree hdecls _ e).
+  injection tr as <-. exact (on_global_decls_supported _ _ _ (unbox cu) hfree hdecls _ e).
 Qed.
 
 Corollary wf_trans_global_env_supported {cf : checker_flags} {gc : GuardChecker} (Σ : global_env)

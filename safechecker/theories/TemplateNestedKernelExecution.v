@@ -86,7 +86,7 @@ Proof.
   destruct (on_udecl_dec univs (raw_universes_decl raw)) as [udecl|bad].
   2: { exfalso. apply bad. now rw universes. }
   pose (Σ := (mk_global_env univs ds retro, universes_decl_of_decl (InductiveDecl d)) : global_env_ext).
-  assert (wfΣ : wf Σ) by exact (hunivs, wfds).
+  assert (wfΣ : wf Σ) by exact (box hunivs, wfds).
   cbn in erased. destruct (trans_minductive_body kn d) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn[raw_universes_decl]in execution.
     unfold direct_bind in execution. apply nested_partial_bind_inv in execution as[value[checked returned]].
@@ -138,10 +138,10 @@ Proof.
    (trans_global_decls ds)=Some raw)in erased.
  destruct(trans_global_decls ds)as[decls|]eqn:translated;[|discriminate]. cbn in erased. injection erased as <-.
  unfold nested_kernel_environment,direct_global_environment in execution. cbn in execution.
- destruct(on_global_univs_dec univs)as[universes|bad];[|exact(False_rect _(bad valid.1))].
+ destruct(on_global_univs_dec univs)as[universes|bad];[|exact(False_rect _(bad (unbox valid.1)))].
  unfold direct_bind in execution. apply nested_partial_bind_inv in execution as[checked[computed returned]].
  assert(checked=Some decls).
- { exact(nested_kernel_declarations_execution_complete guard resources complete positivity condition pcomplete univs retro valid.1
+ { exact(nested_kernel_declarations_execution_complete guard resources complete positivity condition pcomplete univs retro (unbox valid.1)
      ds decls valid.2 translated hdecls fixfree checked computed). }
  subst checked. symmetry. eapply direct_hasdef_unique;[apply hasdef_ret|exact returned].
 Qed.

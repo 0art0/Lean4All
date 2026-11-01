@@ -757,7 +757,7 @@ Ltac inst_fix_cumul rule guard_inst wf_inst :=
     eapply All2_impl; [exact hmf|];
     (* a definition records the sort of its type, so the comparison shares
        that sort instead of quantifying one *)
-    cbn; intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]];
+    cbn; intros d d' [[cty icty] [[cbod icbod] [[hrarg] [[hname] [hsort]]]]];
     repeat split;
     [ exact (icty _ _ hΔ hσ hΓ)
     | rw hlen inst_fix_context_up;
@@ -1331,7 +1331,7 @@ Proof.
       eapply All2_impl; [exact hmf|].
       (* a definition records the sort of its type, so the comparison shares
          that sort instead of quantifying one *)
-      cbn. intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]].
+      cbn. intros d d' [[cty icty] [[cbod icbod] [[hrarg] [[hname] [hsort]]]]].
       repeat split.
       * exact (icty _ _ hΔ hσ hΓ).
       * rw hlen inst_fix_context_up.

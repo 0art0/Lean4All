@@ -605,7 +605,7 @@ Proof using wfΣ gc gcc positivity_stable.
   intros d d' (((jbod & (_ & ihbod & hrarg & ename & esort)) & jbod') & ctypes).
   pose proof (hbody := unlift_TermTyp jbod).
   pose proof (hbody' := unlift_TermTyp jbod').
-  refine (fst ctypes, (_, (hrarg, (ename, esort)))).
+  refine (fst ctypes, (_, (box hrarg, (box ename, box esort)))).
   exact (ihbod (Γ ,,, fix_context mfix) Conv _ _ hbody
            (context_cumulativity_typing hcc hwfix hbody')).
 Qed.

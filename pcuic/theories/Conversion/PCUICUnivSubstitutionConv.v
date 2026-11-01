@@ -499,7 +499,7 @@ Lemma levels_global_constraint {cf : checker_flags} {gc : GuardChecker} Σ (hΣ 
     /\ LS.Subset (levels c.2) (global_levels Σ).
 Proof.
   intros inc.
-  destruct hΣ. destruct o. specialize (H c inc).
+  destruct hΣ as [[hglobal] _]. destruct hglobal as [H _]. specialize (H c inc).
   destruct c as [[l eq] r]; apply H.
 Qed.
 

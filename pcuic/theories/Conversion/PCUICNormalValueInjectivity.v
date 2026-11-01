@@ -148,14 +148,14 @@ Proof.
     pose proof (head_type_unique wfΣ principal (head_Sort Σ Γ s0)) as same.
     rw same in atPrincipal.
     exists (Sort.super s0). split; [exact atPrincipal|].
-    apply relevance_super.
+    constructor. apply relevance_super.
   - destruct (PCUICComputationalNormalSound.ComputationalSoundness.typing_principal sorted)
       as [T [principal [atPrincipal path]]].
     pose proof (head_type_unique wfΣ principal
       (head_Ind Σ Γ i u args md id declared)) as same.
     rw same in atPrincipal.
-    exists (id.(ind_sort)@[u]). exact (atPrincipal, relevant).
-  - exists s0. exact (sorted0, relevant).
+    exists (id.(ind_sort)@[u]). exact (atPrincipal, box relevant).
+  - exists s0. exact (sorted0, box relevant).
 Qed.
 
 Lemma positive_type_not_irrelevant (normalizes : DeepNormalizationIn Σ)

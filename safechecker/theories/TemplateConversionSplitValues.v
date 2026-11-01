@@ -157,7 +157,7 @@ Proof.
    destruct (case_scrutinee_sorting (sq wfΣ) declared left) as [sorted].
    apply sq. apply cumul_PI; [exact typedL|exact typedR|].
    exists (subst_instance_sort p.(puinst) id.(ind_sort)). split; [exact sorted|].
-   destruct (subst_instance_sort p.(puinst) id.(ind_sort)); reflexivity || discriminate flagL.
+   constructor. destruct (subst_instance_sort p.(puinst) id.(ind_sort)); reflexivity || discriminate flagL.
 Qed.
 End Irrelevance.
 
@@ -252,7 +252,7 @@ Lemma template_split_case_instances_of_agreement {cf : checker_flags} {gc : Guar
  cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst).
 Proof.
  destruct agreement as [agreement]. depelim agreement.
- match goal with pred : cumul_predicate _ _ _ _ _ _ _ |- _ => exact pred.2.1 end.
+ match goal with pred : cumul_predicate _ _ _ _ _ _ _ |- _ => exact (unbox pred.2.1) end.
 Qed.
 
 Section CaseAgreement.
