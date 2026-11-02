@@ -116,7 +116,7 @@ Lemma inversion_tProd {Γ na sA sB A B T} :
   lift_typing typing Σ Γ (j_vass_s na A sA)
   × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB).
 Proof using All.
-  intro h. depind h; [now split|eauto].
+  intro h. depind h; [now split|eauto..].
 Qed.
 
 Lemma inversion_tLambda {Γ na sA sB A B t T} :
@@ -125,7 +125,7 @@ Lemma inversion_tLambda {Γ na sA sB A B t T} :
   × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB)
   × (Σ ;;; Γ ,, vass na sA A |- t : B).
 Proof using All.
-  intro h. depind h; [split; [assumption|split; assumption]|eauto].
+  intro h. depind h; [split; [assumption|split; assumption]|eauto..].
 Qed.
 
 Lemma inversion_tApp {Γ na sA sB A B f a T} :
@@ -136,7 +136,7 @@ Lemma inversion_tApp {Γ na sA sB A B f a T} :
   × (Σ ;;; Γ |- a : A).
 Proof using All.
   intro h.
-  depind h; [split; [assumption|split; [assumption|split; assumption]]|eauto].
+  depind h; [split; [assumption|split; [assumption|split; assumption]]|eauto..].
 Qed.
 
 Lemma inversion_tLetIn {Γ na sB b B t T U} :
@@ -471,6 +471,25 @@ Proof using wfΣ gc gcc positivity_stable.
   eapply cumul_Prod; try eassumption.
   - exact (typing_wf_sort wfΣ hA').
   - exact (typing_wf_sort wfΣ hB').
+Qed.
+
+(** ** Explicit lifts *)
+
+Lemma alpha_Up {Γ pb s s' t t' A A' T T'} :
+  compare_sort Σ Conv s t -> compare_sort Σ Conv s' t' ->
+  alpha_ih A A' ->
+  Σ ;;; Γ |- tUp s s' A : T ->
+  Σ ;;; Γ |- tUp t t' A' : T' ->
+  cumulSpec0 typing Σ Γ pb (tUp s s' A) (tUp t t' A') T.
+Proof using wfΣ gc gcc positivity_stable.
+  intros es es' ihA hl hr.
+  destruct (inversion_tUp hl) as (hA & ws' & l).
+  destruct (inversion_tUp hr) as (hA' & wt' & l').
+  eapply conv_retarget; [|exact hl].
+  eapply cumul_Up; try eassumption.
+  - exact (typing_wf_sort wfΣ hA).
+  - exact (typing_wf_sort wfΣ hA').
+  - exact (ihA Γ Conv (tSort s) (tSort t) hA hA').
 Qed.
 
 (** ** Abstractions *)
@@ -936,6 +955,7 @@ Proof using All.
     + exact (ihty 0 _ ety).
     + eapply All2_impl; [exact (All2_All_mix_left ihvals evals)|].
       intros x y [ih e]. exact (ih 0 _ e).
+  - depelim he. exact (alpha_Up c c0 (IHt _ _ ltac:(eassumption)) hl hr).
 Qed.
 
 (** The two endpoints at ONE type, which is the shape the deleted rule had.

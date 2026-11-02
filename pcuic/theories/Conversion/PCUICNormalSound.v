@@ -382,7 +382,7 @@ Lemma inversion_Const_parts {cf : checker_flags} {gc : GuardChecker} {Σ : globa
   ∑ decl, declared_constant Σ cst decl
           × consistent_instance_ext Σ decl.(cst_universes) ui.
 Proof.
-  intro h. depind h; [eexists; split; eassumption|eauto].
+  intro h. depind h; [eexists; split; eassumption|eauto..].
 Qed.
 
 Section AtomicSoundness.
@@ -722,6 +722,10 @@ Proof.
   - intros a ea. destruct (IHh1 a ea) as [ha hc]. split.
     + eapply type_Conv; [exact ha|exact t0|exact IHh2.2].
     + eapply cumul_Cumul; [exact hc|exact t0|exact IHh2.2].
+  - intros a ea. destruct (IHh a ea) as [ha hc].
+    match goal with hU : typing _ _ (tUp _ _ _) (tSort _) |- _ =>
+      destruct (inversion_tUp hU) as (hA & _ & _) end.
+    split; [eapply type_Raise|eapply cumul_Raise]; eassumption.
 Qed.
 
 Lemma deep_type_atom_sound Γ A n s a :
@@ -748,6 +752,8 @@ Proof.
     + apply cumul_Sort; [assumption|now apply wf_sort_super|now apply wf_sort_super|].
       apply compare_sort_super'. now symmetry.
   - eapply cumul_Cumul; [exact (IHht1 wfΣ _ _ eAtom wAtom eqAtom)|exact ht2|exact c].
+  - eapply cumul_Raise; [exact (IHht1 wfΣ _ _ eAtom wAtom eqAtom)|eassumption..].
+  - eapply cumul_Lower; [exact (IHht1 wfΣ _ _ eAtom wAtom eqAtom)|eassumption..].
 Qed.
 
 Lemma normal_atoms_eqb_sound Γ nA nB a b T :
@@ -954,8 +960,8 @@ Lemma typing_ind_origin {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
       consistent_instance_ext Σ md.(ind_universes) u.
 Proof.
   induction h; intros i0 u0 args0 eqt; try discriminate eqt.
-  - noconf eqt. exists mdecl, idecl. exact (d, c).
-  - exact (IHh1 _ _ _ eqt).
+  all: try exact (IHh1 _ _ _ eqt).
+  noconf eqt. exists mdecl, idecl. exact (d, c).
 Qed.
 
 Lemma typing_construct_origin {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
@@ -965,8 +971,8 @@ Lemma typing_construct_origin {cf : checker_flags} {gc : GuardChecker} {Σ : glo
       consistent_instance_ext Σ md.(ind_universes) u.
 Proof.
   induction h; intros i0 k0 u0 args0 eqt; try discriminate eqt.
-  - noconf eqt. exists mdecl, idecl, cdecl. exact (d, c).
-  - exact (IHh1 _ _ _ _ eqt).
+  all: try exact (IHh1 _ _ _ _ eqt).
+  noconf eqt. exists mdecl, idecl, cdecl. exact (d, c).
 Qed.
 
 Lemma deep_type_ind_source_consistent {cf : checker_flags} {gc : GuardChecker}
@@ -2275,8 +2281,8 @@ Lemma typing_ind_args {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_
       ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u)).
 Proof.
   induction h; intros i0 u0 args0 eqt; try discriminate eqt.
-  - noconf eqt. exists mdecl, idecl. exact (d, (c, c0)).
-  - exact (IHh1 _ _ _ eqt).
+  all: try exact (IHh1 _ _ _ eqt).
+  noconf eqt. exists mdecl, idecl. exact (d, (c, c0)).
 Qed.
 
 (** A record's type carries as many parameters as the declaration has, which

@@ -753,6 +753,26 @@ implementation; please check.
    `tInd`).
 8. `annotation_skeleton` erases `tUp` (as `trans` does).
 
+9. (2026-11-02) `dn_normal_at_up` breaks the term-level shape lemmas of
+   `Conversion/PCUICNormalSound.v` (`deep_normal_whnf_product_shape` ~1735,
+   and by the same pattern `_ind_shape`, `_construct_positive_shape`,
+   `_lambda_inv`, `_ind_as_type`): a product, inductive or constructor may
+   now be normalized at a lifted type, e.g. `tProd ... : tUp s s' (tSort k)`,
+   so "the type is `tSort S`" is false. Planned restatement (not yet done):
+   an inductive `raises Γ A B` (B is A under zero or more `tUp`, each step
+   carrying the `type_Raise` premises), with `cumulSpec0` and typing
+   transported along it by `cumul_Raise` / `type_Raise`; the shape lemmas
+   are proved by `depind` (the `dn_normal_at_up` case by the IH) and
+   conclude `raises Γ (tSort S) A` plus the inner derivation at `tSort S`;
+   the reduction certificates (`deep_normal_product_reduction_certificate`,
+   `deep_normal_ind_reduction_certificate`) return the reduct of `A` with a
+   `raises` from `tSort S`, and the context comparisons build the middle
+   conversion at `tSort S` and raise it to the reduct, since
+   `deep_normal_context_conversion_of_reducts` is generic in that type.
+   Optionally `dn_normal_at_up` should also require `tUp s s' A` to be a
+   whnf (note 6 says "stuck lift" but the rule does not check it); then a
+   lambda can never sit under it and `_lambda_inv` keeps its statement.
+
 ---
 
 ## 2. Decisions taken without you

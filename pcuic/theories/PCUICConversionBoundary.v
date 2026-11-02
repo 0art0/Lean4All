@@ -378,6 +378,12 @@ Qed.
 Lemma conv_boundary_Sort_wf {Γ s T} : Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
+(** A lift node records its code's sort, its target sort and their order. *)
+Lemma inversion_tUp {Γ s s' A T} :
+  Σ ;;; Γ |- tUp s s' A : T ->
+  (Σ ;;; Γ |- A : tSort s) × wf_sort Σ s' × leq_sort (global_ext_constraints Σ) s s'.
+Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
+
 Lemma conv_boundary_ind_telescope {Γ i mdecl idecl u} :
   wf_local Σ Γ -> declared_inductive Σ i mdecl idecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
