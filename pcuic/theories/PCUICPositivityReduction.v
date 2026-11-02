@@ -142,5 +142,9 @@ Inductive positivity_reduction (Γ : context) : term -> term -> Type :=
     positivity_reduction Γ t v.
 End Steps.
 
-#[global] Instance pcuic_positivity_reduction : PositivityReduction :=
+(** The production reduction relation is an opt-in instance, like the
+    positivity criterion ([PCUICPositivityDefault]): a file selects it by
+    importing this module, and a file that keeps [PositivityReduction]
+    abstract is not affected by it. *)
+#[export] Instance pcuic_positivity_reduction : PositivityReduction :=
   fun Σ Γ t u => positivity_reduction Σ Γ t u.
