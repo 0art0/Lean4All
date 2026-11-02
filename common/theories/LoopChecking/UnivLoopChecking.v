@@ -1001,82 +1001,56 @@ End ZUnivConstraint.
     destruct loop0 as [u incl hu]. cbn in he. contradiction.
   Qed.
 
-  Definition enforce_constraints_aux (g : option univ_model) (cstrs : UnivConstraintSet.t) : option univ_model :=
-    UnivConstraintSet.fold (fun l g =>
-    match g with
-    | None => None
-    | Some g => match UnivLoopChecking.enforce g l with
-      | Some (inl m) => Some m
-      | _ => None
-      end
-    end) cstrs g.
-
-  Definition enforce_constraints g cstrs := enforce_constraints_aux (Some g) cstrs.
-
-  Lemma satisfies_singleton v x : satisfies v (UnivConstraintSet.singleton x) <-> satisfies0 v x.
+  (** Enforces a set of constraints at once: the algorithm runs once on the union of the
+      clauses of the model and those of the new constraints. (Enforcing them one at a time
+      re-runs it on all the clauses each time, which is quadratic in the number of
+      constraints.) *)
+  Equations? enforce_constraints (m : univ_model) (cstrs : UnivConstraintSet.t) : option univ_model :=
+    enforce_constraints m cstrs with
+      inspect (LoopCheck.Impl.Abstract.enforce_clauses m.(model) (to_clauses cstrs)) :=
+      | exist (Some (inl m')) eq =>
+        Some {| model := m'; constraints := UnivConstraintSet.union cstrs m.(constraints) |}
+      (* The constraints entail a loop *)
+      | exist (Some (inr _)) eq => None
+      (* The constraints mention undeclared levels *)
+      | exist None eq => None.
   Proof.
-    split.
-    - move=>/(_ x) => /fwd //. ucsets.
-    - move=> sat cl. now rw UnivConstraintSet.singleton_spec => ->.
+    all: have hcls := LoopCheck.Impl.Abstract.enforce_clauses_clauses _ _ _ eq0.
+    - move=> c. rw UnivConstraintSet.union_spec => -[hin|hin] cl incl;
+      rw hcls Clauses.union_spec.
+      * right. apply to_clauses_spec. now exists c.
+      * left. now apply (repr_constraints m c hin).
+    - move=> cl. rw hcls Clauses.union_spec => -[].
+      * move/(repr_constraints_inv m cl) => [c [hin incl]].
+        exists c. split => //. rw UnivConstraintSet.union_spec. now right.
+      * move/to_clauses_spec => [c [hin incl]].
+        exists c. split => //. rw UnivConstraintSet.union_spec. now left.
+    - intros l c hin hc. rw UnivConstraintSet.union_spec. right. eapply repr_init; tea.
+      apply LoopCheck.Impl.Abstract.enforce_clauses_levels in eq0.
+      move: hin. rw /LoopCheck.levels. now rw eq0.
   Qed.
 
-  Lemma enforce_constraints_aux_spec m cstrs :
-    match enforce_constraints_aux m cstrs with
-    | None =>
-      (m = None) \/ (exists minit, m = Some minit /\
-        (~ (declared_univ_cstrs_levels (levels minit) cstrs) \/
-         ~ (exists v : Universes.valuation, satisfies v (UnivConstraintSet.union cstrs (constraints minit)))))
-    | Some m' => exists init, m = Some init /\ levels m' = levels init /\ constraints m' =_ucset UnivConstraintSet.union cstrs (constraints init)
-    end.
+  Lemma enforce_constraints_levels m cstrs m' :
+    enforce_constraints m cstrs = Some m' -> levels m' = levels m.
   Proof.
-    unfold enforce_constraints_aux.
-    eapply UnivConstraintSetProp.fold_rec.
-    - intros s' he. destruct m => //. exists u. split => //. split => //.
-      ucsets. now left.
-    - intros x a s' s'' incstrs ins' hadd.
-      destruct a => //.
-      intros [init [heq []]]. subst m.
-      destruct (UnivLoopChecking.enforce u x) as [[m'|lo]|] eqn:he.
-      * move/enforce_model: he.
-        move=> [] eql eqc. rw -eql. setoid_rewrite <- eqc.
-        exists init; split => //. split => //.
-        apply UnivConstraintSetProp.Add_Equal in hadd. rw hadd H0.
-        ucsets.
-      * move/enforce_inconsistent: he.
-        apply UnivConstraintSetProp.Add_Equal in hadd.
-        right. exists init. split => //. right.
-        move: he. setoid_rewrite UnivConstraintSetProp.add_union_singleton; setoid_rewrite hadd.
-        setoid_rewrite H0.
-        intros he [v sat]. apply he. exists v.
-        match goal with
-        | [ sat : satisfies _ ?s |- satisfies _ ?s' ] => have eq : s =_ucset s'
-        end. ucsets.
-        now rw -eq.
-      * move/enforce_None: he. right. exists init. split => //. left.
-        rw -H. intros hd; apply he.
-        apply UnivConstraintSetProp.Add_Equal in hadd.
-        rw hadd in hd. red in hd.
-        move: (hd x) => /fwd. ucsets. auto.
-      * intros []; intuition auto.
-        right. destruct H as [minit []]. exists minit. split => //. subst m.
-        apply UnivConstraintSetProp.Add_Equal in hadd.
-        setoid_rewrite hadd. destruct H0. left.
-        intros. apply H. move=> l hin. move: (H0 l) => /fwd //. ucsets.
-        right.
-        intros [v sat]. apply H; exists v. move: sat.
-        setoid_rewrite UnivConstraintSetProp.add_union_singleton.
-        move/satisfies_union => [] /satisfies_union [] ? ? ?. now apply satisfies_union.
+    funelim (enforce_constraints m cstrs) => //= -[= <-].
+    exact (LoopCheck.Impl.Abstract.enforce_clauses_levels _ _ _ eq0).
+  Qed.
+
+  Lemma enforce_constraints_constraints m cstrs m' :
+    enforce_constraints m cstrs = Some m' ->
+    constraints m' = UnivConstraintSet.union cstrs (constraints m).
+  Proof.
+    funelim (enforce_constraints m cstrs) => //= -[= <-]. reflexivity.
   Qed.
 
   Lemma enforce_constraints_spec {m m' cstrs} :
     enforce_constraints m cstrs = Some m' -> levels m' = levels m /\
       constraints m' =_ucset UnivConstraintSet.union cstrs (constraints m).
   Proof.
-    have := (enforce_constraints_aux_spec (Some m) cstrs).
-    rw /enforce_constraints. destruct enforce_constraints_aux.
-    move=> [] init [] [=] eq [] eql eqc. subst m.
-    intros [=]. subst m'. split=> //.
-    intros _ => //.
+    move=> h. split.
+    - exact: enforce_constraints_levels h.
+    - now rw (enforce_constraints_constraints _ _ _ h).
   Qed.
 
   Lemma enforce_constraints_None {m cstrs} :
@@ -1084,10 +1058,25 @@ End ZUnivConstraint.
     ~ (declared_univ_cstrs_levels (levels m) cstrs) \/
     ~ (exists v : Universes.valuation, satisfies v (UnivConstraintSet.union cstrs (constraints m))).
   Proof.
-    have := (enforce_constraints_aux_spec (Some m) cstrs).
-    rw /enforce_constraints. destruct enforce_constraints_aux.
-    move=> [] init [] [=] eq [] eql eqc. subst m. move=> //.
-    move=> [] => // [] [] minit [] [=] -> [] ne _. now left. now right.
+    funelim (enforce_constraints m cstrs) => //= _.
+    - right. move=> [v /satisfies_union [satc satm]].
+      apply: (LoopCheck.Impl.Abstract.enforce_clauses_inconsistent eq0).
+      exists (valuation_to_Z v). split; first by apply positive_valuation_to_Z.
+      apply clauses_sem_union. split.
+      + exact: (satisfies_clauses_sem_to_Z v satm).
+      + by apply/clauses_sem_satisfies_equiv.
+    - left. move=> hdecl.
+      apply: (proj2 (LoopCheck.Impl.Abstract.enforce_clauses_not_None (model m) (to_clauses cstrs)) _ eq0).
+      move=> l /clauses_levels_spec [cl [/to_clauses_spec [c [hin incl]] hl]].
+      move: (hdecl c hin) => /ndecl_nin_levels; apply.
+      apply clauses_levels_spec. now exists cl.
+  Qed.
+
+  Lemma satisfies_singleton v x : satisfies v (UnivConstraintSet.singleton x) <-> satisfies0 v x.
+  Proof.
+    split.
+    - move=>/(_ x) => /fwd //. ucsets.
+    - move=> sat cl. now rw UnivConstraintSet.singleton_spec => ->.
   Qed.
 
   Lemma declared_init_constraint_of_level_spec {l c cstrs}:
