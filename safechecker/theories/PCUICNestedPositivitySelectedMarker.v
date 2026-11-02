@@ -9,11 +9,10 @@ From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityMarkerChoice PCUICNestedPositivitySourceTyping
  PCUICNestedPositivityFreshness TemplateNestedPositivityInstantiation TemplateNestedPositivityAbstractionReflection.
 From Stdlib Require Import Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section SelectedMarker.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (kn:kername) (md:mutual_inductive_body).
 Theorem nested_positive_argument_one_marker heads Γ ind u args container body nrec selected :
  declared_inductive Σ ind container body ->

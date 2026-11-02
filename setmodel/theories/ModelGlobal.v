@@ -9,6 +9,7 @@ From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelRecursive ModelW ModelRel ModelFix ModelFixOk ModelFixSol ModelFixType ModelQuot
   ConsistencySpec.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
 (** * The interpretation of a global environment
 

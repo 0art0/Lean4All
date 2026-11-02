@@ -16,7 +16,6 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjecti
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionOrigins TemplateConversionPrincipalReaders TemplateConversionPartialProofs TemplateConversionAgreements TemplateConversionFoundations PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionTwoContexts TemplateConversionSplitNeutrals PartialFixpointGraph.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From Partial Require Partial PFix.
 From Equations Require Equations.
 From Stdlib Require ssreflect Lia.
@@ -41,7 +40,7 @@ Module C := TypingCertificates.
 Module B := TemplateBasicAst.
 
 Section Types.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations)
@@ -82,7 +81,7 @@ Qed.
 End Types.
 
 Section Lists.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
@@ -137,7 +136,7 @@ Qed.
 End Lists.
 
 Section TypePass.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -203,7 +202,7 @@ Qed.
 End TypePass.
 
 Section BodyPass.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations)
  (evidence : template_partial_evidence (Σ := Σ))
@@ -320,7 +319,7 @@ Qed.
 End BodyPass.
 
 Section Blocks.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -440,7 +439,7 @@ Definition template_split_case_branches Γ Δ ci md id (p p' : Ast.predicate Ast
  end in branches.
 
 Section Branches.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations)
  (Γ Δ : context) (contexts : ∥ conv_ctx Σ Γ Δ ∥)
@@ -607,7 +606,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section GlobalNodes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations)
@@ -812,7 +811,7 @@ Qed.
 End Execution.
 
 Section PositiveTypes.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations).
 Context `{backend : template_split_backend declarations (template_universes Σ)}.
@@ -821,7 +820,7 @@ Context {source_reader : template_split_source_reader Σ declarations (template_
 Lemma template_split_positive_type_shape Γ A
  (positive : declarative_positive_type Σ Γ A) :
  template_split_not_product (trans A) /\ template_split_nonrecord declarations (trans A).
-Proof using wfΣ translated gc.
+Proof using wfΣ translated gc pc pst.
  destruct positive as [s|ind inst args md id declared nonrecord relevance|A s neutral typed relevance].
  - split; [exact I|reflexivity].
  - split.
@@ -841,7 +840,7 @@ Qed.
 End PositiveTypes.
 
 Section Certificates.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -909,7 +908,7 @@ Qed.
 End Certificates.
 
 Section ValueAgreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -999,7 +998,7 @@ End ValueAgreement.
 
 (** The annotated checker supplies only logical evidence about exposed heads.
     Executions below still use the raw checker and the retained forest. *)
-Definition template_split_value_neutral_frame {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_value_neutral_frame {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (parent : origin_view_problem (Σ := Σ)) evidence
@@ -1014,7 +1013,7 @@ Proof.
 Defined.
 
 Section NeutralTypes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -1133,7 +1132,7 @@ Proof.
 Qed.
 End NeutralTypes.
 
-Definition template_split_neutral_type_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_neutral_type_view {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) (p : template_type_origin (Σ := Σ)) :
  option (∥ C.whne Σ p.(types_left).(problem_context) p.(types_left).(problem_left) ∥ *
@@ -1171,7 +1170,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Constructors.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1184,7 +1183,7 @@ Let body := @template_split_body declarations universes backend.
 Lemma template_split_nonrecord_inductive ind md id inst args
  (declared : declared_inductive Σ ind md id) (nonrecord : eta_record id = false) :
  template_split_nonrecord declarations (trans (tInd ind inst args)).
-Proof using wfΣ translated gc.
+Proof using wfΣ translated gc pc pst.
  unfold template_split_nonrecord. cbn [trans].
  rw (AstUtils.decompose_app_mkApps (Ast.tInd _ _) _ eq_refl).
  cbn [fst template_split_record_head].
@@ -1293,7 +1292,7 @@ Proof.
 Qed.
 End Constructors.
 
-Record template_split_constructor_frame {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Record template_split_constructor_frame {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (parent : origin_view_problem (Σ := Σ)) : Type := {
  split_constructor_ind : inductive;
  split_constructor_index : nat;
@@ -1329,7 +1328,7 @@ Record template_split_constructor_frame {cf : checker_flags} {gc : GuardChecker}
 
 (** This classifier only selects proof data. Runtime comparison continues
     to use the erased declarations and the two source contexts. *)
-Definition template_split_constructor_view {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition template_split_constructor_view {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_constructor_frame parent).
 Proof.
  refine (match parent.(origin_request).(problem_left) as t return
@@ -1364,7 +1363,7 @@ Proof.
    split_constructor_nonrecord := nonrecord |}).
 Defined.
 
-Theorem template_split_constructor_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_constructor_frame_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1406,7 +1405,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Typing.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_split_case_right_parameters {Γ ci p p' c c' brs brs' md id T U}
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
@@ -1449,7 +1448,7 @@ Qed.
 End Typing.
 
 Section Certificates.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 Local Abbreviation csize cert := (certified_derivation_size _ cert).
 Definition template_split_neutral_stop_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
@@ -1485,7 +1484,7 @@ Qed.
 End Certificates.
 
 Section NeutralComparison.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1671,7 +1670,7 @@ Definition template_split_telescope_shape (d e : context_decl) : Prop :=
  option_map (fun _ : term => tt) d.(decl_body) = option_map (fun _ : term => tt) e.(decl_body).
 
 Section Telescopes.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
  (Γ Δ : context).
 Context `{backend : template_split_backend declarations universes}.
@@ -1844,7 +1843,7 @@ Qed.
 End Graphs.
 
 Section Conversion.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma template_split_inductive_conversion_iff Γ ind inst args ind' inst' args' md id s r
  (declared : declared_inductive Σ ind md id)
@@ -1872,7 +1871,7 @@ Qed.
 End Conversion.
 
 Section InductiveTypes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -1942,7 +1941,7 @@ Qed.
 End InductiveTypes.
 
 Section InductiveMismatch.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -2058,7 +2057,7 @@ Definition template_split_exposed_type_heads (t u : term) : bool :=
  end.
 
 Section ExposedTypes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -2104,7 +2103,7 @@ Qed.
 End ExposedTypes.
 
 Section TypeValues.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition template_split_value_type_origin (parent : origin_view_problem (Σ := Σ)) S R
  (value : parent.(origin_request).(problem_kind) = CompareValue)
@@ -2250,7 +2249,7 @@ Proof.
 Qed.
 End Graphs.
 
-Lemma template_certified_source_neutral_head {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t
+Lemma template_certified_source_neutral_head {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} Γ t
  (neutral : C.whne Σ Γ t) : template_source_neutral_type_head t.
 Proof.
  change (match C.nj_whne Γ t with
@@ -2267,14 +2266,14 @@ Lemma template_split_canonical_type_former t (canonical : template_split_canonic
  value_former t = true.
 Proof. destruct t; try discriminate canonical; reflexivity. Qed.
 
-Lemma template_split_neutral_not_canonical {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t
+Lemma template_split_neutral_not_canonical {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} Γ t
  (neutral : C.whne Σ Γ t) : template_split_canonical_type t = false.
 Proof.
  pose proof (whne_not_value_former _ _ neutral) as not_former.
  destruct t; reflexivity || discriminate not_former.
 Qed.
 
-Lemma template_split_type_ctor_canonical_agreement {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t u
+Lemma template_split_type_ctor_canonical_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} Γ t u
  (agreement : deep_type_ctor_agree Σ Γ Conv t u) :
  template_split_canonical_type t = template_split_canonical_type u.
 Proof.
@@ -2282,7 +2281,7 @@ Proof.
  now rw (template_split_neutral_not_canonical _ _ w) (template_split_neutral_not_canonical _ _ w0).
 Qed.
 
-Record template_split_mixed_type_frame {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Record template_split_mixed_type_frame {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (p : template_type_origin (Σ := Σ)) : Type := {
  split_mixed_former_left : bool;
  split_mixed_canonical : template_split_canonical_type
@@ -2293,7 +2292,7 @@ Record template_split_mixed_type_frame {cf : checker_flags} {gc : GuardChecker} 
 }.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -2366,7 +2365,7 @@ Proof.
 Qed.
 End Agreement.
 
-Definition template_split_mixed_type_view {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_mixed_type_view {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) (p : template_type_origin (Σ := Σ)) :
  option (template_split_mixed_type_frame p).
@@ -2385,7 +2384,7 @@ Proof.
      split_mixed_neutral := neutral |}).
 Defined.
 
-Lemma template_split_guarded_neutral_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma template_split_guarded_neutral_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) Γ t T
  (typed : ∥ typing Σ Γ t T ∥) (neutral : C.whne Σ Γ t) :
@@ -2396,7 +2395,7 @@ Proof.
  unfold neutral_guard_queries_total. intros. discriminate.
 Qed.
 
-Lemma template_split_mixed_type_view_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma template_split_mixed_type_view_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) (p : template_type_origin (Σ := Σ))
  (frame : template_split_mixed_type_frame p) :
@@ -2425,7 +2424,7 @@ Qed.
 
 (** Logical normalization is used only to classify a stopped, well-typed
     type. It does not supply a new certificate to the recursive order. *)
-Lemma template_split_stopped_type_shape {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma template_split_stopped_type_shape {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) Γ t S
  (typed : typing Σ Γ t (tSort S)) (stopped : C.whnf Σ Γ t) :
@@ -2440,7 +2439,7 @@ Proof.
  right. now apply sq.
 Qed.
 
-Lemma template_split_neutral_type_view_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma template_split_neutral_type_view_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) (p : template_type_origin (Σ := Σ))
  (left : C.whne Σ p.(types_left).(problem_context) p.(types_left).(problem_left))
@@ -2465,7 +2464,7 @@ Qed.
 
 (** The three existing type dispatches exhaust well-typed weak-head forms.
     A residual type comparison therefore requires a genuine head reduction. *)
-Theorem template_split_stopped_types_covered {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_stopped_types_covered {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) (p : template_type_origin (Σ := Σ))
  (left : C.whnf Σ p.(types_left).(problem_context) p.(types_left).(problem_left))
@@ -2619,7 +2618,7 @@ Qed.
 End Execution.
 
 Section Certificates.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -2686,7 +2685,7 @@ Qed.
 End Certificates.
 
 Section Representations.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma template_split_sorted_endpoint_represents (p : view_problem (Σ := Σ)) certificate S u
@@ -2719,7 +2718,7 @@ Proof.
 Qed.
 End Representations.
 
-Definition template_split_type_endpoints {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition template_split_type_endpoints {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (p : template_type_origin (Σ := Σ)) t u
  (typedL : ∥ typing Σ p.(types_left).(problem_context) t p.(types_left).(problem_type) ∥)
  (typedR : ∥ typing Σ p.(types_right).(problem_context) u p.(types_right).(problem_type) ∥) :
@@ -2732,7 +2731,7 @@ Definition template_split_type_endpoints {cf : checker_flags} {gc : GuardChecker
     types_contexts := p.(types_contexts) |}.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
@@ -2872,7 +2871,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Endpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -2933,7 +2932,7 @@ Proof.
 Qed.
 End Endpoints.
 
-Definition template_split_value_endpoints {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Definition template_split_value_endpoints {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (parent : origin_view_problem (Σ := Σ)) t u
  (typedL : ∥ typing Σ parent.(origin_request).(problem_context) t parent.(origin_request).(problem_type) ∥)
  (typedR : ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) ∥)
@@ -2942,7 +2941,7 @@ Definition template_split_value_endpoints {cf : checker_flags} {gc : GuardChecke
  origin_after_right_step (sq wfΣ) (origin_after_left_step parent t typedL) u typedR convertedR.
 
 Section Origins.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_split_value_endpoints_represents (parent : origin_view_problem (Σ := Σ))
  t u typedL typedR convertedR resL resR
@@ -2982,7 +2981,7 @@ Qed.
 End Origins.
 
 Section RetainedOrigins.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Theorem template_split_retained_value_endpoints (parent : origin_view_problem (Σ := Σ)) evidence
@@ -3069,7 +3068,7 @@ Proof.
 Qed.
 
 Section Records.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -3296,7 +3295,7 @@ Qed.
 End Records.
 
 
-Record template_split_record_frame {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Record template_split_record_frame {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (parent : origin_view_problem (Σ := Σ)) : Type := {
  split_record_ind : inductive;
  split_record_instance : Instance.t;
@@ -3315,7 +3314,7 @@ Record template_split_record_frame {cf : checker_flags} {gc : GuardChecker} {Σ 
  split_record_eta : eta_record split_record_body = true
 }.
 
-Definition template_split_record_view {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition template_split_record_view {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (parent : origin_view_problem (Σ := Σ)) : option (template_split_record_frame parent).
 Proof.
  refine (match parent.(origin_request).(problem_type) as T return
@@ -3335,7 +3334,7 @@ Proof.
    split_record_declared := declared; split_record_eta := record |}).
 Defined.
 
-Theorem template_split_record_frame_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem template_split_record_frame_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -3380,7 +3379,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_universes Σ)}.

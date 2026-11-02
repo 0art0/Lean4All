@@ -12,7 +12,7 @@ Set Default Goal Selector "!".
 Section GuardParameters.
 Context {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 
-Definition family_attempt_answer {Σ : global_env_ext} {Γ t u A s}
+Definition family_attempt_answer {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ t u A s}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -24,7 +24,7 @@ Definition family_attempt_answer {Σ : global_env_ext} {Γ t u A s}
 
 (** The production comparator has no executable normalizer argument. Its
     totality proof remains unevaluated in these computation tests. *)
-Definition family_complete_answer {Σ : global_env_ext} {Γ t u A s}
+Definition family_complete_answer {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ t u A s}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)

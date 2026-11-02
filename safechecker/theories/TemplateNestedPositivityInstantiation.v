@@ -12,7 +12,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivity TemplateConversionEnvironmentModel TemplateNestedPositivityAbstractionReflection
  TemplateConstructorReadback TemplateBlockReadback PCUICPositivitySkeleton.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 
@@ -120,7 +119,7 @@ Proof.
 Qed.
 
 Section TypedConstructorInstantiation.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (declarations : Ast.Env.global_declarations)
@@ -210,7 +209,7 @@ Proof.
 Qed.
 
 Corollary nested_typed_constructor_instance_closed
- {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+ {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
  owner marker v nrec parameters source_context source abstracted u actual Γ T
  (abstracts : abstract_nested_constructor Σ owner marker v nrec parameters
    source_context source abstracted)

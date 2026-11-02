@@ -9,11 +9,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNeste
  PCUICInduction PCUICLiftSubst PCUICClosed PCUICSigmaCalculus PCUICSubstitution PCUICSubslet PCUICTelescopeWf.
 From MetaRocq.PCUIC.Typing Require Import PCUICCompletion PCUICWeakeningEnvTyp.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Source.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma nested_expand_lets_typed (Δ : context) : forall Γ t T,
@@ -56,7 +55,7 @@ Qed.
 End Source.
 
 Section DeclaredSource.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Theorem nested_declared_constructor_source_typed kn md body cd c
  (declared : declared_constructor Σ (mkInd kn 0, c) md body cd) :

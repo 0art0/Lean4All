@@ -10,12 +10,11 @@ From MetaRocq.SafeChecker Require Import PCUICPositivityAnnotations
  PCUICNestedPositivitySourceTyping TemplateNestedPositivityAbstractionReflection TemplateNestedPositivityInstantiation.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityAnnotations PCUICNestedPositivityComparisonInvariants.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section NestedAnnotations.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} {wfΣ : wf Σ} (cmp:global_env_ext->context->conv_pb->term->term->term->Type)
  (kn : kername) (md : mutual_inductive_body).

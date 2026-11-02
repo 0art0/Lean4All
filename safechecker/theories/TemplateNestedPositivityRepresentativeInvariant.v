@@ -18,6 +18,7 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityRepresentativeDesc
  PCUICNestedPositivityTypeNormalization PCUICNestedPositivityTypeRestoration.
 From Stdlib Require Import ssreflect ssrbool Relations.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Invariant.

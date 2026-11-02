@@ -8,7 +8,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton
  PCUICNestedPositivityRenaming PCUICNestedPositivityMarkerContexts
  PCUICNestedPositivityMarkerReduction PCUICNestedPositivityAnnotations.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_map_context_occurrence f (injective : forall x y, f x=f y -> x=y) kn (Γ:context) :
  test_context (no_ind_occ (f kn)) (map_context (nested_map_names f) Γ) =
@@ -38,7 +37,7 @@ Lemma nested_swap_head_involutive left right ind :
 Proof. destruct ind; unfold nested_map_inductive; cbn. now rewrite nested_swap_name_involutive. Qed.
 
 Section CheckedConditions.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) (left right : kername)
  (left_missing : lookup_env Σ left = None) (right_missing : lookup_env Σ right = None).

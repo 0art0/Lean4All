@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -27,7 +28,7 @@ Definition staged_block_constructors ds levels constraints retro valid_sort guar
   let prepared := prepare_universes constraints in
   staged_prepared_block_constructors ds levels prepared retro valid_sort guard kn ninds i u params indices raws.
 
-Lemma staged_block_constructors_domain {gc : GuardChecker} ds levels constraints retro valid_sort guard kn ninds i u params indices raws
+Lemma staged_block_constructors_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard kn ninds i u params indices raws
     (certificate : staged_constructor_certificate ds levels constraints retro valid_sort guard kn i u params indices) :
   defined (staged_block_constructors ds levels constraints retro valid_sort guard kn ninds i u params indices raws).
 Proof.
@@ -48,19 +49,19 @@ Proof.
   try unfold staged_block_constructors; try unfold staged_prepared_block_constructors; try rw (staged_quot_names_translated _ _ translated). destruct computed as [domain computed]. exact domain.
 Qed.
 
-Definition check_template_staged_block_constructors {gc : GuardChecker} ds levels constraints retro valid_sort guard kn ninds i u params indices raws
+Definition check_template_staged_block_constructors {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard kn ninds i u params indices raws
     (certificate : staged_constructor_certificate ds levels constraints retro valid_sort guard kn i u params indices) :
     option (list direct_constructor_data) :=
   value (staged_block_constructors ds levels constraints retro valid_sort guard kn ninds i u params indices raws)
     (staged_block_constructors_domain ds levels constraints retro valid_sort guard kn ninds i u params indices raws certificate).
 
-Theorem check_template_staged_block_constructors_sound {gc : GuardChecker} ds levels constraints retro valid_sort guard kn ninds i u params indices raws
+Theorem check_template_staged_block_constructors_sound {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard kn ninds i u params indices raws
     certificate datas :
   check_template_staged_block_constructors ds levels constraints retro valid_sort guard kn ninds i u params indices raws certificate = Some datas ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) (md : mutual_inductive_body) (id : one_inductive_body),
     declared_inductive Σ (mkInd kn i) md id *
     (trans_local md.(ind_params)@[u] = params) * (trans_local id.(ind_indices)@[u] = indices) *
-    All2 (@direct_constructor_evidence cf gc Σ kn ninds i u md.(ind_params)@[u] id.(ind_indices)@[u] id.(ind_sort)@[u]) raws datas ∥.
+    All2 (@direct_constructor_evidence cf gc pc pst Σ kn ninds i u md.(ind_params)@[u] id.(ind_indices)@[u] id.(ind_sort)@[u]) raws datas ∥.
 Proof.
   intro accepted. pose proof (computed := proj2 (hasdef_equiv _ _ _) accepted). clear accepted.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [hComparison] [translated]

@@ -16,6 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateC
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -97,7 +98,7 @@ Proof.
 Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
@@ -233,7 +234,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     the completed implementation even when the supplied validators also serve
     a later provisional environment. *)
 Local Definition settings : direct_complete_settings Σ := {|
-  direct_complete_model := @completed_direct_check_model _ _ _ _ source_settings.(direct_complete_retro)
+  direct_complete_model := @completed_direct_check_model _ _ _ _ _ _ source_settings.(direct_complete_retro)
     source_settings.(direct_complete_environment) source_settings.(direct_complete_injectivity)
     (direct_complete_heads source_settings)
     source_settings.(direct_complete_normalization) source_settings.(direct_complete_comparison)
@@ -348,7 +349,7 @@ End Completeness.
 (** The public worker's certificate is erased. It records the checked prefix,
     at the declaration's own universes, and the same three theory assumptions
     as direct term inference. No annotated declaration is computed. *)
-Inductive direct_arity_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
+Inductive direct_arity_certificate {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (declarations : Ast.Env.global_declarations)
     (univs : ContextSet.t) (udecl : universes_decl) (retro : MetaRocq.Common.Environment.Retroknowledge.t) (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) : Prop :=
 | certify_direct_arities {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
@@ -369,7 +370,7 @@ Definition direct_arities_worker declarations univs retro valid_sort guard kn ra
   let prepared := prepare_universes (direct_ext_constraints univs raw.(Ast.Env.ind_universes)) in
   direct_prepared_arities_worker declarations univs prepared retro valid_sort guard kn raw.
 
-Definition direct_arities_domain {gc : GuardChecker} declarations univs retro valid_sort guard kn raw
+Definition direct_arities_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations univs retro valid_sort guard kn raw
     (certificate : direct_arity_certificate declarations univs raw.(Ast.Env.ind_universes) retro valid_sort guard) :
   defined (direct_arities_worker declarations univs retro valid_sort guard kn raw).
 Proof.
@@ -382,12 +383,12 @@ Proof.
   try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exact domain.
 Qed.
 
-Definition check_template_direct_arities {gc : GuardChecker} declarations univs retro valid_sort guard kn raw certificate :
+Definition check_template_direct_arities {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations univs retro valid_sort guard kn raw certificate :
     option template_mutual_signature :=
   value (direct_arities_worker declarations univs retro valid_sort guard kn raw)
     (direct_arities_domain declarations univs retro valid_sort guard kn raw certificate).
 
-Theorem check_template_direct_arities_sound {gc : GuardChecker} declarations univs retro valid_sort guard kn raw certificate signature :
+Theorem check_template_direct_arities_sound {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations univs retro valid_sort guard kn raw certificate signature :
   check_template_direct_arities declarations univs retro valid_sort guard kn raw certificate = Some signature ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) m,
       @wf _ cf gc (arities_env Σ kn m) * (trans_mutual_signature m = signature) *

@@ -36,7 +36,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateConversionAgreements TemplateStagedEnvironment TemplateDirectProjectionFields.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -207,7 +206,7 @@ Qed.
 
     A typed term whose image is an inductive spine is an inductive node: an
     application whose head is a node would type the node at a product. *)
-Lemma direct_typing_ind_sort {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ i u l T} :
+Lemma direct_typing_ind_sort {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ i u l T} :
   Σ ;;; Γ |- tInd i u l : T -> ∑ r, Σ ;;; Γ |- tInd i u l : tSort r.
 Proof.
   intro h. depind h; [eexists; econstructor; eassumption|eauto].
@@ -324,12 +323,12 @@ Proof.
 Qed.
 
 Section Typed.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
 Lemma direct_ind_not_product {Γ i u l na sA sB A B} :
   Σ ;;; Γ |- tInd i u l : tProd na sA sB A B -> False.
-Proof using wfΣ hInj gcc.
+Proof using wfΣ hInj gcc pc pst.
   intro hf. destruct (direct_typing_ind_sort hf) as [r hI].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [s hP].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hI) as [s' hS].
@@ -341,7 +340,7 @@ Qed.
 
 Lemma direct_typed_destInd {Γ t T x} :
   Σ ;;; Γ |- t : T -> direct_destInd (trans t) = Some x -> destInd t = Some x.
-Proof using wfΣ hInj gcc.
+Proof using wfΣ hInj gcc pc pst.
   induction t in Γ, T |- *; intros ht found; cbn [trans] in found.
   all: try (rw direct_destInd_mkApps in found).
   all: cbn [direct_destInd trans_prim] in found; try discriminate.
@@ -355,7 +354,7 @@ Qed.
 Lemma direct_decompose_typed {Γ Δ t T} :
   Σ ;;; Γ ,,, Δ |- t : T ->
   let '(ctx, c) := decompose_prod_assum Δ t in ∑ T', Σ ;;; Γ ,,, ctx |- c : T'.
-Proof using wfΣ gcc.
+Proof using wfΣ gcc pc pst.
   induction t in Δ, T |- *; intro h; cbn [decompose_prod_assum]; try (now exists T).
   - exact (IHt2 (Δ ,, vass na sA t1) _ (inversion_Prod_codom h)).
   - destruct (inversion_LetIn_body (wfΣ := wfΣ) h) as [A hb].
@@ -366,7 +365,7 @@ Lemma direct_smash_typed {Γ ctx c T arg d} :
   Σ ;;; Γ ,,, ctx |- c : T ->
   nth_error (List.rev (smash_context [] ctx)) arg = Some d ->
   ∑ Γ' s, Σ ;;; Γ' |- d.(decl_type) : tSort s.
-Proof using wfΣ gcc.
+Proof using wfΣ gcc pc pst.
   intros hc selected.
   pose proof (hw := annotated_wf_smash (wfΣ := wfΣ) (typing_wf_local hc)).
   pose proof (bound := nth_error_Some_length selected). rw List.length_rev in bound.
@@ -385,7 +384,7 @@ Proof using Type. intro h. exact (unlift_TypUniv h). Qed.
 Lemma direct_check_one_fix_sound {Γ d mind} :
   on_def_type (lift_typing1 (typing Σ)) Γ d ->
   direct_check_one_fix (template_erased_definition d) = Some mind -> check_one_fix d = Some mind.
-Proof using wfΣ hInj gcc.
+Proof using wfΣ hInj gcc pc pst.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold direct_check_one_fix, check_one_fix, template_erased_definition.
   cbn [TemplateBasicAst.dtype TemplateBasicAst.rarg dtype rarg] in *.
@@ -404,7 +403,7 @@ Qed.
 Lemma direct_check_one_cofix_sound {Γ d mind} :
   on_def_type (lift_typing1 (typing Σ)) Γ d ->
   direct_check_one_cofix (template_erased_definition d) = Some mind -> check_one_cofix d = Some mind.
-Proof using wfΣ hInj gcc.
+Proof using wfΣ hInj gcc pc pst.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold direct_check_one_cofix, check_one_cofix, template_erased_definition.
   cbn [TemplateBasicAst.dtype dtype] in *.
@@ -434,7 +433,7 @@ Lemma direct_wf_fixpoint_sound {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   direct_wf_fixpoint raw (map template_erased_definition mfix) -> wf_fixpoint Σ mfix.
-Proof using wfΣ hInj gcc.
+Proof using wfΣ hInj gcc pc pst.
   intros translated typed. unfold direct_wf_fixpoint, wf_fixpoint, wf_fixpoint_gen.
   move/andP => [lambdas rest]. apply/andP; split.
   - rw forallb_map in lambdas. erewrite forallb_ext; [exact lambdas|].
@@ -454,7 +453,7 @@ Lemma direct_wf_cofixpoint_sound {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   direct_wf_cofixpoint raw (map template_erased_definition mfix) -> wf_cofixpoint Σ mfix.
-Proof using wfΣ hInj gcc.
+Proof using wfΣ hInj gcc pc pst.
   intros translated typed. unfold direct_wf_cofixpoint, wf_cofixpoint, wf_cofixpoint_gen.
   destruct (map_option_out (map direct_check_one_cofix (map template_erased_definition mfix)))
     as [[|ind inds]|] eqn:checks; try discriminate.
@@ -470,7 +469,7 @@ Qed.
 Lemma direct_declared_block_nonempty {Γ i u l T} :
   Σ ;;; Γ |- tInd i u l : T ->
   forall md, lookup_env Σ i.(inductive_mind) = Some (InductiveDecl md) -> md.(ind_bodies) <> [].
-Proof using wfΣ gcc.
+Proof using wfΣ gcc pc pst.
   intros hI md source.
   destruct (inversion_tInd hI) as (mdecl & idecl & _ & [declared nth] & _).
   pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) declared).
@@ -481,7 +480,7 @@ Qed.
 Lemma direct_check_one_fix_nonempty {Γ d mind} :
   on_def_type (lift_typing1 (typing Σ)) Γ d -> check_one_fix d = Some mind ->
   forall md, lookup_env Σ mind = Some (InductiveDecl md) -> md.(ind_bodies) <> [].
-Proof using wfΣ gcc.
+Proof using wfΣ gcc pc pst.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold check_one_fix. cbn [dtype rarg] in *.
   destruct (decompose_prod_assum [] ty) as [ctx c]. destruct decomposed as [T hc].
@@ -494,7 +493,7 @@ Qed.
 Lemma direct_check_one_cofix_nonempty {Γ d mind} :
   on_def_type (lift_typing1 (typing Σ)) Γ d -> check_one_cofix d = Some mind ->
   forall md, lookup_env Σ mind = Some (InductiveDecl md) -> md.(ind_bodies) <> [].
-Proof using wfΣ gcc.
+Proof using wfΣ gcc pc pst.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold check_one_cofix. cbn [dtype] in *.
   destruct (decompose_prod_assum [] ty) as [ctx c]. destruct decomposed as [T hc].
@@ -506,7 +505,7 @@ Lemma direct_wf_fixpoint_complete {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   wf_fixpoint Σ mfix -> direct_wf_fixpoint raw (map template_erased_definition mfix).
-Proof using wfΣ gcc.
+Proof using wfΣ gcc pc pst.
   intros translated typed. unfold direct_wf_fixpoint, wf_fixpoint, wf_fixpoint_gen.
   move/andP => [lambdas rest]. apply/andP; split.
   - rw forallb_map. erewrite forallb_ext; [exact lambdas|].
@@ -531,7 +530,7 @@ Lemma direct_wf_cofixpoint_complete {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   wf_cofixpoint Σ mfix -> direct_wf_cofixpoint raw (map template_erased_definition mfix).
-Proof using wfΣ gcc.
+Proof using wfΣ gcc pc pst.
   intros translated typed. unfold direct_wf_cofixpoint, wf_cofixpoint, wf_cofixpoint_gen.
   destruct (map_option_out (map check_one_cofix mfix)) as [[|ind inds]|] eqn:checks; try discriminate.
   rw (direct_checks_complete _ _ _ _ direct_check_one_cofix_complete checks).
@@ -550,7 +549,7 @@ Theorem direct_wf_fixpoint_agrees {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   direct_wf_fixpoint raw (map template_erased_definition mfix) = true <-> wf_fixpoint Σ mfix.
-Proof using wfΣ hInj gcc.
+Proof using wfΣ hInj gcc pc pst.
   intros translated typed. split.
   - exact (direct_wf_fixpoint_sound translated typed).
   - exact (direct_wf_fixpoint_complete translated typed).
@@ -560,7 +559,7 @@ Theorem direct_wf_cofixpoint_agrees {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   direct_wf_cofixpoint raw (map template_erased_definition mfix) = true <-> wf_cofixpoint Σ mfix.
-Proof using wfΣ hInj gcc.
+Proof using wfΣ hInj gcc pc pst.
   intros translated typed. split.
   - exact (direct_wf_cofixpoint_sound translated typed).
   - exact (direct_wf_cofixpoint_complete translated typed).

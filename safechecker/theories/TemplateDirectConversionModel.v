@@ -15,7 +15,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateConversionSplitTotality TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedTotality.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionGlobalSoundness
   TemplateConversionTwoContextsTotal TemplateConversionTwoContextsReaderTotal TemplateConversionTwoContextsInferredTotal.
 Set Default Goal Selector "!".
@@ -25,7 +24,7 @@ Definition infer_template_backend_conversion declarations universes
     `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
   infer_template_conversion_with (template_backend_run declarations universes) Γ t u.
 
-Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
+Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
     declarations (backend : template_split_backend declarations (template_universes Σ)) : Prop := {
   direct_model_head_complete : forall Γ A s, typing Σ Γ A (tSort s) ->
     exists H,
@@ -41,7 +40,7 @@ Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} (Σ : 
       (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥)
 }.
 
-Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
     Γ A s (sorted : typing Σ Γ A (tSort s)) :
   exists H,
@@ -49,12 +48,12 @@ Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {Σ : glo
       (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
     ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
 Proof.
-  destruct (@direct_model_head_complete cf gc Σ declarations backend conversion Γ A s sorted)
+  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ A s sorted)
     as [H [computed [[[typed converted] normal]]]].
   exists H. split; [exact computed|]. apply sq. now split.
 Qed.
 
-Lemma direct_model_conversion_iff {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Lemma direct_model_conversion_iff {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
     {Γ t u A B s} (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
     (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
@@ -62,7 +61,7 @@ Lemma direct_model_conversion_iff {cf : checker_flags} {gc : GuardChecker} {Σ :
     (trans_local Γ) (trans t) (trans u) ↦ Some true <->
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
-  destruct (@direct_model_conversion_total cf gc Σ declarations backend conversion _ _ _ _ _ _
+  destruct (@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _ _
     left right sorted) as [answer [computed correct]].
   split.
   - intro accepted. apply correct. assert (same : Some answer = Some true).
@@ -71,7 +70,7 @@ Proof.
   - intro converted. apply correct in converted. now subst answer.
 Qed.
 
-Definition completed_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
+Definition completed_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations):
@@ -91,7 +90,7 @@ Proof.
       left right sorted).
 Qed.
 
-Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
+Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds):
@@ -155,7 +154,7 @@ Proof.
   destruct (nth_error md.(Ast.Env.ind_bodies) ind.(inductive_ind)); reflexivity.
 Qed.
 
-Definition staged_direct_environment_contract {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition staged_direct_environment_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) ds
     (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds) :
   direct_environment_contract Σ (staged_completed_view ds) (staged_direct_signatures ds).
@@ -174,7 +173,7 @@ Proof.
     apply declared_inductive_from_gen. split; assumption.
 Qed.
 
-Definition completed_direct_environment_contract {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition completed_direct_environment_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations):
   direct_environment_contract Σ declarations (completed_direct_signatures declarations).
@@ -213,7 +212,7 @@ Qed.
 (** The environment and conversion capabilities shared by correctness,
     totality, and completeness. Validators and guard completeness stay with
     their respective consumers, so this bundle adds no proof obligations. *)
-Record direct_check_model {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) := {
+Record direct_check_model {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) := {
   direct_model_environment : wf Σ;
   direct_model_injectivity : Property1 Σ;
   direct_model_retro : RetroknowledgeWellformed Σ;
@@ -226,23 +225,23 @@ Record direct_check_model {cf : checker_flags} {gc : GuardChecker} (Σ : global_
   direct_model_conversion : direct_conversion_contract Σ direct_model_declarations direct_model_backend
 }.
 
-Arguments direct_model_environment {cf gc Σ} _.
-Arguments direct_model_injectivity {cf gc Σ} _.
-Arguments direct_model_retro {cf gc Σ} _.
-Arguments direct_model_normalization {cf gc Σ} _.
-Arguments direct_model_comparison {cf gc Σ} _.
-Arguments direct_model_declarations {cf gc Σ} _.
-Arguments direct_model_signatures {cf gc Σ} _.
-Arguments direct_model_backend {cf gc Σ} _.
-Arguments direct_model_translation {cf gc Σ} _.
-Arguments direct_model_conversion {cf gc Σ} _.
+Arguments direct_model_environment {cf gc pc pst Σ} _.
+Arguments direct_model_injectivity {cf gc pc pst Σ} _.
+Arguments direct_model_retro {cf gc pc pst Σ} _.
+Arguments direct_model_normalization {cf gc pc pst Σ} _.
+Arguments direct_model_comparison {cf gc pc pst Σ} _.
+Arguments direct_model_declarations {cf gc pc pst Σ} _.
+Arguments direct_model_signatures {cf gc pc pst Σ} _.
+Arguments direct_model_backend {cf gc pc pst Σ} _.
+Arguments direct_model_translation {cf gc pc pst Σ} _.
+Arguments direct_model_conversion {cf gc pc pst Σ} _.
 
 (** The neutral injectivity is the comparison's first component. *)
-Definition direct_model_heads {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition direct_model_heads {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (model : direct_check_model Σ) : DeclarativeNeutralInjectivity Σ :=
   comparison_neutral_injectivity model.(direct_model_comparison).
 
-Definition completed_direct_check_model {cf : checker_flags} {gc : GuardChecker}
+Definition completed_direct_check_model {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
     {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) declarations
@@ -259,7 +258,7 @@ Definition completed_direct_check_model {cf : checker_flags} {gc : GuardChecker}
   direct_model_conversion := completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated
 |}.
 
-Definition staged_direct_check_model {cf : checker_flags} {gc : GuardChecker}
+Definition staged_direct_check_model {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
     {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ) ds

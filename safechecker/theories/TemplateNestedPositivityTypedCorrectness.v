@@ -17,7 +17,6 @@ From MetaRocq.SafeChecker Require Import PartialFixpoint TemplateConversion Temp
  PCUICNestedPositivityInitialSignature PCUICNestedPositivitySaturation PCUICNestedPositivityConstructorShape.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -30,7 +29,7 @@ Lemma check_template_nested_typed_positive_block_executes declarations constrain
 Proof. apply(proj2(hasdef_equiv _ _ domain)). reflexivity. Qed.
 
 Section Correctness.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
  (kn:kername) (md:mutual_inductive_body)
  (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)

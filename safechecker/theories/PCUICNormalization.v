@@ -16,12 +16,11 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversion
   PCUICSafeConversionView TemplateAnnotationSearch.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section SyntaxNormalization.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 (** The well-formedness certificate is SQUASHED.  It is used twice, both
     times to prove an equality of declarations from the uniqueness of names,
     which is a proposition; nothing the evaluator computes depends on it.

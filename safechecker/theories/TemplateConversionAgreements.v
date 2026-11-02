@@ -14,7 +14,6 @@ From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateMetadataCompleteness TemplateElaborationCompleteness PCUICFixArgumentRelevance.
 From Stdlib Require ssreflect ssrbool Lia.
 From Equations Require Equations.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionPositive.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Acceptance soundness for direct comparison wrappers and application spines. *)
@@ -40,7 +39,7 @@ Lemma template_relevance_sort_of (s : sort) :
  Sort.is_sprop (template_relevance_sort (relevance_of_sort s)) = Sort.is_sprop s.
 Proof. now destruct s. Qed.
 
-Lemma template_binder_relevance_sort {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ} {na : aname} {A s}
+Lemma template_binder_relevance_sort {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ} {na : aname} {A s}
  (binder : lift_typing typing Σ Γ (j_vass_s na A s)) :
  Sort.is_sprop (template_relevance_sort na.(binder_relevance)) = Sort.is_sprop s.
 Proof.
@@ -57,7 +56,7 @@ Lemma template_product_sort_relevance (sa sb : sort) :
 Proof. destruct sa, sb; reflexivity. Qed.
 
 (** A product is a proof exactly when its codomain is. *)
-Lemma template_product_relevance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Lemma template_product_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) {Γ na sa sb A B s}
  (sorted : typing Σ Γ (tProd na sa sb A B) (tSort s)) : Sort.is_sprop s = Sort.is_sprop sb.
 Proof.
@@ -109,7 +108,7 @@ Proof.
 Qed.
 
 Section TelescopeWalk.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
 Variable compare : Ast.Env.context -> Ast.term -> sort -> Ast.term -> Ast.term -> option bool.
 
 Lemma prefix_head_relevance {Γ Δ tel} {na : aname} {sd T}
@@ -154,7 +153,7 @@ Local Notation "'let*' x ':=' a 'in' b" :=
  (match a with Some x => b | None => None end) (at level 10, x pattern, a at level 100, b at level 200).
 
 Section CaseTypes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_translated_sort kn count npars inst id raw :
   trans_one_ind_body kn count npars inst id = Some raw ->
@@ -315,7 +314,7 @@ Qed.
 End SourceData.
 
 Section GuardSimulation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ ci p c brs).
 Let Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl) p d.(D.ic_branch) d.(D.ic_cdecl)).1.
 
@@ -401,7 +400,7 @@ Qed.
 End GuardSimulation.
 
 Section SingletonComputation.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (universes : template_universe_comparison)
   {Γ ci p c brs} (d : D.irrelevant_case_data Σ Γ ci p c brs).

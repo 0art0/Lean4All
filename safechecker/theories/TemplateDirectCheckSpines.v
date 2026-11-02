@@ -15,7 +15,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateConversionAgreements TemplateBidirectional TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckArguments TemplateDirectConversionModel TemplateConversionTwoContexts TemplateStagedEnvironment.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -129,7 +128,7 @@ Proof.
 Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signatures : direct_signature_backend declarations}

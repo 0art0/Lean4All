@@ -18,12 +18,11 @@ From MetaRocq.SafeChecker Require Import  PCUICGuardAnnotationInterface
 From MetaRocq.Template Require Ast.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section TelescopeTransport.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (w : wf Σ).
 
 (** Both the substitution entries and the declarations they instantiate may
     change. In particular, local definitions need two different substitutions. *)

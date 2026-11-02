@@ -15,13 +15,12 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalComparisonSteps PCUICNormalComparisonInduction PCUICComputationalNormalSound
   PCUICConstructorObserver.
 From MetaRocq.SafeChecker Require Import PCUICConversionCongruence.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Local Transparent relevance_of_family.
 
 Section ConstructorComparison.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).

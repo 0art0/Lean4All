@@ -30,7 +30,6 @@ From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICConversionChain PCUI
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICDeepNormal.
 From MetaRocq.SafeChecker Require TemplateConversionAgreements TemplateConversionVerdicts TemplateFixpointCompleteness PCUICNormalizationCompleteness.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionSingletonProgress.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Reader dependencies and guard progress for singleton elimination. *)
@@ -51,7 +50,7 @@ Module C := TypingCertificates.
 Import TemplateFixpointCompleteness PCUICNormalizationCompleteness TemplateConversionFoundations.TemplateConversionCorrectness PCUICCertifiedHeadComputation.
 
 Section GuardProgress.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
@@ -103,7 +102,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Progress.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
@@ -150,7 +149,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section RetainedInference.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Inductive template_declared_head_type (Γ : context) : term -> term -> Type :=
@@ -208,7 +207,7 @@ Arguments app_certificate_argument {cf gc Σ Γ f a} _.
 Arguments app_certificate_product {cf gc Σ Γ f a} _.
 
 Section ExactReader.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -271,7 +270,7 @@ Proof.
   destruct h; cbn [template_origin_head] in *; tauto.
 Qed.
 
-Lemma template_certified_neutral_type_head_only {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t :
+Lemma template_certified_neutral_type_head_only {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} Γ t :
   C.whne Σ Γ t -> template_neutral_type_head (trans t).
 Proof.
   intro neutral. apply template_neutral_type_head_trans.
@@ -311,7 +310,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section RetainedComponents.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -341,7 +340,7 @@ Qed.
 End RetainedComponents.
 
 Section RankedComparisons.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})

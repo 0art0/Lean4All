@@ -6,7 +6,6 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICTyping PCUICGlobalEnv PCUICGuardSpecification PCUICPositivityReduction.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySaturation PCUICNestedPositivitySaturationContexts.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_saturated_expand_lets signature Γ t :
  test_context (nested_head_saturated signature) Γ -> nested_head_saturated signature t ->
@@ -50,7 +49,7 @@ Proof.
  - now apply nested_saturated_cofix_subst.
 Qed.
 Section Checked.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (signature:nested_head_signature) (models:nested_signature_models Σ signature).
 Lemma nested_saturated_iota ind md idecl cd c p args br npar :
  lookup_inductive Σ ind=Some(md,idecl) -> nth_error idecl.(ind_ctors) c=Some cd ->

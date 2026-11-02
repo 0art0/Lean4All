@@ -17,14 +17,13 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
 From MetaRocq.SafeChecker Require Export PCUICCertifiedTypeComputation.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
 Import ComputationalSoundness ComputationalCertification.
 
 Section HeadComputation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma certified_argument_relevance Γ (a : app_annot) T r :

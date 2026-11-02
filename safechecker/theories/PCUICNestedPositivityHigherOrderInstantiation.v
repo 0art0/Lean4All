@@ -20,6 +20,7 @@ From MetaRocq.SafeChecker Require Import PCUICPositivityReduce PCUICNestedPositi
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalRenaming PCUICNormalComparisonInduction.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_parameter_head_no_step Σ Γ t result index

@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment Templat
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -43,7 +44,7 @@ Proof.
  - cbn. now rw ih.
 Qed.
 
-Theorem nested_inductive_sound {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} guard
+Theorem nested_inductive_sound {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} guard
  (resources:direct_inductive_resources guard) positivity (psound:nested_positivity_sound positivity) (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} decls
  (wfΣ:wf Σ) (translated:trans_global_decls Σ.1.(declarations)=Some decls)
  kn raw checked (own:raw.(Ast.Env.ind_universes)=Σ.2)

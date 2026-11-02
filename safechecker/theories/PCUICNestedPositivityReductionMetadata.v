@@ -13,7 +13,6 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySaturation
  TemplateNestedPositivityAbstractionReflection.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_case_head_metadata (Σ:global_env) ci (p:predicate term) : bool :=
@@ -108,7 +107,7 @@ Proof.
  - repeat(rtoProp; cbn in *; solve_all); try easy.
 Qed.
 
-Lemma nested_case_head_metadata_valid {cf:checker_flags}{gc:GuardChecker}
+Lemma nested_case_head_metadata_valid {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {Σ:global_env_ext}(wfΣ:wf Σ) ci p md body
  (declared:declared_inductive Σ ci.(ci_ind) md body)
  (npars:md.(ind_npars)=ci.(ci_npar))(shape:wf_predicate md body p)
@@ -124,21 +123,21 @@ Proof.
  rw (subst_instance_id_mdecl _ _ _ instance). apply eqb_refl.
 Qed.
 
-Lemma nested_ctx_inst_reduction_metadata {cf:checker_flags}{gc:GuardChecker}{Σ:global_env_ext} Γ args Δ
+Lemma nested_ctx_inst_reduction_metadata {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{Σ:global_env_ext} Γ args Δ
  (inputs:ctx_inst (Prop_conj typing (fun Σ Γ t T=>nested_reduction_metadata Σ.1 t) Σ) Γ args Δ) :
  forallb(nested_reduction_metadata Σ.1) args.
 Proof.
  induction inputs as [|na s A a args Δ [typed valid] inputs ih|na s b A args Δ inputs ih];
  cbn; [reflexivity| |exact ih]. now rw valid ih.
 Qed.
-Lemma nested_local_env_reduction_metadata {cf:checker_flags}{gc:GuardChecker}{Σ:global_env_ext} Γ
+Lemma nested_local_env_reduction_metadata {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{Σ:global_env_ext} Γ
  (local:All_local_env(fun Γ j=>lift_wfb_term(nested_reduction_metadata Σ.1) j) Γ) :
  test_context(nested_reduction_metadata Σ.1) Γ.
 Proof.
  induction local as [|Γ na s A local ih data|Γ na s b A local ih data];
  cbn; [reflexivity| |]; rw ih; exact data.
 Qed.
-Lemma typing_reduction_metadata {cf:checker_flags}{gc:GuardChecker} :
+Lemma typing_reduction_metadata {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} :
  env_prop (fun Σ Γ t T=>nested_reduction_metadata Σ.1 t)
   (fun Σ Γ j=>lift_wfb_term(nested_reduction_metadata Σ.1) j)
   (fun Σ Γ=>test_context(nested_reduction_metadata Σ.1) Γ).
@@ -172,7 +171,7 @@ Proof.
  - destruct p as [tag []]; cbn in *; try reflexivity.
    depelim X0. rw hty hdef !andb_true_r. now apply All_forallb.
 Qed.
-Lemma nested_typed_reduction_metadata {cf:checker_flags}{gc:GuardChecker}
+Lemma nested_typed_reduction_metadata {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {Σ:global_env_ext}{Γ t T}(wfΣ:wf Σ)(typed:typing Σ Γ t T) : nested_reduction_metadata Σ.1 t.
 Proof. exact(env_prop_typing typing_reduction_metadata Σ wfΣ Γ t T typed). Qed.
 
@@ -236,7 +235,7 @@ Qed.
 
 
 Section CheckedMetadata.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ).
 Lemma nested_reduction_metadata_declared_constant c d b :
  declared_constant Σ c d -> d.(cst_body)=Some b -> nested_reduction_metadata Σ.1 b.
@@ -307,7 +306,7 @@ Proof.
  - now apply nested_reduction_metadata_cofix_subst.
 Qed.
 Section Checked.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ).
 Lemma nested_reduction_metadata_iota ind md idecl cd c p args br npar :
  lookup_inductive Σ ind=Some(md,idecl) -> nth_error idecl.(ind_ctors) c=Some cd ->
@@ -393,7 +392,7 @@ Proof.
  - rw(nested_case_head_metadata_arities _ _ _ _ _ fresh).
  repeat progress(f_equal; solve_all).
 Qed.
-Lemma nested_typed_arities_reduction_metadata {cf:checker_flags}{gc:GuardChecker}
+Lemma nested_typed_arities_reduction_metadata {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {Σ:global_env_ext} kn md Γ t T (wfAr:wf(arities_env Σ kn md))
  (fresh:lookup_env Σ kn=None)(typed:typing(arities_env Σ kn md) Γ t T) :
  nested_reduction_metadata Σ.1 t.
@@ -403,7 +402,7 @@ Proof.
 Qed.
 
 Section AbstractMetadata.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ).
 Fixpoint nested_abstraction_reduction_metadata owner marker u nrec parameters Γ source output
  (abstracted:abstract_nested_constructor Σ owner marker u nrec parameters Γ source output){struct abstracted} :

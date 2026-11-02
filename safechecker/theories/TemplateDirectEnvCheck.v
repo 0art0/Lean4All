@@ -20,6 +20,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateC
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -154,7 +155,7 @@ Proof.
   exact (adapt_refl _, (tt, (eq_refl, (eq_refl, eq_refl)))).
 Qed.
 
-Lemma direct_primitive_shape_sound {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) kn tag raw :
+Lemma direct_primitive_shape_sound {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env) kn tag raw :
   direct_primitive_shape tag raw = true ->
   ∑ d, on_constant_decl (lift_typing typing) (Σ, raw.(Ast.Env.cst_universes)) kn d ×
     (trans_constant_body d = raw) ×
@@ -171,7 +172,7 @@ Proof.
     apply andb_true_iff in h' as [_ h']; apply andb_true_iff in h' as [h' _]; apply (elimT (eqb_specT _ _)) in h'; discriminate h'.
 Qed.
 
-Lemma direct_constant_relevance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Lemma direct_constant_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     (Σ : global_env_ext) (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
     ty s crel s0 :
   Σ ;;; [] |- ty : tSort s -> relevance_of_sort s = crel -> Σ ;;; [] |- ty : tSort s0 ->
@@ -181,7 +182,7 @@ Proof.
   exact (compare_sort_relevance _ _ _ (sort_of_type_unique wfΣ hNorm hInj h1 h2)).
 Qed.
 
-Lemma direct_primitive_shape_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Lemma direct_primitive_shape_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     (Σ : global_env) (c : constant_body) (kn : kername)
     (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn (Σ, c.(cst_universes)))
     (hInj : Property1 (Σ, c.(cst_universes))) tag :
@@ -259,7 +260,7 @@ Definition direct_environment_adaptation (raw checked : Ast.Env.global_env) :=
   (raw.(Ast.Env.retroknowledge) = checked.(Ast.Env.retroknowledge)) *
   direct_declarations_adaptation raw.(Ast.Env.declarations) checked.(Ast.Env.declarations).
 
-Lemma direct_constant_view_adaptation {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) decls
+Lemma direct_constant_view_adaptation {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) decls
     (wfΣ : wf Σ) (translated : trans_global_decls Σ.1.(declarations) = Some decls) raw :
   constant_adaptation template_adaptation raw
     (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) raw).
@@ -273,7 +274,7 @@ Proof.
   - split; [reflexivity|split; reflexivity].
 Qed.
 
-Definition direct_inductive_correct {cf : checker_flags} {gc : GuardChecker} (check_ind : direct_inductive_worker) : Prop :=
+Definition direct_inductive_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (check_ind : direct_inductive_worker) : Prop :=
   forall (Σ : global_env_ext) decls,
     wf Σ -> trans_global_decls Σ.1.(declarations) = Some decls ->
     forall kn raw, raw.(Ast.Env.ind_universes) = Σ.2 ->
@@ -286,7 +287,7 @@ Definition direct_inductive_correct {cf : checker_flags} {gc : GuardChecker} (ch
           mutual_inductive_adaptation template_adaptation raw checked ∥
       end.
 
-Record direct_environment_resources {cf : checker_flags} {gc : GuardChecker}
+Record direct_environment_resources {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
     (guard : direct_environment_guard) (check_ind : direct_inductive_worker) : Prop := {
   direct_env_injectivity : forall (Σ : global_env_ext), wf Σ -> ∥ Property1 Σ ∥;
   direct_env_normalization : forall (Σ : global_env_ext), wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
@@ -297,16 +298,16 @@ Record direct_environment_resources {cf : checker_flags} {gc : GuardChecker}
   direct_env_inductive : direct_inductive_correct check_ind
 }.
 
-Arguments direct_env_injectivity {cf gc guard check_ind} _.
+Arguments direct_env_injectivity {cf gc pc pst guard check_ind} _.
 
 
-Arguments direct_env_normalization {cf gc guard check_ind} _.
+Arguments direct_env_normalization {cf gc pc pst guard check_ind} _.
 
-Arguments direct_env_comparison {cf gc guard check_ind} _.
+Arguments direct_env_comparison {cf gc pc pst guard check_ind} _.
 
-Arguments direct_env_guard {cf gc guard check_ind} _.
+Arguments direct_env_guard {cf gc pc pst guard check_ind} _.
 
-Arguments direct_env_inductive {cf gc guard check_ind} _.
+Arguments direct_env_inductive {cf gc pc pst guard check_ind} _.
 
 Lemma trans_global_declarations_cons kn d ds rd rds :
   trans_global_decl kn d = Some rd -> trans_global_decls ds = Some rds ->
@@ -317,7 +318,7 @@ Proof.
 Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (resources : direct_environment_resources guard check_ind)
   (univs : ContextSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t) (hunivs : on_global_univs univs).
 
@@ -447,7 +448,7 @@ Definition direct_global_environment sprop guard check_ind (raw : Ast.Env.global
       (fun ds => p_ret (Some (direct_prefix raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) ds)))
   else p_ret None.
 
-Theorem direct_global_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind
+Theorem direct_global_environment_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind
     (resources : direct_environment_resources guard check_ind) raw :
   exists result, direct_global_environment use_sprop guard check_ind raw ↦ result /\
     match result with
@@ -471,12 +472,12 @@ Proof.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
-Inductive direct_environment_certificate {gc : GuardChecker} sprop guard check_ind : Prop :=
+Inductive direct_environment_certificate {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} sprop guard check_ind : Prop :=
 | certify_direct_environment {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} :
     sprop = use_sprop -> direct_environment_resources guard check_ind ->
     direct_environment_certificate sprop guard check_ind.
 
-Definition direct_global_environment_domain {gc : GuardChecker} sprop guard check_ind raw
+Definition direct_global_environment_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} sprop guard check_ind raw
     (certificate : direct_environment_certificate sprop guard check_ind) :
     defined (direct_global_environment sprop guard check_ind raw).
 Proof.
@@ -485,12 +486,12 @@ Proof.
   exact domain.
 Qed.
 
-Definition check_template_direct_environment {gc : GuardChecker} sprop guard check_ind raw
+Definition check_template_direct_environment {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} sprop guard check_ind raw
     (certificate : direct_environment_certificate sprop guard check_ind) : option Ast.Env.global_env :=
   value (direct_global_environment sprop guard check_ind raw)
     (direct_global_environment_domain sprop guard check_ind raw certificate).
 
-Theorem check_template_direct_environment_sound {gc : GuardChecker} sprop guard check_ind raw certificate checked :
+Theorem check_template_direct_environment_sound {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} sprop guard check_ind raw certificate checked :
   check_template_direct_environment sprop guard check_ind raw certificate = Some checked ->
   ∥ ∑ (cf : checker_flags) Σ, @wf _ cf gc Σ * (trans_global_env Σ = Some checked) *
     direct_environment_adaptation raw checked ∥.
@@ -502,7 +503,7 @@ Proof.
   destruct sound as [[Σ sound]]. apply sq. exists cf, Σ. exact (fst sound).
 Qed.
 
-Definition direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} (check_ind : direct_inductive_worker) : Prop :=
+Definition direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (check_ind : direct_inductive_worker) : Prop :=
   forall (Σ : global_env_ext) decls,
     wf Σ -> trans_global_decls Σ.1.(declarations) = Some decls ->
     forall kn m raw, m.(ind_universes) = Σ.2 ->
@@ -709,8 +710,8 @@ End PublicCompleteness.
     for the direct constructor and positivity checker. *)
 Definition direct_reject_inductive : direct_inductive_worker := fun _ _ _ => p_ret None.
 
-Lemma direct_reject_inductive_correct {cf : checker_flags} {gc : GuardChecker} :
-  @direct_inductive_correct cf gc direct_reject_inductive.
+Lemma direct_reject_inductive_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} :
+  @direct_inductive_correct cf gc pc pst direct_reject_inductive.
 Proof.
   intros Σ decls wfΣ translated kn raw universes.
   exists None. split; [apply hasdef_ret|exact I].

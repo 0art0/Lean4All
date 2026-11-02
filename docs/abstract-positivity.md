@@ -37,22 +37,35 @@ find an instance instead of silently using the default.
 well-formedness along a pointwise inclusion of criteria: the criterion enters
 only through `on_ctype_positive`, and typing does not depend on it.
 `wf_production_transfer` specializes it to any criterion satisfying
-`accepts_production_positivity`. The kernels' positivity checks certify the
-production criterion, so their acceptance theorems lift to every such
-criterion (`check_template_kernel_environment_criterion_sound`,
+`accepts_production_positivity`. The concrete kernel entry points
+(`check_template_kernel_environment`, `run_template_nested_kernel_environment`)
+certify the production criterion, so their acceptance theorems lift to every
+such criterion (`check_template_kernel_environment_criterion_sound`,
 `run_template_nested_kernel_environment_criterion_sound`), as they hold for
 every `GuardChecker` the executable guard meets. Completeness remains specific
 to the production criterion, since an arbitrary criterion may accept
 constructors the checkers reject.
 
+The two `PositivityStable` instances (`comparison_positivity_stable` in
+`PCUICWeakeningEnvTyp.v`, `nested_positivity_stable` in
+`PCUICPositivitySpecification.v`) and the production reduction instance
+`pcuic_positivity_reduction` are `#[export]` as well, so an unresolved
+`PositivityStable ?pc` goal fails rather than picking a criterion. The
+safechecker files that mean the production criterion import
+`PCUICPositivityDefault` and `PCUICWeakeningEnvTyp`; every other file in the
+dependency cone of the nested kernel binds `{pc : PositivityCriterion}
+{pst : PositivityStable}` next to `{gc : GuardChecker}`.
+
 The nested kernel is also parameterized by its executable positivity check,
 as it is by its guard (`TemplateNestedPositivityLinks.v`). A
 `nested_positivity_check` decides a constructor list on template syntax;
-`nested_positivity_sound` links acceptance to the production criterion, and
+`nested_positivity_sound` links acceptance to the ambient criterion, and
 `nested_positivity_complete check condition` states that the check accepts
 every constructor list satisfying `condition`. The kernel soundness theorems
-(`nested_inductive_sound`, `nested_kernel_environment_sound`) assume only the
-soundness link; the completeness theorems
+(`nested_inductive_sound`, `nested_kernel_environment_sound`) are generic in
+the criterion and assume only the soundness link, so the nested kernel is
+sound for any criterion its positivity check certifies, directly rather than
+through the transfer lemma; the completeness theorems
 (`nested_inductive_execution_complete`,
 `nested_kernel_environment_execution_complete`) assume the completeness link
 and the condition on every block (`nested_env_condition`). The production

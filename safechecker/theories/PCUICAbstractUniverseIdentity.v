@@ -5,11 +5,10 @@ From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICWfUniverses PCUICUnivSubst
   PCUICWeakeningEnv PCUICUnivSubstitutionConv.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import Universe.NES.
 
 Section Identity.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}.
 
 Definition declaration_instance (Σ : global_env_ext) :=
   Instance.of_level_instance (abstract_instance Σ.2).

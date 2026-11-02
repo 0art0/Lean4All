@@ -16,6 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment Templat
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Lemma nested_direct_bind_some_inv {A B} (p:partial(option A)) (k:A->partial(option B)) result :
@@ -28,7 +29,7 @@ Proof.
 Qed.
 
 Section Body.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
  (wfΣ:wf Σ) (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (kernel:direct_kernel_assumptions)
  (hInj:Property1(arities_env Σ kn md)) (hNorm:TypingCertificates.DeepNormalizationIn(arities_env Σ kn md))
@@ -79,7 +80,7 @@ Qed.
 End Body.
 
 Section Bodies.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
  (wfΣ:wf Σ) (wfAr:wf(arities_env Σ kn md)) (own:md.(ind_universes)=Σ.2) (fresh:lookup_env Σ kn=None)
  (kernel:direct_kernel_assumptions)
  (hInj:Property1(arities_env Σ kn md)) (hNorm:TypingCertificates.DeepNormalizationIn(arities_env Σ kn md))

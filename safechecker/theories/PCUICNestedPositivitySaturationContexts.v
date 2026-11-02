@@ -6,7 +6,6 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCases PCUICWeakeningEnvTyp PCUICCompletion PCUICGuardSpecification.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySaturation PCUICPositivitySkeleton.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_telescope_saturation signature Γ s t :
  nested_head_saturated signature (it_mkProd_or_LetIn Γ s t) =
@@ -70,7 +69,7 @@ Lemma nested_signature_models_universes Σ signature u :
  nested_signature_models Σ signature -> nested_signature_models (Σ.1,u) signature.
 Proof. exact (fun models=>models). Qed.
 Section Checked.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (signature:nested_head_signature) (models:nested_signature_models Σ signature).
 Lemma nested_saturated_declared_constant c d b :
  declared_constant Σ c d -> d.(cst_body)=Some b -> nested_head_saturated signature b.

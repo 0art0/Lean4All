@@ -9,7 +9,6 @@ From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp
   PCUICWeakeningEnvTyp PCUICUnivSubstitutionTyp PCUICWeakeningTyp.
 From MetaRocq.SafeChecker Require Import TemplateTelescopeCompleteness.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -68,7 +67,7 @@ Proof.
   rw (arities_recursivity_check_agreement nonempty nonempty'). reflexivity.
 Qed.
 
-Lemma conv_ctx_extend_environment {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma conv_ctx_extend_environment {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     {Σ' : global_env} {Γ Δ}
     (w : wf Σ') (extension : extends Σ.1 Σ')
     (related : conv_ctx Σ Γ Δ) :
@@ -92,7 +91,7 @@ Proof.
       * exact (weakening_env_typing Σ _ _ _ sorted Σ' w extension).
 Qed.
 
-Lemma cumul_ind_converted_telescope {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma cumul_ind_converted_telescope {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) {Γ pb ind u u' args args' md body source_telescope}
     (base : wf_local Σ Γ)
     (declared : declared_inductive Σ ind md body)
@@ -113,7 +112,7 @@ Proof.
     try eassumption; rw !List.rev_involutive; assumption.
 Qed.
 
-Lemma conv_ctx_instantiate {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma conv_ctx_instantiate {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf_ext_wk Σ) {u univs Γ Δ}
     (consistent : consistent_instance_ext (Σ.1, univs) Σ.2 u)
     (related : conv_ctx Σ Γ Δ) :
@@ -142,7 +141,7 @@ Proof.
 Qed.
 
 (** A closed declaration telescope can be used under any local context. *)
-Lemma conv_ctx_weaken_outer {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma conv_ctx_weaken_outer {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) {Γ Ξ Ξ'} (base : wf_local Σ Γ)
     (related : conv_ctx Σ Ξ Ξ') :
   conv_ctx Σ (Γ ,,, lift_context #|Γ| 0 Ξ) (Γ ,,, lift_context #|Γ| 0 Ξ').
@@ -188,7 +187,7 @@ Proof.
            rw !app_context_nil_l in moved. exact moved.
 Qed.
 
-Lemma conv_ctx_closed_under_context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma conv_ctx_closed_under_context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) {Γ Ξ Ξ'} (base : wf_local Σ Γ)
     (source : wf_local Σ Ξ) (target : wf_local Σ Ξ')
     (related : conv_ctx Σ Ξ Ξ') :
@@ -204,7 +203,7 @@ Proof.
   exact lifted.
 Qed.
 
-Lemma closed_context_under_context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma closed_context_under_context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) {Γ Ξ} (base : wf_local Σ Γ) (telescope : wf_local Σ Ξ) :
   wf_local Σ (Γ ,,, Ξ).
 Proof.
@@ -219,7 +218,7 @@ Qed.
 
 (** Retyping a saturated inductive head only needs the converted telescope
     and the recursive typing certificates for its arguments. *)
-Lemma type_ind_converted_telescope {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma type_ind_converted_telescope {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (w : wf Σ) {Γ ind u args md body source_telescope}
     (base : wf_local Σ Γ)
     (declared : declared_inductive Σ ind md body)

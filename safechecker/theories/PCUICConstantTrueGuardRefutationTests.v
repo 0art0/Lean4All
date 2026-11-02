@@ -9,6 +9,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICPositivityReduction.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityProofCertificateTests
  TemplateDirectKernelEnvironment TemplateNestedPositivityHeadNormalization.
 From Stdlib Require Import ssreflect ssrbool.
@@ -95,7 +97,7 @@ Proof.
 Qed.
 
 Theorem constant_true_kernel_contract_impossible :
- ~@direct_kernel_assumptions sprop_checker_flags loop_guard.
+ ~@direct_kernel_assumptions sprop_checker_flags loop_guard _ _.
 Proof.
  intro assumptions.
  destruct(kernel_injectivity assumptions cycle_env cycle_env_wf)as[injectivity].

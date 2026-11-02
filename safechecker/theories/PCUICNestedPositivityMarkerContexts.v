@@ -8,7 +8,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
  PCUICAnnotationSkeleton PCUICCases PCUICWeakeningEnvTyp PCUICCompletion PCUICGuardSpecification.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityFreshness
  PCUICNestedPositivitySourceTyping PCUICPositivityPreservation.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_telescope_occurrence name Γ s t :
  no_ind_occ name (it_mkProd_or_LetIn Γ s t) =
@@ -22,7 +21,7 @@ Proof.
  try destruct (no_ind_occ name b); reflexivity.
 Qed.
 Section Checked.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma nested_declared_constructor_contexts_fresh name ind md body cd c :
@@ -121,7 +120,7 @@ Proof.
  - now rewrite (nested_swap_fresh_skeleton left right A lh rh).
 Qed.
 Section BranchFreshness.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma nested_fresh_swap_branch_context left right ind md body cd c u :
@@ -142,7 +141,7 @@ Qed.
 End BranchFreshness.
 
 Section IndexFreshness.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma nested_fresh_swap_index_context left right ind md body u :

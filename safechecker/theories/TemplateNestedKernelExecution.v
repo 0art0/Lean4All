@@ -24,6 +24,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveExecution Templa
  TemplateNestedPositivityLinks.
 From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
 (** Completeness of a positivity check is relative to a condition on the
     inductive blocks, checked at their own prefix ([nested_env_condition]).

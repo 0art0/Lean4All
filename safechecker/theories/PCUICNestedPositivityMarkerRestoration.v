@@ -16,7 +16,6 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityBinderTyping
  PCUICPositivityStaged PCUICPositivityTypedReduction.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -70,7 +69,7 @@ Proof.
 Qed.
 
 Section Typed.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Lemma nested_inductive_arguments_conversion Γ ind u args args' T
  (typed:typing Σ Γ (tInd ind u args)T)

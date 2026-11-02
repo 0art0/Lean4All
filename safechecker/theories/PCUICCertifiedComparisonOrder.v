@@ -12,7 +12,6 @@ From MetaRocq.PCUIC Require Import PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
 From Stdlib Require Import List Lia Arith.Wf_nat Init.Wf Relations.Relation_Operators.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import ListNotations.
 Local Open Scope type_scope.
 Module CC := TypingCertificates.
@@ -22,7 +21,7 @@ Module CC := TypingCertificates.
     they count the neutrality certificate of the function spine they subsume,
     seven (six) constructors, so that the stuck function of such an
     application is ranked below the rule consuming it. *)
-Definition certified_derivation_size {cf : checker_flags} {gc : GuardChecker} {Σ} j
+Definition certified_derivation_size {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ} j
     (cert : CC.certified_derivation Σ j) : nat.
 Proof.
   induction cert.
@@ -43,7 +42,7 @@ Proof.
 Defined.
 
 Section CertificateOrder.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition comparison_certificate :=
   { j : CC.normalization_judgment & CC.certified_derivation Σ j }.
@@ -356,7 +355,7 @@ Qed.
 End MeasuredRequests.
 
 Section RepresentedRequests.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {request : Type}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {request : Type}
   (represents : request -> @comparison_certificate cf gc Σ -> Prop).
 
 Definition supported_retained_request_lt :=
@@ -371,7 +370,7 @@ End RepresentedRequests.
 (** Lift the forest order to syntax requests using only squashed support.
     No evaluator needs to inspect the retained certificates. *)
 Section RepresentedForestRequests.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {request : Type}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {request : Type}
   (represents : request -> list (@comparison_certificate cf gc Σ) -> Prop).
 
 Definition supported_retained_forest_request_lt :=

@@ -5,11 +5,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv PCUICGuar
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySaturation PCUICNestedPositivitySymbolicSignature
  TemplateNestedPositivityFieldReadback.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Initial.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) kn md
  (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None).
 Lemma nested_arities_signature_extends :

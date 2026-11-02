@@ -13,7 +13,7 @@ Local Open Scope type_scope.
 Module EC := TypingCertificates.
 
 Section TypeOrder.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 (** A type head step exposes its next shape. A product instead continues in
     its codomain's context; these are the two recursive calls of the checker. *)
@@ -89,22 +89,22 @@ End TypeOrder.
 
 (** Restrict the combined order to sorted types. The sorting proof justifies
     accessibility and is not inspected by the running type walk. *)
-Record recursive_eta_type_problem {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) := {
+Record recursive_eta_type_problem {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) := {
   eta_context : context;
   eta_type : term;
   eta_sort : sort;
   eta_sorted : ∥ typing Σ eta_context eta_type (tSort eta_sort) ∥
 }.
-Arguments eta_context {cf gc Σ} _.
-Arguments eta_type {cf gc Σ} _.
-Arguments eta_sort {cf gc Σ} _.
-Arguments eta_sorted {cf gc Σ} _.
+Arguments eta_context {cf gc pc pst Σ} _.
+Arguments eta_type {cf gc pc pst Σ} _.
+Arguments eta_sort {cf gc pc pst Σ} _.
+Arguments eta_sorted {cf gc pc pst Σ} _.
 
-Definition recursive_eta_problem_step {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition recursive_eta_problem_step {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (p q : recursive_eta_type_problem Σ) : Prop :=
   recursive_eta_type_step (Σ := Σ) (p.(eta_context), p.(eta_type)) (q.(eta_context), q.(eta_type)).
 
-Lemma recursive_eta_problem_accessible {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} x :
+Lemma recursive_eta_problem_accessible {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} x :
   Acc (recursive_eta_type_step (Σ := Σ)) x ->
   forall p : recursive_eta_type_problem Σ,
     (p.(eta_context), p.(eta_type)) = x -> Acc recursive_eta_problem_step p.
@@ -115,9 +115,9 @@ Proof.
   - reflexivity.
 Qed.
 
-Lemma recursive_eta_problem_well_founded {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma recursive_eta_problem_well_founded {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) (hNorm : ∥ EC.DeepNormalizationIn Σ ∥) (hInj : ∥ Property1 Σ ∥) :
-  well_founded (@recursive_eta_problem_step cf gc Σ).
+  well_founded (@recursive_eta_problem_step cf gc pc pst Σ).
 Proof.
   intros [Γ A s sorted]. destruct wfΣ as [w], hNorm as [n], hInj as [i], sorted as [sorted].
   eapply recursive_eta_problem_accessible; [|reflexivity].

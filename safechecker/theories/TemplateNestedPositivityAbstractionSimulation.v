@@ -13,7 +13,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  TemplateNestedPositivity TemplateNestedPositivityAbstractionNormal.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -28,7 +27,7 @@ Lemma nested_trans_lifted_parameters parameters :
 Proof. rw !map_map. apply map_ext. intro t. apply trans_lift. Qed.
 
 Section Typed.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations)
  (owner marker:inductive)(u:Instance.t)(nrec:nat).

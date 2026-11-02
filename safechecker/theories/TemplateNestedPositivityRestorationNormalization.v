@@ -23,10 +23,11 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityRestorationReducti
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
-Lemma nested_restoration_subslet_absent {cf:checker_flags}{gc:GuardChecker}
+Lemma nested_restoration_subslet_absent {pc : PositivityCriterion} {pst : PositivityStable} {cf:checker_flags}{gc:GuardChecker}
  {Σ:global_env_ext}(wfΣ:wf Σ)name Γ values Δ
  (fresh:lookup_env Σ name=None)(valid:subslet Σ Γ values Δ):
  All(no_ind_occ name)values.

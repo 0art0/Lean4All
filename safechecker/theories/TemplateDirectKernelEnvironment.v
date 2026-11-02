@@ -13,23 +13,26 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition direct_kernel_environment sprop guard :=
   direct_global_environment sprop (direct_completed_guard guard) (direct_inductive sprop guard).
 
-Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
+(** The constant case of declaration checking never runs the inductive
+    worker, so it is sound for any positivity criterion and any worker. *)
+Section ConstantCorrectness.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard) (check_ind : direct_inductive_worker)
   (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
-Lemma direct_kernel_declaration_correct ds decls
+Lemma direct_kernel_constant_correct_with ds decls
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
-    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn raw :
+    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn rawc :
   exists result,
-    direct_global_declaration use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
-      univs retro decls kn raw ↦ result /\
+    direct_global_declaration use_sprop (direct_completed_guard guard) check_ind
+      univs retro decls kn (Ast.Env.ConstantDecl rawc) ↦ result /\
     match result with
     | None => True
     | Some checked => ∥ ∑ d,
@@ -42,16 +45,15 @@ Proof.
   destruct (direct_freshb kn decls) eqn:fresh.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   apply (direct_freshb_spec _ _ _ translated) in fresh.
-  destruct (on_udecl_dec univs (raw_universes_decl raw)) as [udecl|bad].
+  destruct (on_udecl_dec univs (raw_universes_decl (Ast.Env.ConstantDecl rawc))) as [udecl|bad].
   2: { exists None. split; [apply hasdef_ret|exact I]. }
-  pose (Σ := (mk_global_env univs ds retro, raw_universes_decl raw) : global_env_ext).
+  pose (Σ := (mk_global_env univs ds retro, raw_universes_decl (Ast.Env.ConstantDecl rawc)) : global_env_ext).
   assert (wfΣ : wf Σ) by exact (hunivs, wfds).
   destruct resources as [injectivity normalization comparison guardCorrect].
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
     (comparison Σ wfΣ) as [hComparison].
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   destruct (guardCorrect Σ _ wfΣ (staged_translation_completed _ _ translated)) as [guarded].
-  destruct raw as [rawc|rawm].
   - destruct (direct_registered_tags retro kn) as [|tag tags] eqn:registered.
     2: { destruct (forallb (fun tag => direct_primitive_shape tag rawc) (tag :: tags)) eqn:shapes.
          2: { exists None. split; [apply hasdef_ret|exact I]. }
@@ -93,7 +95,45 @@ Proof.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
     + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exists None. split; [now apply direct_bind_none|exact I].
-  - assert (res : direct_inductive_resources guard) by (constructor; assumption).
+Qed.
+End ConstantCorrectness.
+
+Section Correctness.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
+  (univs : ContextSet.t) (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
+
+Lemma direct_kernel_declaration_correct ds decls
+    (wfds : on_global_decls (lift_typing typing) univs retro ds)
+    (translated : trans_global_decls ds = Some decls)
+    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn raw :
+  exists result,
+    direct_global_declaration use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
+      univs retro decls kn raw ↦ result /\
+    match result with
+    | None => True
+    | Some checked => ∥ ∑ d,
+        on_global_decls_data (lift_typing typing) univs retro ds kn d *
+        (trans_global_decl kn d = Some checked) *
+        retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) ∥
+    end.
+Proof.
+  destruct raw as [rawc|rawm].
+  - exact (direct_kernel_constant_correct_with guard resources (direct_inductive use_sprop guard) univs retro hunivs ds decls wfds translated hretro kn rawc).
+  -
+    unfold direct_global_declaration.
+    destruct (direct_freshb kn decls) eqn:fresh.
+    2: { exists None. split; [apply hasdef_ret|exact I]. }
+    apply (direct_freshb_spec _ _ _ translated) in fresh.
+    destruct (on_udecl_dec univs (raw_universes_decl (Ast.Env.InductiveDecl rawm))) as [udecl|bad].
+    2: { exists None. split; [apply hasdef_ret|exact I]. }
+    pose (Σ := (mk_global_env univs ds retro, raw_universes_decl (Ast.Env.InductiveDecl rawm)) : global_env_ext).
+    assert (wfΣ : wf Σ) by exact (hunivs, wfds).
+    destruct resources as [injectivity normalization comparison guardCorrect].
+    destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
+      (comparison Σ wfΣ) as [hComparison].
+    pose proof (hHeads := comparison_neutral_injectivity hComparison).
+    destruct (guardCorrect Σ _ wfΣ (staged_translation_completed _ _ translated)) as [guarded].
+    assert (res : direct_inductive_resources guard) by (constructor; assumption).
     destruct (direct_inductive_sound guard res Σ decls wfΣ translated kn rawm eq_refl (hretroW := retroknowledge_wellformed_of_env Σ hretro))
       as [[checked|] [computed sound]].
     + exists (Some (Ast.Env.InductiveDecl checked)). split.
@@ -158,13 +198,13 @@ Qed.
 
 (** What the checker assumes besides the guard, whose coincidence with the
     PCUIC guard [TemplateGuardSpecification] states as a class hypothesis. *)
-Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} : Prop := {
+Record direct_kernel_assumptions {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} : Prop := {
   kernel_injectivity : forall Σ : global_env_ext, wf Σ -> ∥ Property1 Σ ∥;
   kernel_normalization : forall Σ : global_env_ext, wf Σ -> ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
   kernel_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥
 }.
 
-Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Lemma template_guard_resources {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations}
     (assumptions : direct_kernel_assumptions) :
   direct_inductive_resources template_recursive_guard.

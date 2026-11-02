@@ -8,11 +8,10 @@ From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton
  PCUICNestedPositivityRenaming PCUICNestedPositivityAbsenceReduction
  TemplateNestedPositivityAbstractionReflection.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Markers.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (left right:kername)
  (left_missing:lookup_env Σ left=None)(right_missing:lookup_env Σ right=None)
  (cmp:global_env_ext->context->conv_pb->term->term->term->Type).

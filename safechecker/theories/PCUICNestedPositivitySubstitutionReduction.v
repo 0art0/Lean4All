@@ -13,7 +13,6 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICPositivityReduce PCUICNestedPositivityUniverseReduction
  PCUICNestedPositivityPreservation.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Local Open Scope nat_scope.
 Set Default Goal Selector "!".
@@ -233,7 +232,7 @@ Proof.
  apply nested_positivity_reduction_substitution. now apply nested_positivity_reduction_instance.
 Qed.
 Section PositiveInstantiation.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ) kn (md:mutual_inductive_body) (fresh:lookup_env Σ kn=None).
 Lemma nested_positive_instantiated_argument_reduction Δ Γ heads t result instance actual
  (steps:positivity_reduction Σ Δ t result)

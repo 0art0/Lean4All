@@ -6,7 +6,6 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICTyping PCUICGlobalEnv PCUICGuardSpecification PCUICPositivityReduction.
 From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation PCUICNestedPositivityMarkerContexts PCUICNestedPositivityFreshness PCUICPositivitySkeleton.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Lemma nested_absent_spine name t args :
  no_ind_occ name (mkApps t args) = (no_ind_occ name t && forallb (fun a => no_ind_occ name a.(aa_arg)) args).
@@ -54,7 +53,7 @@ Proof.
  - pose proof (nth_error_all found (forallb_All _ _ valid)) as member. apply andb_and in member as [typ body]. exact body.
 Qed.
 Section Checked.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (name:kername) (missing:lookup_env Σ name=None).
 Lemma nested_absent_iota ind md idecl cd c p args br npar :
  lookup_inductive Σ ind=Some(md,idecl) -> nth_error idecl.(ind_ctors) c=Some cd ->

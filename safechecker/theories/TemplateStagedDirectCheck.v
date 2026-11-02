@@ -15,7 +15,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
   TemplateDirectCheckCompleteness TemplateDirectCheckAcceptanceHelpers.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -24,7 +23,7 @@ Definition template_direct_infer_staged ds universes valid_sort valid_instance g
     (staged_direct_signatures ds) (staged_split_backend ds universes)
     valid_sort valid_instance guard raw Γ.
 
-Inductive staged_direct_certificate {gc : GuardChecker} (ds : template_staged_declarations)
+Inductive staged_direct_certificate {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (ds : template_staged_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t)
     (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
@@ -39,7 +38,7 @@ Inductive staged_direct_certificate {gc : GuardChecker} (ds : template_staged_de
     ∥ ∑ Δ, wf_local Σ Δ * (trans_local Δ = Γ) ∥ ->
     staged_direct_certificate ds levels constraints retro valid_sort guard Γ.
 
-Definition staged_direct_domain {gc : GuardChecker} ds levels constraints retro valid_sort guard raw Γ
+Definition staged_direct_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard raw Γ
     (certificate : staged_direct_certificate ds levels constraints retro valid_sort guard Γ) :
     defined (template_direct_infer_staged ds (template_environment_universes constraints retro (staged_quot_names_of ds))
       valid_sort (direct_instanceb levels constraints) guard raw Γ).
@@ -54,13 +53,13 @@ Proof.
     (direct_instanceb_spec _ _) guard guarded raw Δ wfΔ).
 Qed.
 
-Definition infer_template_direct_staged {gc : GuardChecker} ds levels constraints retro valid_sort guard raw Γ
+Definition infer_template_direct_staged {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard raw Γ
     (certificate : staged_direct_certificate ds levels constraints retro valid_sort guard Γ) : option Ast.term :=
   value (template_direct_infer_staged ds (template_environment_universes constraints retro (staged_quot_names_of ds))
     valid_sort (direct_instanceb levels constraints) guard raw Γ)
     (staged_direct_domain ds levels constraints retro valid_sort guard raw Γ certificate).
 
-Theorem infer_template_direct_staged_sound {gc : GuardChecker} ds levels constraints retro valid_sort guard raw Γ certificate A :
+Theorem infer_template_direct_staged_sound {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard raw Γ certificate A :
   infer_template_direct_staged ds levels constraints retro valid_sort guard raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
       All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *
@@ -79,7 +78,7 @@ Proof.
 Qed.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) ds
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)

@@ -11,12 +11,11 @@ From MetaRocq.SafeChecker Require Import PCUICNormalization
 
   PCUICSafeConversionView TemplateAnnotationSearch.
 From Stdlib Require Import ssreflect ssrbool Eqdep_dec.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section TypeReduction.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 

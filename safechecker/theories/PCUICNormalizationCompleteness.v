@@ -17,12 +17,11 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete
 From MetaRocq.SafeChecker Require Import PCUICNormalization
     TemplateAnnotationSearch.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section CacheComparison.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -113,7 +112,7 @@ Qed.
 End CacheComparison.
 
 Section WorkerSuccess.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 
 Lemma verified_not_none {A : Type} test (next : test = true -> option A) :
   test = true -> (forall witness, next witness <> None) ->
@@ -184,7 +183,7 @@ Tactic Notation "observe_not_none" constr(X) uconstr(V) :=
   end.
 
 Section NeutralResultCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -240,7 +239,7 @@ Qed.
 End NeutralResultCompleteness.
 
 Section NeutralHeadCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
@@ -312,7 +311,7 @@ Qed.
 End NeutralHeadCompleteness.
 
 Section ComputationalTypeTerms.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma computational_type_whnf_at_sort Γ A n s

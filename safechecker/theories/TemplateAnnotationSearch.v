@@ -23,7 +23,6 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -78,7 +77,7 @@ Definition principal_type (Σ : global_env_ext) (Γ : context) (t : term) : opti
   end.
 
 Section Principal.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma principal_type_complete {Γ t A} (ht : typing Σ Γ t A) :
   { T : term & (principal_type Σ Γ t = Some T) * typing Σ Γ t T }.
@@ -121,16 +120,16 @@ Defined.
 End Principal.
 
 (** ** Certified head exposure and its typing transport. *)
-Record annotated_head_exposure {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type := {
+Record annotated_head_exposure {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) : Type := {
   expose_annotated_head : forall Γ A, ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥ ->
     { u : term & ∥ exposed_head Σ Γ A u ∥ };
   reduce_cache_head : forall Γ t, typed_term (Σ := Σ) Γ t -> { u : term & whred Σ Γ t u } }.
-Arguments expose_annotated_head {cf gc Σ} _ _ _ _.
-Arguments reduce_cache_head {cf gc Σ} _ _ _ _.
+Arguments expose_annotated_head {cf gc pc pst Σ} _ _ _ _.
+Arguments reduce_cache_head {cf gc pc pst Σ} _ _ _ _.
 Coercion expose_annotated_head : annotated_head_exposure >-> Funclass.
 
 Section Exposure.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (normalize : annotated_head_exposure Σ).
 
@@ -187,7 +186,7 @@ Definition inferred_term (Γ : context) (raw : Ast.term) : Type :=
 End Exposure.
 
 Section Checking.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -274,7 +273,7 @@ Defined.
 End Instances.
 
 Section Telescopes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma reverse_subst_telescope σ Δ :
   List.rev (subst_telescope σ 0 Δ) = subst_context σ 0 (List.rev Δ).
@@ -309,7 +308,7 @@ Defined.
 End Telescopes.
 
 Section MetadataChecking.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -332,7 +331,7 @@ Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
   option (metadata_result Γ t)).
 End MetadataChecking.
 
-Lemma typed_inductive_arguments {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Lemma typed_inductive_arguments {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ind u args T md id}
     (declared : declared_inductive Σ ind md id) (typed : typing Σ Γ (tInd ind u args) T) :
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u)).
@@ -348,7 +347,7 @@ Proof.
 Qed.
 
 Section MetadataFamilies.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -366,7 +365,7 @@ Definition metadata_branch_condition Γ ci p ps md id ptm i cd br :=
 End MetadataFamilies.
 
 Section KernelMetadataSearch.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -379,7 +378,7 @@ Local Abbreviation C := (check_metadata_inferred wfΣ hInj hHeads hNorm hCompari
 End KernelMetadataSearch.
 
 Section CompoundSearch.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
@@ -400,7 +399,7 @@ Definition translate_definition (d : def sort term) : TemplateBasicAst.def Ast.t
 End CompoundSearch.
 
 Section TemplateSearch.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)

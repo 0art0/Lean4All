@@ -25,6 +25,7 @@ Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Export TemplateCaseCompleteness.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
 
 Lemma predicate_context_conversion_from_spines {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}

@@ -15,7 +15,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -34,12 +33,12 @@ Fixpoint nested_typed_uniform_with
  | _,_=>p_ret(Some false)
  end.
 
-Definition nested_uniform_conversion {cf:checker_flags}{gc:GuardChecker}
+Definition nested_uniform_conversion {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  (Σ:global_env_ext) Γ :=
  All2(fun arg expected=>∑ A,typing Σ Γ arg A * cumulSpec0 typing Σ Γ Conv arg expected A).
 
 Section Correctness.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ){declarations backend}
  (conversion:direct_conversion_contract Σ declarations backend).
 Let run:=@template_backend_run declarations(template_universes Σ)backend.
@@ -56,7 +55,7 @@ Proof.
  - exists false. split;[apply hasdef_ret|]. split;[discriminate|]. intros[impossible]. depelim impossible.
  - exists false. split;[apply hasdef_ret|]. split;[discriminate|]. intros[impossible]. depelim impossible.
  - destruct(annotated_typing_boundary(wfΣ:=valid)typed)as[s sorted].
-   destruct(@direct_model_conversion_total cf gc Σ declarations backend conversion
+   destruct(@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion
      Γ arg expected A B s(sq typed)(sq expected_typed)(sq sorted))as[head[computed correct]].
    destruct head.
    + destruct(ih _ right)as[answer[execution complete]]. exists answer. split.
@@ -81,7 +80,7 @@ Definition nested_typed_uniform declarations universes Γ args parameters :=
  (@template_backend_run declarations universes (template_completed_backend declarations universes))
  Γ args parameters.
 Theorem nested_kernel_uniform_total
- {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+ {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ){hretroW:RetroknowledgeWellformed Σ}(assumptions:direct_kernel_assumptions)
  declarations(translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  Γ args parameters

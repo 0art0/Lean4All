@@ -7,7 +7,8 @@ used to decide conversion. The list of compiled files is
 
 Global declaration well-formedness is parameterized by `PositivityCriterion`,
 like the guard by `GuardChecker`; the production instance is opt-in through
-[PCUICPositivityDefault](PCUICPositivityDefault.v).
+[PCUICPositivityDefault](PCUICPositivityDefault.v), as are the `PositivityStable`
+instances and the production `PositivityReduction`.
 The default conversion-aware criterion and the ordinary nested alternative
 implement `PositivityStable`; see [the interface and its logical boundary](../../docs/abstract-positivity.md).
 

@@ -29,7 +29,6 @@ From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICConstruc
 From MetaRocq.SafeChecker Require Export PCUICCertifiedComparisonOrder.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
 From Stdlib Require Import Init.Wf Arith.Wf_nat Logic.Eqdep_dec.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -50,7 +49,7 @@ Proof. destruct n,m; cbn [normal_form_eqb form_head_tag] in *; try reflexivity; 
 Derive Signature for declarative_opaque_head.
 
 Section Views.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 (** The same accessibility can be obtained from the assumed certified
     normalization, without calling the computational normalizer. *)

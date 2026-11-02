@@ -10,11 +10,10 @@ From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton
  PCUICNestedPositivityAnnotations PCUICNestedPositivityComparisonAnnotations
  PCUICNestedPositivityComparisonAbstractionMarkers PCUICNestedPositivityComparisonInvariants
  PCUICNestedPositivityComparisonMarkerTransport TemplateNestedPositivityInstantiation TemplateNestedPositivityAbstractionReflection.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section MarkerChoice.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) (cmp:global_env_ext->context->conv_pb->term->term->term->Type) (kn : kername) (md : mutual_inductive_body)
  (left right : kername)

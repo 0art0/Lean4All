@@ -32,13 +32,12 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICInstConv
   PCUICConstructorObserver PCUICNormalComparisonSteps.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Congruence.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥).
 
 (** The two decisions the application view needs.  [decide_reflected] of the

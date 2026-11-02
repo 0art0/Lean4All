@@ -29,6 +29,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionAgreements.TemplateConversionRecordTelescope.
 Import TemplateConversionSyntactic.
 Set Default Goal Selector "!".

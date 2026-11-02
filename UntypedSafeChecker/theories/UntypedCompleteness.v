@@ -23,6 +23,7 @@ From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Wf_nat Lia.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSplitTotality.TemplateConversionTwoContextsTotal.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.

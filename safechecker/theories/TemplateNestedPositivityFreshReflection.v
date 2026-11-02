@@ -8,7 +8,6 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
  TemplateNestedPositivity TemplateNestedPositivityFresh PCUICNestedPositivityFreshness.
 From Partial Require Import Util Partial PFix.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionEnvironment.
 
 Lemma nested_translated_fresh ds raw name
@@ -21,7 +20,7 @@ Proof.
 Qed.
 
 Section FreshReflection.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (wfΣ : wf Σ) (declarations : Ast.Env.global_declarations)
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 

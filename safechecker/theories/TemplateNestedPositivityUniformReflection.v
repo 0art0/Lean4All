@@ -8,7 +8,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  TemplateDirectPositivityReflection TemplateDirectPositivityReduction
  PCUICPositivityTypedReduction TemplateNestedPositivity TemplateNestedPositivityUniform.
 From Partial Require Import Util Partial PFix.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionEnvironment.
 Local Open Scope type_scope.
 
@@ -23,7 +22,7 @@ Proof.
 Qed.
 
 Section TypedUniformReduction.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations}

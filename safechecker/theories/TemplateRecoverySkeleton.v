@@ -15,14 +15,13 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition ordinary_template_head (raw : Ast.term) :=
   match raw with Ast.tInd _ _ | Ast.tConstruct _ _ _ => false | _ => true end.
 
-Lemma typed_function_ordinary_head {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma typed_function_ordinary_head {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {Γ t T} (typed : typing Σ Γ t T) :
   forall na sA sB A B, typing Σ Γ t (tProd na sA sB A B) ->
     ordinary_template_head (application_head (trans t)).
@@ -41,7 +40,7 @@ Proof.
 Qed.
 
 Section Subjects.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ).
 Local Abbreviation hInj := settings.(validation_injectivity).
 
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
@@ -49,7 +48,7 @@ Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
 End Subjects.
 
 Section Recovery.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : validation_settings Σ)
   (recursive_compatibility : annotation_recursive_compatibility (Σ := Σ)).
 Local Abbreviation hInj := settings.(validation_injectivity).
 

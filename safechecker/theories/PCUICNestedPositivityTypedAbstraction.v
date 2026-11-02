@@ -16,11 +16,10 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityMarkerRestoration
  PCUICNestedPositivityBinderTyping PCUICNestedPositivityAbsenceReduction PCUICNestedPositivityFreshness
  TemplateNestedPositivityAbstractionReflection PCUICPositivityTypedReduction PCUICPositivityStaged.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Specification.
-Context {cf:checker_flags}{gc:GuardChecker}.
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}.
 Definition nested_typed_nonproof (Σ:global_env_ext) Γ t:=
  ∑ A s,typing Σ Γ t A * typing Σ Γ A(tSort s) * (s<>sSProp).
 Definition nested_typed_uniform_parameters(Σ:global_env_ext) Γ:=
@@ -58,7 +57,7 @@ Inductive typed_abstract_nested_constructor (Σ:global_env_ext)(owner marker:ind
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ t output.
 End Specification.
 Section Restoration.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 (** The shared specification is independent of the environment induction's
     auxiliary typing predicate. Reflexive comparisons encode the same typing
@@ -224,7 +223,7 @@ End Restoration.
 
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalComplete.
 Section ProofOpacity.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (hNorm:TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_typed_nonproof_excludes_proof Γ t P
@@ -252,7 +251,7 @@ Proof.
  eapply nested_common_abstraction_to_typed;[exact wfΣ|exact abstracted].
 Qed.
 End ProofOpacity.
-Lemma nested_uniform_proof_parameter {cf:checker_flags}{gc:GuardChecker}
+Lemma nested_uniform_proof_parameter {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  Σ Γ p q P(typed_p:typing Σ Γ p P)(typed_q:typing Σ Γ q P)
  (sorted:typing Σ Γ P(tSort sSProp)):
  nested_typed_uniform_parameters Σ Γ[p][q].

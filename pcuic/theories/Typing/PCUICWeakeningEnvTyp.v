@@ -975,8 +975,10 @@ Hint Unfold weaken_env_prop weaken_env_prop_gen : pcuic.
 #[export]
 Hint Resolve weaken_wf_local | 100 : pcuic.
 
-(** Stability of the production criterion uses lookup weakening. *)
-#[global] Instance comparison_positivity_stable
+(** Stability of the production criterion uses lookup weakening. The instance
+    is opt-in, as the criterion itself is: import this module where the
+    production criterion is meant. *)
+#[export] Instance comparison_positivity_stable
     {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
     @PositivityStable (comparison_positivity_criterion (cumulSpec0 typing)).
 Proof.

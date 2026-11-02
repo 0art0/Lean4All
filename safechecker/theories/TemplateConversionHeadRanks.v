@@ -14,7 +14,6 @@ From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversionSimulations PCUICSafeConversionHeadComparison TemplateConversion TemplateConversionFoundations TemplateConversionVerdicts TemplateFixpointCompleteness.
 From Stdlib Require ssreflect ssrbool.
 From Equations Require Equations.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionTypeHeadShape.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Every certified weak-head type has a head supported by comparison. *)
@@ -53,7 +52,7 @@ Proof.
  destruct h; cbn [template_origin_head trans AstUtils.decompose_app]; tauto.
 Qed.
 
-Lemma template_certified_neutral_type_head {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ t :
+Lemma template_certified_neutral_type_head {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} Γ t :
  C.whne Σ Γ t -> template_supported_type_head (trans t).
 Proof.
  intro neutral. apply template_supported_type_head_trans.
@@ -96,7 +95,7 @@ Import PCUICCumulativitySpec.
 
 
 Section TypedRecursiveHeads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations} (universes : template_universe_comparison).
 
 (** For a typed application the declared relevance is the relevance of the
@@ -149,7 +148,7 @@ Import PCUICNormalizationCompleteness.
 Import PCUICNormalStructuralComplete.
 
 Section Plans.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Record template_type_query (Γ : context) (A : term) (s : sort) : Type := {
  query_head : term;
@@ -210,7 +209,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Lengths.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Definition template_reduction_length_statement (j : C.normalization_judgment) : Type :=
  match j with C.nj_red _ _ _ => nat | _ => unit end.
@@ -307,7 +306,7 @@ Import PCUICCertifiedHeadComputation PCUICCertifiedNormalComputation.
 Import PCUICComputationalNormalCertification.
 
 Section TypedCalls.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -375,7 +374,7 @@ Ltac spine_absurd :=
   end.
 
 Section Rank.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Lemma certified_derivation_size_positive j (cert : C.certified_derivation Σ j) :
@@ -922,7 +921,7 @@ End Rank.
     is what keeps the spine from being stuck on an irrelevant argument
     instead. *)
 Section FixArgument.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -1077,7 +1076,7 @@ End FixArgument.
     it reduces the recursive argument of a fixpoint, so the same frame
     lemmas are needed for the five (four) node spine. *)
 Section QuotArgument.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -1237,7 +1236,7 @@ Qed.
 End QuotArgument.
 
 Section Transport.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 
 Definition template_head_task_transport {Γ t t'} (same : t = t') (task : template_head_task (Σ := Σ) Γ t) :
   template_head_task (Σ := Σ) Γ t' :=
@@ -1250,7 +1249,7 @@ End Transport.
 
 (** The evaluator reduces the recursive argument of a fixpoint spine once it
     knows the argument is relevant. *)
-Corollary template_fix_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Corollary template_fix_argument_smaller {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {Γ mfix idx narg fn pre suffix} (b : app_annot)
   (unfolded : unfold_fix mfix idx = Some (narg, fn)) (length_pre : #|pre| = narg)
@@ -1291,7 +1290,7 @@ Qed.
 
 (** The matched node of an eliminator is a smaller head task, as the
     recursive argument of a fixpoint is. *)
-Corollary template_quot_argument_smaller {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Corollary template_quot_argument_smaller {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {Γ c u decl k pre suffix} (b : app_annot)
   (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
@@ -1345,7 +1344,7 @@ Arguments value_task_right {cf gc Σ Γ t u A s} _.
     In particular it does not select a fresh normalization certificate for
     the partially evaluated application or fixpoint spine. *)
 Section Prefixes.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
@@ -1393,7 +1392,7 @@ Qed.
 End Prefixes.
 
 Section EndpointOrder.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 (** Rechecking the endpoint of a smaller head task is smaller too. A
@@ -1422,7 +1421,7 @@ Qed.
 End EndpointOrder.
 
 Section NonemptyHeads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Lemma template_head_task_reduces Γ t u (step : C.whred1 Σ Γ t u)
   (task : template_head_task (Σ := Σ) Γ t) :

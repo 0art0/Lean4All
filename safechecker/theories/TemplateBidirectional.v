@@ -24,7 +24,6 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversion
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -80,7 +79,7 @@ Inductive template_adaptation : Ast.term -> Ast.term -> Type :=
       (trans (it_mkLambda_or_LetIn Δ T s (tConstruct ind k inst (to_extended_list Δ)))).
 
 Section Bidirectional.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 

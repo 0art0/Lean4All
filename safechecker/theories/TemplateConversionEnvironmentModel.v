@@ -12,7 +12,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionAgreements PartialFixpointGraph.
 From Partial Require Import Util PFix.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionEnvironment TemplateConversionTranslation TemplateConversionRecordTelescope.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -37,7 +36,7 @@ Record template_environment_view {cf : checker_flags} (Σ : global_env_ext) decl
      | Some (_,rid) => template_eta_record rid | None => false end) = false
 }.
 
-Definition template_completed_environment_view {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition template_completed_environment_view {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations) :
     template_environment_view Σ declarations.
@@ -55,7 +54,7 @@ Proof.
     rw lookup (template_translated_eta_record _ _ _ _ _ _ one). exact nonrecord.
 Qed.
 
-Lemma template_typed_case_eliminable {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Lemma template_typed_case_eliminable {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ ci p c brs T md id
     (typed : typing Σ Γ (tCase ci p c brs) T)
     (declared : declared_inductive Σ ci.(ci_ind) md id) : id.(ind_kelim) <> None.
@@ -77,7 +76,7 @@ Class template_split_source_reader {cf : checker_flags} (Σ : global_env_ext) de
       (Some (trans (subst_instance inst id.(ind_type))))
 }.
 
-Definition template_completed_source_reader {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition template_completed_source_reader {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) declarations
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations) universes :
     template_split_source_reader Σ declarations universes (template_completed_backend declarations universes).

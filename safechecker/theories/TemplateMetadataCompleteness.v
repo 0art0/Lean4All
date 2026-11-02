@@ -10,11 +10,10 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateBidirec
   TemplateAnnotationCompleteness.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Record validation_settings {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) := {
+Record validation_settings {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) := {
   validation_environment : wf Σ;
   validation_injectivity : Property1 Σ;
   validation_normalization : TypingCertificates.DeepNormalizationIn Σ;
@@ -23,9 +22,9 @@ Record validation_settings {cf : checker_flags} {gc : GuardChecker} (Σ : global
   validation_guard : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}
 }.
 
-Arguments validation_environment {cf gc Σ} _.
-Arguments validation_injectivity {cf gc Σ} _.
-Arguments validation_normalization {cf gc Σ} _.
-Arguments validation_comparison_injectivity {cf gc Σ} _.
-Arguments validation_normalizer {cf gc Σ} _.
-Arguments validation_guard {cf gc Σ} _ _ _ _.
+Arguments validation_environment {cf gc pc pst Σ} _.
+Arguments validation_injectivity {cf gc pc pst Σ} _.
+Arguments validation_normalization {cf gc pc pst Σ} _.
+Arguments validation_comparison_injectivity {cf gc pc pst Σ} _.
+Arguments validation_normalizer {cf gc pc pst Σ} _.
+Arguments validation_guard {cf gc pc pst Σ} _ _ _ _.

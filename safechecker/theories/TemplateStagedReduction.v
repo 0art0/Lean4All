@@ -16,7 +16,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionVerdicts
   TemplateConversionHeadRanks TemplateConversionTwoContexts TemplateMetadataCompleteness
   TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReaders TemplateConversionEnvironmentModel.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICAnnotatedProjection.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate
   PCUICComputationalNormalCertification PCUICNormalInjectivity PCUICNormalComparisonInduction.
@@ -41,7 +40,7 @@ Local Open Scope type_scope.
 Arguments existT {A P}.
 
 Section StagedReduction.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
   (universes : template_universe_comparison).
@@ -414,7 +413,7 @@ End Ranked.
 End StagedReduction.
 
 Section StagedEndpoints.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
 Let declarations := staged_completed_view ds.

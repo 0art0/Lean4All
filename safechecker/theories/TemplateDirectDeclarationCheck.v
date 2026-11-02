@@ -20,6 +20,7 @@ From Partial Require Import Util Partial.
 From MetaRocq.PCUIC Require PCUICGlobalEnv.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -232,7 +233,7 @@ Proof.
 Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
@@ -656,7 +657,7 @@ End Completeness.
 
 (** Total entry points erase their certificates, including the annotated
     context and environment witnesses. *)
-Definition direct_declaration_domain {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ relevance rawA rawb
+Definition direct_declaration_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort guard Γ relevance rawA rawb
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) :
     defined (direct_declaration declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb).
@@ -673,13 +674,13 @@ Proof.
   exact domain.
 Qed.
 
-Definition check_template_direct_declaration {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ relevance rawA rawb
+Definition check_template_direct_declaration {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort guard Γ relevance rawA rawb
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) : option sort :=
   value (direct_declaration declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
     valid_sort (direct_instanceb levels constraints) guard Γ relevance rawA rawb)
     (direct_declaration_domain declarations levels constraints retro valid_sort guard Γ relevance rawA rawb certificate).
 
-Definition direct_context_domain {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ raw
+Definition direct_context_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort guard Γ raw
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) :
     defined (direct_context declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) guard Γ raw).
@@ -696,7 +697,7 @@ Proof.
   exact domain.
 Qed.
 
-Definition check_template_direct_context {gc : GuardChecker} declarations levels constraints retro valid_sort guard Γ raw
+Definition check_template_direct_context {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort guard Γ raw
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) : option (list sort) :=
   value (direct_context declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
     valid_sort (direct_instanceb levels constraints) guard Γ raw)

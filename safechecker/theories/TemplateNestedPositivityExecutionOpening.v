@@ -21,7 +21,6 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityExhaustive Temp
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityExecutionPost TemplateNestedPositivityAbstraction.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionBlock.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -166,7 +165,7 @@ Proof.
 Qed.
 End OpeningPost.
 Section Execution.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
  (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)

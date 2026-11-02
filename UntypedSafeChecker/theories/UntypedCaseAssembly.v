@@ -24,6 +24,7 @@ From MetaRocq.Template Require Ast.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSimulations.TemplateConversionSpine.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.

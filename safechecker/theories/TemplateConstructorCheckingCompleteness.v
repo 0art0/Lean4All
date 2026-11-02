@@ -20,7 +20,6 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import  PCUICPositivityAnnotations.
 From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 
 Lemma source_arities_declared {Σ kn m i body} :
@@ -35,7 +34,7 @@ Qed.
 
 (** This also applies to arities rebuilt by the checker: only their own
     context and universe validity are needed. *)
-Lemma abstract_arities_metadata {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma abstract_arities_metadata {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
     {kn m i body}
     (w : wf (arities_env Σ kn m))
     (found : nth_error m.(ind_bodies) i = Some body)

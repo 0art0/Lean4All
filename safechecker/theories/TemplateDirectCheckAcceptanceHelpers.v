@@ -20,11 +20,10 @@ From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateS
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma direct_accepted_correct {cf : checker_flags} {gc : GuardChecker} {Σ Γ t inferred} :
+Lemma direct_accepted_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ Γ t inferred} :
   direct_inference_accepts Σ Γ t inferred ->
   direct_inference_correct (Σ := Σ) Γ (trans t) inferred.
 Proof.
@@ -40,7 +39,7 @@ Lemma direct_spine_app declarations universes
 Proof. induction first as [|[a infer] rest ih] in inferred |- *; cbn; auto. Qed.
 
 Section Acceptance.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
@@ -154,7 +153,7 @@ Lemma direct_apply_accepts Γ na sa sb A B f a inferred argument
 Proof using All.
   destruct acceptedf as [X [[inferredf] readf]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferredf) as [sx sortedX].
-  destruct (@direct_model_head_complete cf gc Σ declarations backend conversion Γ X sx sortedX)
+  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sx sortedX)
     as [H [exposed [[[_ converted] normal]]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typedf) as [sp sortedP].
   pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typedf inferredf sortedP).
@@ -185,7 +184,7 @@ Lemma direct_projection_accepts Γ p c u args md id cd pd inferred
 Proof using All.
   destruct accepted as [X [[inferredc] readc]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferredc) as [sx sortedX].
-  destruct (@direct_model_head_complete cf gc Σ declarations backend conversion Γ X sx sortedX)
+  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sx sortedX)
     as [H [exposed [[[_ converted] normal]]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [si sortedI].
   pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferredc sortedI).
@@ -209,7 +208,7 @@ End Acceptance.
 
 (** Soundness permits rejecting recursive blocks. Completeness additionally
     requires accepting the typed blocks admitted by the kernel guard. *)
-Definition direct_recursive_guard_complete {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Definition direct_recursive_guard_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) : Prop :=
   forall is_cofix Γ ds,
     wf_local Σ Γ ->
@@ -220,7 +219,7 @@ Definition direct_recursive_guard_complete {cf : checker_flags} {gc : GuardCheck
     guard is_cofix (trans_local Γ) (map template_erased_definition ds) = true.
 
 Section RecursiveAcceptance.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
@@ -295,7 +294,7 @@ Qed.
 End RecursiveAcceptance.
 
 Section Saturation.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) {declarations}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
   (translated : direct_environment_contract Σ declarations signature_backend).
 

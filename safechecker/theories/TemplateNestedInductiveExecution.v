@@ -76,7 +76,7 @@ Proof.
  intro execution.
  assert(formed:All(fun cd=>((∑ T,typing(arities_env Σ kn md)[] cd.(cstr_type)T)*
    nested_constructor_telescope(mkInd kn i)cd.(cstr_type))*
-   comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))body.(ind_ctors)).
+   positive_constructor Σ kn md i cd.(cstr_type))body.(ind_ctors)).
  { pose proof(constructors:=onConstructors valid). clear -constructors.
    induction constructors as[|cd us cds sortss checked rest ih];constructor;[|exact ih].
    split;[split|exact(on_ctype_positive checked)].
@@ -124,7 +124,7 @@ Proof.
       (∑ r, typing (arities_env Σ kn md) [] cd.(cstr_type) (tSort r)) *
       (cd.(cstr_type) = cstr_canonical (abstract_ind_instance md) kn i md.(ind_params) cd.(cstr_args) cd.(cstr_indices) body.(ind_sort)) *
       (context_assumptions cd.(cstr_args) = cd.(cstr_arity))) body.(ind_ctors)).
-  { pose proof (constructors := onConstructors valid). clear -constructors wfAr.
+  { pose proof (constructors := onConstructors valid). clear -constructors wfAr gcc.
     induction constructors as [|cd us cds sortss formed rest ih]; [constructor|]. constructor; [|exact ih].
     pose proof (ctx := source_constructor_context wfAr formed).
     pose proof (inst := source_constructor_indices_typing formed).

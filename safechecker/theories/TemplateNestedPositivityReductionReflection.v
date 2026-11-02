@@ -12,7 +12,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  PCUICPositivityReduce TemplateDirectPositivity TemplateDirectPositivityReduction TemplateDirectPositivityReflection
  TemplateNestedPositivity TemplateNestedPositivityCaseReadback TemplateConversionAgreements TemplateNestedPositivityInstantiation.
 From Stdlib Require Import ssreflect ssrbool Lia Wf_nat.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionHeadReduction TemplateConversionCase TemplateConversionSimulation.
 Local Open Scope type_scope.
 Lemma nested_reduction_guard_app declarations f args :
@@ -62,7 +61,7 @@ Proof.
  now rw !nested_raw_subst_context_length /TemplateBasicAst.map_context length_map in ready.
 Qed.
 Section Lookup.
-Context {cf:checker_flags} {gc:GuardChecker} {Σ:global_env_ext}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ:global_env_ext}
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Lemma nested_lookup_reflect name raw :
@@ -123,7 +122,7 @@ Proof.
  now rw TemplateConversionRecordTelescope.template_assumptions_map_terms trans_context_assumptions.
 Qed.
 Section StructuralReflection.
-Context {cf:checker_flags} {gc:GuardChecker} {Σ:global_env_ext} (wfΣ:wf Σ)
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ:global_env_ext} (wfΣ:wf Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (signature:nested_head_signature) (models:nested_signature_models Σ signature).

@@ -18,7 +18,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversionSimulations
 From Partial Require Import Util Partial PFix.
 From MetaRocq.SafeChecker Require Export TemplateDirectPositivityReduction.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
 
@@ -39,7 +38,7 @@ Lemma nested_all_uncons {A} {P : A -> Type} {a args} :
 Proof. intro checked. inversion checked; subst; split; assumption. Qed.
 
 Section TypedInputs.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 Lemma nested_ctx_inst_terms Γ args Δ : ctx_inst (typing Σ) Γ args Δ ->
  All (fun t => ∑ T, typing Σ Γ t T) args.
 Proof.
@@ -50,7 +49,7 @@ Proof.
 Qed.
 End TypedInputs.
 Section TypedInputInversions.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 Lemma nested_inductive_arguments {Γ ind u args T} : typing Σ Γ (tInd ind u args) T ->
  All (fun t => ∑ T, typing Σ Γ t T) args.
 Proof. intro checked. depind checked; eauto using nested_ctx_inst_terms. Qed.
@@ -68,7 +67,7 @@ Lemma nested_lift_variables variables :
 Proof. induction variables; cbn; congruence. Qed.
 
 Section TypedAbstraction.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations)

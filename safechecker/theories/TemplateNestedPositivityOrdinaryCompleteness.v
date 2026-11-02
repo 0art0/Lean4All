@@ -13,7 +13,6 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNested
  PCUICPositivityTypedReduction PCUICPositivityStaged PCUICPositivityReduce PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation.
 
@@ -104,7 +103,7 @@ Qed.
 End RawStep.
 
 Section Completeness.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations:Ast.Env.global_declarations} (view:template_environment_view Σ declarations)
  (kn:kername) (md:mutual_inductive_body).

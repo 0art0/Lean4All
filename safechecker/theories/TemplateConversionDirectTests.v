@@ -25,6 +25,7 @@ End TemplateConversionCoherenceTests.
 (** * [TemplateConversionTests] *)
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Module TemplateConversionTests.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Computation tests of the Template-only prototype. These definitions use

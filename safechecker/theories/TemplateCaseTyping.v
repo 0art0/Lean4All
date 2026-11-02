@@ -6,7 +6,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCases PCUICEquality
   PCUICConversionBoundary PCUICCtxInst PCUICSubslet PCUICSubstitution
   PCUICProofSubstitution PCUICCaseInstantiation PCUICUnivSubst PCUICGlobalEnv PCUICWfUniverses
   PCUICContextSubst PCUICLiftSubst PCUICClosed.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker Require Import TemplateBidirectional PCUICCaseParameters.
 From MetaRocq.PCUIC.Conversion Require Import PCUICAlphaCase PCUICUnivSubstitutionConv PCUICInstConv.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp PCUICWeakeningEnvTyp PCUICSubstCongr
@@ -19,7 +18,7 @@ Local Open Scope type_scope.
 Local Open Scope sigma_scope.
 
 Section DeclarationContexts.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** Instantiating declared parameters is a typed substitution. Expanding
     parameter lets and substituting the assumption arguments computes the

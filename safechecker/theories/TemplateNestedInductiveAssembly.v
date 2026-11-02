@@ -18,11 +18,12 @@ From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment Templat
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 
 
 Section Assembly.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
  (Σ:global_env_ext) (wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
  kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (ds:template_staged_declarations)

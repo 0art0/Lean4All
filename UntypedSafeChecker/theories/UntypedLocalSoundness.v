@@ -16,6 +16,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
   UntypedConversionSoundness UntypedConversionStepSoundness UntypedCaseAssembly.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSplitTotality.TemplateConversionTwoContextsTotal.
 Set Default Goal Selector "!".
 

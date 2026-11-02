@@ -8,7 +8,6 @@ From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
 From MetaRocq.SafeChecker Require Import TemplateBidirectional.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -18,7 +17,7 @@ Lemma recursive_context_cons Γ k d ds :
 Proof. unfold app_context, fix_context_gen. cbn. now rw -app_assoc. Qed.
 
 Section Certificates.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A recovered declaration certificate can be weakened into the recursive
     context without revalidating its type annotations. *)

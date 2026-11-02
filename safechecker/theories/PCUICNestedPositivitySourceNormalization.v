@@ -14,6 +14,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSyntax PCUICNormalForms
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityNormalizationOrder TemplateNestedPositivityHeadNormalization TemplateNestedPositivityNormalization PCUICPositivityReduce.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Module C:=TypingCertificates.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".

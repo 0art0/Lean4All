@@ -97,7 +97,7 @@ End LoopUniform.
 Section AnnotatedProofUniformity.
 Context {gc:GuardChecker}.
 #[local] Existing Instance sprop_checker_flags.
-Example proof_variables_annotated_uniform:
+Example proof_variables_annotated_uniform {pc : PositivityCriterion} {pst : PositivityStable}:
  nested_typed_uniform_parameters
   (empty_ext {|universes:=ContextSet.empty;declarations:=[];retroknowledge:=Retroknowledge.empty|})
   proof_variables_context[tRel 0][tRel 1].

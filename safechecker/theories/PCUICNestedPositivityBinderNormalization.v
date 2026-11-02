@@ -9,7 +9,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.SafeChecker Require Import PCUICPositivityReduce PCUICNestedPositivityAbsenceReduction
  PCUICNestedPositivityPreservation PCUICNestedPositivityContextTransport PCUICPositivitySkeleton.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_absent_product_parts kn Γ na sa sb A B :
@@ -108,7 +107,7 @@ Inductive nested_binder_reduction (Σ:global_env_ext) : context -> term -> term 
 | nbr_trans Γ t u v : nested_binder_reduction Σ Γ t u ->
  nested_binder_reduction Σ Γ u v -> nested_binder_reduction Σ Γ t v.
 Section Compatible.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(kn:kername)(md:mutual_inductive_body)
  (fresh:lookup_env Σ kn=None).
 Lemma nested_binder_reduction_closed Γ t u

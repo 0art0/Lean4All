@@ -12,6 +12,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity PCUICNormalSound.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Lemma nested_nf_eqb_size phi n m : normal_form_eqb phi n m=true -> nf_size n=nf_size m.
 Proof.

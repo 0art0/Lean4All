@@ -7,10 +7,9 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICPositivityReduction PCUICNestedPositivity.
 From MetaRocq.SafeChecker Require Import PCUICPositivityReduce PCUICPositivityDeterminism PCUICNestedPositivityAbsenceReduction.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Section Checked.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (kn:kername) (md:mutual_inductive_body)
  (missing:lookup_env Σ kn=None).
 Theorem nested_positive_argument_step heads Γ t

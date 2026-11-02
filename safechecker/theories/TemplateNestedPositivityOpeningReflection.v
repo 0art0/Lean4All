@@ -11,7 +11,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivityReductionReflection TemplateNestedPositivityFieldReadback
  TemplateNestedPositivitySaturation TemplateNestedPositivityInstantiation TemplateNestedPositivityFreshReflection.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Lemma nested_recursive_field_readback Σ kn md heads signature t ind u args
@@ -35,7 +34,7 @@ Proof.
  exists body,actual. repeat split; assumption.
 Qed.
 Section Foreign.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect} {Σ:global_env_ext} (wfΣ:wf Σ)
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect} {Σ:global_env_ext} (wfΣ:wf Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Lemma nested_foreign_field_readback signature (models:nested_signature_models Σ signature)

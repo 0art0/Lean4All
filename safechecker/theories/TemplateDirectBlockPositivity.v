@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectPositivity TemplateDirect
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Program.Equality.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -37,13 +38,13 @@ Definition All_tl {A} {P : A -> Type} {x l} (h : All P (x :: l)) : All P l :=
   (All_uncons h).2.
 
 
-Definition direct_positive_constructor_input {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
+Definition direct_positive_constructor_input {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
     kn ninds npars u (cd : constructor_body) (data : direct_constructor_data) : Type :=
   (∑ s, typing Σ [] cd.(cstr_type) (tSort s)) *
   (trans_constructor_body kn ninds npars u cd = data.(direct_constructor_checked)).
 
 Section Lists.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (md : mutual_inductive_body) (ninds npars i : nat).
@@ -89,7 +90,7 @@ End Lists.
 
 (** The only environment change is in the proof: constructor typing stays
     in the arities environment, while positivity is reflected to the prefix. *)
-Theorem direct_block_positivity_prefix {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
+Theorem direct_block_positivity_prefix {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
     kn md ninds npars i datas cds declarations
     (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
     (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
@@ -109,13 +110,13 @@ Proof.
   eapply positive_constructor_prefix; [exact wfAr|apply arities_positivity_prefix|exact hInj|exact hHeads|eassumption|exact typed].
 Qed.
 
-Lemma direct_evidence_on_nested_constructor {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
+Lemma direct_evidence_on_nested_constructor {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
     kn md ninds i body raw data
     (wfAr : wf (arities_env Σ kn md))
     (evidence : direct_constructor_evidence (arities_env Σ kn md)
       kn ninds i (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort) raw data)
     (relevant : isSortRel body.(ind_sort) body.(ind_relevance))
-    (positive : comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_type)) :
+    (positive : positive_constructor Σ kn md i (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_type)) :
   on_constructor (lift_typing typing) Σ kn md i body body.(ind_indices)
     (constructor_source _ _ _ _ _ _ _ _ _ _ evidence)
     (assumption_sorts (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_args)).

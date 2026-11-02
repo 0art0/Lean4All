@@ -20,7 +20,6 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionView
   PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress
   PCUICSafeConversionComplete.
 From Stdlib Require Import Init.Wf.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -28,7 +27,7 @@ Module C := TypingCertificates.
 (** What an exposure certifies: the exposed form is weak-head normal, and at
     every sort the type lives at, the form is typed there and convertible to
     the type. This is what recovery uses to retype a term along the exposure. *)
-Definition exposed_head {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ A u : Type :=
+Definition exposed_head {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) Γ A u : Type :=
   (forall s, typing Σ Γ A (tSort s) ->
     typing Σ Γ u (tSort s) * cumulSpec0 typing Σ Γ Conv A u (tSort s))
   * C.whnf Σ Γ u.
@@ -37,7 +36,7 @@ Lemma super_sort_not_sprop s : Sort.is_sprop (Sort.super s) = false.
 Proof. destruct s; reflexivity. Qed.
 
 Section Exposure.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ C.DeepNormalizationIn Σ ∥)
   (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 

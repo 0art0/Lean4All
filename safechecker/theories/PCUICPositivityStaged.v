@@ -10,7 +10,6 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICComput
 From MetaRocq.SafeChecker Require Import PCUICPositivityTypedReduction PCUICPositivityReduce
   TemplateConversionEnvironmentModel.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -23,7 +22,7 @@ Record positivity_environment_prefix {cf : checker_flags} (Σ Σ' : global_env_e
 }.
 
 Section Prefix.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Σ' : global_env_ext} (wfΣ' : wf Σ')
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Σ' : global_env_ext} (wfΣ' : wf Σ')
   (prefix : positivity_environment_prefix Σ Σ').
 
 Lemma positivity_step_prefix Γ t u (step : positivity_step Σ' Γ t u) :

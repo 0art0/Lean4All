@@ -8,7 +8,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
  PCUICLiftSubst PCUICCases PCUICClosed PCUICTyping PCUICGuardSpecification PCUICGlobalEnv PCUICAnnotationSkeleton PCUICPositivityReduction.
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton
  PCUICNestedPositivityRenaming PCUICNestedPositivityFreshness PCUICNestedPositivityMarkerContexts PCUICPositivityPreservation.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 
 Definition nested_map_annot f (a : app_annot) :=
@@ -89,7 +88,7 @@ Proof. unfold fix_spine. rewrite nested_map_names_decompose; cbn.
  destruct (fst (decompose_app t)); reflexivity. Qed.
 
 Section FreshPrefix.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma nested_fresh_swap_typed left right Γ t T :
  lookup_env Σ left = None -> lookup_env Σ right = None -> typing Σ Γ t T ->
  same_computational_annotations (nested_map_names (nested_swap_name left right) t) t.
@@ -100,7 +99,7 @@ Qed.
 End FreshPrefix.
 
 Section FreshBodies.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma nested_fresh_swap_constant left right c decl body :
@@ -275,7 +274,7 @@ Qed.
 End ReductionMap.
 
 Section FreshReduction.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 Variables left right : kername.

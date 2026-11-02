@@ -14,7 +14,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivityReduction TemplateNestedPositivityReductionReflection
  PCUICNestedPositivitySaturation TemplateNestedPositivityInstantiation.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment
  TemplateConversionHeadReduction TemplateConversionCase TemplateConversionSimulation.
 Local Open Scope type_scope.
@@ -56,7 +55,7 @@ Proof.
 Qed.
 
 Section Simulation.
-Context {cf:checker_flags} {gc:GuardChecker}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc:PCUICGuardSpecification.GuardCheckerCorrect} {Σ:global_env_ext}
  (wfΣ:wf Σ) {declarations:Ast.Env.global_declarations}
  (view:template_environment_view Σ declarations).

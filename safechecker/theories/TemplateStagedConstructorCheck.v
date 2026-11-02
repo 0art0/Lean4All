@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -27,7 +28,7 @@ Definition staged_named_constructor ds levels constraints retro valid_sort guard
   let prepared := prepare_universes constraints in
   staged_prepared_named_constructor ds levels prepared retro valid_sort guard kn i u params indices raw.
 
-Inductive staged_constructor_certificate {gc : GuardChecker} (ds : template_staged_declarations)
+Inductive staged_constructor_certificate {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (ds : template_staged_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t) (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (kn : kername) (i : nat) (u : Instance.t) (params indices : Ast.Env.context) : Prop :=
@@ -44,7 +45,7 @@ Inductive staged_constructor_certificate {gc : GuardChecker} (ds : template_stag
       (trans_local id.(ind_indices)@[u] = indices) ∥ ->
     staged_constructor_certificate ds levels constraints retro valid_sort guard kn i u params indices.
 
-Lemma staged_named_constructor_domain {gc : GuardChecker} ds levels constraints retro valid_sort guard kn i u params indices raw
+Lemma staged_named_constructor_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard kn i u params indices raw
     (certificate : staged_constructor_certificate ds levels constraints retro valid_sort guard kn i u params indices) :
   defined (staged_named_constructor ds levels constraints retro valid_sort guard kn i u params indices raw).
 Proof.
@@ -66,13 +67,13 @@ Proof.
   destruct computed as [domain computed]. exact domain.
 Qed.
 
-Definition check_template_staged_named_constructor {gc : GuardChecker} ds levels constraints retro valid_sort guard kn i u params indices raw
+Definition check_template_staged_named_constructor {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard kn i u params indices raw
     (certificate : staged_constructor_certificate ds levels constraints retro valid_sort guard kn i u params indices) :
     option direct_constructor_data :=
   value (staged_named_constructor ds levels constraints retro valid_sort guard kn i u params indices raw)
     (staged_named_constructor_domain ds levels constraints retro valid_sort guard kn i u params indices raw certificate).
 
-Theorem check_template_staged_named_constructor_sound {gc : GuardChecker} ds levels constraints retro valid_sort guard kn i u params indices raw
+Theorem check_template_staged_named_constructor_sound {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard kn i u params indices raw
     certificate data :
   check_template_staged_named_constructor ds levels constraints retro valid_sort guard kn i u params indices raw certificate = Some data ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) (md : mutual_inductive_body) (id : one_inductive_body) (cd : constructor_body),

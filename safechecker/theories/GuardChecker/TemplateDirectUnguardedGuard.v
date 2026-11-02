@@ -26,6 +26,7 @@ From Stdlib Require Import ssreflect ssrbool.
 From Partial Require Import Util Partial.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICUncheckedGuard.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 #[local] Existing Instances accept_all_guard accept_all_guard_correct.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -99,7 +100,7 @@ Proof. destruct is_cofix; reflexivity. Qed.
 
 (** It coincides with [accept_all_guard], which holds of every block. *)
 Definition direct_unguarded_guard_coincide {cf : checker_flags} :
-  @TemplateGuardCoincide cf accept_all_guard direct_unguarded_template_guard.
+  @TemplateGuardCoincide cf accept_all_guard _ _ direct_unguarded_template_guard.
 Proof.
   constructor.
   all: constructor; intros Σ ds Γ mfix _; split; [intros _; exact I|intros _; reflexivity].
@@ -107,5 +108,5 @@ Defined.
 
 (** It vouches for the obligations: there are none. *)
 Definition direct_unguarded_guard_obligations {cf : checker_flags} :
-  @TemplateGuardObligations cf accept_all_guard direct_unguarded_template_guard :=
+  @TemplateGuardObligations cf accept_all_guard _ _ direct_unguarded_template_guard :=
   template_guard_obligations_none (fun _ _ => eq_refl).

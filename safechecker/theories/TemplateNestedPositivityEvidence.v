@@ -16,9 +16,10 @@ From Partial Require Import Util Partial.
 Import TemplateConversionEnvironment.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
-Lemma direct_nested_constructor_evidence_list {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Lemma direct_nested_constructor_evidence_list {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
  (Σ:global_env_ext) kn md i body raws datas (wfAr:wf(arities_env Σ kn md))
  (relevant:isSortRel body.(ind_sort) body.(ind_relevance))
  (evidence:All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
@@ -26,7 +27,7 @@ Lemma direct_nested_constructor_evidence_list {cf:checker_flags} {gc:GuardChecke
  ∑ cds,
    All2 (nested_typed_constructor_input (Σ:=Σ) kn md i) (map direct_constructor_checked datas) cds *
    All2 (direct_constructor_encoding kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)) cds datas *
-   (All (fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type)) cds ->
+   (All (fun cd=>positive_constructor Σ kn md i cd.(cstr_type)) cds ->
      on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
        (map (fun cd=>assumption_sorts cd.(cstr_args)) cds)) *
    All2 (constructor_readback kn #|md.(ind_bodies)| md.(ind_params) (abstract_ind_instance md)) raws cds.
@@ -48,7 +49,7 @@ Proof.
 Qed.
 
 Theorem template_nested_checked_constructors_sound
- {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+ {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
  kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  declarations (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)

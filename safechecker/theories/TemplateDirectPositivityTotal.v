@@ -12,7 +12,6 @@ From MetaRocq.SafeChecker Require Import TemplateDirectPositivity TemplateDirect
   PCUICPositivityTypedReduction PCUICCertifiedComparisonOrder PartialFixpoint PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia Wf_nat.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -38,7 +37,7 @@ Definition direct_positive_request (kind : option nat) t :=
   end.
 
 Section Total.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : C.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (u : Instance.t) (arities : list nat).
@@ -125,7 +124,7 @@ End Total.
 
 (** This certificate is a proposition. No source term or normalization
     certificate is inspected by the extracted positivity checker. *)
-Inductive direct_positivity_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
+Inductive direct_positivity_certificate {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (declarations : Ast.Env.global_declarations)
     (raw : Ast.term) : Prop :=
 | certify_direct_positivity {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
     ∥ wf Σ ∥ -> ∥ Property1 Σ ∥ -> ∥ DeclarativeNeutralInjectivity Σ ∥ -> ∥ RetroknowledgeWellformed Σ ∥ -> ∥ C.DeepNormalizationIn Σ ∥ ->
@@ -133,7 +132,7 @@ Inductive direct_positivity_certificate {gc : GuardChecker} (declarations : Ast.
     ∥ ∑ Γ t s, typing Σ Γ t (tSort s) * (trans t = raw) ∥ ->
     direct_positivity_certificate declarations raw.
 
-Lemma direct_positivity_domain {gc : GuardChecker} declarations kn u arities kind raw
+Lemma direct_positivity_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations kn u arities kind raw
   (certificate : direct_positivity_certificate declarations raw) :
   defined (direct_positivity declarations kn u arities (direct_positive_request kind raw)).
 Proof.
@@ -144,12 +143,12 @@ Proof.
   exact (proj1 (direct_positivity_graph_value _ _ _ _ _ _ execution)).
 Qed.
 
-Definition check_template_direct_positivity {gc : GuardChecker} declarations kn u arities kind raw
+Definition check_template_direct_positivity {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations kn u arities kind raw
   (certificate : direct_positivity_certificate declarations raw) : bool :=
   value (direct_positivity declarations kn u arities (direct_positive_request kind raw))
     (direct_positivity_domain declarations kn u arities kind raw certificate).
 
-Lemma check_template_direct_positivity_graph {gc : GuardChecker} declarations kn u arities kind raw certificate :
+Lemma check_template_direct_positivity_graph {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations kn u arities kind raw certificate :
   graph (direct_positivity_body declarations kn u arities) (direct_positive_request kind raw)
     (check_template_direct_positivity declarations kn u arities kind raw certificate).
 Proof. apply computational_pfix_graph. Qed.

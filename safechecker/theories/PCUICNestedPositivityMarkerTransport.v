@@ -13,11 +13,10 @@ From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton PCUICPositivity
  PCUICNestedPositivityAnnotations PCUICNestedPositivitySourceTyping PCUICNestedPositivityFreshness
  TemplateNestedPositivityInstantiation TemplateNestedPositivityAbstractionReflection.
 From Stdlib Require Import Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section CheckedSwap.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) (left right : kername)
  (left_missing : lookup_env Σ left = None) (right_missing : lookup_env Σ right = None)

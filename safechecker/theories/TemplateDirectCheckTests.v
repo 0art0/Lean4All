@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirec
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 
 Definition direct_test_name := mkBindAnn nAnon Relevant.

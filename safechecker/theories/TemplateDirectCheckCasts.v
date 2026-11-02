@@ -18,7 +18,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -152,7 +151,7 @@ Fixpoint template_direct_infer_terms declarations universes
   end.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
     (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     {declarations : Ast.Env.global_declarations}
@@ -435,7 +434,7 @@ End Correctness.
 (** The same model serves correctness and totality. Guard soundness and
     validator correctness remain explicit; guard completeness is not assumed. *)
 Section ModelCorrectness.
-Context {cf : checker_flags} {gc : GuardChecker}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (model : direct_check_model Σ).
 Let wfΣ := model.(direct_model_environment).
@@ -460,45 +459,45 @@ Definition template_direct_infer_casts declarations universes
     `{backend : template_split_backend declarations universes} valid_sort valid_instance :=
   template_direct_infer_terms declarations universes valid_sort valid_instance (fun _ _ _ => false).
 
-Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
+Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
-  @template_direct_infer_terms_view_correct cf gc gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
+  @template_direct_infer_terms_view_correct cf gc pc pst gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Arguments template_direct_infer_casts_view_correct {cf gc gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
-Definition template_direct_infer_casts_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
+Arguments template_direct_infer_casts_view_correct {cf gc pc pst gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
+Definition template_direct_infer_casts_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
-  @template_direct_infer_terms_correct cf gc gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
+  @template_direct_infer_terms_correct cf gc pc pst gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Arguments template_direct_infer_casts_correct {cf gc gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
+Arguments template_direct_infer_casts_correct {cf gc pc pst gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
 
-Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
+Definition template_direct_infer_casts_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
-  @template_direct_infer_terms_total cf gc gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
+  @template_direct_infer_terms_total cf gc pc pst gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Definition template_direct_infer_casts_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
+Definition template_direct_infer_casts_sound {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
     wfΣ hInj hNorm hComparison declarations
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations (template_universes Σ)}
     translated conversion valid_sort valid_instance sorts instances :=
-  @template_direct_infer_terms_sound cf gc gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
+  @template_direct_infer_terms_sound cf gc pc pst gcc Σ wfΣ retro hInj hNorm hComparison declarations signature_backend backend translated conversion
     valid_sort valid_instance sorts instances (fun _ _ _ => false)
     (direct_reject_recursive_guard_spec (Σ := Σ)).
-Arguments template_direct_infer_casts_total {cf gc gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
-Arguments template_direct_infer_casts_sound {cf gc gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
+Arguments template_direct_infer_casts_total {cf gc pc pst gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
+Arguments template_direct_infer_casts_sound {cf gc pc pst gcc Σ retro} _ _ _ _ {declarations signature_backend backend} _ _ _ _ _ _.
 
-Definition direct_casts_domain {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
+Definition direct_casts_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) :
     defined (template_direct_infer_casts declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) raw Γ).
@@ -514,13 +513,13 @@ Proof.
     (direct_instanceb_spec _ _) raw Δ wfΔ).
 Qed.
 
-Definition infer_template_direct_with_casts {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
+Definition infer_template_direct_with_casts {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) : option Ast.term :=
   value (template_direct_infer_casts declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
     valid_sort (direct_instanceb levels constraints) raw Γ)
     (direct_casts_domain declarations levels constraints retro valid_sort raw Γ certificate).
 
-Theorem infer_template_direct_with_casts_sound {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ certificate A :
+Theorem infer_template_direct_with_casts_sound {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort raw Γ certificate A :
   infer_template_direct_with_casts declarations levels constraints retro valid_sort raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
       All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *
@@ -541,7 +540,7 @@ Qed.
 
 (** The guard oracle and its specification are separated: the extracted
     checker receives only a function on Template contexts and blocks. *)
-Inductive direct_guarded_certificate {gc : GuardChecker} (declarations : Ast.Env.global_declarations)
+Inductive direct_guarded_certificate {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (declarations : Ast.Env.global_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t)
     (valid_sort : sort -> bool)
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
@@ -556,7 +555,7 @@ Inductive direct_guarded_certificate {gc : GuardChecker} (declarations : Ast.Env
     ∥ ∑ Δ, wf_local Σ Δ * (trans_local Δ = Γ) ∥ ->
     direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ.
 
-Definition direct_guarded_domain {gc : GuardChecker} declarations levels constraints retro valid_sort guard raw Γ
+Definition direct_guarded_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort guard raw Γ
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) :
     defined (template_direct_infer_terms declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) guard raw Γ).
@@ -571,13 +570,13 @@ Proof.
     (direct_instanceb_spec _ _) guard guarded raw Δ wfΔ).
 Qed.
 
-Definition infer_template_direct_guarded {gc : GuardChecker} declarations levels constraints retro valid_sort guard raw Γ
+Definition infer_template_direct_guarded {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort guard raw Γ
     (certificate : direct_guarded_certificate declarations levels constraints retro valid_sort guard Γ) : option Ast.term :=
   value (template_direct_infer_terms declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
     valid_sort (direct_instanceb levels constraints) guard raw Γ)
     (direct_guarded_domain declarations levels constraints retro valid_sort guard raw Γ certificate).
 
-Theorem infer_template_direct_guarded_sound {gc : GuardChecker} declarations levels constraints retro valid_sort guard raw Γ certificate A :
+Theorem infer_template_direct_guarded_sound {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort guard raw Γ certificate A :
   infer_template_direct_guarded declarations levels constraints retro valid_sort guard raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
       All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *

@@ -26,7 +26,6 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateStagedEnvironment
   TemplateDirectInductiveCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers
   TemplateRecursiveWellformed.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 
 (* A guard checker on Template recursive blocks, a parameter as [checker_flags] *)
@@ -34,7 +33,7 @@ Class TemplateGuardChecker := { template_guard : direct_staged_guard }.
 
 (** Fix and CoFix correspondence can be supplied independently. Each states
     the guard alone, under the same translation hypothesis. *)
-Record TemplateFixGuardCoincide `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
+Record TemplateFixGuardCoincide `{checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {tgc : TemplateGuardChecker} := {
   template_fix_guard_coincides (Σ : global_env_ext) ds Γ mfix :
     staged_declarations_translation Σ.1.(declarations) ds ->
     template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds false
@@ -42,7 +41,7 @@ Record TemplateFixGuardCoincide `{checker_flags} {gc : GuardChecker} {tgc : Temp
     fix_guard Σ Γ mfix
 }.
 
-Record TemplateCofixGuardCoincide `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
+Record TemplateCofixGuardCoincide `{checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {tgc : TemplateGuardChecker} := {
   template_cofix_guard_coincides (Σ : global_env_ext) ds Γ mfix :
     staged_declarations_translation Σ.1.(declarations) ds ->
     template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds true
@@ -51,13 +50,13 @@ Record TemplateCofixGuardCoincide `{checker_flags} {gc : GuardChecker} {tgc : Te
 }.
 
 (** The public correspondence packages evidence for both kinds. *)
-Class TemplateGuardCoincide `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
+Class TemplateGuardCoincide `{checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {tgc : TemplateGuardChecker} := {
   template_fix_guard_coincide : TemplateFixGuardCoincide;
   template_cofix_guard_coincide : TemplateCofixGuardCoincide
 }.
 
 (** The two kinds at once. *)
-Lemma template_guard_coincides `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker}
+Lemma template_guard_coincides `{checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {tgc : TemplateGuardChecker}
     {tgco : TemplateGuardCoincide} (Σ : global_env_ext) ds is_cofix Γ mfix :
   staged_declarations_translation Σ.1.(declarations) ds ->
   template_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds is_cofix
@@ -65,16 +64,16 @@ Lemma template_guard_coincides `{checker_flags} {gc : GuardChecker} {tgc : Templ
   if is_cofix then cofix_guard Σ Γ mfix else fix_guard Σ Γ mfix.
 Proof.
   destruct is_cofix.
-  - exact (@template_cofix_guard_coincides H gc tgc
-      (@template_cofix_guard_coincide H gc tgc tgco) Σ ds Γ mfix).
-  - exact (@template_fix_guard_coincides H gc tgc
-      (@template_fix_guard_coincide H gc tgc tgco) Σ ds Γ mfix).
+  - exact (@template_cofix_guard_coincides H gc pc pst tgc
+      (@template_cofix_guard_coincide H gc pc pst tgc tgco) Σ ds Γ mfix).
+  - exact (@template_fix_guard_coincides H gc pc pst tgc
+      (@template_fix_guard_coincide H gc pc pst tgc tgco) Σ ds Γ mfix).
 Qed.
 
 (* A guard with obligations vouches for their typing: an accepted block of
    fixpoints whose definitions are typed has typed obligations, the premise
    [type_Fix] adds to the guard. *)
-Class TemplateGuardObligations `{checker_flags} {gc : GuardChecker} {tgc : TemplateGuardChecker} := {
+Class TemplateGuardObligations `{checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {tgc : TemplateGuardChecker} := {
   template_guard_obligations (Σ : global_env_ext) ds Γ mfix :
     staged_declarations_translation Σ.1.(declarations) ds ->
     wf_local Σ Γ ->
@@ -86,7 +85,7 @@ Class TemplateGuardObligations `{checker_flags} {gc : GuardChecker} {tgc : Templ
 }.
 
 (* A guard without obligations satisfies it whatever the Template guard. *)
-Lemma template_guard_obligations_none {cf : checker_flags} {gc : GuardChecker}
+Lemma template_guard_obligations_none {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
     {tgc : TemplateGuardChecker} :
   (forall Σ mfix, guard_obligations Σ mfix = []) -> TemplateGuardObligations.
 Proof. intros h. constructor. intros. rewrite h. constructor. constructor. Qed.
@@ -100,7 +99,7 @@ Definition template_recursive_guard {tgc : TemplateGuardChecker} : direct_staged
     (if is_cofix then direct_wf_cofixpoint ds mfix else direct_wf_fixpoint ds mfix).
 
 Section Consequences.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations}
   (Σ : global_env_ext) ds (translated : staged_declarations_translation Σ.1.(declarations) ds)
   (wfΣ : wf Σ).

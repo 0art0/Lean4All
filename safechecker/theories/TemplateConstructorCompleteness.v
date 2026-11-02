@@ -15,12 +15,11 @@ From MetaRocq.SafeChecker Require Import  PCUICGuardAnnotationInterface
    PCUICConstructorType TemplateIndCheck TemplateBlockReadback.
 From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 (** The declaration's sorted type supplies the full argument context,
     including local definitions. *)
-Lemma source_constructor_context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Lemma source_constructor_context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     {kn m i body indices constructor universes}
     (w : wf (arities_env Σ kn m))
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices constructor universes) :
@@ -33,7 +32,7 @@ Proof.
   exact (it_mkProd_or_LetIn_wf_local (wfΣ := w) _ _ _ _ _ inner).
 Qed.
 
-Lemma source_constructor_indices_typing {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Lemma source_constructor_indices_typing {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     {kn m i body indices constructor universes}
     (typed : on_constructor (lift_typing typing) Σ kn m i body indices constructor universes) :
   ctx_inst (typing (arities_env Σ kn m)) (m.(ind_params) ,,, constructor.(cstr_args))

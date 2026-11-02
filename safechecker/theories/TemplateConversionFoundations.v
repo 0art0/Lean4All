@@ -12,7 +12,6 @@ From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion.
 From Stdlib Require ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionTranslation.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Erasure commutes with the syntactic operations used by direct reduction. *)
@@ -307,13 +306,13 @@ Proof.
   rw -map_rev. exact (template_context_values_outer_trans (List.rev Δ) args []).
 Qed.
 
-Lemma template_context_values_typed {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ Δ args}
+Lemma template_context_values_typed {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ Δ args}
   (arguments : ctx_inst (typing Σ) Γ args (List.rev Δ)) :
   template_context_values (trans_local Δ) (map trans args) = Some (map trans (ctx_inst_sub arguments)).
 Proof. rw template_context_values_trans (ctx_inst_sub_spec arguments). reflexivity. Qed.
 
 Section TypedFixRelevance.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ).
 
 (** The direct evaluator's relevance read agrees with the sort of the
     recursive argument's type, for every typed fixpoint application. *)
@@ -394,7 +393,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ReaderLeaves.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** A trailing type conversion does not prevent reading the canonical type
     fixed by the source node. Reversing its typed conversion chain retypes
@@ -412,7 +411,7 @@ Qed.
 End ReaderLeaves.
 
 Section Binders.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_product_retyping {Γ na sA sB readA readB A B}
@@ -484,7 +483,7 @@ Qed.
 End Binders.
 
 Section Applications.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 (** Reading a different product for the same function changes the result
     type without changing the source application. Product injectivity supplies
@@ -508,7 +507,7 @@ Qed.
 End Applications.
 
 Section ReaderBounds.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_typed_rel_lookup {Γ i A} (typed : typing Σ Γ (tRel i) A) :
   {d : context_decl & nth_error Γ i = Some d}.
@@ -522,13 +521,13 @@ Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm
 End ReaderBounds.
 
 (** A head whose type is read without recursion has it read exactly. *)
-Definition template_immediate_complete {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
+Definition template_immediate_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
   declarations Γ t : Type :=
   {C : term & (typing Σ Γ t C) *
     (template_immediate_type declarations (trans_local Γ) (trans t) = Some (trans C))}.
 
 Section StableReaders.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Theorem template_rel_immediate_complete declarations {Γ i A}
   (typed : typing Σ Γ (tRel i) A) :
@@ -746,7 +745,7 @@ Definition template_constants_translated {cf : checker_flags} (Σ : global_env_e
      ∑ decl, declared_constant Σ c decl × cb = trans_constant_body decl).
 
 Section Constants.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -803,7 +802,7 @@ Proof.
 Qed.
 
 Section Inductives.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -1021,7 +1020,7 @@ Proof.
 Qed.
 
 Section ConstructorReader.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -1089,7 +1088,7 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
     template_head_contractions Σ Γ u v -> template_head_contractions Σ Γ t v.
 
 Section HeadSimulation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 (** Projection typing forces agreement of the two universe instances. This
     check is not needed in the raw projection evaluator. *)
@@ -1183,7 +1182,7 @@ Proof.
 Qed.
 
 Section Instantiation.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ : context}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ : context}.
 
 (** The runtime materializes parameter lets. The kernel instead expands
     those lets before substituting the assumption arguments. The contexts
@@ -1353,7 +1352,7 @@ Qed.
 
 (** Constructor indices, as the runtime restores and instantiates them. *)
 Section TypedMotives.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma template_case_parameters {Γ ci p ps md id indices}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
@@ -1461,7 +1460,7 @@ Qed.
 End TypedMotives.
 
 Section CaseReaders.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   (universes : template_universe_comparison).
@@ -1506,7 +1505,7 @@ Lemma template_universes_instance_eqb {cf : checker_flags} (Σ : global_env_ext)
 Proof. apply template_constraint_instance_eqb. Qed.
 
 (** Well-typed iota redexes always pass the constraint-aware instance test. *)
-Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ ci p brs k inst args T}
   (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
   (template_universes Σ).(template_instance_compare) inst p.(puinst) = Some true.
@@ -1531,7 +1530,7 @@ Qed.
 (** The declared type of a branch, as the runtime computes it: the
     motive at the constructor's own indices and at the constructor applied
     to the branch's fields. *)
-Lemma template_constructor_indices_trans {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ}
+Lemma template_constructor_indices_trans {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ}
   ind inst md raw cd params
   (translated : trans_minductive_body ind.(inductive_mind) md = Some raw)
   (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
@@ -1573,7 +1572,7 @@ Proof.
 Qed.
 
 Section BranchTypeTrans.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ : context}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ : context}.
 
 (** A branch's type as the source rule states it: the motive [ptm] applied to
     the constructor's indices and to the constructor. *)
@@ -1649,7 +1648,7 @@ Local Open Scope type_scope.
 
 (** One specification covers acceptance and rejection. No claim is made
     about a call returning [None]. *)
-Definition template_verdict {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
+Definition template_verdict {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
   Γ A t u (answer : bool) : Prop :=
   answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 
@@ -1659,7 +1658,7 @@ Lemma template_trans_eta na sa sb A B t :
 Proof. cbn [trans]. now rw trans_lift. Qed.
 
 Section Products.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Product components can have different assigned universe sorts. Thus a

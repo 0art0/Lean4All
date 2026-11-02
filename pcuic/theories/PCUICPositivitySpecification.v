@@ -52,7 +52,9 @@ Proof.
   pose proof (kept := lookup name d found). now rewrite fresh in kept.
 Qed.
 
-#[global] Instance nested_positivity_stable :
+(** Opt-in, as every positivity instance is; import this module where the
+    nested criterion is meant. *)
+#[export] Instance nested_positivity_stable :
   @PositivityStable nested_positivity_criterion.
 Proof.
   constructor.

@@ -23,7 +23,6 @@ End TemplateConversionOriginProgress.
 From MetaRocq.PCUIC Require PCUICAnnotatedTypingBoundary PCUICEquality.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require PCUICCertifiedComparisonOrder.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionTypeOrigins.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Type comparisons retain independent sorting judgments. Unlike a value
@@ -43,7 +42,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Requests.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 
 Record template_type_origin := {
   types_left : view_problem (Σ := Σ);
@@ -96,7 +95,7 @@ Qed.
 End Requests.
 
 Section Typing.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Definition template_type_self Γ A s (typed : ∥ typing Σ Γ A (tSort s) ∥) : view_problem (Σ := Σ).
 Proof.
@@ -123,7 +122,7 @@ Qed.
 End Typing.
 
 Section Decisions.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})

@@ -19,6 +19,8 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck TemplateDirectBlockConstructors.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).

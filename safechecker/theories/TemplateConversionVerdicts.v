@@ -55,7 +55,6 @@ End TemplateConversionWhnfCaseShape.
 (** * [TemplateConversionWhnfApplication] *)
 From MetaRocq.PCUIC.Conversion Require PCUICDeepNormalDeterminism.
 From MetaRocq.SafeChecker Require PCUICFixArgumentRelevance.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Module TemplateConversionWhnfApplication.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Weak-head certificates for Template application evaluation. *)
@@ -82,7 +81,7 @@ Module C := TypingCertificates.
 
 (** The environment must be well formed: a bodyless quotient eliminator applied to its matched argument is
     neutral only because its declaration has no body, which is read off the well-formedness proof. *)
-Lemma template_certified_spine_head_whnf {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) Γ f args :
+Lemma template_certified_spine_head_whnf {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ) Γ f args :
  C.whnf Σ Γ (mkApps f args) -> C.whnf Σ Γ f.
 Proof.
  induction args as [|a args ih] in f |- *; intro normal; [exact normal|].
@@ -259,7 +258,7 @@ Proof.
 Qed.
 
 Section Coherence.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma template_let_heterogeneous_conversion Γ na na' s s' value value' A A' body body' B B'

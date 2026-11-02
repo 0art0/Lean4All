@@ -2,7 +2,7 @@
 (** Logical links of an executable nested positivity check.
 
     The nested kernel takes its positivity check as a parameter, as it takes
-    the guard. Soundness links acceptance to the production criterion, on the
+    the guard. Soundness links acceptance to the ambient positivity criterion, on the
     typed canonical inputs the kernel has already formed. Completeness is
     relative to a side condition on the constructors: a check need not accept
     every positive constructor. The production instance is sound, and complete
@@ -17,6 +17,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCheck TemplateDi
  TemplateNestedPositivityFixfree TemplateConversionFoundations.
 From Partial Require Import Util Partial.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -31,7 +32,7 @@ Definition nested_block_condition {cf:checker_flags} (condition:nested_positivit
   All (fun cd => condition Σ declarations kn md i cd.(cstr_type)) body.(ind_ctors).
 
 Section Links.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} (positivity:nested_positivity_check).
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} (positivity:nested_positivity_check).
 
 Definition nested_positivity_sound : Prop :=
  forall (Σ:global_env_ext) (wfΣ:wf Σ) (hretroW:RetroknowledgeWellformed Σ) (kernel:direct_kernel_assumptions)
@@ -42,7 +43,7 @@ Definition nested_positivity_sound : Prop :=
   (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
   (inputs:All2 (nested_typed_constructor_input (Σ:=Σ) kn md i) raws cds),
   positivity declarations (nested_positivity_environment_of Σ.1) kn rawmd (map ind_realargs md.(ind_bodies)) i raws ↦ true ->
-  ∥ All (fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type)) cds ∥.
+  ∥ All (fun cd=>positive_constructor Σ kn md i cd.(cstr_type)) cds ∥.
 
 Definition nested_positivity_complete (condition:nested_positivity_condition) : Prop :=
  forall (Σ:global_env_ext) (wfΣ:wf Σ) (hretroW:RetroknowledgeWellformed Σ) (kernel:direct_kernel_assumptions)

@@ -13,7 +13,6 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNested
  PCUICNestedPositivitySaturation PCUICNestedPositivitySymbolicSignature PCUICNestedPositivityConstructorShape
  PCUICNestedPositivitySourceTyping.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
 Lemma nested_trans_let_inv t na b A B : trans t=Ast.tLetIn na b A B ->
@@ -48,7 +47,7 @@ Proof.
  apply andb_and in nt as [_ nt]. now apply nested_field_absent.
 Qed.
 Section Source.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (declarations:Ast.Env.global_declarations)
  (view:template_environment_view Σ declarations).
 Lemma nested_original_abstraction_raw_reflect name md body cd raw marker nrec output T

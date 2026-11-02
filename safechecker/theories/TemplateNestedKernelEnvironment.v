@@ -15,13 +15,14 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCorrectness Temp
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Definition nested_kernel_environment sprop guard positivity :=
  direct_global_environment sprop (direct_completed_guard guard) (nested_inductive sprop guard positivity).
 
 Section Correctness.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} guard
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} guard
  (resources:direct_inductive_resources guard)
  positivity (psound:nested_positivity_sound positivity) (univs:ContextSet.t) (retro:Retroknowledge.t)
  (hunivs:on_global_univs univs).
@@ -36,8 +37,8 @@ Lemma nested_kernel_declaration_sound ds decls
    retroknowledge_wellformed_env (mk_global_env univs ((kn,d)::ds) retro) ∥.
 Proof.
  destruct raw as [rawc|rawm].
- - destruct (direct_kernel_declaration_correct guard resources univs retro hunivs
-     ds decls wfds translated hretro kn (Ast.Env.ConstantDecl rawc)) as [result [computed sound]].
+ - destruct (direct_kernel_constant_correct_with guard resources (nested_inductive use_sprop guard positivity) univs retro hunivs
+     ds decls wfds translated hretro kn rawc) as [result [computed sound]].
    assert (same : result = Some checked).
    { eapply direct_hasdef_unique; [exact computed|exact execution]. }
    now subst result.
@@ -80,7 +81,7 @@ Proof.
    apply sq. exists((kn,d)::ds). split; [split; [constructor;assumption|now apply trans_global_declarations_cons]|exact hretro'].
 Qed.
 End Correctness.
-Theorem nested_kernel_environment_sound {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} guard
+Theorem nested_kernel_environment_sound {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} guard
  (resources:direct_inductive_resources guard) positivity (psound:nested_positivity_sound positivity) raw checked
  (execution:nested_kernel_environment use_sprop guard positivity raw ↦ Some checked) :
  ∥ ∑ Σ,(wf Σ * (trans_global_env Σ=Some checked)) * retroknowledge_wellformed_env Σ ∥.

@@ -8,7 +8,6 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICClosed PCUICTyping PCUICGlobalEnv.
 From Stdlib Require Import Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Definition nested_head_signature := inductive -> option nat -> option nat.
 Definition nested_head_count (signature:nested_head_signature) ind constructor nargs :=
@@ -58,7 +57,7 @@ Definition nested_signature_models (Σ:global_env_ext) (signature:nested_head_si
    signature ind None = Some (context_assumptions (List.rev (ind_telescope md body u)))) *
  (forall ind c md body cd u, declared_constructor Σ (ind,c) md body cd ->
    signature ind (Some c) = Some (context_assumptions (List.rev (cstr_telescope ind md cd u)))).
-Lemma nested_ctx_inst_saturated {cf:checker_flags} {gc:GuardChecker} {Σ:global_env_ext}
+Lemma nested_ctx_inst_saturated {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ:global_env_ext}
  signature Γ args Δ (models:nested_signature_models Σ signature)
  (inputs:ctx_inst (Prop_conj typing
    (fun Σ Γ t T => forall signature, nested_signature_models Σ signature -> nested_head_saturated signature t) Σ) Γ args Δ) :
@@ -74,7 +73,7 @@ Proof.
  induction local as [|Γ na s A local ih data|Γ na s b A local ih data];
  cbn; [reflexivity| |]; rewrite ih; exact (data signature models).
 Qed.
-Lemma typing_head_saturation {cf:checker_flags} {gc:GuardChecker} :
+Lemma typing_head_saturation {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} :
  env_prop (fun Σ Γ t T => forall signature, nested_signature_models Σ signature -> nested_head_saturated signature t)
   (fun Σ Γ j=>forall signature, nested_signature_models Σ signature -> lift_wfb_term (nested_head_saturated signature) j)
   (fun Σ Γ=>forall signature, nested_signature_models Σ signature -> test_context (nested_head_saturated signature) Γ).
@@ -126,7 +125,7 @@ Definition nested_declared_signature (Σ:global_env) : nested_head_signature :=
    | Some (md,body,cd) => Some (context_assumptions (cstr_telescope ind md cd Instance.empty))
    | None => None end
  end.
-Lemma nested_declared_signature_models {cf:checker_flags} {gc:GuardChecker} {Σ:global_env_ext} (wfΣ:wf Σ) :
+Lemma nested_declared_signature_models {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ:global_env_ext} (wfΣ:wf Σ) :
  nested_signature_models Σ (nested_declared_signature Σ.1).
 Proof.
  split; intros; unfold nested_declared_signature, lookup_inductive, lookup_constructor.
@@ -141,7 +140,7 @@ Proof.
    f_equal. rewrite context_assumptions_rev. unfold cstr_telescope, app_context.
    repeat rewrite context_assumptions_app; repeat rewrite context_assumptions_subst_instance; reflexivity.
 Qed.
-Lemma nested_typed_head_saturated {cf:checker_flags} {gc:GuardChecker} {Σ:global_env_ext} {Γ t T} :
+Lemma nested_typed_head_saturated {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ:global_env_ext} {Γ t T} :
  wf Σ -> typing Σ Γ t T -> nested_head_saturated (nested_declared_signature Σ.1) t.
 Proof.
  intros wfΣ typed. exact (env_prop_typing typing_head_saturation Σ wfΣ Γ t T typed _ (nested_declared_signature_models wfΣ)).

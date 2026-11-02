@@ -12,7 +12,6 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjecti
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder TemplateConversionHeadRanks TemplateConversionComparisonRanks TemplateConversionPartial TemplateConversionPartialProofs PartialFixpointGraph TemplateConversionOrigins.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From Partial Require Partial PFix.
 From Stdlib Require ssreflect Lia.
 From Equations Require Equations.
@@ -35,7 +34,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Sources.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 
 (** Applications, including recursive spines, and projections follow the
     inferred type, independently of their cached annotations: an application
@@ -103,7 +102,7 @@ Qed.
 End Sources.
 
 Section Model.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 
 (** The normalization argument only needs these local execution rules.
     Both concrete implementations below discharge all fields; the record
@@ -135,7 +134,7 @@ Record template_reader_model := {
 End Model.
 
 Section Reader.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (model : template_reader_model (Σ := Σ)).
 Local Abbreviation csize c := (certified_derivation_size _ c).
@@ -357,7 +356,7 @@ Qed.
 End Reader.
 
 Section Reader.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
@@ -409,7 +408,7 @@ Qed.
 Definition template_principal_shape_statement (j : C.normalization_judgment) : Type :=
  match j with C.nj_neutral _ t _ _ _ => template_principal_shape t | _ => unit end.
 
-Lemma template_neutral_principal_shape {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Lemma template_neutral_principal_shape {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  j (cert : C.certified_derivation Σ j) : template_principal_shape_statement j.
 Proof.
  induction cert; cbn [template_principal_shape_statement] in *; try exact tt.
@@ -425,7 +424,7 @@ Proof.
 Qed.
 
 Section Exposure.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma template_principal_product_exposure Γ f T na sa sb A B
@@ -478,7 +477,7 @@ Qed.
 End Exposure.
 
 Section Sources.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 (** Every typed term of this reader grammar is its own principal source: the
@@ -572,13 +571,13 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Definition template_certified_spine_source_statement
- {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (j : C.normalization_judgment) : Type :=
+ {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (j : C.normalization_judgment) : Type :=
  match j with
  | C.nj_spine Γ h T args n R => template_principal_spine (Σ := Σ) Γ T args R
  | _ => unit
  end.
 
-Lemma template_certified_spine_source {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+Lemma template_certified_spine_source {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  j (cert : C.certified_derivation Σ j) : template_certified_spine_source_statement (Σ := Σ) j.
 Proof.
  induction cert; cbn [template_certified_spine_source_statement] in *; try exact tt.
@@ -607,7 +606,7 @@ Local Open Scope nat_scope.
 Module C := TypingCertificates.
 
 Section ContextOrder.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition template_context_entry_statement j (parent : C.certified_derivation Σ j) : Type :=
@@ -666,7 +665,7 @@ Definition template_eta_source na sa sb A B f :=
   tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0).
 
 Section Eta.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
@@ -702,7 +701,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Order.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 
 Inductive template_principal_obligation :=
 | principal_core (request : template_partial_obligation (Σ := Σ))
@@ -745,7 +744,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Lookup.
-Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  (universes : template_universe_comparison).
@@ -791,7 +790,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section TypeOrigins.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Definition template_contextual_types Γ Δ A B s r
  (left : ∥ typing Σ Γ A (tSort s) ∥) (right : ∥ typing Σ Δ B (tSort r) ∥)

@@ -27,7 +27,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -253,7 +252,7 @@ Lemma direct_bind_none {X Y} (p : partial (option X)) (k : X -> partial (option 
 Proof. intro hp. unfold direct_bind. eapply hasdef_bind; [exact hp|apply hasdef_ret]. Qed.
 
 Section Correctness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
     (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
     (hComparison : DeclarativeComparisonInjectivity Σ)
     {declarations : E.global_declarations}
@@ -282,8 +281,8 @@ Definition direct_inference_correct Γ raw (inferred : partial (option T.term)) 
 Lemma direct_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
   exists H, head (trans_local Γ) (trans A) ↦ Some (trans H) /\
     ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
-Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc.
-  exact (@direct_model_head_total cf gc Σ declarations backend conversion Γ A s sorted).
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
+  exact (@direct_model_head_total cf gc pc pst Σ declarations backend conversion Γ A s sorted).
 Qed.
 
 Lemma direct_sort_correct Γ raw inferred
@@ -318,12 +317,12 @@ Lemma direct_check_correct Γ raw inferred A s
     | None => True
     | Some _ => ∥ ∑ t, typing Σ Γ t A * (trans t = raw) ∥
     end.
-Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc gcc.
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
   destruct correct as [[B|] [computed sound]].
   - destruct sound as [[t [X [[typed erased] type_erased]]]]. subst B raw.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sx sortedX].
     destruct (annotated_typing_boundary (wfΣ := wfΣ) sortedX) as [ss sortedsX].
-    destruct (@direct_model_conversion_total cf gc Σ declarations backend conversion _ _ _ _ _ _
+    destruct (@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _ _
       (sq sortedX) (sq sorted) (sq sortedsX)) as [answer [compared agrees]].
     destruct answer.
     + exists (Some tt). split.
@@ -767,7 +766,7 @@ End Correctness.
     occur only in Prop. Its executable inputs are Template syntax and universe
     metadata. *)
 Section TotalInterface.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (declarations : E.global_declarations) (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t)
     (valid_sort : sort -> bool)
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hretroW : ∥ RetroknowledgeWellformed Σ ∥)
@@ -800,7 +799,7 @@ End TotalInterface.
 
 (** Packing the logical environment into Prop also removes its unused
     annotated environment and flag indices from the extracted signature. *)
-Inductive direct_checking_certificate {gc : GuardChecker} (declarations : E.global_declarations)
+Inductive direct_checking_certificate {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (declarations : E.global_declarations)
     (levels : LevelSet.t) (constraints : UnivConstraintSet.t) (retro : MetaRocq.Common.Environment.Retroknowledge.t)
     (valid_sort : sort -> bool) (Γ : E.context) : Prop :=
 | certify_direct_context {cf : checker_flags} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} :
@@ -812,7 +811,7 @@ Inductive direct_checking_certificate {gc : GuardChecker} (declarations : E.glob
     ∥ ∑ Δ, wf_local Σ Δ * (trans_local Δ = Γ) ∥ ->
     direct_checking_certificate declarations levels constraints retro valid_sort Γ.
 
-Definition direct_certificate_domain {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
+Definition direct_certificate_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) :
     defined (template_direct_infer declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
       valid_sort (direct_instanceb levels constraints) raw Γ).
@@ -822,13 +821,13 @@ Proof.
     hComparison translated lvs agrees retroEq sorts raw Γ context).
 Qed.
 
-Definition infer_template_direct {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ
+Definition infer_template_direct {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort raw Γ
     (certificate : direct_checking_certificate declarations levels constraints retro valid_sort Γ) : option T.term :=
   value (template_direct_infer declarations (template_environment_universes constraints retro (template_quot_names_of declarations))
     valid_sort (direct_instanceb levels constraints) raw Γ)
     (direct_certificate_domain declarations levels constraints retro valid_sort raw Γ certificate).
 
-Theorem infer_template_direct_sound {gc : GuardChecker} declarations levels constraints retro valid_sort raw Γ certificate A :
+Theorem infer_template_direct_sound {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} declarations levels constraints retro valid_sort raw Γ certificate A :
   infer_template_direct declarations levels constraints retro valid_sort raw Γ certificate = Some A ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env_ext) Δ t T,
       All_local_env (lift_typing1 (@typing cf gc Σ)) Δ * (trans_local Δ = Γ) * @typing cf gc Σ Δ t T *

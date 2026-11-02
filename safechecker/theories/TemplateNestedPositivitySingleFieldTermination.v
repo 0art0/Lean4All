@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment
  TemplateNestedPositivityParameterHeads.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 

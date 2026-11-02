@@ -16,6 +16,7 @@ From Partial Require Import Util Partial.
 Import TemplateConversionEnvironment.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Theorem template_nested_exhaustive_checked_constructors_sound

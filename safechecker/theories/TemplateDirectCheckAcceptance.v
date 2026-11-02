@@ -20,16 +20,15 @@ From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateS
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition direct_inference_accepts {cf : checker_flags} {gc : GuardChecker} Σ Γ t
+Definition direct_inference_accepts {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} Σ Γ t
     (inferred : partial (option Ast.term)) : Prop :=
   exists T, ∥ typing Σ Γ t T ∥ /\ inferred ↦ Some (trans T).
 
 Section Acceptance.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
   `{signature_backend : direct_signature_backend declarations}
@@ -85,7 +84,7 @@ Lemma direct_sort_accepts Γ t s inferred
 Proof using All.
   destruct accepted as [B [[inferred_type] executed]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred_type) as [sb sortedB].
-  destruct (@direct_model_head_complete cf gc Σ declarations backend conversion Γ B sb sortedB)
+  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ B sb sortedB)
     as [H [exposed [[[_ converted] normal]]]].
   pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred_type
     (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed))).

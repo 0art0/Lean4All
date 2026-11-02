@@ -10,7 +10,6 @@ From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton PCUICNestedPosi
  TemplateNestedPositivityInstantiation
  PCUICNestedPositivityConstructorShape PCUICNestedPositivitySaturationAbstraction.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Invariants.
@@ -76,7 +75,7 @@ Proof.
  - apply IHchecked. eapply nested_constructor_telescope_reduction; eassumption.
 Qed.
 Section Saturation.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (signature:nested_head_signature) (models:nested_signature_models Σ signature)
  (owner marker:inductive) (u:Instance.t) (nrec arity:nat)
  (original:signature owner None=Some arity) (fresh:signature marker None=None).
@@ -126,7 +125,7 @@ End Invariants.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityReductionMetadata.
 Section ComparisonMetadata.
 Context (cmp:global_env_ext -> context -> conv_pb -> term -> term -> term -> Type)
- {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}{Σ:global_env_ext}(wfΣ:wf Σ).
+ {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}{Σ:global_env_ext}(wfΣ:wf Σ).
 Fixpoint nested_comparison_abstraction_reduction_metadata owner marker u nrec parameters Γ source output
  (abstracted:comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source output){struct abstracted} :
  nested_reduction_metadata Σ.1 source -> nested_reduction_metadata Σ.1 output.
