@@ -554,6 +554,160 @@ eliminator spine is stuck only on a stuck argument. Choices to check:
   `lean_quot_sound_sprop`), not on the importer's output itself: no
   executable test runs `safe_axiom_type` on an imported environment.
 
+### 1.12 Explicit universe lifts (design, 2026-11-02)
+
+Design only, nothing is implemented. Rocq text of every rule:
+`pcuic/theories/PCUICLiftDesign.v` (not in `_RocqProject.in`). Goal: accept
+Rocq's universe cumulativity (`Definition d_simple : Type := nat`) without
+making PCUIC typing implicitly cumulative. Reference: Assaf, "A calculus of
+constructions with explicit subtyping" (TYPES 2014); Tarski universes after
+Martin-Löf and Palmgren, where a lift between universes is a function on
+codes with `El (lift A) = El A`; the same coherence is the one Sterling and
+Kovács use for cumulative Tarski universes.
+
+**Rules.**
+- Term former `tUp s s' A` (named `tUp` because `lift`, `lift0`,
+  `lift_typing` and `cumul_quot_lift` are taken). It carries both sorts, as
+  the fully annotated discipline asks. `type_Up`: `A : tSort s`,
+  `wf_sort s'`, `leq_sort s s'` give `tUp s s' A : tSort s'`.
+- Coherence `El (tUp s s' A) = El A` as two typing rules that move a term
+  between the two types without changing it: `type_Raise` (`t : A`,
+  `A : tSort s`, `leq_sort s s'` give `t : tUp s s' A`) and `type_Lower`
+  (`t : tUp s s' A`, `A : tSort s` give `t : A`). `type_Cumul` is unchanged.
+- cumulSpec0 gains `cumul_Raise` / `cumul_Lower` (mirrors, next to
+  `cumul_Cumul`), the congruence `cumul_Up`, and three computation rules at
+  `tSort s'`: `tUp s s' A ≡ A` when `s = s'`; `tUp s' s'' (tUp s s' A) ≡
+  tUp s s'' A`; `tUp (sort_of_product sA sB) s' (tProd na sA sB A B) ≡
+  tProd na sA s' A (tUp sB s' B)` (codomain only, domain untouched, as in
+  Assaf and in the Template checker's product cumulativity).
+- Stuck: on neutrals (whne), on `tInd`, and on `tSort` (see below).
+- Normal form `nfUp s s' n`, canonical (not nested, `s ≠ s'`, `n` neutral,
+  inductive or sort); the weak-head steps reduce the code first, then drop,
+  compose, or push into a product.
+
+**Key formulation decision: coherence as typing rules, not an erasure.**
+The ruling suggested `type_Cumul` comparing `erase_lift A ≡ erase_lift B`.
+I propose instead `type_Raise` / `type_Lower`, so that "types equal up to
+lifts" is the closure of `type_Cumul`, `type_Raise`, `type_Lower`. Reasons:
+(1) erasing a lift is not type preserving in annotated syntax:
+`tProd na sA s' A (tUp sB s' B)` erases to `tProd na sA s' A B`, whose
+codomain annotation is wrong, and cumulSpec0's premises are typed, so the
+erased comparison has no typed home; (2) uniqueness already speaks of
+`Chain` (`PCUICConversionChain.v:13`), a heterogeneous sequence of
+conversions at varying sorts: it gains two step kinds (`chain_raise`,
+`chain_lower`), `typing_head_chain` gains two trailing-rule cases, and
+`typing_unique` keeps its statement and proof; (3) `conversion_retype`
+follows the chain using the mirror rules `cumul_Raise` / `cumul_Lower`
+exactly as it uses `cumul_Cumul` today; (4) a separate inductive
+"convertible up to lift insertion" would duplicate `Chain` and need its own
+transitivity and substitution lemmas.
+
+**Deviation from the ruling: no `tUp (tSort k) ≡ tSort k`.** In Russell
+style that rule's right side would need `tSort k : tSort s'` above
+`Sort.super k`, which is sort cumulativity. A lifted sort is a stuck
+canonical code; it is identified with `tSort k` where it matters, as a type
+(`t : tSort k` iff `t : tUp _ s' (tSort k)`).
+
+**Restated metatheory.**
+- Unicity: two types of a term are related by `Chain` (conversion up to lift
+  insertion), as now.
+- Property1 (`DeepTypeCtorInjStatement`): statement unchanged; `deep_type_ctor_agree`
+  gains `dtca_Up` (two stuck lifts with converted sorts and codes); the
+  no-confusion lemmas gain "a stuck lift is not a sort/product/inductive".
+  `A` and `tUp s s' A` are never related by cumulSpec0 (different sorts),
+  so Property1 never sees them.
+- Normal forms: `normal_form_eqb` gets a strict `nfUp` case. The certificate
+  sites that compare a STORED type with an INFERRED one (`dn_normal_neutral`,
+  `dn_spine_cons`, `dn_normal_construct`, `dn_normal_cofix`) switch to a new
+  `normal_type_el_eqb`, which erases lifts at top level and in product
+  codomains and compares codomain sorts by relevance only. Term comparisons
+  stay strict.
+- DeepNormalizationIn: same statement; the normalization assumption now also
+  covers `tUp` (new `dn_up_*`, `dn_whne_up`, `dn_whnf_up_*`, `dn_type_up`).
+- `conv_boundary`: the computation rules need the lemma
+  `sort_of_product_up` (`leq_sort (sort_of_product sA sB) s'` implies
+  `leq_sort sB s'` and `sort_of_product sA s' = s'`, by cases, since
+  `leq_sort` never mixes Prop, SProp and Type) to type the right sides.
+- Weakening, substitution, renaming: the structural `tUp` case. Universe
+  substitution: `leq_sort` is preserved by consistent instances, as for
+  `cumul_Sort`.
+
+**Downstream.**
+- `trans` (`PCUICToTemplate.v:32`): `P.tUp _ _ A => trans A`. Both sides of
+  every new conversion rule have equal translations.
+- Template checker: the final declared-vs-inferred check runs in `Cumul`
+  mode (sorts by `leq_sort`, products: domain Conv, codomain Cumul). Soundness
+  (elaboration into PCUIC) builds a coercion `coe`: `tUp k k' t` on codes,
+  push into a lambda body or eta-expand on functions, identity where the
+  types are `Chain`-related. A new `annotate_check_cumul` next to
+  `annotate_check` (`TemplateBidirectional.v:257`), and `template_adaptation`
+  gains `adapt_up` and `adapt_eta`: the readback is `trans` up to lift
+  erasure and eta. Completeness erases the lifts.
+- Lean importer: Lean has no cumulativity; nothing to do.
+- Rocq quoter: nothing to insert; the checker's soundness builds the lifts.
+- Set model: `tUp` is the identity on sets; `erase (tUp s s' A) = erase A`
+  in `ModelAbsSyntax.v` makes `El` coherence immediate.
+
+**Open decisions for you.**
+- (a) Type equality up to lifts: the proposed `type_Raise`/`type_Lower` plus
+  `Chain`, versus an `erase_lift` comparison or a dedicated inductive.
+  Related: annotations stored on nodes can differ by lift placement
+  (`tApp ... sB B` versus `... s' (tUp sB s' B)`); I propose congruences stay
+  homogeneous and the elaborator always stores principal (lowered)
+  annotations, rather than comparing annotations up to `Chain`.
+- (b) Lifts on inductives: stuck for now. Template polymorphism or
+  cumulative inductives with Irrelevant variance positions would add
+  `tUp s s' (tInd i u args) ≡ tInd i u' args`; later.
+- (c) Lifts on sorts: stuck (deviation above), or a sort-level former
+  (`tSort` carrying a lifted level) if you prefer the ruling's rule.
+- (d) `leq_sort` excludes Prop ≤ Type (Rocq's `Prop ≤ Set`). The Rocq quoter
+  will meet it; including it would make `tUp` change relevance class and
+  break `sort_of_product_up`.
+- (e) `tUp` carries two sorts (proposed) versus a lift on levels only.
+
+**Size (sites needing a new case).** Exhaustive matches on PCUIC terms
+(grep `| tEvar`):
+- pcuic, 20 sites: `PCUICAst.v` 356, 397, 435, 480, 508, 545, 626, 671;
+  `PCUICWfUniverses.v:448`; `utils/PCUICAstUtils.v:23`;
+  `utils/PCUICPretty.v` 42, 189; `utils/PCUICSize.v:41`;
+  `PCUICSigmaCalculus.v` 129, 526; `Syntax/PCUICOnFreeVars.v:79`;
+  `Syntax/PCUICAnnotationSkeleton.v:19`; `Syntax/PCUICNamelessDef.v` 44, 117;
+  `Syntax/PCUICReflect.v:64`; plus `term_forall_list_ind`
+  (`Syntax/PCUICInduction.v:27`).
+- safechecker, 6: `PCUICNestedPositivityMarkerRestoration.v:25`,
+  `PCUICNestedPositivityRenaming.v:49`,
+  `PCUICNestedPositivityReductionMetadata.v:28`,
+  `PCUICNestedPositivitySaturation.v:18`,
+  `GuardChecker/PCUICFixShapeSkeletonCheck.v:388`,
+  `GuardChecker/PCUICFixShape.v:361`.
+- setmodel 2 (`ModelAbsSyntax.v` 311, 369); template-pcuic 1
+  (`PCUICToTemplate.v:31`); UntypedSafeChecker 3 branches in 2 files;
+  export and template-rocq: none (Template AST).
+
+Inductives over term shapes needing constructors: typing
+(`PCUICTyping.v:80`, plus `typing_ind_env` 1395 and
+`typing_ind_env_app_size` 797); cumulSpec0 (`PCUICCumulativitySpec.v:792`,
+`cumulSpec0_ind_all` and siblings at 1412, 2074, 2636);
+`eq_term_upto_univ_napp` (`PCUICEquality.v:356`); `normal_form`
+(`Conversion/PCUICNormalForms.v:11`); `normal_derivation`
+(`Conversion/PCUICDeepNormal.v:112`); `certified_derivation`
+(`Conversion/PCUICNormalCertificate.v:101`); `deep_type_ctor_agree` and
+`declarative_neutral_agree` (`Conversion/PCUICNormalInjectivity.v` 44, 164);
+`head_type` (`PCUICAnnotatedTypingUnique.v:21`); `Chain`
+(`PCUICConversionChain.v:13`); `conversion_view`
+(`safechecker/.../PCUICSafeConversionView.v:278`); `annotation_derivation`
+(`TemplateBidirectional.v:129`).
+
+Proofs by induction that gain cases (files mentioning the last
+constructor): typing, via `type_Cumul`: pcuic 37 files, safechecker 28,
+UntypedSafeChecker 8, setmodel 1; cumulSpec0, via `cumul_η_record`: pcuic
+12, safechecker 2, UntypedSafeChecker 1, setmodel 1; normal derivations, via
+`dn_whnf_sort`: 29 files across pcuic, safechecker and UntypedSafeChecker.
+Rough total: about 30 mechanical syntax cases, about 12 inductives, and new
+cases in about 110 proof files, most of them one-line (the coherence rules
+behave like `type_Cumul`); the substantive work is the normalization
+certificates, `normal_type_el_eqb`, and the Template coercion.
+
 ---
 
 ## 2. Decisions taken without you
