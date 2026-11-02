@@ -2278,6 +2278,19 @@ Proof.
   destruct u => //; reflexivity.
 Qed.
 
+(** A lift [tUp (sort_of_product sA sB) s' (tProd ...)] pushed into the
+    codomain (TO_REVIEW 1.12): the codomain fits below [s'], and the product
+    with codomain sort [s'] lives at [s']. *)
+Lemma sort_of_product_up ϕ sA sB s' :
+  leq_sort ϕ (Sort.sort_of_product sA sB) s' ->
+  leq_sort ϕ sB s' × eq_sort ϕ (Sort.sort_of_product sA s') s'.
+Proof.
+  destruct sB as [| | uB], s' as [| | u'], sA as [| | uA]; cbn => //= h.
+  all: split; cbn; try exact I; try exact h; try reflexivity.
+  all: unfold eq_universe, eq0_universe, leq_universe, leq0_universe in *;
+    intros v Hv; specialize (h v Hv); rw ?val_sup in h |- *; lia.
+Qed.
+
 Section UniverseLemmas.
 
   Lemma univ_sup_idem s : Universe.sup s s = s.
