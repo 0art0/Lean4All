@@ -76,7 +76,7 @@ judgments are
 \]
 They denote \code{typing} and
 \code{cumulSpec0 typing}\,$\Sigma$\,$\Gamma$\,\code{Conv}, respectively.
-The source retains the names \code{Cumul} and \code{type_Cumul}, but
+The source retains the names \code{Cumul} and \code{type_Conv}, but
 \emph{type change is by conversion, not by universe cumulativity}.
 All universe comparisons in the active conversion rules are equalities.
 
@@ -179,7 +179,7 @@ type lifted by $n+1$.
  {\ty\Gamma{\mathsf{let}^{s_A}(x:=a:A;t:B)}{B[a/x]}}{Let}
 \judgerule{\ty\Gamma t A\qquad\ty\Gamma B{\Sort{s}}\qquad
  \cv\Gamma A B{\Sort{s}}}{\ty\Gamma t B}{Conv}
-The last rule is \code{type_Cumul}. There is no rule deriving
+The last rule is \code{type_Conv}. There is no rule deriving
 $t:\Sort{\UU(v)}$ from $t:\Sort{\UU(u)}$ merely because $u\leq v$.
 
 \subsection{Global declarations and elimination}
@@ -758,7 +758,7 @@ Typing constructors & Presentation \\
 \midrule
 \code{type_Rel}, \code{type_Sort} & Variables and universe formation.\\
 \code{type_Prod}, \code{type_Lambda}, \code{type_App} & Annotated dependent functions.\\
-\code{type_LetIn}, \code{type_Cumul} & Definitions and conversion of the assigned type.\\
+\code{type_LetIn}, \code{type_Conv} & Definitions and conversion of the assigned type.\\
 \code{type_Const}, \code{type_Ind}, \code{type_Construct} & Global declarations and saturated nodes.\\
 \code{type_Case}, \code{type_Proj} & Dependent elimination and primitive projections.\\
 \code{type_Fix}, \code{type_CoFix} & Guarded recursive blocks.\\

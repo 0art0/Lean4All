@@ -416,7 +416,7 @@ Proof.
    destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ rightType].
    assert (extended : conv_subslet2 (Σ := Σ) Γ (subst0 σ b :: σ) (subst0 σ' b :: σ')
      (Δ ,, vdef na sd b T) (Δ ,, vdef na sd b T)).
-   { econstructor; [exact hsub|exact leftBody|exact (type_Cumul _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
+   { econstructor; [exact hsub|exact leftBody|exact (type_Conv _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
    repeat match goal with h : ctx_inst _ _ _ (subst_telescope [_] 0 (subst_telescope _ 1 Ξ)) |- _ =>
      rewrite telescope_cons_subst in h end.
    destruct (ihΞ (Δ ,, vdef na sd b T) _ _ xs ys hw extended ltac:(eassumption) ltac:(eassumption) certs)
@@ -462,7 +462,7 @@ Proof.
        eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. constructor. }
      intro walk. depelim walk.
      match goal with h : ∑ _, cumulSpec0 _ _ _ _ _ _ _ |- _ => destruct h as [A1 convLifted] end.
-     pose proof (tyA := type_Cumul _ _ _ _ _ _ ty sortedA (cumul_Sym typing Σ _ Conv _ _ _ typesAll)).
+     pose proof (tyA := type_Conv _ _ _ _ _ _ ty sortedA (cumul_Sym typing Σ _ Conv _ _ _ typesAll)).
      pose proof (unlifted := conversion_strengthening0 wfΣ hInj hNorm hComparison Γ Δ0 x y A s _ wfExt typedA tyA
        sortedA convLifted).
      discriminate (proj2 correct (sq unlifted)).
@@ -632,7 +632,7 @@ Proof.
      cbn [lift_branch map_branch_k bcontext] in names'. unfold Datatypes.id in names'.
      rewrite <- (All2_length names') in convLifted.
      rewrite <- (case_branch_context_length (ind := ci.(ci_ind)) (mdecl := md) (p := p) wfb), (case_branch_context_eq cache) in convLifted.
-     pose proof (hbodyRL' := type_Cumul _ _ _ _ _ _ hbodyRL sortL (cumul_Sym typing Σ _ Conv _ _ _ types)).
+     pose proof (hbodyRL' := type_Conv _ _ _ _ _ _ hbodyRL sortL (cumul_Sym typing Σ _ Conv _ _ _ types)).
      rewrite (case_branch_context_eq cache) in wfLifted.
      pose proof (unlifted := conversion_strengthening wfΣ hInj hNorm hComparison Γ Δ _ _ _ _ _ _ wfLifted
        hbodyL hbodyRL' sortL convLifted).
@@ -796,7 +796,7 @@ Proof.
         eapply graph_bind; [exact execI|]. cbv beta iota.
         eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. cbv beta iota. unfold Untyped.pure. apply returns_ret. }
       intro agree. destruct (agreeInv agree) as [_ [_ [[A1 convC] _]]].
-      pose proof (hc1 := type_Cumul _ _ _ _ _ _ hc' sortedC (cumul_Sym typing Σ _ Conv _ _ _ types)).
+      pose proof (hc1 := type_Conv _ _ _ _ _ _ hc' sortedC (cumul_Sym typing Σ _ Conv _ _ _ types)).
       pose proof (unlifted := conversion_strengthening0 wfΣ hInj hNorm hComparison Γ Δ c c1 _ sc _ wfExtended hc hc1 sortedC convC).
       discriminate (proj2 correctC (sq unlifted)). }
   destruct (proj1 correctC eq_refl) as [scrutinees].
@@ -828,7 +828,7 @@ Proof.
         eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. cbv beta iota.
         eapply graph_bind; [exact (exec_conv _ _ _ _ graphR)|]. cbv beta iota. unfold Untyped.pure. apply returns_ret. }
       intro agree. destruct (agreeInv agree) as [_ [_ [_ [_ [esort [ret _]]]]]].
-      pose proof (hretL' := type_Cumul _ _ _ _ _ _ hretL sortP
+      pose proof (hretL' := type_Conv _ _ _ _ _ _ hretL sortP
         (cumul_Sort _ _ _ _ _ _ wfpctx (typing_wf_sort wfΣ hretL) (typing_wf_sort wfΣ hret) (compare_sort_sym' esort))).
       pose proof (unlifted := conversion_strengthening wfΣ hInj hNorm hComparison Γ Δ _ _ _ _ _ _ wfLift hret hretL' sortP ret).
       discriminate (proj2 correctR (sq unlifted)). }

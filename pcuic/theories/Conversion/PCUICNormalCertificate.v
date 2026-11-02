@@ -898,12 +898,12 @@ Lemma normal_derivation_typing {cf : checker_flags} {gc : GuardChecker} (Σ : gl
 Proof.
   induction h; cbn [normalization_typing] in *; try exact tt; try assumption.
   - inversion h1; subst. inversion h2; subst.
-    eapply type_Cumul; [eassumption | eassumption |].
+    eapply type_Conv; [eassumption | eassumption |].
     eapply cumul_Sym. eassumption.
   - eapply type_Rel; [eapply typing_wf_local; eassumption | eassumption].
   - exact (@ic_case_typing cf gc Σ Γ ci p c brs d).
   - inversion h2; subst.
-    eapply type_Cumul; [exact IHh1 | exact t0 | eassumption].
+    eapply type_Conv; [exact IHh1 | exact t0 | eassumption].
   - constructor.
   - econstructor; eassumption.
   - econstructor; eassumption.
@@ -922,7 +922,7 @@ Lemma neutral_app_function_typing {cf : checker_flags} {gc : GuardChecker} {Σ �
   typing Σ Γ f (tProd na sA sB A B).
 Proof.
   intros binder head codomain compatible.
-  eapply type_Cumul.
+  eapply type_Conv.
   - exact (normal_derivation_typing Σ _ head).
   - eapply type_Prod; [exact binder|].
     exact (deep_type_has_type Σ _ _ _ _ codomain).
@@ -937,7 +937,7 @@ Lemma neutral_proj_scrutinee_typing {cf : checker_flags} {gc : GuardChecker} {Σ
   typing Σ Γ c (tInd p.(proj_ind) u params).
 Proof.
   intros head target compatible.
-  eapply type_Cumul.
+  eapply type_Conv.
   - exact (normal_derivation_typing Σ _ head).
   - exact (deep_type_has_type Σ _ _ _ _ target).
   - exact compatible.

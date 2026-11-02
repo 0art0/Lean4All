@@ -344,7 +344,7 @@ Proof.
   intros convH sortedH normalH.
   pose proof (left := i.(hi_left)). pose proof (stop := i.(hi_whnf)).
   pose proof (sprop := i.(hi_sprop)). pose proof (red := i.(hi_red)). pose proof (cert0 := i.(hi_cert0)).
-  pose proof (leftH := type_Cumul _ _ _ _ _ _ left sortedH convH).
+  pose proof (leftH := type_Conv _ _ _ _ _ _ left sortedH convH).
   destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ leftH sortedH) as [nH [m certF]].
   pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
   pose proof (sizes := normal_form_eqb_size _ _ _
@@ -422,12 +422,12 @@ Proof.
   (* The right operand is typed at [H]: two constructors are never both types. *)
   assert (typedU : typing Σ i.(hi_Γ) i.(hi_u) H).
   { destruct comparable as [[s1 convA]|[s0 [s0' [eA eA2]]]].
-    - refine (type_Cumul _ _ _ _ _ _ right sortedH _).
+    - refine (type_Conv _ _ _ _ _ _ right sortedH _).
       eapply cumul_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) wfΓ)|
         exact (cumul_Sym _ _ _ _ _ _ _ (conversion_retype wfΣ convA sorted))|exact convH].
     - exfalso. rewrite eA in left. destruct (construct_at_ind left) as [v [params atInd]].
       exact (sorted_not_at_ind wfΣ hInj _ _ _ _ _ _ left atInd). }
-  pose proof (leftH := type_Cumul _ _ _ _ _ _ left sortedH convH).
+  pose proof (leftH := type_Conv _ _ _ _ _ _ left sortedH convH).
   (* The node of the left operand. *)
   unfold C.deep_normal_whnf in node. depelim node.
   all: try refute_prim_type_node.
@@ -526,7 +526,7 @@ Proof.
   pose proof (sorted := i.(hi_sorted)). pose proof (stop' := i.(hi_whnf')).
   pose proof (ih := i.(hi_ih)). pose proof (comparable := i.(hi_comparable)).
   pose proof (sprop := i.(hi_sprop)). pose proof (red := i.(hi_red)). pose proof (cert0 := i.(hi_cert0)).
-  pose proof (leftH := type_Cumul _ _ _ _ _ _ left sortedH convH).
+  pose proof (leftH := type_Conv _ _ _ _ _ _ left sortedH convH).
   destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ leftH sortedH) as [nH [m certF]].
   pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
   pose proof (sizes := normal_form_eqb_size _ _ _
@@ -535,7 +535,7 @@ Proof.
     (∑ s0, cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv H (tSort s0) (tSort i.(hi_s)))).
   { destruct comparable as [[s1 convA]|[s0 [s0' [eA eA2]]]].
     - left. apply (cast_top (fun x => typing Σ (i.(hi_Γ) ,,, []) x H)).
-      refine (type_Cumul _ _ _ _ _ _ right sortedH _).
+      refine (type_Conv _ _ _ _ _ _ right sortedH _).
       eapply cumul_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local left))|
         exact (cumul_Sym _ _ _ _ _ _ _ (conversion_retype wfΣ convA sorted))|exact convH].
     - right. exists s0. rewrite eA in convH. exact (cumul_Sym _ _ _ _ _ _ _ convH). }
@@ -772,11 +772,11 @@ Proof.
   rewrite et in left, node |- *.
   assert (typedU : typing Σ i.(hi_Γ) i.(hi_u) H).
   { destruct comparable as [[s1 convA]|[s0 [s0' [eA eA2]]]].
-    - refine (type_Cumul _ _ _ _ _ _ right sortedH _).
+    - refine (type_Conv _ _ _ _ _ _ right sortedH _).
       eapply cumul_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) wfΓ)|
         exact (cumul_Sym _ _ _ _ _ _ _ (conversion_retype wfΣ convA sorted))|exact convH].
     - exfalso. rewrite eA in left. exact (prim_not_at_sort _ _ _ left). }
-  pose proof (leftH := type_Cumul _ _ _ _ _ _ left sortedH convH).
+  pose proof (leftH := type_Conv _ _ _ _ _ _ left sortedH convH).
   destruct (prim_typing_hyps_of left) as (c0 & cd0 & hc0 & hd0 & hinv0 & hyps0).
   (* The node of the left operand is a literal node. *)
   unfold C.deep_normal_whnf in node. depelim node.

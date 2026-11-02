@@ -461,7 +461,7 @@ Proof.
     - exact e. }
   1:{ intros hA ht.
     destruct (computation_type_red_sound h1 hA) as [hA' hcA].
-    pose proof (type_Cumul Σ Γ t A A' s ht hA' hcA) as htA'.
+    pose proof (type_Conv Σ Γ t A A' s ht hA' hcA) as htA'.
     destruct (computation_term_red_sound h2 htA') as [ht' hc].
     eapply C.dn_normal_red.
     - exact (IHh1 hA).
@@ -600,13 +600,13 @@ Proof.
       as [_ [_ [_ [_ [_ [cA cB]]]]]].
     destruct (inversion_tProd (wfΣ := wfΣ) hTf) as [hj' hB'].
     pose proof (hA' := unlift_TypUniv hj').
-    pose proof (ha' := type_Cumul Σ Γ a A A' sA ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
+    pose proof (ha' := type_Conv Σ Γ a A A' sA ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
     pose proof (type_App Σ Γ f na A B sA sB a hj hB hf ha) as hc.
     pose proof (hres := substitution0 (wfΣ := wfΣ) hB' ha').
     assert (cBa : cumulSpec0 typing Σ Γ Conv (B{0 := a}) (B'{0 := a}) (tSort sB)).
     { exact (substitution_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := [vass na sA A])
         (subslet_ass_tip ha) (typing_wf_local hB) cB). }
-    pose proof (hc' := type_Cumul Σ Γ _ _ _ sB hc (cumul_typing wfΣ _ Conv _ _ _ cBa).2 cBa).
+    pose proof (hc' := type_Conv Σ Γ _ _ _ sB hc (cumul_typing wfΣ _ Conv _ _ _ cBa).2 cBa).
     refine (hc', (hres, _)). eapply C.dn_neutral_app.
     - exact (IHh1 _ ht).
     - exact e.
@@ -746,7 +746,7 @@ Proof.
   1:{ intros T ht.
     destruct (IHh1 _ ht) as [htA [hA hn]].
     destruct (computation_type_red_sound h2 hA) as [hA' hc].
-    pose proof (type_Cumul Σ Γ t A A' s htA hA' hc) as htA'.
+    pose proof (type_Conv Σ Γ t A A' s htA hA' hc) as htA'.
     refine (htA', (hA', _)). eapply C.dn_neutral_red.
     - exact hn.
     - exact (IHh2 hA).
@@ -763,7 +763,7 @@ Proof.
        components are convertible to the stored annotation's, so the argument
        has that product's domain as a type and the application its codomain *)
     destruct (computation_type_red_sound h6 hTs) as [hP' hcP].
-    pose proof (hfP := type_Cumul Σ Γ _ _ _ _ hh hP' hcP).
+    pose proof (hfP := type_Conv Σ Γ _ _ _ _ hh hP' hcP).
     pose proof (hProd := type_Prod Σ Γ a.(aa_name) a.(aa_dom) a.(aa_cod)
       a.(aa_sdom) a.(aa_scod) hj hB).
     assert (compatible : cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B')
@@ -777,7 +777,7 @@ Proof.
       as [_ [_ [_ [_ [_ [cA cB]]]]]].
     destruct (inversion_tProd (wfΣ := wfΣ) hP') as [hj' hB'].
     pose proof (hA' := unlift_TypUniv hj').
-    pose proof (ha' := type_Cumul Σ Γ _ _ _ _ ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
+    pose proof (ha' := type_Conv Σ Γ _ _ _ _ ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
     pose proof (type_App Σ Γ h1 a.(aa_name) a.(aa_dom) a.(aa_cod)
       a.(aa_sdom) a.(aa_scod) a.(aa_arg) hj hB hf ha) as hc.
     assert (cBa : cumulSpec0 typing Σ Γ Conv (a.(aa_cod){0 := a.(aa_arg)})
@@ -785,7 +785,7 @@ Proof.
     { exact (substitution_cumulSpec0_0 (wfΣ := wfΣ)
         (Γ' := [vass a.(aa_name) a.(aa_sdom) a.(aa_dom)])
         (subslet_ass_tip ha) (typing_wf_local hB) cB). }
-    pose proof (hc' := type_Cumul Σ Γ _ _ _ _ hc (cumul_typing wfΣ _ Conv _ _ _ cBa).2 cBa).
+    pose proof (hc' := type_Conv Σ Γ _ _ _ _ hc (cumul_typing wfΣ _ Conv _ _ _ cBa).2 cBa).
     destruct (IHh8 _ ht hc') as [htT' hsp].
     refine (htT', _). eapply C.dn_spine_cons.
     - exact hh.

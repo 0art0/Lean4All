@@ -374,7 +374,7 @@ Proof using Type.
       as [md [id [cd [pd [hd [cu [hc [hlen [hi [hs [hcompat hr]]]]]]]]]]].
     exists md, id, cd, pd.
     refine (hd, (cu, (hc, (hlen, (hi, (hs, (hcompat, _))))))).
-    intros t h. eapply type_Cumul; [exact (hr _ h)|exact ht2|exact c].
+    intros t h. eapply type_Conv; [exact (hr _ h)|exact ht2|exact c].
 Qed.
 
 Lemma annotated_ind_instance {Γ ind u args T md id} :

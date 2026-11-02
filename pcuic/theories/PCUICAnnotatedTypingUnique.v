@@ -16,7 +16,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 (** A head type is the result fixed by the last rule before any trailing
-    [type_Cumul].  Only declaration lookup and the two list lookups remain as
+    [type_Conv].  Only declaration lookup and the two list lookups remain as
     evidence; every other component is stored on the subject term. *)
 Inductive head_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
     term -> term -> Type :=

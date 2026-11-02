@@ -305,7 +305,7 @@ Proof.
     + eapply direct_bind_some; [exact computed|].
       eapply direct_bind_some; [exact exposed|apply hasdef_ret].
     + apply sq. exists t. split; [|reflexivity].
-      eapply type_Cumul; [exact typed|exact typedH|exact converted].
+      eapply type_Conv; [exact typed|exact typedH|exact converted].
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
@@ -330,7 +330,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
         eapply direct_bind_some; [exact compared|apply hasdef_ret].
       * destruct (proj1 agrees eq_refl) as [converted].
         apply sq. exists t. split; [|reflexivity].
-        eapply type_Cumul; [exact typed|exact sorted|].
+        eapply type_Conv; [exact typed|exact sorted|].
         apply cumul_Sym.
         exact (conv_retarget (wfΣ := wfΣ)
           (cumul_Sym typing Σ Γ Conv _ _ _ converted) sorted).
@@ -483,7 +483,7 @@ Proof.
         eexists (tApp _ sa sb A B f a), (subst0 [a] B).
         split; [split|].
         -- eapply type_App; [exact domain|exact sortedB| |exact typeda].
-           eapply type_Cumul; [exact typed|exact typedH|exact converted].
+           eapply type_Conv; [exact typed|exact typedH|exact converted].
         -- cbn [trans]. now rw eraseda.
         -- rw trans_subst. cbn. now rw eraseda.
     + exists None. split; [|exact I].

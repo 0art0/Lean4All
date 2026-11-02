@@ -23,7 +23,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
   [PCUICAst](PCUICAst.v).
 - **Typed conversion.** There is no untyped reduction or cumulativity relation.
   Conversion is `cumulSpec0`, a judgment `Σ ;;; Γ ⊢ t ≤s[pb] u : A` indexed by
-  a type, defined mutually with typing (`type_Cumul` stores a conversion
+  a type, defined mutually with typing (`type_Conv` stores a conversion
   derivation). Most stability results are therefore proved simultaneously
   for typing and conversion.
 - **Conv/Typ split.** Files named `*Conv.v` (in `Conversion/`) hold the
@@ -109,7 +109,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
 | [PCUICIndexedSingletonTests](PCUICIndexedSingletonTests.v) | Tests of index recovery and of the boundary of singleton elimination
 | [PCUICTyping](PCUICTyping.v) | Typing derivations, well-formed environments (`wf`), `typing_size` and `env_prop`
 | [PCUICConversionChain](PCUICConversionChain.v) | Heterogeneous chains of typed conversion steps
-| [PCUICCumulSize](PCUICCumulSize.v) | A size counting the conversion premise of `type_Cumul`, for simultaneous induction on typing and conversion
+| [PCUICCumulSize](PCUICCumulSize.v) | A size counting the conversion premise of `type_Conv`, for simultaneous induction on typing and conversion
 
 ### Global environment
 

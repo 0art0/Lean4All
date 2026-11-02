@@ -141,7 +141,7 @@ Proof.
   destruct wfΣ as [w]. destruct ht as [h]. destruct exposed as [[convs _]].
   destruct (annotated_typing_boundary (wfΣ := w) h) as [s hA].
   destruct (convs s hA) as [_ conv].
-  apply sq. eapply type_Cumul; [exact h|exact (cumul_typing w Γ Conv A A' (tSort s) conv).2|exact conv].
+  apply sq. eapply type_Conv; [exact h|exact (cumul_typing w Γ Conv A A' (tSort s) conv).2|exact conv].
 Qed.
 
 (** ** Reading sorts from principal types and certified head exposure. *)
@@ -200,7 +200,7 @@ Definition align_type_sort {Γ A s s'} (hA : ∥ typing Σ Γ A (tSort s) ∥)
     ∥ typing Σ Γ A (tSort s') ∥.
 Proof.
   destruct wfΣ as [wfΣ']. destruct hA as [hA'].
-  apply sq. eapply type_Cumul; [exact hA'| |].
+  apply sq. eapply type_Conv; [exact hA'| |].
   - apply type_Sort; [exact (typing_wf_local hA')|exact hs'].
   - apply cumul_Sort;
       [exact (typing_wf_local hA')|exact (typing_wf_sort wfΣ' hA')|exact hs'|].
@@ -240,7 +240,7 @@ Proof.
       hIA expected (sort_of_sort expected)) as [conv|error no]; [|exact None].
     refine (Some (existT _ t _)).
     destruct hpf as [hpf]. destruct conv as [conv]. destruct expected as [expected'].
-    exact (sq (type_Cumul _ _ _ _ _ _ hpf.1 expected' conv, hpf.2)).
+    exact (sq (type_Conv _ _ _ _ _ _ hpf.1 expected' conv, hpf.2)).
 Defined.
 End Checking.
 

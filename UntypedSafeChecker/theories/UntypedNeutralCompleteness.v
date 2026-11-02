@@ -553,7 +553,7 @@ Proof.
       * intro agree. depelim agree.
         match goal with h : ∑ _, cumulSpec0 _ _ _ _ _ _ _ |- _ => destruct h as [A1 convLifted] end.
         destruct (cumul_typing wfΣ _ _ _ _ _ domains) as [_ hA'].
-        pose proof (hbA := type_Cumul _ _ _ _ _ _ hb sortedA (cumul_Sym _ _ _ _ _ _ _ domains)).
+        pose proof (hbA := type_Conv _ _ _ _ _ _ hb sortedA (cumul_Sym _ _ _ _ _ _ _ domains)).
         pose proof (unlifted := conversion_strengthening0 _ _ _ _ _ _ _ wfExtended ha hbA sortedA convLifted).
         exact (proj2 correct (sq unlifted)).
 Qed.
@@ -1199,7 +1199,7 @@ Proof.
   match type of convT with cumulSpec0 _ _ _ _ _ ?T' _ =>
     assert (typedY' : typing Σ (Γ ,,, Δ) Y T' + (∑ s0, cumulSpec0 typing Σ (Γ ,,, Δ) Conv T' (tSort s0) (tSort s))) end.
   { destruct typedY as [typedY|[s0 convS]].
-    - left. exact (type_Cumul _ _ _ _ _ _ typedY sortedT' convT).
+    - left. exact (type_Conv _ _ _ _ _ _ typedY sortedT' convT).
     - right. exists s0. eapply cumul_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) wfExtended)|
         exact (cumul_Sym _ _ _ _ _ _ _ convT)|exact convS]. }
   pose proof (node' := node).
@@ -1217,7 +1217,7 @@ Proof.
     destruct typedY' as [typedY'|[s0 convS]].
     2:{ exfalso. destruct (cumul_typing wfΣ _ _ _ _ _ convS) as [_ sortedS].
         exact (sorted_not_at_product wfΣ hInj _ _ s0 na sA sB A0 B _
-          (type_Cumul _ _ _ _ _ _ typedX sortedS convS) typedX product). }
+          (type_Conv _ _ _ _ _ _ typedX sortedS convS) typedX product). }
     assert (nonempty : Δ <> []).
     { intro empty. destruct (top empty) as [normalT [_ notProd]].
       match goal with h : C.certified_derivation _ (C.nj_red _ T _) |- _ =>
@@ -1276,7 +1276,7 @@ Proof.
     destruct opaqueX as [neutralX|cof]; [exfalso; exact (whne_not_mkApps_cofix _ _ _ _ neutralX)|].
     destruct typedY' as [typedY'|[s0 convS]].
     2:{ exfalso. destruct (cumul_typing wfΣ _ _ _ _ _ convS) as [_ sortedS].
-        exact (sorted_not_at_ind wfΣ hInj _ _ s0 _ _ _ (type_Cumul _ _ _ _ _ _ typedX sortedS convS) typedX). }
+        exact (sorted_not_at_ind wfΣ hInj _ _ s0 _ _ _ (type_Conv _ _ _ _ _ _ typedX sortedS convS) typedX). }
     rewrite eX in node', typedX.
     refine (db_cofix _ _ _ _ _ _ Δ extra _ _ _ _ _ _ wfExtended relevant cof node' (_; _; _; eq_refl) small normalY typedY' _).
     intro converted. destruct (transfer converted) as [convX]. rewrite eX in convX.
@@ -1360,7 +1360,7 @@ Proof.
   pose proof (sorted := i.(hi_sorted)). pose proof (stop' := i.(hi_whnf')).
   pose proof (ih := i.(hi_ih)). pose proof (comparable := i.(hi_comparable)).
   pose proof (sprop := i.(hi_sprop)). pose proof (red := i.(hi_red)). pose proof (cert0 := i.(hi_cert0)).
-  pose proof (leftH := type_Cumul _ _ _ _ _ _ left sortedH convH).
+  pose proof (leftH := type_Conv _ _ _ _ _ _ left sortedH convH).
   destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ leftH sortedH) as [nH [m certF]].
   pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
   pose proof (sizes := normal_form_eqb_size _ _ _
@@ -1370,7 +1370,7 @@ Proof.
     (∑ s0, cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv H (tSort s0) (tSort i.(hi_s)))).
   { destruct comparable as [[s1 convA]|[s0 [s0' [eA eA2]]]].
     - left. apply (cast_top (fun x => typing Σ (i.(hi_Γ) ,,, []) x H)).
-      refine (type_Cumul _ _ _ _ _ _ right sortedH _).
+      refine (type_Conv _ _ _ _ _ _ right sortedH _).
       eapply cumul_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local left))|
         exact (cumul_Sym _ _ _ _ _ _ _ (conversion_retype wfΣ convA sorted))|exact convH].
     - right. exists s0. rewrite eA in convH. exact (cumul_Sym _ _ _ _ _ _ _ convH). }

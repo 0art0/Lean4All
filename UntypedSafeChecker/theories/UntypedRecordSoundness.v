@@ -79,7 +79,7 @@ Proof.
    destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ rightType].
    assert (extended : conv_subslet2 (Σ := Σ) Γ (subst0 σ b :: σ) (subst0 σ' b :: σ')
      (Δ ,, vdef na sd b T) (Δ ,, vdef na sd b T)).
-   { econstructor; [exact hsub|exact leftBody|exact (type_Cumul _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
+   { econstructor; [exact hsub|exact leftBody|exact (type_Conv _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
    rewrite telescope_cons_subst in typed, typed'.
    destruct (ih (Δ ,, vdef na sd b T) _ _ _ _ hw extended typed typed' pairs) as [tail].
    apply sq. cbn [map_decl decl_body decl_type decl_name decl_sort].
@@ -95,7 +95,7 @@ Proof.
    cbn [subst0 subst] in types.
    destruct (cumul_typing wfΣ _ _ _ _ _ types) as [leftType rightType].
    destruct (u _ _ t0 t1 (inl (sd; types))) as [converted].
-   pose proof (retyped := type_Cumul _ _ _ _ _ _ t1 leftType (cumul_Sym typing Σ _ Conv _ _ _ types)).
+   pose proof (retyped := type_Conv _ _ _ _ _ _ t1 leftType (cumul_Sym typing Σ _ Conv _ _ _ types)).
    assert (extended : conv_subslet2 (Σ := Σ) Γ (i :: σ) (i0 :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
      by (econstructor; [exact hsub|exact t0|exact t1|exact converted]).
    rewrite telescope_cons_subst in typed, typed'.
@@ -181,7 +181,7 @@ Proof.
  (* the left side's type is the inductive [ind] *)
  destruct (cumul_typing wfΣ _ _ _ _ _ convX0) as [_ sortedA0].
  destruct (template_trans_inductive_inv wfΣ hInj sortedA0 dec) as [args [-> eargs]].
- pose proof (ht := type_Cumul _ _ _ _ _ _ typedX0 sortedA0 convX0).
+ pose proof (ht := type_Conv _ _ _ _ _ _ typedX0 sortedA0 convX0).
  assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
  pose proof (toX := ComputationalSoundness.typing_types_comparison wfΣ typedX0 left sortedX0).
  assert (hu : typing Σ Γ u (tInd ind ui args)).
@@ -190,7 +190,7 @@ Proof.
      pose proof (xx0 := conversion_retype wfΣ (cumul_Sym typing Σ _ Conv _ _ _ toX) sortedX').
      destruct (cumul_typing wfΣ _ _ _ _ _ xx0) as [_ sortedX0'].
      pose proof (x0a := conversion_retype wfΣ convX0 sortedX0').
-     eapply type_Cumul; [exact right|exact (cumul_typing wfΣ _ _ _ _ _ x0a).2|].
+     eapply type_Conv; [exact right|exact (cumul_typing wfΣ _ _ _ _ _ x0a).2|].
      eapply cumul_Trans; [exact closed|exact (cumul_Sym typing Σ _ Conv _ _ _ types)|].
      eapply cumul_Trans; [exact closed|exact xx0|exact x0a].
    - destruct (cumul_typing wfΣ _ _ _ _ _ toX) as [_ sortedS].

@@ -188,7 +188,7 @@ Proof.
   assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
   { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
   exists X. split.
-  - constructor. eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+  - constructor. eapply type_Conv; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
   - cbn [trans]. eapply (template_generic_infer_mkApps declarations universes (model := staged_model)).
     + apply staged_split_value_graph.
       exact (staged_split_inductive_reader Σ wfΣ ds translated universes _ _ _ _ _ declared).
@@ -217,7 +217,7 @@ Proof.
   assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
   { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
   exists X. split.
-  - constructor. eapply type_Cumul;
+  - constructor. eapply type_Conv;
       [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
   - cbn [trans]. eapply (template_generic_infer_mkApps declarations universes (model := staged_model)).
     + exact (staged_bare_constructor_reader _ _ _ _ _ _ _ declared consistent).

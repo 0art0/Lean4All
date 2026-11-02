@@ -368,7 +368,7 @@ Proof.
   destruct (deep_product_agreement agreement)
     as [names [domainSort [domainWf [codomainSort [codomainWf [domains codomains]]]]]].
   assert (argument : typing Σ Γ a.(aa_arg) X).
-  { eapply type_Cumul.
+  { eapply type_Conv.
     - exact (deep_normal_soundness Σ _ _ _ _ _ _ spine3).
     - exact (sconv_left domains).
     - apply cumul_Sym. exact (sconv_conv domains). }
@@ -377,7 +377,7 @@ Proof.
     (subslet_ass_tip (na := na) (sT := sa) argument)
     (typing_wf_local (sconv_left codomains)) (sconv_conv codomains)) as results.
   cbn in results.
-  eapply type_Cumul.
+  eapply type_Conv.
   - eapply type_App; [| |exact t0|].
     + exact (All_local_env_tip
         (typing_wf_local (deep_type_has_type Σ _ _ _ _ spine2))).2.
@@ -400,7 +400,7 @@ Proof.
     (Y{0 := b}) (R{0 := b})).
   { eapply cumul_zeta; eassumption. }
   pose proof (conversion_retype wfΣ zeta sorted) as converted.
-  eapply type_Cumul; [exact t| |exact converted].
+  eapply type_Conv; [exact t| |exact converted].
   exact (cumul_typing wfΣ _ _ _ _ _ converted).2.
 Qed.
 

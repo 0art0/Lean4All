@@ -167,7 +167,7 @@ Proof using All.
   subst H.
   pose proof (typedA' := (cumul_typing wfΣ _ Conv _ _ _ dom.2.2).2).
   assert (typeda' : typing Σ Γ a A').
-  { eapply type_Cumul; [exact typeda|exact typedA'|exact dom.2.2]. }
+  { eapply type_Conv; [exact typeda|exact typedA'|exact dom.2.2]. }
   exists (Ast.subst0 [trans a] (trans B')). unfold direct_apply.
   eapply direct_bind_some; [|apply hasdef_ret]. unfold direct_application.
   eapply direct_bind_some; [exact readf|].

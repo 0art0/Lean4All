@@ -197,7 +197,7 @@ Proof using wfΣ gc gcc positivity_stable.
       pose proof (hLP1 := substitution_cumulSpec0_0 hsub hw hLP).
       assert (hf : Σ ;;; Γ |- it_mkLambda_or_LetIn (Δ ++ [vdef na sd b A]) T s t
         : (it_mkProd_or_LetIn Δ s T){0 := b}).
-      { eapply type_Cumul; [|exact hP1|exact hLP1].
+      { eapply type_Conv; [|exact hP1|exact hLP1].
         rw it_mkLambda_or_LetIn_app /= annotated_lambda_sort.
         eapply type_LetIn; [exact (All_local_env_tip hw).2| |].
         - pose proof (hh := (type_annotated_lambda ht0 hT0).2).
@@ -364,7 +364,7 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (cL := case_type_beta hd hret hside hc hτ).
   pose proof (cR := case_type_beta hd hret' hside' hc' hτ').
   assert (hret'L : Σ ;;; Γ ,,, predctx |- p'.(preturn) : tSort ps).
-  { eapply type_Cumul;
+  { eapply type_Conv;
       [exact (context_cumulativity_typing hcc2 hwΔ hretΞ)|
        apply type_Sort; [exact hwΔ|exact ws]|].
     apply cumul_Sort; [exact hwΔ|exact ws'|exact ws|exact es]. }
@@ -418,7 +418,7 @@ Proof using wfΣ gc gcc positivity_stable.
     hd hret' hc' hside' hbr' hsortR).
   pose proof (ccong := case_result_type_conv hd hret hside hc hret' hside' hc'
     hτ hτ' hsub hretΞ hcc hcc2 cret es).
-  eapply type_Cumul;
+  eapply type_Conv;
     [exact ht'|exact (case_type_sorting hd hret hside hc)|].
   now apply cumul_Sym.
 Qed.

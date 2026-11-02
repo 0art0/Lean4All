@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Environment weakening for typing and typed conversion, proved
-   simultaneously because [type_Cumul] stores a conversion derivation. *)
+   simultaneously because [type_Conv] stores a conversion derivation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
@@ -111,7 +111,7 @@ Qed.
 Local Hint Resolve lookup_agree_primitive_constant : extends.
 
 (* [weakening_env] (the env_prop giving weakening of typing over global env
-   extension) is DROPPED: its [type_Cumul] case must transport the stored
+   extension) is DROPPED: its [type_Conv] case must transport the stored
    [cumulSpec0] derivation, which in this fork requires the simultaneous
    induction principle [typing_cumulSpec0_ind].  Nothing in stage 0 needs it.
    Consequently [weaken_env_prop_typing] and the [on_declared_*] /
@@ -685,7 +685,7 @@ Proof using Type.
   - eapply type_Fix; eauto with wk.
   - eapply type_CoFix; eauto with wk.
   - eapply type_Prim; eauto with wk.
-  - eapply type_Cumul; eauto with wk.
+  - eapply type_Conv; eauto with wk.
   (* --- the 29 cumulSpec0 constructors --------------------------------- *)
   - eapply cumul_Trans; eauto with wk.
   - eapply cumul_Sym; eauto with wk.

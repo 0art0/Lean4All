@@ -207,7 +207,7 @@ Proof.
  assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
  destruct comparable as [[s' types]|(s0 & s0' & [-> ->])].
  - pose proof (toY := conversion_retype wfΣ types typedX).
-   eapply type_Cumul; [exact right|exact product|].
+   eapply type_Conv; [exact right|exact product|].
    apply cumul_Sym. eapply cumul_Trans; [exact closed|exact toX|exact toY].
  - destruct (property1_product_left hInj Γ Conv na sa sb C B (tSort s0) s s s
      ltac:(apply C.dn_whnf_prod) ltac:(apply C.dn_whnf_sort) product typedX toX)
@@ -270,7 +270,7 @@ Lemma product_default_sound Γ' t' u' : product_default_hook (Σ := Σ) (declara
 Proof.
  intros Γ t u X Y X0 A0 s na sa sb C D -> -> -> lambda left right comparable typedX0 sortedX0 convX0 -> execution.
  destruct (cumul_typing wfΣ _ _ _ _ _ convX0) as [_ product].
- pose proof (atProduct := type_Cumul _ _ _ _ _ _ typedX0 product convX0).
+ pose proof (atProduct := type_Conv _ _ _ _ _ _ typedX0 product convX0).
  pose proof (rightProduct := comparable_product Γ na sa sb C D X Y s _ _ product atProduct left right comparable).
  assert (lambdaT : PCUICAst.isLambda t = false).
  { destruct (PCUICAst.isLambda t) eqn:e; [|reflexivity]. destruct t; try discriminate e. discriminate lambda. }
@@ -332,7 +332,7 @@ Proof.
    destruct (cumul_typing wfΣ _ _ _ _ _ toX) as [_ typedX'].
    assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
    assert (right' : typing Σ Γ u X).
-   { eapply type_Cumul; [exact right|exact typedX'|].
+   { eapply type_Conv; [exact right|exact typedX'|].
      eapply cumul_Trans; [exact closed|apply cumul_Sym; exact types|exact toX]. }
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
    apply cumul_PI; [exact typedX|exact right'|].

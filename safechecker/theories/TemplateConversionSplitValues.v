@@ -2004,10 +2004,10 @@ Proof.
  pose (sorted := sq target). pose (converted := sq conversion).
  assert (left : ∥ typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) A ∥).
  { destruct parent.(origin_request).(problem_left_typed) as [subject]. apply sq.
-   exact (type_Cumul Σ _ _ _ _ _ subject target conversion). }
+   exact (type_Conv Σ _ _ _ _ _ subject target conversion). }
  assert (right : ∥ typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_right) A ∥).
  { destruct parent.(origin_request).(problem_right_typed) as [subject]. apply sq.
-   exact (type_Cumul Σ _ _ _ _ _ subject target conversion). }
+   exact (type_Conv Σ _ _ _ _ _ subject target conversion). }
  pose (child := origin_after_left_type_step parent A left right sorted).
  assert (supported : origin_forest_supported parent).
  { apply sq. exists evidence.1. exact (proj1 represented). }
@@ -2046,7 +2046,7 @@ Proof.
  pose (sorted := sq target). pose (converted := sq conversion).
  assert (typed : ∥ typing Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) A ∥).
  { destruct parent.(request_origin).(origin_right_typed) as [subject]. apply sq.
-   exact (type_Cumul Σ _ _ _ _ _ subject target conversion). }
+   exact (type_Conv Σ _ _ _ _ _ subject target conversion). }
  pose (child := origin_after_right_type_step parent A typed sorted).
  assert (supported : origin_forest_supported parent).
  { apply sq. exists evidence.1. exact (proj1 represented). }
@@ -3566,10 +3566,10 @@ Proof.
         match goal with h : cumulSpec0 _ _ _ _ (array_type a) _ _ |- _ => discriminate (proj2 corrT (sq h)) end. }
  pose proof (proj1 corrT eq_refl) as convT.
  assert (hdefR' : ∥ typing Σ Γ a'.(array_default) a.(array_type) ∥).
- { destruct convT as [cT]. apply sq. exact (type_Cumul Σ _ _ _ _ _ hdefR htyL (cumul_Sym _ _ _ _ _ _ _ cT)). }
+ { destruct convT as [cT]. apply sq. exact (type_Conv Σ _ _ _ _ _ hdefR htyL (cumul_Sym _ _ _ _ _ _ _ cT)). }
  assert (hvalR' : forall w, In w a'.(array_value) -> ∥ typing Σ Γ w a.(array_type) ∥).
  { intros w hw. destruct convT as [cT]. destruct (All_In _ _ _ hw hvalR) as [tw]. apply sq.
-   exact (type_Cumul Σ _ _ _ _ _ tw htyL (cumul_Sym _ _ _ _ _ _ _ cT)). }
+   exact (type_Conv Σ _ _ _ _ _ tw htyL (cumul_Sym _ _ _ _ _ _ _ cT)). }
  pose (qD := {| problem_context := Γ; problem_left := a.(array_default); problem_right := a'.(array_default);
    problem_type := a.(array_type); problem_sort := sType a.(array_universe); problem_kind := CompareValue;
    problem_left_typed := sq hdefL; problem_right_typed := hdefR'; problem_type_sorted := sq htyL |}).

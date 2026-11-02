@@ -5,7 +5,7 @@ From MetaRocq.PCUIC Require Import PCUICNestedPositivity.
 From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativeTypingPositivityTactics PCUICNativeTypingAbstraction.
 Local Open Scope type_scope.
 
-(** Extract the conversion premise from the actual reified [type_Cumul]
+(** Extract the conversion premise from the actual reified [type_Conv]
     telescope, retaining its complete local context. *)
 Fixpoint native_constructor_fields (ctx : PCUICEnvironment.context) (t : NP.term) :=
  match t with

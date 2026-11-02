@@ -247,7 +247,7 @@ Proof.
  { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|now apply cumul_Sym|exact converted]. }
  destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj normal sort_to_H) as [target [shape sorts]]. subst H.
  exists target. split.
- - eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+ - eapply type_Conv; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
  - exact (staged_structural_sort_read _ _ _ _ read exposed).
 Qed.
 
@@ -283,7 +283,7 @@ Proof.
    (C.dn_whnf_prod Σ Γ na sa sb A B) normal sortedP (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
    as [na' [sa' [sb' [A' [B' [shape rest]]]]]]. subst H.
  exists X, na', sa', sb', A', B'. split; [split; [|exact read]|exact exposed].
- eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+ eapply type_Conv; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
 Qed.
 
 Lemma staged_structural_reader_inductive {Γ c ind u args}
@@ -303,7 +303,7 @@ Proof.
    (C.dn_whnf_ind Σ Γ ind u args) normal sortedI (cumul_typing wfΣ _ Conv _ _ _ converted).2 ind_to_H)
    as [v [bs [md [id [shape rest]]]]]. subst H.
  exists X, v, bs. split; [split; [|exact read]|exact exposed].
- eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+ eapply type_Conv; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
 Qed.
 
 
@@ -360,7 +360,7 @@ Proof.
  assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
- - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+ - eapply type_Conv; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
  - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
      (model := template_backend_local_model declarations universes (backend := staged_backend))).
    + eapply template_view_inductive_reader. exact declared.
@@ -383,7 +383,7 @@ Proof.
  assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
- - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+ - eapply type_Conv; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
  - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
      (model := template_backend_local_model declarations universes (backend := staged_backend))).
    + exact (template_backend_constructor_reader wfΣ declarations environment universes _ _ _ _ _ _ _ declared consistent).
@@ -563,7 +563,7 @@ Proof.
  - cbn [conversion_answer] in typeGraph. destruct yes as [typeConversion].
    change (cumulSpec0 typing Σ Γ Conv X Y (tSort rX)) in typeConversion.
    assert (typedCommon : typing Σ Γ u X).
-   { eapply type_Cumul; [exact typedR|exact ownX|now apply cumul_Sym]. }
+   { eapply type_Conv; [exact typedR|exact ownX|now apply cumul_Sym]. }
    pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
      problem_type := X; problem_sort := rX; problem_kind := CompareValue;
      problem_left_typed := sq typedL; problem_right_typed := sq typedCommon; problem_type_sorted := sq ownX |}).

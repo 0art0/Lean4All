@@ -77,8 +77,8 @@
     Σ ;;; Γ |- A : tSort s ->
     Σ ;;; Γ |- t : A
 
-(* [type_Cumul] is UNCHANGED: it still compares by typed conversion at one
-   sort.  "Types equal up to lifts" is the closure of [type_Cumul],
+(* [type_Conv] is UNCHANGED: it still compares by typed conversion at one
+   sort.  "Types equal up to lifts" is the closure of [type_Conv],
    [type_Raise] and [type_Lower], i.e. the extended [Chain] below.  No
    erasure function and no new comparison relation enter the typing rules. *)
 *)
@@ -116,7 +116,7 @@
 (* Computation.  Each rule relates two codes of [tSort s']. *)
 
 (* A lift between equal sorts is the identity.  The right side is typed at
-   [tSort s'] by [type_Cumul] along [cumul_Sort]. *)
+   [tSort s'] by [type_Conv] along [cumul_Sort]. *)
 | cumul_up_refl : forall A s s',
     typing Σ Γ A (tSort s) ->
     wf_sort Σ s' -> compare_sort Σ Conv s s' ->
@@ -135,7 +135,7 @@
    Lemma [sort_of_product_up] (to prove, by cases on [sort_of_product_]):
      leq_sort φ (sort_of_product sA sB) s' ->
        leq_sort φ sB s' /\ eq_sort φ (sort_of_product sA s') s'
-   types the right side at [tSort s'] (type_Prod, then type_Cumul along
+   types the right side at [tSort s'] (type_Prod, then type_Conv along
    cumul_Sort).  The Prop/SProp codomain case is covered: [leq_sort] then
    forces [s'] propositional, and the inner lift is an identity. *)
 | cumul_up_Prod : forall na A B sA sB s',

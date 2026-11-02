@@ -148,7 +148,7 @@ Lemma typing_sort_move {Γ t s s'} :
   wf_local Σ Γ -> Σ ;;; Γ |- t : tSort s -> Σ ;;; Γ |- t : tSort s'.
 Proof using Type.
   intros ws ws' cs hw ht.
-  eapply type_Cumul; [exact ht|now apply type_Sort|now apply cumul_Sort].
+  eapply type_Conv; [exact ht|now apply type_Sort|now apply cumul_Sort].
 Qed.
 
 Lemma cumul_sort_move {Γ pb t u s s'} :
@@ -437,7 +437,7 @@ Proof using wfΣ gc gcc positivity_stable.
     assert (hlt : S n <= #|Γ'|)
       by (apply nth_error_Some_length in hnth'; lia).
     destruct (cumul_decls_type hd) as [s [hcum hty]].
-    eapply type_Cumul.
+    eapply type_Conv.
     + exact (type_Rel Σ Γ' n decl' w hnth').
     + exact (cc_lift_typing w hlt hty).
     + eapply cumulSpec0_change_pb. exact (cc_lift_cumul w hlt hcum).
@@ -537,9 +537,9 @@ Proof using wfΣ gc gcc positivity_stable.
     + exact (ihdef _ h w).
     + eapply All_impl; [exact hvals|]. intros x [_ ih]. exact (ih _ h w).
 
-  (* T14. type_Cumul *)
+  (* T14. type_Conv *)
   - intros Γ t A B s ht iht hB ihB cum icum Γ' h w.
-    exact (type_Cumul Σ Γ' t A B s (iht _ h w) (ihB _ h w) (icum _ h w)).
+    exact (type_Conv Σ Γ' t A B s (iht _ h w) (ihB _ h w) (icum _ h w)).
 
   (* ---------------------------------------------------------------- *)
   (* C1. cumul_Trans *)
@@ -978,7 +978,7 @@ Proof using wfΣ gc gcc positivity_stable.
         eapply cumulSpec0_change_pb; exact ct. }
       assert (tb : typing Σ d' b t').
       { apply (context_conversion_typing ihh hwΔ').
-        eapply type_Cumul; [exact (unlift_TermTyp hjd)|exact tt'|].
+        eapply type_Conv; [exact (unlift_TermTyp hjd)|exact tt'|].
         eapply cumulSpec0_change_pb; exact ct. }
       eapply all_decls_alpha_vdef;
         [now symmetry|now symmetry|exact (cb', tb)|exact (ct', tt)].
@@ -1025,7 +1025,7 @@ Proof using wfΣ gc gcc positivity_stable.
            eapply cumul_Cumul;
              [exact (context_conversion_cumulSpec0 h hwΔ eqb.1)|exact ht|
               now apply cumul_Sym].
-        -- eapply type_Cumul;
+        -- eapply type_Conv;
              [exact (context_conversion_typing h hwΔ eqb.2)|exact ht|
               now apply cumul_Sym].
       * split;

@@ -82,7 +82,7 @@ Proof.
    + match goal with inputs:ctx_inst _ _ _ _ |- _ =>
        pose proof(cumul_ctx_inst_of_conv_pairs wfΣ _ _ _ _ inputs related)as compared end.
      eapply cumul_ctx_inst_impl;[exact compared|]. intros ? ? ? evidence;exact evidence.1.
- - eapply conversion_retype;[exact wfΣ| |eapply type_Cumul;eassumption].
+ - eapply conversion_retype;[exact wfΣ| |eapply type_Conv;eassumption].
    eapply IHtyped1;try reflexivity;eassumption.
 Qed.
 

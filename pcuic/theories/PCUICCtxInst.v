@@ -482,7 +482,7 @@ Proof using wfΣ gc gcc positivity_stable.
       (cumul_ctx_pb_refl hwΔ) hsub hT).
     match goal with h : typed_cumul _ _ _ _ |- _ => destruct h as [ca [ha ha']] end.
     assert (ha'' : Σ ;;; Γ |- i' : subst0 s' T).
-    { eapply type_Cumul; eassumption. }
+    { eapply type_Conv; eassumption. }
     assert (hsub' : conv_subslet2 (Σ := Σ) Γ (i :: s) (i' :: s')
       (Δ ,, vass na sd T) (Δ ,, vass na sd T)).
     { econstructor; eassumption. }
@@ -619,7 +619,7 @@ Proof using All.
                    (decl_type_at_left look hty cu cv hcmp wfΓ)). }
       cbn in cty.
       assert (htyv' : Σ ;;; Γ |- subst0 s' ty@[v] : tSort sd@[u]).
-      { eapply type_Cumul with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
+      { eapply type_Conv with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
         - pose proof (h := substitution (Δ := []) hsr
                              (conv_boundary_decl_typing look hty cv wfΓ)).
           cbn in h. exact h.
@@ -629,7 +629,7 @@ Proof using All.
             |exact (wfsort_decl look hty cu)|].
           symmetry. exact (sort_decl hcmp). }
       assert (hiv : Σ ;;; Γ |- i' : subst0 s' ty@[v]).
-      { eapply type_Cumul; [exact ha'|exact htyv'|exact cty]. }
+      { eapply type_Conv; [exact ha'|exact htyv'|exact cty]. }
       assert (hsub' : conv_subslet2 (Σ := Σ) Γ (i :: s) (i' :: s')
                 ((Δ ,, vass na sd ty)@[u]) ((Δ ,, vass na sd ty)@[v])).
       { rw !subst_instance_context_cons. cbn.

@@ -96,7 +96,7 @@ Proof.
    destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ rightType].
    assert (extended : conv_subslet2 (Σ := Σ) Γ (subst0 σ b :: σ) (subst0 σ' b :: σ')
      (Δ ,, vdef na sd b T) (Δ ,, vdef na sd b T)).
-   { econstructor; [exact hsub|exact leftBody|exact (type_Cumul _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
+   { econstructor; [exact hsub|exact leftBody|exact (type_Conv _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
    repeat match goal with h : ctx_inst _ _ _ (subst_telescope [_] 0 (subst_telescope _ 1 Ξ)) |- _ =>
      rewrite telescope_cons_subst in h end.
    destruct (ihΞ (Δ ,, vdef na sd b T) _ _ pre xs ys hw extended ltac:(eassumption) ltac:(eassumption) certs)
@@ -132,7 +132,7 @@ Proof.
      destruct answer.
      * destruct (proj1 correct eq_refl) as [convA].
        pose proof (convT := conversion_retype wfΣ convA tx).
-       pose proof (retyped := type_Cumul _ _ _ _ _ _ ty leftType (cumul_Sym typing Σ _ Conv _ _ _ types)).
+       pose proof (retyped := type_Conv _ _ _ _ _ _ ty leftType (cumul_Sym typing Σ _ Conv _ _ _ types)).
        assert (extended : conv_subslet2 (Σ := Σ) Γ (x :: σ) (y :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
          by (econstructor; [exact hsub|exact tx|exact ty|exact convT]).
        destruct (ihΞ (Δ ,, vass na sd T) _ _ [] xs ys hw extended ltac:(eassumption) ltac:(eassumption) certs)
@@ -202,11 +202,11 @@ Proof.
  destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop];
    cbn [hi_Γ hi_t hi_u hi_A hi_s] in *.
  (* Both operands at the inductive. *)
- pose proof (leftI := type_Cumul _ _ _ _ _ _ left sortedI convI).
+ pose proof (leftI := type_Conv _ _ _ _ _ _ left sortedI convI).
  assert (rightI : typing Σ Γ u (tInd ind inst args)).
  { destruct comparable as [[sc types]|(s0 & s0' & [eA eA2])].
    - destruct (cumul_typing wfΣ _ _ _ _ _ types) as [sortedAc _].
-     exact (type_Cumul _ _ _ _ _ _ (type_Cumul _ _ _ _ _ _ right sortedAc (cumul_Sym _ _ _ _ _ _ _ types)) sortedI convI).
+     exact (type_Conv _ _ _ _ _ _ (type_Conv _ _ _ _ _ _ right sortedAc (cumul_Sym _ _ _ _ _ _ _ types)) sortedI convI).
    - exfalso. subst A A2.
      destruct (property1_ind_left hInj Γ Conv ind inst args (tSort s0) s s s
        ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) sortedI sorted

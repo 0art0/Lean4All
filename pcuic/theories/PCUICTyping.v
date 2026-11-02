@@ -254,7 +254,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
 
  (* The historical name is retained, but changing a type requires
     conversion. Universe cumulativity is not a typing rule. *)
- | type_Cumul : forall Σ Γ t A B s,
+ | type_Conv : forall Σ Γ t A B s,
     Σ ;;; Γ |- t : A ->
     Σ ;;; Γ |- B : tSort s ->
    cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
@@ -467,7 +467,7 @@ Proof.
   - match goal with h : primitive_typing_hyps _ _ _ _ |- _ =>
       exact (S (Nat.max (All_local_env_size (typing_size _) _ a)
                  (primitive_typing_hyps_size _ typing_size _ _ _ h))) end.
-  (* type_Cumul *)
+  (* type_Conv *)
   - exact (S (Nat.max d1 d2)).
 Defined.
 

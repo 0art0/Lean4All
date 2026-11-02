@@ -162,7 +162,7 @@ Proof using wfΣ hInj gc pc pst gcc.
   destruct (telescope_expose _ Γ Q S k na eq_refl sorted binder)
     as [na0 [sA0 [sB0 [A0 [B0 [product [exposed shape]]]]]]].
   assert (at_product : typing Σ Γ f (tProd na0 sA0 sB0 A0 B0)).
-  { eapply type_Cumul; [exact head|exact product|].
+  { eapply type_Conv; [exact head|exact product|].
     eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local head))|exact conv|exact exposed]. }
   assert (annotation : typing Σ Γ (tProd b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
     (tSort (Sort.sort_of_product b.(aa_sdom) b.(aa_scod))))

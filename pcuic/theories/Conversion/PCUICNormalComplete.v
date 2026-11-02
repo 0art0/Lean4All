@@ -4404,7 +4404,7 @@ Proof.
   pose proof (hPP'l := nren_cumul hr hP hPP').
   rw -!lift_rename in hPP'l.
   cbn [lift P P'] in hPP'l, hPl, hf.
-  pose proof (hf' := type_Cumul Σ (Γ ,, dd) (tRel 0) _ _ S hf
+  pose proof (hf' := type_Conv Σ (Γ ,, dd) (tRel 0) _ _ S hf
     (cumul_typing wfΣ _ Conv _ _ _ hPP'l).2 hPP'l).
   assert (hne0 : deep_neutral Σ (Γ ,, dd) (tRel 0) (nfRel 0) (lift0 1 P) S).
   { eapply dn_neutral_rel with (decl := dd); [reflexivity|apply dn_whne_rel; reflexivity
@@ -4457,7 +4457,7 @@ Proof.
     (* the head's type is [P], so the argument is also normalized at its
        domain [A], a fresh certificate *)
     assert (huA : typing Σ (Γ ,, dd) (lift0 1 u) (lift0 1 A)).
-    { eapply type_Cumul; [exact hul|exact hAlT|]. apply cumul_Sym.
+    { eapply type_Conv; [exact hul|exact hAlT|]. apply cumul_Sym.
       exact (conversion_retype wfΣ hABl hAlT). }
     destruct (deep_type_normalization_in (Σ := Σ) huA hAlT) as [nA' [narg' hua]].
     eapply dn_neutral_app with (na' := na) (sA' := s) (sB' := U) (A' := lift0 1 A) (B' := tSort Sort.type0); [exact hneR|reflexivity|exact hj'l| |exact hne0

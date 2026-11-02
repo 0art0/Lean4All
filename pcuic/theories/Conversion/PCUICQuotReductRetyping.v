@@ -111,14 +111,14 @@ Proof.
   destruct (property1_product_injective hInj Γ na na' sA sA' sB sB' A A' B B' r r' r hp hp' hc)
     as [hna [hsA [wfA' [hsB [wfB' [hA hB]]]]]].
   assert (ha' : Σ ;;; Γ |- a : A').
-  { eapply type_Cumul; [exact ha| |exact hA]. exact (cumul_typing wfΣ _ _ _ _ _ hA).2. }
+  { eapply type_Conv; [exact ha| |exact hA]. exact (cumul_typing wfΣ _ _ _ _ _ hA).2. }
   split; [exact ha'|].
   assert (happ : Σ ;;; Γ |- tApp na sA sB A B f a : B {0 := a}).
   { eapply type_App; [exact (annotated_prod_decl hp)|exact (inversion_Prod_codom hp)|exact hf|exact ha]. }
   pose proof (substitution_cumulSpec0 (Γ' := [vass na sA A]) (Δ := []) (s := [a])
     (subslet_ass_tip ha) (typing_wf_local (inversion_Prod_codom hp)) hB) as hBs.
   cbn in hBs.
-  eapply type_Cumul; [exact happ| |exact hBs].
+  eapply type_Conv; [exact happ| |exact hBs].
   exact (cumul_typing wfΣ _ _ _ _ _ hBs).2.
 Qed.
 
@@ -255,7 +255,7 @@ Proof.
   simpl in s3, t6'. rewrite !lift0_id in s3, t6'.
   destruct (quot_spine_injective dq hq t6' t6) as [hι c1 c2].
   assert (hmk3 : Σ ;;; Γ |- mk3.(aa_arg) : n1.(aa_arg)).
-  { eapply type_Cumul; [exact s3|exact (cumul_typing wfΣ _ _ _ _ _ c1).2|exact c1]. }
+  { eapply type_Conv; [exact s3|exact (cumul_typing wfΣ _ _ _ _ _ c1).2|exact c1]. }
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t4) as [r4 hp4].
   unshelve epose proof (type_App Σ Γ _ _ _ _ _ _ _ (annotated_prod_decl hp4) (inversion_Prod_codom hp4) t4 hmk3) as hred.
   unfold subst1 in hred. rewrite (simpl_subst_k [mk3.(aa_arg)] n3.(aa_arg) 0 1 eq_refl) in hred.
@@ -334,7 +334,7 @@ Proof.
   (* The two [Quot] spines agree. *)
   destruct (quot_spine_injective dq hq t5 t5') as [hι c1 c2].
   assert (hmk3 : Σ ;;; Γ |- mk3.(aa_arg) : n1.(aa_arg)).
-  { eapply type_Cumul; [exact s3|exact (cumul_typing wfΣ _ _ _ _ _ c1).1|exact (cumul_Sym typing Σ Γ Conv _ _ _ c1)]. }
+  { eapply type_Conv; [exact s3|exact (cumul_typing wfΣ _ _ _ _ _ c1).1|exact (cumul_Sym typing Σ Γ Conv _ _ _ c1)]. }
   (* The reduct and its type. *)
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t4) as [r4 hp4].
   unshelve epose proof (type_App Σ Γ _ _ _ _ _ _ _ (annotated_prod_decl hp4) (inversion_Prod_codom hp4) t4 hmk3) as hred.
@@ -362,7 +362,7 @@ Proof.
   (* The motive applied to the two spines. *)
   pose proof (conv_app_step hredT t3 (cumul_Refl typing Σ Γ Conv _ _ (annotated_app_head hredT)) cs3') as cm.
   pose proof (conversion_retype wfΣ cm hredT) as cm'.
-  pose proof (type_Cumul _ _ _ _ _ _ hred (cumul_typing wfΣ _ _ _ _ _ cm').2 cm') as hred'.
+  pose proof (type_Conv _ _ _ _ _ _ hred (cumul_typing wfΣ _ _ _ _ _ cm').2 cm') as hred'.
   pose proof (typing_unique_path wfΣ Γ _ _ _ h5' h) as path.
   rw e5 in path.
   exact (typing_along_cumul_path Γ _ _ _ path hred').

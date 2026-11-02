@@ -85,7 +85,7 @@ Proof.
   pose proof (type_Prod Σ Γ na A B sa sb domain codomain) as canonicalProduct.
   pose proof (PCUICNormalComplete.chain_sort_indices wfΣ hNorm hInj
     (typing_unique wfΣ Γ h _ _ inferred annotated) sortedT canonicalProduct) as sorts.
-  eapply type_Cumul.
+  eapply type_Conv.
   - exact sortedT.
   - apply type_Sort; [exact (typing_wf_local inferred)|].
     exact (typing_wf_sort wfΣ canonicalProduct).

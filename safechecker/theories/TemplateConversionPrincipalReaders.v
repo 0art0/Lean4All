@@ -447,7 +447,7 @@ Proof.
    as [nb [sc [sd [D [E [shape rest]]]]]].
  exists nb, sc, sd, D, E. split.
  - rw -shape. exact (template_query_steps query).
- - rw -shape. eapply type_Cumul; [exact inferred| |exact converted].
+ - rw -shape. eapply type_Conv; [exact inferred| |exact converted].
    exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
 Qed.
 
@@ -471,7 +471,7 @@ Proof.
    as [v [args [md [id [shape rest]]]]].
  exists v, args. split.
  - rw -shape. exact (template_query_steps query).
- - rw -shape. eapply type_Cumul; [exact inferred| |exact converted].
+ - rw -shape. eapply type_Conv; [exact inferred| |exact converted].
    exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
 Qed.
 End Exposure.
@@ -515,7 +515,7 @@ Proof.
      assert (results : cumulSpec0 typing Σ Γ Conv (B{0 := a}) (E{0 := a}) (tSort sb)).
      { exact (substitution_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := [vass na sa A])
          (subslet_ass_tip argument) (typing_wf_local codomain) codomains). }
-     exact (type_Cumul Σ Γ _ _ _ _ applied (cumul_typing wfΣ _ Conv _ _ _ results).2 results).
+     exact (type_Conv Σ Γ _ _ _ _ applied (cumul_typing wfΣ _ Conv _ _ _ results).2 results).
  - destruct (annotated_projection_inversion typed)
      as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
    destruct (IHshape Γ _ scrutinee) as [T [source inferred]].

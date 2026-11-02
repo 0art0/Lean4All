@@ -538,7 +538,7 @@ Proof.
  destruct (template_product_cases (trans H)) as [(na & A0 & B0 & eProd)|notProd].
  { (* A product: both operands are eta expanded. *)
    destruct (trans_prod_inv _ _ _ _ eProd) as (sa & sb & C & D & eH & eC & eD). subst H A0 B0.
-   pose proof (leftP := type_Cumul _ _ _ _ _ _ left sortedH convAH).
+   pose proof (leftP := type_Conv _ _ _ _ _ _ left sortedH convAH).
    pose proof (rightP := comparable_product wfΣ hInj Γ na sa sb C D A _ s t u sortedH leftP left right comparable).
    destruct (eta_complete i na sa sb C D s sortedH leftP rightP) as [answer [graph correct]].
    exists answer. split; [|exact correct].

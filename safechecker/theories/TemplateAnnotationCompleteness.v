@@ -55,7 +55,7 @@ Lemma exposed_transport_cert {Γ t A X} (ht : typing Σ Γ t A)
 Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
   destruct (convs s hA) as [hX conv].
-  eapply type_Cumul; [exact ht|exact hX|exact conv].
+  eapply type_Conv; [exact ht|exact hX|exact conv].
 Qed.
 End SortCompleteness.
 

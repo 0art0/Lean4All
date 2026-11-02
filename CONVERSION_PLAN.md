@@ -310,7 +310,7 @@ the application spine, and that is what it took:
 
 `case_branch_type_conv` is the relation above, and the view uses it through
 `branch_body_moved_frame`: the right branch's body is retyped at the LEFT
-branch's type by `type_Cumul` across it. So a predicate may now differ in its
+branch's type by `type_Conv` across it. So a predicate may now differ in its
 RETURN, and `pred_shape` is replaced by `pred_frame`, the four fields a branch
 type reads directly; the two fields it does not are the indices, which only
 the scrutinee's type carries, and the return, which reaches it through the

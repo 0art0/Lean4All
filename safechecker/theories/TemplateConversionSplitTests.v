@@ -149,7 +149,7 @@ Lemma transport_reader_application_typed depth index (inside : index < 2) :
 Proof.
  pose proof (wfΓ := transport_reader_context_wf (Σ := Σ) depth).
  assert (function : typing Σ (transport_reader_context depth) (tRel 0) typed_test_arrow).
- { eapply type_Cumul.
+ { eapply type_Conv.
    - exact (transport_reader_function_typed depth).
    - exact (typed_test_arrow_sorted _ wfΓ).
    - exact (transport_reader_type_conversion wfΣ depth _ wfΓ). }

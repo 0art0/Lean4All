@@ -988,9 +988,9 @@ Proof.
     + exact (prim_hyps_conj_map Σ _ (Δ := Δ) hp
                (fun t T _ ht => ht _ _ hΔ hσ) (fun s => eq_refl) (fun u hu => hu)).
 
-  (* T14. type_Cumul *)
+  (* T14. type_Conv *)
   - intros Γ t A B s ht iht hB ihB cum icum Δ σ hΔ hσ.
-    eapply type_Cumul.
+    eapply type_Conv.
     + eapply iht; tea.
     + exact (ihB _ _ hΔ hσ).
     + exact (icum _ _ hΔ hσ (wf_local_closed_context (typing_wf_local ht))).

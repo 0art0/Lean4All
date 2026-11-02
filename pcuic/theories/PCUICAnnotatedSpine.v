@@ -123,7 +123,7 @@ Lemma type_annotated_lambda_prod {Γ Δ t T s} :
   Σ ;;; Γ |- it_mkLambda_or_LetIn Δ T s t : it_mkProd_or_LetIn Δ s T.
 Proof using wfΣ gc gcc positivity_stable.
   intros ht hT.
-  eapply type_Cumul; [exact (type_annotated_lambda ht hT).1| |].
+  eapply type_Conv; [exact (type_annotated_lambda ht hT).1| |].
   - exact (type_annotated_prod hT).
   - exact (annotated_lambda_type_prod hT).
 Qed.
@@ -208,7 +208,7 @@ Proof using wfΣ gc gcc positivity_stable.
     pose proof (hB' := substitution_let hB).
     assert (hfn : Σ ;;; Γ |- f :
       (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := subst0 σ b}).
-    { eapply type_Cumul; [exact hf|exact hB'|].
+    { eapply type_Conv; [exact hf|exact hB'|].
       eapply cumul_zeta; [exact hj|exact hB|].
       apply type_Sort; [exact (typing_wf_local hB)|exact (typing_wf_sort wfΣ hB)]. }
     rw /subst1 -(subst_app_simpl [subst0 σ b] σ 0) in hfn.

@@ -424,7 +424,7 @@ Proof.
   pose proof (case_type_scrutinee_conv hd hp hs hc hc' cc) as cty.
   assert (hendpoint : typing Σ Γ (tCase ci p c' brs)
     (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)).
-  { eapply type_Cumul; [eapply type_Case; eassumption|exact hsort|].
+  { eapply type_Conv; [eapply type_Case; eassumption|exact hsort|].
     now apply cumul_Sym. }
   destruct (case_branches_comparison_refl hb) as [typs hbr].
   eapply conversion_retype; [exact wfΣ| |exact ht].
@@ -1156,7 +1156,7 @@ Proof.
       (tProj (mkProjection ind md.(ind_npars) k) u pars
         (subst_instance_sort u pd.(proj_sort)) c')
       (subst0 (c :: List.rev pars) pd.(proj_type)@[u])).
-    { eapply type_Cumul; [exact (declared_projection_typing hdp hc' hlen hip)|exact hsort|].
+    { eapply type_Conv; [exact (declared_projection_typing hdp hc' hlen hip)|exact hsort|].
       now apply cumul_Sym. }
     assert (hnode : cumulSpec0 typing Σ Γ Conv
       (tProj (mkProjection ind md.(ind_npars) k) u pars
@@ -1202,12 +1202,12 @@ Proof.
   pose proof (declared_projection_sorting hd hc' hlen hi) as hsort_right.
   assert (hsort_right' : typing Σ Γ
     (subst0 (mkApps fn args :: List.rev pars) pd.(proj_type)@[u]) (tSort s)).
-  { eapply type_Cumul; [exact hsort_right| |].
+  { eapply type_Conv; [exact hsort_right| |].
     - apply type_Sort; [exact (typing_wf_local hc)|exact (typing_wf_sort wfΣ hs)].
     - apply cumul_Sort; [exact (typing_wf_local hc)
       |exact (typing_wf_sort wfΣ hsort_right)|exact (typing_wf_sort wfΣ hs)|exact hcompat]. }
   pose proof (typing_types_comparison wfΣ hright_right hright_left hsort_right') as ctype.
-  apply hr. eapply type_Cumul; [|exact hs|exact ctype].
+  apply hr. eapply type_Conv; [|exact hs|exact ctype].
   eapply type_Proj; eassumption.
 Qed.
 
@@ -1415,7 +1415,7 @@ Proof.
     assert (hnew : typing Σ Γ (mkApp a f) (a.(aa_cod){0 := a.(aa_arg)}))
       by (eapply type_App; eassumption).
     assert (hnew' : typing Σ Γ (mkApp a f) (subst0 [a.(aa_arg)] B'')).
-    { eapply type_Cumul;
+    { eapply type_Conv;
         [exact hnew|exact (cumul_typing wfΣ _ _ _ _ _ cBs).2|exact cBs]. }
     exact (ih Γ (mkApp a f) T (subst0 [a.(aa_arg)] B'') m a.(aa_scod) ht hnew'
       (cumul_typing wfΣ _ _ _ _ _ cBs).2 (arity_concl_subst hm [a.(aa_arg)] 0)).

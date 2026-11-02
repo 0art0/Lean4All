@@ -192,7 +192,7 @@ Proof.
     (tProd na sA sB A B) (tProd na' sA' sB' A' B')
     (tSort (Sort.sort_of_product sA sB)))
     by (eapply cumul_Prod; try eassumption).
-  apply sq. eapply type_Cumul.
+  apply sq. eapply type_Conv.
   - exact inv.2.2.1.
   - eapply type_Prod; [exact hj|exact hB0].
   - eapply cumul_Sym. exact products.
@@ -209,7 +209,7 @@ Proof.
   destruct wfΣ as [w]. destruct hu as [h]. destruct hA as [hA0].
   destruct domains as [cA].
   pose proof (inv := inversion_tApp (wfΣ := w) h).
-  apply sq. eapply type_Cumul.
+  apply sq. eapply type_Conv.
   - exact inv.2.2.2.
   - exact hA0.
   - eapply cumul_Sym. exact cA.
@@ -499,7 +499,7 @@ Proof.
   destruct (prefix_left_sorting hsub hT) as [hleft].
   destruct (prefix_head_conversion hsub hT) as [hc].
   destruct wfΣ as [w]. destruct h as [h'].
-  apply sq. eapply type_Cumul; [exact h'|exact hleft|].
+  apply sq. eapply type_Conv; [exact h'|exact hleft|].
   now apply cumul_Sym.
 Qed.
 
@@ -783,7 +783,7 @@ Proof.
   destruct (letin_definition_typing hu) as [hb'].
   destruct (letin_type_typing ht) as [hB].
   destruct types as [cB].
-  apply sq. eapply type_Cumul; [exact hb'|exact hB|].
+  apply sq. eapply type_Conv; [exact hb'|exact hB|].
   apply cumul_Sym. exact cB.
 Qed.
 
@@ -945,7 +945,7 @@ Proof.
     (tSort d.(dsort))).
   { exact (weakening_cumulSpec0_0 (wfΣ := w) (Γ' := fix_context mfix) wL
       hclΓ c). }
-  apply sq. eapply type_Cumul;
+  apply sq. eapply type_Conv;
     [exact moved|exact hsort|apply cumul_Sym; exact clift].
 Qed.
 
@@ -1239,7 +1239,7 @@ Proof.
   assert (etel : List.rev (ind_telescope md id inst)
                  = List.rev (subst_instance inst md.(ind_params))).
   { now rw /ind_telescope eindices /app_context /=. }
-  apply sq. eapply type_Cumul; [exact hc'|exact hsort|].
+  apply sq. eapply type_Conv; [exact hc'|exact hsort|].
   eapply cumul_Sym. eapply cumul_Ind;
     [exact (typing_wf_local hc)|exact (proj1 (proj1 hd))|exact cu|exact cu'
     |exact instances|rw etel; exact cw].
@@ -2094,7 +2094,7 @@ Proof.
   destruct moved as [hbody]. destruct alpha as [ha]. destruct hd as [hdc].
   destruct cache as [hca]. destruct hL as [hl]. destruct hR as [hr].
   destruct hret as [hc]. destruct hwfb as [hwf]. destruct hsorted as [hs].
-  apply sq. eapply type_Cumul; [exact hbody|exact hs|].
+  apply sq. eapply type_Conv; [exact hbody|exact hs|].
   apply cumul_Sym.
   exact (case_branch_type_body_conv w hdc hca ha
     (typing_wf_sort w hl) (typing_wf_local hl) hl hr hc hwf hs).
@@ -2410,7 +2410,7 @@ Proof.
     case_side_info _ _ c0 _ _ _ _ _ _ _ _ _ => c0 end).
   destruct (case_scrutinee_sorting hd ht) as [hsort].
   destruct wfΣ as [w]. destruct indices as [cw].
-  apply sq. eapply type_Cumul; [exact hc'|exact hsort|].
+  apply sq. eapply type_Conv; [exact hc'|exact hsort|].
   eapply cumul_Sym. eapply cumul_Ind;
     [exact (typing_wf_local hc)|exact hd|exact cu
     |exact cu'|exact einst|exact cw].
@@ -3274,7 +3274,7 @@ Proof.
   apply sq.
   pose proof (moved := context_cumulativity_typing (wfΣ := w)
     (conv_ctx_cumul_ctx ccb0) wL hbody).
-  eapply type_Cumul; [exact moved|exact sortL|].
+  eapply type_Conv; [exact moved|exact sortL|].
   apply cumul_Sym.
   exact (case_branch_type_params_conv w esorts (eq_trans elenR (eq_sym elenL))
     hdc cacheL cacheR aL wL (conv_ctx_cumul_ctx ccb0) ccp hretL hretR cret

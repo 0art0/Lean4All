@@ -168,7 +168,7 @@ Proof.
     + destruct (direct_projection_result declarations p (trans c) (trans H)) eqn:result;
         [|exact I].
       eapply direct_projection_result_sound; [|exact typedH|exact result].
-      eapply type_Cumul; eassumption.
+      eapply type_Conv; eassumption.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 End Correctness.

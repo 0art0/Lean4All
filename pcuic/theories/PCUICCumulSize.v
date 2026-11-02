@@ -1,6 +1,6 @@
 (** Simultaneous induction on typing and typed conversion. Unlike
    [typing_size], [typing_size'] counts the conversion premise of
-   [type_Cumul], allowing the measure to decrease across both relations. *)
+   [type_Conv], allowing the measure to decrease across both relations. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -308,7 +308,7 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
       S (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
             (primitive_typing_hyps_size typing (@typing_size' cf gc) _ _ _ h))
   (** the point of the whole exercise: the conversion derivation is measured *)
-  | type_Cumul _ _ _ _ _ _ h1 h2 c =>
+  | type_Conv _ _ _ _ _ _ h1 h2 c =>
       S (mx (typing_size' _ _ _ _ h1)
          (mx (typing_size' _ _ _ _ h2) (cumulSpec0_size (@typing_size' cf gc) c)))
   end.
@@ -1113,7 +1113,7 @@ Section ConjMapHelpers.
 
 End ConjMapHelpers.
 
-(* Simultaneous induction supplies hypotheses across [type_Cumul] and the
+(* Simultaneous induction supplies hypotheses across [type_Conv] and the
    typing premises of conversion. Nested premises pair derivations with their
    hypotheses; fixpoint cases also receive well-formedness of the extended
    context. *)
@@ -1337,7 +1337,7 @@ Section CombinedInd.
         primitive_typing_hyps TPΣ Σ Γ p ->
         Ptyping Γ (tPrim p) (prim_type p prim_ty)) ->
 
-    (* T14. type_Cumul  -- THE POINT: an IH for the conversion derivation *)
+    (* T14. type_Conv  -- THE POINT: an IH for the conversion derivation *)
     (forall Γ t A B s,
         Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
         Σ ;;; Γ |- B : tSort s -> Ptyping Γ B (tSort s) ->

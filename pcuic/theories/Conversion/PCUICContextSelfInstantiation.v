@@ -150,7 +150,7 @@ Proof.
    cbn in liftedA.
    assert (typedRel : typing Σ (Γ ,,, Δ ,, {|decl_name:=na;decl_body:=body;decl_type:=A;decl_sort:=s|})
       (tRel 0) (lift0 1 A.[unfold_local_definitions Δ])).
-   { eapply type_Cumul.
+   { eapply type_Conv.
      - exact (type_Rel Σ _ 0 _ w eq_refl).
      - exact (cumul_typing wfΣ _ _ _ _ _ liftedA).1.
      - exact (cumul_Sym typing Σ _ _ _ _ _ liftedA). }

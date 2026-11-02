@@ -51,7 +51,7 @@ Proof.
     - apply type_Sort; [exact wfΔ|apply wf_sort_super'; exact wfs].
     - apply cumul_Sort; [exact wfΔ|apply wf_sort_super'; exact wfs'|apply wf_sort_super'; exact wfs|].
       apply compare_sort_super'. exact cs'. }
-  eapply type_Cumul; [exact (type_Prim _ _ (primArray; primArrayModel a') prim_ty cdecl wfΓ hprim hdecl hinv' hp')|exact sorted|].
+  eapply type_Conv; [exact (type_Prim _ _ (primArray; primArrayModel a') prim_ty cdecl wfΓ hprim hdecl hinv' hp')|exact sorted|].
   apply cumul_Sym.
   rw !prim_type_equation_4. cbn zeta. fold s s'.
   change (tSort s) with ((tSort s){0 := a.(array_type)}) at 3.

@@ -212,7 +212,7 @@ Proof.
  rw -!lift_rename in converted.
  assert (function : typing Σ transport_dependent_context (tRel 1)
    (tProd typed_test_name Sort.type0 Sort.type0 (tRel 2) (tRel 3))).
- { eapply type_Cumul.
+ { eapply type_Conv.
    - exact (type_Rel Σ _ 1 transport_dependent_function_decl transport_dependent_context_wf eq_refl).
    - exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
    - exact converted. }

@@ -947,7 +947,7 @@ Proof.
     (tConstruct ind k u (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)))
     (subst (ctx_inst_sub parameters) #|cd.(cstr_args)|
       (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd)@[u])).
-  { eapply type_Cumul; [exact typed|exact sortedRaw|]. exact convertedType. }
+  { eapply type_Conv; [exact typed|exact sortedRaw|]. exact convertedType. }
   clear typed. rename typedRaw into typed.
   pose proof (context_subst_subst_to_extended_list_k (ctx_inst_context_subst parameters))
     as parameterVariables.
@@ -1348,7 +1348,7 @@ Proof.
       destruct (constant_observer_branch_type declared selected side alpha
         wfBranch sortedOld typedX) as [sortedNew convertedType].
       split; [|exact sortedNew].
-      eapply type_Cumul; [|exact sortedNew|now apply cumul_Sym].
+      eapply type_Conv; [|exact sortedNew|now apply cumul_Sym].
       unfold constant_observer_branch; cbn.
       pose proof (All2_length alpha) as lengths.
       rw cstr_branch_context_length in lengths.
@@ -1364,7 +1364,7 @@ Proof.
   assert (wfPredicate : wf_local Σ (Γ ,,, predctx)) by (destruct side; assumption).
   destruct (annotated_constant_application wfPredicate walk typedX)
     as [sortedResult resultConversion].
-  eapply type_Cumul; [|exact typedX|exact resultConversion].
+  eapply type_Conv; [|exact typedX|exact resultConversion].
   exact (type_Case Σ Γ ci' q c (constant_observer_branches brs values)
     p.(pindices) sx md id declared newMotive scrutinee newSide newBranches sortedResult).
 Qed.
@@ -1575,7 +1575,7 @@ Proof.
             (case_branch_type ind md id p br (case_motive predctx p) k cd).2 (tSort sx)).
         split; [exact wfBranch|]. rw branchResult.
         split; [|exact sorted].
-        eapply type_Cumul; [|exact sorted|now apply cumul_Sym].
+        eapply type_Conv; [|exact sorted|now apply cumul_Sym].
         exact (typedBodies k cd selected). }
 
     constructor.
@@ -1586,7 +1586,7 @@ Proof.
   pose proof (case_predicate_ctx_inst (ci := ci) (p := p) wfΓ declared side typedC) as walk.
   destruct (annotated_constant_application wfPredicate walk typedX) as [sorted converted].
   rw -motiveEq in sorted converted.
-  eapply type_Cumul; [|exact typedX|exact converted].
+  eapply type_Conv; [|exact typedX|exact converted].
   exact (type_Case Σ Γ ci p c (unindexed_observer_branches_from_bodies ind md id bodies) indices sx md id
     declared motive typedC side branches sorted).
 Qed.
@@ -2489,7 +2489,7 @@ Proof.
   pose proof (type_Rel Σ (Γ ,,, cd.(cstr_args)@[u]) field (subst_instance u d)
     wfBranch atField) as typedField.
   destruct (cumul_typing wfΣ _ _ _ _ _ reduced) as [sortedMotive sortedFieldType].
-  eapply type_Cumul; [exact typedField|exact sortedMotive|now apply cumul_Sym].
+  eapply type_Conv; [exact typedField|exact sortedMotive|now apply cumul_Sym].
 Qed.
 
 Theorem indexed_field_value_other_branch (injective : Property1 Σ)
@@ -2525,7 +2525,7 @@ Proof.
     atConstructor different relevant consistent noParameters indexAssumptions fields finite noEta
     allowed typedConstructor liftedFallback) as reduced.
   destruct (cumul_typing wfΣ _ _ _ _ _ reduced) as [sortedMotive sortedFallback].
-  eapply type_Cumul; [exact liftedValue|exact sortedMotive|now apply cumul_Sym].
+  eapply type_Conv; [exact liftedValue|exact sortedMotive|now apply cumul_Sym].
 Qed.
 
 (** The generated dependent match returns the selected field, using a
@@ -2661,7 +2661,7 @@ Proof.
             (case_branch_type ind md id p br (case_motive predctx p) k cd).2 (tSort sf)).
         split; [exact wfBranch|]. rw branchResult.
         split; [|exact sorted].
-        eapply type_Cumul; [|exact sorted|now apply cumul_Sym].
+        eapply type_Conv; [|exact sorted|now apply cumul_Sym].
         unfold br, bodies, unindexed_field_value_body; cbn -[lift].
         destruct (Nat.eqb_spec k ctor) as [same|different].
         + subst k. assert (cd = sourceDecl).
@@ -2684,7 +2684,7 @@ Proof.
     as converted.
   rw !lift0_id lift0_context in converted.
   pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as sorted.
-  eapply type_Cumul; [|exact (cumul_typing wfΣ _ _ _ _ _ converted).2|exact converted].
+  eapply type_Conv; [|exact (cumul_typing wfΣ _ _ _ _ _ converted).2|exact converted].
   exact (type_Case Σ Γ ci p c (unindexed_observer_branches_from_bodies ind md id bodies) indices sf md id
     declared motive typedC side branches sorted).
 Qed.

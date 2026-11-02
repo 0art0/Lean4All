@@ -2990,7 +2990,7 @@ Section Sound.
     - (* type_Prim *)
       intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
         rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end.
-    - (* type_Cumul *)
+    - (* type_Conv *)
       intros Γ t A B s _ Xt _ _ _ [hAB]. pose proof Xt as [[hwt [ht htk]] _].
       apply ptyx_intro; [|exact Xt.2.1|exact Xt.2.2.1|].
       2: { destruct Xt as [_ [_ [_ [hht]]]]. constructor. intros v γ hv hγ.

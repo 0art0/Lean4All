@@ -814,7 +814,7 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
     typing Σ Γ t A ->
     Σ ;;; Γ ⊢ t ≤s[pb] t : A
 
-(* Close conversion under a change of type, matching [type_Cumul]. *)
+(* Close conversion under a change of type, matching [type_Conv]. *)
 | cumul_Cumul : forall t u A B s,
     Σ ;;; Γ ⊢ t ≤s[pb] u : A ->
     typing Σ Γ B (tSort s) ->
@@ -1018,7 +1018,7 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     #|args| = ind_npars mdecl ->
     (* Sorting the instantiated projection type supports substitution
-       congruence and the final [type_Cumul] on the right-hand projection. *)
+       congruence and the final [type_Conv] on the right-hand projection. *)
     typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
     (* The parameters are ON the node, so they are duplicated data: the two
        lists are walked along the inductive's declared parameters, at the
@@ -1098,7 +1098,7 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
     lift_typing typing Σ Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
     typing Σ (Γ ,, vdef na sA a A) t B ->
     (* As at [cumul_beta]: the sort of the body's type, which is what
-       [type_LetIn] plus one [type_Cumul] needs to retype the redex. *)
+       [type_LetIn] plus one [type_Conv] needs to retype the redex. *)
     typing Σ (Γ ,, vdef na sA a A) B (tSort sB) ->
     Σ ;;; Γ ⊢ tLetIn na sA a A t B ≤s[pb] t {0 := a} : B {0 := a}
 

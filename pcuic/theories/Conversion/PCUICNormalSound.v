@@ -418,7 +418,7 @@ Proof.
   intros ws e h.
   pose proof (typing_wf_local h) as wfΓ.
   pose proof (typing_wf_sort wfΣ h) as ws'.
-  eapply type_Cumul; [exact h|apply type_Sort; [exact wfΓ|exact ws]|].
+  eapply type_Conv; [exact h|apply type_Sort; [exact wfΓ|exact ws]|].
   apply sort_eqb_conv; [exact wfΓ|exact ws'|exact ws|].
   now apply normal_sort_eqb_sym.
 Qed.
@@ -706,7 +706,7 @@ Proof.
     + exact (typing_retype_sort_eqb ws e ha).
     + exact (conv_retype_sort_eqb (typing_wf_local t) ws ws' e hc).
   - intros a ea. destruct (IHh3 a ea) as [ha hc]. split.
-    + eapply type_Cumul; [exact ha|exact IHh1.1|].
+    + eapply type_Conv; [exact ha|exact IHh1.1|].
       now apply cumul_Sym.
     + eapply cumul_Cumul; [|exact IHh1.1|now apply cumul_Sym].
       eapply cumul_Trans; [exact (typing_closed_context IHh2.1)|exact IHh2.2|exact hc].
@@ -720,7 +720,7 @@ Proof.
   - rw read_normal_instance_encode. intros a ea. inversion ea; subst.
     split; [exact t|now apply cumul_Refl].
   - intros a ea. destruct (IHh1 a ea) as [ha hc]. split.
-    + eapply type_Cumul; [exact ha|exact t0|exact IHh2.2].
+    + eapply type_Conv; [exact ha|exact t0|exact IHh2.2].
     + eapply cumul_Cumul; [exact hc|exact t0|exact IHh2.2].
 Qed.
 
@@ -1944,7 +1944,7 @@ Proof.
     (B{0 := a}) T hPath hStep) as hStepT.
   pose proof (cumul_typing wfΣ _ _ _ _ _ hStepT).2 as hMid.
   assert (huLeft : typing Σ Γ (tApp na' sa' sb' A' B' g b) (B{0 := a})).
-  { eapply type_Cumul; [exact hu|exact (cumul_typing wfΣ _ _ _ _ _ cRes).1|].
+  { eapply type_Conv; [exact hu|exact (cumul_typing wfΣ _ _ _ _ _ cRes).1|].
     now apply cumul_Sym. }
   pose proof (typing_along_cumul_path Γ
     (tApp na' sa' sb' A' B' g b) (B{0 := a}) T hPath huLeft) as huT.
@@ -2391,7 +2391,7 @@ Proof.
   intros hd cu cv euv hpar hargs hx.
   pose proof (typing_wf_local hx) as hwΓ.
   pose proof (type_Ind Σ Γ ind u params md id hwΓ hd cu hpar) as hindL.
-  eapply type_Cumul; [exact hx|exact hindL|].
+  eapply type_Conv; [exact hx|exact hindL|].
   apply cumul_Sym.
   eapply cumul_Ind; try eassumption.
   (* [typed_cumul] carries the conversion boundary beside the conversion *)
@@ -2467,7 +2467,7 @@ Proof.
     as cField.
   assert (hRightU : typing Σ Γ (tProj p v params' sv x)
     (subst0 (x :: List.rev params') pd.(proj_type)@[u])).
-  { eapply type_Cumul; [exact hRight|exact hSortU'|].
+  { eapply type_Conv; [exact hRight|exact hSortU'|].
     now apply cumul_Sym. }
   pose proof (cumul_typing wfΣ _ _ _ _ _ cStep).2 as hMidAtLeft.
   pose proof (typing_unique_path wfΣ Γ (tProj p u params' su x)
@@ -2858,7 +2858,7 @@ Proof.
   assert (hActualCod : typing Σ (Γ ,, vass na sa Dom)
     (tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
       (lift0 1 g) (tRel 0)) Cod).
-  { eapply type_Cumul; [exact hActual|exact tCod|].
+  { eapply type_Conv; [exact hActual|exact tCod|].
     now apply cumul_Sym. }
   (* the two nodes differ in their annotations alone, which is the
      application's own congruence *)
@@ -2899,7 +2899,7 @@ Proof.
   pose proof (normal_product_comparison_from_components wfΣ
     hj tPi tPi' hCod er cDom cCod eSA eSB eS eS') as cPi.
   assert (tgLeft : typing Σ Γ g (tProd na sa sb Dom Cod)).
-  { eapply type_Cumul; [exact tg|exact tPi|now apply cumul_Sym]. }
+  { eapply type_Conv; [exact tg|exact tPi|now apply cumul_Sym]. }
   pose proof (normal_eta_app_component_transport wfΣ Γ na sa sb
     Dom Dom' Cod Cod' g hCod tgLeft cDom cCod) as cComponents.
   pose proof (cumul_typing wfΣ _ _ _ _ _ cComponents).2 as tIntermediate.
@@ -3257,7 +3257,7 @@ Proof.
   destruct (normal_derivation_proof_sound Σ _ hu q eq_refl) as [huB _].
   pose proof (normal_ctx_bridge_typing wfΣ hm huB) as huBΓ.
   assert (huA : typing Σ Γ u A).
-  { eapply type_Cumul; [exact huBΓ|
+  { eapply type_Conv; [exact huBΓ|
       exact (deep_type_has_type Σ Γ A p sSProp hA)|].
     now apply cumul_Sym. }
   assert (cProof : cumulSpec0 typing Σ Γ Conv t u A)
@@ -3456,7 +3456,7 @@ Proof.
        exact (deep_type_has_type Σ _ _ _ _ hfield')|exact hsort']. }
   assert (htw : typing Σ Γ (tProj p v params' field_sort c')
     (subst0 (c' :: List.rev params') (proj_type pd')@[u])).
-  { eapply type_Cumul;
+  { eapply type_Conv;
       [exact (normal_ctx_bridge_typing wfΣ hm htwΔ)|exact hM0su|].
     now apply cumul_Sym. }
   pose proof (cumul_typing wfΣ _ _ _ _ _ cStep) as [htA0 htMidA0].
@@ -3853,7 +3853,7 @@ Proof.
        pose proof (wfΔ := typing_wf_local hT');
        assert (hTat : typing Σ (Γ ,,, subst_instance_at u v Θ) T@[v]
          (tSort sd@[u]))
-         by (eapply type_Cumul;
+         by (eapply type_Conv;
                [exact hT'|apply type_Sort; [exact wfΔ|exact wsu]|
                 apply cumul_Sort;
                   [exact wfΔ|exact (typing_wf_sort wfΣ hT')|exact wsu|

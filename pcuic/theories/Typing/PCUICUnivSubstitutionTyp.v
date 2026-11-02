@@ -613,9 +613,9 @@ Proof using All.
       * cbn. apply All_map. eapply All_impl; [exact hvals|].
         intros x [_ ih]. exact (ih _ _ cu).
 
-  (* T14. type_Cumul *)
+  (* T14. type_Conv *)
   - intros Γ t A B s ht iht hB ihB cum icum u univs cu.
-    eapply type_Cumul.
+    eapply type_Conv.
     + exact (iht _ _ cu).
     + exact (ihB _ _ cu).
     + exact (icum _ _ cu).

@@ -147,7 +147,7 @@ Proof using wfΣ gc gcc positivity_stable.
   { eapply cumul_Ind; [exact hw|exact (proj1 (proj1 hd))|exact hu|exact hu
       |reflexivity|].
     now rw htel. }
-  eapply type_Cumul; [exact hc'| |exact hconv].
+  eapply type_Conv; [exact hc'| |exact hconv].
   eapply type_Ind; [exact hw|exact (proj1 (proj1 hd))|exact hu|].
   now rw htel.
 Qed.
@@ -267,7 +267,7 @@ Proof using wfΣ gc gcc positivity_stable.
   { eapply cumul_Ind; [exact hw|exact (proj1 (proj1 hd))|exact hu|exact hu'
       |exact hui|exact (cumul_ctx_inst_impl hargs' (fun _ _ _ h => h.1))]. }
   split.
-  - eapply type_Cumul; [exact hc'|exact (snd hept)|exact hconv].
+  - eapply type_Conv; [exact hc'|exact (snd hept)|exact hconv].
   - (* the right arguments, walked at the RIGHT instance *)
     destruct (conv_boundary_ind_telescope hw (proj1 (proj1 hd)) hu) as [hwu _].
     destruct (conv_boundary_ind_telescope hw (proj1 (proj1 hd)) hu') as [hwu' _].
@@ -374,7 +374,7 @@ Proof using wfΣ gc gcc positivity_stable.
     { eapply type_Proj;
         [exact hd|exact hu'|exact hc''|exact hlen'|exact hi''|exact htsortU's
         |exact hsortU']. }
-    eapply type_Cumul; [exact ht'|exact hs|]. now apply cumul_Sym.
+    eapply type_Conv; [exact ht'|exact hs|]. now apply cumul_Sym.
 Qed.
 
 End ProjectionConversionBoundary.
@@ -513,7 +513,7 @@ Proof using All.
   rw -(hinst u hu) in hAconv.
   assert (hargL : Σ ;;; Γ |- arg
       : subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
-  { eapply type_Cumul; [exact hargR|exact hsort|].
+  { eapply type_Conv; [exact hargR|exact hsort|].
     apply cumul_Sym. exact hAconv. }
   split; [exact hargL|].
   eapply cumul_proj;

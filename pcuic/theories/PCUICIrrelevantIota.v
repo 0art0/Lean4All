@@ -206,7 +206,7 @@ Proof using All.
       constructor; [|constructor]. split; [reflexivity|].
       cbn zeta. rw projection_branch_context. split; [exact canonical_branch_wf|].
       split; [|exact hbt].
-      eapply type_Cumul; [exact hv'|exact hbt|]. apply cumul_Sym. exact hbeta. }
+      eapply type_Conv; [exact hv'|exact hbt|]. apply cumul_Sym. exact hbeta. }
   pose proof (hi := case_predicate_ctx_inst (ci := ci_br) (p := projection_predicate X sSProp)
     (typing_wf_local hc) hd hside' hc).
   pose proof (hw := typing_wf_local hm).
@@ -216,7 +216,7 @@ Proof using All.
     case_type predctx (projection_predicate X sSProp) indices c).
   { exact (type_Case Σ Γ ci_br (projection_predicate X sSProp) c _ indices sSProp
       md id hd hm hc hside' hb hct). }
-  eapply type_Cumul; [exact ht|exact hX|exact hcst].
+  eapply type_Conv; [exact ht|exact hX|exact hcst].
 Qed.
 
 Let projections Δ := make_projections ci_br c p.(pparams) p.(pindices) p.(puinst)
@@ -305,7 +305,7 @@ Proof using wfΣ gc gcc positivity_stable.
   change (Σ ;;; Γ |- subst0 σ (lift0 #|cbty.1| (case_type predctx p indices c)) : tSort s) in hres.
   rw (simpl_subst_k σ (case_type predctx p indices c) 0 #|cbty.1|
     (eq_sym (subslet_length hsub))) in hres.
-  eapply type_Cumul; [exact ht|exact hres|].
+  eapply type_Conv; [exact ht|exact hres|].
   apply cumul_Sym. exact he.
 Qed.
 

@@ -96,7 +96,7 @@ Proof using All.
   - unfold direct_sort, direct_head. eapply direct_bind_some; [exact executed|].
     eapply direct_bind_some; [exact exposed|apply hasdef_ret].
   - split; [|exact same].
-    apply sq. eapply type_Cumul; [exact inferred_type|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+    apply sq. eapply type_Conv; [exact inferred_type|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
 Qed.
 
 Lemma direct_arguments_accepts Γ Δ subs args inputs

@@ -307,7 +307,7 @@ Proof.
            match goal with h : cumulSpec0 _ _ _ _ _ _ _ × _ |- _ => destruct h as (convLifted & _) end.
            pose proof (typeRLift := weakening Σ Γ Δ _ _ wfΣ wfExtended typeR). cbn [lift] in typeRLift.
            pose proof (cmp := sort_of_type_unique wfΣ hNorm hInj typeRLift (cumul_typing wfΣ _ _ _ _ _ convLifted).2).
-           pose proof (typeR' := type_Cumul _ _ _ _ _ _ typeR sortL
+           pose proof (typeR' := type_Conv _ _ _ _ _ _ typeR sortL
              (cumul_Sort _ _ _ _ _ _ (typing_wf_local typeL) (typing_wf_sort wfΣ typeR) (typing_wf_sort wfΣ typeL) cmp)).
            pose proof (unlifted := conversion_strengthening0 wfΣ hInj hNorm hComparison _ _ _ _ _ _ _ wfExtended typeL typeR' sortL convLifted).
            exact (proj2 correct (sq unlifted)).

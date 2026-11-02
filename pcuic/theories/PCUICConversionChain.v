@@ -63,7 +63,7 @@ Proof.
   induction ch as [X|X Y Z [s st] ch IH]; cbn.
   - intros _ t ht. exact ht.
   - intros [hY hch] t ht. apply (IH hch t).
-    eapply type_Cumul; eassumption.
+    eapply type_Conv; eassumption.
 Qed.
 
 Lemma cumul_chain_with_sortings {cf : checker_flags} {gc : GuardChecker} {Σ Γ X Y}

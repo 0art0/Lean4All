@@ -2481,7 +2481,7 @@ Proof.
  - change (csize parent4_1 + csize parent4_2 + csize parent6 + csize parent7 <
      S (csize parent1 + csize parent2 + csize parent3 +
        S (csize parent4_1 + csize parent4_2) + csize parent5 + csize parent6 + csize parent7 + csize parent8)). lia. - exact (cumul_typing wfΣ _ Conv _ _ _ c).2.
- - eapply type_Cumul; [exact t|exact (cumul_typing wfΣ _ Conv _ _ _ c).2|exact c].
+ - eapply type_Conv; [exact t|exact (cumul_typing wfΣ _ Conv _ _ _ c).2|exact c].
  - assumption.
 Qed.
 End Views.
@@ -2560,7 +2560,7 @@ Proof.
  destruct (property1_product_injective hInj Γ na nb sa sc sb sd D F E G sT sU sT
    sorted_left sorted_common types) as [names [_ [_ [_ [_ [domains codomains]]]]]].
  split; [exact names|]. apply sq.
- eapply type_Cumul; [exact argument_common|exact domain|now apply cumul_Sym].
+ eapply type_Conv; [exact argument_common|exact domain|now apply cumul_Sym].
 Qed.
 End Typing.
 

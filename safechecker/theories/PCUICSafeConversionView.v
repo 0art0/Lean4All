@@ -5105,10 +5105,10 @@ Proof.
     pose (converted := map_squash snd judgement).
     assert (ht' : ∥ typing Σ Γ t A' ∥).
     { destruct ht as [typed], sorted as [sorted], converted as [converted].
-      apply sq. eapply type_Cumul; eassumption. }
+      apply sq. eapply type_Conv; eassumption. }
     assert (hu' : ∥ typing Σ Γ u A' ∥).
     { destruct hu as [typed], sorted as [sorted], converted as [converted].
-      apply sq. eapply type_Cumul; eassumption. }
+      apply sq. eapply type_Conv; eassumption. }
     pose (q := {| eta_context := Γ; eta_type := A'; eta_sort := s; eta_sorted := sorted |}).
     destruct (later q ltac:(unfold recursive_eta_problem_step; exact (eta_type_reduction _ _ _ step))
       t u ht' hu') as [[yes|e no]|].
@@ -7913,12 +7913,12 @@ Proof.
   { pose proof hl as actual. destruct actual as [actual].
     pose proof sorted as target. destruct target as [target].
     pose proof converted as conv. destruct conv as [conv].
-    apply sq. eapply type_Cumul; [exact actual|exact target|exact conv]. }
+    apply sq. eapply type_Conv; [exact actual|exact target|exact conv]. }
   assert (hu1 : ∥ typing Σ Γ right A1 ∥).
   { pose proof hr as actual. destruct actual as [actual].
     pose proof sorted as target. destruct target as [target].
     pose proof converted as conv. destruct conv as [conv].
-    apply sq. eapply type_Cumul; [exact actual|exact target|exact conv]. }
+    apply sq. eapply type_Conv; [exact actual|exact target|exact conv]. }
   pose (parent := {| problem_context := Γ; problem_left := t; problem_right := u;
     problem_type := A; problem_sort := s; problem_kind := CompareValue;
     problem_left_typed := ht; problem_right_typed := hu; problem_type_sorted := hAs |}).
@@ -8487,11 +8487,11 @@ Proof.
   assert (left : ∥ typing Σ parent.(problem_context) parent.(problem_left) A ∥).
   { pose proof parent.(problem_left_typed) as [subject].
     pose proof sorted as [target]. pose proof converted as [conversion]. apply sq.
-    eapply type_Cumul; [exact subject|exact target|exact conversion]. }
+    eapply type_Conv; [exact subject|exact target|exact conversion]. }
   assert (right : ∥ typing Σ parent.(problem_context) parent.(problem_right) A ∥).
   { pose proof parent.(problem_right_typed) as [subject].
     pose proof sorted as [target]. pose proof converted as [conversion]. apply sq.
-    eapply type_Cumul; [exact subject|exact target|exact conversion]. }
+    eapply type_Conv; [exact subject|exact target|exact conversion]. }
   pose (residual := view_problem_after_type_step parent A left right sorted).
   pose (smaller := view_problem_after_type_step_lower parent A left right sorted
     step converted value nonproof supported).
@@ -8969,11 +8969,11 @@ Proof.
  assert (left : ∥ typing Σ parent.(problem_context) parent.(problem_left) A ∥).
  { pose proof parent.(problem_left_typed) as [subject].
    pose proof sorted as [target]. pose proof converted as [conversion]. apply sq.
-   eapply type_Cumul; [exact subject|exact target|exact conversion]. }
+   eapply type_Conv; [exact subject|exact target|exact conversion]. }
  assert (right : ∥ typing Σ parent.(problem_context) parent.(problem_right) A ∥).
  { pose proof parent.(problem_right_typed) as [subject].
    pose proof sorted as [target]. pose proof converted as [conversion]. apply sq.
-   eapply type_Cumul; [exact subject|exact target|exact conversion]. }
+   eapply type_Conv; [exact subject|exact target|exact conversion]. }
  pose (residual := view_problem_after_type_step parent A left right sorted).
  pose (smaller := forest_after_type_step_lower parent A left right sorted step converted value nonproof supported).
  destruct (later residual eq_refl smaller) as [yes|error no].
@@ -11329,12 +11329,12 @@ Proof.
   { pose proof hl as actual. destruct actual as [actual].
     pose proof sorted as target. destruct target as [target].
     pose proof converted as conv. destruct conv as [conv].
-    apply sq. eapply type_Cumul; [exact actual|exact target|exact conv]. }
+    apply sq. eapply type_Conv; [exact actual|exact target|exact conv]. }
   assert (hu1 : ∥ typing Σ Γ right A1 ∥).
   { pose proof hr as actual. destruct actual as [actual].
     pose proof sorted as target. destruct target as [target].
     pose proof converted as conv. destruct conv as [conv].
-    apply sq. eapply type_Cumul; [exact actual|exact target|exact conv]. }
+    apply sq. eapply type_Conv; [exact actual|exact target|exact conv]. }
   pose (parent := {| problem_context := Γ; problem_left := t; problem_right := u;
     problem_type := A; problem_sort := s; problem_kind := CompareValue;
     problem_left_typed := ht; problem_right_typed := hu; problem_type_sorted := hAs |}).
@@ -13055,11 +13055,11 @@ Proof.
    assert (left : ∥ typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) A ∥).
    { pose proof parent.(origin_request).(problem_left_typed) as [subject].
      pose proof sorted as [target]. pose proof converted as [conversion]. apply sq.
-     exact (type_Cumul Σ _ _ _ _ _ subject target conversion). }
+     exact (type_Conv Σ _ _ _ _ _ subject target conversion). }
    assert (right : ∥ typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_right) A ∥).
    { pose proof parent.(origin_request).(problem_right_typed) as [subject].
      pose proof sorted as [target]. pose proof converted as [conversion]. apply sq.
-     exact (type_Cumul Σ _ _ _ _ _ subject target conversion). }
+     exact (type_Conv Σ _ _ _ _ _ subject target conversion). }
    pose (child := origin_after_left_type_step parent A left right sorted).
    destruct (option_map (retained_value_decision child.(origin_request) eq_refl)
      (later child (origin_after_left_type_step_lower parent A left right sorted step converted value nonproof supported)))
@@ -13077,7 +13077,7 @@ Proof.
    assert (typed : ∥ typing Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) A ∥).
    { pose proof parent.(request_origin).(origin_right_typed) as [subject].
      pose proof sorted as [target]. pose proof converted as [conversion]. apply sq.
-     exact (type_Cumul Σ _ _ _ _ _ subject target conversion). }
+     exact (type_Conv Σ _ _ _ _ _ subject target conversion). }
    pose (child := origin_after_right_type_step parent A typed sorted).
    exact (option_map (retained_value_decision parent.(origin_request) value)
      (later child (origin_after_right_type_step_lower parent A typed sorted step converted value nonproof supported))).
@@ -14059,7 +14059,7 @@ Lemma retype_by_conv {Γ t A A' s} (ht : ∥ typing Σ Γ t A' ∥)
   ∥ typing Σ Γ t A ∥.
 Proof.
   destruct ht as [ht], c as [c], hA as [hA]. apply sq.
-  exact (type_Cumul _ _ _ _ _ _ ht hA (cumul_Sym typing Σ Γ Conv _ _ _ c)).
+  exact (type_Conv _ _ _ _ _ _ ht hA (cumul_Sym typing Σ Γ Conv _ _ _ c)).
 Qed.
 
 Lemma universe_eqb_sorts {u u'} (e : normal_universe_eqb Σ u u' = true) :

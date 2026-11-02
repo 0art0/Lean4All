@@ -1440,7 +1440,7 @@ Proof.
  destruct (case_scrutinee (sq wfΣ) declared left) as [typedL].
  destruct (case_scrutinee (sq wfΣ) declared right) as [typedR].
  destruct (case_scrutinee_sorting (sq wfΣ) declared left) as [sorted].
- destruct indices as [walk]. apply sq. eapply type_Cumul; [exact typedR|exact sorted|].
+ destruct indices as [walk]. apply sq. eapply type_Conv; [exact typedR|exact sorted|].
  eapply cumul_Sym. eapply cumul_Ind;
    [exact (typing_wf_local typedL)|exact declared|exact cu|exact cu'|exact instances|exact walk].
 Qed.

@@ -261,6 +261,6 @@ Example actual_type_Prim_preserved : actual_native_type_Prim = annotated_Prim :=
 Example quoted_type_Prim_preserved : original_Prim = annotated_Prim := eq_refl.
 MetaRocq Run (t <- tmEval lazy (source_constructor_type 14) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "original_Cumul" ty).
 MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 14)) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "annotated_Cumul" ty).
-Definition actual_native_type_Cumul := ltac:(let T := type of (@PCUICTyping.type_Cumul) in exact T).
+Definition actual_native_type_Cumul := ltac:(let T := type of (@PCUICTyping.type_Conv) in exact T).
 Example actual_type_Cumul_preserved : actual_native_type_Cumul = annotated_Cumul := eq_refl.
 Example quoted_type_Cumul_preserved : original_Cumul = annotated_Cumul := eq_refl.

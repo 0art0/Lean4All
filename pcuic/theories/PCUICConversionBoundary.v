@@ -131,7 +131,7 @@ Lemma conv_boundary_Cumul {Γ t u A B s} :
   conv_boundary Γ t u B.
 Proof using Type.
   intros [ht hu] hB hAB.
-  split; (eapply type_Cumul; [eassumption|exact hB|exact hAB]).
+  split; (eapply type_Conv; [eassumption|exact hB|exact hAB]).
 Qed.
 
 (* ========================================================================= *)
@@ -178,7 +178,7 @@ Lemma conv_boundary_Sort {Γ s s'} :
 Proof using Type.
   intros hΓ hs hs' hss'.
   split; [|now apply type_Sort].
-  eapply type_Cumul with (A := tSort (Sort.super s))
+  eapply type_Conv with (A := tSort (Sort.super s))
                          (s := Sort.super (Sort.super s')).
   - now apply type_Sort.
   - apply type_Sort; [exact hΓ|now apply wf_sort_super'].
@@ -367,7 +367,7 @@ Proof using wfΣ gc gcc positivity_stable.
   cbn in hs.
   assert (hl : lookup_env Σ.1 c = Some (ConstantDecl decl)).
   { unshelve eapply declared_constant_to_gen in hd; tea. }
-  eapply type_Cumul.
+  eapply type_Conv.
   - now eapply type_Const.
   - exact (conv_boundary_decl_sorting hw hl hs hu).
   - exact (conv_boundary_decl_type_conv hw hl hs hu hu' hc).
@@ -606,7 +606,7 @@ Proof using wfΣ gc gcc positivity_stable.
     exact (ctx_inst_instances (conv_boundary_ind_lookup hd) hu hu' he hw
              (conv_boundary_ind_telescope_decl hd) hargs'). }
   split; [now eapply type_Ind|].
-  eapply type_Cumul.
+  eapply type_Conv.
   - now eapply type_Ind.
   - exact (type_Sort Σ Γ _ hw wsu).
   - apply cumul_Sort; try assumption.
@@ -665,7 +665,7 @@ Proof using wfΣ gc gcc positivity_stable.
   rw esort in ce.
   rw (cstr_concl_subst hu hcss) (cstr_concl_subst hu' hcss') in ce.
   split; [now eapply type_Construct|].
-  eapply type_Cumul; [now eapply type_Construct|exact hT|].
+  eapply type_Conv; [now eapply type_Construct|exact hT|].
   apply cumul_Sym. eapply cumul_Trans; [exact (wf_local_closed_context hw)|exact cT|].
   exact ce.
 Qed.
@@ -852,7 +852,7 @@ Qed.
     { eapply typing_sort_move; [exact wsB|exact wsB'|exact esB|exact wfext'|].
       exact (context_cumulativity_typing hcc wfext' hB'). }
     assert (hu'' : Σ ;;; Γ |- u' : A')
-      by (eapply type_Cumul; [exact hu'|exact hA'|exact cA]).
+      by (eapply type_Conv; [exact hu'|exact hA'|exact cA]).
     (* The right head is retyped at the RIGHT node's product, annotations
        included, and [cumul_Prod] is what carries it there. *)
     assert (hprod : Σ ;;; Γ |- tProd na' sA' sB' A' B'
@@ -862,10 +862,10 @@ Qed.
         |now apply compare_sort_sym', compare_sort_product'|exact wfΓ|].
       eapply type_Prod; [exact hj'|exact hB'']. }
     assert (ht'' : Σ ;;; Γ |- t' : tProd na' sA' sB' A' B').
-    { eapply type_Cumul; [exact ht'|exact hprod|].
+    { eapply type_Conv; [exact ht'|exact hprod|].
       eapply cumul_Prod; [exact eqna|exact esA|exact wsA'|exact esB|exact wsB'
                          |exact hj|exact cA|exact cB]. }
-    eapply type_Cumul.
+    eapply type_Conv.
     - eapply type_App; [exact hj'|exact hB''|exact ht''|exact hu''].
     - exact (substitution0 (wfΣ := wfΣ) hB hu).
     - eapply cumul_Sym. exact (conv_boundary_subst0_cong hB cB hu hu' cu).
@@ -926,11 +926,11 @@ Proof using wfΣ gc gcc positivity_stable.
   assert (hB'' : Σ ;;; Γ ,, vass na' sA' A' |- B' : tSort sB').
   { eapply typing_sort_move; [exact wsB|exact wsB'|exact esB|exact wfext'|].
     exact (context_cumulativity_typing hcc wfext' hB'). }
-  eapply type_Cumul with (A := tProd na' sA' sB' A' B')
+  eapply type_Conv with (A := tProd na' sA' sB' A' B')
                          (s := Sort.sort_of_product sA sB).
   - eapply type_Lambda; [exact hj'|exact hB''|].
     refine (context_cumulativity_typing hcc wfext' _).
-    eapply type_Cumul; [exact ht'|exact hB'|exact cB].
+    eapply type_Conv; [exact ht'|exact hB'|exact cB].
   - eapply type_Prod; [exact hj|exact hB].
   - eapply cumul_Sym.
     eapply cumul_Prod; [exact eqna|exact esA|exact wsA'|exact esB|exact wsB'
@@ -967,7 +967,7 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (wfΓ := typing_wf_local hA).
   pose proof (ws := typing_wf_sort wfΣ hA).
   assert (ht'' : Σ ;;; Γ |- t' : A')
-    by (eapply type_Cumul; [exact ht'|exact hA'|exact cA]).
+    by (eapply type_Conv; [exact ht'|exact hA'|exact cA]).
   assert (ct' : cumulSpec0 typing Σ Γ Conv t' t A').
   { eapply cumul_Cumul; [|exact hA'|exact cA].
     eapply cumul_Sym. exact ct. }
@@ -977,7 +977,7 @@ Proof using wfΣ gc gcc positivity_stable.
     + now symmetry.
     + now apply compare_sort_sym'.
     + (* the body's conversion, at the LEFT declaration's type *)
-      split; [exact ct'|]. eapply type_Cumul; [exact ht|exact hA'|exact cA].
+      split; [exact ct'|]. eapply type_Conv; [exact ht|exact hA'|exact cA].
     + (* the two types, compared at the sort the LEFT pair records, which is
          the RIGHT declaration's [s'] *)
       split.
@@ -1011,17 +1011,17 @@ Proof using wfΣ gc gcc positivity_stable.
   (* the subslet that instantiates the let on the LEFT *)
   pose proof (hsl := subslet_def_tip (na := na) (sT := s) ht).
   split; [now eapply type_LetIn|].
-  eapply type_Cumul with (A := B' {0 := t'}) (s := s2).
+  eapply type_Conv with (A := B' {0 := t'}) (s := s2).
   - eapply type_LetIn.
     + destruct hj as [_ (s0 & _ & [[e hrel]])]. cbn in e. subst s0.
       rw /eq_binder_annot in eqna. rw -eqna.
       refine (_, (s'; ((typing_sort_move ws ws' eqs (typing_wf_local hA) hA'),
                        (box (conj eq_refl _))))).
       2:{ rw -(compare_sort_relevance eqs). exact hrel. }
-      eapply type_Cumul; [exact ht'|exact hA'|exact cA].
+      eapply type_Conv; [exact ht'|exact hA'|exact cA].
     + exact (context_cumulativity_typing hcc wf' hB').
     + refine (context_cumulativity_typing hcc wf' _).
-      eapply type_Cumul; [exact hu'|exact hB'|exact cB].
+      eapply type_Conv; [exact hu'|exact hB'|exact cB].
   - exact (substitution (Δ := []) hsl hB).
   - eapply cumul_Sym.
     eapply cumul_Trans; [exact (wf_local_closed_context wfΓ)| |].
@@ -1036,7 +1036,7 @@ Proof using wfΣ gc gcc positivity_stable.
       { refine (conv_subslet2_def Γ [] [] [] [] na na' s s' A A' t t'
                   (conv_subslet2_nil Γ) _ _ _); rw !subst_empty.
         - exact ht.
-        - eapply type_Cumul; [exact ht'|exact hA'|exact cA].
+        - eapply type_Conv; [exact ht'|exact hA'|exact cA].
         - exact ct. }
       rw !subst_empty in hsl2.
       exact (typing_subst_congr_list2 (Δ := [vdef na s t A])
@@ -1051,7 +1051,7 @@ Qed.
 (*  types differ, being the two definitions' declared types, and              *)
 (*  [cumul_mfixpoint] compares exactly those, at the sort the definition      *)
 (*  records; [on_def_type] now sorts a definition's type AT that sort, so the *)
-(*  [type_Cumul] that brings the right endpoint over has its sort to hand.    *)
+(*  [type_Conv] that brings the right endpoint over has its sort to hand.    *)
 (* ------------------------------------------------------------------------- *)
 
 (** The declared type of one definition of a well formed mfixpoint, at the sort
@@ -1084,7 +1084,7 @@ Proof using wfΣ gc.
   intros hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 hwf1 hwf2 hmf hob1 hob2.
   split; [now eapply type_Fix|].
   destruct (All2_nth_error_Some _ _ hmf hnth) as [decl' [hnth' hd]].
-  eapply type_Cumul with (A := decl'.(dtype)) (s := decl.(dsort)).
+  eapply type_Conv with (A := decl'.(dtype)) (s := decl.(dsort)).
   - now eapply type_Fix.
   - exact (conv_boundary_dtype_sorting hty1 hnth).
   - eapply cumul_Sym. exact hd.1.
@@ -1106,7 +1106,7 @@ Proof using wfΣ gc.
   intros hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 hwf1 hwf2 hmf.
   split; [now eapply type_CoFix|].
   destruct (All2_nth_error_Some _ _ hmf hnth) as [decl' [hnth' hd]].
-  eapply type_Cumul with (A := decl'.(dtype)) (s := decl.(dsort)).
+  eapply type_Conv with (A := decl'.(dtype)) (s := decl.(dsort)).
   - now eapply type_CoFix.
   - exact (conv_boundary_dtype_sorting hty1 hnth).
   - eapply cumul_Sym. exact hd.1.

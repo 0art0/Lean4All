@@ -422,7 +422,7 @@ Proof.
   - eapply type_Fix; eauto with cp.
   - eapply type_CoFix; eauto with cp.
   - eapply type_Prim; eauto with cp.
-  - eapply type_Cumul; eauto with cp.
+  - eapply type_Conv; eauto with cp.
   (* --- the 30 cumulSpec0 constructors --------------------------------- *)
   - eapply cumul_Trans; eauto with cp.
   - eapply cumul_Sym; eauto with cp.

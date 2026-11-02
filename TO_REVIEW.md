@@ -573,7 +573,7 @@ Kovács use for cumulative Tarski universes.
 - Coherence `El (tUp s s' A) = El A` as two typing rules that move a term
   between the two types without changing it: `type_Raise` (`t : A`,
   `A : tSort s`, `leq_sort s s'` give `t : tUp s s' A`) and `type_Lower`
-  (`t : tUp s s' A`, `A : tSort s` give `t : A`). `type_Cumul` is unchanged.
+  (`t : tUp s s' A`, `A : tSort s` give `t : A`). `type_Conv` is unchanged.
 - cumulSpec0 gains `cumul_Raise` / `cumul_Lower` (mirrors, next to
   `cumul_Cumul`), the congruence `cumul_Up`, and three computation rules at
   `tSort s'`: `tUp s s' A ≡ A` when `s = s'`; `tUp s' s'' (tUp s s' A) ≡
@@ -586,9 +586,9 @@ Kovács use for cumulative Tarski universes.
   compose, or push into a product.
 
 **Key formulation decision: coherence as typing rules, not an erasure.**
-The ruling suggested `type_Cumul` comparing `erase_lift A ≡ erase_lift B`.
+The ruling suggested `type_Conv` comparing `erase_lift A ≡ erase_lift B`.
 I propose instead `type_Raise` / `type_Lower`, so that "types equal up to
-lifts" is the closure of `type_Cumul`, `type_Raise`, `type_Lower`. Reasons:
+lifts" is the closure of `type_Conv`, `type_Raise`, `type_Lower`. Reasons:
 (1) erasing a lift is not type preserving in annotated syntax:
 `tProd na sA s' A (tUp sB s' B)` erases to `tProd na sA s' A B`, whose
 codomain annotation is wrong, and cumulSpec0's premises are typed, so the
@@ -699,13 +699,13 @@ Inductives over term shapes needing constructors: typing
 (`TemplateBidirectional.v:129`).
 
 Proofs by induction that gain cases (files mentioning the last
-constructor): typing, via `type_Cumul`: pcuic 37 files, safechecker 28,
+constructor): typing, via `type_Conv`: pcuic 37 files, safechecker 28,
 UntypedSafeChecker 8, setmodel 1; cumulSpec0, via `cumul_η_record`: pcuic
 12, safechecker 2, UntypedSafeChecker 1, setmodel 1; normal derivations, via
 `dn_whnf_sort`: 29 files across pcuic, safechecker and UntypedSafeChecker.
 Rough total: about 30 mechanical syntax cases, about 12 inductives, and new
 cases in about 110 proof files, most of them one-line (the coherence rules
-behave like `type_Cumul`); the substantive work is the normalization
+behave like `type_Conv`); the substantive work is the normalization
 certificates, `normal_type_el_eqb`, and the Template coercion.
 
 ---
@@ -828,7 +828,7 @@ Rule shape and soundness:
   - the iota rules never typed the branches;
   - `cumul_Prod` lacked `lift_typing`;
   - `cumul_zeta` used `vass` where the definition must be in scope.
-- **`cumul_Cumul` added** (3), so that the judgment is closed under `type_Cumul`.
+- **`cumul_Cumul` added** (3), so that the judgment is closed under `type_Conv`.
 - **Instance consistency for both instances** wherever an instance is compared:
   `cumul_Ind`, `cumul_Construct` (4) and `cumul_Proj`. An instance comparison
   does not give declaredness of either side.

@@ -99,7 +99,7 @@ Qed.
 (** ** Inversion of typing, node by node
 
     Typing is syntax directed, so each node's derivation ends with its own rule
-    followed by trailing [type_Cumul] steps, and inverting it returns the
+    followed by trailing [type_Conv] steps, and inverting it returns the
     node's OWN data: every variable the rule speaks about is stored on the
     term. *)
 
@@ -292,7 +292,7 @@ Proof using wfΣ gc gcc positivity_stable.
   - exact ws.
   - exact hjc.
   - exact (typing_sort_move ws ws' es wfΓ hB).
-  - eapply type_Cumul; [exact hb|exact hB'l|exact cB].
+  - eapply type_Conv; [exact hb|exact hB'l|exact cB].
   - eapply cumul_sort_move; [exact ws|exact ws'|exact es|exact wfΓ|].
     eapply cumul_Sym. exact cB.
   - eapply cumul_Cumul; [|exact hB'l|exact cB]. eapply cumul_Sym. exact cb.

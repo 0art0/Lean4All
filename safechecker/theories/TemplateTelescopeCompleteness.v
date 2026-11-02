@@ -92,7 +92,7 @@ Proof.
       cbn in types.
       pose proof (sorted' := (cumul_typing w _ _ _ _ _ types).2).
       assert (argument' : typing Σ Γ i (subst0 σ' T')).
-      { eapply type_Cumul; [eassumption|exact sorted'|exact types]. }
+      { eapply type_Conv; [eassumption|exact sorted'|exact types]. }
       constructor; [exact argument'|].
       change (ctx_inst (typing Σ) Γ inst (subst_telescope [i] 0 (subst_telescope σ' 1 Ξ'))).
       rw -(PCUICCtxInst.subst_app_telescope [i] σ' 0 Ξ').
@@ -159,7 +159,7 @@ Proof.
       match goal with comparison : cumulSpec0 typing Σ Γ Conv ?left ?right ?old_type |- _ =>
         pose proof (source_argument := (cumul_typing w _ _ _ _ _ comparison).1);
         assert (argument' : typing Σ Γ left (subst0 σ' T'))
-          by (eapply type_Cumul; [exact source_argument|exact sorted'|exact types]);
+          by (eapply type_Conv; [exact source_argument|exact sorted'|exact types]);
         assert (compared' : cumulSpec0 typing Σ Γ Conv left right (subst0 σ' T'))
           by (eapply cumul_Cumul; [exact comparison|exact sorted'|exact types])
       end.

@@ -505,9 +505,9 @@ Proof.
   destruct (comp_deep_red_type_conv hrA resrA hA0) as [hA' cAA'].
   destruct (comp_deep_red_type_conv hrB resrB hB0) as [hB' cBB'].
   assert (htA' : typing Σ Γ t A')
-    by (eapply type_Cumul; [exact htA|exact hA'|exact cAA']).
+    by (eapply type_Conv; [exact htA|exact hA'|exact cAA']).
   assert (huB' : typing Σ Δ u B')
-    by (eapply type_Cumul; [exact huB|exact hB'|exact cBB']).
+    by (eapply type_Conv; [exact huB|exact hB'|exact cBB']).
   destruct (comp_deep_red_term_conv hrT resrT htA') as [ht' ctt'].
   destruct (comp_deep_red_term_conv hrU resrU huB') as [hu' cuu'].
   pose proof (hW Γ Δ t' u' A' B' m nA mA s s' A'
@@ -547,7 +547,7 @@ Proof.
     resA resB) as cAB.
   pose proof (normal_ctx_bridge_typing wfΣ hm huB) as huBΓ.
   assert (huA : typing Σ Γ u A).
-  { eapply type_Cumul; [exact huBΓ|exact hAs|now apply cumul_Sym]. }
+  { eapply type_Conv; [exact huBΓ|exact hAs|now apply cumul_Sym]. }
   assert (hirr : is_irrelevant typing Σ Γ A).
   { exists sSProp. split; [exact hAs|constructor; reflexivity]. }
   assert (cProof : cumulSpec0 typing Σ Γ Conv t u A)
@@ -1358,7 +1358,7 @@ Proof.
       |exact hsort']. }
   assert (htw : typing Σ Γ (tProj p v params' field_sort c')
     (subst0 (c' :: List.rev params') (proj_type pd')@[u])).
-  { eapply type_Cumul;
+  { eapply type_Conv;
       [exact (normal_ctx_bridge_typing wfΣ hm htwΔ)|exact hM0su|].
     now apply cumul_Sym. }
   pose proof (cumul_typing wfΣ _ _ _ _ _ cStep) as [htA0 htMidA0].
@@ -2077,7 +2077,7 @@ Proof.
       exact hargsPlain]. }
   assert (htcR2 : typing Σ Γ c2
     (tInd ind p.(puinst) (p.(pparams) ++ p.(pindices)))).
-  { eapply type_Cumul; [exact htcR'|exact hIsort|now apply cumul_Sym]. }
+  { eapply type_Conv; [exact htcR'|exact hIsort|now apply cumul_Sym]. }
   assert (cscrut : cumulSpec0 typing Σ Γ Conv c c2
     (tInd ind p.(puinst) (p.(pparams) ++ p.(pindices))))
     by (eapply cumul_PI; [exact htcL|exact htcR2|exact hirr]).
@@ -2301,7 +2301,7 @@ Proof.
       exact hargsPlain]. }
   assert (htcR2 : typing Σ Γ c2
     (tInd ind p.(puinst) (p.(pparams) ++ p.(pindices)))).
-  { eapply type_Cumul; [exact htcR'|exact hIsort|now apply cumul_Sym]. }
+  { eapply type_Conv; [exact htcR'|exact hIsort|now apply cumul_Sym]. }
   assert (cscrut : cumulSpec0 typing Σ Γ Conv c c2
     (tInd ind p.(puinst) (p.(pparams) ++ p.(pindices))))
     by (eapply cumul_PI; [exact htcL|exact htcR2|exact hirr]).

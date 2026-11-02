@@ -428,7 +428,7 @@ Proof.
   pose proof (new_wf := wf_sort_product (typing_wf_sort wfΣ read_domain) (typing_wf_sort wfΣ read_codomain)).
   pose proof (domain_sorts := sort_of_type_unique wfΣ hNorm hInj domain read_domain).
   pose proof (codomain_sorts := sort_of_type_unique wfΣ hNorm hInj codomain read_codomain).
-  eapply type_Cumul.
+  eapply type_Conv.
   - exact (type_Prod Σ Γ na A B sA sB judge codomain).
   - exact (type_Sort Σ Γ _ wfΓ new_wf).
   - apply cumul_Sort; [exact wfΓ|exact old_wf|exact new_wf|].
@@ -450,7 +450,7 @@ Proof.
   pose proof (products := reconstructed_product_conversion wfΣ hInj hNorm
     domain domain relevance (cumul_Refl typing Σ Γ Conv A (tSort sA) domain) inferred body_types).
   pose proof (new_type := type_Prod Σ Γ na A C sA sC judge inferred).
-  eapply type_Cumul.
+  eapply type_Conv.
   - exact (type_Lambda Σ Γ na A body B sA sB judge cached typed_body).
   - exact new_type.
   - apply cumul_Sym. eapply (conv_retarget (wfΣ := wfΣ)); [|exact new_type].
@@ -1478,7 +1478,7 @@ Proof.
     as [R [computed converted]].
   pose proof (sorted := case_type_sorting (wfΣ := wfΣ) declared returned side scrutinee).
   exists R. split.
-  - eapply type_Cumul.
+  - eapply type_Conv.
     + exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id declared returned scrutinee side branches sorted).
     + exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
     + exact converted.
