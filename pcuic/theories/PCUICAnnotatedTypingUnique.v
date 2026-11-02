@@ -62,7 +62,9 @@ Inductive head_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
     head_type Σ Γ (tCoFix mfix n) decl.(dtype)
 | head_Prim p prim_ty :
     primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
-    head_type Σ Γ (tPrim p) (prim_type p prim_ty).
+    head_type Σ Γ (tPrim p) (prim_type p prim_ty)
+| head_Up s s' A :
+    head_type Σ Γ (tUp s s' A) (tSort s').
 
 Derive Signature for head_type.
 
@@ -109,6 +111,14 @@ Proof.
   - destruct IHh1 as [A0 [hhead ch]].
     exists A0. split; [exact hhead|].
     eapply chain_snoc; [exact ch|]. eexists. eassumption.
+  - destruct IHh1 as [A0 [hhead ch]].
+    exists A0. split; [exact hhead|].
+    eapply chain_trans; [exact ch|].
+    eapply chain_raise; [eassumption|eassumption|eassumption|apply chain_nil].
+  - destruct IHh1 as [A0 [hhead ch]].
+    exists A0. split; [exact hhead|].
+    eapply chain_trans; [exact ch|].
+    eapply chain_lower; [eassumption|eassumption|eassumption|apply chain_nil].
 Qed.
 
 (** Any two types assigned to the same annotated term are connected by typed
@@ -130,7 +140,8 @@ Lemma chain_target_sortings_of {cf : checker_flags} {gc : GuardChecker} {gcc : P
     (wfΣ : wf Σ) {Γ A B} (ch : Chain Σ Γ A B) :
   chain_target_sortings ch.
 Proof.
-  induction ch as [A|A B C [s c] ch IH]; cbn; [exact tt|].
+  induction ch as [A|A B C [s c] ch IH|A s s' C h w l ch IH|A s s' C h w l ch IH];
+    cbn; [exact tt| |exact IH|exact IH].
   exact ((cumul_typing wfΣ Γ Conv A B (tSort s) c).2, IH).
 Qed.
 

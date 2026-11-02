@@ -77,6 +77,7 @@ Fixpoint on_free_vars (p : nat -> bool) (t : term) : bool :=
   match t with
   | tRel i => p i
   | tEvar ev args => List.forallb (on_free_vars p) args
+  | tUp _ _ A => on_free_vars p A
   | tProd _ _ _ T M => on_free_vars p T && on_free_vars (shiftnP 1 p) M
   | tLambda _ _ _ T C M =>
     [&& on_free_vars p T, on_free_vars (shiftnP 1 p) C & on_free_vars (shiftnP 1 p) M]

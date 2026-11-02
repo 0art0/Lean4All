@@ -22,6 +22,7 @@ Fixpoint string_of_term (t : term) :=
   | tVar n => "Var(" ^ n ^ ")"
   | tEvar ev args => "Evar(" ^ string_of_nat ev ^ "," ^ string_of_list string_of_term args ^ ")"
   | tSort s => "Sort(" ^ string_of_sort s ^ ")"
+  | tUp s s' A => "Up(" ^ string_of_sort s ^ "," ^ string_of_sort s' ^ "," ^ string_of_term A ^ ")"
   | tProd na _ _ b t => "Prod(" ^ string_of_aname na ^ "," ^
                             string_of_term b ^ "," ^ string_of_term t ^ ")"
   | tLambda na _ _ b c t => "Lambda(" ^ string_of_aname na ^ "," ^ string_of_term b

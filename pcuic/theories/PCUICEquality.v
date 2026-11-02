@@ -462,6 +462,13 @@ Inductive eq_term_upto_univ_napp Σ
 | eq_Prim i i' :
     onPrims (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_universe Conv) i i' ->
     Σ ⊢ tPrim i <==[ pb , napp ] tPrim i'
+
+(** Both sorts of a lift are compared for conversion. *)
+| eq_Up s s' t t' A A' :
+    cmp_sort Conv s t ->
+    cmp_sort Conv s' t' ->
+    Σ ⊢ A <==[ Conv , 0 ] A' ->
+    Σ ⊢ tUp s s' A <==[ pb , napp ] tUp t t' A'
 where " Σ ⊢ t <==[ pb , napp ] u " := (eq_term_upto_univ_napp Σ _ _ pb napp t u) : type_scope.
 
 Abbreviation eq_term_upto_univ Σ cmp_universe cmp_sort pb := (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb 0) (only parsing).

@@ -41,6 +41,7 @@ Section fresh.
     match t with
     | tRel _ | tVar _ | tEvar _ _ => "H"
     | tSort s => "X"
+    | tUp _ _ A => name_from_term A
     | tProd na _ _ b t => "f"
     | tLambda na _ _ b c t => "f"
     | tLetIn na _ b _ t' _ => name_from_term t'
@@ -188,6 +189,7 @@ Module PrintTermTree.
     | tVar n => "Var(" ^ n ^ ")"
     | tEvar ev args => "Evar(" ^ string_of_nat ev ^ "[]" (* TODO *)  ^ ")"
     | tSort s => string_of_sort s
+    | tUp s s' A => "Up(" ^ string_of_sort s ^ "," ^ string_of_sort s' ^ "," ^ print_term Γ top false A ^ ")"
     | tProd na _ _ dom codom =>
       let na' := fresh_name Σ Γ na.(binder_name) (Some dom) in
       parens top

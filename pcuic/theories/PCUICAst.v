@@ -274,6 +274,11 @@ Abbreviation test_branches_k p test k brs :=
 | tVar (i : ident) (* For free variables (e.g. in a goal) *)
 | tEvar (n : nat) (l : list term)
 | tSort (u : sort)
+| tUp (s s' : sort) (A : term)
+  (* [tUp s s' A] is the code [A : tSort s] seen as a code of [tSort s'], for
+     [leq_sort s s'] (explicit universe lift; see TO_REVIEW 1.12).  Both sorts
+     are on the node, so its type and its premise's type are functions of the
+     node.  It binds nothing. *)
 (** Fully annotated binders and elimination.  Every variable that occurs in a
     node's TYPE occurs in the node itself, so the type of a term is a function
     of the term and uniqueness of typing is immediate.  The duplicated data is
@@ -354,6 +359,7 @@ Fixpoint lift n k t : term :=
   match t with
   | tRel i => tRel (if Nat.leb k i then (n + i) else i)
   | tEvar ev args => tEvar ev (List.map (lift n k) args)
+  | tUp s s' A => tUp s s' (lift n k A)
   | tLambda na sA sB T C M =>
       tLambda na sA sB (lift n k T) (lift n (S k) C) (lift n (S k) M)
   | tApp na sA sB A B u v =>
@@ -395,6 +401,7 @@ Fixpoint subst s k u :=
       end
     else tRel n
   | tEvar ev args => tEvar ev (List.map (subst s k) args)
+  | tUp s0 s1 A => tUp s0 s1 (subst s k A)
   | tLambda na sA sB T C M =>
       tLambda na sA sB (subst s k T) (subst s (S k) C) (subst s (S k) M)
   | tApp na sA sB A B u v =>
@@ -433,6 +440,7 @@ Fixpoint closedn k (t : term) : bool :=
   match t with
   | tRel i => Nat.ltb i k
   | tEvar ev args => List.forallb (closedn k) args
+  | tUp _ _ A => closedn k A
   | tProd _ _ _ T M => closedn k T && closedn (S k) M
   | tLambda _ _ _ T C M => closedn k T && closedn (S k) C && closedn (S k) M
   | tApp _ _ _ A B u v =>
@@ -478,6 +486,7 @@ Definition test_branches_nlict test brs :=
 Fixpoint nlict (t : term) : bool :=
   match t with
   | tEvar ev args => List.forallb nlict args
+  | tUp _ _ A => nlict A
   | tProd _ _ _ T M => nlict T && nlict M
   | tLambda _ _ _ T C M => nlict T && nlict C && nlict M
   | tApp _ _ _ A B u v => nlict A && nlict B && nlict u && nlict v
@@ -506,6 +515,7 @@ Fixpoint noccur_between k n (t : term) : bool :=
   match t with
   | tRel i => Nat.ltb i k || Nat.leb (k + n) i
   | tEvar ev args => List.forallb (noccur_between k n) args
+  | tUp _ _ A => noccur_between k n A
   | tProd _ _ _ T M => noccur_between k n T && noccur_between (S k) n M
   | tLambda _ _ _ T C M =>
       noccur_between k n T && noccur_between (S k) n C && noccur_between (S k) n M
@@ -543,6 +553,7 @@ Instance subst_instance_constr : UnivSubst term :=
   match c with
   | tRel _ | tVar _ => c
   | tEvar ev args => tEvar ev (List.map (subst_instance_constr u) args)
+  | tUp s s' A => tUp (subst_instance_sort u s) (subst_instance_sort u s') (subst_instance_constr u A)
   | tSort s => tSort (subst_instance_sort u s)
   | tConst c u' => tConst c (subst_instance_instance u u')
   | tInd i u' args =>
@@ -624,6 +635,7 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
   | tConst _ u => closedu_instance k u
   | tRel i => true
   | tEvar ev args => forallb (closedu k) args
+  | tUp s s' A => closedu_sort k s && closedu_sort k s' && closedu k A
   | tProd _ sA sB T M =>
       closedu_sort k sA && closedu_sort k sB && closedu k T && closedu k M
   | tLambda _ sA sB T C M =>
@@ -669,6 +681,7 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tEvar ev args => forallb (no_ind_occ kn) args
+  | tUp _ _ A => no_ind_occ kn A
   | tProd _ _ _ A B => no_ind_occ kn A && no_ind_occ kn B
   | tLambda _ _ _ A _ t => no_ind_occ kn A && no_ind_occ kn t
   | tLetIn _ _ b B t _ =>

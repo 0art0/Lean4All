@@ -260,6 +260,34 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
    cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
     Σ ;;; Γ |- t : B 
 
+(** Explicit universe lifts (TO_REVIEW 1.12).  [tUp s s' A] is the code
+    [A : tSort s] read as a code of [tSort s'].  [leq_sort] relates SProp to
+    SProp, Prop to Prop and Type to Type only, so a lift never changes a
+    type's relevance.  The three rules come after [type_Conv] so that proofs
+    by induction keep their case order. *)
+| type_Up : forall Σ Γ A s s',
+    Σ ;;; Γ |- A : tSort s ->
+    wf_sort Σ s' ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    Σ ;;; Γ |- tUp s s' A : tSort s'
+
+(* Tarski coherence [El (tUp s s' A) = El A], as two rules that move a term
+   between the two types without changing it.  [type_Conv] stays conversion
+   only; "types equal up to lifts" is the closure of the three rules. *)
+| type_Raise : forall Σ Γ t A s s',
+    Σ ;;; Γ |- t : A ->
+    Σ ;;; Γ |- A : tSort s ->
+    wf_sort Σ s' ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    Σ ;;; Γ |- t : tUp s s' A
+
+| type_Lower : forall Σ Γ t A s s',
+    Σ ;;; Γ |- t : tUp s s' A ->
+    Σ ;;; Γ |- A : tSort s ->
+    wf_sort Σ s' ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    Σ ;;; Γ |- t : A
+
 where " Σ ;;; Γ |- t : T " := (typing Σ Γ t T)
 and "'wf_local' Σ Γ " := (All_local_env (lift_typing1 (typing Σ)) Γ).
 Derive Signature for typing.
@@ -469,6 +497,10 @@ Proof.
                  (primitive_typing_hyps_size _ typing_size _ _ _ h))) end.
   (* type_Conv *)
   - exact (S (Nat.max d1 d2)).
+  (* type_Up, type_Raise, type_Lower *)
+  - match goal with H : size |- _ => exact (S H) end.
+  - match goal with H1 : size, H2 : size |- _ => exact (S (Nat.max H1 H2)) end.
+  - match goal with H1 : size, H2 : size |- _ => exact (S (Nat.max H1 H2)) end.
 Defined.
 
 Lemma typing_size_pos `{checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : typing_size d > 0.
@@ -1002,10 +1034,39 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        Σ ;;; Γ |- A <=s B : tSort s ->
        P Σ Γ t B) ->
 
+   (* type_Up, type_Raise, type_Lower *)
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (A : term) (s s' : sort),
+       PΓ Σ Γ ->
+       Σ ;;; Γ |- A : tSort s ->
+       P Σ Γ A (tSort s) ->
+       wf_sort Σ s' ->
+       leq_sort (global_ext_constraints Σ) s s' ->
+       P Σ Γ (tUp s s' A) (tSort s')) ->
+
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A : term) (s s' : sort),
+       PΓ Σ Γ ->
+       Σ ;;; Γ |- t : A ->
+       P Σ Γ t A ->
+       Σ ;;; Γ |- A : tSort s ->
+       P Σ Γ A (tSort s) ->
+       wf_sort Σ s' ->
+       leq_sort (global_ext_constraints Σ) s s' ->
+       P Σ Γ t (tUp s s' A)) ->
+
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A : term) (s s' : sort),
+       PΓ Σ Γ ->
+       Σ ;;; Γ |- t : tUp s s' A ->
+       P Σ Γ t (tUp s s' A) ->
+       Σ ;;; Γ |- A : tSort s ->
+       P Σ Γ A (tSort s) ->
+       wf_sort Σ s' ->
+       leq_sort (global_ext_constraints Σ) s s' ->
+       P Σ Γ t A) ->
+
       env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower Σ wfΣ Γ t T H.
   (* NOTE (Danil): while porting to 8.9, I had to split original "pose" into 2 pieces,
     otherwise it takes forever to execure the "pose", for some reason *)
   pose proof (@Fix_F { Σ & { wfΣ : wf Σ.1 & { Γ & { t & { T & Σ ;;; Γ |- t : T }}}}}) as p0.
@@ -1027,7 +1088,7 @@ Proof.
   intros (Σ & wfΣ & Γ & t & t0 & H). simpl.
   intros IH. simpl in IH.
   split.
-  - clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13.
+  - clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower.
     destruct Σ as [Σ φ].
     red. cbn. do 2 red in wfΣ. cbn in wfΣ.
     destruct Σ as [univs Σ]; cbn in *.
@@ -1283,7 +1344,7 @@ Proof.
         eapply (X14 _ _ _  H). simpl. lia.
         eapply (X14 _ _ _  H0). simpl. lia.
 
-    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X11 X12 X13.
+    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X11 X12 X13 XUp XRaise XLower.
         eapply X10; eauto; clear X10. simpl in *.
         * assert(forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
                   typing_size Hty <
@@ -1332,7 +1393,7 @@ Proof.
           ++ split; [eapply X with (Hty := p.1)|eapply X with (Hty := p.2)]; cbn; lia.
           ++ apply IHa2. intros. eapply X with (Hty := Hty). cbn. lia.
 
-    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X12 X13.
+    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X12 X13 XUp XRaise XLower.
         eapply X11; eauto; clear X11. simpl in *.
         * assert(forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
                   typing_size Hty <
@@ -1373,7 +1434,7 @@ Proof.
 
     (* [type_Prim]: the components of an array are typing premises, and the
        hypothesis asks for them under [P]. *)
-    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X13.
+    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X13 XUp XRaise XLower.
        eapply X12; eauto; clear X12. simpl in X14.
        match goal with h : primitive_typing_hyps _ _ _ _ |- _ => generalize dependent h end.
        intros h X14; destruct h as [i|f|s|arr wfl hty hdef hvals]; cbn in X14; constructor; auto.
@@ -1579,10 +1640,39 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
         Σ ;;; Γ |- A <=s B : tSort s ->
         P Σ Γ t B) ->
 
+   (* type_Up, type_Raise, type_Lower *)
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (A : term) (s s' : sort),
+       PΓ Σ Γ ->
+       Σ ;;; Γ |- A : tSort s ->
+       P Σ Γ A (tSort s) ->
+       wf_sort Σ s' ->
+       leq_sort (global_ext_constraints Σ) s s' ->
+       P Σ Γ (tUp s s' A) (tSort s')) ->
+
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A : term) (s s' : sort),
+       PΓ Σ Γ ->
+       Σ ;;; Γ |- t : A ->
+       P Σ Γ t A ->
+       Σ ;;; Γ |- A : tSort s ->
+       P Σ Γ A (tSort s) ->
+       wf_sort Σ s' ->
+       leq_sort (global_ext_constraints Σ) s s' ->
+       P Σ Γ t (tUp s s' A)) ->
+
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A : term) (s s' : sort),
+       PΓ Σ Γ ->
+       Σ ;;; Γ |- t : tUp s s' A ->
+       P Σ Γ t (tUp s s' A) ->
+       Σ ;;; Γ |- A : tSort s ->
+       P Σ Γ A (tSort s) ->
+       wf_sort Σ s' ->
+       leq_sort (global_ext_constraints Σ) s s' ->
+       P Σ Γ t A) ->
+
        env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ; unfold env_prop.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower Σ wfΣ Γ t T H.
   apply typing_ind_env_app_size; eauto.
 Qed.
 
