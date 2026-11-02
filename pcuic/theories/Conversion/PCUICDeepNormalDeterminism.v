@@ -680,6 +680,79 @@ Definition whne_no_step : Type :=
 Definition whnf_no_step : Type :=
   forall Γ t u, whnf Σ Γ t -> whred1 Σ Γ t u -> False.
 
+(** A lift is never weak head neutral: no [nj_whne] rule concludes on it. *)
+Lemma whne_not_up Γ s s' A : whne Σ Γ (tUp s s' A) -> False.
+Proof.
+  unfold whne. intros h. inversion h.
+  all: match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end.
+Qed.
+
+(** A weak head normal lift has distinct sorts and a body that is neither a
+    lift nor a product. *)
+Lemma whnf_up_whnf_body Γ s s' A : whnf Σ Γ (tUp s s' A) -> whnf Σ Γ A.
+Proof.
+  unfold whnf. intros h. inversion h; subst.
+  all: try (exfalso; eapply whne_not_up; eassumption).
+  all: try (exfalso; match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end).
+  all: first [eapply dn_whnf_ne; eassumption | eapply dn_whnf_ind | eapply dn_whnf_sort].
+Qed.
+
+Lemma whnf_up_sorts Γ s s' A : whnf Σ Γ (tUp s s' A) -> normal_sort_eqb Σ s s' = false.
+Proof.
+  unfold whnf. intros h. inversion h; try assumption.
+  all: try (exfalso; eapply whne_not_up; eassumption).
+  all: match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end.
+Qed.
+
+Lemma whnf_up_body Γ s s' A : whnf Σ Γ (tUp s s' A) ->
+  match A with tUp _ _ _ | tProd _ _ _ _ _ => False | _ => True end.
+Proof.
+  unfold whnf. intros h. inversion h; subst; try exact I.
+  all: try (exfalso; eapply whne_not_up; eassumption).
+  all: try (exfalso; match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end).
+  all: match goal with H : normal_derivation _ (nj_whne _ ?B) |- _ =>
+    destruct B; try exact I;
+    [exact (whne_not_up _ _ _ _ H)
+    |pose proof (whne_not_value_former _ _ H) as hv; discriminate hv] end.
+Qed.
+
+(** A lift steps by one of its three contractions or inside its body. *)
+Lemma whred1_up_inv Γ s s' A u : whred1 Σ Γ (tUp s s' A) u ->
+  (normal_sort_eqb Σ s s' = true) +
+  (match A with tUp _ _ _ | tProd _ _ _ _ _ => True | _ => False end) +
+  {A' & whred1 Σ Γ A A'}.
+Proof.
+  unfold whred1. intros h. inversion h; subst.
+  all: try (exfalso; match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end).
+  all: first [left; left; assumption | left; right; exact I
+             | right; eexists; eassumption].
+Qed.
+
 Lemma whnf_no_step_of_whne : whne_no_step -> whnf_no_step.
 Proof.
   intros hne Γ t u h hs. depelim h; [now eapply hne|..].
@@ -695,6 +768,36 @@ Proof.
     try (now eapply hne);
     try (match goal with h : whred1 _ _ _ _ |- _ =>
            pose proof (step_not_value_former _ _ _ h) as hv; discriminate hv end).
+  all: try (match goal with
+    | H : tUp _ _ _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : mkApps _ ?l = tUp _ _ _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end).
+  all: try (match goal with h : normal_derivation _ (nj_whne _ (tUp _ _ _)) |- _ => inversion h end).
+  all: try (match goal with h : normal_derivation _ (nj_whne _ (tProd _ _ _ _ _)) |- _ => inversion h end).
+  all: try (match goal with
+    | H : tUp _ _ _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : mkApps _ ?l = tUp _ _ _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end).
+  all: try (match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end).
+  all: try (match goal with
+    | hs : normal_derivation _ (nj_step _ (tInd _ _ _) _) |- _ => inversion hs
+    | hs : normal_derivation _ (nj_step _ (tSort _) _) |- _ => inversion hs
+    end).
+  all: try (match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end).
 Qed.
 
 Definition red_whnf_property (j : normalization_judgment) : Type :=
@@ -1070,6 +1173,7 @@ Lemma type_whnf_neutral_unique (hneutral : NeutralNormalUnique)
 Proof.
   intros hw h h'. depelim h; depelim h'.
   all: try (pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv).
+  all: try (exfalso; eapply whne_not_up; exact hw).
   exact (hneutral _ _ _ _ _ _ _ _ h2 h'2).
 Qed.
 
@@ -1694,7 +1798,41 @@ Lemma normal_derivation_normal_whnf_type {j} (h : normal_derivation Σ j) :
 Proof.
   induction h; cbn [normal_whnf_type_property] in *; try exact tt;
     try assumption.
-  eapply dn_type_prod; eassumption.
+  all: first [eapply dn_type_prod; eassumption | eapply dn_type_up; eassumption].
+Qed.
+
+(** Inversions for the lift rules: a lifted type, a lifted code and a term at
+    a lifted type each have one rule. *)
+Lemma type_whnf_up_inv {Γ s s' A m S} :
+  deep_type_whnf Σ Γ (tUp s s' A) m S ->
+  {nA' & ((m = nfUp s s' nA') × (normal_sort_eqb Σ S s' = true))
+    × deep_type_whnf Σ Γ A nA' s}.
+Proof.
+  unfold deep_type_whnf. intros h. depelim h.
+  all: try (exfalso; eapply whne_not_up; eassumption).
+  eexists; split; [split; [reflexivity|assumption]|assumption].
+Qed.
+
+Lemma normal_whnf_up_inv {Γ s s' A m S mA U} :
+  deep_normal_whnf Σ Γ (tUp s s' A) m (tSort S) mA U ->
+  {nA' & ((m = nfUp s s' nA') × (mA = nfSort S))
+    × (deep_type_whnf Σ Γ (tSort S) (nfSort S) U × deep_type_whnf Σ Γ A nA' s)}.
+Proof.
+  unfold deep_normal_whnf. intros h. depelim h.
+  all: try (exfalso; match goal with H : normal_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+    exact (whne_not_up _ _ _ _ (normal_derivation_neutral_whne H)) end).
+  eexists; split; [split; reflexivity|split; assumption].
+Qed.
+
+Lemma normal_whnf_at_up_inv {Γ t n s s' A mA S} :
+  deep_normal_whnf Σ Γ t n (tUp s s' A) mA S ->
+  {nA' & ((mA = nfUp s s' nA') × (normal_sort_eqb Σ S s' = true))
+    × deep_normal_whnf Σ Γ t n A nA' s}.
+Proof.
+  unfold deep_normal_whnf. intros h. depelim h.
+  all: try (cbn in *; contradiction).
+  all: try (exfalso; match goal with H : _ = prim_type _ _ |- _ => prim_type_absurd H end).
+  eexists; split; [split; [reflexivity|assumption]|assumption].
 Qed.
 
 Definition determinism_property (j : normalization_judgment) : Type :=
@@ -1968,7 +2106,8 @@ Proof.
         end. }
   1:{ intros m s'' hm. depelim hm;
       try (pose proof (whne_not_value_former _ _ h1) as hv;
-        discriminate hv).
+        discriminate hv);
+      try (exfalso; eapply whne_not_up; exact h1).
       destruct (IHh2 _ _ _ hm2) as [en ej].
       pose proof (whred_joinable_tSort ej) as es.
       subst s'0. split; [exact en|].
@@ -2326,7 +2465,9 @@ Proof.
         exact (whne_not_mkApps_cofix _ _ _ _ hw).
       - destruct (IHh2 _ _ _ hm2) as [en _].
         destruct (IHh1 _ _ hm1) as [eA es].
-        split; [exact en|split; assumption]. }
+        split; [exact en|split; assumption].
+      - exfalso. eapply whne_not_up.
+        exact (normal_derivation_neutral_whne h2). }
   1:{ intros m B s' hm.
       unfold deep_neutral in hm.
       remember (nj_neutral Γ (tRel i) m B s') as j' eqn:ej' in hm.
@@ -2609,6 +2750,58 @@ Proof.
       destruct (ih1 _ _ _ ltac:(eassumption)) as [e1 _] end;
     match goal with ih2 : forall mA s' m, deep_prims _ _ _ mA s' _ m -> _ |- _ =>
       rw e1 (ih2 _ _ _ ltac:(eassumption)) end; reflexivity].
+  (* The lift rules. *)
+  all: try solve [intros hw; pose proof (whnf_up_sorts _ _ _ _ hw); congruence].
+  all: try solve [intros hw; pose proof (whnf_up_body _ _ _ _ hw) as hb;
+    cbn in hb; exact hb].
+  all: try solve [intros u0 hu;
+    destruct (whred1_up_inv _ _ _ _ _ hu) as [[he|hb]|[A' hA]];
+    [congruence
+    |try (match goal with H : normal_derivation _ (nj_whne _ ?B) |- _ =>
+       destruct B; cbn in hb; try contradiction;
+       first [exact (whne_not_up _ _ _ _ H)
+             |pose proof (whne_not_value_former _ _ H) as hv; discriminate hv] end);
+     cbn in hb; contradiction
+    |first [eauto
+           |pose proof (step_not_value_former _ _ _ hA) as hv; discriminate hv]]].
+  all: try solve [intros hw; apply whnf_up_whnf_body in hw; eauto].
+  all: try solve [intros u0 hu;
+    destruct (whred1_up_inv _ _ _ _ _ hu) as [[he|hb]|[A' hA]];
+    [congruence|cbn in hb; exact hb
+    |unfold whred1 in hA; inversion hA; match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end]].
+  1:{ intros m s0 hm.
+      destruct (type_whnf_up_inv hm) as [nA' [[-> e'] hA]].
+      destruct (IHh _ _ hA) as [en _].
+      split; [cbn [normal_form_eqb]; rw !normal_sort_eqb_refl en; reflexivity|].
+      eapply normal_sort_eqb_trans; [eassumption|apply normal_sort_eqb_sym; exact e']. }
+  1:{ split.
+      - intros m mA s0 hm.
+        destruct (normal_whnf_up_inv hm) as [nA' [[-> ->] [hT hA]]].
+        match goal with IH : forall m s', deep_type_whnf _ _ A m s' -> _ |- _ =>
+          destruct (IH _ _ hA) as [en _] end.
+        match goal with IH : forall m s', deep_type_whnf _ _ (tSort S) m s' -> _ |- _ =>
+          destruct (IH _ _ hT) as [_ es] end.
+        split; [cbn [normal_form_eqb]; rw !normal_sort_eqb_refl en; reflexivity|].
+        split; [apply normal_form_eqb_refl|exact es].
+      - match goal with IH : forall m s', deep_type_whnf _ _ (tSort S) m s' -> _ |- _ =>
+          exact IH end. }
+  1:{ split.
+      - intros m mA s0 hm.
+        destruct (normal_whnf_at_up_inv hm) as [nA' [[-> e'] hn]].
+        destruct (fst IHh _ _ _ hn) as [en [ea _]].
+        split; [exact en|].
+        split; [cbn [normal_form_eqb]; rw !normal_sort_eqb_refl ea; reflexivity|].
+        eapply normal_sort_eqb_trans; [eassumption|apply normal_sort_eqb_sym; exact e'].
+      - intros mA s0 hm.
+        destruct (type_whnf_up_inv hm) as [nA' [[-> e'] hA]].
+        destruct (snd IHh _ _ hA) as [ea _].
+        split; [cbn [normal_form_eqb]; rw !normal_sort_eqb_refl ea; reflexivity|].
+        eapply normal_sort_eqb_trans; [eassumption|apply normal_sort_eqb_sym; exact e']. }
 Qed.
 
 (** * The consequences, with no assumption beyond a well-formed environment

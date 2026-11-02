@@ -106,6 +106,7 @@ Proof.
   - f_equal.
     rw /test_def in Ht.
     solve_all ; eauto using shiftn_ext_cond.
+  - f_equal; eauto.
 Qed.
 
 Lemma rename_on_free_vars n t f :

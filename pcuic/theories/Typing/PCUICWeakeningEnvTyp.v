@@ -525,6 +525,10 @@ Section Helpers.
   Lemma csort_wk pb s s' : compare_sort Σ pb s s' -> compare_sort Σx pb s s'.
   Proof using cf Σ0 φ Σ' ext. apply subrelations_compare_lookup_agree; tea. Qed.
 
+  Lemma lsort_wk s s' : leq_sort (global_ext_constraints Σ) s s' ->
+    leq_sort (global_ext_constraints Σx) s s'.
+  Proof using cf Σ0 φ Σ' ext. exact (csort_wk Cumul s s'). Qed.
+
   (** As in [PCUICCumulSize.all2_mfix_conj]: the element predicate mentions
       [fix_context mfix], the very list the [All2] ranges over, so the
       induction has to be run with that context as a separate parameter. *)
@@ -649,7 +653,7 @@ Create HintDb wk.
 #[local] Hint Resolve lt_wk wfl_wk odt_wk odb_wk ctxi_wk csc_wk cbt_wk
   prim_wk isrel_wk isirrel_wk all3_wk cumul_ctx_inst_wk
   cumpred_wk cumbrs_wk cummfix_wk cumprims_wk
-  wfsort_wk wfuniv_wk cie_wk csort_wk cui_wk cindu_wk cctru_wk
+  wfsort_wk wfuniv_wk cie_wk csort_wk lsort_wk cui_wk cindu_wk cctru_wk
   wffix_wk wfcofix_wk fixg_wk cofixg_wk obs_wk
   dconst_wk dind_wk dctor_wk dproj_wk primc_wk : wk.
 
@@ -686,6 +690,9 @@ Proof using Type.
   - eapply type_CoFix; eauto with wk.
   - eapply type_Prim; eauto with wk.
   - eapply type_Conv; eauto with wk.
+  - eapply type_Up; eauto with wk.
+  - eapply type_Raise; eauto with wk.
+  - eapply type_Lower; eauto with wk.
   (* --- the 29 cumulSpec0 constructors --------------------------------- *)
   - eapply cumul_Trans; eauto with wk.
   - eapply cumul_Sym; eauto with wk.
@@ -720,6 +727,12 @@ Proof using Type.
   - eapply cumul_PI; eauto with wk.
   - eapply cumul_η_fun; eauto with wk.
   - eapply cumul_η_record; eauto with wk.
+  - eapply cumul_Raise; eauto with wk.
+  - eapply cumul_Lower; eauto with wk.
+  - eapply cumul_Up; eauto with wk.
+  - eapply cumul_up_refl; eauto with wk.
+  - eapply cumul_up_up; eauto with wk.
+  - eapply cumul_up_Prod; eauto with wk.
 Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)

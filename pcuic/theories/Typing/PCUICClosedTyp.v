@@ -747,6 +747,7 @@ Lemma term_closedn_list_ind :
     (forall k (m : mfixpoint) (n : nat), tFixProp (P k) (P (#|fix_context m| + k)) m -> P k (tFix m n)) ->
     (forall k (m : mfixpoint) (n : nat), tFixProp (P k) (P (#|fix_context m| + k)) m -> P k (tCoFix m n)) ->
     (forall k p, tPrimProp (P k) p -> P k (tPrim p)) ->
+    (forall k s s' (A : term), P k A -> P k (tUp s s' A)) ->
     forall k (t : term), closedn k t -> P k t.
 Proof.
   intros until t. revert k t.

@@ -266,6 +266,10 @@ Section Helpers.
   Lemma csort_cp pb s s' : compare_sort Σ pb s s' -> compare_sort Σx pb s s'.
   Proof using cf Σ0 φ Σ' ext. destruct ext; trivial. Qed.
 
+  Lemma lsort_cp s s' : leq_sort (global_ext_constraints Σ) s s' ->
+    leq_sort (global_ext_constraints Σx) s s'.
+  Proof using cf Σ0 φ Σ' ext. exact (csort_cp Cumul s s'). Qed.
+
   (** As in [PCUICCumulSize.all2_mfix_conj]: the element predicate mentions
       [fix_context mfix], the very list the [All2] ranges over, so the
       induction has to be run with that context as a separate parameter. *)
@@ -382,7 +386,7 @@ Create HintDb cp.
 #[local] Hint Resolve lt_cp wfl_cp odt_cp odb_cp ctxi_cp csc_cp cbt_cp
   prim_cp isrel_cp isirrel_cp all3_cp cumul_ctx_inst_cp
   cumpred_cp cumbrs_cp cummfix_cp cumprims_cp
-  wfsort_cp wfuniv_cp cie_cp csort_cp cui_cp
+  wfsort_cp wfuniv_cp cie_cp csort_cp lsort_cp cui_cp
   wffix_cp wfcofix_cp fixg_cp cofixg_cp obs_cp
   dcase_cp dconst_cp dctor_cp dproj_cp primc_cp : cp.
 
@@ -423,6 +427,9 @@ Proof.
   - eapply type_CoFix; eauto with cp.
   - eapply type_Prim; eauto with cp.
   - eapply type_Conv; eauto with cp.
+  - eapply type_Up; eauto with cp.
+  - eapply type_Raise; eauto with cp.
+  - eapply type_Lower; eauto with cp.
   (* --- the 30 cumulSpec0 constructors --------------------------------- *)
   - eapply cumul_Trans; eauto with cp.
   - eapply cumul_Sym; eauto with cp.
@@ -467,6 +474,12 @@ Proof.
   - eapply cumul_PI; eauto with cp.
   - eapply cumul_η_fun; eauto with cp.
   - eapply cumul_η_record; eauto with cp.
+  - eapply cumul_Raise; eauto with cp.
+  - eapply cumul_Lower; eauto with cp.
+  - eapply cumul_Up; eauto with cp.
+  - eapply cumul_up_refl; eauto with cp.
+  - eapply cumul_up_up; eauto with cp.
+  - eapply cumul_up_Prod; eauto with cp.
 Qed.
 
 
