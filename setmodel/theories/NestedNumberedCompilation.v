@@ -230,7 +230,7 @@ Context {cf : checker_flags} {gc : GuardChecker}
 Lemma nested_emit_copy_total table entry plan : nested_descendant_calls table entry ->
  isSome (nested_emit_copy Σ owner target md u protected table entry plan).
 Proof.
- intro covered. destruct plan as [origin [external [mask computed certified]]].
+ intro covered. destruct plan as [origin [external [mask computed certified representatives]]].
  unfold nested_emit_copy. cbn.
  pose proof (nested_compile_constructors_total target u #|md.(ind_bodies)| table _ covered
    (generic_copy_head_bindings entry.2 (mkInd target (#|md.(ind_bodies)|+entry.1)) u mask external)
@@ -362,7 +362,7 @@ Theorem nested_emit_copy_scoped table entry plan output :
  closedn_ctx 0 output.(ncompiled_captures) *
  All (closedn #|output.(ncompiled_captures)|) output.(ncompiled_constructors).
 Proof.
- destruct plan as [origin [external [mask computed certified]]].
+ destruct plan as [origin [external [mask computed certified representatives]]].
  unfold nested_emit_copy. cbn.
  destruct (nested_compile_numbered_constructors _ _ _ _ _ _ _ _) as [raw|]; [|discriminate].
  intros emitted supported. inversion emitted; subst. cbn in *.

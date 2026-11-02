@@ -42,8 +42,10 @@ theories/NestedParameterLetInstantiation.v
 theories/NestedUniformInstantiationInvariants.v
 theories/NestedUniformInstantiationTemplate.v
 theories/NestedGenericFieldReadback.v
+theories/NestedTypedGenericFieldReadback.v
 theories/NestedGenericPositivity.v
 theories/NestedGenericReflection.v
+theories/NestedTypedGenericReflection.v
 theories/NestedGenericExpansion.v
 theories/NestedGenericNumbering.v
 theories/NestedFreshMarkers.v
@@ -63,6 +65,7 @@ theories/NestedCaptureMinimality.v
 theories/NestedCaptureNonrecursive.v
 theories/NestedCaptureIndependence.v
 theories/NestedCaptureReduction.v
+theories/NestedCaptureZeta.v
 theories/NestedCapturePruningTests.v
 theories/NestedCaptureMinimalityTests.v
 theories/NestedCaptureIndependenceTests.v
@@ -89,6 +92,8 @@ theories/NestedFamilyArity.v
 theories/NestedSharedParameters.v
 theories/NestedGenericCompilation.v
 theories/NestedGenericBlockChecking.v
+theories/NestedTypedGenericBlockChecking.v
+theories/NestedTypedGenericEnvironment.v
 theories/ModelCopyCaptures.v
 theories/ModelGenericCopyCaptures.v
 theories/NestedMutualTyping.v
@@ -136,14 +141,18 @@ theories/ModelFixSol.v
 theories/ModelFixType.v
 theories/ModelGlobal.v
 theories/ModelNestedTypedReduction.v
+theories/ModelNestedCaptureZetaTests.v
 theories/ModelNestedMarker.v
 theories/ModelNestedMarkerTests.v
 theories/ModelNestedAbstraction.v
 theories/ModelNestedConstructorObservation.v
 theories/ModelNestedConstructorAbstraction.v
+theories/ModelNestedComparisonAbstraction.v
 theories/ModelNestedGenericObservation.v
+theories/ModelNestedComparisonGenericObservation.v
 theories/ModelNestedModeledOpening.v
 theories/ModelNestedRecursiveOpening.v
+theories/ModelNestedComparisonRecursiveOpening.v
 theories/ModelNestedInstantiation.v
 theories/ModelNestedAbstractionTests.v
 theories/ModelNestedConstructorAbstractionTests.v

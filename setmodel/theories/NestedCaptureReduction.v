@@ -3,7 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICClosed
- PCUICOnFreeVars PCUICPositivityReduction.
+ PCUICOnFreeVars PCUICPositivityReduction PCUICSigmaCalculus.
 From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton.
 From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning
  NestedCaptureNonrecursive NestedCaptureIndependence.
@@ -121,4 +121,44 @@ Proof.
  exists mask. split; [exact computed|].
  exact (capture_rec_args_reduced_opening_nonrecursive Σ kn Γ na s t ind u args mask
    assumptions scoped field_scoped independent reduced computed).
+Defined.
+
+(** Captures may be chosen after a certified reduction of the requested
+    roots. Restoration is then a reduction statement, rather than the literal
+    equality required by the raw lexical pass. No reduction is run here. *)
+Theorem capture_prune_reducts_restore Σ Γ roots reducts protected mask :
+ All2 (positivity_reduction Σ Γ) roots reducts ->
+ capture_prune Γ reducts protected = Some mask ->
+ All2 (fun original compiled =>
+   (closedn (capture_count mask) compiled *
+   positivity_reduction Σ Γ original (rename (capture_up mask) compiled))%type)
+   roots (map (capture_term mask) reducts).
+Proof.
+ intros reductions computed.
+ destruct (capture_prune_scope Γ reducts protected mask computed) as [_ supported].
+ apply All2_map_right.
+ eapply All2_impl; [exact (All2_All_mix_right supported reductions)|].
+ intros original reduct [reduced [scoped restored]].
+ split; [exact scoped|now rw restored].
+Qed.
+Theorem capture_prune_reducts_total Σ Γ roots reducts protected :
+ closedn_ctx 0 Γ -> forallb (closedn #|Γ|) roots ->
+ All2 (positivity_reduction Σ Γ) roots reducts ->
+ { mask : list bool &
+   ((capture_prune Γ reducts protected = Some mask) *
+    All2 (fun original compiled =>
+      (closedn (capture_count mask) compiled *
+      positivity_reduction Σ Γ original (rename (capture_up mask) compiled))%type)
+      roots (map (capture_term mask) reducts))%type }.
+Proof.
+ intros context_scoped roots_scoped reductions.
+ assert (reducts_scoped : forallb (closedn #|Γ|) reducts).
+ { apply All_forallb.
+   eapply All2_All_right; [exact (All2_All_mix_left (forallb_All _ _ roots_scoped) reductions)|].
+   intros original reduct [scoped reduced].
+   exact (positivity_reduction_closed Σ Γ original reduct reduced #|Γ| scoped). }
+ destruct (capture_prune_total Γ reducts protected context_scoped reducts_scoped)
+   as [mask computed].
+ exists mask. split; [exact computed|].
+ exact (capture_prune_reducts_restore Σ Γ roots reducts protected mask reductions computed).
 Defined.

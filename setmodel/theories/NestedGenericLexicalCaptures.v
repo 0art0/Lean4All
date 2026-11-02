@@ -63,12 +63,12 @@ Proof.
                       nncopy_marker := marker; nncopy_constructors := numbered0 |}).
      destruct (generic_head_capture_total Σ owner md copy origin
        (mkInd target (#|md.(ind_bodies)|+next)) target_instance external (protected next) external_scope)
-       as [mask computed certified].
+       as [mask computed certified representatives].
      pose (inside := generic_copy_head_bindings copy (mkInd target (#|md.(ind_bodies)|+next)) target_instance mask external).
      assert (inside_scope : forallb (closedn #|Γ|) (nested_head_capture_roots inside)).
      { eapply nested_self_binding_scope; [exact computed|exact external_scope]. }
      constructor.
-     * exists origin, external. exact {| ghcp_mask := mask; ghcp_computed := computed; ghcp_constructors := certified |}.
+     * exists origin, external. exact {| ghcp_mask := mask; ghcp_computed := computed; ghcp_constructors := certified; ghcp_representatives := representatives |}.
      * assert (walk : forall cds cs,
          All2 (fun cd child => ∑ abstracted,
            abstract_nested_constructor Σ ind marker (abstract_ind_instance container) nrec

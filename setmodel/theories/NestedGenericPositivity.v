@@ -27,29 +27,31 @@ Proof.
 Qed.
 Section GenericCertificates.
 Context {cf:checker_flags} {gc:GuardChecker}.
-    Inductive generic_positive_argument (Σ : global_env_ext) (kn : kername)
+Context (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body ->
+  one_inductive_body -> constructor_body -> nat -> term -> Type).
+    Inductive generic_positive_argument_using (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) : list nesting_head -> context -> term -> Type :=
     | gpa_closed heads Γ t :
-        no_block_occ kn Γ t -> generic_positive_argument Σ kn md heads Γ t
+        no_block_occ kn Γ t -> generic_positive_argument_using Σ kn md heads Γ t
     | gpa_recursive heads Γ args ind body :
         #|args| = ind_realargs body -> All (no_block_occ kn Γ) args ->
         mdecl_at_i kn md body ind ->
-        generic_positive_argument Σ kn md heads Γ
+        generic_positive_argument_using Σ kn md heads Γ
           (tInd ind (abstract_ind_instance md) args)
     | gpa_product heads Γ na sA sB A B :
         no_block_occ kn Γ A ->
-        generic_positive_argument Σ kn md heads (vass na sA A :: Γ) B ->
-        generic_positive_argument Σ kn md heads Γ (tProd na sA sB A B)
+        generic_positive_argument_using Σ kn md heads (vass na sA A :: Γ) B ->
+        generic_positive_argument_using Σ kn md heads Γ (tProd na sA sB A B)
     | gpa_let heads Γ na s b A B T :
-        generic_positive_argument Σ kn md heads Γ (subst [b] 0 B) ->
-        generic_positive_argument Σ kn md heads Γ (tLetIn na s b A B T)
+        generic_positive_argument_using Σ kn md heads Γ (subst [b] 0 B) ->
+        generic_positive_argument_using Σ kn md heads Γ (tLetIn na s b A B T)
     | gpa_reduction heads Γ t reduct :
         positivity_red Σ Γ t reduct ->
-        generic_positive_argument Σ kn md heads Γ reduct ->
-        generic_positive_argument Σ kn md heads Γ t
+        generic_positive_argument_using Σ kn md heads Γ reduct ->
+        generic_positive_argument_using Σ kn md heads Γ t
     | gpa_head heads Γ ind u args :
         In (ind, u) heads -> All (no_block_occ kn Γ) args ->
-        generic_positive_argument Σ kn md heads Γ (tInd ind u args)
+        generic_positive_argument_using Σ kn md heads Γ (tInd ind u args)
     | gpa_nested heads Γ ind u args container body nrec selected :
  declared_inductive Σ ind container body ->
  container.(ind_bodies) = [body] ->
@@ -62,47 +64,44 @@ Context {cf:checker_flags} {gc:GuardChecker}.
  All (fun h:nesting_head => selected <> h.1.(inductive_mind)) heads ->
  All (no_ind_occ selected) args ->
  All (fun cd => ∑ abstracted,
-   abstract_nested_constructor Σ ind (mkInd selected 0) (abstract_ind_instance container) nrec
-     (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
-     (smash_context [] container.(ind_params))
-     (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-   generic_positive_container Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
+   abstracts Σ ind (mkInd selected 0) container body cd nrec abstracted *
+   generic_positive_container_using Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
      (nested_generic_constructor_instance u nrec args container body abstracted)) body.(ind_ctors) ->
- generic_positive_argument Σ kn md heads Γ (tInd ind u args)
-    with generic_positive_container (Σ : global_env_ext) (kn : kername)
+ generic_positive_argument_using Σ kn md heads Γ (tInd ind u args)
+    with generic_positive_container_using (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
     | gpc_conclusion heads Γ marker u args :
         All (no_block_occ kn Γ) args ->
-        generic_positive_container Σ kn md heads Γ marker u (tInd marker u args)
+        generic_positive_container_using Σ kn md heads Γ marker u (tInd marker u args)
     | gpc_product heads Γ marker u na sA sB A B :
-        generic_positive_argument Σ kn md heads Γ A ->
-        generic_positive_container Σ kn md heads (vass na sA A :: Γ) marker u B ->
-        generic_positive_container Σ kn md heads Γ marker u (tProd na sA sB A B)
+        generic_positive_argument_using Σ kn md heads Γ A ->
+        generic_positive_container_using Σ kn md heads (vass na sA A :: Γ) marker u B ->
+        generic_positive_container_using Σ kn md heads Γ marker u (tProd na sA sB A B)
     | gpc_let heads Γ marker u na s b A B T :
-        generic_positive_container Σ kn md heads Γ marker u (subst [b] 0 B) ->
-        generic_positive_container Σ kn md heads Γ marker u (tLetIn na s b A B T)
+        generic_positive_container_using Σ kn md heads Γ marker u (subst [b] 0 B) ->
+        generic_positive_container_using Σ kn md heads Γ marker u (tLetIn na s b A B T)
     | gpc_reduction heads Γ marker u t reduct :
         positivity_red Σ Γ t reduct ->
-        generic_positive_container Σ kn md heads Γ marker u reduct ->
-        generic_positive_container Σ kn md heads Γ marker u t.
+        generic_positive_container_using Σ kn md heads Γ marker u reduct ->
+        generic_positive_container_using Σ kn md heads Γ marker u t.
 
-    Inductive generic_positive_constructor Σ kn md i Γ : term -> Type :=
+    Inductive generic_positive_constructor_using Σ kn md i Γ : term -> Type :=
     | gpc_outer_conclusion args :
         All (no_block_occ kn Γ) args ->
-        generic_positive_constructor Σ kn md i Γ
+        generic_positive_constructor_using Σ kn md i Γ
           (tInd (mkInd kn i) (abstract_ind_instance md) args)
     | gpc_outer_product na sA sB A B :
-        generic_positive_argument Σ kn md [] Γ A ->
-        generic_positive_constructor Σ kn md i (vass na sA A :: Γ) B ->
-        generic_positive_constructor Σ kn md i Γ (tProd na sA sB A B)
+        generic_positive_argument_using Σ kn md [] Γ A ->
+        generic_positive_constructor_using Σ kn md i (vass na sA A :: Γ) B ->
+        generic_positive_constructor_using Σ kn md i Γ (tProd na sA sB A B)
     | gpc_outer_let na s b A B T :
-        generic_positive_constructor Σ kn md i Γ (subst [b] 0 B) ->
-        generic_positive_constructor Σ kn md i Γ (tLetIn na s b A B T).
+        generic_positive_constructor_using Σ kn md i Γ (subst [b] 0 B) ->
+        generic_positive_constructor_using Σ kn md i Γ (tLetIn na s b A B T).
 
-    Theorem positive_argument_is_generic Σ kn md Γ t :
+    Theorem positive_argument_is_generic_using Σ kn md Γ t :
       positive_cstr_arg Σ kn md Γ t ->
-      forall heads, generic_positive_argument Σ kn md heads Γ t.
+      forall heads, generic_positive_argument_using Σ kn md heads Γ t.
     Proof.
       induction 1; intro heads.
       - now apply gpa_closed.
@@ -112,12 +111,45 @@ Context {cf:checker_flags} {gc:GuardChecker}.
       - eapply gpa_reduction; [eassumption|apply IHX].
     Qed.
 
-    Theorem positive_constructor_is_generic Σ kn md i Γ t :
-      positive_cstr Σ kn md i Γ t -> generic_positive_constructor Σ kn md i Γ t.
+    Theorem positive_constructor_is_generic_using Σ kn md i Γ t :
+      positive_cstr Σ kn md i Γ t -> generic_positive_constructor_using Σ kn md i Γ t.
     Proof.
       induction 1.
       - now apply gpc_outer_conclusion.
       - now apply gpc_outer_let.
-      - eapply gpc_outer_product; [now apply positive_argument_is_generic|assumption].
+      - eapply gpc_outer_product; [now apply positive_argument_is_generic_using|assumption].
     Qed.
 End GenericCertificates.
+
+(** The recursion/positivity rules are shared. Only evidence for abstraction
+    differs: the production reader uses typed comparison at the declaration's
+    abstract universes; the older structural compiler uses reduction. *)
+Definition generic_reduction_abstraction
+ (Σ : global_env_ext) ind marker container body cd nrec abstracted :=
+ abstract_nested_constructor Σ ind marker (abstract_ind_instance container) nrec
+   (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
+   (smash_context [] container.(ind_params))
+   (nested_constructor_source ind.(inductive_mind) container body cd) abstracted.
+Definition generic_comparison_abstraction {cf : checker_flags} {gc : GuardChecker}
+ (Σ : global_env_ext) ind marker container body cd nrec abstracted :=
+ comparison_abstract_nested_constructor (cumulSpec0 typing)
+   (Σ.1, container.(ind_universes)) ind marker (abstract_ind_instance container) nrec
+   (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
+   (smash_context [] container.(ind_params))
+   (nested_constructor_source ind.(inductive_mind) container body cd) abstracted.
+Definition generic_positive_argument :=
+ generic_positive_argument_using generic_reduction_abstraction.
+Definition generic_positive_container :=
+ generic_positive_container_using generic_reduction_abstraction.
+Definition generic_positive_constructor :=
+ generic_positive_constructor_using generic_reduction_abstraction.
+Definition typed_generic_positive_argument {cf : checker_flags} {gc : GuardChecker} :=
+ generic_positive_argument_using generic_comparison_abstraction.
+Definition typed_generic_positive_container {cf : checker_flags} {gc : GuardChecker} :=
+ generic_positive_container_using generic_comparison_abstraction.
+Definition typed_generic_positive_constructor {cf : checker_flags} {gc : GuardChecker} :=
+ generic_positive_constructor_using generic_comparison_abstraction.
+Definition positive_argument_is_generic :=
+ positive_argument_is_generic_using generic_reduction_abstraction.
+Definition positive_constructor_is_generic :=
+ positive_constructor_is_generic_using generic_reduction_abstraction.

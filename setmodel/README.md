@@ -55,6 +55,9 @@ Usable Nested Inductive Types in Lean and Rocq*, §3.1
 It provides a semantic foundation and a concrete rose-tree model; the existing
 PCUIC consistency theorem's supported fragment has **not** been extended yet.
 
+The [continuation plan and handoff](NESTED_MODEL_HANDOFF.md) identifies the next
+proof obligation, completion gates, source entry points, and verification setup.
+
 For a main constructor operator `F` and a container constructor operator `G`,
 the nested interpretation is
 
@@ -1023,14 +1026,47 @@ signature obligations for its universe-small erased-value model. These results
 cover the representation of constructors; they do not yet prove compatibility
 of every source operator with the compiled copy operator.
 
+The repaired production checker now has a comparison-based declarative and
+semantic interface. `TemplateNestedPositivityTypedGenericSoundness.v` certifies
+both preferred and fallback typed abstraction searches. `NestedTypedGenericReflection.v`
+and `NestedTypedGenericBlockChecking.v` reflect their executions into
+`typed_generic_positive_constructor` certificates for checked source blocks.
+`NestedTypedGenericEnvironment.v` derives these certificates for every inductive
+at its original prefix after completed environment validation. Its public policy
+theorem separates ordinary direct acceptance from the nested fallback, whose
+complete environment carries the stronger certificates. These theorems retain
+the existing kernel resources and do not assume checker termination.
+
+`NestedGenericPositivity.v` and `NestedGenericExpansion.v` parameterize the
+shared certificate/finite-expansion structure by its abstraction relation. The
+existing reduction-based interfaces remain specializations; the typed interfaces
+retain comparison evidence at each declaration's abstract universes.
+`PCUICNestedPositivityComparisonInstance.v` transports those witnesses through
+consistent universe instantiation using the existing typing metatheory.
+
+`ModelNestedComparisonAbstraction.v` proves interpretation and constructor
+observation preservation for this comparison abstraction, including actual
+parameter substitution. Uniformity uses typed conversion soundness and hence
+proof irrelevance, without reducing proof bodies. Its instantiated-container
+equation preserves the original constructor values and result indices.
+`ModelNestedComparisonGenericObservation.v` connects that equation to generic
+residual-parameter telescopes and previously modeled containers. Original source
+typing and the existing environment-model obligations remain explicit; the
+abstracted source need not have an independently supplied typing derivation.
+`ModelNestedComparisonRecursiveOpening.v` applies the comparison result to
+actual typed container applications in the recursive arities interpretation.
+The previously modeled prefix realizes the old container; the candidate new
+family retains the existing invariance and smallness premises, without assuming
+its own completed model equation. These are local correspondence results, not
+construction of the complete new mutual-family interpretation.
+
 The opening tree is not yet a mutual declaration. In particular, a field marked
 closed with respect to the original owner can still contain active symbolic
 heads. These residual occurrences must be translated using the container's own
 positivity information, not passed through as constant target fields. The
-general remaining work is to connect the production typed generic opening
-policy to the declarative/model interface, derive nonrecursive capture feasibility
-and inter-copy support from the
-source for the fixed-prefix roots, prove positivity of translated residual occurrences, and turn the
+general remaining work is to derive nonrecursive capture feasibility and
+inter-copy support from the source for the fixed-prefix roots, prove positivity
+of translated residual occurrences, and turn the
 numbered copy inventory into mutual declarations with assignment conditions
 proved from the source declarations. We must also derive the capture/index
 types, resolve the demonstrated administrative-parameter universe obstruction,
