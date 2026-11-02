@@ -14,6 +14,88 @@ Module ModelNestedTypedReduction (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelGlobal.ModelGlobal Z C.
 Import L.
 Set Default Goal Selector "!".
+(** The unit interpretation is derived from the checked block, before any
+    completed recursive model or generated declaration is available. *)
+Definition nested_unit_family : vfam := fun _ _ _ x => x ≡ ∅.
+Lemma nested_unit_family_invariant : vfam_inv nested_unit_family.
+Proof. intros v v' _ j args x member. exact member. Qed.
+Lemma nested_unit_fibre_small bnd v j args n :
+ fib bnd (nested_unit_family v) j args ∈ 𝕍 n.
+Proof.
+ apply sub_oneS_in_univ. intros x member.
+ apply ZFincomp in member. apply in_oneS. exact (sndS member).
+Qed.
+Section CheckedUnitArity.
+Context {cf : checker_flags} univs retro kn (md : mutual_inductive_body) rest
+ (wfbase : wf (mk_global_env univs rest retro))
+ (fresh : fresh_global kn rest) (modeled : env_model (mk_global_env univs rest retro))
+ (legal : on_udecl univs md.(ind_universes))
+ (checked : on_inductive (lift_typing typing)
+   (mk_global_env univs rest retro,md.(ind_universes)) kn md).
+Let base := mk_global_env univs rest retro.
+Let stage := mk_global_env univs ((kn,InductiveDecl (arities_decl md))::rest) retro.
+Definition nested_checked_unit_genv := gAr rest kn md nested_unit_family.
+Theorem nested_checked_arity_stage : wf stage × env_model stage.
+Proof.
+ split.
+ - exact (wf_arities_env wfbase.1 wfbase.2 fresh legal checked).
+ - apply (env_model_cons univs retro kn (InductiveDecl (arities_decl md)) rest
+     base wfbase eq_refl fresh modeled).
+   split; [left; apply variant_arities|].
+   exact (block_ok_arities univs retro kn md rest wfbase modeled legal checked).
+Qed.
+Theorem nested_checked_unit_arity_sound φ :
+ (forall Γ t T, typing (stage,φ) Γ t T -> Pty (stage,φ) nested_checked_unit_genv Γ t T) ×
+ (forall Γ pb t u A, cumulSpec0 typing (stage,φ) Γ pb t u A ->
+   Pcm (stage,φ) nested_checked_unit_genv Γ pb t u A).
+Proof.
+ apply (arities_rec_sound univs retro kn md rest φ nested_unit_family
+   wfbase fresh modeled nested_checked_arity_stage.2 nested_unit_family_invariant
+   (fix_blocks_of_checks _ _ (kernel_fix_checks_ok _))).
+ intros. apply nested_unit_fibre_small.
+Qed.
+Theorem nested_checked_unit_telescope_small φ Γ Δ sorts n v E :
+ sorts_local_ctx (lift_typing typing) (stage,φ) Γ Δ sorts ->
+ satisfies v (global_ext_constraints (stage,φ)) ->
+ (forall s, In s sorts -> forall X, X ∈ interp_sort v s -> X ∈ 𝕍 n) ->
+ sat_ctx nested_checked_unit_genv v E Γ ->
+ tset nested_checked_unit_genv v (List.rev Δ) E ∈ 𝕍 n.
+Proof.
+ intros fields hv bounds assignment. apply tset_in_univ, tall_tsmall.
+ exact (sorts_ctx_tall (stage,φ) nested_checked_unit_genv
+   (nested_checked_unit_arity_sound φ).1 (fun X => X ∈ 𝕍 n)
+   Γ Δ sorts fields v hv bounds E assignment).
+Qed.
+(** Source sort bounds discharge the telescope bound; neither a generated
+    telescope-typing hypothesis nor a separate smallness hypothesis is used. *)
+Theorem nested_checked_unit_constructor_small j body k ctor
+ (found : nth_error md.(ind_bodies) j = Some body)
+ (constructor_found : nth_error body.(ind_ctors) k = Some ctor) v E :
+ satisfies v (global_ext_constraints (stage,md.(ind_universes))) ->
+ Sort.is_propositional body.(ind_sort) = false ->
+ sat_ctx nested_checked_unit_genv v E md.(ind_params) ->
+ tset nested_checked_unit_genv v (List.rev ctor.(cstr_args)) E ∈
+   𝕍 (lvl v body.(ind_sort)).
+Proof.
+ intros hv informative assignment.
+ pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives checked) found) as valid_body.
+ destruct (All2_nth_error_Some _ _ (onConstructors valid_body) constructor_found)
+   as [sorts [sorts_found valid_constructor]].
+ refine (nested_checked_unit_telescope_small md.(ind_universes) _ _ _ _ _ _
+   (on_cargs valid_constructor) hv _ assignment).
+ pose proof (ind_sorts valid_body).2 as bounds.
+ revert bounds informative.
+ destruct body.(ind_sort) as [| |u]; cbn; [discriminate|discriminate|].
+ intros bounds _ s present X member.
+ pose proof (proj1 (Forall_forall _ _) bounds sorts (nth_error_In _ _ sorts_found)) as all_sorts.
+ pose proof (proj1 (Forall_forall _ _) all_sorts s present) as bound.
+ destruct bound as [propositional|ordered].
+ - rewrite (interp_sort_prop v s propositional) in member.
+   apply sub_oneS_in_univ. now apply ZFinpower.
+ - destruct s as [| |u']; cbn in ordered; try contradiction. cbn in member |- *.
+   exact (univ_le_incl (ordered v hv) X member).
+Qed.
+End CheckedUnitArity.
 (** Structural type-let representatives preserve interpretation for every
     assignment, without a typing/normalization/conversion-soundness premise. *)
 Lemma nested_type_zeta_interpretation g v : forall t E,

@@ -157,4 +157,26 @@ Proof.
  now rw firstn_skipn in ready.
 Qed.
 End RecursiveArity.
+(** Shape observation needs no user-supplied candidate, completed stage model,
+    invariance proof, or fibre bound: all are derived from the checked source. *)
+Section CheckedUnitOpening.
+Context {cf : checker_flags} univs retro new_name (new_block : mutual_inductive_body) rest (φ : universes_decl)
+ (wfbase : wf (mk_global_env univs rest retro))
+ (fresh_new : fresh_global new_name rest)
+ (modeled : env_model (mk_global_env univs rest retro))
+ (legal : on_udecl univs new_block.(ind_universes))
+ (checked : on_inductive (lift_typing typing)
+   (mk_global_env univs rest retro,new_block.(ind_universes)) new_name new_block).
+Let stage := mk_global_env univs ((new_name,InductiveDecl (arities_decl new_block))::rest) retro.
+Context (hInj : Property1 (stage,φ)) (hHeads : DeclarativeNeutralInjectivity (stage,φ)).
+Let stage_data := nested_checked_arity_stage univs retro new_name new_block rest
+ wfbase fresh_new modeled legal checked.
+Definition nested_checked_unit_application_opening :=
+ nested_comparison_recursive_application_opening univs retro new_name new_block rest φ
+   wfbase fresh_new modeled nested_unit_family stage_data.1 stage_data.2 hInj hHeads
+   nested_unit_family_invariant
+   (fun u v j body args _ _ _ _ _ =>
+     nested_unit_fibre_small (bbnd new_block (subst_instance_valuation u v))
+       (subst_instance_valuation u v) j args (lvl (subst_instance_valuation u v) body.(ind_sort))).
+End CheckedUnitOpening.
 End ModelNestedComparisonRecursiveOpening.

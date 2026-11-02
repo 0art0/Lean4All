@@ -240,3 +240,69 @@ parameters, or constructing the general source model without it, still
 requires source/copy correspondence; finite signature/bounds and final
 consistency integration remain unfinished. Do not read these helper results
 as a completed general nested-inductive model.
+
+## Material captures and checked unit shapes
+
+The next continuation adds `NestedGenericMaterialReduction`,
+`NestedGenericMaterialCaptures`, and `NestedGenericMaterialLexicalCaptures`.
+They follow the finite expansion certificate, retaining its supplied reductions,
+materialize the constructors, and prune those constructor terms rather than all
+fixed parameter values. No reduction search or normalization/accessibility
+premise is introduced. The lexical walk computes the parent's material mask
+before passing bindings to its children. `generic_compilation_candidate` now
+carries these plans in `gcc_material_plans`; the literal emitter and its original
+computation equations remain unchanged. `ModelGenericHeadCaptures` derives
+interpretation equations from the material plans' own support certificates.
+These equations concern symbolic-head aliases, not realization of the original
+container families.
+
+Tests cover a phantom fixed value and a beta-dependent fixed value. Both source
+environments are accepted by the public checker; their material plans drop the
+recursive local. The model-environment extraction suite is available as
+`python3 tools/test-nested-positivity.py --model-environments` after building
+setmodel. It includes the existing unsafe-input rejection tests.
+
+`ModelNestedTypedReduction` also derives an arity-stage model, unit-family typing
+soundness, and telescope/constructor-shape smallness directly from a modeled
+prefix and checked source block. There is no caller-supplied candidate-family
+invariant, generated-constructor typing, or fibre-smallness premise.
+`nested_checked_unit_application_opening` lends that derived data to the existing
+comparison opening theorem. `ModelNestedUnitArityTests` instantiates these results
+on checked rose/list metadata. Assumption audits of the new bounds/opening add
+nothing to the existing `arities_rec_sound` assumptions.
+
+### A remaining neutral capture is genuine
+
+Do not replace the missing general argument with a claim that material captures
+are always block-free. `NestedGenericMaterialCapturesTests` now contains a
+counterexample with a neutral primitive projection. Its source shape is:
+
+```
+Capsule (A : Type1) : Type1 := { code : Set; payload : A }
+Family (A : Type1) (c : Capsule A) : Set := family : code c -> Family A c
+Outer (A : Type1) : Type1 := outer : forall c : Capsule A, Family A c -> Outer A
+Tree : Type1 := leaf | node : Outer Tree -> Tree
+```
+
+The public checker accepts the explicitly assembled environment. All four
+blocks satisfy `supported_declb`, so the ordinary independence/recursive-let
+restrictions do not exclude it. This is a target-checker acceptance regression,
+not a claim that source Rocq's conservative positivity checker accepts this
+syntax. Projection metadata and universe bounds are checked normally.
+
+At the `Family Tree c` opening, the material constructor still contains the
+neutral `code c`. `ngp_neutral_capture_obstruction` proves every valid
+local-variable mask retains the recursive `c : Capsule Tree`;
+`ngp_material_is_not_block_free` checks this for the actual computed material
+plan. Thus phantom elimination and certified beta/zeta materialization do not
+establish universal block-free local capture feasibility. Rejecting this input
+would narrow acceptance and is not an authorized fix.
+
+The remaining construction must represent the nonrecursive observations of
+such values semantically (for example, shape-indexed captures retaining `code`
+while recursive payloads are represented by children), and prove the source/copy
+value relation. Checked unit shapes supply bounds but not that relation. The
+finite-signature instantiation, source/container/constructor/case correspondence,
+and extension of `only_supported`/consistency are still unproved. The general
+nested model is **not finished**; no conditional model theorem in this branch
+should be reported as completing it.

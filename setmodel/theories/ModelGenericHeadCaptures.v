@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelHeadTranslation
  NestedCapturePruning NestedExpansionNumbering NestedHeadCaptureSupport
- NestedGenericCopyCaptures NestedGenericHeadCaptures NestedGenericPositivity NestedGenericExpansion.
+ NestedGenericCopyCaptures NestedGenericHeadCaptures NestedGenericMaterialCaptures NestedGenericPositivity NestedGenericExpansion.
 Module ModelGenericHeadCaptures (Import Z : IZFU).
 Include ModelHeadTranslation.ModelHeadTranslation Z.
 Import M.
@@ -39,6 +39,31 @@ Proof.
  refine (@Build_generic_head_interpreted_constructor copy origin target u mask external g v root cd child
    abstracted abstraction expansion _).
  now apply (nested_head_alias_certificate_interpretation (gco_context _ _ _ _ origin)).
+Qed.
+(** Material plans discard fixed parameters that do not occur in the
+    constructors. Their own computed support certificate supplies semantics. *)
+Record generic_material_interpreted_constructor copy
+ (origin : generic_copy_origin Σ owner md copy) target u external protected
+ (plan : generic_material_capture_plan Σ owner md copy origin external protected) g v root t := {
+ gmi_interpretation :
+   interp (nested_head_aliases g root (nested_head_lookup
+     (generic_copy_head_bindings copy target u (gmcp_mask _ _ _ _ _ _ _ plan)
+       (capture_type_head_bindings external)))) v root t ≡
+   interp g v (capture_environment (gmcp_mask _ _ _ _ _ _ _ plan) root)
+     (nested_captured_head_translation (gmcp_mask _ _ _ _ _ _ _ plan)
+       (generic_copy_head_bindings copy target u (gmcp_mask _ _ _ _ _ _ _ plan)
+         (capture_type_head_bindings external)) t)
+}.
+Theorem generic_material_capture_interpretation copy (origin : generic_copy_origin Σ owner md copy)
+ target u external protected (plan : generic_material_capture_plan Σ owner md copy origin external protected) g v root :
+ All (generic_material_interpreted_constructor copy origin target u external protected plan g v root)
+   (gms_terms _ _ _ _ _ (gmcp_sources _ _ _ _ _ _ _ plan)).
+Proof.
+ eapply All_impl; [exact (generic_material_constructors_capture Σ owner md copy origin
+   target u external protected plan)|].
+ intros t certificate. constructor.
+ exact (nested_head_alias_certificate_interpretation (gco_context _ _ _ _ origin)
+   _ _ _ _ _ _ certificate).
 Qed.
 End Copies.
 Section Blocks.

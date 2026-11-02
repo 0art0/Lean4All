@@ -6,8 +6,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
- NestedGenericPositivity NestedGenericExpansion NestedGenericLexicalCaptures
- NestedNumberedCompilation NestedLexicalHeadBindings NestedCompiledConclusion NestedConstructorRecords NestedOriginalConstructorRecords NestedFamilyArity.
+ NestedGenericPositivity NestedGenericExpansion NestedGenericLexicalCaptures NestedGenericMaterialLexicalCaptures NestedGenericCopyCaptures
+ NestedNumberedCompilation NestedGenericMaterialCaptures NestedLexicalHeadBindings NestedCompiledConclusion NestedConstructorRecords NestedOriginalConstructorRecords NestedFamilyArity.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section Compilation.
@@ -23,6 +23,10 @@ Record generic_compilation_candidate := {
  gcc_numbering : nested_constructors_numbering [] 0 gcc_expanded gcc_numbered;
  gcc_plans : All (generic_lexical_copy_plan Σ owner target md u protected)
    (nested_numbered_constructors_copies gcc_numbered);
+ gcc_material_plans : All (fun entry =>
+   ∑ origin : generic_copy_origin Σ owner md entry.2, ∑ external,
+     generic_material_capture_plan Σ owner md entry.2 origin external (protected entry.1))
+   (nested_numbered_constructors_copies gcc_numbered);
  gcc_originals : list (nat * term);
  gcc_recorded_originals : list nested_recorded_constructor;
  gcc_copies : list nested_compiled_copy;
@@ -36,6 +40,15 @@ Record generic_compilation_candidate := {
  gcc_copies_computed : nested_emit_planned_copies Σ owner target md u protected _ gcc_plans = Some gcc_copies;
  gcc_records_computed : nested_emit_recorded_forest Σ owner target md u protected gcc_numbered gcc_plans = Some gcc_recorded_copies
 }.
+(** Every emitted copy also has an automatically computed material plan.
+    This semantic view retains the original emitter and its computation laws. *)
+Definition generic_compilation_material_captures (candidate : generic_compilation_candidate) :
+ All (fun entry => ∑ origin : generic_copy_origin Σ owner md entry.2, ∑ external,
+   generic_material_capture_plan Σ owner md entry.2 origin external (protected entry.1))
+   (nested_numbered_constructors_copies candidate.(gcc_numbered)).
+Proof.
+ exact candidate.(gcc_material_plans).
+Defined.
 Context {gcc : GuardCheckerCorrect} (wfΣ : wf Σ).
 Definition generic_compile_block :
  All (fun source => closedn 0 source.2.(cstr_type)) (nested_block_constructor_sources md) ->
@@ -47,6 +60,8 @@ Proof.
  assert (same : #|nested_block_constructor_sources md| = #|numbered|).
  { transitivity #|expanded|; [now apply All2_length in sources|].
    now apply nested_numbered_forest_length in numbering. }
+ pose (material := generic_material_lexical_forest Σ wfΣ owner target md u protected
+   expanded numbered 0 scopes sources numbering).
  pose proof (nested_compile_roots_total owner (abstract_ind_instance md) target u #|md.(ind_bodies)|
    (nested_calls_of_plans Σ owner target md u protected _ plans) _ numbered same
    (nested_calls_keys_cover _ _ (nested_calls_of_plans_keys Σ owner target md u protected _ plans))
@@ -70,7 +85,7 @@ Proof.
  destruct (nested_record_originals md (nested_block_constructor_sources md) roots)
    as [original_records|] eqn:original_records_done; [|discriminate].
  exact {| gcc_expanded := expanded; gcc_numbered := numbered; gcc_sources := sources;
-   gcc_numbering := numbering; gcc_plans := plans; gcc_originals := roots; gcc_recorded_originals := original_records; gcc_copies := copies; gcc_recorded_copies := records;
+   gcc_numbering := numbering; gcc_plans := plans; gcc_material_plans := material; gcc_originals := roots; gcc_recorded_originals := original_records; gcc_copies := copies; gcc_recorded_copies := records;
    gcc_originals_computed := roots_done; gcc_original_records_computed := original_records_done; gcc_copies_computed := copies_done; gcc_records_computed := records_done |}.
 Defined.
 End Compilation.
