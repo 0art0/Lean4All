@@ -187,7 +187,7 @@ Lemma inversion_tConstruct_decl {Γ ind k ui args T} :
   ∑ mdecl idecl cdecl, declared_constructor Σ (ind, k) mdecl idecl cdecl
     × consistent_instance_ext Σ mdecl.(ind_universes) ui.
 Proof using wfΣ gc.
-  intro h. depind h; [|eauto]. do 3 eexists; split; eassumption.
+  intro h. depind h; [|eauto..]. do 3 eexists; split; eassumption.
 Qed.
 
 (** The constructor's congruence asks for BOTH instances to be declared.  The

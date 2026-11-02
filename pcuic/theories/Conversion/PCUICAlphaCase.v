@@ -818,7 +818,7 @@ Lemma inversion_tCase {Γ ci p c brs T} :
     × (Σ ;;; Γ |- case_type (case_predicate_context ci.(ci_ind) md id p) p
                     indices c : tSort ps).
 Proof using All.
-  intro h. depind h; [|eauto].
+  intro h. depind h; [|eauto..].
   do 4 eexists.
   refine (_, (_, (_, (_, (_, _))))); eassumption.
 Qed.

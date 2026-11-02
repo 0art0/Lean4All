@@ -408,6 +408,8 @@ Proof.
   - assert (eidx : p.(pindices) = indices) by (destruct c0; assumption).
     subst indices. exists ps, mdecl, idecl. exact (d, (ht1, (ht2, (c0, c1)))).
   - eauto.
+  - eauto.
+  - eauto.
 Qed.
 
 Lemma case_scrutinee_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -450,6 +452,8 @@ Proof.
       unshelve eapply declared_constructor_to_gen in hg'; tea.
       pose proof (declared_constructor_inj hg' hg). intuition congruence. }
     assumption.
+  - eauto.
+  - eauto.
   - eauto.
 Qed.
 
@@ -1426,7 +1430,7 @@ Lemma inversion_CoFix_decl {cf : checker_flags} {gc : GuardChecker} {Σ : global
   typing Σ Γ (tCoFix mfix idx) T ->
   ∑ decl, nth_error mfix idx = Some decl × wf_cofixpoint Σ mfix.
 Proof.
-  intro h. depind h; [|eauto]. exists decl. split; assumption.
+  intro h. depind h; [|eauto..]. exists decl. split; assumption.
 Qed.
 
 (** A case on a cofixpoint application is never well typed: the eliminator

@@ -2578,7 +2578,7 @@ Proof.
   assert (base : forall T, typing Σ Γ (tPrim p) T -> ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c ×
     declared_constant Σ c cd × primitive_invariants (prim_val_tag p) cd ×
     primitive_typing_hyps typing Σ Γ p × typing Σ Γ (tPrim p) (prim_type p c)).
-  { intros T hT. depind hT; [|eauto]. do 2 eexists. repeat split; try eassumption.
+  { intros T hT. depind hT; [|eauto..]. do 2 eexists. repeat split; try eassumption.
     eapply type_Prim; eassumption. }
   destruct (base _ h) as (c & cd & hc & hd & hinv & hyps & hbase).
   pose proof (conv := PCUICComputationalNormalSound.ComputationalSoundness.typing_types_comparison wfΣ h hbase sorted).
@@ -2600,7 +2600,7 @@ Proof.
   assert (base : forall T, typing Σ Γ (tPrim p) T -> ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c ×
     declared_constant Σ c cd × primitive_invariants (prim_val_tag p) cd ×
     primitive_typing_hyps typing Σ Γ p × typing Σ Γ (tPrim p) (prim_type p c)).
-  { intros T hT. depind hT; [|eauto]. do 2 eexists. repeat split; try eassumption.
+  { intros T hT. depind hT; [|eauto..]. do 2 eexists. repeat split; try eassumption.
     eapply type_Prim; eassumption. }
   destruct (base _ h) as (c & cd & hc & hd & hinv & hyps & hbase).
   pose proof (conv := PCUICComputationalNormalSound.ComputationalSoundness.typing_types_comparison wfΣ h hbase sorted).

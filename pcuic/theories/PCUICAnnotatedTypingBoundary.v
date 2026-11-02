@@ -139,6 +139,12 @@ Proof.
       inv : primitive_invariants _ _, hyps : primitive_typing_hyps _ _ _ _ |- _ =>
       exact (prim_type_sorting hw d inv hyps) end.
   - exists s. exact ht2.
+  (* the lift rules: a lift is typed at its target sort, a raised type by
+     [type_Up], and a lowered type is the lift's body *)
+  - exists (Sort.super s'). apply type_Sort; [exact (typing_wf_local ht)|].
+    exact w.
+  - exists s'. now apply type_Up.
+  - exists s. exact ht2.
 Qed.
 
 End AbstractPositivity.

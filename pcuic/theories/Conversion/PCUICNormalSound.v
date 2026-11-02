@@ -5333,7 +5333,7 @@ Lemma prim_typing_hyps_of {cf : checker_flags} {gc : GuardChecker} {Σ : global_
   ∑ prim_ty cdecl, primitive_constant Σ (prim_val_tag p) = Some prim_ty ×
     declared_constant Σ prim_ty cdecl × primitive_invariants (prim_val_tag p) cdecl ×
     primitive_typing_hyps typing Σ Γ p.
-Proof. intro h. depind h; [|eauto]. do 2 eexists. repeat split; eassumption. Qed.
+Proof. intro h. depind h; [|eauto..]. do 2 eexists. repeat split; eassumption. Qed.
 
 Lemma deep_normal_prim_scalar_context_comparison {cf : checker_flags} {gc : GuardChecker}
     {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) n

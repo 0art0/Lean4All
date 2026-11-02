@@ -34,7 +34,7 @@ Lemma typing_case_scrutinee {cf : checker_flags} {gc : GuardChecker} {Σ Γ ci p
   typing Σ Γ (tCase ci p c brs) T ->
   typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))).
 Proof.
-  intro typed. depind typed; [|eauto].
+  intro typed. depind typed; [|eauto..].
   match goal with
   | side : case_side_conditions _ _ _ _ _ _ _ _ _ _ _ |- _ => destruct side
   end.

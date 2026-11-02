@@ -44,6 +44,8 @@ Proof.
       exact (declared_inductive_inj left right). }
     destruct same as [-> ->]. assumption.
   - eauto.
+  - eauto.
+  - eauto.
 Qed.
 
 Lemma typing_at_head_type {Γ t A B} :

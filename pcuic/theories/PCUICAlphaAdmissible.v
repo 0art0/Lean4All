@@ -93,7 +93,7 @@ Lemma inversion_tPrim {Γ p T} :
     × primitive_invariants (prim_val_tag p) cdecl
     × primitive_typing_hyps typing Σ Γ p.
 Proof using All.
-  intro h. depind h; [|eauto]. do 2 eexists; eauto.
+  intro h. depind h; [|eauto..]. do 2 eexists; eauto.
 Qed.
 
 (** ** Inversion of typing, node by node
@@ -108,7 +108,7 @@ Lemma inversion_tConst {Γ c ui T} :
   ∑ decl, wf_local Σ Γ × declared_constant Σ c decl
           × consistent_instance_ext Σ decl.(cst_universes) ui.
 Proof using All.
-  intro h. depind h; [|eauto]. eexists; eauto.
+  intro h. depind h; [|eauto..]. eexists; eauto.
 Qed.
 
 Lemma inversion_tProd {Γ na sA sB A B T} :
@@ -146,7 +146,7 @@ Lemma inversion_tLetIn {Γ na sB b B t T U} :
         × (Σ ;;; Γ ,, vdef na sB b B |- T : tSort sT)
         × (Σ ;;; Γ ,, vdef na sB b B |- t : T).
 Proof using All.
-  intro h. depind h; [|eauto].
+  intro h. depind h; [|eauto..].
   eexists; split; [eassumption|split; eassumption].
 Qed.
 
@@ -156,7 +156,7 @@ Lemma inversion_tInd {Γ ind ui args T} :
     × consistent_instance_ext Σ mdecl.(ind_universes) ui
     × ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl ui)).
 Proof using All.
-  intro h. depind h; [|eauto].
+  intro h. depind h; [|eauto..].
   do 2 eexists; split; [eassumption|split; [eassumption|split; eassumption]].
 Qed.
 
@@ -167,7 +167,7 @@ Lemma inversion_tConstruct {Γ ind k ui args T} :
     × consistent_instance_ext Σ mdecl.(ind_universes) ui
     × ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind mdecl cdecl ui)).
 Proof using All.
-  intro h. depind h; [|eauto].
+  intro h. depind h; [|eauto..].
   do 3 eexists; split; [eassumption|split; [eassumption|split; eassumption]].
 Qed.
 
@@ -181,7 +181,7 @@ Lemma inversion_tProj {Γ pr u pars s c T} :
     × (Σ ;;; Γ |- subst0 (c :: List.rev pars) pd.(proj_type)@[u] : tSort s)
     × compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s.
 Proof using All.
-  intro h. depind h; [|eauto].
+  intro h. depind h; [|eauto..].
   do 4 eexists.
   refine (_, (_, (_, (_, (_, (_, _)))))); eassumption.
 Qed.
@@ -194,7 +194,7 @@ Lemma inversion_tFix {Γ mfix n T} :
     × wf_fixpoint Σ mfix
     × All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix).
 Proof using All.
-  intro h. depind h; [|eauto]. eexists; repeat split; eassumption.
+  intro h. depind h; [|eauto..]. eexists; repeat split; eassumption.
 Qed.
 
 Lemma inversion_tCoFix {Γ mfix n T} :
@@ -204,7 +204,7 @@ Lemma inversion_tCoFix {Γ mfix n T} :
     × All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix
     × wf_cofixpoint Σ mfix.
 Proof using All.
-  intro h. depind h; [|eauto]. eexists; repeat split; eassumption.
+  intro h. depind h; [|eauto..]. eexists; repeat split; eassumption.
 Qed.
 
 (** ** Reading a conversion at another problem
