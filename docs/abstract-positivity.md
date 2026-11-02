@@ -42,9 +42,10 @@ only through `on_ctype_positive`, and typing does not depend on it.
 certify the production criterion, so their acceptance theorems lift to every
 such criterion (`check_template_kernel_environment_criterion_sound`,
 `run_template_nested_kernel_environment_criterion_sound`), as they hold for
-every `GuardChecker` the executable guard meets. Completeness remains specific
-to the production criterion, since an arbitrary criterion may accept
-constructors the checkers reject.
+every `GuardChecker` the executable guard meets. Completeness of a concrete
+check cannot lift this way, since an arbitrary criterion may accept
+constructors the check rejects; the generic completeness theorems below take
+the completeness link as a hypothesis instead.
 
 The two `PositivityStable` instances (`comparison_positivity_stable` in
 `PCUICWeakeningEnvTyp.v`, `nested_positivity_stable` in
@@ -65,14 +66,20 @@ every constructor list satisfying `condition`. The kernel soundness theorems
 (`nested_inductive_sound`, `nested_kernel_environment_sound`) are generic in
 the criterion and assume only the soundness link, so the nested kernel is
 sound for any criterion its positivity check certifies, directly rather than
-through the transfer lemma; the completeness theorems
+through the transfer lemma. The completeness theorems
 (`nested_inductive_execution_complete`,
-`nested_kernel_environment_execution_complete`) assume the completeness link
-and the condition on every block (`nested_env_condition`). The production
-check `template_nested_positivity_check` meets both links, with the condition
-`nested_fixfree_condition` (fixpoint-freedom with decreasing openings); the
-public `run_template_*`/`check_template_*` entry points are its instances, and
-`nested_env_fixfree` is `nested_env_condition nested_fixfree_condition`.
+`nested_kernel_environment_execution_complete`) are generic in the criterion
+too: they assume the completeness link and the condition on every block
+(`nested_env_condition`), so the whole kernel story, sound and complete, is
+stated once for any criterion with a certified check. The production check
+`template_nested_positivity_check` meets the soundness link at every criterion
+accepting production positivity (`template_nested_positivity_accepting_sound`)
+and the completeness link at the production criterion only, with the condition
+`nested_fixfree_condition` (fixpoint-freedom with decreasing openings); that
+completeness instance is the one place still specific to the production
+criterion, because the condition names the production positivity derivations.
+The public `run_template_*`/`check_template_*` entry points are its instances,
+and `nested_env_fixfree` is `nested_env_condition nested_fixfree_condition`.
 Its stability proof, `comparison_positivity_stable`, follows conversion lookup
 weakening in `PCUICWeakeningEnvTyp.v` and is re-exported by
 `PCUICComparisonPositivity.v`. Transport checks every container's universe

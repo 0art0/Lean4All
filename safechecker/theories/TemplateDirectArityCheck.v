@@ -15,8 +15,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
-From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -227,7 +225,7 @@ Qed.
 End Correctness.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (source_settings : direct_complete_settings Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (source_settings : direct_complete_settings Σ)
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
     Some source_settings.(direct_complete_declarations)).
 (** Arity validation starts from a completed prefix. Its context checker uses
@@ -410,7 +408,7 @@ Proof.
   rw -erased. exact (stage_arities_translation Σ declarations kn m translated).
 Qed.
 
-Theorem check_template_direct_arities_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Theorem check_template_direct_arities_complete {pc : PositivityCriterion} {pst : PositivityStable} {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (settings : direct_complete_settings Σ)
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
       Some settings.(direct_complete_declarations)) kn md raw certificate

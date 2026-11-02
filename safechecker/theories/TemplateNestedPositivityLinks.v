@@ -75,6 +75,20 @@ Proof.
    rawmd i raws cds instance bodycount inputs).
 Qed.
 
+(** The production check certifies every criterion accepting the production
+    one: the exhaustive checker's soundness is generic in the ambient
+    criterion, and [accepts] transports its conclusion. *)
+Theorem template_nested_positivity_accepting_sound {cf:checker_flags} {gc:GuardChecker}
+ {pc:PositivityCriterion} {pst:PositivityStable} {gcc:GuardCheckerCorrect}
+ (accepts:accepts_production_positivity pc) :
+ nested_positivity_sound template_nested_positivity_check.
+Proof.
+ intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs execution.
+ destruct (template_nested_typed_constructors_sound wfΣ kernel kn md wfAr fresh declarations translated
+   rawmd i raws cds instance bodycount inputs execution) as [positive].
+ apply sq. eapply All_impl;[exact positive|]. intros cd h. exact (accepts _ _ _ _ _ h).
+Qed.
+
 Theorem template_nested_positivity_complete {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} :
  nested_positivity_complete template_nested_positivity_check nested_fixfree_condition.
 Proof.

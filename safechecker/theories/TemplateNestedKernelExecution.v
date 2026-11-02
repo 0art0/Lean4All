@@ -48,11 +48,11 @@ Fixpoint nested_decls_condition {cf : checker_flags} condition univs retro (ds :
   end.
 Definition nested_env_condition {cf : checker_flags} condition (Σ : global_env) : Type :=
   nested_decls_condition condition Σ.(universes) Σ.(retroknowledge) Σ.(declarations).
-Definition nested_env_fixfree {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) : Type :=
+Definition nested_env_fixfree {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env) : Type :=
   nested_env_condition nested_fixfree_condition Σ.
 
 Section Complete.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
   (complete : direct_inductive_guard_complete guard)
   positivity condition (pcomplete : nested_positivity_complete positivity condition)
   univs (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
@@ -126,7 +126,7 @@ Qed.
 End Complete.
 
 Theorem nested_kernel_environment_execution_complete
- {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}guard
+ {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}guard
  (resources:direct_inductive_resources guard)(complete:direct_inductive_guard_complete guard)
  positivity condition (pcomplete:nested_positivity_complete positivity condition)
  Σ raw result(valid:wf Σ)(erased:trans_global_env Σ=Some raw)(hretro:retroknowledge_wellformed_env Σ)

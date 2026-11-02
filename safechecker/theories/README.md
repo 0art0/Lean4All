@@ -423,7 +423,7 @@ and guard completeness, plus the API's explicit definedness proof. They do not
 derive universal definedness. Both files are generic in the executable
 positivity check (`TemplateNestedPositivityLinks.v`): soundness is generic in
 the `PositivityCriterion` and assumes `nested_positivity_sound` for that
-criterion, completeness is stated at the production criterion and assumes `nested_positivity_complete`
+criterion, completeness is generic in the criterion as well and assumes `nested_positivity_complete`
 for a condition imposed on every block (`nested_env_condition`); the public
 theorems instantiate them with `template_nested_positivity_check` and
 `nested_fixfree_condition`.

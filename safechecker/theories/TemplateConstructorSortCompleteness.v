@@ -9,10 +9,9 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast AstUtils.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 
-Lemma constructor_context_sorts {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ Δ us
+Lemma constructor_context_sorts {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) Γ Δ us
     (typed : sorts_local_ctx (lift_typing typing) Σ Γ Δ us) :
   assumption_sorts Δ = us.
 Proof.
@@ -23,7 +22,7 @@ Proof.
     destruct typed as [tail [_ equal]]. now rw (ih _ tail) equal.
 Qed.
 
-Lemma source_constructor_sorts {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
+Lemma source_constructor_sorts {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
     kn m i body indices cds us
     (typed : All2 (on_constructor (lift_typing typing) Σ kn m i body indices) cds us) :
   map (fun cd => assumption_sorts cd.(cstr_args)) cds = us.

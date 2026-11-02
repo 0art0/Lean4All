@@ -19,7 +19,6 @@ From MetaRocq.SafeChecker Require Import TemplateDirectInductiveAssembly Templat
   TemplateConstructorCompleteness TemplateConstructorSortCompleteness TemplateIndCheck PCUICTelescopeType PCUICConstructorType.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -31,7 +30,7 @@ Definition direct_ordinary_positivity (Σ : global_env_ext) kn md :=
     body.(ind_ctors)) 0 md.(ind_bodies).
 
 Section Bodies.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) kn md
   (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ} (wfAr : wf (arities_env Σ kn md))
   (own : md.(ind_universes) = Σ.2)
   (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
@@ -134,7 +133,7 @@ Proof.
       (∑ r, typing (arities_env Σ kn md) [] cd.(cstr_type) (tSort r)) *
       (cd.(cstr_type) = cstr_canonical (abstract_ind_instance md) kn i md.(ind_params) cd.(cstr_args) cd.(cstr_indices) body.(ind_sort)) *
       (context_assumptions cd.(cstr_args) = cd.(cstr_arity))) body.(ind_ctors)).
-  { pose proof (constructors := onConstructors valid). clear -constructors wfAr gcc.
+  { pose proof (constructors := onConstructors valid). clear -constructors wfAr gcc pc pst.
     induction constructors as [|cd us cds sortss formed rest ih]; [constructor|]. constructor; [|exact ih].
     pose proof (ctx := source_constructor_context wfAr formed).
     pose proof (inst := source_constructor_indices_typing formed).
@@ -172,7 +171,7 @@ Proof.
 Qed.
 End Bodies.
 
-Definition direct_inductive_guard_complete {pc : PositivityCriterion} {pst : PositivityStable} {cf : checker_flags} {gc : GuardChecker} (guard : direct_staged_guard) : Prop :=
+Definition direct_inductive_guard_complete {pc : PositivityCriterion} {pst : PositivityStable} {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (guard : direct_staged_guard) : Prop :=
   forall (Σ : global_env_ext) ds, wf Σ -> staged_declarations_translation Σ.1.(declarations) ds ->
     ∥ direct_recursive_guard_complete (Σ := Σ) (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds) ∥.
 
@@ -185,7 +184,7 @@ Proof.
   exact (All2_map_left' _ _ _ _ (map_option_Some _ _ _ translated)).
 Qed.
 
-Theorem direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
+Theorem direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (guards_complete : direct_inductive_guard_complete guard)
     (Σ : global_env_ext) decls (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
     (translated : trans_global_decls Σ.1.(declarations) = Some decls)

@@ -29,7 +29,6 @@ From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCompleteness
  TemplateNestedPositivity TemplateNestedPositivityRawSoundness TemplateNestedPositivityTypedCorrectness
  TemplateNestedPositivityTypedExecutionCompleteness TemplateNestedPositivityFixfree TemplateDirectKernelEnvironment PCUICNestedPositivityConstructorShape
  TemplateNestedInductiveCheck TemplateNestedPositivityLinks.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionEnvironment.
 
 Lemma nested_direct_bind_known_some {A B}(p:partial(option A))(k:A->partial(option B)) x result:
@@ -47,7 +46,7 @@ Definition nested_checked_declarations decls kn md :=
   staged_completed_view (stage_arities decls kn (trans_mutual_signature md)).
 
 Section Bodies.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
   (wfΣ : wf Σ) (wfAr : wf (arities_env Σ kn md))
   (own : md.(ind_universes) = Σ.2)
   (hInj : Property1 (arities_env Σ kn md))
@@ -124,7 +123,7 @@ Proof.
       (∑ r, typing (arities_env Σ kn md) [] cd.(cstr_type) (tSort r)) *
       (cd.(cstr_type) = cstr_canonical (abstract_ind_instance md) kn i md.(ind_params) cd.(cstr_args) cd.(cstr_indices) body.(ind_sort)) *
       (context_assumptions cd.(cstr_args) = cd.(cstr_arity))) body.(ind_ctors)).
-  { pose proof (constructors := onConstructors valid). clear -constructors wfAr gcc.
+  { pose proof (constructors := onConstructors valid). clear -constructors wfAr gcc pc pst.
     induction constructors as [|cd us cds sortss formed rest ih]; [constructor|]. constructor; [|exact ih].
     pose proof (ctx := source_constructor_context wfAr formed).
     pose proof (inst := source_constructor_indices_typing formed).
@@ -174,7 +173,7 @@ Proof.
 Qed.
 End Bodies.
 
-Theorem nested_inductive_execution_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
+Theorem nested_inductive_execution_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (guards_complete : direct_inductive_guard_complete guard)
     positivity condition (pcomplete : nested_positivity_complete positivity condition)
     (Σ : global_env_ext) {hretroW : RetroknowledgeWellformed Σ} decls (wfΣ : wf Σ)
