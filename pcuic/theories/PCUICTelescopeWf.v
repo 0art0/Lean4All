@@ -33,8 +33,8 @@ Lemma inversion_LetIn_body {Γ} {na : aname} {sd b B t A T} :
   Σ ;;; Γ |- tLetIn na sd b B t A : T -> ∑ A, Σ ;;; Γ ,, vdef na sd b B |- t : A.
 Proof using All.
   intros H. depind H.
-  - eexists. eassumption.
-  - eauto.
+  1: (eexists; eassumption).
+  all: eauto.
 Qed.
 
 Lemma inversion_Prod_codom {Γ na sA sB A B T} :

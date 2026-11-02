@@ -44,7 +44,10 @@ Inductive normal_form : Type :=
 | nfArg (r : relevance) (domain_sort codomain_sort : sort)
     (domain codomain argument : normal_form)
 | nfNil
-| nfCons (head tail : normal_form).
+| nfCons (head tail : normal_form)
+(** A stuck explicit lift [tUp s s' code]: [code] is a neutral, an inductive
+    type or a sort, and [s] and [s'] differ. *)
+| nfUp (s s' : sort) (code : normal_form).
 
 Fixpoint normal_instance (u : Instance.t) : normal_form :=
   match u with
@@ -134,6 +137,8 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
         && normal_form_eqb phi t t'
   | nfNil, nfNil => true
   | nfCons a b, nfCons a' b' => normal_form_eqb phi a a' && normal_form_eqb phi b b'
+  | nfUp s s' a, nfUp t t' b =>
+      normal_sort_eqb phi s t && normal_sort_eqb phi s' t' && normal_form_eqb phi a b
   | _, _ => false
   end.
 
@@ -190,6 +195,46 @@ Proof.
         rw (normal_universe_eqb_spec p u u); reflexivity
     | |- context [prim_string_eqb ?x ?x] => rw (prim_string_eqb_refl x)
     end;
+    reflexivity.
+Qed.
+
+(** Comparison of two normal types as types of the same elements: explicit
+    lifts are erased at the top and in product codomains, where a lift on a
+    product moves to, and codomain sorts are compared by relevance only. *)
+Fixpoint normal_type_el_eqb (phi : UnivConstraintSet.t) (x : normal_form) {struct x}
+    : normal_form -> bool :=
+  match x with
+  | nfUp _ _ x' => normal_type_el_eqb phi x'
+  | nfProd r sa sb a b =>
+      fix go y :=
+        match y with
+        | nfUp _ _ y' => go y'
+        | nfProd r' sa' sb' a' b' =>
+            eqb r r' && normal_sort_eqb phi sa sa'
+              && eqb (relevance_of_sort sb) (relevance_of_sort sb')
+              && normal_form_eqb phi a a' && normal_type_el_eqb phi b b'
+        | _ => false
+        end
+  | x =>
+      fix go y :=
+        match y with
+        | nfUp _ _ y' => go y'
+        | y => normal_form_eqb phi x y
+        end
+  end.
+
+Lemma normal_type_el_eqb_up_r phi x s s' y :
+  normal_type_el_eqb phi x (nfUp s s' y) = normal_type_el_eqb phi x y.
+Proof. induction x in y |- *; cbn; try reflexivity. apply IHx. Qed.
+
+Lemma normal_type_el_eqb_refl phi x : normal_type_el_eqb phi x x = true.
+Proof.
+  induction x; cbn [normal_type_el_eqb].
+  all: first [ rw normal_type_el_eqb_up_r; assumption
+             | exact (normal_form_eqb_refl _ _)
+             | idtac ].
+  all: cbn; rw ?eqb_refl ?normal_sort_eqb_refl ?normal_form_eqb_refl;
+    repeat match goal with h : normal_type_el_eqb _ ?b ?b = true |- _ => rw h end;
     reflexivity.
 Qed.
 

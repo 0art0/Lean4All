@@ -491,21 +491,22 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_mfix Γ (fix_context mfix) mfix nds) ->
     certified_derivation (nj_spine Γ (tCoFix mfix idx) decl.(dtype) args nargs T) ->
     certified_derivation (nj_type Γ T nT sT) ->
-    normal_form_eqb Σ nI nT = true ->
-    (* As at a constructor node: equal forms, so comparable sorts. *)
-    normal_sort_eqb Σ s sT = true ->
+    (* The declared type may carry lifts the stored one lacks: the forms
+       agree up to lifts, so only the relevance of the sorts agrees. *)
+    normal_type_el_eqb Σ nI nT = true ->
+    relevance_of_sort s = relevance_of_sort sT ->
     certified_derivation (nj_normal_whnf Γ (mkApps (tCoFix mfix idx) args)
       (nfCoFix idx nds nargs) (tInd i u params) nI s)
 | dn_normal_neutral Γ t A n nA s A' nA' s' :
     typing Σ Γ t A -> certified_derivation (nj_type_whnf Γ A nA s) ->
-    (match A with tProd _ _ _ _ _ => False | _ => True end) ->
+    (match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) ->
     (forall i u args mdecl idecl, A = tInd i u args ->
       declared_inductive Σ i mdecl idecl -> eta_record idecl = false) ->
     certified_derivation (nj_neutral Γ t n A' s') ->
     certified_derivation (nj_type Γ A' nA' s') ->
-    normal_form_eqb Σ nA nA' = true ->
-    (* Equal forms, so comparable sorts. *)
-    normal_sort_eqb Σ s s' = true ->
+    (* Equal forms up to lifts, so the relevance of the sorts agrees. *)
+    normal_type_el_eqb Σ nA nA' = true ->
+    relevance_of_sort s = relevance_of_sort s' ->
     certified_derivation (nj_normal_whnf Γ t n A nA s)
 
 | dn_neutral_rel Γ i decl s :
@@ -727,8 +728,9 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
         h a.(aa_arg))
       (B'{0 := a.(aa_arg)}) args nargs T') ->
-    normal_sort_eqb Σ sT
-      (Sort.sort_of_product a.(aa_sdom) a.(aa_scod)) = true ->
+    (* A lifted product type has a larger sort than its annotation. *)
+    relevance_of_sort sT =
+      relevance_of_sort (Sort.sort_of_product a.(aa_sdom) a.(aa_scod)) ->
     certified_derivation (nj_type Γ T nT sT) ->
     certified_derivation (nj_spine Γ h T
       (a :: args)
@@ -788,7 +790,64 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_mfix Γ Ξ ds nds) ->
     certified_derivation (nj_mfix Γ Ξ (d :: ds)
       (nfCons (nfMfix d.(dname).(binder_relevance) d.(rarg)
-        d.(dsort) nty nb) nds)).
+        d.(dsort) nty nb) nds))
+(** Explicit universe lifts (see [PCUICLiftDesign]). A lift between equal
+    sorts is dropped, two lifts merge, and a lift on a product moves into the
+    codomain; otherwise the lift is stuck and its normal form is [nfUp]. A
+    lift is never weak-head neutral: it is a type, and its own whnf rules
+    below keep [dn_type_neutral] from applying to it. *)
+| dn_up_refl Γ s s' A :
+    normal_sort_eqb Σ s s' = true ->
+    certified_derivation (nj_step Γ (tUp s s' A) A)
+| dn_up_up Γ s s' s'' A :
+    normal_sort_eqb Σ s' s'' = false ->
+    certified_derivation (nj_step Γ (tUp s' s'' (tUp s s' A)) (tUp s s'' A))
+| dn_up_prod Γ s s' na sA sB A B :
+    normal_sort_eqb Σ s s' = false ->
+    normal_sort_eqb Σ s (Sort.sort_of_product sA sB) = true ->
+    certified_derivation (nj_step Γ (tUp s s' (tProd na sA sB A B))
+      (tProd na sA s' A (tUp sB s' B)))
+| dn_step_up Γ s s' A A' :
+    normal_sort_eqb Σ s s' = false ->
+    (match A with tUp _ _ _ => False | _ => True end) ->
+    certified_derivation (nj_step Γ A A') ->
+    certified_derivation (nj_step Γ (tUp s s' A) (tUp s s' A'))
+| dn_whnf_up_ne Γ s s' A :
+    normal_sort_eqb Σ s s' = false ->
+    certified_derivation (nj_whne Γ A) ->
+    certified_derivation (nj_whnf Γ (tUp s s' A))
+| dn_whnf_up_ind Γ s s' i u args :
+    normal_sort_eqb Σ s s' = false ->
+    certified_derivation (nj_whnf Γ (tUp s s' (tInd i u args)))
+| dn_whnf_up_sort Γ s s' k :
+    normal_sort_eqb Σ s s' = false ->
+    certified_derivation (nj_whnf Γ (tUp s s' (tSort k)))
+| dn_type_up Γ s s' A nA S :
+    typing Σ Γ (tUp s s' A) (tSort S) ->
+    wf_sort Σ s' -> normal_sort_eqb Σ S s' = true ->
+    normal_sort_eqb Σ s s' = false ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    certified_derivation (nj_type_whnf Γ A nA s) ->
+    certified_derivation (nj_type_whnf Γ (tUp s s' A) (nfUp s s' nA) S)
+(* A stuck lift read as a term of a sort, as [dn_normal_ind]. *)
+| dn_normal_up Γ s s' A nA S U :
+    typing Σ Γ (tUp s s' A) (tSort S) ->
+    certified_derivation (nj_type_whnf Γ (tSort S) (nfSort S) U) ->
+    normal_sort_eqb Σ S s' = true ->
+    normal_sort_eqb Σ s s' = false ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    certified_derivation (nj_type_whnf Γ A nA s) ->
+    certified_derivation (nj_normal_whnf Γ (tUp s s' A) (nfUp s s' nA)
+      (tSort S) (nfSort S) U)
+(* A term at a stuck lift is normalized at the lifted type. *)
+| dn_normal_at_up Γ t n s s' A nA S :
+    typing Σ Γ t (tUp s s' A) ->
+    typing Σ Γ (tUp s s' A) (tSort S) ->
+    wf_sort Σ s' -> normal_sort_eqb Σ S s' = true ->
+    normal_sort_eqb Σ s s' = false ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    certified_derivation (nj_normal_whnf Γ t n A nA s) ->
+    certified_derivation (nj_normal_whnf Γ t n (tUp s s' A) (nfUp s s' nA) S).
 
 Derive Signature for certified_derivation.
 End Derivations.
@@ -856,7 +915,7 @@ Lemma normal_derivation_boundary {cf : checker_flags} {gc : GuardChecker} Σ j
 Proof.
   induction h; cbn [normalization_boundary] in *; try exact tt;
     unfold deep_type, deep_type_whnf in *;
-    eauto using dn_type_red, dn_type_sort, dn_type_prod, dn_type_ind.
+    eauto using dn_type_red, dn_type_sort, dn_type_prod, dn_type_ind, dn_type_up.
 Qed.
 
 Lemma deep_normal_boundary {cf : checker_flags} {gc : GuardChecker} Σ Γ t n A nA s :

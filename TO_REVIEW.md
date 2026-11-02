@@ -708,6 +708,51 @@ cases in about 110 proof files, most of them one-line (the coherence rules
 behave like `type_Conv`); the substantive work is the normalization
 certificates, `normal_type_el_eqb`, and the Template coercion.
 
+#### Implementation notes (branch `explicit-lift`, 2026-11-02)
+
+Restatements and deviations from the design above, decided during the
+implementation; please check.
+
+1. `type_Cumul` was renamed `type_Conv` everywhere (commit `9f087be66`,
+   mechanical, all packages and docs).
+2. Constructor placement: `tUp` is placed after `tSort` in `term`, but the
+   new typing rules come after `type_Conv`, the six cumulSpec0 rules after
+   `cumul_η_record`, `eq_Up` after `eq_Prim`, `nfUp` last in `normal_form`,
+   the new normal-derivation rules last, and the `term_forall_list_ind`
+   hypothesis last. This keeps every bullet-ordered proof in order.
+3. `type_Lower` and `cumul_Lower` also take `wf_sort Σ s'` and
+   `leq_sort s s'` (redundant by validity). Without them `chain_sym` cannot
+   reverse a lowering step into a raising one, and `typing_head_chain` has
+   no inversion for `tUp` at hand.
+4. FALSE with lifts: `chain_sort_indices`
+   (`Conversion/PCUICNormalComplete.v`): a chain between two types makes
+   their sorts compare. Counterexample: `A : tSort s` and the one-step chain
+   `A ~> tUp s s' A` with `s < s'`. It is used in `PCUICNormalAppInjectivity`
+   and `PCUICNormalComparisonSteps`. The proposed restatement is relevance
+   agreement (`leq_sort` preserves the sort kind). `chain_sorts` (a chain
+   between two sorts) is expected to survive. Not yet restated.
+5. Normal derivations: a lift is never weak-head neutral (the design had
+   `dn_whne_up`). Instead `dn_whnf_up_ne` makes `tUp s s' A` with `A`
+   neutral a whnf, so `dn_type_neutral` never applies to a lift and
+   `dn_type_up` is the only type rule for one. The step rules are
+   deterministic: `dn_up_refl` (equal sorts), `dn_up_up` (outer sorts
+   differ, any inner lift), `dn_up_prod` (stored sort equal to
+   `sort_of_product sA sB` by `normal_sort_eqb`, not syntactically), and
+   `dn_step_up` (sorts differ and the body is not itself a lift).
+6. Term level: `dn_normal_up` reads a stuck lift as a term of a sort (as
+   `dn_normal_ind`), and `dn_normal_at_up` normalizes a term whose type is a
+   stuck lift at the lifted type (it carries `wf_sort s'` and `leq s s'` so
+   that the boundary is derivable). `dn_normal_neutral` excludes a lifted
+   stored type, so the two never overlap.
+7. Stored vs inferred type comparisons (`dn_normal_neutral`,
+   `dn_normal_cofix`, `dn_spine_cons`) use `normal_type_el_eqb`, and the
+   accompanying sort equalities (`normal_sort_eqb s s'`, `s sT`, and the
+   spine's `sT` vs `sort_of_product`) are weakened to equality of
+   `relevance_of_sort`: a lifted inferred type has a larger sort. The
+   constructor node keeps `normal_form_eqb` (its inferred type is a bare
+   `tInd`).
+8. `annotation_skeleton` erases `tUp` (as `trans` does).
+
 ---
 
 ## 2. Decisions taken without you

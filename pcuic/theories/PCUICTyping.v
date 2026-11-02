@@ -1451,6 +1451,10 @@ Proof.
          ++ apply (Xv _ _ px). cbn. lia.
          ++ apply IH. intros t T Hty H. apply (Xv _ _ Hty). cbn. lia.
 
+    (* [type_Up], [type_Raise] and [type_Lower]. *)
+    -- eapply XUp; eauto; unshelve eapply X14; simpl; eauto; lia.
+    -- eapply XRaise; eauto; unshelve eapply X14; simpl; eauto; lia.
+    -- eapply XLower; eauto; unshelve eapply X14; simpl; eauto; lia.
 Qed.
 
 Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :

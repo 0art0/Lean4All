@@ -686,7 +686,15 @@ Proof.
   all: try (pose proof (step_not_value_former _ _ _ hs) as hv; discriminate hv).
   (* a cofixpoint applied to a spine is weak head normal without being a value
      former, and it is the head that rules a step out there *)
-  exact (step_not_mkApps_cofix _ _ _ _ _ hs).
+  1: exact (step_not_mkApps_cofix _ _ _ _ _ hs).
+  (* a stuck lift: its sorts differ and its body is a neutral, an inductive
+     or a sort, none of which steps or is itself a lift or a product *)
+  all: depelim hs; try congruence;
+    try (match goal with h : whne _ _ (tUp _ _ _) |- _ => depelim h end);
+    try (match goal with h : whne _ _ (tProd _ _ _ _ _) |- _ => depelim h end);
+    try (now eapply hne);
+    try (match goal with h : whred1 _ _ _ _ |- _ =>
+           pose proof (step_not_value_former _ _ _ h) as hv; discriminate hv end).
 Qed.
 
 Definition red_whnf_property (j : normalization_judgment) : Type :=

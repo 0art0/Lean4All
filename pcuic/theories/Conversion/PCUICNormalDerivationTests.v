@@ -81,7 +81,7 @@ Proof.
   - apply dn_red_term; [apply dn_red_refl|].
     apply dn_whnf_ne. apply dn_whne_rel. reflexivity.
   - eapply dn_normal_neutral.
-    + apply normal_sort_eqb_refl.
+    + reflexivity.
     + apply test_domain_whnf.
     + exact I.
     + intros i u args mdecl idecl e. discriminate e.
@@ -91,7 +91,7 @@ Proof.
       * apply dn_whne_rel. reflexivity.
       * apply test_domain.
     + apply test_domain.
-    + apply normal_form_eqb_refl.
+    + apply normal_type_el_eqb_refl.
   - reflexivity.
 Qed.
 
@@ -129,13 +129,13 @@ Proof.
     apply dn_whnf_ne. apply dn_whne_app;
       [apply dn_whne_rel; reflexivity|reflexivity|reflexivity].
   - eapply dn_normal_neutral.
-    + apply normal_sort_eqb_refl.
+    + reflexivity.
     + apply test_domain_whnf.
     + exact I.
     + intros i u args mdecl idecl e. discriminate e.
     + apply converted_application_neutral.
     + apply test_codomain.
-    + apply normal_form_eqb_refl.
+    + apply normal_type_el_eqb_refl.
   - reflexivity.
 Qed.
 

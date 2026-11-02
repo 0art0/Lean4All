@@ -246,6 +246,16 @@ Section CumulSize.
     (* 30 *) | cumul_η_record _ _ _ _ _ _ _ _ _ _ Ht Hu Hrec =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Hu) (cumulSpec0_size Hrec)))
+    (* 31 *) | cumul_Raise _ _ _ _ _ c h _ _ =>
+                 S (mx (cumulSpec0_size c) (tsize _ _ _ _ h))
+    (* 32 *) | cumul_Lower _ _ _ _ _ c h _ _ =>
+                 S (mx (cumulSpec0_size c) (tsize _ _ _ _ h))
+    (* 33 *) | cumul_Up _ _ _ _ _ _ _ _ _ _ _ _ _ _ c =>
+                 S (cumulSpec0_size c)
+    (* 34 *) | cumul_up_refl _ _ _ h _ _ => S (tsize _ _ _ _ h)
+    (* 35 *) | cumul_up_up _ _ _ _ h _ _ _ _ => S (tsize _ _ _ _ h)
+    (* 36 *) | cumul_up_Prod _ _ _ _ _ _ lt hB _ _ =>
+                 S (mx (lift_typing_size (tsize Σ Γ) _ lt) (tsize _ _ _ _ hB))
     end.
 
 End CumulSize.
@@ -311,6 +321,10 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
   | type_Conv _ _ _ _ _ _ h1 h2 c =>
       S (mx (typing_size' _ _ _ _ h1)
          (mx (typing_size' _ _ _ _ h2) (cumulSpec0_size (@typing_size' cf gc) c)))
+  | type_Up _ _ _ _ _ h _ _ => S (typing_size' _ _ _ _ h)
+  | type_Raise _ _ _ _ _ _ h1 h2 _ _
+  | type_Lower _ _ _ _ _ _ h1 h2 _ _ =>
+      S (mx (typing_size' _ _ _ _ h1) (typing_size' _ _ _ _ h2))
   end.
 
 Arguments typing_size' {cf gc Σ Γ t T} d.
@@ -1344,6 +1358,26 @@ Section CombinedInd.
         cumulT Γ Conv A B (tSort s) -> Pcumul Γ Conv A B (tSort s) ->
         Ptyping Γ t B) ->
 
+    (* T15. type_Up *)
+    (forall Γ A s s',
+        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+        Ptyping Γ (tUp s s' A) (tSort s')) ->
+
+    (* T16. type_Raise *)
+    (forall Γ t A s s',
+        Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
+        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+        Ptyping Γ t (tUp s s' A)) ->
+
+    (* T17. type_Lower *)
+    (forall Γ t A s s',
+        Σ ;;; Γ |- t : tUp s s' A -> Ptyping Γ t (tUp s s' A) ->
+        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+        Ptyping Γ t A) ->
+
   (* ---------------------------------------------------------------- *)
   (* ---  the 29 [cumulSpec0] constructors  -------------------------- *)
   (* ---------------------------------------------------------------- *)
@@ -1775,20 +1809,68 @@ Section CombinedInd.
                       (tInd ind univ args) ->
         Pcumul Γ pb t u (tInd ind univ args)) ->
 
+    (* C31. cumul_Raise *)
+    (forall Γ pb t u A s s',
+        cumulT Γ pb t u A -> Pcumul Γ pb t u A ->
+        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+        Pcumul Γ pb t u (tUp s s' A)) ->
+
+    (* C32. cumul_Lower *)
+    (forall Γ pb t u A s s',
+        cumulT Γ pb t u (tUp s s' A) -> Pcumul Γ pb t u (tUp s s' A) ->
+        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+        Pcumul Γ pb t u A) ->
+
+    (* C33. cumul_Up *)
+    (forall Γ pb A A' s s' t t',
+        wf_sort Σ s -> wf_sort Σ s' -> wf_sort Σ t -> wf_sort Σ t' ->
+        compare_sort Σ Conv s t -> compare_sort Σ Conv s' t' ->
+        leq_sort (global_ext_constraints Σ) s s' ->
+        leq_sort (global_ext_constraints Σ) t t' ->
+        cumulT Γ Conv A A' (tSort s) -> Pcumul Γ Conv A A' (tSort s) ->
+        Pcumul Γ pb (tUp s s' A) (tUp t t' A') (tSort s')) ->
+
+    (* C34. cumul_up_refl *)
+    (forall Γ pb A s s',
+        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        wf_sort Σ s' -> compare_sort Σ Conv s s' ->
+        Pcumul Γ pb (tUp s s' A) A (tSort s')) ->
+
+    (* C35. cumul_up_up *)
+    (forall Γ pb A s s' s'',
+        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        wf_sort Σ s' -> wf_sort Σ s'' ->
+        leq_sort (global_ext_constraints Σ) s s' ->
+        leq_sort (global_ext_constraints Σ) s' s'' ->
+        Pcumul Γ pb (tUp s' s'' (tUp s s' A)) (tUp s s'' A) (tSort s'')) ->
+
+    (* C36. cumul_up_Prod *)
+    (forall Γ pb na A B sA sB s',
+        lift_typing1 TP Γ (j_vass_s na A sA) ->
+        Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+        Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
+        wf_sort Σ s' ->
+        leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sA sB) s' ->
+        Pcumul Γ pb (tUp (Sort.sort_of_product sA sB) s' (tProd na sA sB A B))
+          (tProd na sA s' A (tUp sB s' B)) (tSort s')) ->
+
     (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)
     × (forall Γ pb t u A, cumulT Γ pb t u A -> Pcumul Γ pb t u A).
   Proof.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
-           XFix XCoFix XPrim XCumul.
+           XFix XCoFix XPrim XCumul XUp XRaise XLower.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C16b C17 C18 C19
-           C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30.
+           C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C34 C35 C36.
     apply typing_cumulSpec0_size_ind.
     - intros Γ t T d IHt IHc.
       destruct d;
         [ eapply XRel | eapply XSort | eapply XProd | eapply XLam | eapply XLet
         | eapply XApp | eapply XConst | eapply XInd | eapply XConstruct
         | eapply XCase | eapply XProj | eapply XFix | eapply XCoFix
-        | eapply XPrim | eapply XCumul ];
+        | eapply XPrim | eapply XCumul | eapply XUp | eapply XRaise
+        | eapply XLower ];
         try solve [ fin IHt IHc ].
     - intros Γ pb t u A c IHt IHc.
       destruct c;
@@ -1797,7 +1879,8 @@ Section CombinedInd.
         | eapply C12 | eapply C13 | eapply C14 | eapply C15 | eapply C16
         | eapply C16b | eapply C17 | eapply C18 | eapply C19 | eapply C20 | eapply C21
         | eapply C22 | eapply C23 | eapply C24 | eapply C25 | eapply C26
-        | eapply C27 | eapply C28 | eapply C29 | eapply C30 ];
+        | eapply C27 | eapply C28 | eapply C29 | eapply C30 | eapply C31
+        | eapply C32 | eapply C33 | eapply C34 | eapply C35 | eapply C36 ];
         try solve [ fin IHt IHc ].
   Qed.
 
