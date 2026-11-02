@@ -417,7 +417,12 @@ inductive block is fixpoint-free with decreasing openings at its prefix
 rejection corollary excludes such a fixpoint-free environment whenever the
 checker returns `None`. These results use existing normalization, comparison
 and guard completeness, plus the API's explicit definedness proof. They do not
-derive universal definedness.
+derive universal definedness. Both files are generic in the executable
+positivity check (`TemplateNestedPositivityLinks.v`): soundness assumes
+`nested_positivity_sound`, completeness assumes `nested_positivity_complete`
+for a condition imposed on every block (`nested_env_condition`); the public
+theorems instantiate them with `template_nested_positivity_check` and
+`nested_fixfree_condition`.
 
 `TemplateNestedKernelEnvironmentTests.v` supplies native end-to-end fixtures for
 container fields, repeated containers, mutual nested recursion, negative fields

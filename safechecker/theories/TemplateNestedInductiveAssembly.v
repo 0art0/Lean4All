@@ -14,7 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateStagedEnviro
  TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateDirectInductiveSorts
  TemplateDirectProjectionFields TemplateNestedPositivity TemplateNestedPositivityEvidence
  TemplateNestedPositivityExhaustiveEvidence TemplateNestedPositivityRawSoundness TemplateIndCheck PCUICTelescopeType.
-From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment.
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateNestedInductiveCheck TemplateNestedPositivityLinks TemplateNestedPositivityEvidence.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -27,14 +27,15 @@ Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
  kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (ds:template_staged_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some(staged_completed_view ds))
- (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md)).
+ (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md))
+ (positivity:nested_positivity_check) (psound:nested_positivity_sound positivity).
 Theorem nested_finish_constructor_checks_sound rawmd i body raw datas checked
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (bodyValid:on_ind_body (lift_typing typing) Σ kn (arities_decl md) i (arities_body body))
  (evidence:All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
    (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raw.(Ast.Env.ind_ctors) datas)
- (execution:nested_finish_constructor_checks ds (nested_positivity_environment_of Σ.1) Σ kn (trans_mutual_signature md) rawmd i
+ (execution:nested_finish_constructor_checks positivity ds (nested_positivity_environment_of Σ.1) Σ kn (trans_mutual_signature md) rawmd i
    (trans_inductive_signature body) raw datas ↦ Some checked) :
  ∥ ∑ completed,
    direct_same_signature body completed *
@@ -64,8 +65,8 @@ Proof.
  2:{ destruct finish as [domain impossible]; discriminate(impossible domain). }
  destruct finish as [domain finished]. specialize(finished domain). cbn in finished.
  injection finished as same. subst checked.
- destruct(template_nested_exhaustive_checked_constructors_sound wfΣ kernel kn md wfAr fresh
-   (staged_completed_view ds) translated rawmd i body _ datas instance bodycount
+ destruct(template_nested_checked_constructors_sound wfΣ kernel kn md wfAr fresh
+   (staged_completed_view ds) translated positivity psound rawmd i body _ datas instance bodycount
    (ind_relevance_compat bodyValid) evidence accepted) as [[cds [[constructors encoded] readback]]].
  eapply direct_finished_body_correct; eassumption.
 Qed.

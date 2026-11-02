@@ -13,9 +13,9 @@ From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
-Lemma nested_kernel_inductive_bodies_inv ds prefix levels constraints valid_sort guard kn signature rawmd i
+Lemma nested_kernel_inductive_bodies_inv positivity ds prefix levels constraints valid_sort guard kn signature rawmd i
     bodies raws checked :
-  nested_inductive_bodies ds prefix levels constraints valid_sort guard kn signature rawmd i bodies raws ↦ Some checked ->
+  nested_inductive_bodies positivity ds prefix levels constraints valid_sort guard kn signature rawmd i bodies raws ↦ Some checked ->
   checked = kernel_bodies_view ds (direct_instanceb levels constraints) kn
     #|signature.(signature_bodies)| #|signature.(signature_params)|
     (Instance.of_level_instance (abstract_instance signature.(signature_universes))) bodies raws.
@@ -38,8 +38,8 @@ Proof.
     exact (kernel_staged_constructors_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hdatas).
 Qed.
 
-Lemma nested_kernel_inductive_inv sprop guard (env : Ast.Env.global_env_ext) kn raw checked :
-  nested_inductive sprop guard env kn raw ↦ Some checked ->
+Lemma nested_kernel_inductive_inv sprop guard positivity (env : Ast.Env.global_env_ext) kn raw checked :
+  nested_inductive sprop guard positivity env kn raw ↦ Some checked ->
   checked = kernel_inductive_view env.1.(Ast.Env.universes) env.1.(Ast.Env.declarations) kn raw /\
   kernel_decl_ok (Ast.Env.InductiveDecl raw).
 Proof.
@@ -48,11 +48,11 @@ Proof.
   apply kernel_arities_inv in hsignature as [-> hok].
   apply kernel_direct_bind_inv in h as [bodies [hbodies h]].
   apply kernel_ret_inv in h. injection h as <-.
-  apply (nested_kernel_inductive_bodies_inv _ _ _ _ _ _ _ _ _ _ _ _ _) in hbodies as ->. split; [reflexivity|exact hok].
+  apply (nested_kernel_inductive_bodies_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _) in hbodies as ->. split; [reflexivity|exact hok].
 Qed.
 
-Lemma nested_kernel_global_declaration_inv sprop guard iguard univs retro decls kn raw d :
-  direct_global_declaration sprop guard (nested_inductive sprop iguard) univs retro decls kn raw ↦ Some d ->
+Lemma nested_kernel_global_declaration_inv sprop guard iguard positivity univs retro decls kn raw d :
+  direct_global_declaration sprop guard (nested_inductive sprop iguard positivity) univs retro decls kn raw ↦ Some d ->
   d = kernel_decl_view univs retro decls kn raw /\ kernel_decl_ok raw.
 Proof.
   unfold direct_global_declaration. intros h.
@@ -69,8 +69,8 @@ Proof.
     apply nested_kernel_inductive_inv in hchecked as [-> hok]. split; [reflexivity|exact hok].
 Qed.
 
-Lemma nested_kernel_global_declarations_inv sprop guard iguard univs retro raws ds :
-  direct_global_declarations sprop guard (nested_inductive sprop iguard) univs retro raws ↦ Some ds ->
+Lemma nested_kernel_global_declarations_inv sprop guard iguard positivity univs retro raws ds :
+  direct_global_declarations sprop guard (nested_inductive sprop iguard positivity) univs retro raws ↦ Some ds ->
   ds = kernel_decls_view univs retro raws /\ Forall (fun kd => kernel_decl_ok kd.2) raws.
 Proof.
   induction raws as [|[kn raw] rest ih] in ds |- *; cbn [direct_global_declarations kernel_decls_view].
@@ -82,8 +82,8 @@ Proof.
     apply nested_kernel_global_declaration_inv in hd as [-> hd]. split; [reflexivity|now constructor].
 Qed.
 
-Lemma nested_kernel_environment_inv sprop guard raw Σt :
-  nested_kernel_environment sprop guard raw ↦ Some Σt -> Σt = kernel_env_view raw /\ kernel_env_ok raw.
+Lemma nested_kernel_environment_inv sprop guard positivity raw Σt :
+  nested_kernel_environment sprop guard positivity raw ↦ Some Σt -> Σt = kernel_env_view raw /\ kernel_env_ok raw.
 Proof.
   unfold nested_kernel_environment, direct_global_environment. intros h.
   destruct (on_global_univs_dec _); [|kernel_none].

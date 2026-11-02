@@ -11,15 +11,15 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveTyping TemplateN
  TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectArityCheck TemplateDirectEnvCheck
  TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers
  TemplateNestedPositivity TemplateDirectConversionModel.
-From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment.
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateNestedPositivityLinks.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma nested_inductive_bodies_length ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws checked :
- nested_inductive_bodies ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws ↦ Some checked ->
+Lemma nested_inductive_bodies_length positivity ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws checked :
+ nested_inductive_bodies positivity ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws ↦ Some checked ->
  #|bodies|=#|raws|.
 Proof.
  induction bodies as [|body bodies ih] in i,raws,checked |- *; destruct raws as [|raw raws];
@@ -44,10 +44,10 @@ Proof.
 Qed.
 
 Theorem nested_inductive_sound {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} guard
- (resources:direct_inductive_resources guard) (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} decls
+ (resources:direct_inductive_resources guard) positivity (psound:nested_positivity_sound positivity) (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} decls
  (wfΣ:wf Σ) (translated:trans_global_decls Σ.1.(declarations)=Some decls)
  kn raw checked (own:raw.(Ast.Env.ind_universes)=Σ.2)
- (execution:nested_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ Some checked) :
+ (execution:nested_inductive use_sprop guard positivity (direct_raw_ext Σ decls) kn raw ↦ Some checked) :
  ∥ ∑ source,on_inductive (lift_typing typing) Σ kn source *
    (trans_minductive_body kn source=Some checked) * (source.(ind_universes)=Σ.2) ∥.
 Proof.
@@ -86,12 +86,12 @@ Proof.
  assert(instance:nested_template_instance raw=abstract_ind_instance md).
  { unfold nested_template_instance,abstract_ind_instance. now rw own sameUniverses. }
  assert(bodycount:#|raw.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|).
- { pose proof(nested_inductive_bodies_length _ _ _ _ _ _ _ _ _ _ _ _ _ checkedBodies) as dimensions.
+ { pose proof(nested_inductive_bodies_length _ _ _ _ _ _ _ _ _ _ _ _ _ _ checkedBodies) as dimensions.
    cbn[trans_mutual_signature signature_bodies] in dimensions. rw length_map in dimensions. symmetry. exact dimensions. }
  destruct(nested_inductive_bodies_sound Σ kn md wfΣ wfAr sameUniverses fresh
    kernel hInjAr hNormAr hComparisonAr _ pending prefixCompleted
    (direct_sortb use_sprop (global_ext_levels(arities_env Σ kn md)))
-   (direct_sortb_spec(arities_env Σ kn md)) _ guardPending raw 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies) bodies
+   (direct_sortb_spec(arities_env Σ kn md)) _ guardPending positivity psound raw 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies) bodies
    instance bodycount (direct_all_bodies_selected md.(ind_bodies)) checkedBodies)
    as [[sources [[[same formed] erased] readback]]].
  apply sq. exists(direct_source_finished_block md sources). split; [split|].

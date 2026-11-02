@@ -10,24 +10,26 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCorrectness TemplateNestedInductiveCheck
  TemplateNestedInductiveTyping TemplateDirectKernelEnvironment TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
  TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers
- TemplateDirectConversionModel TemplateStagedEnvironment TemplateEnvUniverses TemplateEnvWalk.
+ TemplateDirectConversionModel TemplateStagedEnvironment TemplateEnvUniverses TemplateEnvWalk
+ TemplateNestedPositivityLinks.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-Definition nested_kernel_environment sprop guard :=
- direct_global_environment sprop (direct_completed_guard guard) (nested_inductive sprop guard).
+Definition nested_kernel_environment sprop guard positivity :=
+ direct_global_environment sprop (direct_completed_guard guard) (nested_inductive sprop guard positivity).
 
 Section Correctness.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} guard
- (resources:direct_inductive_resources guard) (univs:ContextSet.t) (retro:Retroknowledge.t)
+ (resources:direct_inductive_resources guard)
+ positivity (psound:nested_positivity_sound positivity) (univs:ContextSet.t) (retro:Retroknowledge.t)
  (hunivs:on_global_univs univs).
 Lemma nested_kernel_declaration_sound ds decls
  (wfds:on_global_decls (lift_typing typing) univs retro ds)
  (translated:trans_global_decls ds=Some decls)
  (hretro:retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn raw checked
- (execution:direct_global_declaration use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard)
+ (execution:direct_global_declaration use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard positivity)
    univs retro decls kn raw ↦ Some checked) :
  ∥ ∑ d,on_global_decls_data (lift_typing typing) univs retro ds kn d *
    (trans_global_decl kn d=Some checked) *
@@ -49,7 +51,7 @@ Proof.
    assert(wfΣ:wf Σ) by exact(hunivs,wfds).
    apply nested_direct_bind_some_inv in execution as [result [computed returned]].
    destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
-   destruct(nested_inductive_sound guard resources Σ decls wfΣ translated kn rawm result eq_refl
+   destruct(nested_inductive_sound guard resources positivity psound Σ decls wfΣ translated kn rawm result eq_refl
      (hretroW:=retroknowledge_wellformed_of_env Σ hretro) computed)
      as [[md [[typed erased] equal]]].
    apply sq. exists(InductiveDecl md). split; [split|].
@@ -61,7 +63,7 @@ Proof.
      intros tag cdecl _ e. discriminate e.
 Qed.
 Theorem nested_kernel_declarations_sound raws checked
- (execution:direct_global_declarations use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard)
+ (execution:direct_global_declarations use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard positivity)
    univs retro raws ↦ Some checked) :
  ∥ ∑ ds,on_global_decls (lift_typing typing) univs retro ds * (trans_global_decls ds=Some checked) *
    retroknowledge_wellformed_env (mk_global_env univs ds retro) ∥.
@@ -79,8 +81,8 @@ Proof.
 Qed.
 End Correctness.
 Theorem nested_kernel_environment_sound {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} guard
- (resources:direct_inductive_resources guard) raw checked
- (execution:nested_kernel_environment use_sprop guard raw ↦ Some checked) :
+ (resources:direct_inductive_resources guard) positivity (psound:nested_positivity_sound positivity) raw checked
+ (execution:nested_kernel_environment use_sprop guard positivity raw ↦ Some checked) :
  ∥ ∑ Σ,(wf Σ * (trans_global_env Σ=Some checked)) * retroknowledge_wellformed_env Σ ∥.
 Proof.
  unfold nested_kernel_environment,direct_global_environment in execution.
@@ -88,7 +90,7 @@ Proof.
  2:{ destruct execution as [domain impossible]. discriminate(impossible domain). }
  apply nested_direct_bind_some_inv in execution as [decls [computed returned]].
  destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
- destruct(nested_kernel_declarations_sound guard resources raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge)
+ destruct(nested_kernel_declarations_sound guard resources positivity psound raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge)
    univs raw.(Ast.Env.declarations) decls computed) as [[sources [[wfdecls translated] hretro]]].
  apply sq. exists(mk_global_env raw.(Ast.Env.universes) sources raw.(Ast.Env.retroknowledge)). split; [split|exact hretro].
  - exact(univs,wfdecls).
@@ -102,7 +104,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
     [None] is a completed refusal; absence of a result is not [None]. *)
 Definition run_template_nested_kernel_environment {tgc:TemplateGuardChecker}
  sprop raw : partial (option Ast.Env.global_env) :=
- nested_kernel_environment sprop template_recursive_guard raw.
+ nested_kernel_environment sprop template_recursive_guard template_nested_positivity_check raw.
 
 Theorem run_template_nested_kernel_environment_sound {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw (certificate:direct_kernel_environment_certificate sprop) checked :
@@ -110,7 +112,8 @@ Theorem run_template_nested_kernel_environment_sound {gc:GuardChecker} {tgc:Temp
  ∥ ∑ (cf:checker_flags) Σ,wf Σ * (trans_global_env Σ=Some checked) ∥.
 Proof.
  intro computed. destruct certificate as [cf gcc tgco tgob -> assumptions].
- destruct(nested_kernel_environment_sound template_recursive_guard (template_guard_resources assumptions) raw checked computed)
+ destruct(nested_kernel_environment_sound template_recursive_guard (template_guard_resources assumptions)
+   template_nested_positivity_check template_nested_positivity_sound raw checked computed)
    as [[Σ [[wellformed translated] hretro]]].
  apply sq. exists cf,Σ. now split.
 Qed.
@@ -133,7 +136,7 @@ Qed.
     erasing its proof arguments does not discharge their logical obligations. *)
 Definition check_template_nested_kernel_environment {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw (_:direct_kernel_environment_certificate sprop)
- (terminates:defined(nested_kernel_environment sprop template_recursive_guard raw)) : option Ast.Env.global_env :=
+ (terminates:defined(nested_kernel_environment sprop template_recursive_guard template_nested_positivity_check raw)) : option Ast.Env.global_env :=
  value (run_template_nested_kernel_environment sprop raw) terminates.
 Theorem check_template_nested_kernel_environment_sound {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw certificate terminates checked :

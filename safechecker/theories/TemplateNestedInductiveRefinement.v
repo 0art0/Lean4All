@@ -33,7 +33,7 @@ Theorem nested_finish_preserves_direct_acceptance rawmd i body raw datas checked
    (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raw.(Ast.Env.ind_ctors) datas)
  (execution:direct_finish_constructor_checks ds Σ kn (trans_mutual_signature md) i
    (trans_inductive_signature body) raw datas ↦ Some checked) :
- nested_finish_constructor_checks ds (nested_positivity_environment_of Σ.1) Σ kn (trans_mutual_signature md) rawmd i
+ nested_finish_constructor_checks template_nested_positivity_check ds (nested_positivity_environment_of Σ.1) Σ kn (trans_mutual_signature md) rawmd i
    (trans_inductive_signature body) raw datas ↦ Some checked.
 Proof.
  unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks in execution.
@@ -52,7 +52,7 @@ Proof.
    #|md.(ind_params)| i cds datas inputs) as [result [computed sound]].
  pose proof(direct_hasdef_unique _ _ _ computed accepted) as same. subst result.
  destruct(sound eq_refl) as [positive].
- unfold nested_finish_constructor_checks. rw(direct_arities_signature_counts Σ kn md formed).
+ unfold nested_finish_constructor_checks, template_nested_positivity_check. rw(direct_arities_signature_counts Σ kn md formed).
  eapply hasdef_bind; [|exact finish].
  eapply template_nested_typed_exhaustive_ordinary_checked_constructors_complete; try eassumption.
  now rw bodycount.
@@ -81,7 +81,7 @@ Theorem nested_body_preserves_direct_acceptance rawmd i body raw checked
  (wfindices:wf_local (arities_env Σ kn md) (md.(ind_params),,,body.(ind_indices)))
  (execution:direct_inductive_body ds (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
    Σ.1.(retroknowledge) valid_sort guard kn (trans_mutual_signature md) i (trans_inductive_signature body) raw ↦ Some checked) :
- nested_inductive_body ds (nested_positivity_environment_of Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
+ nested_inductive_body template_nested_positivity_check ds (nested_positivity_environment_of Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
    valid_sort guard kn (trans_mutual_signature md) rawmd i (trans_inductive_signature body) raw ↦ Some checked.
 Proof.
  unfold direct_inductive_body, direct_prepared_inductive_body in execution.
@@ -121,7 +121,7 @@ Theorem nested_bodies_preserves_direct_acceptance rawmd i bodies raws checked
  (selected:Alli (fun j body=>nth_error md.(ind_bodies) j=Some body) i bodies)
  (execution:direct_inductive_bodies ds (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
    Σ.1.(retroknowledge) valid_sort guard kn (trans_mutual_signature md) i (map trans_inductive_signature bodies) raws ↦ Some checked) :
- nested_inductive_bodies ds (nested_positivity_environment_of Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
+ nested_inductive_bodies template_nested_positivity_check ds (nested_positivity_environment_of Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
    valid_sort guard kn (trans_mutual_signature md) rawmd i (map trans_inductive_signature bodies) raws ↦ Some checked.
 Proof.
  induction selected as [i|i body bodies found selected ih] in raws,checked,execution |- *;
@@ -162,7 +162,7 @@ Theorem nested_inductive_preserves_direct_acceptance {cf:checker_flags} {gc:Guar
  (wfΣ:wf Σ) (translated:trans_global_decls Σ.1.(declarations)=Some decls)
  kn raw checked (own:raw.(Ast.Env.ind_universes)=Σ.2)
  (execution:direct_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ Some checked) :
- nested_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ Some checked.
+ nested_inductive use_sprop guard template_nested_positivity_check (direct_raw_ext Σ decls) kn raw ↦ Some checked.
 Proof.
  destruct resources as [injectivity normalization comparison guarded].
  destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].

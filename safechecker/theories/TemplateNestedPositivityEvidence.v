@@ -10,7 +10,8 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedExhaustive TemplateNestedPositivityTypedCorrectness TemplateDirectKernelEnvironment
  TemplateConversionFoundations TemplateNestedPositivity TemplateNestedPositivityRawSoundness
  TemplateDirectBlockPositivity TemplateDirectBlockConstructors TemplateDirectConstructorCheck
- TemplateDirectInductiveSorts TemplateIndCheck PCUICConstructorType PCUICTelescopeType PCUICNestedPositivityConstructorShape.
+ TemplateDirectInductiveSorts TemplateIndCheck PCUICConstructorType PCUICTelescopeType PCUICNestedPositivityConstructorShape
+ TemplateNestedInductiveCheck TemplateNestedPositivityLinks.
 From Partial Require Import Util Partial.
 Import TemplateConversionEnvironment.
 From Stdlib Require Import ssreflect ssrbool.
@@ -51,13 +52,14 @@ Theorem template_nested_checked_constructors_sound
  {Σ:global_env_ext} (wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
  kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  declarations (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
+ (positivity:nested_positivity_check) (sound:nested_positivity_sound positivity)
  rawmd i body raws datas
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (relevant:isSortRel body.(ind_sort) body.(ind_relevance))
  (evidence:All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
    (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raws datas)
- (execution:nested_typed_exhaustive_check_constructors declarations (nested_positivity_environment_of Σ.1) kn rawmd
+ (execution:positivity declarations (nested_positivity_environment_of Σ.1) kn rawmd
     (map ind_realargs md.(ind_bodies)) i (map direct_constructor_checked datas) ↦ true) :
  ∥ ∑ cds,
    on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
@@ -67,7 +69,7 @@ Theorem template_nested_checked_constructors_sound
 Proof.
  destruct(direct_nested_constructor_evidence_list Σ kn md i body raws datas wfAr relevant evidence)
    as [cds [[[inputs encoded] formed] readback]].
- destruct(template_nested_typed_constructors_sound wfΣ kernel kn md wfAr fresh declarations translated
+ destruct(sound Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated
    rawmd i _ _ instance bodycount inputs execution) as [positive].
  apply sq. exists cds. repeat split; try assumption. exact(formed positive).
 Qed.

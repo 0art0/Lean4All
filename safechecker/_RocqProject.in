@@ -293,6 +293,7 @@ theories/PCUICNestedPositivityAbsenceReduction.v
 theories/PCUICPositivityDeterminism.v
 theories/PCUICNestedPositivityPreservation.v
 theories/TemplateNestedInductiveCheck.v
+theories/TemplateNestedPositivityLinks.v
 theories/TemplateNestedInductiveAssembly.v
 theories/TemplateNestedInductiveTyping.v
 theories/TemplateNestedInductiveCorrectness.v

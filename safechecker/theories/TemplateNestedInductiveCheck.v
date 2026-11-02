@@ -9,28 +9,41 @@ From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCheck TemplateSt
  TemplateDirectArityCheck TemplateDirectEnvCheck TemplateNestedPositivityTypedExhaustive.
 From Partial Require Import Util Partial PFix.
 
-Definition nested_finish_constructor_checks ds prefix_constraints constraints kn signature rawmd i body raw datas :=
- p_bind (nested_typed_exhaustive_check_constructors (staged_completed_view ds) prefix_constraints kn rawmd
+(** The executable positivity check the nested kernel is parameterised by, as
+    it is by the guard. It decides the constructors of one body of a block,
+    given the completed prefix declarations and the real argument counts of
+    the block's bodies. Its logical links are hypotheses of the correctness
+    theorems, not part of the executable interface. *)
+Definition nested_positivity_check :=
+ Ast.Env.global_declarations -> nested_positivity_environment -> kername -> Ast.Env.mutual_inductive_body ->
+ list nat -> nat -> list Ast.Env.constructor_body -> partial bool.
+
+(** The production instance: exhaustive typed nested positivity. *)
+Definition template_nested_positivity_check : nested_positivity_check :=
+ nested_typed_exhaustive_check_constructors.
+
+Definition nested_finish_constructor_checks (positivity:nested_positivity_check) ds prefix_constraints constraints kn signature rawmd i body raw datas :=
+ p_bind (positivity (staged_completed_view ds) prefix_constraints kn rawmd
    (map (direct_signature_realargs signature.(signature_params)) signature.(signature_bodies)) i
    (map direct_constructor_checked datas))
    (direct_finish_constructor_metadata constraints kn signature i body raw datas).
 
-Definition nested_inductive_body ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i body raw :=
+Definition nested_inductive_body positivity ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i body raw :=
  direct_bind (staged_block_constructors ds levels constraints prefix_constraints.(nested_retroknowledge) valid_sort guard kn
    #|signature.(signature_bodies)| i (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
    signature.(signature_params) body.(signature_indices) raw.(Ast.Env.ind_ctors))
-   (nested_finish_constructor_checks ds prefix_constraints constraints kn signature rawmd i body raw).
-Fixpoint nested_inductive_bodies ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws :=
+   (nested_finish_constructor_checks positivity ds prefix_constraints constraints kn signature rawmd i body raw).
+Fixpoint nested_inductive_bodies positivity ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws :=
  match bodies,raws with
  | [],[] => p_ret (Some [])
  | body::bodies,raw::raws =>
-   direct_bind (nested_inductive_body ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i body raw)
-     (fun checked => direct_bind (nested_inductive_bodies ds prefix_constraints levels constraints valid_sort guard kn signature rawmd (S i) bodies raws)
+   direct_bind (nested_inductive_body positivity ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i body raw)
+     (fun checked => direct_bind (nested_inductive_bodies positivity ds prefix_constraints levels constraints valid_sort guard kn signature rawmd (S i) bodies raws)
        (fun tail=>p_ret(Some(checked::tail))))
  | _,_ => p_ret None
  end.
 
-Definition nested_inductive (sprop : bool) (guard : direct_staged_guard)
+Definition nested_inductive (sprop : bool) (guard : direct_staged_guard) (positivity : nested_positivity_check)
     (env : Ast.Env.global_env_ext) kn (raw : Ast.Env.mutual_inductive_body) :
     partial (option Ast.Env.mutual_inductive_body) :=
   let declarations := env.1.(Ast.Env.declarations) in
@@ -44,6 +57,6 @@ Definition nested_inductive (sprop : bool) (guard : direct_staged_guard)
   direct_bind (direct_arities_worker declarations univs env.1.(Ast.Env.retroknowledge) valid_sort (guarded prefix) kn raw)
     (fun signature =>
       let pending := stage_arities declarations kn signature in
-      direct_bind (nested_inductive_bodies pending {| nested_global_constraints := univs.2; nested_retroknowledge := env.1.(Ast.Env.retroknowledge) |} levels constraints valid_sort (guarded pending)
+      direct_bind (nested_inductive_bodies positivity pending {| nested_global_constraints := univs.2; nested_retroknowledge := env.1.(Ast.Env.retroknowledge) |} levels constraints valid_sort (guarded pending)
         kn signature raw 0 signature.(signature_bodies) raw.(Ast.Env.ind_bodies))
         (fun bodies => p_ret (Some (direct_finished_block signature bodies)))).

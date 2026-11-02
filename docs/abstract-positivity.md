@@ -44,6 +44,22 @@ criterion (`check_template_kernel_environment_criterion_sound`,
 every `GuardChecker` the executable guard meets. Completeness remains specific
 to the production criterion, since an arbitrary criterion may accept
 constructors the checkers reject.
+
+The nested kernel is also parameterized by its executable positivity check,
+as it is by its guard (`TemplateNestedPositivityLinks.v`). A
+`nested_positivity_check` decides a constructor list on template syntax;
+`nested_positivity_sound` links acceptance to the production criterion, and
+`nested_positivity_complete check condition` states that the check accepts
+every constructor list satisfying `condition`. The kernel soundness theorems
+(`nested_inductive_sound`, `nested_kernel_environment_sound`) assume only the
+soundness link; the completeness theorems
+(`nested_inductive_execution_complete`,
+`nested_kernel_environment_execution_complete`) assume the completeness link
+and the condition on every block (`nested_env_condition`). The production
+check `template_nested_positivity_check` meets both links, with the condition
+`nested_fixfree_condition` (fixpoint-freedom with decreasing openings); the
+public `run_template_*`/`check_template_*` entry points are its instances, and
+`nested_env_fixfree` is `nested_env_condition nested_fixfree_condition`.
 Its stability proof, `comparison_positivity_stable`, follows conversion lookup
 weakening in `PCUICWeakeningEnvTyp.v` and is re-exported by
 `PCUICComparisonPositivity.v`. Transport checks every container's universe
