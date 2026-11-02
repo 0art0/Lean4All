@@ -8,7 +8,7 @@
     ([LeanNorm.norm_lean]).
 
     The proof: the checker returns [kernel_env_view raw]
-    ([check_template_kernel_environment_view], R1).  [raw] is what a run
+    ([run_template_nested_kernel_environment_view], R1).  [raw] is what a run
     of the translation pushes ([LeanTranslateRun.run_import]: each
     declaration of the input at sort mask 0 and at every mask at which it
     is referred to, once, with its translated terms up to relevances and
@@ -36,6 +36,7 @@ From MetaRocq.Common Require Import config Kernames BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
+  TemplateNestedKernelEnvironment TemplateNestedKernelView
   TemplateKernelView TemplateKernelViewErase TemplateStagedEnvironment TemplateDirectConversionModel
   TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckCasts TemplateConversion
   TemplateIndCheck TemplateDirectBlockConstructors TemplateDirectArityCheck TemplateDirectInductiveCheck
@@ -634,17 +635,17 @@ Proof.
     now exists dv.
 Qed.
 
-Theorem lean_roundtrip_proved {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f raw certificate Σt :
+Theorem lean_roundtrip_proved {tgc : TemplateGuardChecker} sprop f raw Σt :
   lean_admissible f = true -> import_lean f ↦ ImportOk raw ->
-  check_template_kernel_environment sprop raw certificate = Some Σt ->
+  run_template_nested_kernel_environment sprop raw ↦ Some Σt ->
   back_lean f Σt = Some (norm_lean f).
 Proof.
-  intros; eapply lean_roundtrip_of_view; eauto using check_template_kernel_environment_view.
+  intros; eapply lean_roundtrip_of_view; eauto using run_template_nested_kernel_environment_view.
 Qed.
 
 (** The checked environment of a Lean import is exportable: it is the
     translation of a well-formed PCUIC environment
-    ([check_template_kernel_environment_sound]) with the import's
+    ([run_template_nested_kernel_environment_sound]) with the import's
     retroknowledge, which registers no primitive type
     ([LeanTranslateRun.import_lean_ok_retro]); hence
     [TemplateExportSupport.wf_trans_global_env_supported_noprim]. *)
@@ -666,12 +667,12 @@ Proof.
   rewrite e. exact hretro.
 Qed.
 
-Lemma lean_checked_exportable {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f raw certificate Σt :
+Lemma lean_checked_exportable {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f raw (certificate : direct_kernel_environment_certificate sprop) Σt :
   import_lean f ↦ ImportOk raw ->
-  check_template_kernel_environment sprop raw certificate = Some Σt ->
+  run_template_nested_kernel_environment sprop raw ↦ Some Σt ->
   ExportJsonEnv.exportable_env Σt = true.
 Proof.
   intros himp hcheck. eapply lean_exportable_of_view; [exact himp| |].
-  - exact (check_template_kernel_environment_view sprop raw certificate Σt hcheck).
-  - exact (check_template_kernel_environment_sound sprop raw certificate Σt hcheck).
+  - exact (run_template_nested_kernel_environment_view sprop raw Σt hcheck).
+  - exact (run_template_nested_kernel_environment_sound sprop raw certificate Σt hcheck).
 Qed.

@@ -121,8 +121,8 @@ Only the word `ACCEPT` on stdout means that the file was accepted; scripts
 must test for it rather than for exit code 0 alone.  `--reprint` exits 0
 without checking anything.
 
-The environment is checked by the direct kernel checker
-(`check_template_kernel_environment`), which needs every match to carry its
+The environment is checked by the nested kernel checker
+(`run_template_nested_kernel_environment`), which needs every match to carry its
 scrutinee's indices; the translation supplies them.  The guard checkers are
 parameters of the checker. The executable uses `accept_all_guard` and
 `direct_unguarded_template_guard`: it checks `wf_fixpoint`/`wf_cofixpoint`
@@ -393,7 +393,7 @@ theorems in full.
   on the checks the read-back makes (kinds of references, every reading
   in normal form, distinct kernel names, a structural comparison with the
   input's normal form); the declaration-level lemmas are in
-  `export/theories/LeanErase.v`. `unified_roundtrip`
+  `export/theories/LeanErase.v`. `run_unified_roundtrip`
   states the round trip for both dialects at once.
 * The kernel of the Lean normal form (`export/theories/LeanEquiv.v`,
   closed): `norm_lean_equiv`, `norm_lean f = norm_lean f' <-> lean_equiv f f'`,
@@ -472,9 +472,10 @@ The translation follows the old importer's last version (commit `acd934f5b`),
 including its constructor parameters, projection types, match indices and
 applied projections; the differential runs below were made against an earlier
 version (`72a514d9e`).
-Like the old importer's last version, the pipeline checks with the direct
-kernel checker (`check_template_kernel_environment`), now the only checker.
-Its soundness theorem (`check_template_kernel_environment_sound`) relates
+The pipeline checks with the nested kernel checker
+(`run_template_nested_kernel_environment`); the direct kernel checker
+remains only as the reference the nested one refines.
+Its soundness theorem (`run_template_nested_kernel_environment_sound`) relates
 the checked environment to a well-formed PCUIC environment, not to the
 imported one: the round-trip check relates it to the input. The
 translation also gives eta to Type structures whose fields are all proofs

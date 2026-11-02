@@ -6,9 +6,9 @@
     definedness [import_env_print] gives, and returns the canonical form of
     [nat]'s environment; if the checker returns that environment, the
     run is accepted (acceptance depends on the checker alone,
-    [unified_main_accepted]).  The checker itself
-    ([check_template_kernel_environment]) is a partial function evaluated
-    under a certificate, so it is run by the extracted executable
+    [run_unified_main_accepted]).  The checker itself
+    ([run_template_nested_kernel_environment]) is a partial computation,
+    so it is run by the extracted executable
     ([pipeline/run_tests.sh]), not here. *)
 From Partial Require Import Util Partial.
 From MetaRocq.Utils Require Import utils bytestring.

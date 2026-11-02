@@ -4,7 +4,7 @@
     The per-dialect statements of [DialectSpec] (header), for [rocq4all],
     where the imported environment is the parsed file [f]:
 
-    - (R1) [check_template_kernel_environment_view]
+    - (R1) [run_template_nested_kernel_environment_view]
       ([TemplateKernelView]): the checker returns [kernel_env_view f];
     - (R2) [rocq_roundtrip_proved]: on an admissible input
       ([rocq_admissible]: the checker's view leaves its constructors
@@ -24,10 +24,12 @@
     [rocq_named_erased]: the checked environment is the input up to the
     erasure once the references of constructors to their own block are
     named ([TemplateKernelViewErase.kernel_name_env]). *)
+From Partial Require Import Util Partial.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Kernames.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
+  TemplateNestedKernelEnvironment TemplateNestedKernelView
   TemplateKernelView TemplateKernelViewErase TemplateKernelViewExport.
 From MetaRocq.Template Require Ast.
 From MetaRocq.Export Require ExportJsonEnv TemplateContract TemplateErase DialectSpec.
@@ -58,7 +60,7 @@ Definition rocq_decl_verbatim (Σt : Ast.Env.global_env) (kd : kername * Ast.Env
   exists d', In (kd.1, d') Σt.(Ast.Env.declarations) /\ kernel_same_types kd.2 d'.
 
 (** The checked environment of a parsed file is exportable: it is the
-    view of the input ([check_template_kernel_environment_view]), and the
+    view of the input ([run_template_nested_kernel_environment_view]), and the
     view preserves exportability ([kernel_env_view_exportable]).  (Not by
     [TemplateExportSupport.wf_trans_global_env_supported], which needs a
     retroknowledge without primitive types, and a parsed file may
@@ -71,10 +73,10 @@ Proof.
   exact (kernel_env_view_exportable f hf).
 Qed.
 
-Lemma rocq_checked_exportable {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f certificate Σt :
+Lemma rocq_checked_exportable {tgc : TemplateGuardChecker} sprop f Σt :
   exportable_env f = true ->
-  check_template_kernel_environment sprop f certificate = Some Σt -> exportable_env Σt = true.
-Proof. intros; eapply rocq_checked_exportable_of_view; eauto using check_template_kernel_environment_view. Qed.
+  run_template_nested_kernel_environment sprop f ↦ Some Σt -> exportable_env Σt = true.
+Proof. intros; eapply rocq_checked_exportable_of_view; eauto using run_template_nested_kernel_environment_view. Qed.
 
 Lemma rocq_view_norm_of_view f Σt :
   rocq_admissible f = true -> (Σt = kernel_env_view f /\ kernel_env_ok f) ->
@@ -84,10 +86,10 @@ Proof.
   unfold norm_template. now rewrite (kernel_view_ctors_norm f ok adm).
 Qed.
 
-Lemma rocq_view_norm {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f certificate Σt :
-  rocq_admissible f = true -> check_template_kernel_environment sprop f certificate = Some Σt ->
+Lemma rocq_view_norm {tgc : TemplateGuardChecker} sprop f Σt :
+  rocq_admissible f = true -> run_template_nested_kernel_environment sprop f ↦ Some Σt ->
   norm_template Σt = norm_template f.
-Proof. intros; eapply rocq_view_norm_of_view; eauto using check_template_kernel_environment_view. Qed.
+Proof. intros; eapply rocq_view_norm_of_view; eauto using run_template_nested_kernel_environment_view. Qed.
 
 (** (R2) *)
 Theorem rocq_roundtrip_proved_of_view f Σt :
@@ -99,11 +101,11 @@ Proof.
   now rewrite (rocq_view_norm_of_view f Σt adm hcheck).
 Qed.
 
-Theorem rocq_roundtrip_proved {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f certificate Σt :
+Theorem rocq_roundtrip_proved {tgc : TemplateGuardChecker} sprop f Σt :
   exportable_env f = true ->
-  rocq_admissible f = true -> check_template_kernel_environment sprop f certificate = Some Σt ->
+  rocq_admissible f = true -> run_template_nested_kernel_environment sprop f ↦ Some Σt ->
   back_rocq f Σt = Some (norm_template f).
-Proof. intros; eapply rocq_roundtrip_proved_of_view; eauto using check_template_kernel_environment_view. Qed.
+Proof. intros; eapply rocq_roundtrip_proved_of_view; eauto using run_template_nested_kernel_environment_view. Qed.
 
 Lemma rocq_erased_of_view f Σt :
   exportable_env f = true -> rocq_admissible f = true ->
@@ -114,10 +116,10 @@ Proof.
   symmetry. exact (rocq_view_norm_of_view f Σt adm hcheck).
 Qed.
 
-Lemma rocq_erased {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f certificate Σt :
+Lemma rocq_erased {tgc : TemplateGuardChecker} sprop f Σt :
   exportable_env f = true -> rocq_admissible f = true ->
-  check_template_kernel_environment sprop f certificate = Some Σt -> env_erased f Σt.
-Proof. intros; eapply rocq_erased_of_view; eauto using check_template_kernel_environment_view. Qed.
+  run_template_nested_kernel_environment sprop f ↦ Some Σt -> env_erased f Σt.
+Proof. intros; eapply rocq_erased_of_view; eauto using run_template_nested_kernel_environment_view. Qed.
 
 Lemma Forall2_In_left {A B} (R : A -> B -> Prop) l l' a :
   Forall2 R l l' -> In a l -> exists b, In b l' /\ R a b.
@@ -147,11 +149,11 @@ Proof.
   exists d'. cbn in e. rewrite e. split; [exact i'|exact r].
 Qed.
 
-Theorem rocq_decls_in {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f certificate Σt :
+Theorem rocq_decls_in {tgc : TemplateGuardChecker} sprop f Σt :
   exportable_env f = true -> rocq_admissible f = true ->
-  check_template_kernel_environment sprop f certificate = Some Σt ->
+  run_template_nested_kernel_environment sprop f ↦ Some Σt ->
   forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_in Σt kd.
-Proof. intros; eapply rocq_decls_in_of_view; eauto using check_template_kernel_environment_view. Qed.
+Proof. intros; eapply rocq_decls_in_of_view; eauto using run_template_nested_kernel_environment_view. Qed.
 
 Lemma kernel_decls_view_names univs retro decls :
   map fst (kernel_decls_view univs retro decls) = map fst decls.
@@ -166,10 +168,10 @@ Proof.
   apply in_map_iff in i as [[kn d] [e i]]. exists d. cbn in e. now subst.
 Qed.
 
-Theorem rocq_decls_cover {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f certificate Σt :
-  check_template_kernel_environment sprop f certificate = Some Σt ->
+Theorem rocq_decls_cover {tgc : TemplateGuardChecker} sprop f Σt :
+  run_template_nested_kernel_environment sprop f ↦ Some Σt ->
   forall k d, In (k, d) Σt.(Ast.Env.declarations) -> rocq_entry f k d.
-Proof. intros; eapply rocq_decls_cover_of_view; eauto using check_template_kernel_environment_view. Qed.
+Proof. intros; eapply rocq_decls_cover_of_view; eauto using run_template_nested_kernel_environment_view. Qed.
 
 Theorem rocq_decls_verbatim_of_view f Σt :
   types_plain f = true -> (Σt = kernel_env_view f /\ kernel_env_ok f) ->
@@ -181,10 +183,10 @@ Proof.
   exists d'. cbn in e. rewrite <- e. split; [exact i'|exact r].
 Qed.
 
-Theorem rocq_decls_verbatim {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f certificate Σt :
-  types_plain f = true -> check_template_kernel_environment sprop f certificate = Some Σt ->
+Theorem rocq_decls_verbatim {tgc : TemplateGuardChecker} sprop f Σt :
+  types_plain f = true -> run_template_nested_kernel_environment sprop f ↦ Some Σt ->
   forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_verbatim Σt kd.
-Proof. intros; eapply rocq_decls_verbatim_of_view; eauto using check_template_kernel_environment_view. Qed.
+Proof. intros; eapply rocq_decls_verbatim_of_view; eauto using run_template_nested_kernel_environment_view. Qed.
 
 (** On every accepted input. *)
 Theorem rocq_named_erased_of_view f Σt :
@@ -196,10 +198,10 @@ Proof.
   exact (kernel_view_named_env_erased f hf hΣt ok).
 Qed.
 
-Theorem rocq_named_erased {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop f certificate Σt :
-  exportable_env f = true -> check_template_kernel_environment sprop f certificate = Some Σt ->
+Theorem rocq_named_erased {tgc : TemplateGuardChecker} sprop f Σt :
+  exportable_env f = true -> run_template_nested_kernel_environment sprop f ↦ Some Σt ->
   env_erased (kernel_name_env f) (kernel_name_env Σt).
-Proof. intros; eapply rocq_named_erased_of_view; eauto using check_template_kernel_environment_view. Qed.
+Proof. intros; eapply rocq_named_erased_of_view; eauto using run_template_nested_kernel_environment_view. Qed.
 
 Lemma rocq_types_admissible f : types_plain f = true -> rocq_admissible f = true.
 Proof. exact (kernel_types_ctors_plain f). Qed.

@@ -678,7 +678,7 @@ In `export/theories`, closed under the global context (only the primitive types
   which has no others. `rocq4all`: `rocq_roundtrip_proved`, `rocq_decls_in`,
   `rocq_decls_cover` (`TemplateRocqRoundtrip`); Lean: `lean_roundtrip_proved`,
   `lean_back_equiv_input`, `lean_decls_in`, `lean_decls_cover` (above); combined in
-  `TemplateExportPipeline.unified_roundtrip`. Section 15 tabulates the two side by side.
+  `TemplateNestedExportPipeline.run_unified_roundtrip`. Section 15 tabulates the two side by side.
 
 Exportable means: no `tVar`, `tEvar` or primitive values, and applications with a head that
 is not an application and at least one argument.
@@ -704,7 +704,7 @@ is not an application and at least one argument.
 
 The checker does not print its input back verbatim, but what it prints is a function of
 its input, computed without checking (`TemplateKernelView.kernel_env_view`; theorem
-`check_template_kernel_environment_view`, for either dialect, of the imported environment
+`run_template_nested_kernel_environment_view`, for either dialect, of the imported environment
 `raw`: the checker returns `Σt = kernel_env_view raw`). The view keeps the universes, the
 retroknowledge and the names and order of the declarations, copies every field the checker
 does not elaborate (constant universes and relevance; `ind_finite`, `ind_npars`,
@@ -719,9 +719,9 @@ becomes `tInd` of it at the block's own universe instance) and abstracted back (
 `tInd` becomes the variable).
 
 What a reader of the input file `f` can rely on is stated for both dialects in one shape
-(`TemplateExportPipeline.unified_roundtrip`, with `admitted`, `decls_in_d` and
-`decls_cover_d` dispatching on the dialect; instances `unified_roundtrip_rocq` and
-`unified_roundtrip_lean`, clause for clause in this order), with `raw` the imported
+(`TemplateNestedExportPipeline.run_unified_roundtrip`, with `admitted`, `decls_in_d` and
+`decls_cover_d` dispatching on the dialect; instances `run_unified_roundtrip_rocq` and
+`run_unified_roundtrip_lean`, clause for clause in this order), with `raw` the imported
 environment and `Σt` the checked one:
 
 | | `rocq4all` (`TemplateRocqRoundtrip`) | Lean (`TemplateLeanRoundtrip`, `LeanBackSpec`, `LeanEquiv`) |
@@ -740,7 +740,7 @@ The clauses (R2) to (R3) are stated under the admissibility hypothesis. For `roc
 (R4) and (R3) cover also hold without it (`norm_template_erased`, `rocq_decls_cover`);
 an accepted input that is not admissible has (R1) only, in both dialects (no run-time
 fallback). Acceptance is the checker's
-verdict in both dialects (`unified_main_accepted`). The asymmetries are those of
+verdict in both dialects (`run_unified_main_accepted`). The asymmetries are those of
 the dialects: a `rocq4all` file is an environment, so (R3) compares its declarations with
 those of `Σt` up to `env_erased`, and the extras relate `f` to `Σt` directly; a Lean file
 is not, so (R3) compares the declarations of its normal form with their reading in

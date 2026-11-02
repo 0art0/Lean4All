@@ -106,8 +106,15 @@ Proof.
   cbn [run_outcome_of_import]. eapply hasdef_bind; [exact hc|apply hasdef_ret].
 Qed.
 
-(** Round-trip guarantees depend on the accepted view and typed output,
-    not on the choice of positivity algorithm. *)
+(** An accepted file of the dialect [d] parses to [f] and imports to
+    [raw] ([f] itself for [rocq4all]); the checker returns [Σt], and
+    (R1) [Σt] is the checker's view of [raw].  If [f] is [admitted]:
+    (R2) the read-back of [Σt]
+    ([back_d], given [f]) is the normal form of [f] ([norm_d]), and every
+    environment with that read-back is [back_equiv_d] to [Σt]; (R4) [f]
+    is [equiv_d] to its normal form, the read-back; (R3) the declarations
+    of [f] are in [Σt] ([decls_in_d]), and [Σt] has no others
+    ([decls_cover_d]). *)
 Theorem run_unified_roundtrip {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop (certificate : direct_kernel_environment_certificate sprop) s out :
   run_unified_main sprop s ↦ CheckAccepted out ->
   exists d (f : F (spec_of d)) raw Σt,
@@ -165,4 +172,106 @@ Proof.
     - now exists f. }
   destruct hpf as [f hp].
   exists d, f, raw, Σt. do 9 (split; [assumption|]). exact (round f hp).
+Qed.
+
+(** The two instances of [run_unified_roundtrip], clause for clause.  After
+    the run ([parse], import, check, (R1), the printed output) comes the
+    round trip under the admissibility hypothesis of the dialect, in the
+    order (R2) read-back, (R2) uniqueness, (R4) equivalence of the input
+    and its normal form, (R3) in, (R3) cover; then, for [rocq4all], its
+    extras. *)
+
+(** The [rocq4all] instance.  An accepted [rocq4all] file is imported as
+    the environment [f] it parses to, and the checker returns
+    [Σt = kernel_env_view f].  If [f] is admissible: (R2) the read-back
+    of [Σt] is [norm_template f], and every environment with that
+    read-back is [env_erased] to [Σt]; (R4) [f] is [env_erased] to
+    [norm_template f]; (R3) every declaration of [f] is in [Σt] up to the
+    erasure ([rocq_decl_in]), and every declaration of [Σt] is one of [f]
+    ([rocq_entry]).  Extras, for [rocq4all] only: if [f] is admissible,
+    [f] and [Σt] are themselves equal up to the erasure; on every
+    accepted input, [f] and [Σt] are equal up to the erasure once
+    constructors name their own block ([kernel_name_env]); and if the
+    view leaves every type of [f] unchanged ([types_plain], which implies
+    admissible), every declaration of [f] is in [Σt] with the same types
+    ([rocq_decl_verbatim]).  (R4) and (R3) cover hold without the
+    admissibility hypothesis ([norm_template_erased],
+    [rocq_decls_cover]). *)
+Corollary run_unified_roundtrip_rocq {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop (certificate : direct_kernel_environment_certificate sprop) s out :
+  detect_dialect s = Some DRocq ->
+  run_unified_main sprop s ↦ CheckAccepted out ->
+  exists f Σt,
+    parse_env s = Some f /\ import_env s ↦ ImportOk f /\
+    run_template_nested_kernel_environment sprop f ↦ Some Σt /\
+    kernel_checked Σt /\
+    Σt = kernel_env_view f /\
+    out = print_env Σt /\ parse_env out = Some (canon_env Σt) /\ reprint out = Some out /\
+    (rocq_admissible f = true ->
+      back_rocq f Σt = Some (norm_template f) /\
+      (forall Σ', back_rocq f Σ' = Some (norm_template f) -> env_erased Σt Σ') /\
+      env_erased f (norm_template f) /\
+      (forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_in Σt kd) /\
+      (forall k d, In (k, d) Σt.(Ast.Env.declarations) -> rocq_entry f k d)) /\
+    (* extras *)
+    (rocq_admissible f = true -> env_erased f Σt) /\
+    env_erased (kernel_name_env f) (kernel_name_env Σt) /\
+    (types_plain f = true -> rocq_admissible f = true /\
+      forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_verbatim Σt kd).
+Proof.
+  intros hd e. destruct (run_unified_roundtrip sprop certificate s out e)
+    as (d & f & raw & Σt & hd' & hp & himp & hcheck & hk & hview & hout & hpo & hre & hround).
+  rw hd in hd'. injection hd' as <-. cbn in f, hp, hround.
+  pose proof (hasdef_fun _ _ _ himp (import_env_rocq s f hp)) as e'. injection e' as ->.
+  pose proof (parse_env_exportable s f hp) as hf.
+  exists f, Σt.
+  do 8 (split; [assumption|]). split; [exact hround|].
+  split; [intros adm; exact (rocq_erased sprop f Σt hf adm hcheck)|].
+  split; [exact (rocq_named_erased sprop f Σt hf hcheck)|].
+  intros plain. split; [exact (rocq_types_admissible f plain)|].
+  exact (rocq_decls_verbatim sprop f Σt plain hcheck).
+Qed.
+
+(** The Lean instance.  An accepted Lean export [f] is translated to an
+    environment [raw] the checker accepts, and the checker returns
+    [Σt = kernel_env_view raw].  If [f] is admissible
+    ([LeanAdmissible.lean_admissible]): (R2) the Lean file read back from
+    [Σt] ([back_lean]; each specialisation at a sort mask compared with
+    the input's declaration at that mask) is the normal form
+    [norm_lean f] ([LeanNorm]), and every environment with that read-back
+    is [lean_back_equiv] to [Σt] ([LeanBackInj.lean_back_inj],
+    [lean_back_cover]); (R4) [f] is [lean_equiv] to [norm_lean f]
+    ([LeanEquiv]: names that render alike, levels of equal value,
+    literals as [Nat.succ] chains, eta-expanded heads, the order of
+    declarations, recursors and rules, the binder names of constructor
+    parameters and the theorem flag; nothing else,
+    [LeanEquiv.norm_lean_equiv]); (R3) every declaration of the normal
+    form of [f] is in [Σt] at sort mask 0 with its type, body and
+    recursor rules read back exactly, and its constructor types in normal
+    form once the block is named ([lean_decl_in]), and every declaration of [norm_template Σt] is one
+    of these, a specialisation of one at another mask, a fixed quotient
+    primitive or a certificate ([lean_entry]).  No extras: a Lean export
+    is not an environment, so there is no counterpart of the [rocq4all]
+    extras, which relate the input and [Σt] directly. *)
+Corollary run_unified_roundtrip_lean {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop (certificate : direct_kernel_environment_certificate sprop) s out :
+  detect_dialect s = Some DLean ->
+  run_unified_main sprop s ↦ CheckAccepted out ->
+  exists f raw Σt,
+    parse_lean s = Some f /\ import_lean f ↦ ImportOk raw /\
+    run_template_nested_kernel_environment sprop raw ↦ Some Σt /\
+    kernel_checked Σt /\
+    Σt = kernel_env_view raw /\
+    out = print_env Σt /\ parse_env out = Some (canon_env Σt) /\ reprint out = Some out /\
+    (lean_admissible f = true ->
+      back_lean f Σt = Some (norm_lean f) /\
+      (forall Σ', back_lean f Σ' = Some (norm_lean f) -> lean_back_equiv Σt Σ') /\
+      lean_equiv f (norm_lean f) /\
+      (forall x, In x (lean_norm_decls f) -> lean_decl_in Σt x) /\
+      (forall k d, In (k, d) (norm_template Σt).(Ast.Env.declarations) -> lean_entry Σt f k d)).
+Proof.
+  intros hd e. destruct (run_unified_roundtrip sprop certificate s out e)
+    as (d & f & raw & Σt & hd' & hp & himp & hcheck & hk & hview & hout & hpo & hre & hround).
+  rw hd in hd'. injection hd' as <-. cbn in f, hp, hround.
+  rw (import_env_lean_eq s f hp) in himp.
+  exists f, raw, Σt.
+  do 8 (split; [assumption|]). exact hround.
 Qed.

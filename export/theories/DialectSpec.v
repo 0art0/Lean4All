@@ -65,8 +65,8 @@
 
     The statements about a checked input speak about the checker, so
     they are stated in [safechecker]
-    ([TemplateExportPipeline.unified_roundtrip], with the instances
-    [unified_roundtrip_rocq] and [unified_roundtrip_lean]); their clauses
+    ([TemplateNestedExportPipeline.run_unified_roundtrip], with the instances
+    [run_unified_roundtrip_rocq] and [run_unified_roundtrip_lean]); their clauses
     (R1) to (R4) are tabulated in export/FORMAT.md section 15.
 
     [first_mismatch_rocq] and [first_mismatch_lean] (diagnostics, no

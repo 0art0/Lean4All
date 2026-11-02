@@ -1,4 +1,4 @@
-(* Run complete checks on one imported environment; import time is excluded.
+(* Run nested kernel checks on one imported environment; import time is excluded.
    Uses the same existing guard implementation as the command-line importer. *)
 module MC = Metalean_checker
 exception Import_error of string
@@ -19,8 +19,8 @@ let () =
       | MC.LeanTranslate.ImportDeclined reason -> raise (Import_error ("declined: " ^ Shell.of_bytestring reason))
       | MC.LeanTranslate.ImportRejected reason -> raise (Import_error ("rejected: " ^ Shell.of_bytestring reason)) in
     let imported = Unix.gettimeofday () -. start in
-    let check () = MC.TemplateDirectKernelEnvironment.check_template_kernel_environment
-      MC.Driver.executable_guard MC.Driver.executable_template_guard true env <> None in
+    let check () = (MC.TemplateNestedKernelEnvironment.run_template_nested_kernel_environment
+      MC.Driver.executable_template_guard true env).MC.Partial.value (Obj.repr ()) <> None in
     let times = ref [] and cpu_times = ref [] and allocations = ref [] and verdict = ref None in
     for _ = 1 to !repetitions do
       Gc.full_major ();

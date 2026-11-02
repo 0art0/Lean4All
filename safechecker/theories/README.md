@@ -383,11 +383,13 @@ termination is not required for this guarantee and is deferred.
 `TemplateNestedKernelView.v` proves that an accepted execution returns
 `kernel_env_view raw`. `TemplateNestedExportPipeline.v` combines this with
 acceptance soundness to prove `run_unified_main_sound` and
-`run_unified_roundtrip`, preserving exportability, canonical reimport, and the
+`run_unified_roundtrip` (with the dialect instances `run_unified_roundtrip_rocq`
+and `run_unified_roundtrip_lean`; the per-dialect corollaries in
+`TemplateRocqRoundtrip.v` and `TemplateLeanRoundtrip.v` are also stated for
+the nested run), preserving exportability, canonical reimport, and the
 admissible read-back and declaration-coverage guarantees. The extracted
 `pipeline/checker.exe`, its bisection/diagnostics, and the arena adapter use
-this partial nested path by default. The original ordinary checker APIs remain
-available. The six nested environment fixtures also run through import, check,
+this partial nested path, as does the universe benchmark. The six nested environment fixtures also run through import, check,
 print and output rechecking in `make -C pipeline test`.
 
 Only an accepted result permits subsequent use of the checked environment.
@@ -399,8 +401,9 @@ that every run finishes or that a timeout certifies a negative result.
 `check_template_nested_kernel_environment` remains a compatibility value API
 for callers with a kernel certificate and a proof of definedness for that
 specific input. Erasure of those proofs is not a substitute for establishing
-them. Existing `check_template_kernel_environment` continues to use ordinary
-positivity. `run_template_nested_preserves_direct_acceptance` supplies a
+them. The direct `check_template_kernel_environment` uses ordinary positivity and is
+no longer run by any executable or stated in the export theorems; it remains
+the reference that the nested kernel refines. `run_template_nested_preserves_direct_acceptance` supplies a
 successful partial execution for every input accepted by that ordinary checker.
 
 `TemplateNestedInductiveExecution.v` proves that every completed check of a

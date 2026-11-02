@@ -76,7 +76,7 @@ for label, source in [("baseline", args.baseline), ("candidate", args.candidate)
 Extraction Language OCaml.
 Cd "out".
 Separate Extraction Driver.executable_guard Driver.executable_template_guard
-  TemplateDirectKernelEnvironment.check_template_kernel_environment ImportUnified.import_env.
+  TemplateNestedKernelEnvironment.run_template_nested_kernel_environment ImportUnified.import_env.
 ''')
     env = os.environ.copy()
     env["OCAMLPATH"] = str(source / "template-rocq")
