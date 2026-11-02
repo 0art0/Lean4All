@@ -125,6 +125,7 @@ Fixpoint rename_nf (f : nat -> nat) (n : normal_form) {struct n} : normal_form :
             end) ds)
         (rename_nf f a)
   | nfMfix r k rs t b => nfMfix r k rs (rename_nf f t) (rename_nf f b)
+  | nfUp s s' a => nfUp s s' (rename_nf f a)
   | nfBranch ctx t b =>
       nfBranch
         ((fix rctx (l : normal_form) : normal_form :=
@@ -225,6 +226,7 @@ Fixpoint nf_size (n : normal_form) : nat :=
   | nfDef _ _ t b => S (nf_size t + nf_size b)
   | nfArg _ _ _ a b t => S (nf_size a + nf_size b + nf_size t)
   | nfCons a b => S (nf_size a + nf_size b)
+  | nfUp _ _ a => S (nf_size a)
   | _ => 1
   end.
 
@@ -373,7 +375,7 @@ Proof.
     all: try reflexivity.
     all: rw ?andb_false_l ?andb_false_r //. }
   split; [exact main|split].
-  - destruct n; try (destruct m; [..|rw rename_nf_ctx_cons; cbn; reflexivity]; exact main).
+  - destruct n; try (destruct m; [..|rw rename_nf_ctx_cons; cbn; reflexivity|idtac]; exact main).
     destruct m; try (rw rename_nf_ctx_cons; cbn; reflexivity).
     rw !rename_nf_ctx_cons. cbn [normal_form_eqb nf_size] in hn |- *.
     destruct (Nat.eq_dec (nf_len n2) (nf_len m2)) as [e|ne].
@@ -390,7 +392,7 @@ Proof.
       end.
     all: reflexivity.
   - intro j.
-    destruct n; try (destruct m; [..|rw rename_nf_mfix_cons; cbn; reflexivity]; exact main).
+    destruct n; try (destruct m; [..|rw rename_nf_mfix_cons; cbn; reflexivity|idtac]; exact main).
     destruct m; try (rw rename_nf_mfix_cons; cbn; reflexivity).
     rw !rename_nf_mfix_cons. cbn [normal_form_eqb nf_size] in hn |- *.
     rw (snd (snd (IH n2 ltac:(lia) f m2 hf)) j). f_equal.

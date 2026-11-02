@@ -446,7 +446,7 @@ Section CheckerFlags.
       | tInd _ u args
       | tConstruct _ _ u args => forallb fu u && forallb (on_universes fu fc) args
       | tEvar _ args => forallb (on_universes fu fc) args
-      | tUp s s' A => fu s && fu s' && on_universes fu fc A
+      | tUp s s' A => on_sortb fu s && on_sortb fu s' && on_universes fu fc A
       | tPrim p => test_primu (fun x => fu x) (on_universes fu fc) p
       | _ => true
       end.
@@ -1550,6 +1550,10 @@ Section CheckerFlags.
         have hsucc : wf_universeb Σ (Universe.succ a.(array_universe)).
         { apply/wf_universeP. exact (wf_sort_super (u := sType a.(array_universe)) wfl). }
         now rw hsucc. }
+    (* the lift rules: the two sorts of a lift are well formed *)
+    all: rtoProp; repeat split; to_wfu; cbn in *; rtoProp; eauto with pcuic.
+    all: match goal with H : is_true (on_sortb (wf_universeb _) ?x) |- wf_sort _ ?x =>
+           exact (elimT (@wf_sort_reflect _ x) H) end.
 Qed.
 
   Lemma typing_wf_universes {Σ : global_env_ext} {Γ t T} :

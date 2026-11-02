@@ -995,6 +995,14 @@ Proof.
     + exact (ihB _ _ hΔ hσ).
     + exact (icum _ _ hΔ hσ (wf_local_closed_context (typing_wf_local ht))).
 
+  (* T15-T17. the lift rules *)
+  - intros Γ A s s' hA ihA hws hle Δ σ hΔ hσ.
+    cbn. eapply type_Up; [exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
+  - intros Γ t A s s' ht iht hA ihA hws hle Δ σ hΔ hσ.
+    cbn. eapply type_Raise; [exact (iht _ _ hΔ hσ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
+  - intros Γ t A s s' ht iht hA ihA hws hle Δ σ hΔ hσ.
+    eapply type_Lower; [exact (iht _ _ hΔ hσ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
+
   (* ---------------------------------------------------------------- *)
   (* C1. cumul_Trans *)
   - intros Γ pb t u v A hclΓ c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
@@ -1622,6 +1630,25 @@ Proof.
     + exact (ihu _ _ hΔ hσ).
     + specialize (ic _ _ hΔ hσ hΓ).
       rw !inst_record_eta in ic. exact ic.
+
+  (* C31-C36. the lift rules *)
+  - intros Γ pb t u A s s' c ic hA ihA hws hle Δ σ hΔ hσ hΓ.
+    cbn. eapply cumul_Raise; [exact (ic _ _ hΔ hσ hΓ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
+  - intros Γ pb t u A s s' c ic hA ihA hws hle Δ σ hΔ hσ hΓ.
+    eapply cumul_Lower; [exact (ic _ _ hΔ hσ hΓ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
+  - intros Γ pb A A' s s' t t' w1 w2 w3 w4 e1 e2 l1 l2 c ic Δ σ hΔ hσ hΓ.
+    cbn. eapply cumul_Up; tea. exact (ic _ _ hΔ hσ hΓ).
+  - intros Γ pb A s s' hA ihA hws hc Δ σ hΔ hσ hΓ.
+    cbn. eapply cumul_up_refl; tea. exact (ihA _ _ hΔ hσ).
+  - intros Γ pb A s s' s'' hA ihA w1 w2 l1 l2 Δ σ hΔ hσ hΓ.
+    cbn. eapply cumul_up_up; tea. exact (ihA _ _ hΔ hσ).
+  - intros Γ pb na A B sA sB s' X hB ihB hws hle Δ σ hΔ hσ hΓ.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] sA))
+      by exact (lt_inst (j := j_vass_s na A sA) X hΔ hσ).
+    assert (wfext : wf_local Σ (Δ ,, vass na sA A.[σ]))
+      by (constructor; [exact hΔ|exact HA]).
+    cbn. rw !inst_up_Up. eapply cumul_up_Prod; tea.
+    eapply ihB; [exact wfext|now eapply well_subst_Up].
   Unshelve. all: exact wfΣ.
 Qed.
 
