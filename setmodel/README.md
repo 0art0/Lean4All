@@ -818,7 +818,51 @@ and its call table covers every descendant opening.
 expansion, numbering, lexical planning, and emission into a total pipeline from
 scoped generic-positive blocks, retaining the actual computation equations and
 source witnesses. Its checked-block entry derives the initial scope from
-`on_inductive`; a separate generic positivity certificate is still required.
+`on_inductive`; this low-level entry takes a generic positivity certificate.
+[`NestedGenericBlockChecking.v`](theories/NestedGenericBlockChecking.v) now derives
+that certificate from completed execution of an additional validation pass over
+all stored constructor types. `generic_validate_and_compile` connects this pass
+to candidate emission under the existing kernel resources, with no separately
+supplied generic-positivity, source-scope, saturation, or opening-accessibility
+premise. The validator preserves mutual-body order and short-circuits rejection.
+Its execution regressions cover mutual references, safe nonuniform parameters,
+an unsafe specialization in a later constructor, and a mismatched result family.
+
+The unsafe nonuniform example was reproduced at the public environment API,
+not only inside raw positivity search. It is now rejected by a production
+**typed generic validation pass**:
+
+```coq
+Inductive shifting (A : Set) (F : Set -> Set) : Set :=
+| stop : shifting A F
+| step : F A -> shifting A (fun X => X -> bool) -> shifting A F.
+(* Rejected by both Rocq and the repaired public nested API: *)
+Inductive bad : Set := wrap : shifting bad (fun X => X) -> bad.
+```
+
+[`TemplateNestedKernelNonuniformTests.v`](../safechecker/theories/TemplateNestedKernelNonuniformTests.v)
+checks valid prefix acceptance, unsafe extension rejection, and acceptance of
+safe changing data parameters. The axiom-free
+`NonuniformContainer.no_constructor_case_roundtrip` theorem explains the unsafe
+case. The native results test actual executions; they are not independent Rocq
+well-formedness certificates. Run the public API suite with
+`python3 tools/test-nested-positivity.py --environment-only`.
+
+The repaired public checker preserves ordinary checking as a fast path. Nested
+acceptance additionally requires typed generic validation of the checked
+environment. Each opening leaves nonuniform parameters abstract and reuses the
+typed classification/comparison provider, preserving SProp proof opacity. Its
+acceptance theorem, ordinary acceptance preservation, and policy enforcement
+are proved under the unchanged kernel resources. Earlier completeness theorems
+now explicitly describe the unfiltered worker: they cannot characterize the
+stronger public acceptance policy.
+
+The raw generic block pass used by `generic_validate_and_compile` remains a
+separate compiler interface; it is not silently substituted for the typed
+production pass. Connecting the typed generic executions to the general model
+and strengthening the declarative criterion remain outstanding. No termination
+theorem for generic validation is claimed. Candidate emission still leaves
+generated typing, capture feasibility, and full semantic preservation open.
 
 Copies also record `ncompiled_erased_prefix`: the selected capture count plus
 unfixed source parameters. `nested_emit_copy_erased_prefix` proves this metadata
@@ -983,8 +1027,9 @@ The opening tree is not yet a mutual declaration. In particular, a field marked
 closed with respect to the original owner can still contain active symbolic
 heads. These residual occurrences must be translated using the container's own
 positivity information, not passed through as constant target fields. The
-general remaining work is to integrate generic nonuniform-parameter opening into
-production declaration checking, derive nonrecursive capture feasibility and inter-copy support from the
+general remaining work is to connect the production typed generic opening
+policy to the declarative/model interface, derive nonrecursive capture feasibility
+and inter-copy support from the
 source for the fixed-prefix roots, prove positivity of translated residual occurrences, and turn the
 numbered copy inventory into mutual declarations with assignment conditions
 proved from the source declarations. We must also derive the capture/index

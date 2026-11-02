@@ -236,6 +236,7 @@ theories/TemplateNestedInductiveTyping.v
 theories/TemplateNestedInductiveCorrectness.v
 theories/TemplateNestedKernelEnvironment.v
 theories/TemplateNestedKernelEnvironmentTests.v
+theories/TemplateNestedKernelNonuniformTests.v
 theories/TemplateNestedInductiveRefinement.v
 theories/TemplateNestedKernelRefinement.v
 
@@ -285,7 +286,10 @@ theories/TemplateNestedPositivityExhaustive.v
 theories/TemplateNestedGenericPositivity.v
 theories/TemplateNestedGenericPositivitySoundness.v
 theories/TemplateNestedGenericPositivityTests.v
+theories/TemplateNestedGenericBlock.v
+theories/TemplateNestedGenericBlockTests.v
 theories/TemplateNestedPositivityTypedExhaustive.v
+theories/TemplateNestedPositivityTypedGeneric.v
 theories/TemplateNestedPositivityTypedOrdinary.v
 theories/TemplateNestedPositivityTypedRawSoundness.v
 theories/TemplateNestedPositivityExhaustiveSoundness.v

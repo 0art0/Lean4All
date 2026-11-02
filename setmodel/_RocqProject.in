@@ -88,6 +88,7 @@ theories/NestedOriginalConstructorRecords.v
 theories/NestedFamilyArity.v
 theories/NestedSharedParameters.v
 theories/NestedGenericCompilation.v
+theories/NestedGenericBlockChecking.v
 theories/ModelCopyCaptures.v
 theories/ModelGenericCopyCaptures.v
 theories/NestedMutualTyping.v
