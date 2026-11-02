@@ -291,6 +291,8 @@ Proof using Type.
   clear wfΣ. intros h. depind h.
   - exists decl. split; assumption.
   - exact IHh1.
+  - exact IHh1.
+  - exact IHh1.
 Qed.
 
 Lemma conv_boundary_delta {Γ c decl body u} :
@@ -456,6 +458,8 @@ Proof using wfΣ gc.
       eapply declared_inductive_inj; eassumption. }
     destruct he as [-> ->]. now eapply type_Ind.
   - eauto.
+  - eauto.
+  - eauto.
 Qed.
 
 (** [conv_boundary_ind_exact] in the environment a DECLARATION is checked in.  Typing is
@@ -476,6 +480,8 @@ Proof using wfΣ gc.
       unshelve eapply declared_inductive_to_gen in h2; tea.
       eapply declared_inductive_inj; eassumption. }
     destruct he as [-> ->]. now eapply type_Ind.
+  - eauto.
+  - eauto.
   - eauto.
 Qed.
 
