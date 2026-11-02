@@ -85,3 +85,45 @@ Definition universe_bench_extension n :=
 
 Definition universe_bench_consistent constraints :=
   if consistent_dec constraints then true else false.
+
+(** Retain the previous constraint fold as an independent executable reference. *)
+Definition universe_incremental_push levels constraints :=
+  match declare_levels init_model levels with
+  | Some declared => enforce_constraints_incremental declared constraints
+  | None => None
+  end.
+
+Definition universe_incremental_reference_leqb constraints u v :=
+  let levels := LevelSet.union (LevelSet.union (Universe.levels u) (Universe.levels v))
+    (univ_constraints_levels constraints) in
+  match universe_incremental_push (LevelSet.remove Level.lzero levels) constraints with
+  | Some model => uGraph.check_leqb_universe_gen (uGraph.checkb model) u v
+  | None => true
+  end.
+
+Definition universe_incremental_consistent constraints :=
+  match universe_incremental_push (universe_state_levels LevelSet.empty constraints) constraints with
+  | Some _ => true
+  | None => false
+  end.
+
+Definition universe_enforcement_result
+    (enforce : univ_model -> UnivConstraintSet.t -> option univ_model) constraints :=
+  match enforce init_model constraints with Some _ => true | None => false end.
+
+Definition universe_batch_regressions : list bool :=
+  let zero := Universe.make LevelExpr.set in
+  let contradiction := UnivConstraintSet.singleton (Universe.succ zero, Le, zero) in
+  [ universe_enforcement_result enforce_constraints UnivConstraintSet.empty;
+    universe_enforcement_result enforce_constraints_incremental UnivConstraintSet.empty;
+    negb (universe_enforcement_result enforce_constraints contradiction);
+    negb (universe_enforcement_result enforce_constraints_incremental contradiction);
+    negb (universe_enforcement_result enforce_constraints
+      (UnivConstraintSet.singleton (zero, Eq, Universe.succ zero)));
+    negb (universe_enforcement_result enforce_constraints_incremental
+      (UnivConstraintSet.singleton (zero, Eq, Universe.succ zero)));
+    negb (universe_enforcement_result enforce_constraints state_test_constraint);
+    negb (universe_enforcement_result enforce_constraints_incremental state_test_constraint) ].
+
+Example batched_universe_enforcement_regressions : forallb id universe_batch_regressions = true.
+Proof. vm_compute. reflexivity. Qed.

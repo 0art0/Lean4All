@@ -16,17 +16,25 @@ let singleton u k v = UnivConstraintSet.singleton ((u, k), v)
 let decision = function Specif.Rocq_left -> true | Specif.Rocq_right -> false
 
 let () =
-  let regressions = to_list state_test_results in
+  let regressions = to_list (universe_batch_regressions) @ to_list state_test_results in
   Stdlib.List.iteri (fun i ok -> require (Printf.sprintf "regression %d" (i + 1)) ok) regressions;
-  Printf.printf "PASS: %d persistent-state regressions\n%!" (Stdlib.List.length regressions);
+  Printf.printf "PASS: %d state/enforcement regressions\n%!" (Stdlib.List.length regressions);
   let contexts = [UnivConstraintSet.empty; state_test_constraint; state_test_bounds;
     UnivConstraintSet.union state_test_constraint state_test_bounds;
     state_test_impossible; singleton state_test_u UnivConstraintType.ConstraintType.Eq state_test_v;
-    singleton (Universe.succ state_test_v) UnivConstraintType.ConstraintType.Le state_test_u] in
+    singleton (Universe.succ state_test_v) UnivConstraintType.ConstraintType.Le state_test_u;
+    singleton state_test_u UnivConstraintType.ConstraintType.Eq
+      (Universe.sup state_test_v state_test_w);
+    UnivConstraintSet.union state_test_constraint
+      (UnivConstraintSet.union
+        (singleton (Universe.succ state_test_v) UnivConstraintType.ConstraintType.Le state_test_u)
+        (singleton (Universe.succ state_test_w) UnivConstraintType.ConstraintType.Le state_test_u))] in
   let universes = [state_test_u; state_test_v; state_test_w; state_test_z;
     Universe.sup state_test_v state_test_w; Universe.succ state_test_u; universe_bench_level O] in
   let count = ref 0 in
   Stdlib.List.iter (fun constraints ->
+    require "batch consistency differs from incremental fold"
+      (universe_incremental_consistent constraints = universe_bench_consistent constraints);
     let state = prepare_universe_state empty_levels constraints in
     let equal = UniversesDec.eq_universe_dec constraints in
     let less = UniversesDec.leq0_universe_dec constraints in
@@ -34,6 +42,8 @@ let () =
     Stdlib.List.iter (fun u -> Stdlib.List.iter (fun v ->
       let forward = universe_reference_leqb constraints u v in
       let backward = universe_reference_leqb constraints v u in
+      require "batch query differs from incremental fold"
+        (forward = universe_incremental_reference_leqb constraints u v);
       require "state inequality differs from reference" (universe_state_leqb state u v = forward);
       require "state equality differs from reference" (universe_state_eqb state u v = (forward && backward));
       require "inequality decision differs from reference" (decision (less u v) = forward);
@@ -71,4 +81,14 @@ let () =
     let reused = time repetitions (fun () ->
       universe_state_consistentb (extend_universe_state state empty_levels extension)) in
     report "Sibling declaration consistency" old (preparation +. reused)
+  end
+
+let () =
+  if Stdlib.Array.length Sys.argv = 4 && Sys.argv.(1) = "--batch-benchmark" then begin
+    let constraints = universe_bench_constraints (nat (int_of_string Sys.argv.(2))) in
+    let repetitions = int_of_string Sys.argv.(3) in
+    let incremental = time repetitions (fun () -> universe_incremental_consistent constraints) in
+    let batched = time repetitions (fun () -> universe_bench_consistent constraints) in
+    Printf.printf "Constraint extension (including declarations): incremental %.6fs; batch %.6fs; %.2fx\n%!"
+      incremental batched (incremental /. max 0.000001 batched)
   end

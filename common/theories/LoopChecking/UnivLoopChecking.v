@@ -1072,6 +1072,20 @@ End ZUnivConstraint.
       apply clauses_levels_spec. now exists cl.
   Qed.
 
+  (** The previous one-constraint-at-a-time fold, retained only as an
+      independent executable reference for the differential tests in
+      [UniverseStateTests]; [enforce_constraints] below solves the whole
+      extension in one pass. *)
+  Definition enforce_constraints_incremental (g : univ_model) (cstrs : UnivConstraintSet.t) : option univ_model :=
+    UnivConstraintSet.fold (fun l g =>
+    match g with
+    | None => None
+    | Some g => match UnivLoopChecking.enforce g l with
+      | Some (inl m) => Some m
+      | _ => None
+      end
+    end) cstrs (Some g).
+
   Lemma satisfies_singleton v x : satisfies v (UnivConstraintSet.singleton x) <-> satisfies0 v x.
   Proof.
     split.

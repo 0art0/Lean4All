@@ -8,7 +8,9 @@ import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--switch", default="rocq-dev", help="opam switch containing Rocq")
-parser.add_argument("--benchmark", action="store_true", help="also time the previous algorithm against state reuse")
+benchmarks = parser.add_mutually_exclusive_group()
+benchmarks.add_argument("--benchmark", action="store_true", help="also time the previous algorithm against state reuse")
+benchmarks.add_argument("--batch-benchmark", action="store_true", help="time original constraint folding against batch solving")
 parser.add_argument("--size", type=int, default=32, help="number of constraints in the benchmark prefix")
 parser.add_argument("--iterations", type=int, default=50, help="queries or sibling declarations per timing")
 args = parser.parse_args()
@@ -25,7 +27,8 @@ with tempfile.TemporaryDirectory(prefix="rocq4all-universe-state-") as scratch:
     source.write_text('''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
 From MetaRocq.Common Require Import UniverseStateTests UniversesDec UniverseState.
 Extraction Language OCaml.
-Separate Extraction state_test_results state_test_base state_test_extension state_test_bad_extension
+Separate Extraction universe_batch_regressions universe_incremental_reference_leqb
+  universe_incremental_consistent state_test_results state_test_base state_test_extension state_test_bad_extension
   state_test_empty state_test_u state_test_v state_test_w state_test_z state_test_constraint
   state_test_bounds state_test_impossible universe_reference_leqb universe_bench_constraints
   universe_bench_level universe_bench_prepare universe_bench_extension universe_bench_consistent
@@ -39,11 +42,12 @@ Separate Extraction state_test_results state_test_base state_test_extension stat
     (work / "UniverseStateSmoke.ml").write_text((root / "common/tests/UniverseStateSmoke.ml").read_text())
     sources = sorted(p.name for p in work.iterdir() if p.suffix in (".ml", ".mli"))
     ordered = subprocess.check_output([*prefix, "ocamldep", "-sort", *sources], cwd=work, env=env, text=True).split()
-    compiler = [*prefix, "ocamlfind", "ocamlc", "-package", "rocq-runtime.kernel", "-rectypes"]
+    native = args.batch_benchmark
+    compiler = [*prefix, "ocamlfind", "ocamlopt" if native else "ocamlc", "-package", "rocq-runtime.kernel", "-rectypes"]
     for item in ordered:
         subprocess.run([*compiler, "-w", "-a", "-c", item], cwd=work, env=env, check=True)
-    objects = [str(Path(item).with_suffix(".cmo")) for item in ordered if item.endswith(".ml")]
+    objects = [str(Path(item).with_suffix(".cmx" if native else ".cmo")) for item in ordered if item.endswith(".ml")]
     subprocess.run([*compiler, "-linkpkg", "-o", "universe-state-smoke", *objects], cwd=work, env=env, check=True)
-    benchmark = ["--benchmark", str(args.size), str(args.iterations)] if args.benchmark else []
+    benchmark = ["--batch-benchmark" if native else "--benchmark", str(args.size), str(args.iterations)] if (args.benchmark or native) else []
     subprocess.run([str(work / "universe-state-smoke"), *benchmark], cwd=work, env=env, check=True)
     print(f"Compiled {len(ordered)} extracted OCaml files; all universe-state checks passed.")
