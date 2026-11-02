@@ -941,6 +941,32 @@ Proof using All.
     + exact (iht _ _ _ cu cu' hcmp).
     + exact (typing_subst_instance (wfΣ := wfΣ) cu hB).
     + exact (cumulSpec0_subst_instance (wfΣ := wfΣ) cu cum).
+
+  (* T15-T17. the lift rules: [cumul_Up] at the two instances, and the raise
+     and lower congruences on the left node's sorts. *)
+  - intros Γ A s s' hA ihA hws hle u u' univs cu cu' hcmp.
+    cbn. eapply cumul_Up.
+    + exact (wfsort_ui cu hA).
+    + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu].
+    + exact (wfsort_ui cu' hA).
+    + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu'].
+    + exact (sort_ui hcmp).
+    + exact (sort_ui hcmp).
+    + refine (compare_sort_subst_instance Cumul _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + refine (compare_sort_subst_instance Cumul _ _ u' _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + exact (ihA _ _ _ cu cu' hcmp).
+  - intros Γ t A s s' ht iht hA ihA hws hle u u' univs cu cu' hcmp.
+    cbn. eapply cumul_Raise.
+    + exact (iht _ _ _ cu cu' hcmp).
+    + exact (typing_subst_instance (wfΣ := wfΣ) cu hA).
+    + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu].
+    + refine (compare_sort_subst_instance Cumul _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+  - intros Γ t A s s' ht iht hA ihA hws hle u u' univs cu cu' hcmp.
+    eapply cumul_Lower.
+    + exact (iht _ _ _ cu cu' hcmp).
+    + exact (typing_subst_instance (wfΣ := wfΣ) cu hA).
+    + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu].
+    + refine (compare_sort_subst_instance Cumul _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
 Qed.
 
 (** ** The congruence

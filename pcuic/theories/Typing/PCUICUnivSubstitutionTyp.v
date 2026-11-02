@@ -620,6 +620,31 @@ Proof using All.
     + exact (ihB _ _ cu).
     + exact (icum _ _ cu).
 
+  (* T15-T17. the lift rules *)
+  - intros Γ A s s' hA ihA hws hle u univs cu.
+    specialize (ihA _ _ cu). cbn in *. eapply type_Up; [exact ihA|..].
+    all: repeat first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  - intros Γ t A s s' ht iht hA ihA hws hle u univs cu.
+    specialize (iht _ _ cu). specialize (ihA _ _ cu). cbn in *.
+    eapply type_Raise; [exact iht|exact ihA|..].
+    all: repeat first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  - intros Γ t A s s' ht iht hA ihA hws hle u univs cu.
+    specialize (iht _ _ cu). specialize (ihA _ _ cu). cbn in *.
+    eapply type_Lower; [exact iht|exact ihA|..].
+    all: repeat first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+
   (* ---------------------------------------------------------------- *)
   (* C1. cumul_Trans *)
   - intros Γ pb t v w A hclΓ c1 ic1 c2 ic2 u univs cu.
@@ -1158,6 +1183,63 @@ Proof using All.
     + specialize (ihu _ _ cu). now cbn in ihu.
     + specialize (ic _ _ cu).
       rw !subst_instance_record_eta in ic. now cbn in ic.
+
+  (* C31-C36. the lift rules *)
+  - intros Γ pb t v A s s' c ic hA ihA hws hle u univs cu.
+    specialize (ic _ _ cu). specialize (ihA _ _ cu). cbn in *.
+    eapply cumul_Raise; [exact ic|exact ihA|..].
+    all: repeat first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  - intros Γ pb t v A s s' c ic hA ihA hws hle u univs cu.
+    specialize (ic _ _ cu). specialize (ihA _ _ cu). cbn in *.
+    eapply cumul_Lower; [exact ic|exact ihA|..].
+    all: repeat first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  - intros Γ pb A A' s s' t t' w1 w2 w3 w4 e1 e2 l1 l2 c ic u univs cu.
+    specialize (ic _ _ cu). cbn in *.
+    eapply cumul_Up; [..|exact ic].
+    all: repeat first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  - intros Γ pb A s s' hA ihA hws hc u univs cu.
+    specialize (ihA _ _ cu). cbn in *.
+    eapply cumul_up_refl; [exact ihA|..].
+    all: repeat first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  - intros Γ pb A s s' s'' hA ihA w1 w2 l1 l2 u univs cu.
+    specialize (ihA _ _ cu). cbn in *.
+    eapply cumul_up_up; [exact ihA|..].
+    all: repeat first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  - intros Γ pb na A B sA sB s' X hB ihB hws hle u univs cu.
+    specialize (ihB _ _ cu). rw subst_instance_cons in ihB. cbn in *.
+    rw product_subst_instance. eapply cumul_up_Prod.
+    + exact (lt_su (j := j_vass_s na A sA) X cu).
+    + exact ihB.
+    + first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+    + rw -product_subst_instance. first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
 Qed.
 
 (** ** The convenient corollaries *)

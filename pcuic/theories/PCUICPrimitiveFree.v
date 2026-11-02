@@ -48,7 +48,7 @@ Proof. intros h tag. exact (primitive_free_constant Σ tag h). Qed.
 Lemma typing_tPrim_absurd {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   {hfree : PrimitiveFree Σ} {Γ p T} : Σ ;;; Γ |- tPrim p : T -> False.
 Proof.
-  intro h. depind h; [|eauto].
+  intro h. depind h; [|eauto..].
   rewrite (primitive_free_constant _ _ hfree) in e. discriminate e.
 Qed.
 

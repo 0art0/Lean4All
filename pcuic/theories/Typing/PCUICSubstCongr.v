@@ -953,6 +953,18 @@ Proof using All.
     + exact (cumulSpec0_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h)
                (wf_local_closed_context (typing_wf_local ht)) cum).
 
+  (* T15-T17. the lift rules *)
+  - intros Γ A s s' hA ihA hws hle Γ' Δ Δ' σ σ' h.
+    cbn. pose proof (hws0 := typing_wf_sort wfΣ hA).
+    eapply cumul_Up; [..|exact (ihA _ _ _ _ _ h)].
+    all: first [exact hws0|exact hws|exact hle|reflexivity].
+  - intros Γ t A s s' ht iht hA ihA hws hle Γ' Δ Δ' σ σ' h.
+    cbn. eapply cumul_Raise; [exact (iht _ _ _ _ _ h)| |exact hws|exact hle].
+    exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hA).
+  - intros Γ t A s s' ht iht hA ihA hws hle Γ' Δ Δ' σ σ' h.
+    eapply cumul_Lower; [exact (iht _ _ _ _ _ h)| |exact hws|exact hle].
+    exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hA).
+
   (* the 29 conversion cases: the motive is [unit] *)
   - intros; exact tt.
   - intros; exact tt.
@@ -979,6 +991,13 @@ Proof using All.
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.
+  - intros; exact tt.
+  - intros; exact tt.
+  - intros; exact tt.
+  - intros; exact tt.
+  - intros; exact tt.
+  - intros; exact tt.
+  (* C31-C36. the lift rules *)
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.

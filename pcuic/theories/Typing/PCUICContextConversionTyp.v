@@ -541,6 +541,14 @@ Proof using wfΣ gc gcc positivity_stable.
   - intros Γ t A B s ht iht hB ihB cum icum Γ' h w.
     exact (type_Conv Σ Γ' t A B s (iht _ h w) (ihB _ h w) (icum _ h w)).
 
+  (* T15-T17. the lift rules *)
+  - intros Γ A s s' hA ihA hws hle Γ' h w.
+    eapply type_Up; [exact (ihA _ h w)|exact hws|exact hle].
+  - intros Γ t A s s' ht iht hA ihA hws hle Γ' h w.
+    eapply type_Raise; [exact (iht _ h w)|exact (ihA _ h w)|exact hws|exact hle].
+  - intros Γ t A s s' ht iht hA ihA hws hle Γ' h w.
+    eapply type_Lower; [exact (iht _ h w)|exact (ihA _ h w)|exact hws|exact hle].
+
   (* ---------------------------------------------------------------- *)
   (* C1. cumul_Trans *)
   - intros Γ pb t u v A hclΓ c1 ic1 c2 ic2 Γ' h w.
@@ -899,6 +907,22 @@ Proof using wfΣ gc gcc positivity_stable.
     + exact (iht _ h w).
     + exact (ihu _ h w).
     + exact (ic _ h w).
+
+  (* C31-C36. the lift rules *)
+  - intros Γ pb t u A s s' c ic hA ihA hws hle Γ' h w.
+    eapply cumul_Raise; [exact (ic _ h w)|exact (ihA _ h w)|exact hws|exact hle].
+  - intros Γ pb t u A s s' c ic hA ihA hws hle Γ' h w.
+    eapply cumul_Lower; [exact (ic _ h w)|exact (ihA _ h w)|exact hws|exact hle].
+  - intros Γ pb A A' s s' t t' w1 w2 w3 w4 e1 e2 l1 l2 c ic Γ' h w.
+    eapply cumul_Up; tea. exact (ic _ h w).
+  - intros Γ pb A s s' hA ihA hws hc Γ' h w.
+    eapply cumul_up_refl; tea. exact (ihA _ h w).
+  - intros Γ pb A s s' s'' hA ihA w1 w2 l1 l2 Γ' h w.
+    eapply cumul_up_up; tea. exact (ihA _ h w).
+  - intros Γ pb na A B sA sB s' X hB ihB hws hle Γ' h w.
+    assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na A sA)) by exact (lt_cc X h w).
+    destruct (cc_snoc_all (decl := vass na sA A) h w HA) as [wext hext].
+    eapply cumul_up_Prod; tea. exact (ihB _ hext wext).
 Qed.
 
 (** ** The convenient corollaries *)

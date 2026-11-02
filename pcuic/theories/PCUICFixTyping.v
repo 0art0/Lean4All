@@ -77,6 +77,8 @@ Proof.
     + pose proof (hb := (nth_error_all e a1).1).
       cbn in hb. rw fix_context_length in hb. exact hb.
   - eapply type_Conv; [eapply IHht1; eassumption|eassumption|eassumption].
+  - eapply type_Raise; [eapply IHht1; eassumption|eassumption..].
+  - eapply type_Lower; [eapply IHht1; eassumption|eassumption..].
 Qed.
 
 Lemma unfold_cofix_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} (ht : typing Σ Γ t T) :
@@ -91,6 +93,8 @@ Proof.
     + pose proof (hb := (nth_error_all e a1).1).
       cbn in hb. rw fix_context_length in hb. exact hb.
   - eapply type_Conv; [eapply IHht1; eassumption|eassumption|eassumption].
+  - eapply type_Raise; [eapply IHht1; eassumption|eassumption..].
+  - eapply type_Lower; [eapply IHht1; eassumption|eassumption..].
 Qed.
 
 Lemma typing_app_function {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T}
@@ -104,6 +108,8 @@ Proof.
   - noconf et. eapply type_App;
       [eassumption|eassumption|apply hf; eassumption|eassumption].
   - eapply type_Conv; [eapply IHht1; eassumption|eassumption|eassumption].
+  - eapply type_Raise; [eapply IHht1; eassumption|eassumption..].
+  - eapply type_Lower; [eapply IHht1; eassumption|eassumption..].
 Qed.
 
 Lemma typing_mkApps_function {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ f g args :
