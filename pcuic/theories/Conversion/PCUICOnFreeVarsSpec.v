@@ -866,6 +866,25 @@ Proof.
     destruct (Hty _ _ _ hΓ ht) as [ht' hind].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
+
+  (* --- 31-36. the lift rules ------------------------------------------- *)
+  - intros Γ pb t u A s s' _ ih _ _ _ hΓ.
+    destruct (ih hΓ) as [ht [hu hA]]. repeat split => //.
+  - intros Γ pb t u A s s' _ ih _ _ _ hΓ.
+    destruct (ih hΓ) as [ht [hu hA]]. repeat split => //.
+  - intros Γ pb A A' s s' t t' _ _ _ _ _ _ _ _ _ ih hΓ.
+    destruct (ih hΓ) as [ha [ha' _]]. repeat split => //.
+  - intros Γ pb A s s' hA _ _ hΓ.
+    destruct (Hty _ _ _ hΓ hA) as [ha _]. repeat split => //.
+  - intros Γ pb A s s' s'' hA _ _ _ _ hΓ.
+    destruct (Hty _ _ _ hΓ hA) as [ha _]. repeat split => //.
+  - intros Γ pb na A B sA sB s' [_ (sx & hsA & _)] hB _ _ hΓ.
+    destruct (Hty _ _ _ hΓ hsA) as [hA _].
+    assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
+      by now apply on_free_vars_ctx_snoc_ass.
+    destruct (Hty _ _ _ hΓ' hB) as [hb _].
+    rw open_snoc in hb.
+    repeat split => //=; now rw hA hb.
 Qed.
 
 (* [cumulSpec0] is parameterised by the [typing] relation and the notation of
