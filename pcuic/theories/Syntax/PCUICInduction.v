@@ -207,7 +207,6 @@ Definition mkApps_decompose_app t :
 
   End Reverse_Induction.
 
-From Equations Require Import Equations.
 
 Lemma liftP_ctx_ind (P : term -> Type) (ctx : context) :
   (forall y, size y < context_size size ctx -> P y) ->

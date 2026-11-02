@@ -7,7 +7,6 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalComplete.
 From Equations Require Import Equations.
 From Stdlib Require Import Init.Wf.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module EC := TypingCertificates.

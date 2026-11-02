@@ -15,8 +15,6 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveAssembly Templat
 From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateNestedPositivityLinks.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
-From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Lemma nested_direct_bind_some_inv {A B} (p:partial(option A)) (k:A->partial(option B)) result :

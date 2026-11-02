@@ -273,7 +273,6 @@ End TemplateConversionTypedTests.
 (** * [TemplateConversionIndexedProofTests] *)
 From MetaRocq.Template Require Loader.
 From MetaRocq.SafeChecker Require TemplateIndCheck TemplateAnnotationSearch TemplateEnvWalk.
-From MetaRocq.SafeChecker.GuardChecker Require PCUICUncheckedGuard.
 Module TemplateConversionIndexedProofTests.
 
 End TemplateConversionIndexedProofTests.

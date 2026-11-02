@@ -243,9 +243,9 @@ proof for fixpoint-free PCUIC. The checker therefore enforces the decrease.
   strictly below the bound (`nested_bound_admits`) and the opened fields are
   inspected with that boundary as their new bound; computation steps keep it.
 - `nested_opening_frontier_wf` / `nested_typed_opening_frontier_wf` prove the
-  opening frontier well-founded for every request, which discharges the former
-  `nested_(typed_)block_openings_accessible` premises
-  (`nested_checked_block_domain`, `nested_typed_checked_block_domain`).
+  opening frontier well-founded for every request, which gives the unconditional block domains
+  (`nested_checked_block_domain`, `nested_typed_checked_block_domain`); the
+  premise itself is gone.
 - Completeness assumes positivity derivations whose openings decrease; this is
   folded into the fixpoint-free conditions (`nested_block_fixfree`,
   `nested_env_fixfree`). A prototype run on the native PCUIC typing block

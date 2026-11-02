@@ -4,7 +4,6 @@ From MetaRocq.Utils Require Import utils MRMSets MRFSets NonEmptyLevelExprSet.
 From MetaRocq.Common Require Import BasicAst config.
 From Stdlib Require Import ssreflect.
 
-From Equations Require Import Equations.
 
 Module ConstraintType.
   Inductive t_ : Set := Le | Eq.
