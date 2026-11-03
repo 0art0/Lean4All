@@ -2,11 +2,11 @@
 (** A source copy with an ancestor argument independent of the new block. *)
 From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require Import config BasicAst Universes Environment.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedCandidateObservations
- NestedGenericHeadCapturesTests NestedGenericCompilation NestedMutualSyntaxTests
+ NestedGenericHeadCapturesTests NestedExpansionNumbering NestedGenericCompilation NestedMutualSyntaxTests
  NestedMutualDeclarationsTests NestedGenericMaterialCapturesTests NestedUnaryObservations.
 Module ModelNestedCandidateObservationsTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Module Import M := ModelNestedCandidateObservations.ModelNestedCandidateObservations Z C.
@@ -126,4 +126,34 @@ Proof.
    eq_refl eq_refl eq_refl eq_refl member).
 Qed.
 End Example.
+Section UnitProjectionExample.
+Context {cf : checker_flags}
+ (wfbase : wf ngp_env.1)
+ (fresh : fresh_global ngp_tree ngp_env.1.(declarations))
+ (modeled : env_model ngp_env.1)
+ (legal : on_udecl ngp_env.1 ngp_tree_block.(ind_universes))
+ (checked : on_inductive (lift_typing typing) (ngp_env.1,ngp_tree_block.(ind_universes))
+   ngp_tree ngp_tree_block).
+Let stage := (mk_global_env ContextSet.empty
+ ((ngp_tree,InductiveDecl (arities_decl ngp_tree_block)) :: ngp_env.1.(declarations))
+ Retroknowledge.empty,Monomorphic_ctx).
+Let g := gAr ngp_env.1.(declarations) ngp_tree ngp_tree_block nested_unit_family.
+Theorem checked_projection_application_unit_table Γ T v E :
+ satisfies v (global_ext_constraints stage) -> sat_ctx g v E Γ ->
+ typing stage Γ (tInd ngp_copy.(nncopy_ind) ngp_copy.(nncopy_instance)
+   ngp_copy.(nncopy_arguments)) T ->
+ ind_sem g ngp_family_block ngp_family_body [] v
+   (generic_constructor_arguments ngp_copy g v E) ≡
+ Constructors.observed_constructor_family 1
+   (lvl (subst_instance_valuation [] v) ngp_family_body.(ind_sort))
+   (compiled_constructor_index ngp_env ngp_tree ngp_tree_block ngp_copy
+     projection_observation g v E).
+Proof.
+ intros universes assignment typed.
+ eapply (nested_checked_unit_application_auxiliary ContextSet.empty Retroknowledge.empty
+   ngp_tree ngp_tree_block ngp_env.1.(declarations) Monomorphic_ctx
+   wfbase fresh modeled legal checked ngp_copy projection_observation Γ T v E); try eassumption.
+ reflexivity.
+Qed.
+End UnitProjectionExample.
 End ModelNestedCandidateObservationsTests.
