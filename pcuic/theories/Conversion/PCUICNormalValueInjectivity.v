@@ -17,7 +17,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEqual
   PCUICCases PCUICSigmaCalculus PCUICLiftSubst PCUICClosedTyp
   PCUICCaseInstantiation PCUICProjectionConversion.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
-  PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound.
+  PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound PCUICChainCollapse.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -60,26 +60,52 @@ Qed.
 
 Section ValueInjectivity.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (injective : Property1 Σ).
+Context (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ).
 
-(** Conversion at any assigned type connects the principal types of the
-    endpoints. The conversion derivation is unrestricted, including
+(** Conversion at any assigned type relates the types of the endpoints by
+    a chain.  The conversion derivation is unrestricted, including
     transitivity, symmetry, and changes of type. *)
-Lemma converted_types_agree {Γ t u T A B s s'} :
+Lemma converted_types_chain {Γ t u T A B} :
+  cumulSpec0 typing Σ Γ Conv t u T ->
+  typing Σ Γ t A -> typing Σ Γ u B -> Chain Σ Γ A B.
+Proof.
+  intros converted left right.
+  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [leftAtT rightAtT].
+  exact (chain_trans
+    (typing_unique wfΣ Γ t A T left leftAtT)
+    (typing_unique wfΣ Γ u T B rightAtT right)).
+Qed.
+
+(** The weak-head normal types of the endpoints agree up to lifts.  With
+    lifts they need not have constructor agreement: a product type and the
+    product with a lifted codomain both type a function (TO_REVIEW 1.12,
+    note 18). *)
+Lemma converted_types_agree {Γ t u T A B s} :
+  cumulSpec0 typing Σ Γ Conv t u T ->
+  typing Σ Γ t A -> typing Σ Γ u B ->
+  typing Σ Γ A (tSort s) ->
+  whnf Σ Γ A -> whnf Σ Γ B ->
+  lagree (Σ := Σ) Γ A B.
+Proof.
+  intros converted left right sortedLeft normalLeft normalRight.
+  exact (chain_lagree wfΣ hNorm injective sortedLeft normalLeft normalRight
+    (converted_types_chain converted left right)).
+Qed.
+
+(** Lift-free non-product endpoint types keep constructor agreement. *)
+Lemma converted_core_types_agree {Γ t u T A B s s'} :
   cumulSpec0 typing Σ Γ Conv t u T ->
   typing Σ Γ t A -> typing Σ Γ u B ->
   typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
   whnf Σ Γ A -> whnf Σ Γ B ->
+  is_prod A = false -> lift_core A = A -> lift_core B = B ->
   deep_type_ctor_agree Σ Γ Conv A B.
 Proof.
-  intros converted left right sortedLeft sortedRight normalLeft normalRight.
-  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [leftAtT rightAtT].
-  pose proof (chain_trans
-    (typing_unique wfΣ Γ t A T left leftAtT)
-    (typing_unique wfΣ Γ u T B rightAtT right)) as types.
+  intros converted left right sortedLeft sortedRight normalLeft normalRight
+    notProd coreA coreB.
   exact (injective Γ Conv A B s s' s normalLeft normalRight sortedLeft sortedRight
-    (PCUICComputationalNormalSound.ComputationalSoundness.chain_comparison_at_sort
-      wfΣ types sortedLeft)).
+    (chain_core_collapse wfΣ hNorm injective sortedLeft normalLeft normalRight
+      notProd coreA coreB (converted_types_chain converted left right))).
 Qed.
 
 (** A positive comparison type stays separate from the types at which
@@ -93,23 +119,26 @@ Proof.
   - now apply dn_whnf_ne.
 Qed.
 
+Lemma positive_type_core {Γ A} :
+  declarative_positive_type Σ Γ A -> lift_core A = A.
+Proof.
+  intro positive. destruct positive as [s0|i u args md id declared noeta relevant|
+    A0 s0 neutral sorted relevant]; [reflexivity|reflexivity|].
+  destruct A0; try reflexivity.
+  exfalso. now eapply deep_whne_not_up.
+Qed.
+
 Lemma positive_type_not_product {Γ t A na sa sb X Y} :
   declarative_positive_type Σ Γ A ->
   typing Σ Γ t A -> typing Σ Γ t (tProd na sa sb X Y) -> False.
 Proof.
   intros positive atPositive atProduct.
-  destruct (annotated_typing_boundary atPositive) as [s sortedPositive].
   destruct (annotated_typing_boundary atProduct) as [r sortedProduct].
   pose proof (converted_types_agree (@cumul_Refl cf gc typing Σ Γ Conv t A atPositive)
-    atProduct atPositive sortedProduct sortedPositive
+    atProduct atPositive sortedProduct
     (dn_whnf_prod Σ Γ na sa sb X Y) (positive_type_whnf positive)) as agreement.
-  destruct (deep_product_agreement_left agreement)
-    as [na' [sa' [sb' [X' [Y' [same rest]]]]]].
-  destruct positive as [s0|i u args md id declared noeta relevant|
-    A0 s0 neutral sorted relevant].
-  - discriminate same.
-  - discriminate same.
-  - rw same in neutral. now eapply deep_whne_not_product.
+  depelim agreement; [|discriminate].
+  depelim positive. now eapply deep_whne_not_product.
 Qed.
 
 Lemma positive_type_not_eta_record {Γ t A i u args md id} :
@@ -120,9 +149,10 @@ Proof.
   intros positive declared eta atPositive atRecord.
   destruct (annotated_typing_boundary atPositive) as [s sortedPositive].
   destruct (annotated_typing_boundary atRecord) as [r sortedRecord].
-  pose proof (converted_types_agree (@cumul_Refl cf gc typing Σ Γ Conv t A atPositive)
+  pose proof (converted_core_types_agree (@cumul_Refl cf gc typing Σ Γ Conv t A atPositive)
     atRecord atPositive sortedRecord sortedPositive
-    (dn_whnf_ind Σ Γ i u args) (positive_type_whnf positive)) as agreement.
+    (dn_whnf_ind Σ Γ i u args) (positive_type_whnf positive)
+    eq_refl eq_refl (positive_type_core positive)) as agreement.
   destruct (deep_ind_agreement_left agreement)
     as [v [params [md0 [id0 [same rest]]]]].
   destruct positive as [s0|j v' params' md' id' declared' noeta relevant|
@@ -193,10 +223,11 @@ Proof.
     as [md' [id' [cd' [pd' [declared' [instance [scrutinee rest]]]]]]].
   destruct (annotated_typing_boundary typed) as [r sorted].
   destruct (annotated_typing_boundary scrutinee) as [r' sorted'].
-  pose proof (converted_types_agree
+  pose proof (converted_core_types_agree
     (@cumul_Refl cf gc typing Σ Γ Conv c (tInd i u args) typed)
     typed scrutinee sorted sorted'
-    (dn_whnf_ind Σ Γ i u args) (dn_whnf_ind Σ Γ p.(proj_ind) v pars)) as agreement.
+    (dn_whnf_ind Σ Γ i u args) (dn_whnf_ind Σ Γ p.(proj_ind) v pars)
+    eq_refl eq_refl eq_refl) as agreement.
   destruct (deep_ind_agreement_left agreement)
     as [v' [pars' [md0 [id0 [same rest0]]]]].
   injection same as sameInd sameInstance sameArgs.
@@ -234,11 +265,12 @@ Proof.
     as [ps [md' [id' [declared' [predicate [scrutinee [sides branches]]]]]]].
   destruct (annotated_typing_boundary typed) as [r sorted].
   destruct (annotated_typing_boundary scrutinee) as [r' sorted'].
-  pose proof (converted_types_agree
+  pose proof (converted_core_types_agree
     (@cumul_Refl cf gc typing Σ Γ Conv c (tInd i u args) typed)
     typed scrutinee sorted sorted'
     (dn_whnf_ind Σ Γ i u args)
-    (dn_whnf_ind Σ Γ ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))) as agreement.
+    (dn_whnf_ind Σ Γ ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
+    eq_refl eq_refl eq_refl) as agreement.
   destruct (deep_ind_agreement_left agreement)
     as [v [params [md0 [id0 [same rest]]]]].
   injection same as sameInd sameInstance sameArgs.
@@ -307,10 +339,11 @@ Proof.
     as [md' [id' [cd' [declared' [rightPrincipal rightPath]]]]].
   destruct (annotated_typing_boundary leftPrincipal) as [s sortedLeft].
   destruct (annotated_typing_boundary rightPrincipal) as [s' sortedRight].
-  pose proof (converted_types_agree converted leftPrincipal rightPrincipal
+  pose proof (converted_core_types_agree converted leftPrincipal rightPrincipal
     sortedLeft sortedRight
     (dn_whnf_ind Σ Γ i u (constructor_result_arguments i md cd u args))
-    (dn_whnf_ind Σ Γ i' u' (constructor_result_arguments i' md' cd' u' args')))
+    (dn_whnf_ind Σ Γ i' u' (constructor_result_arguments i' md' cd' u' args'))
+    eq_refl eq_refl eq_refl)
     as agreement.
   destruct (deep_ind_agreement_left agreement)
     as [v [resultArgs [md0 [id0 [same [declared0 [instance [instance' [instances arguments]]]]]]]]].
@@ -369,11 +402,11 @@ Proof.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.wf_cofixpoint_arity
     checked lookup) as [kn [n [mib [arity [lookupBlock finite]]]]].
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.mkApps_arity_concl
-    wfΣ injective spine Γ (tCoFix defs idx) _ decl.(dtype) n r
+    wfΣ hNorm injective spine Γ (tCoFix defs idx) _ decl.(dtype) n r
     typed atPrincipal sorted arity) as [m [B [s [arityB [sortedB converted]]]]].
   destruct (annotated_typing_boundary typed) as [s' sortedInd].
   pose proof (PCUICComputationalNormalSound.ComputationalSoundness.arity_concl_ind_head
-    wfΣ injective m Γ B i u args s s' s arityB sortedB sortedInd converted) as sameBlock.
+    wfΣ hNorm injective m Γ B i u args s s' arityB sortedB sortedInd converted) as sameBlock.
   pose proof (proj1 declared) as declaredBlock.
   unshelve eapply declared_minductive_to_gen in declaredBlock; tea.
   unfold declared_minductive_gen in declaredBlock.
@@ -453,10 +486,8 @@ Proof.
     as (md & id & cd & declared & principal & path).
   destruct (annotated_typing_boundary principal) as [s sorted].
   destruct (annotated_typing_boundary typed) as [r sorted'].
-  pose proof
-    (PCUICComputationalNormalSound.ComputationalSoundness.chain_comparison_at_sort
-      wfΣ path sorted) as converted.
-  unfold cstr_node_type in sorted, converted.
+  unfold cstr_node_type in sorted, path.
+  pose proof (chain_ind_collapse wfΣ hNorm injective sorted path) as converted.
   destruct (property1_ind_injective injective Γ i u v _ _ s r s
     sorted sorted' converted)
     as (md' & id' & declaration & consistent & consistent' & instances & arguments).
@@ -479,7 +510,7 @@ Proof.
     as (ps & md' & id' & declared' & motive & scrutinee & side & branches).
   pose proof (typed_constructor_inductive_instances scrutinee) as instances.
   eapply PCUICComputationalNormalSound.ComputationalSoundness.iota_step_comparison_injective;
-    [exact wfΣ|exact injective|exact declared|exact relevant|exact selected|exact arity
+    [exact wfΣ|exact hNorm|exact injective|exact declared|exact relevant|exact selected|exact arity
     |now apply normal_instance_eqb_spec|exact typed].
 Qed.
 
