@@ -423,8 +423,11 @@ absence only for that argument; other arguments may contain recursive
 occurrences. `nested_candidate_projection_shared_auxiliary` realizes both
 candidate-dependent source families with one bounded auxiliary fibre. The
 accepted neutral-projection regression derives the bound from source-record
-membership. General observation extraction and the coupled recursive
-signature remain open.
+membership. `ModelNestedProjectionParameterLets` also handles parameter
+definitions: a source context substitution identifies the selected projection
+with its substituted term, and owner absence of that term yields candidate
+independence when both candidate interpretations are well formed. General
+observation extraction and the coupled recursive signature remain open.
 
 ### Finite constructor observation tables
 

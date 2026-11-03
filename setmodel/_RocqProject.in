@@ -153,6 +153,8 @@ theories/ModelNestedConstructorObservations.v
 theories/ModelNestedCandidateObservations.v
 theories/ModelNestedCandidateObservationsTests.v
 theories/ModelNestedObservationMonotonicity.v
+theories/ModelNestedProjectionParameterLets.v
+theories/ModelNestedProjectionParameterLetsTests.v
 theories/ModelNestedSubstitutedPrefixTests.v
 theories/ModelNestedConstructorObservationTests.v
 theories/ModelNestedComputedObservationTests.v
