@@ -106,9 +106,7 @@ Proof using All.
   - exact hwsuper.
   - split; [exact obs_dom_s1|split; [exact obs_dom_s1|]].
     apply cumul_Refl. exact obs_dom_s1.
-  - split; [exact (obs_cod_typing s1 obs_judge_s1)|
-      split; [exact (obs_cod_typing s1 obs_judge_s1)|]].
-    apply cumul_Refl. exact (obs_cod_typing s1 obs_judge_s1).
+  - apply pbchain_nil.
 Qed.
 
 End ComparedProductSorts.

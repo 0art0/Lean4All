@@ -167,7 +167,7 @@ Proof.
   intros declared empty irrelevant shape converted left right.
   eapply neutral_case_empty_return_comparison; try eassumption.
   intros mret S S' returnLeft returnRight.
-  exact (structural_type_comparison_complete wfΣ hInj _ shape
+  exact (structural_type_comparison_complete wfΣ hNorm hInj _ shape
     _ _ _ _ _ _ _ _
     (normal_ctx_bridge_refl (typing_wf_local
       (deep_type_has_type Σ _ _ _ _ returnLeft))) returnLeft returnRight converted).

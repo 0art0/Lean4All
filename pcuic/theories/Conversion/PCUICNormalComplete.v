@@ -984,6 +984,10 @@ Lemma compare_sort_is_prop pb s s' :
   compare_sort Σ pb s s' -> Sort.is_sprop s = Sort.is_sprop s'.
 Proof. destruct pb, s, s'; cbn; try now idtac. Qed.
 
+Lemma relevance_is_sprop (s s' : sort) :
+  relevance_of_sort s = relevance_of_sort s' -> Sort.is_sprop s = Sort.is_sprop s'.
+Proof. destruct s, s'; cbn; intro e; try reflexivity; discriminate e. Qed.
+
 (** A term whose type lives in [sSProp] is read as a proof and one whose type
     does not is read through its head, so [dn_normal_proof] and
     [dn_normal_red] never both apply. *)
@@ -1607,8 +1611,10 @@ Proof.
            pose proof (whne_not_value_former _ _ H) as hv;
            discriminate hv
        end).
-  cbn [normal_form_eqb]. rw eqb_refl !normal_sort_eqb_refl.
-  rw (huniq _ _ _ _ _ _ h1 h'1) (huniq _ _ _ _ _ _ h2 h'2).
+  cbn [normal_form_eqb]. rw !eqb_refl !normal_sort_eqb_refl.
+  rw (huniq _ _ _ _ _ _ h1 h'1)
+    (normal_form_eqb_el _ _ _ _ _ (huniq _ _ _ _ _ _ h2 h'2)
+      (normal_sort_eqb_refl _ _)).
   reflexivity.
 Qed.
 
@@ -1913,7 +1919,8 @@ Proof.
   cbn [normal_form_eqb]. rw !eqb_refl !normal_sort_eqb_refl.
   rw efn
      (htype _ _ _ _ _ _ hA hA')
-     (htype _ _ _ _ _ _ hB hB')
+     (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ hB hB')
+        (normal_sort_eqb_refl _ _))
      (hterm _ _ _ _ _ _ _ _ _ ha ha').
   reflexivity.
 Qed.
@@ -2068,8 +2075,10 @@ Proof.
   - intros m s' hm. exact (type_whnf_sort_unique _ _ _ _ _ _
       (dn_type_sort Σ Γ s S t e) hm).
   - intros m s' hm. depelim hm.
-    + cbn [normal_form_eqb]. rw eqb_refl !normal_sort_eqb_refl.
-      rw (IHh1 _ _ hm1) (IHh2 _ _ hm2). reflexivity.
+    + cbn [normal_form_eqb]. rw !eqb_refl !normal_sort_eqb_refl.
+      rw (IHh1 _ _ hm1)
+        (normal_form_eqb_el _ _ _ _ _ (IHh2 _ _ hm2) (normal_sort_eqb_refl _ _)).
+      reflexivity.
     + exfalso. pose proof (whne_not_value_former _ _ hm1) as hv.
       discriminate hv.
   - intros m s' hm. exact (type_whnf_ind_unique
@@ -2153,7 +2162,9 @@ Proof.
   - (* Both walks consume the same list of annotations, so their rules align. *)
     intros U m Y hm. depelim hm.
     cbn [normal_form_eqb]. rw !eqb_refl !normal_sort_eqb_refl.
-    rw (htype _ _ _ _ _ _ h2 hm1) (htype _ _ _ _ _ _ h3 hm2)
+    rw (htype _ _ _ _ _ _ h2 hm1)
+       (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ h3 hm2)
+         (normal_sort_eqb_refl _ _))
        (hterm _ _ _ _ _ _ _ _ _ h4 hm3) (IHh7 _ _ _ hm7).
     reflexivity.
 Qed.
@@ -2551,8 +2562,10 @@ Proof.
            pose proof (whne_not_value_former _ _ hw) as hv;
            discriminate hv
        end).
-  cbn [normal_form_eqb]. rw eqb_refl !normal_sort_eqb_refl.
-  rw (htype _ _ _ _ _ _ h2 h'2) (htype _ _ _ _ _ _ h3 h'3).
+  cbn [normal_form_eqb]. rw !eqb_refl !normal_sort_eqb_refl.
+  rw (htype _ _ _ _ _ _ h2 h'2)
+    (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ h3 h'3)
+      (normal_sort_eqb_refl _ _)).
   reflexivity.
 Qed.
 
@@ -2647,9 +2660,10 @@ Proof.
   all: try (exfalso; match goal with
     | h : prim_type _ _ = tProd _ _ _ _ _ |- _ => simp prim_type in h; discriminate h
     | h : tProd _ _ _ _ _ = prim_type _ _ |- _ => simp prim_type in h; discriminate h end).
-  cbn [normal_form_eqb]. rw eqb_refl !normal_sort_eqb_refl.
+  cbn [normal_form_eqb]. rw !eqb_refl !normal_sort_eqb_refl.
   rw (htype _ _ _ _ _ _ h1 h'1)
-     (htype _ _ _ _ _ _ h2 h'2)
+     (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ h2 h'2)
+        (normal_sort_eqb_refl _ _))
      (hterm _ _ _ _ _ _ _ _ _ h3 h'3).
   reflexivity.
 Qed.
@@ -3260,8 +3274,8 @@ Fixpoint up_core_sort (W : term) : option sort :=
 (** A weak head normal type whose normal form is a sort up to lifts is a
     chain of lifts over that sort, and takes no step (TO_REVIEW 1.12,
     note 17). *)
-Lemma type_whnf_sort_el_core {Γ W n S s} :
-  deep_type_whnf Σ Γ W n S -> normal_type_el_eqb Σ (nfSort s) n = true ->
+Lemma type_whnf_sort_el_core {Γ W n S u s} :
+  deep_type_whnf Σ Γ W n S -> normal_type_el_eqb Σ u (nfSort s) S n = true ->
   ∑ r, (up_core_sort W = Some r) × normal_sort_eqb Σ s r = true.
 Proof.
   induction n in Γ, W, S |- *; try unfold deep_type_whnf; intros h hel.
@@ -3273,14 +3287,16 @@ Proof.
     | H : certified_derivation Σ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf Σ _ H) as hf;
       cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
-  - cbn in hel. eexists; split; [reflexivity|exact hel].
+  all: try (cbn in hel; rw andb_false_r in hel; discriminate hel).
+  - cbn in hel. apply andb_true_iff in hel. destruct hel as [_ hel].
+    eexists; split; [reflexivity|exact hel].
   - rw normal_type_el_eqb_up_r in hel. cbn [up_core_sort].
     eapply IHn; eassumption.
 Qed.
 
-Lemma type_whnf_sort_el_no_step {Γ W n S s u} :
+Lemma type_whnf_sort_el_no_step {Γ W n S u0 s u} :
   whnf Σ Γ W -> deep_type_whnf Σ Γ W n S ->
-  normal_type_el_eqb Σ (nfSort s) n = true -> whred1 Σ Γ W u -> False.
+  normal_type_el_eqb Σ u0 (nfSort s) S n = true -> whred1 Σ Γ W u -> False.
 Proof.
   induction n in Γ, W, S, u |- *; try unfold deep_type_whnf; intros hw h hel hs.
   all: depelim h; try (cbn in hel; discriminate hel);
@@ -3291,6 +3307,7 @@ Proof.
     | H : certified_derivation Σ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf Σ _ H) as hf;
       cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
+  all: try (cbn in hel; rw andb_false_r in hel; discriminate hel).
   - pose proof (step_not_value_former _ _ _ hs) as hv. discriminate hv.
   - rw normal_type_el_eqb_up_r in hel.
     destruct (whred1_up_inv _ _ _ _ _ hs) as [[e'|hb]|[A' hA]].
@@ -3497,7 +3514,7 @@ Proof.
         destruct (IHh2 _ _ hm2) as [eb _].
         split.
         + cbn [normal_form_eqb].
-          rw !eqb_refl !normal_sort_eqb_refl ea eb.
+          rw !eqb_refl !normal_sort_eqb_refl ea (normal_form_eqb_el _ _ _ _ _ eb (normal_sort_eqb_refl _ _)).
           reflexivity.
         + eapply normal_sort_eqb_trans; [exact e|].
           apply normal_sort_eqb_sym. exact e0.
@@ -3533,15 +3550,15 @@ Proof.
          sort; neither takes a step, so they are the same term *)
       depelim h3. depelim h3_1.
       depelim hm3. depelim hm3_1.
-      assert (toC : forall X W n S s, whnf Σ Γ W ->
-        deep_type_whnf Σ Γ W n S -> normal_type_el_eqb Σ (nfSort s) n = true ->
+      assert (toC : forall X W n S u s, whnf Σ Γ W ->
+        deep_type_whnf Σ Γ W n S -> normal_type_el_eqb Σ u (nfSort s) S n = true ->
         whred Σ Γ X C -> whred Σ Γ X W -> whred Σ Γ C W).
-      { intros X W n0 S1 s1 hw hd he hXC hXW.
+      { intros X W n0 S1 u1 s1 hw hd he hXC hXW.
         destruct (whred_prefix wfΣ hXC hXW) as [hCW|hWC]; [exact hCW|].
         unfold whred in hWC. depelim hWC; [apply dn_red_refl|].
         exfalso. eapply type_whnf_sort_el_no_step; eassumption. }
-      pose proof (toC _ _ _ _ _ h3_1_2 h3_2 e hC1 h3_1_1) as hCW.
-      pose proof (toC _ _ _ _ _ hm3_1_2 hm3_2 e0 hC2 hm3_1_1) as hCW0.
+      pose proof (toC _ _ _ _ _ _ h3_1_2 h3_2 e hC1 h3_1_1) as hCW.
+      pose proof (toC _ _ _ _ _ _ hm3_1_2 hm3_2 e0 hC2 hm3_1_1) as hCW0.
       assert (eW : A'0 = A'2).
       { destruct (whred_prefix wfΣ hCW hCW0) as [h'|h']; unfold whred in h';
           depelim h'; try reflexivity; exfalso.
@@ -3613,7 +3630,7 @@ Proof.
         destruct (IHh1 _ _ hm1) as [_ es].
         split.
         + cbn [normal_form_eqb].
-          rw !eqb_refl !normal_sort_eqb_refl ea eb.
+          rw !eqb_refl !normal_sort_eqb_refl ea (normal_form_eqb_el _ _ _ _ _ eb (normal_sort_eqb_refl _ _)).
           reflexivity.
         + split; [apply normal_form_eqb_refl|exact es].
       - exfalso.
@@ -3637,11 +3654,11 @@ Proof.
           destruct (fst IHh3 _ _ _ hm3) as [ef _].
           split.
           * cbn [normal_form_eqb].
-            rw !eqb_refl !normal_sort_eqb_refl ea eb ef.
+            rw !eqb_refl !normal_sort_eqb_refl ea (normal_form_eqb_el _ _ _ _ _ eb (normal_sort_eqb_refl _ _)) ef.
             reflexivity.
           * split.
             -- cbn [normal_form_eqb].
-               rw !eqb_refl !normal_sort_eqb_refl ea eb.
+               rw !eqb_refl !normal_sort_eqb_refl ea (normal_form_eqb_el _ _ _ _ _ eb (normal_sort_eqb_refl _ _)).
                reflexivity.
             -- eapply normal_sort_eqb_trans; [exact e|].
                apply normal_sort_eqb_sym. exact e0.
@@ -3651,7 +3668,7 @@ Proof.
           destruct (IHh2 _ _ hm2) as [eb _].
           split.
           * cbn [normal_form_eqb].
-            rw !eqb_refl !normal_sort_eqb_refl ea eb.
+            rw !eqb_refl !normal_sort_eqb_refl ea (normal_form_eqb_el _ _ _ _ _ eb (normal_sort_eqb_refl _ _)).
             reflexivity.
           * eapply normal_sort_eqb_trans; [exact e|].
             apply normal_sort_eqb_sym. exact e0.
@@ -3966,7 +3983,7 @@ Proof.
         rw same1 in same2. noconf same2.
         split; [|apply whred_joinable_refl].
         cbn [normal_form_eqb].
-        rw !eqb_refl !normal_sort_eqb_refl ef ea eb earg.
+        rw !eqb_refl !normal_sort_eqb_refl ef ea (normal_form_eqb_el _ _ _ _ _ eb (normal_sort_eqb_refl _ _)) earg.
         reflexivity.
       - exfalso. symmetry in H. apply (f_equal head) in H.
         rw (head_tapp (mk_app_annot na sA sB A B a) f)
@@ -4131,7 +4148,8 @@ Proof.
       destruct (IHh7 _ _ hm7) as [es ej].
       split; [|exact ej].
       cbn [normal_form_eqb].
-      rw !eqb_refl !normal_sort_eqb_refl ea eb earg es.
+      rw !eqb_refl !normal_sort_eqb_refl ea earg es
+        (normal_form_eqb_el _ _ _ _ _ eb (normal_sort_eqb_refl _ _)).
       reflexivity. }
   all: try solve [intros m hm; depelim hm;
     apply normal_form_eqb_refl].
@@ -4301,6 +4319,19 @@ Proof.
   destruct s; cbn in e; [reflexivity|contradiction|contradiction].
 Qed.
 
+(** An el comparison whose left form is a core form may change its left
+    sort to any sort equal to it. *)
+Lemma normal_type_el_eqb_core_retype_l {s0 s1 x s y} :
+  nf_el_core x = true -> normal_sort_eqb Σ s1 s0 = true ->
+  normal_type_el_eqb Σ s0 x s y = true -> normal_type_el_eqb Σ s1 x s y = true.
+Proof.
+  intros hx e h.
+  rw (el_gen_generic _ _ _ _ _ _ hx) in h. rw (el_gen_generic _ _ _ _ _ _ hx).
+  apply andb_true_iff in h. destruct h as [h1 h2].
+  apply andb_true_iff. split; [|exact h2].
+  exact (normal_sort_eqb_trans _ _ _ _ e h1).
+Qed.
+
 Lemma deep_normal_whnf_sort_type {Γ t n S nS s'} :
   deep_normal_whnf Σ Γ t n (tSort S) nS s' -> deep_type_whnf Σ Γ t n S.
 Proof.
@@ -4322,7 +4353,9 @@ Proof.
     match goal with hn : certified_derivation Σ (nj_neutral _ _ _ _ _) |- _ =>
       eapply dn_type_neutral;
         [eassumption|exact (normal_derivation_neutral_whne wfΣ hn)
-        |exact hn|eassumption|eassumption] end.
+        |exact hn|eassumption|] end.
+    refine (normal_type_el_eqb_core_retype_l _ (normal_sort_eqb_sym _ _ _ _) _);
+      [reflexivity|eassumption|eassumption].
   - (* a stuck lift: its normal form is the lift node's type form *)
     noconf eA.
     match goal with ht : Σ ;;; Γ |- tUp _ _ _ : tSort _ |- _ =>
@@ -4538,7 +4571,7 @@ Proof.
     (deep_type_has_type Σ _ _ _ _ leftType)) as typeConverted.
   destruct (deep_normal_typed_at_sort right
     (cumul_typing wfΣ _ _ _ _ _ typeConverted).2) as [R' rightType].
-  exact (structural_type_comparison_complete wfΣ hInj _ shape
+  exact (structural_type_comparison_complete wfΣ hNorm hInj _ shape
     _ _ _ _ _ _ _ _
     (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ leftType)))
     leftType rightType typeConverted).

@@ -308,7 +308,7 @@ Proof.
   pose (hd := dn_type_red Σ Γ _ _ _ S
     (dn_red_type Σ Γ _ _ S (dn_red_refl Σ Γ _) (dn_whnf_prod Σ Γ na sA sB A B)) hp).
   pose proof (normal_derivation_comp_comparison_sound wfΣ hNorm hInj hT) as hs.
-  cbn [comp_comparison_property] in hs.
+  cbn [comp_comparison_property] in hs. destruct hs as [hs _].
   pose proof (t2' := typing_retype_sort_eqb wfΣ w e t2).
   pose proof (hs Γ Γ _ _ _ S S (normal_ctx_bridge_refl (typing_wf_local t1)) hT hd t1 t2' eq
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hT)
@@ -321,10 +321,10 @@ Qed.
     and [type_Lower] peels the lifts (TO_REVIEW 1.12, note 17). *)
 Lemma certification_type_whnf_sort_el {Γ W n S} :
   C.deep_type_whnf Σ Γ W n S ->
-  forall t s, typing Σ Γ t W -> wf_sort Σ s ->
-  normal_type_el_eqb Σ (nfSort s) n = true -> typing Σ Γ t (tSort s).
+  forall t u s, typing Σ Γ t W -> wf_sort Σ s ->
+  normal_type_el_eqb Σ u (nfSort s) S n = true -> typing Σ Γ t (tSort s).
 Proof.
-  induction n in Γ, W, S |- *; unfold C.deep_type_whnf; intros h t s0 ht ws hel.
+  induction n in Γ, W, S |- *; unfold C.deep_type_whnf; intros h t u s0 ht ws hel.
   all: depelim h; try (cbn in hel; discriminate hel);
     try match goal with H : _ = _ |- _ => discriminate H end;
     try match goal with H : nfSort _ = nfSort _ |- _ => injection H; intros; subst end;
@@ -333,7 +333,9 @@ Proof.
     | H : C.certified_derivation Σ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf _ _ H) as hf;
       cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
-  - cbn in hel. exact (typing_retype_sort_eqb wfΣ ws hel ht).
+  all: try (cbn in hel; rw andb_false_r in hel; discriminate hel).
+  - cbn in hel. apply andb_true_iff in hel. destruct hel as [_ hel].
+    exact (typing_retype_sort_eqb wfΣ ws hel ht).
   - rw normal_type_el_eqb_up_r in hel.
     match goal with H : typing Σ Γ (tUp _ _ _) (tSort _) |- _ =>
       destruct (inversion_tUp H) as [hX [wb lab]] end.
@@ -343,13 +345,13 @@ Qed.
 
 Lemma certification_type_sort_el {Γ A n S} :
   C.deep_type Σ Γ A n S ->
-  forall t s, typing Σ Γ t A -> wf_sort Σ s ->
-  normal_type_el_eqb Σ (nfSort s) n = true -> typing Σ Γ t (tSort s).
+  forall t u s, typing Σ Γ t A -> wf_sort Σ s ->
+  normal_type_el_eqb Σ u (nfSort s) S n = true -> typing Σ Γ t (tSort s).
 Proof.
-  unfold C.deep_type. intros h u s0 hu ws hel.
+  unfold C.deep_type. intros h u u0 s0 hu ws hel.
   depelim h. depelim h1.
   pose proof (cumul_typing wfΣ _ _ _ _ _ c).2 as hA'.
-  exact (certification_type_whnf_sort_el h2 u s0
+  exact (certification_type_whnf_sort_el h2 u u0 s0
     (type_Conv Σ Γ u A A' S hu hA' c) ws hel).
 Qed.
 
@@ -517,7 +519,7 @@ Proof.
   1:{ intros s0 ht.
     destruct (IHh3 _ ht) as [htA' [hA'S hcert]].
     destruct (IHh1 _ hA'S) as [_ hcertT].
-    pose proof (certification_type_sort_el hcertT A s htA' w e) as hAs.
+    pose proof (certification_type_sort_el hcertT A _ s htA' w e) as hAs.
     split; [exact hAs|]. eapply C.dn_type_neutral.
     - exact hAs.
     - exact (IHh2 _ ht).
@@ -667,10 +669,9 @@ Proof.
     pose proof (ha' := type_Conv Σ Γ a A A' sA ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
     pose proof (type_App Σ Γ f na A B sA sB a hj hB hf ha) as hc.
     pose proof (hres := substitution0 (wfΣ := wfΣ) hB' ha').
-    assert (cBa : cumulSpec0 typing Σ Γ Conv (B{0 := a}) (B'{0 := a}) (tSort sB)).
-    { exact (substitution_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := [vass na sA A])
-        (subslet_ass_tip ha) (typing_wf_local hB) cB). }
-    pose proof (hc' := type_Conv Σ Γ _ _ _ sB hc (cumul_typing wfΣ _ Conv _ _ _ cBa).2 cBa).
+    pose proof (cBa := chain_substitution_0 wfΣ ha cB).
+    pose proof (hc' := type_chain_with_sortings cBa
+      (chain_target_sortings_of wfΣ cBa) _ hc).
     refine (hc', (hres, _)). eapply C.dn_neutral_app.
     - exact (IHh1 _ ht).
     - exact e.

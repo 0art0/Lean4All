@@ -366,19 +366,29 @@ Proof.
   exfalso. apply ne. exact (nf_tests_depth_eqb _ _ _ h).
 Qed.
 
+Lemma rename_nf_strip_up f y :
+  rename_nf f (nf_strip_up y) = nf_strip_up (rename_nf f y).
+Proof. induction y; cbn; try reflexivity. exact IHy. Qed.
+
+Lemma rename_nf_core_sort f s y :
+  nf_core_sort s (rename_nf f y) = nf_core_sort s y.
+Proof. induction y in s |- *; cbn; try reflexivity. exact (IHy _). Qed.
+
 Lemma rename_nf_eqb_gen phi k :
   forall n, nf_size n < k -> forall f m, injective f ->
   (normal_form_eqb phi (rename_nf f n) (rename_nf f m) = normal_form_eqb phi n m)
   × (normal_form_eqb phi (rename_nf_ctx f n) (rename_nf_ctx f m)
        = normal_form_eqb phi n m)
-  × (forall j, normal_form_eqb phi (rename_nf_mfix j f n) (rename_nf_mfix j f m)
-       = normal_form_eqb phi n m).
+  × ((forall j, normal_form_eqb phi (rename_nf_mfix j f n) (rename_nf_mfix j f m)
+       = normal_form_eqb phi n m)
+     × (forall sn sm, normal_type_el_eqb phi sn (rename_nf f n) sm (rename_nf f m)
+       = normal_type_el_eqb phi sn n sm m)).
 Proof.
   induction k as [|k IH]; intros n hn f m hf; [cbn in hn; lia|].
   assert (hfs : forall j, injective (shiftn j f)) by (intro; now apply shiftn_injective).
-  assert (main : normal_form_eqb phi (rename_nf f n) (rename_nf f m)
+  assert (main : forall m, normal_form_eqb phi (rename_nf f n) (rename_nf f m)
                    = normal_form_eqb phi n m).
-  { destruct n, m;
+  { clear m. intro m. destruct n, m;
       rw ?rename_nf_case ?rename_nf_branch ?rename_nf_fix ?rename_nf_cofix;
       cbn [rename_nf]; try reflexivity.
     all: cbn [nf_size] in hn.
@@ -389,6 +399,8 @@ Proof.
           rw (fst (IH x ltac:(lia) g y ltac:(auto)))
       | |- context [normal_form_eqb ?ph (rename_nf_ctx ?g ?x) (rename_nf_ctx ?g ?y)] =>
           rw (fst (snd (IH x ltac:(lia) g y ltac:(auto))))
+      | |- context [el_gen (normal_form_eqb ?ph) ?ph _ (rename_nf ?g ?x) _ (rename_nf ?g ?y)] =>
+          rw (snd (snd (snd (IH x ltac:(lia) g y ltac:(auto)))))
       end.
     all: try reflexivity.
     (* The three shapes whose inner shift is the LENGTH of a sub-form: the two
@@ -399,7 +411,7 @@ Proof.
       | |- context [normal_form_eqb ?ph (rename_nf_mfix (nf_len ?x) ?g ?x)
                                        (rename_nf_mfix (nf_len ?y) ?g ?y)] =>
           destruct (Nat.eq_dec (nf_len x) (nf_len y)) as [elen|nelen];
-          [ rw elen (snd (snd (IH x ltac:(lia) g y hf)) (nf_len y))
+          [ rw elen (fst (snd (snd (IH x ltac:(lia) g y hf))) (nf_len y))
           | rw (nf_eqb_len_false ph _ _ nelen)
                (nf_eqb_rename_mfix_false ph _ _ g _ _ nelen) ]
       end.
@@ -426,8 +438,8 @@ Proof.
       end.
     all: try reflexivity.
     all: rw ?andb_false_l ?andb_false_r //. }
-  split; [exact main|split].
-  - destruct n; try (destruct m; [..|rw rename_nf_ctx_cons; cbn; reflexivity|idtac]; exact main).
+  split; [exact (main m)|split].
+  - destruct n; try (destruct m; [..|rw rename_nf_ctx_cons; cbn; reflexivity|idtac]; exact (main _)).
     destruct m; try (rw rename_nf_ctx_cons; cbn; reflexivity).
     rw !rename_nf_ctx_cons. cbn [normal_form_eqb nf_size] in hn |- *.
     destruct (Nat.eq_dec (nf_len n2) (nf_len m2)) as [e|ne].
@@ -443,11 +455,35 @@ Proof.
           rw (fst (IH x ltac:(lia) g y ltac:(auto)))
       end.
     all: reflexivity.
-  - intro j.
-    destruct n; try (destruct m; [..|rw rename_nf_mfix_cons; cbn; reflexivity|idtac]; exact main).
+  - split; cycle 1.
+    { (* the comparison up to lifts *)
+      intros sn sm.
+      destruct (nf_el_core n) eqn:hc.
+      - assert (hc' : nf_el_core (rename_nf f n) = true)
+          by (destruct n; try discriminate hc; reflexivity).
+        rw (el_gen_generic _ phi sn n sm m hc) (el_gen_generic _ phi sn _ sm (rename_nf f m) hc').
+        rw -rename_nf_strip_up rename_nf_core_sort. f_equal. exact (main _).
+      - destruct n; try discriminate hc.
+        + rw (el_gen_strip_r _ phi sn _ sm m) (el_gen_strip_r _ phi sn _ sm (rename_nf f m)).
+          rw -rename_nf_strip_up rename_nf_core_sort.
+          pose proof (nf_strip_up_not_up m) as hnu.
+          destruct (nf_strip_up m); cbn [rename_nf el_gen]; try reflexivity.
+          * cbn [nf_size] in hn.
+            repeat match goal with
+            | |- context [normal_form_eqb ?ph (rename_nf ?g ?x) (rename_nf ?g ?y)] =>
+                rw (fst (IH x ltac:(lia) g y ltac:(auto)))
+            | |- context [el_gen (normal_form_eqb ?ph) ?ph _ (rename_nf ?g ?x) _ (rename_nf ?g ?y)] =>
+                rw (snd (snd (snd (IH x ltac:(lia) g y ltac:(auto)))))
+            end.
+            reflexivity.
+          * exfalso. exact (hnu _ _ _ eq_refl).
+        + cbn [rename_nf el_gen nf_size] in hn |- *.
+          exact (snd (snd (snd (IH n ltac:(lia) f m hf))) _ _). }
+    intro j.
+    destruct n; try (destruct m; [..|rw rename_nf_mfix_cons; cbn; reflexivity|idtac]; exact (main _)).
     destruct m; try (rw rename_nf_mfix_cons; cbn; reflexivity).
     rw !rename_nf_mfix_cons. cbn [normal_form_eqb nf_size] in hn |- *.
-    rw (snd (snd (IH n2 ltac:(lia) f m2 hf)) j). f_equal.
+    rw (fst (snd (snd (IH n2 ltac:(lia) f m2 hf))) j). f_equal.
     pose proof (nf_size_pos n2).
     destruct n1, m1; cbn [rename_nf_def];
       try (refine (fst (IH _ _ f _ hf)); cbn [nf_size] in hn |- *; lia);
@@ -532,46 +568,12 @@ Qed.
 
 (** The comparison of a term's normal type with an expected one ignores the
     lifts on both sides; renaming preserves it as it does [normal_form_eqb]. *)
-Fixpoint nf_strip_up (n : normal_form) : normal_form :=
-  match n with nfUp _ _ n' => nf_strip_up n' | n => n end.
-
-Lemma normal_type_el_eqb_generic phi x y :
-  match x with nfUp _ _ _ | nfProd _ _ _ _ _ => False | _ => True end ->
-  normal_type_el_eqb phi x y = normal_form_eqb phi x (nf_strip_up y).
+Theorem rename_normal_type_el_eqb phi f sx x sy y : injective f ->
+  normal_type_el_eqb phi sx (rename_nf f x) sy (rename_nf f y) =
+  normal_type_el_eqb phi sx x sy y.
 Proof.
-  intro hx.
-  induction y; destruct x; cbn in *; try contradiction; try reflexivity.
-  all: first [match goal with IH : _ -> _ |- _ => exact (IH hx) end | exact IHy].
-Qed.
-
-Lemma rename_nf_strip_up f y :
-  rename_nf f (nf_strip_up y) = nf_strip_up (rename_nf f y).
-Proof. induction y; cbn; try reflexivity. exact IHy. Qed.
-
-Lemma rename_normal_type_el_eqb_generic phi f x y : injective f ->
-  match x with nfUp _ _ _ | nfProd _ _ _ _ _ => False | _ => True end ->
-  normal_type_el_eqb phi (rename_nf f x) (rename_nf f y) =
-  normal_type_el_eqb phi x y.
-Proof.
-  intros hf hx.
-  rw (normal_type_el_eqb_generic phi x y hx).
-  rw (normal_type_el_eqb_generic phi (rename_nf f x)).
-  { destruct x; cbn in *; trivial. }
-  rw -rename_nf_strip_up. apply rename_nf_eqb, hf.
-Qed.
-
-Theorem rename_normal_type_el_eqb phi f x y : injective f ->
-  normal_type_el_eqb phi (rename_nf f x) (rename_nf f y) =
-  normal_type_el_eqb phi x y.
-Proof.
-  induction x in f, y |- *; intro hf.
-  all: try solve [apply rename_normal_type_el_eqb_generic; [exact hf|exact I]].
-  - (* product *)
-    induction y; cbn [rename_nf normal_type_el_eqb] in *; try reflexivity.
-    + rw (rename_nf_eqb phi f x1 y1 hf).
-      rw (IHx2 (shiftn 1 f) y2 (shiftn_injective 1 f hf)). reflexivity.
-    + exact IHy.
-  - cbn [rename_nf normal_type_el_eqb]. exact (IHx _ _ hf).
+  intro hf.
+  exact (snd (snd (snd (rename_nf_eqb_gen phi (S (nf_size x)) x ltac:(lia) f y hf))) sx sy).
 Qed.
 
 (* ===================================================================== *)

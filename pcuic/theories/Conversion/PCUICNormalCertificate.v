@@ -367,7 +367,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
        form is the sort [s] up to lifts, as at [dn_normal_neutral]. *)
     certified_derivation (nj_neutral Γ A nA A' S) ->
     certified_derivation (nj_type Γ A' nA' S) ->
-    normal_type_el_eqb Σ (nfSort s) nA' = true ->
+    normal_type_el_eqb Σ (Sort.super s) (nfSort s) S nA' = true ->
     certified_derivation (nj_type_whnf Γ A nA s)
 
 | dn_normal_red Γ t t' A A' n nA s :
@@ -495,7 +495,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_type Γ T nT sT) ->
     (* The declared type may carry lifts the stored one lacks: the forms
        agree up to lifts, so only the relevance of the sorts agrees. *)
-    normal_type_el_eqb Σ nI nT = true ->
+    normal_type_el_eqb Σ s nI sT nT = true ->
     relevance_of_sort s = relevance_of_sort sT ->
     certified_derivation (nj_normal_whnf Γ (mkApps (tCoFix mfix idx) args)
       (nfCoFix idx nds nargs) (tInd i u params) nI s)
@@ -507,7 +507,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_neutral Γ t n A' s') ->
     certified_derivation (nj_type Γ A' nA' s') ->
     (* Equal forms up to lifts, so the relevance of the sorts agrees. *)
-    normal_type_el_eqb Σ nA nA' = true ->
+    normal_type_el_eqb Σ s nA s' nA' = true ->
     relevance_of_sort s = relevance_of_sort s' ->
     certified_derivation (nj_normal_whnf Γ t n A nA s)
 

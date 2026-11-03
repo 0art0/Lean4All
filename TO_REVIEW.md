@@ -140,9 +140,13 @@ declared.
 
 `Property1` (`DeepTypeCtorInjStatement`, `Conversion/PCUICNormalInjectivity.v`)
 relates two weak head normal types, EACH typed at a sort, that are related by
-`cumulSpec0` at a sort. Its product case returns the domain and codomain
-comparisons with their endpoints typed at the comparison's sort. Its neutral
-case types both sides at the conversion's own sort.
+`cumulSpec0` at a sort. Its product case returns the domain comparison with
+its endpoints typed at the comparison's sort, the relevance agreement of the
+two codomain sorts, and the codomains related by `PbChain pb` under the
+binder (conversion steps at `pb` interleaved with lift insertions and
+removals; see 1.12 note 23: with explicit lifts the codomain sorts need not
+agree, `tProd na sA sB A B ≡ tProd na sA S A (tUp sB S B) : tSort S`). Its
+neutral case types both sides at the conversion's own sort.
 
 The reason: the unsorted form returns conversions at existential sorts, with
 nothing typing the components there. Bridging that gap is the conversion
@@ -611,11 +615,13 @@ canonical code; it is identified with `tSort k` where it matters, as a type
 **Restated metatheory.**
 - Unicity: two types of a term are related by `Chain` (conversion up to lift
   insertion), as now.
-- Property1 (`DeepTypeCtorInjStatement`): statement unchanged; `deep_type_ctor_agree`
+- Property1 (`DeepTypeCtorInjStatement`): `deep_type_ctor_agree`
   gains `dtca_Up` (two stuck lifts with converted sorts and codes); the
   no-confusion lemmas gain "a stuck lift is not a sort/product/inductive".
   `A` and `tUp s s' A` are never related by cumulSpec0 (different sorts),
-  so Property1 never sees them.
+  so Property1 never sees them. Its product case was later restated (note
+  23): codomain sorts agree only in relevance and the codomains are related
+  by `PbChain pb` under the binder.
 - Normal forms: `normal_form_eqb` gets a strict `nfUp` case. The certificate
   sites that compare a STORED type with an INFERRED one (`dn_normal_neutral`,
   `dn_spine_cons`, `dn_normal_construct`, `dn_normal_cofix`) switch to a new
@@ -1183,6 +1189,385 @@ implementation; please check.
    codomain chains. Call sites that need `sconv` of the codomains (the
    application injectivity route through `Property2App`) may need an
    open-statement change. Decide before continuing.
+18. (2026-11-03) Restatements after the `lagree` ruling (no open statement
+   changed):
+   - ValueInjectivity: the section also takes `hNorm : DeepNormalizationIn Σ`.
+     New `converted_types_chain` (the endpoint types of a conversion are
+     chain related). `converted_types_agree` now returns `lagree` through
+     `chain_lagree` (and needs only the left sort). New
+     `converted_core_types_agree`: if the left type is not a product and
+     neither type is a lift (`lift_core X = X`), Property1 still gives
+     `deep_type_ctor_agree`, via `chain_core_collapse`. New
+     `positive_type_core`. The inductive call sites use the core version;
+     `positive_type_not_product` inverts `lagree`.
+     `typed_constructor_inductive_instances` uses `chain_ind_collapse`.
+     ConstructorObserver threads `hNorm` through every theorem that took
+     `injective`.
+   - AppInjectivity: `property2app_annotation_agreement` returns `lagree`.
+     The application route through `Property2App`
+     (`neutral_app_comparison_from_components` and
+     `neutral_app_structural_comparison`, which have no callers in any
+     package) is false with lifts. Counterexample: `g = f` stored at
+     `tProd na sa s'' A (tUp sb s'' B)`. Neither lemma can be proved from
+     `Property2App` plus chains. Instead of changing `Property2App`, both
+     lemmas now take the product agreement
+     `deep_type_ctor_agree Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B')`
+     as a premise. To prove them unconditionally, `Property2App` would have
+     to conclude what `dna_app` concludes: `compare_sort sa sa'`,
+     `compare_sort sb sb'`, `A ≡ A'` at `sa` and `B ≡ B'` at `sb`.
+     `structural_neutral_type_chain_comparison` and
+     `structural_neutral_inferred_type_comparison` are now stated at left sort
+     `sSProp` (via `chain_sprop_conv`). At a general sort they are false: a
+     neutral `A` and `tUp s s' A` are chain related, but their normal forms
+     differ.
+   - ComparisonSteps: `proof_declarative_comparison_step` uses
+     `chain_sprop_conv` and the relevance form of `chain_sort_indices`.
+   STOP (rule change needed): `lambda_whnf_declarative_comparison_step`
+   (ComparisonSteps ~584) is false with lifts. Take `f = tLambda na sA sB A B b`
+   and `g = tLambda na sA s' A (tUp sB s' B) b` with `sB <= s'`, `sB <> s'`.
+   `f` is typed at `tProd na sA s' A (tUp sB s' B)` by `type_Raise` plus
+   `cumul_up_Prod`. `cumul_beta` allows the lambda's annotations to differ
+   from the application node's ("by lift placement"). So `f x` and `g x` both
+   reduce to `b`, and `cumul_η_fun` gives `f ≡ g`. But `normal_form_eqb`
+   compares nfLambda codomain sorts with `normal_sort_eqb` and codomains with
+   `normal_form_eqb`, so `sB` vs `s'` and `nB` vs `nfUp sB s' nB` fail.
+   Completeness needs the nfLambda case of `normal_form_eqb` to compare the
+   codomain sort by relevance and the codomain by `normal_type_el_eqb`, as for
+   products in `normal_type_el_eqb`, or to drop the codomain fields. This is
+   an algorithm change; awaiting a ruling.
+   RULED (2026-11-03): relax the nfLambda case (codomain sort by relevance,
+   codomain by `normal_type_el_eqb`, fields kept). NOT YET APPLIED: the
+   relaxation does not make the lambda step true. Take a neutral `n` with
+   `n : tProd na sA sB A B` and `n : tProd na sA s' A (tUp sB s' B)`. Normalized
+   at each type (`dn_normal_fun`), the eta bodies are the application nodes
+   `tApp na sA sB A B n x` and `tApp na sA s' A (tUp sB s' B) n x`, whose
+   normal forms are `nfApp` nodes differing in the codomain sort (`sB` vs
+   `s'`) and codomain (`nB` vs `nfUp sB s' nB`); `nfApp` compares both
+   strictly. Yet the two nodes are declaratively convertible: with
+   `h := tLambda na sA sB A B (tApp na sA sB A B n (tRel 0))`, `cumul_η_fun`
+   plus `cumul_beta` give `n ≡ h` at the left product; transported along the
+   typed path to the right product, `cumul_App` at the right node and the
+   relaxed `cumul_beta` (lambda annotations differing from the node's) give
+   `tApp ..s'.. (tUp B) n a ≡ tApp ..sB.. B n a`. The same derivation shows
+   the relaxed nfLambda case is sound. Consequences, awaiting a ruling:
+   (a) the `nfApp` case of `normal_form_eqb` must also compare the codomain
+   sort by relevance and the codomain by `normal_type_el_eqb`;
+   (b) `DeclarativeNeutralInjectivity` is false with lifts: `dna_app`
+   concludes `compare_sort sb sb'` and `B ≡ B'` at `sb` for these two nodes.
+   It would have to conclude relevance agreement of `sb sb'` and a chain
+   between `B` and `B'` (both under the left binder) instead, which is a
+   change beyond adding lift cases. `Property2App` is unaffected.
+   APPLIED (2026-11-03): (a) is applied (`normal_form_eqb`'s nfApp case,
+   `PCUICNormalForms.v`; soundness in `PCUICNormalSound.v` and
+   `PCUICComputationalNormalComparison.v` through `DeepTypeBothAt` /
+   `CompTypeBothAt`, the pair of the strict comparison and the el-upper
+   comparison; completeness readers in `PCUICNormalComplete.v`,
+   `PCUICNormalAppInjectivity.v`, `PCUICNormalCongruenceComplete.v` lift
+   their strict codomain equalities with `normal_form_eqb_el`). (b) is
+   approved in principle; its consumers are the sites listed in note 19.
+   APPLIED (2026-11-03): (b) is applied. `dna_app`
+   (`PCUICNormalInjectivity.v`) now has the premises
+   `relevance_of_sort sb = relevance_of_sort sb'` and
+   `Chain Σ (Γ ,, vass na sa A) B B'` in place of `compare_sort Σ Conv sb sb'`
+   and the codomain conversion at `tSort sb`; `declarative_neutral_app_left`
+   returns them. The producer `normal_ctx_bridge_declarative_agreement`
+   (`PCUICNormalComparisonInduction.v`) moves the chain across the bridge
+   with the new `normal_ctx_bridge_chain_app` (a chain under `Δ ,,, Θ` is a
+   chain under `Γ ,,, Θ`, by `normal_ctx_bridge_cumul_app` on each step and
+   `normal_ctx_bridge_typing_app_reverse` on each raise or lower). The
+   consumers `neutral_app_comparison_from_declarative_agreement`,
+   `neutral_app_comparison_from_full_injectivity` and
+   `structural_neutral_agreement_comparison` (`PCUICNormalAppInjectivity.v`)
+   take a codomain hypothesis that turns the chain into
+   `normal_type_el_eqb Σ sb nB sb' mB = true` (the structural instance uses
+   `structural_chain_el_comparison_complete`, note 20); the step
+   `neutral_app_declarative_comparison_step` (`PCUICNormalComparisonSteps.v`)
+   takes an extra `el_comparison_below Σ bound` hypothesis for the codomain.
+   `comp_neutral_app_comparison` and the `PCUICQuotReductRetyping.v`
+   destructs do not depend on the changed components.
+
+19. (2026-11-03) RULING (i), recorded: the soundness lambda step
+   (`normal_whnf_lambda_context_comparison_step`,
+   `comp_whnf_lambda_comparison`) needs a `Chain` between the two products
+   built through a common upper sort `U := Sort.sup (sort_of_product sa sb)
+   (sort_of_product sa' sb')` (`cumul_up_Prod` on each side, `cumul_Prod` at
+   the lifted codomains in the middle), which needs the core sorts of the
+   codomain forms to compare; so `el_gen` carries the sorts of both forms
+   (`normal_type_el_eqb Σ s n s' m`) and `DeepTypeElUpperAt` returns a common
+   lower bound of the two sorts plus the lifted conversion at every common
+   upper sort.
+   PROVED (2026-11-03, note 20) the el-completeness lemma: "a `Chain` under
+   the left binder between the codomains, with derivations at `sb` and `sb'`,
+   gives `normal_type_el_eqb Σ sb nB sb' mB = true`". Original sketch: from the chain
+   between the whnf reducts, `chain_lagree` (`PCUICChainCollapse.v`) gives
+   `lagree`; the core case compares the stripped forms with
+   `type_comparison_below` at the conversion's sort (`el_gen_strip_l`,
+   `el_gen_generic`, sort agreement by `sort_of_type_compare`); the product
+   case recurses on the codomain after weakening the chain under the left
+   binder (a chain weakening lemma is needed; `lagree_prod` gives the
+   codomain chains at every instance, instantiate at `tRel 0` and use
+   `normal_lift_subst_rel0`); binder relevance agreement comes from the sort
+   agreement through `j_vass_s`. Its consumers (all the former
+   `chain_comparison_at_sort` uses, removed with note 11):
+   `PCUICNormalComparisonSteps.v` 607 and 739 (lambda steps; the body
+   conversion then goes through `normal_app_codomain_transport` with the
+   codomain chain instead of `normal_eta_app_component_transport`), 984
+   (record step: the right whnf type may be a lifted inductive, to check),
+   2757 (context declaration types: use the declaration conversion of the
+   context comparison, if it carries one, since the chain alone does not give
+   a strict `normal_form_eqb`), 3271 and 3292 (irrelevant case tests: a chain
+   between the case types does not give the strict comparison of the tests;
+   if the tests are compared strictly this is a rule question),
+   `PCUICNormalComparisonInduction.v` 361 (spine product agreement through
+   `chain_product_collapse`) and 1267 (`comparison_assigned_inductive_head`
+   is FALSE as stated with lifts: `t : tUp s s' (tInd i u params)` is whnf
+   and `t : tInd i u params` by `cumul_Raise`; it must conclude
+   `lift_core A = tInd i u' params'`).
+
+20. (2026-11-03) The el-completeness lemma of note 19 is
+   `chain_el_comparison_complete_in` in `PCUICNormalStructuralComplete.v`
+   (section `StructuralCompleteness`, context `wfΣ hNorm hInj`). It is
+   parameterized by a class `P : normal_form -> Type` of left forms with four
+   closure hypotheses: `P` passes under `nfUp` and to both children of
+   `nfProd`; a whnf transport oracle `whnfP` (a `P`-form with `nf_el_core`
+   true, certified whnf under `Γ`, is whnf under any bridged `Δ`); and a
+   strict comparison oracle `compP` (`P`-forms compare by `normal_form_eqb`
+   from a conversion at a sort, across a bridge). Conclusion: for `P n`,
+   `normal_ctx_bridge Σ Γ Δ`, `deep_type Σ Γ A n s`, `deep_type Σ Δ B m s'`,
+   `Chain Σ Γ A B` gives `normal_type_el_eqb Σ s n s' m = true`. Proof by
+   strong induction on `nf_size n`: reduce both sides (`chain_reducts`); a
+   core form uses `chain_bridge_reverse`, `chain_core_right`, the new
+   `deep_type_whnf_lift_core` (stripping the right form's lifts certifies
+   `lift_core B` at `nf_strip_up m` and `nf_core_sort s' m`), `compP`,
+   `conv_sorts_agree` and `el_gen_generic`; `nfUp` lowers the left side with
+   `chain_raise` (`deep_type_whnf_up_inv`, `certified_whnf_up_body`);
+   `nfProd` uses `chain_product_right`, `deep_type_whnf_product_inv`,
+   `chain_product_collapse` (domains), `chain_product_codomains` (codomain
+   chain under the left binder), `conv_sorts_agree`, `chain_sort_relevance`
+   (codomain relevance from the domain conversion), the new
+   `vass_tip_relevance` (binder relevance from the context), and
+   `el_gen_prod_intro`. Instances: `structural_chain_el_comparison_complete`
+   (`P := structural_type_form`, oracles `deep_type_whnf_structural_head` and
+   `structural_type_comparison_complete`), used by
+   `structural_neutral_agreement_comparison`; the size-bounded instance
+   (`P := fun n => nf_size n < bound`, whnf oracle through
+   `certified_neutral_whne_bridge` for neutral cores, sorts and inductives
+   being whnf everywhere, comparison oracle `type_comparison_below`) is the
+   `el_comparison_below Σ bound` consumed by the lambda and application
+   steps; it is still to be built in `PCUICNormalComparisonInduction.v`.
+
+21. (2026-11-03) STOP, rule question, found while recompiling
+   `PCUICNormalComparisonSteps.v` after note 18 (b):
+   `spine_entry_declarative_agreement` (`PCUICNormalComparisonSteps.v` 61) is
+   the per-node content of a `dna_app` chain decomposed into an application
+   spine (`declarative_agreement_decompose_app_rec`); it recorded
+   `compare_sort Σ Conv aa_scod aa_scod'` and the codomain conversion at
+   `tSort aa_scod`, which `dna_app` no longer supplies, and
+   `spine_declarative_comparison_step` uses them to close the `nfArg` clause
+   of `normal_form_eqb`, which compares codomain sorts with `normal_sort_eqb`
+   and codomains with `normal_form_eqb`. The nfApp counterexample of note 18
+   applies verbatim with a stuck cofixpoint head: `n := mkApps (tCoFix defs
+   idx) args0` typed at `tProd na sA sB A B` and, by `type_Raise` with
+   `cumul_up_Prod`, at `tProd na sA s' A (tUp sB s' B)`; the nodes
+   `tApp na sA sB A B n x` and `tApp na sA s' A (tUp sB s' B) n x` are
+   convertible, and their forms `nfCoFix idx nds (nfCons (nfArg r sA sB nA nB
+   nx) ..)` and `nfCoFix idx nds (nfCons (nfArg r sA s' nA (nfUp sB s' nB) nx)
+   ..)` fail the strict `nfArg` clause. So the comparator is incomplete on
+   spine nodes exactly as it was on `nfApp`. Proposed rule: extend ruling (a)
+   to `nfArg` (compare the codomain sort by relevance and the codomain by
+   `normal_type_el_eqb`, fields kept), with `spine_entry_declarative_agreement`
+   restated like `dna_app` (relevance agreement and a `Chain` under the left
+   binder) and `spine_declarative_comparison_step` taking
+   `el_comparison_below`. Cost: `normal_form_eqb` (`PCUICNormalForms.v`),
+   `PCUICNormalFormEquality.v`, `PCUICNormalRenaming.v`, the spine soundness
+   in `PCUICNormalSound.v` (`spine_comparison_sound`,
+   `deep_spine_comparison`, the `nj_spine` clause of the sound-form table,
+   mirroring `DeepTypeBothAt`) and `PCUICComputationalNormalComparison.v`
+   (`comp_spine_comparison_sound` and its users), and the fix and cofix
+   completeness steps. RULED (2026-11-03): ruling (a) extended to `nfArg`.
+   Applied: the `nfArg` clause of `normal_form_eqb` compares the codomain sort
+   by relevance and the codomain by `normal_type_el_eqb` (refl/sym/trans and
+   renaming unchanged); `spine_comparison_sound` and
+   `comp_spine_comparison_sound` carry `DeepTypeElUpperAt` /
+   `CompTypeElUpperAt` for the codomain and the spine walks mirror the
+   `nfApp` step (`deep_type_el_upper_chain`, `normal_app_codomain_transport`);
+   the spine uniqueness clauses (`PCUICDeepNormalDeterminism.v`,
+   `PCUICNormalComplete.v`) go through `normal_form_eqb_el`;
+   `spine_entry_declarative_agreement` is restated like `dna_app` and
+   `spine_declarative_comparison_step`, the four cofix steps and the two
+   neutral fix steps take `el_comparison_below`.
+
+23. (2026-11-03) STOP, rule question, found while closing the last two
+   `chain_comparison_at_sort` sites of `PCUICNormalComparisonSteps.v`
+   (`branches_declarative_comparison_step`, the `nfBranch` type field, and the
+   right test of `irrelevant_case_guard_declarative_comparison_step`; the left
+   test now closes from a real conversion,
+   `declarative_neutral_case_result_types` over
+   `case_result_types_assembled` in `PCUICNormalSound.v`). Both sites compare
+   the two branch types STRICTLY from a typing-uniqueness `Chain`. A chain does
+   not give a conversion, and `el_comparison_below` gives only
+   `normal_type_el_eqb`, which the strict `nfProd` clause of
+   `normal_form_eqb` (codomain sort by `normal_sort_eqb`, codomain by
+   `normal_form_eqb`) does not follow from. The strictness is itself
+   incomplete, not only at chains: with `S := sort_of_product sA sB` and
+   `sB < S` (say `A : Type1`, `B : Type0`), `cumul_up_refl` gives
+   `tUp S S (tProd na sA sB A B) ≡ tProd na sA sB A B : tSort S` and
+   `cumul_up_Prod` (with `s' := S`) gives `tUp S S (tProd na sA sB A B) ≡
+   tProd na sA S A (tUp sB S B) : tSort S`, so the two products are
+   convertible at `tSort S`, both whnf, and their forms `nfProd r sA sB nA nB`
+   and `nfProd r sA S nA (nfUp sB S nB)` fail the strict `nfProd` clause.
+   Taking them as the two case returns makes two convertible cases whose
+   branch types (and `nfBranch` type fields, and irrelevant right tests) have
+   strictly different forms. The same pair refutes the injectivity assumption
+   `Property1` as stated: `dtca_Prod` demands `compare_sort Σ Conv sB sB'`
+   and a codomain conversion at `tSort sB`, which this pair violates, so the
+   claim of this file that "`A` and `tUp s s' A` are never related by
+   cumulSpec0" does not protect `dtca_Prod` (the relation is between two
+   products at one sort). Proposed rule (the product analogue of rulings (a)
+   and (b)): the `nfProd` clause of `normal_form_eqb` compares the codomain
+   sort by relevance and the codomain by `normal_type_el_eqb`; `dtca_Prod`
+   concludes relevance agreement of the codomain sorts and
+   `Chain Σ (Γ ,, vass na sA A) B B'` like `dna_app`;
+   `type_product_declarative_comparison_step` takes `el_comparison_below`.
+   With that, "el at equal sorts implies strict" holds (`dn_type_up` forbids
+   trivial lifts and `dn_step_up` merges nested ones, so a top `nfUp` only
+   faces a top `nfUp`), and both sites close from `el_comparison_below` plus
+   `normal_sort_eqb` of the two case sorts, with no change to `nfBranch`.
+   Alternative without a rule change: a `case_branch_type_conv` lemma
+   (branch types of two predicates related by `cumul_predicate` convert at
+   `tSort ps`, needing the lifted-predicate reading of
+   `case_branch_type_gen`, `conv_subslet2` for the instantiated constructor
+   indices and the constructor congruence), but it only restores completeness
+   relative to the refutable `dtca_Prod`. Not applied: awaiting the ruling.
+   State: the working copy of `PCUICNormalComparisonSteps.v` still references
+   the removed `chain_comparison_at_sort` at these two sites and does not
+   compile; everything before it in the build order compiles.
+   RULED (user, 2026-11-03): the proposed rule, including the restatement
+   of the open statement `Property1` through `dtca_Prod`. Application in
+   progress: the `nfProd` clause of `normal_form_eqb` is relaxed and
+   `PCUICNormalForms.v`, `PCUICNormalFormEquality.v`,
+   `PCUICNormalRenaming.v`, `PCUICDeepNormalDeterminism.v` compile.
+   STOP (2026-11-03), found while repairing `PCUICNormalSound.v`: the
+   relaxed clause as ruled breaks the ASSUMPTION-FREE soundness of
+   telescope spines. `DeepNormalContextComparisonAt n` (strict `eqb` of two
+   deep normal forms plus `t : T` gives `t ≡ u : T`) is false at term-level
+   products: `t := tProd na sA sB A B : tSort (sort_of_product sA sB)` and
+   `u := tProd na sA sB' A (tUp sB sB' B) : tSort (sort_of_product sA sB')`
+   with `sB < sB'` of one relevance pass the relaxed clause, and
+   `cumul_typing` makes any `t ≡ u : T` type `u` at `T`, which fails when
+   the two product sorts differ. The sound hypothesis is that the two
+   normal types are el-equal (sorts of products then agree); `nfArg` records
+   the argument type, so application spines supply it, but `nfCons` of a
+   telescope spine (`dn_args_ass`) records no type, and the two telescope
+   entries `Ξ_i[a_<i]` and `Ξ'_i[b_<i]` are related only through the
+   previous arguments; relating their normal forms (or their sorts, when
+   they reduce to sorts) is the completeness direction and needs `hInj`.
+   So under the ruling as stated, `deep_normal_comparison_sound` is not
+   provable without an assumption (the sort agreement is true but only by
+   confluence). Proposed amendment: the `nfProd` clause of `normal_form_eqb`
+   ALSO compares the product sorts, `normal_sort_eqb (sort_of_product sa sb)
+   (sort_of_product sa' sb')`, keeping the relevance test and the `el_gen`
+   codomain; the `nfProd` clause of `el_gen` is unchanged (no product sort
+   test, el is up to lifts). Then two term-level products that pass the
+   clause sit at one sort `S`, `cumul_up_refl` erases both lifts of the
+   chain through `U := S` (`deep_type_el_prod_upper`), and soundness is
+   assumption-free with the old `DeepNormalContextComparisonAt` and
+   `DeepTypeContextComparisonAt`; `el_eqb_strict_at_sort` still holds
+   (`dn_type_prod` pins `S ≈ sort_of_product sA sB` on both sides);
+   completeness at term level holds since two products convertible at
+   `tSort S` are both certified with `S ≈` their product sort.
+   RULED (user, 2026-11-03): the amendment is approved. Applied: the
+   `nfProd` clause of `normal_form_eqb` tests `eqb r r'`, the domain sorts,
+   the two product sorts, the codomain relevances, the domains strictly and
+   the codomains by `el_gen` (`PCUICNormalForms.v`); `el_eqb_strict_at_sort`
+   (`PCUICNormalStructuralComplete.v`) is proved; `PCUICNormalSound.v` keeps
+   `DeepTypeContextComparisonAt`/`DeepNormalContextComparisonAt` unchanged
+   and reaches the strict product comparison from `deep_type_el_prod_upper`
+   through `deep_type_upper_context_comparison` (collapse at `U := S`, both
+   lifts erased by `cumul_up_refl`); the dead `normal_product_comparison_step`
+   and `deep_type_product_whnf_comparison_step` are removed;
+   `PCUICComputationalNormalComparison.v` mirrors this with
+   `comp_type_upper_comparison`, `comp_type_product_comparison` and
+   `comp_whnf_product_comparison` taking the codomain as `CompTypeElUpperAt`.
+   `dtca_Prod` now concludes `relevance_of_sort sB = relevance_of_sort sB'`
+   and `PbChain pb Σ (Γ ,, vass na sA A) B B'`, where `PbChain pb` (defined
+   in `PCUICNormalInjectivity.v`) is `Chain` with its conversion steps at
+   `pb` (`pbchain_chain : PbChain Conv -> Chain`, `chain_pbchain`); the
+   codomain is at `pb` because `cumul_Prod` compares codomains at `pb`, and
+   every external use of `Property1` is at `Conv`, where the conclusion is
+   the `Chain` of ruling (b). `property1_product_injective` returns the
+   relevance agreement and the `Chain`. Consumers: `lagree_conv`
+   (`PCUICChainCollapse.v`) substitutes the codomain chain with the new
+   `chain_substitution_0`; `obs_products_agree`
+   (`PCUICProductSortAgreement.v`); `conv_app_step` and `prod_cod_chain`
+   (`PCUICQuotReductRetyping.v`) take and return chains, collapsing with
+   `chain_product_collapse`/`chain_product_codomains` and rebuilding the
+   application through `normal_app_codomain_transport` (the earlier claim of
+   note 18 that the Quot retyping destructs did not depend on the changed
+   components no longer holds for products);
+   `structural_type_comparison_complete` is now derived from
+   `chain_el_comparison_complete_in` (whose comparison oracle `compP` is
+   restricted to `nf_el_core` forms, `structural_core_comparison_complete`)
+   plus `conv_sorts_agree` and `el_eqb_strict_at_sort`; the determinism
+   product cases read the codomain through `normal_form_eqb_el`.
+   The two case sites are closed: `branches_declarative_comparison_step`
+   takes `normal_sort_eqb Σ p.(psort) p'.(psort) = true` (from `dna_case`
+   at the caller), the branch type typings at the predicate sorts on both
+   sides, and `el_comparison_below`; the branch types compare up to lifts
+   by the el completeness and are made strict by `el_eqb_strict_at_sort`
+   at the sorts, which agree by `conv_sorts_agree`; the right test of
+   `irrelevant_case_guard_declarative_comparison_step` is closed the same
+   way; `nfBranch` stays strict. `type_product_declarative_comparison_step`
+   takes `el_comparison_below`.
+   Internal restatements in `PCUICNormalComparisonInduction.v` (no exported
+   theorem changes): `el_comparison_below_of_type bound` is the size bounded
+   instance of `chain_el_comparison_complete_in` (`P := fun n => nf_size n <
+   bound`, whnf oracle `certified_neutral_whne_bridge`, comparison oracle the
+   strict `type_comparison_below`); it feeds every step that takes
+   `el_comparison_below`. `canonical_type_head` gained `cth_up` (a stuck
+   lift read as a term of its sort is a canonical type head); its comparison
+   step `type_up_declarative_comparison_step` (`PCUICNormalComparisonSteps.v`)
+   lowers the lift onto a chain, compares the body up to lifts and makes the
+   result strict with `el_eqb_strict_at_sort`. `certified_type_shape` has a
+   third alternative for a top `nfUp`. Ruling C: `comparison_assigned_inductive_head`
+   concludes `∑ u' params', lift_core A = tInd i u' params'` (the stored
+   type may be a stuck lift over the inductive; proof by `chain_lagree`).
+   `comparison_spine_product_argument` uses `chain_product_collapse` and
+   `type_chain_with_sortings`. The positive type of a neutral, a nonrecord
+   constructor (`nonrecord_constructor_positive_reduct`) and the reduct
+   lemmas conclude `positive_under_lift Γ A := ∑ T', declarative_positive_type
+   Σ Γ T' × Chain Σ Γ A T'` (a stuck lift over a positive type), and the
+   no-confusion consumers retype through `positive_under_lift_conv`;
+   `comparison_neutral_whnf_positive_core`, `nonrecord_constructor_whnf_positive_type_core`
+   and `constructor_whnf_relevance_core` are the `is_up A = false` cores.
+   `comparison_proof_form_sort` reads the proof form through a stuck lift
+   (the inner sort is a proposition sort and `leq_sort` preserves it).
+   `quot_eliminator_stuckb f a` packages the stuck test of the two Quot
+   eliminators (`quot_mk_spineb` for `Quot.lift`, `quot_mk_principal_spineb`
+   for `Quot.ind`, matching `dn_whne_quot_lift_stuck`/`dn_whne_quot_ind_stuck`);
+   the prior working copy tested `quot_mk_spineb` for both. The term and
+   constructor shape lemmas and `certified_neutral_whne_bridge` cover
+   `dn_normal_up` (never whne) and `dn_normal_at_up` (inherits from the
+   inner reading). `PCUICNormalComparisonEquivalence.v`'s
+   `certify_computational_projection_step` takes `hNorm`.
+
+22. (2026-11-03) Internal restatements made in `PCUICNormalComparisonSteps.v`
+   while rebuilding it with lifts (none changes an exported theorem):
+   `normal_whnf_canonical_type_sort` returns a sort `R` with
+   `deep_type_whnf Σ Γ t n R` and a retyping `typing u A -> typing u (tSort R)`
+   (the stored sort may be lifted); `cofix_whnf_inductive_type` and
+   `constructor_whnf_inductive_type` conclude a typing at some `tInd` (through
+   lifts) rather than the stored type being that inductive;
+   `cofix_whnf_positive_type` (needs `Sort.is_sprop s = false`) and
+   `cofix_positive_reduct` return a positive type `A0` the term is typed at;
+   `prim_nf_certificate` and `prim_positive_reduct` (in
+   `PCUICNormalComparisonInduction.v`) return the primitive's own type with its
+   whnf certificate at that type; `proof_form_type_irrelevant` concludes
+   `is_irrelevant typing Σ Γ A` (the lifted stored type is still irrelevant);
+   `positive_cofix_whnf_form` takes `normalizes` and `injective`; and
+   `normalizes : DeepNormalizationIn Σ` is threaded through every step that
+   calls these (`/tmp/claude-1004/liftscripts/thread_normalizes.py` did the
+   threading to a fixpoint).
 
 ---
 
@@ -1537,7 +1922,7 @@ it at `8571bf412`.
 | --- | --- |
 | `wf Σ` | The environment is well formed. |
 | `DeepNormalizationIn Σ` | A typed term has a certified normalization at a supplied sort of its type (unary). |
-| `Property1 Σ` | Two sorted weak head normal types related at a sort agree on their head (1.5). |
+| `Property1 Σ` | Two sorted weak head normal types related at a sort agree on their head; at products the domains convert at the comparison's sort and the codomains are related by a chain of conversions and lifts under the binder (1.5, 1.12 note 23). |
 | `DeclarativeComparisonInjectivity Σ` | Injectivity of opaque neutral heads at positive types, and of coinductive constructors (section 2). |
 
 Normalization is assumed, not proved.

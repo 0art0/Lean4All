@@ -110,44 +110,72 @@ Lemma vass_relevance {Γ} {na : aname} {A s} :
   lift_typing typing Σ Γ (j_vass_s na A s) -> relevance_of_sort s = binder_relevance na.
 Proof. intros [_ [s0 [_ [[e er]]]]]. cbn in *. subst. exact er. Qed.
 
-Lemma conv_app_step {Γ na sA sB A B f a U na' na'' sA' sB' A' B' f' a' S} :
+(** A single conversion is a chain. *)
+Lemma chain_of_conv {Γ X Y s} :
+  cumulSpec0 typing Σ Γ Conv X Y (tSort s) -> Chain Σ Γ X Y.
+Proof. intro c. exact (chain_cons (existT _ s c) (chain_nil _ _ _)). Qed.
+
+(** An application step along a chain of products: the two application
+    nodes carry the annotations of their own products, which agree in
+    binder and domain and whose codomains are chain related, so the node
+    with the left annotations is first compared at its own annotations and
+    then re-annotated through [normal_app_codomain_transport]. *)
+Lemma conv_app_step {Γ na sA sB A B f a U na' na'' sA' sB' A' B' f' a'} :
   Σ ;;; Γ |- tApp na sA sB A B f a : U ->
   Σ ;;; Γ |- f' : tProd na' sA' sB' A' B' ->
-  cumulSpec0 typing Σ Γ Conv (tProd na sA sB A B) (tProd na'' sA' sB' A' B') (tSort S) ->
+  Chain Σ Γ (tProd na sA sB A B) (tProd na'' sA' sB' A' B') ->
   cumulSpec0 typing Σ Γ Conv f f' (tProd na sA sB A B) ->
   cumulSpec0 typing Σ Γ Conv a a' A ->
   cumulSpec0 typing Σ Γ Conv (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') (B {0 := a}).
 Proof.
   intros h hf' hc hff haa.
-  destruct (cumul_typing wfΣ _ _ _ _ _ hc) as [hp hp''].
-  destruct (property1_product_injective hInj Γ na na'' sA sA' sB sB' A A' B B' S S S hp hp'' hc)
-    as [hna [hsA [wfA' [hsB [wfB' [hA hB]]]]]].
+  destruct (cumul_typing wfΣ _ _ _ _ _ hff) as [hf hf'L].
+  destruct (cumul_typing wfΣ _ _ _ _ _ haa) as [ha ha'].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [r hp].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf') as [r' hp'].
+  pose proof (annotated_prod_decl hp) as hj.
+  pose proof (annotated_prod_decl hp') as hj'.
+  pose proof (inversion_Prod_codom hp) as hB.
+  pose proof (inversion_Prod_codom hp') as hB'.
+  destruct (chain_product_collapse wfΣ hNorm hInj hp hc) as [[r0 hA] _].
+  pose proof (chain_product_codomains wfΣ hNorm hInj hp hc) as chB.
+  pose proof (unlift_TypUniv hj) as hAs.
+  pose proof (unlift_TypUniv hj') as hA's.
+  pose proof (conv_sorts_agree wfΣ hNorm hInj hAs hA's hA) as eS.
   assert (hna' : eq_binder_annot na na').
-  { pose proof (vass_relevance (annotated_prod_decl hp')) as e1.
-    pose proof (vass_relevance (annotated_prod_decl hp'')) as e2.
+  { pose proof (vass_relevance hj) as e1.
+    pose proof (vass_relevance hj') as e2.
+    pose proof (normal_sort_eqb_relevance _ _ _ eS) as e3.
     unfold eq_binder_annot in *. congruence. }
-  eapply cumul_App; [exact hna'|exact hsA|exact wfA'|exact hsB|exact wfB'
-    |exact (annotated_prod_decl hp)|exact hA|exact hB|exact hff|exact haa].
+  pose proof (typing_wf_local ha) as wfΓ.
+  pose proof (normal_ctx_bridge_vass wfΣ (normal_ctx_bridge_refl wfΓ)
+    (typing_wf_local hB) (typing_wf_local hB') hna'
+    (conversion_retype wfΣ hA hAs) eS) as bridge.
+  pose proof (cumul_App typing Σ Γ Conv na na f f' a a' A A B B sA sA sB sB
+    eq_refl (compare_sort_refl Σ Conv sA)
+    (typing_wf_sort wfΣ hAs)
+    (compare_sort_refl Σ Conv sB) (typing_wf_sort wfΣ hB)
+    hj (cumul_Refl typing Σ Γ Conv A (tSort sA) hAs)
+    (cumul_Refl typing Σ _ Conv B (tSort sB) hB) hff haa) as c1.
+  pose proof (normal_app_codomain_transport wfΣ Γ Γ na na' sA sA' sB sB' A A' B B' f' a'
+    (normal_ctx_bridge_refl wfΓ) bridge hj hB hj' hB' hf'L hf' ha' (chain_sym chB)) as c2.
+  pose proof (conversion_retype wfΣ c2 (cumul_typing wfΣ _ _ _ _ _ c1).2) as c2'.
+  exact (cumul_Trans typing Σ Γ Conv _ _ _ _ (typing_closed_context ha) c1 c2').
 Qed.
 
-(** Converting products convert their codomains at converting arguments. *)
-Lemma prod_cod_conv {Γ na sA sB A B na' sA' sB' A' B' S a a'} :
-  cumulSpec0 typing Σ Γ Conv (tProd na sA sB A B) (tProd na' sA' sB' A' B') (tSort S) ->
+(** Chain related products have chain related codomains at converting
+    arguments. *)
+Lemma prod_cod_chain {Γ na sA sB A B na' sA' sB' A' B' s0 a a'} :
+  Σ ;;; Γ |- tProd na sA sB A B : tSort s0 ->
+  Chain Σ Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
   cumulSpec0 typing Σ Γ Conv a a' A ->
-  cumulSpec0 typing Σ Γ Conv (B {0 := a}) (B' {0 := a'}) (tSort sB).
+  Chain Σ Γ (B {0 := a}) (B' {0 := a'}).
 Proof.
-  intros hc haa.
-  destruct (cumul_typing wfΣ _ _ _ _ _ hc) as [hp hp'].
-  destruct (property1_product_injective hInj Γ na na' sA sA' sB sB' A A' B B' S S S hp hp' hc)
-    as [_ [_ [_ [_ [_ [_ hB]]]]]].
-  destruct (cumul_typing wfΣ _ _ _ _ _ hB) as [hB1 hB2].
+  intros hp hc haa.
   destruct (cumul_typing wfΣ _ _ _ _ _ haa) as [ha ha'].
-  pose proof (substitution_cumulSpec0 (Γ' := [vass na sA A]) (Δ := []) (s := [a])
-    (subslet_ass_tip ha) (typing_wf_local hB1) hB) as x1.
-  cbn in x1.
-  pose proof (conv_subst0 (wfΣ := wfΣ) hB2 ha ha' haa) as x2.
-  exact (cumul_Trans typing Σ Γ Conv _ _ _ _ (typing_closed_context ha) x1 x2).
+  destruct (chain_product_collapse wfΣ hNorm hInj hp hc) as [_ hcod].
+  pose proof (conv_subst0 (wfΣ := wfΣ) (inversion_Prod_codom hp) ha ha' haa) as x1.
+  exact (chain_cons (existT _ _ x1) (hcod a' ha')).
 Qed.
 
 (** A spine on the quotient former is neutral, in the typing-certified sense
@@ -414,18 +442,20 @@ Proof.
   destruct (principal3 hpr) as [pa1 [pa2 [pa3 [ep1 ep2 ep3]]]].
   rewrite ep1 in p1. rewrite hty' in p1.
   pose proof (conversion_retype wfΣ c1 (annotated_app_argument k1)) as c1'.
-  pose proof (conv_app_step k1 m0 p1 cc0 c1') as cs1.
+  pose proof (conv_app_step k1 m0 (chain_of_conv p1) cc0 c1') as cs1.
   pose proof (conversion_retype wfΣ cs1 k1) as cs1'.
-  pose proof (prod_cod_conv p1 c1') as p2. rewrite ep2 in p2. unfold subst1 in p2. simpl in p2. rewrite ?lift0_id in p2.
+  pose proof (prod_cod_chain (annotated_typing_boundary (wfΣ := wfΣ) (annotated_app_head k1)).π2
+    (chain_of_conv p1) c1') as p2. rewrite ep2 in p2. unfold subst1 in p2. simpl in p2. rewrite ?lift0_id in p2.
   pose proof (conversion_retype wfΣ c2 (annotated_app_argument k2)) as c2'.
   pose proof (conv_app_step k2 m1 p2 cs1' c2') as cs2.
   pose proof (conversion_retype wfΣ cs2 k2) as cs2'.
-  pose proof (prod_cod_conv p2 c2') as p3. rewrite ep3 in p3. unfold subst1 in p3. simpl in p3. rewrite ?subst_lift_succ ?lift0_id in p3.
+  pose proof (prod_cod_chain (annotated_typing_boundary (wfΣ := wfΣ) (annotated_app_head k2)).π2
+    p2 c2') as p3. rewrite ep3 in p3. unfold subst1 in p3. simpl in p3. rewrite ?subst_lift_succ ?lift0_id in p3.
   pose proof (conv_app_step hms m2 p3 cs2' (cumul_Refl typing Σ Γ Conv _ _ (annotated_app_argument hms))) as cs3.
   pose proof (conversion_retype wfΣ cs3 hms) as cs3'.
   (* The motive applied to the two spines. *)
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t3) as [rm hpm].
-  pose proof (conv_app_step hredT t3 (cumul_Refl typing Σ Γ Conv _ _ hpm)
+  pose proof (conv_app_step hredT t3 (chain_nil _ _ _)
     (cumul_Refl typing Σ Γ Conv _ _ (annotated_app_head hredT)) cs3') as cm.
   pose proof (conversion_retype wfΣ cm hredT) as cm'.
   pose proof (type_Conv _ _ _ _ _ _ hred (cumul_typing wfΣ _ _ _ _ _ cm').2 cm') as hred'.

@@ -1425,14 +1425,14 @@ Lemma ren_type_neutral {A nA s A' nA' S} :
   certified_derivation Σ (nj_neutral Δ (rename g A) (rename_nf g nA)
     (rename g A') S) ->
   certified_derivation Σ (nj_type Δ (rename g A') (rename_nf g nA') S) ->
-  normal_type_el_eqb Σ (nfSort s) nA' = true ->
+  normal_type_el_eqb Σ (Sort.super s) (nfSort s) S nA' = true ->
   certified_derivation Σ (nj_type_whnf Δ (rename g A) (rename_nf g nA) s).
 Proof.
   intros ht hne hn hA' hs.
   eapply dn_type_neutral; [|exact hne|exact hn|exact hA'|].
   - pose proof (h := nren_typing hr ht). cbn in h. exact h.
   - change (nfSort s) with (rename_nf g (nfSort s)).
-    rw (rename_normal_type_el_eqb (global_ext_constraints Σ) g (nfSort s) nA' (fst (snd hr))).
+    rw (rename_normal_type_el_eqb (global_ext_constraints Σ) g _ (nfSort s) _ nA' (fst (snd hr))).
     exact hs.
 Defined.
 
@@ -2042,7 +2042,7 @@ Lemma ren_normal_cofix {mfix idx decl args i u params md id nds nargs T nI s nT 
     (rename g decl.(dtype)) (map (map_annot_shift rename shiftn g) args)
     (rename_nf g nargs) (rename g T)) ->
   certified_derivation Σ (nj_type Δ (rename g T) (rename_nf g nT) sT) ->
-  normal_type_el_eqb Σ nI nT = true ->
+  normal_type_el_eqb Σ s nI sT nT = true ->
   isSortRel s (relevance_of_sort sT) ->
   certified_derivation Σ (nj_normal_whnf Δ
     (rename g (mkApps (tCoFix mfix idx) args))
@@ -2070,7 +2070,7 @@ Proof.
   - cbn [map_def dtype]. exact hsp.
   - exact hT.
   - cbn [rename_case_data].
-    rw (rename_normal_type_el_eqb (global_ext_constraints Σ) g nI nT (fst (snd hr))).
+    rw (rename_normal_type_el_eqb (global_ext_constraints Σ) g _ nI _ nT (fst (snd hr))).
     exact hnf.
   - exact hss.
 Defined.
@@ -2409,7 +2409,7 @@ Lemma ren_normal_neutral {t A n nA s A' nA' s'} :
   certified_derivation Σ (nj_neutral Δ (rename g t) (rename_nf g n)
     (rename g A') s') ->
   certified_derivation Σ (nj_type Δ (rename g A') (rename_nf g nA') s') ->
-  normal_type_el_eqb Σ nA nA' = true ->
+  normal_type_el_eqb Σ s nA s' nA' = true ->
   relevance_of_sort s = relevance_of_sort s' ->
   certified_derivation Σ (nj_normal_whnf Δ (rename g t) (rename_nf g n)
     (rename g A) (rename_nf g nA) s).
@@ -2420,7 +2420,7 @@ Proof.
   - destruct A; cbn; try exact I; exact hprod.
   - intros i u args md id e hd. destruct A; cbn in e; try discriminate e.
     inversion e; subst. exact (heta _ _ _ md id eq_refl hd).
-  - rw (rename_normal_type_el_eqb (global_ext_constraints Σ) g nA nA' (fst (snd hr))).
+  - rw (rename_normal_type_el_eqb (global_ext_constraints Σ) g _ nA _ nA' (fst (snd hr))).
     exact hnf.
   Unshelve.
   (* the two irrelevant-match rules leave their renaming shelved *)

@@ -352,7 +352,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type Γ A' nA' S) ->
     normal_derivation (nj_whne Γ A) ->
     normal_derivation (nj_neutral Γ A nA A' S) ->
-    normal_type_el_eqb Σ (nfSort s) nA' = true ->
+    normal_type_el_eqb Σ (Sort.super s) (nfSort s) S nA' = true ->
     normal_derivation (nj_type_whnf Γ A nA s)
 | dn_normal_red Γ t t' A A' n nA s :
     normal_derivation (nj_red_type Γ A A' s) ->
@@ -467,7 +467,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type Γ T nT sT) ->
     (* The declared type may carry lifts the stored one lacks: the forms
        agree up to lifts, so only the relevance of the sorts agrees. *)
-    normal_type_el_eqb Σ nI nT = true ->
+    normal_type_el_eqb Σ s nI sT nT = true ->
     relevance_of_sort s = relevance_of_sort sT ->
     normal_derivation (nj_normal_whnf Γ (mkApps (tCoFix mfix idx) args)
       (nfCoFix idx nds nargs) (tInd i u params) nI s)
@@ -481,7 +481,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       declared_inductive Σ i mdecl idecl -> eta_record idecl = false) ->
     normal_derivation (nj_neutral Γ t n A' s') ->
     normal_derivation (nj_type Γ A' nA' s') ->
-    normal_type_el_eqb Σ nA nA' = true ->
+    normal_type_el_eqb Σ s nA s' nA' = true ->
     normal_derivation (nj_normal_whnf Γ t n A nA s)
 | dn_neutral_rel Γ i decl s nA :
     nth_error Γ i = Some decl ->
@@ -651,7 +651,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type Γ a.(aa_dom) nA a.(aa_sdom)) ->
     normal_derivation (nj_type (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
       a.(aa_cod) nB a.(aa_scod)) ->
-    normal_type_el_eqb Σ nT
+    normal_type_el_eqb Σ sT nT (Sort.sort_of_product a.(aa_sdom) a.(aa_scod))
       (nfProd a.(aa_name).(binder_relevance) a.(aa_sdom) a.(aa_scod) nA nB) = true ->
     normal_derivation (nj_normal Γ a.(aa_arg) narg a.(aa_dom) nA a.(aa_sdom)) ->
     (* The spine continues at the codomain of the product the incoming type

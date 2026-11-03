@@ -267,11 +267,11 @@ Lemma neutral_app_comparison_from_declarative_agreement
   (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
     @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
-    cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ->
+    Chain Σ (Γ ,, vass na sa A) B B' ->
     forall nB mB,
       deep_type Σ (Γ ,, vass na sa A) B nB sb ->
       deep_type Σ (Γ ,, vass na' sa' A') B' mB sb' ->
-      normal_form_eqb Σ nB mB = true) ->
+      normal_type_el_eqb Σ sb nB sb' mB = true) ->
   (cumulSpec0 typing Σ Γ Conv a b A ->
     forall narg marg nA mA,
       deep_normal Σ Γ a narg A nA sa ->
@@ -281,16 +281,12 @@ Lemma neutral_app_comparison_from_declarative_agreement
 Proof.
   intros ordinary ordinary' converted left right
     headComplete domainComplete codomainComplete argComplete.
-  dependent destruction converted.
-  rename e into binders, c into domainSort, c0 into codomainSort,
-    c1 into domains, c2 into codomains, c3 into heads, c4 into args.
-  match goal with h : declarative_neutral_agree Σ Γ f g |- _ =>
-    pose proof h as headAgreement
-  end.
+  destruct (declarative_neutral_app_left converted)
+    as (na'' & sa'' & sb'' & A'' & B'' & g' & b' & node & binders & domainSort
+        & codomainSort & domains & codomains & heads & args & headAgreement).
+  noconf node.
   assert (equalDomainSort : normal_sort_eqb Σ sa sa' = true).
   { apply normal_sort_eqb_spec. exact domainSort. }
-  assert (equalCodomainSort : normal_sort_eqb Σ sb sb' = true).
-  { apply normal_sort_eqb_spec. exact codomainSort. }
   assert (equalBinder : (na.(binder_relevance) == na'.(binder_relevance)) = true).
   { unfold eq_binder_annot in binders. now rw binders eqb_refl. }
   destruct (normal_derivation_neutral_app_form _ left ordinary)
@@ -314,8 +310,8 @@ Proof.
   pose proof (headComplete _ _ _ _ _ _ head head' headAgreement heads) as headEqual.
   pose proof (argComplete args _ _ _ _ arg arg') as argumentEqual.
   cbn [normal_form_eqb].
-  now rw equalBinder equalDomainSort equalCodomainSort
-    domainEqual codomainEqual headEqual argumentEqual.
+  now rw equalBinder equalDomainSort domainEqual headEqual argumentEqual
+    codomainSort codomainEqual eqb_refl.
 Qed.
 
 (** Full source injectivity gives the application step at every positive
@@ -337,11 +333,11 @@ Lemma neutral_app_comparison_from_full_injectivity
   (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
     @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
-    cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ->
+    Chain Σ (Γ ,, vass na sa A) B B' ->
     forall nB mB,
       deep_type Σ (Γ ,, vass na sa A) B nB sb ->
       deep_type Σ (Γ ,, vass na' sa' A') B' mB sb' ->
-      normal_form_eqb Σ nB mB = true) ->
+      normal_type_el_eqb Σ sb nB sb' mB = true) ->
   (cumulSpec0 typing Σ Γ Conv a b A ->
     forall narg marg nA mA,
       deep_normal Σ Γ a narg A nA sa ->
@@ -383,11 +379,11 @@ Lemma neutral_app_comparison_from_components
   (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
     @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
-    cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ->
+    Chain Σ (Γ ,, vass na sa A) B B' ->
     forall nB mB,
       deep_type Σ (Γ ,, vass na sa A) B nB sb ->
       deep_type Σ (Γ ,, vass na' sa' A') B' mB sb' ->
-      normal_form_eqb Σ nB mB = true) ->
+      normal_type_el_eqb Σ sb nB sb' mB = true) ->
   (cumulSpec0 typing Σ Γ Conv a b A ->
     forall narg marg nA mA,
       deep_normal Σ Γ a narg A nA sa ->
@@ -403,10 +399,12 @@ Proof.
     ordinary ordinary' neutral neutral' converted) as [heads args].
   destruct (deep_product_agreement annotationAgreement)
     as [binders [domainSort [domainWf [codomainSort [codomainWf [domains codomains]]]]]].
+  pose proof (pbchain_chain codomains) as codomainChain.
   assert (equalDomainSort : normal_sort_eqb Σ sa sa' = true).
   { apply normal_sort_eqb_spec. exact domainSort. }
-  assert (equalCodomainSort : normal_sort_eqb Σ sb sb' = true).
-  { apply normal_sort_eqb_spec. exact codomainSort. }
+  assert (equalCodomainRel :
+    (relevance_of_sort sb == relevance_of_sort sb') = true).
+  { now rw codomainSort eqb_refl. }
   assert (equalBinder : (na.(binder_relevance) == na'.(binder_relevance)) = true).
   { unfold eq_binder_annot in binders. now rw binders eqb_refl. }
   destruct (normal_derivation_neutral_app_form _ left ordinary)
@@ -425,13 +423,13 @@ Proof.
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ cod))
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ cod'))
     binders (sconv_conv domains) equalDomainSort) as contextBridge.
-  pose proof (codomainComplete contextBridge (sconv_conv codomains)
+  pose proof (codomainComplete contextBridge codomainChain
     _ _ cod cod') as codomainEqual.
   pose proof (headComplete _ _ _ _ _ _ head head' heads) as headEqual.
   pose proof (argComplete args _ _ _ _ arg arg') as argumentEqual.
   cbn [normal_form_eqb].
-  now rw equalBinder equalDomainSort equalCodomainSort
-    domainEqual codomainEqual headEqual argumentEqual.
+  now rw equalBinder equalDomainSort domainEqual headEqual argumentEqual
+    equalCodomainRel codomainEqual.
 Qed.
 
 (** Projection agreement supplies the declared parameter telescope and
@@ -516,17 +514,19 @@ Proof.
   - intros nf0 mf0 Tf0 Tg0 Sf0 Sg0 head0 head1 _.
     exact (normal_derivation_determinism wfΣ hNorm hInj _ head0 _ _ _ head1).1.
   - intros domains nf0 mf0 s0 s1 dom0 dom1.
-    pose proof (structural_type_comparison_complete wfΣ hInj _ domainShape
+    pose proof (structural_type_comparison_complete wfΣ hNorm hInj _ domainShape
       _ _ _ _ _ _ _ _
       (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ dom)))
       dom dom1 domains) as agrees.
     exact (normal_form_eqb_trans _ _ _ _
       (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj dom dom0).1) agrees).
   - intros bridge codomains nf0 mf0 cod0 cod1.
-    pose proof (structural_type_comparison_complete wfΣ hInj _ codomainShape
-      _ _ _ _ _ _ _ _ bridge cod cod1 codomains) as agrees.
-    exact (normal_form_eqb_trans _ _ _ _
-      (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj cod cod0).1) agrees).
+    pose proof (structural_chain_el_comparison_complete wfΣ hNorm hInj _ codomainShape
+      _ _ _ _ _ _ _ bridge cod cod1 codomains) as agrees.
+    refine (normal_type_el_eqb_trans _ _ _ _ _ _ _
+      (normal_form_eqb_el _ _ _ _ _
+        (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj cod cod0).1)
+        (normal_sort_eqb_refl _ _)) agrees).
   - intros arguments nf0 mf0 nA0 mA0 arg0 arg1.
     pose proof (deep_normal_structural_comparison wfΣ hNorm hInj
       argumentShape arg arg1 arguments) as agrees.
@@ -573,17 +573,19 @@ Proof.
         (normal_form_eqb_sym _ _ _ (normal_derivation_determinism wfΣ hNorm hInj _ hf _ _ _ hf0).1)
         equal).
     + intros domains nf0 mf0 s0 s1 dom0 dom1.
-      pose proof (structural_type_comparison_complete wfΣ hInj _ domShape
+      pose proof (structural_type_comparison_complete wfΣ hNorm hInj _ domShape
         _ _ _ _ _ _ _ _
         (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ dom)))
         dom dom1 domains) as equal.
       exact (normal_form_eqb_trans _ _ _ _
         (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj dom dom0).1) equal).
     + intros bridge codomains nf0 mf0 cod0 cod1.
-      pose proof (structural_type_comparison_complete wfΣ hInj _ codShape
-        _ _ _ _ _ _ _ _ bridge cod cod1 codomains) as equal.
-      exact (normal_form_eqb_trans _ _ _ _
-        (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj cod cod0).1) equal).
+      pose proof (structural_chain_el_comparison_complete wfΣ hNorm hInj _ codShape
+        _ _ _ _ _ _ _ bridge cod cod1 codomains) as equal.
+      refine (normal_type_el_eqb_trans _ _ _ _ _ _ _
+        (normal_form_eqb_el _ _ _ _ _
+          (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj cod cod0).1)
+          (normal_sort_eqb_refl _ _)) equal).
     + intros arguments nf0 mf0 nA0 mA0 arg0 arg1.
       assert (equal : normal_form_eqb Σ narg mf0 = true).
       { destruct argShape as [narg argShape|proposition].
@@ -678,7 +680,7 @@ Corollary structural_neutral_type_comparison_iff
 Proof.
   intros shape left right. split.
   - intro equal.
-    exact (normal_derivation_comparison_sound wfΣ _ left
+    exact ((normal_derivation_comparison_sound wfΣ _ left).1
       Γ Γ A B m S S'
       (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ left)))
       left right equal).

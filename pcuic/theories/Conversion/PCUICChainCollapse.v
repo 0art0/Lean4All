@@ -20,7 +20,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEqual
   PCUICGlobalEnv PCUICWfUniverses PCUICClosedTyp PCUICLiftSubst PCUICUnivSubst
   PCUICConversionBoundary PCUICAnnotatedCumulTyping
   PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAnnotatedSpine
-  PCUICAnnotatedTypingBoundary PCUICSubstitution PCUICSubslet PCUICTelescopeWf.
+  PCUICAnnotatedTypingBoundary PCUICSubstitution PCUICSubslet PCUICTelescopeWf PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalForms PCUICNormalSyntax PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalSound.
@@ -202,6 +202,24 @@ Proof.
   rewrite <- e. assumption.
 Qed.
 
+(** A chain under a binder substitutes along a term of the binder's type. *)
+Lemma chain_substitution_0 {Γ na sA A a B B'} :
+  typing Σ Γ a A ->
+  Chain Σ (Γ ,, vass na sA A) B B' ->
+  Chain Σ Γ (B {0 := a}) (B' {0 := a}).
+Proof.
+  intros ha ch.
+  induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
+  - apply chain_nil.
+  - eapply chain_cons; [|exact IH]. exists s.
+    exact (substitution_cumulSpec0 (Γ' := [vass na sA A]) (Δ := []) (s := [a])
+      (subslet_ass_tip ha) (typing_wf_local (cumul_typing wfΣ _ _ _ _ _ st).1) st).
+  - pose proof (substitution0 h ha) as h'. cbn in h'.
+    cbn in IH. exact (chain_raise h' w l IH).
+  - pose proof (substitution0 h ha) as h'. cbn in h'.
+    cbn. exact (chain_lower h' w l IH).
+Qed.
+
 (** (E1) Agreement moves along one conversion between weak-head normal
     forms.  This is the only use of Property 1. *)
 Lemma lagree_conv {Γ W0 T T' S} :
@@ -221,7 +239,7 @@ Proof.
     | H : sconv _ _ _ _ _ |- _ => destruct H as [tA [tA' cA]]
     end.
     match goal with
-    | H : sconv_pb _ _ _ _ _ _ |- _ => destruct H as [tB [tB' cB]]
+    | H : PbChain _ _ _ _ _ |- _ => pose proof (pbchain_chain H) as cB
     end.
     match goal with
     | hd : conv _ _ _ (tSort ?r), hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
@@ -230,9 +248,7 @@ Proof.
       intros a ha;
       pose proof (cumul_typing wfΣ Γ Conv _ _ _ hd) as [_ hA];
       pose proof (type_Conv _ _ _ _ _ _ ha hA hd) as haA;
-      refine (chain_snoc (hcod a ha) _); eexists;
-      exact (substitution_cumulSpec0 (Γ' := [vass _ _ _]) (Δ := []) (s := [a])
-        (subslet_ass_tip haA) (typing_wf_local tB) cB)
+      exact (chain_trans (hcod a ha) (chain_substitution_0 haA cB))
     end.
   - depelim la. core_close hc.
   - depelim la.
@@ -550,6 +566,41 @@ Proof.
     assert (c : conv Γ (tUp sSProp sSProp A) A (tSort sSProp)).
     { apply cumul_up_refl; [exact h|exact w|reflexivity]. }
     eapply cumul_Trans; [exact (typing_closed_context hA)|exact c|exact c'].
+Qed.
+
+(** Two types convertible at some sort have comparable sorts: both are typed
+    at the conversion sort, and sortings of one type are comparable. *)
+Lemma conv_sorts_agree {Γ A B sa sb r} :
+  typing Σ Γ A (tSort sa) -> typing Σ Γ B (tSort sb) ->
+  conv Γ A B (tSort r) -> normal_sort_eqb Σ sa sb = true.
+Proof.
+  intros hA hB c.
+  destruct (cumul_typing wfΣ _ _ _ _ _ c) as [hAr hBr].
+  assert (e1 : normal_sort_eqb Σ sa r = true).
+  { apply normal_sort_eqb_spec. exact (sort_of_type_compare hA hAr). }
+  assert (e2 : normal_sort_eqb Σ r sb = true).
+  { apply normal_sort_eqb_spec. exact (sort_of_type_compare hBr hB). }
+  exact (normal_sort_eqb_trans _ _ _ _ e1 e2).
+Qed.
+
+(** The codomains of chain related products are chain related under the
+    left binder: weaken the chain under that binder, collapse it there, and
+    instantiate the codomains at the bound variable. *)
+Corollary chain_product_codomains {Γ na sA sB A B na' sA' sB' A' B' s0} :
+  typing Σ Γ (tProd na sA sB A B) (tSort s0) ->
+  Chain Σ Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
+  Chain Σ (Γ ,, vass na sA A) B B'.
+Proof.
+  intros h ch.
+  pose proof (typing_wf_local (inversion_Prod_codom h)) as hw.
+  pose proof (chain_weakening_0 wfΣ (Γ' := [vass na sA A]) hw ch) as ch1.
+  pose proof (weakening Σ Γ [vass na sA A] _ _ wfΣ hw h) as h1.
+  cbn in ch1, h1.
+  destruct (chain_product_collapse h1 ch1) as [_ hcod].
+  pose proof (type_Rel Σ _ 0 (vass na sA A) hw eq_refl) as hRel.
+  cbn in hRel.
+  pose proof (hcod _ hRel) as ch2.
+  rw !normal_lift_subst_rel0 in ch2. exact ch2.
 Qed.
 
 End ChainCollapse.
