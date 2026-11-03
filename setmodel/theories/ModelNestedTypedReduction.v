@@ -7,12 +7,13 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityBinderTyping
  PCUICNestedPositivityBinderNormalization.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelGlobal NestedCapturePruning NestedCaptureZeta NestedGenericHeadCaptures
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservedFamily ModelGlobal NestedCapturePruning NestedCaptureZeta NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
  NestedExpansionNumbering NestedGenericCopyCaptures NestedHeadTranslation.
 From Stdlib Require Import ssreflect ssrbool.
 Module ModelNestedTypedReduction (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelGlobal.ModelGlobal Z C.
 Import L.
+Module Observed := ModelNestedObservedFamily.ModelNestedObservedFamily Z.
 Set Default Goal Selector "!".
 (** The unit interpretation is derived from the checked block, before any
     completed recursive model or generated declaration is available. *)
@@ -25,6 +26,81 @@ Proof.
  apply sub_oneS_in_univ. intros x member.
  apply ZFincomp in member. apply in_oneS. exact (sndS member).
 Qed.
+(** Model-facing indices computed for the compiler's nonrecursive unary
+    leaves, at the actual source universe instance and argument prefix. *)
+Section GenericLeafObservations.
+Context {cf : checker_flags} {gc : GuardChecker}
+ (Σ : global_env_ext) (owner : kername) (md : mutual_inductive_body)
+ copy (origin : generic_copy_origin Σ owner md copy)
+ (view : unary_observation_view (gco_body _ _ _ _ origin)).
+Definition nested_generic_observation_parameters g v E :=
+ map (interp g v E) (firstn (gco_block _ _ _ _ origin).(ind_npars) copy.(nncopy_arguments)).
+Definition nested_generic_observation_index g v E :=
+ unary_observation g (gco_block _ _ _ _ origin) (gco_body _ _ _ _ origin)
+   view copy.(nncopy_instance) v (nested_generic_observation_parameters g v E).
+Lemma nested_generic_observation_parameter_count g v E :
+ #|nested_generic_observation_parameters g v E| = (gco_block _ _ _ _ origin).(ind_npars).
+Proof.
+ unfold nested_generic_observation_parameters. rw length_map.
+ apply firstn_length_le. exact (gco_enough _ _ _ _ origin).
+Qed.
+Theorem nested_generic_leaf_source_values g v E x :
+ generic_material_leaf_observation Σ owner md copy origin = Some view ->
+ x ∈ ind_sem g (gco_block _ _ _ _ origin) (gco_body _ _ _ _ origin)
+   copy.(nncopy_instance) v (nested_generic_observation_parameters g v E) ↔
+ (∃ a ∈ nested_generic_observation_index g v E, x ≡ ⟨tag 0;enc [a]⟩).
+Proof.
+ intro computed. apply unary_observation_values.
+ apply nested_generic_observation_parameter_count.
+Qed.
+Theorem nested_generic_leaf_source_factorization g v E g' v' E' :
+ generic_material_leaf_observation Σ owner md copy origin = Some view ->
+ nested_generic_observation_index g v E ≡ nested_generic_observation_index g' v' E' ->
+ ind_sem g (gco_block _ _ _ _ origin) (gco_body _ _ _ _ origin)
+   copy.(nncopy_instance) v (nested_generic_observation_parameters g v E) ≡
+ ind_sem g' (gco_block _ _ _ _ origin) (gco_body _ _ _ _ origin)
+   copy.(nncopy_instance) v' (nested_generic_observation_parameters g' v' E').
+Proof.
+ intros computed same. apply (unary_observation_factorization
+  g _ _ view _ _ _ g' _ _ view); [| |exact same];
+ apply nested_generic_observation_parameter_count.
+Qed.
+Theorem nested_generic_leaf_auxiliary_realization g v E n :
+ generic_material_leaf_observation Σ owner md copy origin = Some view ->
+ nested_generic_observation_index g v E ∈ 𝕍 n ->
+ ind_sem g (gco_block _ _ _ _ origin) (gco_body _ _ _ _ origin)
+   copy.(nncopy_instance) v (nested_generic_observation_parameters g v E) ≡
+ Observed.observed_family n (nested_generic_observation_index g v E).
+Proof.
+ intros computed small. apply ZFext; intros x member.
+ - apply (sndS (Observed.observed_family_values _ _ _)). split; [exact small|].
+   exact (fstS (nested_generic_leaf_source_values g v E x computed) member).
+ - apply (sndS (nested_generic_leaf_source_values g v E x computed)).
+   exact (sndS (fstS (Observed.observed_family_values _ _ _) member)).
+Qed.
+Theorem nested_generic_leaf_source_small g v E n :
+ generic_material_leaf_observation Σ owner md copy origin = Some view ->
+ nested_generic_observation_index g v E ∈ 𝕍 n ->
+ ind_sem g (gco_block _ _ _ _ origin) (gco_body _ _ _ _ origin)
+   copy.(nncopy_instance) v (nested_generic_observation_parameters g v E) ∈ 𝕍 n.
+Proof.
+ intros computed small. refine (transpS (fun family => family ∈ 𝕍 n)
+   (sym (nested_generic_leaf_auxiliary_realization g v E n computed small)) _).
+ exact (Observed.observed_family_small n _ small).
+Qed.
+Theorem nested_generic_leaf_source_elimination g v E (B : ZFSet -> ZFSet) branch :
+ generic_material_leaf_observation Σ owner md copy origin = Some view ->
+ (forall a, a ∈ nested_generic_observation_index g v E -> branch a ∈ B ⟨tag 0;enc [a]⟩) ->
+ forall value, value ∈ ind_sem g (gco_block _ _ _ _ origin) (gco_body _ _ _ _ origin)
+   copy.(nncopy_instance) v (nested_generic_observation_parameters g v E) ->
+ unary_observation_case g (gco_block _ _ _ _ origin) (gco_body _ _ _ _ origin)
+   view copy.(nncopy_instance) v (nested_generic_observation_parameters g v E) branch value ∈ B value.
+Proof.
+ intros computed. apply unary_observation_elimination.
+ apply nested_generic_observation_parameter_count.
+Qed.
+End GenericLeafObservations.
+
 Section CheckedUnitArity.
 Context {cf : checker_flags} univs retro kn (md : mutual_inductive_body) rest
  (wfbase : wf (mk_global_env univs rest retro))

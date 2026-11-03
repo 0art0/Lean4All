@@ -4,7 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubst.
-From MetaRocq.SetModel Require Import NestedGenericMaterialCaptures NestedGenericHeadCaptures
+From MetaRocq.SetModel Require Import NestedUnaryObservations NestedGenericMaterialCaptures NestedGenericHeadCaptures
  NestedGenericHeadCapturesTests NestedGenericCopyCaptures NestedGenericPositivity NestedGenericExpansion
  NestedExpansionNumbering NestedPositivityExpansion NestedMutualSyntax NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualSyntaxTests
  NestedCapturePruning NestedCaptureNonrecursive NestedCaptureMinimalityTests NestedCapturePruningTests.
@@ -306,4 +306,52 @@ Proof. vm_compute. reflexivity. Qed.
 Example ngp_public_erasure_present : isSome (trans_global_env ngp_public_source) = true.
 Proof. vm_compute. reflexivity. Qed.
 Example ngp_public_contains_four_declarations : #|ngp_public_environment.(Ast.Env.declarations)| = 4.
+Proof. vm_compute. reflexivity. Qed.
+
+(** Observation descriptors are computed from the compiler origin, not supplied
+    as semantic factorization premises. Other shapes remain accepted sources. *)
+Example ngp_compiler_observation_is_projection :
+ match generic_material_unary_view _ _ _ _ ngp_origin with
+ | Some view => uov_type _ view = ngp_code (tRel 0)
+ | None => False
+ end.
+Proof. vm_compute. reflexivity. Qed.
+Example ngp_multifield_observation_deferred :
+ unary_observation_extract ngp_capsule_record = None.
+Proof. vm_compute. reflexivity. Qed.
+
+Example ngp_capsule_type_observation_computed :
+ match first_sort_observation_extract ngp_capsule_record with
+ | Some view => fsov_sort _ view = Sort.type0
+ | None => False
+ end.
+Proof. vm_compute. reflexivity. Qed.
+Example ngp_type_observation_cache_unchanged :
+ match first_sort_observation_extract ngp_capsule_record with
+ | Some view => fsov_tail _ view = [vass (mkBindAnn (nNamed "payload") Relevant) ngp_sort (tRel 1)]
+ | None => False
+ end.
+Proof. vm_compute. reflexivity. Qed.
+
+Example ngp_material_leaf_observation_computed :
+ match generic_material_leaf_observation _ _ _ _ ngp_origin with
+ | Some view => uov_type _ view = ngp_code (tRel 0)
+ | None => False
+ end.
+Proof. vm_compute. reflexivity. Qed.
+Example ngm_recursive_material_is_not_a_leaf_observation :
+ generic_material_leaf_observable _ _ _ _ ngm_origin = false.
+Proof. vm_compute. reflexivity. Qed.
+
+(** Generic opening can quantify a recursive residual parameter before the
+    genuine, nonrecursive source field. It must not misclassify that parameter
+    as an extra source-constructor field. *)
+Example ngp_leaf_under_residual_parameter :
+ generic_material_leaf_after _ _ _ _ ngp_origin 1
+  (nec_field nm_name Sort.type0 Sort.type0 (nef_recursive 0 [])
+   (nec_field nm_name Sort.type0 Sort.type0 (nef_closed ngp_material_code) (nec_result []))) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example ngp_actual_recursive_field_not_observed :
+ generic_material_leaf_after _ _ _ _ ngp_origin 0
+  (nec_field nm_name Sort.type0 Sort.type0 (nef_recursive 0 []) (nec_result [])) = false.
 Proof. vm_compute. reflexivity. Qed.

@@ -286,17 +286,20 @@ Tree : Type1 := leaf | node : Outer Tree -> Tree
 
 The public checker accepts the explicitly assembled environment. All four
 blocks satisfy `supported_declb`, so the ordinary independence/recursive-let
-restrictions do not exclude it. This is a target-checker acceptance regression,
-not a claim that source Rocq's conservative positivity checker accepts this
-syntax. Projection metadata and universe bounds are checked normally.
+restrictions do not exclude it. Source Rocq accepts the same example with
+primitive projections, matching the target metadata. It rejects the ordinary-projection version; Lean 4.34.1 rejects
+the nested local parameter. `NestedSourceCaptureKernelTests` preserves both
+Rocq results, an inhabitant of the accepted primitive version, and the phantom
+and beta cases. Projection metadata and universe bounds are checked normally.
 
 At the `Family Tree c` opening, the material constructor still contains the
 neutral `code c`. `ngp_neutral_capture_obstruction` proves every valid
 local-variable mask retains the recursive `c : Capsule Tree`;
 `ngp_material_is_not_block_free` checks this for the actual computed material
 plan. Thus phantom elimination and certified beta/zeta materialization do not
-establish universal block-free local capture feasibility. Rejecting this input
-would narrow acceptance and is not an authorized fix.
+establish universal block-free local capture feasibility. The user explicitly
+chose to preserve the Rocq-accepted primitive-projection case. The proposed rejection policy was removed without committing it; do not
+reinstate it to evade this model obligation.
 
 The remaining construction must represent the nonrecursive observations of
 such values semantically (for example, shape-indexed captures retaining `code`
@@ -306,3 +309,136 @@ finite-signature instantiation, source/container/constructor/case correspondence
 and extension of `only_supported`/consistency are still unproved. The general
 nested model is **not finished**; no conditional model theorem in this branch
 should be reported as completing it.
+
+
+## Primitive-projection scope correction
+
+Testing only ordinary record projections gave the incorrect impression that
+both source kernels reject this example. With `Set Primitive Projections`, Rocq
+accepts it and a concrete inhabitant checks. The user explicitly confirmed that
+this Rocq-accepted case stays in scope. Public acceptance and the unsafe-input
+rejection controls are preserved. Finishing the model requires the semantic
+capture factorization described above; a ban on all recursive local captures
+would exclude a source-kernel-supported input.
+
+
+`ModelNestedProjectionCaptureTests` now verifies that factorization for the
+concrete accepted fixture. `family_payload_independent` proves equality of the
+source `ind_sem` sets whenever the two captured records have equal observed
+codes, for arbitrary owner interpretations and payloads. The derived
+`family_factors_through_code` replaces the captured record by its code and a
+canonical dummy payload for interpreting this family. `observed_code_small`
+derives membership of the observed code in its declared universe from membership
+of the original record in the checked capsule interpretation. The proof uses
+only the existing set model, not a capture-independence or normalization premise.
+This discharges the concrete observation/bound calculation. General extraction
+of such observations, source/copy correspondence, and consistency integration
+remain open; raw compiler captures are not silently replaced by this fixture.
+
+## Observed auxiliary family and concrete source correspondence
+
+`ModelNestedObservedFamily` constructs the one-field auxiliary family using
+`ModelNestedFibres`, with observed types as indices, one constructor kind and
+no recursive positions. All signature obligations are discharged in the module;
+`observed_family_small` bounds each fibre without bounding the union of all
+indices in the same universe. Constructor formation, its computation rule and
+dependent elimination are proved for the resulting fixed point.
+
+The neutral-projection regression now connects this construction to source
+metadata in `ModelNestedProjectionCaptureTests`:
+
+- `family_exact_values` characterizes precisely the source constructor values.
+- `observed_fibre_realizes_source` identifies the auxiliary fibre at `code c`
+  with the source `Family A c` interpretation. Its only source premise is that
+  `c` belongs to the capsule interpretation; `observed_code_small` derives the
+  index bound from that premise.
+- `observed_source_family_small` derives source-family smallness through this
+  equality, without a caller-supplied capture or signature bound.
+- `source_constructor_value`, `source_branch_observation` and
+  `source_case_is_observed` match the original constructor encoding and canonical
+  `ModelInductive` branch/case semantics. `source_case_dependent_elimination`
+  transfers dependent elimination along this correspondence.
+
+This closes the auxiliary-family calculation for the concrete primitive-
+projection example, including source values, smallness and case behavior. It
+preserves the source encoding rather than inserting administrative arguments.
+It does not yet derive observation indices for every generic compiler plan,
+construct the coupled main/container signature for every accepted block, or
+extend the general consistency theorem. Those are still required completion
+gates; neither raw emitter equations nor acceptance have been weakened.
+
+Validation: `make -j8 setmodel`; all fourteen public extracted model-environment
+cases retain their verdicts, including primitive projection acceptance and
+unsafe nonuniform rejection. The auxiliary-family assumption audit matches the
+existing box-fibre theorem; source correspondence adds only the existing
+primitive type assumptions (string/int/float), with no new logical axioms.
+
+### Computed source observations for unary leaves
+
+`NestedUnaryObservations` now computes certified source-metadata views rather
+than asking callers to unfold a particular container. The unary view recognizes
+one informative constructor, one assumption field and no constructor indices.
+The first-sort view recognizes a leading type-valued field with arbitrary
+remaining payload. `ModelInductive` derives exact source values, original
+constructor/branch/case semantics, dependent elimination and factorization across
+different parameter environments from these views. The first-sort view derives
+the decoded type's universe bound from ordinary source-container membership.
+
+`generic_material_leaf_observation` selects the unary view only for a material
+leaf with no owner or active-head occurrence, after accounting for quantified
+residual source parameters. A residual parameter can itself be recursive; it is
+not mistaken for an extra source-constructor field. Other shapes return `None` and
+remain pending model cases; this is not an admission restriction. The optional
+view is computed from the generic origin.
+`generic_compilation_source_observations` produces a certified optional entry
+for every numbered copy using its existing material plans. `ModelNestedTypedReduction`
+computes its semantic index at the source universe instance and actual parameter
+prefix, proves the parameter count from the origin, and derives source values,
+factorization, auxiliary-fibre realization, smallness and source elimination.
+The auxiliary-fibre and smallness lemmas take the scalar index bound; they do not
+yet derive that bound for every possible source leaf.
+
+`ModelNestedComputedObservationTests` exercises the actual neutral-projection
+origin: its computed index is `code(c)`, its bound follows from source Capsule
+membership, and its source family equals the observed auxiliary fibre. Changing
+the owner interpretation and recursive payload preserves the family when this
+index agrees. The earlier projection regression now uses the generic metadata
+lemmas for its bound, factorization and case equation.
+
+This closes this leaf case, not the general encoding: multi-constructor and
+indexed observations, recursive/dependent telescope signatures, all source
+bounds and coupled source/copy correspondence still need construction before
+extending `only_supported` or the consistency theorem.
+
+### Finite constructor observation tables
+
+`ModelInductive` computes an observation for each source constructor by
+filtering its interpreted telescope assignments through the constructor's
+result-index check. Its source-values theorem retains the original constructor
+number and encoded fields. `ModelNestedObservedConstructors` realizes any
+finite vector of these observations as small auxiliary fibres with those same
+constructor values, and proves dependent elimination and covariance when the
+components grow. Empty constructor lists have empty source interpretation.
+
+`generic_compilation_source_observations` records the source/copy constructor
+count agreement. `ModelNestedConstructorObservations` connects this compiler
+record to the finite table and derives component bounds from `em_small` and
+source parameter satisfaction; it relates the modeled source to the auxiliary
+family under the existing informative-block, instance and parameter contracts.
+The semantic regression includes a two-constructor body and a separate indexed
+metadata example; the latter tests interpretation and is not a source-typing
+certificate. `ModelNestedCandidateObservations` additionally derives candidate
+independence when all copy arguments omit the new block, and a regression uses
+an actual compiler origin with an ancestor argument.
+
+`ModelNestedObservationMonotonicity` reduces component growth to preservation
+of the constructor-fit predicate. For a `postel` positive telescope it derives
+that preservation from family inclusion and agreement of parameter environments,
+including preservation of dependent result indices. It discharges parameter
+agreement when the parameter telescope contains only assumptions; definitions
+still require a separate argument. The table itself can vary
+with the candidate when arguments are recursive. The remaining general result
+must derive those telescope and parameter-agreement premises from generic
+positivity and connect the coupled recursive families, including administrative
+indices and source case correspondence. The finite-table construction alone
+neither proves this monotonicity nor extends the consistency theorem.

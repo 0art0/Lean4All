@@ -7,7 +7,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
  NestedGenericPositivity NestedGenericExpansion NestedGenericLexicalCaptures NestedGenericMaterialLexicalCaptures NestedGenericCopyCaptures
- NestedNumberedCompilation NestedGenericMaterialCaptures NestedLexicalHeadBindings NestedCompiledConclusion NestedConstructorRecords NestedOriginalConstructorRecords NestedFamilyArity.
+ NestedNumberedCompilation NestedUnaryObservations NestedGenericMaterialCaptures NestedLexicalHeadBindings NestedCompiledConclusion NestedConstructorRecords NestedOriginalConstructorRecords NestedFamilyArity.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section Compilation.
@@ -48,6 +48,34 @@ Definition generic_compilation_material_captures (candidate : generic_compilatio
    (nested_numbered_constructors_copies candidate.(gcc_numbered)).
 Proof.
  exact candidate.(gcc_material_plans).
+Defined.
+(** A model-observation pass over every compiler origin. [None] records a
+    pending observation class and never rejects the source declaration. *)
+Record generic_source_observation (copy : nested_numbered_copy) := {
+ gso_origin : generic_copy_origin Σ owner md copy;
+ gso_view : option (unary_observation_view (gco_body _ _ _ _ gso_origin));
+ gso_computed : gso_view = generic_material_leaf_observation Σ owner md copy gso_origin;
+ gso_constructor_count : nat;
+ gso_count_source : gso_constructor_count = #|(gco_body _ _ _ _ gso_origin).(ind_ctors)|;
+ gso_count_copy : gso_constructor_count = #|copy.(nncopy_constructors)|
+}.
+Definition generic_source_observation_of_origin copy
+ (origin : generic_copy_origin Σ owner md copy) : generic_source_observation copy.
+Proof.
+ refine {| gso_origin := origin;
+    gso_view := generic_material_leaf_observation Σ owner md copy origin;
+    gso_computed := eq_refl;
+    gso_constructor_count := #|(gco_body _ _ _ _ origin).(ind_ctors)|;
+    gso_count_source := eq_refl |}.
+ exact (All2_length (gco_constructors _ _ _ _ origin)).
+Defined.
+Definition generic_compilation_source_observations (candidate : generic_compilation_candidate) :
+ All (fun entry => generic_source_observation entry.2)
+   (nested_numbered_constructors_copies candidate.(gcc_numbered)).
+Proof.
+ eapply All_impl; [exact (generic_compilation_material_captures candidate)|].
+ intros entry [origin [external plan]].
+ exact (generic_source_observation_of_origin _ origin).
 Defined.
 Context {gcc : GuardCheckerCorrect} (wfΣ : wf Σ).
 Definition generic_compile_block :

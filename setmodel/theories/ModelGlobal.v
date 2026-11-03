@@ -876,6 +876,40 @@ Record env_model {cf : checker_flags} (Σ : global_env) : Type := {
            (penv (genv_of Σ.(declarations)) v mdecl pv) (cindices (genv_of Σ.(declarations)) v mdecl cdecl pv bs))
 }.
 
+(** Constructor observations are bounded from the existing modeled source
+    declaration, including dependent field and result-index guards. *)
+Lemma modeled_constructor_observation_small {cf : checker_flags} Σ ind md body u v args k :
+ env_model Σ -> declared_inductive Σ ind md body ->
+ satisfies (subst_instance_valuation u v) (global_ext_constraints (Σ,md.(ind_universes))) ->
+ Sort.is_propositional body.(ind_sort) = false ->
+ #|firstn md.(ind_npars) args| = context_assumptions md.(ind_params) ->
+ tsat (genv_of Σ.(declarations)) (subst_instance_valuation u v) (ptel md) junk
+   (firstn md.(ind_npars) args) ->
+ constructor_observation (genv_of Σ.(declarations)) md body u v args k ∈
+   𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort)).
+Proof.
+ intros modeled declared universes informative count parameters.
+ unfold constructor_observation.
+ destruct (nth_error body.(ind_ctors) k) as [cd|] eqn:found; [|apply empty_in_univ].
+ apply setComp_sorting. apply tset_in_univ.
+ destruct (em_small Σ modeled ind md body k cd _ _ declared found universes informative count parameters) as [small]. exact small.
+Qed.
+Lemma modeled_constructor_observation_lookup_small {cf : checker_flags} Σ ind md body u v args k :
+ env_model Σ -> declared_inductive Σ ind md body ->
+ satisfies (subst_instance_valuation u v) (global_ext_constraints (Σ,md.(ind_universes))) ->
+ Sort.is_propositional body.(ind_sort) = false ->
+ #|firstn md.(ind_npars) args| = context_assumptions md.(ind_params) ->
+ tsat (genv_of Σ.(declarations)) (subst_instance_valuation u v) (ptel md) junk
+   (firstn md.(ind_npars) args) -> k < #|body.(ind_ctors)| ->
+ dnth k (constructor_observation_index (genv_of Σ.(declarations)) md body u v args) ∈
+   𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort)).
+Proof.
+ intros modeled declared universes informative count parameters bounded.
+ exact (transpS (fun data => data ∈ 𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort)))
+   (sym (constructor_observation_lookup _ md body u v args k bounded))
+   (modeled_constructor_observation_small Σ ind md body u v args k modeled declared universes informative count parameters)).
+Qed.
+
 (** The valuation a declaration is interpreted at satisfies the constraints
     of the declaration's universe declaration.  Only the environment's
     universes matter, so any well-formed environment with the same ones

@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICOnFreeVars.
 From MetaRocq.SetModel Require Import NestedGenericHeadCaptures NestedGenericPositivity NestedGenericCopyCaptures
  NestedExpansionNumbering NestedCapturePruning NestedCaptureZeta NestedGenericCaptureInstance
- NestedHeadCaptureSupport NestedHeadTranslation NestedCaptureRenaming NestedGenericMaterialReduction.
+ NestedHeadCaptureSupport NestedHeadTranslation NestedCaptureRenaming NestedGenericMaterialReduction NestedUnaryObservations NestedPositivityExpansion.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityBinderNormalization.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -35,6 +35,41 @@ Definition generic_material_source cd t := ∑ abstracted,
   closedn (gco_block _ _ _ _ origin).(ind_npars) abstracted *
   (nested_binder_reduction Σ (gco_context _ _ _ _ origin)
     (generic_material_instance abstracted) t))%type.
+(** Automatically inspect a source copy; [None] leaves other shapes for their
+    general observation treatment and does not reject the checked source. *)
+Definition generic_material_unary_view := unary_observation_extract (gco_body _ _ _ _ origin).
+Definition generic_material_sort_view := first_sort_observation_extract (gco_body _ _ _ _ origin).
+(** Only closed material leaves qualify for a nonrecursive observation rule.
+    Source parameters can hide recursive fields before instantiation; inspecting
+    the numbered expansion prevents treating such fields as nonrecursive data.
+    Absence of a descriptor is a deferred encoding case, never rejection. *)
+(** Residual source parameters are quantified by generic opening. They are
+    not source constructor fields, and may themselves contain recursion. *)
+Fixpoint generic_material_leaf_after parameters c : bool :=
+ match parameters with
+ | S remaining => match c with
+   | nec_field _ _ _ _ rest => generic_material_leaf_after remaining rest
+   | _ => false
+   end
+ | 0 => match c with
+   | nec_field _ _ _ (nef_closed t) (nec_result _) =>
+       no_ind_occ owner t && forallb
+         (fun head => no_ind_occ head.1.(inductive_mind) t)
+         ((copy.(nncopy_marker),copy.(nncopy_instance))::gco_heads _ _ _ _ origin)
+   | _ => false
+   end
+ end.
+Definition generic_material_leaf_observable : bool :=
+ match copy.(nncopy_constructors) with
+ | [child] => generic_material_leaf_after
+    ((gco_block _ _ _ _ origin).(ind_npars) - gco_uniform _ _ _ _ origin)
+    (nested_numbered_constructor_erase child)
+ | _ => false
+ end.
+Definition generic_material_leaf_observation :=
+ if generic_material_leaf_observable then generic_material_unary_view else None.
+
+
 Record generic_material_sources := {
  gms_terms : list term;
  gms_sources : All2 generic_material_source (gco_body _ _ _ _ origin).(ind_ctors) gms_terms

@@ -25,6 +25,7 @@ theories/ModelHeadTranslation.v
 theories/ModelGenericHeadCaptures.v
 theories/ModelGenericLexicalCaptures.v
 theories/ModelGenericHeadCapturesTests.v
+theories/NestedUnaryObservations.v
 theories/ModelInductive.v
 theories/ModelCase.v
 theories/ModelAbsSyntax.v
@@ -84,6 +85,7 @@ theories/NestedGenericHeadCaptures.v
 theories/NestedGenericMaterialReduction.v
 theories/NestedGenericMaterialCaptures.v
 theories/NestedGenericMaterialCapturesTests.v
+theories/NestedSourceCaptureKernelTests.v
 theories/NestedGenericMaterialLexicalCaptures.v
 theories/NestedLexicalHeadBindings.v
 theories/NestedGenericLexicalCaptures.v
@@ -132,6 +134,8 @@ theories/ModelNestedSignature.v
 theories/ModelNestedPaths.v
 theories/ModelNestedPathBound.v
 theories/ModelNestedFibres.v
+theories/ModelNestedObservedFamily.v
+theories/ModelNestedObservedConstructors.v
 theories/ModelNestedStratified.v
 theories/ModelNestedStratifiedTests.v
 theories/ModelNestedFibresTests.v
@@ -145,7 +149,14 @@ theories/ModelFixSol.v
 theories/ModelFixType.v
 theories/ModelGlobal.v
 theories/ModelNestedTypedReduction.v
+theories/ModelNestedConstructorObservations.v
+theories/ModelNestedCandidateObservations.v
+theories/ModelNestedCandidateObservationsTests.v
+theories/ModelNestedObservationMonotonicity.v
+theories/ModelNestedConstructorObservationTests.v
+theories/ModelNestedComputedObservationTests.v
 theories/ModelNestedCaptureZetaTests.v
+theories/ModelNestedProjectionCaptureTests.v
 theories/ModelNestedMarker.v
 theories/ModelNestedMarkerTests.v
 theories/ModelNestedAbstraction.v
