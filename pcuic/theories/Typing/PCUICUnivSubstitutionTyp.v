@@ -975,12 +975,13 @@ Proof using All.
         intros x y [_ ih]. exact (ih _ _ cu).
 
   (* C17. cumul_beta *)
-  - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha u univs cu.
+  - intros Γ pb na A t a B sA sB na' A' B' sA' sB' X hB ihB ht iht ha iha hl ihl u univs cu.
     cbn. rw !subst_instance_subst. cbn. eapply cumul_beta.
     + exact (lt_su (j := j_vass_s na A sA) X cu).
     + specialize (ihB _ _ cu). now rw subst_instance_cons in ihB.
     + specialize (iht _ _ cu). now rw subst_instance_cons in iht.
     + exact (iha _ _ cu).
+    + exact (ihl _ _ cu).
 
   (* C18. cumul_zeta *)
   - intros Γ pb na A t a B sA sB X ht iht hB ihB u univs cu.

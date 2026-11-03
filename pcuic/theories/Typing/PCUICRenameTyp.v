@@ -1711,7 +1711,7 @@ Proof.
         intros x y [_ ih]. exact (ih _ _ _ hf hΓ).
 
   (* C17. cumul_beta *)
-  - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha P Δ f hf hΓ.
+  - intros Γ pb na A t a B sA sB na' A' B' sA' sB' X hB ihB ht iht ha iha hl ihl P Δ f hf hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
       by exact (lt_rename (j := j_vass_s na A sA) X hf).
     assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vass na sA A)
@@ -1722,6 +1722,7 @@ Proof.
     + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
     + eapply iht. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
     + exact (iha _ _ _ hf).
+    + exact (ihl _ _ _ hf).
 
   (* C18. cumul_zeta *)
   - intros Γ pb na A t a B sA sB X ht iht hB ihB P Δ f hf hΓ.

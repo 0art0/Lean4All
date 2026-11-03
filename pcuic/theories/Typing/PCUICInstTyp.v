@@ -1382,7 +1382,7 @@ Proof.
         intros x y [_ ih]. exact (ih _ _ hΔ hσ hΓ).
 
   (* C17. cumul_beta *)
-  - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha Δ σ hΔ hσ hΓ.
+  - intros Γ pb na A t a B sA sB na' A' B' sA' sB' X hB ihB ht iht ha iha hl ihl Δ σ hΔ hσ hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] sA))
       by exact (lt_inst (j := j_vass_s na A sA) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na sA A.[σ]))
@@ -1391,6 +1391,7 @@ Proof.
     + eapply ihB; [exact wfext|now eapply well_subst_Up].
     + eapply iht; [exact wfext|now eapply well_subst_Up].
     + exact (iha _ _ hΔ hσ).
+    + have h := ihl _ _ hΔ hσ. cbn in h. rw ?inst_up_Up in h. exact h.
 
   (* C18. cumul_zeta *)
   - intros Γ pb na A t a B sA sB X ht iht hB ihB Δ σ hΔ hσ hΓ.

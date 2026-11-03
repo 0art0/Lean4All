@@ -751,7 +751,7 @@ Proof using wfΣ gc gcc positivity_stable.
     + eapply All2_impl; [exact hvals|]. intros x y [_ ih]. exact (ih _ h w).
 
   (* C17. cumul_beta *)
-  - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha Γ' h w.
+  - intros Γ pb na A t a B sA sB na' A' B' sA' sB' X hB ihB ht iht ha iha hl ihl Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na A sA)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na sA A) h w HA) as [wext hext].
     eapply cumul_beta.
@@ -759,6 +759,7 @@ Proof using wfΣ gc gcc positivity_stable.
     + exact (ihB _ hext wext).
     + exact (iht _ hext wext).
     + exact (iha _ h w).
+    + exact (ihl _ h w).
 
   (* C18. cumul_zeta *)
   - intros Γ pb na A t a B sA sB X ht iht hB ihB Γ' h w.
