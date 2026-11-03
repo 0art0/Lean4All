@@ -4,12 +4,12 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICOnFreeVars PCUICSigmaCalculus.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityBinderTyping
  PCUICNestedPositivityBinderNormalization.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservedFamily ModelGlobal NestedCapturePruning NestedCaptureZeta NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
  NestedExpansionNumbering NestedGenericCopyCaptures NestedHeadTranslation.
-From Stdlib Require Import ssreflect ssrbool.
+From Stdlib Require Import ssreflect ssrbool Lia.
 Module ModelNestedTypedReduction (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelGlobal.ModelGlobal Z C.
 Import L.
@@ -65,6 +65,78 @@ Proof.
   g _ _ view _ _ _ g' _ _ view); [| |exact same];
  apply nested_generic_observation_parameter_count.
 Qed.
+(** For a projection field, the compiler's observation is determined by
+    the projected parameter, even when other parameters contain recursion. *)
+Theorem nested_generic_projection_index g v E p pu parameters sort i :
+ uov_type _ view = tProj p pu parameters sort (tRel i) ->
+ Sort.is_propositional sort = false ->
+ nested_generic_observation_index g v E ≡
+ dnth p.(proj_arg)
+   (psnd (penv g (subst_instance_valuation copy.(nncopy_instance) v)
+     (gco_block _ _ _ _ origin) (nested_generic_observation_parameters g v E) i)).
+Proof.
+ intros shape informative. unfold nested_generic_observation_index.
+ exact (unary_projection_observation g _ _ view _ _ _ p pu parameters sort i shape informative).
+Qed.
+
+(** For an assumption-only parameter telescope, the observed parameter is
+    the corresponding actual argument, with de Bruijn order accounted for. *)
+Theorem nested_generic_projection_index_argument g v E p pu parameters sort i :
+ uov_type _ view = tProj p pu parameters sort (tRel i) ->
+ Sort.is_propositional sort = false ->
+ Forall (fun d : context_decl => d.(decl_body) = None)
+   (gco_block _ _ _ _ origin).(ind_params) ->
+ i < (gco_block _ _ _ _ origin).(ind_npars) ->
+ nested_generic_observation_index g v E ≡
+ dnth p.(proj_arg) (psnd (interp g v E
+   (nth i (List.rev (firstn (gco_block _ _ _ _ origin).(ind_npars)
+     copy.(nncopy_arguments))) (tRel 0)))).
+Proof.
+ intros shape informative assumptions bound.
+ refine (trans (nested_generic_projection_index g v E p pu parameters sort i shape informative) _).
+ apply fequal. apply fequal. unfold penv, ptel, nested_generic_observation_parameters.
+ set (Δ := (gco_block _ _ _ _ origin).(ind_params)).
+ set (n := (gco_block _ _ _ _ origin).(ind_npars)).
+ change (i < n) in bound.
+ assert (hn : n = #|Δ|).
+ { unfold n, Δ. rw (gco_parameters _ _ _ _ origin).
+   now apply context_assumptions_ass. }
+ assert (enough : n <= #|nncopy_arguments copy|) by exact (gco_enough _ _ _ _ origin).
+ assert (hf : #|firstn n (nncopy_arguments copy)| = n) by (apply firstn_length_le; exact enough).
+ assert (hl : #|map (interp g v E) (firstn n (nncopy_arguments copy))| = #|List.rev Δ|).
+ { now rw length_map List.length_rev hf. }
+ refine (trans (tenv_ass g (subst_instance_valuation (nncopy_instance copy) v)
+   (List.rev Δ) junk (map (interp g v E) (firstn n (nncopy_arguments copy))) i
+   (Forall_rev assumptions) hl) _).
+ assert (hb : i < #|List.rev Δ|) by (rw List.length_rev; lia).
+ unfold ctx_env. rw (proj2 (Nat.ltb_lt _ _) hb).
+ rw -map_rev.
+ rw (nth_indep _ _ (interp g v E (tRel 0))).
+ - now rw length_map List.length_rev hf.
+ - now rw map_nth.
+Qed.
+
+(** The projected index is bounded by the checked source record's first
+    field; no independent bound on the recursive payload is required. *)
+Theorem nested_generic_projection_index_bounded g v E p pu parameters sort i
+ container record (record_view : first_sort_observation_view record) instance pv :
+ uov_type _ view = tProj p pu parameters sort (tRel i) ->
+ Sort.is_propositional sort = false -> p.(proj_arg) = 0 ->
+ #|pv| = container.(ind_npars) ->
+ penv g (subst_instance_valuation copy.(nncopy_instance) v)
+   (gco_block _ _ _ _ origin) (nested_generic_observation_parameters g v E) i
+   ∈ ind_sem g container record instance v pv ->
+ nested_generic_observation_index g v E ∈
+   interp_sort (subst_instance_valuation instance v) (fsov_sort _ record_view).
+Proof.
+ intros shape informative arg count member.
+ pose proof (nested_generic_projection_index g v E p pu parameters sort i shape informative) as observed.
+ rw arg in observed.
+ exact (transpS (fun x => x ∈ interp_sort (subst_instance_valuation instance v)
+   (fsov_sort _ record_view)) (sym observed)
+   (first_sort_projection_bound g container record record_view instance v pv _ count member)).
+Qed.
+
 Theorem nested_generic_leaf_auxiliary_realization g v E n :
  generic_material_leaf_observation Σ owner md copy origin = Some view ->
  nested_generic_observation_index g v E ∈ 𝕍 n ->
@@ -142,6 +214,38 @@ Proof.
    (nested_checked_unit_arity_sound φ).1 (fun X => X ∈ 𝕍 n)
    Γ Δ sorts fields v hv bounds E assignment).
 Qed.
+(** Scoping of a checked constructor follows from the source typing
+    derivation; it is independent of any completed recursive interpretation. *)
+Theorem nested_checked_parameter_scoped :
+ tclosed (fun _ => true) 0 (ptel md).
+Proof.
+ set (base_sound := (sound_in base md.(ind_universes) base modeled wfbase eq_refl).1).
+ exact (tclosed_impl _ _ _ _ (fun c h => eq_refl)
+   (wfl_tclosed (base,md.(ind_universes)) (genv_of rest) base_sound _ (onParams checked))).
+Qed.
+
+Theorem nested_checked_constructor_scoped j body k ctor
+ (found : nth_error md.(ind_bodies) j = Some body)
+ (constructor_found : nth_error body.(ind_ctors) k = Some ctor) :
+ tclosed (fun _ => true) 0 (ptel md) /\
+ tclosed (fun _ => true) #|md.(ind_params)| (ctel ctor) /\
+ forallb (wfm (fun _ => true) (#|ctel ctor| + #|md.(ind_params)|)) ctor.(cstr_indices).
+Proof.
+ pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives checked) found) as valid_body.
+ destruct (All2_nth_error_Some _ _ (onConstructors valid_body) constructor_found)
+   as [sorts [sorts_found valid_constructor]].
+ set (stage_sound := (nested_checked_unit_arity_sound md.(ind_universes)).1).
+ split.
+ - exact nested_checked_parameter_scoped.
+ - split.
+   + exact (tclosed_impl _ _ _ _ (fun c h => eq_refl) (sorts_tclosed (stage,md.(ind_universes)) nested_checked_unit_genv stage_sound _ _ _ (on_cargs valid_constructor))).
+   + eapply (ctx_inst_forallb _ _ _ _ (on_cindices valid_constructor)).
+     intros t U judgment. destruct (stage_sound _ _ _ judgment.1) as [closed _].
+     rw app_context_length in closed.
+     unfold ctel. rw List.length_rev.
+     exact (wfm_impl _ _ _ _ (fun c h => eq_refl) closed).
+Qed.
+
 (** Source sort bounds discharge the telescope bound; neither a generated
     telescope-typing hypothesis nor a separate smallness hypothesis is used. *)
 Theorem nested_checked_unit_constructor_small j body k ctor

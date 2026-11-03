@@ -410,6 +410,22 @@ indexed observations, recursive/dependent telescope signatures, all source
 bounds and coupled source/copy correspondence still need construction before
 extending `only_supported` or the consistency theorem.
 
+The source-observation interface also identifies primitive-projection fields
+from the computed unary view: their index is the projected component of the
+parameter environment. Equality of that component suffices to factor the source
+family, even if the captured records differ elsewhere. When the selected record
+is a member of a source family whose first field is a sort, its membership
+derives the observation bound through `nested_generic_projection_index_bounded`.
+For assumption-only source parameter telescopes,
+`nested_generic_projection_index_argument` identifies the selected projected
+value with an actual copy argument. Candidate independence requires owner
+absence only for that argument; other arguments may contain recursive
+occurrences. `nested_candidate_projection_shared_auxiliary` realizes both
+candidate-dependent source families with one bounded auxiliary fibre. The
+accepted neutral-projection regression derives the bound from source-record
+membership. General observation extraction and the coupled recursive
+signature remain open.
+
 ### Finite constructor observation tables
 
 `ModelInductive` computes an observation for each source constructor by
@@ -434,11 +450,22 @@ an actual compiler origin with an ancestor argument.
 `ModelNestedObservationMonotonicity` reduces component growth to preservation
 of the constructor-fit predicate. For a `postel` positive telescope it derives
 that preservation from family inclusion and agreement of parameter environments,
-including preservation of dependent result indices. It discharges parameter
-agreement when the parameter telescope contains only assumptions; definitions
-still require a separate argument. The table itself can vary
-with the candidate when arguments are recursive. The remaining general result
-must derive those telescope and parameter-agreement premises from generic
-positivity and connect the coupled recursive families, including administrative
-indices and source case correspondence. The finite-table construction alone
+including preservation of dependent result indices. It derives parameter
+agreement from checked declarations and owner freshness, including parameter
+definitions. It lifts positive telescopes to source-family monotonicity when
+the interpreted actual arguments agree. A separate substitution bridge proves
+monotonicity of an instantiated positive telescope when the interpreted
+parameter prefix changes with the recursive candidate; it also preserves the
+dependent result indices. A checked context substitution reconstructs the
+source parameter environment, including local definitions. This lifts the
+telescope result to constructor-fit and source-family monotonicity with
+different interpreted parameter values, including parameters interpreted in an
+enclosing constructor environment. The checked source block now supplies the
+parameter, constructor-field and result-index scoping facts, including the empty
+constructor case; callers need not assume them separately. Regressions instantiate
+a parameter with the growing tree family and with a product that also refers to
+an enclosing local variable. The remaining general result must derive the required
+instantiated positive telescopes from generic positivity and connect them to the
+coupled recursive families, including administrative indices and source case
+correspondence. The finite-table construction alone
 neither proves this monotonicity nor extends the consistency theorem.

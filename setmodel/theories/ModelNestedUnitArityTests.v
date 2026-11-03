@@ -25,6 +25,14 @@ Definition rose_unit_typing_sound φ :=
  wfbase fresh modeled legal checked φ.
 Let body := nested_declaration_body nm_target [] 1 [] 0 nmd_tree_view.
 Let ctor := nested_declaration_constructor nm_target [] 1 [] 0 Sort.type0 ("node",nm_node).
+Theorem rose_node_scoped :
+ tclosed (fun _ => true) 0 (ptel nmd_rose) /\
+ tclosed (fun _ => true) #|nmd_rose.(ind_params)| (ctel ctor) /\
+ forallb (wfm (fun _ => true) (#|ctel ctor| + #|nmd_rose.(ind_params)|)) ctor.(cstr_indices).
+Proof.
+ exact (nested_checked_constructor_scoped univs retro nm_target nmd_rose rest
+   wfbase fresh modeled legal checked 0 body 0 ctor eq_refl eq_refl).
+Qed.
 Theorem rose_unit_node_shapes v E :
  satisfies v (global_ext_constraints (stage,Monomorphic_ctx)) ->
  tset (gAr rest nm_target nmd_rose nested_unit_family) v (List.rev ctor.(cstr_args)) E ∈

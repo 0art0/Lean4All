@@ -326,6 +326,18 @@ Qed.
 Definition unary_observation mdecl idecl (view : unary_observation_view idecl) u v pv :=
  interp g (subst_instance_valuation u v)
    (penv (subst_instance_valuation u v) mdecl pv) (uov_type _ view).
+(** A primitive projection observation only depends on the selected
+    parameter value; cached projection parameters do not affect interpretation. *)
+Lemma unary_projection_observation mdecl idecl (view : unary_observation_view idecl)
+ u v pv p pu parameters sort i :
+ uov_type _ view = tProj p pu parameters sort (tRel i) ->
+ Sort.is_propositional sort = false ->
+ unary_observation mdecl idecl view u v pv ≡
+ dnth p.(proj_arg) (psnd (penv (subst_instance_valuation u v) mdecl pv i)).
+Proof.
+ intros shape informative. unfold unary_observation. rw shape. cbn.
+ now rw informative.
+Qed.
 Lemma unary_observation_values mdecl idecl (view : unary_observation_view idecl) u v pv x :
  #|pv| = mdecl.(ind_npars) ->
  x ∈ ind_sem mdecl idecl u v pv ↔
@@ -717,6 +729,28 @@ Proof.
    apply (sndS (unary_observation_values _ _ _ view _ _ _ _ count)).
    destruct member as [a [present value]]. exists a. split; [|exact value].
    exact (transpS (fun code => a ∈ code) (sym same) present).
+Qed.
+
+(** Two unary source families with projection fields factor through the
+    observed component, independently of all other parameter values. *)
+Theorem unary_projection_factorization
+ g md body (view : unary_observation_view body) u v pv
+ g' md' body' (view' : unary_observation_view body') u' v' pv'
+ p pu parameters sort i pu' parameters' sort' i' :
+ uov_type _ view = tProj p pu parameters sort (tRel i) ->
+ uov_type _ view' = tProj p pu' parameters' sort' (tRel i') ->
+ Sort.is_propositional sort = false -> Sort.is_propositional sort' = false ->
+ #|pv| = md.(ind_npars) -> #|pv'| = md'.(ind_npars) ->
+ dnth p.(proj_arg) (psnd (penv g (subst_instance_valuation u v) md pv i)) ≡
+ dnth p.(proj_arg) (psnd (penv g' (subst_instance_valuation u' v') md' pv' i')) ->
+ ind_sem g md body u v pv ≡ ind_sem g' md' body' u' v' pv'.
+Proof.
+ intros shape shape' informative informative' count count' same.
+ apply (unary_observation_factorization g md body view u v pv
+   g' md' body' view' u' v' pv' count count').
+ refine (trans (unary_projection_observation g md body view u v pv p pu parameters sort i shape informative) _).
+ refine (trans same _).
+ exact (sym (unary_projection_observation g' md' body' view' u' v' pv' p pu' parameters' sort' i' shape' informative')).
 Qed.
 
 End ModelInductive.

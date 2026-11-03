@@ -7,7 +7,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstructorObservations
- NestedExpansionNumbering NestedGenericCompilation NestedGenericCopyCaptures.
+ NestedExpansionNumbering NestedGenericCompilation NestedGenericCopyCaptures NestedGenericMaterialCaptures NestedUnaryObservations.
 Module ModelNestedCandidateObservations (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedConstructorObservations.ModelNestedConstructorObservations Z C.
 Import L.
@@ -46,6 +46,99 @@ Proof.
  - exact (gV_agree_rest' univs retro owner md (arities_decl md) rest Y fresh).
  - exact (nested_candidate_closed_arguments X Y v E absent).
 Qed.
+(** Projection leaves can ignore recursive parameters they do not observe. *)
+Theorem nested_candidate_projection_index X Y v E
+ (view : unary_observation_view (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)))
+ p pu parameters sort i :
+ uov_type _ view = tProj p pu parameters sort (tRel i) ->
+ Sort.is_propositional sort = false ->
+ Forall (fun d : context_decl => d.(decl_body) = None)
+   (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params) ->
+ i < (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars) ->
+ no_ind_occ owner
+   (nth i (List.rev (firstn (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars)
+      copy.(nncopy_arguments))) (tRel 0)) ->
+ nested_generic_observation_index Σ owner md copy (gso_origin _ _ _ _ observation) view
+   (gAr rest owner md X) v E ≡
+ nested_generic_observation_index Σ owner md copy (gso_origin _ _ _ _ observation) view
+   (gAr rest owner md Y) v E.
+Proof.
+ intros shape informative assumptions bound absent.
+ refine (trans (nested_generic_projection_index_argument Σ owner md copy
+   (gso_origin _ _ _ _ observation) view (gAr rest owner md X) v E
+   p pu parameters sort i shape informative assumptions bound) _).
+ refine (trans (fequal (fun x => dnth p.(proj_arg) (psnd x))
+   (nested_candidate_closed_term X Y v E _ absent)) _).
+ exact (sym (nested_generic_projection_index_argument Σ owner md copy
+   (gso_origin _ _ _ _ observation) view (gAr rest owner md Y) v E
+   p pu parameters sort i shape informative assumptions bound)).
+Qed.
+
+Corollary nested_candidate_projection_source X Y v E
+ (view : unary_observation_view (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)))
+ p pu parameters sort i :
+ generic_material_leaf_observation Σ owner md copy (gso_origin _ _ _ _ observation) = Some view ->
+ uov_type _ view = tProj p pu parameters sort (tRel i) ->
+ Sort.is_propositional sort = false ->
+ Forall (fun d : context_decl => d.(decl_body) = None)
+   (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params) ->
+ i < (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars) ->
+ no_ind_occ owner
+   (nth i (List.rev (firstn (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars)
+      copy.(nncopy_arguments))) (tRel 0)) ->
+ ind_sem (gAr rest owner md X) (gco_block _ _ _ _ (gso_origin _ _ _ _ observation))
+   (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)) copy.(nncopy_instance) v
+   (nested_generic_observation_parameters Σ owner md copy (gso_origin _ _ _ _ observation)
+     (gAr rest owner md X) v E) ≡
+ ind_sem (gAr rest owner md Y) (gco_block _ _ _ _ (gso_origin _ _ _ _ observation))
+   (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)) copy.(nncopy_instance) v
+   (nested_generic_observation_parameters Σ owner md copy (gso_origin _ _ _ _ observation)
+     (gAr rest owner md Y) v E).
+Proof.
+ intros computed shape informative assumptions bound absent.
+ exact (nested_generic_leaf_source_factorization Σ owner md copy
+   (gso_origin _ _ _ _ observation) view (gAr rest owner md X) v E
+   (gAr rest owner md Y) v E computed
+   (nested_candidate_projection_index X Y v E view p pu parameters sort i
+     shape informative assumptions bound absent)).
+Qed.
+
+(** A single bounded auxiliary fibre realizes both candidate-dependent sources. *)
+Theorem nested_candidate_projection_shared_auxiliary X Y v E n
+ (view : unary_observation_view (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)))
+ p pu parameters sort i :
+ generic_material_leaf_observation Σ owner md copy (gso_origin _ _ _ _ observation) = Some view ->
+ uov_type _ view = tProj p pu parameters sort (tRel i) ->
+ Sort.is_propositional sort = false ->
+ Forall (fun d : context_decl => d.(decl_body) = None)
+   (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params) ->
+ i < (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars) ->
+ no_ind_occ owner
+   (nth i (List.rev (firstn (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars)
+      copy.(nncopy_arguments))) (tRel 0)) ->
+ nested_generic_observation_index Σ owner md copy (gso_origin _ _ _ _ observation) view
+   (gAr rest owner md X) v E ∈ 𝕍 n ->
+ let aux := Observed.observed_family n
+   (nested_generic_observation_index Σ owner md copy (gso_origin _ _ _ _ observation) view
+      (gAr rest owner md X) v E) in
+ ind_sem (gAr rest owner md X) (gco_block _ _ _ _ (gso_origin _ _ _ _ observation))
+   (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)) copy.(nncopy_instance) v
+   (nested_generic_observation_parameters Σ owner md copy (gso_origin _ _ _ _ observation)
+     (gAr rest owner md X) v E) ≡ aux ∧
+ ind_sem (gAr rest owner md Y) (gco_block _ _ _ _ (gso_origin _ _ _ _ observation))
+   (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)) copy.(nncopy_instance) v
+   (nested_generic_observation_parameters Σ owner md copy (gso_origin _ _ _ _ observation)
+     (gAr rest owner md Y) v E) ≡ aux.
+Proof.
+ intros computed shape informative assumptions bound absent small. cbn. split.
+ - exact (nested_generic_leaf_auxiliary_realization Σ owner md copy
+     (gso_origin _ _ _ _ observation) view (gAr rest owner md X) v E n computed small).
+ - exact (trans (sym (nested_candidate_projection_source X Y v E view p pu parameters
+     sort i computed shape informative assumptions bound absent))
+     (nested_generic_leaf_auxiliary_realization Σ owner md copy
+       (gso_origin _ _ _ _ observation) view (gAr rest owner md X) v E n computed small)).
+Qed.
+
 Corollary nested_candidate_closed_source X Y v E :
  Sort.is_propositional (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_sort) = false ->
  All (no_ind_occ owner) copy.(nncopy_arguments) ->
