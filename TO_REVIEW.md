@@ -978,6 +978,84 @@ implementation; please check.
    `pcuic/theories/Conversion/PCUICChainCollapse.v` before
    `PCUICQuotReductRetyping.v`, section with `hNorm` and `hInj`.
 
+12. (2026-11-03) Chain collapse implemented in
+   `Conversion/PCUICChainCollapse.v` (section on `wfΣ hNorm hInj`; M1 as
+   `whnf_at_sort`, `lagree`, E1 as `lagree_conv`, M2 as `lift_whnf`,
+   `chain_collapse`; corollaries `chain_lagree`, `chain_product_collapse`,
+   `chain_neutral_collapse`, `chain_sorts_collapse`). Property1 is used only
+   at one conversion at one sort. `PCUICQuotReductRetyping.v` restated:
+   `types_comparison` removed; `spine_step` via the product collapse and
+   typing along the codomain chain; `conv_app_step` now takes the product
+   conversion as an argument; new helpers `vass_relevance`,
+   `prod_cod_conv`, `quot_consistent_transfer`, `principal3`,
+   `subst_lift_succ`; `quot_spine_injective` via the neutral collapse;
+   `quot_ind_reduct_retyping` takes the principal premise and converts the
+   declared type at `u` and `u'` (`conv_boundary_decl_type_conv`), then
+   node by node; `quot_reduct_retyping` takes `hNorm`.
+   STOPPED at `PCUICComputationalNormalSound.v`: `chain_comparison_at_sort`
+   and `typing_types_comparison` are false with lifts (note 11), and they
+   have about 30 call sites (this file: 175, 838, 921, 970, 1213, 1403,
+   1409, 1848; also ComputationalNormalCertification, ProjectionRetyping,
+   NormalAppInjectivity, NormalStructuralComplete, NormalComparisonInduction,
+   NormalValueInjectivity, NormalComparisonSteps, NormalComplete). Their
+   consequences are false too, e.g. `beta_annotations_product_comparison`
+   (line ~174): the lambda's principal type `tProd na' sA' sB' A' B'` and an
+   App node storing `tProd na sA' s'' A' (tUp sB' s'' B')` (by `type_Raise`,
+   `cumul_up_Prod`, `type_Conv`) do not convert at one sort. Each use can be
+   rebuilt from the collapse corollaries (domains convert, codomains are
+   `Chain`-related, typing transported along the chain), but the collapse
+   needs `hNorm` and `hInj`, and `PCUICComputationalNormalSound.v`
+   currently assumes neither (its theorems, e.g. `whred_comparison_sound`,
+   `iota_step_comparison_injective`, take only `wfΣ`). Decision needed:
+   may `hNorm` and `hInj` be threaded into `PCUICComputationalNormalSound.v`
+   and the files above (as approved for ComputationalNormalCertification and
+   ComputationalNormalComparison)? Uncommitted: `typing_principal` gained
+   its `type_Raise`/`type_Lower` cases (compiles).
+   (2026-11-03, follow-up) Threading approved. STOPPED again: a rule change
+   is needed for beta. `dn_beta` (`PCUICNormalCertificate.v:102`, also
+   `PCUICDeepNormal.v:113`) steps `tApp na sA sB A B (tLambda na' sA' sB' A'
+   B' b) a` to `b{0 := a}` with no annotation check, and
+   `beta_step_comparison_injective` (`PCUICComputationalNormalSound.v:241`,
+   used by `whred_comparison_sound` at 1731) claims the spec conversion of
+   that step. Counterexample: `λ := tLambda na' sA' sB' A' B' b` has
+   principal type `P' := tProd na' sA' sB' A' B'`; by `type_Raise` it has
+   type `tUp (sort_of_product sA' sB') s'' P'` with `sB' < s''`, and by
+   `type_Conv` along `cumul_up_Prod` it has type
+   `tProd na' sA' s'' A' (tUp sB' s'' B')`. So `tApp na' sA' s'' A'
+   (tUp sB' s'' B') λ a` is well typed. The only spec rules touching a beta
+   redex are `cumul_beta` (annotations of the node and the lambda identical)
+   and the homogeneous `cumul_App`/`cumul_Lambda` (decision (a)), which would
+   compare `tUp sB' s'' B'` with `B'` at one sort; eta only rebuilds the same
+   mismatched redex. Hence the redex and `b{0 := a}` are not convertible in
+   the spec, while the computational step identifies them. The product
+   collapse gives only domain conversion and codomain chains, so it cannot
+   supply the premises of `beta_step_comparison_from_annotations`.
+   Options: (i) `dn_beta` and the computational beta check that the
+   lambda's annotations are the node's (as option (i) for `Quot.ind`; the
+   elaborator stores principal annotations); (ii) a spec beta rule whose
+   lambda is typed at the node's stored product rather than syntactically
+   annotated with it (`tApp P (tLambda P' b) a ≡ b{0 := a} : B{0 := a}`
+   when `tLambda P' b : P`), sound in the set model since lifts erase;
+   (iii) annotation comparison up to `Chain` in congruences (reopens
+   decision (a)). I would pick (ii): it keeps the checker unchanged and
+   matches the untyped reading of beta. Other steps of this file use the
+   two false lemmas only between inductive or neutral types (lifts on
+   `tInd` are stuck), which the core collapse handles without a rule change.
+   (2026-11-03, ruling: option (ii)) `cumul_beta` relaxed: binders
+   `na' A' B' sA' sB'` added after `sB`, the redex is
+   `tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a`, and a fifth premise
+   `typing Σ Γ (tLambda na' sA' sB' A' B' t) (tProd na sA sB A B)` (the
+   node's stored product); the four old premises (binder, codomain sorting,
+   `t : B` in `Γ ,, vass na sA A`, `a : A`) stay, so the old rule is the
+   case `type_Lambda`. Option (i) is wrong because the Template checker runs
+   untyped beta on erasures, so a typed annotation check in the computational
+   step has no counterpart there. Decision (a) (homogeneous congruences,
+   principal annotations from the elaborator) still stands.
+   `beta_step_comparison_injective` must derive `t : B` in `Γ ,, vass na sA A`
+   from the lambda's principal typing: chain collapse on the two products
+   (domains convert, codomain chain at `tRel 0` after weakening), then
+   context conversion and typing along the chain.
+
 ---
 
 ## 2. Decisions taken without you

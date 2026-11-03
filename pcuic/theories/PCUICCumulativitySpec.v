@@ -1077,7 +1077,7 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
 (** Reductions *)
 
 (** Beta red *)
-| cumul_beta : forall na A t a B sA sB,
+| cumul_beta : forall na A t a B sA sB na' A' B' sA' sB',
     (* Mirrors type_Lambda and type_App on the redex: both the lambda and the
        application node record the domain, its sort, the codomain and its sort,
        and all four premises below are premises of those two rules. *)
@@ -1085,7 +1085,10 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
     typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
     typing Σ (Γ ,, vass na sA A) t B ->
     typing Σ Γ a A ->
-    Σ ;;; Γ ⊢ tApp na sA sB A B (tLambda na sA sB A B t) a ≤s[pb] t {0 := a}
+    (* The lambda need only have the node's stored product as a type; its own
+       annotations may differ from the node's, e.g. by lift placement. *)
+    typing Σ Γ (tLambda na' sA' sB' A' B' t) (tProd na sA sB A B) ->
+    Σ ;;; Γ ⊢ tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a ≤s[pb] t {0 := a}
         : B {0 := a}
 
 (** Let *)
@@ -1652,12 +1655,13 @@ Section CumulSpec0IndAll.
         P Γ pb (tPrim p) (tPrim p') (prim_type p prim_ty)) ->
 
     (* 17. cumul_beta *)
-    (forall Γ pb na A t a B sA sB,
+    (forall Γ pb na A t a B sA sB na' A' B' sA' sB',
         lift_typing typing Σ Γ (j_vass_s na A sA) ->
         typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
         typing Σ (Γ ,, vass na sA A) t B ->
         typing Σ Γ a A ->
-        P Γ pb (tApp na sA sB A B (tLambda na sA sB A B t) a)
+        typing Σ Γ (tLambda na' sA' sB' A' B' t) (tProd na sA sB A B) ->
+        P Γ pb (tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a)
                (t {0 := a}) (B {0 := a})) ->
 
     (* 18. cumul_zeta *)
@@ -2105,7 +2109,7 @@ Section CumulSpec0IndAll.
                  destruct Hvals as [|x y l l' r rs].
                  { exact All2_nil. }
                  { exact (All2_cons (r , aux _ _ _ _ _ r) (aux' _ _ rs)). } }
-    (* 17 *) - exact (Xbeta Γ pb na A t a B sA sB Hj HB Hbod Ha).
+    (* 17 *) - eapply Xbeta; eassumption.
     (* 18 *) - exact (Xzeta Γ pb na A t a B sA sB Hj Hbod HB).
     (* 19 *) - exact (Xrel Γ pb n body d Hwf Hnth Hbody).
     (* 20 *) - exact (Xiotarel Γ pb ci mdecl idecl cdecl n ui args p ps brs br
@@ -2365,12 +2369,13 @@ Section ConvSpec0IndAll.
         P Γ (tPrim p) (tPrim p') (prim_type p prim_ty)) ->
 
     (* 17. cumul_beta *)
-    (forall Γ na A t a B sA sB,
+    (forall Γ na A t a B sA sB na' A' B' sA' sB',
         lift_typing typing Σ Γ (j_vass_s na A sA) ->
         typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
         typing Σ (Γ ,, vass na sA A) t B ->
         typing Σ Γ a A ->
-        P Γ (tApp na sA sB A B (tLambda na sA sB A B t) a)
+        typing Σ Γ (tLambda na' sA' sB' A' B' t) (tProd na sA sB A B) ->
+        P Γ (tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a)
             (t {0 := a}) (B {0 := a})) ->
 
     (* 18. cumul_zeta *)
@@ -2688,8 +2693,8 @@ Section ConvSpec0IndAll.
         refine (Xprim Γ p p' prim_ty cdecl Hwf Hprim Hdecl Hinv Hhyps Hhyps' _).
         refine (cumul_prims_impl Hps _).
         intros Δ x y B [h ih]. exact (h, ih eq_refl).
-      - intros Γ pb na A t a B sA sB Hj HB Hbod Ha e; subst pb.
-        exact (Xbeta Γ na A t a B sA sB Hj HB Hbod Ha).
+      - intros Γ pb na A t a B sA sB na' A' B' sA' sB' Hj HB Hbod Ha Hl e; subst pb.
+        exact (Xbeta Γ na A t a B sA sB na' A' B' sA' sB' Hj HB Hbod Ha Hl).
       - intros Γ pb na A t a B sA sB Hj Hbod HB e; subst pb.
         exact (Xzeta Γ na A t a B sA sB Hj Hbod HB).
       - intros Γ pb i body decl Hwf Hnth Hbody e; subst pb.
@@ -3010,13 +3015,14 @@ Section CumulSpec0Rect.
                        Hwf Hprim Hdecl Hinv Hhyps Hhyps' Hps)) ->
 
     (* 17. cumul_beta *)
-    (forall Γ pb na A t a B sA sB
+    (forall Γ pb na A t a B sA sB na' A' B' sA' sB'
             (Hj : lift_typing typing Σ Γ (j_vass_s na A sA))
             (HB : typing Σ (Γ ,, vass na sA A) B (tSort sB))
             (Hbod : typing Σ (Γ ,, vass na sA A) t B)
-            (Ha : typing Σ Γ a A),
-        P _ _ _ _ _ (@cumul_beta cf gc typing Σ Γ pb na A t a B sA sB
-                       Hj HB Hbod Ha)) ->
+            (Ha : typing Σ Γ a A)
+            (Hl : typing Σ Γ (tLambda na' sA' sB' A' B' t) (tProd na sA sB A B)),
+        P _ _ _ _ _ (@cumul_beta cf gc typing Σ Γ pb na A t a B sA sB na' A' B' sA' sB'
+                       Hj HB Hbod Ha Hl)) ->
 
     (* 18. cumul_zeta *)
     (forall Γ pb na A t a B sA sB
@@ -3453,7 +3459,7 @@ Section CumulSpec0Rect.
                destruct Hvals as [|x y l l' r rs].
                { exact All2_dep_nil. }
                { exact (All2_dep_cons (aux _ _ _ _ _ r) (aux' _ _ rs)). }
-    (* 17 *) - exact (Xbeta Γ pb na A t a B sA sB Hj HB Hbod Ha).
+    (* 17 *) - eapply Xbeta.
     (* 18 *) - exact (Xzeta Γ pb na A t a B sA sB Hj Hbod HB).
     (* 19 *) - exact (Xrel Γ pb n body d Hwf Hnth Hbody).
     (* 20 *) - exact (Xiotarel Γ pb ci mdecl idecl cdecl n ui args p ps brs br
