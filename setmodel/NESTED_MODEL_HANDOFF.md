@@ -498,5 +498,11 @@ material capture sources now carry those certificates automatically. The outer
 constructor certificate is preserved as well, and yields a model telescope for
 the existing plain fragment. Generic positivity also
 derives the exact recursive-head shape and, with the existing independence
-condition, the strong constructor-telescope shape used by reconstruction. Deriving model positivity for nested openings and
-the coupled recursive model remains to be established.
+condition, the strong constructor-telescope shape used by reconstruction.
+The checked reconstruction equation now takes those generic certificates and
+derives its readiness from source typing. A canonical encoding records both
+the child family and argument-list length; for bounded candidates it supplies
+both child correspondence directions automatically. Bounding the candidate
+preserves its interpretation. This specializes the equation to that encoding;
+constructing the full nested signature, deriving its positivity and bounds,
+and connecting its source semantics remain to be established.

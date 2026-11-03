@@ -2,10 +2,12 @@
 (** Semantic telescope regressions, not a claim of whole-declaration checking. *)
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
+From MetaRocq.Common Require Import config Environment.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint
  ModelNestedTelescopeReconstruction
- NestedMutualSyntaxTests NestedMutualDeclarationsTests.
+ NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests
+ NestedGenericPositivity.
 Module ModelNestedTelescopeReconstructionTests (Import Z : IZFU).
 Module NC := NoChoice Z.
 Include ModelNestedTelescopeReconstruction.ModelNestedTelescopeReconstruction Z NC.
@@ -109,6 +111,40 @@ Proof.
  - intros j args a [family small]. split; [exact (trans (pfst_pair _ _) (fequal tag family))|exact small].
  - exact ntr_child_member.
 Qed.
+(** The same operator equation follows from source generic positivity. *)
+Example ntr_generic_operator {cf : checker_flags} {gc : GuardChecker} result_ok i x :
+ ntr_valid 0 i ->
+ telescope_source_operator nm_target 2 E.nts_fields (fun _ => ntr_valuation) ntr_env
+   E.nts_matches (fun c => c) result_ok nmd_parameter_block E.nts_base ntr_recursive (i,x) ↔
+ telescope_selected_operator nm_target 2 E.nts_fields (fun _ => E.nts_base) (fun _ => ntr_valuation)
+   ntr_env ntr_encode E.nts_matches (fun c => c) result_ok ntr_children (i,x).
+Proof.
+ intro valid.
+ eapply (telescope_generic_source_selected_equation nm_target 1 2 E.nts_fields (fun _ => E.nts_base)
+   (fun _ => ntr_valuation) ntr_env [] ntr_encode E.nts_matches (fun c => c) result_ok nmd_parameter_block
+   E.nts_base ntr_recursive ntr_valid ntr_local_typing generic_reduction_abstraction
+   (empty_global_env, Monomorphic_ctx)
+   (fun _ _ => [vass nm_name Sort.type0 (tSort Sort.type0); vass nm_name Sort.type0 (tSort Sort.type0)])
+   ntr_children 0 i).
+ - reflexivity.
+ - exact valid.
+ - intros; reflexivity.
+ - exact ntr_agreement.
+ - intros c _ _. destruct c; reflexivity.
+ - intros c bound matches q d found assumption recursive.
+   destruct c as [|[|c]]; [destruct q; discriminate| |lia].
+   destruct q as [|[|q]]; cbn [E.nts_fields] in found; try discriminate.
+   + inversion found; subst. cbn in recursive. discriminate.
+   + inversion found; subst. split; [reflexivity|].
+     eapply gpa_recursive with
+       (body := nested_declaration_body nm_target [] 1 [nmd_parameter] 0 nmd_parameter_view);
+       [reflexivity|constructor; [reflexivity|constructor]|split; reflexivity].
+   + destruct q; discriminate.
+ - intros c _ _. destruct c; repeat constructor.
+ - intros c _ _. exact (ntr_ready i c).
+ - intros j args a [family small]. split; [exact (trans (pfst_pair _ _) (fequal tag family))|exact small].
+ - exact ntr_child_member.
+Qed.
 Example ntr_selected_reconstructs_cons A x tail : x ∈ A -> tail ∈ 𝕍 0 ->
  tsat ntr_actual ntr_valuation (E.nts_fields 1) (fun i => match i with 0 => A | S _ => ∅ end) [x;tail].
 Proof.
@@ -148,4 +184,15 @@ Example ntr_empty_domain_does_not_supply_proof_children :
  (forall e, e ∈ dset ntr_empty ntr_valuation
    (tProd nm_name Sort.type0 Sort.sProp (tRel 0) (tInd (mkInd nm_target 0) [] [])) (fun _ => oneS) -> FalseS).
 Proof. intros e he. exact (ZFinempty _ he). Qed.
+(** The child relation recovers exactly the original bounded family at its
+    canonical administrative index, with no correspondence premise. *)
+Example ntr_canonical_children md w R j args a :
+ telescope_encoded_children md w R (telescope_child_index j args, a) ↔
+ telescope_bounded_candidate md R (wabs md w) j args a.
+Proof.
+ split; [|apply telescope_encoded_children_forward].
+ intro child. pose proof (telescope_encoded_children_backward md w R j args a child) as bounded.
+ unfold rebuilt_child in bounded. apply ZFincomp in bounded as [_ member]. exact member.
+Qed.
+
 End ModelNestedTelescopeReconstructionTests.

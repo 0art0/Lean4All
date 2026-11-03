@@ -6,7 +6,7 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
-From MetaRocq.SetModel Require Import SetLogic SetTheory SupportedSpec ModelNestedTelescopeReconstruction.
+From MetaRocq.SetModel Require Import SetLogic SetTheory SupportedSpec NestedGenericPositivity ModelNestedTelescopeReconstruction.
 Module ModelNestedTypedReconstruction (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedTelescopeReconstruction.ModelNestedTelescopeReconstruction Z C.
 Import L.
@@ -204,5 +204,82 @@ Proof.
     (checked c bound matched) shape hv (contexts c bound matched).
  now rw List.rev_involutive in ready.
 Qed.
+(** Source typing supplies reconstruction readiness, while generic positivity
+    supplies the strong field shape in the plain product fragment. *)
+Theorem telescope_checked_generic_source_equation
+ (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body ->
+   one_inductive_body -> constructor_body -> nat -> term -> Type)
+ nb kinds T base w env u encode Matches ctor_tag result_ok
+ (Γ : nat -> context) (sorts : nat -> list sort) (contexts : nat -> nat -> context)
+ (Valid : nat -> ZFSet -> SProp)
+ (local_typing : forall n i c, Valid n i -> c < kinds -> Matches i c ->
+   tallD (base i) (w i) (QTf kn (base i) (w i) n nb u (fun j args => Valid n (encode j args))) (T c) (env i))
+ Q n i : nb = #|md.(ind_bodies)| -> Valid n i ->
+ (forall name instance valuation, g_const g0 name instance valuation ≡ g_const (base i) name instance valuation) ->
+ genv_agree (fun name => negb (kn == name)) (gV g0 kn md R) (base i) ->
+ (forall c, c < kinds -> Matches i c -> rec_args_ok kn [] (T c)) ->
+ (forall c, c < kinds -> Matches i c -> forall q d,
+   nth_error (T c) q = Some d -> d.(decl_body) = None -> no_ind_occ kn d.(decl_type) = false ->
+   (prod_ind_shape kn d.(decl_type) *
+    generic_positive_argument_using abstracts Σ kn md [] (contexts c q) d.(decl_type))%type) ->
+ (forall c, c < kinds -> Matches i c -> Forall (fun d => option_default (no_ind_occ kn) d.(decl_body) true) (T c)) ->
+ (forall c, c < kinds -> Matches i c -> sorts_local_ctx (lift_typing typing) Σ (Γ c) (List.rev (T c)) (sorts c)) ->
+ satisfies (w i) (global_ext_constraints Σ) ->
+ (forall c, c < kinds -> Matches i c -> sat_ctx (gV g0 kn md R) (w i) (env i) (Γ c)) ->
+ (forall j args a, R (wabs md (w i)) j args a -> Q (encode j args,a)) ->
+ (forall j args a, Q (encode j args,a) -> rebuilt_child md (w i) R j args a) ->
+ forall x, telescope_source_operator kn kinds T w env Matches ctor_tag result_ok md g0 R (i,x) ↔
+   telescope_selected_operator kn kinds T base w env encode Matches ctor_tag result_ok Q (i,x).
+Proof.
+ intros count valid constants agreement independent positive lets checked hv environments forward backward x.
+ eapply (telescope_checked_source_selected_equation nb kinds T base w env u encode Matches ctor_tag result_ok
+   Γ sorts Valid local_typing Q n i); try eassumption.
+ intros c bound matches.
+ eapply generic_plain_rec_args_strong; [exact (independent c bound matches)|].
+ exact (positive c bound matches).
+Qed.
 End SelectedStep.
+
+Section CanonicalChildren.
+Context {cf : checker_flags} (Σ : global_env_ext)
+ (kn : kername) (md : mutual_inductive_body) (g0 : genv) (R : vfam).
+Let bounded := telescope_bounded_candidate md R.
+Context
+ (hsnd : forall Γ t A, typing Σ Γ t A -> Pty Σ (gV g0 kn md bounded) Γ t A)
+ (hconv : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ (gV g0 kn md bounded) Γ pb t u A)
+ (informative : forall ind declaration body, declared_inductive Σ ind declaration body ->
+   ind.(inductive_mind) = kn -> Sort.is_propositional body.(ind_sort) = false).
+
+(** Canonical child indices discharge both correspondence directions. *)
+Theorem telescope_checked_canonical_source_equation
+ (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body ->
+   one_inductive_body -> constructor_body -> nat -> term -> Type)
+ nb kinds T base w env u Matches ctor_tag result_ok
+ (Γ : nat -> context) (sorts : nat -> list sort) (contexts : nat -> nat -> context)
+ (Valid : nat -> ZFSet -> SProp)
+ (local_typing : forall n i c, Valid n i -> c < kinds -> Matches i c ->
+   tallD (base i) (w i) (QTf kn (base i) (w i) n nb u
+     (fun j args => Valid n (telescope_child_index j args))) (T c) (env i))
+ n i : nb = #|md.(ind_bodies)| -> Valid n i ->
+ (forall name instance valuation, g_const g0 name instance valuation ≡ g_const (base i) name instance valuation) ->
+ genv_agree (fun name => negb (kn == name)) (gV g0 kn md bounded) (base i) ->
+ (forall c, c < kinds -> Matches i c -> rec_args_ok kn [] (T c)) ->
+ (forall c, c < kinds -> Matches i c -> forall q d,
+   nth_error (T c) q = Some d -> d.(decl_body) = None -> no_ind_occ kn d.(decl_type) = false ->
+   (prod_ind_shape kn d.(decl_type) *
+    generic_positive_argument_using abstracts Σ kn md [] (contexts c q) d.(decl_type))%type) ->
+ (forall c, c < kinds -> Matches i c -> Forall (fun d => option_default (no_ind_occ kn) d.(decl_body) true) (T c)) ->
+ (forall c, c < kinds -> Matches i c -> sorts_local_ctx (lift_typing typing) Σ (Γ c) (List.rev (T c)) (sorts c)) ->
+ satisfies (w i) (global_ext_constraints Σ) ->
+ (forall c, c < kinds -> Matches i c -> sat_ctx (gV g0 kn md bounded) (w i) (env i) (Γ c)) ->
+ forall x, telescope_source_operator kn kinds T w env Matches ctor_tag result_ok md g0 bounded (i,x) ↔
+   telescope_selected_operator kn kinds T base w env telescope_child_index Matches ctor_tag result_ok
+     (telescope_encoded_children md (w i) R) (i,x).
+Proof.
+ intros count valid constants agreement independent positive lets checked hv environments x.
+ eapply telescope_checked_generic_source_equation; try eassumption.
+ - intros j args a. apply telescope_encoded_children_forward.
+ - intros j args a. apply telescope_encoded_children_backward.
+Qed.
+End CanonicalChildren.
 End ModelNestedTypedReconstruction.

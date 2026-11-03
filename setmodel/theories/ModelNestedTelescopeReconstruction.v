@@ -6,7 +6,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint ModelNestedTelescopeSignature.
+From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint ModelNestedTelescopeSignature
+ NestedGenericPositivity SupportedSpec.
 Module ModelNestedTelescopeReconstruction (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedTelescopeSignature.ModelNestedTelescopeSignature Z C.
 Import L.
@@ -163,6 +164,72 @@ Proof.
           destruct (Nat.eqb_spec p q); [lia|exact (children he)].
 Qed.
 End Reconstruction.
+(** Encode both the family number and the length of its argument list, so
+    equality of administrative indices recovers the source child exactly. *)
+Definition telescope_child_index j (args : list ZFSet) :=
+  ⟨tag j; ⟨tag #|args|; enc args⟩⟩.
+
+Lemma telescope_child_index_inj j k args args' :
+ telescope_child_index j args ≡ telescope_child_index k args' ->
+ j ≡ k ∧ args ≡ args'.
+Proof.
+ intro same. unfold telescope_child_index in same.
+ destruct (pair_inj _ _ _ _ same) as [heads tail].
+ destruct (pair_inj _ _ _ _ tail) as [sizes data].
+ split; [exact (tag_inj _ _ heads)|].
+ refine (trans (sym (dec_enc args)) _).
+ exact (trans (fequal2 dec (tag_inj _ _ sizes) data) (dec_enc args')).
+Qed.
+
+(** Bounded candidates are extensionally unchanged by the bounding used in
+    recursive interpretations. *)
+Definition telescope_bounded_candidate (md : mutual_inductive_body) (R : vfam) : vfam :=
+ fun v j args a => a ∈ fib (bbnd md v) (R v) j args.
+
+Lemma telescope_bounded_fib md R v j args :
+ fib (bbnd md v) (telescope_bounded_candidate md R v) j args ≡
+ fib (bbnd md v) (R v) j args.
+Proof.
+ apply ZFext; intros x member.
+ - apply ZFincomp in member as [_ member]. exact member.
+ - apply ZFincomp in member as [bound original]. apply ZFincomp. split; [exact bound|].
+   apply ZFincomp. split; assumption.
+Qed.
+
+Lemma telescope_bounded_interpretation md R g0 kn ind u v args :
+ g_ind (gV g0 kn md (telescope_bounded_candidate md R)) ind u v args ≡
+ g_ind (gV g0 kn md R) ind u v args.
+Proof.
+ unfold gV. cbn. destruct (ind.(inductive_mind) == kn); [apply telescope_bounded_fib|reflexivity].
+Qed.
+
+Lemma telescope_bounded_child md w R j args a :
+ telescope_bounded_candidate md R (wabs md w) j args a ->
+ rebuilt_child md w (telescope_bounded_candidate md R) j args a.
+Proof.
+ intro member. unfold telescope_bounded_candidate, rebuilt_child in *.
+ apply ZFincomp in member as [bound original]. apply ZFincomp. split; [exact bound|].
+ apply ZFincomp. split; assumption.
+Qed.
+
+Definition telescope_encoded_children md w R : nested_pred (ZFSet * ZFSet) :=
+ fun ix => exS nat (fun j => exS (list ZFSet) (fun args =>
+   ix.1 ≡ telescope_child_index j args ∧ telescope_bounded_candidate md R (wabs md w) j args ix.2)).
+
+Lemma telescope_encoded_children_forward md w R j args a :
+ telescope_bounded_candidate md R (wabs md w) j args a ->
+ telescope_encoded_children md w R (telescope_child_index j args,a).
+Proof. intro member. exists j. exists args. split; [reflexivity|exact member]. Qed.
+
+Lemma telescope_encoded_children_backward md w R j args a :
+ telescope_encoded_children md w R (telescope_child_index j args,a) ->
+ rebuilt_child md w (telescope_bounded_candidate md R) j args a.
+Proof.
+ intros [k [args' [index member]]].
+ destruct (telescope_child_index_inj _ _ _ _ index) as [same_index same_args].
+ destruct same_index, same_args. now apply telescope_bounded_child.
+Qed.
+
 Section Operators.
 Context (kn : kername) (nb kinds : nat) (T : nat -> list context_decl)
  (base : ZFSet -> genv) (w : ZFSet -> valuation) (env : ZFSet -> nat -> ZFSet)
@@ -223,6 +290,35 @@ Proof.
      result_ok Q n i c bs md g0 R count valid (ltS_lt _ _ hc) matches constants agreement
      (independent c (ltS_lt _ _ hc) matches) (lets c (ltS_lt _ _ hc) matches) typed length' result forward).
  - exact (telescope_selected_source_step Q i x constants agreement independent lets ready backward).
+Qed.
+(** Generic positivity supplies the strong reconstruction shape for every
+    recursive field that has the model's plain product form. *)
+Theorem telescope_generic_source_selected_equation {cf : checker_flags} {gc : GuardChecker}
+ (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body ->
+   one_inductive_body -> constructor_body -> nat -> term -> Type)
+ (Σ : global_env_ext) (contexts : nat -> nat -> context) Q n i :
+ nb = #|md.(ind_bodies)| -> Valid n i ->
+ (forall name instance valuation, g_const g0 name instance valuation ≡ g_const (base i) name instance valuation) ->
+ genv_agree (fun name => negb (kn == name)) (gV g0 kn md R) (base i) ->
+ (forall c, c < kinds -> Matches i c -> rec_args_ok kn [] (T c)) ->
+ (forall c, c < kinds -> Matches i c -> forall q d,
+   nth_error (T c) q = Some d -> d.(decl_body) = None ->
+   no_ind_occ kn d.(decl_type) = false ->
+   (prod_ind_shape kn d.(decl_type) *
+    generic_positive_argument_using abstracts Σ kn md [] (contexts c q) d.(decl_type))%type) ->
+ (forall c, c < kinds -> Matches i c -> Forall (fun d => option_default (no_ind_occ kn) d.(decl_body) true) (T c)) ->
+ (forall c, c < kinds -> Matches i c -> tallD (gV g0 kn md R) (w i)
+   (fun ty E => no_ind_occ kn ty = false -> recursive_rebuild_ready (gV g0 kn md R) (w i) ty E) (T c) (env i)) ->
+ (forall j args a, R (wabs md (w i)) j args a -> Q (encode j args,a)) ->
+ (forall j args a, Q (encode j args,a) -> rebuilt_child md (w i) R j args a) ->
+ forall x, telescope_source_operator (i,x) ↔
+   telescope_selected_operator kn kinds T base w env encode Matches ctor_tag result_ok Q (i,x).
+Proof.
+ intros count valid constants agreement independent positive lets ready forward backward x.
+ eapply telescope_source_selected_equation; try eassumption.
+ intros c bound matches.
+ eapply generic_plain_rec_args_strong; [exact (independent c bound matches)|].
+ exact (positive c bound matches).
 Qed.
 End Operators.
 End ModelNestedTelescopeReconstruction.
