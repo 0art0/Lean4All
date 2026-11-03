@@ -1419,18 +1419,21 @@ Defined.
 
 (** A neutral type: the type is read through its own neutral judgement, and
     nothing in the two sort comparisons is touched by a renaming. *)
-Lemma ren_type_neutral {A nA s s' S} :
+Lemma ren_type_neutral {A nA s A' nA' S} :
   typing Σ Γ A (tSort s) ->
   certified_derivation Σ (nj_whne Δ (rename g A)) ->
   certified_derivation Σ (nj_neutral Δ (rename g A) (rename_nf g nA)
-    (rename g (tSort s')) S) ->
-  normal_sort_eqb Σ s s' = true ->
-  normal_sort_eqb Σ S (Sort.super s') = true ->
+    (rename g A') S) ->
+  certified_derivation Σ (nj_type Δ (rename g A') (rename_nf g nA') S) ->
+  normal_type_el_eqb Σ (nfSort s) nA' = true ->
   certified_derivation Σ (nj_type_whnf Δ (rename g A) (rename_nf g nA) s).
 Proof.
-  intros ht hne hn hs hS. cbn [rename] in hn.
-  eapply dn_type_neutral; [|exact hne|exact hn|exact hs|exact hS].
-  pose proof (h := nren_typing hr ht). cbn in h. exact h.
+  intros ht hne hn hA' hs.
+  eapply dn_type_neutral; [|exact hne|exact hn|exact hA'|].
+  - pose proof (h := nren_typing hr ht). cbn in h. exact h.
+  - change (nfSort s) with (rename_nf g (nfSort s)).
+    rw (rename_normal_type_el_eqb (global_ext_constraints Σ) g (nfSort s) nA' (fst (snd hr))).
+    exact hs.
 Defined.
 
 (** Two shifts in a row are one shift by the sum, which is what the eta

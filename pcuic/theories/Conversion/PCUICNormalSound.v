@@ -525,6 +525,17 @@ Proof.
     (tSort s') (tSort s) (typing_unique_path wfΣ Γ t _ _ ht' ht) hc).
 Qed.
 
+Lemma normal_conversion_retype {Γ t u T T'} :
+  typing Σ Γ t T ->
+  cumulSpec0 typing Σ Γ Conv t u T' ->
+  cumulSpec0 typing Σ Γ Conv t u T.
+Proof.
+  intros ht hc.
+  pose proof (cumul_typing wfΣ _ _ _ _ _ hc).1 as ht'.
+  exact (conversion_along_cumul_path Γ Conv t u
+    T' T (typing_unique_path wfΣ Γ t _ _ ht' ht) hc).
+Qed.
+
 Lemma normal_product_components_conv
     {Γ na na' sA sB A A' B B' S} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
@@ -699,12 +710,9 @@ Proof.
   all: try assumption.
   - intros a ea. destruct (IHh2 a ea) as [ha hc]. split; [exact ha|].
     eapply cumul_Trans; [exact (typing_closed_context IHh1.1)|exact IHh1.2|exact hc].
-  - intros a ea. destruct (IHh2 a ea) as [ha hc].
-    pose proof (typing_wf_sort wfΣ t) as ws.
-    pose proof (typing_wf_sort wfΣ ha) as ws'.
-    split.
-    + exact (typing_retype_sort_eqb ws e ha).
-    + exact (conv_retype_sort_eqb (typing_wf_local t) ws ws' e hc).
+  - intros a ea.
+    pose proof (normal_derivation_neutral_atom Σ _ h2 a ea) as ->.
+    split; [exact t|now apply cumul_Refl].
   - intros a ea. destruct (IHh3 a ea) as [ha hc]. split.
     + eapply type_Conv; [exact ha|exact IHh1.1|].
       now apply cumul_Sym.
@@ -910,19 +918,17 @@ Proof.
     cbn [neutral_nf_property neutral_nf] in hn. discriminate hn.
 Qed.
 
-(** A weak-head type whose form is neutral is a neutral judgment at a sort,
-    up to the sort the type derivation records. *)
+(** A weak-head type whose form is neutral is a neutral judgment, at an
+    inferred type that is a sort up to lifts. *)
 Lemma deep_type_whnf_neutral_inv {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} Γ T n S :
   neutral_nf n = true ->
   deep_type_whnf Σ Γ T n S ->
-  ∑ s' U,
-    deep_neutral Σ Γ T n (tSort s') U ×
-    normal_sort_eqb Σ S s' = true.
+  ∑ A' U, deep_neutral Σ Γ T n A' U.
 Proof.
   intros hn h. unfold deep_type_whnf in h.
   depelim h; cbn [neutral_nf] in hn; try discriminate hn.
-  exists s', S0. split; assumption.
+  exists A', S0. assumption.
 Qed.
 
 Lemma normal_instance_injective u v :
@@ -3292,12 +3298,12 @@ Proof.
   eapply (deep_type_reduction_comparison_step wfΣ hm hA1 hA2 hB e).
   intros Δ0 X p R hm0 hX ep.
   destruct (deep_type_whnf_neutral_inv Γ A' n S hn hA2)
-    as [sL [UL [hNL eL]]].
+    as [TL [UL hNL]].
   destruct (deep_type_whnf_neutral_inv Δ0 X p R
-    (neutral_nf_eqb Σ n p hn ep) hX) as [sR [UR [hNR eR]]].
-  pose proof (hNeutral Γ Δ0 A' X (tSort sL) (tSort sR) UL UR p
+    (neutral_nf_eqb Σ n p hn ep) hX) as [TR [UR hNR]].
+  pose proof (hNeutral Γ Δ0 A' X TL TR UL UR p
     hm0 hNL hNR ep) as cMid.
-  exact (normal_conversion_retype_sort wfΣ
+  exact (normal_conversion_retype wfΣ
     (normal_derivation_type_sorting Σ _ hA2) cMid).
 Qed.
 

@@ -13,6 +13,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalSound PCUICNormalFormEquality.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
+From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse.
 From Stdlib Require Import ssreflect ssrbool.
 
 Section AbstractPositivity.
@@ -62,7 +63,7 @@ Qed.
 
 Section StructuralCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hInj : Property1 Σ).
+Context (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 (** Context bridges also transport in the opposite direction when the
     target context is well formed. *)
@@ -296,9 +297,9 @@ Proof.
       bridge left right converted).
 Qed.
 
-Corollary structural_type_chain_comparison {Γ A B n m S S'} :
+Corollary structural_type_chain_comparison {Γ A B n m S'} :
   structural_type_form n -> Chain Σ Γ A B ->
-  deep_type Σ Γ A n S -> deep_type Σ Γ B m S' ->
+  deep_type Σ Γ A n sSProp -> deep_type Σ Γ B m S' ->
   normal_form_eqb Σ n m = true.
 Proof.
   intros shape chain left right.
@@ -308,8 +309,8 @@ Proof.
       (typing_wf_local (deep_type_has_type Σ _ _ _ _ left))).
   - exact left.
   - exact right.
-  - exact (PCUICComputationalNormalSound.ComputationalSoundness.chain_comparison_at_sort
-      wfΣ chain (deep_type_has_type Σ _ _ _ _ left)).
+  - exact (chain_sprop_conv wfΣ hNorm hInj chain
+      (deep_type_has_type Σ _ _ _ _ left)).1.
 Qed.
 
 End StructuralCompleteness.

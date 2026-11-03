@@ -1187,7 +1187,7 @@ Proof.
   intros hw h h'. depelim h; depelim h'.
   all: try (pose proof (whne_not_value_former _ _ hw) as hv; discriminate hv).
   all: try (exfalso; eapply whne_not_up; exact hw).
-  exact (hneutral _ _ _ _ _ _ _ _ h2 h'2).
+  exact (hneutral _ _ _ _ _ _ _ _ h3 h'3).
 Qed.
 
 (** * The irrelevant case guard is consistent
@@ -1849,6 +1849,69 @@ Proof.
   eexists; split; [split; [reflexivity|assumption]|assumption].
 Qed.
 
+(** A neutral's normal form is neither a sort nor a lift. *)
+Definition neutral_not_sort_property (j : normalization_judgment) : Type :=
+  match j with
+  | nj_neutral _ _ n _ _ =>
+      match n with nfSort _ | nfUp _ _ _ => False | _ => True end
+  | _ => unit
+  end.
+
+Lemma normal_derivation_neutral_not_sort j (h : normal_derivation Σ j) :
+  neutral_not_sort_property j.
+Proof. induction h; cbn in *; first [exact tt|exact I|assumption]. Qed.
+
+(** Two normal types that are sorts up to lifts and compare equal record
+    equal sorts. *)
+Lemma el_sort_eqb_trans s s' x y :
+  normal_type_el_eqb Σ (nfSort s) x = true ->
+  normal_type_el_eqb Σ (nfSort s') y = true ->
+  normal_form_eqb Σ x y = true -> normal_sort_eqb Σ s s' = true.
+Proof.
+  induction x in y |- *; destruct y; intros h1 h2 h3.
+  all: rw ?normal_type_el_eqb_up_r in h1, h2.
+  all: cbn [normal_form_eqb] in h3; try discriminate h3.
+  all: try (cbn in h1; discriminate h1).
+  all: try (cbn in h2; discriminate h2).
+  - cbn in h1, h2.
+    eapply normal_sort_eqb_trans; [exact h1|].
+    eapply normal_sort_eqb_trans; [exact h3|].
+    now apply normal_sort_eqb_sym.
+  - repeat (apply andb_true_iff in h3 as [h3 ?]).
+    eapply IHx; eassumption.
+Qed.
+
+(** A weak head normal type whose normal form is a sort up to lifts takes no
+    step: it is a sort or a stuck lift of a sort. *)
+Lemma whnf_sort_type_no_step Γ W n S s u :
+  whnf Σ Γ W -> deep_type_whnf Σ Γ W n S ->
+  normal_type_el_eqb Σ (nfSort s) n = true ->
+  whred1 Σ Γ W u -> False.
+Proof.
+  unfold deep_type_whnf. intros hw ht he hs. depelim ht.
+  all: try (cbn in he; discriminate he).
+  all: try (pose proof (step_not_value_former _ _ _ hs) as hv; discriminate hv).
+  - match goal with H : normal_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+      pose proof (normal_derivation_neutral_not_sort _ H) as hn end.
+    cbn in hn. match type of hn with match ?x with _ => _ end => destruct x end;
+      cbn in hn; try contradiction; cbn in he;
+      discriminate he.
+  - rw normal_type_el_eqb_up_r in he.
+    pose proof (whnf_up_body _ _ _ _ hw) as hb'.
+    destruct (whred1_up_inv _ _ _ _ _ hs) as [[e'|hb]|[A' hA]].
+    + congruence.
+    + destruct A; cbn in hb, hb'; contradiction.
+    + depelim ht; cbn in hb'; try contradiction.
+      all: try (cbn in he; discriminate he).
+      all: try (pose proof (step_not_value_former _ _ _ hA) as hv;
+        discriminate hv).
+      match goal with H : normal_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+        pose proof (normal_derivation_neutral_not_sort _ H) as hn end.
+      cbn in hn. match type of hn with match ?x with _ => _ end => destruct x end;
+        cbn in hn; try contradiction; cbn in he;
+        discriminate he.
+Qed.
+
 Definition determinism_property (j : normalization_judgment) : Type :=
   match j with
   | nj_step Γ t _ => whnf Σ Γ t -> False
@@ -2119,14 +2182,24 @@ Proof.
           discriminate hv
         end. }
   1:{ intros m s'' hm. depelim hm;
-      try (pose proof (whne_not_value_former _ _ h1) as hv;
+      try (pose proof (whne_not_value_former _ _ h2) as hv;
         discriminate hv);
-      try (exfalso; eapply whne_not_up; exact h1).
-      destruct (IHh2 _ _ _ hm2) as [en ej].
-      pose proof (whred_joinable_tSort ej) as es.
-      subst s'0. split; [exact en|].
-      eapply normal_sort_eqb_trans;
-        [eassumption|apply normal_sort_eqb_sym; eassumption]. }
+      try (exfalso; eapply whne_not_up; exact h2).
+      destruct (IHh3 _ _ _ hm3) as [en [C [hC1 hC2]]].
+      split; [exact en|].
+      (* the competitor's inferred type reduces to a whnf [W0] that is a
+         sort up to lifts, hence takes no step; the joint reduct [C] of the
+         two inferred types is then [W0] or reduces to it *)
+      depelim hm1. depelim hm1_1.
+      rename hm1_1_1 into hr0, hm1_1_2 into hw0, hm1_2 into ht0.
+      assert (hA' : whred Σ Γ A' A'1).
+      { destruct (whred_prefix hC2 hr0) as [hCW|hWC].
+        - exact (whred_trans hC1 hCW).
+        - depelim hWC; [exact hC1|].
+          exfalso. eapply whnf_sort_type_no_step; eassumption. }
+      destruct (IHh1 _ _ (dn_type_red Σ _ _ _ _ _
+        (dn_red_type Σ _ _ _ _ hA' hw0) ht0)) as [eA _].
+      exact (el_sort_eqb_trans _ _ _ _ e e0 eA). }
   1:{ (* the type's own normalization is what tells the proof rule from this
          one: the certificate relation reads it off a typing premise, here it
          is the sort the two derivations record for the TYPE *)
@@ -2223,8 +2296,11 @@ Proof.
           * eapply normal_sort_eqb_trans;
               [eassumption|apply normal_sort_eqb_sym; eassumption].
         + exfalso.
-          pose proof (neutral_not_value_former _ _ _ _ _ hm2)
-            as hv. discriminate hv. }
+          match goal with
+          | H : normal_derivation Σ (nj_neutral _ (tProd _ _ _ _ _) _ _ _) |- _ =>
+            pose proof (neutral_not_value_former _ _ _ _ _ H) as hv;
+            discriminate hv
+          end. }
   1:{ split; [|exact IHh1].
       intros m mA s' hm. depelim hm.
       all: try (exfalso; match goal with | H : _ = prim_type _ _ |- _ => prim_type_absurd H | H : prim_type _ _ = _ |- _ => prim_type_absurd H | H : _ = tPrim _ |- _ => discriminate H | H : tPrim _ = _ |- _ => discriminate H end).

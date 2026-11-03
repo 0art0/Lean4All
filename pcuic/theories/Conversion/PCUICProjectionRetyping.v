@@ -10,7 +10,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCases PCUICEquality
   PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping
   PCUICAnnotatedProjection PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity
-  PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
+  PCUICComputationalNormalSound PCUICUnivSubstitutionConv PCUICChainCollapse.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations Require Import Equations.
 
@@ -21,7 +22,9 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ProjectionRetyping.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
+  (hInj : Property1 Σ).
 
 Lemma projection_inductive_telescope {p md id cd pd}
     (declared : declared_projection Σ p md id cd pd) u :
@@ -60,12 +63,14 @@ Qed.
 
 (** The node's typing transported to the type read off the scrutinee's
     inferred instance and parameters, through projection congruence. *)
-Lemma projection_retyping {Γ p u pars s c T md id cd pd v args}
+Lemma projection_retyping_full {Γ p u pars s c T md id cd pd v args}
   (typed : typing Σ Γ (tProj p u pars s c) T)
   (declared : declared_projection Σ p md id cd pd)
   (exposed : typing Σ Γ c (tInd p.(proj_ind) v args)) :
   (#|args| = md.(ind_npars)) *
-  typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]).
+  typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]) *
+  (typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[v]) (tSort pd.(proj_sort)@[v]) *
+   compare_sort Σ Conv s pd.(proj_sort)@[v]).
 Proof.
   destruct (annotated_projection_inversion typed)
     as [md' [id' [cd' [pd' [declared' [cu [old [count [walk [sorted [sorts rest]]]]]]]]]]].
@@ -73,8 +78,8 @@ Proof.
     as [-> [-> [-> ->]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) old) as [sold old_head].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) exposed) as [snew new_head].
-  pose proof (heads := ComputationalSoundness.chain_comparison_at_sort wfΣ
-    (typing_unique wfΣ Γ c _ _ old exposed) old_head).
+  pose proof (heads := chain_ind_collapse wfΣ hNorm hInj old_head
+    (typing_unique wfΣ Γ c _ _ old exposed)).
   destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ old_head new_head heads)
     as [md0 [id0 [declared0 [old_instance [new_instance [instances arguments]]]]]].
   assert (same : md0 = md' /\ id0 = id').
@@ -99,12 +104,20 @@ Proof.
     - exact (cumul_Refl typing Σ Γ Conv c _ old). }
   pose proof (right_old := (cumul_typing wfΣ _ Conv _ _ _ compared).2).
   pose proof (right_new := declared_projection_typing (wfΣ := wfΣ) declared' exposed count' new_walk).
-  split; [exact count'|].
+  split; [split; [exact count'|]|exact (new_sorted, sorts')].
   eapply typing_along_cumul_path.
   - exact (typing_unique_path wfΣ _ _ _ _ right_old right_new).
   - eapply typing_at_head_type; [exact typed|].
     now econstructor.
 Qed.
+
+Lemma projection_retyping {Γ p u pars s c T md id cd pd v args}
+  (typed : typing Σ Γ (tProj p u pars s c) T)
+  (declared : declared_projection Σ p md id cd pd)
+  (exposed : typing Σ Γ c (tInd p.(proj_ind) v args)) :
+  (#|args| = md.(ind_npars)) *
+  typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]).
+Proof. exact (projection_retyping_full typed declared exposed).1. Qed.
 
 (** The read type is sorted where the node's stored type is. *)
 Lemma projection_retyping_sorted {Γ p u pars s c md id cd pd v args}
@@ -115,11 +128,12 @@ Lemma projection_retyping_sorted {Γ p u pars s c md id cd pd v args}
   typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]) *
   typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[v]) (tSort s).
 Proof.
-  pose proof (retyped := (projection_retyping typed declared exposed).2).
+  destruct (projection_retyping_full typed declared exposed)
+    as [[_ retyped] [new_sorted sorts]].
   split; [exact retyped|].
-  pose proof (types := ComputationalSoundness.chain_comparison_at_sort wfΣ
-    (typing_unique wfΣ Γ _ _ _ typed retyped) sorted).
-  exact (cumul_typing wfΣ _ Conv _ _ _ types).2.
+  eapply (conv_boundary_sort_retype wfΣ); [exact new_sorted| |].
+  - exact (typing_wf_sort wfΣ sorted).
+  - now symmetry.
 Qed.
 End ProjectionRetyping.
 

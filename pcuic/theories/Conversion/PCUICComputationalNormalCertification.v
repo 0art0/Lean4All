@@ -18,7 +18,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertifi
  PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICNormalInjectivity
   PCUICQuotReductRetyping
  PCUICComputationalNormalSound PCUICComputationalNormalComparison
- PCUICComputationalReductionTyping.
+ PCUICComputationalReductionTyping PCUICChainCollapse.
 From Stdlib Require Import ssreflect ssrbool.
 (** Certification preserves both the term form and its recorded type form.
     Source typing and sorting are external premises of the computational
@@ -42,9 +42,10 @@ Import ComputationalSoundness ComputationalComparison.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Certification.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
   (hHeads : DeclarativeNeutralInjectivity Σ).
-Let hQuot : QuotReductRetyping Σ := quot_reduct_retyping wfΣ hInj hHeads.
+Let hQuot : QuotReductRetyping Σ := quot_reduct_retyping wfΣ hNorm hInj hHeads.
 
 (** Telescope entries retain their declared sorts, including local
     definitions, whose bodies may be substituted into later entries. *)
@@ -145,8 +146,8 @@ Definition certification_property (j : normalization_judgment) : Type :=
 Lemma computation_red_sound {Γ t u T} (hr : whred Σ Γ t u) :
   typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
-  exact (comp_residuals_whred_sound wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hHeads hr)).
+  exact (comp_residuals_whred_sound wfΣ hNorm hInj hr
+    (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
 Qed.
 
 Lemma computation_step_sound {Γ t u T} (hr : whred1 Σ Γ t u) :
@@ -158,16 +159,16 @@ Lemma computation_type_red_sound {Γ A B s s0}
   typing Σ Γ A (tSort s0) ->
   typing Σ Γ B (tSort s0) × cumulSpec0 typing Σ Γ Conv A B (tSort s0).
 Proof.
-  exact (comp_deep_red_type_conv wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hHeads hr)).
+  exact (comp_deep_red_type_conv wfΣ hNorm hInj hr
+    (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
 Qed.
 
 Lemma computation_term_red_sound {Γ t u A s T}
     (hr : deep_red_term Σ Γ t u A s) :
   typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
-  exact (comp_deep_red_term_conv wfΣ hInj hr
-    (normal_derivation_comp_residuals wfΣ hInj hHeads hr)).
+  exact (comp_deep_red_term_conv wfΣ hNorm hInj hr
+    (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
 Qed.
 
 Lemma certification_ind_args {Γ i u args md id T} :
@@ -288,6 +289,70 @@ Definition certified_case_data {Γ ci p c brs}
      C.ic_case_typing := ht.2.2.1; C.ic_context_wf := ht.2.2.2.1;
      C.ic_left_typing := ht.2.2.2.2.1; C.ic_right_typing := ht.2.2.2.2.2 |}.
 
+(** The head's product and the stored one have comparing normal forms at the
+    product sort, so comparison soundness converts them there. *)
+Lemma certification_app_compatible {Γ na sA sB A B na' sA' sB' A' B' S nTf nA nB} :
+  wf_sort Σ S -> isSortRel sA na.(binder_relevance) ->
+  normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
+  normal_derivation Σ (nj_type Γ (tProd na' sA' sB' A' B') nTf S) ->
+  normal_derivation Σ (nj_type Γ A nA sA) ->
+  normal_derivation Σ (nj_type (Γ ,, vass na sA A) B nB sB) ->
+  normal_form_eqb Σ nTf (nfProd na.(binder_relevance) sA sB nA nB) = true ->
+  typing Σ Γ (tProd na' sA' sB' A' B') (tSort S) ->
+  typing Σ Γ (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB)) ->
+  cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B') (tProd na sA sB A B)
+    (tSort (Sort.sort_of_product sA sB)).
+Proof.
+  intros w r e hT hA hB eq t1 t2.
+  pose (hp := dn_type_prod Σ Γ na sA sB A B S nA nB w r e hA hB).
+  pose (hd := dn_type_red Σ Γ _ _ _ S
+    (dn_red_type Σ Γ _ _ S (dn_red_refl Σ Γ _) (dn_whnf_prod Σ Γ na sA sB A B)) hp).
+  pose proof (normal_derivation_comp_comparison_sound wfΣ hNorm hInj hT) as hs.
+  cbn [comp_comparison_property] in hs.
+  pose proof (t2' := typing_retype_sort_eqb wfΣ w e t2).
+  pose proof (hs Γ Γ _ _ _ S S (normal_ctx_bridge_refl (typing_wf_local t1)) hT hd t1 t2' eq
+    (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hT)
+    (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hd)) as c.
+  apply cumul_Sym. exact (conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv _ _ _ c) t2).
+Qed.
+
+(** A term of a certified type whose normal form is a sort up to lifts is a
+    type of that sort: the type reduces to a chain of lifts over the sort,
+    and [type_Lower] peels the lifts (TO_REVIEW 1.12, note 17). *)
+Lemma certification_type_whnf_sort_el {Γ W n S} :
+  C.deep_type_whnf Σ Γ W n S ->
+  forall t s, typing Σ Γ t W -> wf_sort Σ s ->
+  normal_type_el_eqb Σ (nfSort s) n = true -> typing Σ Γ t (tSort s).
+Proof.
+  induction n in Γ, W, S |- *; unfold C.deep_type_whnf; intros h t s0 ht ws hel.
+  all: depelim h; try (cbn in hel; discriminate hel);
+    try match goal with H : _ = _ |- _ => discriminate H end;
+    try match goal with H : nfSort _ = nfSort _ |- _ => injection H; intros; subst end;
+    try match goal with H : nfUp _ _ _ = nfUp _ _ _ |- _ => injection H; intros; subst end.
+  all: try (match goal with
+    | H : C.certified_derivation Σ (nj_neutral _ _ _ _ _) |- _ =>
+      pose proof (normal_derivation_neutral_nf _ _ H) as hf;
+      cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
+  - cbn in hel. exact (typing_retype_sort_eqb wfΣ ws hel ht).
+  - rw normal_type_el_eqb_up_r in hel.
+    match goal with H : typing Σ Γ (tUp _ _ _) (tSort _) |- _ =>
+      destruct (inversion_tUp H) as [hX [wb lab]] end.
+    eapply IHn; [eassumption| |exact ws|exact hel].
+    exact (type_Lower _ _ _ _ _ _ ht hX wb lab).
+Qed.
+
+Lemma certification_type_sort_el {Γ A n S} :
+  C.deep_type Σ Γ A n S ->
+  forall t s, typing Σ Γ t A -> wf_sort Σ s ->
+  normal_type_el_eqb Σ (nfSort s) n = true -> typing Σ Γ t (tSort s).
+Proof.
+  unfold C.deep_type. intros h u s0 hu ws hel.
+  depelim h. depelim h1.
+  pose proof (cumul_typing wfΣ _ _ _ _ _ c).2 as hA'.
+  exact (certification_type_whnf_sort_el h2 u s0
+    (type_Conv Σ Γ u A A' S hu hA' c) ws hel).
+Qed.
+
 Theorem computational_derivation_certification {j} (h : normal_derivation Σ j) :
   certification_property j.
 Proof.
@@ -312,7 +377,7 @@ Proof.
     destruct (annotated_projection_inversion ht) as [md [id [cd [pd [hd [cu [hc _]]]]]]].
     eapply C.dn_proj.
     - exact ht.
-    - exact (projected_field_retyping wfΣ hInj Γ p u pars s args u' arg e e0 T ht).
+    - exact (projected_field_retyping wfΣ hNorm hInj Γ p u pars s args u' arg e e0 T ht).
     - exact e.
     - exact hd.
     - eapply (constructor_telescope_at_compared_instance wfΣ
@@ -348,10 +413,9 @@ Proof.
   1:{ intros T ht.
     destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
     eapply C.dn_quot_ind with (Tq := n5.(aa_dom));
-      [| | | | |exact ha| | |exact ht|]; [| | | |eassumption| |eassumption|];
-      [eassumption|eassumption|eassumption|eassumption| |].
+      [| | | | | |exact ha| | |exact ht|]; try eassumption.
     - exists n5.(aa_sdom). split; [assumption|now constructor].
-    - eapply (snd hQuot); [| | | | | |exact ht]; [| | | |eassumption|]; eassumption. }
+    - eapply (snd hQuot); [| | | | | | |exact ht]; [| | | |eassumption| |]; eassumption. }
   1:{ intros T ht.
     destruct (annotated_mkApps_argument ht (n := 4) (a := n5) eq_refl) as [ha hA].
     eapply C.dn_quot_ind_arg with (Tq := n5.(aa_dom));
@@ -451,13 +515,14 @@ Proof.
     - exact e.
     - exact (IHh (certification_ind_args d ht)). }
   1:{ intros s0 ht.
-    destruct (IHh2 _ ht) as [hAs' [hTs' hcert]].
-    pose proof (typing_retype_sort_eqb wfΣ w e0 hAs') as hAs.
+    destruct (IHh3 _ ht) as [htA' [hA'S hcert]].
+    destruct (IHh1 _ hA'S) as [_ hcertT].
+    pose proof (certification_type_sort_el hcertT A s htA' w e) as hAs.
     split; [exact hAs|]. eapply C.dn_type_neutral.
     - exact hAs.
-    - exact (IHh1 _ ht).
+    - exact (IHh2 _ ht).
     - exact hcert.
-    - exact e0.
+    - exact hcertT.
     - exact e. }
   1:{ intros hA ht.
     destruct (computation_type_red_sound h1 hA) as [hA' hcA].
@@ -590,8 +655,7 @@ Proof.
     pose proof (hProd := type_Prod Σ Γ na A B sA sB hj hB).
     assert (compatible : cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B')
       (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB))).
-    { apply cumul_Sym. apply (chain_comparison_at_sort wfΣ);
-        [exact (typing_unique wfΣ Γ f _ _ hf hfT)|exact hProd]. }
+    { eapply certification_app_compatible; eassumption. }
     (* the head's product and the stored one have convertible components, so
        the argument also has the head's domain as a type, and the result type
        read off the head's product is convertible to the stored codomain's *)
@@ -633,7 +697,7 @@ Proof.
     pose proof (All_local_env_app_inv hwpars).1 as hwP.
     pose proof (type_Proj Σ Γ p c u mdecl idecl cdecl pdecl params s
       d cu hc hlen hip hs heq) as hcanonical.
-    destruct (projection_retyping_sorted wfΣ hInj hcanonical hs d hcTc) as [hread hreadsorted].
+    destruct (projection_retyping_sorted wfΣ hNorm hInj hcanonical hs d hcTc) as [hread hreadsorted].
     refine (hread, (hreadsorted, _)). eapply C.dn_neutral_proj.
     - exact d.
     - exact cu.
@@ -641,15 +705,14 @@ Proof.
     - exact (IHh1 _ ht).
     - exact (IHh2 _ hI).2.
     - exact (IHh3 (certification_args_typing_of_ctx_inst hwP hip)).
-    - apply cumul_Sym. apply (chain_comparison_at_sort wfΣ).
-      + exact (typing_unique wfΣ Γ c _ _ hc hcTc).
-      + exact (IHh2 _ hI).1.
+    - apply cumul_Sym. exact (chain_ind_collapse wfΣ hNorm hInj (IHh2 _ hI).1
+        (typing_unique wfΣ Γ c _ _ hc hcTc)).
     - exact hn.
     - exact (IHh6 _ hs).2.
     - exact heq.
     - assumption.
     - exact (IHh5 _ hTc).2.
-    - exact (projection_retyping wfΣ hInj hcanonical d hcTc).1.
+    - exact (projection_retyping wfΣ hNorm hInj hcanonical d hcTc).1.
     - exact (IHh7 _ hreadsorted).2.
     - exact hread. }
   1:{ intros T ht.
@@ -766,26 +829,15 @@ Proof.
     pose proof (hfP := type_Conv Σ Γ _ _ _ _ hh hP' hcP).
     pose proof (hProd := type_Prod Σ Γ a.(aa_name) a.(aa_dom) a.(aa_cod)
       a.(aa_sdom) a.(aa_scod) hj hB).
-    assert (compatible : cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B')
-      (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod))
-      (tSort (Sort.sort_of_product a.(aa_sdom) a.(aa_scod)))).
-    { apply cumul_Sym. apply (chain_comparison_at_sort wfΣ);
-        [exact (typing_unique wfΣ Γ h1 _ _ hf hfP)|exact hProd]. }
-    destruct (property1_product_injective hInj Γ a.(aa_name) na' a.(aa_sdom) sA'
-      a.(aa_scod) sB' a.(aa_dom) A' a.(aa_cod) B'
-      _ _ _ hProd hP' (cumul_Sym typing Σ Γ Conv _ _ _ compatible))
-      as [_ [_ [_ [_ [_ [cA cB]]]]]].
+    destruct (chain_product_collapse wfΣ hNorm hInj hProd
+      (typing_unique wfΣ Γ h1 _ _ hf hfP)) as [[rA cA] cB].
     destruct (inversion_tProd (wfΣ := wfΣ) hP') as [hj' hB'].
     pose proof (hA' := unlift_TypUniv hj').
     pose proof (ha' := type_Conv Σ Γ _ _ _ _ ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
     pose proof (type_App Σ Γ h1 a.(aa_name) a.(aa_dom) a.(aa_cod)
       a.(aa_sdom) a.(aa_scod) a.(aa_arg) hj hB hf ha) as hc.
-    assert (cBa : cumulSpec0 typing Σ Γ Conv (a.(aa_cod){0 := a.(aa_arg)})
-      (B'{0 := a.(aa_arg)}) (tSort a.(aa_scod))).
-    { exact (substitution_cumulSpec0_0 (wfΣ := wfΣ)
-        (Γ' := [vass a.(aa_name) a.(aa_sdom) a.(aa_dom)])
-        (subslet_ass_tip ha) (typing_wf_local hB) cB). }
-    pose proof (hc' := type_Conv Σ Γ _ _ _ _ hc (cumul_typing wfΣ _ Conv _ _ _ cBa).2 cBa).
+    pose proof (hc' := type_chain_with_sortings (cB _ ha)
+      (chain_target_sortings_of wfΣ _) _ hc).
     destruct (IHh8 _ ht hc') as [htT' hsp].
     refine (htT', _). eapply C.dn_spine_cons.
     - exact hh.
@@ -832,6 +884,24 @@ Proof.
     - exact (IHh1 _ hT).2.
     - exact (IHh2 hTl (unlift_TermTyp o0)).
     - exact (IHh3 hw htys hbods). }
+  (* explicit lifts *)
+  1:{ intros T ht. destruct (inversion_tUp ht) as [hA _].
+    eapply C.dn_step_up; [eassumption|eassumption|exact (IHh _ hA)]. }
+  1:{ intros T ht. destruct (inversion_tUp ht) as [hA _].
+    eapply C.dn_whnf_up_ne; [eassumption|exact (IHh _ hA)]. }
+  1:{ intros s0 ht. destruct (inversion_tUp ht) as [hA [ws' hl]].
+    destruct (IHh _ hA) as [hAs hcert].
+    pose proof (type_Up Σ Γ A s s' hAs ws' hl) as hU.
+    assert (hS : typing Σ Γ (tUp s s' A) (tSort S))
+      by (eapply (typing_retype_sort_eqb wfΣ); eassumption).
+    split; [exact hS|]. eapply C.dn_type_up; eassumption. }
+  1:{ intros hSU hU. destruct (inversion_tUp hU) as [hA [ws' hl]].
+    eapply C.dn_normal_up; [exact hU|exact (IHh1 _ hSU).2|eassumption|eassumption
+      |eassumption|exact (IHh2 _ hU)|exact (IHh3 _ hA).2]. }
+  1:{ intros hU ht. destruct (inversion_tUp hU) as [hA [ws' hl]].
+    assert (ht' : typing Σ Γ t A) by (eapply type_Lower; eassumption).
+    eapply C.dn_normal_at_up; [exact ht|exact hU|eassumption|eassumption|eassumption
+      |eassumption|exact (IHh1 _ hU)|exact (IHh2 hA ht')]. }
 Qed.
 End Certification.
 
@@ -843,10 +913,11 @@ End ComputationalCertification.
 Theorem computational_normal_certification
     {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) :
+    (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+    (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) :
   ComputationalNormalCertification Σ.
 Proof.
   intros Γ t A n nA s ht hA hn.
   exact (ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hHeads hn hA ht).
+    wfΣ hNorm hInj hHeads hn hA ht).
 Qed.
