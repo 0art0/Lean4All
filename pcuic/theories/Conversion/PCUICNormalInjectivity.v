@@ -38,7 +38,8 @@ Definition sconv_conv {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb A B s}
     (h : sconv_pb Σ Γ pb A B s) :
     cumulSpec0 typing Σ Γ pb A B (tSort s) := h.2.2.
 
-(** Constructor agreement for sorts, products, inductives, and neutrals.
+(** Constructor agreement for sorts, products, inductives, neutrals and
+    stuck lifts.
     Product sorts are compared, and inductive arguments are compared along
     the declared telescope. *)
 Inductive deep_type_ctor_agree {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
@@ -65,7 +66,14 @@ Inductive deep_type_ctor_agree {cf : checker_flags} {gc : GuardChecker} (Σ : gl
     deep_type_ctor_agree Σ Γ pb (tInd i u args) (tInd i u' args')
 | dtca_ne A B s :
     whne Σ Γ A -> whne Σ Γ B -> sconv Σ Γ A B s ->
-    deep_type_ctor_agree Σ Γ pb A B.
+    deep_type_ctor_agree Σ Γ pb A B
+(** Two stuck lifts: the sorts compare and the codes convert at the source
+    sort.  A stuck lift is not neutral, so [dtca_ne] does not cover it. *)
+| dtca_Up s s' t t' A A' :
+    compare_sort Σ Conv s t -> wf_sort Σ t ->
+    compare_sort Σ Conv s' t' -> wf_sort Σ t' ->
+    sconv Σ Γ A A' s ->
+    deep_type_ctor_agree Σ Γ pb (tUp s s' A) (tUp t t' A').
 Derive Signature for deep_type_ctor_agree.
 
 (** Related sorted weak-head normal types have constructor agreement. *)
@@ -136,6 +144,7 @@ Definition QuotReductRetyping {cf : checker_flags} {gc : GuardChecker}
     declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
     declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
     n5.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
+    principal_annotsb decl'.(cst_type)@[u'] [mk1; mk2; mk3] = true ->
     quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
     typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
     typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T).
@@ -440,6 +449,15 @@ Qed.
 
 Lemma deep_whne_not_ind {cf : checker_flags} {gc : GuardChecker} Σ Γ i u args :
   whne Σ Γ (tInd i u args) -> False.
+Proof.
+  intro h. dependent destruction h.
+  all: match goal with H : _ = mkApps _ _ |- _ =>
+    destruct (mkApps_nisApp (eq_sym H) eq_refl) as [ehead _]; discriminate ehead
+  end.
+Qed.
+
+Lemma deep_whne_not_up {cf : checker_flags} {gc : GuardChecker} Σ Γ s s' A :
+  whne Σ Γ (tUp s s' A) -> False.
 Proof.
   intro h. dependent destruction h.
   all: match goal with H : _ = mkApps _ _ |- _ =>

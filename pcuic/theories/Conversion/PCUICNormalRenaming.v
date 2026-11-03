@@ -30,6 +30,8 @@
     relation. *)
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
+From Equations.Prop Require Import DepElim.
+From MetaRocq.PCUIC Require Import PCUICInduction.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICCases PCUICSigmaCalculus PCUICRenameDef PCUICTyping PCUICCumulativitySpec
@@ -238,6 +240,56 @@ Proof.
   destruct (Nat.ltb_spec i k), (Nat.ltb_spec j k); intros e; try lia.
   assert (e' : f (i - k) = f (j - k)) by lia.
   apply hf in e'. lia.
+Qed.
+
+(** Renaming along an injective renaming is injective on terms: the only
+    leaves it changes are variables, and the binders shift it injectively. *)
+Lemma map_injective_All {A B} (h : A -> B) l l' :
+  All (fun x => forall y, h x = h y -> x = y) l -> map h l = map h l' -> l = l'.
+Proof.
+  intros hl. induction hl in l' |- *; destruct l'; cbn; intro e; try discriminate; [reflexivity|].
+  injection e as e1 e2. f_equal; auto.
+Qed.
+
+Lemma rename_injective t : forall f t', injective f -> rename f t = rename f t' -> t = t'.
+Proof.
+  induction t using term_forall_list_ind; intros f t' hf e;
+    destruct t'; cbn in e; try discriminate e; noconf e; try reflexivity.
+  all: try solve [f_equal; eauto using shiftn_injective].
+  all: try solve [f_equal; eapply map_injective_All; [|eassumption];
+                  eapply All_impl; [eassumption|]; cbn; eauto].
+  - (* case *)
+    destruct X as (hpar & hind & _ & hret).
+    destruct p, p0; cbn in *. subst.
+    f_equal; [f_equal| |].
+    + eapply map_injective_All; [|eassumption]. eapply All_impl; [exact hpar|]. cbn; eauto.
+    + eapply map_injective_All; [|eassumption]. eapply All_impl; [exact hind|]. cbn; eauto.
+    + eapply hret; [|eassumption]. now apply shiftn_injective.
+    + eauto.
+    + eapply map_injective_All; [|eassumption]. eapply All_impl; [exact X0|].
+      intros [ctx body] [_ hb] [ctx' body'] eb. cbn in *. noconf eb. f_equal.
+      eapply hb; [|eassumption]. now apply shiftn_injective.
+  - f_equal; [|eauto].
+    eapply map_injective_All; [|eassumption]. eapply All_impl; [eassumption|]. cbn; eauto.
+  - assert (hl : #|m| = #|mfix|) by (apply (f_equal (@length _)) in H; now rewrite !length_map in H).
+    rewrite hl in H. f_equal.
+    eapply map_injective_All; [|eassumption]. eapply All_impl; [exact X|].
+    intros [na ty bo ra] [hty hbo] [na' ty' bo' ra'] ed. cbn in *. noconf ed. f_equal.
+    + eauto.
+    + eapply hbo; [|eassumption]. now apply shiftn_injective.
+  - assert (hl : #|m| = #|mfix|) by (apply (f_equal (@length _)) in H; now rewrite !length_map in H).
+    rewrite hl in H. f_equal.
+    eapply map_injective_All; [|eassumption]. eapply All_impl; [exact X|].
+    intros [na ty bo ra] [hty hbo] [na' ty' bo' ra'] ed. cbn in *. noconf ed. f_equal.
+    + eauto.
+    + eapply hbo; [|eassumption]. now apply shiftn_injective.
+  - destruct p as [? []], prim as [? []]; cbn in *; noconf H; try reflexivity.
+    destruct X as (hty & hdef & hval). destruct a, a0; cbn in *. noconf H.
+    assert (e1 : array_value = array_value0).
+    { eapply map_injective_All; [|eassumption]. eapply All_impl; [exact hval|]. cbn; eauto. }
+    assert (e2 : array_type = array_type0) by eauto.
+    assert (e3 : array_default = array_default0) by eauto.
+    subst. reflexivity.
 Qed.
 
 Lemma nf_eqb_len phi n m : normal_form_eqb phi n m = true -> nf_len n = nf_len m.
@@ -476,6 +528,50 @@ Theorem rename_nf_eqb phi f n m : injective f ->
 Proof.
   intro hf.
   exact (fst (rename_nf_eqb_gen phi (S (nf_size n)) n ltac:(lia) f m hf)).
+Qed.
+
+(** The comparison of a term's normal type with an expected one ignores the
+    lifts on both sides; renaming preserves it as it does [normal_form_eqb]. *)
+Fixpoint nf_strip_up (n : normal_form) : normal_form :=
+  match n with nfUp _ _ n' => nf_strip_up n' | n => n end.
+
+Lemma normal_type_el_eqb_generic phi x y :
+  match x with nfUp _ _ _ | nfProd _ _ _ _ _ => False | _ => True end ->
+  normal_type_el_eqb phi x y = normal_form_eqb phi x (nf_strip_up y).
+Proof.
+  intro hx.
+  induction y; destruct x; cbn in *; try contradiction; try reflexivity.
+  all: first [match goal with IH : _ -> _ |- _ => exact (IH hx) end | exact IHy].
+Qed.
+
+Lemma rename_nf_strip_up f y :
+  rename_nf f (nf_strip_up y) = nf_strip_up (rename_nf f y).
+Proof. induction y; cbn; try reflexivity. exact IHy. Qed.
+
+Lemma rename_normal_type_el_eqb_generic phi f x y : injective f ->
+  match x with nfUp _ _ _ | nfProd _ _ _ _ _ => False | _ => True end ->
+  normal_type_el_eqb phi (rename_nf f x) (rename_nf f y) =
+  normal_type_el_eqb phi x y.
+Proof.
+  intros hf hx.
+  rw (normal_type_el_eqb_generic phi x y hx).
+  rw (normal_type_el_eqb_generic phi (rename_nf f x)).
+  { destruct x; cbn in *; trivial. }
+  rw -rename_nf_strip_up. apply rename_nf_eqb, hf.
+Qed.
+
+Theorem rename_normal_type_el_eqb phi f x y : injective f ->
+  normal_type_el_eqb phi (rename_nf f x) (rename_nf f y) =
+  normal_type_el_eqb phi x y.
+Proof.
+  induction x in f, y |- *; intro hf.
+  all: try solve [apply rename_normal_type_el_eqb_generic; [exact hf|exact I]].
+  - (* product *)
+    induction y; cbn [rename_nf normal_type_el_eqb] in *; try reflexivity.
+    + rw (rename_nf_eqb phi f x1 y1 hf).
+      rw (IHx2 (shiftn 1 f) y2 (shiftn_injective 1 f hf)). reflexivity.
+    + exact IHy.
+  - cbn [rename_nf normal_type_el_eqb]. exact (IHx _ _ hf).
 Qed.
 
 (* ===================================================================== *)

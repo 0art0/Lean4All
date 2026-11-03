@@ -88,6 +88,40 @@ Definition quot_mk_spineb (Σ : global_env) (t : term) : bool :=
   let '(h, args) := decompose_app t in
   match quot_kind_of Σ h with Some QuotMk => #|args| =? 3 | _ => false end.
 
+(** The annotations of a spine are principal for a type when each node
+    stores the product the type has at that point of the walk: the walk
+    starts at the head's declared type and continues at the codomain
+    instantiated by the node's argument.  The binder name is the type's, so
+    the node's own name is not compared. *)
+Fixpoint principal_annotsb (ty : term) (args : list app_annot) : bool :=
+  match args with
+  | [] => true
+  | n :: args =>
+      match ty with
+      | tProd na sA sB A B =>
+          eqb ty (tProd na n.(aa_sdom) n.(aa_scod) n.(aa_dom) n.(aa_cod)) &&
+          principal_annotsb (subst10 n.(aa_arg) B) args
+      | _ => false
+      end
+  end.
+
+(** A [Quot.mk] spine whose annotations are the declared type's, at the
+    head's own instance: the only shape [Quot.ind] reduces on. *)
+Definition quot_mk_principal_spineb (Σ : global_env) (t : term) : bool :=
+  let '(h, args) := decompose_app t in
+  match h with
+  | tConst c u =>
+      match lookup_constant Σ c with
+      | Some d =>
+          match d.(cst_quot) with
+          | Some QuotMk => (#|args| =? 3) && principal_annotsb d.(cst_type)@[u] args
+          | _ => false
+          end
+      | None => false
+      end
+  | _ => false
+  end.
+
 (** An eliminator waiting for the node the reductions match on: [Quot.lift]
     with five nodes or [Quot.ind] with four.  Applying it to one more node is
     the business of the quotient rules alone, so the application congruence

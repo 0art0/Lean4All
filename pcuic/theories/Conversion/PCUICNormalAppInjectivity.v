@@ -610,6 +610,7 @@ Proof.
   - exfalso. now eapply deep_whne_not_product.
   - exfalso. now eapply deep_whne_not_ind.
   - assumption.
+  - exfalso. now eapply deep_whne_not_up.
 Qed.
 
 Lemma deep_type_whnf_whne_certificate {Γ A n S} :

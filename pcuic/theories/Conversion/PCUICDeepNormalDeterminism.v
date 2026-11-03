@@ -315,7 +315,8 @@ Definition quot_step_property (j : normalization_judgment) : Type :=
             * (isSortRel a.(aa_sdom) Relevant)
             * ((∑ mk u' decl' m1 m2 m3,
                   declared_constant Σ mk decl' * (decl'.(cst_quot) = Some QuotMk)
-                  * (a.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3]))
+                  * (a.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3])
+                  * (m = 4 -> principal_annotsb decl'.(cst_type)@[u'] [m1; m2; m3] = true))
                + (∑ a', whred1 Σ Γ a.(aa_arg) a'))
   | _ => unit
   end.
@@ -337,7 +338,7 @@ Proof.
   - (* the lift contraction *)
     exists 5. split; [left; split; [now rw -(huniq _ d)|reflexivity]|].
     exists n6. split; [split; [reflexivity|eassumption]|].
-    left. exists mk, u', decl', mk1, mk2, mk3. repeat split; eassumption.
+    left. exists mk, u', decl', mk1, mk2, mk3. repeat split; try eassumption. discriminate.
   - (* the lift argument step *)
     exists 5. split; [left; split; [now rw -(huniq _ d)|reflexivity]|].
     exists n6. split; [split; [reflexivity|eassumption]|].
@@ -345,7 +346,7 @@ Proof.
   - (* the ind contraction *)
     exists 4. split; [right; split; [now rw -(huniq _ d)|reflexivity]|].
     exists n5. split; [split; [reflexivity|eassumption]|].
-    left. exists mk, u', decl', mk1, mk2, mk3. repeat split; eassumption.
+    left. exists mk, u', decl', mk1, mk2, mk3. repeat split; try eassumption. intros _; assumption.
   - (* the ind argument step *)
     exists 4. split; [right; split; [now rw -(huniq _ d)|reflexivity]|].
     exists n5. split; [split; [reflexivity|eassumption]|].
@@ -472,6 +473,18 @@ Proof.
   intros d hk. unfold quot_eliminator_headb.
   rw decompose_app_mkApps; [reflexivity|].
   rw (quot_kind_of_declared d) hk. reflexivity.
+Qed.
+
+Lemma quot_mk_principal_spineb_eq {mk u decl m1 m2 m3} :
+  declared_constant Σ mk decl -> decl.(cst_quot) = Some QuotMk ->
+  quot_mk_principal_spineb Σ (mkApps (tConst mk u) [m1; m2; m3])
+  = principal_annotsb decl.(cst_type)@[u] [m1; m2; m3].
+Proof.
+  intros d hk. unfold quot_mk_principal_spineb.
+  rw decompose_app_mkApps; [reflexivity|].
+  unshelve eapply declared_constant_to_gen in d; tea.
+  unfold lookup_constant, lookup_constant_gen.
+  unfold declared_constant_gen in d. rw d. cbn. rw hk. reflexivity.
 Qed.
 
 Lemma quot_mk_spineb_true {mk u decl m1 m2 m3} :
@@ -1266,7 +1279,7 @@ Proof.
                   (quot_constant_body d e))
         as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]]; subst m; cbn in hnth;
         [noconf hnth|congruence].
-      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[dmk hmk] hspine]]]]]]]|[a' hstep]];
+      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[[dmk hmk] hspine] hprin]]]]]]]|[a' hstep]];
         [|exact (IHh _ hstep)].
       rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0. }
   9:{ exfalso.
@@ -1281,9 +1294,9 @@ Proof.
                   (quot_constant_body d e))
         as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]]; subst m; cbn in hnth;
         [congruence|noconf hnth].
-      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[dmk hmk] hspine]]]]]]]|[a' hstep]];
+      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[[dmk hmk] hspine] hprin]]]]]]]|[a' hstep]];
         [|exact (IHh _ hstep)].
-      rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0. }
+      rw hspine (quot_mk_principal_spineb_eq dmk hmk) (hprin eq_refl) in e0. discriminate e0. }
   9:{ exfalso.
       destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
                   (fun d' hd' => declared_constant_unique d hd')
@@ -1674,11 +1687,12 @@ Lemma quot_ind_contraction_not_whnf Γ ind u decl mk u' decl' n1 n2 n3 n4 n5
   declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
   declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
   n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
+  principal_annotsb decl'.(cst_type)@[u'] [m1; m2; m3] = true ->
   isSortRel n5.(aa_sdom) Relevant ->
   whnf Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) -> False.
 Proof.
-  intros d hk dmk hmk hspine hrel hw. quot_spine_not_whnf hw.
-  rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0.
+  intros d hk dmk hmk hspine hprin hrel hw. quot_spine_not_whnf hw.
+  rw hspine (quot_mk_principal_spineb_eq dmk hmk) hprin in e0. discriminate e0.
 Qed.
 
 Lemma quot_ind_argument_not_whnf Γ ind u decl n1 n2 n3 n4 n5 :
@@ -1899,7 +1913,7 @@ Proof.
   all: try solve [intro hw; eapply quot_lift_contraction_not_whnf;
     [| | | | | |exact hw]; [| | | |eassumption|]; eassumption].
   all: try solve [intro hw; eapply quot_ind_contraction_not_whnf;
-    [| | | | | |exact hw]; [| | | |eassumption|]; eassumption].
+    [| | | | | | |exact hw]; [| | | |eassumption| |]; eassumption].
   all: try solve [intro hw; eapply quot_lift_argument_not_whnf;
     [eassumption|eassumption|eassumption|exact IHh|exact hw]].
   all: try solve [intro hw; eapply quot_ind_argument_not_whnf;
@@ -2027,7 +2041,7 @@ Proof.
                   (quot_constant_body d e))
         as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]]; subst m; cbn in hnth;
         [noconf hnth|congruence].
-      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[dmk hmk] hspine]]]]]]]|[a' hstep]];
+      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[[dmk hmk] hspine] hprin]]]]]]]|[a' hstep]];
         [|exact (IHh _ hstep)].
       rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0. }
   1:{ intros w hu. exfalso.
@@ -2042,9 +2056,9 @@ Proof.
                   (quot_constant_body d e))
         as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]]; subst m; cbn in hnth;
         [congruence|noconf hnth].
-      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[dmk hmk] hspine]]]]]]]|[a' hstep]];
+      destruct hcase as [[mk [u' [decl' [m1 [m2 [m3 [[[dmk hmk] hspine] hprin]]]]]]]|[a' hstep]];
         [|exact (IHh _ hstep)].
-      rw hspine (quot_mk_spineb_true dmk hmk) in e0. discriminate e0. }
+      rw hspine (quot_mk_principal_spineb_eq dmk hmk) (hprin eq_refl) in e0. discriminate e0. }
   1:{ intros w hu. exfalso.
       destruct (normal_derivation_step_quot _ hu _ _ _ _ eq_refl d
                   (fun d' hd' => declared_constant_unique d hd')
@@ -2793,13 +2807,13 @@ Proof.
   1:{ split.
       - intros m mA s0 hm.
         destruct (normal_whnf_at_up_inv hm) as [nA' [[-> e'] hn]].
-        destruct (fst IHh _ _ _ hn) as [en [ea _]].
+        destruct (fst IHh2 _ _ _ hn) as [en [ea _]].
         split; [exact en|].
         split; [cbn [normal_form_eqb]; rw !normal_sort_eqb_refl ea; reflexivity|].
         eapply normal_sort_eqb_trans; [eassumption|apply normal_sort_eqb_sym; exact e'].
       - intros mA s0 hm.
         destruct (type_whnf_up_inv hm) as [nA' [[-> e'] hA]].
-        destruct (snd IHh _ _ hA) as [ea _].
+        destruct (snd IHh2 _ _ hA) as [ea _].
         split; [cbn [normal_form_eqb]; rw !normal_sort_eqb_refl ea; reflexivity|].
         eapply normal_sort_eqb_trans; [eassumption|apply normal_sort_eqb_sym; exact e']. }
 Qed.

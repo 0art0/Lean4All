@@ -772,6 +772,211 @@ implementation; please check.
    Optionally `dn_normal_at_up` should also require `tUp s s' A` to be a
    whnf (note 6 says "stuck lift" but the rule does not check it); then a
    lambda can never sit under it and `_lambda_inv` keeps its statement.
+   Nested lifts merge definitionally (`dn_up_up`, `PCUICDeepNormal.v:740`),
+   so with the whnf premise of note 10 a stuck lift has depth one: one `tUp`
+   over a non-lift whnf (`dn_whnf_up_ne`, `_up_ind`, `_up_sort`). `tUp` is
+   not a smart constructor; merging stays a reduction rule.
+
+10. (2026-11-03, user ruling) `dn_normal_at_up` requires the lifted type to
+   be a whnf, in both copies: `normal_derivation (nj_whnf Γ (tUp s s' A))`
+   in `PCUICDeepNormal.v` and `certified_derivation (nj_whnf ...)` in
+   `PCUICNormalCertificate.v`, placed after the `leq_sort` premise. Done.
+   Internal restatements in `Conversion/PCUICNormalSound.v` (all proved):
+   - `raises Σ Γ A B` (zero or more lifts) with `raises_typing`,
+     `raises_cumul`, `deep_normal_whnf_peel` (strip the `dn_normal_at_up`
+     steps). By the depth-one remark of note 9 a `raises` has at most one
+     step; the inductive was kept because it was already written and is no
+     more complex than the two-case sum.
+   - `deep_normal_whnf_product_shape`, `_ind_shape`, `_record_shape`
+     conclude `raises Γ (tSort S) A` (resp. `raises Γ (tInd ..) A`) plus
+     the derivation at `tSort S` (resp. the record facts at `tInd`);
+     `_construct_positive_shape`, `_construct_nonrecord_shape`,
+     `_cofix_shape`, the four `_prim_*_shape` keep their statements.
+   - `deep_normal_product_reduction_certificate`,
+     `deep_normal_ind_reduction_certificate`, `deep_normal_record_certificate`
+     return the reduct `A'` of the type with a `raises` into it.
+   - `deep_normal_whnf_neutral_certificate`, `neutral_certificate_prop`,
+     `deep_normal_neutral_reduction_certificate` drop the unused
+     `normal_form_eqb nA nA'` conjunct (the neutral rule now compares with
+     `normal_type_el_eqb`).
+   - `deep_normal_whnf_lambda_inv` keeps its statement; the `at_up` case is
+     refuted by `whnf_up_not_intro` (a whnf `tUp s s' X` has `X` neither a
+     product nor a lift) and `certified_whnf_up_body` (its body is a whnf
+     and not a lift).
+   - New: `deep_type_up_context_comparison` and
+     `deep_normal_up_context_comparison` (the `nfUp` cases of the
+     comparison soundness), via `cumul_Up` and `deep_type_whnf_up_inv`.
+   - `PCUICNormalRenaming.v`: `rename_normal_type_el_eqb`.
+11. (2026-11-03) FALSE with lifts: `types_comparison`
+   (`Conversion/PCUICQuotReductRetyping.v:83`, two types of one term compare
+   at the sort of the first) and its computational twin
+   `typing_types_comparison` (`PCUICComputationalNormalSound.v`, used by
+   `PCUICNormalComplete.v` 2584, 2606, 4197). Counterexample: `t : A` with
+   `A : tSort s`, and `t : tUp s s' A` by `type_Raise`; `tUp s s' A` is not
+   typed at `tSort s` when `s <> s'`. Even with both types products the
+   statement fails, since a lifted product computes to a product of lifted
+   components at another sort. The callers (`spine_step` and the Quot
+   reduct lemmas) only need typing facts (an argument typed at a domain),
+   which survive by transport along `Chain` (`type_Raise`/`type_Lower` per
+   lift step, `conversion_retype` per conversion step), but the product
+   injectivity they apply is stated for a conversion at one sort. This is
+   the unicity phase; not yet restated.
+   (2026-11-03, follow-up) STOPPED: the Quot.ind half of
+   `QuotReductRetyping` (`Conversion/PCUICNormalInjectivity.v:126`, proved
+   by `quot_ind_reduct_retyping`) is FALSE with lifts, so the Chain
+   restatement of `types_comparison` cannot save it. `type_App` lets a node
+   store any product type of its head, so the matched `Quot.mk` spine can
+   store lifted annotations: `tConst mk u'` has its declared type
+   `tProd α _ sB (Sort u) B1`, `type_Raise` then `type_Conv` along
+   `cumul_up_Prod` give it `tProd α _ s' (Sort u) (tUp sB s' B1)` with
+   `sB < s'`, and the same at nodes 2 and 3; the spine `n5` then has type
+   `tUp _ s' (Quot α r)` and `type_Lower` types it at `Quot α r`, so the
+   redex `Quot.ind n1 .. n5` is typed at `T`, which is `β n5` up to
+   `Chain`. The reduct `n4 mk3` has its annotations fixed by
+   `quot_function_domain`, hence type `β (Quot.mk_schema r mk3)` with the
+   schema's unlifted annotations. Under homogeneous congruences (decision
+   (a)) `n5` and the schema spine are not convertible (`cumul_App` would
+   compare `B1` with `tUp sB s' B1` at one sort), so `β n5` and
+   `β (schema spine)` are not `Chain`-related and the reduct is not typed
+   at `T`. The spec rule `cumul_quot_ind` stays sound (it carries the
+   reduct's typing), but the computational step, whose soundness is what
+   `QuotReductRetyping` provides, fires on this redex. The `Quot.lift`
+   half survives (its reduct type `β` does not mention the spine), modulo
+   collapsing a `Chain` between `Quot α r` and `tUp _ _ (Quot α' r')` for
+   `quot_spine_injective`. A rule change is needed; options: (i) the
+   computational and normal-derivation `Quot.ind` steps check that the
+   `Quot.mk` spine's stored annotations are the schema's (as the iota rules
+   require `cstr_node_type` to BE the eliminator's type), and
+   `QuotReductRetyping` gains that premise; (ii) typing forbids lifted
+   (non principal) product annotations on application nodes; (iii) node
+   congruences compare annotations up to `Chain` (reverses decision (a)).
+   (2026-11-03, ruling) Option (i) chosen: the computational and
+   certificate `Quot.ind` steps get the premise that the `Quot.mk` spine's
+   stored annotations are the principal ones (read off the declared type of
+   `Quot.mk` at its own instance and arguments, as `cstr_node_type` is for
+   iota), and `QuotReductRetyping` gains it; `cumul_quot_ind` is unchanged.
+   A redex with deliberately lifted spine annotations stays stuck for the
+   checker while the spec still converts it (the importer never produces
+   such annotations); the stuck rule `dn_whne_quot_ind_stuck` must then also
+   accept a non principal spine, or the normalization assumption fails on
+   it. This is harmless for the injectivity assumptions because `Quot.ind`
+   proves an SProp motive, and positive types exclude proof irrelevance.
+   `Quot.lift` must NOT get the premise: its reduct type does not mention the
+   spine, so the spec converts a lifted-spine `Quot.lift` redex to `f mk3`
+   at a relevant (possibly positive) type, and a stuck checker would
+   contradict `DeclarativeNeutralInjectivity`.
+   NOT YET IMPLEMENTED, blocked: both halves still need `quot_spine_injective`,
+   i.e. two `Quot` spines typing one term compare at a sort. The two types
+   are lift free (the spine walk returns the declared codomains), but the
+   `Chain` between them may pass through `tUp` (raise, convert at the larger
+   sort, lower). Collapsing it needs `tUp a b Y ≡ tUp c b X` (or `≡ X`) to
+   give `Y ≡ X` up to one lift, which is `dtca_Up` only after taking the
+   whnf of `Y` (a product code computes by `up_Prod`, a nested lift merges).
+   That needs the normalization assumption `DeepNormalizationIn`, which
+   `quot_reduct_retyping` and its callers (`PCUICComputationalNormalCertification.v:47`,
+   `PCUICComputationalNormalComparison.v:40`) do not take today; awaiting a
+   ruling on threading it (or another route).
+   (2026-11-03, ruling 2) Approved: `quot_reduct_retyping` takes
+   `hNorm : DeepNormalizationIn Σ` (existing assumption), threaded through
+   the sections of `PCUICComputationalNormalCertification.v` and
+   `PCUICComputationalNormalComparison.v`. Both refinements accepted
+   (`Quot.lift` gets no principal premise; `dn_whne_quot_ind_stuck` also
+   accepts a non principal `Quot.mk` spine).
+   Implementation plan (not yet done):
+   - Premise. In `PCUICNormalSyntax.v`, `principal_annotsb ty args`: walk
+     `ty` (`decl'.(cst_type)@[u']`) along `args`; at `tProd na sA sB A B`
+     check `eqb (tProd na sA sB A B) (tProd na n.(aa_sdom) n.(aa_scod)
+     n.(aa_dom) n.(aa_cod))` (schema's binder name, so names on the spine
+     node are not compared) and continue at `B {0 := n.(aa_arg)}`.
+     `quot_mk_principal_spineb Σ t := quot_mk_spineb Σ t && (head constant's
+     declared type, at its instance, is principal for the spine)`.
+     `dn_quot_ind` (computational and certificate) gains
+     `principal_annotsb decl'.(cst_type)@[u'] [mk1; mk2; mk3] = true`; the
+     two `dn_whne_quot_ind_stuck` rules take
+     `quot_mk_principal_spineb Σ n5.(aa_arg) = false`.
+   - Cost found: the stuck premise is a negated syntactic comparison of
+     argument-dependent terms, so `ren_whne_quot_ind_stuck`
+     (`PCUICNormalCertificateRename.v` ~1774) needs injectivity of `rename f`
+     on terms for injective `f` (`nren` carries injectivity, as
+     `rename_nf_eqb` uses for normal forms). No such lemma exists for terms;
+     it is a structural induction (`term_forall_list_ind`, ~18
+     constructors). `normal_derivation_step_quot` (used by
+     `PCUICDeepNormalDeterminism.v` ~1265, ~1655, ~2030 and the twins in
+     `PCUICNormalComplete.v` ~1378, ~1454, ~3257) must return the principal
+     fact in its `Quot.ind` case so the step/stuck clash still closes.
+   - Collapse plan for `spine_step` / `quot_spine_injective` (only lower
+     steps need injectivity): induct on the `Chain` from a product
+     `tProd na sA sB A B` with invariant "X : tSort s and X ≡ tProd na' sA'
+     sC A' C at tSort s, with A ≡ A' at sA and, for every a : A,
+     Chain (B{a}) (C{a})". Conversion step: compose (retype by
+     `conversion_retype`). Raise step: `cumul_Up` then `cumul_up_Prod`
+     (needs `s` compared with `sort_of_product sA' sC`, i.e. `chain_sorts`,
+     which lives in `PCUICNormalComplete.v`, later in the build: move it,
+     with `type_whnf_at` and `whnf_conv_sort`, before
+     `PCUICQuotReductRetyping.v`); the codomain gains a raise. Lower step
+     `tUp s s' Z`: if `s`, `s'` compare, `cumul_up_refl`; otherwise take the
+     whnf `W` of `Z` (hNorm); a product `W` gives, via `cumul_up_Prod` and
+     Property1 (`dtca_Prod`), the new product with codomain related by a
+     conversion and a lower; any other `W` makes `tUp s s' W` (or its merge
+     by `cumul_up_up`) a stuck lift whnf (`dn_whnf_up_*`), which Property1
+     cannot relate to a product (`certified_whne_not_up` rules out
+     `dtca_ne`), a contradiction. Property1 is used only at one conversion
+     at one sort, so no assumption across a raise step is needed.
+   Done (2026-11-03, commit "Quot.ind reduces only on a principal Quot.mk
+   spine"): the premise as planned. `quot_mk_principal_spineb` matches the
+   head and the kind itself (it does not call `quot_mk_spineb`) and checks
+   `(#|args| =? 3) && principal_annotsb d.(cst_type)@[u] args`.
+   `QuotReductRetyping`'s `Quot.ind` half gains the same principal premise
+   (it is stated for the rule's instances). Internal restatements:
+   `quot_step_property` (Determinism and NormalComplete) carries
+   `m = 4 -> principal_annotsb decl'.(cst_type)@[u'] [m1; m2; m3] = true` in
+   its matched spine case; `quot_ind_contraction_not_whnf` (both files)
+   takes the principal premise; new `quot_mk_principal_spineb_eq` (both
+   files). New lemmas: `map_injective_All`, `rename_injective` (structural,
+   in `PCUICNormalRenaming.v`), `eqb_rename_injective`,
+   `principal_annotsb_rename(_closed)`, `quot_mk_principal_spineb_rename`
+   (`PCUICNormalCertificateRename.v`). `ren_quot_ind` and
+   `ren_whne_quot_ind_stuck` take the new premises.
+   Open statement gaining a lift case: `deep_type_ctor_agree` (the body of
+   Property1) had no case for two lifts, although `PCUICLiftDesign.v`
+   proposes `dtca_Up`; without it Property1 is refutable on a reflexive
+   stuck lift (`tUp s s' A ≡ tUp s s' A` with `A` neutral). Added as the last
+   constructor: `dtca_Up s s' t t' A A'`, with `compare_sort Conv s t`,
+   `wf_sort t`, `compare_sort Conv s' t'`, `wf_sort t'` and
+   `sconv Γ A A' s`. New `deep_whne_not_up`; `type_agreement_neutral_right`
+   gains the corresponding absurd case.
+   Collapse design refined (2026-11-03, not yet implemented). Sort
+   uniqueness is needed inside the collapse (to merge `tUp s1 s' (tUp a b R)`
+   and to move `tUp s1 s' P` to `tUp (sort_of_product ..) s' P`), and it is
+   itself a chain collapse, so it cannot be used. It comes from hNorm
+   instead: normalizing a whnf `W : tSort s1` as a term at `tSort s1`, the
+   rule `dn_normal_prod` gives `normal_sort_eqb s1 (sort_of_product sA sB)`
+   and `dn_normal_up` gives `normal_sort_eqb s1 b` for `W = tUp a b R`. So:
+   (M1) certified whnf: `Z : tSort s1` gives `W` whnf, `Z ≡ W` at `s1`, and
+   `deep_normal_whnf W n (tSort s1) nA U` (extend `type_whnf_at`, which
+   already destructs this certificate), whence those two index facts.
+   (lagree) `lagree Γ T U`: either both products with domains converting at
+   some sort and `forall x : A_T, Chain B_T{x} B_U{x}`, or both non products
+   with `core T ≡ core U` at some sort, `core` stripping one lift.
+   (E1) `lagree W0 T`, `T`, `T'` whnf, `T ≡ T'` at a sort gives
+   `lagree W0 T'`: Property1 once, then each constructor (`dtca_Up` gives
+   the cores' conversion; `dtca_ne` against a product or a lift is absurd).
+   (M2) lift of a whnf: from M1's `W`, `wf s'`, `leq s1 s'`: some whnf `V`
+   with `tUp s1 s' Z ≡ V` at `s'`, `lagree W0 W <-> lagree W0 V`. If
+   `normal_sort_eqb s1 s'`, `V = W` (`cumul_up_refl`); else classify `W` by
+   Property1 on `W ≡ W`: sort/ind/ne gives `V = tUp s1 s' W` (stuck); a
+   product gives `V = tProd na sA s' A (tUp sB s' B)` (`cumul_Up` to the
+   product sort, `cumul_up_Prod`; codomain chains gain a raise forward, a
+   lower backward); `tUp a b R` gives `cumul_up_up` to `tUp a s' R`, which is
+   `V` if stuck and `R` (`cumul_up_refl`) otherwise.
+   Chain induction, invariant `∑ T, whnf T × X ≡ T at a sort × lagree W0 T`:
+   conversion steps compose; raise: M1 on `X`, E1, M2; lower: M1 on `Z`, M2,
+   E1 on `V`, back through M2. Corollaries: `chain_sorts` (cores are sorts,
+   then `whnf_conv_sort`), the product case for `spine_step`, the neutral
+   case for `quot_spine_injective` (cores `Q1 ≡ Q2`). Property1 is used only
+   at one conversion at one sort. Planned home: a new file
+   `pcuic/theories/Conversion/PCUICChainCollapse.v` before
+   `PCUICQuotReductRetyping.v`, section with `hNorm` and `hInj`.
 
 ---
 
