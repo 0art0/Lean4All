@@ -2,17 +2,70 @@
 (** Relate monotonicity of a source constructor's dependent telescope and
     result-index guard to monotonicity of its material observation. *)
 From Stdlib Require Import ssreflect Lia.
+From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWeakeningEnvTyp PCUICLiftSubst PCUICContextSubst.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWeakeningEnvTyp PCUICLiftSubst PCUICContextSubst PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityFreshness.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstructorObservations
- NestedExpansionNumbering NestedGenericCopyCaptures.
+ NestedExpansionNumbering NestedGenericCopyCaptures NestedGenericPositivity SupportedSpec.
 Module ModelNestedObservationMonotonicity (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedConstructorObservations.ModelNestedConstructorObservations Z C.
 Import L.
 Set Default Goal Selector "!".
+(** A generic certificate already supplies the model positivity needed by
+    ordinary product-shaped fields. Nested openings remain a separate case. *)
+Lemma mpos_of_generic {cf : checker_flags} {gc : GuardChecker}
+ abstracts {Σ kn md Γ t} :
+ generic_positive_argument_using abstracts Σ kn md [] Γ t ->
+ no_ind_occ kn t || prod_ind_shape kn t -> mpos_arg kn md Γ t.
+Proof.
+ revert Γ t. fix IH 3. intros Γ t positive hpre.
+ destruct (no_ind_occ kn t) eqn:absent; [exact (mpos_closed _ _ _ _ absent)|].
+ cbn in hpre. depelim positive.
+ - apply mpos_closed. unfold no_block_occ in i. now rtoProp.
+ - eapply mpos_concl; [eassumption| |eassumption].
+   eapply All_impl; [eassumption|]. intros x hx. unfold no_block_occ in hx. now rtoProp.
+ - apply mpos_ass; [unfold no_block_occ in i; now rtoProp|].
+   apply (IH _ _ positive). cbn in hpre. now rw hpre orb_true_r.
+ - discriminate hpre.
+ - change (positivity_reduction Σ Γ t reduct) in p.
+   destruct p as [t0|t0 u0 v0 hs rest].
+   + apply (IH _ _ positive). now rw absent.
+   + exfalso. rw (positivity_step_shape _ _ _ _ _ hs) in hpre. discriminate hpre.
+ - contradiction.
+ - cbn in hpre. apply eqb_eq in hpre. contradiction.
+Qed.
+
+(** Ordinary constructor telescopes can consume generic certificates
+    directly; nested fields are treated by the coupled construction. *)
+Lemma postel_of_generic {cf : checker_flags} {gc : GuardChecker} abstracts
+ Σ kn md i n : forall Γ Δ s t, #|Δ| = n -> plain_tel kn Δ ->
+ generic_positive_constructor_using abstracts Σ kn md i Γ (it_mkProd_or_LetIn Δ s t) ->
+ postel kn md i (List.rev Δ) t.
+Proof.
+ induction n as [n IH] using (well_founded_induction_type Wf_nat.lt_wf).
+ intros Γ Δ s t hn hpl h.
+ destruct Δ as [|d Δ'] using rev_ind; [|].
+ - apply (pt_nil _ _ _ Σ Γ t). intros ind u args ->. now inversion h.
+ - rw List.rev_app_distr. cbn [List.rev app].
+   rw it_mkProd_or_LetIn_app in h. cbn in h. unfold mkProd_or_LetIn in h.
+   rw length_app in hn. cbn in hn.
+   pose proof (proj1 (Forall_app _ _ _ hpl)) as hpl'.
+   pose proof (Forall_inv (proj2 (Forall_app _ _ _ hpl))) as hpd.
+   pose proof (proj1 hpd) as hd1. pose proof (proj2 hpd) as hd2. cbv beta in hd1, hd2.
+   destruct (decl_body d) as [b|] eqn:hb.
+   + inversion h as [| | ? ? ? ? ? ? h']; subst.
+     rw subst_it_mkProd_or_LetIn in h'. cbn in h'.
+     apply (pt_def _ _ _ d b); [exact hb|].
+     rw subst_telescope_subst_context List.length_rev. rw Nat.add_0_r in h'.
+     exact (IH #|Δ'| ltac:(lia) Γ _ _ _ (subst_context_length _ _ _) (plain_tel_subst _ _ _ _ hd1 hpl') h').
+   + inversion h as [| ? ? ? ? ? ha h' |]; subst.
+     exact (pt_ass _ _ _ _ _ _ _ hb (mpos_of_generic abstracts ha (hd2 eq_refl))
+       (IH #|Δ'| ltac:(lia) _ Δ' _ t eq_refl hpl' h')).
+Qed.
+
 (** Simultaneously substituting a captured parameter prefix in a telescope
     has the same semantics as interpreting the original telescope in the
     corresponding substituted environment. *)
@@ -316,6 +369,45 @@ Proof.
  - intros k cd present. destruct (scoped k cd found present) as [params [fields indices]].
    exact (fields, (forallb_All _ _ indices), positive k cd present).
  - exact growth.
+Qed.
+
+(** A generic certificate closes the positivity premise for every
+    instantiated constructor whose telescope has the ordinary model shape. *)
+Theorem checked_generic_plain_source_in_context {cf : checker_flags}
+ abstracts univs retro kn container rest
+ (wfbase : wf (mk_global_env univs rest retro))
+ (fresh : fresh_global kn rest) (modeled : env_model (mk_global_env univs rest retro))
+ (legal : on_udecl univs container.(ind_universes))
+ (checked : on_inductive (lift_typing typing)
+   (mk_global_env univs rest retro,container.(ind_universes)) kn container)
+ j body (found : nth_error container.(ind_bodies) j = Some body)
+ g owner bound owner_md result Γ u args prefix R R' v E iv :
+ context_subst container.(ind_params) args prefix ->
+ container.(ind_npars) = context_assumptions container.(ind_params) ->
+ (forall k cd, nth_error body.(ind_ctors) k = Some cd ->
+   let fields := subst_telescope prefix 0 (ctel cd) in
+   let indices := map (subst prefix #|ctel cd|) cd.(cstr_indices) in
+   plain_tel owner (List.rev fields) *
+   generic_positive_constructor_using abstracts (mk_global_env univs rest retro,container.(ind_universes))
+     owner owner_md result Γ
+     (it_mkProd_or_LetIn (List.rev fields) Sort.type0
+       (tInd (mkInd owner result) (abstract_ind_instance owner_md) indices)))%type ->
+ fam_le R R' ->
+ ind_sem (gfam g owner bound R) container body u v
+   (map (interp (gfam g owner bound R) (subst_instance_valuation u v) E) args ++ iv) ⊂
+ ind_sem (gfam g owner bound R') container body u v
+   (map (interp (gfam g owner bound R') (subst_instance_valuation u v) E) args ++ iv).
+Proof.
+ intros instantiated parameters positive growth.
+ eapply (checked_positive_instantiated_source_in_context univs retro kn container rest wfbase fresh modeled legal checked
+   j body found g owner bound owner_md result (mkInd owner result) (abstract_ind_instance owner_md)
+   u args prefix R R' v E iv); try eassumption.
+ intros k cd present. destruct (positive k cd present) as [plain cert].
+ pose proof (postel_of_generic abstracts _ owner owner_md result _ Γ
+   (List.rev (subst_telescope prefix 0 (ctel cd))) Sort.type0
+   (tInd (mkInd owner result) (abstract_ind_instance owner_md)
+     (map (subst prefix #|ctel cd|) cd.(cstr_indices))) eq_refl plain cert) as telescope.
+ now rw List.rev_involutive in telescope.
 Qed.
 
 Lemma constructor_observation_mono g g' md body u v v' args args' k :
