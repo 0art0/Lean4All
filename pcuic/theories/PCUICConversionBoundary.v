@@ -229,15 +229,16 @@ Proof using Type. intros hΓ hnth. now eapply type_Rel. Qed.
 (*  proved below using recursive substitution and universe substitution.      *)
 (* ------------------------------------------------------------------------- *)
 
-Lemma conv_boundary_beta {Γ na A t a B sA sB} :
+Lemma conv_boundary_beta {Γ na A t a B sA sB na' A' B' sA' sB'} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
   Σ ;;; Γ ,, vass na sA A |- t : B ->
   Σ ;;; Γ |- a : A ->
-  conv_boundary Γ (tApp na sA sB A B (tLambda na sA sB A B t) a) (t {0 := a}) (B {0 := a}).
+  Σ ;;; Γ |- tLambda na' sA' sB' A' B' t : tProd na sA sB A B ->
+  conv_boundary Γ (tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a) (t {0 := a}) (B {0 := a}).
 Proof using wfΣ gc gcc positivity_stable.
-  intros hj hB ht ha.
-  split; [now eapply typing_beta_redex|].
+  intros hj hB ht ha hl.
+  split; [now eapply type_App|].
   exact (substitution0 (wfΣ := wfΣ) ht ha).
 Qed.
 
