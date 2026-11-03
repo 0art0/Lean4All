@@ -487,3 +487,14 @@ from generic positivity and connect them to the
 coupled recursive families, including administrative indices and source case
 correspondence. The finite-table construction alone
 neither proves this monotonicity nor extends the consistency theorem.
+
+The generic expansion certificate now records that every fresh opening marker
+has inductive index zero, as produced by the generic positivity rule. The
+original field and container positivity certificates can consequently be
+reconstructed from expansion evidence, including nested openings. The
+certificate-guided materialization also preserves generic positivity: its
+proof transports witnesses across local contexts of equal length. Computed
+material capture sources now carry those certificates automatically. The outer
+constructor certificate is preserved as well, and yields a model telescope for
+the existing plain fragment. Deriving model positivity for nested openings and
+the coupled recursive model remains to be established.

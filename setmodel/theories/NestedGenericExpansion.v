@@ -43,7 +43,7 @@ Inductive generic_field_expansion_using : list nesting_head -> context -> term -
     abstracts Σ ind marker container body cd nrec abstracted *
     generic_container_expansion_using ((marker,u)::heads) Γ marker u
       (nested_generic_constructor_instance u nrec args container body abstracted) child)
-    body.(ind_ctors) children ->
+    body.(ind_ctors) children -> marker.(inductive_ind) = 0 ->
  generic_field_expansion_using heads Γ (tInd ind u args) (nef_open ind u args marker children)
 with generic_container_expansion_using : list nesting_head -> context -> inductive -> Instance.t -> term -> nested_expanded_constructor -> Type :=
 | gce_result heads Γ marker u args : All (no_block_occ owner Γ) args ->
@@ -91,7 +91,7 @@ Proof.
          destruct (fields cds rest) as [children tail]. exists (child::children). constructor; [|exact tail].
          exists abstracted. split; assumption. }
      destruct expanded as [children checked]. exists (nef_open ind u args marker children).
-     eapply gfe_open; eassumption.
+     eapply gfe_open; try eassumption; reflexivity.
  - destruct positive as [heads Γ marker u args absent |
      heads Γ marker u na sA sB A B domain codomain | heads Γ marker u na s b A B T rest |
      heads Γ marker u t reduct reduced rest].

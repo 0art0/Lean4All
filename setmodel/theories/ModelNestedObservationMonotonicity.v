@@ -9,7 +9,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityFreshness.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstructorObservations
- NestedExpansionNumbering NestedGenericCopyCaptures NestedGenericPositivity SupportedSpec.
+ NestedExpansionNumbering NestedGenericCopyCaptures NestedGenericPositivity NestedGenericExpansion
+ NestedGenericMaterialReduction SupportedSpec.
 Module ModelNestedObservationMonotonicity (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedConstructorObservations.ModelNestedConstructorObservations Z C.
 Import L.
@@ -369,6 +370,21 @@ Proof.
  - intros k cd present. destruct (scoped k cd found present) as [params [fields indices]].
    exact (fields, (forallb_All _ _ indices), positive k cd present).
  - exact growth.
+Qed.
+
+(** The materialized outer constructor supplies the positivity certificate
+    required by the ordinary model telescope when its fields have that shape. *)
+Lemma material_outer_plain_telescope {cf : checker_flags} {gc : GuardChecker}
+ abstracts Σ owner md result Γ source expansion Δ s conclusion :
+ generic_container_expansion_using abstracts Σ owner md [] Γ (mkInd owner result)
+   (abstract_ind_instance md) source expansion ->
+ material_constructor_term owner (abstract_ind_instance md) (mkInd owner result)
+   (abstract_ind_instance md) expansion = it_mkProd_or_LetIn Δ s conclusion ->
+ plain_tel owner Δ -> postel owner md result (List.rev Δ) conclusion.
+Proof.
+ intros expanded shape plain.
+ eapply (postel_of_generic abstracts Σ owner md result #|Δ| Γ Δ s conclusion eq_refl plain).
+ rewrite -shape. eapply generic_material_outer_positive; [exact expanded|reflexivity|reflexivity|reflexivity].
 Qed.
 
 (** A generic certificate closes the positivity premise for every

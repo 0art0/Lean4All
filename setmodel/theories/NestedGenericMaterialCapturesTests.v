@@ -167,6 +167,9 @@ Proof.
 Defined.
 Definition ngm_beta_material := generic_material_capture_total ngm_beta_env nm_source nmd_rose
  ngm_copy ngm_beta_origin [] (fun _ => false) eq_refl.
+(** The computed beta-reduced copy carries its generic positivity proof. *)
+Definition ngm_beta_material_positive :=
+ generic_material_sources_positive _ _ _ _ _ (gmcp_sources _ _ _ _ _ _ _ ngm_beta_material).
 Example ngm_beta_material_drops_recursive_local : gmcp_mask _ _ _ _ _ _ _ ngm_beta_material = [false].
 Proof. reflexivity. Qed.
 End BetaCopy.

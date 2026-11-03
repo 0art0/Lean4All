@@ -34,7 +34,10 @@ Definition generic_material_source cd t := ∑ abstracted,
  (generic_copy_abstraction Σ owner md copy origin cd abstracted *
   closedn (gco_block _ _ _ _ origin).(ind_npars) abstracted *
   (nested_binder_reduction Σ (gco_context _ _ _ _ origin)
-    (generic_material_instance abstracted) t))%type.
+    (generic_material_instance abstracted) t *
+   generic_positive_container Σ owner md
+    ((copy.(nncopy_marker),copy.(nncopy_instance)) :: gco_heads _ _ _ _ origin)
+    (gco_context _ _ _ _ origin) copy.(nncopy_marker) copy.(nncopy_instance) t))%type.
 (** Automatically inspect a source copy; [None] leaves other shapes for their
     general observation treatment and does not reject the checked source. *)
 Definition generic_material_unary_view := unary_observation_extract (gco_body _ _ _ _ origin).
@@ -86,7 +89,9 @@ Proof.
  - destruct IH as [terms correct]. exists (material_constructor_term owner (abstract_ind_instance md) copy.(nncopy_marker)
      copy.(nncopy_instance) (nested_numbered_constructor_erase child) :: terms).
    constructor; [|exact correct]. exists abstracted. split; [now split|].
-   eapply material_constructor_reduction; exact expansion.
+   split.
+   + eapply material_constructor_reduction; exact expansion.
+   + eapply generic_material_constructor_positive; exact expansion.
 Defined.
 Definition generic_material_sources_total : generic_material_sources.
 Proof.
@@ -97,7 +102,7 @@ Lemma generic_material_sources_scoped sources :
  forallb (closedn #|gco_context _ _ _ _ origin|) (gms_terms sources).
 Proof.
  apply All_forallb. eapply All2_All_right; [exact (gms_sources sources)|].
- intros cd t [abstracted [[abstraction scoped] reduced]].
+ intros cd t [abstracted [[abstraction scoped] [reduced positive]]].
  eapply nested_binder_reduction_closed; [exact reduced|].
  apply nested_generic_constructor_scoped.
  - exact (gco_prefix _ _ _ _ origin).
@@ -106,6 +111,15 @@ Proof.
  - exact (gco_parameters_scoped _ _ _ _ origin).
  - exact scoped.
  - exact (gco_arguments_scoped _ _ _ _ origin).
+Qed.
+Lemma generic_material_sources_positive sources :
+ All (generic_positive_container Σ owner md
+   ((copy.(nncopy_marker),copy.(nncopy_instance)) :: gco_heads _ _ _ _ origin)
+   (gco_context _ _ _ _ origin) copy.(nncopy_marker) copy.(nncopy_instance))
+   (gms_terms sources).
+Proof.
+ eapply All2_All_right; [exact (gms_sources sources)|].
+ intros cd t [abstracted [[abstraction scoped] [reduced positive]]]. exact positive.
 Qed.
 Definition generic_material_roots sources external :=
  gms_terms sources ++ capture_type_roots (nested_head_capture_roots external).
