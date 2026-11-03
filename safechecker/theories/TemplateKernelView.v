@@ -53,6 +53,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
   TemplateDirectConversionModel TemplateConstructorReadback TemplateConversion TemplateConversionTwoContexts TemplateEnvUniverses.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
 Set Default Goal Selector "!".
 
 (** ** Inverting runs of the partial monad *)
@@ -329,7 +330,7 @@ Proof.
   unfold direct_arities, direct_arities_with_universe_check. intros h.
   destruct (direct_freshb _ _); [|kernel_none].
   destruct (on_udecl_dec _ _); [|kernel_none].
-  destruct (Nat.eqb _ _); [|kernel_none].
+  destruct (Nat.eqb _ _ && template_variance_universes_ok raw); [|kernel_none].
   apply kernel_direct_bind_inv in h as [? [_ h]].
   apply kernel_direct_bind_inv in h as [bodies [hbodies h]].
   apply kernel_ret_inv in h. injection h as <-.
@@ -347,6 +348,7 @@ Proof.
   apply kernel_direct_bind_inv in h as [signature [hsignature h]].
   apply kernel_arities_inv in hsignature as [-> hok].
   apply kernel_direct_bind_inv in h as [bodies [hbodies h]].
+  destruct (template_variance_okb _); [|kernel_none].
   apply kernel_ret_inv in h. injection h as <-.
   apply (kernel_inductive_bodies_inv _ _ _ _ _ _ _ _ _ _ _ _) in hbodies as ->. split; [reflexivity|exact hok].
 Qed.

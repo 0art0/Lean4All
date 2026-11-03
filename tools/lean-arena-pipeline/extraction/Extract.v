@@ -7,6 +7,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
   TemplateDirectInductiveCheck TemplateGuardSpecification TemplateDirectKernelEnvironment TemplateNestedKernelEnvironment.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.Export Require Import ExportJsonEnv.
 From Stdlib Require Import ExtrOcamlBasic.
 From Stdlib Require Import ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString ExtrOCamlPArray.
 Set Warnings "-extraction-opaque-accessed,-extraction-logical-axiom,-extraction-reserved-identifier".
@@ -22,6 +23,7 @@ From MetaRocq.Common Require Import config Universes.
 (** Export the partial nested checker, standalone partial comparison and translation
     helpers, universe constructors for the plugin's quoter, and checker flags. *)
 Separate Extraction run_template_nested_kernel_environment
+  ExportJsonEnv.print_env
   direct_unguarded_template_guard
   config.sprop_checker_flags
   Universes.Universe.of_level Universes.Universe.succ Universes.Universe.from_kernel_repr

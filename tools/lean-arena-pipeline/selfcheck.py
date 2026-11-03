@@ -147,9 +147,13 @@ CASES = {
     "pcuic-typing": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.typing."),
     "pcuic-conversion": (PCUIC_IMPORT, "Definition subject := @cumulSpec0."),
     "pcuic-wf": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.wf."),
-    "pcuic-definitions": (PCUIC_IMPORT, "\n".join(
-        "Definition subject_" + name + " := @PCUICTyping." + name + "."
-        for name in PCUIC_DEFINITIONS)),
+    "pcuic-definitions": (
+        PCUIC_IMPORT + "\nFrom MetaRocq.PCUIC Require Import PCUICPositivityDefault.",
+        "\n".join(
+            "Definition subject_" + name + " := @"
+            + ("PCUICPositivityDefault." if name == "pcuic_positivity_criterion" else "PCUICTyping.")
+            + name + "."
+            for name in PCUIC_DEFINITIONS)),
     "boxed-noconfusion": ("From MetaRocq.Utils Require Import MRNoConfusion.",
                           "Definition package := @MRNoConfusion.NoConfusionPackage.\n"
                           "Definition eliminate := @MRNoConfusion.apply_noConfusion."),

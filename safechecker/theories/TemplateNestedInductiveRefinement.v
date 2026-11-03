@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlobalEnv PCUICCumulativitySpec PCUICUnivSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCheck TemplateNestedInductiveTyping
  TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectBlockConstructors
  TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateNestedPositivity
@@ -173,7 +173,9 @@ Proof.
  unfold direct_arities_worker, direct_prepared_arities_worker in execution. rw direct_arities_with_prepared_universes in execution. rw own in execution.
  apply nested_direct_bind_some_inv in execution as [signature [arities rest]].
  apply nested_direct_bind_some_inv in rest as [bodies [checkedBodies returned]].
- destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
+ destruct returned as [domain finished]. specialize(finished domain).
+ destruct(template_variance_okb(direct_finished_block signature bodies)) eqn:variance;
+   cbn in finished; [injection finished as <-|discriminate finished].
  destruct(direct_arities_correct wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison translated
    (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
    (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
@@ -197,8 +199,9 @@ Proof.
  rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
  eapply direct_bind_some; [exact arities|].
  rw nested_prepared_inductive_bodies_prepare.
- eapply direct_bind_some; [|apply hasdef_ret].
- eapply (nested_bodies_preserves_direct_acceptance Σ kn md wfΣ wfAr sameUniverses); try eassumption.
- - exact(direct_sortb_spec(arities_env Σ kn md)).
- - exact(direct_all_bodies_selected md.(ind_bodies)).
+ eapply direct_bind_some.
+ - eapply (nested_bodies_preserves_direct_acceptance Σ kn md wfΣ wfAr sameUniverses); try eassumption.
+   + exact(direct_sortb_spec(arities_env Σ kn md)).
+   + exact(direct_all_bodies_selected md.(ind_bodies)).
+ - cbv beta. rw variance. apply hasdef_ret.
 Qed.

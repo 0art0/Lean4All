@@ -24,7 +24,7 @@
 From Stdlib Require Import List Bool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Kernames.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectCheckHeads TemplateDirectCheckSpines
   TemplateDirectCheckCasts TemplateDirectDeclarationCheck TemplateIndCheck TemplateDirectBlockConstructors
   TemplateConstructorReadback TemplateStagedEnvironment TemplateDirectConversionModel

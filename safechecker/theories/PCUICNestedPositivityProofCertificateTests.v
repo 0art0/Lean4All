@@ -323,10 +323,10 @@ Proof.
 Qed.
 Lemma cycle_N_wf Σ :
  on_inductive (lift_typing typing) Σ cycle_N.(inductive_mind)(cycle_block cycle_N_body).
-Proof. constructor;[constructor;[apply cycle_N_body_wf|constructor]|constructor|reflexivity]. Qed.
+Proof. constructor;[constructor;[apply cycle_N_body_wf|constructor]|constructor|reflexivity|vm_compute; reflexivity]. Qed.
 Lemma cycle_P_wf Σ :
  on_inductive (lift_typing typing) Σ cycle_P.(inductive_mind)(cycle_block cycle_P_body).
-Proof. constructor;[constructor;[apply cycle_P_body_wf|constructor]|constructor|reflexivity]. Qed.
+Proof. constructor;[constructor;[apply cycle_P_body_wf|constructor]|constructor|reflexivity|vm_compute; reflexivity]. Qed.
 Lemma cycle_env_wf : wf cycle_env.
 Proof.
  split;[exact (box empty_universes)|].

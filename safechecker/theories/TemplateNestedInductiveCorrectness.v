@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlobalEnv PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveTyping TemplateNestedInductiveCheck
  TemplateDirectInductiveAssembly TemplateDirectInductiveCorrectness TemplateDirectInductiveTyping
  TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectArityCheck TemplateDirectEnvCheck
@@ -65,7 +65,9 @@ Proof.
  apply nested_direct_bind_some_inv in execution as [signature [arities rest]].
  apply nested_direct_bind_some_inv in rest as [bodies [checkedBodies returned]].
  rw nested_prepared_inductive_bodies_prepare in checkedBodies.
- destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
+ destruct returned as [domain finished]. specialize(finished domain).
+ destruct(template_variance_okb(direct_finished_block signature bodies)) eqn:variance;
+   cbn in finished; [injection finished as <-|discriminate finished].
  assert(rawFresh:direct_freshb kn decls=true).
  { unfold direct_arities, direct_arities_with_universe_check in arities. destruct(direct_freshb kn decls); [reflexivity|].
    destruct arities as [arity_domain impossible]. discriminate(impossible arity_domain). }
@@ -97,7 +99,8 @@ Proof.
    instance bodycount (direct_all_bodies_selected md.(ind_bodies)) checkedBodies)
    as [[sources [[[same formed] erased] readback]]].
  apply sq. exists(direct_source_finished_block md sources). split; [split|].
- - exact(direct_finished_block_correct Σ kn md sources same (direct_arities_formation Σ kn md sameUniverses wfAr) formed).
+ - refine(direct_finished_block_correct Σ kn md sources same (direct_arities_formation Σ kn md sameUniverses wfAr) formed _).
+   now rw -(template_variance_okb_trans _ _ _ (direct_finished_block_erasure kn md sources bodies same erased)).
  - exact(direct_finished_block_erasure kn md sources bodies same erased).
  - exact sameUniverses.
 Qed.

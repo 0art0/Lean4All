@@ -125,6 +125,7 @@ theories/Conversion/PCUICNormalCaseComplete.v
 theories/Conversion/PCUICProjectionRetyping.v
 theories/Conversion/PCUICComputationalNormalCertification.v
 theories/Conversion/PCUICNormalComparisonEquivalence.v
+theories/Conversion/PCUICTemplateVarianceTests.v
 theories/PCUICCaseInstantiation.v
 theories/PCUICPrimitiveFree.v
 

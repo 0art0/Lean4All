@@ -11,6 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateKernelView TemplateNestedKernel
   TemplateGuardSpecification TemplateEnvUniverses.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
 Set Default Goal Selector "!".
 
 Lemma nested_kernel_inductive_bodies_inv positivity ds prefix levels constraints valid_sort guard kn signature rawmd i
@@ -49,6 +50,7 @@ Proof.
   apply kernel_arities_inv in hsignature as [-> hok].
   apply kernel_direct_bind_inv in h as [bodies [hbodies h]].
   rw nested_prepared_inductive_bodies_prepare in hbodies.
+  destruct (template_variance_okb _); [|kernel_none].
   apply kernel_ret_inv in h. injection h as <-.
   apply (nested_kernel_inductive_bodies_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _) in hbodies as ->. split; [reflexivity|exact hok].
 Qed.

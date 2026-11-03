@@ -9,7 +9,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxInst.
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateDirectInductiveAssembly TemplateDirectInductiveCheck
   TemplateDirectInductiveMetadata TemplateDirectInductiveTyping TemplateDirectInductiveCorrectness
   TemplateDirectArityCheck TemplateDirectEnvCheck TemplateEnvUniverses TemplateStagedEnvironment
@@ -227,6 +227,10 @@ Proof.
       _ guardPending completePending 0 md.(ind_bodies)raw.(Ast.Env.ind_bodies)
       (direct_all_bodies_selected md.(ind_bodies))(onInductives valid)(direct_translated_bodies kn md raw erased));
       exact checked. }
-  subst bodies. cbn in returned. unfold direct_finished_block in returned. rw -signature in returned.
-  destruct raw. symmetry. eapply direct_hasdef_unique;[apply hasdef_ret|exact returned].
+  subst bodies. cbn in returned. rw -signature in returned.
+  have finished : direct_finished_block (completed_mutual_signature raw) raw.(Ast.Env.ind_bodies) = raw
+    by destruct raw.
+  rw finished (template_variance_okb_trans _ _ _ erased)
+    (onVariance valid : pcuic_inductive_variance_ok kn md = true) in returned.
+  symmetry. eapply direct_hasdef_unique;[apply hasdef_ret|exact returned].
 Qed.

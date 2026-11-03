@@ -552,6 +552,9 @@ struct
         mind_entry_variance = None;
         mind_entry_private = mib.mind_private } in
       let _, _, _, _, _, _, _, data =
+        (* the copy is a closed block: check it outside the local context the
+           occurrence was met in *)
+        let env = Environ.pop_rel_context (Environ.nb_rel env) env in
         try IndTyping.typecheck_inductive env ~sec_univs:None entry
         with e when CErrors.noncritical e ->
           template_error Pp.(str "the kernel rejects the copy of " ++ MutInd.print mind ++

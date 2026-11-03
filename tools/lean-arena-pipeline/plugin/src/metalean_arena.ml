@@ -78,6 +78,13 @@ let check_roots env roots =
     Ast_quoter.AstQuoter.quote_term_rec ~bypass:true ~opaque_access:Library.indirect_accessor
       ~with_universes:true ~with_restriction:true env sigma trm in
   let t1 = Unix.gettimeofday () in
+  (* [METALEAN_DUMP=<file>] writes the quoted environment as JSON lines *)
+  (match Sys.getenv_opt "METALEAN_DUMP" with
+   | Some file ->
+     let oc = open_out file in
+     output_string oc (ocaml_of_bytestring (Buffer.create 65536) (MC.ExportJsonEnv.print_env genv));
+     close_out oc
+   | None -> ());
   let check = environment_checker () in
   if Sys.getenv_opt "METALEAN_TRACE" <> None then
     Printf.eprintf "MetaLean: quoted in %.3fs, checking\n%!" (t1 -. t0);

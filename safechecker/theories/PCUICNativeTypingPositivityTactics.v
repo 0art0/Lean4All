@@ -4,6 +4,16 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICPositivityReduction.
 From MetaRocq.Template Require Import TemplateMonad.Common.
 From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativeTypingLookup PCUICNativeTypingAbstraction.
+
+(** The container's instance is the one captured from the occurrence; the
+    instance in the substituted constructor conclusion is the same universe
+    list up to the opaque well-formedness proofs inside [Universe.t], so the
+    conclusion rule is applied up to the decidable instance equality. *)
+Lemma npc_conclusion_instance Σ kn md heads Γ marker u u' args :
+  u = u' ->
+  All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args ->
+  nested_positive_container Σ kn md heads Γ marker u (NP.tInd marker u' args).
+Proof. intros <-. apply npc_conclusion. Qed.
 Fixpoint recursive_prefix kn (ps : list NP.term) : nat :=
  match ps with [] => 0 | p :: ps =>
  match recursive_prefix kn ps with
@@ -194,7 +204,7 @@ Ltac witness_normalize :=
  end.
 Ltac witness_positive ::= witness_normalize; first [solve [apply npa_closed; no_block_compute]
  | apply npc_product; [witness_positive|witness_positive]
- | apply npc_conclusion; all_blocks
+ | eapply npc_conclusion_instance; [apply ReflectEq.eqb_eq; vm_compute; reflexivity | all_blocks]
  | apply npc_let; witness_positive
  | apply npa_product; [no_block_compute|witness_positive]
  | apply npa_let; witness_positive

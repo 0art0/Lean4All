@@ -7,6 +7,7 @@ From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCheck TemplateSt
  TemplateStagedBlockConstructors TemplateDirectConstructorCheck TemplateNestedPositivity
  TemplateDirectDeclarationCheck TemplateDirectConversionModel TemplateDirectCheck
  TemplateDirectArityCheck TemplateDirectEnvCheck TemplateNestedPositivityTypedExhaustive.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
 From Partial Require Import Util Partial PFix.
 
 (** The executable positivity check the nested kernel is parameterised by, as
@@ -94,4 +95,7 @@ Definition nested_inductive (sprop : bool) (guard : direct_staged_guard) (positi
       let pending := stage_arities declarations kn signature in
       direct_bind (nested_prepared_inductive_bodies positivity pending {| nested_global_constraints := univs.2; nested_retroknowledge := env.1.(Ast.Env.retroknowledge) |} levels prepared valid_sort (guarded pending)
         kn signature raw 0 signature.(signature_bodies) raw.(Ast.Env.ind_bodies))
-        (fun bodies => p_ret (Some (direct_finished_block signature bodies)))).
+        (fun bodies =>
+          (* The variance condition of [on_inductive] ([onVariance]). *)
+          if template_variance_okb (direct_finished_block signature bodies)
+          then p_ret (Some (direct_finished_block signature bodies)) else p_ret None)).
