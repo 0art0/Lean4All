@@ -4,6 +4,7 @@ From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedCandidateObservations
  NestedGenericHeadCapturesTests NestedGenericCompilation NestedMutualSyntaxTests
  NestedMutualDeclarationsTests NestedGenericMaterialCapturesTests NestedUnaryObservations.
@@ -26,6 +27,24 @@ Proof.
 Qed.
 Definition projection_observation := generic_source_observation_of_origin
  ngp_env ngp_tree ngp_tree_block ngp_copy ngp_origin.
+Theorem projection_candidate_table_bounded X v E :
+ env_model ngp_env.1 -> fresh_global ngp_tree ngp_env.1.(declarations) ->
+ satisfies (subst_instance_valuation [] v)
+   (global_ext_constraints (ngp_env.1, ngp_family_block.(ind_universes))) ->
+ tsat (genv_of ngp_env.1.(declarations)) (subst_instance_valuation [] v)
+   (ptel ngp_family_block) junk
+   (firstn ngp_family_block.(ind_npars)
+     (generic_constructor_arguments ngp_copy
+       (gAr ngp_env.1.(declarations) ngp_tree ngp_tree_block X) v E)) ->
+ Constructors.observed_constructor_index_valid 1
+   (lvl (subst_instance_valuation [] v) ngp_family_body.(ind_sort))
+   (compiled_constructor_index ngp_env ngp_tree ngp_tree_block ngp_copy projection_observation
+     (gAr ngp_env.1.(declarations) ngp_tree ngp_tree_block X) v E).
+Proof.
+ intros modeled fresh constraints parameters.
+ eapply (nested_candidate_observation_index_bounded _ _ ngp_tree ngp_tree_block _ _
+   modeled fresh ngp_copy projection_observation X v E); [exact constraints|reflexivity|exact parameters].
+Qed.
 Definition projection_view : unary_observation_view ngp_family_body.
 Proof.
  let computed := eval vm_compute in (gso_view _ _ _ _ projection_observation) in
