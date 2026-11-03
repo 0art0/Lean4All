@@ -194,10 +194,10 @@ Section CumulSize.
                     (mx (primitive_typing_hyps_size typing tsize _ _ _ h)
                     (mx (primitive_typing_hyps_size typing tsize _ _ _ h')
                         (cumul_prims_size (fun _ _ _ _ c => cumulSpec0_size c) hp))))
-    (* 17 *) | cumul_beta _ _ _ _ _ _ _ lt hB h1 h2 =>
+    (* 17 *) | cumul_beta _ _ _ _ _ _ _ _ _ _ _ _ lt hB h1 h2 h3 =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (tsize _ _ _ _ h1)
-                     (mx (tsize _ _ _ _ hB) (tsize _ _ _ _ h2))))
+                     (mx (tsize _ _ _ _ hB) (mx (tsize _ _ _ _ h2) (tsize _ _ _ _ h3)))))
     (* 18 *) | cumul_zeta _ _ _ _ _ _ _ lt h hB =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (tsize _ _ _ _ h) (tsize _ _ _ _ hB)))
@@ -1592,13 +1592,15 @@ Section CombinedInd.
         Pcumul Γ pb (tPrim p) (tPrim p') (prim_type p prim_ty)) ->
 
     (* C17. cumul_beta *)
-    (forall Γ pb na A t a B sA sB,
+    (forall Γ pb na A t a B sA sB na' A' B' sA' sB',
         lift_typing1 TP Γ (j_vass_s na A sA) ->
         Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
         Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
         Σ ;;; Γ ,, vass na sA A |- t : B -> Ptyping (Γ ,, vass na sA A) t B ->
         Σ ;;; Γ |- a : A -> Ptyping Γ a A ->
-        Pcumul Γ pb (tApp na sA sB A B (tLambda na sA sB A B t) a)
+        Σ ;;; Γ |- (tLambda na' sA' sB' A' B' t) : tProd na sA sB A B ->
+        Ptyping Γ (tLambda na' sA' sB' A' B' t) (tProd na sA sB A B) ->
+        Pcumul Γ pb (tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a)
                     (t {0 := a}) (B {0 := a})) ->
 
     (* C18. cumul_zeta *)
