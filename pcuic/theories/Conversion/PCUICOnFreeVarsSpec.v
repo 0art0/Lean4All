@@ -659,7 +659,8 @@ Proof.
   (* --- 17. cumul_beta ------------------------------------------ proved -- *)
   (* The redex is an application whose function is a lambda, and the two nodes
      record the same domain and codomain. *)
-  - intros Γ pb na A t a B sA sB hj hBs hty hta hΓ.
+  - intros Γ pb na A t a B sA sB na' A' B' sA' sB' hj hBs hty hta hl hΓ.
+    destruct (Hty _ _ _ hΓ hl) as [hlam _]. cbn in hlam.
     destruct hj as [_ (s & hAs & _)].
     destruct (Hty _ _ _ hΓ hAs) as [hA _].
     assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
@@ -668,7 +669,7 @@ Proof.
     destruct (Hty _ _ _ hΓ hta) as [ha _].
     rw open_snoc in ht. rw open_snoc in hB.
     repeat split => //=.
-    + now rw hA hB ht ha.
+    + now rw hA hB hlam ha.
     + now apply on_free_vars_subst1.
     + now apply on_free_vars_subst1.
 
