@@ -496,5 +496,7 @@ certificate-guided materialization also preserves generic positivity: its
 proof transports witnesses across local contexts of equal length. Computed
 material capture sources now carry those certificates automatically. The outer
 constructor certificate is preserved as well, and yields a model telescope for
-the existing plain fragment. Deriving model positivity for nested openings and
+the existing plain fragment. Generic positivity also
+derives the exact recursive-head shape and, with the existing independence
+condition, the strong constructor-telescope shape used by reconstruction. Deriving model positivity for nested openings and
 the coupled recursive model remains to be established.

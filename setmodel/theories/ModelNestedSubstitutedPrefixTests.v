@@ -6,9 +6,11 @@ From MetaRocq.Common Require Import Environment config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICLiftSubst PCUICContextSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservationMonotonicity
-  NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualCheckingTests NestedGenericPositivity SupportedSpec.
+  ModelRelBlock ModelNestedTelescopeSignature NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualCheckingTests NestedGenericPositivity NestedGenericExpansion
+  NestedGenericMaterialReduction NestedPositivityExpansion SupportedSpec.
 Module ModelNestedSubstitutedPrefixTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Module Import M := ModelNestedObservationMonotonicity.ModelNestedObservationMonotonicity Z C.
+Module S := ModelNestedTelescopeSignature.ModelNestedTelescopeSignature Z C.
 Import L.
 Definition prefix_tree := tInd (mkInd nm_target 0) (abstract_ind_instance nmd_rose) [].
 Definition prefix_telescope := [vass nm_name Sort.type0 (tRel 0)].
@@ -87,6 +89,34 @@ Proof.
    eapply gpa_recursive with (body := nested_declaration_body nm_target [] 1 [] 0 nmd_tree_view);
      [reflexivity|constructor|split; reflexivity].
  - apply gpc_outer_conclusion. constructor.
+Qed.
+(** Generic field evidence determines the exact recursive head and indices. *)
+Lemma generic_local_prefix_shape {cf : checker_flags} {gc : GuardChecker}
+ (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body -> one_inductive_body -> constructor_body -> nat -> term -> Type) (Σ : global_env_ext) :
+ S.pos_shape nm_target #|nmd_rose.(ind_bodies)| (abstract_ind_instance nmd_rose) prefix_local.
+Proof.
+ eapply (S.generic_plain_pos_shape abstracts (Σ := Σ)
+   (Γ := [vass nm_name Sort.type0 (tSort Sort.type0)])).
+ - unfold prefix_local, prefix_tree. apply gpa_product; [reflexivity|].
+   eapply gpa_recursive with (body := nested_declaration_body nm_target [] 1 [] 0 nmd_tree_view);
+     [reflexivity|constructor|split; reflexivity].
+ - reflexivity.
+ - reflexivity.
+Qed.
+(** The compiler's finite expansion can provide the same shape directly. *)
+Lemma materialized_local_prefix_shape {cf : checker_flags} {gc : GuardChecker}
+ (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body -> one_inductive_body -> constructor_body -> nat -> term -> Type) (Σ : global_env_ext) :
+ S.pos_shape nm_target #|nmd_rose.(ind_bodies)| (abstract_ind_instance nmd_rose)
+   (material_field_term nm_target (abstract_ind_instance nmd_rose)
+      (nef_product nm_name Sort.type0 Sort.type0 (tRel 0) (nef_recursive 0 []))).
+Proof.
+ eapply (S.generic_material_plain_pos_shape abstracts (Σ := Σ)
+   (Γ := [vass nm_name Sort.type0 (tSort Sort.type0)])).
+ - unfold prefix_tree. apply gfe_product; [reflexivity|].
+   eapply gfe_recursive with (body := nested_declaration_body nm_target [] 1 [] 0 nmd_tree_view);
+     [reflexivity|reflexivity|constructor].
+ - reflexivity.
+ - reflexivity.
 Qed.
 Lemma generic_local_prefix_telescope {cf : checker_flags} {gc : GuardChecker}
  (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body -> one_inductive_body -> constructor_body -> nat -> term -> Type) (Σ : global_env_ext) :

@@ -5,17 +5,72 @@
     index constraints. Shape and semantic local-typing premises are explicit: arbitrary emitted
     candidates do not automatically satisfy them. *)
 From Stdlib Require Import ssreflect.
+From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint
- ModelRelBlock ModelNestedStratified.
+ ModelRelBlock ModelNestedStratified NestedGenericPositivity NestedGenericExpansion
+ NestedGenericMaterialReduction SupportedSpec.
 Module ModelNestedTelescopeSignature (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelRelBlock.ModelRelBlock Z C.
 Module F := ModelNestedStratified.ModelNestedStratified Z.
 Import L.
 Set Default Goal Selector "!".
+
+(** Generic positivity fixes the exact recursive head, universe instance and
+    owner-free indices whenever a field has the model's product shape. *)
+Lemma generic_plain_pos_shape {cf : checker_flags} {gc : GuardChecker} abstracts {Σ kn md Γ t} :
+ generic_positive_argument_using abstracts Σ kn md [] Γ t ->
+ no_ind_occ kn t = false -> prod_ind_shape kn t ->
+ pos_shape kn #|md.(ind_bodies)| (abstract_ind_instance md) t.
+Proof.
+ revert Γ t. fix IH 3. intros Γ t positive absent shape.
+ depelim positive.
+ - unfold no_block_occ in i. rtoProp. congruence.
+ - cbn. destruct m as [owner found].
+   assert (bound : inductive_ind ind < #|ind_bodies md|) by exact (nth_error_Some_length found).
+   rw owner eqb_refl (proj2 (Nat.ltb_lt _ _) bound) eqb_refl /=.
+   apply All_forallb. eapply All_impl; [exact a|]. intros x hx. unfold no_block_occ in hx. now rtoProp.
+ - assert (free : no_ind_occ kn A) by (unfold no_block_occ in i; now rtoProp).
+   cbn in absent, shape |- *. rw free in absent |- *. cbn in absent |- *. exact (IH _ _ positive absent shape).
+ - discriminate shape.
+ - change (positivity_reduction Σ Γ t reduct) in p. destruct p as [t0|t0 u0 v0 step rest].
+   + exact (IH _ _ positive absent shape).
+   + rw (positivity_step_shape _ _ _ _ _ step) in shape. discriminate.
+ - contradiction.
+ - cbn in shape. apply eqb_eq in shape. contradiction.
+Qed.
+
+(** The same shape follows directly for a field produced by the certified
+    expansion, using the materialized field that the compiler records. *)
+Lemma generic_material_plain_pos_shape {cf : checker_flags} {gc : GuardChecker}
+ abstracts {Σ kn md Γ source field} :
+ generic_field_expansion_using abstracts Σ kn md [] Γ source field ->
+ no_ind_occ kn (material_field_term kn (abstract_ind_instance md) field) = false ->
+ prod_ind_shape kn (material_field_term kn (abstract_ind_instance md) field) ->
+ pos_shape kn #|md.(ind_bodies)| (abstract_ind_instance md)
+   (material_field_term kn (abstract_ind_instance md) field).
+Proof.
+ intros expanded recursive shape.
+ apply (generic_plain_pos_shape abstracts (generic_material_field_positive Σ kn md abstracts _ _ _ _ expanded)); assumption.
+Qed.
+
+Lemma generic_plain_rec_args_strong {cf : checker_flags} {gc : GuardChecker}
+ abstracts Σ kn md (contexts : nat -> context) recs T :
+ rec_args_ok kn recs T ->
+ (forall q d, nth_error T q = Some d -> d.(decl_body) = None ->
+   no_ind_occ kn d.(decl_type) = false ->
+   prod_ind_shape kn d.(decl_type) *
+   generic_positive_argument_using abstracts Σ kn md [] (contexts q) d.(decl_type))%type ->
+ rec_args_strong kn md recs T.
+Proof.
+ intros independent fields. apply rec_args_strong_of; [exact independent|].
+ intros q d found assumption recursive.
+ destruct (fields q d found assumption recursive) as [shape positive].
+ exact (generic_plain_pos_shape abstracts positive recursive shape).
+Qed.
 
 (** Restricting data to an admissible constructor must not require bounding
     inadmissible telescopes. This uses a small guarded singleton as the union
