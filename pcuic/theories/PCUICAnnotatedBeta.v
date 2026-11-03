@@ -68,7 +68,7 @@ Proof using wfΣ gc gcc positivity_stable.
     + apply cumul_Refl. exact hfun.
     + now apply cumul_Refl.
   - eapply cumul_Cumul; [|exact hPa|exact hCPa].
-    eapply cumul_beta; eassumption.
+    eapply cumul_beta; try eassumption. cbn. eapply type_Lambda; eassumption.
 Qed.
 
 End BetaStep.
