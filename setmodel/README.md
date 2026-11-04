@@ -47,6 +47,22 @@ Each theorem has three variants with axioms, stated after the axiom shapes:
 
 ### Nested inductives: semantic mutualization
 
+The observation-based continuation avoids treating syntactic context
+strengthening as a prerequisite for every mutual encoding.
+`NestedObservationMutual.v` proves fixed-point transport and nested/mutual
+correspondence along a possibly noninjective, nonsurjective observation map.
+`ModelNestedObservedCapture.v` derives a bounded recursive model for the
+primitive-projection capture shape. `ModelNestedProjectionMutual.v` connects
+it to the actual capsule/family/outer/tree metadata: the original tree
+constructor denotation has a small fixed point with the observed mutual
+values, and induction follows the original recursive payload. The direct
+`Box (f 0 * Source)` encoding in `NestedObservedEncodingTests.v` has both
+kernel-checked round trips. These are a reusable semantic bridge and a
+completed projection-case calculation, **not** a general eligible-block
+model extension. See [the current handoff](NESTED_MODEL_HANDOFF.md#observation-based-mutualization-current-continuation)
+for the remaining source-derived signature and global-model obligations.
+
+
 The `nested-inductive-set-model` development follows the specialization encoding
 of Lamiaux, Forster, Sozeau, and Tabareau, *Nested Inductive Types: Justified and
 Usable Nested Inductive Types in Lean and Rocq*, §3.1

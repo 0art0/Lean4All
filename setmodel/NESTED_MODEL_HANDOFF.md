@@ -7,7 +7,62 @@ The existing consistency theorem's `only_supported` fragment has not yet been
 extended. See [README](README.md#nested-inductives-semantic-mutualization) for
 the detailed inventory and limitations of the existing results.
 
-## Checkpoint
+## Observation-based mutualization (current continuation)
+
+Work resumed from `db42904ce` on `nested-inductive-set-model`, after the user
+stopped the other agent. The active approach is to index auxiliary families by
+nonrecursive **observed values**, rather than strengthen typing into a pruned
+capture context. The old pruning results remain available; their missing
+forward-typing lemma is not used by the new construction.
+
+New registered and kernel-checked results:
+
+- `NestedObservationMutual.v`: least-fixed-point transport along an observation
+  map, using universal fibres for the backward direction. Neither injectivity
+  nor surjectivity is required. The coupled theorem relates the original nested
+  main/container predicates to the observation-indexed mutual fixed point.
+  The operator commutation premise must still be derived for each source
+  construction; the theorem is not itself an automatic signature extractor.
+- `NestedObservationMutualTests.v`: recursive calls change a discarded capture;
+  the map is noninjective and nonsurjective, and unreachable target indices may
+  contain junk. This tests both directions without requiring a chosen inverse.
+- `NestedObservedEncodingTests.v`: direct kernel-checked mutual encoding of
+  `Box (f 0 * Source)` into `CopyBox (f 0)` and `CopyPair (f 0)`, with both
+  round-trip identities. It retains `f 0` at its original use site.
+- `ModelNestedObservedCapture.v`: the recursive primitive-projection shape has
+  an observation-indexed mutual construction, derived monotonicity and universe
+  bounds, exact source-style constructor values, and induction. Main values
+  form a small set in `V (S n)`; each observed auxiliary fibre remains small in
+  `V n`. No source/copy typing in a pruned context is assumed.
+- `ModelNestedProjectionMutual.v`: instantiates that model with the actual
+  `ngp_*` capsule/family/outer/tree metadata. It proves their constructor-value
+  descriptions, the original source operator equation, a small set fixed point
+  of the original tree constructor denotation, equality of membership with the
+  observed mutual predicate, and induction over the original recursive record
+  payload. The local semantic environments change type lookup only; this is
+  not yet a completed global environment soundness theorem.
+
+This establishes the value-based route for the non-prunable recursive
+primitive-projection example and supplies the reusable fixed-point bridge.
+It does **not** finish arbitrary eligible nested blocks, extend `only_supported`,
+or integrate consistency. Next derive observation tables/child transports and
+bounds from general checked source expansions, then combine their signatures
+and connect constructor/case interpretations to the existing global model.
+Do not replace those derivations with assumed factorization, bounds, or typing
+of generated declarations. Preserve the primitive-projection example.
+
+Validation uses focused dev-Rocq setmodel targets, including the existing source
+capture and computed-observation fixtures; no root `make all`, checker edits,
+new admissions/axioms, or additional normalization/accessibility premises.
+
+All five new modules and the existing computed-observation/source-capture
+targets passed. Build coverage accounts for 878 sources; `git diff --check`
+passes. Assumption audits close the generic fixed-point bridge and both direct
+encoding round trips under the global context. The semantic model theorems use
+only the existing `IZFU` interface, plus existing primitive types when source
+AST metadata is involved. No new axiom or admission declarations were added.
+
+## Earlier checkpoint (historical)
 
 - Branch: `nested-inductive-set-model`.
 - Last proof commit: `4303834b9`, typed generic checking and semantic opening.

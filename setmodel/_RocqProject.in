@@ -2,6 +2,9 @@
 
 theories/SetLogic.v
 theories/NestedFixedPoint.v
+theories/NestedObservationMutual.v
+theories/NestedObservationMutualTests.v
+theories/NestedObservedEncodingTests.v
 theories/NestedFixedPointTransport.v
 theories/NestedCapturedParameters.v
 theories/SetTheory.v
@@ -135,6 +138,7 @@ theories/ModelNestedPaths.v
 theories/ModelNestedPathBound.v
 theories/ModelNestedFibres.v
 theories/ModelNestedObservedFamily.v
+theories/ModelNestedObservedCapture.v
 theories/ModelNestedObservedConstructors.v
 theories/ModelNestedStratified.v
 theories/ModelNestedStratifiedTests.v
@@ -160,6 +164,7 @@ theories/ModelNestedConstructorObservationTests.v
 theories/ModelNestedComputedObservationTests.v
 theories/ModelNestedCaptureZetaTests.v
 theories/ModelNestedProjectionCaptureTests.v
+theories/ModelNestedProjectionMutual.v
 theories/ModelNestedMarker.v
 theories/ModelNestedMarkerTests.v
 theories/ModelNestedAbstraction.v
