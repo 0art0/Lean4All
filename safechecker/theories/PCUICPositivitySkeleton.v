@@ -6,10 +6,13 @@
     placeholder. This covers reconstruction that changes only hidden caches;
     eta expansion requires a separate computational simulation.
 
-    Positivity reduction reads no cache, which is what makes it act alike on
-    two terms with the same skeleton: [skeleton_step_simulation] matches each
-    step of one by a step of the other, to reducts that again share a
-    skeleton. A step also never creates a free variable
+    Positivity reduction reads no cache, but it does read lifts: a lift
+    never steps, so a lift at the head of a spine blocks the step that the
+    same spine without it takes. Equality of skeletons, which erases lifts,
+    is therefore not preserved by steps, and the simulation goes through the
+    directed [lift_erasure t t'], where [t'] is [t] with some lifts removed:
+    [lift_erasure_step_simulation] matches each step of [t] by a step of
+    [t'], to reducts that are again related. A step also never creates a free variable
     ([positivity_step_closed]), because the declarations it reads are asked
     to be closed. Together these transport positivity across reconstructed
     annotations, reduction included. *)
@@ -97,28 +100,6 @@ Lemma skeleton_mkApps f args :
   annotation_skeleton (mkApps f args) = mkApps (annotation_skeleton f) (map skeleton_annot args).
 Proof. induction args in f |- *; [reflexivity|]. cbn. rw IHargs. reflexivity. Qed.
 
-Lemma skeleton_isApp t : isApp (annotation_skeleton t) = isApp t.
-Proof. destruct t; reflexivity. Qed.
-
-Lemma skeleton_annot_arg a : aa_arg (skeleton_annot a) = annotation_skeleton (aa_arg a).
-Proof. reflexivity. Qed.
-
-(** A term whose skeleton is a spine is a spine with the same skeletons. *)
-Lemma skeleton_spine t' h sargs :
-  annotation_skeleton t' = mkApps h sargs -> isApp h = false ->
-  ∑ f args, (t' = mkApps f args) × (annotation_skeleton f = h) × (map skeleton_annot args = sargs).
-Proof.
-  revert t'. induction sargs as [|x sargs IH] using rev_ind; intros t' same nonapp.
-  - exists t', []. repeat split. exact same.
-  - rw mkApps_app in same. cbn in same.
-    destruct t'; cbn in same; try discriminate.
-    injection same as ename esdom escod edom ecod ef earg.
-    destruct (IH t'3 ef nonapp) as [f [args [shape [head spine]]]].
-    exists f, (args ++ [mk_app_annot na sA sB t'1 t'2 t'4]). repeat split.
-    + rw mkApps_app shape. reflexivity.
-    + exact head.
-    + rw map_app spine. cbn. f_equal. f_equal. destruct x; cbn in *. subst. reflexivity.
-Qed.
 
 Lemma skeleton_def_rarg d : rarg (skeleton_def d) = rarg d.
 Proof. reflexivity. Qed.
@@ -168,29 +149,8 @@ Proof.
     f_equal. exact (f_equal dbody sd).
 Qed.
 
-Lemma skeleton_telescope_binder k t :
-  telescope_binder k (annotation_skeleton t) = telescope_binder k t.
-Proof.
-  induction t in k |- *; cbn; try reflexivity.
-  - destruct k; [reflexivity|apply IHt2].
-  - apply IHt3.
-Qed.
 
-(** The skeleton keeps the binders of a fixpoint's declared type, so the
-    relevance of its recursive argument. *)
-Lemma skeleton_fix_argument_relevance m1 m2 idx :
-  map skeleton_def m1 = map skeleton_def m2 ->
-  fix_recursive_relevance m1 idx = fix_recursive_relevance m2 idx.
-Proof.
-  intros same. unfold fix_recursive_relevance.
-  pose proof (f_equal (fun l => nth_error l idx) same) as mapped. cbn in mapped.
-  rw !nth_error_map in mapped.
-  destruct (nth_error m1 idx) as [d|], (nth_error m2 idx) as [d'|];
-    cbn in mapped; try discriminate; [|reflexivity].
-  injection mapped as _ et _ er.
-  rw -(skeleton_telescope_binder _ d.(dtype)) -(skeleton_telescope_binder _ d'.(dtype)) er et.
-  reflexivity.
-Qed.
+
 
 Lemma skeleton_unfold_cofix m1 m2 idx narg fn :
   map skeleton_def m1 = map skeleton_def m2 -> unfold_cofix m1 idx = Some (narg, fn) ->
@@ -205,35 +165,6 @@ Proof.
     f_equal. exact (f_equal dbody sd).
 Qed.
 
-Lemma skeleton_isConstruct_app t : isConstruct_app (annotation_skeleton t) = isConstruct_app t.
-Proof. destruct t; reflexivity. Qed.
-
-Lemma skeleton_is_constructor n args args' :
-  map annotation_skeleton args = map annotation_skeleton args' ->
-  is_constructor n args = is_constructor n args'.
-Proof.
-  intros same. unfold is_constructor.
-  pose proof (f_equal (fun l => nth_error l n) same) as e. cbn in e. rw !nth_error_map in e.
-  destruct (nth_error args n) as [a|], (nth_error args' n) as [a'|]; cbn in e; try discriminate;
-    [|reflexivity].
-  injection e as e. now rw -skeleton_isConstruct_app e skeleton_isConstruct_app.
-Qed.
-
-Lemma skeleton_decompose_app t :
-  decompose_app (annotation_skeleton t) =
-  (annotation_skeleton (fst (decompose_app t)), map skeleton_annot (snd (decompose_app t))).
-Proof.
-  destruct (decompose_app t) as [h args] eqn:e. cbn.
-  pose proof (decompose_app_notApp _ _ _ e) as nonapp.
-  apply decompose_app_inv in e. subst t. rw skeleton_mkApps.
-  apply decompose_app_mkApps. now rw skeleton_isApp nonapp.
-Qed.
-
-Lemma skeleton_fix_spine t : fix_spine (annotation_skeleton t) = fix_spine t.
-Proof.
-  unfold fix_spine. rw skeleton_decompose_app. cbn.
-  destruct (fst (decompose_app t)); reflexivity.
-Qed.
 
 Definition skeleton_context (Γ : context) : context := map_context annotation_skeleton Γ.
 
@@ -290,97 +221,6 @@ Definition skeleton_predicate (p : predicate term) : predicate term :=
 Definition skeleton_branch (b : branch term) : branch term :=
   {| bcontext := erased_context b.(bcontext); bbody := annotation_skeleton b.(bbody) |}.
 
-Lemma skeleton_app_inv na sA sB A B f a t' :
-  annotation_skeleton (tApp na sA sB A B f a) = annotation_skeleton t' ->
-  ∑ na' sA' sB' A' B' f' a', (t' = tApp na' sA' sB' A' B' f' a') ×
-    (annotation_skeleton f = annotation_skeleton f') × (annotation_skeleton a = annotation_skeleton a').
-Proof.
-  intros e. destruct t'; cbn in e; try discriminate. injection e as ef ea.
-  do 7 eexists. repeat split; eassumption.
-Qed.
-
-Lemma skeleton_lambda_inv na sA sB A B b t' :
-  annotation_skeleton (tLambda na sA sB A B b) = annotation_skeleton t' ->
-  ∑ na' sA' sB' A' B' b', (t' = tLambda na' sA' sB' A' B' b') ×
-    (annotation_skeleton b = annotation_skeleton b').
-Proof.
-  intros e. destruct t'; cbn in e; try discriminate. injection e as en eA eb.
-  do 6 eexists. repeat split; eassumption.
-Qed.
-
-Lemma skeleton_letin_inv na s b B t T t' :
-  annotation_skeleton (tLetIn na s b B t T) = annotation_skeleton t' ->
-  ∑ na' s' b' B' t'' T', (t' = tLetIn na' s' b' B' t'' T') ×
-    (annotation_skeleton b = annotation_skeleton b') × (annotation_skeleton t = annotation_skeleton t'').
-Proof.
-  intros e. destruct t'; cbn in e; try discriminate. injection e as en eb eB et.
-  do 6 eexists. repeat split; eassumption.
-Qed.
-
-Lemma skeleton_const_inv c u t' :
-  annotation_skeleton (tConst c u) = annotation_skeleton t' -> t' = tConst c u.
-Proof. intros e. destruct t'; cbn in e; try discriminate. now injection e as -> ->. Qed.
-
-Lemma skeleton_construct_inv ind k u args t' :
-  annotation_skeleton (tConstruct ind k u args) = annotation_skeleton t' ->
-  ∑ args', (t' = tConstruct ind k u args') ×
-    (map annotation_skeleton args = map annotation_skeleton args').
-Proof.
-  intros e. destruct t'; cbn in e; try discriminate. injection e as -> -> -> eargs.
-  eexists. split; [reflexivity|exact eargs].
-Qed.
-
-Lemma skeleton_case_inv ci p c brs t' :
-  annotation_skeleton (tCase ci p c brs) = annotation_skeleton t' ->
-  ∑ p' c' brs', (t' = tCase ci p' c' brs') ×
-    (skeleton_predicate p = skeleton_predicate p') ×
-    (annotation_skeleton c = annotation_skeleton c') ×
-    (map skeleton_branch brs = map skeleton_branch brs').
-Proof.
-  intros e. destruct t' as [| | | | | | | | | | |ci2 p2 c2 brs2| | | |]; cbn in e; try discriminate.
-  change (tCase ci (skeleton_predicate p) (annotation_skeleton c) (map skeleton_branch brs) =
-    tCase ci2 (skeleton_predicate p2) (annotation_skeleton c2) (map skeleton_branch brs2)) in e.
-  assert (eci : ci = ci2) by congruence. subst ci2.
-  do 3 eexists. split; [reflexivity|]. repeat split; congruence.
-Qed.
-
-Lemma skeleton_proj_inv p u pars s c t' :
-  annotation_skeleton (tProj p u pars s c) = annotation_skeleton t' ->
-  ∑ u' pars' s' c', (t' = tProj p u' pars' s' c') ×
-    (annotation_skeleton c = annotation_skeleton c').
-Proof.
-  intros e. destruct t'; cbn in e; try discriminate. injection e as -> ec.
-  do 4 eexists. repeat split; eassumption.
-Qed.
-
-Lemma skeleton_fix_inv mfix idx t' :
-  annotation_skeleton (tFix mfix idx) = annotation_skeleton t' ->
-  ∑ mfix', (t' = tFix mfix' idx) × (map skeleton_def mfix = map skeleton_def mfix').
-Proof.
-  intros e. destruct t'; cbn in e; try discriminate. injection e as em ->.
-  eexists. split; [reflexivity|exact em].
-Qed.
-
-Lemma skeleton_cofix_inv mfix idx t' :
-  annotation_skeleton (tCoFix mfix idx) = annotation_skeleton t' ->
-  ∑ mfix', (t' = tCoFix mfix' idx) × (map skeleton_def mfix = map skeleton_def mfix').
-Proof.
-  intros e. destruct t'; cbn in e; try discriminate. injection e as em ->.
-  eexists. split; [reflexivity|exact em].
-Qed.
-
-Lemma skeleton_spine_inv f args t' :
-  isApp f = false ->
-  annotation_skeleton (mkApps f args) = annotation_skeleton t' ->
-  ∑ f' args', (t' = mkApps f' args') ×
-    (annotation_skeleton f = annotation_skeleton f') ×
-    (map skeleton_annot args = map skeleton_annot args').
-Proof.
-  intros nonapp e. rw skeleton_mkApps in e.
-  destruct (skeleton_spine t' (annotation_skeleton f) (map skeleton_annot args) (eq_sym e))
-    as [f' [args' [shape [head spine]]]]; [now rw skeleton_isApp|].
-  exists f', args'. repeat split; [exact shape|symmetry; exact head|symmetry; exact spine].
-Qed.
 
 Lemma skeleton_annot_args args args' :
   map skeleton_annot args = map skeleton_annot args' ->
@@ -401,121 +241,600 @@ Proof.
     exists (x :: pre'), a', suffix'. repeat split; first [reflexivity|assumption|cbn; congruence].
 Qed.
 
+(** ** Lift erasure *)
+
+(** [lift_erasure t t'] says that [t'] is [t] with some of its lifts
+    removed ([le_drop]) or kept ([le_up]), every cache the skeleton forgets
+    being free. It implies equality of skeletons, and unlike that equality it
+    is directed: a step of the side with more lifts is matched by a step of
+    the side with fewer ([lift_erasure_step_simulation]), since a lift never
+    steps and is never at the head of a stepping spine. *)
+Inductive lift_erasure : term -> term -> Type :=
+| le_drop s s' A A' : lift_erasure A A' -> lift_erasure (tUp s s' A) A'
+| le_up s s' r r' A A' : lift_erasure A A' -> lift_erasure (tUp s s' A) (tUp r r' A')
+| le_rel n : lift_erasure (tRel n) (tRel n)
+| le_var x : lift_erasure (tVar x) (tVar x)
+| le_evar n args args' :
+    All2 lift_erasure args args' -> lift_erasure (tEvar n args) (tEvar n args')
+| le_sort s : lift_erasure (tSort s) (tSort s)
+| le_prod na sA sB A B sA' sB' A' B' :
+    lift_erasure A A' -> lift_erasure B B' ->
+    lift_erasure (tProd na sA sB A B) (tProd na sA' sB' A' B')
+| le_lambda na sA sB A B b sA' sB' A' B' b' :
+    lift_erasure A A' -> lift_erasure b b' ->
+    lift_erasure (tLambda na sA sB A B b) (tLambda na sA' sB' A' B' b')
+| le_letin na s b A t T s' b' A' t' T' :
+    lift_erasure b b' -> lift_erasure A A' -> lift_erasure t t' ->
+    lift_erasure (tLetIn na s b A t T) (tLetIn na s' b' A' t' T')
+| le_app na sA sB A B f a na' sA' sB' A' B' f' a' :
+    lift_erasure f f' -> lift_erasure a a' ->
+    lift_erasure (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a')
+| le_const c u : lift_erasure (tConst c u) (tConst c u)
+| le_ind ind u args args' :
+    All2 lift_erasure args args' -> lift_erasure (tInd ind u args) (tInd ind u args')
+| le_construct ind k u args args' :
+    All2 lift_erasure args args' ->
+    lift_erasure (tConstruct ind k u args) (tConstruct ind k u args')
+| le_case ci p p' c c' brs brs' :
+    p.(puinst) = p'.(puinst) ->
+    All2 lift_erasure p.(pparams) p'.(pparams) ->
+    erased_context p.(pcontext) = erased_context p'.(pcontext) ->
+    lift_erasure p.(preturn) p'.(preturn) ->
+    lift_erasure c c' ->
+    All2 (fun b b' : branch term => (erased_context b.(bcontext) = erased_context b'.(bcontext)) ×
+      lift_erasure b.(bbody) b'.(bbody)) brs brs' ->
+    lift_erasure (tCase ci p c brs) (tCase ci p' c' brs')
+| le_proj p u pars s c u' pars' s' c' :
+    lift_erasure c c' -> lift_erasure (tProj p u pars s c) (tProj p u' pars' s' c')
+| le_fix mfix mfix' idx :
+    All2 (fun d d' : def sort term => (d.(dname) = d'.(dname)) × (lift_erasure d.(dtype) d'.(dtype) ×
+      (lift_erasure d.(dbody) d'.(dbody) × (d.(rarg) = d'.(rarg))))) mfix mfix' ->
+    lift_erasure (tFix mfix idx) (tFix mfix' idx)
+| le_cofix mfix mfix' idx :
+    All2 (fun d d' : def sort term => (d.(dname) = d'.(dname)) × (lift_erasure d.(dtype) d'.(dtype) ×
+      (lift_erasure d.(dbody) d'.(dbody) × (d.(rarg) = d'.(rarg))))) mfix mfix' ->
+    lift_erasure (tCoFix mfix idx) (tCoFix mfix' idx)
+| le_prim p p' :
+    annotation_skeleton (tPrim p) = annotation_skeleton (tPrim p') ->
+    lift_erasure (tPrim p) (tPrim p').
+
+Definition def_erasure_with (R : term -> term -> Type) (d d' : def sort term) :=
+  (d.(dname) = d'.(dname)) × (R d.(dtype) d'.(dtype) × (R d.(dbody) d'.(dbody) × (d.(rarg) = d'.(rarg)))).
+
+Definition branch_erasure_with (R : term -> term -> Type) (b b' : branch term) :=
+  (erased_context b.(bcontext) = erased_context b'.(bcontext)) × R b.(bbody) b'.(bbody).
+
+Section ErasureInduction.
+Context (P : term -> term -> Type).
+Hypothesis hdrop : forall s s' A A', lift_erasure A A' -> P A A' -> P (tUp s s' A) A'.
+Hypothesis hup : forall s s' r r' A A', lift_erasure A A' -> P A A' -> P (tUp s s' A) (tUp r r' A').
+Hypothesis hrel : forall n, P (tRel n) (tRel n).
+Hypothesis hvar : forall x, P (tVar x) (tVar x).
+Hypothesis hevar : forall n args args', All2 lift_erasure args args' -> All2 P args args' ->
+  P (tEvar n args) (tEvar n args').
+Hypothesis hsort : forall s, P (tSort s) (tSort s).
+Hypothesis hprod : forall na sA sB A B sA' sB' A' B',
+  lift_erasure A A' -> P A A' -> lift_erasure B B' -> P B B' ->
+  P (tProd na sA sB A B) (tProd na sA' sB' A' B').
+Hypothesis hlambda : forall na sA sB A B b sA' sB' A' B' b',
+  lift_erasure A A' -> P A A' -> lift_erasure b b' -> P b b' ->
+  P (tLambda na sA sB A B b) (tLambda na sA' sB' A' B' b').
+Hypothesis hletin : forall na s b A t T s' b' A' t' T',
+  lift_erasure b b' -> P b b' -> lift_erasure A A' -> P A A' -> lift_erasure t t' -> P t t' ->
+  P (tLetIn na s b A t T) (tLetIn na s' b' A' t' T').
+Hypothesis happ : forall na sA sB A B f a na' sA' sB' A' B' f' a',
+  lift_erasure f f' -> P f f' -> lift_erasure a a' -> P a a' ->
+  P (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a').
+Hypothesis hconst : forall c u, P (tConst c u) (tConst c u).
+Hypothesis hind : forall ind u args args', All2 lift_erasure args args' -> All2 P args args' ->
+  P (tInd ind u args) (tInd ind u args').
+Hypothesis hconstruct : forall ind k u args args', All2 lift_erasure args args' -> All2 P args args' ->
+  P (tConstruct ind k u args) (tConstruct ind k u args').
+Hypothesis hcase : forall ci p p' c c' brs brs',
+  p.(puinst) = p'.(puinst) ->
+  All2 lift_erasure p.(pparams) p'.(pparams) -> All2 P p.(pparams) p'.(pparams) ->
+  erased_context p.(pcontext) = erased_context p'.(pcontext) ->
+  lift_erasure p.(preturn) p'.(preturn) -> P p.(preturn) p'.(preturn) ->
+  lift_erasure c c' -> P c c' ->
+  All2 (branch_erasure_with lift_erasure) brs brs' -> All2 (branch_erasure_with P) brs brs' ->
+  P (tCase ci p c brs) (tCase ci p' c' brs').
+Hypothesis hproj : forall p u pars s c u' pars' s' c', lift_erasure c c' -> P c c' ->
+  P (tProj p u pars s c) (tProj p u' pars' s' c').
+Hypothesis hfix : forall mfix mfix' idx,
+  All2 (def_erasure_with lift_erasure) mfix mfix' -> All2 (def_erasure_with P) mfix mfix' ->
+  P (tFix mfix idx) (tFix mfix' idx).
+Hypothesis hcofix : forall mfix mfix' idx,
+  All2 (def_erasure_with lift_erasure) mfix mfix' -> All2 (def_erasure_with P) mfix mfix' ->
+  P (tCoFix mfix idx) (tCoFix mfix' idx).
+Hypothesis hprim : forall p p', annotation_skeleton (tPrim p) = annotation_skeleton (tPrim p') ->
+  P (tPrim p) (tPrim p').
+
+Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
+  let fix terms l l' (a : All2 lift_erasure l l') {struct a} : All2 P l l' :=
+    match a in All2 _ l l' return All2 P l l' with
+    | All2_nil => All2_nil
+    | All2_cons _ _ _ _ h r => All2_cons (lift_erasure_rect' _ _ h) (terms _ _ r)
+    end in
+  let fix defs l l' (a : All2 (def_erasure_with lift_erasure) l l') {struct a} :
+      All2 (def_erasure_with P) l l' :=
+    match a in All2 _ l l' return All2 (def_erasure_with P) l l' with
+    | All2_nil => All2_nil
+    | All2_cons _ _ _ _ h r =>
+      match h with
+      | pair n (pair ty (pair body ra)) =>
+        All2_cons (pair n (pair (lift_erasure_rect' _ _ ty) (pair (lift_erasure_rect' _ _ body) ra)))
+          (defs _ _ r)
+      end
+    end in
+  let fix branches l l' (a : All2 (branch_erasure_with lift_erasure) l l') {struct a} :
+      All2 (branch_erasure_with P) l l' :=
+    match a in All2 _ l l' return All2 (branch_erasure_with P) l l' with
+    | All2_nil => All2_nil
+    | All2_cons _ _ _ _ h r =>
+      match h with
+      | pair ctx body => All2_cons (pair ctx (lift_erasure_rect' _ _ body)) (branches _ _ r)
+      end
+    end in
+  match e in lift_erasure t t' return P t t' with
+  | le_drop s s' A A' h => hdrop s s' A A' h (lift_erasure_rect' _ _ h)
+  | le_up s s' r r' A A' h => hup s s' r r' A A' h (lift_erasure_rect' _ _ h)
+  | le_rel n => hrel n
+  | le_var x => hvar x
+  | le_evar n args args' h => hevar n args args' h (terms _ _ h)
+  | le_sort s => hsort s
+  | le_prod na sA sB A B sA' sB' A' B' hA hB =>
+    hprod na sA sB A B sA' sB' A' B' hA (lift_erasure_rect' _ _ hA) hB (lift_erasure_rect' _ _ hB)
+  | le_lambda na sA sB A B b sA' sB' A' B' b' hA hb =>
+    hlambda na sA sB A B b sA' sB' A' B' b' hA (lift_erasure_rect' _ _ hA) hb (lift_erasure_rect' _ _ hb)
+  | le_letin na s b A t T s' b' A' t' T' hb hA ht =>
+    hletin na s b A t T s' b' A' t' T' hb (lift_erasure_rect' _ _ hb) hA (lift_erasure_rect' _ _ hA)
+      ht (lift_erasure_rect' _ _ ht)
+  | le_app na sA sB A B f a na' sA' sB' A' B' f' a' hf ha =>
+    happ na sA sB A B f a na' sA' sB' A' B' f' a' hf (lift_erasure_rect' _ _ hf) ha (lift_erasure_rect' _ _ ha)
+  | le_const c u => hconst c u
+  | le_ind ind u args args' h => hind ind u args args' h (terms _ _ h)
+  | le_construct ind k u args args' h => hconstruct ind k u args args' h (terms _ _ h)
+  | le_case ci p p' c c' brs brs' hu hpars hctx hret hc hbrs =>
+    hcase ci p p' c c' brs brs' hu hpars (terms _ _ hpars) hctx hret (lift_erasure_rect' _ _ hret)
+      hc (lift_erasure_rect' _ _ hc) hbrs (branches _ _ hbrs)
+  | le_proj p u pars s c u' pars' s' c' h => hproj p u pars s c u' pars' s' c' h (lift_erasure_rect' _ _ h)
+  | le_fix mfix mfix' idx h => hfix mfix mfix' idx h (defs _ _ h)
+  | le_cofix mfix mfix' idx h => hcofix mfix mfix' idx h (defs _ _ h)
+  | le_prim p p' h => hprim p p' h
+  end.
+End ErasureInduction.
+
+Lemma All2_skeleton_map l l' :
+  All2 (fun a a' => annotation_skeleton a = annotation_skeleton a') l l' ->
+  map annotation_skeleton l = map annotation_skeleton l'.
+Proof. induction 1; cbn; congruence. Qed.
+
+Lemma lift_erasure_skeleton t t' :
+  lift_erasure t t' -> annotation_skeleton t = annotation_skeleton t'.
+Proof.
+  induction 1 using lift_erasure_rect'; cbn in *; try congruence.
+  all: repeat match goal with
+    | h : All2 (fun t t' : term => annotation_skeleton t = annotation_skeleton t') _ _ |- _ =>
+      rewrite (All2_skeleton_map _ _ h); clear h end; try reflexivity.
+  - rewrite H H0 IHX1 IHX2. f_equal.
+    match goal with h : All2 (branch_erasure_with _) _ _ |- _ => clear -h; induction h as [|b b' l l' [ctx body] _ ih] end;
+      cbn; congruence.
+  - f_equal. match goal with h : All2 (def_erasure_with _) _ _ |- _ => clear -h; induction h as [|d d' l l' [n [ty [body ra]]] _ ih] end;
+      cbn; [reflexivity|].
+    f_equal; [|exact ih]. unfold map_def_su. now rewrite n ty body ra.
+  - f_equal. match goal with h : All2 (def_erasure_with _) _ _ |- _ => clear -h; induction h as [|d d' l l' [n [ty [body ra]]] _ ih] end;
+      cbn; [reflexivity|].
+    f_equal; [|exact ih]. unfold map_def_su. now rewrite n ty body ra.
+Qed.
+
+Lemma lift_erasure_refl t : lift_erasure t t.
+Proof.
+  induction t using term_forall_list_ind; try (constructor; auto; fail).
+  - constructor. now apply All_All2_refl.
+  - constructor. now apply All_All2_refl.
+  - constructor. now apply All_All2_refl.
+  - destruct X as [hpars [_ [_ hret]]]. constructor; auto.
+    + now apply All_All2_refl.
+    + apply All_All2_refl. eapply All_impl; [exact X0|]. intros b [_ hb]. now split.
+  - constructor. apply All_All2_refl. eapply All_impl; [exact X|].
+    intros d [hty hbody]. repeat split; auto.
+  - constructor. apply All_All2_refl. eapply All_impl; [exact X|].
+    intros d [hty hbody]. repeat split; auto.
+Qed.
+
+Lemma erased_context_length Γ Γ' :
+  erased_context Γ = erased_context Γ' -> #|Γ| = #|Γ'|.
+Proof. intros e. apply (f_equal (@length _)) in e. unfold erased_context in e. now rewrite !length_map in e. Qed.
+
+Lemma lift_erasure_lift n m t t' :
+  lift_erasure t t' -> lift_erasure (lift n m t) (lift n m t').
+Proof.
+  intros e. revert m.
+  induction e using lift_erasure_rect'; intros m; cbn.
+  all: try solve [constructor; auto].
+  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+  - constructor; cbn; auto.
+    + apply All2_map. eapply All2_impl; [exact X0|]. auto.
+    + rw (erased_context_length _ _ H0). auto.
+    + apply All2_map. eapply All2_impl; [exact X2|]. intros b b' [hctx hb]. cbn. split; [exact hctx|].
+      rw (erased_context_length _ _ hctx). auto.
+  - constructor. apply All2_map. rw (All2_length X). eapply All2_impl; [exact X0|].
+    intros d d' [n' [ty [body ra]]]. cbn. repeat split; auto.
+  - constructor. apply All2_map. rw (All2_length X). eapply All2_impl; [exact X0|].
+    intros d d' [n' [ty [body ra]]]. cbn. repeat split; auto.
+  - apply le_prim.
+    change (tPrim (map_prim (lift n m) p)) with (lift n m (tPrim p)).
+    change (tPrim (map_prim (lift n m) p')) with (lift n m (tPrim p')).
+    rewrite !annotation_skeleton_lift H. reflexivity.
+Qed.
+
+Lemma lift_erasure_subst σ σ' m t t' :
+  All2 lift_erasure σ σ' -> lift_erasure t t' -> lift_erasure (subst σ m t) (subst σ' m t').
+Proof.
+  intros hσ e. revert m.
+  induction e using lift_erasure_rect'; intros m; cbn.
+  all: try solve [constructor; auto].
+  - destruct (Nat.leb m n); [|constructor].
+    destruct (nth_error σ (n - m)) eqn:hn.
+    + destruct (All2_nth_error_Some _ _ hσ hn) as [t' [hn' ht]]. rw hn'. now apply lift_erasure_lift.
+    + rw (All2_nth_error_None _ hσ hn). rw (All2_length hσ). constructor.
+  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+  - constructor; cbn; auto.
+    + apply All2_map. eapply All2_impl; [exact X0|]. auto.
+    + rw (erased_context_length _ _ H0). auto.
+    + apply All2_map. eapply All2_impl; [exact X2|]. intros b b' [hctx hb]. cbn. split; [exact hctx|].
+      rw (erased_context_length _ _ hctx). auto.
+  - constructor. apply All2_map. rw (All2_length X). eapply All2_impl; [exact X0|].
+    intros d d' [n' [ty [body ra]]]. cbn. repeat split; auto.
+  - constructor. apply All2_map. rw (All2_length X). eapply All2_impl; [exact X0|].
+    intros d d' [n' [ty [body ra]]]. cbn. repeat split; auto.
+  - apply le_prim.
+    change (tPrim (map_prim (subst σ m) p)) with (subst σ m (tPrim p)).
+    change (tPrim (map_prim (subst σ' m) p')) with (subst σ' m (tPrim p')).
+    rewrite !annotation_skeleton_subst H.
+    now rewrite (All2_skeleton_map _ _ (All2_impl hσ lift_erasure_skeleton)).
+Qed.
+
+(** ** Spines, recursive blocks and contexts under lift erasure *)
+
+Definition annot_erasure (a a' : app_annot) := lift_erasure a.(aa_arg) a'.(aa_arg).
+
+Lemma lift_erasure_mkApps f f' args args' :
+  lift_erasure f f' -> All2 annot_erasure args args' ->
+  lift_erasure (mkApps f args) (mkApps f' args').
+Proof.
+  intros hf ha. induction ha in f, f', hf |- *; cbn; [exact hf|].
+  apply IHha. unfold mkApp. now constructor.
+Qed.
+
+Lemma lift_erasure_app_inv na sA sB A B f a t' :
+  lift_erasure (tApp na sA sB A B f a) t' ->
+  ∑ na' sA' sB' A' B' f' a', (t' = tApp na' sA' sB' A' B' f' a') ×
+    (lift_erasure f f' × lift_erasure a a').
+Proof.
+  intros e. inversion e; subst.
+  eexists _, _, _, _, _, _, _. split; [reflexivity|]. split; assumption.
+Qed.
+
+Lemma lift_erasure_mkApps_inv f args t' :
+  lift_erasure (mkApps f args) t' ->
+  ∑ f' args', (t' = mkApps f' args') × (lift_erasure f f' × All2 annot_erasure args args').
+Proof.
+  induction args as [|a args IH] in f, t' |- *; cbn; intros e.
+  - exists t', []. split; [reflexivity|]. split; [exact e|constructor].
+  - destruct (IH _ _ e) as [g' [args' [-> [hg ha]]]].
+    unfold mkApp in hg. destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hg)
+      as [na' [sA' [sB' [A' [B' [f' [a' [-> [hf hx]]]]]]]]].
+    exists f', (mk_app_annot na' sA' sB' A' B' a' :: args'). split; [reflexivity|].
+    split; [exact hf|]. constructor; [exact hx|exact ha].
+Qed.
+
+Definition is_up (t : term) : bool := match t with tUp _ _ _ => true | _ => false end.
+
+(** A lift never steps, and neither does a spine headed by one. *)
+Lemma positivity_step_head_not_up Σ Γ t u :
+  positivity_step Σ Γ t u -> is_up (fst (decompose_app t)) = false.
+Proof.
+  induction 1; try reflexivity.
+  1-2: unfold decompose_app; rw decompose_app_rec_mkApps; reflexivity.
+  unfold decompose_app; cbn [decompose_app_rec]. rw fst_decompose_app_rec. exact IHX.
+Qed.
+
+Lemma lift_erasure_fix_spine t t' :
+  lift_erasure t t' -> is_up (fst (decompose_app t)) = false -> fix_spine t' = fix_spine t.
+Proof.
+  unfold fix_spine, decompose_app.
+  induction 1; cbn [decompose_app_rec fst]; intros hup; try reflexivity; try discriminate hup.
+  rw !fst_decompose_app_rec in hup |- *. rw !fst_decompose_app_rec in IHX1. exact (IHX1 hup).
+Qed.
+
+Lemma lift_erasure_telescope_binder k t t' na :
+  lift_erasure t t' -> telescope_binder k t = Some na -> telescope_binder k t' = Some na.
+Proof.
+  intros e. induction e in k |- *; cbn; intros h; try discriminate h.
+  - destruct k; [exact h|exact (IHe2 _ h)].
+  - exact (IHe3 _ h).
+Qed.
+
+Lemma lift_erasure_fix_relevance mfix mfix' idx r :
+  All2 (def_erasure_with lift_erasure) mfix mfix' ->
+  fix_recursive_relevance mfix idx = Some r -> fix_recursive_relevance mfix' idx = Some r.
+Proof.
+  unfold fix_recursive_relevance. intros h.
+  destruct (nth_error mfix idx) as [d|] eqn:hd; [|discriminate].
+  destruct (All2_nth_error_Some _ _ h hd) as [d' [hd' [_ [hty [_ hra]]]]]. rw hd'.
+  destruct (telescope_binder (rarg d) (dtype d)) as [na|] eqn:ht; cbn; [|discriminate]. intros e.
+  rw -hra (lift_erasure_telescope_binder _ _ _ _ hty ht). exact e.
+Qed.
+
+Lemma lift_erasure_fix_subst mfix mfix' :
+  All2 (def_erasure_with lift_erasure) mfix mfix' ->
+  All2 lift_erasure (fix_subst mfix) (fix_subst mfix').
+Proof.
+  intros h. unfold fix_subst. rw (All2_length h). generalize #|mfix'| as n.
+  induction n; cbn; constructor; [|exact IHn]. now constructor.
+Qed.
+
+Lemma lift_erasure_cofix_subst mfix mfix' :
+  All2 (def_erasure_with lift_erasure) mfix mfix' ->
+  All2 lift_erasure (cofix_subst mfix) (cofix_subst mfix').
+Proof.
+  intros h. unfold cofix_subst. rw (All2_length h). generalize #|mfix'| as n.
+  induction n; cbn; constructor; [|exact IHn]. now constructor.
+Qed.
+
+Lemma lift_erasure_unfold_fix mfix mfix' idx narg fn :
+  All2 (def_erasure_with lift_erasure) mfix mfix' -> unfold_fix mfix idx = Some (narg, fn) ->
+  ∑ fn', (unfold_fix mfix' idx = Some (narg, fn')) × lift_erasure fn fn'.
+Proof.
+  intros h. unfold unfold_fix.
+  destruct (nth_error mfix idx) as [d|] eqn:hd; [|discriminate]. intros e. injection e as <- <-.
+  destruct (All2_nth_error_Some _ _ h hd) as [d' [hd' [_ [_ [hb hra]]]]]. rw hd'.
+  eexists. split; [rw hra; reflexivity|].
+  apply lift_erasure_subst; [now apply lift_erasure_fix_subst|exact hb].
+Qed.
+
+Lemma lift_erasure_unfold_cofix mfix mfix' idx narg fn :
+  All2 (def_erasure_with lift_erasure) mfix mfix' -> unfold_cofix mfix idx = Some (narg, fn) ->
+  ∑ fn', (unfold_cofix mfix' idx = Some (narg, fn')) × lift_erasure fn fn'.
+Proof.
+  intros h. unfold unfold_cofix.
+  destruct (nth_error mfix idx) as [d|] eqn:hd; [|discriminate]. intros e. injection e as <- <-.
+  destruct (All2_nth_error_Some _ _ h hd) as [d' [hd' [_ [_ [hb hra]]]]]. rw hd'.
+  eexists. split; [rw hra; reflexivity|].
+  apply lift_erasure_subst; [now apply lift_erasure_cofix_subst|exact hb].
+Qed.
+
+Lemma lift_erasure_is_constructor n args args' :
+  All2 annot_erasure args args' ->
+  is_constructor n (map aa_arg args) = true -> is_constructor n (map aa_arg args') = true.
+Proof.
+  unfold is_constructor. intros h. rw !nth_error_map.
+  destruct (nth_error args n) as [a|] eqn:ha; cbn; [|discriminate].
+  destruct (All2_nth_error_Some _ _ h ha) as [a' [ha' e]]. rw ha'. cbn.
+  unfold annot_erasure in e. destruct e; cbn; easy.
+Qed.
+
+(** Local definitions erase alike when their bodies do; the types of a
+    context are not read by [expand_lets]. *)
+Definition body_erasure (d d' : context_decl) : Type :=
+  match d.(decl_body), d'.(decl_body) with
+  | Some b, Some b' => lift_erasure b b'
+  | None, None => True
+  | _, _ => False
+  end.
+
+Lemma body_erasure_refl Γ : All2 body_erasure Γ Γ.
+Proof.
+  apply All2_refl. intros d. unfold body_erasure. destruct (decl_body d); [apply lift_erasure_refl|exact I].
+Qed.
+
+Lemma body_erasure_assumptions Γ Γ' :
+  All2 body_erasure Γ Γ' -> context_assumptions Γ = context_assumptions Γ'.
+Proof.
+  induction 1 as [|d d' Γ Γ' hd _ ih]; [reflexivity|]. unfold body_erasure in hd. cbn.
+  destruct (decl_body d), (decl_body d'); easy.
+Qed.
+
+Lemma lift_erasure_extended_subst Γ Γ' k :
+  All2 body_erasure Γ Γ' -> All2 lift_erasure (extended_subst Γ k) (extended_subst Γ' k).
+Proof.
+  intros h. induction h as [|d d' Γ Γ' hd h ih] in k |- *; cbn; [constructor|].
+  unfold body_erasure in hd.
+  destruct (decl_body d) as [b|], (decl_body d') as [b'|]; try easy; constructor; auto.
+  - rw (body_erasure_assumptions _ _ h) (All2_length (ih k)).
+    apply lift_erasure_subst; [apply ih|]. now apply lift_erasure_lift.
+  - constructor.
+Qed.
+
+Lemma lift_erasure_subst_context σ σ' k Γ Γ' :
+  All2 lift_erasure σ σ' -> All2 body_erasure Γ Γ' ->
+  All2 body_erasure (subst_context σ k Γ) (subst_context σ' k Γ').
+Proof.
+  intros hσ h. induction h as [|d d' Γ Γ' hd h ih]; [constructor|].
+  rw !subst_context_snoc (All2_length h). constructor; [|exact ih].
+  unfold body_erasure in hd |- *. destruct d as [na [b|] ty], d' as [na' [b'|] ty']; cbn in *; try easy.
+  now apply lift_erasure_subst.
+Qed.
+
+Lemma lift_erasure_expand_lets Γ Γ' t t' :
+  All2 body_erasure Γ Γ' -> lift_erasure t t' ->
+  lift_erasure (expand_lets Γ t) (expand_lets Γ' t').
+Proof.
+  intros h e. unfold expand_lets, expand_lets_k.
+  rw (body_erasure_assumptions _ _ h) (All2_length h).
+  apply lift_erasure_subst; [now apply lift_erasure_extended_subst|]. now apply lift_erasure_lift.
+Qed.
+
+Lemma All2_skipn {A B} (R : A -> B -> Type) n l l' :
+  All2 R l l' -> All2 R (skipn n l) (skipn n l').
+Proof.
+  intros h. induction h in n |- *; destruct n; cbn; try constructor; auto.
+Qed.
+
+Lemma lift_erasure_iota ind mdecl cdecl npar (p p' : predicate term) args args' br br' :
+  p.(puinst) = p'.(puinst) -> All2 lift_erasure p.(pparams) p'.(pparams) ->
+  All2 lift_erasure args args' -> lift_erasure br.(bbody) br'.(bbody) ->
+  lift_erasure (positivity_iota_red ind mdecl cdecl npar p args br)
+    (positivity_iota_red ind mdecl cdecl npar p' args' br').
+Proof.
+  intros hu hpars hargs hbody. unfold positivity_iota_red, pre_case_branch_context_gen, inst_case_context.
+  apply lift_erasure_subst; [apply All2_rev; now apply All2_skipn|].
+  apply lift_erasure_expand_lets; [|exact hbody].
+  rw hu. apply lift_erasure_subst_context; [now apply All2_rev|]. apply body_erasure_refl.
+Qed.
+
+(** ** Inversion at a head that is not a lift *)
+
+Ltac le_inv := intros e; inversion e; subst.
+
+Lemma lift_erasure_lambda_inv na sA sB A B b t' :
+  lift_erasure (tLambda na sA sB A B b) t' ->
+  ∑ sA' sB' A' B' b', (t' = tLambda na sA' sB' A' B' b') × lift_erasure b b'.
+Proof. le_inv. eexists _, _, _, _, _. split; [reflexivity|assumption]. Qed.
+
+Lemma lift_erasure_letin_inv na s b A t T t' :
+  lift_erasure (tLetIn na s b A t T) t' ->
+  ∑ s' b' A' u T', (t' = tLetIn na s' b' A' u T') × (lift_erasure b b' × lift_erasure t u).
+Proof. le_inv. eexists _, _, _, _, _. split; [reflexivity|split; assumption]. Qed.
+
+Lemma lift_erasure_const_inv c u t' : lift_erasure (tConst c u) t' -> t' = tConst c u.
+Proof. le_inv. reflexivity. Qed.
+
+Lemma lift_erasure_construct_inv ind k u args t' :
+  lift_erasure (tConstruct ind k u args) t' ->
+  ∑ args', (t' = tConstruct ind k u args') × All2 lift_erasure args args'.
+Proof. le_inv. eexists. split; [reflexivity|assumption]. Qed.
+
+Lemma lift_erasure_case_inv ci p c brs t' :
+  lift_erasure (tCase ci p c brs) t' ->
+  ∑ p' c' brs', (t' = tCase ci p' c' brs') ×
+    ((p.(puinst) = p'.(puinst)) × (All2 lift_erasure p.(pparams) p'.(pparams) ×
+    ((erased_context p.(pcontext) = erased_context p'.(pcontext)) ×
+    (lift_erasure p.(preturn) p'.(preturn) × (lift_erasure c c' ×
+    All2 (branch_erasure_with lift_erasure) brs brs'))))).
+Proof. le_inv. eexists _, _, _. split; [reflexivity|]. repeat split; assumption. Qed.
+
+Lemma lift_erasure_proj_inv p u pars s c t' :
+  lift_erasure (tProj p u pars s c) t' ->
+  ∑ u' pars' s' c', (t' = tProj p u' pars' s' c') × lift_erasure c c'.
+Proof. le_inv. eexists _, _, _, _. split; [reflexivity|assumption]. Qed.
+
+Lemma lift_erasure_fix_inv mfix idx t' :
+  lift_erasure (tFix mfix idx) t' ->
+  ∑ mfix', (t' = tFix mfix' idx) × All2 (def_erasure_with lift_erasure) mfix mfix'.
+Proof. le_inv. eexists. split; [reflexivity|assumption]. Qed.
+
+Lemma lift_erasure_cofix_inv mfix idx t' :
+  lift_erasure (tCoFix mfix idx) t' ->
+  ∑ mfix', (t' = tCoFix mfix' idx) × All2 (def_erasure_with lift_erasure) mfix mfix'.
+Proof. le_inv. eexists. split; [reflexivity|assumption]. Qed.
+
+Lemma All2_split_cons {A B} (R : A -> B -> Type) pre a suffix l' :
+  All2 R (pre ++ a :: suffix) l' ->
+  ∑ pre' a' suffix', (l' = pre' ++ a' :: suffix') ×
+    (All2 R pre pre' × (R a a' × All2 R suffix suffix')).
+Proof.
+  induction pre as [|x pre IH] in l' |- *; cbn; intros h; destruct l' as [|y l']; try (inversion h; fail).
+  - inversion h; subst. exists [], y, l'. split; [reflexivity|]. split; [constructor|split; assumption].
+  - inversion h; subst. destruct (IH l' X0) as [pre' [a' [suffix' [-> [hp [ha hs]]]]]].
+    exists (y :: pre'), a', suffix'. split; [reflexivity|]. split; [constructor; assumption|split; assumption].
+Qed.
+
 (** ** Simulation *)
 
 Section Simulation.
-Context {cf : checker_flags} (Σ : global_env_ext).
+Context (Σ : global_env_ext).
 
-Theorem skeleton_step_simulation Γ Γ' t u :
-  positivity_step Σ Γ t u ->
-  forall t', annotation_skeleton t = annotation_skeleton t' ->
-  ∑ u', positivity_step Σ Γ' t' u' × (annotation_skeleton u = annotation_skeleton u').
+(** A step of the side with more lifts is matched by a step of the side with
+    fewer, to reducts that are again related. The stepping side is never a
+    lift, so the other side has the same head; a spine whose head is a lift
+    does not step either, so whether a head is a fixpoint's spine is read
+    alike on both sides. *)
+Theorem lift_erasure_step_simulation Γ Γ' t u t' :
+  positivity_step Σ Γ t u -> lift_erasure t t' ->
+  ∑ u', positivity_step Σ Γ' t' u' × lift_erasure u u'.
 Proof.
-  induction 1 as [na sA sB A B na' sA' sB' A' B' b a
-    |na sB b B t T
-    |c decl body u lookup has_body bodyclosed
-    |ci k u args p brs br mdecl idecl cdecl lookup relevant ctor branch count params closed binders
-    |p u pars s mfix idx args narg fn unfold
-    |p u pars s args u' arg found
-    |mfix idx args narg fn fixrel unfold constructor
-    |mfix idx pre a suffix a' narg fn fixrel unfold count step IH
-    |na sA sB A B f f' a notfix step IH
-    |ci p c c' brs mdecl idecl lookup relevant step IH
-    |p u pars s c c' step IH]; intros t' same.
-  - destruct (skeleton_app_inv _ _ _ _ _ _ _ _ same) as [n [s1 [s2 [D [C [f2 [a2 [-> [ef ea]]]]]]]]].
-    destruct (skeleton_lambda_inv _ _ _ _ _ _ _ ef) as [m [r1 [r2 [D' [C' [b2 [-> eb]]]]]]].
-    exists (b2 {0 := a2}). split; [apply pos_beta|].
-    unfold subst1. rw !annotation_skeleton_subst. cbn. now rw ea eb.
-  - destruct (skeleton_letin_inv _ _ _ _ _ _ _ same) as [n [s1 [b2 [B2 [t2 [T2 [-> [eb et]]]]]]]].
-    exists (t2 {0 := b2}). split; [apply pos_zeta|].
-    unfold subst1. rw !annotation_skeleton_subst. cbn. now rw eb et.
-  - rw (skeleton_const_inv _ _ _ same). exists body@[u]. split; [|reflexivity].
-    eapply pos_delta; eassumption.
-  - destruct (skeleton_case_inv _ _ _ _ _ same) as [p2 [c2 [brs2 [-> [ep [ec ebrs]]]]]].
-    destruct (skeleton_construct_inv _ _ _ _ _ ec) as [args2 [-> eargs]].
-    assert (found2 : ∑ br2, (nth_error brs2 k = Some br2) × (skeleton_branch br = skeleton_branch br2)).
-    { assert (mapped : nth_error (map skeleton_branch brs2) k = Some (skeleton_branch br))
-        by (rw -ebrs nth_error_map branch; reflexivity).
-      rw nth_error_map in mapped.
-      destruct (nth_error brs2 k) as [br2|]; cbn in mapped; [|discriminate].
-      exists br2. split; [reflexivity|congruence]. }
-    destruct found2 as [br2 [branch2 ebr]].
-    assert (eparams : map annotation_skeleton p.(pparams) = map annotation_skeleton p2.(pparams))
-      by exact (f_equal pparams ep).
-    assert (einst : p.(puinst) = p2.(puinst)) by exact (f_equal puinst ep).
-    exists (positivity_iota_red ci.(ci_ind) mdecl cdecl ci.(ci_npar) p2 args2 br2). split.
+  intros st. induction st in t' |- *; intros hle.
+  - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
+    destruct (lift_erasure_lambda_inv _ _ _ _ _ _ _ hf) as [sA2 [sB2 [A2 [B2 [b2 [-> hb]]]]]].
+    eexists. split; [apply pos_beta|]. apply lift_erasure_subst; [|exact hb]. now repeat constructor.
+  - destruct (lift_erasure_letin_inv _ _ _ _ _ _ _ hle) as [s1 [b1 [A1 [t1 [T1 [-> [hb ht]]]]]]].
+    eexists. split; [apply pos_zeta|]. apply lift_erasure_subst; [|exact ht]. now repeat constructor.
+  - rw (lift_erasure_const_inv _ _ _ hle). eexists. split; [eapply pos_delta; eassumption|].
+    apply lift_erasure_refl.
+  - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [_ [_ [hc hbrs]]]]]]]]].
+    destruct (lift_erasure_construct_inv _ _ _ _ _ hc) as [args1 [-> hargs]].
+    destruct (All2_nth_error_Some _ _ hbrs ltac:(eassumption)) as [br1 [hbr1 [hctx hbody]]].
+    eexists. split.
     + eapply pos_iota; try eassumption.
-      * rw -count. rw -(length_map annotation_skeleton args) eargs length_map. reflexivity.
-      * rw -params. rw -(length_map annotation_skeleton p.(pparams)) eparams length_map.
-        reflexivity.
-      * rw -binders. pose proof (f_equal (fun b => #|b.(bcontext)|) ebr) as e.
-        cbn in e. unfold erased_context in e. rw !length_map in e. symmetry. exact e.
-    + rw !skeleton_iota einst eparams eargs. f_equal. f_equal.
-      exact (f_equal bbody ebr).
-  - destruct (skeleton_proj_inv _ _ _ _ _ _ same) as [u2 [pars2 [s2 [c2 [-> ec]]]]].
-    destruct (skeleton_spine_inv (tCoFix mfix idx) _ _ eq_refl ec) as [f2 [args2 [-> [ef eargs]]]].
-    destruct (skeleton_cofix_inv _ _ _ ef) as [mfix2 [-> emfix]].
-    destruct (skeleton_unfold_cofix _ _ _ _ _ emfix unfold) as [fn2 [unfold2 efn]].
-    exists (tProj p u2 pars2 s2 (mkApps fn2 args2)). split; [eapply pos_cofix_proj; exact unfold2|].
-    cbn. rw !skeleton_mkApps efn eargs. reflexivity.
-  - destruct (skeleton_proj_inv _ _ _ _ _ _ same) as [u2 [pars2 [s2 [c2 [-> ec]]]]].
-    destruct (skeleton_construct_inv _ _ _ _ _ ec) as [args2 [-> eargs]].
-    assert (mapped : nth_error (map annotation_skeleton args2) (p.(proj_npars) + p.(proj_arg)) =
-      Some (annotation_skeleton arg)) by (rw -eargs nth_error_map found; reflexivity).
-    rw nth_error_map in mapped.
-    destruct (nth_error args2 (p.(proj_npars) + p.(proj_arg))) as [arg2|] eqn:found2;
-      cbn in mapped; [|discriminate].
-    exists arg2. split; [eapply pos_proj; exact found2|congruence].
-  - destruct (skeleton_spine_inv (tFix mfix idx) _ _ eq_refl same) as [f2 [args2 [-> [ef eargs]]]].
-    destruct (skeleton_fix_inv _ _ _ ef) as [mfix2 [-> emfix]].
-    destruct (skeleton_unfold_fix _ _ _ _ _ emfix unfold) as [fn2 [unfold2 efn]].
-    exists (mkApps fn2 args2). split.
-    + eapply pos_fix; [rw -(skeleton_fix_argument_relevance _ _ _ emfix); exact fixrel|exact unfold2|].
-      rw -(skeleton_is_constructor _ _ _ (skeleton_annot_args _ _ eargs)). exact constructor.
-    + rw !skeleton_mkApps efn eargs. reflexivity.
-  - destruct (skeleton_spine_inv (tFix mfix idx) _ _ eq_refl same) as [f2 [args2 [-> [ef eargs]]]].
-    destruct (skeleton_fix_inv _ _ _ ef) as [mfix2 [-> emfix]].
-    destruct (skeleton_unfold_fix _ _ _ _ _ emfix unfold) as [fn2 [unfold2 efn]].
-    destruct (map_split_cons _ _ _ _ _ eargs) as [pre2 [a2 [suffix2 [-> [epre [ea esuffix]]]]]].
-    destruct (IH (aa_arg a2) (f_equal aa_arg ea)) as [a2' [step2 ea']].
-    exists (mkApps (tFix mfix2 idx)
-      (pre2 ++ mk_app_annot a2.(aa_name) a2.(aa_sdom) a2.(aa_scod) a2.(aa_dom) a2.(aa_cod) a2' :: suffix2)).
-    split.
-    + eapply pos_fix_arg;
-        [rw -(skeleton_fix_argument_relevance _ _ _ emfix); exact fixrel|exact unfold2| |exact step2].
-      rw -count. rw -(length_map skeleton_annot pre) epre length_map. reflexivity.
-    + rw !skeleton_mkApps !map_app. cbn. rw epre esuffix. fold skeleton_def. rw emfix.
-      unfold skeleton_annot. cbn. now rw ea'.
-  - destruct (skeleton_app_inv _ _ _ _ _ _ _ _ same) as [n [s1 [s2 [D [C [f2 [a2 [-> [ef ea]]]]]]]]].
-    destruct (IH f2 ef) as [f2' [step2 ef']].
-    exists (tApp n s1 s2 D C f2' a2). split.
-    + apply pos_step_app; [|exact step2].
-      now rw -skeleton_fix_spine -ef skeleton_fix_spine.
-    + cbn. now rw ef' ea.
-  - destruct (skeleton_case_inv _ _ _ _ _ same) as [p2 [c2 [brs2 [-> [ep [ec ebrs]]]]]].
-    destruct (IH c2 ec) as [c2' [step2 ec']].
-    exists (tCase ci p2 c2' brs2). split; [eapply pos_step_case; eassumption|].
-    change (tCase ci (skeleton_predicate p) (annotation_skeleton c') (map skeleton_branch brs) =
-      tCase ci (skeleton_predicate p2) (annotation_skeleton c2') (map skeleton_branch brs2)).
-    now rw ep ec' ebrs.
-  - destruct (skeleton_proj_inv _ _ _ _ _ _ same) as [u2 [pars2 [s2 [c2 [-> ec]]]]].
-    destruct (IH c2 ec) as [c2' [step2 ec']].
-    exists (tProj p u2 pars2 s2 c2'). split; [now apply pos_step_proj|].
-    cbn. now rw ec'.
+      * rw -(All2_length hargs). assumption.
+      * rw -(All2_length hpars). assumption.
+      * rw -(erased_context_length _ _ hctx). assumption.
+    + apply lift_erasure_iota; assumption.
+  - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
+    destruct (lift_erasure_mkApps_inv _ _ _ hc) as [f1 [args1 [-> [hf hargs]]]].
+    destruct (lift_erasure_cofix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
+    destruct (lift_erasure_unfold_cofix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
+    eexists. split; [eapply pos_cofix_proj; exact hfn1|].
+    apply le_proj. now apply lift_erasure_mkApps.
+  - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
+    destruct (lift_erasure_construct_inv _ _ _ _ _ hc) as [args1 [-> hargs]].
+    destruct (All2_nth_error_Some _ _ hargs ltac:(eassumption)) as [arg1 [harg1 harg]].
+    eexists. split; [eapply pos_proj; exact harg1|exact harg].
+  - destruct (lift_erasure_mkApps_inv _ _ _ hle) as [f1 [args1 [-> [hf hargs]]]].
+    destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
+    destruct (lift_erasure_unfold_fix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
+    eexists. split.
+    + eapply pos_fix.
+      * exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
+      * exact hfn1.
+      * exact (lift_erasure_is_constructor _ _ _ hargs ltac:(eassumption)).
+    + now apply lift_erasure_mkApps.
+  - destruct (lift_erasure_mkApps_inv _ _ _ hle) as [f1 [args1 [-> [hf hargs]]]].
+    destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
+    destruct (lift_erasure_unfold_fix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
+    destruct (All2_split_cons _ _ _ _ _ hargs) as [pre1 [a1 [suffix1 [-> [hpre [ha hsuffix]]]]]].
+    destruct (IHst _ ha) as [a2 [sta ha2]].
+    eexists. split.
+    + eapply pos_fix_arg.
+      * exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
+      * exact hfn1.
+      * rw -(All2_length hpre). assumption.
+      * exact sta.
+    + apply lift_erasure_mkApps; [now constructor|].
+      apply All2_app; [exact hpre|]. constructor; [exact ha2|exact hsuffix].
+  - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
+    destruct (IHst _ hf) as [f2 [stf hf2]].
+    eexists. split.
+    + apply pos_step_app; [|exact stf].
+      rw (lift_erasure_fix_spine _ _ hf (positivity_step_head_not_up _ _ _ _ st)). assumption.
+    + now constructor.
+  - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [hctx [hret [hc hbrs]]]]]]]]].
+    destruct (IHst _ hc) as [c2 [stc hc2]].
+    eexists. split; [eapply pos_step_case; eassumption|]. now constructor.
+  - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
+    destruct (IHst _ hc) as [c2 [stc hc2]].
+    eexists. split; [apply pos_step_proj; exact stc|]. now constructor.
 Qed.
 
-Corollary skeleton_reduction_simulation Γ Γ' t u :
-  positivity_reduction Σ Γ t u ->
-  forall t', annotation_skeleton t = annotation_skeleton t' ->
-  ∑ u', positivity_reduction Σ Γ' t' u' × (annotation_skeleton u = annotation_skeleton u').
+Corollary lift_erasure_reduction_simulation Γ Γ' t u t' :
+  positivity_reduction Σ Γ t u -> lift_erasure t t' ->
+  ∑ u', positivity_reduction Σ Γ' t' u' × lift_erasure u u'.
 Proof.
-  induction 1 as [t|t u v step red IH]; intros t' same.
-  - exists t'. split; [apply pos_red_refl|exact same].
-  - destruct (skeleton_step_simulation Γ Γ' t u step t' same) as [u' [step' eu]].
-    destruct (IH u' eu) as [v' [red' ev]].
-    exists v'. split; [eapply pos_red_step; eassumption|exact ev].
+  intros red. induction red in t' |- *; intros e.
+  - exists t'. split; [constructor|exact e].
+  - destruct (lift_erasure_step_simulation Γ Γ' _ _ _ p e) as [u' [st e']].
+    destruct (IHred _ e') as [v' [red' e'']].
+    exists v'. split; [econstructor; eassumption|exact e''].
 Qed.
 End Simulation.
+
+
 
 (** ** Steps create no free variable *)
 
